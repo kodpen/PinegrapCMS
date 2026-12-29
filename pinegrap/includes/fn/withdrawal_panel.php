@@ -401,9 +401,10 @@ function pg_withdrawal_lines_html(array $statement)
  * @param bool     $unpaid     pg_withdrawal_standing()'s waits_for_payment
  * @param bool     $first      the screen's one filled button is here
  * @param callable $value      (field, default) => what was typed
+ * @param bool     $on_order   the order's screen can refund its payment
  * @return string HTML
  */
-function pg_withdrawal_delivery_html(array $statement, $ship_to_id, array $delivery, $unpaid, $first, callable $value)
+function pg_withdrawal_delivery_html(array $statement, $ship_to_id, array $delivery, $unpaid, $first, callable $value, $on_order)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_tickets.php');
 
@@ -419,9 +420,9 @@ function pg_withdrawal_delivery_html(array $statement, $ship_to_id, array $deliv
         if (($ship_to_id === 0) && $unpaid) {
             $why = pg_return_unpaid_text();
         } elseif ($delivery['unsent']) {
-            return pg_withdrawal_unsent_html($title, $delivery['unsent'], $names);
+            return pg_withdrawal_unsent_html($title, $delivery['unsent'], $names, $on_order);
         } elseif (($ship_to_id > 0) && !$delivery['sent']) {
-            $why = lang('Not sent yet, so there is nothing to come back. Do not send these goods; refund them on the order\'s screen, or cancel the order when the buyer keeps nothing of it.');
+            $why = pg_withdrawal_unsent_text($on_order, false);
         } else {
             $why = lang('These cannot be returned here. Settle them on the order\'s screen, then mark the statement as handled.');
         }
@@ -468,7 +469,27 @@ function pg_withdrawal_delivery_html(array $statement, $ship_to_id, array $deliv
                         <input type="hidden" name="ship_to_id" value="' . (int) $ship_to_id . '">' . $fields . '
                         <p class="form-text">' . h($does) . '</p>
                         <button type="submit" name="action" value="return" class="pg-button ' . ($first ? 'pg-button-fill' : 'pg-button-quiet') . '"><i class="bi bi-arrow-return-left" aria-hidden="true"></i>' . h(lang('Open the return')) . '</button>
-                    </form>') . ($delivery['unsent'] ? pg_withdrawal_unsent_html($title, $delivery['unsent'], $names) : '');
+                    </form>') . ($delivery['unsent'] ? pg_withdrawal_unsent_html($title, $delivery['unsent'], $names, $on_order) : '');
+}
+
+/**
+ * What to do with withdrawn goods that never left the shop. Pure but for
+ * lang().
+ *
+ * @param bool $on_order the order's screen can refund its payment
+ *                       (pg_payment_refund_on_order_screen())
+ * @param bool $sent     other goods of the address left
+ * @return string plain text
+ */
+function pg_withdrawal_unsent_text($on_order, $sent)
+{
+    if (!$on_order) {
+        return lang('Not sent yet, so there is nothing to come back. Do not send these goods. This payment cannot be refunded on the order\'s screen: give the money back by hand, then mark the statement as handled and write there how it went back.');
+    }
+
+    return $sent
+        ? lang('Not sent yet, so there is nothing to come back. Do not send these goods; refund them on the order\'s screen, then mark the statement as handled.')
+        : lang('Not sent yet, so there is nothing to come back. Do not send these goods; refund them on the order\'s screen, or cancel the order when the buyer keeps nothing of it.');
 }
 
 /**
@@ -478,13 +499,14 @@ function pg_withdrawal_delivery_html(array $statement, $ship_to_id, array $deliv
  * @param string $title  the delivery's
  * @param array  $unsent order line id => pieces
  * @param array  $names  pg_withdrawal_line_names()
+ * @param bool   $on_order the order's screen can refund its payment
  * @return string HTML
  */
-function pg_withdrawal_unsent_html($title, array $unsent, array $names)
+function pg_withdrawal_unsent_html($title, array $unsent, array $names, $on_order)
 {
     return pg_withdrawal_card_html($title, '
                     <p class="mb-5">' . implode('<br>', array_map('h', pg_withdrawal_lines_text($unsent, $names))) . '</p>
-                    <p class="form-text mt-0 mb-0">' . h(lang('Not sent yet, so there is nothing to come back. Do not send these goods; refund them on the order\'s screen, then mark the statement as handled.')) . '</p>');
+                    <p class="form-text mt-0 mb-0">' . h(pg_withdrawal_unsent_text($on_order, true)) . '</p>');
 }
 
 /**
@@ -507,13 +529,16 @@ function pg_withdrawal_moves_html(array $statement, array $standing, callable $v
         $first = false;
     }
 
+    $on_order = $standing['deliveries']
+        && pg_payment_refund_on_order_screen((array) db_item("SELECT * FROM orders WHERE id = '" . (int) $statement['order_id'] . "'"));
+
     foreach ($standing['deliveries'] as $ship_to_id => $delivery) {
         // What the cancellation answers whole is not explained again.
         if ($standing['cancel'] && !$delivery['lines']) {
             continue;
         }
 
-        $html .= pg_withdrawal_delivery_html($statement, $ship_to_id, $delivery, $standing['waits_for_payment'], $first, $value);
+        $html .= pg_withdrawal_delivery_html($statement, $ship_to_id, $delivery, $standing['waits_for_payment'], $first, $value, $on_order);
         $first = $first && !$delivery['lines'];
     }
 

@@ -272,11 +272,18 @@ function pg_return_kept_part_names(array $lines)
  * What staff read on a return while returns hold more of one of its lines
  * than was sent. Pure.
  *
- * @param array $lines the return's lines: sent, held
+ * @param array $lines     the return's lines: sent, held
+ * @param bool  $on_order  the order's screen can refund its payment
+ *                         (pg_payment_refund_on_order_screen()); without that
+ *                         the return is the way, and nothing is said
  * @return string plain text, '' when none does
  */
-function pg_return_sent_beyond_text(array $lines)
+function pg_return_sent_beyond_text(array $lines, $on_order = true)
 {
+    if (!$on_order) {
+        return '';
+    }
+
     foreach ($lines as $line) {
         if (isset($line['sent']) && ((int) $line['held'] > (int) $line['sent'])) {
             return lang('More items are in returns than were sent. What was not sent has nothing to send back and needs no return: it can be refunded on the order.');

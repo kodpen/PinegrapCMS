@@ -4086,6 +4086,7 @@
     "Not sent from {var:1}: {var:2}": "{var:1} adresinden gönderilmedi: {var:2}",
     "Not sent to an address": "Bir adrese gönderilmedi",
     "Not sent yet": "Henüz gönderilmedi",
+    "Not sent yet, so there is nothing to come back. Do not send these goods. This payment cannot be refunded on the order's screen: give the money back by hand, then mark the statement as handled and write there how it went back.": "Henüz gönderilmedi, geri gelecek bir şey yok. Bu ürünleri göndermeyin. Bu ödeme sipariş ekranından geri ödenemez: parayı elden geri verin, sonra beyanı sonuçlandı olarak işaretleyin ve paranın nasıl geri verildiğini oraya yazın.",
     "Not sent yet, so there is nothing to come back. Do not send these goods; refund them on the order's screen, or cancel the order when the buyer keeps nothing of it.": "Henüz gönderilmedi, geri gelecek bir şey yok. Bu ürünleri göndermeyin; sipariş ekranından iade edin ya da alıcıya siparişten hiçbir şey kalmıyorsa siparişi iptal edin.",
     "Not sent yet, so there is nothing to come back. Do not send these goods; refund them on the order's screen, then mark the statement as handled.": "Henüz gönderilmedi, bu yüzden geri gelecek bir şey yok. Bu ürünleri göndermeyin; parasını siparişin ekranından iade edin, sonra beyanı sonuçlandı olarak işaretleyin.",
     "Not sent yet: the recipient is kept": "Henüz gönderilmedi: alıcı korunur",
