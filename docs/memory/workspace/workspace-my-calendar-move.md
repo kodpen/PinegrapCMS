@@ -12,6 +12,7 @@ description: My calendar's drag (CM3): which plans and tasks lift, ws_personal_p
 - A series ending on a day keeps as many times as it had: `ws_personal_plan_moved_until()` (pure, #22477) counts its last time from the new first day. Before, the last day moved by the same days, so a plan on the 31st until 30 April taken a day back lost its April time.
 - A plan moved to an hour keeps its minutes and its length; a whole-day plan moves by days alone; a later day of a plan over several days moves it by days alone. A roadmap's steps keep their days, as in the drawer.
 - A task: `ws_task_move`, the Planning Board's move (start day shifted along, the clash question first, `h.moveTask()` from `featureHelpers()`). On the hours its due time takes the hour, minutes kept (`ws_task_moved_time()`, `tasks.php`); its block is the half hour before the due time, so the hour is read 30 minutes below the block's top.
+- A repeating task moved with the copies after it keeps as many copies: `task-repeat-moved-end.md`.
 
 ## What does a repeating plan ask?
 - "This one" or "This and the following", under the drawer's question (`repeat_change_q`), before anything is saved; the answer goes as `mode` to the plan's own save (`workspace-personal-plan-repeat.md`).

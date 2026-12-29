@@ -15,4 +15,4 @@ description: An assistant fills a field that points at another record, product o
 - The name (`ws_answers_pointed_names()` in `ws_change_show()`), not the ten-character code. Who reads the card is not known there, so only a record every visitor may open is named; another keeps its code.
 
 ## Which fields does an assistant still not fill?
-- Check boxes and choices of several, and a statement of the person among them.
+- A single check box, which is a statement of the person, and a field that points at several records.

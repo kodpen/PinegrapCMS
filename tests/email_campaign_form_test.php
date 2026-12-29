@@ -170,7 +170,7 @@ function test_email_campaign_create_refuses_on_the_form()
 	}
 
 	pg_assert_contains('pg_email_campaign_refusals_alert($errors)', $add, 'the refusals are shown on the form');
-	pg_assert_contains("\$errors['recipients'] = lang('Please select at least one recipient.');", $add, 'the recipient check keeps its wording');
+	pg_assert_contains("\$errors['recipients'] = pg_email_campaign_no_recipients_text(\$picked, \$got_campaign_id);", $add, 'the recipient check says why nobody was found');
 	pg_assert_contains('validate_token_field();', $add, 'the token check stays');
 }
 
@@ -273,4 +273,16 @@ function test_email_campaign_create_refuses_an_empty_plain_text_body()
 
 	pg_assert_contains("if ((\$body_kind === 'text') && (trim(\$_POST['body']) === '')) {", $add, 'a blank plain text body is checked');
 	pg_assert_contains("\$errors['body'] = lang('Type the e-mail body.');", $add, 'and refused on the form');
+}
+
+// A chosen group nobody is in today, or whose people all opted out, read
+// "Please select at least one recipient" although one was selected.
+function test_email_campaign_create_says_why_nobody_was_found()
+{
+	require_once PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_create.php';
+
+	pg_assert_same(lang('Please select at least one recipient.'), pg_email_campaign_no_recipients_text(array('included' => array()), 0), 'nothing chosen');
+	pg_assert_same(lang('The contact groups chosen hold no address this campaign may go to.'), pg_email_campaign_no_recipients_text(array('included' => array(55)), 0), 'a group nobody is in');
+	pg_assert_same(lang('The contact groups chosen hold no address this campaign may go to.'), pg_email_campaign_no_recipients_text(array('included' => array(55)), 2), 'a group and a campaign');
+	pg_assert_same(lang('Nobody who got the campaign chosen can be sent this one.'), pg_email_campaign_no_recipients_text(array('included' => array()), 2), 'a campaign alone');
 }

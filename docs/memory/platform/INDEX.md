@@ -379,6 +379,7 @@
 - language-redirect-hunt.md: Second hunt of the automatic language redirect (2026-12-18): a page shown at a short link's address now keeps that address in the other languages; what read clean
 - language-redirect-matching.md: How the automatic language redirect reads a browser language tag: regions, Chinese script before region, aliases
 - late-december-site-api-hunt.md: Bug hunt (2026-12-28, #23060) of the changes that landed from 26 December on in pages, widgets, forms, the designer and the API, walked together on one site: fixed, clean, left
+- late-december-untried-hunt.md: "Bug hunt (2026-12-28) of what the late-December site walk left untried: messages and page cache, JSON refusals, saved signed forms, .ics files, short translations, scheduled jobs"
 - left-folder-at-the-deletion.md: What deleting a channel or a note does to the folder it leaves behind (private, nobody's right but the author's), which deletions there are, why 9999-12-31 is never an end date of a folder right [decision: here]
 - left-folder-rights.md: Who may give, change or take a right on a folder left behind by a deleted note or conversation, which doors ask it, what the user form, a form and an order do there
 - licence-kept-without-answer.md: A licence confirmed before stays on the licence card until its last day when the licence server does not answer (pg_license_state_kept()), and is asked again after 15 minutes
@@ -648,6 +649,7 @@
 - scheduled-comment-claim.md: How job.php publishes scheduled comments: a conditional claim (pg_comment_schedule_claim_sql) so overlapping job runs never send the comment e-mails twice
 - scheduled-job-joins-once.md: One rule for a feature that brings its scheduled job (pg_cron_job_join()): only the save that switches the feature on adds it, so a job switched off under Scheduled jobs stays off
 - scheduled-job-light-budgets.md: Which dispatched jobs cap their own time budget by pg_cron_time_left(), and why a light job that does not can shut the whole light lane for an hour
+- scheduled-job-order-assistant-first.md: The order inside a tick of job.php while work of an assistant waits: the requests, then a job that sends mail or notices, then the job due longest; the limits against starving, measured times [decision: here]
 - scheduled-job-resume.md: Resumable dispatched passes (#4744): tick budget inside job.php's time limit, pg_cron_due_again(), the _done completion markers the health screens read, minute locks
 - scheduled-job-unkept-note.md: Stock Planning and Profitability say that nothing runs the job behind their figures, with a link to its row under Scheduled jobs, instead of promising tomorrow or the next hour
 - scheduled-jobs-command-line-render.md: Why the search index and SEO structure jobs render pages from the command line (crontab or general job) without PHP warnings, and what a command line render lacks.
@@ -708,6 +710,7 @@
 - site-left-alone-hunt.md: Bug hunt of the owner's return after half a year (#19088): links that show less than the figure counts, daily figures that stopped, what read clean, what was left
 - site-move-server-hunt.md: Bug hunt of a whole site moved to another server, path and address (2026-12-28): how it is tried on one machine, what was fixed, what read clean, what was left and not tried
 - site-moved-address-hunt.md: What follows a site to a new Hostname (or a backup restored on another address), what the save and the restore say still holds the old one, and what is left as it is.
+- site-new-domain-hunt.md: Bug hunt of a running site that takes a new domain name on the same installation while the old name still answers (2026-12-28): what was fixed, what read clean, what was not walked
 - small-host-campaign-restore-hunt.md: Bug hunt of two long jobs on small shared hosting: a campaign to 3,000 contacts from the Send Campaign window, and a restore of the shop's own backup on the same and on a new host
 - sms-and-iys-rules.md: The lasting rules of SMS and İYS (approved 2026-10-19, built PR #600 to #3846): why İYS, providers, message kinds, consent and İYS rules, marketing SMS, where each part is described, what is left [decision: decisions-made-product-91.md]
 - sms-campaign-limit-and-labels.md: SMS campaign text limit and no maxlength, status labels, xref rows on group delete, save after the job claim, cancel confirm, read-only times, cut list name

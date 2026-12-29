@@ -271,7 +271,7 @@ function test_privacy_ws_what_stays_is_said_where_there_is_some()
 	pg_assert_same(false, pg_privacy_ws_bulk_words_stay($bulk, array(8, 12)), 'one of nobody else is emptied whole');
 	pg_assert_same(false, pg_privacy_ws_bulk_words_stay(array('reason' => '') + $bulk, array(8)), 'nothing said to all');
 
-	$html = pg_privacy_ws_places_html(array('messages' => array(), 'left' => array('new', 'bulk', 'runs', 'jobs', 'talks', 'notes', 'mail')));
+	$html = pg_privacy_ws_places_html(array('messages' => array(), 'left' => array('new', 'bulk', 'runs', 'jobs', 'talks', 'notes', 'tables', 'mail')));
 
 	foreach (pg_privacy_ws_left_texts() as $text) {
 		pg_assert_contains(h($text), $html);
@@ -310,6 +310,22 @@ function test_privacy_ws_notes_and_boards_are_named_where_the_site_has_one()
 	}
 
 	pg_assert_same(array('notes', 'mail'), privacy_ws_test_left(array('ws_notes' => array(array('id' => 1, 'user_id' => 5, 'owner_channel_id' => 2))))[0], 'a note the channel owns stays');
+}
+
+function test_privacy_ws_typed_data_table_rows_are_named_where_the_site_has_one()
+{
+	$row = array(array('id' => 1, 'table_id' => 4));
+	$table = array('ws_wtables' => array(array('id' => 4, 'user_id' => 3)));
+
+	foreach (array('a row' => array('ws_wtable_rows' => $row), 'a row in the bin' => array('ws_wtable_row_bin' => $row)) as $what => $rows) {
+		list($left, $html) = privacy_ws_test_left($table + $rows);
+		pg_assert_same(array('tables', 'mail'), $left, $what);
+		pg_assert_contains(h(lang('Data tables keep what staff typed or imported into them: only the cells that link to the person are emptied. They are not searched for the name or the address: look through Data by hand.')), $html, $what);
+	}
+
+	pg_assert_same(array('mail'), privacy_ws_test_left($table)[0], 'an empty table');
+	pg_assert_same(array('mail'), privacy_ws_test_left(array('ws_wtables' => array(array('id' => 4, 'user_id' => 5)), 'ws_wtable_rows' => $row))[0], 'a table the erasure deletes');
+	pg_assert_same(array('tables', 'mail'), privacy_ws_test_left(array('ws_wtables' => array(array('id' => 4, 'user_id' => 5, 'site_view' => 1)), 'ws_wtable_rows' => $row))[0], 'a table shown on the site stays');
 }
 
 function test_privacy_ws_conversations_are_named_where_the_site_has_one()

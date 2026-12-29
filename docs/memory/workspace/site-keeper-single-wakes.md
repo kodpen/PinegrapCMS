@@ -16,7 +16,7 @@ description: The Site keeper's single wakes (site_keeper_single_wakes.php, ws_si
 - `job.php` on every tick (`ws_site_keeper_single_look()`), one small read when none is due. The UPDATE to `taken` clears `living` and its changed row decides who took it, so the run it makes can set the next one for the same matter.
 - It starts the duty's own flow under the key `wake:<id>`; `ws_site_keeper_wake_of($run_id)` reads it back. The start counts as a time, whatever the duty's start box waits for.
 - A duty that works, waits for a person or may not spend keeps the wake for later (`ws_site_keeper_start_until()`). One that wrote no run waits a minute more; one whose run did not end within a day is `dropped` and never begun again.
-- Architect (2026-12-27): `chain` is 0 for a wake set by a run of the duty's own time, else one more than that of the wake that made the run.
+- Architect (2026-12-27): `chain` is 0 for a wake set by a run of the duty's own time, else one more than that of the wake that made the run. The site sets one itself for a run a ceiling cut (`site-keeper-carried-on.md`).
 
 ## How does an order in an order's note not come back as the keeper's plan?
 - `outside` keeps with the note that its run knew words from outside (`ws_outside_words_read()`). The run it wakes is then given only the records the note names, not its words (`ws_site_keeper_wake_note()`), and is not marked for it. A wake whose row is gone counts as marked (`ws_site_keeper_wake_marks()` in `ws_assist_job_start()`).

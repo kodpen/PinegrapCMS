@@ -6,7 +6,8 @@
  * order's action "paid" (includes/workspace/change_order_part_paid.php): the
  * receipt a person would record, against the order's invoice, once and for
  * the figures of the card; what is missing is asked for, more than the open
- * amount is refused, and the whole stays Payment Received.
+ * amount is refused; the exact rest, and a payment whose till is named, are the
+ * receipt that closes the invoice, and the whole at once stays Payment Received.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -30,9 +31,9 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_way_back.php');
 // A scene over order 1042 of 152.91 USD, which waits for its transfer, and
 // its issued invoice. propose() is what a proposal keeps and refuses, press()
 // what its button does later.
-function workspace_change_order_part_paid_test_run($scene)
+function workspace_change_order_part_paid_test_run($scene, $erp = true)
 {
-	$scene = '
+	$scene = ($erp ? '' : '$GLOBALS["erp_off"] = true;') . '
 define("ERP_ENABLED", empty($GLOBALS["erp_off"]));
 $GLOBALS["invoice"] = array("status" => "issued", "full_number" => "ABC7", "order_id" => 12) + $GLOBALS["invoice"];
 $GLOBALS["order"] = array("payment_method" => "Offline Payment", "erp_invoice_id" => 4, "charged_currency" => "", "charged_rate" => 0) + $GLOBALS["order"];
@@ -43,7 +44,7 @@ function pg_order_erp_returned($id) { return 0; }
 function pg_order_cod_remainder($order) { return $order["total"] - $order["received"]; }
 function pg_order_record_payment_plan($order) { return ($order["gift_card_short"] > 0) ? "gift_card_short" : ((($order["paid_at"] == 0) && in_array($order["status"], array("complete", "exported"), true)) ? "payment" : ""); }
 function pg_shop_currency_code() { return "USD"; }
-function pg_order_amount_currency($order, $shop) { return "USD"; }
+function pg_order_amount_currency($order, $shop) { return $GLOBALS["shop_currency"] ?? "USD"; }
 function pg_order_payment_shown_text() { return "It waits for another payment."; }
 function pg_order_cancel_lock($id) { did("lock"); return true; }
 function pg_order_cancel_unlock($id) { did("unlock"); }
@@ -92,7 +93,7 @@ return array($card["why"], $card["to"], $card["fields"][0]["seen"], $press($card
 
 function test_workspace_change_order_part_paid_the_whole_stays_payment_received()
 {
-	foreach (array('array()', 'array("amount" => 15291)', 'array("amount" => 15291) + $part') as $values) {
+	foreach (array('array()', 'array("amount" => 15291)', 'array("doc_date" => "2026-12-05")') as $values) {
 		$ran = workspace_change_order_part_paid_test_run('$card = $propose(' . $values . '); return array($card["why"], $card["to"], $press($card)["ok"]);');
 		pg_assert_same(array('', array('amount' => 15291, 'part' => 'payment'), true), $ran['out'], $values);
 		pg_assert_true(in_array('whole payment', $ran['did'], true), $values);
@@ -100,17 +101,84 @@ function test_workspace_change_order_part_paid_the_whole_stays_payment_received(
 	}
 }
 
+// 41.30 paid as 25.00 and then 16.30: two receipts, and nothing left open.
+function test_workspace_change_order_part_paid_the_exact_rest_is_a_receipt()
+{
+	foreach (array('array("amount" => 1630, "cash_account_id" => 3)', 'array("cash_account_id" => 3)') as $rest) {
+		$ran = workspace_change_order_part_paid_test_run('$GLOBALS["invoice"]["grand_total"] = $GLOBALS["order"]["total"] = 4130;
+$first = $press($propose($part)); $waits = $GLOBALS["order"]["paid_at"]; $card = $propose(' . $rest . '); $done = $press($card);
+return array($first["ok"] ?? $first, $waits, $card["why"], $card["to"]["amount"] ?? null, $card["to"]["part"] ?? null, $done, $GLOBALS["invoice"]["paid_total"], $GLOBALS["order"]["paid_at"], $press($card));');
+
+		pg_assert_same(array(true, 0, '', 1630, 'receipt_rest'), array_slice($ran['out'], 0, 5), $rest);
+		pg_assert_same(array('type' => 'receipt', 'id' => 71), $ran['out'][5]['made'] ?? null, json_encode($ran['out'][5]));
+		pg_assert_contains('marked as paid', implode(' ', $ran['out'][5]['told']));
+		pg_assert_same(4130, $ran['out'][6], 'nothing is left open on the invoice');
+		pg_assert_same(5, $ran['out'][7], 'and the order is paid');
+		pg_assert_true(is_string($ran['out'][8]), 'a second press writes nothing');
+		pg_assert_same(2, count(preg_grep('/ USD till 3 /', $ran['did'])), json_encode($ran['did']));
+	}
+}
+
+function test_workspace_change_order_part_paid_a_named_till_is_never_dropped()
+{
+	$whole = 'array("amount" => 15291, "cash_account_id" => 3)';
+	$ran = workspace_change_order_part_paid_test_run('$card = $propose(' . $whole . '); return array($card["why"], $card["to"]["part"], $card["to"]["cash_account_id"], $press($card)["ok"], $GLOBALS["invoice"]["paid_total"], $GLOBALS["order"]["paid_at"]);');
+	pg_assert_same(array('', 'receipt_rest', 3, true, 15291, 5), $ran['out']);
+
+	foreach (array(
+		'' => 'which is off',
+		'$GLOBALS["order"]["erp_invoice_id"] = 0;' => 'no invoice yet',
+		'$GLOBALS["invoice"]["status"] = "draft";' => 'issue it first',
+		'$GLOBALS["viewer"]["erp_cash"] = false;' => 'cash and bank',
+		'$GLOBALS["order"]["gift_card_short"] = 15291;' => 'gift card',
+		'$GLOBALS["invoice"]["grand_total"] = 20000;' => '20000 USD',
+		'$GLOBALS["shop_currency"] = "EUR";' => 'EUR',
+	) as $without => $says) {
+		$ran = workspace_change_order_part_paid_test_run($without . ' $card = $propose(' . $whole . '); return array($card["why"], $card["key"], $press($card));', $without !== '');
+		pg_assert_contains($says, $ran['out'][0], $without);
+		pg_assert_same(($says === 'no invoice yet') ? 'no_invoice' : '', $ran['out'][1], $without);
+		pg_assert_true(is_string($ran['out'][2]), $without);
+		pg_assert_same(array(), array_values(preg_grep('/ till |^whole/', $ran['did'])), $without);
+	}
+
+	// Without a till the button's way stays open there.
+	foreach (array('$GLOBALS["invoice"]["paid_total"] = 2500; /* off */', '$GLOBALS["order"]["erp_invoice_id"] = 0;', '$GLOBALS["viewer"]["erp_cash"] = false;') as $without) {
+		$ran = workspace_change_order_part_paid_test_run($without . ' $card = $propose(array()); return array($card["why"], $card["to"]["part"] ?? "");', strpos($without, 'off') === false);
+		pg_assert_same(array('', 'payment'), $ran['out'], $without);
+	}
+}
+
+// 41.32 paid as 41.35 where cash has no smaller coin.
+function test_workspace_change_order_part_paid_cash_rounded_to_its_coins_closes_too()
+{
+	$plan = function ($receipt) {
+		return ws_order_money_plan('paid', array('id' => 7, 'status' => 'complete', 'paid_at' => 0), array('awaited' => array('part' => 'payment', 'amount' => 4132), 'receipt' => $receipt + array('why' => '', 'key' => '')), array('amount' => 4135, 'part' => 'receipt_rest', 'cash_account_id' => 2))['run'];
+	};
+	pg_assert_same(array('paid', ''), array($plan(array('closes' => true)), $plan(array('closes' => false))));
+}
+
+// What the card said is what is written: a rest that is no rest any more, or
+// a part that would close the invoice, is refused.
+function test_workspace_change_order_part_paid_the_card_keeps_which_it_is()
+{
+	$ran = workspace_change_order_part_paid_test_run('$give = function ($part, $amount) { $list = array(); foreach (array("amount" => $amount, "currency" => "USD", "cash_account_id" => 3, "part" => $part) as $name => $to) { $list[] = array("name" => $name, "from" => null, "to" => $to, "seen" => ($name === "amount") ? array("open" => 15291, "settles" => $amount, "paid_at" => 0) : null); } return array("fields" => $list); };
+return array($press($give("receipt", 15291)), $press($give("receipt_rest", 2500)));');
+	pg_assert_true(is_string($ran['out'][0]) && is_string($ran['out'][1]), json_encode($ran['out']));
+	pg_assert_same(array(), array_values(preg_grep('/ till |^whole/', $ran['did'])));
+}
+
 function test_workspace_change_order_part_paid_refuses_more_than_is_open()
 {
 	$ran = workspace_change_order_part_paid_test_run('$a = $propose(array("amount" => 15292) + $part); $b = $propose(array("amount" => 15292));
-$GLOBALS["invoice"]["paid_total"] = 10000; return array($a, $b, $propose(array("amount" => 6000) + $part), $propose($part)["why"], $propose(array("amount" => 5291))["to"]);');
+$GLOBALS["invoice"]["paid_total"] = 10000; return array($a, $b, $propose(array("amount" => 6000) + $part), $propose($part)["why"], $propose(array("amount" => 5291)));');
 
 	pg_assert_contains('15291 USD', $ran['out'][0]['why'], 'the open amount is named');
 	pg_assert_contains('15292 USD', $ran['out'][0]['why']);
 	pg_assert_contains('15291 USD', $ran['out'][1]['why'], 'no till is asked for it');
 	pg_assert_contains('5291 USD', $ran['out'][2]['why'], 'after an earlier part');
 	pg_assert_same('', $ran['out'][3]);
-	pg_assert_same(array('amount' => 5291, 'part' => 'payment'), $ran['out'][4], 'the rest is the whole of what it waits for');
+	pg_assert_contains('Ask the person which till', $ran['out'][4]['why'], 'the rest is a receipt like the part before it');
+	pg_assert_false(isset($ran['out'][4]['to']['part']));
 	pg_assert_same(array(), array_values(preg_grep('/ till |whole/', $ran['did'])));
 }
 
@@ -151,7 +219,7 @@ function test_workspace_change_order_part_paid_follows_a_persons_rules()
 
 	// An invoice that is short of less than the order waits for.
 	$ran = workspace_change_order_part_paid_test_run('$GLOBALS["invoice"]["grand_total"] = 2500; ' . $say);
-	pg_assert_contains('closes the invoice', $ran['out'][0]);
+	pg_assert_contains('2500 USD is open on its invoice', $ran['out'][0]);
 }
 
 function test_workspace_change_order_part_paid_asks_the_rights_of_the_receipt()
@@ -192,10 +260,13 @@ function test_workspace_change_order_part_paid_has_its_own_words()
 	pg_assert_same('part_paid', ws_order_document_word('paid', $fields));
 	pg_assert_same('paid', ws_order_document_word('paid', array(array('name' => 'part', 'to' => 'payment'))));
 	pg_assert_same('refund', ws_order_document_word('refund', $fields));
+	$rest = array(array('name' => 'amount', 'to' => 1630), array('name' => 'part', 'to' => 'receipt_rest'));
+	pg_assert_same('rest_paid', ws_order_document_word('paid', $rest));
 
 	foreach (array(ws_order_document_labels(), ws_order_document_done_words()) as $words) {
 		pg_assert_true(($words['part_paid'] ?? '') !== '');
 		pg_assert_false($words['part_paid'] === $words['paid'], 'a part never reads as the whole');
+		pg_assert_false(in_array($words['rest_paid'] ?? '', array('', $words['paid'], $words['part_paid']), true), 'nor the payment that ends the wait as either');
 	}
 
 	pg_assert_contains('Cancel the Receipt', ws_order_document_way_back('part_paid'));
@@ -206,13 +277,21 @@ function test_workspace_change_order_part_paid_has_its_own_words()
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_way_back.php');
 	pg_assert_false(ws_change_no_way_back($row, pg_test_ws_change_types()), 'a receipt is taken back on its own screen, as on an invoice');
 	pg_assert_true(ws_change_no_way_back(array('fields' => '[]') + $row, pg_test_ws_change_types()), 'the whole tells the buyer');
+	pg_assert_true(ws_change_no_way_back(array('fields' => json_encode($rest)) + $row, pg_test_ws_change_types()), 'and so does the receipt that ends the wait');
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_card_warning.php');
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_part_paid.php');
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_money.php');
 	$read = array('run' => '', 'key' => 'no_invoice', 'state' => array('order' => array()), 'facts' => array('receipt' => array('why' => 'x')));
 	pg_assert_contains('goes on waiting for the rest', ws_order_money_warning('paid', $read), 'said in a chain too, before its invoice is issued');
 	pg_assert_same('', ws_order_money_warning('paid', array('key' => '') + $read), 'a part that is refused warns of nothing');
+	$said = ws_order_part_paid_warning('receipt_rest', true);
+	pg_assert_contains('marked as paid', $said);
+	pg_assert_contains('told by e-mail', $said);
+	pg_assert_contains('Cancel the Receipt', $said);
+	pg_assert_false(strpos($said, 'the rest.') !== false, 'nothing goes on waiting');
+	pg_assert_false(strpos(ws_order_part_paid_warning('receipt_rest', false), 'e-mail') !== false);
 	pg_assert_true(ws_order_part_paid_hidden(array('ecommerce' => true), $row), 'its figures are the books\'');
+	pg_assert_true(ws_order_part_paid_hidden(array('ecommerce' => true), array('fields' => json_encode($rest)) + $row));
 	pg_assert_false(ws_order_part_paid_hidden(array('ecommerce' => true, 'erp' => true, 'erp_cash' => true), $row));
 	pg_assert_false(ws_order_part_paid_hidden(array('ecommerce' => true), array('fields' => json_encode(array(array('name' => 'part', 'to' => 'payment')))) + $row));
 }

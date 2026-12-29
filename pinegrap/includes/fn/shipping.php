@@ -1577,15 +1577,17 @@ function pg_shipment_numbers_with_carrier($numbers, $carrier)
  * ^^tracking_numbers^^ (every number), ^^carrier_name^^ (each carrier once),
  * ^^tracking_url^^ (one link is what an href can hold: the first parcel that
  * has one, or, when the message is about new numbers, the first of those: the
- * others were told before) and ^^recipient_names^^. Always all four, empty when nothing
- * is known, so a [[...||...]] conditional falls to its else part.
+ * others were told before), ^^recipient_names^^ and ^^still_to_come^^. Always
+ * all five, empty when nothing is known, so a [[...||...]] conditional falls
+ * to its else part.
  *
  * @param  array  $views           rows of pg_shipment_view()
  * @param  string $recipient_names pg_shipment_recipient_names()
  * @param  array  $new_numbers     the numbers this message tells about, if any
+ * @param  string $still_to_come   pg_shipment_still_to_come()
  * @return array list of name, data
  */
-function pg_shipment_merge_fields($views, $recipient_names = '', $new_numbers = array())
+function pg_shipment_merge_fields($views, $recipient_names = '', $new_numbers = array(), $still_to_come = '')
 {
     $new_numbers = array_map(function ($number) {
         return strtolower(trim((string) $number));
@@ -1618,6 +1620,7 @@ function pg_shipment_merge_fields($views, $recipient_names = '', $new_numbers = 
         array('name' => 'carrier_name', 'data' => implode(', ', $carriers)),
         array('name' => 'tracking_url', 'data' => $url),
         array('name' => 'recipient_names', 'data' => (string) $recipient_names),
+        array('name' => 'still_to_come', 'data' => (string) $still_to_come),
     );
 }
 
@@ -1705,6 +1708,23 @@ function pg_shipment_recipient_names_text($addresses, $ship_to_ids, $sent_ids)
 }
 
 /**
+ * Every address of the order one of them belongs to, in the order of the
+ * order page, with the names pg_shipment_recipient_name() reads.
+ *
+ * @param  int $ship_to_id
+ * @return array list of ship_tos rows
+ */
+function pg_shipment_order_addresses($ship_to_id)
+{
+    return (array) db_items(
+        "SELECT ship_tos.id, ship_tos.order_id, ship_tos.ship_to_name, ship_tos.first_name, ship_tos.last_name, ship_tos.company
+        FROM ship_tos
+        INNER JOIN ship_tos AS sent ON sent.order_id = ship_tos.order_id
+        WHERE sent.id = '" . (int) $ship_to_id . "'
+        ORDER BY ship_tos.id");
+}
+
+/**
  * ^^recipient_names^^ of the given addresses of one order
  * (pg_shipment_recipient_names_text()).
  *
@@ -1719,12 +1739,7 @@ function pg_shipment_recipient_names($ship_to_ids)
         return '';
     }
 
-    $addresses = (array) db_items(
-        "SELECT ship_tos.id, ship_tos.order_id, ship_tos.ship_to_name, ship_tos.first_name, ship_tos.last_name, ship_tos.company
-        FROM ship_tos
-        INNER JOIN ship_tos AS sent ON sent.order_id = ship_tos.order_id
-        WHERE sent.id = '" . $ship_to_ids[0] . "'
-        ORDER BY ship_tos.id");
+    $addresses = pg_shipment_order_addresses($ship_to_ids[0]);
 
     if (count($addresses) < 2) {
         return '';
@@ -1748,9 +1763,134 @@ function pg_shipment_recipient_names($ship_to_ids)
 }
 
 /**
+ * The pieces of an order that have not left, on one line: "6 × Red wine
+ * (Pre-order, ships from May 1, 2027), 1 × Corkscrew". An order to several
+ * addresses says whose they are: "Ava Miller: 1 × Corkscrew; Ben Clark: 2 ×
+ * Red wine". Lines of one address that read the same are added up. Pure but
+ * for lang().
+ *
+ * @param  array $lines     rows of ship_to_id, units (still to send), name,
+ *                          day (Y-m-d a pre-order that waits can be sent
+ *                          from, '' for any other line)
+ * @param  array $addresses pg_shipment_order_addresses()
+ * @param  bool  $several   the order sends to more than one address
+ * @return string plain text, '' when nothing is left to send
+ */
+function pg_shipment_still_to_come_text($lines, $addresses, $several)
+{
+    $of_address = array();
+
+    foreach ((array) $lines as $line) {
+        if ((int) $line['units'] <= 0) {
+            continue;
+        }
+
+        $name = trim((string) preg_replace('/[\s\p{Cc}\p{Zl}\p{Zp}]+/u', ' ', (string) $line['name']));
+        $name .= ((string) $line['day'] !== '')
+            ? ' (' . lang(array('string' => 'Pre-order, ships from {var:1}', 'vars' => array(pg_preorder_date_text($line['day'])))) . ')'
+            : '';
+        $units = &$of_address[(int) $line['ship_to_id']][$name];
+        $units = (int) $units + (int) $line['units'];
+        unset($units);
+    }
+
+    $texts = array();
+
+    foreach ((array) $addresses as $address) {
+        $pieces = array();
+
+        foreach ($of_address[(int) $address['id']] ?? array() as $name => $units) {
+            $pieces[] = $units . ' × ' . $name;
+        }
+
+        if ($pieces) {
+            $recipient = $several ? pg_shipment_recipient_name($address) : '';
+            $texts[] = (($recipient !== '') ? $recipient . ': ' : '') . implode(', ', $pieces);
+        }
+    }
+
+    return implode('; ', $texts);
+}
+
+/**
+ * ^^still_to_come^^ of an e-mail about the given addresses of one order: what
+ * of the whole order has not left yet (pg_shipment_still_to_come_text()), in
+ * the language the customer ordered in. A line on no address (a gift card, a
+ * download) is never on its way, and an order that was cancelled sends
+ * nothing more.
+ *
+ * @param  int[] $ship_to_ids
+ * @return string
+ */
+function pg_shipment_still_to_come($ship_to_ids)
+{
+    $ship_to_ids = array_values(array_unique(array_filter(array_map('intval', (array) $ship_to_ids))));
+
+    if (!$ship_to_ids) {
+        return '';
+    }
+
+    $order = db_item(
+        "SELECT orders.id, orders.status
+        FROM orders
+        INNER JOIN ship_tos ON ship_tos.order_id = orders.id
+        WHERE ship_tos.id = '" . $ship_to_ids[0] . "'");
+
+    if (!is_array($order) || !in_array((string) $order['status'], array('complete', 'exported'), true)) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
+
+    $order_id = (int) $order['id'];
+    $units = pg_orders_units_to_send(array($order_id))[$order_id] ?? array();
+
+    if (array_sum(array_column($units, 'to_send')) === 0) {
+        return '';
+    }
+
+    $day = pg_preorder_address_ready()
+        ? "IF(" . pg_preorder_line_waits_sql(pg_preorder_today()) . ", " . pg_preorder_line_day_sql() . ", '')"
+        : "''";
+    $lines = array();
+
+    foreach ((array) db_items(
+        "SELECT order_items.id, order_items.ship_to_id, " . $day . " AS day
+        FROM order_items
+        LEFT JOIN products ON products.id = order_items.product_id
+        WHERE (order_items.order_id = '" . $order_id . "') AND (order_items.ship_to_id > 0)
+        ORDER BY order_items.id") as $line) {
+        $line['units'] = (int) ($units[(int) $line['id']]['to_send'] ?? 0);
+        $lines[(int) $line['id']] = $line;
+    }
+
+    $several = count(array_unique(array_merge($ship_to_ids, pg_shipment_sent_addresses($lines, $units)))) > 1;
+    $lines = array_filter($lines, function ($line) {
+        return $line['units'] > 0;
+    });
+
+    if (!$lines) {
+        return '';
+    }
+
+    return (string) pg_auto_campaign_lang($order_id, function () use ($lines, $ship_to_ids, $several) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_receipt.php');
+
+        $names = pg_withdrawal_line_names(array_keys($lines));
+
+        foreach ($lines as $id => $line) {
+            $lines[$id]['name'] = $names[$id] ?? '';
+        }
+
+        return pg_shipment_still_to_come_text($lines, pg_shipment_order_addresses($ship_to_ids[0]), $several);
+    });
+}
+
+/**
  * The mail-merge fields of the given addresses of one order: their parcels,
- * read from the rows the way the order screen shows them, and their names. A
- * parcel that came back is not named beside the one sent in its place.
+ * read from the rows the way the order screen shows them, their names and
+ * what of the order is still to come. A parcel that came back is not named
+ * beside the one sent in its place.
  *
  * @param  int[] $ship_to_ids
  * @return array list of name, data (pg_shipment_merge_fields())
@@ -1768,7 +1908,7 @@ function pg_shipment_mail_fields($ship_to_ids, $new_numbers = array())
         }
     }
 
-    return pg_shipment_merge_fields($views, pg_shipment_recipient_names($ship_to_ids), $new_numbers);
+    return pg_shipment_merge_fields($views, pg_shipment_recipient_names($ship_to_ids), $new_numbers, pg_shipment_still_to_come($ship_to_ids));
 }
 
 /**
@@ -2415,7 +2555,7 @@ function pg_ship_to_district_script()
         .   'var w=i.closest("[data-pg-district-wrap]")||i;'
         .   'var on=i.hasAttribute("data-pg-district-asks")&&!tr(c,i.getAttribute("data-pg-district-codes"));w.hidden=!on;}'
         . 'function lab(l){var f=l.closest("form"),c=f?f.elements[l.getAttribute("data-pg-addr-label")]:null;if(!c)return;'
-        .   'var t=l.getAttribute(tr(c,l.getAttribute("data-pg-addr-codes"))?"data-pg-addr-tr":"data-pg-addr-other"),n=l.firstChild;'
+        .   'var t=l.getAttribute(tr(c,l.getAttribute("data-pg-addr-codes"))?"data-pg-addr-tr":(c.value==="GB"&&l.hasAttribute("data-pg-addr-gb")?"data-pg-addr-gb":"data-pg-addr-other")),n=l.firstChild;'
         .   'if(n&&n.nodeType===3)n.nodeValue=t+(/\s$/.test(n.nodeValue)?" ":"");else l.insertBefore(document.createTextNode(t),n);}'
         . 'function all(){document.querySelectorAll("[data-pg-district]").forEach(sync);document.querySelectorAll("[data-pg-addr-label]").forEach(lab);}'
         . 'document.addEventListener("change",function(e){var t=e.target;if(!t||!t.name||!t.form)return;'
@@ -2430,11 +2570,12 @@ function pg_ship_to_district_script()
 /**
  * The words of an address's city and state labels, as English language keys:
  * a Turkish address is asked as İlçe ('District') in the city box and İl
- * ('Province') in the state box, any other as City and State / Province.
- * Pure.
+ * ('Province') in the state box, a British one as County, any other as City
+ * and State / Province. 'zip' is there only where the country has a word of
+ * its own for the code; elsewhere each form keeps the words it has. Pure.
  *
  * @param  string $country countries.code or countries.name
- * @return array  'city' => key, 'state' => key
+ * @return array  'city' => key, 'state' => key[, 'zip' => key]
  */
 function pg_address_labels($country)
 {
@@ -2442,33 +2583,71 @@ function pg_address_labels($country)
         return array('city' => 'District', 'state' => 'Province');
     }
 
+    if (pg_address_country_is_gb($country)) {
+        return array('city' => 'City', 'state' => 'County', 'zip' => 'Postcode');
+    }
+
     return array('city' => 'City', 'state' => 'State / Province');
 }
 
 /**
- * What a form says when its city or state box was left empty, with the word
- * the box's label has for the country that was sent. In the page's language.
+ * The word for one part of the shop's country and for several, as English
+ * language keys, where a list or a report names them. Pure when a country is
+ * given.
  *
- * @param  string $slot    'city' or 'state'
+ * @param  string|null $country countries.code; null for the shop's own
+ * @return array  one, several
+ */
+function pg_address_state_words($country = null)
+{
+    $one = pg_address_labels(($country === null) ? pg_address_default_country() : $country)['state'];
+
+    return array($one, ($one === 'Province') ? 'Provinces' : 'States / Provinces');
+}
+
+/**
+ * Whether an address is in the United Kingdom. Pure.
+ *
+ * @param  mixed $country countries.code or countries.name
+ * @return bool
+ */
+function pg_address_country_is_gb($country)
+{
+    return is_scalar($country) && in_array(strtolower(trim((string) $country)), array('gb', 'united kingdom'), true);
+}
+
+/**
+ * What a form says when its city, state or zip box was left empty, with the
+ * word the box's label has for the country that was sent. In the page's
+ * language.
+ *
+ * @param  string $slot    'city', 'state' or 'zip'
  * @param  string $country countries.code or countries.name, '' for none
  * @return string
  */
 function pg_address_required_error($slot, $country)
 {
-    return lang(array('string' => '{var:1} is required.', 'vars' => array(lang(pg_address_labels($country)[$slot]))));
+    $labels = pg_address_labels($country);
+
+    if (($slot === 'zip') && !isset($labels['zip'])) {
+        return lang('Zip/Postal Code is required.');
+    }
+
+    return lang(array('string' => '{var:1} is required.', 'vars' => array(lang($labels[$slot]))));
 }
 
 /**
- * Per label slot ('city', 'state'): the Turkish and the other words in the
- * page's language, and the default words a label may hold to be swapped
- * (English and translated; a label a designer or a layout reworded keeps its
- * words).
+ * Per label slot ('city', 'state', 'zip'): the Turkish, the British and the
+ * other words in the page's language, and the default words a label may hold
+ * to be swapped (English and translated; a label a designer or a layout
+ * reworded keeps its words). '' keeps the words the label has.
  *
- * @return array slot => array('tr' => …, 'other' => …, 'defaults' => list)
+ * @return array slot => array('tr' => …, 'gb' => …, 'other' => …, 'defaults' => list)
  */
 function pg_address_label_words()
 {
     $tr = pg_address_labels('TR');
+    $gb = pg_address_labels('GB');
     $other = pg_address_labels('');
     $extra = array('city' => array(), 'state' => array('State'));
     $words = array();
@@ -2483,10 +2662,18 @@ function pg_address_label_words()
 
         $words[$slot] = array(
             'tr' => lang($tr[$slot]),
+            'gb' => lang($gb[$slot]),
             'other' => lang($other[$slot]),
             'defaults' => array_values(array_unique($defaults)),
         );
     }
+
+    $words['zip'] = array(
+        'tr' => '',
+        'gb' => lang($gb['zip']),
+        'other' => '',
+        'defaults' => array_values(array_unique(array('Zip Code', lang('Zip Code'), 'Zip / Postal Code', lang('Zip / Postal Code')))),
+    );
 
     return $words;
 }
@@ -2508,16 +2695,31 @@ function pg_address_label_key($text)
 }
 
 /**
- * A label's text with its words swapped for the Turkish or the other ones,
+ * Which of a slot's words an address of $country takes. Pure.
+ *
+ * @param  mixed $country countries.code or countries.name
+ * @return string 'tr', 'gb' or 'other'
+ */
+function pg_address_label_form($country)
+{
+    if (pg_ship_to_district_country_is_tr($country)) {
+        return 'tr';
+    }
+
+    return pg_address_country_is_gb($country) ? 'gb' : 'other';
+}
+
+/**
+ * A label's text with its words swapped for those of one form of address,
  * keeping the spacing, asterisk and colon around them; null when the label
  * does not hold one of the slot's default words. Pure.
  *
  * @param  string $text  the label's text
  * @param  array  $words one slot of pg_address_label_words()
- * @param  bool   $is_tr the address is Turkish
+ * @param  string $form  pg_address_label_form(); a form without words of its own takes the other ones
  * @return string|null
  */
-function pg_address_label_swap($text, $words, $is_tr)
+function pg_address_label_swap($text, $words, $form)
 {
     if (!preg_match('~^(\s*)(.*?)(\s*\*?\s*:?\s*)$~su', (string) $text, $m) || ($m[2] === '')) {
         return null;
@@ -2533,13 +2735,19 @@ function pg_address_label_swap($text, $words, $is_tr)
         }
     }
 
-    return $found ? $m[1] . ($is_tr ? $words['tr'] : $words['other']) . $m[3] : null;
+    if (!$found) {
+        return null;
+    }
+
+    $word = isset($words[$form]) ? $words[$form] : $words['other'];
+
+    return $m[1] . (($word !== '') ? $word : $m[2]) . $m[3];
 }
 
 /**
- * Writes the country's words on the city and state labels of an address
+ * Writes the country's words on the city, state and zip labels of an address
  * form's designer tree (the labels beside the matched controls) and stamps
- * both texts for pg_ship_to_district_script(), which swaps them as the
+ * every text for pg_ship_to_district_script(), which swaps them as the
  * visitor changes the country. A label holding words of its own is left as
  * it is. Saved trees are not rewritten: the render applies it. Pure.
  *
@@ -2550,13 +2758,18 @@ function pg_address_label_swap($text, $words, $is_tr)
  * @param  string   $country      the country the form holds now
  * @param  array    $tr_codes     pg_ship_to_district_tr_codes()
  * @param  array    $words        pg_address_label_words()
+ * @param  callable|null $is_zip  receives a node: the zip control
  * @return void
  */
-function pg_address_labels_tree_stamp(&$tree, $is_city, $is_state, $country_name, $country, $tr_codes, $words)
+function pg_address_labels_tree_stamp(&$tree, $is_city, $is_state, $country_name, $country, $tr_codes, $words, $is_zip = null)
 {
-    $is_tr = pg_ship_to_district_country_is_tr($country);
+    $form = pg_address_label_form($country);
 
-    foreach (array('city' => $is_city, 'state' => $is_state) as $slot => $match) {
+    foreach (array('city' => $is_city, 'state' => $is_state, 'zip' => $is_zip) as $slot => $match) {
+        if (($match === null) || !isset($words[$slot])) {
+            continue;
+        }
+
         $path = pg_ship_to_district_tree_path($tree, $match);
 
         if (($path === null) || (count($path) === 0)) {
@@ -2576,18 +2789,20 @@ function pg_address_labels_tree_stamp(&$tree, $is_city, $is_state, $country_name
             }
 
             $text = (string) ($child['props']['text'] ?? '');
-            $tr = pg_address_label_swap($text, $words[$slot], true);
+            $tr = pg_address_label_swap($text, $words[$slot], 'tr');
 
             if ($tr === null) {
                 continue;
             }
 
-            $other = (string) pg_address_label_swap($text, $words[$slot], false);
-            $parent['children'][$k]['props']['text'] = $is_tr ? $tr : $other;
+            $gb = (string) pg_address_label_swap($text, $words[$slot], 'gb');
+            $other = (string) pg_address_label_swap($text, $words[$slot], 'other');
+            $parent['children'][$k]['props']['text'] = (string) pg_address_label_swap($text, $words[$slot], $form);
             pg_ship_to_district_node_attrs($parent['children'][$k], array(
                 'data-pg-addr-label' => (string) $country_name,
                 'data-pg-addr-codes' => implode(',', (array) $tr_codes),
                 'data-pg-addr-tr' => $tr,
+                'data-pg-addr-gb' => $gb,
                 'data-pg-addr-other' => $other,
             ));
         }
@@ -2598,7 +2813,7 @@ function pg_address_labels_tree_stamp(&$tree, $is_city, $is_state, $country_name
 
 /**
  * The attributes of a server-drawn label that follows the country (the
- * express order's per-recipient form): its text now and both texts for
+ * express order's per-recipient form): its text now and every text for
  * pg_ship_to_district_script(). Null text when $text is not a default word.
  *
  * The control it follows may be another than the country: the verified
@@ -2606,7 +2821,7 @@ function pg_address_labels_tree_stamp(&$tree, $is_city, $is_state, $country_name
  * states as $codes.
  *
  * @param  string     $text         the label's default text ('City*')
- * @param  string     $slot         'city' or 'state'
+ * @param  string     $slot         'city', 'state' or 'zip'
  * @param  string     $country_name name of the control the label follows
  * @param  string     $country      the value that control holds now
  * @param  array|null $codes        values that stand for Turkey; null: pg_ship_to_district_tr_codes(), and $country read as a country
@@ -2615,26 +2830,27 @@ function pg_address_labels_tree_stamp(&$tree, $is_city, $is_state, $country_name
 function pg_address_labels_html($text, $slot, $country_name, $country, $codes = null)
 {
     $words = pg_address_label_words();
-    $is_tr = ($codes === null) ? pg_ship_to_district_country_is_tr($country) : in_array((string) $country, array_map('strval', (array) $codes), true);
+    $form = ($codes === null) ? pg_address_label_form($country) : (in_array((string) $country, array_map('strval', (array) $codes), true) ? 'tr' : 'other');
     $codes = ($codes === null) ? pg_ship_to_district_tr_codes() : (array) $codes;
-    $tr = pg_address_label_swap($text, $words[$slot], true);
+    $tr = pg_address_label_swap($text, $words[$slot], 'tr');
 
     if ($tr === null) {
         return array('text' => h($text), 'attrs' => '');
     }
 
-    $other = (string) pg_address_label_swap($text, $words[$slot], false);
+    $gb = (string) pg_address_label_swap($text, $words[$slot], 'gb');
+    $other = (string) pg_address_label_swap($text, $words[$slot], 'other');
 
     return array(
-        'text' => h($is_tr ? $tr : $other),
+        'text' => h((string) pg_address_label_swap($text, $words[$slot], $form)),
         'attrs' => ' data-pg-addr-label="' . h($country_name) . '" data-pg-addr-codes="' . h(implode(',', $codes)) . '"'
-            . ' data-pg-addr-tr="' . h($tr) . '" data-pg-addr-other="' . h($other) . '"',
+            . ' data-pg-addr-tr="' . h($tr) . '" data-pg-addr-gb="' . h($gb) . '" data-pg-addr-other="' . h($other) . '"',
     );
 }
 
 /**
  * The properties a classic page adds to its software.init_country() call so
- * the default words of its city and state labels follow the country
+ * the default words of its city, state and zip labels follow the country
  * (software.address_labels() in frontend.src.js): the city control's id, the
  * codes that stand for Turkey and the words. Starts with ", ".
  *
@@ -2656,17 +2872,18 @@ function pg_address_labels_init_props($city_id, $tr_codes = null, $words = null)
 /**
  * What the visual editor needs to draw address labels as the site does: the
  * words of pg_address_label_words() and whether the store's default country
- * (countries.default_selected) is Turkey. Its starters write those words
+ * (countries.default_selected) is Turkey or the United Kingdom. Its starters write those words
  * and its canvas shows a default-word city or state label in them. Pure.
  *
  * @param  string     $country the store's default country code ('' for none)
  * @param  array|null $words   pg_address_label_words(), asked when null
- * @return array 'tr' => bool, 'words' => pg_address_label_words()
+ * @return array 'tr' => bool, 'gb' => bool, 'words' => pg_address_label_words()
  */
 function pg_address_labels_editor_config($country, $words = null)
 {
     return array(
         'tr' => pg_ship_to_district_country_is_tr($country),
+        'gb' => pg_address_country_is_gb($country),
         'words' => ($words === null) ? pg_address_label_words() : $words,
     );
 }

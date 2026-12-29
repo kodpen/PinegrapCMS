@@ -144,3 +144,18 @@ function test_workspace_assist_carry_is_called()
 
 	pg_assert_same('Waits for the next scheduled run', ws_assist_record_sentence(array('kind' => 'waits_tick', 'values' => array()), array('title' => 'strval', 'place' => 'strval'))['text']);
 }
+
+// "Longest time" is held against the time at work, a trial's too; an
+// assistant that works elsewhere has the clock alone.
+function test_workspace_assist_carry_time_used()
+{
+	$job = array('assistant' => 'ai', 'started_at' => 1000);
+
+	pg_assert_same(286, ws_assist_time_used($job, array('worked' => 286), 9000));
+	pg_assert_same(0, ws_assist_time_used($job, array(), 9000), 'only waited');
+	pg_assert_same(286, ws_assist_time_used(array('assistant' => 'model:3') + $job, array('worked' => 286), 9000));
+	pg_assert_same(8000, ws_assist_time_used(array('assistant' => 'claude') + $job, array('worked' => 286), 9000));
+
+	pg_assert_contains('ws_assist_time_used(', pg_test_function_source('ws_assist_trial_read'));
+	pg_assert_contains('ws_assist_time_used(', pg_test_function_source('ws_assist_job_advance'));
+}

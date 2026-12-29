@@ -272,7 +272,8 @@ function pg_tr_served_languages()
  * A visitor's e-mail (an order receipt, a form's copy to the person who sent
  * it) drawn while the request is in another language: the texts from the
  * database translated like the page's, the links into the language's
- * directory. Unchanged in the source language.
+ * directory. A piece of a page a script asks for later (a widget's part drawn
+ * for the picked variant) goes the same way. Unchanged in the source language.
  *
  * @param string $html
  * @return string
@@ -1196,6 +1197,39 @@ function pg_tr_product_fields($product)
     }
 
     return $product;
+}
+
+/**
+ * Rows of shop items a script writes into a page drawn in the current
+ * language (the products bought together): the name, the picture's alt text
+ * and the link, as the page itself has them. Unchanged in the source language.
+ *
+ * @param array $items rows with 'short_description', 'image_alt', 'url'
+ * @return array
+ */
+function pg_tr_shop_items($items)
+{
+    if (!pg_tr_active() || !is_array($items)) {
+        return $items;
+    }
+
+    pg_tr_load();
+
+    $prefix = pg_tr_prefix(pg_tr_language());
+
+    foreach ($items as $key => $item) {
+        foreach (array('short_description', 'image_alt') as $field) {
+            if (isset($item[$field]) && ((string) $item[$field] !== '')) {
+                $items[$key][$field] = pg_tr_data_text((string) $item[$field]);
+            }
+        }
+
+        if (isset($item['url']) && ((string) $item['url'] !== '')) {
+            $items[$key]['url'] = html_entity_decode(pg_tr_rewrite_url(h((string) $item['url']), $prefix, true), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        }
+    }
+
+    return $items;
 }
 
 /**

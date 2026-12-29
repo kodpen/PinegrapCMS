@@ -11,7 +11,7 @@ description: Why the full run of tools/test.php got slow, how the runner keeps i
 - The processes tests start share compiled files: `tools/test.php` makes a folder for the run and points `PHP_INI_SCAN_DIR` at an `opcache.ini` in it (`file_cache_only`), so a process that loads `functions.php` takes about 0.06 s. A file that changes is compiled again. The runner itself runs without opcache.
 - `php tools/test.php --parts` cuts the test files, in name order, into parts of 500 (`PG_TEST_PART_FILES`), each run by a process of its own, several side by side: one a processor and at most four (`--parts=<n>` for another number). The push checks and both CI jobs run it. A part loads the files before its own too, since later ones use what earlier ones bring in.
 - Why not four large parts: a process keeps what its tests have read until it ends, and four of them held 11 GB halfway (one alone 4 GB).
-- The run is red when a test fails, a part ends early or with another exit code, or a file ran in none or two of them (`pg_test_parts_total()`). Each part has its own temporary folder, because some tests clear or count files by name there.
+- The run is red when a test fails, a part ends early or with another exit code, or a file ran in none or two of them (`pg_test_parts_total()`). Each part has its own temporary folder, because some tests clear or count files by name there, and it runs in a copy of the source (`test-parts-own-tree.md`).
 - Without `--parts` everything runs in one process, as before.
 
 ## A test passes in one run and fails in another part or alone?
@@ -29,4 +29,4 @@ description: Why the full run of tools/test.php got slow, how the runner keeps i
 - A test that reads the whole product: `strpos()` or `preg_match()` on the text first, `token_get_all()` only on the files that hold the word; one pass a file, never one a name.
 - Ask one process several things and return them as JSON, rather than start one a case.
 
-Related: docs/memory/workflow/unit-test-runner.md, docs/memory/workflow/unit-test-filter-speed.md
+Related: docs/memory/workflow/test-parts-own-tree.md, docs/memory/workflow/unit-test-runner.md, docs/memory/workflow/unit-test-filter-speed.md

@@ -1276,8 +1276,8 @@ function _eo_fit_district_field(&$tree, $ship_rid = 0)
     $tr_codes = pg_ship_to_district_tr_codes();
     $country = ($ship_rid > 0) ? 'shipping_' . (int)$ship_rid . '_country' : 'shipping_country';
     $ship_country = (is_array($recipient) && (string)$recipient['country'] !== '') ? (string)$recipient['country'] : $default_country;
-    pg_address_labels_tree_stamp($tree, $bound('shipping_city'), $bound('shipping_state'), $country, $ship_country, $tr_codes, $words);
-    pg_address_labels_tree_stamp($tree, $bound('billing_city'), $bound('billing_state'), 'billing_country', $default_country, $tr_codes, $words);
+    pg_address_labels_tree_stamp($tree, $bound('shipping_city'), $bound('shipping_state'), $country, $ship_country, $tr_codes, $words, $bound('shipping_zip_code'));
+    pg_address_labels_tree_stamp($tree, $bound('billing_city'), $bound('billing_state'), 'billing_country', $default_country, $tr_codes, $words, $bound('billing_zip_code'));
     $node = _eo_sem('div', 'col-12 col-md-6 mb-3', array(
         _eo_sem('label', 'form-label small fw-semibold', lang('District'),
             array('attrs' => array(array('name' => 'for', 'value' => 'shipping_district')))),
@@ -3371,7 +3371,7 @@ function _eo_render_billing_address($lf, $totals, $cfg)
     }
 
     // Two-column row helper
-    // A city row ($slot) takes the country's words, İlçe for Turkey
+    // A city or zip row ($slot) takes the country's words, İlçe for Turkey
     // (pg_address_labels_html()).
     $country = ($get('billing_country') !== '') ? $get('billing_country') : _eo_default_country();
     $row = function ($label, $name, $type = 'text', $value = '', $required = false, $extra = '', $slot = '', $star = null) use ($country, $lf) {
@@ -3417,7 +3417,7 @@ function _eo_render_billing_address($lf, $totals, $cfg)
     $html .= _eo_state_row_html('billing_', $get('billing_state'), _eo_country_states($country),
         pg_address_labels_html(lang('State / Province'), 'state', 'billing_country', $country));
     $zip_asked = _eo_zip_asked($country);
-    $html .= $row(lang('Zip / Postal Code'), 'billing_zip_code', 'text', $get('billing_zip_code'), $zip_asked, '', '', _eo_zip_star_html('billing_', $zip_asked));
+    $html .= $row(lang('Zip / Postal Code'), 'billing_zip_code', 'text', $get('billing_zip_code'), $zip_asked, '', 'zip', _eo_zip_star_html('billing_', $zip_asked));
     $html .= $row(lang('Phone'), 'billing_phone_number', 'tel', $get('billing_phone_number'), true);
     $html .= '</div>';
 
@@ -5177,8 +5177,9 @@ function _eo_render_shipping_section($recipients, $lf, $form_id, $widget_id, $in
 
             // Zip + phone. The star follows the country, as the state's does (_eo_state_list_scripts()).
             $zip_asked = _eo_zip_asked($ship_country);
+            $zip_label = pg_address_labels_html(lang('Zip / Postal Code'), 'zip', 'shipping_' . $rid . '_country', $ship_country);
             $out .= '<div class="col-12 col-md-6 mb-3">'
-                  . '<label class="form-label small fw-semibold" for="shipping_' . $rid . '_zip_code">' . h(lang('Zip / Postal Code'))
+                  . '<label class="form-label small fw-semibold" for="shipping_' . $rid . '_zip_code"' . $zip_label['attrs'] . '>' . $zip_label['text']
                   . _eo_zip_star_html('shipping_' . $rid . '_', $zip_asked)
                   . '</label>'
                   . '<input type="text" class="form-control" id="shipping_' . $rid . '_zip_code" name="shipping_' . $rid . '_zip_code" value="' . h($get('zip_code')) . '"' . ($zip_asked ? ' required' : '') . '>'
@@ -5692,7 +5693,7 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
     // ship is taxed on the billing address. The helpers it calls further
     // down are function declarations, hoisted past that early return.
     var TAX_FIELD = /^(billing_country|billing_state|billing_same_as_shipping|shipping_\d+_(country|state))$/;
-    var taxTimer = null, taxSeq = 0;
+    var taxTimer = null, taxSeq = 0, exemptTouched = false;
     function taxFieldValues() {
         var body = { action: 'eo_tax_totals' };
         form.querySelectorAll('[name]').forEach(function (el) {
@@ -5704,6 +5705,11 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
             }
             body[el.name] = el.value;
         });
+        // Sent once the buyer touched the box: left as drawn it is no answer.
+        if (exemptTouched) {
+            var exempt = form.querySelector('input[type="checkbox"][name="tax_exempt"]');
+            if (exempt && !exempt.disabled) body.tax_exempt = exempt.checked ? '1' : '';
+        }
         return body;
     }
     function fetchTax() {
@@ -5782,7 +5788,10 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
         redrawShipping();
     }
     form.addEventListener('change', function (e) {
-        if (e.target && e.target.name && TAX_FIELD.test(e.target.name)) fetchTax();
+        if (!e.target || !e.target.name) return;
+        var exemptBox = e.target.name === 'tax_exempt';
+        if (exemptBox) exemptTouched = true;
+        if (exemptBox || TAX_FIELD.test(e.target.name)) fetchTax();
     });
 
     // ── Card surcharge by payment method ───────────────────────────────────

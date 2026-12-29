@@ -20,7 +20,6 @@ description: Bug hunt of one flat furnished by an interior designer (2026-12-28,
 - An approval whose text tags a product, a quote and a task: the client reads their words, never a tag's code.
 
 ## What was left?
-- The external API still refuses the expected day of a partly received order (409): an issue of its own.
 - Not walked: the enquiry form's photos, the board on the canvas, hours turned into a draft, the second and third invoice, the photo page. Earlier hunts read each alone.
 - No purchase order is made from a sales quote: the furniture is typed again for each supplier. The product has no such step.
 

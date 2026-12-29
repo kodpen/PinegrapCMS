@@ -468,6 +468,7 @@ function pg_subscription_customer_rows($user_id)
     $last = pg_subscription_last_events($ids, "kind <> 'vat_check'");
     $renewals = pg_subscription_last_events($ids, "kind IN ('renewed', 'renewal_failed', 'confirm_needed')");
     $rows = pg_subscription_rows_price_pending($rows);
+    $unknown = pg_subscriptions_card_unknown($ids);
     $checks = pg_subscription_last_events(array_column(array_filter($rows, function ($row) {
         return !empty($row['price_pending']['reason']);
     }), 'id'), "kind = 'vat_check'");
@@ -478,6 +479,7 @@ function pg_subscription_customer_rows($user_id)
         $rows[$index]['last_at'] = (int) ($last[$id]['created_at'] ?? 0);
         $rows[$index]['renewal_kind'] = (string) ($renewals[$id]['kind'] ?? '');
         $rows[$index]['renewal_detail'] = (string) ($renewals[$id]['detail'] ?? '');
+        $rows[$index]['card_unknown'] = isset($unknown[$id]);
         $rows[$index]['vat_id'] = isset($checks[$id]) ? (string) (pg_subscription_vat_parts($checks[$id]['detail'])['id'] ?? '') : '';
     }
 
@@ -526,6 +528,8 @@ function pg_subscription_customer_event_label($kind)
             return lang('Payment in progress');
         case 'renewal_failed':
             return lang('Payment failed');
+        case 'card_unknown':
+            return lang('Card has to be saved again');
         case 'confirm_needed':
             return lang('Payment needs your confirmation');
         case 'renewal_pending':
@@ -640,6 +644,10 @@ function pg_subscription_customer_view_rows($rows, $action_url, $send_to, $token
 
         if ((string) $row['card_last4'] !== '') {
             $line['card'] = lang(array('string' => 'Card ending {var:1}', 'vars' => array((string) $row['card_last4'])));
+        }
+
+        if (!empty($row['card_unknown']) && $running) {
+            $line['card'] .= (($line['card'] !== '') ? '. ' : '') . pg_subscription_card_unknown_text();
         }
 
         if ($event !== '') {

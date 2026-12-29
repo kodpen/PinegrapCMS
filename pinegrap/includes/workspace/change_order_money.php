@@ -49,7 +49,7 @@ function ws_order_money_plan($action, $order, $facts, $values)
         }
 
         // Payment Received was pressed since; it is not this part.
-        if (($part === 'receipt') && ((int) ($order['paid_at'] ?? 0) > 0)) {
+        if (in_array($part, array('receipt', 'receipt_rest'), true) && ((int) ($order['paid_at'] ?? 0) > 0)) {
             return $no(lang('This order is marked as paid already.'));
         }
 
@@ -59,6 +59,11 @@ function ws_order_money_plan($action, $order, $facts, $values)
 
         if ($awaited === null) {
             return $no(lang('This order is not awaiting payment.'));
+        }
+
+        // That one is written on no invoice, so it cannot go into a till.
+        if (($awaited['part'] === 'gift_card_short') && ((int) ($values['cash_account_id'] ?? 0) > 0)) {
+            return $no(lang(array('string' => 'This order waits for {var:1}, what its gift cards were short of, which is recorded whole and into no till. Propose it with no amount and no till.', 'vars' => array(ws_order_money_out($order, $awaited['amount'])))));
         }
 
         $receipt = ws_order_part_paid_asked($awaited, $values);
@@ -73,7 +78,10 @@ function ws_order_money_plan($action, $order, $facts, $values)
             return $no(lang(array('string' => 'This amount is kept in {var:1} and is not converted from {var:2}. Ask the person how much it is in {var:1}.', 'vars' => array($facts['currency'], $said))));
         }
 
-        if (($part === '') && ((int) ($values['amount'] ?? 0) > $awaited['amount'])) {
+        // Cash rounded to the coins there are may be a little over what it closes.
+        $closes = $receipt && !empty($facts['receipt']['closes']);
+
+        if (($part === '') && !$closes && ((int) ($values['amount'] ?? 0) > $awaited['amount'])) {
             return $no(lang(array('string' => 'This order waits for {var:1} now, and {var:2} is more than that, so nothing was recorded. Ask the person how much came in for this order.',
                 'vars' => array(ws_order_money_out($order, $awaited['amount']), ws_order_money_out($order, (int) $values['amount'])))));
         }
@@ -81,7 +89,7 @@ function ws_order_money_plan($action, $order, $facts, $values)
         // Never without what the receipt itself says of it.
         $receipt = $receipt && isset($facts['receipt']);
 
-        if (isset($values['amount']) && ((int) $values['amount'] !== $awaited['amount']) && (!$receipt || ((int) $values['amount'] > $awaited['amount']))) {
+        if (isset($values['amount']) && !$closes && ((int) $values['amount'] !== $awaited['amount']) && (!$receipt || ((int) $values['amount'] > $awaited['amount']))) {
             return $no(ws_order_money_moved_text($order, $awaited['amount']));
         }
 
@@ -159,7 +167,8 @@ function ws_order_money_moved_text($order, $amount)
  * none. A cancelled order is read as it would be once it is restored.
  *
  * @param array $order orders row
- * @return array|null part (payment or gift_card_short), amount
+ * @return array|null part (payment or gift_card_short), amount, receipts
+ *                    (whether a receipt of the ERP took a part of it already)
  */
 function ws_order_money_awaited($order)
 {
@@ -176,7 +185,8 @@ function ws_order_money_awaited($order)
     $order['received'] = pg_order_erp_received((int) $order['id']);
     $order['returned'] = pg_order_erp_returned((int) $order['id']);
 
-    return array('part' => $part, 'amount' => ($part === 'gift_card_short') ? (int) $order['gift_card_short'] : pg_order_cod_remainder(array('gift_card_short' => 0) + $order));
+    return array('part' => $part, 'amount' => ($part === 'gift_card_short') ? (int) $order['gift_card_short'] : pg_order_cod_remainder(array('gift_card_short' => 0) + $order),
+        'receipts' => defined('ERP_ENABLED') && ERP_ENABLED && ((int) $order['received'] > 0));
 }
 
 /**
@@ -291,7 +301,7 @@ function ws_order_money_fill($action, $record, $list, $viewer = array())
     $facts = $read['facts'];
 
     if (!empty($facts['receipt'])) {
-        return empty($facts['receipt']['invoice']) ? $list : ws_order_part_paid_fill($facts['receipt']['invoice'], $list);
+        return empty($facts['receipt']['invoice']) ? $list : ws_order_part_paid_fill($facts['awaited'], $facts['receipt'], $list);
     }
 
     // What is refused stays as it was said, but for what an earlier step ends.
@@ -384,7 +394,8 @@ function ws_order_money_warning($action, $read, $viewer = array())
     }
 
     if (!empty($read['facts']['receipt'])) {
-        return ws_order_part_paid_warning();
+        return empty($read['facts']['receipt']['closes']) ? ws_order_part_paid_warning()
+            : ws_order_part_paid_warning('receipt_rest', ws_order_money_mails($action, $order));
     }
 
     $mail = ws_order_money_mails($action, $order);
@@ -425,7 +436,7 @@ function ws_order_money_write($viewer, $action, $order_id, $values, $seen = arra
         return array('ok' => false, 'error' => lang('Invalid request.'));
     }
 
-    if (($action === 'paid') && ($values['part'] === 'receipt')) {
+    if (($action === 'paid') && in_array($values['part'], array('receipt', 'receipt_rest'), true)) {
         return ws_order_part_paid_write($viewer, $order_id, $values, $seen);
     }
 
@@ -509,6 +520,14 @@ function ws_order_money_now($order_id, $viewer = array())
 
     foreach (ws_order_money_actions() as $action) {
         $read = ws_order_money_read($action, $order_id, array(), $viewer);
+
+        // The rest after a receipt is one too, and only the till is missing.
+        if (($read['run'] === '') && ($read['key'] === '') && !empty($read['facts']['receipt']['invoice'])) {
+            $out[] = array('step' => $action, 'label' => ws_order_document_labels()['rest_paid'], 'state' => 'ready', 'propose' => $action,
+                'note' => lang('A part of the payment came in already, so the rest is recorded as a receipt too: ask the person which till or bank account it went into.'));
+            continue;
+        }
+
         $out[] = array('step' => $action, 'label' => ws_order_document_labels()[$action], 'state' => ($read['key'] === 'already') ? 'done' : (($read['run'] !== '') ? 'ready' : 'unavailable'))
             + (($read['run'] !== '') ? array('propose' => $action) : array('why_not' => ($action === 'credit') && ($read['key'] === '') && ($read['facts']['elsewhere'] !== '') ? lang('Part of the money pays another invoice, so it is given on the order\'s own screen.') : $read['why']));
     }

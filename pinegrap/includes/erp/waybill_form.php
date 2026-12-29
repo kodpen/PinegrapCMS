@@ -110,7 +110,7 @@ function erp_waybill_form_line_row($liveform, $index, $line)
         return 'line_' . $field . '_' . $index;
     };
 
-    $unit_codes = erp_waybill_unit_codes();
+    $unit_codes = erp_waybill_unit_choices();
     $unit_options = array();
     foreach ($unit_codes as $code => $label) {
         $unit_options[h($code . ' - ' . $label)] = $code;

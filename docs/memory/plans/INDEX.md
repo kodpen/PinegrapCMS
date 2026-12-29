@@ -156,6 +156,9 @@
 - pinegrap-ai-icon.md: Plan (owner 2026-12-10): Pinegrap AI gets its own picture, the mascot's helmet crop, in the Workspace and on the dashboard's Assistant card instead of the sparkle; steps PA1-PA2
 - pinegrap-ai-mail-actions.md: Plan (owner 2026-12-23): Pinegrap AI closes, reopens and hands on e-mail conversations, many at once, and names an e-mail by its subject and sender, never by a number; steps MA1-MA3
 - pinegrap-ai-product-pictures.md: Plan (owner 2026-12-22): Pinegrap AI makes products with pictures: guide lines and name fields, pictures in bulk rows, a placeholder, a no-picture warning, pictures for many products; AP1-AP5
+- pinegrap-ai-research-writing-platform.md: RW0 of the plan pinegrap-ai-research-writing: what is asked of the gateway ai.pinegrap.com, the proposed search endpoint and how an advisor's tokens are counted apart; proposals, not fixed
+- pinegrap-ai-research-writing-steps.md: Steps RW2-RW4 of the plan pinegrap-ai-research-writing in words: the advisor's line on the licence card and the settings row, the writing duty's three passes and its source sheet, its ceiling
+- pinegrap-ai-research-writing.md: Plan pinegrap-ai-research-writing (RW0-RW4), shut: Pinegrap AI reaches the internet through the gateway, an advisor counted apart, an article written from a source sheet in three passes
 - product-attribute-kinds-rules.md: Rules every step of the plan product-attribute-kinds keeps: the columns of poll 519, what a kind, a use and a meaning may change, one reader, what is refused
 - product-attribute-kinds-screens.md: How the panel screens of the plan product-attribute-kinds are put together: the Product Attributes list, Create and Edit Product Attribute, the attribute and picture cards of Edit Product
 - product-attribute-kinds-shop.md: What the shop's pages do in the plan product-attribute-kinds: selectors by kind on the product page, dots on a list's cards and filter, the view switch, what leaves the shop
@@ -182,6 +185,7 @@
 - site-keeper-before-start.md: Site keeper, what is made firm before a step starts: the guards tried to breaking, the plan's untried assumptions, the four plans it waits for; what counts as proof for each (step SK0)
 - site-keeper-care.md: Site keeper, its habits: a lesson from an Undo, hand-over as a task, quiet hours, the site's voice, least customer data, a duty's worth, a restore point, emergency steps, the record lock
 - site-keeper-context.md: Site keeper, a lean context and nothing invented: what a wake reads, the ceilings, a report line or a change rests on a record read in that run, "Not verified", the checks the site makes
+- site-keeper-coordinator-direction.md: Direction, shut and not a plan yet (owner 2026-12-28): the Site keeper as a coordinator that runs agents of their own role, abilities and permissions; what is said, what waits for the owner
 - site-keeper-digest.md: Site keeper, the daily digest as one of its duties: what happens to the digest's own setting, one digest a day, the sheet the site gathers as the keeper's first reading
 - site-keeper-edges.md: Site keeper, the edges: who may give it an order, the whole site down, "Seen" and escalation, "Do not touch" by default, an act done once, updates, connected accounts, planned articles, the share
 - site-keeper-lifecycle.md: Site keeper, its life: the first day and the site's profile, languages, the calendar, an assistant out of reach, the permission's history, removal, what leaves the site, how long things are kept

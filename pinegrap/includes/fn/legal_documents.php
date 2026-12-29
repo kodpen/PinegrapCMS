@@ -1385,7 +1385,8 @@ function pg_legal_documents_for_order($order_id, array $seen = array())
                 // The country in the site's language, as the order summary names it.
                 'country_label' => pg_geo_country_label_site($ship_to['country']),
             ) + $ship_to)),
-            'method'       => (string) $ship_to['shipping_method_name'],
+            // In the site's language, as the order summary names it.
+            'method'       => pg_tr_data_text((string) $ship_to['shipping_method_name']),
             'arrival_date' => (($arrival !== '') && ($arrival !== '0000-00-00')) ? prepare_form_data_for_output($arrival, 'date', false) : '',
             'cost'         => $shipping_costs[(int) $ship_to['id']]['cost'],
         );

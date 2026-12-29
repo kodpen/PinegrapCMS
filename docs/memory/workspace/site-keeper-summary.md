@@ -11,6 +11,7 @@ module: system_status
 ## When is it due?
 - At the report's hour, daily or on its weekday, by the site's clock (`ws_keeper_summary_slot()`); an hour the clock skips becomes the next one. Only for a keeper that is set up and allowed; a paused one sends none.
 - It counts from the end of the last one, so a pause or a late job leaves no gap. One row of `config_text`, `ws_site_keeper_told`, keeps until when; it is claimed before the mail goes, so two jobs at once send one. Refused by the mail server: the note is taken back and the summary tried an hour later over the same time.
+- A trial week that ended with its mail unsent (no job ran on its last day) is said once by the next summary, with the time it ended; the note `trial` marks it, a refused summary does not. `ws_keeper_trial_line()` words it and the mail: while `WS_SITE_KEEPER_ALONE` is false both say every change goes on waiting on a card.
 - The first one, the trial week's mail and the month's estimate count from the first permission (`ws_keeper_allowed_since()`, from its history): a changed plan moves `allowed_at`, and with it as the start the runs before the change were told nowhere (PR 22711).
 
 ## Where do the figures come from?

@@ -157,6 +157,7 @@ function test_returns_only_sent_staff_are_told_on_the_return()
 	pg_assert_same('', pg_return_sent_beyond_text(array(returns_only_sent_test_line(array('sent' => 36, 'held' => 36)))));
 	pg_assert_same('', pg_return_sent_beyond_text(array(returns_only_sent_test_line(array('held' => 60)))), 'nothing recorded');
 	pg_assert_contains('More items are in returns than were sent', pg_return_sent_beyond_text(array(returns_only_sent_test_line(array('sent' => 36, 'held' => 40)))));
+	pg_assert_same('', pg_return_sent_beyond_text(array(returns_only_sent_test_line(array('sent' => 36, 'held' => 40))), false), 'no word of a refund the order\'s screen does not have');
 
 	foreach (array('add_return.php', 'view_return.php') as $screen) {
 		pg_assert_contains('pg_return_sent_html(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $screen), $screen);
