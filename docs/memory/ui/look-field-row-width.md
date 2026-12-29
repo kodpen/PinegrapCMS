@@ -27,6 +27,7 @@ description: Add and edit screens (look A, ERP included): how many fields share 
 
 ## What was left as it was?
 - Selects whose longest choice is cut by some letters, and the line tables of the ERP documents (Quantity, VAT %), whose boxes are narrow at every window width: another layout, not the row's.
+- The rule reads columns of a `.row` only: a column straight inside another column stays a sliver (Base Rate of a shipping method did).
 - Button columns are `md:col-auto`, not `md:col-2`: a sixth of a narrow row is less than a button's words (Edit Expense).
 
 Related: docs/memory/ui/look-field-widths.md
