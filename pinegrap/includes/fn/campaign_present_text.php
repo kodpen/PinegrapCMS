@@ -346,7 +346,7 @@ function pg_campaign_present_page_body(array $row, array $data)
     }
 
     $footer = '<div class="software_email_footer" style="font-family: arial; font-size: 11px; color: #666666; text-align: center; background-color: #ffffff; padding: 5px; margin-top: 15px">
-        <a href="' . $script_base . '/view_email_campaign.php?r=<reference_code></reference_code>" style="color: #666666">' . lang('View this email at our site') . '</a><br>
+        <a href="' . $script_base . '/view_email_campaign.php?r=<reference_code></reference_code>" style="color: #666666">' . pg_site_lang(function () { return lang('View this email at our site'); }, true) . '</a><br>
         ' . $commercial . '
     </div>
     </body>';
