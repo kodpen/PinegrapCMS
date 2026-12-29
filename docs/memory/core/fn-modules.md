@@ -343,6 +343,7 @@ description: Generated from the module field of the memory files: each includes/
 - `design_template_booking`: [[booking-mail-profiles]], [[design-template-booking]], [[design-template-booking-mail]]
 - `design_template_events`: [[design-template-events-key]]
 - `design_template_likeness`: [[design-template-likeness]]
+- `design_template_prices`: [[design-template-sample-prices]]
 - `design_template_publish`: [[design-template-feature-requirements]], [[design-template-features]], [[design-template-starter-add]]
 - `design_template_replace`: [[design-template-page-names]], [[design-template-replace]], [[design-template-replace-order]]
 - `design_template_shop`: [[design-template-shop-answer]]
