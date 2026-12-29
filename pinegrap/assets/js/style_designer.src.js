@@ -81303,6 +81303,9 @@ const StyleDesigner = (function () {
         // The subscriptions and the store credit cards likewise.
         if (source === 'account.subscriptions') return _sdAccountPart('subscriptions')[1];
         if (source === 'account.store_credit') return _sdAccountPart('store_credit')[0].children[2];
+        // The orders a card was spent on, with the box that hides them on an
+        // unspent card.
+        if (source === 'account.store_credit_uses') return _sdListIn(_sdAccountPart('store_credit')[0], source, true);
         // The tickets and the support requests too.
         if (source === 'account.tickets') return _sdAccountPart('tickets')[1];
         if (source === 'account.requests') return _sdAccountPart('requests')[0];
@@ -81370,6 +81373,17 @@ const StyleDesigner = (function () {
             : createNode('semantic', { tag: 'span', cssClass: bs ? 'badge text-bg-light border me-1' : '', text: _sdT('Value'),
                 customName: _sdT('List row'), _bindings: { text: '__value_text' } }, []);
         return createNode('loop_area', { source: source }, [row]);
+    }
+
+    // The list `source` inside a part's tree `node`, found by its name since
+    // its place moves when the part gains a row; `box`: the element around it.
+    function _sdListIn(node, source, box) {
+        var found = null;
+        (node.children || []).some(function (c) {
+            found = (c.type === 'loop_area' && c.props.source === source) ? (box ? node : c) : _sdListIn(c, source, box);
+            return found;
+        });
+        return found;
     }
 
     // How many lists deep a new list of `source` lands (_sdListStarter()):
@@ -81537,7 +81551,7 @@ const StyleDesigner = (function () {
         // The recipients part's lists, each as the part draws it.
         if (source === 'checkout.ship_tos') return _sdOrderPreviewRecipientsPart()[0];
         if (source === 'checkout.lines') return _sdOrderPreviewRecipientsPart()[0].children[0].children[2];
-        if (source === 'checkout.line_gift_cards') return _sdOrderPreviewRecipientsPart()[0].children[0].children[2].children[0].children[0].children[4];
+        if (source === 'checkout.line_gift_cards') return _sdListIn(_sdOrderPreviewRecipientsPart()[0], source);
         if (source === 'checkout.gift_cards') {
             return sem('ul', 'list-group mb-3', _sdT('Gift cards applied to the order'), {}, [list([
                 sem('li', 'list-group-item d-flex flex-wrap justify-content-between gap-2 small', _sdT('Gift Card'), {}, [

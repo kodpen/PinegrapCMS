@@ -899,7 +899,7 @@ function test_widget_lists_editor_palette_lists_land_as_themselves()
 	$script = "function _sdT(s, v, plain) { return plain || s; }\n"
 		. "function createNode(type, props, children) { return { type: type, props: props || {}, children: children || [] }; }\n"
 		. "function _sdUsesBootstrap() { return true; }\n"
-		. implode("\n", $cut) . "\n"
+		. _widget_lists_editor_js_var($js, 'SD_PROOF_BADGE_CLASSES', '{') . implode("\n", $cut) . "\n"
 		. "function lists(n, out) { if (n.type === 'loop_area') out.push(n.props.source); (n.children || []).forEach(function (c) { lists(c, out); }); return out; }\n"
 		. 'var got = {}; ' . json_encode($sources) . ".forEach(function (s) { var n = _sdListStarter(s); got[s] = n ? lists(n, []) : null; });\n"
 		. 'console.log(JSON.stringify(got));';
