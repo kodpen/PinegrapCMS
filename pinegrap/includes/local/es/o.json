@@ -1539,6 +1539,7 @@
     "Only import contacts with unique email addresses": "Importar solo contactos con direcciones de correo únicas",
     "Only in #{var:1}": "Solo en #{var:1}",
     "Only in the ERP": "Solo en el ERP",
+    "Only in this conversation": "Solo en esta conversación",
     "Only in “{folder}”": "Solo en “{folder}”",
     "Only invoices and opening balances in lines are aged. You still owe {var:1} account(s) {var:2} of opening balances in one amount; that is not in this report but in their balance:": "Solo se ordenan las facturas y los saldos iniciales en líneas. Aún debe a {var:1} cuenta(s) {var:2} de saldos iniciales en un solo importe; eso no está en este informe, sino en su saldo:",
     "Only invoices and opening balances in lines are aged. {var:1} account(s) still owe you {var:2} of opening balances in one amount; that is not in this report but in their balance:": "Solo se ordenan las facturas y los saldos iniciales en líneas. {var:1} cuenta(s) aún le deben {var:2} de saldos iniciales en un solo importe; eso no está en este informe, sino en su saldo:",

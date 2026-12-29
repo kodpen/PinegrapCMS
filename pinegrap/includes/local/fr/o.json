@@ -1539,6 +1539,7 @@
     "Only import contacts with unique email addresses": "N’importer que les contacts à adresse e-mail unique",
     "Only in #{var:1}": "Seulement dans #{var:1}",
     "Only in the ERP": "Dans l’ERP seulement",
+    "Only in this conversation": "Seulement dans cette conversation",
     "Only in “{folder}”": "Seulement dans « {folder} »",
     "Only invoices and opening balances in lines are aged. You still owe {var:1} account(s) {var:2} of opening balances in one amount; that is not in this report but in their balance:": "Seuls les factures et les soldes d’ouverture en lignes sont classés. Vous devez encore à {var:1} compte(s) {var:2} de soldes d’ouverture en un seul montant ; ce n’est pas dans ce rapport mais dans leur solde :",
     "Only invoices and opening balances in lines are aged. {var:1} account(s) still owe you {var:2} of opening balances in one amount; that is not in this report but in their balance:": "Seuls les factures et les soldes d’ouverture en lignes sont classés. {var:1} compte(s) vous doivent encore {var:2} de soldes d’ouverture en un seul montant ; ce n’est pas dans ce rapport mais dans leur solde :",

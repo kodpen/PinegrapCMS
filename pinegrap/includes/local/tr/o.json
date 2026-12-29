@@ -1551,6 +1551,7 @@
     "Only import contacts with unique email addresses": "Yalnızca benzersiz e-posta adreslerine sahip kişileri içe aktarın",
     "Only in #{var:1}": "Yalnız #{var:1} kanalında",
     "Only in the ERP": "Yalnız ERP'de",
+    "Only in this conversation": "Yalnız bu konuşmada",
     "Only in “{folder}”": "Yalnız “{folder}” içinde",
     "Only invoices and opening balances in lines are aged. You still owe {var:1} account(s) {var:2} of opening balances in one amount; that is not in this report but in their balance:": "Yalnızca faturalar ve satır satır girilen açılış bakiyeleri yaşlandırılır. Tek tutar girilen açılış bakiyelerinden {var:1} cari hesaba hâlâ {var:2} borcunuz var; bu tutar raporda değil, bakiyelerindedir:",
     "Only invoices and opening balances in lines are aged. {var:1} account(s) still owe you {var:2} of opening balances in one amount; that is not in this report but in their balance:": "Yalnızca faturalar ve satır satır girilen açılış bakiyeleri yaşlandırılır. {var:1} cari hesabın tek tutar girilen açılış bakiyesinden size hâlâ {var:2} borcu var; bu tutar raporda değil, bakiyelerindedir:",
