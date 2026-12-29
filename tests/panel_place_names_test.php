@@ -150,3 +150,20 @@ function test_panel_place_names_connections_and_mailboxes()
 
 	pg_assert_same(array(), panel_place_names_test_holders(array(' Settings › Connections', 'Site Settings › Mailboxes', 'to the E-mails screen')));
 }
+
+// The Turkish of a text names a menu and a button by the Turkish the menu
+// and the button carry.
+function test_panel_place_names_turkish_names_of_the_screen()
+{
+	$map = pg_test_language_map('tr');
+	$menu = $map['Contacts'] . ' › ' . $map['Privacy centre'];
+
+	pg_assert_same('Rehber › Gizlilik merkezi', $menu);
+
+	panel_place_names_test_texts(array(
+		array('includes/notifications.php', 'Answer it from Contacts › Privacy centre › Data requests.', $menu),
+		array('includes/notifications.php', 'eBay asks for their data to be erased. The request names their orders: answer it from Contacts › Privacy centre › Data requests.', $menu),
+		array('includes/workspace/flow_templates.php', 'Every submitted form is written in the channel with its fields; “Make a task of it” on the message makes it a task.', '“' . $map['Make a task of it'] . '”'),
+		array('includes/fn/place_list.php', 'Map of places: the list has more than {var:1} records, so only the first {var:1} are shown and "Near me" is not offered. Narrow the list with its filters.', '“' . $map['Near me'] . '”'),
+	));
+}
