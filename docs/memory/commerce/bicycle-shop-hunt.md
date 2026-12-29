@@ -19,7 +19,6 @@ module: booking_resources, booking_agenda_rooms, booking_resource_take, contact_
 
 ## What was left?
 - A booking set to Done before its end keeps its bike busy until the end: #22991, needs a decision.
-- An account's card in the Workspace prints the balance alone.
 - A late return: a booking cannot be made longer, and its bike counts as free from its end on.
 - A bike is a product in stock and a device to rent with no tie between the two: sold, it is switched off by hand.
 - Not tried: a card payment, the pick-up message of a repair, the customer's own pages.

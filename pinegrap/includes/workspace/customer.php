@@ -953,6 +953,7 @@ function ws_customer_summary_build($rights, $data, $money, $limit = WS_CUSTOMER_
                 'status'       => (string) ($row['status'] ?? ''),
                 'balance'      => $balance,
                 'balance_text' => (string) call_user_func($money, $balance, ''),
+                'deposit_text' => (string) ($row['deposit_text'] ?? ''),
             );
         }
 
@@ -1525,7 +1526,8 @@ function ws_customer_order_rows($identity, $limit)
  * first.
  *
  * @param array $identity ws_customer_identity()
- * @return array[] id, title, status, balance
+ * @return array[] id, title, status, balance, deposit_text (a deposit held in
+ *                 the balance and what is owed without it, '' for none)
  */
 function ws_customer_erp_account_rows($identity)
 {
@@ -1535,9 +1537,16 @@ function ws_customer_erp_account_rows($identity)
         return array();
     }
 
-    return (array) db_items("SELECT id, title, status, balance FROM erp_accounts
+    $rows = (array) db_items("SELECT id, title, status, balance FROM erp_accounts
         WHERE id IN ('" . implode("','", $ids) . "')
         ORDER BY status = 'active' DESC, id");
+    $deposits = ws_erp_deposits_beside(array_column($rows, 'balance', 'id'));
+
+    foreach ($rows as $index => $row) {
+        $rows[$index]['deposit_text'] = $deposits[(int) $row['id']] ?? '';
+    }
+
+    return $rows;
 }
 
 /**

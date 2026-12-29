@@ -301,6 +301,7 @@ function test_ws_customer_summary_build_lays_out_the_sections()
 		'status'       => 'active',
 		'balance'      => -45050,
 		'balance_text' => '[-45050 ]',
+		'deposit_text' => '',
 	)), $summary['erp_accounts'], 'a balance in the site\'s own currency, the sign kept');
 
 	pg_assert_same(3, $summary['sales_quotes']['count']);
