@@ -276,10 +276,11 @@ function pg_return_unsent_stock_switch_html($units, $on = true)
         return '';
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_stock.php');
     $texts = pg_order_refund_stock_texts($units, false);
 
     return '<input type="hidden" name="put_stock_back_shown" value="1">
-                        <div class="pg-card-inner mb-5">
+                        <div class="pg-card-inner mt-5 mb-5">
                             <div class="pg-card-inner-row">
                                 <span class="pg-icon-tile pg-tone-blue" aria-hidden="true"><i class="bi bi-box-seam"></i></span>
                                 <div class="flex-grow-1 min-w-0">
