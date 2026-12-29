@@ -141,7 +141,7 @@ function pg_submitted_form_import_seconds($text)
  * so is a date of zeros only (pg_date_input_zero()); a value that is no real
  * date or time is null, so the caller leaves the field empty and names the
  * line: a date field takes no time but midnight, a date and time field needs
- * one. Other field types are returned as they are.
+ * one, but for a day written year first (a workbook's midnight). Other field types are returned as they are.
  *
  * @param mixed  $value
  * @param string $type the form field's type
@@ -175,6 +175,12 @@ function pg_submitted_form_import_value($value, $type)
 
     if ($type === 'date') {
         return (($read['time'] === '') || ($read['time'] === '00:00')) ? $read['date'] : null;
+    }
+
+    // A workbook's date at midnight has no time in it: the sheet reader gives
+    // the day alone, written year first.
+    if (($read['time'] === '') && ($read['date'] === trim($value))) {
+        return $read['date'] . ' 00:00';
     }
 
     return ($read['time'] !== '') ? $read['date'] . ' ' . $read['time'] : null;

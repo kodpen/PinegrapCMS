@@ -124,3 +124,10 @@ function test_panel_files_workbook_keeps_a_text_that_starts_with_an_apostrophe_a
 
 	pg_assert_same('=SUM(A1)', pg_list_excel_cell("'=SUM(A1)", 'text', ',', 'day_month'), 'a formula is shown as typed');
 }
+
+// A workbook writes a date and time at midnight as the day alone.
+function test_panel_files_a_date_and_time_at_midnight_comes_back()
+{
+	pg_assert_same('2044-12-31 00:00', pg_submitted_form_import_value('2044-12-31', 'date and time'));
+	pg_assert_same(null, pg_submitted_form_import_value('31.12.2044', 'date and time'), 'a day typed by hand still needs its time');
+}
