@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . "/helpers/source_reader.php");
+
 function _record_revision_history_fields()
 {
 	return array(
@@ -169,4 +171,27 @@ function test_record_revision_excerpts_show_what_differs()
 	pg_assert_same(array('a', 'b'), pg_record_revision_excerpts('a', 'b'), 'short texts whole');
 	pg_assert_same(1001, mb_strlen(pg_record_revision_excerpts('', $body)[1]), 'an emptied one: no more than a thousand characters');
 	pg_assert_same(301, mb_strlen(pg_record_revision_excerpts($body, $body)[0]), 'the same text: its start');
+}
+
+// A browser sends a text area's lines apart with CR LF; an answer written by
+// a template, an import or the API keeps LF alone. The two are the same text.
+function test_record_revision_history_line_ends_are_no_change()
+{
+	$fields = array(array('id' => 4, 'label' => 'Body', 'type' => 'text area', 'wysiwyg' => 0));
+	$rows   = pg_record_revision_compare($fields, array('4' => array("One\nTwo")), array('4' => array("One\r\nTwo")));
+
+	pg_assert_same(false, $rows[0]['changed'], 'the same lines');
+
+	$rows = pg_record_revision_compare($fields, array('4' => array("One\nTwo")), array('4' => array("One\r\n\r\nTwo")));
+
+	pg_assert_same(true, $rows[0]['changed'], 'a line more');
+
+	$lf   = pg_record_revision_json(array('4' => array("One\nTwo"), '7' => array(array('file_id' => 5))));
+	$crlf = pg_record_revision_json(array('4' => array("One\r\nTwo"), '7' => array(array('file_id' => 5))));
+
+	pg_assert_same(pg_record_revision_state_hash($lf, 'one'), pg_record_revision_state_hash($crlf, 'one'), 'a save that changes only the line ends');
+	pg_assert_true(pg_record_revision_state_hash($lf, 'one') !== pg_record_revision_state_hash($crlf, 'two'), 'the address name counts');
+
+	$after = pg_test_function_source('pg_record_revision_after');
+	pg_assert_same(3, substr_count($after, 'pg_record_revision_state_hash('), 'the newest row, the state before and after are told apart by it');
 }
