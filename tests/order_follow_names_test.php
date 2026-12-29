@@ -97,6 +97,15 @@ function test_order_follow_names_only_the_buyers_own_orders()
 	), 'another account\'s order, a cancelled one and one not placed are not named; nor is the reason goods were sent again');
 }
 
+// Order 1008 was an exchange of 1005 too, until it was cancelled.
+function test_order_follow_names_staff_are_not_told_of_a_cancelled_exchange()
+{
+	order_follow_names_test_check('$out = array_map("strip_tags", pg_order_follow_head(array("id" => 5)));', array(
+		'Exchanged with order #1006, #1011, #1013',
+		'Sent again with order #1009',
+	), 'the header of View Order names the orders that stand');
+}
+
 // Order 6 costs 120.00 and its return paid 100.00: the page's notice and the
 // receipt e-mail say what is left, also to a guest, who has no page.
 function test_order_follow_names_what_an_exchange_left_to_pay()

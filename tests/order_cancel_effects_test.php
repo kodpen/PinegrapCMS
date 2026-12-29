@@ -95,6 +95,14 @@ function test_order_cancel_effects_payment_lines()
 	$manual = pg_order_cancel_effects(array('payment' => array('action' => 'manual', 'remaining' => 5000, 'refunded' => 0), 'transfer' => true));
 	pg_assert_same('The payment will NOT be refunded automatically. Send the amount back to the customer by bank transfer.', _order_cancel_effects_text($manual, 'payment'), 'a received transfer goes back by transfer');
 
+	// Money taken at the counter: a booking's deposit paid on arrival, a counter sale.
+	foreach (array(true, false) as $transfer) {
+		$manual = pg_order_cancel_effects(array('payment' => array('action' => 'manual', 'remaining' => 5000, 'refunded' => 0), 'transfer' => $transfer, 'counter' => true));
+		pg_assert_same('The payment will NOT be refunded automatically. Give the amount back to the customer.', _order_cancel_effects_text($manual, 'payment'), 'given back at the counter');
+		$manual = pg_order_cancel_effects(array('payment' => array('action' => 'manual', 'remaining' => 3000, 'refunded' => 2000), 'transfer' => $transfer, 'counter' => true));
+		pg_assert_same('{var:1} of the payment was refunded already. The remaining {var:2} will NOT be refunded automatically. Give it back to the customer.', _order_cancel_effects_text($manual, 'payment'), 'the rest of it');
+	}
+
 	$manual = pg_order_cancel_effects(array('payment' => array('action' => 'manual', 'remaining' => 5000, 'refunded' => 0)));
 	pg_assert_same('The payment will NOT be refunded automatically. Process the refund in your payment provider dashboard.', _order_cancel_effects_text($manual, 'payment'), 'a card payment in the provider\'s panel');
 

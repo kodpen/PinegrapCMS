@@ -69,12 +69,13 @@ function pg_order_follow_link(array $order)
 
 /**
  * The line under an order's heading that names the order it follows, and
- * those that name the orders that follow it. Pure but for lang() and $name.
+ * those that name the orders that follow it. A cancelled follower replaced
+ * nothing and is not named. Pure but for lang() and $name.
  *
  * @param array      $order     orders row: follows_order_id, follows_kind
  * @param array|null $first     the followed order (id, order_number), null
  *                              when it is gone
- * @param array      $followers rows of id, order_number, follows_kind
+ * @param array      $followers rows of id, order_number, status, follows_kind
  * @param callable   $name      order row => HTML, '' for an order the reader
  *                              is not told of
  * @return string[] HTML
@@ -99,7 +100,7 @@ function pg_order_follow_lines(array $order, $first, array $followers, $name = '
     $links = array('exchange' => array(), 'resend' => array());
 
     foreach ($followers as $follower) {
-        $named = $name($follower);
+        $named = ((string) ($follower['status'] ?? '') === 'cancelled') ? '' : $name($follower);
 
         if ($named !== '') {
             $links[((string) $follower['follows_kind'] === 'exchange') ? 'exchange' : 'resend'][] = $named;
@@ -299,12 +300,9 @@ function pg_order_follow_buyer_html(array $order, $viewer_id, array $more = arra
     }
 
     $order['follows_kind'] = ((string) $order['follows_kind'] === 'exchange') ? 'exchange' : 'resend';
-    $first_id = (int) $order['follows_order_id'];
 
-    $lines = pg_order_follow_head($order, function ($other) use ($viewer_id, $first_id) {
-        $follower = ((int) $other['id'] !== $first_id);
-
-        return ($follower && ((string) $other['status'] === 'cancelled')) ? '' : pg_order_follow_buyer_name($other, $viewer_id);
+    $lines = pg_order_follow_head($order, function ($other) use ($viewer_id) {
+        return pg_order_follow_buyer_name($other, $viewer_id);
     });
 
     if ($order['follows_kind'] === 'exchange') {

@@ -113,6 +113,7 @@ function pg_payment_refund_lock_name($order_id) { return 'refund'; }
 function pg_order_refund_moved_error($was, $order) { return ''; }
 function pg_order_refunded_add_expr($cents) { return 'refunded_amount + ' . (int) $cents; }
 function pg_order_touch_sql() { return 'id = id'; }
+function pg_return_touch_sql() { return ''; }
 function pg_order_amount_currency($order, $base) { return ((string) ($order['charged_currency'] ?? '') !== '') ? $order['charged_currency'] : $base; }
 function pg_order_money($order, $cents) { return number_format($cents / 100, 2); }
 function pg_payment_log_name($driver) { return 'Bank'; }
@@ -311,7 +312,7 @@ function shop(array $order = array())
 			attempt_key TEXT NOT NULL UNIQUE, details TEXT)",
 		"CREATE TABLE config_text (name TEXT PRIMARY KEY, value TEXT)",
 		"CREATE TABLE order_refunds (id INTEGER PRIMARY KEY AUTOINCREMENT, order_id INT, amount_cents INT, refund_type TEXT, transaction_id TEXT, notes TEXT, created_at TEXT)",
-		"CREATE TABLE order_returns (id INT, order_id INT, refunded_at INT, refund_amount INT, exchange_order_id INT DEFAULT 0)",
+		"CREATE TABLE order_returns (id INT, order_id INT, refunded_at INT, refund_amount INT, exchange_order_id INT DEFAULT 0, refund_method TEXT DEFAULT '', refund_reference TEXT DEFAULT '')",
 		"CREATE TABLE order_return_items (return_id INT, order_item_id INT, quantity INT)",
 		"CREATE TABLE gift_cards (id INT, code TEXT, order_id INT, order_item_id INT, quantity_number INT, amount INT, balance INT, expiration_date TEXT, recipient_email_address TEXT, user_id INT DEFAULT 0, notes TEXT DEFAULT '')",
 		"CREATE TABLE aclfolder (aclfolder_user INT, aclfolder_folder INT, aclfolder_rights INT, expiration_date TEXT)",

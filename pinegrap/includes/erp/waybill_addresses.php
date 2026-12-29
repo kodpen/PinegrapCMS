@@ -269,17 +269,20 @@ function erp_waybill_goods_line_sql()
  * An order whose open notes, all for an address, list fewer units than its
  * lines hold, as an SQL condition on orders. Rough on purpose: refunds and
  * measures are left to erp_waybill_addresses(). An order nothing is recorded
- * for and older than the units' reader answers for is left out.
+ * for and older than the units' reader answers for is left out; a pre-order
+ * is counted from its own day, as that reader counts it.
  *
+ * @param bool|null $preorders null reads whether order lines keep a pre-order day
  * @return string
  */
-function erp_waybill_units_part_sql()
+function erp_waybill_units_part_sql($preorders = null)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/pick_waves.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/preorder.php');
 
     return "orders.type <> 'local'
             AND NOT EXISTS (SELECT 1 FROM erp_waybills w WHERE w.order_id = orders.id AND w.status <> 'cancelled' AND w.ship_to_id = 0)
-            AND (orders.order_date > " . (time() - PG_PICK_WAITING_DAYS * 86400) . "
+            AND (EXISTS (SELECT 1 FROM order_items WHERE order_items.order_id = orders.id AND " . pg_preorder_line_recent_sql(PG_PICK_WAITING_DAYS, time(), 'orders', 'order_items', $preorders) . ")
                 OR EXISTS (SELECT 1 FROM order_items WHERE order_items.order_id = orders.id AND (order_items.show_shipped_quantity = 1 OR order_items.shipped_quantity > 0))
                 OR EXISTS (SELECT 1 FROM shipping_tracking_numbers parcel WHERE parcel.order_id = orders.id))
             AND (SELECT COALESCE(SUM(l.quantity), 0) FROM erp_waybills w INNER JOIN erp_waybill_items l ON l.waybill_id = w.id

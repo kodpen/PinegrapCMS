@@ -2066,6 +2066,7 @@ function pg_order_view_shipping_shown($shipping_on, array $order)
  * @param array $facts
  *   'payment'      pg_order_cancel_payment_plan() as the box asks it, or null
  *   'transfer'     the order was paid by bank transfer (Offline Payment)
+ *   'counter'      the money was taken at the counter (pg_order_refund_way())
  *   'driver_label' the payment service a void goes through
  *   'refunded_text', 'remaining_text' those two amounts of the plan, printed
  *   'card_lines'   what is said of the gift card and store credit part
@@ -2099,6 +2100,7 @@ function pg_order_cancel_effects(array $facts)
 
     $plan = (isset($facts['payment']) && is_array($facts['payment'])) ? $facts['payment'] : null;
     $transfer = !empty($facts['transfer']);
+    $counter = !empty($facts['counter']);
 
     if ($plan !== null) {
         $action = (string) ($plan['action'] ?? '');
@@ -2111,9 +2113,9 @@ function pg_order_cancel_effects(array $facts)
             $add('payment', 'secondary', 'bi-credit-card', array('string' => 'This will void the payment via {var:1}.', 'vars' => array((string) ($facts['driver_label'] ?? ''))));
         } elseif (($action === 'manual') && ($refunded > 0)) {
             $add('payment', 'warning', 'bi-exclamation-triangle', array(
-                'string' => $transfer
+                'string' => $counter ? '{var:1} of the payment was refunded already. The remaining {var:2} will NOT be refunded automatically. Give it back to the customer.' : ($transfer
                     ? '{var:1} of the payment was refunded already. The remaining {var:2} will NOT be refunded automatically. Send it back to the customer by bank transfer.'
-                    : '{var:1} of the payment was refunded already. The remaining {var:2} will NOT be refunded automatically. Process the refund in your payment provider dashboard.',
+                    : '{var:1} of the payment was refunded already. The remaining {var:2} will NOT be refunded automatically. Process the refund in your payment provider dashboard.'),
                 'vars' => array((string) ($facts['refunded_text'] ?? ''), (string) ($facts['remaining_text'] ?? '')),
             ));
         } elseif (($action === 'manual') && !empty($plan['part'])) {
@@ -2122,9 +2124,9 @@ function pg_order_cancel_effects(array $facts)
                 'vars' => array((string) ($facts['remaining_text'] ?? '')),
             ));
         } elseif ($action === 'manual') {
-            $add('payment', 'warning', 'bi-exclamation-triangle', array('string' => $transfer
+            $add('payment', 'warning', 'bi-exclamation-triangle', array('string' => $counter ? 'The payment will NOT be refunded automatically. Give the amount back to the customer.' : ($transfer
                 ? 'The payment will NOT be refunded automatically. Send the amount back to the customer by bank transfer.'
-                : 'The payment will NOT be refunded automatically. Process the refund in your payment provider dashboard.'));
+                : 'The payment will NOT be refunded automatically. Process the refund in your payment provider dashboard.')));
         } elseif (($remaining <= 0) && ($refunded > 0)) {
             $add('payment', 'secondary', 'bi-credit-card', array('string' => 'The payment was already refunded in full. Cancelling the order does not touch it.'));
         }

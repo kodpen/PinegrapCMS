@@ -471,6 +471,24 @@ function pg_return_exchange_freed($return)
 }
 
 /**
+ * A return as its buyer reads it while the payment service has not confirmed
+ * the refund, or once it reported that the refund failed: back where it stood
+ * before the refund was asked for, since the money did not arrive.
+ *
+ * @param array $return a row of order_returns
+ * @param bool  $failed pg_refund_attempt_return_came_back()
+ * @return array the row, unchanged when its refund is confirmed
+ */
+function pg_return_refund_unconfirmed($return, $failed = false)
+{
+    if (((string) ($return['status'] ?? '') !== 'refunded') || (empty($return['refund_unclear']) && !$failed)) {
+        return $return;
+    }
+
+    return array('status' => pg_return_without_goods($return) ? 'approved' : 'received', 'refunded_at' => 0) + $return;
+}
+
+/**
  * May staff say that the goods of this return are not wanted back: it is still
  * a request, or approved with nothing sent yet and nobody said so before.
  *
@@ -2762,7 +2780,7 @@ function pg_return_present($return, $enabled, $format_date)
     // pg_return_pieces_told().
     foreach (array_values((array) ($return['items'] ?? array())) as $at => $item) {
         $lines[$at] += array_intersect_key(!empty($item['kept']) ? pg_return_kept_translated($item) : $item,
-            array('forms' => 0, 'texts' => 0, 'pieces' => 0, 'tickets' => 0, 'shared' => 0, 'exchange' => 0, 'kept' => 0, 'kept_whole' => 0));
+            array('forms' => 0, 'texts' => 0, 'pieces' => 0, 'tickets' => 0, 'shared' => 0, 'exchange' => 0, 'event' => '', 'kept' => 0, 'kept_whole' => 0));
     }
 
     return array(
@@ -2859,6 +2877,8 @@ function pg_return_customer_view($order_id, $format_date = null, $today = '')
             $return['status'] = 'closed';
         }
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_attempts.php');
+        $return = pg_return_refund_unconfirmed($return, pg_refund_attempt_return_came_back($return));
         $shown = pg_return_present($return, $enabled, $format);
 
         // Nothing to send: the buyer never had the goods.
@@ -7323,9 +7343,15 @@ function pg_return_refund_book(array $c)
     // refusal went back to received above with nothing kept. Before the step
     // adds the columns the refund works as it did.
     if ($kept) {
+        // A cancelled exchange order the return still named would read its
+        // money as owed again, though this refund gave it. One that was never
+        // refunded names it as well: its order had left a part to give back.
+        $unnamed = ($plan['exchanged'] <= 0)
+            && ($freed || (((int) ($return['exchange_order_id'] ?? 0) > 0) && pg_order_return_paid_freed((int) $return['exchange_order_id'], time())));
+
         db("UPDATE order_returns
             SET refund_amount = '" . ($given + (int) $amount) . "',
-                " . ($freed ? "refunded_at = '" . time() . "'," . (($plan['exchanged'] > 0) ? "" : " exchange_order_id = 0,") : "") . "
+                " . ($freed ? "refunded_at = '" . time() . "'," : "") . ($unnamed ? " exchange_order_id = 0," : "") . "
                 refund_method = '" . e($method) . "',
                 refund_reference = '" . e($reference) . "',
                 refund_unclear = '" . (($unclear !== null) ? 1 : 0) . "'" . pg_return_touch_sql() . "
