@@ -505,6 +505,8 @@ function ws_openapi_objects()
         'WorkspaceDecisionFile'     => 'ws_api_decision_file_schema',
         'WorkspaceCanvasKey'        => 'ws_api_canvas_key_schema',
         'WorkspaceCanvasClip'       => 'ws_api_canvas_clip_schema',
+        'WorkspaceCanvasDrawingPart' => 'ws_api_canvas_drawing_part_schema',
+        'WorkspaceCanvasPagePart'   => 'ws_api_canvas_page_part_schema',
         'WorkspaceNoteSource'       => 'ws_api_note_source_schema',
         'WorkspaceFlow'             => 'ws_api_flow_schema',
         'WorkspaceFlowVersion'      => 'ws_api_flow_version_schema',

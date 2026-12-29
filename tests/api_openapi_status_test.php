@@ -282,19 +282,22 @@ function test_api_openapi_status_a_choice_of_200_and_201_is_declared()
 	pg_assert_true($found > 5, 'handlers with both were read');
 }
 
+// A canvas has a drawing, a live page or both.
 // A canvas layer that does not move has no keys and one that is no video no
 // clip; Claude's canvas call answers the canvas only when it read one.
 function test_api_openapi_status_canvas_parts_may_be_null()
 {
 	$layer = ws_api_canvas_returns()['layers'][0];
 
-	foreach (array('keys' => $layer['keys'], 'clip' => $layer['clip'], 'canvas' => ws_api_claude_canvas_schema()['canvas']) as $name => $spec) {
+	$parts = ws_api_canvas_one_returns()['parts'];
+
+	foreach (array('keys' => $layer['keys'], 'clip' => $layer['clip'], 'drawing' => $parts['drawing'], 'page' => $parts['page'], 'canvas' => ws_api_claude_canvas_schema()['canvas']) as $name => $spec) {
 		pg_assert_true(!empty(api_openapi_type_spec($spec)['nullable']), $name . ' may be null');
 	}
 
 	$objects = ws_openapi_objects();
 
-	foreach (array('WorkspaceCanvasKey', 'WorkspaceCanvasClip') as $name) {
+	foreach (array('WorkspaceCanvasKey', 'WorkspaceCanvasClip', 'WorkspaceCanvasDrawingPart', 'WorkspaceCanvasPagePart') as $name) {
 		pg_assert_true(isset($objects[$name]) && function_exists($objects[$name]), $name . ' is declared');
 	}
 }
