@@ -5,11 +5,11 @@ description: Ctrl+P or PDF of a panel screen or guest paper — print block of b
 
 ## What does a panel screen print?
 - Its content alone: the print block at the end of `assets/css/backend.src.css` ("A panel screen on paper") hides the rail, the button bar, buttons, toolbars, the assistant and toasts, releases scroll boxes and keeps rows, charts and cards whole. A chosen filter chip (`.btn-check` with its box ticked) stays, so the paper says what was filtered.
-- `assets/js/pg_print_light.js` (in `backend.min.js`) sets `data-bs-theme="light"` on `beforeprint` and puts the theme back on `afterprint`; it never writes the stored theme. Charts and tokens read the attribute. A CKEditor frame is made as tall as its text meanwhile, it printed only its visible part.
+- `assets/js/pg_print_light.js` (in `backend.min.js`) sets `data-bs-theme="light"` on `beforeprint` and puts the theme back on `afterprint`; it never writes the stored theme. Charts and tokens read the attribute. A CKEditor frame is made as tall as its text meanwhile, else only its visible part prints.
 - The script also marks what CSS cannot know: every scrolling box (`data-pg-paper-open`) is opened whole, a card or row taller than about half a sheet (`data-pg-paper-tall`) may break. A box in a flex or grid parent moves whole to the next sheet and leaves the first one empty: its parents are `display: block` on paper.
 - What a screen leaves out is said on paper with `.pg-paper-note` (hidden on screen). A list not wholly loaded: `ui/list-table-printed-count.md`.
-- An open guided tour is left out by `pg_tour.css`'s own `@media print`.
-- A new screen needs nothing. A new fixed bar or button outside `.btn` is added to the block's first rule.
+- An open guided tour is left out by `pg_tour.css` itself.
+- A new screen needs nothing. A fixed bar or button outside `.btn` goes into the block's first rule.
 
 ## Why does the block undo the phone cards of a list?
 - An A4 or Letter page is about 718 CSS px wide, under the 767.98 px step: every phone rule applies on paper, and Orders printed one card per row. The block makes the list table and `.wsf-flow-table` tables again; a new phone rule that turns a table into cards needs its undoing there.
