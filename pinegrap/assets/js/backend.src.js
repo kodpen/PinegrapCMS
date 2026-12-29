@@ -10312,7 +10312,7 @@ function software_backup_start() {
  * opts.labelTemplate, dropping what was not saved.
  *
  * @param {Element} root
- * @param {Object} opts { labelTemplate, barcodeValue, productImageSrc, shortDescription, sku, price, attributes }
+ * @param {Object} opts { labelTemplate, barcodeValue, productImageSrc, shortDescription, sku, price, attributes, unitPrice, content }
  * @param {Function} saved called with the stored JSON; it shuts what the form stands in
  */
 function pgLabelTemplateForm(root, opts, saved) {
@@ -10352,6 +10352,8 @@ function pgLabelTemplateForm(root, opts, saved) {
         { key: 'sku', icon: 'bi-upc' },
         { key: 'short_description', icon: 'bi-tag' },
         { key: 'attributes', icon: 'bi-list-ul' },
+        { key: 'unit_price', icon: 'bi-tags' },
+        { key: 'content', icon: 'bi-box-seam' },
         { key: 'product_image', icon: 'bi-image' }
     ].forEach(function (f) {
         var $chip = $('<span class="badge border border-subtle-secondary fg-emphasis-secondary fw-normal px-3 py-1 d-inline-flex align-items-center gap-1" draggable="true" style="cursor:grab;user-select:none;">' +
@@ -10371,7 +10373,9 @@ function pgLabelTemplateForm(root, opts, saved) {
             short_description: opts.shortDescription || '',
             sku: opts.sku || 'SKU-001',
             price: opts.price || '0.00',
-            attributes: opts.attributes || ''
+            attributes: opts.attributes || '',
+            unit_price: opts.unitPrice || '',
+            content: opts.content || ''
         }
     });
 
@@ -10425,7 +10429,7 @@ function pgLabelTemplateForm(root, opts, saved) {
 
 function editBarcodeTemplate(opts) {
     // opts = window._pgBarcodeOpts: { productId, barcodeValue, shortDescription,
-    //         sku, price, attributes, labelTemplate, productImageSrc, apiToken }
+    //         sku, price, attributes, unitPrice, content, labelTemplate, productImageSrc, apiToken }
     opts = opts || {};
     var _L = (typeof pgLang !== 'undefined') ? pgLang : function (k) { return k; };
 
@@ -10579,6 +10583,8 @@ function pgPrintProductBarcode(productId, button) {
                 short_description: p.short_description || '',
                 price: p.price || '',
                 attributes: p.attributes || '',
+                unit_price: p.unit_price || '',
+                content: p.content || '',
                 productImageSrc: p.productImageSrc || ''
             });
             document.body.removeChild(tmpWrap);
@@ -11466,6 +11472,8 @@ function bindPageRenameRedirect(ids) {
             case 'attributes': return pgLang('Attributes');
             case 'product_image': return pgLang('Product Image');
             case 'price': return pgLang('Price');
+            case 'unit_price': return pgLang('Unit price');
+            case 'content': return pgLang('Content');
         }
         return '';
     }
@@ -11503,6 +11511,14 @@ function bindPageRenameRedirect(ids) {
                 field: 'sku',
                 x: 5, y: 31, width: 25, height: 5,
                 fontSize: 7, fontWeight: 'normal', align: 'left', color: '#555555',
+                scrollX: 0
+            },
+            // Printed only for a product with a unit price.
+            {
+                id: 'text_unit_price', type: 'text',
+                field: 'unit_price',
+                x: 30, y: 31, width: 25, height: 5,
+                fontSize: 8, fontWeight: 'bold', align: 'right', color: '#000000',
                 scrollX: 0
             }
         ]
@@ -11653,6 +11669,10 @@ function bindPageRenameRedirect(ids) {
                 text = fieldValues.price || '0.00';
             } else if (el.field === 'attributes') {
                 text = fieldValues.attributes || fieldName(el.field);
+            } else if (el.field === 'unit_price') {
+                text = fieldValues.unit_price || '0.00 / kg';
+            } else if (el.field === 'content') {
+                text = fieldValues.content || fieldName(el.field) + ': 250 g';
             } else {
                 text = el.text || el.label || '';
             }
@@ -12253,6 +12273,10 @@ function bindPageRenameRedirect(ids) {
                     else if (el.field === 'sku') txt = data.sku || '';
                     else if (el.field === 'price') txt = data.price || '';
                     else if (el.field === 'attributes') txt = data.attributes || '';
+                    else if (el.field === 'unit_price') txt = data.unit_price || '';
+                    else if (el.field === 'content') txt = data.content || '';
+                    // Without a text there is nothing to print.
+                    if (txt === '') return;
                     const scrollX = num(el.scrollX, 0);
                     const transform = scrollX ? `transform:translateX(${scrollX}px);` : '';
                     elementsHTML += `<div style="${base}display:flex;align-items:center;justify-content:${el.align === 'center' ? 'center' : (el.align === 'right' ? 'flex-end' : 'flex-start')};padding:0 2px;">
@@ -12533,14 +12557,16 @@ window.onload = function() {
                 productImageSrc: opts.productImageSrc || '',
                 fieldValues: {
                     short_description: opts.shortDescription || '',
-                    sku: opts.sku || '', price: opts.price || '', attributes: opts.attributes || ''
+                    sku: opts.sku || '', price: opts.price || '', attributes: opts.attributes || '',
+                    unit_price: opts.unitPrice || '', content: opts.content || ''
                 }
             });
             editor.loadTemplate(opts.labelTemplate || null);
             const html = editor.buildPrintHTML({
                 barcode, short_description: opts.shortDescription || '',
                 sku: opts.sku || '', price: opts.price || '',
-                attributes: opts.attributes || '', productImageSrc: opts.productImageSrc || ''
+                attributes: opts.attributes || '', unit_price: opts.unitPrice || '',
+                content: opts.content || '', productImageSrc: opts.productImageSrc || ''
             });
             document.body.removeChild(tmpWrap);
             const win = window.open('', '_blank', 'width=600,height=400');

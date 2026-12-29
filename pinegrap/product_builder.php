@@ -6042,6 +6042,8 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                     sku:              ' . json_encode($bc_label['sku'] ?? '', JSON_HEX_TAG) . ',
                     price:            ' . json_encode($bc_label['price'] ?? '', JSON_HEX_TAG) . ',
                     attributes:       ' . json_encode($bc_label['attributes'] ?? '', JSON_HEX_TAG) . ',
+                    unitPrice:        ' . json_encode($bc_label['unit_price'] ?? '', JSON_HEX_TAG) . ',
+                    content:          ' . json_encode($bc_label['content'] ?? '', JSON_HEX_TAG) . ',
                     labelTemplate:    ' . json_encode(BARCODE_LABEL_TEMPLATE, JSON_HEX_TAG) . ',
                     productImageSrc:  ' . json_encode($bc_label['productImageSrc'] ?? '', JSON_HEX_TAG) . ',
                     apiToken:         ' . json_encode($_SESSION['software']['token'] ?? '', JSON_HEX_TAG) . '
