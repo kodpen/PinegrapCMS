@@ -101,7 +101,7 @@ foreach ($folded['accounts'] as $account) {
                 ? '<a href="erp_invoices.php?' . h($account_query . '&filter=open') . '" class="pg-link-body-emphasis">' . h(erp_money_out((int) $account['total'])) . '</a>'
                 : h(erp_money_out((int) $account['total'])))
                 . (($account['own_debt'] > 0) ? '<div class="pg-text-meta fg-secondary fw-normal">' . h(lang(array('string' => 'We owe, due: {var:1}', 'vars' => erp_money_out((int) $account['own_debt'])))) . '</div>' : '')
-                . (($account['unexplained'] > 0) ? '<div class="pg-text-meta fg-secondary fw-normal">' . h(lang(array('string' => 'Also owes {var:1} that no invoice explains', 'vars' => erp_money_out((int) $account['unexplained'])))) . '</div>' : '') . '</td>
+                . (($account['unexplained'] > 0) ? '<div class="pg-text-meta fg-secondary fw-normal text-wrap ms-auto" style="min-width:9rem;max-width:16rem">' . h(lang(array('string' => 'Also owes {var:1} that no invoice explains', 'vars' => erp_money_out((int) $account['unexplained'])))) . '</div>' : '') . '</td>
             <td class="text-end' . (($account['unallocated'] > 0) ? '' : ' fg-secondary') . '" data-sort="' . (int) $account['unallocated'] . '">' . h(erp_money_out((int) $account['unallocated'])) . $output_unallocated_in . '</td>
         </tr>';
 }
