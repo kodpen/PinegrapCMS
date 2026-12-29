@@ -9,7 +9,7 @@ description: Every API route called on a filled sandbox and its answer held agai
 - Dump the database before the first write; the server's log is read for PHP warnings after each round.
 
 ## What was called on 2026-12-29?
-- 424 GET routes in about 3,300 calls with each kind of key; every example body of 727 write routes rehearsed; 407 create routes, 137 of which made a record; 619 write routes with wrong bodies (6,257 calls); read-back rounds over 60 collections; a shop and a device session; 786 MCP tools (282 reads answer as their route).
+- 424 GET routes in about 3,300 calls with each kind of key; the example bodies of 529 of the 727 write routes rehearsed (the sandbox had no record for the address of the other 198); 407 create routes, 137 of which made a record; 619 write routes with wrong bodies (6,257 calls); read-back rounds over 60 collections; a shop and a device session; 786 MCP tools (282 reads answer as their route).
 - No 5xx and no PHP warning in any of them; every wrong body gave 422 with the field's name.
 
 ## What was mended? (tests/api_answer_declared_test.php)
@@ -18,6 +18,7 @@ description: Every API route called on a filled sandbox and its answer held agai
 - `?fields=` with no known name answered `[]` for a record (`api-fields-parameter.md`).
 - A customer's `salutation`, `title` and `address.line_2` were written, not read back.
 - Null where the document promised an object or a number: `last_fill` of a screen, `mail` of a personal plan, `cart_token_expires_at_unix`. A nested array in a schema is an object that is never null: one that may be null is a component of its own, `'Name?'`.
+- GET /workspace/flows/{id}/variables answered a bare list where `{data, page}` is declared; no released version had the route, so the answer moved.
 - `docs` and `id` of the error object were not declared.
 - Example bodies that no site could accept (one letter as an e-mail address, the same account on both sides of a transfer, two forms of one choice at once): `api_openapi_example_said()` in `openapi_examples.php`.
 
@@ -25,6 +26,7 @@ description: Every API route called on a filled sandbox and its answer held agai
 - An example that names record 1 is refused where the site has no such record. 409 of a mail or a cancelled receipt, 400 `dry_run_unsupported`, deletes that go to the Recycle Bin, a paid order without `payment` when no till was given.
 
 ## What was not reached?
+- What the walk found and did not mend is issue #23498.
 - Routes an agent's key alone may call, requests to Claude (not switched on), the end of a shop checkout, a customer's returns and proofs, mail that is really sent, a webhook to an outside address, and about 180 reads whose list was empty on the sandbox.
 
 Related: docs/memory/api/api-answer-check.md, docs/memory/api/api-openapi-declarations.md, docs/memory/api/api-change-rules.md

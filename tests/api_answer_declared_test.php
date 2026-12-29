@@ -195,3 +195,19 @@ function test_api_answer_declared_examples_are_words_the_endpoints_take()
 		pg_assert_same("\x89PNG", substr((string) base64_decode($picture, true), 0, 4), 'a picture');
 	}
 }
+
+// A route that declares a listing answers {data, page}. The values of a flow's
+// variables came as a bare list.
+function test_api_answer_declared_a_listing_has_its_envelope()
+{
+	$functions = api_answer_declared_test_functions();
+	$bare = array();
+
+	foreach (api_answer_declared_test_routes() as $route) {
+		if (is_array($route['returns'] ?? null) && isset($route['returns']['list']) && isset($functions[$route['handler']]) && preg_match('/\bapi_ok\(array_(?:values|map)\(/', $functions[$route['handler']])) {
+			$bare[] = $route['id'];
+		}
+	}
+
+	pg_assert_same(array(), $bare, 'api_ok_list() answers a listing');
+}
