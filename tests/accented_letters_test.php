@@ -39,3 +39,18 @@ function test_accented_letters_download_names()
 	pg_assert_contains('filename="Creme_brulee.csv"', pg_products_export_disposition('Crème brûlée.csv'), 'a product group');
 	pg_assert_contains("filename*=UTF-8''Cr%C3%A8me%20br%C3%BBl%C3%A9e.csv", pg_products_export_disposition('Crème brûlée.csv'), 'its name as typed');
 }
+
+// A bank writes capitals without their accents.
+function test_accented_letters_bank_line_names_the_account()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/erp/bank_import.php');
+
+	$names = function ($line, $title) {
+		return erp_bank_line_names(erp_bank_name_fold($line), erp_bank_name_fold($title));
+	};
+
+	pg_assert_true($names('VIR SEPA SOCIETE GENERALE DE TRAVAUX FACT 12', 'Société Générale de Travaux'), 'French');
+	pg_assert_true($names('TRANSFERENCIA DE PENA MUNOZ SL', 'Peña Muñoz, S.L.') || $names('TRANSFERENCIA DE PENA MUNOZ', 'Peña Muñoz'), 'Spanish');
+	pg_assert_true($names('VIR ÉLÉONORE LEFÈVRE', 'Eleonore Lefevre'), 'the accents on the line alone');
+	pg_assert_true(!$names('VIR SOCIETE GENERALEMENT', 'Société Générale'), 'still whole words only');
+}
