@@ -246,6 +246,7 @@ function output_control_panel_header_includes($help_topic = '')
         'Barcode' => lang('Barcode'),
         'Rectangle' => lang('Rectangle'),
         'Price' => lang('Price'),
+        'Unit price (e.g. per kg)' => lang('Unit price (e.g. per kg)'),
         'Left' => lang('Left'),
         'Center' => lang('Center'),
         'Right' => lang('Right'),
