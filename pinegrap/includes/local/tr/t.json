@@ -11583,6 +11583,7 @@
     "The text of the topic appears here.": "Konunun metni burada görünür.",
     "The text of this file is not saved as UTF-8, so it is not shown here and cannot be saved from this screen.": "Bu dosyanın metni UTF-8 olarak kaydedilmemiş; bu yüzden burada gösterilmiyor ve bu ekrandan kaydedilemez.",
     "The text of this file is not saved as UTF-8, so it is not shown here and saving leaves it as it is. Its name, folder and description can still be changed.": "Bu dosyanın metni UTF-8 olarak kaydedilmemiş; bu yüzden burada gösterilmez ve kaydetmek metne dokunmaz. Adı, klasörü ve açıklaması yine de değiştirilebilir.",
+    "The text prints these fields, and the application has no answer for them. Fill them in before you send.": "Metin bu alanları yazıyor ama başvuruda yanıtları yok. Göndermeden önce doldurun.",
     "The text search engines may show under that link.": "Arama motorlarının bu bağlantının altında gösterebileceği metin.",
     "The text the visitor typed": "Ziyaretçinin girdiği metin",
     "The text to format is not in paragraph {var:1} any more. Open the file again.": "Biçimlendirilecek metin artık {var:1}. paragrafta değil. Dosyayı yeniden açın.",
