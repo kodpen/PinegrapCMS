@@ -30,6 +30,6 @@ description: Plan (owner 2026-12-29): Visitors counts clicks by record (an artic
 - CI6 The record choice in the designer's Clicks layer (`visitors/page-clicks-designer-layer.md`).
 - CI7 The other tabs (Visitors, Search, Conversions, Experience) in the frame's look, section by section.
 - CI8 Close-out by the architect: the `[NEW]` line, the reference pictures of `ui/visitors-screen-look/`, this plan's lasting text into `visitors/` and `ui/`.
-- Order: CI1 first, as records count only from its day; CI5 reads views alone and may run beside it; CI2 before CI3, CI4, CI6 and CI7, and after its menu sheet is approved (`visitors-by-record-screens.md`). A screen step opens its screen on a sandbox and measures its speed there.
+- Order: CI1 first, as records count only from its day; CI5 reads views alone and may run beside it; CI2 before CI3, CI4, CI6 and CI7; its menu sheet is approved (`visitors-by-record-screens.md`). A screen step opens its screen on a sandbox and measures its speed there.
 
 Related: docs/memory/plans/visitors-by-record-screens.md, docs/memory/ui/visitors-screen.md, docs/memory/visitors/page-clicks.md
