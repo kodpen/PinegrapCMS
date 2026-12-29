@@ -33,20 +33,20 @@ require_once(__DIR__ . '/helpers/php_run.php');
  * out, $noon a moment of the day.
  *
  * @param string $script fills $out
+ * @param bool   $open   WS_SITE_KEEPER_OPEN
  * @return mixed $out, null where PHP cannot be started again
  */
-function site_keeper_allowance_test_run($script)
+function site_keeper_allowance_test_run($script, $open = true)
 {
 	if (!extension_loaded('pdo_sqlite')) {
 		return null;
 	}
 
-	$ran = pg_test_php_run('define("PG_TEST_RUNNER", 1); define("PG_FUNCTIONS_DIR", $pg_dir); require $pg_dir . "/../tests/helpers/sqlite.php"; require $pg_dir . "/../tests/helpers/function_text.php";' . "\n" . <<<'PHP'
+	$ran = pg_test_php_run('define("WS_SITE_KEEPER_OPEN", ' . ($open ? 'true' : 'false') . '); define("PG_TEST_RUNNER", 1); define("PG_FUNCTIONS_DIR", $pg_dir); require $pg_dir . "/../tests/helpers/sqlite.php"; require $pg_dir . "/../tests/helpers/function_text.php";' . "\n" . <<<'PHP'
 define('WS_ASSIST_SECOND_MARK', '[second pair of eyes]');
 foreach (array('URL_SCHEME' => 'https://', 'HOSTNAME_SETTING' => 'shop.example', 'PATH' => '/', 'SOFTWARE_DIRECTORY' => 'pinegrap', 'EMAIL_ADDRESS' => 'site@shop.example',
 	'ORGANIZATION_NAME' => 'Shop', 'TIMEZONE' => 'Europe/Berlin') as $name => $value) { define($name, $value); }
 date_default_timezone_set('Europe/Berlin');
-define('WS_SITE_KEEPER_OPEN', true);
 $noon = mktime(12, 0, 0, 3, 10, 2026); $mails = array(); $config = array(); $quota = null; $licence = ''; $month = array(0, 0); $refusal = ''; $paused = array(); $told = array(); $delivered = array(); $changed = 0;
 $state_file = tempnam(sys_get_temp_dir(), 'pgkeep');
 register_shutdown_function(function () use ($state_file) { @unlink($state_file); });
@@ -702,4 +702,51 @@ PHP;
 	pg_assert_same('server', $out['server'][1]);
 	pg_assert_contains('No tokens.', $out['spent'][0]);
 	pg_assert_same(array(array('failed', 'stopped'), 3), array_slice($out['spent'], 1), 'a refusal for the tokens is told as before');
+}
+
+// A site that wrote WS_SITE_KEEPER_OPEN as false before it updated, with a
+// keeper that was allowed earlier: no duty starts by its rhythm, by a wake or
+// by a person's press, and no request that would use tokens is written.
+function test_site_keeper_shut_by_its_line_starts_nothing()
+{
+	$script = '
+		$licence = ""; quota(10000000, 0, time() + 90000);
+		$pdo->exec("DROP TABLE ws_site_keeper_wakes"); $pdo->exec("DROP TABLE ws_flow_runs");
+		$pdo->exec("CREATE TABLE ws_site_keeper_wakes (id INTEGER PRIMARY KEY, keeper_id INTEGER, duty TEXT, matter TEXT, note TEXT, job_id INTEGER, run_id INTEGER DEFAULT 0, living INTEGER, status TEXT, due_at INTEGER, taken_at INTEGER DEFAULT 0, ended_at INTEGER DEFAULT 0)");
+		$pdo->exec("CREATE TABLE ws_flow_runs (id INTEGER PRIMARY KEY, flow_id INTEGER, start_key TEXT, status TEXT, started_at INTEGER)");
+		$pdo->exec("INSERT INTO ws_site_keeper_wakes (id, keeper_id, duty, matter, note, job_id, living, status, due_at) VALUES (1, 3, \'a\', \'Order 1042\', \'Has it shipped?\', 0, 1, \'waiting\', 1000)");
+		function db($sql) { $GLOBALS["hit"] = $GLOBALS["pdo"]->exec(preg_replace("/(^DELETE .*) LIMIT [0-9]+$/s", "$1", $sql)); }
+		function ws_site_keeper_live_flows() { return array("a" => array("id" => 8, "version_id" => 1)); }
+		function ws_flow_version($id) { return array("id" => $id); }
+		function ws_flow_graph_of($version) { return graph(45000); }
+		function ws_flow_run_open($status) { return in_array($status, array("running", "waiting"), true); }
+		function ws_flow_anchor($flow_id) { return array("id" => 1); }
+		// The start box asks as ws_flow_anchor_start() does; the run it writes asks the assistant.
+		function start($person, $key) { $waits = ws_keeper_start_waits(graph(45000), time(), $person); if ($waits === "") { db_q("INSERT INTO ws_flow_runs (flow_id, start_key, status, started_at) VALUES (8, ?, \'done\', 1)", array($key)); job(time(), 500); } return $waits; }
+		function ws_scheduled_execute($id, $by_hand, $context) { start(false, $context["start_key"]); }
+		define("WS_SITE_KEEPER_BUSY_LOOK", 300); define("WS_SITE_KEEPER_SPENT_LOOK", 3600);
+		$code = array_map(function ($name) { return pg_test_function_text("includes/workspace/site_keeper_wakes.php", $name); }, array("ws_site_keeper_works", "ws_site_keeper_start_until"));
+		$code[] = substr((string) file_get_contents($pg_dir . "/includes/workspace/site_keeper_single_wakes.php"), 5);
+		eval(preg_replace(array("/^\s*require_once.*$/m", "/mysqli_affected_rows\([^)]*\)/"), array("", "\$GLOBALS[\'hit\']"), implode("\n", $code)));
+		require_once $pg_dir . "/includes/workspace/site_keeper_guards.php";
+		// The hour an article waits for has a test of its own.
+		function ws_keeper_article_until() { return 0; }
+		$count = function ($table) { return (int) db_value("SELECT COUNT(*) FROM " . $table); };
+		$out["wake"] = ws_site_keeper_wakes_run(array("id" => PG_SITE_KEEPER_ID), time());
+		$out["left"] = db_value("SELECT status FROM ws_site_keeper_wakes");
+		$out["rhythm"] = (start(false, "sched:1") === "");
+		$out["press"] = (start(true, "hand:1") === "");
+		$out["runs"] = $count("ws_flow_runs"); $out["requests"] = $count("ws_ai_requests");
+		$out["tokens"] = (int) db_value("SELECT COALESCE(SUM(tokens_in + tokens_out), 0) FROM ws_ai_requests");';
+
+	$shut = site_keeper_allowance_test_run($script, false);
+	$open = site_keeper_allowance_test_run($script);
+
+	if (($shut === null) || ($open === null)) {
+		return;
+	}
+
+	pg_assert_same(array('wake' => 0, 'left' => 'waiting', 'rhythm' => false, 'press' => false, 'runs' => 0, 'requests' => 0, 'tokens' => 0), $shut);
+	pg_assert_same(array('wake' => 1, 'left' => 'taken', 'rhythm' => true, 'press' => true, 'runs' => 3, 'requests' => 3, 'tokens' => 1500), $open, 'the same site with the line true');
+	pg_assert_contains('ws_keeper_start_waits($graph, time(), ', pg_test_function_source('ws_flow_anchor_start'), 'each start of a duty asks');
 }
