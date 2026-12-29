@@ -135,6 +135,7 @@ function test_mail_transport_failure_outcome()
 function test_mail_transport_warning_rule()
 {
 	pg_assert_true(pg_mail_transport_warning_shown(array('status' => 'failed', 'last_error' => pg_mail_transport_failure_sentence())));
+	pg_assert_true(pg_mail_transport_warning_shown(array('status' => 'failed', 'last_error' => 'The server cannot send e-mail with PHP mail(). Set up an SMTP server in SMTP Settings.')), 'a row stored with the older wording');
 	pg_assert_true(pg_mail_transport_warning_shown(array('status' => 'failed', 'last_error' => 'Email could not be sent because the PHP mail() function is disabled.')));
 
 	pg_assert_false(pg_mail_transport_warning_shown(array('status' => 'sent', 'last_error' => '')));

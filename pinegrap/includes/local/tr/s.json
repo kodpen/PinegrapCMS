@@ -60,7 +60,7 @@
     "SMS consent label (site setting)": "SMS izin etiketi (site ayarı)",
     "SMS is not set up on this site.": "Bu sitede SMS kurulu değil.",
     "SMS is not set up.": "SMS ayarlanmamış.",
-    "SMS is not set up: a campaign is kept, but every number is refused until a provider is set up under Settings, Communication.": "SMS kurulmadı: kampanya saklanır, ancak Ayarlar, İletişim altında bir sağlayıcı kurulana dek her numara reddedilir.",
+    "SMS is not set up: a campaign is kept, but every number is refused until a provider is connected on its page of Connections and SMS is switched on in Site Settings › Communication › SMS.": "SMS kurulmadı: kampanya saklanır, ancak bir sağlayıcı Bağlantılar'daki sayfasında bağlanana ve SMS, Site Ayarları › İletişim › SMS bölümünde açılana dek her numara reddedilir.",
     "SMS is not set up: no message is sent until an SMS account is saved and switched on.": "SMS kurulmamış: bir SMS hesabı kaydedilip açılana kadar mesaj gönderilmez.",
     "SMS is switched on but cannot send until the account is complete.": "SMS açık ama hesap bilgileri tamamlanana kadar gönderemez.",
     "SMS is switched on but cannot send: the provider is not connected. Connect it in Connections.": "SMS açık ama gönderemiyor: sağlayıcı bağlı değil. Bağlantılar'da bağlayın.",

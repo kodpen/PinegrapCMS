@@ -564,7 +564,7 @@ if ($vp_view === 'hours') {
     $vp_hours_html = '<form id="vp_hours_form" action="edit_volunteer_programme.php" method="post">' . get_token_field()
         . '<input type="hidden" name="id" value="' . $vp_id . '"><input type="hidden" name="view" value="hours">'
         . pg_volunteer_day_html($vp, pg_volunteer_day_rows($vp_id, substr($vp_now, 0, 10)), $vp_now)
-        . pg_volunteer_hours_queue_html($vp, $vp_hours_queue)
+        . pg_volunteer_hours_queue_html($vp, $vp_hours_queue, (count($vp_hours_queue) < 500) ? 0 : pg_volunteer_hours_queue_count($vp_id, $vp_now))
         . '</form>'
         . pg_volunteer_posters_html($vp, pg_volunteer_programme_places($vp_id));
 }

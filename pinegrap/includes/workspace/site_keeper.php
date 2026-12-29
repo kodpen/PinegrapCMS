@@ -142,7 +142,7 @@ function ws_site_keeper_agent_refusal($key)
     }
 
     if (!ws_agent_asked_only($agent['id'])) {
-        return lang('Turn on "Works only on what it is asked" for this agent first (Settings > Application, AI agent tab).');
+        return lang('Turn on "Works only on what it is asked" for this agent first (System tools › Application Access, the application\'s AI agent tab).');
     }
 
     $app = ws_claude_app((int) $agent['app_id']);

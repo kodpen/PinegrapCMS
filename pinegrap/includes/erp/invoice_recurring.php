@@ -465,10 +465,12 @@ function erp_invoice_recurrence($id)
  * The recurrences for the list, with their account and invoices, and what
  * the next invoice comes to (erp_invoice_recurrences_today()).
  *
- * @param bool $active_only
+ * @param bool   $active_only
+ * @param int    $limit  0 for all: a sum is never made over a cut list
+ * @param string $until  only those whose next invoice is on or before this day, '' for any
  * @return array
  */
-function erp_invoice_recurrences($active_only = true)
+function erp_invoice_recurrences($active_only = true, $limit = 500, $until = '')
 {
     if (!erp_invoice_recurring_ready()) {
         return array();
@@ -480,9 +482,22 @@ function erp_invoice_recurrences($active_only = true)
         LEFT JOIN erp_accounts a ON a.id = r.account_id
         LEFT JOIN erp_invoices s ON s.id = r.source_invoice_id
         LEFT JOIN erp_invoices l ON l.id = r.last_invoice_id
-        " . ($active_only ? "WHERE r.status = 'active'" : "") . "
-        ORDER BY (r.status = 'active') DESC, r.next_date ASC, r.id DESC
-        LIMIT 500"));
+        WHERE " . ($active_only ? "r.status = 'active'" : "1 = 1") . (($until !== '') ? " AND r.next_date <= '" . escape($until) . "'" : "") . "
+        ORDER BY (r.status = 'active') DESC, r.next_date ASC, r.id DESC" . (((int) $limit > 0) ? "
+        LIMIT " . (int) $limit : "")));
+}
+
+/**
+ * How many recurrences there are, whatever part of them the list draws.
+ *
+ * @param bool $active_only
+ * @return int
+ */
+function erp_invoice_recurrences_count($active_only = true)
+{
+    return erp_invoice_recurring_ready()
+        ? (int) db_value("SELECT COUNT(*) FROM erp_invoice_recurrences" . ($active_only ? " WHERE status = 'active'" : ""))
+        : 0;
 }
 
 /**

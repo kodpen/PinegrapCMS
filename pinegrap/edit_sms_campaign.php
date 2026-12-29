@@ -224,7 +224,7 @@ if ($readonly) {
         <div class="col-12 my-3">
             <label class="form-label" for="body">' . lang('Text') . '</label>
             <textarea class="form-control" id="body" name="body" rows="5" data-pg-sms-limit="' . (int) $body_limit . '" aria-describedby="body_help body_fields_help body_count">' . h($campaign['body']) . '</textarea>
-            <div class="form-text" id="body_help">' . lang('The sender identity and the type label from Settings, Communication, SMS Messages are added below the text of every message.') . '</div>
+            <div class="form-text" id="body_help">' . lang('The sender identity and the type label from Site Settings › Communication › SMS messages are added below the text of every message.') . '</div>
             <div class="form-text" id="body_fields_help">' . h(pg_campaign_fields_help('sms')) . '</div>
             <div class="form-text" id="body_count" aria-live="polite" data-pg-sms-template="' . h(lang('{var:1} characters left')) . '"></div>
         </div>

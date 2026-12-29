@@ -834,6 +834,7 @@
 - list-table-phone-card-values.md: The phone card below 768 px: a .text-nowrap cell wraps instead of being cut; the card's "Details" moves focus into the sheet, Escape closes it, focus comes back to the button [decision: here]
 - list-table-phone-scroll.md: How a list on the table driver scrolls below 768 px: the page scrolls instead of the frame, the bar sticks under the top bar, the root of the observers that load rows and pictures
 - list-table-phone.md: A list on the table driver below 768 px: the phone card (name, the four columns the list names or else its first four shown ones, buttons, "Details"), empty cells left out [decision: decisions-made-product-144.md]
+- list-table-printed-count.md: A list on the list table driver on paper (Ctrl+P) - the line "This print holds 100 of 256 rows" while rows are not loaded, when it says "and the list goes on", when it is not there
 - list-table-printed.md: Browser mode of the list table driver: a small list printed whole (pg_list_table_printed()), its sort kept by list_table_sort, the toolbar search box
 - list-table-quick-edit-arrival-dates.md: All Shipping Arrival Dates list quick edit (includes/fn/arrival_date_list_edit.php): the fields, the arrival date screen's check and save behind each change, the cut-off guard on the dates
 - list-table-quick-edit-comments.md: Comments list quick edit (includes/fn/comment_list_edit.php): the fields, Published and schedule vs the publish choice, the shared check and save, who may change them
@@ -1218,6 +1219,7 @@
 - popover-orphaned-control.md: A hover popover or tooltip whose control is redrawn or removed while it shows is disposed at once by pgDropOrphanedTitlePopovers() in backend.src.js
 - print-order-product-links.md: The order print view's product name and image are real links to edit_product.php, reachable from the keyboard
 - print-views-light-paper.md: The order print view and packing slip force the light theme, carry their own title and the store icon; the packing slip's address lines; the campaign popups' title and icon
+- printed-empty-last-sheet.md: An empty sheet at the end of a printed page (Ctrl+P, PDF) - what makes it on panel screens, the Queue desk and the shared board, the rules that take it away, how to find one
 - private-label-hunt.md: Bug hunt of Private label branding (2026-12-22): where Pinegrap's own mark or name still showed, what read clean, what is left as an issue
 - private-label-panel-head.md: The panel's head with Private label branding on: how the Logo address picture is fitted into the top bar at each width, the tab title without a separator, the application name
 - product-attribute-shared-form.md: The product attribute create and edit screens share includes/forms/product_attribute_form.php: what it holds, what stays in the screens

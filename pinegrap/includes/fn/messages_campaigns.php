@@ -481,7 +481,7 @@ function pg_messages_campaign_warnings(array $channels, $mail_stopped, $sms_miss
     }
 
     if ($sms_missing && in_array('sms', $channels, true)) {
-        $html .= pg_messages_note(lang('SMS is not set up: a campaign is kept, but every number is refused until a provider is set up under Settings, Communication.') . $manager, $settings ? lang('Set up SMS') : '', pg_settings_link('contact', 'pgset-sms'));
+        $html .= pg_messages_note(lang('SMS is not set up: a campaign is kept, but every number is refused until a provider is connected on its page of Connections and SMS is switched on in Site Settings › Communication › SMS.') . $manager, $settings ? lang('Set up SMS') : '', pg_settings_link('contact', 'pgset-sms'));
     }
 
     return $html;

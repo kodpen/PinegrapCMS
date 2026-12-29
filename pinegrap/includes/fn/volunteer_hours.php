@@ -454,8 +454,40 @@ function pg_volunteer_day_rows($programme_id, $day)
 }
 
 /**
+ * The FROM and WHERE of a programme's rows waiting for approval, the same
+ * rule as pg_volunteer_hours_waiting(), so no cut falls before it.
+ *
+ * @param int    $programme_id
+ * @param string $now
+ * @return string SQL
+ */
+function pg_volunteer_hours_queue_sql($programme_id, $now)
+{
+    return "FROM volunteer_signups LEFT JOIN volunteer_shifts ON volunteer_shifts.id = volunteer_signups.shift_id
+        INNER JOIN volunteers ON volunteers.id = volunteer_signups.volunteer_id LEFT JOIN contacts ON contacts.id = volunteers.contact_id
+        WHERE volunteer_signups.programme_id = '" . (int) $programme_id . "' AND volunteer_signups.approved_at = 0 AND volunteer_signups.state = 'signed'
+            AND (((volunteer_signups.shift_id IS NULL) AND (volunteer_signups.minutes > 0))
+                OR ((volunteer_signups.shift_id IS NOT NULL) AND (volunteer_signups.check_in IS NOT NULL)
+                    AND ((volunteer_signups.check_out IS NOT NULL) OR (volunteer_shifts.id IS NULL) OR (volunteer_shifts.end_time <= '" . escape($now) . "'))))";
+}
+
+/**
+ * How many rows of a programme wait for approval, those past the ones
+ * pg_volunteer_hours_queue() reads too.
+ *
+ * @param int    $programme_id
+ * @param string $now
+ * @return int
+ */
+function pg_volunteer_hours_queue_count($programme_id, $now)
+{
+    return (int) db_value("SELECT COUNT(*) " . pg_volunteer_hours_queue_sql($programme_id, $now));
+}
+
+/**
  * The hours rows of a programme waiting for approval, with their minutes
- * (pg_volunteer_signup_minutes()).
+ * (pg_volunteer_signup_minutes()): the 500 oldest, the next ones as these
+ * are approved.
  *
  * @param int    $programme_id
  * @param string $now
@@ -466,10 +498,7 @@ function pg_volunteer_hours_queue($programme_id, $now)
     $rows = array();
 
     foreach ((array) db_items("SELECT volunteer_signups.*, volunteer_shifts.place, volunteer_shifts.start_time, volunteer_shifts.end_time, contacts.first_name, contacts.last_name, contacts.business_country, contacts.email_address
-        FROM volunteer_signups LEFT JOIN volunteer_shifts ON volunteer_shifts.id = volunteer_signups.shift_id
-        INNER JOIN volunteers ON volunteers.id = volunteer_signups.volunteer_id LEFT JOIN contacts ON contacts.id = volunteers.contact_id
-        WHERE volunteer_signups.programme_id = '" . (int) $programme_id . "' AND volunteer_signups.approved_at = 0 AND volunteer_signups.state = 'signed'
-            AND (volunteer_signups.shift_id IS NULL OR volunteer_signups.check_in IS NOT NULL)
+        " . pg_volunteer_hours_queue_sql($programme_id, $now) . "
         ORDER BY COALESCE(volunteer_shifts.start_time, volunteer_signups.worked_on), volunteer_signups.id LIMIT 500") as $row) {
         $shift = ($row['shift_id'] !== null) ? array('start' => (string) $row['start_time'], 'end' => (string) $row['end_time'], 'place' => (string) $row['place']) : null;
 

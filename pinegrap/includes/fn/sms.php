@@ -2583,7 +2583,7 @@ function pg_sms_settings_fields()
 
     // Messages go out through the general job; without it they only wait.
     if (($warning === '') && $enabled && pg_sms_queue_ready() && !pg_sms_job_alive()) {
-        $warning = lang('The general job has not run in the last 15 minutes, so text messages wait in the queue until it runs. Schedule it under Cron Jobs.');
+        $warning = lang('The general job has not run in the last 15 minutes, so text messages wait in the queue until it runs. Schedule it in Site Settings › Updates and maintenance › Scheduled jobs.');
     }
 
     $options = '';

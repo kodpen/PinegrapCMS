@@ -524,7 +524,7 @@ if (!$already_complete && ((mysqli_num_rows($result) > 0) || ($number_of_held_em
                         </div>
                         <div id="campaign_sent" hidden>
                             <h3 id="campaign_sent_heading" class="h5">' . lang('Campaign Sent') . '.</h3>
-                            <div id="campaign_sent_alert" class="alert theme-success"><p>' . lang('The e-mail campaign has been sent to all recipients.') . '</p><p id="campaign_sent_problem" class="mb-0" hidden></p><p id="campaign_sent_smtp" class="mb-0" hidden><a href="#" target="_blank" rel="noopener">' . lang('SMTP Settings') . '</a></p></div>
+                            <div id="campaign_sent_alert" class="alert theme-success"><p>' . lang('The e-mail campaign has been sent to all recipients.') . '</p><p id="campaign_sent_problem" class="mb-0" hidden></p><p id="campaign_sent_smtp" class="mb-0" hidden><a href="#" target="_blank" rel="noopener">' . lang('E-mail sending') . '</a></p></div>
                         </div>
                         <div>
                             <p id="campaign_send_status" role="status" class="visually-hidden"></p>

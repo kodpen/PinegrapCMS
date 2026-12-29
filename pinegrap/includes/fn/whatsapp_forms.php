@@ -292,7 +292,7 @@ function pg_whatsapp_form_section_html($page_id, $posted = array())
 
     if (!pg_whatsapp_ready()) {
         $notes .= '
-                            <div class="col-12 my-1"><div class="alert theme-warning mb-0">' . lang('WhatsApp is not set up: no message is sent until the WhatsApp account is saved and switched on in the Communication settings.') . '</div></div>';
+                            <div class="col-12 my-1"><div class="alert theme-warning mb-0">' . lang('WhatsApp is not set up: no message is sent until the WhatsApp account is saved and switched on on its page of Connections.') . '</div></div>';
     }
 
     if (!$offered) {
