@@ -2873,8 +2873,9 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
         $_pg_page_order = "$order_by_sql
              LIMIT $page_limit OFFSET $_pg_product_from";
         if ($_pg_best_first) {
-            $_pg_page_ids   = implode(',', array_slice($_pg_best_ids, $_pg_product_from, $page_limit));
-            $_pg_page_where = " AND products.id IN (" . (($_pg_page_ids !== '') ? $_pg_page_ids : '0') . ") ";
+            // Sets alone may have matched, and then no product stands on the page.
+            $_pg_page_ids   = implode(',', array_slice($_pg_best_ids, $_pg_product_from, $page_limit) ?: array(0));
+            $_pg_page_where = " AND products.id IN ($_pg_page_ids) ";
             $_pg_page_order = "FIELD(products.id, $_pg_page_ids)";
         }
         $products = db_items(

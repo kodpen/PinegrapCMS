@@ -189,8 +189,8 @@ function pg_new_item_group_path($group_id)
 /**
  * The pages whose list shows the products of a set's parent group and not the
  * set, when no list of the site leads to it. Empty when a list draws the
- * groups on the way to it or the sets of the parent group, when a list of the whole shop shows its variants
- * one by one, or when no list shows the parent group at all. Pure.
+ * groups on the way to it or the sets of the parent group, when a list of the
+ * whole shop shows its variants one by one, or when no list shows the parent group at all. Pure.
  *
  * @param array[] $lists pg_new_item_shop_lists()
  * @param int[]   $path  pg_new_item_group_path() of the parent group
