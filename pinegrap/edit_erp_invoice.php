@@ -1070,9 +1070,13 @@ if (($reminder['phase'] !== 'off') || ($reminder['notified_at'] > 0) || ($remind
             }
     }
 
+    if ($reminder['order_cancelled'] && ($reminder['phase'] !== 'counter_paid')) {
+        $reminder_lines[] = lang('Its order was cancelled: the customer gets no reminder and no late payment fee for this invoice. Cancel or return the invoice.');
+    }
+
     if ($reminder['customer_notified_at'] > 0) {
         $reminder_lines[] = lang(array('string' => 'The customer was e-mailed on {var:1}.', 'vars' => $date_stamp($reminder['customer_notified_at'])));
-    } elseif (defined('ERP_OVERDUE_NOTIFY_CUSTOMER') && ERP_OVERDUE_NOTIFY_CUSTOMER && !in_array($reminder['phase'], array('off', 'counter_paid'), true)) {
+    } elseif (defined('ERP_OVERDUE_NOTIFY_CUSTOMER') && ERP_OVERDUE_NOTIFY_CUSTOMER && !$reminder['order_cancelled'] && !in_array($reminder['phase'], array('off', 'counter_paid'), true)) {
         if (!$reminder['customer_wanted']) {
             $reminder_lines[] = lang('This account does not receive reminder e-mails.');
         } elseif ($reminder['customer_address'] === '') {
@@ -1186,7 +1190,7 @@ if (((string) $invoice['direction'] === 'sales') && !$is_return && !$is_cancelle
 
     $waybill_read = (($output_waybill_button === '') && ($output_waybill_card === '') && !$erp_readonly) ? erp_waybill_data_from_invoice($invoice_id, 0, false) : null;
 
-    if (($waybill_read !== null) && (($waybill_read['code'] ?? '') === 'proof_waits')) {
+    if (($waybill_read !== null) && in_array($waybill_read['code'] ?? '', array('proof_waits', 'goods_wait'), true)) {
         $output_waybill_card = erp_waybill_invoice_card('', $waybill_read['error']);
     } elseif (($waybill_read !== null) && (($waybill_read['code'] ?? '') !== 'no_goods')) {
         $output_waybill_button = '<a class="pg-button pg-button-ghost" href="add_erp_waybill.php?invoice_id=' . $invoice_id . '"><i class="bi bi-truck" aria-hidden="true"></i>' . lang('Issue the Delivery Note') . '</a>';

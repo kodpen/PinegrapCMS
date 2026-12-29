@@ -56,7 +56,13 @@ function test_starter_dump_countries_codes_are_unique_and_current()
 			$codes[] = $country[1];
 		}
 
-		pg_assert_same(240, count($countries), $dump . ': country rows');
+		// Only the shipped dump holds Jersey, Guernsey and the Isle of Man.
+		$shipped = ($dump === 'english_default');
+		pg_assert_same($shipped ? 243 : 240, count($countries), $dump . ': country rows');
+		foreach ($shipped ? array('JE', 'GG', 'IM') : array() as $code) {
+			pg_assert_true(in_array($code, $codes, true), $dump . ': ' . $code . ' is there');
+		}
+
 		pg_assert_same(count($codes), count(array_unique($codes)), $dump . ': every code once');
 
 		foreach (array('AN', 'CS') as $gone) {

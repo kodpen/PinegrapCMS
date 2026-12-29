@@ -10,6 +10,7 @@ module: order_proofs
 
 ## What frees them?
 - The approval, by the buyer or by staff for them; a shipped quantity saved with a reason under "Ship it all the same"; a refund.
+- Goods not in the shop yet are kept off a note the same way: `erp/erp-waybill-goods-not-in-shop.md`.
 - A counter sale and an order without a shipping address have no shipment card: only the approval or the refund.
 
 ## Where is it decided?

@@ -521,3 +521,17 @@ function test_customer_order_cancel_proof_approved()
 	pg_assert_contains('pg_order_item_active_sql(', $body);
 	pg_assert_contains('pg_customer_order_cancel_approved(', pg_test_function_source('pg_customer_order_cancel_answer'));
 }
+
+// Goods sold at the counter left with the sale, but for a pre-order that
+// waits for its hand-over.
+function test_customer_order_cancel_counter_preorder()
+{
+	$line = array('product_name' => 'NOVEL', 'short_description' => 'Novel', 'product_row' => 5, 'grant_private_access' => 0, 'private_folder' => 0, 'send_to_page' => 0);
+	$handed = function (array $change) use ($line) {
+		return pg_customer_order_cancel_facts(array('type' => 'local', 'paid' => 1), array($change + $line), array(), true)['lines'][0]['handed_over'];
+	};
+
+	pg_assert_same(true, $handed(array()));
+	pg_assert_same(false, $handed(array('counter_waits' => '1')));
+	pg_assert_same(true, $handed(array('counter_waits' => '1', 'shipped_quantity' => 1)), 'a part of it was given');
+}

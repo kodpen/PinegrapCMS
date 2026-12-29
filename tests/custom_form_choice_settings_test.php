@@ -126,6 +126,7 @@ function _test_cf_choice_run($calls)
 		require ' . var_export(__DIR__ . '/helpers/list_rows_load.php', true) . ';
 		eval("?>" . test_list_rows_source("includes/fn/custom_form.php"));
 		function pg_schema_has($table, $column = "") { return false; }
+		function pg_schema_text_length($table, $column, $before, $wide) { return $before; }
 		require $pg_dir . "/includes/fn/custom_form_kind.php";
 		require $pg_dir . "/includes/fn/form_option_names.php";
 		function test_choices($field) {

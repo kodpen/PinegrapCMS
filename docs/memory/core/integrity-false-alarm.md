@@ -31,4 +31,5 @@ module: system_status
 - The whole repository's recursive tree was 6.8 MB on 27 Dec 2026 and GitHub cuts at 7 MB; a cut tree is no reference. The `pinegrap/` folder alone is 2.2 MB.
 
 Tests: `tests/integrity_false_alarm_test.php` runs the check itself in a folder of its own.
+The Site keeper's step bound to this alert waits until the files are at rest: `docs/memory/workspace/site-keeper-emergency.md`
 Related: `file-integrity-github-reference.md`, `docs/memory/platform/integrity-beta-build-update.md`

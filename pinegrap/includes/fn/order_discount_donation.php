@@ -4,7 +4,8 @@
  *
  * An order discount beside a donation: a donation is paid as it was given, so
  * the discount is worked out from the other lines and only they share it.
- * Orders placed before the site began to do so keep the earlier sharing.
+ * Orders placed before the site began to do so keep the earlier sharing. A
+ * marketplace order's lines keep the discount the marketplace gave each.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -37,25 +38,57 @@ function pg_order_discount_amounts($lines)
 }
 
 /**
- * An order discount shared over the lines by their amounts (pg_tax_spread()),
- * at most what they come to; a line marked 'donation' takes nothing. Pure.
+ * Whether the lines hold their own discounts (pg_order_discount_own_lines()).
+ * Pure.
+ *
+ * @param array $lines
+ * @return bool
+ */
+function pg_order_discount_own($lines)
+{
+    $lines = (array) $lines;
+
+    return $lines && (count(array_column($lines, 'own_discount')) === count($lines)) && (array_sum(array_column($lines, 'own_discount')) > 0);
+}
+
+/**
+ * What an order discount is shared by: the lines' own discounts when they
+ * hold them, else their amounts (pg_order_discount_amounts()). Pure.
+ *
+ * @param array $lines  key => ['amount' => int, 'donation' => bool, 'own_discount' => int]
+ * @return array  key => int
+ */
+function pg_order_discount_weights($lines)
+{
+    if (!pg_order_discount_own($lines)) {
+        return pg_order_discount_amounts($lines);
+    }
+
+    return array_map(function ($line) {
+        return (int) $line['own_discount'];
+    }, $lines);
+}
+
+/**
+ * An order discount shared over the lines by their own discounts or by their
+ * amounts (pg_order_discount_weights(), pg_tax_spread()), at most what the
+ * lines come to; a line marked 'donation' takes nothing. Pure.
  *
  * @param int   $discount  minor units
- * @param array $lines     key => ['amount' => int minor units, 'donation' => bool]
+ * @param array $lines     key => ['amount' => int minor units, 'donation' => bool, 'own_discount' => int]
  * @param int   $step      the currency's smallest unit in hundredths (pg_tax_spread())
  * @return array  key => int, every line in the order given
  */
 function pg_order_discount_shares($discount, $lines, $step = 1)
 {
     $shares = array_fill_keys(array_keys((array) $lines), 0);
-    $amounts = pg_order_discount_amounts($lines);
-    $discount = min((int) $discount, array_sum($amounts));
+    $discount = min((int) $discount, array_sum(pg_order_discount_amounts($lines)));
 
     if ($discount <= 0) {
         return $shares;
     }
 
-    return array_replace($shares, pg_tax_spread($discount, $amounts, $step));
+    return array_replace($shares, pg_tax_spread($discount, pg_order_discount_weights($lines), $step));
 }
 
 /**
@@ -134,15 +167,142 @@ function pg_order_discount_donation_since()
 }
 
 /**
- * An order's lines as its own discount shares them: the 'donation' marks are
- * taken off an order placed before the site began to spare donations.
+ * The discount each line of marketplace orders was given, read from the
+ * packages' held lines (marketplace_order_map.lines_json). For one order
+ * pg_order_discount_order_lines() asks it; a reader of many asks it once for
+ * all of them and hands each order its entry.
  *
- * @param array $lines     key => ['amount' => int, 'donation' => bool, ...]
- * @param int   $order_id
+ * @param int[] $order_ids
+ * @return array  order id => pg_order_line_discounts_held(), only the orders
+ *                whose held discounts add up to the order's
+ */
+function pg_order_line_discounts($order_ids)
+{
+    $ids = array_filter(array_unique(array_map('intval', (array) $order_ids)), function ($id) {
+        return $id > 0;
+    });
+
+    if (!$ids || !pg_schema_has('marketplace_order_map', 'lines_json')) {
+        return array();
+    }
+
+    $packages = array();
+    $discounts = array();
+
+    foreach (array_chunk($ids, 500) as $chunk) {
+        foreach ((array) db_items("SELECT marketplace_order_map.order_id, marketplace_order_map.lines_json, orders.discount
+            FROM marketplace_order_map
+            INNER JOIN orders ON orders.id = marketplace_order_map.order_id
+            WHERE (marketplace_order_map.order_id IN (" . implode(', ', $chunk) . ")) AND (orders.discount > 0)") as $row) {
+            $packages[(int) $row['order_id']][] = json_decode((string) $row['lines_json'], true);
+            $discounts[(int) $row['order_id']] = (int) $row['discount'];
+        }
+    }
+
+    foreach ($packages as $order_id => $lines) {
+        $packages[$order_id] = pg_order_line_discounts_held($lines, $discounts[$order_id]);
+    }
+
+    return array_filter($packages);
+}
+
+/**
+ * The amount and the discount of each order line the packages' held lines
+ * name. Nothing unless every held line names its row and the discounts add
+ * up to the order's. Pure.
+ *
+ * @param array $packages  the held lines of each package of the order
+ * @param int   $discount  orders.discount
+ * @return array  order_items.id => ['amount' => int, 'discount' => int], minor units
+ */
+function pg_order_line_discounts_held($packages, $discount)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/marketplace_line_cancel.php');
+
+    $held = array();
+
+    foreach ((array) $packages as $lines) {
+        foreach ((array) $lines as $line) {
+            $quantity = is_array($line) ? (int) ($line['quantity'] ?? 0) : 0;
+
+            // A line whose pieces were all cancelled has no row any more.
+            if (is_array($line) && ($quantity <= 0) && !empty($line['dropped'])) {
+                continue;
+            }
+
+            $id = is_array($line) ? (int) ($line['order_item_id'] ?? 0) : 0;
+
+            if (($id <= 0) || ($quantity <= 0) || isset($held[$id])) {
+                return array();
+            }
+
+            $held[$id] = array('amount' => (int) ($line['price'] ?? 0) * $quantity, 'discount' => mp_line_cancel_discount_share($line, $quantity));
+        }
+    }
+
+    return (array_sum(array_column($held, 'discount')) === (int) $discount) ? $held : array();
+}
+
+/**
+ * Order lines with 'own_discount' set, on all of them or on none: on none
+ * when a line is not held, no longer comes to the held amount or would take
+ * more off than it comes to. The marks of donations go: the marketplace
+ * settled which line its discount is for. Pure.
+ *
+ * @param array $lines  order_items.id => ['amount' => int] or ['price' => int, 'quantity' => int]; with
+ *                      other keys each line has 'order_item_id'
+ * @param array $held   pg_order_line_discounts_held()
  * @return array
  */
-function pg_order_discount_order_lines($lines, $order_id)
+function pg_order_discount_own_lines($lines, $held)
 {
+    $own = (array) $lines;
+
+    foreach ($own as $key => $line) {
+        $id = (int) ($line['order_item_id'] ?? $key);
+        $amount = (int) ($line['amount'] ?? ((int) ($line['price'] ?? 0) * max(1, (int) ($line['quantity'] ?? 1))));
+
+        if (!isset($held[$id]) || ($held[$id]['amount'] !== $amount) || ($held[$id]['discount'] < 0) || ($held[$id]['discount'] > $amount)) {
+            return $lines;
+        }
+
+        $own[$key]['own_discount'] = $held[$id]['discount'];
+        $own[$key]['donation'] = false;
+    }
+
+    return $own;
+}
+
+/**
+ * An order's lines as its own discount shares them: a marketplace order's
+ * lines get their own discounts (pg_order_discount_own_lines()), and the
+ * 'donation' marks are taken off an order placed before the site began to
+ * spare donations.
+ *
+ * @param array      $lines     order_items.id => ['amount' => int, 'donation' => bool, ...], or with other
+ *                              keys and 'order_item_id' on each line
+ * @param int        $order_id
+ * @param array|null $held      the order's entry of pg_order_line_discounts(), array() for none; null reads it
+ * @return array
+ */
+function pg_order_discount_order_lines($lines, $order_id, $held = null)
+{
+    if (!$lines) {
+        return $lines;
+    }
+
+    if ($held === null) {
+        $held = pg_order_line_discounts(array($order_id))[(int) $order_id] ?? array();
+    }
+
+    if ($held) {
+        $own = pg_order_discount_own_lines($lines, $held);
+
+        if (pg_order_discount_own($own)) {
+            return $own;
+        }
+    }
+
     if (!array_filter(array_column((array) $lines, 'donation'))) {
         return $lines;
     }

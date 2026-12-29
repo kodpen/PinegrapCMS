@@ -92,11 +92,18 @@ function pg_contact_quick_edit_columns($filter, array $groups = array())
 
     $definitions = array();
 
-    foreach (array_keys(pg_contact_quick_columns($filter)) as $field) {
+    foreach (pg_contact_quick_columns($filter) as $field => $column) {
         if ($field === 'opt_in') {
             $definitions[$field] = array('type' => 'select', 'label' => lang('Opt-In'), 'options' => array('1' => lang('Yes'), '0' => lang('No')));
         } else {
             $max = ($field === 'email') ? 100 : (($field === 'zip_code') ? 10 : 50);
+
+            if ($column === 'company') {
+                $max = pg_contact_company_length();
+            } elseif ($column === 'business_zip_code') {
+                $max = pg_contact_postcode_length();
+            }
+
             $definitions[$field] = array('type' => 'text', 'label' => $labels[$field], 'max' => $max);
         }
     }

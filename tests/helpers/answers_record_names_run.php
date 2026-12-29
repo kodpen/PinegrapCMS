@@ -171,6 +171,11 @@ define('WS_AI_TASK_NOTES', 10);
 define('PATH', '/');
 define('SOFTWARE_DIRECTORY', 'pinegrap');
 
+function ws_agent_face()
+{
+	return array('avatar' => '');
+}
+
 // What the briefs say beside the task, which no test here reads.
 foreach (array('ws_ai_moment_line' => 'now', 'ws_ai_team_text' => 'people', 'ws_claude_task_made_told' => '', 'ws_ai_request_language' => 'English',
 	'ws_agent_instructions_brief_line_for' => '', 'ws_agent_report_brief_line' => '') as $function => $said) {

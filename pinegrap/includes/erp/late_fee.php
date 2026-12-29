@@ -581,9 +581,11 @@ function erp_late_fee_invoices($account_id, $charged, $as_of)
  * What the orders behind the invoices say of the fee. Pure.
  *
  * An order that is paid (erp_overdue_unpaid_documents()) owes nothing from
- * the day its payment came, though its invoice waits for the receipt. An
+ * the day its payment came, though its invoice waits for the receipt. The
+ * invoice of a cancelled order earns no fee: its whole amount is off on the
+ * due date. An
  * order paid at the door owes nothing before it is delivered: its whole amount
- * is off on the due date and owed again from that day. As reductions both also
+ * is off on the due date and owed again from that day. As reductions they also
  * keep the invoice from taking a share of the money the account holds
  * (erp_held_money_cover()).
  *
@@ -596,9 +598,15 @@ function erp_late_fee_order_facts($invoices, $orders, $owed_from)
 {
     $paid_at = array_column((array) $orders, 'paid_at', 'id');
     $unpaid = array_column(erp_overdue_unpaid_documents($invoices, $orders), 'id', 'id');
+    $cancelled = erp_overdue_cancelled_orders($orders);
 
     foreach ($invoices as $key => $invoice) {
         $order_id = (int) $invoice['order_id'];
+
+        if (isset($cancelled[$order_id])) {
+            $invoices[$key]['reductions'][] = array('date' => (string) $invoice['effective_due'], 'amount' => (int) $invoice['grand_total']);
+            continue;
+        }
 
         if (!isset($unpaid[$invoice['id']])) {
             $invoices[$key]['reductions'][] = array('date' => date('Y-m-d', (int) $paid_at[$order_id]), 'amount' => (int) $invoice['grand_total']);

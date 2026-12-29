@@ -310,5 +310,5 @@ function test_booking_agenda_rooms_save_goes_through_the_locks()
 	$write = pg_test_function_source('pg_booking_agenda_status_write');
 	pg_assert_contains('pg_booking_resource_own_write($booking[\'id\'], $now, false, function', $write);
 	pg_assert_contains("' AND updated_at = '", $write, 'only while the booking is as it was read');
-	pg_assert_contains("\$booking_now, \$rooms['chosen'])", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_booking.php'));
+	pg_assert_contains("\$booking_now, \$rooms['chosen'], ", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_booking.php'));
 }

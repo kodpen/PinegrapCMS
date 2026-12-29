@@ -327,7 +327,8 @@ function erp_overdue_notify_threshold($account_days)
  * Each row is what erp_aging_invoices() returns, plus 'threshold', the
  * stamps, and the account's customer-mail choice, address, phone and its
  * contact's mobile number, held_deposits (erp_held_deposit_amounts(): they cover
- * no document), and what erp_overdue_notify_sort() adds.
+ * no document), order_cancelled (nobody asks the customer for it,
+ * erp_overdue_asked_of_customer()), and what erp_overdue_notify_sort() adds.
  *
  * @param int $now
  * @param int $account_id  one account's documents only; 0 = every account
@@ -354,7 +355,9 @@ function erp_overdue_notify_candidates($now = 0, $account_id = 0, $every = false
         }
     }
 
-    $rows = erp_overdue_without_counter_paid($rows, erp_overdue_orders($rows));
+    $orders = erp_overdue_orders($rows);
+    $cancelled = erp_overdue_cancelled_orders($orders);
+    $rows = erp_overdue_without_counter_paid($rows, $orders);
 
     if (!$rows) {
         return erp_overdue_notify_sort(array(), array());
@@ -394,6 +397,7 @@ function erp_overdue_notify_candidates($now = 0, $account_id = 0, $every = false
     $deposits = erp_held_deposit_sums(erp_held_deposit_rows($account_ids, 'sales', $today));
 
     foreach ($rows as $row) {
+        $row['order_cancelled'] = isset($cancelled[(int) ($row['order_id'] ?? 0)]);
         $row['held_deposits'] = array_map(function ($sum) {
             return $sum['amount'];
         }, $deposits[(int) $row['account_id']] ?? array());
@@ -442,7 +446,9 @@ function erp_overdue_notify_candidates($now = 0, $account_id = 0, $every = false
  * firm owes them on due invoices of theirs (own_debt.php). Pure.
  *
  * The money is set against the oldest document first, one put off or
- * announced before included; those under the threshold fell due later. When
+ * announced before included; those under the threshold fell due later. The
+ * document of a cancelled order comes after all the others: the customer is
+ * not asked for it, so it may not take what pays the ones they are asked for. When
  * nothing is left of the documents the digest would list, the customer is
  * not asked for them; otherwise all of them are listed and the mail says
  * what is held and what is left. Each currency is weighed alone: a receipt
@@ -466,7 +472,13 @@ function erp_overdue_notify_sort($documents, $unallocated, $own = array())
     $rest = array();
     $asked = array();
 
-    foreach ($documents as $index => $row) {
+    // Both parts keep their order, and the lists below keep the caller's.
+    $weighed = array_filter($documents, function ($row) {
+        return empty($row['order_cancelled']);
+    });
+    $weighed += $documents;
+
+    foreach ($weighed as $index => $row) {
         $account_id = (int) $row['account_id'];
         $code = erp_fx_money_currency($row);
         $money = array_map(function ($held) {
@@ -758,6 +770,10 @@ function erp_overdue_notify_table_html($rows, $with_account, $with_link)
             array(lang('Days overdue'), (int) $row['days']),
         ) as $line) {
             $lines[] = h($line[0]) . ': ' . h($line[1]);
+        }
+
+        if ($with_account && !empty($row['order_cancelled'])) {
+            $lines[] = h(lang('Its order was cancelled: the customer is not reminded of it. Cancel or return the invoice.'));
         }
 
         $body .= '
@@ -1069,7 +1085,8 @@ function erp_overdue_notify_customer($account_id, $documents, $now, $by_hand = f
  * customer_notified_at so the invoice screen can say so. The invoice of an
  * order that is paid is left out (erp_overdue_unpaid_documents()): the digest
  * lists it, as its receipt is still to be recorded, but that is no debt of
- * the customer's.
+ * the customer's. So is the invoice of a cancelled order, which the digest
+ * lists with those words.
  *
  * Beside the mail, and whatever the mail switch says, one text message per
  * account is queued while the SMS Messages card's overdue reminder is on
@@ -1090,7 +1107,7 @@ function erp_overdue_notify_customers($rows, $now)
 
     $by_account = array();
 
-    foreach (erp_overdue_money_owed(erp_overdue_unpaid_documents($rows, erp_overdue_orders($rows))) as $row) {
+    foreach (erp_overdue_asked_of_customer($rows, erp_overdue_orders($rows)) as $row) {
         $by_account[(int) $row['account_id']][] = $row;
     }
 
@@ -1125,7 +1142,7 @@ function erp_overdue_notify_customers($rows, $now)
  * them. None on a site without orders.paid_at.
  *
  * @param array $rows  documents with order_id
- * @return array  orders rows: id, paid_at, type, gift_card_short and
+ * @return array  orders rows: id, status, paid_at, type, gift_card_short and
  *                follows_kind when they exist
  */
 function erp_overdue_orders($rows)
@@ -1136,7 +1153,7 @@ function erp_overdue_orders($rows)
         return array();
     }
 
-    return (array) db_items("SELECT id, paid_at" . (pg_schema_has('orders', 'type') ? ", type" : "") . (pg_schema_has('orders', 'gift_card_short') ? ", gift_card_short" : "") . (pg_schema_has('orders', 'follows_kind') ? ", follows_kind" : "") . "
+    return (array) db_items("SELECT id, status, paid_at" . (pg_schema_has('orders', 'type') ? ", type" : "") . (pg_schema_has('orders', 'gift_card_short') ? ", gift_card_short" : "") . (pg_schema_has('orders', 'follows_kind') ? ", follows_kind" : "") . "
         FROM orders WHERE id IN (" . implode(',', $ids) . ")");
 }
 
@@ -1186,6 +1203,47 @@ function erp_overdue_unpaid_documents($rows, $orders)
     }
 
     return $unpaid;
+}
+
+/**
+ * The cancelled ones of these orders. Pure.
+ *
+ * @param array $orders  erp_overdue_orders()
+ * @return array  order id => true
+ */
+function erp_overdue_cancelled_orders($orders)
+{
+    $cancelled = array();
+
+    foreach ((array) $orders as $order) {
+        if ((string) ($order['status'] ?? '') === 'cancelled') {
+            $cancelled[(int) $order['id']] = true;
+        }
+    }
+
+    return $cancelled;
+}
+
+/**
+ * The documents a letter or a text message may ask the customer to pay: what
+ * they still have to pay (erp_overdue_unpaid_documents()) without the invoice
+ * of a cancelled order, which the shop has to cancel or return, and without
+ * what the money on the account pays. Pure.
+ *
+ * My Invoices and the credit limit keep the cancelled order's invoice: it
+ * stands in the books until the shop takes it out.
+ *
+ * @param array $rows    from erp_overdue_notify_sort()
+ * @param array $orders  erp_overdue_orders()
+ * @return array  the rows, in their order
+ */
+function erp_overdue_asked_of_customer($rows, $orders)
+{
+    $cancelled = erp_overdue_cancelled_orders($orders);
+
+    return erp_overdue_money_owed(array_filter(erp_overdue_unpaid_documents($rows, $orders), function ($row) use ($cancelled) {
+        return !isset($cancelled[(int) ($row['order_id'] ?? 0)]);
+    }));
 }
 
 /**
@@ -1590,7 +1648,8 @@ function erp_overdue_phase_with_money($phase, $invoice_id, $candidates)
  *                (its order is paid at the door and still on its way),
  *                'counter_paid' (paid at the till, its money to be recorded),
  *                'announced' (nothing more will be said); plus threshold, days, the four
- *                stamps and the account's customer-mail choice
+ *                stamps, the account's customer-mail choice and order_cancelled
+ *                (the digest lists it, the customer is not asked for it)
  */
 function erp_overdue_invoice_state($invoice, $now = 0)
 {
@@ -1608,6 +1667,7 @@ function erp_overdue_invoice_state($invoice, $now = 0)
         'customer_address'     => '',
         'money_used'           => 0,
         'covered_by'           => array(),
+        'order_cancelled'      => false,
     );
 
     // Only what the digest would list: open today. A full return leaves the
@@ -1617,8 +1677,11 @@ function erp_overdue_invoice_state($invoice, $now = 0)
         return $state;
     }
 
+    $orders = erp_overdue_orders(array($invoice));
+    $state['order_cancelled'] = (bool) erp_overdue_cancelled_orders($orders);
+
     // Said with the reminders off too: the payment is to be recorded.
-    if (!erp_overdue_without_counter_paid(array($invoice), erp_overdue_orders(array($invoice)))) {
+    if (!erp_overdue_without_counter_paid(array($invoice), $orders)) {
         $state['phase'] = 'counter_paid';
 
         return $state;

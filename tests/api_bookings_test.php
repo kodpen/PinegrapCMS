@@ -63,6 +63,8 @@ function test_api_bookings_present()
 	pg_assert_false(array_key_exists('manage_token', $out), 'the token stays on the site');
 	pg_assert_false(array_key_exists('slot_at', $out));
 	pg_assert_same(array_keys(api_booking_schema()), array_keys($out), 'declared as built');
+	pg_assert_same(false, $out['time_freed']);
+	pg_assert_same(true, api_booking_present(api_bookings_test_row(array('status' => 'done', 'slot_at' => null)), $services, $staff)['time_freed']);
 
 	$gone = api_booking_present(api_bookings_test_row(array('service_id' => '9', 'staff_id' => '8')), $services, $staff);
 	pg_assert_same(null, $gone['service_name'], 'a removed service');

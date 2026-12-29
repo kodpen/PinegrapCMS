@@ -5,7 +5,7 @@ module: preorder, order_completion
 ---
 
 ## Which doors write a placed order's lines?
-- Through `pg_order_complete_lines()`, which stores the day (`pg_preorder_line_store()`): the site's checkout, the counter sale and `POST /orders` (both refuse a running pre-order, `counter-sale-preorder.md`), an exchange order and an order sent again, a subscription renewal, a form's fee.
+- Through `pg_order_complete_lines()`, which stores the day (`pg_preorder_line_store()`): the site's checkout, the counter sale and `POST /orders` (the line waits for its hand-over, `counter-sale-preorder.md`), an exchange order and an order sent again, a subscription renewal, a form's fee.
 - By itself: the marketplace import alone, `mp_order_write()` (`includes/api/outbound/orders.php`).
 - No door adds a line to a placed order, and none reads orders from a file.
 

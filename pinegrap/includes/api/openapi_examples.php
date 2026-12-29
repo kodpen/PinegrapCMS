@@ -304,7 +304,7 @@ function api_openapi_example_said()
         'product_attributes.update'     => array('role' => null, 'several' => null, 'kind' => 'color', 'unit' => null, 'meaning' => 'color', 'view_list' => null, 'view_product' => null, 'options' => array(array('id' => null, 'label' => 'Red', 'color' => 'D32F2F')), 'remove_option_ids' => null),
         'orders.create'                 => array('account_id' => null, 'tax_exempt' => null, 'payment_method' => 'cash', 'received' => null, 'payment_parts' => null),
         // What only a refund through the payment service takes.
-        'orders.refund.record'          => array('lines' => null, 'refunded_was' => null, 'notify' => null, 'message' => null, 'cancel_booking' => null),
+        'orders.refund.record'          => array('lines' => null, 'refunded_was' => null, 'notify' => null, 'message' => null, 'cancel_booking' => null, 'put_stock_back' => null),
         'orders.send_again'             => array('last_order_id' => null),
         'products.sale_settings_update' => array('submit_form_create_fields' => null, 'submit_form_update_fields' => null, 'submit_form_update_where_field' => null, 'submit_form_update_where_value' => null),
         'bookings.resources.create'     => $closed,

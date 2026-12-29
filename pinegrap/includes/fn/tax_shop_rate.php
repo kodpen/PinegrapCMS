@@ -239,7 +239,8 @@ function pg_shop_state_wanted($country)
 }
 
 /**
- * Whether a tax zone lists a country, all of it or some of its states.
+ * Whether a tax zone lists a country, all of it or some of its states, or
+ * the country it is taxed as (pg_country_taxed_as()).
  *
  * @param string $country ISO country code
  * @return bool
@@ -248,5 +249,5 @@ function pg_shop_country_in_tax_zone($country)
 {
     return (bool) db_value("SELECT 1 FROM tax_zones_countries_xref
         INNER JOIN countries ON countries.id = tax_zones_countries_xref.country_id
-        WHERE countries.code = '" . e((string) $country) . "' LIMIT 1");
+        WHERE countries.code IN ('" . e((string) $country) . "', '" . e(pg_country_taxed_as($country) ?: (string) $country) . "') LIMIT 1");
 }

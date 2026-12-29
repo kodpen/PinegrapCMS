@@ -663,7 +663,12 @@ function pg_tax_report_orders(array $ids)
         $orders[$id]['lines'][(int) $item['id']] = $line;
     }
 
-    // The shipping of a recipient who pays no tax holds none.
+    foreach (pg_order_line_discounts(array_keys($orders)) as $id => $held) {
+        $orders[$id]['lines'] = pg_order_discount_own_lines($orders[$id]['lines'], $held);
+    }
+
+    // The shipping of a recipient who pays no tax holds none, and a line
+    // sent to nobody has no share of it.
     $shipped = array_filter($orders, function ($order) {
         return ($order['parts'] === null) && ((int) ($order['row']['shipping'] ?? 0) > 0);
     });

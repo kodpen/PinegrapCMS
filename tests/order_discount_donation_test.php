@@ -266,6 +266,7 @@ function order_discount_donation_invoice_run($order_date)
 		. 'define("PG_ERP_ENTRY", true);' . "\n"
 		. 'function lang($t) { return $t; }' . "\n"
 		. 'function pg_config_text($name) { return "1700000000"; }' . "\n"
+		. 'function pg_schema_has($table) { return false; }' . "\n"
 		. 'function db_item($sql) { return array("status" => "complete", "order_date" => ' . (int) $order_date . '); }' . "\n"
 		. 'require PG_FUNCTIONS_DIR . "/includes/fn/order_discount_donation.php";' . "\n"
 		. 'require PG_FUNCTIONS_DIR . "/includes/fn/order_currency.php";' . "\n"

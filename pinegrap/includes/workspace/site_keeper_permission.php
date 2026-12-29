@@ -317,6 +317,9 @@ function ws_keeper_permission_propose($keeper, $plan, $by, $now)
     $permission = ws_keeper_permission($keeper);
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_page.php');
     $plan = ws_keeper_plan_over($permission['allowed'], ws_keeper_page_carried($permission['allowed'], $plan));
+    // The emergency steps are a person's, never the plan's: what is allowed stands.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_emergency.php');
+    $plan = ws_keeper_emergency_put($plan, ws_keeper_emergency_of($permission['allowed']));
     $base = ws_keeper_permission_base($keeper);
     $permission['proposed'] = array('plan' => $plan, 'mark' => ws_keeper_mark($plan, $base, $now), 'base' => $base, 'by' => (int) $by, 'at' => (int) $now);
 
@@ -377,7 +380,8 @@ function ws_keeper_permission_allow($keeper, $mark, $off, $holder, $by, $now, $o
         $off['duties'][$key] = is_array($less) ? array_diff_key($less, array('wakes' => 1)) : $less;
     }
 
-    $permission['allowed'] = ws_keeper_plan_narrow($permission['allowed'], $off);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_emergency.php');
+    $permission['allowed'] = ws_keeper_emergency_chosen(ws_keeper_plan_narrow($permission['allowed'], $off), $off, $on);
     $permission['proposed'] = null;
 
     return ws_keeper_permission_told($permission, $before, 'allowed', $by, $now);
@@ -398,7 +402,8 @@ function ws_keeper_permission_narrow($keeper, $off, $by, $now)
 {
     $permission = ws_keeper_permission($keeper);
     $before = $permission['allowed'];
-    $after = $before ? ws_keeper_plan_narrow($before, $off) : null;
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_emergency.php');
+    $after = $before ? ws_keeper_emergency_chosen(ws_keeper_plan_narrow($before, $off), $off) : null;
 
     if (!$after || ($after === $before)) {
         return null;
@@ -440,7 +445,7 @@ function ws_keeper_permission_given($given, $before, $after, $by)
 
     // Every part there is: what the whole plan asks for beside one whose
     // duties hold their words alone.
-    $bare = array('report_to' => array(), 'report_channel' => 0, 'assistant' => '') + $after;
+    $bare = array('report_to' => array(), 'report_channel' => 0, 'assistant' => '', 'emergency' => array()) + $after;
 
     foreach ($bare['duties'] as $at => $duty) {
         $bare['duties'][$at] = ws_keeper_duty(array('key' => $duty['key'], 'text' => '', 'can' => true));
@@ -666,6 +671,12 @@ function ws_keeper_allow($viewer, $mark, $off, $lists, $now, $trial = true, $on 
         return array('ok' => false, 'error' => lang('What you were shown has changed since, or is more than a day old. Look at the plan again.'));
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_emergency.php');
+
+    if (array_diff(ws_keeper_emergency_asked($on), ws_keeper_emergency_of($permission['allowed']))) {
+        return array('ok' => false, 'error' => lang('An emergency step needs a report address and a report channel. Give both, then turn it on.'));
+    }
+
     if ($trial && ($keeper['allowed_at'] === 0)) {
         $permission['trial_until'] = (int) $now + WS_KEEPER_TRIAL_SECONDS;
     }
@@ -686,6 +697,11 @@ function ws_keeper_allow($viewer, $mark, $off, $lists, $now, $trial = true, $on 
     }
 
     log_activity(lang('the Site keeper\'s permission was given'));
+
+    // Turned on here, a step that rested goes on.
+    if (ws_keeper_emergency_asked($on)) {
+        ws_keeper_emergency_wake();
+    }
 
     return array('ok' => true, 'error' => '', 'stopped' => ws_keeper_duties_follow($now));
 }

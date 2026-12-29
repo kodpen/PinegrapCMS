@@ -1,6 +1,6 @@
 ---
 name: barcode-label-data
-description: What a product's barcode label prints beside the code (picture, price, attributes), the same from Edit Product's Barcode card and the products list's Print Barcode; the Label Designer's size names
+description: What a barcode label prints beside the code (picture, price, attributes), the same from Edit Product and the products list; the Label Designer's size names
 module: product_label
 ---
 
@@ -19,4 +19,4 @@ module: product_label
 ## How does the Label Designer name an element's place and size?
 - "Left (mm)", "Top (mm)", "Width (mm)", "Height (mm)", never one letter: "Y" stood twice in Turkish, for the place from the top and for Yükseklik. The words are also in the `pgLang()` list of `includes/fn/output.php`.
 
-Related: docs/memory/commerce/product-picture-deleted.md, docs/memory/commerce/barcode-label-print-escaping.md, docs/memory/ui/panel-money-base-currency.md
+Related: docs/memory/commerce/unit-price-shelf-label.md, docs/memory/commerce/product-picture-deleted.md, docs/memory/commerce/barcode-label-print-escaping.md, docs/memory/ui/panel-money-base-currency.md

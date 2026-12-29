@@ -65,7 +65,7 @@ function test_workspace_mcp_avatar_letters_and_seed()
 	pg_assert_same(pg_initials('deepwiki', ''), $identity['initials'], 'the letters of the alias');
 	pg_assert_same('mcp7', $identity['seed'], 'the colour seeded by the server id');
 	pg_assert_same(pg_initials_avatar_url($identity['initials'], 'contact', 'mcp7'), $identity['avatar'], 'the letters avatar');
-	pg_assert_true(strpos($identity['avatar'], 'ws-ai.svg') === false, 'never Pinegrap AI\'s picture');
+	pg_assert_true(strpos($identity['avatar'], 'pinegrap-ai') === false, 'never Pinegrap AI\'s picture');
 
 	$other = ws_mcp_agent_identity(array('id' => 8, 'alias' => 'deepwiki', 'url' => ''));
 
@@ -108,11 +108,12 @@ function test_workspace_mcp_avatar_picker_entry_carries_the_identity()
 	pg_assert_same($catalogue['deepwiki']['icon'], $entry['icon'], 'the catalogue entry\'s icon');
 	pg_assert_same($identity['initials'], $entry['initials'], 'the letters the Avatar draws');
 	pg_assert_same($identity['tone'], $entry['tone'], 'the tone the letters are drawn on');
-	pg_assert_same(array('alias', 'name', 'agent', 'avatar', 'initials', 'tone', 'icon'), array_keys($entry), 'nothing more reaches the page');
+	pg_assert_same(array('alias', 'name', 'agent', 'icon', 'avatar', 'initials', 'tone'), array_keys($entry), 'nothing more reaches the page');
 
 	$agent = ws_mcp_boot_entry(array('id' => 15, 'alias' => 'tools', 'name' => 'Tools', 'url' => 'https://mcp.example.com/mcp', 'agent_tool' => 'ask'));
 
 	pg_assert_same(true, $agent['agent'], 'a server that answers on its own');
+	pg_assert_same(ws_agent_face(array()), array_intersect_key($agent, array('avatar' => 1, 'avatar_kind' => 1, 'initials' => 1)), 'has the hexagon of an agent without a picture');
 	pg_assert_same('bi-plug', $agent['icon'], 'the plug when no catalogue entry');
 }
 

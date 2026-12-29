@@ -5,9 +5,9 @@
  * Workspace - the step "Permission" of the Site keeper's set-up: the plan
  * the site keeps, one card a duty in plain words, and "Allow and start". What
  * a duty would do by itself is a switch each, with the person's own words
- * that asked for it; a switch only takes, but for the one that a person alone
- * turns on (ws_keeper_person_switch()). The browser sends the proposal's mark
- * and the switches, never the plan.
+ * that asked for it; a switch only takes, but for the ones a person alone
+ * turns on (ws_keeper_person_switch(), the emergency steps). The browser
+ * sends the proposal's mark and the switches, never the plan.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -42,6 +42,7 @@ function ws_keeper_allow_html($viewer, $keeper)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/delegation.php');
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_emergency.php');
     $permission = ws_keeper_permission($keeper);
     $plan = $permission['proposed']['plan'];
     $name = ws_assistant_name($plan['assistant']);
@@ -67,7 +68,7 @@ function ws_keeper_allow_html($viewer, $keeper)
         . ws_keeper_allow_agent_html($plan['assistant'], $can)
         . $cards
         . (($not !== '') ? '<div><div class="pg-group-label mb-3">' . h(lang('Left out: it cannot do these')) . '</div><div class="pg-card-inner">' . $not . '</div></div>' : '')
-        . ($can ? ws_keeper_page_html($viewer, $plan) . ws_keeper_allow_never_html() . ws_keeper_allow_reports_html($viewer, $plan, ($keeper['allowed_at'] === 0)) : '');
+        . ($can ? ws_keeper_page_html($viewer, $plan) . ws_keeper_allow_never_html() . ws_keeper_emergency_allow_html($plan, $keeper) . ws_keeper_allow_reports_html($viewer, $plan, ($keeper['allowed_at'] === 0)) : '');
 
     return ws_keeper_setup_card_html($can ? lang('What may it do?') : lang('It cannot do any of these duties'),
         $can ? lang('Read what each duty does and turn off what you do not want. Only what is on here is allowed.') : lang('Go back, change the words of the duties and try again.'),
@@ -166,10 +167,10 @@ function ws_keeper_allow_agent_html($assistant, $duties)
  * @param bool   $weighs drawn in the warning tint
  * @return string HTML
  */
-function ws_keeper_allow_switch_html($id, $tone, $icon, $name, $line, $on, $marks, $weighs = false)
+function ws_keeper_allow_switch_html($id, $tone, $icon, $name, $line, $on, $marks, $weighs = false, $link = '')
 {
     return '<div class="pg-set-switch-row' . ($weighs ? ' ws-keeper-weighs' : '') . '"><span class="pg-icon-tile pg-tone-' . $tone . '" aria-hidden="true"><i class="bi ' . $icon . '"></i></span>'
-        . '<span class="pg-set-fold-text"><label class="pg-set-fold-name" for="' . h($id) . '">' . h($name) . '</label><span class="pg-set-fold-line" id="' . h($id) . '-line">' . h($line) . '</span></span>'
+        . '<span class="pg-set-fold-text"><label class="pg-set-fold-name" for="' . h($id) . '">' . h($name) . '</label><span class="pg-set-fold-line" id="' . h($id) . '-line">' . h($line) . $link . '</span></span>'
         . '<input type="checkbox" class="pg-switch" id="' . h($id) . '" aria-describedby="' . h($id) . '-line"' . ($on ? ' checked' : '') . $marks . '></div>';
 }
 

@@ -640,7 +640,7 @@ function api_orders_refund_record($params) {
 
 	}
 
-	foreach (array('lines', 'refunded_was', 'notify', 'message', 'cancel_booking') as $field) {
+	foreach (array('lines', 'refunded_was', 'notify', 'message', 'cancel_booking', 'put_stock_back') as $field) {
 
 		if (isset($params[$field])) {
 
@@ -937,8 +937,9 @@ function api_order_refund_service_refuse($plan, $currency) {
 }
 
 // The part of the answer about the money sent. $held is what the order held
-// before; $sent false when nothing went back or nobody knows.
-function api_order_refund_service_present($plan, $currency, $held, $sent, $unclear, $message) {
+// before; $sent false when nothing went back or nobody knows. $stock the units
+// put back into the stock.
+function api_order_refund_service_present($plan, $currency, $held, $sent, $unclear, $message, $stock) {
 
 	$lines = array();
 
@@ -966,6 +967,7 @@ function api_order_refund_service_present($plan, $currency, $held, $sent, $uncle
 		'lines'             => $lines,
 		'return_invoice_id' => (is_array($plan['by_lines']) && ($plan['source']['source'] === 'invoice')) ? (int)$plan['source']['invoice_id'] : null,
 		'return_invoice_number' => (is_array($plan['by_lines']) && ($plan['source']['source'] === 'invoice')) ? api_record_number($plan['source']['invoice_number'] ?? '', 'erp:read') : null,
+		'stock_put_back'    => (int)$stock,
 		'unclear'           => (bool)$unclear,
 		'attempt_id'        => ($unclear && isset($plan['attempt']['id'])) ? (int)$plan['attempt']['id'] : null,
 		'message'           => ($message !== '') ? $message : null
@@ -1050,8 +1052,16 @@ function api_orders_refund_service($params) {
 		'money_elsewhere' => !empty($params['confirm_money_elsewhere']),
 		'source'          => 'api',
 		'mail'            => $mail,
-		'cancel_booking'  => $cancel_booking
+		'cancel_booking'  => $cancel_booking,
+		'put_stock_back'  => isset($params['put_stock_back']) ? (bool)$params['put_stock_back'] : null
 	);
+
+	// An amount names no line, so it puts no unit back.
+	if (($ask['put_stock_back'] !== null) && ($ask['quantities'] === null)) {
+
+		api_fail_validation(lang('put_stock_back goes only with lines.'), 'put_stock_back');
+
+	}
 
 	$owed = api_order_refund_owed($row);
 
@@ -1080,7 +1090,7 @@ function api_orders_refund_service($params) {
 			'cancels_order'   => $cancels,
 			'owed_before'     => api_order_refund_owed_present($owed),
 			'owed_after'      => api_order_refund_owed_present(array('payment' => 0, 'gift_card' => $gift_card, 'total' => $gift_card)),
-			'service_refund'  => api_order_refund_service_present($plan, $currency, $plan['remaining'], true, false, ''),
+			'service_refund'  => api_order_refund_service_present($plan, $currency, $plan['remaining'], true, false, '', ($plan['put_stock_back'] === false) ? 0 : pg_order_refund_stock_offer($plan)),
 			'customer_notice' => api_order_refund_service_notice($row, $mail['send'], $refusal, $cancels ? 'success' : null, pg_order_refund_cancel_mails())
 		));
 
@@ -1104,6 +1114,8 @@ function api_orders_refund_service($params) {
 
 	$message = '';
 
+	$stock_put_back = (int)$done['stock_put_back'];
+
 	if ($done['unclear']) {
 
 		// As on the screen nothing is booked before the attempt is settled,
@@ -1121,6 +1133,9 @@ function api_orders_refund_service($params) {
 		$booking = is_array($followed['cancelled']) && isset($followed['cancelled']['booking']) ? $followed['cancelled']['booking'] : null;
 
 		$cancel_status = is_array($followed['cancelled']) ? $followed['cancelled']['status'] : null;
+
+		// The cancel of a refund of all that was left put the stock back.
+		$stock_put_back += is_array($followed['cancelled']) ? (int)($followed['cancelled']['stock_put_back'] ?? 0) : 0;
 
 		$notice = api_order_refund_service_notice($row, $mail['send'], $refusal, $cancel_status, pg_order_refund_cancel_mails());
 
@@ -1156,7 +1171,7 @@ function api_orders_refund_service($params) {
 		'owed_after'       => api_order_refund_owed_present(api_order_refund_owed($after)),
 		'refund_reference' => $done['reference'],
 		'store_credit'     => null,
-		'service_refund'   => api_order_refund_service_present($done, $currency, $done['remaining'], $done['ok'], $done['unclear'], $message),
+		'service_refund'   => api_order_refund_service_present($done, $currency, $done['remaining'], $done['ok'], $done['unclear'], $message, $stock_put_back),
 		'customer_notice'  => $notice
 	));
 
@@ -1230,6 +1245,7 @@ function api_order_refund_service_schema() {
 		'lines'             => array(array('line_id' => 'integer', 'description' => 'string', 'quantity' => 'number', 'amount' => 'integer')),
 		'return_invoice_id' => 'integer?',
 		'return_invoice_number' => 'string?',
+		'stock_put_back'    => 'integer',
 		'unclear'           => 'boolean',
 		'attempt_id'        => 'integer?',
 		'message'           => 'string?'

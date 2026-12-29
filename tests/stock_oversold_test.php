@@ -121,17 +121,19 @@ function test_stock_oversold_order_screen_note()
 	$view = stock_oversold_test_source('view_order.php');
 
 	pg_assert_same(2, substr_count($view, 'pg_order_view_stock_taken_fact('), 'both line lists');
-	pg_assert_same(3, substr_count($view, '$stock_taken_column'), 'set once, read by both queries');
+	pg_assert_same(4, substr_count($view, '$stock_taken_column'), 'set in one place, read by both queries');
 
 	$fact = pg_order_view_stock_taken_fact(1, 3);
 	pg_assert_contains(lang('Taken from stock'), $fact, 'the caption');
 	pg_assert_contains(lang(array('string' => '{var:1} of {var:2}', 'vars' => array(1, 3))), $fact, 'a of b');
 	pg_assert_same('', pg_order_view_stock_taken_fact(3, 3), 'all taken: no note');
 	pg_assert_same('', pg_order_view_stock_taken_fact(null, 3), 'not recorded: no note');
+	pg_assert_same('', pg_order_view_stock_taken_fact(1, 3, 1, 2), 'two refunded and put back: nothing missing');
+	pg_assert_contains(lang(array('string' => '{var:1} of {var:2}', 'vars' => array(1, 2))), pg_order_view_stock_taken_fact(1, 3, 1, 1), 'one put back, one missing');
 	pg_assert_same('', pg_order_view_stock_taken_fact(0, 3, '0'), 'untracked product: no note');
 	pg_assert_true(pg_order_view_stock_taken_fact(0, 3, '1') !== '', 'tracked product with none taken: the note');
 	pg_assert_same(2, substr_count($view, 'AS stock_tracked'), 'both queries read the tracking');
-	pg_assert_same(2, substr_count($view, "\$order_item['stock_tracked'])"), 'both line lists pass it');
+	pg_assert_same(2, substr_count($view, "\$order_item['stock_tracked'], \$order_item['stock_returned'])"), 'both line lists pass it');
 }
 
 // db() hands back rows as arrays (one row, a list of rows, or ''), never a

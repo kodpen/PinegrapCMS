@@ -48,7 +48,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/preorder.php');
  *               erp_waybill_units_held() or null, preorder: the day its goods
  *               ship from or ''), missing (ship_tos.id[] with goods on no
  *               note: those that can go now, those on pre-order, those that
- *               wait for a proof), sent (how many of the notes went out
+ *               wait for a proof or are not in the shop), sent (how many of the notes went out
  *               as an e-document), waybill (the one note of an order without
  *               rows)
  */
@@ -426,7 +426,8 @@ function erp_waybill_addresses_part(array $row)
 }
 
 /**
- * What holds the order's next note: the goods that wait for their proof, once
+ * What holds the order's next note: the goods that wait for their proof or
+ * are not in the shop, once
  * no address with goods on no note can take one. Pure.
  *
  * @param array $read  erp_waybill_addresses()
@@ -443,6 +444,7 @@ function erp_waybill_addresses_held(array $read)
 
     return array(
         'names' => array_merge(...array_column($held, 'names')),
+        'absent' => array_merge(...array_column($held, 'absent')),
         'ships' => !in_array(false, array_column($held, 'ships'), true),
     );
 }
@@ -618,11 +620,15 @@ function erp_waybill_addresses_step(array $step, array $read, $open)
  */
 function erp_waybill_addresses_none_label(array $row)
 {
-    if (($row['held'] ?? null) !== null) {
+    if (!empty($row['held']['names'])) {
         return lang('Waiting for proof approval');
     }
 
-    return (($row['preorder'] ?? '') !== '') ? erp_waybill_addresses_preorder_text($row) : lang('No delivery note yet');
+    if (($row['preorder'] ?? '') !== '') {
+        return erp_waybill_addresses_preorder_text($row);
+    }
+
+    return !empty($row['held']) ? lang('Waiting for stock') : lang('No delivery note yet');
 }
 
 /**
@@ -835,7 +841,7 @@ function erp_waybill_address_choices(array $read, $url)
                     <span class="d-block small fg-secondary text-break">' . h($row['place']) . '</span>
                     ' . (($about !== '') ? '<span class="d-block small fg-secondary">' . h($about) . '</span>' : '') . '
                 </span>
-                ' . ($held ? pg_pill(lang('Waiting for proof approval'), 'warning') . '
+                ' . ($held ? pg_pill(erp_waybill_addresses_none_label($row), 'warning') . '
             </div>' : '<i class="bi bi-chevron-right fg-secondary" aria-hidden="true"></i>
             </a>');
     }

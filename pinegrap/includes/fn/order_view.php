@@ -242,15 +242,18 @@ function pg_order_view_line_event($event, $gone)
  * The "Taken from stock: a of b" part of a line row's grey line, for a line
  * whose sale took fewer units than its quantity (stock_taken recorded and
  * below it; a back order line too) while its product tracks stock; ''
- * otherwise.
+ * otherwise. Units a refund put back are neither asked nor missed.
  *
  * @param mixed $taken    order_items.stock_taken, null for not recorded
  * @param int   $quantity the line's quantity
  * @param mixed $tracked  products.inventory (1 tracks stock)
+ * @param mixed $returned the row's stock_returned
  * @return string
  */
-function pg_order_view_stock_taken_fact($taken, $quantity, $tracked = true)
+function pg_order_view_stock_taken_fact($taken, $quantity, $tracked = true, $returned = 0)
 {
+    $quantity = max(0, (int) $quantity - max(0, (int) $returned));
+
     if (!pg_stock_taken_short($taken, $quantity, $tracked)) {
         return '';
     }
@@ -278,7 +281,7 @@ function pg_order_view_contents_fact(array $components, $quantity, $stock = true
     foreach ($components as $component) {
         $units = max(0, (int) ($component['quantity'] ?? 0)) * max(0, (int) $quantity);
         $name = pg_order_part_name($component['short_description'] ?? '', $component['code'] ?? '', 'both');
-        $short = $stock ? pg_order_view_stock_taken_fact($component['stock_taken'] ?? null, $units, $component['stock_tracked'] ?? 0) : '';
+        $short = $stock ? pg_order_view_stock_taken_fact($component['stock_taken'] ?? null, $units, $component['stock_tracked'] ?? 0, $component['stock_returned'] ?? 0) : '';
         $parts[] = pg_format_number($units, 0) . ' × ' . h($name) . (($short !== '') ? ' (' . $short . ')' : '');
     }
 
@@ -1052,8 +1055,8 @@ function pg_order_history_next_page_form($page_id)
  * refunded in full gets it disabled, saying why (pg_order_refunded_in_full()).
  *
  * @param string $status         orders.status
- * @param int    $stock_returned the units the cancel put back
- *                               (pg_order_stock_returned_units())
+ * @param int    $stock_returned the units a restore takes from the stock
+ *                               again (pg_order_stock_again_units())
  * @param bool|string $refunded  its money went back in full, or why it is refused
  *                               (pg_order_restore_refused())
  * @param int    $subscriptions_stopped pg_order_subscriptions_stopped_count()
@@ -2269,7 +2272,8 @@ function pg_order_cancel_stock_asked($shown, $switch)
  * The value of a cancelled order's "Stock put back" row, null for no row.
  * Pure.
  *
- * @param int $units the units the cancel put back (pg_order_stock_returned_units())
+ * @param int $units the units the cancel, and a refund before it, put back
+ *                   (pg_order_stock_returned_units())
  * @return array|null lang() argument
  */
 function pg_order_view_stock_put_back_text($units)

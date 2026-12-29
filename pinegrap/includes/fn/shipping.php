@@ -2555,7 +2555,7 @@ function pg_ship_to_district_script()
         .   'var w=i.closest("[data-pg-district-wrap]")||i;'
         .   'var on=i.hasAttribute("data-pg-district-asks")&&!tr(c,i.getAttribute("data-pg-district-codes"));w.hidden=!on;}'
         . 'function lab(l){var f=l.closest("form"),c=f?f.elements[l.getAttribute("data-pg-addr-label")]:null;if(!c)return;'
-        .   'var t=l.getAttribute(tr(c,l.getAttribute("data-pg-addr-codes"))?"data-pg-addr-tr":(c.value==="GB"&&l.hasAttribute("data-pg-addr-gb")?"data-pg-addr-gb":"data-pg-addr-other")),n=l.firstChild;'
+        .   'var t=l.getAttribute(tr(c,l.getAttribute("data-pg-addr-codes"))?"data-pg-addr-tr":(/^(GB|JE|GG|IM)$/.test(c.value)&&l.hasAttribute("data-pg-addr-gb")?"data-pg-addr-gb":"data-pg-addr-other")),n=l.firstChild;'
         .   'if(n&&n.nodeType===3)n.nodeValue=t+(/\s$/.test(n.nodeValue)?" ":"");else l.insertBefore(document.createTextNode(t),n);}'
         . 'function all(){document.querySelectorAll("[data-pg-district]").forEach(sync);document.querySelectorAll("[data-pg-addr-label]").forEach(lab);}'
         . 'document.addEventListener("change",function(e){var t=e.target;if(!t||!t.name||!t.form)return;'
@@ -2606,14 +2606,16 @@ function pg_address_state_words($country = null)
 }
 
 /**
- * Whether an address is in the United Kingdom. Pure.
+ * Whether an address is written the way the United Kingdom writes one, with
+ * a county and a British postcode: the United Kingdom itself, Jersey,
+ * Guernsey and the Isle of Man. Pure.
  *
  * @param  mixed $country countries.code or countries.name
  * @return bool
  */
 function pg_address_country_is_gb($country)
 {
-    return is_scalar($country) && in_array(strtolower(trim((string) $country)), array('gb', 'united kingdom'), true);
+    return is_scalar($country) && in_array(strtolower(trim((string) $country)), array('gb', 'united kingdom', 'je', 'jersey', 'gg', 'guernsey', 'im', 'isle of man'), true);
 }
 
 /**
@@ -2872,7 +2874,7 @@ function pg_address_labels_init_props($city_id, $tr_codes = null, $words = null)
 /**
  * What the visual editor needs to draw address labels as the site does: the
  * words of pg_address_label_words() and whether the store's default country
- * (countries.default_selected) is Turkey or the United Kingdom. Its starters write those words
+ * (countries.default_selected) is Turkey or writes British addresses. Its starters write those words
  * and its canvas shows a default-word city or state label in them. Pure.
  *
  * @param  string     $country the store's default country code ('' for none)
@@ -3126,8 +3128,10 @@ function pg_shipment_timeline_steps($addresses)
         $address['parcels'] = $parcels;
         $progress = pg_shipment_address_progress($address);
         $ship_day = $day(isset($address['ship_date']) ? $address['ship_date'] : '');
-        $shipped_estimate = $earliest($shipped_estimate, $ship_day);
-        if ($progress['waits']) {
+        // Goods on back order have no day: the address gives no estimate.
+        $has_estimate = empty($address['back_order']);
+        $shipped_estimate = $earliest($shipped_estimate, $has_estimate ? $ship_day : 0);
+        if ($progress['waits'] && $has_estimate) {
             $delivered_estimate = $earliest($delivered_estimate, $day(isset($address['delivery_date']) ? $address['delivery_date'] : ''));
         }
 

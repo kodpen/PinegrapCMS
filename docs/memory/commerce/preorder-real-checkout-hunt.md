@@ -21,7 +21,6 @@ module: preorder, preorder_restore
 
 ## What is left?
 - A return invoice made straight in the ERP for goods not sent does not take them off picking or the limit: #23163.
-- Whether goods on pre-order may be on a delivery note: #23164.
 - "600 units match" on Make a wave counts units on pre-order too; the wave says what is not here.
 - Not walked: a carrier's label for real, a card payment.
 

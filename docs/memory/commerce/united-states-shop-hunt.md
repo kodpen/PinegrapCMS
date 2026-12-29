@@ -15,6 +15,7 @@ module: print_paper, shipping, widgets_cart, widgets_express_order
 - Quotes, invoices, purchase orders and delivery notes had no pound, ounce, inch, foot, yard, square foot, cubic yard or gallon in the unit box. A site whose Units choice is pounds and inches offers them after the others (`erp_waybill_unit_choices()`); their names are read on every site.
 - The ERP's invoice file headed three columns "VAT Withholding…" on every site. Outside Turkey: "Withholding Code", "Withholding", "Invoice Withholding", in the same places.
 - The carrier scorecard and a flow's value said "Province": `pg_address_state_words()`.
+- A new site for the United States started in kilograms and centimetres (#23211): `new-site-units.md`.
 
 ## What read clean?
 - Installer: currency, time zone, date and hour formats, Texas 8.25%.
@@ -26,7 +27,6 @@ module: print_paper, shipping, widgets_cart, widgets_express_order
 - The ERP's invoice CSV: dates Y-m-d, a point as the decimal mark.
 
 ## What is left?
-- A new site starts in kilograms and centimetres in every country (`install-region-built.md`): a decision, issue #23211.
 - Not walked: a payment by check, the sheets read back in, a named tax zone per ZIP code.
 - The personal data export prints on A4 (`privacy_export.php`), a file another PR changed at the time.
 

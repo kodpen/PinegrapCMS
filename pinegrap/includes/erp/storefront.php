@@ -377,7 +377,7 @@ function erp_storefront_on_account_waiting($account_id, $except_order_id = 0)
     }
 
     if ($paid_count > 0) {
-        $held = erp_storefront_unallocated($account_id);
+        $held = erp_credit_unallocated($account_id);
         $sum['paid'] = max(0, erp_storefront_paid_orders_held($paid, $held) - erp_storefront_paid_orders_held($excepted, $held));
     }
 

@@ -1343,6 +1343,7 @@
     "Line width": "Grosor de línea",
     "Line {var:1}": "Línea {var:1}",
     "Line {var:1} ({var:2})": "Línea {var:1} ({var:2})",
+    "Line {var:1} carries a second tax of {var:2} and the store names none. Name it again in Site Settings › Accounting › Documents, or save the lines without it.": "La línea {var:1} lleva un segundo impuesto de {var:2} y la tienda no tiene ninguno con nombre. Vuelva a ponerle nombre en Configuración del sitio › Contabilidad › Documentos, o guarde las líneas sin él.",
     "Line {var:1} carries a surcharge, which a typed invoice line cannot hold.": "La línea {var:1} lleva un recargo, que una línea de factura escrita a mano no admite.",
     "Line {var:1} carries two VAT withholdings; a line can hold one.": "La línea {var:1} lleva dos retenciones de IVA; una línea admite una.",
     "Line {var:1} carries {var:2}, a tax other than VAT. The ERP keeps VAT only, so this invoice has to be entered by hand.": "La línea {var:1} lleva {var:2}, un impuesto distinto del IVA. El ERP solo lleva el IVA, así que esta factura debe introducirse a mano.",

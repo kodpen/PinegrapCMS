@@ -118,7 +118,8 @@ queue (`workflow/agent-channel-wake.md`); a worker never waits on one.
    fast-forward push; an open `merge-train/*` PR is the lock. A PR changing
    only `docs/`, `CLAUDE.md` or `.github/` lands alone once green. A
    coordinator takes the merging over only when the merging session cannot
-   be reached (`workflow/merger-takeover.md`).
+   be reached (`workflow/merger-takeover.md`), or when the owner names it
+   the merger (`workflow/merger-is-coordinator.md`).
 4. **Light by default.** No multi-agent review chains; no sandbox or browser
    run unless a unit test cannot reach the path (say why in the PR). A step
    that draws or changes a panel or Workspace screen always opens it on a

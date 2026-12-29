@@ -17,7 +17,9 @@
  * slot_at); slot_at is a copy of start_at on every row but a cancelled one,
  * where it is NULL, so a cancelled booking gives its slot back and keeps its
  * real time (a cancel or a reschedule writes slot_at with the status or the
- * times in one UPDATE). A visitor's hold is a 'held' row that lives until hold_until,
+ * times in one UPDATE). A booking marked done before its end may give its time
+ * back the same way: slot_at NULL on a done row (pg_booking_time_freed()). A
+ * visitor's hold is a 'held' row that lives until hold_until,
  * confirming turns it into 'requested' or 'confirmed', and a second row for
  * the same staff member and start is refused by the key, which is the "just
  * taken" answer. A slot of another length that only overlaps is refused
@@ -641,7 +643,7 @@ function pg_booking_ws_ranges($events, $exceptions, $zone)
  * buffer_after (minutes) carries them in seconds as the range's third and
  * fourth element (pg_booking_overlaps()).
  *
- * @param array $rows rows with start_at, end_at, status, hold_until and
+ * @param array $rows rows with start_at, end_at, status, hold_until, slot_at and
  *                    optionally buffer_before, buffer_after
  * @param int   $now
  * @return array list of array(start, end[, before, after])
@@ -669,12 +671,41 @@ function pg_booking_busy_from_rows($rows, $now)
 }
 
 /**
+ * Whether a booking marked done gave its remaining time back (pure): it has no
+ * slot any more (slot_at NULL), while its times stay as they were booked. A
+ * row read without slot_at gave nothing back.
+ *
+ * @param array $row with status and slot_at
+ * @return bool
+ */
+function pg_booking_time_freed($row)
+{
+    return ((string) ($row['status'] ?? '') === 'done') && array_key_exists('slot_at', $row) && ($row['slot_at'] === null);
+}
+
+/**
+ * Whether a booking that moves to a status now has time left to give back
+ * (pure): one marked done before its end.
+ *
+ * @param array  $booking with status and end_at
+ * @param string $to      the status it moves to
+ * @param int    $now
+ * @return bool
+ */
+function pg_booking_rest_can_be_freed($booking, $to, $now)
+{
+    return ((string) $to === 'done') && ((string) $booking['status'] !== 'done') && ((int) $now < (int) $booking['end_at']);
+}
+
+/**
  * What the row that sits on a slot means for it: 'free' without a row,
  * 'expired' for a hold past hold_until (the slot may be taken again once the
  * row is gone), 'cancelled' for a cancelled booking, 'missed' for a customer
- * who did not come, whose time is free for somebody else, else 'taken'.
+ * who did not come, whose time is free for somebody else, 'freed' for a
+ * booking done before its end whose remaining time was given back, else
+ * 'taken'.
  *
- * @param array|null $row with status and hold_until
+ * @param array|null $row with status, hold_until and slot_at
  * @param int        $now
  * @return string
  */
@@ -692,6 +723,10 @@ function pg_booking_slot_holder($row, $now)
 
     if ($status === 'no_show') {
         return 'missed';
+    }
+
+    if (pg_booking_time_freed($row)) {
+        return 'freed';
     }
 
     if (($status === 'held') && ((int) $row['hold_until'] < (int) $now)) {
@@ -1069,7 +1104,7 @@ function pg_booking_clear_expired_hold($staff_id, $start, $now, $lane = 0, $exce
  * @param int   $end      unix end of the slot
  * @param array $service  the new slot's service, with buffer_before, buffer_after
  * @param int   $except   a booking id to leave out (0: none)
- * @return array rows with start_at, end_at, status, hold_until, buffer_before, buffer_after
+ * @return array rows with start_at, end_at, status, hold_until, slot_at, buffer_before, buffer_after
  */
 function pg_booking_rows_near($staff_id, $start, $end, $service, $except)
 {
@@ -1077,7 +1112,7 @@ function pg_booking_rows_near($staff_id, $start, $end, $service, $except)
     $after = isset($service['buffer_after']) ? (int) $service['buffer_after'] * 60 : 0;
 
     return (array) db_items(
-        "SELECT bookings.start_at, bookings.end_at, bookings.status, bookings.hold_until,
+        "SELECT bookings.start_at, bookings.end_at, bookings.status, bookings.hold_until, bookings.slot_at,
             COALESCE(booking_services.buffer_before, 0) AS buffer_before,
             COALESCE(booking_services.buffer_after, 0) AS buffer_after
         FROM bookings

@@ -3,7 +3,7 @@
  * Pinegrap - Enterprise Website Platform
  *
  * What a product's barcode label prints beside the code: its name, SKU,
- * price, attributes and main picture. Edit Product's Barcode card and the
+ * price, attributes, unit price, content and main picture. Edit Product's Barcode card and the
  * products list's Print Barcode read the same answer here, so one product
  * has one label. The label itself is drawn by the label template
  * (PgBarcode.LabelEditor, assets/js/backend.src.js).
@@ -43,7 +43,8 @@ function pg_product_label_template_may_save($user)
  *
  * @param array $product_ids
  * @return array id => array('sku', 'short_description', 'price',
- *               'attributes', 'productImageSrc'), plain text, not escaped
+ *               'attributes', 'unit_price', 'content', 'productImageSrc'),
+ *               plain text, not escaped
  */
 function pg_product_label_data($product_ids)
 {
@@ -55,7 +56,8 @@ function pg_product_label_data($product_ids)
         return array();
     }
 
-    $products = (array) db_items('SELECT id, name, short_description, price, image_name FROM products WHERE id IN (' . implode(',', $ids) . ')');
+    $products = (array) db_items('SELECT id, name, short_description, price, image_name, gift_card, selection_type'
+        . (pg_product_content_ready() ? ', content_amount, content_unit' : '') . ' FROM products WHERE id IN (' . implode(',', $ids) . ')');
     $attributes = array();
 
     // The options the product is told apart by; an attribute it can have
@@ -70,6 +72,7 @@ function pg_product_label_data($product_ids)
     }
 
     $pictures = pg_product_pictures_read(array_column($products, 'image_name'));
+    $notes = pg_product_label_notes($products);
     $labels = array();
 
     foreach ($products as $product) {
@@ -83,6 +86,8 @@ function pg_product_label_data($product_ids)
                 defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : ''
             ),
             'attributes' => implode(', ', $attributes[$id] ?? array()),
+            'unit_price' => $notes[$id]['unit_price'] ?? '',
+            'content' => $notes[$id]['content'] ?? '',
             // '' for a picture whose file was deleted: the label leaves its
             // place empty.
             'productImageSrc' => pg_file_page_address(pg_product_picture_shown($product['image_name'], $pictures)),
@@ -90,6 +95,52 @@ function pg_product_label_data($product_ids)
     }
 
     return $labels;
+}
+
+/**
+ * The unit price ("$21.60 / l") and the content ("Content: 2.5 l") of the
+ * products that have a content, as the product page tells them to a visitor
+ * with no account and no offer code: at the offer price, in the shop's own
+ * currency and in the site's source language, whoever prints the label. The
+ * offers are read once for all, and only when a product needs them.
+ *
+ * @param array $products rows with id, price, gift_card, selection_type,
+ *                        content_amount and content_unit
+ * @return array id => array('unit_price', 'content'), plain text, '' for a
+ *               unit price that cannot be told; no entry without a content
+ */
+function pg_product_label_notes($products)
+{
+    $sold = array_filter($products, function ($product) {
+        return (($product['content_amount'] ?? null) !== null) && empty($product['gift_card']) && (($product['selection_type'] ?? '') !== 'donation');
+    });
+
+    if (!$sold) {
+        return array();
+    }
+
+    $offers = get_discounted_product_prices(false);
+    $step = pg_shop_money_step();
+
+    return pg_site_lang(function () use ($sold, $offers, $step) {
+        $notes = array();
+
+        foreach ($sold as $product) {
+            $id = (int) $product['id'];
+            $price = (int) pg_round_to_step((int) round((float) ($offers[$id] ?? $product['price'])), $step);
+            $unit_price = pg_unit_price($price, $product, $step);
+            $notes[$id] = array(
+                'unit_price' => ($unit_price === null) ? '' : pg_unit_price_text(pg_product_label_price(
+                    $unit_price,
+                    defined('BASE_CURRENCY_SYMBOL') ? BASE_CURRENCY_SYMBOL : '',
+                    defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : ''
+                ), trim((string) $product['content_unit'])),
+                'content' => pg_product_content_text($product),
+            );
+        }
+
+        return $notes;
+    });
 }
 
 /**

@@ -11,6 +11,7 @@ description: Hunt (2026-12-28, #22889) of the lines the shop walks of 25 to 28 D
 - The bell row of a marketplace order wrote its total as a bare number of cents (printed-to-order): `ui/panel-money-base-currency.md`.
 - A flow that writes to who reserved sent the same reminder once per ticket kind (summer-camp): `workspace/workspace-flows-email-record-person.md`.
 - A bulk change whose request died counted four of five records and said nothing of the fifth (assistant-product-cards): `workspace/workspace-bulk-step.md`.
+- A marketplace line's discount was shared over every line, so a return suggested the wrong amount for a book that cost 16.67; the line keeps its own discount (#22926): `order-line-own-discount.md`.
 
 ## What ran clean?
 - bridal-shop: two tax rates in one part-paid exchange; a booking deposit refunded whose gift card was spent.
@@ -20,9 +21,6 @@ description: Hunt (2026-12-28, #22889) of the lines the shop walks of 25 to 28 D
 - cosmetics-maker: a set's last part at the counter, an order offer beside a one-day sale on a pre-order, a cart quote and a Sales quote with a pre-order. Create Order applies no offer (`offer-repeating-hunt.md`).
 - printed-to-order: a marketplace order in EUR to its invoice, the month's report with it.
 - visitor-other-currency: quantity prices in EUR with a day's sale and an order offer; a return of four of ten keeps the price paid.
-
-## What was found and left?
-- A marketplace line's discount is shared over every line, so a return suggests 18.67 for a book that cost 16.67: #22926.
 
 ## What was struck out as settled?
 - A paid order whose invoice waits for its receipt: `erp/erp-order-paid-invoice-open.md`. The unpaid-transfer job on an exchange: `order-exchange-rest-told.md`. An express order with only saved lines: `cart-saved-line-return.md`.

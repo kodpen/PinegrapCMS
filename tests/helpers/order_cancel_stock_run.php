@@ -2,14 +2,14 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Sells, cancels, restores and cancels again over an SQLite database held in
+ * Sells, refunds by lines where a story says so, cancels, restores and cancels again over an SQLite database held in
  * memory, with the real modules that count and write the stock of a cancelled
  * order. Prints the stock after each step as JSON after @@RESULT@@. The
  * modules are read into a namespace where the stand-ins below take the place
  * of the database helpers.
  *
  * Not a test file: tests/order_cancel_stock_test.php runs it as a process of
- * its own.
+ * its own; tests/order_refund_stock_test.php for the stories with refunds.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -29,9 +29,10 @@ date_default_timezone_set('Europe/Istanbul');
 
 define('PG_FUNCTIONS_DIR', dirname(__DIR__, 2) . '/pinegrap');
 
-class db { public static $con = null; public static $changed = 0; public static $before = 0; }
+class db { public static $con = null; public static $changed = 0; public static $before = 0; public static $log = array(); }
 
 // PHP 8.4 gave SQLite a class of its own; 8.5 deprecates PDO's method.
+$refunded = array();
 $sqlite = class_exists('Pdo\\Sqlite') ? 'Pdo\\Sqlite' : 'PDO';
 $pdo = new $sqlite('sqlite::memory:');
 $pdo->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
@@ -47,7 +48,7 @@ foreach (array(
 }
 
 function lang($text) { return is_array($text) ? $text['string'] : $text; }
-function pg_log_lang($text) { return lang($text); }
+function pg_log_lang($text) { return is_array($text) ? str_replace(array('{var:1}', '{var:2}'), $text['vars'], $text['string']) : $text; }
 function e($text) { return str_replace("'", "''", (string) $text); }
 function h($text) { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8'); }
 function db($sql) { global $pdo; db::$changed = (int) $pdo->exec($sql); return true; }
@@ -57,7 +58,7 @@ function db_values($sql) { return array_map(function ($row) { return reset($row)
 function db_value($sql) { $row = db_item($sql); return $row ? reset($row) : null; }
 function mysqli_affected_rows($con) { return db::$changed; }
 function mysqli_insert_id($con) { return db::$before; }
-function log_activity($text) {}
+function log_activity($text, $user = '') { db::$log[] = $text; }
 function create_notification($row) {}
 function pg_product_pair_name($name, $short) { return $name; }
 
@@ -75,7 +76,7 @@ function pg_stock_give_waiting($product_id, $before) { return 0; }
 // function_exists() asks for the global name.
 eval('function pg_schema_has($table, $column = "") { return PgOrderCancelStock\\pg_schema_has($table, $column); }');
 
-foreach (array('stock_sales', 'stock_locations', 'bundles', 'returns_stock', 'stock_put_back_note', 'units_to_send', 'order_cancel_stock') as $module) {
+foreach (array('stock_sales', 'stock_locations', 'bundles', 'returns_stock', 'stock_put_back_note', 'units_to_send', 'order_cancel_stock', 'order_refund_stock') as $module) {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php');
 	$source = preg_replace('/^\s*require_once\(.*\);\s*$/m', '', $source);
 	eval('namespace PgOrderCancelStock; ?>' . $source);
@@ -91,7 +92,11 @@ function pg_pack_orders_loose(array $order_ids) { return array(); }
 function pg_catalog_bin_ready() { return false; }
 function pg_shipment_rows_ready() { return true; }
 function pg_shipment_statuses() { return array('created', 'in_transit', 'delivered'); }
-function pg_credit_points_orders_counted(array $order_ids) { return array(); }
+// Order id => line id => units the order screen's refunds gave back.
+function pg_credit_points_orders_counted(array $order_ids) { return array_intersect_key($GLOBALS['refunded'], array_flip($order_ids)); }
+function pg_order_cancel_lock($order_id) { return empty($GLOBALS['locked']); }
+function pg_order_cancel_unlock($order_id) {}
+function pg_order_log_number(array $order) { return (string) $order['order_number']; }
 
 $pdo->exec("CREATE TABLE products (id INTEGER PRIMARY KEY, name TEXT, short_description TEXT DEFAULT '', inventory INTEGER, bundle INTEGER DEFAULT 0, inventory_quantity INTEGER,
 	out_of_stock INTEGER DEFAULT 0, out_of_stock_timestamp INTEGER DEFAULT 0, timestamp INTEGER DEFAULT 0)");
@@ -117,7 +122,9 @@ $pdo->exec("INSERT INTO products (id, name, inventory, bundle, inventory_quantit
  * shipped (null: nothing typed), taken, parts (product, in one set, taken);
  * number (its address has a parcel that left), type, days (its age), settled
  * (units of the first line a return put into stock), here and sent (what the
- * cancel is told). Answers the offer, and the stock after each step.
+ * cancel is told), refunds (lists of the line's place and its units, put:
+ * what the refund is told, whole: it leaves nothing, locked: a cancel runs at
+ * the same moment). Answers the offer, and the stock after each step.
  */
 function play(array $case)
 {
@@ -153,9 +160,31 @@ function play(array $case)
 	$cancel = function () use ($case, $order_id) {
 		return pg_order_cancel_stock_back($order_id, $case['here'] ?? null, $case['sent'] ?? false, 'cancel');
 	};
-	$out = array('offer' => pg_order_cancel_stock_offer($order_id));
+	$out = array();
+
+	if (isset($case['refunds'])) {
+		db("UPDATE orders SET status = '" . ($case['status'] ?? 'complete') . "' WHERE id = " . $order_id);
+		$order = array('total' => 1000, 'refunded_amount' => 0) + db_item("SELECT * FROM orders WHERE id = " . $order_id);
+		$GLOBALS['locked'] = !empty($case['locked']);
+
+		foreach ($case['refunds'] as $refund) {
+			$line_id = $order_id * 100 + $refund[0];
+			$units = array($line_id => $refund[1]);
+			$out['refund offers'][] = pg_order_refund_stock_offer(array('order' => $order, 'units' => $units, 'cents' => empty($case['whole']) ? 1 : 1000));
+			$GLOBALS['refunded'][$order_id][$line_id]['screen'] = ($GLOBALS['refunded'][$order_id][$line_id]['screen'] ?? 0) + $refund[1];
+			$out['refunds'][] = ($case['put'] ?? true) ? pg_order_refund_stock_back($order, $units) : 0;
+		}
+
+		$out['refunded'] = $stock();
+		$out['log'] = db::$log;
+		db::$log = array();
+		db("UPDATE orders SET status = 'cancelled' WHERE id = " . $order_id);
+	}
+
+	$out['offer'] = pg_order_cancel_stock_offer($order_id);
 	$out['units'] = $cancel();
 	$out['cancelled'] = $stock();
+	$out['again'] = pg_order_stock_again_units($order_id);
 	$out['restored'] = pg_order_stock_take_again($order_id, 'panel');
 	$out['after restore'] = $stock();
 	$cancel();

@@ -18,6 +18,10 @@ Versions, migrations and upgrade steps, change log rules, release status.
 - Give a step that may outrun 60-90 s a pause (`install_pause()`) or hand its data work to the general job with a cursor in config (`migration-long-steps.md`).
 <!-- key-rules:end -->
 
+## Clusters
+
+- `release-notes-*`: 6 files.
+
 ## Files
 
 - `INDEX.md` lists the files of this folder, one line each: search it rather than read it whole, then open only the files that match.

@@ -92,7 +92,7 @@ function test_label_designer_head_names_the_kind_and_the_field()
 {
 	$heads = label_designer_field_names_run("return [
 		{ type: 'image', field: 'product_image' }, { type: 'text', field: 'short_description' }, { type: 'text', field: 'sku' },
-		{ type: 'text', field: 'attributes' }, { type: 'text', field: 'price' }, { type: 'barcode' }, { type: 'rect' },
+		{ type: 'text', field: 'attributes' }, { type: 'text', field: 'price' }, { type: 'text', field: 'unit_price' }, { type: 'text', field: 'content' }, { type: 'barcode' }, { type: 'rect' },
 		{ type: 'image' }, { type: 'text', field: 'custom' }, { type: 'text', field: 'some_old_key' }].map(head);");
 
 	if ($heads === null) {
@@ -107,6 +107,8 @@ function test_label_designer_head_names_the_kind_and_the_field()
 		'[Text]' . $dash . '[SKU]',
 		'[Text]' . $dash . '[Attributes]',
 		'[Text]' . $dash . '[Price]',
+		'[Text]' . $dash . '[Unit price (e.g. per kg)]',
+		'[Text]' . $dash . '[Content]',
 		'[Barcode]',
 		'[Rectangle]',
 		'[Image]',
@@ -142,13 +144,14 @@ function test_label_designer_canvas_sample_uses_the_same_names()
 {
 	$texts = label_designer_field_names_run("return [
 		drawn({ type: 'text', field: 'short_description', label: 'Product Name' }), drawn({ type: 'text', field: 'sku', label: 'SKU' }),
-		drawn({ type: 'text', field: 'attributes', label: 'Attributes' }), drawn({ type: 'text', field: 'custom', text: 'Made in Texas' })];");
+		drawn({ type: 'text', field: 'attributes', label: 'Attributes' }), drawn({ type: 'text', field: 'custom', text: 'Made in Texas' }),
+		drawn({ type: 'text', field: 'unit_price' }), drawn({ type: 'text', field: 'content' })];");
 
 	if ($texts === null) {
 		return;
 	}
 
-	pg_assert_same(array('[Product Name]', '[SKU]', '[Attributes]', 'Made in Texas'), $texts, 'a typed text stays as typed');
+	pg_assert_same(array('[Product Name]', '[SKU]', '[Attributes]', 'Made in Texas', '0.00 / kg', '[Content]: 250 g'), $texts, 'a typed text stays as typed');
 }
 
 function test_label_designer_chips_read_the_same_list()
@@ -157,6 +160,8 @@ function test_label_designer_chips_read_the_same_list()
 
 	pg_assert_same(1, preg_match('/\nfunction pgLabelTemplateForm\(root, opts, saved\) \{.*?\n\}\n/s', $source, $match), 'the chips are built there');
 	pg_assert_contains('window.PgBarcode.fieldName(f.key)', $match[0]);
+	pg_assert_contains("{ key: 'unit_price', icon: ", $match[0]);
+	pg_assert_contains("{ key: 'content', icon: ", $match[0]);
 	pg_assert_false(strpos($match[0], "_L('Product Image')") !== false, 'no second list of names');
 }
 

@@ -1549,6 +1549,7 @@ function pg_return_counter_goods($product, $shipping_on)
  * @return array order item id => id, ship_to_id (0 without a delivery),
  *               product_id, name, code,
  *               quantity, price, shipped_quantity, held, gift_card,
+ *               counter_waits (a counter pre-order not all handed over),
  *               returnable (0 on a gift card line; without $staff at most
  *               what was sent), exempt (pg_withdrawal_line_exempt(), read
  *               without $staff alone), sent, refunded, limited
@@ -1565,6 +1566,7 @@ function pg_return_order_lines($order_id, $ship_to_id = 0, $staff = false, $with
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawals.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/counter_handover.php');
     $ship_to_id = (int) $ship_to_id;
 
     $rows = db_items(
@@ -1576,6 +1578,7 @@ function pg_return_order_lines($order_id, $ship_to_id = 0, $staff = false, $with
             order_items.quantity,
             order_items.price,
             order_items.shipped_quantity,
+            " . pg_counter_line_waits_sql() . " AS counter_waits,
             " . pg_order_line_title_sql() . " AS short_description,
             products.gift_card,
             EXISTS (SELECT 1 FROM gift_cards WHERE gift_cards.order_item_id = order_items.id) AS card_issued,
@@ -1630,6 +1633,7 @@ function pg_return_order_lines($order_id, $ship_to_id = 0, $staff = false, $with
             'held'             => $line_held,
             'withdrawn'        => isset($withdrawn[$id]),
             'gift_card'        => $gift_card,
+            'counter_waits'    => ((int) $row['counter_waits'] === 1),
             'returnable'       => pg_return_returnable($row['quantity'], $line_held, $gift_card),
             'exempt'           => array_key_exists('withdrawal_exempt', $row) ? pg_withdrawal_line_exempt($row) : '',
         );
@@ -5796,7 +5800,8 @@ function pg_return_amount_cents($value, $currency = '')
  *
  * @param array    $lines      order item id => price (a unit, minor units),
  *                             quantity, tax_total (the line's), donation (bool,
- *                             pg_order_discount_order_lines()), tax_rate
+ *                             pg_order_discount_order_lines(), as own_discount),
+ *                             tax_rate
  * @param array    $quantities order item id => how many go back
  * @param int      $discount   orders.discount
  * @param int      $step       pg_order_money_step() of the order
@@ -5830,6 +5835,7 @@ function pg_return_refund_estimate($lines, $quantities, $discount, $step = 1, $o
     }
 
     $subtotal = 0;
+    $own = pg_order_discount_own($lines);
     $charged = (int) $order_tax - $discount;
 
     foreach ($lines as $line) {
@@ -5841,10 +5847,16 @@ function pg_return_refund_estimate($lines, $quantities, $discount, $step = 1, $o
     }
 
     // What a number of a line comes to.
-    $worth = function ($line, $count) use ($discount, $subtotal) {
+    $worth = function ($line, $count) use ($discount, $subtotal, $own) {
         $sold = max(1, (int) $line['quantity']);
         $base = (int) $line['price'] * $count;
         $tax = (int) round((int) $line['tax_total'] * $count / $sold);
+
+        // A marketplace's line: its own discount, already off its tax.
+        if ($own) {
+            return $base - (($discount > 0) ? (int) round($line['own_discount'] * $count / $sold) : 0) + $tax;
+        }
+
         $share = (($discount > 0) && ($subtotal > 0) && empty($line['donation'])) ? (int) round($discount * $base / $subtotal) : 0;
 
         // Never more off than the line: a line below zero takes its share
@@ -5940,7 +5952,7 @@ function pg_return_refund_estimate_whole($lines, $quantities, $discount, $step, 
             'rate'     => isset($line['tax_rate']) ? $line['tax_rate'] : null,
             'tax'      => (int) $line['tax_total'],
             'donation' => !empty($line['donation']),
-        );
+        ) + array_intersect_key($line, array('own_discount' => true));
     }
 
     $taxes = pg_order_line_charged_taxes($charged, $discount, $order_tax, $step);

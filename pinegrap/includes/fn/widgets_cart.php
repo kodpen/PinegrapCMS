@@ -3050,7 +3050,7 @@ function pg_order_charged_today_totals($lines, $order_discount, $today, $clearco
             'tax' => (int) $line['tax_total'],
             'gift_card' => !empty($line['gift_card']),
             'donation' => !empty($line['donation']),
-        ) + (isset($line['apart']) ? array('apart' => (int) $line['apart']) : array());
+        ) + array_intersect_key($line, array('apart' => 0, 'unsent' => 0));
     }
 
     $tax = max(0, $tax);

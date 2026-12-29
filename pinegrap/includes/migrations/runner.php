@@ -2320,7 +2320,10 @@ function install_heavy_tables() {
 		// which a server that cannot do so in place copies the table for.
 		// page_click_daily takes two columns and an index (11.0.458) on a
 		// site that ran an earlier shape of this version.
-		'2026.11.0' => array('products', 'page', 'style', 'comments', 'order_items', 'contacts', 'ship_tos', 'contacts_contact_groups_xref', 'forms', 'orders', 'shipping_tracking_numbers', 'user', 'files', 'erp_account_transactions', 'erp_cash_transactions', 'perf_stats', 'address_book', 'visitors', 'erp_stock_moves', 'seo_search_daily', 'page_click_daily', 'lead_browsers', 'erp_order_profit', 'ws_reactions', 'iyzipay_3ds_state', 'visitor_content_hourly', 'email_recipients', 'ws_messages', 'erp_invoice_items', 'erp_expenses', 'erp_settlements', 'order_item_components', 'form_data'),
+		// The wider sums of an order and its tax number (11.0.460) copy orders
+		// once more, and contacts, form_field_options and
+		// verified_shipping_addresses with them.
+		'2026.11.0' => array('products', 'page', 'style', 'comments', 'order_items', 'contacts', 'ship_tos', 'contacts_contact_groups_xref', 'forms', 'orders', 'shipping_tracking_numbers', 'user', 'files', 'erp_account_transactions', 'erp_cash_transactions', 'perf_stats', 'address_book', 'visitors', 'erp_stock_moves', 'seo_search_daily', 'page_click_daily', 'lead_browsers', 'erp_order_profit', 'ws_reactions', 'iyzipay_3ds_state', 'visitor_content_hourly', 'email_recipients', 'ws_messages', 'erp_invoice_items', 'erp_expenses', 'erp_settlements', 'order_item_components', 'form_data', 'form_field_options', 'verified_shipping_addresses'),
 	);
 
 }
@@ -2442,6 +2445,126 @@ function install_table_size($table) {
 	}
 
 	return array('rows' => (int) $row['TABLE_ROWS'], 'bytes' => (float) $row['bytes'], 'engine' => (string) $row['ENGINE']);
+
+}
+
+// How many times its size a table that the upgrade rewrites needs free. InnoDB: the new copy
+// stands beside the old one and MariaDB sorts its indexes in temporary files as well; the two
+// took 2.7 times the table at 500,000 orders. Any other engine: the table is moved to InnoDB
+// on the way, where it is larger, and is rebuilt after that. Pure.
+function install_free_space_factor($engine) {
+
+	return (strcasecmp((string) $engine, 'InnoDB') == 0) ? 3 : 6;
+
+}
+
+// The free space the upgrade asks for: 350 MB for the files and what the updater writes, and
+// the largest need of the tables it rewrites. They are rewritten one after the other, so the
+// needs do not add up. $tables: install_table_size() of each; null when a size could not be
+// read, and then no sum is known (null). Pure.
+function install_free_space_needed($tables) {
+
+	if ($tables === null) {
+
+		return null;
+
+	}
+
+	$largest = 0;
+
+	foreach ($tables as $table) {
+
+		$largest = max($largest, install_free_space_factor($table['engine']) * (float) $table['bytes']);
+
+	}
+
+	return (350 * 1048576) + $largest;
+
+}
+
+// The sizes of the large tables the upgrade rewrites; null when one of them cannot be read.
+// A table that is not there needs nothing.
+function install_free_space_tables() {
+
+	$tables = array();
+
+	foreach (array('orders', 'order_items', 'contacts') as $table) {
+
+		if (!install_table_exists($table)) {
+
+			continue;
+
+		}
+
+		$size = install_table_size($table);
+
+		// a damaged table is listed without an engine and a size
+		if (empty($size['engine'])) {
+
+			return null;
+
+		}
+
+		$tables[$table] = $size;
+
+	}
+
+	return $tables;
+
+}
+
+// The line of the checks that says so, never an error: the database may stand on another
+// disk. $free is false where the server does not tell it.
+function install_free_space_check($tables, $free) {
+
+	$needed = install_free_space_needed($tables);
+
+	$value = array();
+
+	$detail = array();
+
+	$state = 'ok';
+
+	if ($needed === null) {
+
+		$state = 'info';
+
+		$detail[] = lang('The size of the tables could not be read. Have at least 350 MB free, and on top of it six times the size of the largest of these tables: orders, order items, contacts.');
+
+	} else {
+
+		$value[] = lang(array('string' => '{var:1} needed', 'vars' => install_size_label($needed)));
+
+	}
+
+	if ($free === false) {
+
+		$state = 'info';
+
+		$detail[] = lang('This server does not say how much space is free. Check it in your hosting panel before you start.');
+
+	} else {
+
+		$value[] = lang(array('string' => '{var:1} free', 'vars' => install_size_label($free)));
+
+		if (($needed !== null) && ((float) $free < $needed)) {
+
+			$state = 'warning';
+
+			$detail[] = lang('The update makes new copies of large tables and may stop when the disk is full. Make room first.');
+
+		}
+
+	}
+
+	$detail[] = lang('This is for a site and a database on the same disk.');
+
+	return array(
+		'label' => lang('Free space'),
+		'value' => (count($value) > 0) ? implode(' · ', $value) : lang('could not be checked'),
+		'state' => $state,
+		'detail' => implode(' ', $detail)
+	);
 
 }
 
@@ -2737,6 +2860,12 @@ function install_preflight_checks($versions, $from_key) {
 	if (function_exists('disk_free_space')) {
 
 		$free = @disk_free_space(is_dir($backups_path) ? $backups_path : dirname($backups_path));
+
+	}
+
+	if (in_array('2026.11.0', $pending, true)) {
+
+		$checks[] = install_free_space_check(install_free_space_tables(), $free);
 
 	}
 

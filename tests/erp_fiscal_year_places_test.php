@@ -161,6 +161,7 @@ function erp_fiscal_year_places_test_list()
 		// A date taken apart to build a day, or a stand-in for no date.
 		'no year' => array(
 			'includes/erp/accountant.php' => array('erp_accountant_period' => 1),
+			'includes/erp/credit_paid_orders.php' => array('' => 1),
 			'includes/erp/invoice_recurring.php' => array('erp_invoice_recurring_day' => 1),
 			'includes/erp/late_fee.php' => array('erp_late_fee_invoices' => 1),
 			'includes/erp/notify.php' => array('erp_overdue_calendar_slot' => 1, 'erp_overdue_period_sent' => 1),
