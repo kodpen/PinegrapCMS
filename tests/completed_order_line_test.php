@@ -50,6 +50,12 @@ function test_completed_order_line_html()
 	pg_assert_contains('href="/receipt?a=1&amp;order_id=812"', $html, 'the link, escaped');
 	pg_assert_same(false, strpos(pg_completed_order_line_html(''), '<a '), 'no link without a receipt page');
 
+	// Above "Your card was declined." of the next order the line must say
+	// which order it speaks of.
+	pg_assert_contains(h(str_replace('{var:1}', '1010', lang('Your order {var:1} was received.'))), pg_completed_order_line_html('/receipt?order_id=812', '1010'), 'the order is named');
+	pg_assert_contains(h(lang('Your order was received.')), pg_completed_order_line_html('', 0), 'an order without a number');
+	pg_assert_contains("\$order['order_number'] ?? ''", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/completed_order_line.php'), 'the visitor\'s line gives the number');
+
 	pg_assert_same('', pg_completed_order_line_boxed(''), 'no empty container');
 	pg_assert_same('<div class="container py-4">x</div>', pg_completed_order_line_boxed('x'));
 }
