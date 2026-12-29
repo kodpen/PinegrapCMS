@@ -25,7 +25,7 @@ module: content_review, content_review_list
 ## Was every feature built?
 - Checked at close-out against the code: the items and what they keep, the states, Mark reviewed, the person rule, the sweep (#9934); the screen, its columns, filters, actions and roles (#9967); the task and the event (#10008); the gallery flow (#10077); the API (#10006).
 - All and Not set sort only by Review by; name and views sort only in the filters read from `content_review` (architect's paging rule above).
-- Open: a row's menu links Page Speed (`visitors.php#speed`) and Search and audits as whole screens; neither has a per-page anchor yet, so the page's own line is not opened. A later step adds the anchors.
+- Open: a row's menu links Page Speed (`visitors.php?tab=experience#speed`) and Search and audits as whole screens; neither has a per-page anchor yet, so the page's own line is not opened. A later step adds the anchors.
 
 ## What is left out?
 - Scores for records; a "not edited for a year" filter (`page.page_timestamp` moves on bulk edits, a style preview and the Recycle Bin, so classic pages have no reliable edit time); the person shown on the page's own screens; a dashboard card; speed as a column (its p75 is worked out outside SQL). Each is a later yes from the owner.

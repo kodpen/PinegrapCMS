@@ -2906,16 +2906,16 @@ body:not(.toolbar) .software-content > #footer {
   color: var(--pg-fg-2);
 }
 
-/* A jump point inside the screen of the entry above it (the Visitors
-   overview's sections): smaller and quieter than an entry, its text lined
+/* A part of the screen of the entry above it (the Visitors screen's
+   tabs): smaller and quieter than an entry, its text lined
    up with the entry's label, on a thin line that runs down from the entry's
    icon tile. No tile of its own, so it never reads as a screen. */
 #menu .menu-body .pg-menu-panel-body > a.pg-menu-anchor {
   --bs-link-opacity: 0.72;
   position: relative;
   /* The links stand right under each other, so each is a whole pointer
-     target by itself: 24px (WCAG 2.5.8). Text and padding give 23.95px. */
-  min-height: 1.5rem;
+     target by itself: over 24px (WCAG 2.5.8). */
+  min-height: 27px;
   margin-bottom: 0;
   padding: 0.2rem 0.625rem 0.2rem calc(0.625rem + var(--pg-menu-tile) + 0.5rem);
   font-size: 0.8125rem;
@@ -2930,7 +2930,7 @@ body:not(.toolbar) .software-content > #footer {
   border-inline-start: 1px solid currentColor;
   opacity: 0.25;
 }
-#menu .menu-body .pg-menu-panel-body > a.pg-menu-anchor:is(:hover, :focus-visible) {
+#menu .menu-body .pg-menu-panel-body > a.pg-menu-anchor:is(:hover, :focus-visible, .pg-menu-current) {
   --bs-link-opacity: 1;
 }
 

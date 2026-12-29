@@ -264,7 +264,7 @@ function pg_visitors_pages_sort_links(array $period, $by, $linked)
     $links = '';
 
     foreach ($choices as $value => $label) {
-        $href = 'visitors.php?' . pg_visitor_period_query($period) . '&pages_sort=' . rawurlencode($value) . '#pages';
+        $href = pg_visitors_section_url('pages', pg_visitor_period_query($period) . '&pages_sort=' . rawurlencode($value));
         $active = ($value === $by);
 
         $links .= '<a class="pg-seg-item' . ($active ? ' is-active" aria-current="true"' : '"') . ' href="' . h($href) . '">' . h($label) . '</a>';

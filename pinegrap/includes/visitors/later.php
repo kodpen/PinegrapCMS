@@ -49,9 +49,11 @@ function pg_visitors_later_parts()
  * @param array         $request the query of the page
  * @param callable|null $over    array(table, day, limit) => bool; the
  *                               database when null
+ * @param string        $tab     the open tab, which the addresses keep
+ * @param array|null    $names   the sections drawn, every part when null
  * @return array
  */
-function pg_visitors_later(array $period, array $request, $over = null)
+function pg_visitors_later(array $period, array $request, $over = null, $tab = 'overview', $names = null)
 {
     if (isset($request['whole']) && ($request['whole'] === '1')) {
         return array();
@@ -73,12 +75,16 @@ function pg_visitors_later(array $period, array $request, $over = null)
     $later = array();
 
     foreach (pg_visitors_later_parts() as $name => $part) {
+        if (($names !== null) && !in_array($name, $names, true)) {
+            continue;
+        }
+
         if (!isset($known[$part['table']])) {
             $known[$part['table']] = (bool) $over($part);
         }
 
         if ($known[$part['table']]) {
-            $later[$name] = 'visitors.php?' . pg_visitors_later_query($period, $request) . '&later=' . $name;
+            $later[$name] = pg_visitors_tab_url($tab, pg_visitors_later_query($period, $request)) . '&later=' . $name;
         }
     }
 

@@ -153,7 +153,7 @@ function pg_dashboard_v2_card_sitesearch($user, $period, $compare)
         'rows'       => $rows,
         'nothing'    => lang('Found nothing'),
         'none'       => lang('Nobody searched the site in this period.'),
-        'url'        => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/visitors.php?p=' . $window['preset'] . '#site_search',
+        'url'        => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . pg_visitors_section_url('site_search', 'p=' . $window['preset']),
         'link'       => lang('Site search'),
     ));
 }

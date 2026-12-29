@@ -2663,12 +2663,16 @@
     "by Mira Holt": "Yazar: Mira Holt",
     "by Tomas Berg": "Yazar: Tomas Berg",
     "by [{var:1}]": "[{var:1}] tarafından",
+    "by day": "gün gün",
     "by hand": "elle",
+    "by hour": "saat saat",
+    "by month": "ay ay",
     "by signature": "imzayla",
     "by the robot": "robota göre",
     "by the rules": "kurallara göre",
     "by this time yesterday {var:1}": "dün bu saatte {var:1}",
     "by those visitors": "bu ziyaretçilerce",
+    "by week": "hafta hafta",
     "by word": "tam sözcük",
     "by {var:1}": "{var:1} tarafından"
 }

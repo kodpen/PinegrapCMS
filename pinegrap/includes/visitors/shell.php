@@ -2,7 +2,7 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * The frame of the Visitors overview (visitors.php): the period bar, the
+ * The frame of the Visitors overview (visitors.php): the
  * section loader and the small pieces every section draws with (a figure
  * tile, the change against the earlier period, a bar list, a table, a chart
  * and the frame of a section). A section lives in includes/visitors/<name>.php
@@ -24,9 +24,10 @@ if (!defined('PG_VISITORS_SCREEN')) {
 const PG_VISITORS_LIST_ROWS = 5;
 
 /**
- * The HTML of every section there is, in the screen's order. A section file
- * that is missing, or whose function is not there, draws nothing.
+ * The HTML of a tab's sections, in their order. A section file that is
+ * missing, or whose function is not there, draws nothing.
  *
+ * @param array $names  the sections, keys of pg_visitors_sections()
  * @param array $period pg_visitor_period()
  * @param array $user   validate_user()
  * @param array $later  the parts that come after the page, name => address
@@ -34,13 +35,14 @@ const PG_VISITORS_LIST_ROWS = 5;
  *                      place, for the traffic only its chart's lines
  * @return string
  */
-function pg_visitors_render_sections(array $period, array $user, array $later = array())
+function pg_visitors_render_sections(array $names, array $period, array $user, array $later = array())
 {
     $output = '';
+    $titles = pg_visitors_sections();
 
-    foreach (pg_visitors_sections() as $name => $title) {
+    foreach ($names as $name) {
         $output .= (isset($later[$name]) && ($name !== 'traffic'))
-            ? pg_visitors_later_frame($name, $title, $later[$name])
+            ? pg_visitors_later_frame($name, $titles[$name], $later[$name])
             : pg_visitors_render_section($name, $period, $user, isset($later[$name]) ? $later[$name] : '');
     }
 
@@ -500,7 +502,7 @@ function pg_visitors_chart($id, array $config)
             'dashed' => !empty($one['dashed']),
             'axis'   => (isset($one['axis']) && ($one['axis'] === 'right')) ? 'right' : 'left',
             'unit'   => isset($one['unit']) ? (string) $one['unit'] : '',
-        );
+        ) + (isset($one['group']) ? array('group' => (string) $one['group']) : array());
     }
 
     $head = '<th scope="col">' . h(lang('Period')) . '</th>';
@@ -560,72 +562,6 @@ function pg_visitors_chart($id, array $config)
                 <tbody>' . $rows . '</tbody>
             </table>
         </div>';
-}
-
-/**
- * The period bar: the presets, the custom range on two calendar fields, the
- * compare switch, and Apply for a browser without scripts. A GET form, so
- * every choice is a link that can be kept and shared.
- *
- * @param array $period pg_visitor_period()
- * @return string HTML
- */
-function pg_visitors_period_bar(array $period)
-{
-    $options = '';
-
-    foreach (pg_visitor_period_presets() as $key => $label) {
-        $options .= '<option value="' . h($key) . '"' . (($key === $period['key']) ? ' selected' : '') . '>' . h($label) . '</option>';
-    }
-
-    $custom = ($period['key'] === 'custom');
-
-    return '
-        <form method="get" action="visitors.php" class="pg-visitors-period" id="pg_visitors_period">
-            <label class="visually-hidden" for="pg_visitors_p">' . h(lang('Period')) . '</label>
-            <select class="form-control form-control-sm" id="pg_visitors_p" name="p">' . $options . '</select>
-            <span class="pg-visitors-range" id="pg_visitors_range"' . ($custom ? '' : ' hidden') . '>
-                <label class="visually-hidden" for="pg_visitors_from">' . h(lang('Start date')) . '</label>
-                <input type="text" class="form-control form-control-sm" id="pg_visitors_from" name="from" value="' . h(prepare_form_data_for_output($period['from'], 'date', false)) . '" autocomplete="off" data-pg-date>
-                <span aria-hidden="true">–</span>
-                <label class="visually-hidden" for="pg_visitors_to">' . h(lang('End date')) . '</label>
-                <input type="text" class="form-control form-control-sm" id="pg_visitors_to" name="to" value="' . h(prepare_form_data_for_output($period['to'], 'date', false)) . '" autocomplete="off" data-pg-date>
-            </span>
-            <input type="hidden" name="compare" value="0">
-            <span class="pg-visitors-compare">
-                <span class="switch"><input type="checkbox" role="switch" id="pg_visitors_compare" name="compare" value="1"' . ($period['compare'] ? ' checked' : '') . '></span>
-                <label for="pg_visitors_compare">' . h(lang('Compare with the previous period')) . '</label>
-            </span>
-            <button type="submit" class="btn btn-sm btn-text theme-secondary pg-visitors-apply">' . h(lang('Apply')) . '</button>
-        </form>';
-}
-
-/**
- * The dates a period covers, and with comparing on, the dates it is set
- * against, as one line for the toolbar's grow slot.
- *
- * @param array $period pg_visitor_period()
- * @return string HTML
- */
-function pg_visitors_period_text(array $period)
-{
-    $range = function ($from, $to) {
-        $text = prepare_form_data_for_output($from, 'date', false);
-
-        return ($from === $to) ? $text : $text . ' – ' . prepare_form_data_for_output($to, 'date', false);
-    };
-
-    // Two lines: the period, then quieter the one it is set against.
-    $text = '<span class="pg-visitors-dates">' . h($range($period['from'], $period['to'])) . '</span>';
-
-    if ($period['compare']) {
-        $text .= '<span class="pg-visitors-dates-before">' . h(lang(array(
-            'string' => 'against {var:1}',
-            'vars'   => array($range($period['previous_from'], $period['previous_to'])),
-        ))) . '</span>';
-    }
-
-    return $text;
 }
 
 /**

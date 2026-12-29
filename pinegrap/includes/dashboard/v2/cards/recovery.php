@@ -56,7 +56,7 @@ function pg_dashboard_v2_card_recovery($user, $period, $compare)
         return array('status' => 'denied');
     }
 
-    $url = pg_dashboard_v2_gate('visitors', $user) ? 'visitors.php#cart_recovery' : '';
+    $url = pg_dashboard_v2_gate('visitors', $user) ? pg_visitors_section_url('cart_recovery') : '';
 
     if (!pg_cart_recovery_ready()) {
         return array('status' => 'success', 'data' => array('empty' => lang('Recovered carts are counted once the software update has run.'), 'rows' => array(), 'url' => ''));

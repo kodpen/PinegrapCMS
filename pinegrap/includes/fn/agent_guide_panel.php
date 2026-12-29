@@ -162,7 +162,7 @@ function pg_agent_guide_panel_build($screens, $gate, $folder) {
 
 	}
 
-	$find_lines = array('Ctrl+K opens the panel search: type a screen\'s or a record\'s name and open the result.');
+	$find_lines = array('Ctrl+K opens the panel search: type the name of a screen or a record and open it.');
 
 	if (!empty($gate['manage'])) {
 
@@ -172,7 +172,7 @@ function pg_agent_guide_panel_build($screens, $gate, $folder) {
 
 	if (!empty($gate['help'])) {
 
-		$find_lines[] = 'The ? key lists the keyboard shortcuts.';
+		$find_lines[] = '? lists the keyboard shortcuts.';
 
 	}
 
@@ -194,8 +194,8 @@ function pg_agent_guide_panel_build($screens, $gate, $folder) {
 			'id'      => 'saving',
 			'heading' => 'Keeping a change',
 			'lines'   => array(
-				'A change is kept only by the screen\'s Save button; leaving the screen first drops it.',
-				'Everything a screen does is in the toolbar under its heading.',
+				'A change is kept only by the screen\'s Save button; leaving first drops it.',
+				'What a screen does is in the toolbar under its heading.',
 				'Tell the person what a save will change and wait for their yes.'
 			)
 		),

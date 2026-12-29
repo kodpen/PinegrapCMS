@@ -35,5 +35,5 @@ if (pg_page_clicks_switch_save(true)) {
 // characters of the period's own query (p, from, to, compare).
 $back = (isset($_POST['back']) && is_string($_POST['back']) && preg_match('/^[a-z0-9_=&%\-]{0,120}$/i', $_POST['back'])) ? $_POST['back'] : '';
 
-header('Location: ' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/visitors.php' . (($back !== '') ? '?' . $back : '') . '#clicks');
+header('Location: ' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . pg_visitors_section_url('clicks', $back));
 exit;
