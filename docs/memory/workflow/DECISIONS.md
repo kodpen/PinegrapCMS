@@ -1243,7 +1243,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-451.md: Which posts may the keeper read as the site's own? (architect, 2026-12-28)
 - decisions-made-product-451.md: How does a published article get its translations? (architect, 2026-12-28)
 - decisions-made-product-451.md: Does a cover carry its words in each language? (architect, 2026-12-28)
-- decisions-made-product-451.md: Is a person told when the keeper changes a page by itself? (architect, 2026-12-28)
+- decisions-made-product-451.md: Is a person told when the keeper changes something by itself? (architect, 2026-12-29)
+- decisions-made-product-451.md: Does the keeper open the text of an article it wrote from the web? (architect, 2026-12-29)
 - decisions-made-product-451.md: What does the orders watch read and write? (architect, 2026-12-28)
 - decisions-made-product-452.md: How is Site Settings › Assistants and agents arranged? (owner, 2026-12-28)
 - decisions-made-product-452.md: How are an assistant's permissions given? (owner, 2026-12-28)
@@ -1295,6 +1296,14 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-47.md: Are WhatsApp templates designed in the panel, and can a message carry an offer code? (owner, 2026-11-12, #8950)
 - decisions-made-product-47.md: Is the campaigns area made anew as one messages area? (owner, 2026-11-12, #8961)
 - decisions-made-product-47.md: What happens to the e-mail campaign profiles? (owner, 2026-11-12, #8961)
+- decisions-made-product-470.md: Which amount columns go from int to bigint?
+- decisions-made-product-470.md: Which text columns are widened with them?
+- decisions-made-product-470.md: How is the step written? (architect, 2026-12-29)
+- decisions-made-product-470.md: What becomes of the limit of 21,474,836.47 on an order? (architect, 2026-12-29)
+- decisions-made-product-471.md: How much free space does an update ask for?
+- decisions-made-product-471.md: Does the Update screen refuse when the space is short?
+- decisions-made-product-471.md: How is a table left on MyISAM told after the update?
+- decisions-made-product-471.md: What else did the trial meet?
 - decisions-made-product-48.md: What does the Legacy to Bootstrap helper do on a design that is not Bootstrap 3? (owner, 2026-11-12, #8967)
 - decisions-made-product-48.md: What does the picker open on? (owner, 2026-11-12, #9070)
 - decisions-made-product-48.md: What does the designer canvas draw for a bound value, and what of closed blocks? (owner, 2026-11-13, #9076)
@@ -2125,7 +2134,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - api/api-storefront-confirm.md: POST /storefront/checkout/confirm: places an order paid offline or with nothing due; what it asks in which order, what refuses it, what differs from the website's page, two calls at once
 - api/api-storefront-coupon-limit.md: How often codes that open nothing may be tried at a storefront API cart's coupon: by application and address, and a ceiling of the application alone; what counts, how the ceiling was measured
 - api/api-storefront-idempotency-key.md: Whose Idempotency-Key it is on a storefront route: the customer's session, the guest's cart or the stated address; tokens are asked before a recorded answer; how a retried confirm is answered
-- api/api-storefront-payment-services.md: Paying at Stripe or PayTR over the storefront API, not built yet: when a service may be turned on, what the two drivers give, what is missing, what a round in test mode has to show
+- api/api-storefront-payment-services.md: Paying at Stripe (built, not offered) or PayTR (not built) over the storefront API: when a service may be turned on, what the drivers give, what a round in test mode has to show
 - api/api-storefront-return-hosts.md: Return addresses after a payment on Application Access: the hosts an application may send a shopper back to, where the list is kept, how an address is compared, what a test key may do
 - api/api-submission-for-the-customer.md: contact_id of POST /forms/{id}/submissions and of an assistant's new submission: the customer it is made for, as the box "For the customer"; refusals, scope, what follows, a merged contact
 - api/api-team-devices-switch.md: The Team devices switch in Settings › API (includes/api/device_switch.php): which device application a save starts, widens, makes or disables, the ceiling, expiry, why off keeps the rows
@@ -3940,6 +3949,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/site-keeper-second-pictures.md: What the Site keeper's second check is given of a change's pictures (site_keeper_pictures.php), and which pictures wait for a person because their words cannot be read
 - workspace/site-keeper-second.md: The Site keeper's second check before a write (site_keeper_second.php), one mail a matter to a customer, and what the quiet hours hold and a tick writes (site_keeper_held.php)
 - workspace/site-keeper-seen.md: "Seen" on the Site keeper's urgent mails (site_keeper_seen.php), the next address, the administrators, "Away until"; and the heartbeat to the licence service (site_keeper_heartbeat.php)
+- workspace/site-keeper-services.md: The connected services (MCP servers) of a Site keeper's duty: a person's tick for each on the step "Permission", what a duty does without it, what a tick covers, where it is kept
 - workspace/site-keeper-silent.md: The Site keeper while its assistant does not answer (site_keeper_silent.php): no failure of the duty, one mail after a day, how an outage is told from an answer with an error
 - workspace/site-keeper-single-wakes.md: The Site keeper's single wakes (site_keeper_single_wakes.php, ws_site_keeper_wakes): the tool set_wake and its limits, one for a matter, taken once, a note's outside-words mark, pause and end
 - workspace/site-keeper-site-text.md: Which published posts of the site are no reading from outside for the Site keeper (site_keeper_site_text.php), how that is proved, and the narrowed content list

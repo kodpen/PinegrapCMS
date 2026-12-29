@@ -68,6 +68,7 @@ description: Generated from the module field of the memory files: each includes/
 - `anim_encode_true`: [[image-editor-encode-server]]
 - `api_app_reach`: [[application-access-list-tiles]]
 - `api_gate`: [[api-panel-gate]]
+- `api_order_payment`: [[api-storefront-card-fields]]
 - `api_refusals`: [[api-refusals-report]]
 - `app_mail_send`: [[app-mail-send]], [[app-mail-send-screen]], [[app-mail-send-seen]]
 - `appearance_settings_fold`: [[settings-appearance]]
