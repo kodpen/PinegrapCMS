@@ -1,0 +1,85 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for an e-mail whose page throws while it is drawn (custom PHP on the
+ * page that no longer runs): it is left out and named in the Site Log once a
+ * day, and the job, the order or the campaigns it belongs to go on.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(__DIR__ . '/helpers/source_reader.php');
+
+/** The source of a file, or of one of its functions, without comments. */
+function _mail_page_failed_source($file, $function = '')
+{
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
+
+	if ($function === '') {
+		return $source;
+	}
+
+	$start = strpos($source, "\nfunction " . $function . '(');
+	pg_assert_true($start !== false, $function . '() found');
+
+	return substr($source, (int) $start, strpos($source, "\n}", (int) $start) - (int) $start);
+}
+
+// PHP code that ends in an Error, not in an exception, stopped every
+// campaign of the pass, at every tick.
+function test_mail_page_drawn_catches_a_php_error()
+{
+	$level = ob_get_level();
+	$drawn = pg_mail_page_drawn(function () {
+		ob_start();
+		pg_test_function_that_is_not_there();
+	});
+
+	pg_assert_same('', $drawn['html']);
+	pg_assert_true(strpos($drawn['error'], 'pg_test_function_that_is_not_there') !== false, 'the error is told');
+	pg_assert_same($level, ob_get_level(), 'the buffers it opened are closed');
+	pg_assert_false(pg_error_throws(), 'the next error is a screen again');
+}
+
+function test_mail_page_failure_is_logged_once_a_day()
+{
+	$code = 'define("PG_FUNCTIONS_DIR", ' . var_export(PG_FUNCTIONS_DIR, true) . ');'
+		. '$GLOBALS["log"] = array();'
+		. 'function e($t) { return addslashes($t); }'
+		. 'function pg_log_lang($t) { return str_replace(array("{var:1}", "{var:2}"), $t["vars"], $t["string"]); }'
+		. 'function db_value($sql) { foreach ($GLOBALS["log"] as $l) { if (strpos($sql, "\'" . addslashes($l) . "\'") !== false) { return 1; } } return ""; }'
+		. 'function log_activity($t, $u = "") { $GLOBALS["log"][] = $t; }'
+		. 'function pg_mail_page_drawn($draw) { try { return array("html" => $draw(), "error" => ""); } catch (Throwable $e) { return array("html" => "", "error" => $e->getMessage()); } }'
+		. 'require PG_FUNCTIONS_DIR . "/includes/fn/mail_page_failed.php";'
+		. '$bad = function () { throw new Error("it\'s gone"); };'
+		. 'echo json_encode(array(pg_mail_page_body("Welcome", $bad), pg_mail_page_body("Welcome", $bad), pg_mail_page_body("Bye", $bad), pg_mail_page_body("Welcome", function () { return ""; }), $GLOBALS["log"]));';
+
+	$out = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($code) . ' 2>&1');
+
+	pg_assert_same(array(
+		null, null, null, '',
+		array(
+			"The page of an e-mail (Welcome) could not be drawn: it's gone",
+			"The page of an e-mail (Bye) could not be drawn: it's gone",
+		),
+	), json_decode($out, true), $out);
+}
+
+function test_mail_page_failure_of_an_automatic_campaign_is_logged_once_a_day()
+{
+	$source = _mail_page_failed_source('includes/fn/mail.php', 'pg_auto_campaigns_write');
+
+	foreach (array('because the page it sends has been deleted', 'because the page it sends could not be drawn') as $line) {
+		$at = strpos($source, $line);
+		$from = strrpos(substr($source, 0, (int) $at), "\n");
+		pg_assert_true(($at !== false) && (strpos(substr($source, $from, $at - $from), 'pg_mail_page_failed_log(') !== false), $line);
+	}
+}

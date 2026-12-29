@@ -1447,7 +1447,7 @@ function pg_mail_page_drawn($draw)
 
     try {
         $drawn['html'] = (string) call_user_func($draw);
-    } catch (RuntimeException $e) {
+    } catch (Throwable $e) {
         // The screen's "Go back" link says nothing in a log or a run's result.
         $message = trim(preg_replace('/\s*' . preg_quote(lang('Go back'), '/') . '\s*\.?$/u', '', $e->getMessage()));
         $drawn['error'] = ($message !== '') ? $message : get_class($e);
@@ -1924,7 +1924,8 @@ function pg_auto_campaigns_write($properties)
             // An HTML profile whose page row is gone (LEFT JOIN page gave no
             // name) would queue a body without the page content: skip it.
         } else if ($email_campaign_profile['page_name'] === null) {
-            log_activity(pg_log_lang(array('string' => 'auto campaign for profile ({var:1}) was not created, because the page it sends has been deleted', 'vars' => array($email_campaign_profile['name']))), isset($_SESSION['sessionusername']) ? $_SESSION['sessionusername'] : '');
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_page_failed.php');
+            pg_mail_page_failed_log(pg_log_lang(array('string' => 'auto campaign for profile ({var:1}) was not created, because the page it sends has been deleted', 'vars' => array($email_campaign_profile['name']))), isset($_SESSION['sessionusername']) ? $_SESSION['sessionusername'] : '');
             continue;
         // Otherwise HTML was selected for the format, so prepare body for that format.
         } else {
@@ -1935,7 +1936,8 @@ function pg_auto_campaigns_write($properties)
             });
 
             if ($drawn['error'] !== '') {
-                log_activity(pg_log_lang(array('string' => 'auto campaign for profile ({var:1}) was not created, because the page it sends could not be drawn: {var:2}', 'vars' => array($email_campaign_profile['name'], $drawn['error']))), isset($_SESSION['sessionusername']) ? $_SESSION['sessionusername'] : '');
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_page_failed.php');
+                pg_mail_page_failed_log(pg_log_lang(array('string' => 'auto campaign for profile ({var:1}) was not created, because the page it sends could not be drawn: {var:2}', 'vars' => array($email_campaign_profile['name'], $drawn['error']))), isset($_SESSION['sessionusername']) ? $_SESSION['sessionusername'] : '');
                 continue;
             }
 
