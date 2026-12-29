@@ -143,6 +143,7 @@ function pg_order_lines_sql() { return 'SELECT id FROM orders WHERE id = ?'; }
 function db_q($sql, $params) { return new \ArrayObject(); }
 function mysqli_fetch_assoc($result) { return null; }
 function pg_order_lines_check($order_id, $lines, $form) { $form->notices = said('lines', array()); }
+function pg_order_total_refusal(array $amounts) { return (max($amounts) > 2147483647) ? 'too large' : ''; }
 function pg_order_uses_check($order_id, $form) { $form->errors = said('uses', array()); }
 function pg_order_stock_hold_check($order_id, $form) { $form->notices = said('hold', array()); }
 function pg_stock_hold_release($order_id) { said('hold freed'); }
@@ -214,6 +215,7 @@ $refusals = array(
 	'warning'        => array(array('messages' => array(array('type' => 'warning', 'message' => 'w'))), array()),
 	'higher'         => array(array('total' => 101), array()),
 	'lower'          => array(array('total' => 99), array()),
+	'past the top'   => array(array('total' => 2147483648), array('total' => 2147483648)),
 	'shipping'       => array(array('shipping' => array(4 => 'closed')), array()),
 	'card in use'    => array(array('cards' => false), array()),
 	'no method'      => array(array(), array('method' => null)),

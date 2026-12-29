@@ -71,6 +71,14 @@ function api_storefront_confirm_obstacle($checkout, $total) {
 
 	}
 
+	$refusal = pg_order_total_refusal(array((int)($checkout['totals']['subtotal'] ?? 0), (int)$checkout['totals']['total']));
+
+	if ($refusal !== '') {
+
+		return array('order_refused', $refusal, null);
+
+	}
+
 	if ((int)$checkout['totals']['total'] !== (int)$total) {
 
 		return array('total_changed', lang('The total of the order has changed. Show the new one to the shopper and ask again.'), 'total');

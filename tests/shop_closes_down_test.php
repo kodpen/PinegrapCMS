@@ -43,7 +43,7 @@ function test_shop_switch_says_what_going_off_does()
 	foreach (array(true, false) as $on) {
 		$html = pg_shop_switch_goes_on_sentence($facts, $on);
 
-		foreach (array('view_subscriptions.php', 'view_returns.php', 'marketplace_settings.php') as $screen) {
+		foreach (array('view_subscriptions.php', 'view_returns.php?status=open', 'marketplace_settings.php') as $screen) {
 			pg_assert_contains($screen . '">', $html, $screen . ' is one click away');
 		}
 	}

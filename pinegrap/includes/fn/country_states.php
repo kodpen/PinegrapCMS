@@ -194,5 +194,5 @@ function pg_state_rows()
     $language = function_exists('pg_page_language') ? pg_page_language() : lang(array('info' => ''));
 
     return pg_state_rows_sorted((array) db_items("SELECT states.id, states.name, states.code, countries.code AS country_code
-        FROM states LEFT JOIN countries ON countries.id = states.country_id"), (string) $language);
+        FROM states INNER JOIN countries ON countries.id = states.country_id"), (string) $language);
 }

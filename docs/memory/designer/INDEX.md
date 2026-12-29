@@ -1535,6 +1535,7 @@
 - product-questions-hunt.md: Bug hunt of product questions and answers (2026-12-12, #15169): the questions widget's count and paging, the asker's mail on a later publish, what read clean, what was left
 - product-questions-output.md: Product questions outside the widget: the asker's mail when answered, API kind and answer_of, the Question/Answer JSON-LD on the Product, the templates' questions widget
 - product-questions.md: Product questions on the comments system: kind question/answer and answer_of, the widget Shows choice and its own claim, the answer box, the unanswered filter [decision: decisions-made-product-19.md]
+- proposal-take-back-details.md: Take back of an applied Assistant proposal that wrote page details (title, address, noindex): what is kept in steps, when it is refused because somebody changed a detail since, what older rows do
 - prototype-approval-events.md: Prototype review's events (PA6): prototype.approved, prototype.changes_requested, prototype.commented, the guest's words as data, the Workspace start events, the two read-only API routes and MCP tools
 - prototype-approval-fingerprints.md: Approve this page and Request changes on a prototype share link, pure rules (PA1a): draft and node fingerprints, what changed, a verdict's state, Answer by, mail timing
 - prototype-approval-hold.md: "Publish only after approval" on a prototype link (PA4): which link holds a draft, every writer of a draft going live reading the hold, role 0's Publish anyway with its reason in the Site Log [decision: decisions-made-product-252.md]
@@ -1683,6 +1684,7 @@
 - seo-score-live-check-parity.md: pg_seo_compose() must get all four groups wherever the same SEO score is computed (designer seo_check vs pg_seo_recalculate); which inputs come from where.
 - setup-missing-widget-badge.md: The designer badges the Language Switcher, Booking, Google Reviews and Order Form while what they need from elsewhere is missing, with one amber panel line linking to where it is set up
 - shared-component-alone-blocks.md: A block placed while a shared component is open on its own goes into the component, whichever way it came (palette, drag, paste, the Assistant); what cannot go in is refused with a message
+- shared-component-canvas-boxless.md: How the canvas lets a shared component's element stand in a row, flex box, grid, list or table as on the page, and how frames, tag and drop marks follow it
 - shared-component-content-editing.md: Shared components opened to content editors (the designer's common region): content_editable flag, users_shared_components_xref grants, the rule, content_update under the page merge, schema 11.0.8 [decision: here]
 - shared-component-edit-warning.md: The toast a selection inside a shared component or system widget shows: once per component a session, the widget wording, none for a widget placed only on this page (#17230) [decision: here]
 - shared-component-editor-cache.md: The editor's shared component cache: prefetch keeps a changed entry, the snapshot every drawn tree gets, what marks a component dirty, the flush at Save, a template placeholder.

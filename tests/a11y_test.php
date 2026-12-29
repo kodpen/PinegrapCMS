@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/a11y.php');
 require_once(PG_FUNCTIONS_DIR . '/seo_structure.php');
+require_once(__DIR__ . '/helpers/source_reader.php');
 
 // A whole page that passes every document rule, around $body.
 function a11y_test_page($body)
@@ -513,4 +514,54 @@ function test_a11y_heading_order_leaves_headings_with_another_role()
 {
 	pg_assert_same(array(), a11y_test_codes(a11y_test_page('<h2>A</h2><h4 role="presentation">B</h4><h5 role="tab">C</h5><h3>D</h3>')));
 	pg_assert_same(array('a11y_heading_order'), a11y_test_codes(a11y_test_page('<h2>A</h2><h4 role="presentation">B</h4><h4>C</h4>')));
+}
+
+/**
+ * pg_a11y_run() as a process of its own over pages 5, 6 and 7, where the
+ * page a test names ends the process, as a page with "exit" in its code does.
+ *
+ * @param string $state_path the pass's cursor file
+ * @param int    $ends_on    the page that ends it, 0 for none
+ * @return array checked page ids, log lines
+ */
+function a11y_test_run_process($state_path, $ends_on)
+{
+	$code = '<?php define("PG_FUNCTIONS_DIR", ' . var_export(sys_get_temp_dir(), true) . ');'
+		. 'function pg_seo_structure_schema_ready() { return true; }'
+		. 'function pg_a11y_state_path() { return ' . var_export($state_path, true) . '; }'
+		. 'function pg_a11y_pages() { return array(5 => array("page_name" => "five"), 6 => array("page_name" => "six"), 7 => array("page_name" => "seven")); }'
+		. 'function pg_a11y_check_page($id, $row) { if ($id === ' . (int) $ends_on . ') { exit; } echo "page ", $id, "\n"; return true; }'
+		. 'function lang($text) { return str_replace("{var:1}", implode("", (array) $text["vars"]), $text["string"]); }'
+		. 'function log_activity($text) { echo "log ", $text, "\n"; }'
+		. 'function db($sql) { exit; }'
+		. pg_test_function_source('pg_a11y_run')
+		. ' pg_a11y_run(60);';
+	$file = tempnam(sys_get_temp_dir(), 'a11y');
+	file_put_contents($file, $code);
+	$lines = array();
+	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($file), $lines);
+	unlink($file);
+
+	return $lines;
+}
+
+function test_a11y_run_goes_past_a_page_that_ends_the_process()
+{
+	$path = tempnam(sys_get_temp_dir(), 'a11y');
+
+	pg_assert_same(array(), a11y_test_run_process($path, 5), 'page 5 ends the run');
+
+	$state = json_decode((string) file_get_contents($path), true);
+	pg_assert_same(array(5, 0, 1), array($state['after'] ?? null, $state['checked'] ?? null, $state['failed'] ?? null), 'its place is kept, the page counted as one that could not be rendered');
+
+	$lines = a11y_test_run_process($path, 5);
+	pg_assert_same(3, count($lines));
+	pg_assert_contains('five', $lines[0] ?? '', 'the page is named in the log');
+	pg_assert_same(array('page 6', 'page 7'), array_slice($lines, 1));
+
+	$state = json_decode((string) file_get_contents($path), true);
+	pg_assert_same(array(7, 2, 1), array($state['after'], $state['checked'], $state['failed']));
+	pg_assert_false(isset($state['page']), 'no page is being rendered any more');
+
+	unlink($path);
 }

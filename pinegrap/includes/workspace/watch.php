@@ -266,7 +266,7 @@ function ws_events_catalog()
         // A page: checked against the pages the creator's tag resolves
         // (ws_events_creator_sees()).
         'page.created'     => array('label' => lang('A page is made'), 'when' => lang('When a page is made'), 'record' => 'page', 'right' => 'member', 'filter' => ''),
-        'page.updated'     => array('label' => lang('A page is changed'), 'when' => lang('When a page is changed in the designer or through the API'), 'record' => 'page', 'right' => 'member', 'filter' => ''),
+        'page.updated'     => array('label' => lang('A page is changed'), 'when' => lang('When a page is changed'), 'record' => 'page', 'right' => 'member', 'filter' => ''),
     );
 
     // A member completed a course, about the member's contact

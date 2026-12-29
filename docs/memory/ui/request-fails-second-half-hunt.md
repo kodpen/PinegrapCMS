@@ -4,7 +4,7 @@ description: Bug hunt of background requests that fail or answer late in the Wor
 ---
 
 ## What does the hunt cover?
-- What the browser shows and keeps when a request of these scripts gets no answer, an error page, a refusal, or an answer that comes after the person moved on (2026-12-29, PR #23505). The first half, the site and the panel: PR #23486.
+- What the browser shows and keeps when a request of these scripts gets no answer, an error page, a refusal, or an answer that comes after the person moved on (2026-12-29, PR #23505). The first half, the site and the panel: docs/memory/ui/request-fails-silent-hunt.md.
 
 ## What was mended?
 - Task drawer (`open()`): a task that came late was drawn over the task or the New task form opened after it; the typed words were gone. `self.asked` counts, only the last one is drawn.

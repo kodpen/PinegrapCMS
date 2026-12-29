@@ -20,6 +20,8 @@ description: Panel foot at the window's bottom, none on the Workspace channel vi
 
 ## Why no Ctrl+K on a Workspace screen's top bar?
 - `body.workspace #header .pg-searchbar-kbd { display: none }`: on a Workspace screen Ctrl+K opens the Workspace's own search, which the list's field in the main menu names.
+- The key hint takes the field's own quiet ink, never an `opacity`: at .75 it read 3.7:1 in light and 4.2:1 in dark; now 6.1:1 or more, at rest, hovered and focused (`tests/panel_menu_anchor_kbd_test.php`).
+- The field's button has no `aria-label`: its name is the seen "Search...", as WCAG 2.5.3 asks. "Search" beside it failed axe's `label-content-name-mismatch`. The key hint is `aria-hidden` and not part of the name (same test).
 
 ## What keeps it?
 - `tests/workspace_screen_frame_test.php`: the column and the foot's auto margin, no fixed foot, the channel view's two rules, `output_footer()` deciding its lines by private label alone, the hidden key.

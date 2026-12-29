@@ -3909,6 +3909,7 @@ function ws_flow_step_task($run, $flow, $step, $node, $owner)
 
         $made = ws_task_create($owner, array(
             'status'        => !empty($stage) ? $stage['status'] : 'todo',
+            'stage_id'      => (int) ($stage['stage_id'] ?? 0),
             'title'         => $title,
             'description'   => ws_flow_task_description($texts['description'], $marker),
             'priority'      => (string) $config['priority'],
@@ -3926,10 +3927,6 @@ function ws_flow_step_task($run, $flow, $step, $node, $owner)
 
         $task_id = (int) $made['task_id'];
         $unassigned = $people['unassigned'];
-
-        if (!empty($stage)) {
-            ws_task_stage_place($task_id, $stage);
-        }
 
         ws_flow_task_labels_put($owner, $task_id, $config['labels'] ?? array());
     }

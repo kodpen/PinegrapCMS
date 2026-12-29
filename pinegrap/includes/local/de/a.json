@@ -2776,7 +2776,7 @@
     "A page that shows a form or a part for members is never a template of the Site keeper.": "Eine Seite, die ein Formular oder einen Teil für Mitglieder zeigt, ist nie eine Vorlage des Website-Betreuers.",
     "A page that shows a single record too is not offered.": "Eine Seite, die auch einen einzelnen Datensatz zeigt, wird nicht angeboten.",
     "A page the organisers could update every day, with the speakers added as they said yes.": "Eine Seite, die die Veranstalter jeden Tag aktualisieren konnten, mit den Referenten, sobald sie zugesagt hatten.",
-    "A page was changed through the API": "Eine Seite wurde über die API geändert",
+    "A page was changed": "Eine Seite wurde geändert",
     "A page was created (not duplicated or imported pages)": "Eine Seite wurde erstellt (keine duplizierten oder importierten Seiten)",
     "A page was published": "Eine Seite wurde veröffentlicht",
     "A page with a Form Item View widget of this form (access: submitter only) shows the visitor the answers they just sent.": "Eine Seite mit einem Formulareintragsansicht-Widget dieses Formulars (Zugriff: nur Absender) zeigt dem Besucher die gerade gesendeten Antworten.",

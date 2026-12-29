@@ -162,7 +162,7 @@
             rows.push({
                 look: 'segment',
                 value: state.scope,
-                options: [{ key: 'all', label: t('pal_everywhere') }, { key: 'here', label: t('pal_here', here.name) }],
+                options: [{ key: 'all', label: t('pal_everywhere') }, { key: 'here', label: here.direct ? t('pal_here_direct') : t('pal_here', here.name) }],
                 pick: function (key) { state.scope = key; }
             });
         }

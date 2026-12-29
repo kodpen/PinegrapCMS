@@ -1125,6 +1125,10 @@ function _pg_cp_write($user, $row, $style_id, $fields, $tree)
     $saved = pg_designer_save_page($style_id, $fields, $user);
     pg_content_proposals_name_restore($name);
 
+    if (!empty($saved['ok']) && !empty($saved['changed'])) {
+        pg_announce('page.updated', array('id' => (int) $saved['page_id'], 'name' => (string) $saved['page_name']));
+    }
+
     return $saved['ok'] ? '' : implode(' ', (array) $saved['errors']);
 }
 

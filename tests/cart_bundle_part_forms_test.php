@@ -90,8 +90,8 @@ function test_cart_bundle_part_forms_the_designed_cart_asks_it()
 	pg_assert_contains('if (!$owns && !empty($_pg_part_forms[$iid]))', $block, 'the own form first, as before');
 	pg_assert_contains('$f_part ? (int)$f_part[\'each\'] : 1)) continue;', $block);
 	pg_assert_contains('if ($qn > ($f_part ? 100 : 127)) continue;', $block);
-	pg_assert_contains("', part_product_id'", $block, 'written as the part\'s');
-	pg_assert_true(strpos($block, 'if ($qn > ($f_part') < strpos($block, 'INSERT INTO form_data'), 'refused before anything is written');
+	pg_assert_contains("'part_product_id' => \$f_part_id", $block, 'written as the part\'s');
+	pg_assert_true(strpos($block, 'if ($qn > ($f_part') < strpos($block, "pg_list_rows_insert('form_data'"), 'refused before anything is written');
 }
 
 // An answer of one form of a line is cleared by a save of that form alone.

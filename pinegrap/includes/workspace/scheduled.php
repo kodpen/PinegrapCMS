@@ -5772,16 +5772,13 @@ function ws_scheduled_task($viewer, $row, $action, $context)
 
     if (!empty($stage)) {
         $data['status'] = $stage['status'];
+        $data['stage_id'] = $stage['stage_id'];
     }
 
     $made = ws_task_create($viewer, $data);
 
     if (!$made['ok']) {
         return array('ok' => false, 'text' => lang(array('string' => 'The task could not be opened: {var:1}', 'vars' => $made['error'])), 'message_id' => 0);
-    }
-
-    if (!empty($stage)) {
-        ws_task_stage_place((int) $made['task_id'], $stage);
     }
 
     return array('ok' => true, 'text' => lang(array('string' => 'task {var:1} “{var:2}” opened', 'vars' => array(ws_task_number($made['task_id']), $data['title']))), 'message_id' => 0, 'task_id' => (int) $made['task_id']);

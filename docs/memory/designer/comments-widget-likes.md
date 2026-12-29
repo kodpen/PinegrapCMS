@@ -21,7 +21,7 @@ module: widgets_comments
 
 ## What does the script do?
 - `software.init_comment_actions()` (frontend.src.js and the hand-made min twin): a submit of the like form or a click on its link posts it with `X-Requested-With: XMLHttpRequest`, sets the action, `aria-pressed` and the class from the answer, then fetches the comment's permalink and swaps the row `#c-<id>` (kept open and in its list), so the count and every part shown by the flags follow.
-- A row holding the moved comment form is not swapped. A refusal or a failed post sends the form the plain way, whose page says why.
+- A row holding the moved comment form is not swapped. A refusal sends the form the plain way, whose page says why; no answer at all stays (`ui/request-fails-silent-hunt.md`).
 
 ## What does the canvas do?
 - `_sdCommentsBindingOff()`: the control, `__comment_like_count` and the two flags fade with "Off — Likes is off in the widget" (questions: "Off — questions take no likes"); the control only inside a comment, a link or a button.

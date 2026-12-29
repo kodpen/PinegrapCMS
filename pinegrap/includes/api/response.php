@@ -469,7 +469,10 @@ function api_response_fields($body) {
 
 	}
 
-	return $trim($body);
+	$kept = $trim($body);
+
+	// A record with none of the named fields and no id is still an object.
+	return (($kept === array()) && !empty($body) && (array_values($body) !== $body)) ? (object)array() : $kept;
 
 }
 

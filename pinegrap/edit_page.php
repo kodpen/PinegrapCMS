@@ -1991,7 +1991,10 @@ if (!$_POST) {
         log_activity(lang(array('string' => '{var:1} ({var:2}) was modified', 'vars' => array(lang('page'), $page_binned ? $current_shown_name : $name))), $_SESSION['sessionusername']);
 
         pg_audit_record('update', 'page', $page_id, $audit_before);
-        
+
+        // As the same settings saved through the API or in the Workspace.
+        pg_announce('page.updated', array('id' => (int) $page_id, 'name' => (string) ($page_binned ? $current_shown_name : $name)));
+
         $send_to = $_POST['send_to'];
         
         // If there is not a send to value

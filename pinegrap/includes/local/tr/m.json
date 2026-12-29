@@ -682,6 +682,7 @@
     "Marketplace listing": "Pazaryeri ilanı",
     "Marketplace listings": "Pazaryeri ilanları",
     "Marketplace note": "Pazaryeri notu",
+    "Marketplace order {var:1} could not be read: {var:2}": "{var:1} numaralı pazaryeri siparişi okunamadı: {var:2}",
     "Marketplace price rules": "Pazaryeri fiyat kuralları",
     "Marketplace prices": "Pazaryeri fiyatları",
     "Marketplace products read: {var:1} ({var:2} products, {var:3} suggestions).": "Pazaryeri ürünleri okundu: {var:1} ({var:2} ürün, {var:3} öneri).",
