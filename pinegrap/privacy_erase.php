@@ -41,6 +41,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_requests.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_erase_state.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_people.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_gift_recipients.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_order_places.php');
 
 include_once('liveform.class.php');
 $liveform = new liveform('privacy_erase');
@@ -48,6 +49,7 @@ $liveform = new liveform('privacy_erase');
 $privacy_erase_input = array('email' => '', 'user_id' => 0, 'contact_id' => 0, 'fediverse' => '', 'people' => null, 'address_only' => false, 'number_only' => false, 'unfinished' => '');
 $privacy_erase_apply = false;
 $privacy_erase_gifts = array();
+$privacy_erase_places = array();
 $privacy_erase_email_ok = true;
 
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
@@ -59,6 +61,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     $privacy_erase_input['fediverse'] = is_string($_POST['fediverse'] ?? null) ? trim($_POST['fediverse']) : '';
     $privacy_erase_input = pg_privacy_people_input($_POST) + $privacy_erase_input;
     $privacy_erase_gifts = pg_privacy_gift_ticked($_POST);
+    $privacy_erase_places = pg_privacy_place_ticked($_POST);
 
     if (($privacy_erase_input['email'] !== '') && (pg_privacy_normalize_email($privacy_erase_input['email']) === '')) {
         $liveform->mark_error('email', lang('Enter one e-mail address.'));
@@ -107,7 +110,7 @@ if ($privacy_erase_apply && !pg_privacy_erase_turn()) {
 
 if ($privacy_erase_email_ok) {
     $privacy_erase_result = pg_privacy_erase(
-        $privacy_erase_input + array('gift_recipients' => $privacy_erase_gifts),
+        $privacy_erase_input + array('gift_recipients' => $privacy_erase_gifts, 'order_places' => $privacy_erase_places),
         array('role' => (int) $user['role'], 'id' => (int) $user['id']),
         $privacy_erase_apply
     );
@@ -116,6 +119,14 @@ if ($privacy_erase_email_ok) {
 if ($privacy_erase_apply && !empty($privacy_erase_result['gifts']['refused'])) {
     $privacy_erase_apply = false;
     $liveform->mark_error('', lang('The orders sent to this person have changed. Nothing was erased; look at the list and tick again.'));
+}
+
+if ($privacy_erase_apply && !empty($privacy_erase_result['places']['refused'])) {
+    $privacy_erase_apply = false;
+    $liveform->mark_error('', pg_privacy_places_refused_text(true));
+} elseif ($privacy_erase_apply && is_array($privacy_erase_result) && ($privacy_erase_result['status'] === 'unticked')) {
+    $privacy_erase_apply = false;
+    $liveform->mark_error('', lang('Nothing is ticked, so nothing was erased.'));
 }
 
 $privacy_erase_done = $privacy_erase_apply && is_array($privacy_erase_result) && ($privacy_erase_result['status'] === 'ok');
@@ -200,7 +211,7 @@ if (is_array($privacy_erase_result) && in_array($privacy_erase_result['status'],
     $privacy_erase_body = '
             <div class="alert theme-info">' . h(lang('The site keeps nothing for this person.')) . '</div>';
 
-} elseif (is_array($privacy_erase_result) && ($privacy_erase_result['status'] === 'ok')) {
+} elseif (is_array($privacy_erase_result) && in_array($privacy_erase_result['status'], array('ok', 'unticked'), true)) {
 
     $privacy_erase_tables = pg_privacy_erase_tables();
     $privacy_erase_labels = pg_privacy_erase_labels();
@@ -262,6 +273,7 @@ if (is_array($privacy_erase_result) && in_array($privacy_erase_result['status'],
     $privacy_erase_left = pg_privacy_names_left_card($privacy_erase_result, (int) $user['role'], $privacy_erase_done);
     $privacy_erase_body = $privacy_erase_done ? $privacy_erase_left . $privacy_erase_body : $privacy_erase_body . $privacy_erase_left;
     $privacy_erase_body .= pg_privacy_gift_card($privacy_erase_result['gifts'], $privacy_erase_done ? 'done' : 'tick', 'privacy_erase_form');
+    $privacy_erase_body .= pg_privacy_place_card($privacy_erase_result['places'], $privacy_erase_done ? 'done' : 'erase', 'privacy_erase_form');
     $privacy_erase_body .= pg_privacy_erase_bookings_card($privacy_erase_result['bookings'], $privacy_erase_done);
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_public_addresses.php');
     $privacy_erase_body .= pg_privacy_coming_card($privacy_erase_result['coming'], $privacy_erase_done);
@@ -309,11 +321,11 @@ if (is_array($privacy_erase_result) && in_array($privacy_erase_result['status'],
                         <form id="privacy_erase_form" action="privacy_erase.php" method="post" class="disable_shortcut">
                             ' . get_token_field() . $privacy_erase_hidden . '
                             <input type="hidden" name="erase" value="1">
-                            <div class="form-field mb-5">
-                                <input type="checkbox" class="check" id="confirm" name="confirm" value="1" required>
-                                <label class="" for="confirm">' . h(lang('I understand that the erasure cannot be undone.')) . '</label>
+                            <div class="d-flex align-items-start gap-3 mb-5">
+                                <input type="checkbox" class="pg-checkbox mt-1" id="confirm" name="confirm" value="1" required>
+                                <label class="pg-text-2" for="confirm">' . h(lang('I understand that the erasure cannot be undone.')) . '</label>
                             </div>
-                            <button type="submit" class="btn btn-sm btn-solid theme-danger rounded-pill px-5" data-confirm-content="' . h(lang('WARNING: This person\'s data will be erased for good.')) . '"><i class="bi bi-person-x me-1" aria-hidden="true"></i>' . h(($privacy_erase_begun !== null) ? lang('Finish the erasure') : lang('Erase')) . '</button>
+                            <button type="submit" class="pg-button pg-button-danger" data-confirm-content="' . h(lang('WARNING: This person\'s data will be erased for good.')) . '"><i class="bi bi-person-x" aria-hidden="true"></i>' . h(($privacy_erase_begun !== null) ? lang('Finish the erasure') : lang('Erase')) . '</button>
                         </form>
                         <p class="small fg-secondary mt-5 mb-0">' . h(lang('Orders and invoices are kept for the legal retention period without the person\'s name, address and contact details. The erasure is recorded in the audit trail without them.')) . ' ' . h(lang('When records of a shared e-mail address or phone number stay behind, after an erasure or after a contact that had it is deleted, merged or changed, the audit trail keeps a mark made from it, not the address or number itself, so that later requests ask again whose they are.')) . (empty($privacy_erase_result['scope']['ws_conversations']) ? '' : ' ' . h(pg_privacy_ws_conversations_line())) . '</p>
                         <form action="privacy_export.php" method="post" class="disable_shortcut mt-5">
@@ -357,7 +369,7 @@ $privacy_erase_search = '
                             ' . $liveform->output_field(array('type' => 'url', 'id' => 'fediverse', 'name' => 'fediverse', 'class' => 'form-control', 'maxlength' => '255', 'autocomplete' => 'off', 'spellcheck' => 'false', 'placeholder' => 'https://mastodon.example/users/name')) . '
                         </div>
                         <div class="col-12 md:col-auto">
-                            <button type="submit" class="btn btn-solid theme-primary rounded-pill px-5"><i class="bi bi-search me-1" aria-hidden="true"></i>' . h(lang('Find')) . '</button>
+                            <button type="submit" class="pg-button pg-button-fill"><i class="bi bi-search" aria-hidden="true"></i>' . h(lang('Find')) . '</button>
                         </div>
                         <div class="col-12 small fg-secondary">' . h(lang('Nothing is changed until the erasure is confirmed: first the screen lists what will be deleted and what will be kept with the personal fields replaced.')) . '</div>
                     </form>

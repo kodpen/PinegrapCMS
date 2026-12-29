@@ -18,6 +18,7 @@
 
 include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_page_facts.php');
 $user = validate_user();
 validate_ecommerce_access($user);
 
@@ -95,6 +96,7 @@ $installment_charges = $row['installment_charges'] / 100;
 $total = $row['total'] / 100;
 $total_cents = (int)$row['total'];
 $refunded_amount_cents = (int)($row['refunded_amount'] ?? 0);
+$order_net = pg_order_net_of($row);
 $commission = $row['commission'] / 100;
 $transaction_id = $row['transaction_id'];
 $authorization_code = $row['authorization_code'];
@@ -1698,18 +1700,20 @@ $output_print_payment =
 // screen reads, the receipts written against its invoice.
 if (((string) $order_type === 'local') && ($status != 'incomplete')) {
     list($counter_receipts, $counter_rounding) = pg_order_view_counter_receipts($order_invoice_id, $id);
+    $counter_returned = pg_order_erp_returned($id);
     $counter_payment = pg_order_view_counter_payment(array(
         'erp' => (bool) ERP_ENABLED,
         'rounding' => $counter_rounding,
         'receipts' => $counter_receipts,
         'total' => $total_cents,
+        'returned' => $counter_returned,
         'cancelled' => ($status == 'cancelled'),
         'paid_now' => $order_paid_at_till,
     ));
     $output_print_payment = pg_order_print_counter_payment(
         $counter_payment,
         $counter_receipts,
-        $total_cents - (int) $counter_payment['paid'] - pg_order_erp_returned($id),
+        $total_cents - (int) $counter_payment['paid'] - $counter_returned,
         function ($cents) use ($order_amount) {
             return $order_amount($cents / 100);
         }
@@ -1910,9 +1914,10 @@ td, th { text-align: right; }
         ' . ($surcharge > 0 ? '<tr><td style="padding:.15em .5em">' . lang('Surcharge') . '</td><td style="padding:.15em .5em;text-align:right">' . $order_amount($surcharge) . '</td></tr>' : '') . '
         ' . ($installment_charges > 0 && $payment_installment >= 2 ? '<tr><td style="padding:.15em .5em">' . lang('Number of Installments') . '</td><td style="padding:.15em .5em;text-align:right">' . (int) $payment_installment . '</td></tr><tr><td style="padding:.15em .5em">' . lang('Installment Charge') . '</td><td style="padding:.15em .5em;text-align:right">' . $order_amount($installment_charges) . '</td></tr>' : '') . '
         <tr style="border-top:2px solid #333"><td style="padding:.2em .5em"><strong>' . lang('Total') . '</strong></td><td style="padding:.2em .5em;text-align:right"><strong>' . $order_amount($total) . '</strong></td></tr>
-        ' . ($refunded_amount_cents > 0 ?
-            '<tr><td style="padding:.15em .5em;color:#dc3545">' . lang('Total Refunded') . '</td><td style="padding:.15em .5em;text-align:right;color:#dc3545">' . pg_rtl_isolate('-' . $order_amount($refunded_amount_cents / 100)) . '</td></tr>
-            <tr style="border-top:1px solid #333"><td style="padding:.2em .5em"><strong>' . lang('Net Total') . '</strong></td><td style="padding:.2em .5em;text-align:right"><strong>' . $order_amount(($total_cents - $refunded_amount_cents) / 100) . '</strong></td></tr>'
+        ' . ($order_net['refunded'] > 0 ? '<tr><td style="padding:.15em .5em;color:#dc3545">' . lang('Total Refunded') . '</td><td style="padding:.15em .5em;text-align:right;color:#dc3545">' . pg_rtl_isolate('-' . $order_amount($order_net['refunded'] / 100)) . '</td></tr>' : '') . '
+        ' . ($order_net['credited'] > 0 ? '<tr><td style="padding:.15em .5em;color:#dc3545">' . lang('Credited on return invoices') . '</td><td style="padding:.15em .5em;text-align:right;color:#dc3545">' . pg_rtl_isolate('-' . $order_amount($order_net['credited'] / 100)) . '</td></tr>' : '') . '
+        ' . ($order_net['refunded'] + $order_net['credited'] > 0 ?
+            '<tr style="border-top:1px solid #333"><td style="padding:.2em .5em"><strong>' . lang('Net Total') . '</strong></td><td style="padding:.2em .5em;text-align:right"><strong>' . $order_amount($order_net['net'] / 100) . '</strong></td></tr>'
         : '') . $output_cash_rounding . '
     </table>
 

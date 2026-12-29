@@ -12,7 +12,7 @@ module: widgets_account
 
 ## Where do the rows come from?
 - Order history: `pg_sw_list_account_rows()`; the section is `pg_acct_order_history_html($rows, $linked, $totals)`, byte for byte development's (the totals printed by `prepare_amount()`, the rows carry them decoded).
-- Bookings: `pg_booking_customer_view_rows($rows, $now)` (`includes/fn/booking_manage.php`) splits them, with each one's status words, badge tone (`warning`, `success`, `secondary`), one details line (date, time, staff, deposit) and an upcoming one's manage page, button words and .ics address. `pg_booking_customer_view_html()` prints the section from it (`pg_booking_customer_section_html()` its wrapper); `pg_sw_list_account_booking_rows()` files the list rows.
+- Bookings: `pg_booking_customer_view_rows($rows, $now)` (`includes/fn/booking_manage.php`) splits them, with each one's status words, badge tone (`warning`, `success`, `secondary`), one details line (date, time with its zone, staff, deposit) and an upcoming one's manage page, button words and .ics address. `pg_booking_customer_view_html()` prints the section from it (`pg_booking_customer_section_html()` its wrapper); `pg_sw_list_account_booking_rows()` files the list rows.
 - `_pg_my_account_extras()` keeps the view in `bookings` and sets `has_upcoming_bookings`, `has_past_bookings`; the widget publishes the booking rows with the orders.
 
 ## How does a page get the trees?

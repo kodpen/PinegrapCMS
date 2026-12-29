@@ -88,7 +88,7 @@ function ws_keeper_figures($actor, $from, $to)
 
     foreach ((array) db_items("SELECT j.node_id, COUNT(*) AS ended, SUM(j.applied) AS changes, SUM(j.tokens_in + j.tokens_out) AS tokens, MAX(j.flow_id) AS flow_id,
             SUM(" . $times('"kind":"refused"') . " + " . $times('"refused":"not_listed"') . ") AS refused, SUM(" . $times('"why":"keeper_replaced"') . ") AS replaced, SUM(" . $times('"why":"unread"') . ") AS unread, SUM(" . $times('"why":"unsaid"') . ") AS unsaid, SUM(" . $times('"cause":"not_verified"') . ") AS not_verified,
-            SUM(CASE WHEN j.outcome = 'failed' AND COALESCE(j.config, '') NOT LIKE '%\"failed_by\":\"provider\"%' THEN 1 ELSE 0 END) AS failed, SUM(CASE WHEN j.outcome IN ('failed', 'partial') AND j.config LIKE '%\"failed_by\":\"provider\"%' THEN 1 ELSE 0 END) AS unanswered, SUM(CASE WHEN j.outcome = 'rejected' AND EXISTS (SELECT 1 FROM ws_ai_changes c WHERE c.assist_job_id = j.id AND c.status = 'dismissed' AND c.decided_by > 0) THEN 1 ELSE 0 END) AS rejected
+            SUM(CASE WHEN j.outcome = 'failed' AND COALESCE(j.config, '') NOT LIKE '%\"failed_by\":\"provider\"%' AND COALESCE(j.config, '') NOT LIKE '%\"failed_by\":\"server\"%' THEN 1 ELSE 0 END) AS failed, SUM(CASE WHEN j.outcome IN ('failed', 'partial') AND j.config LIKE '%\"failed_by\":\"provider\"%' THEN 1 ELSE 0 END) AS unanswered, SUM(CASE WHEN j.outcome IN ('failed', 'partial') AND j.config LIKE '%\"failed_by\":\"server\"%' THEN 1 ELSE 0 END) AS server_cut, SUM(CASE WHEN j.outcome = 'rejected' AND EXISTS (SELECT 1 FROM ws_ai_changes c WHERE c.assist_job_id = j.id AND c.status = 'dismissed' AND c.decided_by > 0) THEN 1 ELSE 0 END) AS rejected
         FROM ws_assist_jobs j WHERE " . $ended . " GROUP BY j.node_id") as $row) {
         $key = $duty($row);
 
@@ -97,7 +97,7 @@ function ws_keeper_figures($actor, $from, $to)
         }
 
         $out[$key]['reasons'] = array_filter(array('outside' => $out[$key]['refused'] - (int) round((float) $row['unread']) - (int) round((float) $row['unsaid']),
-            'unread' => (int) round((float) $row['unread']), 'unsaid' => (int) round((float) $row['unsaid']), 'replaced' => (int) round((float) $row['replaced']), 'failed' => (int) $row['failed'], 'unanswered' => (int) $row['unanswered'], 'rejected' => (int) $row['rejected'], 'not_verified' => (int) round((float) $row['not_verified'])));
+            'unread' => (int) round((float) $row['unread']), 'unsaid' => (int) round((float) $row['unsaid']), 'replaced' => (int) round((float) $row['replaced']), 'failed' => (int) $row['failed'], 'unanswered' => (int) $row['unanswered'], 'server' => (int) $row['server_cut'], 'rejected' => (int) $row['rejected'], 'not_verified' => (int) round((float) $row['not_verified'])));
     }
 
     foreach ((array) db_items("SELECT j.node_id, COUNT(*) AS runs, MAX(j.flow_id) AS flow_id FROM ws_assist_jobs j
@@ -109,7 +109,7 @@ function ws_keeper_figures($actor, $from, $to)
 
     // Why a run ended before its work did stands in one of its last lines.
     foreach ((array) db_items("SELECT j.node_id, SUBSTR(j.log, GREATEST(1, CHAR_LENGTH(j.log) - 3999)) AS log FROM ws_assist_jobs j
-        WHERE " . $ended . " AND (j.outcome = 'partial' OR j.status = 'stopped') AND COALESCE(j.config, '') NOT LIKE '%\"failed_by\":\"provider\"%' ORDER BY j.id DESC LIMIT 1000") as $row) {
+        WHERE " . $ended . " AND (j.outcome = 'partial' OR j.status = 'stopped') AND COALESCE(j.config, '') NOT LIKE '%\"failed_by\":\"provider\"%' AND COALESCE(j.config, '') NOT LIKE '%\"failed_by\":\"server\"%' ORDER BY j.id DESC LIMIT 1000") as $row) {
         $key = $duty($row);
         $why = 'cut';
 
@@ -188,6 +188,7 @@ function ws_keeper_reason($code)
         'unsaid'   => lang('Sentences not verified'),
         'failed'   => lang('The duty could not finish'),
         'unanswered' => lang('The assistant did not answer'),
+        'server' => lang('The server ended the work before the assistant could answer'),
         'rejected' => lang('A person said no'),
         'replaced' => lang('A person changed it since, so it was only proposed'),
     );
@@ -221,7 +222,7 @@ function ws_keeper_summary_parts($figures, $names, $month, $guesses = array(), $
         $did = $figures[$key] ?? null;
         $lines = array();
 
-        if (($did === null) || (($did['runs'] < 1) && ($did['ended'] < 1) && empty($did['published']))) {
+        if (($did === null) || (($did['runs'] < 1) && ($did['ended'] < 1) && empty($did['published']) && empty($did['pages']))) {
             $lines[] = lang('Did not run');
         } elseif (($did['runs'] > 0) || ($did['ended'] > 0)) {
             $lines[] = $figure(lang('Runs'), $did['runs']) . ' · ' . $figure(lang('Changes'), $did['changes']) . ' · ' . $figure(lang('Tokens'), $did['tokens']);
@@ -230,6 +231,11 @@ function ws_keeper_summary_parts($figures, $names, $month, $guesses = array(), $
         if (!empty($did['published'])) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_report_made.php');
             $lines = array_merge($lines, ws_keeper_made_said($did['published']));
+        }
+
+        if (!empty($did['pages'])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_pages_changed.php');
+            $lines[] = ws_keeper_pages_said($did['pages'], $did['called'] ?? array());
         }
 
         $average = (($did !== null) && ($did['ended'] > 0)) ? (int) round($did['tokens'] / $did['ended']) : 0;
@@ -390,6 +396,8 @@ function ws_keeper_summary_send($keeper, $actor, $trial_until, $now)
     $figures = ws_keeper_made_into($figures, $from, $now);
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_goes_on.php');
     $figures = ws_keeper_stuck_into($figures, ws_keeper_cut_twice($actor, $now));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_pages_changed.php');
+    $figures = ws_keeper_pages_into($figures, $from, $now);
     $names = ws_keeper_report_names($keeper, $figures);
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_worth.php');
     $figures = ws_keeper_worth_into($figures, ws_keeper_worth($keeper, $actor, $report, ws_keeper_zone(), $from, $now));
@@ -407,16 +415,43 @@ function ws_keeper_summary_send($keeper, $actor, $trial_until, $now)
     $book = ws_keeper_notebook_figures($keeper, $from, $now);
     $dropped = ws_site_keeper_wakes_dropped($keeper['id'], $from, $now);
     $trial = ((int) $trial_until > (int) $now);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
+    $ended = (((int) $trial_until > 0) && !$trial && ($was['told']['trial'] !== (int) $trial_until)) ? ws_keeper_trial_line($trial_until, $now, WS_SITE_KEEPER_ALONE) : '';
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
     $rules = ws_keeper_rules_changed_line(ws_content_rules_changed(pg_config_text(WS_CONTENT_RULES_CHANGED)), $from, $now);
 
-    return ws_keeper_tell_once($keeper, $was, array('summary' => (int) $now, 'retry' => 0), $now, function () use ($figures, $names, $month, $guesses, $cuts, $book, $dropped, $trial, $report, $from, $now, $rules) {
+    return ws_keeper_tell_once($keeper, $was, array('summary' => (int) $now, 'retry' => 0) + (($ended !== '') ? array('trial' => (int) $trial_until) : array()), $now, function () use ($figures, $names, $month, $guesses, $cuts, $book, $dropped, $trial, $ended, $report, $from, $now, $rules) {
         $title = ($report['every'] === 'daily') ? lang('The Site keeper\'s day') : lang('The Site keeper\'s week');
         $parts = ws_keeper_summary_parts($figures, $names, $month, $guesses, $cuts, $book, $dropped);
-        array_unshift($parts, array('title' => '', 'lines' => array_values(array_filter(array(pg_ops_alert_moment($from) . ' – ' . pg_ops_alert_moment($now), $rules)))));
+        array_unshift($parts, array('title' => '', 'lines' => array_values(array_filter(array(pg_ops_alert_moment($from) . ' – ' . pg_ops_alert_moment($now), $ended, $rules)))));
 
         return array(lang(array('string' => '{var:1}: {var:2}', 'vars' => array(ws_keeper_report_site(), $title))), ws_keeper_report_html($title, $parts, $trial));
     });
+}
+
+/**
+ * The end of the trial week and what comes after it, for its mail and for the
+ * summary after a week whose mail never went, as on a site whose scheduled
+ * job did not run on the week's last day. Pure.
+ *
+ * @param int  $trial_until the end of the trial week
+ * @param int  $now
+ * @param bool $alone       whether the keeper then writes by itself
+ * @return string
+ */
+function ws_keeper_trial_line($trial_until, $now, $alone)
+{
+    $vars = pg_ops_alert_moment($trial_until);
+
+    if ((int) $trial_until > (int) $now) {
+        return $alone
+            ? lang(array('string' => 'It ends on {var:1}. From then on the Site keeper makes the changes you allowed by itself.', 'vars' => $vars))
+            : lang(array('string' => 'It ends on {var:1}. For now every change waits for you on a card after that too.', 'vars' => $vars));
+    }
+
+    return $alone
+        ? lang(array('string' => 'Its trial week ended on {var:1}. The Site keeper now makes the changes you allowed by itself.', 'vars' => $vars))
+        : lang(array('string' => 'Its trial week ended on {var:1}. For now every change goes on waiting for you on a card.', 'vars' => $vars));
 }
 
 /**
@@ -515,18 +550,19 @@ function ws_keeper_trial_mail($keeper, $actor, $trial_until, $now)
         return array('sent' => false, 'why' => 'not_due');
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
     $figures = ws_keeper_figures($actor, ws_keeper_allowed_since($keeper), $now);
     $names = ws_keeper_report_names($keeper, $figures);
     $month = ws_keeper_month($keeper, $actor, ws_keeper_zone(), $now);
     $guesses = ws_keeper_report_guesses($keeper);
     $cuts = ws_keeper_cut_often($actor, $now);
 
-    return ws_keeper_tell_once($keeper, $was, array('trial' => (int) $trial_until, 'retry' => 0), $now, function () use ($figures, $names, $month, $guesses, $cuts, $trial_until) {
+    return ws_keeper_tell_once($keeper, $was, array('trial' => (int) $trial_until, 'retry' => 0), $now, function () use ($figures, $names, $month, $guesses, $cuts, $trial_until, $now) {
         $title = lang('The Site keeper\'s trial week is about to end');
         $parts = ws_keeper_summary_parts($figures, $names, $month, $guesses, $cuts);
-        array_unshift($parts, array('title' => '', 'lines' => array(
-            lang(array('string' => 'It ends on {var:1}. From then on the Site keeper makes the changes you allowed by itself.', 'vars' => pg_ops_alert_moment($trial_until))),
-            lang('To stop that, pause it or change its permission in the panel.'),
+        array_unshift($parts, array('title' => '', 'lines' => array_merge(
+            array(ws_keeper_trial_line($trial_until, $now, WS_SITE_KEEPER_ALONE)),
+            WS_SITE_KEEPER_ALONE ? array(lang('To stop that, pause it or change its permission in the panel.')) : array()
         )));
 
         return array(lang(array('string' => '{var:1}: {var:2}', 'vars' => array(ws_keeper_report_site(), $title))), ws_keeper_report_html($title, $parts, true));

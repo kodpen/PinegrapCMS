@@ -153,7 +153,7 @@ take("task_whole", array("ws_ai_task_whole_parts", "ws_ai_task_whole_fields", "w
 take("assistant_talk_added", array("ws_talk_added_answer_hold", "ws_talk_added_answer_whole", "ws_talk_added_answer_tool"));
 take("ai_change_fields");
 take("ai_standing", array("ws_ai_standing_id"));
-take("ai_change_kinds", array("ws_ai_change_kinds_gate"));
+take("ai_change_kinds", array("ws_ai_change_kinds_gate", "ws_ai_change_kinds_job", "ws_ai_change_kind_mapped"));
 take("ai_request_asks", array("ws_ai_only_asks"));
 take("ai_new_records");
 take("ai_writes_at_once");

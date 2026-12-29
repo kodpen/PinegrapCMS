@@ -6,7 +6,7 @@ module: withdrawal_links
 
 ## Where does a buyer meet the way to withdraw?
 - While `pg_withdrawal_online_on()` ([[withdrawal-page]]), and for an order `pg_withdrawal_order_state()` calls open: so not one out of its period, cancelled, withdrawn from whole, with only products without the right, of a marketplace or the counter. A business buyer has it too.
-- Order View widget: the default part `pg_sw_part_order_withdrawal()` between the returns and the legal documents (twin `_sdPartOrderWithdrawal()`), flag `can_withdraw_online`, values `__withdrawal_online_url` and `__withdrawal_online_label`. The classic order view: under the order.
+- Order View widget: the default part `pg_sw_part_order_withdrawal()` after the statements ([[withdrawal-order-page]]) (twin `_sdPartOrderWithdrawal()`), flag `can_withdraw_online`, values `__withdrawal_online_url` and `__withdrawal_online_label`. The classic order view: under the order.
 - The sentence that refuses the customer's own cancel carries it too ([[customer-cancel-nothing-given]]).
 - Track Your Shipment: under the form. The order just found opens there without typing again: `track_shipment.php` writes the proof into the session `withdraw.php` reads.
 

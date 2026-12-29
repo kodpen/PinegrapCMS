@@ -120,13 +120,14 @@ function test_site_keeper_goes_on_names_a_duty_that_does_not_move_on()
 
 	$out = pg_test_php_run('define("PG_FUNCTIONS_DIR", $pg_dir); require $pg_dir . "/../tests/helpers/sqlite.php";' . "\n" . <<<'PHP'
 $pdo = pg_test_sqlite();
-$pdo->exec("CREATE TABLE ws_assist_jobs (id INTEGER PRIMARY KEY AUTOINCREMENT, node_id TEXT, actor_id INTEGER, status TEXT, trial INTEGER, log TEXT, config TEXT, started_at INTEGER)");
+$pdo->exec("CREATE TABLE ws_assist_jobs (id INTEGER PRIMARY KEY AUTOINCREMENT, node_id TEXT, actor_id INTEGER, status TEXT, trial INTEGER, log TEXT, config TEXT, started_at INTEGER, run_id INTEGER DEFAULT 0)");
+$pdo->exec("CREATE TABLE ws_flow_runs (id INTEGER, start_key TEXT, context TEXT)"); $pdo->exec("INSERT INTO ws_flow_runs VALUES (5, 'manual:a', '{\"by_hand\":5,\"told\":\"Look at order 7\"}')");
 function db_items($sql) { return $GLOBALS['pdo']->query($sql)->fetchAll(PDO::FETCH_ASSOC); }
 function ws_assist_log_lines($text) { return array_filter(array(json_decode($text, true)), 'is_array'); }
 require $pg_dir . '/includes/workspace/site_keeper_goes_on.php';
 $ran = function ($duty, $why, $opened, $set = array()) use ($pdo) {
-	$row = $set + array('node_id' => 'd_' . $duty, 'actor_id' => 900, 'status' => 'done', 'trial' => 0, 'log' => $why ? json_encode(array('kind' => 'stopped', 'values' => $why)) : '', 'config' => json_encode(array('keeper' => array('opened' => $opened))), 'started_at' => 5000);
-	$pdo->prepare('INSERT INTO ws_assist_jobs (' . implode(',', array_keys($row)) . ') VALUES (?, ?, ?, ?, ?, ?, ?)')->execute(array_values($row));
+	$row = $set + array('node_id' => 'd_' . $duty, 'actor_id' => 900, 'status' => 'done', 'trial' => 0, 'log' => $why ? json_encode(array('kind' => 'stopped', 'values' => $why)) : '', 'config' => json_encode(array('keeper' => array('opened' => $opened))), 'started_at' => 5000, 'run_id' => 0);
+	$pdo->prepare('INSERT INTO ws_assist_jobs (' . implode(',', array_keys($row)) . ') VALUES (?, ?, ?, ?, ?, ?, ?, ?)')->execute(array_values($row));
 };
 $turns = array('why' => 'steps', 'ceiling' => 40, 'looked' => 1);
 $ran('same', array('why' => 'ceiling', 'of' => 'calls'), array('order:1', 'order:2')); $ran('same', $turns, array('order:9', 'order:2'));
@@ -135,6 +136,7 @@ $ran('none', $turns, array()); $ran('none', $turns, array());
 $ran('since', $turns, array()); $ran('since', $turns, array()); $ran('since', null, array());
 $ran('share', array('why' => 'share'), array()); $ran('share', array('why' => 'share'), array());
 $ran('once', $turns, array()); $ran('once', $turns, array(), array('trial' => 1));
+$ran('order', $turns, array()); $ran('order', $turns, array(), array('run_id' => 5));
 $ran('person', $turns, array(), array('actor_id' => 7)); $ran('person', $turns, array(), array('actor_id' => 7));
 echo json_encode(ws_keeper_cut_twice(900, 6000));
 PHP

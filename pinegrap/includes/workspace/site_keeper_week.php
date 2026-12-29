@@ -308,7 +308,8 @@ function ws_keeper_cost_expected($duty)
 
 /**
  * What each allowed duty is estimated to cost in a month and what it cost in
- * the last 30 days, in tokens. The site knows no price of a token, so no
+ * the last 30 days, in tokens, without the runs a person asked for
+ * (site_keeper_person.php). The site knows no price of a token, so no
  * money is told.
  *
  * @param array $plan ws_keeper_plan()
@@ -319,7 +320,7 @@ function ws_keeper_cost_expected($duty)
 function ws_keeper_cost($plan, $now)
 {
     $spent = array_column((array) db_items("SELECT node_id, SUM(tokens_in + tokens_out) AS tokens FROM ws_assist_jobs
-        WHERE actor_id = '" . PG_SITE_KEEPER_ID . "' AND trial = 0 AND started_at >= '" . ((int) $now - 30 * 86400) . "' GROUP BY node_id"), 'tokens', 'node_id');
+        WHERE actor_id = '" . PG_SITE_KEEPER_ID . "' AND trial = 0 AND COALESCE(config, '') NOT LIKE '%\"asked_by\":%' AND started_at >= '" . ((int) $now - 30 * 86400) . "' GROUP BY node_id"), 'tokens', 'node_id');
     $out = array();
 
     foreach ($plan['duties'] as $duty) {

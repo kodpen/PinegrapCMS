@@ -482,6 +482,8 @@
 - decisions-made-product-452.md: Decisions made, product part 452 (2026-12-28): the owner's yes to the new arrangement of Site Settings, Assistants and agents, its permission window and the Site keeper's strip on the dashboard
 - decisions-made-product-46.md: Decisions list, product part 46 (2026-11-12 on): a picture saved again from the Artifact Canvas shows at once; the Legacy helper after its census (#8942); a plan for the custom layouts
 - decisions-made-product-460.md: Decisions made, product part 460 (2026-12-28): a locked layer of the Artifact Canvas keeps its colours and font when a Look is applied, and the line after it says how many were left
+- decisions-made-product-461.md: Decisions made, product part 461 (2026-12-28): a cut keeper's run goes on by itself, assistant work first in cron, a kept part returned later, a counter's pre-order, Done before a booking's end
+- decisions-made-product-462.md: Decisions made, product part 462 (2026-12-28 and 29): the marks of assistants and agents, a freed place of an oversold event date, the stock of pieces refunded before they were sent
 - decisions-made-product-47.md: Decisions list, product part 47 (2026-11-12 on): WhatsApp as a channel, templates, offer codes (#8950); one messages area, campaign profiles turned into flows (#8961)
 - decisions-made-product-48.md: Decisions list, product part 48 (2026-11-12 on): Legacy to Bootstrap helper (#8967), the picker's list of everything (#9070), designer canvas samples (#9076), WhatsApp marketing consent (#9087)
 - decisions-made-product-49.md: Decisions list, product part 49 (2026-11-13 on): a customer's WhatsApp message and SMS land in a channel and are answered as an e-mail is (#9151); the image editor's phone rows approved (#8863)
@@ -587,6 +589,7 @@
 - decisions-made-schema-139.md: Decisions made, schema part 139 (2026-12-28): a product's net content, products.content_amount and products.content_unit, for the price per kilo, litre, metre or piece
 - decisions-made-schema-14.md: Decisions list, schema part 14 (2026-11-09 on): a bundle's own back order choice (bundle_backorder); the workflow table bin and row numbers; the team replies right; agent token counts and limit
 - decisions-made-schema-140.md: Decisions made, schema part 140 (2026-12-28): an account's opening balance stored as several lines, each with the old document's number and due date; the owner's yes to its schema step
+- decisions-made-schema-141.md: Decisions made, schema part 141 (2026-12-28): an order keeps the return period it was sold under, in one column on the order; the owner's yes to it
 - decisions-made-schema-15.md: Decisions list, schema part 15 (2026-11-10 on): ws_messages.via_client_id, ws_ai_requests.claimed_device_id, the Workspace mail screen's columns and ws_mail_reads, the image editor's largest upload
 - decisions-made-schema-16.md: Decisions list, schema part 16 (2026-11-11 on): ws_mail_items.body_html, kind mailbox on ws_channels, ws_agents.seen_at, ws_checks.app_id, ws_ai_requests.held_until for the edit hold
 - decisions-made-schema-17.md: Decisions list, schema part 17 (2026-11-12 on): canvas-one's ws_canvas_parts, ws_canvas_tables, ws_canvas_consents, via_message_id, ws_wtables.channel_id; WhatsApp's tables; ws_agents' role and report

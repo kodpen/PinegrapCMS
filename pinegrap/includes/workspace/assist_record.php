@@ -278,6 +278,12 @@ function ws_assist_record_sentence($line, $context)
 
         // The Site keeper's job: what its permission does not name, by name.
         case 'not_done':
+            if (in_array((string) ($values['why'] ?? ''), array('right', 'gone', 'template', 'page_words'), true)) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
+
+                return ws_keeper_held_said($values);
+            }
+
             if ((string) ($values['why'] ?? '') === 'design') {
                 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_mend.php');
 
@@ -443,7 +449,7 @@ function ws_assist_record_sentence($line, $context)
             $detail[] = lang(array('string' => '{var:1} proposal{suffix:1}', 'vars' => $pending, 'suffix' => $plural($pending)));
 
             if ((int) ($values['until'] ?? 0) > 0) {
-                $detail[] = lang(array('string' => 'decide by {var:1}', 'vars' => pg_short_time_text((int) $values['until'], 'day_and_time')));
+                $detail[] = lang(array('string' => 'decide by {var:1}', 'vars' => pg_short_time_text((int) $values['until'], (date('Y', (int) $values['until']) === date('Y')) ? 'day_and_time' : 'date_and_time')));
             }
 
             return array('text' => lang('Waiting for a decision'), 'detail' => $detail);
@@ -562,7 +568,7 @@ function ws_assist_record_sentence($line, $context)
             return array('text' => $place . lang('Failed'), 'detail' => $detail);
 
         case 'ended':
-            $detail[] = ws_assist_record_outcome_label((string) ($values['outcome'] ?? ''));
+            $detail[] = empty($values['held']) ? ws_assist_record_outcome_label((string) ($values['outcome'] ?? '')) : lang('Nothing was changed');
 
             if (!empty($values['empty'])) {
                 $detail[] = lang('nothing to look at');
@@ -895,12 +901,17 @@ function ws_assist_record_data($job, $items, $changes, $reader, $now)
     // nothing moved reads the same record (the run view polls more slowly).
     $ended = ((int) ($job['finished_at'] ?? 0) > 0) ? (int) $job['finished_at'] : max($started, (int) ($job['updated_at'] ?? $now));
     $number = 'ws_assist_card_number';
+    $held = ws_assist_nothing_held($job);
+
+    foreach ($held ? array_keys(array_column($lines, 'kind'), 'ended', true) : array() as $at) {
+        $lines[$at]['values'] = array('held' => 1) + (array) ($lines[$at]['values'] ?? array());
+    }
 
     $record = array(
         'job_id'   => (int) $job['id'],
         'state'    => $state,
         'outcome'  => (string) ($job['outcome'] ?? ''),
-        'pill'     => ws_assist_card_pill($state, (string) ($job['outcome'] ?? ''), $counts, (int) ($job['proposed'] ?? 1) === 0),
+        'pill'     => ws_assist_job_pill($job, $state, $counts, (int) ($job['proposed'] ?? 1) === 0),
         'title'    => (string) ($reader['assistant'] ?? ''),
         'figures'  => array(
             array('key' => 'looked', 'label' => lang('looked at'), 'value' => $number((int) $counts['looked'] + (int) $counts['skipped'])),

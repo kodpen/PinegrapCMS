@@ -243,7 +243,7 @@ function ws_wtable_retype_page_may($viewer, $page_id, $folder_id)
     }
 
     if (pg_page_is_draft($folder_id)) {
-        $folder_id = pg_page_draft_publish_folder($page_id);
+        $folder_id = pg_page_judged_folder($page_id, $folder_id);
     }
 
     return pg_folder_edit_access($folder_id, (int) ($viewer['id'] ?? 0), $role) == true;

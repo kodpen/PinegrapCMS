@@ -62,6 +62,27 @@ function test_variant_table_folds_by_its_card()
 	pg_assert_true($match[0][0][1] > $fallback, 'and it is the one for those browsers');
 }
 
+// A span asks the window (md:col-3), and the preview and the Assistant column
+// take their share of it: every span the form uses has a floor.
+function test_field_spans_have_a_floor()
+{
+	$styles = pg_pb_render_styles();
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/product_builder.php') . pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/product_content_screen.php')
+		. pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/product_bins.php');
+
+	// The width of the row under which a field of the span takes all of it.
+	foreach (array('3' => 19.5, '4' => 24, '6' => 26) as $span => $whole) {
+		pg_assert_true(strpos($source, ':col-' . $span) !== false, 'the form has a field of span ' . $span);
+		pg_assert_same(1, preg_match('/\.order-1 \.card-body \.row > \[class\*=":col-' . $span . '"\] \{ min-width: [^;]*min\(100%, \(([\d.]+)rem - 100%\) \* 999\)/', $styles, $match), 'a column of span ' . $span . ' asks its row');
+		pg_assert_same((float) $whole, (float) ($match[1] ?? 0), 'the row a field of span ' . $span . ' fills');
+		pg_assert_same(1, preg_match('/\.pg-field-span-' . $span . ' > :not\([^{}]*\{ min-width: min\(\d+rem, 100%\)/', $styles), 'a field alone in its row, span ' . $span . ', has a floor');
+	}
+
+	$row = pg_test_function_source('pg_content_row');
+
+	pg_assert_same(2, preg_match_all('/class="[^"]*:col-3"/', $row), 'the amount and the unit of "Content" stand on such columns');
+}
+
 function test_switch_box_leaves_its_arrow_room()
 {
 	pg_assert_same(1, preg_match('/\.collapse\.popover\.bs-popover-bottom\s*\{\s*margin-top:/', pg_pb_render_styles()), 'the arrow stands under the label, not on it');

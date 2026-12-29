@@ -21,17 +21,46 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/sub_fold.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_week.php');
 
 /**
- * The card, read anew.
+ * The card, read anew. A duty is rehearsed here as it is allowed; while a
+ * changed plan waits a rehearsal takes that one, on the step "Permission".
  *
+ * @param array $viewer
  * @param array $keeper ws_site_keeper()
  * @param int   $now
  * @return string HTML
  */
-function ws_keeper_week_card($keeper, $now)
+function ws_keeper_week_card($viewer, $keeper, $now)
 {
-    $plan = ws_keeper_permission($keeper)['allowed'];
+    $permission = ws_keeper_permission($keeper);
+    $plan = $permission['allowed'];
+    $places = array();
 
-    return ws_keeper_week_html(ws_keeper_week($keeper, $now), $plan ? ws_keeper_cost($plan, $now) : array(), $keeper['state'] === 'set_up');
+    if ($plan && !$permission['proposed'] && ws_site_keeper_offered()) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_rehearsal_screen.php');
+        $last = ws_keeper_rehearsal_last($viewer, $plan);
+
+        foreach ($plan['duties'] as $duty) {
+            $places[$duty['key']] = ws_keeper_rehearsal_place_html($viewer, $duty, $last[$duty['key']] ?? null);
+        }
+    }
+
+    return ws_keeper_week_html(ws_keeper_week($keeper, $now), $plan ? ws_keeper_cost($plan, $now) : array(), $keeper['state'] === 'set_up', $places, ws_keeper_week_day_used());
+}
+
+/**
+ * The line of a site whose changes of the day are used up, '' while some are
+ * left: what starts today may change nothing more. A site that allows none
+ * at all has none to use up.
+ *
+ * @return string
+ */
+function ws_keeper_week_day_used()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_site.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_jobs.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_card.php');
+
+    return (((int) ws_assist_site_settings()['changes_day'] > 0) && (ws_assist_changes_day_left() <= 0)) ? ws_assist_day_used_said() : '';
 }
 
 /**
@@ -40,21 +69,24 @@ function ws_keeper_week_card($keeper, $now)
  * @param array[] $week ws_keeper_week()
  * @param array   $cost ws_keeper_cost()
  * @param bool    $on   the keeper is not paused
+ * @param array   $places duty key => ws_keeper_rehearsal_place_html()
+ * @param string  $day    ws_keeper_week_day_used()
  * @return string HTML
  */
-function ws_keeper_week_html($week, $cost, $on)
+function ws_keeper_week_html($week, $cost, $on, $places = array(), $day = '')
 {
     $folds = '';
 
     foreach ($week as $line) {
         $folds .= pg_sub_fold($line['name'], ws_keeper_week_state($line, $on, !empty($cost[$line['key']]['over'])),
             '<div class="ws-keeper-allow ws-keeper-kept">' . (($line['does'] !== '') ? '<p class="pg-text-2 mb-0">' . h($line['does']) . '</p>' : '')
-            . ws_keeper_week_wakes_html($line, $on) . (isset($cost[$line['key']]) ? ws_keeper_week_cost_html($cost[$line['key']]) : '') . '</div>',
+            . ws_keeper_week_wakes_html($line, $on) . (isset($cost[$line['key']]) ? ws_keeper_week_cost_html($cost[$line['key']]) : '') . ($places[$line['key']] ?? '') . '</div>',
             'ws-keeper-week-' . $line['key']);
     }
 
     return '<section class="pg-card ws-keeper-card" data-ws-keeper-part="week" aria-labelledby="ws-keeper-week"><div><h2 class="pg-title-section mb-0" id="ws-keeper-week" tabindex="-1">' . h(lang('This week')) . '</h2>'
         . '<p class="pg-text-2 mb-0">' . h($on ? lang('What it starts in the next seven days. You need to confirm nothing; skip what should not start.') : lang('The Site keeper is paused, so it starts nothing.')) . '</p></div>'
+        . (($on && ($folds !== '') && ($day !== '')) ? '<div class="alert theme-warning small py-3 mb-0">' . h($day) . '</div>' : '')
         . (($folds !== '') ? '<div class="ws-keeper-allow ws-keeper-kept ws-keeper-week">' . $folds . '</div>' : '<p class="pg-text-2 mb-0">' . h(lang('It has no duty now, so it does nothing.')) . '</p>') . '</section>';
 }
 
@@ -161,6 +193,6 @@ function ws_keeper_week_action($action, $viewer, $key, $now)
     $cut = (int) strrpos($key, ':');
     $done = ws_keeper_skip($viewer, substr($key, 0, $cut), (int) substr($key, $cut + 1), $skip, $now);
 
-    return $done['ok'] ? ws_action_ok(array('part' => 'week', 'html' => ws_keeper_week_card(ws_site_keeper(), $now), 'said' => $skip ? lang('This start is skipped.') : lang('It starts at this time again.')))
+    return $done['ok'] ? ws_action_ok(array('part' => 'week', 'html' => ws_keeper_week_card($viewer, ws_site_keeper(), $now), 'said' => $skip ? lang('This start is skipped.') : lang('It starts at this time again.')))
         : ws_action_error($done['error']);
 }

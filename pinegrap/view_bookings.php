@@ -24,6 +24,7 @@ include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda_rooms.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda_notes.php');
 
 $user = validate_user();
 
@@ -226,6 +227,8 @@ if ($bookings_view === 'list') {
         $bookings_days,
         date_default_timezone_get());
 
+    $bookings_notes = ($bookings_view === 'day') ? pg_booking_agenda_notes(array_column(array_merge(...array_values($bookings_by_day)), 'id')) : array();
+
     // Seven columns from xl up, one per day; below that the days stack, so
     // a phone reads the week top to bottom.
     $bookings_column = ($bookings_view === 'week') ? 'col-12 md:col-6 xl:col' : 'col-12';
@@ -252,7 +255,7 @@ if ($bookings_view === 'list') {
                                 </span>
                                 ' . (($bookings_began !== '') ? '<span class="d-block small fg-secondary">' . h($bookings_began) . '</span>' : '') . '
                                 <span class="d-block text-break">' . h($bookings_row['name']) . '</span>
-                                <span class="d-block small fg-secondary text-break">' . h((string) $bookings_row['service_name']) . (($bookings_scope === null) && ($bookings_staff_id === 0) ? ' · ' . h($bookings_who) : '') . '</span>' . pg_booking_agenda_rooms_html($bookings_row) . '
+                                <span class="d-block small fg-secondary text-break">' . h((string) $bookings_row['service_name']) . (($bookings_scope === null) && ($bookings_staff_id === 0) ? ' · ' . h($bookings_who) : '') . '</span>' . pg_booking_agenda_rooms_html($bookings_row) . pg_booking_agenda_notes_html($bookings_notes[(int) $bookings_row['id']] ?? '') . '
                             </a>
                         </li>';
         }

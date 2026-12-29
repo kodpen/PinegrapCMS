@@ -9,7 +9,7 @@ module: designer, designer_preview_render, picker
 2. Whoever may edit the folder it will be published to.
 3. Whoever has the view right on Drafts and may view the folder it will be published to.
 
-Nobody else, and never a visitor who is not signed in, also where a site has opened its Drafts folder. A draft without a publish folder, or with one that is gone or in the Recycle Bin: the top folder judges it (`ui/pages-list-draft-folder.md`). A page that is not a draft follows its folder, `check_view_access()`. Preview links (`_proto`) have their own right.
+Nobody else, and never a visitor who is not signed in, also where a site has opened its Drafts folder. A draft without a publish folder, or with one that is gone or in the Recycle Bin: the top folder judges it (`ui/pages-list-draft-folder.md`), and while a person must choose its folder (`draft-publish-folder.md`) line 3 does not open it. A page that is not a draft follows its folder, `check_view_access()`. Preview links (`_proto`) have their own right.
 
 ## Which function does a gate ask?
 All in `includes/fn/designer.php`; a new gate of a page never calls `check_view_access($page_folder)`:

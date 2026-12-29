@@ -347,7 +347,8 @@ function pg_order_paid_access_line_open(array $line, array $buyer)
  *               and gift card fields, cards_sent (by the store, before the
  *               payment), waits_person (PG_ACCESS_WAITS_PERSON),
  *               preorder_waits, membership_ended and access_ended
- *               (the line's recurring profile ended and took them back)
+ *               (the line's recurring profile ended and took them back, or
+ *               its access ended with its subscription)
  */
 function pg_order_paid_access_lines($order_id)
 {
@@ -383,6 +384,10 @@ function pg_order_paid_access_lines($order_id)
             (order_items.order_id = '" . (int) $order_id . "')
             AND " . pg_order_paid_access_waits_sql() . pg_order_item_active_sql() . "
         ORDER BY order_items.id ASC");
+
+    foreach (is_array($lines) ? pg_subscription_folder_access_ended_lines($lines, $order_id) : array() as $item_id => $ended) {
+        $lines[array_search($item_id, array_map('intval', array_column($lines, 'order_item_id')), true)]['access_ended'] = '1';
+    }
 
     return (is_array($lines) && ($lines !== array()))
         ? pg_order_folder_access_held($lines, pg_credit_points_order_refunded($order_id)['returned'])

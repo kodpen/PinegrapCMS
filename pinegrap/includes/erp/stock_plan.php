@@ -7,11 +7,12 @@
  * Per stock-tracked product and site day, one row when it sold or its stock
  * was 0 at the night pass: the units sold and that stock (NULL = unknown).
  * Units come from complete and exported orders of every type (web,
- * marketplace, counter) and from sales invoices with order_id = 0; an
- * order's own invoice is the order and is not counted again. A bundle's
- * units go to its components and a bundle has no row of its own. Carts,
- * cancelled orders, drafts and cancelled invoices never count; a return is
- * not taken off.
+ * marketplace, counter), from sales invoices with order_id = 0 (an order's
+ * own invoice is the order and is not counted again) and from makes: goods
+ * used in one are gone from the shelf as sold goods are. A bundle's units go
+ * to its components and a bundle has no row of its own. Carts, cancelled
+ * orders, drafts, cancelled invoices and undone makes never count; a return
+ * is not taken off.
  *
  * The night pass (erp_stock_plan_run(), from erp_stock_plan_job.php):
  *   1. yesterday's row with the stock read now; a day's stock is written
@@ -131,8 +132,9 @@ function erp_stock_plan_day_bounds($day)
 }
 
 /**
- * Whether a sale line counts: a complete or exported order of any type, or
- * an issued sales invoice not raised from an order. Pure.
+ * Whether a line counts: a complete or exported order of any type, an issued
+ * sales invoice not raised from an order, or what went into a make that is
+ * not undone. Pure.
  *
  * @param array $line
  * @return bool
@@ -150,13 +152,17 @@ function erp_stock_plan_line_counts(array $line)
             && in_array((string) ($line['status'] ?? ''), array('issued', 'partially_paid', 'paid'), true);
     }
 
+    if (($line['source'] ?? '') === 'make') {
+        return (($line['direction'] ?? '') === 'out') && (($line['status'] ?? '') === 'done');
+    }
+
     return false;
 }
 
 /**
- * Units sold per site day and tracked product. Pure.
+ * Units sold or used in a make per site day and tracked product. Pure.
  *
- * A line: source ('order' with ts, or 'invoice' with date), status,
+ * A line: source ('order' with ts, 'invoice' or 'make' with date), status,
  * product_id, quantity, and components (product id => units per bundle,
  * the snapshot taken at the sale); a bundle line without a snapshot takes
  * the bundle's contents today from $bundles.
@@ -427,6 +433,24 @@ function erp_stock_plan_invoices_sql($from, $to)
 }
 
 /**
+ * What went into the makes dated from $from to $to. Pure.
+ *
+ * @param string $from Y-m-d
+ * @param string $to Y-m-d
+ * @return string
+ */
+function erp_stock_plan_makes_sql($from, $to)
+{
+    return "SELECT mi.product_id, mi.quantity, mi.direction, m.make_date, m.status
+        FROM erp_makes m
+        JOIN erp_make_items mi ON mi.make_id = m.id
+        WHERE mi.direction = 'out'
+        AND m.status = 'done'
+        AND m.make_date >= '" . erp_stock_plan_shift_day($from, 0) . "'
+        AND m.make_date <= '" . erp_stock_plan_shift_day($to, 0) . "'";
+}
+
+/**
  * Whether erp_stock_days is in place (2026.11.0, 11.0.249).
  *
  * @return bool
@@ -547,7 +571,7 @@ function erp_stock_plan_tracked(array $ids)
 }
 
 /**
- * Units sold per day and tracked product from $from to $to.
+ * Units sold or used in a make per day and tracked product from $from to $to.
  *
  * @param string $from Y-m-d
  * @param string $to Y-m-d
@@ -561,8 +585,9 @@ function erp_stock_plan_units($from, $to)
 
     $orders = erp_stock_plan_select(erp_stock_plan_orders_sql($start[0], $end[1]));
     $invoices = erp_stock_plan_select(erp_stock_plan_invoices_sql($from, $to));
+    $makes = erp_make_ready() ? erp_stock_plan_select(erp_stock_plan_makes_sql($from, $to)) : array();
 
-    if (($orders === false) || ($invoices === false)) {
+    if (($orders === false) || ($invoices === false) || ($makes === false)) {
         return false;
     }
 
@@ -634,6 +659,18 @@ function erp_stock_plan_units($from, $to)
             'product_id' => (int) $row['product_id'],
             'quantity'   => $row['quantity'],
             'components' => $invoice_parts[(int) $row['line_id']] ?? array(),
+        );
+        $ids[(int) $row['product_id']] = true;
+    }
+
+    foreach ($makes as $row) {
+        $lines[] = array(
+            'source'     => 'make',
+            'status'     => $row['status'],
+            'direction'  => $row['direction'],
+            'date'       => (string) $row['make_date'],
+            'product_id' => (int) $row['product_id'],
+            'quantity'   => $row['quantity'],
         );
         $ids[(int) $row['product_id']] = true;
     }
@@ -1352,9 +1389,9 @@ function erp_stock_plan_forecast(array $in, array $settings)
 }
 
 /**
- * (P10) Dead stock: in stock and no sale for more than the dead-stock days,
- * counting only days in stock. The count starts at the last sale; for a
- * product never sold, at the first night the record holds it when that came
+ * (P10) Dead stock: in stock and neither sold nor used in a make for more than
+ * the dead-stock days, counting only days in stock. The count starts at the
+ * last such day ($last_sale); for a product without one, at the first night the record holds it when that came
  * after the record began, else at the first day the record holds (days
  * before the record began count as in stock), and never before the day the
  * product was added, when that is known. The days at stock 0 since the

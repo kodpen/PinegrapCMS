@@ -288,12 +288,17 @@ function get_view_order_screen_body($properties)
         $output_proofs = pg_order_proofs_classic_block(pg_order_proof_buyer_rows($order_id, !pg_shop_off()));
     }
 
-    // The way to withdraw from the order online.
+    // The way to withdraw from the order online, under what was stated already.
     $output_withdrawal = '';
 
     if (empty($render_context['email'])) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_links.php');
         $output_withdrawal = pg_withdrawal_classic_block($order_id);
+    }
+
+    if (pg_return_classic_visible(defined('USER_ID') ? USER_ID : 0, $order_user_id, !empty($render_context['email']))) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_told.php');
+        $output_withdrawal = pg_withdrawals_told_classic_block(pg_withdrawals_told($order_id)) . $output_withdrawal;
     }
 
     // prepare shipped quantity variables

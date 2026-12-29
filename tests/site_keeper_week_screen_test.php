@@ -41,6 +41,14 @@ function test_site_keeper_week_screen_names_each_wake()
 	pg_assert_contains(h(lang('It has no duty now, so it does nothing.')), ws_keeper_week_html(array(), array(), true));
 }
 
+function test_site_keeper_week_screen_says_that_the_changes_of_the_day_are_used_up()
+{
+	$week = array(site_keeper_week_screen_test_line());
+	pg_assert_contains('Used &lt;b&gt;', ws_keeper_week_html($week, array(), true, array(), 'Used <b>'));
+	pg_assert_same(false, strpos(ws_keeper_week_html($week, array(), false, array(), 'Used'), 'Used'), 'paused, it starts nothing at all');
+	pg_assert_same(false, strpos(ws_keeper_week_html(array(), array(), true, array(), 'Used'), 'Used'), 'no duty, nothing to wait for');
+}
+
 // What starts nothing has nothing to skip.
 function test_site_keeper_week_screen_offers_no_skip_where_nothing_starts()
 {
@@ -103,7 +111,7 @@ function ws_action_error($message) { return $message; }
 function ws_site_keeper() { return null; }
 function ws_keeper_skip($viewer, $key, $at, $skip, $now) { $GLOBALS['calls'][] = array($viewer, $key, $at, $skip, $now); return array('ok' => $key !== '', 'error' => 'no'); }
 PHP
-	. "\n" . str_replace('ws_keeper_week_card(ws_site_keeper(), $now)', '"card"', preg_replace('/^<\?php|^\s*require_once\([^;]*\);$/m', '', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_week_screen.php'))) . "\n" . <<<'PHP'
+	. "\n" . str_replace('ws_keeper_week_card($viewer, ws_site_keeper(), $now)', '"card"', preg_replace('/^<\?php|^\s*require_once\([^;]*\);$/m', '', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_week_screen.php'))) . "\n" . <<<'PHP'
 $out = array();
 foreach (array('a:1:50', '', '50') as $key) { $out[] = ws_keeper_week_action('ws_site_keeper_week_skip', 'v', $key, 7); }
 $out[] = ws_keeper_week_action('ws_site_keeper_week_start', 'v', 'b:60', 7)['part'];

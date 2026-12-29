@@ -672,10 +672,12 @@ function ws_pf_show($type, $name, $value, $limit = 300)
             break;
 
         case 'bundle_items':
-            $ids = array_map('intval', array_column((array) $value, 'product_id'));
+            // The empty side of a deletion comes as ''.
+            $value = is_array($value) ? $value : array();
+            $ids = array_map('intval', array_column($value, 'product_id'));
             $products = $ids ? array_column((array) db_items("SELECT id, name, short_description FROM products WHERE id IN (" . implode(', ', $ids) . ")"), null, 'id') : array();
 
-            foreach ((array) $value as $item) {
+            foreach ($value as $item) {
                 $product = $products[(int) $item['product_id']] ?? null;
                 $parts[] = (int) $item['quantity'] . ' × ' . ($product ? pg_bundle_item_label($product) : '#' . (int) $item['product_id']);
             }

@@ -64,9 +64,10 @@ function ws_keeper_rehearsal_text($text, $now)
  * @param array|null $viewer
  * @param string     $key the duty's
  * @param int        $now
+ * @param int        $channel the one a person chose and has not allowed yet, 0 for the plan's
  * @return array ok, error, job_id
  */
-function ws_keeper_rehearse($viewer, $key, $now)
+function ws_keeper_rehearse($viewer, $key, $now, $channel = 0)
 {
     $refuse = function ($error) {
         return array('ok' => false, 'error' => $error, 'job_id' => 0);
@@ -94,7 +95,7 @@ function ws_keeper_rehearse($viewer, $key, $now)
         return $refuse(lang('A rehearsal is under way. Wait until it has ended.'));
     }
 
-    $channel_id = (int) ($plan['report_channel'] ?: ($keeper['report']['channel_id'] ?? 0));
+    $channel_id = (int) ($channel ?: $plan['report_channel'] ?: ($keeper['report']['channel_id'] ?? 0));
     $why = ws_site_keeper_channel_refusal($viewer, $channel_id);
 
     if ($why !== '') {

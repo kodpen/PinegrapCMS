@@ -108,6 +108,21 @@ function test_workspace_flow_assist_card_states()
 	pg_assert_same(array('label' => 'Failed', 'tone' => 'rose'), ws_assist_card_pill('failed', 'failed', array()));
 }
 
+// A box without a name of its own; a duty of the Site keeper goes by its own.
+function test_workspace_flow_assist_card_title()
+{
+	$title = function ($config, $actor) {
+		$job = workspace_flow_assist_card_test_job(array('config' => json_encode($config), 'actor_id' => $actor));
+
+		return ws_assist_card_data($job, workspace_flow_assist_card_test_items(array(array('running'))), array(), array(), workspace_flow_assist_card_test_reader(), 2000)['title'];
+	};
+
+	pg_assert_same('Follow the orders', $title(array('box_title' => '', 'flow_name' => 'Follow the orders'), PG_SITE_KEEPER_ID));
+	pg_assert_same(lang('Complete with an assistant'), $title(array('box_title' => '', 'flow_name' => 'Follow the orders'), 3));
+	pg_assert_same(lang('Complete with an assistant'), $title(array(), PG_SITE_KEEPER_ID));
+	pg_assert_same('Blog upkeep', $title(array('box_title' => 'Blog upkeep', 'flow_name' => 'Daily upkeep'), 3));
+}
+
 // A record the reader could not open goes by "A record", without what was
 // asked, noted, proposed and checked of it; the others stay as they are.
 function test_workspace_flow_assist_card_records_not_the_readers()

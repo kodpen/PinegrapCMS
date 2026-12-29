@@ -180,6 +180,17 @@ function ws_keeper_seen_look($keeper, $now)
             continue;
         }
 
+        if (!empty($mail['lines']['pages'])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_pages_changed.php');
+            $mail['lines']['pages'] = ws_keeper_pages_standing($mail['lines']['pages'], (int) ($mail['lines']['from']['run'] ?? 0));
+
+            // Whoever took the changes back has seen them: nothing is left to tell.
+            if (!$mail['lines']['pages'] && empty($mail['lines']['saw']) && empty($mail['lines']['made'])) {
+                $keep(null);
+                continue;
+            }
+        }
+
         $told = $mail['told'];
         $build = ws_keeper_matter_mail($mail['lines'], (string) $mail['duty'], !empty($mail['trial']), $mark, $keeper);
         $done = array('sent' => false);

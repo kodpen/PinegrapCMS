@@ -96,7 +96,7 @@ function sale_flags_ask_test_run($call, $row, $may = true)
 			. 'function ws_agent_undo_ready() { return true; }'
 			. 'function ws_change_allowed($viewer, $type, $id = 0) { return db::$may; }'
 			. 'function ws_change_erp_readonly_refusal($viewer, $type) { return ""; }'
-			. 'function ws_change_proposer($change) { return ""; }'
+			. 'function ws_change_proposer($change) { return ""; } function ws_change_maker($change) { return "Claude"; }'
 			. 'function ws_assist_decide($viewer, $id, $decision) { return null; }'
 			. 'function ws_assist_decide_check($viewer, $change, $decision) { return null; }'
 			. 'function ws_assist_rn_apply_refusal($change) { return ""; }'
@@ -222,6 +222,15 @@ function test_sale_flags_ask_a_job()
 	$text = sale_flags_ask_test_row('product', array('short_description' => array('Mug', 'Cup')), array('id' => 6));
 	pg_assert_same(array($text), ws_assist_decide_all_takes(array_merge($rows, array($text)), $types), 'Approve all takes the text alone');
 	pg_assert_contains('2 to be answered on their own row.', ws_assist_decide_all_text(true, 1, 0, 0, 0, 2));
+}
+
+// A kind that only a person presses: "Approve all" leaves it on its row.
+function test_sale_flags_ask_approve_all_leaves_what_only_a_person_presses()
+{
+	$types = array('keeper_rhythm' => array('person_only' => true, 'fields' => array()), 'task' => array('fields' => array()));
+	$rows = array(array('record_type' => 'keeper_rhythm', 'action' => 'update', 'fields' => '[]'), array('record_type' => 'task', 'action' => 'update', 'fields' => '[]'));
+
+	pg_assert_same(array($rows[1]), ws_assist_decide_all_takes($rows, $types));
 }
 
 // Where a change is written: nothing without a press, whatever led there,

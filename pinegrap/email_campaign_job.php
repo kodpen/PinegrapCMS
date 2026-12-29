@@ -439,8 +439,17 @@ if (!pg_email_retry_ready()) {
     }
 
     $max_attempts = pg_mail_max_attempts();
+    $batch_started = microtime(true);
+    $number_refused = 0;
 
     foreach ($email_recipients as $email_recipient) {
+
+        // The rest is released below and goes with the next run: out of time
+        // a host would end the run in the middle and leave it held, and a mail
+        // server that takes nothing would cost each of them an attempt.
+        if ((pg_cron_time_left(3600) <= 1) || pg_email_campaign_server_refuses($count, $number_refused, microtime(true) - $batch_started, 60)) {
+            break;
+        }
 
         // if e-mail campaign has not already been added to array, add it
         if (in_array($email_recipient['email_campaign_id'], $email_campaigns) == false) {
@@ -478,6 +487,12 @@ if (!pg_email_retry_ready()) {
         $properties = $prepared['properties'];
         $properties['notify_sender'] = ($attempt_number >= $max_attempts);
 
+        // Under a time limit a silent mail server is waited for until the
+        // limit, not for PHPMailer's five minutes an answer.
+        if (pg_cron_clock()['limit'] > 0) {
+            $properties['answer_wait'] = pg_cron_time_left(300);
+        }
+
         if (email($properties)) {
 
             // As above: a database restarted while the mail server answered
@@ -512,6 +527,7 @@ if (!pg_email_retry_ready()) {
         // as far as the campaign is concerned, marked failed, which the
         // campaign screen counts).
         pg_email_campaign_record_failure($email_recipient_id, $email_recipient['email_address'], $email_recipient['attempts'], $run);
+        $number_refused++;
     }
 
     // Anything this run claimed and did not finish with - a recipient whose
@@ -556,11 +572,6 @@ foreach ($email_campaigns as $email_campaign_id) {
             FROM email_campaigns
             WHERE id = '$email_campaign_id'");
 
-        // Announced once, by the run that finished it.
-        if ($became_complete && $email_campaign) {
-            pg_announce('campaign.sent', pg_campaign_sent_event('email', $email_campaign['id'], $email_campaign['type']));
-        }
-
         // If this is an automatic campaign, then check if auto campaigns need
         // to be created: only by the run that finished it, so a run that
         // found it already complete (finished by an overlapping run or by
@@ -569,6 +580,12 @@ foreach ($email_campaigns as $email_campaign_id) {
             // The profiles that follow this one, for its recipient's contact
             // or address.
             pg_email_campaign_create_follow_ups($email_campaign['id'], $email_campaign['email_campaign_profile_id']);
+        }
+
+        // Announced once, by the run that finished it, after its follow-ups:
+        // a listener may need more memory than a small host has.
+        if ($became_complete && $email_campaign) {
+            pg_announce('campaign.sent', pg_campaign_sent_event('email', $email_campaign['id'], $email_campaign['type']));
         }
     }
 }

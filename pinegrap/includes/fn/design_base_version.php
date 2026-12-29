@@ -349,18 +349,42 @@ function pg_shared_component_bases($ids)
 }
 
 /**
+ * Whether two trees hold the same, whatever the order of their keys and the
+ * way their text was encoded.
+ *
+ * @param mixed $one JSON text or the decoded tree
+ * @param mixed $two
+ * @return bool
+ */
+function pg_shared_component_tree_same($one, $two)
+{
+    $one = is_string($one) ? json_decode($one, true) : $one;
+    $two = is_string($two) ? json_decode($two, true) : $two;
+    if (!is_array($one) || !is_array($two) || count($one) !== count($two)) return false;
+    foreach ($one as $key => $value) {
+        if (!array_key_exists($key, $two)) return false;
+        if (is_array($value) ? !pg_shared_component_tree_same($value, is_array($two[$key]) ? $two[$key] : null) : ($value !== $two[$key])) return false;
+    }
+    return true;
+}
+
+/**
  * The refusal of a component written since the window read it, or null. A
- * request without a base is not compared.
+ * request without a base is not compared. A window that sends what already
+ * stands has nothing to ask about: publishing a design template as the
+ * site's design relinks its components on the server and in the window alike.
  *
  * @param int        $id
  * @param mixed|null $base the base the window sent
+ * @param mixed      $sent the tree the window sends, JSON text or decoded
  * @return array|null
  */
-function pg_shared_component_base_refusal($id, $base)
+function pg_shared_component_base_refusal($id, $base, $sent = null)
 {
     if (!is_string($base) || !preg_match('/^[0-9a-f]{40}$/', $base)) return null;
-    $row = db_item("SELECT name, updated_at, SHA1(tree_json) AS base FROM shared_components WHERE id = '" . (int)$id . "' LIMIT 1");
+    $row = db_item("SELECT name, updated_at, tree_json, SHA1(tree_json) AS base FROM shared_components WHERE id = '" . (int)$id . "' LIMIT 1");
     if (!is_array($row) || !$row || (string)$row['base'] === $base) return null;
+    if ($sent !== null && pg_shared_component_tree_same((string)$row['tree_json'], $sent)) return null;
     return array(
         'status'  => 'error',
         'code'    => 'component_changed',

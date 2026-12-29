@@ -330,7 +330,9 @@ function ws_page_reach_folder_check($viewer, $record, $folder_id)
         return lang('You may not edit that folder.');
     }
 
-    $before = ws_page_reach_folder_access($current);
+    // A draft whose folder is gone, and who could open it not known: every
+    // open folder is wider, and choosing one is the page screen's.
+    $before = ($current > 0) ? ws_page_reach_folder_access($current) : array('type' => 'private', 'viewers' => array());
     $after = ws_page_reach_folder_access($folder_id);
     $widens = ws_page_reach_access_widens($before['type'], $after['type'], $before['viewers'], $after['viewers']);
 

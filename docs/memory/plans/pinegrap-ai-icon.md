@@ -24,7 +24,7 @@ priority: 6
 ## PA1: what does it do?
 - Copies the two SVG files to `assets/images/pinegrap-ai.svg` and `assets/images/pinegrap-ai-static.svg`.
 - Pinegrap AI's own avatar URL becomes the static file: the `ai` entry of the assistants list (`includes/workspace/delegation.php`, `'avatar' => …ws-ai.svg`), the mention data in `includes/workspace/ai.php`, and the app row `includes/workspace/messages.php` builds when `ws_ai_is_app()`.
-- `ws-ai.svg` stays the picture of every other agent and the fallback (`agent_shown.php`, `proposals.php`, `mcp_catalogue.php`, `ws_assistant_avatar()` for keys that are not Pinegrap AI). Claude keeps `ws-assistant.svg`.
+- `ws-ai.svg` stays the fallback here (`agent_shown.php`, `proposals.php`, `mcp_catalogue.php`, `ws_assistant_avatar()`), Claude `ws-assistant.svg`; `agent-marks.md` replaces both.
 - `agentFace()` in `assets/js/workspace.js` (and its use in `workspace_channel_activity.js`): for Pinegrap AI (key `ai`, or the app id of `ws_ai_config()`) it returns an `img` of the picture at the face's size with `alt=""` (the name is beside it), the animated file in the members row and the agent card, the static one elsewhere. Other agents keep the tone square with `bi-stars` / `bi-robot`.
 - Sandbox: the channel, light and dark, 1,440 and 390 px; "Screen check" shows the members row and a Pinegrap AI message.
 
@@ -34,7 +34,7 @@ priority: 6
 - Opens the dashboard on a sandbox, light and dark, and fills "Screen check".
 
 ## What does not change?
-- The mascot, logo, favicon, Claude's and other agents' pictures, the visitor chat's robot (`chat.php`).
+- The mascot, logo, favicon, the visitor chat's robot (`chat.php`). Other agents' pictures: `agent-marks.md`.
 
 ## What waits for the owner?
 - Nothing. No schema, no setting, no text.

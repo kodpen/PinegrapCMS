@@ -54,6 +54,22 @@ function test_event_ticket_move_takes_and_gives_back_once()
 	pg_assert_same(array(array('moved', array(), 0), 10, 2), $run['twice'], 'pressed again nothing moves');
 }
 
+// The places of the old date go to its orders sold without one before they
+// are for sale.
+function test_event_ticket_move_gives_its_places_to_orders_sold_without_one()
+{
+	$run = event_ticket_move_test_run();
+
+	pg_assert_same(array('', array(), 0), $run['covers'][0], 'both places went to orders, so nobody waiting is told');
+	pg_assert_same(0, $run['covers'][1]);
+	pg_assert_same(array('1:2', '2:0', '3:-', '4:1', '5:1', '6:0', '7:1', '9:2'), $run['covers'][2],
+		'a cancelled order, one not recorded, a basket and another date get none');
+	pg_assert_same(array(array('place_covered', 5, 1, '1001'), array('place_passed', 1, 1, '1005'), array('place_covered', 4, 1, '1001'), array('place_passed', 1, 1, '1004')), $run['covers'][3],
+		'the oldest order first, by its date and not by its number');
+	pg_assert_same(array('', array(array(2, 6)), 0), $run['nobody left to cover'][0]);
+	pg_assert_same(array(), $run['nobody left to cover'][2]);
+}
+
 function test_event_ticket_move_only_tried_keeps_nothing()
 {
 	$tried = event_ticket_move_test_run()['tried'];

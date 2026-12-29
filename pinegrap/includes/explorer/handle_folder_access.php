@@ -82,7 +82,7 @@ function pg_explorer_access_user_search_rows($term, $limit = 20)
     $pattern = pg_list_like_pattern($term);
 
     $result = db_q(
-        "SELECT user.user_id, user.user_username, contacts.first_name, contacts.last_name
+        "SELECT user.user_id, user.user_username, contacts.first_name, contacts.last_name, contacts.business_country
         FROM user
         LEFT JOIN contacts ON contacts.id = user.user_contact
         WHERE (user.user_role = '3')
@@ -98,7 +98,7 @@ function pg_explorer_access_user_search_rows($term, $limit = 20)
             $rows[] = array(
                 'id' => (int) $row['user_id'],
                 'username' => (string) $row['user_username'],
-                'name' => pg_user_display_name($row['first_name'], $row['last_name'], $row['user_username']));
+                'name' => pg_user_display_name($row['first_name'], $row['last_name'], $row['user_username'], $row['business_country']));
         }
     }
 

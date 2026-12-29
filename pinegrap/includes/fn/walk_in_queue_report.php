@@ -460,8 +460,8 @@ function pg_waiting_report_staff_names($ids)
         return $names;
     }
 
-    foreach (db_items("SELECT user.user_id, user.user_username, contacts.first_name, contacts.last_name FROM user LEFT JOIN contacts ON contacts.id = user.user_contact WHERE user.user_id IN (" . implode(', ', $ids) . ")") as $row) {
-        $names[(int) $row['user_id']] = pg_user_display_name($row['first_name'], $row['last_name'], $row['user_username']);
+    foreach (db_items("SELECT user.user_id, user.user_username, contacts.first_name, contacts.last_name, contacts.business_country FROM user LEFT JOIN contacts ON contacts.id = user.user_contact WHERE user.user_id IN (" . implode(', ', $ids) . ")") as $row) {
+        $names[(int) $row['user_id']] = pg_user_display_name($row['first_name'], $row['last_name'], $row['user_username'], $row['business_country']);
     }
 
     return $names;

@@ -48,6 +48,13 @@ if (!extension_loaded('pdo_mysql') ) {
 	$disabled_fieldset_attribute = 'disabled="disabled"';
 }
 
+// Restoring is the installation screen's work, which this list never said. The screen asks for
+// an administrator, so only they get the link.
+$output_restore_way = is_file(dirname(__FILE__) . '/install/index.php') ? '<div class="form-text">'
+	. lang('A backup is put back on the installation screen, under Restore a backup instead. The site stays as it is until you confirm it there.')
+	. (((int) $user['role'] === 0) ? ' <a href="' . h(PATH . SOFTWARE_DIRECTORY . '/install/') . '">' . lang('Open the installation screen') . '</a>' : '')
+	. '</div>' : '';
+
 // A restore started on the installation screen that has not put its tables in
 // place yet (includes/fn/backup_restore.php).
 $output_restore_notice = '';
@@ -256,6 +263,7 @@ if (!$_POST) {
 	                </div>
 	            </div>
 	            <div class="logbox form-text" role="status"></div>
+	            ' . $output_restore_way . '
 	            <div class="form-text">' . lang('Database backups leave out the rows of visit records, page view counts, form item view counts, the firewall, performance and API request logs and the Search Console figures: those tables are backed up empty. The daily visitor summary and the hourly visitor chart are backed up in full; the Search Console figures of the last 90 days are downloaded again after a restore.') . '</div>
 	            <div class="form-text">' . lang('A backup does not hold the site\'s encryption key. Keep the ENCRYPTION_KEY line of data/config.php in a safe place apart from the backups: restored on another server without it, the site comes back, but not what the key keeps, such as stored passwords and marketing refusals of people who are no longer in the contacts.') . '</div>
 	        </div>

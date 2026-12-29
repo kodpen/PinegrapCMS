@@ -10,7 +10,8 @@ description: Templates App Studio to Events (#8997): header menu opens at 1200 p
 
 ## Why is an image's size a prop?
 - The page writes `width` / `height` from the image's props only: `_render_extra_attrs()` leaves them out of `_attrs` ([[image-size-props]]). Twenty images that had them in `_attrs` showed at the file's size: testimonial faces at 96 px instead of 48, City Hall's council portraits at 240 px instead of 112 (the Council and Mayor pages scrolled sideways at 390 px), team cards, app icons, phone screens.
-- On 2026-11-12 the same pattern was still in about thirty files of other templates (ferry to zoo): `grep -rn "\$attr('width'" includes/design_templates`.
+- The last ones were Bike Shop's staff portraits (About page 459 px wide at 320). `tests/design_template_all_templates_test.php` holds every template to it.
+- A `badge` holding a sentence takes `text-wrap` (Playground's page sticker: 340 px at 320).
 
 ## Which text is tinted on grey sections and primary-tinted cards?
 - A palette's primary and second text colours are made readable on the page background only. Across all 22 palettes they fell to 3.9:1 on `bg-body-tertiary` (account bar, page headers, grey bands) in the dark theme (Midnight, Ocean), to 4.4:1 there in the light one (Coral, Electric) and to 3.2:1 on `bg-primary-subtle` (the account card's Log out, Graphite).

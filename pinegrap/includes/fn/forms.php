@@ -4114,25 +4114,29 @@ function pg_form_language_held()
  * otherwise date()'s own, as a form's fields and the panel read them back.
  *
  * @param string $format    a date() format; an escaped letter is no name
- * @param int    $timestamp in the site's time zone
+ * @param int    $timestamp
+ * @param DateTimeZone|null $zone the zone to write it in, null for the site's
  * @return string
  */
-function pg_form_date_written($format, $timestamp)
+function pg_form_date_written($format, $timestamp, $zone = null)
 {
+    $date = new DateTime('@' . (int) $timestamp);
+    $date->setTimezone(($zone !== null) ? $zone : new DateTimeZone(date_default_timezone_get()));
+
     if (pg_form_relative_dates_ok() || pg_form_language_held()) {
-        $format = preg_replace_callback('/\\\\.|[FMlD]/s', function ($found) use ($timestamp) {
+        $format = preg_replace_callback('/\\\\.|[FMlD]/s', function ($found) use ($date) {
             if ($found[0][0] === '\\') {
                 return $found[0];
             }
 
-            $name = date($found[0], $timestamp);
+            $name = $date->format($found[0]);
             $name = ($found[0] === 'M') ? pg_short_month_names()[$name] : lang($name);
 
             return preg_replace('/[A-Za-z\\\\]/', '\\\\$0', $name);
         }, (string) $format);
     }
 
-    return date($format, $timestamp);
+    return $date->format((string) $format);
 }
 
 function prepare_form_data_for_output($data, $type, $prepare_for_html = true, $date_format = '')
@@ -4239,9 +4243,7 @@ function prepare_form_data_for_output($data, $type, $prepare_for_html = true, $d
                         // an e-mail that person is the sender, so it stays in
                         // the site's, as its other dates.
                         if (pg_form_relative_dates_ok() && pg_time_uses_user_zone(array()) && ((preg_match("/[^\\\]T/", $date_format) == 1) || (preg_match("/[^\\\]e/", $date_format) == 1))) {
-                            $date = new DateTime('@' . strtotime($data));
-                            $date->setTimezone(pg_timezone_object(USER_TIMEZONE));
-                            $output = $date->format($date_format);
+                            $output = pg_form_date_written($date_format, strtotime($data), pg_timezone_object(USER_TIMEZONE));
                             // Otherwise get date & time in site's timezone.
                         } else {
                             $output = pg_form_date_written($date_format, strtotime($data));

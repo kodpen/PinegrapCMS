@@ -554,3 +554,26 @@ function test_share_link_revoke_line_only_for_an_open_link()
 	pg_assert_contains('ws_share_link_revoke_line(', $body, 'the take-back follows the rule');
 	pg_assert_true(strpos($body, 'ws_share_link_read(') < strpos($body, 'UPDATE ws_share_links'), 'the state is read before the link is taken back');
 }
+
+// A sound or a video opens in the page, and a player asks for it in parts.
+function test_share_link_file_is_sent_in_the_part_asked_for()
+{
+	$day = gmmktime(9, 30, 0, 12, 28, 2026);
+	$stamp = 'Last-Modified: Mon, 28 Dec 2026 09:30:00 GMT';
+
+	pg_assert_same(array('status' => 200, 'headers' => array('Accept-Ranges: bytes', $stamp, 'Content-Length: 1000'), 'first' => 0, 'length' => 1000),
+		ws_share_link_file_part('', '', $day, 1000), 'the whole file');
+	pg_assert_same(array('status' => 206, 'headers' => array('Accept-Ranges: bytes', $stamp, 'Content-Range: bytes 0-1/1000', 'Content-Length: 2'), 'first' => 0, 'length' => 2),
+		ws_share_link_file_part('bytes=0-1', '', $day, 1000), 'the first question of Safari');
+	pg_assert_same(array('status' => 206, 'headers' => array('Accept-Ranges: bytes', $stamp, 'Content-Range: bytes 600-999/1000', 'Content-Length: 400'), 'first' => 600, 'length' => 400),
+		ws_share_link_file_part('bytes=600-', 'Mon, 28 Dec 2026 09:30:00 GMT', $day, 1000), 'a download goes on where it broke off');
+	pg_assert_same(200, ws_share_link_file_part('bytes=600-', 'Mon, 28 Dec 2026 09:29:59 GMT', $day, 1000)['status'], 'a file changed since is sent whole');
+	pg_assert_same(array('status' => 416, 'headers' => array('Accept-Ranges: bytes', $stamp, 'Content-Range: bytes */1000', 'Content-Length: 0'), 'first' => 0, 'length' => 0),
+		ws_share_link_file_part('bytes=1000-', '', $day, 1000), 'nothing is left past the end');
+
+	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/workspace_share.php');
+
+	pg_assert_contains('ws_share_link_file_part(', $page);
+	pg_assert_contains('pg_http_send_file_part(', $page);
+	pg_assert_false(strpos($page, 'readfile(') !== false, 'the address sends no file whole to a player that asks for a part');
+}

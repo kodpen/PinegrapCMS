@@ -535,6 +535,13 @@ function ws_change_chain_input($chain, $asker, $channel_id, $task_id, $for_propo
                 return $refuse($at . $later['error']);
             }
 
+            // Refused now: at its own press the steps before it are written.
+            $markup = ws_plain_fields_refusal($type, null, $later['row']['fields']);
+
+            if ($markup !== '') {
+                return $refuse($at . $markup);
+            }
+
             // A payment is laid on the invoice as the earlier step will write it.
             if (($type === 'erp_invoice') && ($action === 'payment')) {
                 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_payment.php');

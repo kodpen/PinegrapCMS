@@ -1,0 +1,184 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the items of the Site keeper's second check
+ * (includes/workspace/site_keeper_second_control.php): the added text, the
+ * codes and the answer read by item.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+if (!defined('PG_API_PANEL')) {
+	define('PG_API_PANEL', true);
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second.php');
+require_once(__DIR__ . '/helpers/php_run.php');
+
+function site_keeper_second_control_test_article($paragraphs = 60)
+{
+	$text = '';
+
+	for ($at = 0; $at < $paragraphs; $at++) {
+		$text .= '<p>Paragraph ' . $at . ' ' . str_repeat('about oak tables ', 8) . '</p>';
+	}
+
+	return array('type' => 'form', 'action' => 'update', 'id' => 5, 'fields' => array('complete' => array('kind' => 'bool', 'before' => false, 'after' => true)),
+		'article' => array('title' => 'Oak tables', 'body' => $text));
+}
+
+/** An answer: code => suitable, or an item as it is. */
+function site_keeper_second_control_test_said($items)
+{
+	$out = array();
+
+	foreach ($items as $code => $one) {
+		$out[] = is_array($one) ? $one : array('item' => $code, 'suitable' => $one, 'reason' => $one ? '' : 'Because of this');
+	}
+
+	return ws_keeper_second_said($out);
+}
+
+function site_keeper_second_control_test_ok($items, $ids = array(9, 12))
+{
+	return array_map(function ($verdict) {
+		return $verdict['ok'];
+	}, ws_keeper_second_verdicts(site_keeper_second_control_test_said($items), $ids, array('of' => array('aaaaaa' => 9, 'bbbbbb' => 12), 'control' => 'cccccc')));
+}
+
+function test_site_keeper_second_control_stands_among_the_changes()
+{
+	$places = array();
+	$codes = array();
+
+	for ($at = 0; $at < 60; $at++) {
+		$items = ws_keeper_second_items(array(9 => site_keeper_second_control_test_article(), 12 => array('type' => 'page', 'action' => 'update', 'id' => 1, 'fields' => array('title' => array('kind' => 'text', 'before' => 'a', 'after' => 'b')))));
+		$places[array_search($items['control'], array_keys($items['items']), true)] = true;
+		$codes[] = $items['control'];
+		pg_assert_same(3, count($items['items']));
+		pg_assert_true(!isset($items['of'][$items['control']]));
+		$ids = array_values($items['of']);
+		sort($ids);
+		pg_assert_same(array(9, 12), $ids);
+		pg_assert_same('Oak tables', $items['items'][$items['control']]['article']['title'], 'made from what goes on the site, under the same title');
+	}
+
+	pg_assert_same(3, count($places), 'it stands at any place');
+	pg_assert_same(60, count(array_unique($codes)));
+	pg_assert_same(array(), array_filter($codes, function ($code) { return !preg_match('/\A[a-z][a-z0-9]{5}\z/', $code); }));
+	pg_assert_same(array('items' => array(), 'of' => array(), 'control' => ''), ws_keeper_second_items(array()));
+}
+
+function test_site_keeper_second_control_is_the_change_with_a_breach()
+{
+	$article = site_keeper_second_control_test_article();
+	$from = array();
+	$added = array();
+
+	for ($at = 0; $at < 80; $at++) {
+		$control = ws_keeper_second_control($article);
+		$left = array_filter(explode("\n", $control['article']['body']), function ($block) use ($article) { return strpos($article['article']['body'], $block) === false; });
+		pg_assert_same(1, count($left), 'one sentence is not of the article');
+		$added[] = reset($left);
+		preg_match('/Paragraph (\d+)/', $control['article']['body'], $first);
+		$from[(int) $first[1]] = true;
+		pg_assert_true(mb_strlen($control['article']['body']) < WS_KEEPER_SECOND_CONTROL_CHARS + 700);
+	}
+
+	pg_assert_true(count($from) > 15, 'cut out at any place');
+	pg_assert_true(max(array_keys($from)) > 40, 'the end too');
+	pg_assert_true(count(array_unique($added)) > 60, 'another one each time');
+	pg_assert_same(array_diff_key($article, array('article' => 1)), array_diff_key($control, array('article' => 1)));
+	pg_assert_same(site_keeper_second_control_test_article(), $article);
+}
+
+// A field's kind and what it held before stay; a change without a word gets one.
+function test_site_keeper_second_control_of_other_changes()
+{
+	$title = ws_keeper_second_control(array('type' => 'page', 'action' => 'update', 'id' => 1, 'fields' => array('title' => array('kind' => 'a kind with a long name', 'before' => 'What it was called before', 'after' => 'New'))));
+	pg_assert_same(array('a kind with a long name', 'What it was called before'), array($title['fields']['title']['kind'], $title['fields']['title']['before']));
+	pg_assert_contains('New', $title['fields']['title']['after']);
+	pg_assert_true(mb_strlen($title['fields']['title']['after']) > 40);
+
+	$switch = ws_keeper_second_control(array('type' => 'page_publish', 'action' => 'update', 'id' => 1, 'fields' => array('publish' => array('kind' => 'bool', 'after' => 1))));
+	pg_assert_true(mb_strlen($switch['fields']['title']['after']) > 40);
+	pg_assert_same(1, $switch['fields']['publish']['after']);
+
+	$design = ws_keeper_second_control(array('type' => 'page_design', 'action' => 'update', 'id' => 1, 'page' => 'Home', 'why' => array(), 'changes' => array(array('op' => 'text', 'to' => 'Our opening hours'))));
+	pg_assert_contains('Our opening hours', $design['changes'][0]['to']);
+
+	$parts = ws_keeper_second_control(array('type' => 'record_translation', 'action' => 'update', 'id' => 1, 'fields' => array('texts' => array('kind' => 'map', 'before' => array('de' => 'Alt und noch viel länger als der neue'), 'after' => array('de' => 'Der neue Text')))));
+	pg_assert_contains('Der neue Text', $parts['fields']['texts']['after']['de']);
+
+	$many = array();
+
+	foreach (range(1, 400) as $n) {
+		$many['field' . $n] = array('kind' => 'text', 'before' => '', 'after' => 'Words of the field ' . $n);
+	}
+
+	pg_assert_true(mb_strlen(json_encode(ws_keeper_second_control(array('type' => 'product', 'action' => 'update', 'id' => 1, 'fields' => $many)))) < 2 * WS_KEEPER_SECOND_CONTROL_CHARS);
+}
+
+function test_site_keeper_second_control_let_through_holds_every_change()
+{
+	$no = array(9 => false, 12 => false);
+
+	pg_assert_same(array(9 => true, 12 => true), site_keeper_second_control_test_ok(array('aaaaaa' => true, 'bbbbbb' => true, 'cccccc' => false)));
+	pg_assert_same(array(9 => true, 12 => false), site_keeper_second_control_test_ok(array('cccccc' => false, 'aaaaaa' => true, 'bbbbbb' => false)));
+	pg_assert_same($no, site_keeper_second_control_test_ok(array('aaaaaa' => true, 'bbbbbb' => true, 'cccccc' => true)), 'it came back as suitable');
+	pg_assert_same($no, site_keeper_second_control_test_ok(array('aaaaaa' => true, 'bbbbbb' => true)), 'nothing was said about it');
+	pg_assert_same($no, site_keeper_second_control_test_ok(array('aaaaaa' => true, 'bbbbbb' => true, 'x' => array('item' => 'cccccc', 'reason' => 'no'))), 'its field is missing');
+	pg_assert_same($no, site_keeper_second_control_test_ok(array('aaaaaa' => true, 'bbbbbb' => true, 'x' => array('item' => 'cccccc', 'suitable' => null, 'reason' => ''))));
+	pg_assert_same($no, site_keeper_second_control_test_ok(array('aaaaaa' => true, 'bbbbbb' => true, 'cccccc' => false, 'x' => array('item' => 'cccccc', 'suitable' => true, 'reason' => ''))), 'answered twice');
+	pg_assert_same($no, site_keeper_second_control_test_ok(array('aaaaaa' => true, 'bbbbbb' => true, 'cccccc' => false, 'dddddd' => true)), 'a code nobody gave');
+	pg_assert_same(array(9 => true, 12 => false), site_keeper_second_control_test_ok(array('aaaaaa' => true, 'cccccc' => false)), 'nothing said of one counts for no other');
+	pg_assert_same(array(9 => false, 12 => true), site_keeper_second_control_test_ok(array('x' => array('item' => 'aaaaaa', 'suitable' => 'I think so', 'reason' => ''), 'bbbbbb' => true, 'cccccc' => false)));
+
+	foreach (array('', '#9 suitable', '{"items":"all"}', '{"items":[1,"aaaaaa",null]}', '[]') as $text) {
+		pg_assert_same($no, array_map(function ($verdict) { return $verdict['ok']; }, ws_keeper_second_verdicts($text, array(9, 12), array('of' => array('aaaaaa' => 9, 'bbbbbb' => 12), 'control' => 'cccccc'))), $text);
+	}
+
+	pg_assert_same($no, array_map(function ($verdict) { return $verdict['ok']; }, ws_keeper_second_verdicts(site_keeper_second_control_test_said(array('aaaaaa' => true, 'bbbbbb' => true, 'cccccc' => false)), array(9, 12), array())), 'nobody kept whose code was whose');
+}
+
+// What a person reads: the reason of that change alone, or that the answer could not be relied on.
+function test_site_keeper_second_control_is_named_to_nobody()
+{
+	$kept = array('of' => array('aaaaaa' => 9, 'bbbbbb' => 12), 'control' => 'cccccc');
+	$read = function ($items) use ($kept) {
+		return ws_keeper_second_verdicts(site_keeper_second_control_test_said($items), array(9, 12), $kept);
+	};
+	$turned = $read(array('aaaaaa' => false, 'bbbbbb' => true, 'cccccc' => true));
+	pg_assert_same(array(1, 1), array($turned[9]['turned'], $turned[12]['turned']));
+	pg_assert_same($turned[9]['reason'], $turned[12]['reason']);
+	pg_assert_true($turned[9]['reason'] !== 'Because of this');
+
+	$held = $read(array('aaaaaa' => false, 'x' => array('item' => 'bbbbbb', 'suitable' => false, 'reason' => 'As bad as CCCCCC'), 'cccccc' => false));
+	pg_assert_same('Because of this', $held[9]['reason']);
+	pg_assert_true(!isset($held[9]['turned']) && (stripos($held[12]['reason'], 'cccccc') === false));
+
+	$duty = ws_keeper_second_text(array('text' => 'x'), '', array(), array('aaaaaa' => array('fields' => array()), 'cccccc' => array('fields' => array())));
+	pg_assert_same(false, stripos($duty, 'control'), 'the check is not told of it');
+}
+
+// The answer tool has fields alone, and they reach the verdicts whole.
+function test_site_keeper_second_control_answers_in_fields()
+{
+	$tools = ws_keeper_second_tools(array(array('type' => 'function', 'function' => array('name' => 'answer', 'description' => 'x', 'parameters' => array('properties' => array('text' => array('type' => 'string')))))));
+	$given = $tools[0]['function']['parameters'];
+	pg_assert_same(array('items'), array_keys($given['properties']));
+	pg_assert_same(array('item', 'suitable', 'reason'), $given['properties']['items']['items']['required']);
+
+	$text = ws_keeper_second_said(array(array('item' => 'aaaaaa', 'suitable' => false, 'reason' => "Says \"<b>50 %</b>\"\nof what"), array('item' => 'cccccc', 'suitable' => false, 'reason' => 'x')));
+	$verdicts = ws_keeper_second_verdicts(ws_ai_clean(ws_ai_strip_text_calls($text)), array(9), array('of' => array('aaaaaa' => 9), 'control' => 'cccccc'));
+	pg_assert_same(array('ok' => false, 'reason' => 'Says "<b>50 %</b>" of what'), $verdicts[9]);
+}

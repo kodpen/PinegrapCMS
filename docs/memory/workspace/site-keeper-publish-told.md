@@ -8,6 +8,9 @@ description: A publication of the Site keeper's once it stands: who is told of i
 - Architect (2026-12-28): the mail for an article written from the web goes out at once, whatever the person chose for the summary, and the one press that takes it back also pauses the duty.
 - A mail the server refuses is kept on Communication > Sends: nobody tells of a publication twice.
 
+## And a page it changed by itself?
+- Told by the code when the run has come to rest, never by the run's `tell`: `site-keeper-pages-changed.md`. `ws_keeper_own_told()` decides for both whether the mail goes at once or with the summary.
+
 ## What does taking one back do?
 - A person's press is the Undo on the change's card. Completing a record has none otherwise, as it writes to people; `ws_agent_undo_reverse()` gives one for a post the keeper published by itself (`ws_keeper_publication_own()`).
 - A publication may carry the Status and the date the site filled for its page: `answers` with their names in `filled`. The Undo stands only where the answers differ in exactly these (`ws_keeper_publication_alone()`); without that the mail promised an Undo the card refused.

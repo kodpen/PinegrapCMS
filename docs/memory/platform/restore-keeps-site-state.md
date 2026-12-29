@@ -12,6 +12,10 @@ module: install_first_day
 - "Over http" is the enable guard's own answer (`check_if_request_is_secure()`) with the backup's Trusted Proxies, so turning it on again meets the same words and offer (`waf/waf-secure-mode-enable-guard.md`). It writes a Site Log line, and General settings shows it until "Got it" or Secure Mode is on (`config_text` `secure_mode_off_by_restore`).
 - Still written for a backup too: `config.software_language`, `url_scheme`/`hostname`/`path`, `config.last_modified_user_id`, the administrator (`install-run-screen.md`).
 
+## What of the other settings in data/config.php?
+- A restore on a server that has a config.php keeps every line of it the installer does not write itself: the mail servers, the campaign job, a time limit, the shop's own constants (`pg_install_config_content()`, #23086). Before, the file was written new and the site went on without its mail server.
+- The result then says the site goes on sending with the mail server it had. A new site still gets a fresh file.
+
 ## Which encryption key does a restore write into data/config.php?
 - `pg_install_encryption_key()`: a restore keeps the `ENCRYPTION_KEY` the existing `data/config.php` defines; a new site, or a server with no key, gets the key typed for the backup, else `generate_encryption_key()`.
 - A backup does not carry config.php; on another server its key can be given: `restore-site-key.md`.

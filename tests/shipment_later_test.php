@@ -92,7 +92,7 @@ function test_shipment_later_asks_for_no_review()
 {
 	$update = (string) file_get_contents(PG_FUNCTIONS_DIR . '/update_order.php');
 
-	pg_assert_contains("if (!empty(\$shipped_recipient['shipped']) && empty(\$shipped_recipient['sent_later'])) {\n                pg_review_request_start((int) \$order['id']);\n                break;", $update);
+	pg_assert_contains("if (!empty(\$shipped_recipient['shipped']) && (empty(\$shipped_recipient['sent_later']) || pg_review_preorder_after_parcel((int) \$shipped_recipient['id']))) {\n                pg_review_request_start((int) \$order['id']);\n                break;", $update);
 	pg_assert_same(1, substr_count($update, 'pg_review_request_start('));
 }
 

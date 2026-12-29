@@ -96,3 +96,17 @@ function test_designer_publish_sheet_name_editor_side()
 	$save = strpos($publish, 'bridge.publish(');
 	pg_assert_true($ask !== false && $save !== false && $ask < $save, 'the name is asked before the save');
 }
+
+// A draft whose folder is gone asks for another before the save, only when it
+// is one of those going on the site.
+function test_designer_publish_sheet_asks_a_folder()
+{
+	$got = designer_publish_sheet_name_test_eval('(function () { var rows = ['
+		. '{ key: "a", unplaced: "gone", state: "draft" }, { key: "b", unplaced: "", state: "draft" },'
+		. '{ key: "c", unplaced: "gone", state: "draft" }, { key: "d", unplaced: "gone", state: "draft", locked: true }];'
+		. 'return [PgDesignerPublish.placeless(rows, ["a", "b", "d"]), PgDesignerPublish.placeless(rows, []), PgDesignerPublish.placeless(null)]; })()');
+
+	if ($got !== null) {
+		pg_assert_same(array(array('a'), array(), array()), $got);
+	}
+}

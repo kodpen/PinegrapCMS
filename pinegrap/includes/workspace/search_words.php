@@ -231,7 +231,7 @@ function ws_search_people()
     if ($people === null) {
         $people = array();
 
-        foreach ((array) db_items("SELECT u.user_id AS id, u.user_username AS username, c.first_name, c.last_name
+        foreach ((array) db_items("SELECT u.user_id AS id, u.user_username AS username, c.first_name, c.last_name, c.business_country
             FROM user u LEFT JOIN contacts c ON c.id = u.user_contact
             WHERE u.user_role < 3 OR u.manage_workspace = 1 ORDER BY u.user_id LIMIT 2000") as $row) {
             $people[(int) $row['id']] = ws_search_fold(ws_search_composed(ws_display_name($row)));

@@ -1214,6 +1214,7 @@
 - document-start-hunt.md: Bug hunt of the designer's "From a document" start (2026-12-18, 2026-12-22): what was fixed, what read clean, what was left
 - document-start.md: The "From a document" start as built (FD3): where it opens, the form, the rows and their kind list, Build the page, designer_document.php, the pictures, the tests
 - document-to-page.md: A page from a document ("From a document" start, "Page from a document"): what it is, what binds it (words never changed, nothing sent before "Sort it for me"), its parts and which file holds each [decision: decisions-made-product-108.md]
+- draft-publish-folder.md: The folder a draft is published to when its own is in the Recycle Bin or deleted; when a person must choose one, and what each way to publish does then. [decision: here]
 - draft-view-access.md: Who views a draft and the records of a draft's form: the folder the draft is published to decides; the functions a page gate, a list, a named person and a picker ask.
 - dynamic-region-in-designer.md: A dynamic region placed in the visual designer: the region node's attribute ($dregion_attribute), its PHP code as a code-view tab for administrators, the dynamic_region_code endpoint
 - editor-a11y-measurements.md: Contrast and target size measured on the editor's canvas are kept with the accessibility report: seo_issue rows with source editor:<time>, replaced on each save, left alone by the nightly pass
@@ -1402,6 +1403,7 @@
 - listing-until-sold-hunt.md: Bug hunt of a property listing kept as a collection record from its first day to sold (2026-12-23, #19067): what was fixed, what held, the issues, what the software does not do [decision: decisions-made-product-326.md]
 - live-home-page-redesigned-hunt.md: Bug hunt of the live home page's redesign (draft beside the live page, new version, experiment, night release, take-back): a draft's form and files on the live page, what was fixed, read clean, left
 - look-dark-card-edge.md: The thin light edge of a card, list and menu on a dark page in the six looks without a card border (Pill, Layered, Display, Glass, Organic, Playful); why the light block is last
+- loop-area-left-out.md: A widget's loop area the site leaves out (Cart Link, sign-in region, error page, one-screen kinds): nothing new lands in it, what stands there is hidden and may be moved out (#23069)
 - loop-band-canvas.md: The loop band and the element chips on the canvas: band height and tooltips, the chip row (Only when, Off, Shown when) in the flow, see-through wrappers, the Turkish band terms (#2523) [decision: decisions-made-product-48.md]
 - magazine-for-subscribers-hunt.md: Bug hunt of a magazine that sells its articles to subscribers (2026-12-24, #19396): what a visitor, a reader and an editor meet around a paid article; what was fixed, what read clean, what was left
 - magazine-month-hunt.md: Bug hunt that follows a small magazine's month (2026-12-23), from a draft to an old article put back live; what was fixed, what held, what was left

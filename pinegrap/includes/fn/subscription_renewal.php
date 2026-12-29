@@ -248,8 +248,9 @@ function pg_subscription_renewal_wait_reason($row, array $io)
  *
  * @param int    $waiting
  * @param string $reason card, missing, refused, unreached, unsent (the
- *                       request for the charge was not taken) or order (the
- *                       first order is gone)
+ *                       request for the charge was not taken), order (the
+ *                       first order is gone) or account (the service's
+ *                       account does not have the saved cards)
  * @param string $driver the driver whose keys they wait for
  * @return string
  */
@@ -279,6 +280,13 @@ function pg_subscription_renewals_waiting_line($waiting, $reason = 'card', $driv
     if ($reason === 'unsent') {
         return lang(array(
             'string' => 'Subscriptions waiting for their renewal: {var:1}. {var:2} did not take the request for the payment, so no card was asked and no customer was told. The reason is in the history of each subscription.',
+            'vars'   => array((int) $waiting, pg_subscription_driver_name($driver)),
+        ));
+    }
+
+    if ($reason === 'account') {
+        return lang(array(
+            'string' => 'Subscriptions waiting for their renewal: {var:1}. The {var:2} account of this site does not have their saved cards. Nothing was charged. They go on once each customer saves a card again, or once the keys of the earlier account are back.',
             'vars'   => array((int) $waiting, pg_subscription_driver_name($driver)),
         ));
     }
@@ -998,6 +1006,20 @@ function pg_subscription_renewal_run_row($id, $now, array $io)
 
     $outcome = pg_subscription_renewal_outcome($answer);
 
+    // The site's account at the service does not have the saved card: the row
+    // waits for a new one, which the customer is asked for.
+    if (($outcome === 'unsent') && pg_subscription_card_other_account($answer)) {
+        $detail = (string) ($answer['error'] ?? '');
+        $event_id = pg_subscription_card_unknown_wait($row, $detail, $io);
+        call_user_func($io['unlock'], $id);
+
+        if ($event_id > 0) {
+            call_user_func($io['mail'], $id, $event_id, 'card_unknown', (string) $row['status'], (string) $row['status'], 0, $detail);
+        }
+
+        return 'waiting';
+    }
+
     // The card was never asked: no try is counted and the date stays.
     if ($outcome === 'unsent') {
         pg_subscription_renewal_wait($row, !empty($answer['raw']['unreached']) ? 'unreached' : 'unsent', (string) ($answer['error'] ?? ''), $now, $io);
@@ -1278,6 +1300,12 @@ function pg_subscription_renewal_save($row, $plan)
 
     if ($plan['status'] !== '') {
         pg_subscription_event_write((int) $row['id'], 'status_' . $plan['status']);
+    }
+
+    // The last payment ends a subscription paid in full; its order is not
+    // written yet, so the payments made cannot tell it here.
+    if (($plan['status'] === 'ended') && (($plan['event'] ?? '') !== 'renewed')) {
+        pg_subscription_folder_access_end((int) $row['id']);
     }
 
     return true;
@@ -2332,6 +2360,7 @@ function pg_subscription_mail_action($event, $status_before, $status_after)
             return ((string) $status_after === 'ended') ? 'subscription_cancelled' : 'subscription_failed';
 
         case 'confirm_needed':
+        case 'card_unknown':
             return 'subscription_failed';
 
         case 'status_cancelled':
@@ -2568,12 +2597,14 @@ function pg_subscription_mail_send($id, $event_id, $event, $status_before, $stat
         } elseif ($action === 'subscription_updated') {
             $row['vat_id'] = (string) ($first['vat']['id'] ?? '');
             $unless_named = array('subscription_change_reason');
+        } elseif ($action === 'subscription_failed') {
+            $unless_named = array('subscription_card_reason');
         }
 
         // The day told before, said in every text about it.
         $moved = ((string) $event === 'charge_moved') ? (string) $detail : '';
 
-        $fields = function () use ($row, $context, $action, $notice, $moved) {
+        $fields = function () use ($row, $context, $action, $notice, $moved, $event) {
             $context['product_name'] = (string) pg_tr_data_text($context['product_name']);
             $context['card_url'] = ($action === 'subscription_failed') ? pg_subscription_card_url((int) $row['id'], time()) : '';
 
@@ -2596,7 +2627,10 @@ function pg_subscription_mail_send($id, $event_id, $event, $status_before, $stat
 
             return array_merge(
                 pg_subscription_mail_fields($shown, $context),
-                ($action === 'subscription_price_changed') ? pg_subscription_price_mail_fields($row, $notice) : array()
+                ($action === 'subscription_price_changed') ? pg_subscription_price_mail_fields($row, $notice) : array(),
+                ($action === 'subscription_failed')
+                    ? array(array('name' => 'subscription_card_reason', 'data' => ((string) $event === 'card_unknown') ? pg_subscription_card_unknown_text() : '', 'type' => ''))
+                    : array()
             );
         };
 

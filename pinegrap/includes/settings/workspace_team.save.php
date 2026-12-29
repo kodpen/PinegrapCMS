@@ -197,3 +197,10 @@ if (($ws_archive_id !== null) && is_scalar($ws_archive_id)) {
 if ($ws_calendar !== null) {
     ws_holidays_settings_post($ws_viewer, $ws_calendar[0], $liveform, $ws_calendar[1], true);
 }
+
+// The line that says the Workspace's scheduled job is off: its button.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/workspace_job.php');
+
+if (pg_workspace_job_press($user)) {
+    $liveform->add_notice(lang('The scheduled job is switched on.'));
+}

@@ -352,7 +352,7 @@ if ($status === 'paid') {
                 <label class="form-label small mb-1" for="paid_date">' . lang('Paid on') . '</label>
                 <input type="text" class="form-control form-control-sm' . ($date_invalid('pay', 'paid_date') ? ' is-invalid' : '') . '" id="paid_date" name="paid_date" data-pg-date value="' . h($sent_form('pay') ? (string) $liveform->get_field_value('paid_date') : prepare_form_data_for_output(date('Y-m-d'), 'date')) . '" maxlength="10" autocomplete="off" />
             </div>
-            <div class="col-12 md:col-2">
+            <div class="col-12 md:col-auto">
                 <button type="submit" class="btn btn-sm btn-solid theme-success w-100"><i class="bi bi-cash-coin me-1" aria-hidden="true"></i>' . lang('Pay') . '</button>
             </div>
         </form>';
@@ -567,7 +567,7 @@ if (erp_expense_recurring_ready()) {
                     <label class="form-label small mb-1" for="repeat_end">' . lang('Until (optional)') . '</label>
                     <input type="text" class="form-control form-control-sm' . ($date_invalid('repeat', 'repeat_end') ? ' is-invalid' : '') . '" id="repeat_end" name="repeat_end" data-pg-date value="' . h($sent_form('repeat') ? (string) $liveform->get_field_value('repeat_end') : '') . '" maxlength="10" autocomplete="off" />
                 </div>
-                <div class="col-12 md:col-2">
+                <div class="col-12 md:col-auto">
                     <button type="submit" class="pg-button pg-button-sm pg-button-quiet w-100"><i class="bi bi-arrow-repeat" aria-hidden="true"></i>' . lang('Make it repeat') . '</button>
                 </div>
                 ' . (($can_cash && ($status === 'paid')) ? '<div class="col-12">

@@ -4315,7 +4315,7 @@ function ws_flow_js_strings()
         'fl_assist_record_card' => lang('Open the work card'),
         'fl_assist_undo_run'  => lang('Undo this run'),
         'fl_assist_undo_within' => lang('within 7 days'),
-        'fl_assist_undo_ask'  => ws_js_template('Undo the {var:1} change{suffix:1} this run applied? A record changed since stays as it is.', 1),
+        'fl_assist_undo_ask'  => ws_js_template('Undo the {var:1} change{suffix:1} this run applied? A record changed since stays as it is.', 1) . ' ' . lang('A new note or calendar event it made is deleted for good.'),
         'fl_assist_tab_job'   => lang('Job'),
         'fl_assist_tab_outputs' => lang('Outputs'),
         'fl_assist_who'       => lang('Who should do it'),

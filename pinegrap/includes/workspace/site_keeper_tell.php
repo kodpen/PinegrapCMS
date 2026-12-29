@@ -96,10 +96,11 @@ function ws_keeper_tell_lines($saw, $alerts)
  * What became of a run's changes, as lines of a mail: written, published, or
  * waiting for a person. An article the site has not looked at yet is told by
  * its look (ws_keeper_look_after()), as it may still be taken back; the run's
- * yes is then about it.
+ * yes is then about it. So is a page changed by itself, which the end of the
+ * run tells whatever the run says (ws_keeper_pages_told()).
  *
  * @param int $job_id
- * @return array did, waits, run, tell false where something is left to its look
+ * @return array did, waits, run, tell false where something is told after this
  */
 function ws_keeper_tell_changes($job_id)
 {
@@ -110,6 +111,12 @@ function ws_keeper_tell_changes($job_id)
 
     foreach (ws_keeper_look_owed(array('id' => (int) $job_id)) as $change) {
         $owed[(((string) $change['record_type'] === 'form') ? 'form' : 'page') . ':' . (int) $change['record_id']] = true;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_pages_changed.php');
+
+    foreach (ws_keeper_pages_changed((int) $job_id) as $change) {
+        $owed['page:' . $change['page_id']] = true;
     }
 
     $out = array('did' => array(), 'waits' => array(), 'run' => (int) $job_id) + ($owed ? array('tell' => false) : array());

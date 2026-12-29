@@ -457,6 +457,31 @@ function ws_change_model_agent($change)
 }
 
 /**
+ * Who made a change, for a sentence that has to name them: the Site keeper,
+ * an application or a model assistant by its name, else Pinegrap AI, an MCP
+ * server or Claude.
+ *
+ * @param array $change ws_ai_changes row
+ * @return string never ''
+ */
+function ws_change_maker($change)
+{
+    if (pg_user_id_is_keeper($change['requested_by'] ?? 0)) {
+        return lang('Site keeper');
+    }
+
+    $name = ws_change_proposer($change);
+
+    if ($name !== '') {
+        return $name;
+    }
+
+    $agent = ((int) ($change['request_id'] ?? 0) > 0) ? (string) db_value("SELECT agent FROM ws_ai_requests WHERE id = '" . (int) $change['request_id'] . "'") : '';
+
+    return ($agent === 'ai') ? 'Pinegrap AI' : (in_array($agent, array('', 'claude'), true) ? 'Claude' : lang('MCP server'));
+}
+
+/**
  * The name of a model assistant that proposed something: its own, and of one
  * deleted since the name its message is shown with. It goes into the words
  * of a decision, so it is cleaned as an application's is.

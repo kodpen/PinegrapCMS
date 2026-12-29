@@ -202,6 +202,51 @@ function test_workspace_flow_assist_jobs_change_limit()
 	pg_assert_same('partial', $play['outcome']);
 }
 
+// A new record is written in several calls under one key, so the last change
+// a job has left is enough for it; a second record is one change too many.
+function test_workspace_flow_assist_jobs_new_record_is_one_change()
+{
+	$over = function ($changes, $args, $last = '') {
+		return ws_assist_change_refusal($changes, ws_assist_change_key($changes, $args, $last), 1);
+	};
+
+	foreach (array('record_new' => 'answers', 'product_new' => 'price', 'page_new' => 'words', 'form_new' => 'message', 'calendar_event' => 'start') as $type => $field) {
+		$begun = array($type . ':create:new' => array('type' => $type, 'action' => 'create', 'fields' => array()));
+		pg_assert_same('', $over(array(), array('type' => $type, 'action' => 'create', 'id' => 0, 'field' => 'name', 'value' => 'x')), $type);
+		pg_assert_same('', $over($begun, array('type' => $type, 'action' => 'Create', 'id' => 0, 'field' => $field, 'value' => 'x')), $type . ', its next field');
+	}
+
+	// One more post beside the first, which stands under its number.
+	$aside = array('record_new:create:1' => array('type' => 'record_new', 'action' => 'create', 'fields' => array('form' => 12)));
+	pg_assert_contains('limit of 1 changes', $over($aside, array('type' => 'record_new', 'action' => 'create', 'field' => 'form', 'value' => 12)));
+	pg_assert_same('page:update:4', ws_assist_change_key(array(), array('type' => 'page', 'id' => 4, 'field' => 'title', 'value' => 'x')));
+}
+
+// A job may propose several tasks: each is known by its name.
+function test_workspace_flow_assist_jobs_new_task_is_one_change()
+{
+	$task = function ($name, $title) {
+		return array('type' => 'task', 'action' => 'create', 'new' => $name, 'fields' => array('title' => $title));
+	};
+	$changes = array('task:create:1' => $task('1', 'Paint'));
+	$call = function ($field, $value, $more = array()) {
+		return $more + array('type' => 'task', 'action' => 'create', 'field' => $field, 'value' => $value);
+	};
+
+	pg_assert_same('task:create:1', ws_assist_change_key(array(), $call('title', 'Paint')));
+	pg_assert_same('task:create:1', ws_assist_change_key($changes, $call('description', 'The door.'), '1'), 'a further field');
+	pg_assert_same('task:create:1', ws_assist_change_key($changes, $call('priority', 'high', array('new' => '1', 'action' => 'update'))), 'named');
+	pg_assert_same('task:create:2', ws_assist_change_key($changes, $call('title', 'Tile'), '1'), 'another title is another task');
+	pg_assert_same('task:update:9', ws_assist_change_key($changes, array('type' => 'task', 'action' => 'update', 'id' => 9, 'field' => 'title', 'value' => 'Tile')));
+
+	// Which of two is meant is asked by the proposal's own check.
+	$two = $changes + array('task:create:2' => $task('2', 'Tile'));
+	pg_assert_true(isset($two[ws_assist_change_key($two, $call('description', 'x'), '')]) === false);
+	$two['task:create:1']['fields']['description'] = 'a';
+	$two['task:create:2']['fields']['description'] = 'b';
+	pg_assert_same('task:create:2', ws_assist_change_key($two, $call('description', 'x'), '2'));
+}
+
 function test_workspace_flow_assist_jobs_memory_cut()
 {
 	$entries = array(
@@ -240,6 +285,27 @@ function test_workspace_flow_assist_jobs_brief()
 	pg_assert_contains('Turkish', $brief);
 
 	pg_assert_false(strpos(ws_assist_brief('A', 'Do it.', array('text' => '', 'cut' => false), '2026-12-03', 'English'), 'Memory entries') !== false, 'no memory, no block');
+}
+
+// What visitors read is written in the site's language, the job's own answer
+// in the panel's.
+function test_workspace_flow_assist_jobs_brief_languages()
+{
+	$none = array('text' => '', 'cut' => false);
+	$one = 'The site is written in English; answer and propose texts in it unless the instruction asks for another language.';
+
+	pg_assert_contains($one, ws_assist_brief('A', 'Do it.', $none, '2026-12-03', 'English'), 'no other language named');
+	pg_assert_contains($one, ws_assist_brief('A', 'Do it.', $none, '2026-12-03', 'English', 'English'), 'the panel and the site in one language');
+
+	$two = ws_assist_brief('A', 'Do it.', $none, '2026-12-03', 'English', 'Turkish');
+	pg_assert_contains('The site is written in English; write every text for its visitors in English,', $two);
+	pg_assert_contains('which the team reads, in Turkish, unless the instruction asks for another language.', $two);
+	pg_assert_false(strpos($two, 'written in Turkish') !== false, 'the panel\'s language is never told as the site\'s');
+
+	// Both roads of a job: the site's own runner and the hand-over.
+	foreach (array('ws_assist_start', 'ws_assist_claude_brief') as $function) {
+		pg_assert_contains("date('Y-m-d'), ws_ai_site_language_name(), ws_ai_language_name())", pg_test_function_source($function), $function);
+	}
 }
 
 function test_workspace_flow_assist_jobs_outcome_order()

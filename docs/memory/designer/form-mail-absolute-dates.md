@@ -9,7 +9,7 @@ module: forms
 - The day's shape comes from the language, the time from the site's Time Format (`pg_time_format_code()`); a page or an e-mail in another language keeps that language's day and 24 hours. Before, the language file gave the clock as well: an English site with the 24-hour clock read "4:05 PM", a Turkish one with the 12-hour clock "16:05".
 - Why: the text is fixed at sending, so "A moment ago" stayed wrong for good once the message was read later, and the HTML tooltip followed the time zone of the signed-in sender, not the site's (#18667).
 - A format that names the zone (`T`, `e`) is written in the site's zone in mail, in the signed-in reader's on a page: the sender's zone made an answer of 14:30 "06:30 EST" in the administrator's e-mail.
-- Any other `%%format%%` is written as the design gives it, in mail and on the page; its month and day names are English, but in the language held while a customer's e-mail is written (`pg_form_date_written()`, docs/memory/commerce/order-campaign-mails-language.md).
+- Any other `%%format%%` is written as the design gives it, in mail and on the page. Its month and day names are in the page's language on a page, for a member with a time zone of their own too, and in the language held while a customer's e-mail is written; elsewhere they are English (`pg_form_date_written()`, docs/memory/commerce/order-campaign-mails-language.md).
 
 ## How does `prepare_form_data_for_output()` know an e-mail is being built?
 - `pg_form_relative_dates_ok()` (`includes/fn/forms.php`) reads `pg_sw_render_context()['email']`, which `get_page_content()` sets for a whole render: `false` is a page, `true` the body of an HTML e-mail. The designer's preview sets `false` too.

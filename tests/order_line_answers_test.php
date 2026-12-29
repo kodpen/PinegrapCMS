@@ -167,7 +167,21 @@ function test_order_line_answers_saved_names_the_proof_that_shows_the_old_ones()
 	pg_assert_same($saved . ' The proof the customer approved was made with the earlier answers: send a new version.', pg_order_line_answers_notice(1, 'approved'));
 
 	$screen = pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_order_answers.php');
-	pg_assert_contains('$leave(\'\', pg_order_line_answers_notice($saved[\'changed\'], pg_order_line_answers_proof_state($order_id, $item_id)));', $screen);
+	pg_assert_contains('$leave(\'\', pg_order_line_answers_notice($saved[\'changed\'], pg_order_line_answers_proof_state($order_id, $item_id), pg_order_made_forms_count($item_id)));', $screen);
+	pg_assert_contains("/includes/fn/order_made_forms.php'", $screen);
+}
+
+// The name of a person who comes in place of another: the form record the
+// order made for the place goes on showing the first one.
+function test_order_line_answers_saved_names_the_records_that_keep_the_old_ones()
+{
+	$saved = 'The answers have been saved.';
+	$records = 'The submitted forms this product made keep the earlier answers: correct them there too.';
+
+	pg_assert_same('Nothing was changed.', pg_order_line_answers_notice(0, '', 12));
+	pg_assert_same($saved, pg_order_line_answers_notice(1, '', 0), 'the line made no record');
+	pg_assert_same($saved . ' ' . $records, pg_order_line_answers_notice(1, '', 12));
+	pg_assert_same($saved . ' The proof the customer has was made with the earlier answers: send a new version. ' . $records, pg_order_line_answers_notice(1, 'sent', 1));
 }
 
 function test_order_line_answers_link_stands_under_both_forms_of_view_order()

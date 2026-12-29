@@ -248,7 +248,7 @@ function pg_chat_request_make($conversation_id, $box_id)
 
             if (!isset($names[$user_id])) {
                 $row = pg_chat_user_row($user_id);
-                $names[$user_id] = $row ? pg_chat_display_name($row['first_name'], $row['last_name'], $row['username']) : lang('Team');
+                $names[$user_id] = $row ? pg_chat_display_name($row['first_name'], $row['last_name'], $row['username'], $row['business_country']) : lang('Team');
             }
 
             $who = $names[$user_id];

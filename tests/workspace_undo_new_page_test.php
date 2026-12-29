@@ -36,6 +36,7 @@ function workspace_undo_new_page_test_run($scenario)
 	$code = '';
 
 	foreach (array(
+		'change_made_undo.php' => array('ws_made_undo_is'),
 		'agent_tiers.php'     => array('ws_agent_undo_reverse', 'ws_agent_undo_compares_nothing', 'ws_agent_undo_kinds', 'ws_agent_undo_stamps', 'ws_agent_undo_touched', 'ws_agent_undo_filled', 'ws_agent_undo_open', 'ws_agent_change_undo_check', 'ws_agent_change_undo'),
 		'assist_page_new.php' => array('ws_assist_pn_check', 'ws_assist_pn_own_publishing', 'ws_assist_pn_undo_held', 'ws_assist_pn_record_of', 'ws_assist_pn_undo_publishing', 'ws_change_write_page_new', 'ws_change_write_page_publish'),
 		'assist_card.php'     => array('ws_assist_undo_run', 'ws_assist_undo_run_offered', 'ws_assist_undo_run_text', 'ws_assist_card_plural'),
@@ -105,6 +106,7 @@ function ws_agent_undo_said($viewer, $change) { return array('ok' => true, 'erro
 function ws_task_whole_kept($row) { return null; }
 function ws_change_row_tier($row, $types) { return 2; }
 function ws_change_undo_name() { return 'x'; }
+function ws_change_maker($change) { return 'Someone'; }
 function ws_assist_job($id) { return array('id' => $id, 'channel_id' => 4); }
 function ws_channel($id) { return array('id' => $id); }
 foreach (array('ws_changes_ready', 'ws_agent_undo_ready', 'ws_change_place_open', 'ws_change_allowed', 'ws_enabled', 'ws_can_read_channel', 'ws_can_post_channel') as $yes) { eval('function ' . $yes . '() { return true; }'); }

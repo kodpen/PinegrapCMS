@@ -30,7 +30,7 @@ module: order_line_answers
 - `pg_order_line_answers_check()` is the save without its lock and its write: the API's dry run.
 
 ## What does not follow a correction?
-- A form a product created or updated when the order was completed keeps its own copy.
+- A form a product created or updated when the order was completed keeps its own copy. View Order says so after a save when the line made such records, and staff correct them in Submitted Forms (#23041). Before, the ticket and the door list showed the colleague who came instead, the attendee's record the first name, and nothing told it.
 - A proof keeps the text it was made with. After a save in the panel, View Order says so for a proof the customer has or approved and asks staff for a new version (`pg_order_line_answers_notice()`, #22702); the proof's state is not changed, and the API's answer does not say it.
 
 Tests: `tests/order_line_answers_test.php`.

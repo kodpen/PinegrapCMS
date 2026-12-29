@@ -214,7 +214,7 @@ function pg_panel_shared_component($request, $action)
             // Written by another window since this one read it: asked about
             // there, never written over (includes/fn/design_base_version.php).
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_base_version.php');
-            $sc_stale = pg_shared_component_base_refusal($sc_id, isset($request['base_hash']) ? $request['base_hash'] : null);
+            $sc_stale = pg_shared_component_base_refusal($sc_id, isset($request['base_hash']) ? $request['base_hash'] : null, $sc_tree);
             if ($sc_stale !== null) {
                 respond($sc_stale);
             }
@@ -281,7 +281,7 @@ function pg_panel_shared_component($request, $action)
                 respond(array('status' => 'error', 'message' => lang('You do not have access to edit this shared component.')));
             }
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_base_version.php');
-            $sc_stale = pg_shared_component_base_refusal($sc_id, isset($request['base_hash']) ? $request['base_hash'] : null);
+            $sc_stale = pg_shared_component_base_refusal($sc_id, isset($request['base_hash']) ? $request['base_hash'] : null, $sc_tree);
             if ($sc_stale !== null) {
                 respond($sc_stale);
             }

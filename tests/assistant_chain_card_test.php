@@ -42,6 +42,7 @@ function pg_refund_attempt_open($id) { return null; }
 function pg_order_refund_waits($status) { return $status === 'manual_required'; }
 function pg_order_cancel_refund_owed($order) { return array('payment' => $order['total'] - $order['refunded_amount'], 'gift_card' => 0); }
 function pg_payment_provider_name($order) { return ''; }
+function pg_order_refund_way(array $order) { return empty($order['booking_deposit']) ? (string) ($order['payment_method'] ?? '') : ''; }
 function pg_order_refund_instruction($method, $provider) { return 'NOT refunded.'; }
 function pg_order_refund_refusal_text($provider, $refusal) { return ''; }
 function ws_order_money_out($order, $amount) { return 'TRY ' . $amount; }

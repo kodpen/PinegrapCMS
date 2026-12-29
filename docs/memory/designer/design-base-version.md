@@ -20,6 +20,7 @@ module: design_base_version
 
 ## And a shared component?
 - `prefetch`, `create`, `update` and `content_update` answer `base_hash` (SHA1 of the stored tree); a push sends it back and a component written since is refused with `component_changed`. The window "A shared component was changed meanwhile" asks the same three ways, for the whole component.
+- A push that carries the very tree already stored is not refused, whatever its base (`pg_shared_component_tree_same()`, #23060). Making a template the site's design relinks the shared header and footer on the server while the window pushes its own, equally relinked copy: Publish stopped at the question though nobody else had edited anything.
 - A page save may write into component trees itself (a form's field ids, a new page's id): its answer `shared_bases` names their new versions, or the window would be refused its own next push. A content editor is answered only for versions the window already held.
 - When the stored tree replaces the cached one, undo steps forget the older tree.
 

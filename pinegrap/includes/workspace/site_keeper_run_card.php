@@ -19,17 +19,19 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
- * Does a job post its card late? A run of a duty does. Its trial, which a
- * person started and watches, does not, nor does a run of an assistant
- * outside the site, whose answer has no word on what it found and whose
- * proposals come while it works. Pure.
+ * Does a job post its card late? A run of a duty does. Its trial and a run a
+ * person asked for (site_keeper_person.php), which somebody waits to read, do
+ * not, nor does a run of an assistant outside the site, whose answer has no
+ * word on what it found and whose proposals come while it works. Pure.
  *
  * @param array $job ws_assist_jobs
  * @return bool
  */
 function ws_keeper_card_late($job)
 {
-    return pg_user_id_is_keeper($job['actor_id'] ?? 0) && empty($job['trial']) && (preg_match('/^(ai$|model:)/', (string) ($job['assistant'] ?? '')) === 1);
+    $config = json_decode((string) ($job['config'] ?? ''), true);
+
+    return pg_user_id_is_keeper($job['actor_id'] ?? 0) && empty($job['trial']) && empty($config['asked_by']) && (preg_match('/^(ai$|model:)/', (string) ($job['assistant'] ?? '')) === 1);
 }
 
 /**

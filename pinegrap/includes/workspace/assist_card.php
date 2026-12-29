@@ -66,6 +66,41 @@ function ws_assist_card_state($job, $items)
 }
 
 /**
+ * Did a job end with nothing changed because something it wanted to do was not
+ * done? "Nothing to do" would say that it found no work, and "Rejected" that a
+ * person refused what the site itself set aside. Pure.
+ *
+ * @param array $job ws_assist_jobs (status, outcome, log)
+ * @return bool
+ */
+function ws_assist_nothing_held($job)
+{
+    if (((string) ($job['status'] ?? '') !== 'done') || !in_array((string) ($job['outcome'] ?? ''), array('nothing', 'rejected'), true)) {
+        return false;
+    }
+
+    $kinds = array_column(ws_assist_log_lines((string) ($job['log'] ?? '')), 'kind');
+
+    return in_array('not_done', $kinds, true) && !in_array('decided', $kinds, true);
+}
+
+/**
+ * ws_assist_card_pill() of a job, one that was held said as such. Pure but
+ * for lang().
+ *
+ * @param array  $job    ws_assist_jobs (status, outcome, log)
+ * @param string $state  ws_assist_card_state()
+ * @param array  $counts ws_assist_counts()
+ * @param bool   $made   the job proposed nothing: what it did is what it made
+ * @return array label, tone
+ */
+function ws_assist_job_pill($job, $state, $counts, $made = false)
+{
+    return ws_assist_nothing_held($job) ? array('label' => lang('Nothing was changed'), 'tone' => 'gray')
+        : ws_assist_card_pill($state, (string) ($job['outcome'] ?? ''), $counts, $made);
+}
+
+/**
  * The pill at the right of the card's head: its words and tone. Pure but
  * for lang().
  *
@@ -187,6 +222,24 @@ function ws_assist_card_number($number)
 }
 
 /**
+ * That the site's changes of the day are used up, in the one sentence every
+ * place says it with: a job's card and record, the Site keeper's report and
+ * "This week". Pure but for lang() and the setting.
+ *
+ * @param int|null $day "Changes a day" as it was then, null for the setting now
+ * @return string
+ */
+function ws_assist_day_used_said($day = null)
+{
+    if ($day === null) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_site.php');
+        $day = ws_assist_site_settings()['changes_day'];
+    }
+
+    return lang(array('string' => 'The site\'s changes of the day are used up ({var:1}, Site Settings, Assistant jobs in flows). It goes on tomorrow.', 'vars' => ws_assist_card_number((int) $day)));
+}
+
+/**
  * Why a job ended before its list did, from its last stopped line: a
  * person's Stop, the time, the change limit, the tokens, the run. Pure but
  * for lang().
@@ -199,11 +252,13 @@ function ws_assist_card_stop_reason($log, $name = '')
 {
     $why = '';
     $of = '';
+    $day = null;
 
     foreach ((array) $log as $line) {
         if ((string) ($line['kind'] ?? '') === 'stopped') {
             $why = (string) ($line['values']['why'] ?? '');
             $of = (string) ($line['values']['of'] ?? '');
+            $day = $line['values']['day'] ?? null;
         }
     }
 
@@ -215,7 +270,7 @@ function ws_assist_card_stop_reason($log, $name = '')
             return lang('The job\'s time ran out.');
 
         case 'changes':
-            return lang('The job reached its limit of changes.');
+            return ($of === 'day') ? ws_assist_day_used_said($day) : lang('The job reached its limit of changes.');
 
         case 'made':
             return lang('The job reached its limit of made things.');
@@ -327,11 +382,15 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
         $by_record[ws_assist_change_item($change, $items)][] = $change;
     }
 
+    // The Site keeper's flow is a duty: it carries the duty's name and its box none.
+    $title = (string) ($config['box_title'] ?? '');
+    $title = (($title === '') && pg_user_id_is_keeper($job['actor_id'] ?? 0)) ? (string) ($config['flow_name'] ?? '') : $title;
+
     $card = array(
         'job_id'    => (int) $job['id'],
         'state'     => $state,
-        'title'     => ((string) ($config['box_title'] ?? '') !== '') ? (string) $config['box_title'] : lang('Complete with an assistant'),
-        'pill'      => ws_assist_card_pill($state, (string) ($job['outcome'] ?? ''), $counts, (int) ($job['proposed'] ?? 1) === 0),
+        'title'     => ($title !== '') ? $title : lang('Complete with an assistant'),
+        'pill'      => ws_assist_job_pill($job, $state, $counts, (int) ($job['proposed'] ?? 1) === 0),
         'progress'  => null,
         'line'      => '',
         'rows'      => array(),
@@ -494,10 +553,10 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
 
             if (in_array((string) $change['status'], array('pending', 'applying'), true)) {
                 $entry = $entries[(int) $change['id']] ?? array();
-                // One asked every time is answered on its own row, never by
-                // "Approve all".
+                // One asked every time, or of a kind only a person presses, is
+                // answered on its own row, never by "Approve all".
                 // A drafted scheduled action is opened there (assist_work.php).
-                $asks = (!empty($entry['asks']) && !empty($entry['can_apply'])) || !empty($entry['draft']);
+                $asks = ((!empty($entry['asks']) || ws_change_person_only((string) $change['record_type'])) && !empty($entry['can_apply'])) || !empty($entry['draft']);
                 $approve += (!$asks && !empty($entry['can_apply'])) ? 1 : 0;
                 $asked += $asks ? 1 : 0;
                 $dismiss += !empty($entry['can_dismiss']) ? 1 : 0;
@@ -692,8 +751,9 @@ function ws_assist_card_row($state, $title, $type, $record_id, $change, $entry, 
     $by = $seen ? (array('product_new' => 'name', 'page_new' => 'title', 'record_new' => 'answers', 'task_note' => 'text')[$type] ?? '') : '';
 
     // Another without a record is named by its own words: a task by its
-    // title, a note by its text, many records by what is done to them.
-    if ($seen && ((int) $record_id === 0) && ((string) ($entry['record_label'] ?? '') !== '')) {
+    // title, a note by its text, many records by what is done to them. So is
+    // a made one whose item kept no title (a note of the Workspace).
+    if ($seen && (((int) $record_id === 0) || ((string) $title === '')) && ((string) ($entry['record_label'] ?? '') !== '')) {
         $row['title'] = (string) $entry['record_label'];
     }
 
@@ -914,6 +974,14 @@ function ws_assist_card_change_row($state, $title, $type, $change, $entry, $sees
         $row['line'] = implode(' · ', array_filter(array_merge(array((string) $row['line']), ws_cp_told($entry)), 'strlen'));
     }
 
+    // A duty's rhythm is short: the row itself says which gives way to which
+    // and what the new one costs, and that its run read words from outside.
+    if ($pending && $sees && ((string) ($change['record_type'] ?? '') === 'keeper_rhythm')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_rhythm.php');
+        $row['title'] = (string) ($entry['record_label'] ?? '');
+        $row['line'] = implode(' · ', array_filter(array(ws_keeper_rhythm_told($entry), (string) $row['line'], (string) ($entry['warning'] ?? '')), 'strlen'));
+    }
+
     // A step of a chain is applied with the others, never on its own; a
     // change whose record is gone not at all.
     if ($pending && (!empty($entry['chain']) || !empty($entry['record_gone']))) {
@@ -999,6 +1067,9 @@ function ws_assist_card_change_row($state, $title, $type, $change, $entry, $sees
         if ($sees && ((string) ($change['error'] ?? '') !== '')) {
             $row['line'] = (string) $change['error'] . (($row['line'] !== '') ? ' · ' . $row['line'] : '');
         }
+
+        // A record with no Recycle Bin says so before it goes.
+        $row['undo_asks'] = (string) ($entry['undo_asks'] ?? '');
 
         // A person's own yes that goes back (ws_agent_undo_asked()).
         if (empty($entry['by_agent']) && !empty($entry['can_undo'])) {
@@ -1184,7 +1255,8 @@ function ws_assist_card_row_html($row, $pill)
 
         if ($button === 'undo') {
             $label = lang(array('string' => 'Undo the change to {var:1}', 'vars' => $row['title']));
-            $side .= '<button type="button" class="pg-button pg-button-ghost pg-button-sm" data-ws-assist="undo" data-change="' . (int) $row['change'] . '" aria-label="' . h($label) . '">'
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_card_warning.php');
+            $side .= '<button type="button" class="pg-button pg-button-ghost pg-button-sm" data-ws-assist="undo" data-change="' . (int) $row['change'] . '"' . ws_change_asks_attribute($row['undo_asks'] ?? '') . ' aria-label="' . h($label) . '">'
                 . '<i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>' . h(lang('Undo')) . '</button>';
             continue;
         }
@@ -1707,7 +1779,8 @@ function ws_assist_decide_all($viewer, $job_id, $decision, $listed = null)
 
 /**
  * The pending changes Approve all takes: not one that is asked every time
- * (ws_change_row_asks_always()), which has its own answer on its row. Pure
+ * (ws_change_row_asks_always()) or of a kind only a person presses
+ * (ws_change_person_only()), which has its own answer on its row. Pure
  * but for the catalogue.
  *
  * @param array[]    $rows  ws_ai_changes
@@ -1719,7 +1792,7 @@ function ws_assist_decide_all_takes($rows, $types = null)
     $types = ($types === null) ? ws_change_types() : $types;
 
     return array_values(array_filter((array) $rows, function ($row) use ($types) {
-        return !ws_change_row_asks_always($row, $types);
+        return !ws_change_row_asks_always($row, $types) && !ws_change_person_only((string) ($row['record_type'] ?? ''), $types);
     }));
 }
 
@@ -2062,7 +2135,7 @@ function ws_assist_card_js_strings()
         'assist_stopped'     => lang('The job stops once the record in hand is done.'),
         'assist_gone'        => lang('This change is no longer on the card.'),
         'assist_undo_run'    => lang('Undo this run'),
-        'assist_undo_ask'    => ws_js_template('Undo the {var:1} change{suffix:1} this run applied? A record changed since stays as it is.', 1),
+        'assist_undo_ask'    => ws_js_template('Undo the {var:1} change{suffix:1} this run applied? A record changed since stays as it is.', 1) . ' ' . lang('A new note or calendar event it made is deleted for good.'),
         'assist_undone'      => lang('The change was undone.'),
         'assist_answered'    => lang('The answer went to the assistant.'),
     );

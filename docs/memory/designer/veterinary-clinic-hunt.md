@@ -21,7 +21,7 @@ module: widgets_booking, bookings
 
 ## What does the product not have?
 - An e-mail to the owner of each row or record a flow finds: the e-mail box writes to a typed address or to the person of the run's own record, so a reminder by a date in an animal's record reaches the desk (a task), not the owner. A contact group by the last visit (`commerce/booking-group-rules.md`) reaches the owner once and names no animal.
-- Two animals in one booking; a file with a booking; a start "now" for a walk-in; the notes on the agenda; the price and the rest to pay on Edit Booking; visits and income by staff member and service.
+- Two animals in one booking; a file with a booking; a start "now" for a walk-in; the price and the rest to pay on Edit Booking; visits and income by staff member and service.
 - Rooms: `plans/booking-resources.md`.
 
 ## What was left?

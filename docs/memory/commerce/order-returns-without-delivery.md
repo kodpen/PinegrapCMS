@@ -22,11 +22,14 @@ module: returns, return_pieces, return_tickets
 - They can still be named on the return's screen until the refund.
 
 ## How is the event's date told?
-- Under the line's name stands the event, its day, hours and place: Record a Return Request, View Return, the customer's list and the return mails (`pg_return_event_lines()`, called by `pg_return_tickets_lines()`; the mail writes it again in its own language). View Order's "Choose what came back" box has it too (`erp_order_refund_lines_events()`), also when its lines are the invoice's.
+- Under the line's name stands the event, its day, hours and place: Record a Return Request, View Return, the customer's list, the return on the buyer's own order (#23113) and the return mails (`pg_return_event_lines()`, called by `pg_return_tickets_lines()`; the mail writes it again in its own language). View Order's "Choose what came back" box has it too (`erp_order_refund_lines_events()`), also when its lines are the invoice's.
 - Before, four nights of one stay were four equal lines "First dog, one night", and the wrong night's place could go back on sale (#22790).
 
 ## What does the API do?
 - `POST /orders/{id}/returns` and its MCP tool take the same lines: when every named line has no delivery, `ship_to_id` is left out and the return answers `received`. With `customer_rules` they are refused as before (409 `no_shipping_address`).
+
+## What does the refund e-mail of tickets say?
+- "We refunded … You do not need to send anything back.", as for a return without the goods (`pg_return_tickets_alone()` in `pg_return_send_refund_mail()`, #23041). Before, the buyer of two places nobody came to read "We received the items you returned". A return that also holds goods keeps those words.
 
 ## What does closing a return of tickets without a refund do?
 - View Return asks no "Did the goods go back to the customer?" when every line is a ticket sent to no address (`pg_return_tickets_alone()`): the customer still has them. The return ends as `given_back`, so they can be returned again. A return that also holds goods, and a ticket sent in a parcel, are asked as before. The status keeps its one label, "Goods went back to the customer".

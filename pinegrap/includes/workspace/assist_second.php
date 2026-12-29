@@ -930,7 +930,18 @@ function ws_assist_second_answered($row, $text)
         return false;
     }
 
-    ws_assist_second_keep($row, ws_assist_second_verdicts($text, (array) ws_assist_second_ids((string) $row['note_text'])));
+    $ids = (array) ws_assist_second_ids((string) $row['note_text']);
+
+    // The Site keeper's check answers in fields, by the codes of its call.
+    if (pg_user_id_is_keeper($row['requested_by'] ?? 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second.php');
+        $config = json_decode((string) (ws_assist_job((int) $row['assist_job_id'])['config'] ?? ''), true);
+        ws_assist_second_keep($row, ws_keeper_second_verdicts($text, $ids, (array) ($config['second_items'][(int) $row['id']] ?? array())));
+
+        return true;
+    }
+
+    ws_assist_second_keep($row, ws_assist_second_verdicts($text, $ids));
 
     return true;
 }

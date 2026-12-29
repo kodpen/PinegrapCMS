@@ -110,3 +110,23 @@ function test_site_keeper_person_order_is_the_jobs_instruction()
 		pg_assert_contains('ws_assist_request_mark($job)', pg_test_function_source($name), 'the second check counts on whom the run counts on');
 	}
 }
+
+// "Takes more than expected" is said of what the duty does by itself.
+function test_site_keeper_person_a_run_asked_for_is_no_cost_of_the_duty()
+{
+	if (!extension_loaded('pdo_sqlite')) {
+		return;
+	}
+
+	$out = pg_test_php_run('define("PG_FUNCTIONS_DIR", $pg_dir); require $pg_dir . "/../tests/helpers/sqlite.php"; require $pg_dir . "/../tests/helpers/function_text.php"; define("PG_SITE_KEEPER_ID", 4294967295);
+		$pdo = pg_test_sqlite(array());
+		$pdo->exec("CREATE TABLE ws_assist_jobs (node_id TEXT, actor_id INTEGER, trial INTEGER, tokens_in INTEGER, tokens_out INTEGER, started_at INTEGER, config TEXT)");
+		function db_items($sql) { return $GLOBALS["pdo"]->query($sql)->fetchAll(PDO::FETCH_ASSOC); }
+		function ws_keeper_cost_expected($duty) { return array("runs" => 10, "tokens" => 1000); }
+		eval(pg_test_function_text("includes/workspace/site_keeper_week.php", "ws_keeper_cost"));
+		$put = function ($tokens, $config, $trial = 0) use ($pdo) { $pdo->prepare("INSERT INTO ws_assist_jobs VALUES (\'d_blog\', ?, ?, ?, 0, 5000, ?)")->execute(array(PG_SITE_KEEPER_ID, $trial, $tokens, $config ? json_encode($config) : null)); };
+		$put(900, array("instruction" => "Say \"asked_by\": to nobody", "started" => 0)); $put(5000, array("instruction" => "x", "asked_by" => 7, "started" => 0)); $put(3, null); $put(9000, array("instruction" => "x"), 1);
+		echo json_encode(ws_keeper_cost(array("duties" => array(array("key" => "blog", "can" => true))), 6000));');
+
+	pg_assert_same(array('blog' => array('runs' => 10, 'tokens' => 1000, 'spent' => 903, 'over' => false)), $out);
+}

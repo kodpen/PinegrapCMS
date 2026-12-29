@@ -435,6 +435,26 @@ function erp_profit_blank()
 }
 
 /**
+ * The figures of one By product row once its lines are added up: the quantity
+ * at the places a line is stored with, as the sum of decimal quantities
+ * carries a remainder (11.500000000000002 hours), the cost rounded as in
+ * erp_profit_finish(), the profit and the margin. Pure.
+ *
+ * @param array $product quantity, revenue, cost
+ * @param int   $unit    the base currency's smallest unit (erp_home_unit())
+ * @return array the row with quantity, cost, profit, margin
+ */
+function erp_profit_product_figures($product, $unit)
+{
+    $product['quantity'] = erp_quantity_round($product['quantity']);
+    $product['cost'] = pg_round_to_step($product['cost'], $unit);
+    $product['profit'] = $product['revenue'] - $product['cost'];
+    $product['margin'] = erp_profit_margin($product['profit'], $product['revenue']);
+
+    return $product;
+}
+
+/**
  * Work out the derived figures of one set. The cost of the goods, a unit cost
  * times a quantity, is added up exact and rounded here once: a currency
  * without decimals shows none.
@@ -1375,9 +1395,7 @@ function erp_profit_report($from, $to, $options = array())
         $products[$key]['name'] = ($key === 0)
             ? lang('Lines without a product (services, shipping)')
             : (isset($names[$key]) ? (((string) $names[$key]['short_description'] !== '') ? (string) $names[$key]['short_description'] : (string) $names[$key]['name']) : ('#' . $key));
-        $products[$key]['cost'] = pg_round_to_step($product['cost'], $unit);
-        $products[$key]['profit'] = $product['revenue'] - $products[$key]['cost'];
-        $products[$key]['margin'] = erp_profit_margin($products[$key]['profit'], $product['revenue']);
+        $products[$key] = erp_profit_product_figures($products[$key], $unit);
     }
 
     $cards = array();

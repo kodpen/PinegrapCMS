@@ -29,6 +29,6 @@ module: order_view
 
 ## What is the Payment card? (#11139)
 - Across the whole form column after the shipments (#11204, `ui/order-screen-wide-layout.md`). Title "Payment" with the head's payment pill. Left (when the order has a payment method): the method with its tile, the card's type, masked number and expiration as a grey line; rows Paid on, Cardholder, Verification Number, Transaction ID, Authorization Code, Number of Installments.
-- Right: Subtotal, Discount with the offer code beside it, Tax, Shipping, gift cards, Surcharge, Installment Charge; under a hairline Total, and Total Refunded and Net Total when a refund exists. The two halves sit side by side when the card is wide (`.pg-order-pay`, an auto-fit grid), stacked otherwise.
+- Right: Subtotal, Discount with the offer code beside it, Tax, Shipping, gift cards, Surcharge, Installment Charge; under a hairline Total, and what came off with Net Total (`customer-value-return-invoices.md`). The two halves sit side by side when the card is wide (`.pg-order-pay`, an auto-fit grid), stacked otherwise.
 
 Test: `tests/order_view_address_block_test.php`.

@@ -22,6 +22,7 @@ module: site_copy
 - `pg_site_copy_list()` (`includes/fn/site_copy.php`) is pure and takes the facts `pg_site_copy_facts()` reads: work that is on and whose stored secret this copy can open, each with the link to the screen that switches it off.
 - With a new `ENCRYPTION_KEY` that leaves the server's own mail, push, webhooks, search engines, IndexNow and a Fediverse account with followers; the table is in `platform/test-copy-what-goes-out.md`.
 - A new sender adds its fact and its row there.
+- Campaigns that may be sent twice have their own warning, for every restored backup: `restore-campaigns-sent-again.md`.
 - E-documents are not listed (nothing sends them by itself), and neither are the file storage, the calendars and the remote backup copy, which wait (`pg_outside_waits()`).
 
 ## Which backup copies wait?

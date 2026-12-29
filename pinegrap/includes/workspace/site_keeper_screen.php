@@ -172,7 +172,7 @@ function ws_keeper_screen_waiting_html($question)
 function ws_keeper_screen_actions()
 {
     return array('ws_site_keeper_ask', 'ws_site_keeper_assistants', 'ws_site_keeper_allow', 'ws_site_keeper_question',
-        'ws_site_keeper_state', 'ws_site_keeper_trial_end', 'ws_site_keeper_share', 'ws_site_keeper_duty_pause', 'ws_site_keeper_duty_resume', 'ws_site_keeper_duty_remove', 'ws_site_keeper_remove', 'ws_site_keeper_report', 'ws_site_keeper_test_mail', 'ws_site_keeper_note_delete', 'ws_site_keeper_note_back', 'ws_site_keeper_week_skip', 'ws_site_keeper_week_start', 'ws_site_keeper_runs', 'ws_site_keeper_run', 'ws_site_keeper_run_undo', 'ws_site_keeper_run_why', 'ws_site_keeper_wake_remove', 'ws_site_keeper_left', 'ws_site_keeper_left_runs', 'ws_site_keeper_left_file', 'ws_site_keeper_left_keep');
+        'ws_site_keeper_state', 'ws_site_keeper_trial_end', 'ws_site_keeper_share', 'ws_site_keeper_duty_pause', 'ws_site_keeper_duty_resume', 'ws_site_keeper_duty_remove', 'ws_site_keeper_remove', 'ws_site_keeper_report', 'ws_site_keeper_test_mail', 'ws_site_keeper_note_delete', 'ws_site_keeper_note_back', 'ws_site_keeper_week_skip', 'ws_site_keeper_week_start', 'ws_site_keeper_rehearse', 'ws_site_keeper_rehearsal', 'ws_site_keeper_right_remove', 'ws_site_keeper_runs', 'ws_site_keeper_run', 'ws_site_keeper_run_undo', 'ws_site_keeper_run_why', 'ws_site_keeper_wake_remove', 'ws_site_keeper_left', 'ws_site_keeper_left_runs', 'ws_site_keeper_left_file', 'ws_site_keeper_left_keep');
 }
 
 /**
@@ -200,6 +200,12 @@ function ws_keeper_screen_action($action, $request)
     // Those of the running keeper ask what they need themselves: a pause and
     // a right taken away ask nothing of the offer. The question to the
     // administrators belongs to the set-up, so it is not theirs.
+    if (ws_site_keeper_ready() && in_array($action, array('ws_site_keeper_rehearse', 'ws_site_keeper_rehearsal'), true)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_rehearsal_screen.php');
+
+        return ws_keeper_rehearsal_action($action, $viewer, is_array($request) ? $request : array(), time());
+    }
+
     if (ws_site_keeper_ready() && !in_array($action, array('ws_site_keeper_ask', 'ws_site_keeper_assistants', 'ws_site_keeper_allow', 'ws_site_keeper_question'), true)) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_running.php');
 

@@ -525,7 +525,7 @@ function pg_booking_agenda_staff()
             booking_staff.id, booking_staff.user_id, booking_staff.service_ids, booking_staff.hours,
             booking_staff.exceptions, booking_staff.enabled,
             user.user_id AS account_user_id, user.user_username" . (pg_user_has_disabled_at() ? ', user.user_disabled_at' : '') . ",
-            contacts.first_name, contacts.last_name
+            contacts.first_name, contacts.last_name, contacts.business_country
         FROM booking_staff
         LEFT JOIN user ON user.user_id = booking_staff.user_id
         LEFT JOIN contacts ON contacts.id = user.user_contact
@@ -537,7 +537,7 @@ function pg_booking_agenda_staff()
         $staff[(int) $row['id']] = array(
             'id'          => (int) $row['id'],
             'user_id'     => (int) $row['user_id'],
-            'name'        => pg_user_display_name($row['first_name'], $row['last_name'], $row['user_username']),
+            'name'        => pg_user_display_name($row['first_name'], $row['last_name'], $row['user_username'], $row['business_country']),
             'service_ids' => is_array($ids) ? array_values(array_filter(array_map('intval', $ids))) : array(),
             'hours'       => (string) $row['hours'],
             'exceptions'  => (string) $row['exceptions'],

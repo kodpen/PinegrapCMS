@@ -641,7 +641,13 @@ function ws_bulk_input($asker, $bulk, $for_proposal = false)
                     return $fail(lang('value is the new value; an empty text empties the field.'));
                 }
 
-                $value = ws_change_value($field, $bulk['value']);
+                $texts = ws_bulk_texts($asker, $type, $names[0], $field, array($bulk['value']));
+
+                if ($texts['error'] !== '') {
+                    return $fail($texts['error']);
+                }
+
+                $value = ws_change_value($field, $texts['values'][0]);
 
                 if ($value === null) {
                     return $fail(ws_change_value_refusal($field, $bulk['value'], $names[0]));
@@ -697,7 +703,13 @@ function ws_bulk_input($asker, $bulk, $for_proposal = false)
                     return $fail(lang(array('string' => 'values is an object of record id => new value, at most {var:1}.', 'vars' => WS_BULK_VALUES_MAX)));
                 }
 
-                foreach ($values as $id => $value) {
+                $texts = ws_bulk_texts($asker, $type, $names[0], $field, $values);
+
+                if ($texts['error'] !== '') {
+                    return $fail($texts['error']);
+                }
+
+                foreach ($texts['values'] as $id => $value) {
                     $checked = ws_change_value($field, $value);
 
                     if ((int) $id <= 0) {
@@ -762,6 +774,41 @@ function ws_bulk_input($asker, $bulk, $for_proposal = false)
     }
 
     return array('ok' => true, 'error' => '', 'spec' => $spec, 'matched' => (int) $match['total'], 'sample' => ws_bulk_sample($asker, $spec, $match['ids']));
+}
+
+/**
+ * The values of a bulk change held to what a change of one record is
+ * (change_plain_fields.php): a reference tag in a plain field becomes the
+ * record's name, and HTML the record does not hold already is refused.
+ *
+ * @param array  $asker
+ * @param string $type
+ * @param string $name   the field
+ * @param array  $field  ws_change_field()
+ * @param array  $values record id => value; 0 => the one value of them all
+ * @return array values, error
+ */
+function ws_bulk_texts($asker, $type, $name, $field, $values)
+{
+    if (!in_array($field[0], array('text', 'long'), true)) {
+        return array('values' => $values, 'error' => '');
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_plain_fields.php');
+
+    foreach ($values as $id => $value) {
+        $values[$id] = ws_plain_fields_worded($asker, $type, null, array($name => $value), array($name => $field))[$name];
+
+        if (ws_plain_field_tags($values[$id])) {
+            $markup = ws_plain_fields_values_refusal($type, ((int) $id > 0) ? ws_change_record($type, (int) $id) : null, array($name => $values[$id]));
+
+            if ($markup !== '') {
+                return array('values' => $values, 'error' => (((int) $id > 0) ? '#' . (int) $id . ': ' : '') . $markup);
+            }
+        }
+    }
+
+    return array('values' => $values, 'error' => '');
 }
 
 /**

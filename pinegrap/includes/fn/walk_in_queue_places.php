@@ -793,7 +793,7 @@ function pg_waiting_desks($place_id)
 
     $disabled = pg_user_has_disabled_at() ? 'user.user_disabled_at' : '0';
 
-    foreach (db_items("SELECT waiting_desks.*, user.user_username, " . $disabled . " AS disabled_at, contacts.first_name, contacts.last_name
+    foreach (db_items("SELECT waiting_desks.*, user.user_username, " . $disabled . " AS disabled_at, contacts.first_name, contacts.last_name, contacts.business_country
         FROM waiting_desks
         LEFT JOIN user ON user.user_id = waiting_desks.user_id
         LEFT JOIN contacts ON contacts.id = user.user_contact
@@ -806,7 +806,7 @@ function pg_waiting_desks($place_id)
             'services' => is_array($services) ? array_values(array_map('strval', $services)) : array(),
             'state'    => (string) $row['state'],
             'user_id'  => (int) $row['user_id'],
-            'person'   => ((int) $row['user_id'] > 0) ? pg_user_display_name($row['first_name'], $row['last_name'], $row['user_username']) : '',
+            'person'   => ((int) $row['user_id'] > 0) ? pg_user_display_name($row['first_name'], $row['last_name'], $row['user_username'], $row['business_country']) : '',
             'left'     => pg_waiting_desk_left((string) $row['state'], $row['user_username'], (int) $row['disabled_at']),
         );
     }

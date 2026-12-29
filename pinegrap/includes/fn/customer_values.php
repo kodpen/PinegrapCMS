@@ -155,6 +155,34 @@ function pg_customer_value_order_back_sql($table, $has_refunded, $has_returned =
 }
 
 /**
+ * What came off one order, by the rule of pg_customer_value_order_back_sql():
+ * the money refunded or what its return invoices credit, whichever is more.
+ * Nothing is asked of the database for an order that has no invoice.
+ *
+ * @param array $order the orders row: id, refunded_amount, erp_invoice_id when the caller read it
+ * @return int in the order's own units
+ */
+function pg_customer_value_order_back(array $order)
+{
+    $refunded = max(0, (int) ($order['refunded_amount'] ?? 0));
+    $order_id = (int) ($order['id'] ?? 0);
+
+    if (
+        ($order_id <= 0)
+        || (isset($order['erp_invoice_id']) && ((int) $order['erp_invoice_id'] <= 0))
+        || !pg_schema_has('orders', 'erp_invoice_id')
+        || !pg_schema_has('erp_invoices', 'parent_invoice_id')
+    ) {
+        return $refunded;
+    }
+
+    $back = db_value('SELECT ' . pg_customer_value_order_back_sql('orders', pg_schema_has('orders', 'refunded_amount'), true)
+        . " FROM orders WHERE orders.id = '" . $order_id . "'");
+
+    return max($refunded, (int) $back);
+}
+
+/**
  * The part of an order's total that was refunded, in SQL: the money that
  * went back, without goods only credited on a return invoice
  * (pg_customer_value_order_back_sql()), never more than the total, in the order's own units. Pure.

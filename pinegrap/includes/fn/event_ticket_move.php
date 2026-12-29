@@ -548,7 +548,7 @@ function pg_event_ticket_move_stored($order_item_id, array $from, array $to, arr
     $old_date = pg_stock_notify_event_date($old, $was[1]);
 
     if (((int) ($old['reservations'] ?? 0) === 1) && ((int) ($old['limit_reservations'] ?? 0) === 1) && ($open > 0)
-        && pg_reservation_spots_write($was[0], $old_date, 'give', $open)) {
+        && pg_reservation_spots_write($was[0], $old_date, 'give', $open, 0, $had, $id)) {
         $out['freed'][] = array($was[0], $old_date);
     }
 

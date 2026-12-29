@@ -13,6 +13,7 @@ module: privacy
 - The row is read inside the lock: a renewal that held it may have replaced the card. The sealed text of one card differs per row, so comparing it asked iyzico twice and logged a card as not forgotten that was (PR #22469).
 - Then `card_ref`, `card_last4` and `user_id` are cleared; the row stays with the orders it made. Inventory line "Subscriptions charged from a stored card" (contract, until erased).
 - The export had no section: `subscriptions` "Subscriptions", after `gift_cards`, read by `pg_privacy_export_subscriptions_sql()` (pure; named columns, never `card_ref`).
+- Nor for the private folders the person's accounts open (#23040): `private_access` "Private Content Access", after `subscriptions`, read by `pg_privacy_export_access_sql()`: the folder's name, `view` or `edit`, `last_day` ('' = no end).
 - Tests: `tests/privacy_erase_subscriptions_test.php`; pins in `privacy_erase_test.php`, `privacy_export_test.php`.
 
 ## What read clean?

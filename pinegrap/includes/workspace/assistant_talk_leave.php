@@ -107,6 +107,8 @@ function ws_talk_leave_kinds()
         // a drafted answer may go at once.
         'table_row'      => 'may',
         'flow_state'     => 'may',
+        // An administrator's own press (site_keeper_rhythm.php).
+        'keeper_rhythm'  => 'asks',
         'plan_item'      => 'may',
         // Many read it later, a flow's job too: seen before it is written.
         'memory'         => 'asks',

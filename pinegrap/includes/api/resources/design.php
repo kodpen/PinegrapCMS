@@ -1688,6 +1688,19 @@ function api_design_pages_update($params) {
 
 	$user = api_design_user_of($owner);
 
+	// The folder of a draft whose own is gone is a person's to choose first.
+	if (!empty($times['publish_at']) && api_design_page_is_draft($page['page_folder'])) {
+
+		$said = pg_page_draft_folder_said($page['page_id'], $page['page_name']);
+
+		if ($said['refusal'] !== '') {
+
+			api_fail_validation($said['refusal'], 'publish_at');
+
+		}
+
+	}
+
 	$check = api_design_rewrite_or_fail(pg_page_rewrite($page, $changes, $user, true));
 
 	api_dry_run_stop('updated', 'design_page', array(

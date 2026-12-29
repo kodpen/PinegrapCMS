@@ -6846,7 +6846,8 @@ const StyleDesigner = (function () {
     // node in (_sdPasteFits()) — "I selected this area and pasted into it" —
     // and beside it otherwise, because a paragraph cannot contain a section.
     // Beside means in the tree the node lives in: the page's, or the shared
-    // component's or system widget's own tree (_sdAnyParent()).
+    // component's or system widget's own tree (_sdAnyParent()); a loop area
+    // the site leaves out is stepped out of (_sdBesideLeftOut()).
     function _sdPasteSpot(nodes) {
         var sel = selectedNode;
         if (!sel || sel === tree) return { parent: tree, index: (tree.children || []).length };
@@ -6864,8 +6865,11 @@ const StyleDesigner = (function () {
         }
         var found = _sdAnyParent(sel);
         var par = (found && found.parent) || tree;
+        var after = sel;
+        var beside = _sdBesideLeftOut((nodes || []).map(_sdCopyData), sel);
+        if (beside) { par = beside.parent; after = beside.sib; }
         if (!Array.isArray(par.children)) par.children = [];
-        var at = par.children.indexOf(sel);
+        var at = par.children.indexOf(after);
         return { parent: par, index: at === -1 ? par.children.length : at + 1 };
     }
 
@@ -6939,9 +6943,15 @@ const StyleDesigner = (function () {
         return nodes.every(function (n) {
             if (!n || !n.props) return false;
             if (n.type === 'col' && target.type === 'col') return false;
-            var probe = n.props._locked ? Object.assign({}, n, { props: Object.assign({}, n.props, { _locked: false }) }) : n;
-            return canDrop({ source: 'node', type: n.type, node: probe }, target);
+            return canDrop(_sdCopyData(n), target);
         });
+    }
+
+    // The drag payload canDrop() is asked with for a copy of `n`: a new node
+    // (`copy`), without the lock flag of the node it is copied from.
+    function _sdCopyData(n) {
+        var probe = (n.props && n.props._locked) ? Object.assign({}, n, { props: Object.assign({}, n.props, { _locked: false }) }) : n;
+        return { source: 'node', type: n.type, node: probe, copy: true };
     }
 
     // Pastes a fresh copy of `nodes` where _sdPasteSpot() says, as one
@@ -15961,6 +15971,7 @@ const StyleDesigner = (function () {
         var hideLoop = false;
         var isList = _sdListIsSourced(node);
         if (_sysWidgetRenderCfg && !isList) hideLoop = _sdLoopIsSingle(_sysWidgetRenderCfg);
+        var hideRows = hideLoop && _sdLoopLeftOut(_sysWidgetRenderCfg);
 
         var isRecipient = (node.type === 'recipient_loop_area');
         var listBand = isList ? _sdListBand(node) : null;
@@ -16014,7 +16025,7 @@ const StyleDesigner = (function () {
             if (!el) return;
             if (el.nodeType === 1) {
                 el.classList.add('sd-loop-tr');
-                if (hideLoop) el.classList.add('d-none');
+                if (hideRows) el.classList.add('d-none');
             } else if (el.nodeType === 11) {
                 // Nested fragment (e.g. a loop_area inside a loop_area's <tr> —
                 // not expected in practice, but stay safe rather than dropping it).
@@ -18135,12 +18146,12 @@ const StyleDesigner = (function () {
         // A second upcoming booking still to be confirmed; a past one.
         'account.upcoming_bookings': [
             { __booking_id: '2', __booking_service: _sdT('Colour'), __booking_status: 'requested', __booking_status_label: _sdT('Requested'),
-              __booking_tone: 'warning', __booking_details: '27.10.2026 14:00 – 15:30', __booking_manage_url: '#',
+              __booking_tone: 'warning', __booking_details: '27.10.2026 14:00 – 15:30 (Europe/Istanbul)', __booking_manage_url: '#',
               __booking_manage_label: _sdT('View booking'), __booking_ics_url: '#' }
         ],
         'account.past_bookings': [
             { __booking_id: '3', __booking_service: _sdT('Colour'), __booking_status: 'cancelled', __booking_status_label: _sdT('Cancelled'),
-              __booking_tone: 'secondary', __booking_details: '01.09.2026 14:00 – 15:30', __booking_manage_url: '',
+              __booking_tone: 'secondary', __booking_details: '01.09.2026 14:00 – 15:30 (Europe/Istanbul)', __booking_manage_url: '',
               __booking_manage_label: '', __booking_ics_url: '' }
         ],
         // A paused subscription beside the active one; a used store credit
@@ -18314,7 +18325,8 @@ const StyleDesigner = (function () {
         'order.item_forms': 1, 'cart.item_forms': 1, 'order.shipments': 1, 'checkout.recipients': 1,
         'checkout.ship_tos': 1, 'checkout.line_gift_cards': 1,
         'order.item_gift_cards': 1, 'cart.item_gift_cards': 1, 'cart.item_schedule': 1, 'cart.periods': 1,
-        'order.returns': 1, 'order.return_lines': 1, 'order.return_deliveries': 1, 'order.offers': 1, 'order.proofs': 1
+        'order.returns': 1, 'order.return_lines': 1, 'order.return_deliveries': 1, 'order.offers': 1, 'order.proofs': 1,
+        'order.withdrawals': 1, 'order.withdrawal_lines': 1
     };
     var _SD_ORDER_LINE_LISTS = { 'order.items': 1, 'cart.items': 1 };
 
@@ -18333,6 +18345,55 @@ const StyleDesigner = (function () {
                (rt === 'calendar_event_view') ||
                (_SW_ACCOUNT_SINGLE[rt] === 1) ||
                (_SW_ONE_SCREEN[rt] === 1);
+    }
+
+    // Whether the site prints nothing of the main loop of a widget of `cfg`,
+    // whatever it holds: the kinds whose renderer drops the loop's slot. The
+    // other single kinds print a filled loop once.
+    function _sdLoopLeftOut(cfg) {
+        var rt = (cfg && typeof cfg.regionType === 'string') ? cfg.regionType : '';
+        return (rt === 'my_account' && cfg.show_submissions !== true) ||
+               (_SW_ACCOUNT_SINGLE[rt] === 1) ||
+               (_SW_ONE_SCREEN[rt] === 1);
+    }
+
+    // The loop area the site leaves out that `node` is or stands in
+    // (_sdLoopLeftOut()), or null.
+    function _sdLeftOutAreaOf(node) {
+        var sid = node ? _isInsideSystemWidget(node) : 0;
+        if (!sid || !_sdLoopLeftOut(_sdPaletteCfg(sid))) return null;
+        var loop = _sdFirstLoopArea(_sharedCache[sid].tree);
+        return (loop && (loop === node || isDescendant(loop, node))) ? loop : null;
+    }
+
+    // Whether dropping `data` into `target` would put something new into a
+    // loop area the site leaves out. What already stands in that area may be
+    // moved about in it, and a node aimed into itself is another rule's.
+    function _sdLeftOutBlocks(data, target) {
+        var loop = _sdLeftOutAreaOf(target);
+        if (!loop) return false;
+        var n = (data.source === 'node' && !data.copy) ? data.node : null;
+        return !(n && (n === target || isDescendant(n, target) || (n !== loop && isDescendant(loop, n))));
+    }
+
+    // Where drag payloads aimed at `target` go when it lies in a loop area
+    // the site leaves out: right after that area, one level further out
+    // while the parent does not take them, never out of the widget. Every
+    // way of adding asks here: { parent, sib, ok }, `ok` false when no place
+    // takes them (then the area's own neighbour); null when `target` is fine.
+    function _sdBesideLeftOut(list, target) {
+        var loop = _sdLeftOutAreaOf(target);
+        if (!loop || !list.some(function (d) { return _sdLeftOutBlocks(d, target); })) return null;
+        var first = null;
+        for (var child = loop, guard = 0; guard < 500; guard++) {
+            var up = _sdAnyParent(child);
+            if (!up || !up.parent) break;
+            var parent = up.parent;
+            if (!first) first = { parent: parent, sib: child, ok: false };
+            if (list.every(function (d) { return canDrop(d, parent); })) return { parent: parent, sib: child, ok: true };
+            child = parent;
+        }
+        return first;
     }
 
     // The rows drawn after a loop's card. A list: none when the site draws
@@ -18971,7 +19032,8 @@ const StyleDesigner = (function () {
                 // one goes altogether; one holding the layout (a form item
                 // view keeps its fields there) stays, band and frame hidden —
                 // hiding it whole left that layout invisible on the canvas.
-                if (node.children && node.children.length) {
+                // A kind that prints nothing of it shows nothing of it.
+                if (node.children && node.children.length && !_sdLoopLeftOut(_sysWidgetRenderCfg)) {
                     wrapper.classList.add('sd-loop-single');
                 } else {
                     wrapper.classList.add('d-none');
@@ -22893,6 +22955,11 @@ const StyleDesigner = (function () {
             __return_code: 'RT-4821', __return_tracking_number: 'TRK-000456', __return_exchanged: '', __return_exchange_html: '', __return_refund_deadline: day,
             __return_can_mark_sent: '1', __return_can_withdraw: '1', __return_label_url: '#', __return_has_label: '1',
             __return_line_name: _sdT('Linen Shirt'), __return_line_qty: '1',
+            // A withdrawal stated online and its lines (order.withdrawals …).
+            __withdrawal_id: '4', __withdrawal_title: _sdT('Only some items'), __withdrawal_stated: _sdT('Stated on {var:1}', day),
+            __withdrawal_status: 'received', __withdrawal_status_label: _sdT('Waits for an answer'), __withdrawal_has_lines: '1',
+            __withdrawal_reason: '', __withdrawal_reason_html: '', __withdrawal_answered: '',
+            __withdrawal_line_name: _sdT('Linen Shirt'), __withdrawal_line_qty: '1',
             // A proof of one of its lines (order.proofs).
             __proof_id: '3', __proof_product: _sdT('Linen Shirt'), __proof_version: '2', __proof_version_label: _sdT('Version {var:1}', '2'),
             __proof_sent: day, __proof_newest: '1', __proof_status: 'sent', __proof_status_label: _sdT('Waiting for proof approval'),
@@ -25249,6 +25316,10 @@ const StyleDesigner = (function () {
         if (data.source === 'node' && data.node && (hasLockedAncestor(data.node) || data.node.props._locked)) return false;
         if (target.props && target.props._locked) return false;
         if (hasLockedAncestor(target)) return false;
+
+        // Nothing new goes where the site prints nothing: the ways of adding
+        // put it beside that area (_sdBesideLeftOut()).
+        if (_sdLeftOutBlocks(data, target)) return false;
 
         // Nested shared components: one may be placed inside another, never
         // inside itself or inside a component it already contains.
@@ -31801,7 +31872,9 @@ const StyleDesigner = (function () {
         // independently of the original.
         (function reId(n) { n._id = gid(); if (n.children) n.children.forEach(reId); })(clone);
         _sdCopyFreshIds(clone, _sdIdsInUse());
-        var idx = p.children.indexOf(node);
+        var beside = _sdBesideLeftOut([_sdCopyData(node)], p);
+        if (beside) p = beside.parent;
+        var idx = p.children.indexOf(beside ? beside.sib : node);
         p.children.splice(idx + 1, 0, clone);
         _sdCoCopyFields(clone, sharedHit ? sharedHit.sid : 0);
         if (sharedHit) {
@@ -31831,8 +31904,13 @@ const StyleDesigner = (function () {
         });
         var clones = made.map(function (m) { return m.clone; });
         _sdCopyFreshIds({ children: clones }, _sdIdsInUse());
+        var put = null;
         made.forEach(function (m) {
-            m.owner.parent.children.splice(m.owner.parent.children.indexOf(m.of) + 1, 0, m.clone);
+            var beside = _sdBesideLeftOut([_sdCopyData(m.of)], m.owner.parent);
+            var at = beside || { parent: m.owner.parent, sib: m.of };
+            // Several copies put beside one area keep their order.
+            if (beside) { at = { parent: beside.parent, sib: (put && put.sib === beside.sib) ? put.last : beside.sib }; put = { sib: beside.sib, last: m.clone }; }
+            at.parent.children.splice(at.parent.children.indexOf(at.sib) + 1, 0, m.clone);
             _sdCoCopyFields(m.clone, m.owner.sid);
             expandAncestors(m.clone, tree);
             if (m.owner.sid) _sharedDirty[m.owner.sid] = true;
@@ -42097,6 +42175,7 @@ const StyleDesigner = (function () {
             case 'empty': return _sdT('{var} holds no other elements', name);
             case 'form': return _sdT('A form cannot go inside another form');
             case 'list': return _sdT('A list takes only list items');
+            case 'off': return _sdT('Nothing new goes into {var}: it is left out of the output', name);
         }
         return _sdT('{var} does not take this element', name);
     }
@@ -42151,6 +42230,7 @@ const StyleDesigner = (function () {
         var dn = data.source === 'node' ? data.node : null;
         if ((parent.props && parent.props._locked) || hasLockedAncestor(parent) ||
             (dn && ((dn.props && dn.props._locked) || hasLockedAncestor(dn)))) return 'locked';
+        if (_sdLeftOutBlocks(data, parent)) return 'off';
         var tag = _semTag(parent);
         var ct = parent.props ? parent.props.contentType : '';
         if (parent.type === 'region' || parent.type === 'shared_ref' ||
@@ -42170,20 +42250,24 @@ const StyleDesigner = (function () {
 
     // One Overview drop target: `parent` takes the element before `sib`, after
     // it with `after`, at its end with no `sib`. `li` is the row whose indent
-    // the line takes; `moving` the elements the drop would move.
+    // the line takes; `moving` the elements the drop would move. A place in a
+    // loop area the site leaves out becomes the one beside it (`beside`).
     function _sdTreeDropTarget(data, parent, sib, after, li, moving) {
+        var beside = _sdBesideLeftOut([data], parent);
+        if (beside && beside.ok) { parent = beside.parent; sib = beside.sib; after = true; }
+        else beside = null;
         var kids = parent.children || [];
         var at = sib ? kids.indexOf(sib) + (after ? 1 : 0) : kids.length;
         // Moved elements already in the parent before the place leave a gap.
         for (var i = 0, n = at; i < n && i < kids.length; i++) if (moving.indexOf(kids[i]) !== -1) at--;
         var dn = data.source === 'node' ? data.node : null;
         var code = '';
-        if (dn && sib === dn) code = 'same';
+        if (dn && (sib === dn || (beside && kids[kids.indexOf(sib) + 1] === dn))) code = 'same';
         else if (dn && (parent === dn || isDescendant(dn, parent))) code = 'self';
         else if (dn && !_sdMayEdit(sib || parent)) code = 'rights';
         else if (!canDrop(data, parent)) code = _sdTreeDropCode(data, parent);
         return { parent: parent, sib: sib, after: after, indent: parseFloat(li.style.getPropertyValue('--sd-ind')) || 0,
-            ok: !code, code: code, name: _sdTreeDropName(parent), place: at + 1 };
+            ok: !code, code: code, name: _sdTreeDropName(parent), place: at + 1, beside: !!beside };
     }
 
     // The targets of the gap above (`zone` 'before') or below a drawn row,
@@ -42704,7 +42788,8 @@ const StyleDesigner = (function () {
     // 'inside'), as a drop on the Overview would: the same rules, canDrop()
     // the judge. { code, why, parent }: code '' when it may, else
     // _sdTreeDropCode()'s and the words of _sdTreeDropWhy(). Into a shared
-    // component is into its own tree.
+    // component is into its own tree; into a loop area the site leaves out
+    // is beside it. `ref` and `pos` in the answer are the place itself.
     function _sdMoveCheck(nodes, ref, pos) {
         var parent = null;
         if (pos === 'inside') {
@@ -42715,7 +42800,11 @@ const StyleDesigner = (function () {
             var pi = _findParentAnywhere(ref);
             parent = pi ? pi.parent : null;
         }
-        var r = { code: '', why: '', parent: parent };
+        var beside = (parent && nodes && nodes.length && nodes.every(Boolean)) ? _sdBesideLeftOut(nodes.map(function (n) {
+            return { source: 'node', node: n, type: n.type };
+        }), parent) : null;
+        if (beside && beside.ok) { parent = beside.parent; ref = beside.sib; pos = 'after'; }
+        var r = { code: '', why: '', parent: parent, ref: ref, pos: pos };
         var name = parent ? _sdTreeDropName(parent) : '<body>';
         var say = function (code, who) { r.code = code; r.why = _sdTreeDropWhy(code, who || name); return r; };
         if (!nodes || !nodes.length || !ref) return say('rule');
@@ -42766,6 +42855,8 @@ const StyleDesigner = (function () {
         }
         saveState();
         var parent = c.parent;
+        ref = c.ref;
+        pos = c.pos;
         nodes.forEach(function (n) {
             var src = _findParentAnywhere(n);
             if (!src) return;
@@ -43364,6 +43455,9 @@ const StyleDesigner = (function () {
         var lockBadge = (node.type !== 'root' && node.props._locked)
             ? '<span class="sd-tree-lock-badge bi bi-lock-fill" title="' + esc(_sdT('Locked')) + '"></span>'
             : '';
+        var offBadge = (node.type === 'loop_area' && _sdLeftOutAreaOf(node) === node)
+            ? '<span class="sd-tree-off-badge bi bi-eye-slash" role="img" title="' + esc(_sdT('Hidden on the canvas')) + '" aria-label="' + esc(_sdT('Hidden on the canvas')) + '"></span>'
+            : '';
         // Shared / system widget badge — shown after the label in the tree panel
         var sharedBadge = '';
         if (node.type === 'shared_ref') {
@@ -43411,7 +43505,7 @@ const StyleDesigner = (function () {
             var _cnt = _sdTreeNodeCount(_sharedRefTree || node);
             if (_cnt) sectCount = '<span class="sd-tree-sect-count" title="' + esc(_sdT('{var} elements inside', _cnt)) + '">' + _cnt + '</span>';
         }
-        li.innerHTML = depthBadge + chevHtml + icon + ' <span class="sd-tree-lbl">' + esc(displayLabel) + '</span>' + hintHtml + idBadge + foldBadge + userLabelBadge + lockBadge + sharedBadge + editableBadge + noteBadge + openBadge + addBtn + sectCount;
+        li.innerHTML = depthBadge + chevHtml + icon + ' <span class="sd-tree-lbl">' + esc(displayLabel) + '</span>' + hintHtml + idBadge + foldBadge + userLabelBadge + lockBadge + offBadge + sharedBadge + editableBadge + noteBadge + openBadge + addBtn + sectCount;
         if (node.type === 'shared_ref') li.classList.add('sd-tree-shared');
         else if (node.props._locked) li.classList.add('sd-tree-locked');
         else if (hasLockedAncestor(node)) li.classList.add('sd-tree-locked-desc');
@@ -43627,7 +43721,7 @@ const StyleDesigner = (function () {
                 return;
             }
             e.preventDefault();
-            li.classList.add('sd-tree-drop-' + zone);
+            li.classList.add('sd-tree-drop-' + (m.list[pick.index].beside ? 'after' : zone));
             li.style.setProperty('--sd-drop-ind', pick.indent + 'px');
             li._dropPos = { zone: zone, t: m.list[pick.index] };
             _sdTreeDropLabel(pick.text, e.clientX, e.clientY, false);
@@ -43650,8 +43744,8 @@ const StyleDesigner = (function () {
             var dp = li._dropPos;
             li._dropPos = null;
             if (!dp) return;
-            var pos = dp.zone === 'inside' ? 'inside' : (dp.t.after ? 'after' : 'before');
-            var tgt = dp.zone === 'inside' ? node : dp.t.sib;
+            var pos = (dp.zone === 'inside' && !dp.t.beside) ? 'inside' : (dp.t.after ? 'after' : 'before');
+            var tgt = pos === 'inside' ? node : dp.t.sib;
 
             // ── Palette → Tree ──────────────────────────────────────────────
             if (dragData && dragData.source === 'palette') {
@@ -46311,7 +46405,7 @@ const StyleDesigner = (function () {
         var head = document.getElementById('sd-props-head');
         if (!head) return;
         head.hidden = !node;
-        head.innerHTML = node ? (mc ? mc.id : _sdIdentityRow(node) + _sdWidgetSwitchRow(node)) + _sdOptTabStrip(shown, _sdOptTab, counts) + (mc ? mc.tail : '') : '';
+        head.innerHTML = node ? (mc ? mc.id : _sdIdentityRow(node) + _sdWidgetSwitchRow(node) + _sdLeftOutHint(node)) + _sdOptTabStrip(shown, _sdOptTab, counts) + (mc ? mc.tail : '') : '';
         if (!node) { _sdSim = null; return; }
         if (_sdSim) _sdSimHead(head);
         if (!mc) { _sdIdentityBind(head, node); _sdWidgetSwitchBind(head, node); }
@@ -47667,6 +47761,8 @@ const StyleDesigner = (function () {
             'order.item_gift_cards': _sdT('One row for every gift card of the item the row stands in that was filled in: its amount, recipient, sender, message and delivery date.'),
             'order.returns':      _sdT('One row for every return request of the order, for its owner signed in: its status, products, notes and the customer\'s moves. Put a list of the products of the return inside the row.'),
             'order.return_lines': _sdT('One row for every product of the return request the row stands in, with the quantity asked back.'),
+            'order.withdrawals':  _sdT('One row for every withdrawal the customer stated online, for the owner of the order signed in: its day, status and products. Put a list of the products of the withdrawal inside the row.'),
+            'order.withdrawal_lines': _sdT('One row for every product of the withdrawal the row stands in, with the quantity withdrawn from.'),
             'order.return_deliveries': _sdT('One row for every delivery of the order a return may still be asked for: put the request form in it; the order gives the form its address and its controls their names, and the reason and the button come back when they are deleted.'),
             'order.return_delivery_lines': _sdT('One row for every product of the delivery the row stands in, with how many may still go back: put the quantity box in it.'),
             'account.orders':     _sdT('One row for every order of the signed-in member, newest first, at most 50: the orders the order history shows.'),
@@ -47709,6 +47805,24 @@ const StyleDesigner = (function () {
         if (about[p.source]) html += note(about[p.source], false);
         html += note(_sdT('A list without rows draws nothing. The canvas shows its row once.'), false);
         return sect('bi-list-ul', esc(_sdT('List')), html);
+    }
+
+    // The "Hidden on the canvas" note with its reason (markup).
+    function _sdLoopHiddenNote(reason) {
+        return '<div style="font-size:.75rem;color:#b45309;background:rgba(245,158,11,.1);' +
+            'padding:8px 10px 8px 12px;border-radius:4px;line-height:1.45;border:1px solid rgba(245,158,11,.35);margin-bottom:6px">' +
+                '<strong><span class="bi bi-eye-slash me-1" aria-hidden="true"></span>' + esc(_sdT('Hidden on the canvas')) + '</strong><br>' +
+                '<span style="color:var(--sd-text-muted);font-size:.72rem">' + reason + '</span>' +
+            '</div>';
+    }
+
+    // The same note over the options of an element that stands in a loop area
+    // the site leaves out; '' for every other element. The area itself has
+    // its own (propsLoopArea()).
+    function _sdLeftOutHint(node) {
+        var loop = _sdLeftOutAreaOf(node);
+        if (!loop || loop === node) return '';
+        return '<div style="padding:0 8px 2px">' + _sdLoopHiddenNote(esc(_sdT('This element stands in a loop area this widget leaves out of the output. Move it out of the area to show it on the site.'))) + '</div>';
     }
 
     // Loop area props — explanatory section. Loop area itself has no prop knobs;
@@ -47762,13 +47876,9 @@ const StyleDesigner = (function () {
             }
         }
 
-        var _hiddenNote = _laHidden
-            ? '<div style="font-size:.75rem;color:#b45309;background:rgba(245,158,11,.1);' +
-              'padding:8px 10px 8px 12px;border-radius:4px;line-height:1.45;border:1px solid rgba(245,158,11,.35);margin-bottom:6px">' +
-                  '<strong><span class="bi bi-eye-slash me-1"></span>' + esc(_sdT('Hidden on the canvas')) + '</strong><br>' +
-                  '<span style="color:var(--sd-text-muted);font-size:.72rem">' + _laHiddenReason + '</span>' +
-              '</div>'
-            : '';
+        // A single kind that prints a filled area once hides an empty one only.
+        var _laOnce = _laHidden && !!(n.children && n.children.length) && !_sdLeftOutAreaOf(n);
+        var _hiddenNote = (_laHidden && !_laOnce) ? _sdLoopHiddenNote(_laHiddenReason) : '';
 
         var _mainNote = _laHidden
             ? ''
@@ -53606,7 +53716,7 @@ const StyleDesigner = (function () {
         '__comment_message_html', '__comment_seller_reply_html',
         '__field_value_html', '__field_info_html', '__gift_card_message_html',
         '__return_customer_note_html', '__return_decision_note_html', '__return_exchange_html', '__return_actions_html',
-        '__proof_note_html', '__proof_answer_note_html',
+        '__proof_note_html', '__proof_answer_note_html', '__withdrawal_reason_html',
         '__volunteer_shift_actions_html', '__volunteer_offer_actions_html', '__volunteer_hours_form_html',
         '__volunteer_document_form_html', '__volunteer_calls_form_html', '__volunteer_moves_html',
         '__subscription_actions_html', '__schedule_period_options_html', '__field_options_html', '__return_reason_options_html',
@@ -57523,7 +57633,7 @@ const StyleDesigner = (function () {
         if (section === 'booking_staff') return buttons([w.anyone, _sdT('Jordan Lee'), _sdT('Michael Brooks')]);
         if (section === 'booking_times') return buttons(w.slots);
         if (section === 'booking_calendar') return _sdBookingCalendarHtml();
-        if (section === 'booking_summary') return esc(_sdBookingFill(w.held, { time: day + ' ' + w.slots[2], minutes: w.hold }));
+        if (section === 'booking_summary') return esc(_sdBookingFill(w.held, { time: day + ' ' + w.slots[2] + ' (' + w.zone + ')', minutes: w.hold }));
         if (section === 'booking_done') return esc(w.done);
         if (section === 'booking_status') {
             return esc(_sdBookingFill(w.times, { day: day }) + '. ' + _sdBookingFill(w.zoneNote, { zone: w.zone }));
@@ -59745,6 +59855,7 @@ const StyleDesigner = (function () {
     var SW_DEFAULT_TAILS = {
         order_view: [
             [['__return_form', '__returns', 'order.returns', 'order.return_deliveries'], function (cfg, tree) { return _sdPartOrderReturns(); }],
+            [['order.withdrawals'], function (cfg, tree) { return _sdPartOrderWithdrawals(); }],
             [['__withdrawal_online_url'], function (cfg, tree) { return _sdPartOrderWithdrawal(); }],
             [['__legal_preinfo_url', '__legal_contract_url', '__legal_kvkk_url'], function (cfg, tree) { return _sdPartOrderLegal(tree); }],
             [['__legal_kvkk_url'], function (cfg, tree) { return _sdPartOrderLegalKvkk(tree); }]
@@ -60494,6 +60605,48 @@ const StyleDesigner = (function () {
         ])];
     }
 
+    // A withdrawal's status badge classes by status (pg_sw_withdrawal_badge_classes()).
+    /* @pg-site-output */
+    var SD_WITHDRAWAL_BADGE_CLASSES = {
+        received: 'badge text-bg-warning',
+        handled:  'badge text-bg-success',
+        refused:  'badge text-bg-danger'
+    };
+
+    // The withdrawals stated online (pg_sw_part_order_withdrawals()).
+    /* @pg-site-output */
+    function _sdPartOrderWithdrawals() {
+        var badges = Object.keys(SD_WITHDRAWAL_BADGE_CLASSES).map(function (status) {
+            return _sdPartEl('span', SD_WITHDRAWAL_BADGE_CLASSES[status], _sdT('Status') + ': ' + status, {
+                text: _sdT('Waits for an answer'),
+                _bindings: { text: '__withdrawal_status_label', show_if: '__withdrawal_status' },
+                _bindParams: { show_if: { op: 'eq', value: status } }
+            });
+        });
+        return [_sdPartOrderCard('pg-ov-withdrawals-block', _sdT('Withdrawals'), 'has_withdrawals', _sdT('Withdrawals'), [
+            createNode('loop_area', { source: 'order.withdrawals' }, [
+                _sdPartEl('div', 'pg-ov-withdrawn border rounded p-3 mb-3', _sdT('Withdrawal'), {}, [
+                    _sdPartEl('div', 'd-flex flex-wrap justify-content-between align-items-start gap-2 mb-2', _sdT('Heading'), {}, [
+                        _sdPartEl('div', '', _sdT('Heading'), {}, [
+                            _sdPartEl('div', 'fw-semibold', _sdT('Heading'), _sdPartValue('__withdrawal_title', _sdT('Only some items'))),
+                            _sdPartEl('div', 'small text-muted', _sdT('Date stated'), _sdPartValue('__withdrawal_stated', _sdDateSample(false)))
+                        ])
+                    ].concat(badges)),
+                    _sdPartEl('ul', 'small mb-2 ps-3', _sdT('Products'), _sdPartWhen('__withdrawal_has_lines', 'not_empty'), [
+                        createNode('loop_area', { source: 'order.withdrawal_lines' }, [
+                            _sdPartEl('li', '', _sdT('Product'), { text: '^^__withdrawal_line_name^^ × ^^__withdrawal_line_qty^^' })
+                        ])
+                    ]),
+                    _sdPartEl('div', 'small mb-1', _sdT('Reason'), _sdPartWhen('__withdrawal_reason', 'not_empty'), [
+                        _sdPartEl('span', 'text-muted', _sdT('Label'), { text: _sdT('Reason') + ':' }),
+                        _sdPartEl('span', '', _sdT('Reason'), _sdPartValue('__withdrawal_reason_html', ''))
+                    ]),
+                    _sdPartEl('div', 'small text-muted', _sdT('Date answered'), _sdPartValue('__withdrawal_answered', _sdDateSample(false), 'not_empty'))
+                ])
+            ])
+        ])];
+    }
+
     // The link to the online withdrawal (pg_sw_part_order_withdrawal()).
     function _sdPartOrderWithdrawal() {
         return [_sdPartEl('div', 'container pb-4 pg-ov-withdrawal', _sdT('Online withdrawal'), { _bindings: { eo_visible_if: 'can_withdraw_online' } }, [
@@ -60736,6 +60889,7 @@ const StyleDesigner = (function () {
             ['show_returns_card',       _sdT('Returns are on, and there is a return to follow or one can be requested')],
             ['can_request_return',      _sdT('A return can be requested')],
             ['has_returns',             _sdT('The order has return requests')],
+            ['has_withdrawals',         _sdT('The customer stated a withdrawal from the order online')],
             ['has_proofs',              _sdT('The order has proofs, or waits for one')],
             ['has_gift_card_discount',  _sdT('Gift cards pay part of the order')],
             ['has_store_credit_line', _sdT('Store credit pays part of the order')],
@@ -76185,6 +76339,8 @@ const StyleDesigner = (function () {
             'private':      [_sdT('Private'), _sdT('Only the people given access to the folder open it.')]
         };
         var opt = sel.selectedIndex >= 0 ? sel.options[sel.selectedIndex] : null;
+        var gone = opt ? opt.getAttribute('data-gone') : '';
+        if (gone) { box.innerHTML = '<span class="fg-warning">' + esc(gone) + '</span>'; return; }
         var type = (opt && opt.getAttribute('data-access')) || 'public';
         var t = _sdAccessTexts[type] || _sdAccessTexts['public'];
         box.innerHTML = '<span class="sd-access-badge" data-access="' + esc(type) + '">' + esc(t[0]) + '</span>' + esc(t[1]);
@@ -78216,7 +78372,7 @@ const StyleDesigner = (function () {
     var _SW_ACCOUNT_TYPES  = { logout: 1, change_password: 1, set_password: 1, account_profile: 1, email_preferences: 1, address_book: 1, account_security: 1 };
     var _SW_ACCOUNT_SINGLE = { logout: 1, change_password: 1, set_password: 1, account_profile: 1 };
     // Other widgets that show one screen and never repeat their loop_area.
-    var _SW_ONE_SCREEN = { error_page: 1, login_region: 1, cart_link: 1, account_email: 1, menu_sequence_region: 1 };
+    var _SW_ONE_SCREEN = { error_page: 1, login_region: 1, cart_link: 1, account_email: 1, menu_sequence_region: 1, billing_information: 1, order_preview: 1, affiliate_sign_up_form: 1 };
     function _swTypeInfo(type) {
         for (var i = 0; i < SW_TYPES.length; i++) if (SW_TYPES[i].type === type) return SW_TYPES[i];
         return null;
@@ -80195,6 +80351,31 @@ const StyleDesigner = (function () {
                 ['__return_line_qty',  _sdT('Quantity')]
             ]
         },
+        'order.withdrawals': {
+            label: _sdT('Withdrawals of the order'),
+            arg: '', argRequired: false,
+            kinds: ['order_view'],
+            rows: [
+                ['__withdrawal_id',              _sdT('Withdrawal ID')],
+                ['__withdrawal_title',           _sdT('Heading (The whole order, Only some items)')],
+                ['__withdrawal_stated',          _sdT('Date stated (Stated on …)')],
+                ['__withdrawal_status',          _sdT('Status code (received, handled, refused)')],
+                ['__withdrawal_status_label',    _sdT('Status')],
+                ['__withdrawal_has_lines',       _sdT('Has products (1 or empty)')],
+                ['__withdrawal_reason',          _sdT('Why it was not accepted')],
+                ['__withdrawal_reason_html',     _sdT('Why it was not accepted (HTML)')],
+                ['__withdrawal_answered',        _sdT('Date answered (Answered on …)')]
+            ]
+        },
+        'order.withdrawal_lines': {
+            label: _sdT('Products of the withdrawal'),
+            arg: '', argRequired: false,
+            kinds: ['order_view'],
+            rows: [
+                ['__withdrawal_line_name', _sdT('Product name')],
+                ['__withdrawal_line_qty',  _sdT('Quantity')]
+            ]
+        },
         'order.return_deliveries': {
             label: _sdT('Deliveries a return may be asked for'),
             arg: '', argRequired: false,
@@ -80899,7 +81080,7 @@ const StyleDesigner = (function () {
         __booking_status:       'confirmed',
         __booking_status_label: _sdT('Confirmed'),
         __booking_tone:         'success',
-        __booking_details:      '20.10.2026 10:00 – 10:45 · ' + _sdT('Sam Carter'),
+        __booking_details:      '20.10.2026 10:00 – 10:45 (Europe/Istanbul) · ' + _sdT('Sam Carter'),
         __booking_manage_url:   '#',
         __booking_manage_label: _sdT('Change or cancel'),
         __booking_ics_url:      '#',
@@ -81134,7 +81315,7 @@ const StyleDesigner = (function () {
         'shipping.items': { __item_restriction: _sdT('This item cannot be delivered to the specified shipping address. Please remove it from your order to continue.'), __item_remove_url: '#' },
         'account.past_bookings': {
             __booking_id: '4', __booking_service: _sdT('Haircut'), __booking_status: 'done', __booking_status_label: _sdT('Done'),
-            __booking_tone: 'secondary', __booking_details: '22.09.2026 10:00 – 10:45 · ' + _sdT('Sam Carter'), __booking_manage_url: '',
+            __booking_tone: 'secondary', __booking_details: '22.09.2026 10:00 – 10:45 (Europe/Istanbul) · ' + _sdT('Sam Carter'), __booking_manage_url: '',
             __booking_manage_label: '', __booking_ics_url: ''
         }
     };
@@ -81212,6 +81393,10 @@ const StyleDesigner = (function () {
         if (source === 'order.offers') return _sdCheckoutListStarter(source, bs);
         // The proofs as the order view's own card.
         if (source === 'order.proofs') return _sdPartOrderProofs()[0];
+        // The withdrawals as their card draws them, a box each, and the
+        // products of one as its list.
+        if (source === 'order.withdrawals') return _sdPartOrderWithdrawals()[0].children[0].children[1].children[0];
+        if (source === 'order.withdrawal_lines') return _sdPartOrderWithdrawals()[0].children[0].children[1].children[0].children[0].children[1];
         if (source.indexOf('order.') === 0 || source.indexOf('account.') === 0 || source === 'cart.items') return _sdOrderListStarter(source, bs);
         if (source.indexOf('checkout.') === 0) return _sdCheckoutListStarter(source, bs);
         // The offers and the recurring totals as the cart's parts draw them.
@@ -81485,7 +81670,7 @@ const StyleDesigner = (function () {
             return !_sdListsAbove(node).some(function (l) { return l.props.source === key; })
                 && ((key !== 'order.items' && key !== 'cart.items') || !_sdInMainLoopAt(node));
         }
-        if (source !== 'order.shipments' && source !== 'order.steps' && source !== 'order.offers' && source !== 'order.proofs' && source !== 'order.returns' && source !== 'order.return_deliveries') return false;
+        if (source !== 'order.shipments' && source !== 'order.steps' && source !== 'order.offers' && source !== 'order.proofs' && source !== 'order.returns' && source !== 'order.withdrawals' && source !== 'order.return_deliveries') return false;
         return _sdListsAbove(node).some(function (l) { return l.props.source === 'order.shipments'; });
     }
 
@@ -81496,7 +81681,7 @@ const StyleDesigner = (function () {
         var keys = { 'order.item_forms': 'order.items', 'order.item_gift_cards': 'order.items', 'order.item_form_fields': 'order.item_forms',
             'cart.item_gift_cards': 'cart.items', 'cart.item_schedule': 'cart.items',
             'cart.item_forms': 'cart.items', 'cart.item_form_fields': 'cart.item_forms', 'cart.item_form_field_options': 'cart.item_form_fields',
-            'order.return_lines': 'order.returns', 'order.return_delivery_lines': 'order.return_deliveries' };
+            'order.return_lines': 'order.returns', 'order.withdrawal_lines': 'order.withdrawals', 'order.return_delivery_lines': 'order.return_deliveries' };
         return keys.hasOwnProperty(source) ? keys[source] : '';
     }
 
@@ -102131,6 +102316,20 @@ const StyleDesigner = (function () {
         document.querySelectorAll('.sd-page-field[data-page-key]').forEach(function (el) {
             var k = el.dataset.pageKey;
             if (!k) return;
+            // A draft whose folder is gone and has to be chosen: the list
+            // opens with an empty choice, which stands for the gone one.
+            if (k === 'page_folder' && el.tagName === 'SELECT' && (p.page_folder_gone || el._sdGone)) {
+                if (el._sdGone) { el._sdGone.remove(); el._sdGone = null; }
+                if (p.page_folder_gone) {
+                    var none = document.createElement('option');
+                    none.value = String(p.page_folder_gone);
+                    none.textContent = _sdT('Choose a folder');
+                    none.setAttribute('data-access', 'private');
+                    none.setAttribute('data-gone', p.page_folder_hint || '');
+                    el.insertBefore(none, el.firstChild);
+                    el._sdGone = none;
+                }
+            }
             if (el.type === 'checkbox') el.checked = !!p[k];
             else el.value = (p[k] == null) ? '' : String(p[k]);
             _sdDateFieldRefresh(el);
@@ -103540,7 +103739,8 @@ const StyleDesigner = (function () {
         var p = {
             key: 'new' + Date.now() + '_' + _pgNewTabSeq,
             page_id: 0, page_name: name,
-            page_folder: src.page_folder, page_title: src.page_title, page_meta_description: src.page_meta_description,
+            page_folder: src.page_folder, page_folder_gone: src.page_folder_gone || 0, page_folder_hint: src.page_folder_hint || '',
+            page_title: src.page_title, page_meta_description: src.page_meta_description,
             page_meta_tags: src.page_meta_tags || '', page_custom_jsonld: src.page_custom_jsonld || '',
             page_canonical_url: src.page_canonical_url || '', page_noarchive: src.page_noarchive ? 1 : 0,
             page_max_snippet: (src.page_max_snippet == null) ? '' : String(src.page_max_snippet),
@@ -103657,7 +103857,8 @@ const StyleDesigner = (function () {
         var p = {
             key: 'new' + Date.now() + '_' + _pgNewTabSeq,
             page_id: 0, page_name: name || ((sp.page_name || _sdT('page')) + '-' + _sdT('copy')),
-            page_folder: sp.page_folder || 0, page_title: sp.page_title || '', page_meta_description: sp.page_meta_description || '',
+            page_folder: sp.page_folder || 0, page_folder_gone: sp.page_folder_gone || 0, page_folder_hint: sp.page_folder_hint || '',
+            page_title: sp.page_title || '', page_meta_description: sp.page_meta_description || '',
             page_meta_tags: sp.page_meta_tags || '', page_custom_jsonld: sp.page_custom_jsonld || '',
             page_canonical_url: sp.page_canonical_url || '', page_noarchive: sp.page_noarchive ? 1 : 0,
             page_max_snippet: (sp.page_max_snippet == null) ? '' : String(sp.page_max_snippet),
@@ -105766,6 +105967,7 @@ const StyleDesigner = (function () {
         var p = {
             key: sp.key || ('p' + sp.page_id),
             page_id: sp.page_id, page_name: sp.page_name || '', savedName: sp.page_name || '', page_folder: sp.page_folder || 0,
+            page_folder_gone: sp.page_folder_gone || 0, page_folder_hint: sp.page_folder_hint || '',
             page_type: sp.page_type || 'standard',
             page_title: sp.page_title || '', page_meta_description: sp.page_meta_description || '',
             page_meta_tags: sp.page_meta_tags || '', page_custom_jsonld: sp.page_custom_jsonld || '',
@@ -108009,6 +108211,8 @@ const StyleDesigner = (function () {
                 name: p.page_name || _sdT('New Page'),
                 // Shown as "New Page": the sheet asks for its name.
                 unnamed: !String(p.page_name || '').trim(),
+                // Its folder is gone: the sheet asks for another.
+                unplaced: (p.page_draft && p.page_folder_gone && p.page_folder === p.page_folder_gone) ? (p.page_folder_hint || '') : '',
                 state: state,
                 label: ver ? _sdT('Replaces {var:1}', ver.live_name || '') : ((hold && hold.label) || ''),
                 note: (hold && hold.hold_text) || '',
@@ -108038,6 +108242,22 @@ const StyleDesigner = (function () {
         _pgPageNameSet(p, val);
         var label = document.querySelector('.sd-tab[data-key="' + CSS.escape(key) + '"] .sd-tab-name');
         if (label) label.textContent = val || _sdT('New Page');
+    }
+
+    // A folder chosen in the Publish sheet: the page's and, for the open
+    // page, the page settings' field.
+    function _pgPublishFolderSet(key, id) {
+        var p = _pgPageByKey(key);
+        if (!p) return;
+        p.page_folder = parseInt(id, 10) || p.page_folder_gone || 0;
+        if (p.key === _activeKey) _pgLoadPageIntoFields(p);
+    }
+
+    // The folders the page settings offer, for the Publish sheet's field.
+    function _pgPublishFolders() {
+        var sel = document.getElementById('pg_page_folder');
+        return Array.prototype.filter.call(sel ? sel.options : [], function (o) { return !o.hasAttribute('data-gone'); })
+            .map(function (o) { return { id: o.value, label: o.textContent, off: o.disabled }; });
     }
 
     // The controls of the Publish sheet by what they are, for finding one
@@ -108158,6 +108378,12 @@ const StyleDesigner = (function () {
             naming: {
                 set: _pgPublishNameSet,
                 texts: { need: _sdT('This page needs a name'), label: _sdT('Page name'), help: _sdT('The name is also the page\'s address on the site.') }
+            },
+            // The folder field on the card of a draft whose folder is gone.
+            placing: {
+                set: _pgPublishFolderSet,
+                folders: _pgPublishFolders,
+                texts: { need: _sdT('This page needs a folder'), label: _sdT('Page Folder'), none: _sdT('Choose a folder') }
             },
             // Opened over the sheet; closing it gives the sheet back.
             compare: function (key) {
@@ -108332,7 +108558,8 @@ const StyleDesigner = (function () {
         var p = {
             key: sp.key, page_id: sp.page_id || 0, page_name: sp.page_name || '',
             page_type: sp.page_type || 'standard',
-            page_folder: sp.page_folder || 0, page_title: sp.page_title || '',
+            page_folder: sp.page_folder || 0, page_folder_gone: sp.page_folder_gone || 0, page_folder_hint: sp.page_folder_hint || '',
+            page_title: sp.page_title || '',
             page_meta_description: sp.page_meta_description || '',
             page_meta_tags: sp.page_meta_tags || '', page_custom_jsonld: sp.page_custom_jsonld || '',
             page_canonical_url: sp.page_canonical_url || '', page_noarchive: sp.page_noarchive ? 1 : 0,

@@ -66,6 +66,8 @@ function style_complete_node($script)
 		. '    var pos = doc.indexOf("|"); doc = doc.replace("|", "");' . "\n"
 		. '    var state = cm.state.EditorState.create({ doc: doc, extensions: [cm.langHtml.html(), _completionExtensions(cm, "html")] });' . "\n"
 		. '    cm.language.ensureSyntaxTree(state, doc.length, 5000);' . "\n"
+		// The state keeps the tree its first short parse reached; an update takes over the finished one.
+		. '    state = state.update({}).state;' . "\n"
 		. '    var out = { labels: [], options: {} };' . "\n"
 		. '    _completionSlots(cm).forEach(function (slot) {' . "\n"
 		. '        var r = slot(new cm.autocomplete.CompletionContext(state, pos, explicit !== false));' . "\n"

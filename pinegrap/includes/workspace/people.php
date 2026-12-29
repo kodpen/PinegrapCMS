@@ -56,12 +56,13 @@ function ws_settings_candidates_condition($has_disabled = null)
 /**
  * The name a person is shown by: the contact's name, the username otherwise.
  *
- * @param array $row first_name, last_name, username
+ * @param array $row first_name, last_name, username, business_country (the
+ *                   contact's, for the order of the names)
  * @return string
  */
 function ws_display_name($row)
 {
-    $name = pg_person_name($row['first_name'] ?? '', $row['last_name'] ?? '');
+    $name = pg_person_name($row['first_name'] ?? '', $row['last_name'] ?? '', $row['business_country'] ?? '');
 
     return ($name !== '') ? $name : (string) ($row['username'] ?? '');
 }
@@ -160,6 +161,7 @@ function ws_people_select()
             u.user_online_timestamp AS online_timestamp,
             c.first_name,
             c.last_name,
+            c.business_country,
             c.image,
             c.file_id AS image_file_id,
             f.name AS image_file_name,

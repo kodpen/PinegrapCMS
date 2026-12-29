@@ -4,13 +4,13 @@ description: The spacing bands and handles over the designer canvas (CG3 #11568,
 ---
 
 ## What does the operator see?
-- One selected element: its margin as a hatched amber band outside the frame, its padding as a plain teal band inside; each band's edge is a white pill handle (22 by 6 px, the same at every zoom). A side with no spacing has a faint handle on the frame's edge (inner ones one handle inside), so spacing starts from nothing.
-- Dragging a handle steps that side through the spacing scale (0 to 5), the element following on the canvas, the value beside the pointer ("5 48 px", "4 24 px · top and bottom"). Shift adds the opposite side, Alt all four, as the Spacing box. Escape during a drag puts it back.
-- Tab reaches a handle; its axis' arrows step it (outer grows outwards, inner inwards); Enter or leaving writes, Escape puts it back.
+- One selected element: its margin a hatched amber band outside the frame, its padding a teal band inside; each band's edge is a white pill handle (22 by 6 px at every zoom). A side with no spacing has a faint handle on the frame's edge (inner ones one handle inside), to start from nothing.
+- Dragging a handle steps that side through the spacing scale (0 to 5), the element following, the value beside the pointer ("5 48 px", "4 24 px · top and bottom"). Shift adds the opposite side, Alt all four, as the Spacing box. Escape during a drag puts it back.
+- Tab reaches a handle; its axis' arrows step it; Enter or leaving writes, Escape puts it back.
 - First use: one line under the canvas bar, "Drag the edge of a tinted band…", with "Got it"; kept as the tour tip `canvas-guides` (`PGDesignerTour.tipSeen()`, `pg.designer.<user id>.tour`), so CG2's Measure shares it.
 
 ## When are there no bands?
-- Nothing or several selected, the root, Prototype open, an element being dragged (the part hides on the canvas's `dragstart`), view mode, or a node `_sdPanelLockReason()` refuses (a content editor's closed parts, a closed shared component): the frame only.
+- Nothing or several selected, the root, Prototype open, an element being dragged (the part hides on the canvas's `dragstart`), an element the canvas hides (no box: they were drawn at 0,0, #23084), view mode, or a node `_sdPanelLockReason()` refuses (a content editor's closed parts, a closed shared component): the frame only.
 - "Canvas guides" off in the View menu (`_sdGuidesOff()`, `designer-canvas-guides-lines.md`): no bands, no handles.
 
 ## What does a change write?

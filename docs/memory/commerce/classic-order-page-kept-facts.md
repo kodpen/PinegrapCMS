@@ -13,7 +13,7 @@ module: order_page_facts
 - Symptom (#18430): a product made dearer after the sale showed the new price struck through on every old receipt.
 
 ## What does My Account's order page say of a cancelled or refunded order?
-- `pg_order_page_state_html()` draws a notice above both layouts, so a custom layout saved long ago carries it too: "This order was cancelled.", the cancellation reason, the refund words of the designed page (`pg_sw_entity_refund_words()`), and Total Refunded and Net Total as the shop's order screen has them.
+- `pg_order_page_state_html()` draws a notice above both layouts, so a custom layout saved long ago carries it too: "This order was cancelled.", the cancellation reason, the refund words of the designed page (`pg_sw_entity_refund_words()`), and Total Refunded, what return invoices credited and Net Total as the shop's order screen has them (`customer-value-return-invoices.md`).
 - An order with neither draws nothing; a cart never does.
 - Symptom (#18432): the page looked as on the day of the order.
 

@@ -61,6 +61,7 @@ function pg_privacy_export_sections()
         'order_proofs'       => lang('Proofs of order lines'),
         'gift_cards'         => lang('Gift cards'),
         'subscriptions'      => lang('Subscriptions'),
+        'private_access'     => lang('Private Content Access'),
         'event_tickets'      => lang('Event tickets'),
         'cart_quotes'        => lang('Cart quotes'),
         'form_submissions'   => lang('Form submissions'),
@@ -129,6 +130,42 @@ function pg_privacy_export_subscriptions_sql(array $user_ids, array $order_ids)
             . (pg_schema_has('subscriptions', 'address_book_id') ? ', address_book_id' : '')
             . (pg_schema_has('subscriptions', 'line_answers') ? ', quantity, line_answers' : '') . "
         FROM subscriptions WHERE " . $where . " ORDER BY id";
+}
+
+/**
+ * The statement reading the private folders a person's accounts may open.
+ * Pure.
+ *
+ * @param int[] $user_ids
+ * @return string  '' when there is no account
+ */
+function pg_privacy_export_access_sql(array $user_ids)
+{
+    $where = _pg_privacy_export_in('aclfolder_user', array_map('intval', $user_ids));
+
+    return ($where === '') ? '' : "SELECT aclfolder.aclfolder_user AS user_id, aclfolder.aclfolder_folder AS folder_id, folder.folder_name,
+            aclfolder.aclfolder_rights AS access, aclfolder.expiration_date AS last_day
+        FROM aclfolder INNER JOIN folder ON folder.folder_id = aclfolder.aclfolder_folder
+        WHERE " . $where . " AND (aclfolder.aclfolder_rights > 0) ORDER BY folder.folder_name, aclfolder.aclfolder_folder, aclfolder.aclfolder_user";
+}
+
+/**
+ * Those rows as the file writes them: the right in a word, and an empty last
+ * day for access that does not end. Pure.
+ *
+ * @param array $rows
+ * @return array
+ */
+function pg_privacy_export_access_rows(array $rows)
+{
+    $rights = array(1 => 'view', 2 => 'edit');
+
+    foreach ($rows as $index => $row) {
+        $rows[$index]['access'] = $rights[(int) $row['access']] ?? (string) $row['access'];
+        $rows[$index]['last_day'] = (strncmp((string) $row['last_day'], '0000', 4) === 0) ? '' : (string) $row['last_day'];
+    }
+
+    return $rows;
 }
 
 /**
@@ -1178,6 +1215,10 @@ function pg_privacy_export_collect(array $found, $operator_id = 0, $sent_to = ''
         $sections['subscriptions'] = _pg_privacy_export_select($subscriptions_sql, array(1));
     }
 
+    // The private folders their accounts may open, bought or given by staff.
+    $sections['private_access'] = _pg_privacy_export_select(pg_privacy_export_access_sql($user_ids), $user_ids);
+    $sections['private_access']['rows'] = pg_privacy_export_access_rows($sections['private_access']['rows']);
+
     // Event tickets of the person's orders: what each is for, its state and
     // check-in time. The code opens the door, so neither it nor its salt or
     // hash is read (pg_event_tickets_export_row()).
@@ -1273,7 +1314,8 @@ function pg_privacy_export_collect(array $found, $operator_id = 0, $sent_to = ''
         }
     }
 
-    $sections['form_submissions'] = pg_privacy_export_join(array($sections['form_submissions'], pg_privacy_export_named_in($erase_scope['cell_ids'])));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_order_places.php');
+    $sections['form_submissions'] = pg_privacy_export_join(array($sections['form_submissions'], pg_privacy_export_named_in($erase_scope['cell_ids']), pg_privacy_places_pack($found['order_places'] ?? array())));
 
     // Signatures given in a form, each with how it was given
     // (pg_privacy_export_signature_row()).
@@ -2277,15 +2319,18 @@ function pg_privacy_export_check_users(array $found)
  * Find a person and read their pack, unless the operator may not export
  * them.
  *
- * @param array $input     any of email, user_id, contact_id
+ * @param array $input     any of email, user_id, contact_id; order_places
+ *                         (pg_privacy_place_ticked())
  * @param array $operator  role, id
  * @param array $meta      site, prepared_by (time is now), sent_to (the
  *                         address the person gets the file at, for one no
  *                         staff reads)
- * @return array  status (empty | refused | choose | not_found | ok), found,
- *                document, left (records left out as they name nobody);
+ * @return array  status (empty | refused | choose | places | not_found |
+ *                unticked | ok), found, document, left (records left out as
+ *                they name nobody), places (pg_privacy_places());
  *                choose: several people share the address and nobody is
- *                ticked
+ *                ticked; places: a tick is none of these; unticked:
+ *                nothing but places, none of them ticked
  */
 function pg_privacy_export_build(array $input, array $operator, array $meta)
 {
@@ -2303,14 +2348,22 @@ function pg_privacy_export_build(array $input, array $operator, array $meta)
         return array('status' => 'choose', 'found' => $found, 'document' => null);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_order_places.php');
+    list('found' => $found, 'places' => $places) = pg_privacy_places_found($found, (array) ($input['order_places'] ?? array()));
+
+    if ($places['refused']) {
+        return array('status' => 'places', 'found' => $found, 'document' => null, 'places' => $places);
+    }
+
     $meta['time'] = time();
     $document = pg_privacy_export_document($found['person'], pg_privacy_export_collect($found, (int) ($operator['id'] ?? 0), (string) ($meta['sent_to'] ?? '')), $meta);
 
     return array(
-        'status'   => array_sum(pg_privacy_export_counts($document)) ? 'ok' : 'not_found',
+        'status'   => array_sum(pg_privacy_export_counts($document)) ? 'ok' : ($places['rows'] ? 'unticked' : 'not_found'),
         'found'    => $found,
         'document' => $document,
         'left'     => pg_privacy_address_left(),
+        'places'   => $places,
     );
 }
 

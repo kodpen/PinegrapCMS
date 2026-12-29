@@ -18,6 +18,9 @@
 - agent-channel-steps-7.md: Step A22 of plans/agent-channel.md (owner 2026-11-12, #8880): a channel's agents among its members in the head's faces and in Channel info, last seen for people and agents
 - agent-channel-trial.md: Live trial of the agent channel on dev (2026-11-10): what is still to try and what the trial found wrong, fixed or not
 - agent-channel.md: Plan (owner 2026-11-06, wake doors 2026-11-07): the Workspace channel from which the owner runs coordinators and agents: registry with @handles, wake rules and doors, scheduled wakes, queue, memory
+- agent-marks-shapes.md: The agent marks as drawn: the hexagon frame on a 64 box, its facet, the ten shapes with their paths, the colours of our own palette and the four sizes
+- agent-marks-steps.md: Steps AG1-AG4 of the plan agent-marks: the marks and their one function, the Workspace's lists and faces, the small mark on a channel line, the settings rows; each screen in words
+- agent-marks.md: Plan agent-marks (AG1-AG4): a drawn mark for every assistant and agent, a hexagon for someone else's model, a shape from the name and never the logo, the small mark before a channel line's model
 - agent-question-stack-phone.md: Plan agent-question-stack: the folded line, the phone's line and sheet (never over the message box), the height rule, "Waiting for you" on the stack and the bar's chip, the owner's words
 - agent-question-stack-pictures.md: Plan agent-question-stack: how the stack draws a question whose options carry pictures (split on a wide screen, a thumbnail on each row on a phone)
 - agent-question-stack-rules.md: Plan agent-question-stack, what holds for every step: the head band and a person's poll unchanged, the answer's line, no schema or API change, shared poll code, bundled sources

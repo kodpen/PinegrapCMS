@@ -44,7 +44,7 @@ function pg_record_give_free_sql()
  * @param array $giver   validate_user() row, or the owner of an application
  * @param bool  $hold    keep the row as it is until the transaction ends
  * @return array|null user_id, user_username, user_role, user_contact,
- *                    first_name, last_name
+ *                    first_name, last_name, business_country
  */
 function pg_record_give_account($user_id, array $giver, $hold = false)
 {
@@ -55,7 +55,7 @@ function pg_record_give_account($user_id, array $giver, $hold = false)
     }
 
     $row = db_item(
-        "SELECT user.user_id, user.user_username, user.user_role, user.user_contact, contacts.first_name, contacts.last_name
+        "SELECT user.user_id, user.user_username, user.user_role, user.user_contact, contacts.first_name, contacts.last_name, contacts.business_country
         FROM user
         LEFT JOIN contacts ON contacts.id = user.user_contact
         WHERE (user.user_id = '" . $user_id . "')" . pg_user_enabled_sql('user') . ($hold ? ' FOR UPDATE' : ''));
@@ -168,7 +168,7 @@ function pg_record_give($form_id, $user_id, array $giver, $actor)
         ),
     )), (string) $actor);
 
-    return array('state' => 'given', 'name' => pg_user_picker_text($account['first_name'], $account['last_name'], $account['user_username']));
+    return array('state' => 'given', 'name' => pg_user_picker_text($account['first_name'], $account['last_name'], $account['user_username'], $account['business_country']));
 }
 
 /**

@@ -17,7 +17,7 @@ description: Edit Page saved from a form opened earlier keeps the folder, name, 
 - An unticked box is missing from the post and reads as `'0'` (`pg_page_form_was_value()`), so pass switches as `'0'` when off (`page_home` is `yes`/`no` in the table).
 
 ## And a draft?
-- Folder is the draft's publish folder (`pg_page_draft_publish_folder()`), compared and kept the same way. An untouched Folder leaves the `page_drafts` row as it is, also when its folder is in the Recycle Bin and the screen shows the root folder instead.
+- Folder is the draft's publish folder (`pg_page_draft_publish_folder()`), compared and kept the same way. An untouched Folder leaves the `page_drafts` row as it is, also when its folder is gone and the screen shows the top folder or "Choose a folder" (`designer/draft-publish-folder.md`).
 - Published while the form was open: the page stays in the folder it was published to.
 
 ## And a save that is refused?

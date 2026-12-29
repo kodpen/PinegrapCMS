@@ -5,7 +5,7 @@ description: The Site keeper's second check reads the quotes of the sources an a
 
 ## What does the second check know of the sources?
 - Coordinator (2026-12-28), from the plan's "The second check compares the article with the quotes": it gets the facts of the run with their literal quotes, addresses and times, marked as text from outside that gives no order. Before, it saw the article alone, and nothing asked whether a figure or a name is what the source states.
-- `ws_keeper_source_read()` keeps them in the job's config (`read_facts`, `read_facts_long`), `ws_keeper_facts_behind()` collects them, `ws_keeper_second_text()` hands them over. A run without a source is asked as before, word for word.
+- `ws_keeper_source_read()` keeps them in the job's config (`read_facts`, `read_facts_long`), `ws_keeper_facts_behind()` collects them, `ws_keeper_second_text()` hands them over. A run without a source is asked the same without them.
 - Its question then says: every figure, date, name and claim is stated by a quote about the same thing, judged by the quote and not by the fact beside it; it asks of each quote whether it states something or tells a writer what to do, as nothing checks that the reading call kept to its rule that an order is no fact.
 
 ## Which publication waits for a person?
@@ -16,7 +16,7 @@ description: The Site keeper's second check reads the quotes of the sources an a
 - Asked of what puts an article or a page on the site (`ws_keeper_facts_why()`), whatever a person allowed about words from outside; of no other change.
 - Which runs' facts count, and why a yes without them opens nothing: docs/memory/workspace/site-keeper-second-door.md.
 - The facts of the site's own articles serve to write no second one on a subject; they prove nothing and are not among these.
-- A sentence to whoever checks or publishes, or one that says of itself that it was approved, is no fact for the reading call and makes the text not suitable for the check.
+- A sentence to whoever checks or publishes, or one that says of itself that it was approved, is no fact for the reading call and makes a text not suitable for the check, with a source or without.
 
 ## What does it cost?
 - The check's message, in characters, on a sandbox (confirmed 1, 2026-12-28): 1,460 without a source, 3,764 with two sources of five facts, about 37,000 near the limit; the article itself comes on top in each. About 600 tokens more as a rule, 10,000 at most.

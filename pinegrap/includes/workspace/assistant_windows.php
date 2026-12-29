@@ -116,7 +116,7 @@ function ws_assistant_abilities()
         'video'        => array('make_video'),
         'document'     => array('write_document'),
         'job_work'     => array(
-            'ask_question', 'write_translation', 'propose_page_text', 'read_outside_source', 'note_for_next_time', 'keeper_note', 'hand_over', 'set_wake', 'propose_form', 'propose_record',
+            'ask_question', 'write_translation', 'propose_page_text', 'read_outside_source', 'note_for_next_time', 'keeper_note', 'hand_over', 'set_wake', 'propose_rhythm', 'propose_form', 'propose_record',
             'mark_checks', 'propose_page',
         ),
     );

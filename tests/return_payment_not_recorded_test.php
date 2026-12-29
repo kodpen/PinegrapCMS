@@ -98,7 +98,7 @@ function test_return_payment_state_counter_sale_without_its_invoice()
 	$db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 	$db->$define('GREATEST', function ($a, $b) { return (($a === null) || ($b === null)) ? null : max($a, $b); }, 2);
 	$db->$define('LEAST', function ($a, $b) { return (($a === null) || ($b === null)) ? null : min($a, $b); }, 2);
-	$db->exec('CREATE TABLE orders (id INT, type TEXT, payment_method TEXT, erp_on_account INT, erp_invoice_id INT, total INT, paid_at INT, gift_card_short INT)');
+	$db->exec('CREATE TABLE orders (id INT, type TEXT, payment_method TEXT, erp_on_account INT, erp_invoice_id INT, total INT, refunded_amount INT, paid_at INT, gift_card_short INT)');
 	$db->exec('CREATE TABLE erp_invoices (id INT, order_id INT, direction TEXT, doc_type TEXT, currency TEXT, exchange_rate REAL, parent_invoice_id INT, status TEXT, grand_total INT, created_at INT)');
 	$db->exec('CREATE TABLE erp_settlements (invoice_id INT, account_txn_id INT, amount INT, amount_base INT)');
 	$db->exec('CREATE TABLE erp_account_transactions (id INT, doc_type TEXT, doc_id INT)');
@@ -119,7 +119,7 @@ function test_return_payment_state_counter_sale_without_its_invoice()
 	);
 
 	foreach ($cases as $id => $case) {
-		$db->exec("INSERT INTO orders VALUES ($id, 'local', '', 0, " . ($case[1] ? 100 + $id : 0) . ', 6000, 0, 0)');
+		$db->exec("INSERT INTO orders VALUES ($id, 'local', '', 0, " . ($case[1] ? 100 + $id : 0) . ', 6000, 0, 0, 0)');
 		$db->exec("INSERT INTO erp_invoices VALUES (100 + $id, $id, 'sales', 'invoice', 'USD', 1, 0, 'issued', 0, 1)");
 
 		if ($case[0] > 0) {

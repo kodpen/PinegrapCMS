@@ -111,10 +111,10 @@ function erp_till_form_cards($liveform, $currency_locked = false, $with_status =
                         'class' => 'form-control', 'maxlength' => '14', 'autocomplete' => 'off',
                         'spellcheck' => 'false', 'autocapitalize' => 'characters')) . '
                 </div>' : '') . '
-                <div class="col-12 md:col-3 my-3">
+                <div class="col-12 md:col-4 my-3">
                     <label for="opening_balance" class="form-label">' . lang('Opening Balance') . '</label>
                     <label class="form-control form-adorn form-adorn-end">
-                        <span class="form-adorn-text" aria-hidden="true">' . (erp_fx_enabled() ? lang('in the till currency') : BASE_CURRENCY_SYMBOL) . '</span>
+                        <span class="form-adorn-text text-truncate" aria-hidden="true">' . (erp_fx_enabled() ? lang('in the till currency') : BASE_CURRENCY_SYMBOL) . '</span>
                         ' . $liveform->output_field($opening_attributes) . '
                     </label>
                     <div class="form-text">' . lang('What was in it before the first movement was recorded here.') . '</div>

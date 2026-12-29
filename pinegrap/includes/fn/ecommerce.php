@@ -15798,10 +15798,12 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
         // (pg_order_money()): a market order's figures are not base money.
         $refund_status_outcome = 'manual_required';
         // A bank transfer has no gateway to refund in: the money goes back
-        // by another transfer.
+        // by another transfer. A booking's deposit was taken at the counter.
         log_activity(pg_log_lang(array(
             'string' => ((string) $order['payment_method'] === 'Offline Payment')
-                ? 'REFUND ACTION REQUIRED — order #{var:1} was cancelled. Payment method: {var:2}. Amount: {var:3}. Send the amount back to the customer by bank transfer.'
+                ? (pg_order_paid_on_arrival($order)
+                    ? 'REFUND ACTION REQUIRED — order #{var:1} was cancelled. Payment method: {var:2}. Amount: {var:3}. Give the amount back to the customer.'
+                    : 'REFUND ACTION REQUIRED — order #{var:1} was cancelled. Payment method: {var:2}. Amount: {var:3}. Send the amount back to the customer by bank transfer.')
                 : 'REFUND ACTION REQUIRED — order #{var:1} was cancelled. Payment method: {var:2}. Amount: {var:3}. Process refund in the gateway dashboard.',
             'vars'   => array($order_log_number, pg_payment_provider_log_method($order), pg_order_money($order, $payment_plan['remaining'])))));
         if ($payment_plan['refunded'] > 0) {
@@ -15941,7 +15943,8 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
 // paid_at (a schema before the column) cannot tell, so its payment counts as
 // arrived. Where the books name receipts (pg_order_cancel_received()) they say
 // what came in, marked paid or not: a deposit is owed back in full, and no
-// more than it. The order screen, the orders list card, the dashboard lane and the
+// more than it, nothing once it pays another sale
+// (pg_order_cancel_nothing_left()). The order screen, the orders list card, the dashboard lane and the
 // cancel notices all read it, so they show one figure.
 function pg_order_cancel_refund_owed(array $order)
 {
@@ -15954,7 +15957,7 @@ function pg_order_cancel_refund_owed(array $order)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
     // What a return paid, and what this order's returns paid others with, is
     // no money a cancellation gives back.
-    $came = ($came !== null) ? $came : ($unpaid ? 0 : pg_order_money_asked($order));
+    $came = ($came !== null) ? $came : (($unpaid || pg_order_cancel_nothing_left($order)) ? 0 : pg_order_money_asked($order));
     $payment = max(0, $came - (int) round((float) ($order['refunded_amount'] ?? 0)));
     if (array_key_exists('gift_card_owed', $order)) {
         $gift_card = max(0, (int) round((float) $order['gift_card_owed']));
@@ -15982,7 +15985,7 @@ function pg_order_cancel_refund_owed_sql($has_paid_at, $has_refunded_amount)
 
     // LEAST() of NULL is NULL: with no receipt in the books the line above holds.
     if ($has_paid_at && $has_refunded_amount && pg_order_cancel_received_ready()) {
-        $payment = 'COALESCE(GREATEST(0, LEAST(' . pg_order_cancel_asked_sql() . ', ' . pg_order_cancel_received_sql() . ') - CAST(COALESCE(orders.refunded_amount, 0) AS SIGNED)), ' . $payment . ')';
+        $payment = 'COALESCE(GREATEST(0, LEAST(' . pg_order_cancel_asked_sql() . ', ' . pg_order_cancel_received_sql() . ') - CAST(COALESCE(orders.refunded_amount, 0) AS SIGNED)), CASE WHEN ' . pg_order_cancel_nothing_left_sql() . ' = 1 THEN 0 ELSE ' . $payment . ' END)';
     }
 
     // order_refunds arrived with refunded_amount (2026.1.14).
@@ -16058,7 +16061,8 @@ function pg_order_log_number(array $order)
 
 // What the panel tells the operator to do with payment money a cancellation
 // did not return: a bank transfer goes back by another transfer, any other
-// payment is refunded in its provider's dashboard. $provider is the provider's
+// payment is refunded in its provider's dashboard. $payment_method is
+// pg_order_refund_way()'s: '' for money taken at the counter. $provider is the provider's
 // name (pg_payment_provider_name()), '' when it is not known; the sentence is
 // HTML.
 function pg_order_refund_instruction($payment_method, $provider = '')
@@ -16067,7 +16071,7 @@ function pg_order_refund_instruction($payment_method, $provider = '')
         return lang('The payment was NOT refunded automatically. Send the amount back to the customer by bank transfer.');
     }
 
-    // A counter sale names no method.
+    // A counter sale names no method, a deposit paid on arrival is given as none.
     if ((string) $payment_method === '') {
         return lang('The payment was NOT refunded automatically. Give the amount back to the customer.');
     }
@@ -16115,7 +16119,7 @@ function pg_order_refund_taken_back_text($payment_method)
 // ('gift_card'), with that part's sum in base minor units ('gift_card_amount',
 // pg_order_gift_card_owed_base(): orders charged in different currencies add
 // up in the money the cards hold). A counter sale's payment goes back from
-// the till ('counter').
+// the till, a booking's deposit paid on arrival too ('counter').
 function pg_order_bulk_cancel_refunds(array $cancelled)
 {
     $groups = array('refunded' => array(), 'transfer' => array(), 'counter' => array(), 'provider' => array(), 'gift_card' => array(), 'gift_card_amount' => 0);
@@ -16129,12 +16133,9 @@ function pg_order_bulk_cancel_refunds(array $cancelled)
         if ($status === 'refunded') {
             $groups['refunded'][] = $number;
         } elseif (!empty($entry['payment_by_hand'])) {
-            $groups[((string) ($order['payment_method'] ?? '') === 'Offline Payment') ? 'transfer' : 'provider'][] = $number;
-        }
-
-        // A counter sale names no method: no payment service holds its money.
-        if (((string) ($order['payment_method'] ?? '') === '') && (end($groups['provider']) === $number)) {
-            $groups['counter'][] = array_pop($groups['provider']);
+            // A counter sale names no method: no payment service holds its money.
+            $way = pg_order_refund_way($order);
+            $groups[($way === '') ? 'counter' : (($way === 'Offline Payment') ? 'transfer' : 'provider')][] = $number;
         }
 
         if ($owed['gift_card'] > 0) {
@@ -16570,6 +16571,10 @@ function pg_order_restore_cancelled_locked($order_id, $status = 'complete', &$re
         return false;
     }
 
+    // Read before the order's own units count as sold again.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/preorder_restore.php');
+    $preorder_over = pg_preorder_restore_over_text($order_id);
+
     // One statement, guarded by the status: a cancel landing between a status
     // write and a later clearing lost its date, reason and refund flag.
     db(pg_order_restore_sql($order_id, $status, $has_cancel_columns, _orders_has_refund_columns()));
@@ -16650,6 +16655,10 @@ function pg_order_restore_cancelled_locked($order_id, $status = 'complete', &$re
     pg_order_state_mails_restored($order_id, $cancelled_order['cancelled_at'] ?? 0);
 
     log_activity(pg_log_lang(array('string' => 'Restored cancelled order #{var:1} to {var:2}.', 'vars' => array(pg_order_log_number($cancelled_order), pg_order_log_status($status)))));
+
+    if ($preorder_over !== '') {
+        log_activity(pg_log_lang(array('string' => 'Order #{var:1}: restored over the pre-order limit: {var:2}.', 'vars' => array(pg_order_log_number($cancelled_order), $preorder_over))));
+    }
 
     return true;
 }
@@ -19381,6 +19390,36 @@ function pg_order_event_places(array $lines, $on, $calendars = true)
 }
 
 /**
+ * An order's event lines as pg_order_event_places() reads them, with what
+ * each got (places_taken) and the places a piece of its kind takes.
+ *
+ * @param int $order_id
+ * @return array
+ */
+function pg_order_event_places_lines($order_id)
+{
+    $lines = db_items(
+        "SELECT
+            order_items.id AS order_item_id,
+            order_items.calendar_event_id,
+            order_items.product_id,
+            order_items.recurrence_number,
+            order_items.quantity,
+            " . pg_order_places_taken_column() . ",
+            calendar_events.reservations,
+            calendar_events.limit_reservations,
+            calendar_events.recurrence,
+            calendar_events.separate_reservations
+        FROM order_items
+        INNER JOIN calendar_events ON calendar_events.id = order_items.calendar_event_id
+        WHERE (order_items.order_id = '" . (int) $order_id . "') AND (order_items.calendar_event_id > 0)" . pg_order_item_active_sql());
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
+
+    return pg_reservation_lines_with_places((array) $lines);
+}
+
+/**
  * Moves the places of an order's reservation lines (pg_order_event_places()).
  *
  * @param int        $order_id
@@ -19399,28 +19438,12 @@ function pg_order_event_places_move($order_id, $direction, $tickets_back = null)
         return array();
     }
 
-    $lines = db_items(
-        "SELECT
-            order_items.id AS order_item_id,
-            order_items.calendar_event_id,
-            order_items.product_id,
-            order_items.recurrence_number,
-            order_items.quantity,
-            " . pg_order_places_taken_column() . ",
-            calendar_events.reservations,
-            calendar_events.limit_reservations,
-            calendar_events.recurrence,
-            calendar_events.separate_reservations
-        FROM order_items
-        INNER JOIN calendar_events ON calendar_events.id = order_items.calendar_event_id
-        WHERE (order_items.order_id = '" . $order_id . "') AND (order_items.calendar_event_id > 0)" . pg_order_item_active_sql());
-
     // Places a refunded return took gave themselves back with the refund
     // (pg_event_tickets_return_places()): only the rest moves here, and a
     // cancel gives back no more than the lines got.
     $refunded = pg_event_tickets_refunded_units($order_id);
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
-    $lines = pg_reservation_lines_with_places((array) $lines);
+    $lines = pg_order_event_places_lines($order_id);
     $asked = $lines;
     $lines = ($direction === 'give')
         ? pg_reservation_lines_to_open((array) $lines, $refunded)
@@ -19435,7 +19458,7 @@ function pg_order_event_places_move($order_id, $direction, $tickets_back = null)
         $moved = pg_event_kind_dates_freed($asked);
 
         foreach (pg_order_event_places($lines, $on) as $place) {
-            if (pg_reservation_spots_write($place[0], $place[1], 'give', $place[2]) && !in_array(array($place[0], $place[1]), $moved, true)) {
+            if (pg_reservation_spots_write($place[0], $place[1], 'give', $place[2], 0, $had, pg_reservation_giving_line($lines, $place)) && !in_array(array($place[0], $place[1]), $moved, true)) {
                 $moved[] = array($place[0], $place[1]);
             }
         }

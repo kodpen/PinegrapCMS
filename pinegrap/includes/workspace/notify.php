@@ -876,7 +876,7 @@ function ws_inbox_describe($viewer, $row)
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/notice_words.php');
 
             return array('body' => $notice ? ws_notice_run_words($viewer, $notice['text'], (int) $row['id']) : '')
-                + (ws_inbox_flow_missed((int) ($row['id'] ?? 0)) ? ws_inbox_flow_missed_line($base) : ws_inbox_flow_run_line(ws_inbox_flow_run((int) ($row['id'] ?? 0)), $base));
+                + (ws_inbox_flow_missed((int) ($row['id'] ?? 0)) ? ws_inbox_flow_missed_said((int) $row['id'], $base) : ws_inbox_flow_run_line(ws_inbox_flow_run((int) ($row['id'] ?? 0)), $base));
 
         // A flow was shared with the person (flow_shares.php): the sentence
         // that names the flow and what they may do with it sits beside the
@@ -2641,6 +2641,22 @@ function ws_inbox_flow_missed_line($base)
         'url'   => $base . 'workspace_flows.php',
         'icon'  => 'bi-exclamation-octagon',
     );
+}
+
+/**
+ * The same, or the one that asks to look at the Site keeper's permission,
+ * which goes to the administrators by the same road.
+ *
+ * @param int    $inbox_id
+ * @param string $base the panel's address
+ * @return array title, url, icon
+ */
+function ws_inbox_flow_missed_said($inbox_id, $base)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_rights_look.php');
+    $look = ws_keeper_rights_look_line(pg_config_text(WS_KEEPER_RIGHTS_LOOK_ROW), $inbox_id, $base);
+
+    return $look ? $look : ws_inbox_flow_missed_line($base);
 }
 
 /**

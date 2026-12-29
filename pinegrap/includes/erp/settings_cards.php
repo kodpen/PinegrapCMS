@@ -465,7 +465,7 @@ function erp_settings_stock_plan_fields()
     $labels = array(
         'safety' => array(lang('Safety days'), lang('Extra days of sales kept in stock for a late delivery or a busy week.')),
         'cover' => array(lang('Cover days'), lang('Days of sales one order brings in, after the lead time and the safety days.')),
-        'dead' => array(lang('Dead stock after (days)'), lang('A product in stock with no sale for this long is dead stock, valued at its average cost.')),
+        'dead' => array(lang('Dead stock after (days)'), lang('A product in stock that was neither sold nor used in a make for this long is dead stock, valued at its average cost.')),
     );
     $fields = '';
 

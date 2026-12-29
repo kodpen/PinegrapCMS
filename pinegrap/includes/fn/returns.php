@@ -471,6 +471,24 @@ function pg_return_exchange_freed($return)
 }
 
 /**
+ * A return as its buyer reads it while the payment service has not confirmed
+ * the refund, or once it reported that the refund failed: back where it stood
+ * before the refund was asked for, since the money did not arrive.
+ *
+ * @param array $return a row of order_returns
+ * @param bool  $failed pg_refund_attempt_return_came_back()
+ * @return array the row, unchanged when its refund is confirmed
+ */
+function pg_return_refund_unconfirmed($return, $failed = false)
+{
+    if (((string) ($return['status'] ?? '') !== 'refunded') || (empty($return['refund_unclear']) && !$failed)) {
+        return $return;
+    }
+
+    return array('status' => pg_return_without_goods($return) ? 'approved' : 'received', 'refunded_at' => 0) + $return;
+}
+
+/**
  * May staff say that the goods of this return are not wanted back: it is still
  * a request, or approved with nothing sent yet and nobody said so before.
  *
@@ -923,9 +941,9 @@ function pg_return_dates_part_sent($dates, $today)
 }
 
 /**
- * The dates pg_return_window() reads for an address nothing was sent on yet
- * and whose advance goods are not out: they leave on the day the product has
- * now, whatever day the sale planned. Pure.
+ * The dates pg_return_window() reads for an address whose advance goods are
+ * not out yet, whether or not other goods were sent on it: they leave on the
+ * day the product has now, whatever day the sale planned. Pure.
  *
  * @param array  $dates pg_return_window()'s
  * @param string $day   Y-m-d the last of the goods can be sent from, or ''
@@ -1764,17 +1782,19 @@ function pg_return_delivery_state($order_id, $ship_to_id, $today = '')
     $told = pg_delivery_told($ship_to);
     $dates = ($told > 0) ? array('delivered' => date('Y-m-d', $told)) : $dates;
 
-    // Nothing was sent and the goods are not out yet: the sale's own dates are
-    // a plan the product's day has moved away from.
+    // Nothing was sent, or a part was, and the goods still to come are not out
+    // yet: the sale's own dates are a plan the product's day has moved away
+    // from.
     $not_out = array('day' => '', 'all' => false);
+    $part_sent = ($told === 0) && pg_ship_to_part_sent($order_id, $ship_to_id);
 
-    if (($told === 0) && !$has_left && ($shipped_quantity <= 0)) {
+    if (($told === 0) && ($part_sent || (!$has_left && ($shipped_quantity <= 0)))) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/preorder.php');
         $not_out = pg_preorder_address_wait($ship_to_id, $today);
         $dates = pg_return_dates_not_out($dates, $not_out['day']);
     }
 
-    $waits = ($told === 0) && (($rich && pg_delivery_told_on_road($rows, $today)) || pg_ship_to_part_sent($order_id, $ship_to_id));
+    $waits = ($told === 0) && (($rich && pg_delivery_told_on_road($rows, $today)) || $part_sent);
     $window = pg_return_window($waits ? pg_return_dates_part_sent($dates, $today) : $dates, $today);
 
     return array(
@@ -2762,7 +2782,7 @@ function pg_return_present($return, $enabled, $format_date)
     // pg_return_pieces_told().
     foreach (array_values((array) ($return['items'] ?? array())) as $at => $item) {
         $lines[$at] += array_intersect_key(!empty($item['kept']) ? pg_return_kept_translated($item) : $item,
-            array('forms' => 0, 'texts' => 0, 'pieces' => 0, 'tickets' => 0, 'shared' => 0, 'exchange' => 0, 'kept' => 0, 'kept_whole' => 0));
+            array('forms' => 0, 'texts' => 0, 'pieces' => 0, 'tickets' => 0, 'shared' => 0, 'exchange' => 0, 'event' => '', 'kept' => 0, 'kept_whole' => 0));
     }
 
     return array(
@@ -2859,6 +2879,8 @@ function pg_return_customer_view($order_id, $format_date = null, $today = '')
             $return['status'] = 'closed';
         }
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_attempts.php');
+        $return = pg_return_refund_unconfirmed($return, pg_refund_attempt_return_came_back($return));
         $shown = pg_return_present($return, $enabled, $format);
 
         // Nothing to send: the buyer never had the goods.
@@ -7323,9 +7345,15 @@ function pg_return_refund_book(array $c)
     // refusal went back to received above with nothing kept. Before the step
     // adds the columns the refund works as it did.
     if ($kept) {
+        // A cancelled exchange order the return still named would read its
+        // money as owed again, though this refund gave it. One that was never
+        // refunded names it as well: its order had left a part to give back.
+        $unnamed = ($plan['exchanged'] <= 0)
+            && ($freed || (((int) ($return['exchange_order_id'] ?? 0) > 0) && pg_order_return_paid_freed((int) $return['exchange_order_id'], time())));
+
         db("UPDATE order_returns
             SET refund_amount = '" . ($given + (int) $amount) . "',
-                " . ($freed ? "refunded_at = '" . time() . "'," . (($plan['exchanged'] > 0) ? "" : " exchange_order_id = 0,") : "") . "
+                " . ($freed ? "refunded_at = '" . time() . "'," : "") . ($unnamed ? " exchange_order_id = 0," : "") . "
                 refund_method = '" . e($method) . "',
                 refund_reference = '" . e($reference) . "',
                 refund_unclear = '" . (($unclear !== null) ? 1 : 0) . "'" . pg_return_touch_sql() . "
@@ -7752,9 +7780,15 @@ function pg_return_send_refund_mail($return_id, $amount, $method, $credit = 0, $
         return false;
     }
 
+    // Tickets sent to no address are written as received when their return is
+    // recorded, but the buyer sent nothing back.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_tickets.php');
+    $without_goods = pg_return_without_goods($context['return'])
+        || pg_return_tickets_alone(pg_return_delivery_state($context['return']['order_id'], $context['return']['ship_to_id']), $context['lines']);
+
     // Staff or an application may be sending: the mail speaks the customer's
     // language, not theirs.
-    $mail = pg_order_mail_lang($context['language'], function () use ($context, $amount, $method, $credit, $to_buyer, $reference) {
+    $mail = pg_order_mail_lang($context['language'], function () use ($context, $amount, $method, $credit, $to_buyer, $reference, $without_goods) {
         return array(
             'subject' => $to_buyer
                 ? lang(array('string' => 'Your refund for order #{var:1}', 'vars' => array($context['order_number'])))
@@ -7769,7 +7803,7 @@ function pg_return_send_refund_mail($return_id, $amount, $method, $credit = 0, $
                 'by_hand'      => ($method === 'manual'),
                 'reference'    => $reference,
                 'settled'      => !$to_buyer,
-                'without_goods' => pg_return_without_goods($context['return']),
+                'without_goods' => $without_goods,
                 'credit'       => ($method === 'credit') ? pg_return_money_text($credit) : '',
                 'from_name'    => $context['from_name'],
             )),

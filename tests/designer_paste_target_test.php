@@ -303,6 +303,7 @@ function designer_paste_target_test_run($cases, $history = false)
 		'isLockedEffective', 'hasLockedAncestor', 'lockedAncestorOf', 'isDescendantOf', '_nodeInTree', '_resolveSharedSid',
 		'_sdSharedOwnerOf', 'collectSharedIds', '_sdDragSharedIds', '_sdSharedChildIds', '_sdSharedReaches', '_subtreeContainsLoopArea', '_sdRequiredSectionIn',
 		'_sdListIsSourced', '_sdDragIsList', '_sdListsAbove',
+		'_sdCopyData', '_sdBesideLeftOut', '_sdLeftOutBlocks', '_sdLeftOutAreaOf', '_isInsideSystemWidget',
 		'_sdHandlePaste', '_sdNodeFromEventTarget', '_sdFindNodeForEl', 'findNodeById', '_sdIsTextSink', '_sdPasteAsText', '_sdLooksLikeMarkup',
 		'_sdNodeObjects', '_sdTreeObjects', '_sdCoEntries', '_sdCoNewFieldId', '_sdCoCopyFields', '_sdCopyFreshIds', '_sdIdsInUse', '_sdNodeElementId');
 

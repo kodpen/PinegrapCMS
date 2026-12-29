@@ -7576,7 +7576,7 @@ function ws_api_change_field_present($type, $name, $field, $action, $item, $reco
     // Only an update of a field with a column, or a deletion, has a value
     // the record held; a deletion has nothing it would get. A step on a
     // record its chain has yet to make knows no old value.
-    $from = ((($action === 'update') && ($field[3] !== '') && isset($item['from'])) || ($action === 'delete'));
+    $from = ((($action === 'update') && ws_change_field_held($field) && isset($item['from'])) || ($action === 'delete'));
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_difference.php');
     $shown = ws_change_pair_show($type, $field, $item, 300, $record_id, $from, $action !== 'delete');
@@ -7630,7 +7630,7 @@ function ws_api_change_fields_present($row, $action, $entry = array())
     }
 
     // A payment by the rows of its card (change_erp_payment.php).
-    if ((($type === 'erp_invoice') && ($action === 'payment')) || (($type === 'order') && (ws_order_document_word($action, $fields) === 'part_paid'))) {
+    if ((($type === 'erp_invoice') && ($action === 'payment')) || (($type === 'order') && ws_order_document_is_receipt($action, $fields))) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_payment.php');
 
         foreach (ws_erp_payment_told($fields) as $item) {
@@ -9417,7 +9417,7 @@ function ws_api_task_time_delete($params)
     }
 
     if ((int) $entry['invoice_id'] > 0) {
-        api_fail_validation(lang('This time is on an invoice draft. Undo the tie on the channel\'s Summary tab first.'), 'entry_id');
+        api_fail_validation(ws_task_time_hold_error($entry), 'entry_id');
     }
 
     api_dry_run_stop('deleted', 'workspace_task_time', array('id' => (int) $entry['id']));

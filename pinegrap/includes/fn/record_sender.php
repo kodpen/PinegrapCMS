@@ -97,7 +97,7 @@ function pg_record_sender($form_id)
         "SELECT forms.id, forms.page_id, forms.user_id, forms.contact_id, forms.reference_code, forms.form_editor_user_id,
             forms.complete, forms.ip_address, " . (pg_form_payment_ready() ? 'forms.order_id' : '0 AS order_id') . ",
             user.user_username, user.user_email, user.user_role, user.user_manage_forms, user.user_contact,
-            contacts.first_name, contacts.last_name
+            contacts.first_name, contacts.last_name, contacts.business_country
         FROM forms
         INNER JOIN user ON user.user_id = forms.user_id
         LEFT JOIN contacts ON contacts.id = user.user_contact
@@ -123,7 +123,7 @@ function pg_record_sender_name($viewer, array $sender)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_picker.php');
 
-    return pg_user_picker_text($sender['first_name'], $sender['last_name'], $sender['user_username']);
+    return pg_user_picker_text($sender['first_name'], $sender['last_name'], $sender['user_username'], $sender['business_country']);
 }
 
 /**

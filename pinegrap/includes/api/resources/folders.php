@@ -514,9 +514,8 @@ function api_folder_counts($ids, $person) {
 
 // How many drafts are published back into a folder: a page taken off the
 // site waits in the drafts folder, and page_drafts keeps the folder it
-// returns to. With that folder gone it is published into the top folder
-// (pg_page_draft_publish_folder()), served to everyone whatever the folder
-// it came from let in.
+// returns to. With that folder deleted a person has to choose another before
+// the draft can be published (pg_page_draft_publish_folder()).
 function api_folder_drafts_returning($folder_id) {
 
 	$drafts = api_folder_drafts_id();

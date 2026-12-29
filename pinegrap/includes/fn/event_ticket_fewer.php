@@ -419,7 +419,7 @@ function pg_event_ticket_fewer_stored(array $seen, $was, $total, $keep)
     $freed = array();
 
     if (((int) ($event['reservations'] ?? 0) === 1) && ((int) ($event['limit_reservations'] ?? 0) === 1) && ($open > 0)
-        && pg_reservation_spots_write($date[0], $number, 'give', $open)) {
+        && pg_reservation_spots_write($date[0], $number, 'give', $open, 0, $had, $id)) {
         $freed[] = array($date[0], $number);
     }
 

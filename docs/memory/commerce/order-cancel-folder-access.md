@@ -21,11 +21,9 @@ module: order_completion
 ## What does an ended recurring profile do?
 - `recurring_payment_job.php` calls `pg_order_folder_access_profile_ended()`: the row gets rights 0, unless the user's other lines still give the folder; then it ends with them. A line whose own profile ended and took its access back counts for nothing. Other lines of the same order count (#22676): before, one child's ended fee closed the class folder for the sibling on the same order.
 
-## Why?
-- Before #7204 a cancelled, refunded or charged-back order kept the folder; only `recurring_payment_job.php` revoked access. A gift card the order issued is voided on cancel; the files it sold now go too.
+## And a subscription the store charges itself?
+- The same function, called when it ends: `subscription-folder-access.md`.
 
-## Tests?
-- `tests/order_folder_access_revoke_test.php`, `tests/product_access_grants_test.php`.
 
 Related: docs/memory/commerce/order-cancel-gift-cards.md, docs/memory/commerce/product-bundles.md, docs/memory/workflow/decisions-made-product-34.md
 

@@ -134,12 +134,12 @@ function test_comment_sign_in_links_skip_the_bin()
 
 	// The function as it stands, over the live entrance page.
 	$body = str_replace(
-		array('function () {', 'pg_page_type_live_row(', 'get_page_name(', 'pg_sw_sign_in_url(', 'OUTPUT_PATH', 'OUTPUT_SOFTWARE_DIRECTORY'),
-		array('function () use ($live, $name) {', '$live(', '$name(', '$fallback_url(', "'/'", "'pinegrap'"),
+		array('function () {', 'pg_page_type_live_row(', 'get_page_name(', 'pg_sw_sign_in_url(', 'pg_sw_page_is_visual(', 'OUTPUT_PATH', 'OUTPUT_SOFTWARE_DIRECTORY'),
+		array('function () use ($live, $name) {', '$live(', '$name(', '$sign_in_url(', '$visual(', "'/'", "'pinegrap'"),
 		$m[1]
 	);
-	$url = eval('return function ($page_id, $back, $live, $name, $fallback_url) {' . $body . '};');
-	$run = function ($entrance) use ($url) {
+	$url = eval('return function ($page_id, $back, $live, $name, $sign_in_url, $visual) {' . $body . '};');
+	$run = function ($entrance, $is_visual = false, $designed = '') use ($url) {
 		return $url(
 			5,
 			'/post#c-1',
@@ -149,11 +149,18 @@ function test_comment_sign_in_links_skip_the_bin()
 			function ($id) {
 				return 'entrance-' . $id;
 			},
-			function ($back, $fallback) {
-				return $fallback;
+			function ($back, $fallback) use ($designed) {
+				return ($designed === '') ? $fallback : $designed;
+			},
+			function ($page_id) use ($is_visual) {
+				return $is_visual;
 			}
 		);
 	};
 	pg_assert_same('/entrance-9?send_to=%2Fpost%23c-1', $run(array('page_id' => '9')), 'a live entrance page');
 	pg_assert_same('/pinegrap/registration_entrance.php?send_to=%2Fpost%23c-1', $run(null), 'no entrance page outside the bin');
+	pg_assert_same('/entrance-9?send_to=%2Fpost%23c-1', $run(array('page_id' => '9'), false, '/sign-in'), 'a classic page keeps the entrance page');
+	pg_assert_same('/sign-in', $run(array('page_id' => '9'), true, '/sign-in'), 'a page of a visual design goes to the designed sign-in page');
+	pg_assert_same('/entrance-9?send_to=%2Fpost%23c-1', $run(array('page_id' => '9'), true), 'a visual design with no sign-in page keeps the entrance page');
+	pg_assert_same('/sign-in', $run(null, false, '/sign-in'), 'no entrance page: the designed sign-in page');
 }

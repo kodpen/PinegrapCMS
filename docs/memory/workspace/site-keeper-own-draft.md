@@ -15,6 +15,7 @@ description: When the Site keeper publishes a draft it wrote itself without a pe
 ## Where is it asked?
 - As the record is opened (`ws_keeper_own_opened()`, in `ws_assist_tool_run()`): the job keeps its number (`keeper_own`) in place of the mark for words from outside. Whatever else it reads still sets that mark.
 - Before the write and once more right at it (`ws_keeper_own_held()`, called by `ws_keeper_held_more()`). The other checks there hold as for any publishing.
+- The mend of what the run has just published goes on too (`ws_keeper_look_mend_is()`): without it a post published in a later run than its draft could not be mended, was taken back and its duty paused (#22945).
 - The duty's switch for words from outside is as it was.
 
 ## What was tried?

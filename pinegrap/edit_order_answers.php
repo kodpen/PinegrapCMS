@@ -118,7 +118,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         go(pg_order_line_answers_url($order_id, $item_id, $piece));
     }
 
-    $leave('', pg_order_line_answers_notice($saved['changed'], pg_order_line_answers_proof_state($order_id, $item_id)));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_made_forms.php');
+    $leave('', pg_order_line_answers_notice($saved['changed'], pg_order_line_answers_proof_state($order_id, $item_id), pg_order_made_forms_count($item_id)));
 }
 
 $refusal = pg_order_line_answers_refusal($line['status'], $piece, $line['pieces'], $line['units']);
