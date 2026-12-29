@@ -1,6 +1,6 @@
 ---
 name: trade-walks-left-untried-hunt
-description: Hunt (2026-12-29, #23165) of the lines the trade walks of 28 December left not walked, not tried or only read: which was tried, whose it was, how it came out; three faults fixed
+description: Hunt (2026-12-29, #23165) of the lines the trade walks of 28 December left not walked, not tried or only read: which was tried, whose it was, how it came out; two faults fixed
 ---
 
 ## Which lines did the trade walks of 28 December leave, and how did each come out?
@@ -9,7 +9,7 @@ Walked on a sandbox through the screens and the public pages; mails read from a 
 | Line | Hunt | Result |
 |---|---|---|
 | Transfer under an unknown name; receipt on the wrong account | #22982 | clean |
-| Deposit left with a supplier; deposit in EUR | #22973 | clean; the printed statement's head: fixed |
+| Deposit left with a supplier; deposit in EUR | #22973 | clean; the printed statement counted a total row: fixed by #23171 |
 | Part of a deposit kept against a late fee's invoice | #22951 | clean |
 | Gift card, membership and goods in one order, refund and cancel | #22951 | clean |
 | Counter sale to a member | #22951 | days right; two contacts read the same: fixed |
@@ -26,7 +26,6 @@ Walked on a sandbox through the screens and the public pages; mails read from a 
 | A guest and a note; tasks that go to another channel | #22985 | the guest reads the note's title only; card: fixed |
 
 ## What was fixed?
-- The printed statement counted a "Deposits held" total row as a movement and could print an empty first day (`erp_statement_print_period()`).
 - The Customer box of a counter sale showed a member and the contact of an order they once gave without signing in as two equal rows. Rows that read the same now end with "Member ID: …", or `#` and the contact's number (`pg_local_order_customer_rows_told()`).
 - A guest's page names a task only while it is in the guest's channel, else "This task is no longer in this channel." (`ws_guest_task_card()`).
 
@@ -41,4 +40,4 @@ Walked on a sandbox through the screens and the public pages; mails read from a 
 - A set for two with goods beside a class (#22969), a flow with a delete step (#23058), a text message campaign (#22981, needs a provider), "Quantity prices" drawn on a designer page.
 - Whatever needs a real payment service, carrier, bank or mailbox.
 
-Tests: `erp_statement_print_test.php`, `counter_sale_contact_rule_test.php`, `workspace_guest_rooms_test.php`. Related: docs/memory/commerce/shop-walks-left-untried-hunt.md, docs/memory/workflow/bug-hunt.md
+Tests: `counter_sale_contact_rule_test.php`, `workspace_guest_rooms_test.php`. Related: docs/memory/commerce/shop-walks-left-untried-hunt.md, docs/memory/workflow/bug-hunt.md
