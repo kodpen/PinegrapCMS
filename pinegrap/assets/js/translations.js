@@ -48,10 +48,19 @@
     var updateButton = document.getElementById('pg_tr_update');
     var running = null;   // { id, total, done, failed, stop }
 
+    // A count as the server writes it (pg_format_number()): thousands with the
+    // panel language's mark.
+    function figure(value) {
+        return String(value).replace(/\B(?=(\d{3})+$)/g, function () { return config.thousands; });
+    }
+
     function text(key, a, b) {
+        function filled(value) {
+            return (value === undefined) ? '' : ((typeof value === 'number') ? figure(value) : value);
+        }
         var s = strings[key] || key;
-        s = s.replace('{var2}', function () { return (b === undefined) ? '' : b; });
-        return s.replace('{var}', function () { return (a === undefined) ? '' : a; });
+        s = s.replace('{var2}', function () { return filled(b); });
+        return s.replace('{var}', function () { return filled(a); });
     }
 
     // A request that never reached the endpoint's own answer - the network,
@@ -182,13 +191,12 @@
 
     // ── the editor rows ──
 
-    // A number drawn on the server, moved by a row's change of state. The
-    // server writes thousands with the panel language's mark
-    // (pg_format_number()); it is read without and written back with it.
+    // A number drawn on the server, moved by a row's change of state: read
+    // without its thousands mark and written back with it.
     function bump(el, delta) {
         if (el && delta) {
             var value = Math.max(0, (parseInt(el.textContent.replace(/[^0-9]/g, ''), 10) || 0) + delta);
-            el.textContent = String(value).replace(/\B(?=(\d{3})+$)/g, function () { return config.thousands; });
+            el.textContent = figure(value);
         }
     }
 
@@ -235,14 +243,14 @@
         }
         var flaggedLabel = document.querySelector('#pg_tr_review_all_modal .pg-tr-review-all-flagged-count');
         if (flaggedLabel) {
-            flaggedLabel.textContent = flaggedCount;
+            flaggedLabel.textContent = figure(flaggedCount);
         }
         var button = document.getElementById('pg_tr_review_all');
         if (button) {
             button.classList.toggle('d-none', (plain + flaggedCount) === 0);
             var shown = button.querySelector('.pg-tr-review-all-shown');
             if (shown) {
-                shown.textContent = (plain > 0) ? plain : flaggedCount;
+                shown.textContent = figure((plain > 0) ? plain : flaggedCount);
             }
         }
     }
@@ -260,7 +268,7 @@
         button.setAttribute('data-machine', machine);
         var reviewedCount = document.querySelector('#pg_tr_clear_modal .pg-tr-clear-reviewed-count');
         if (reviewedCount) {
-            reviewedCount.textContent = all - machine;
+            reviewedCount.textContent = figure(all - machine);
         }
     }
 

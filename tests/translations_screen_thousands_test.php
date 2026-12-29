@@ -16,9 +16,9 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
-// The text of a figure after the script's own bump() moved it, on a page
-// whose settings hold $mark; null where Node cannot run.
-function translations_screen_thousands_test_bump($text, $delta, $mark)
+// What $line of the script's own functions $names gives, on a page whose
+// settings hold $mark; null where Node cannot run.
+function translations_screen_thousands_test_run(array $names, $mark, $line)
 {
 	$out = array();
 	$code = 1;
@@ -27,20 +27,41 @@ function translations_screen_thousands_test_bump($text, $delta, $mark)
 		@exec('node --version 2>&1', $out, $code);
 	}
 
-	$js = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/translations.js');
-
-	if (($code !== 0) || !preg_match('/\n    function bump\(.*?\n    }\n/s', $js, $found)) {
+	if ($code !== 0) {
 		return null;
 	}
 
+	$js = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/translations.js');
+	$source = 'var config = ' . json_encode(array('thousands' => $mark)) . ";\n";
+
+	foreach ($names as $name) {
+		pg_assert_same(1, preg_match('/\n    function ' . $name . '\(.*?\n    }\n/s', $js, $found), $name . '()');
+		$source .= $found[0];
+	}
+
 	$file = tempnam(sys_get_temp_dir(), 'pgtr');
-	file_put_contents($file, 'var config = ' . json_encode(array('thousands' => $mark)) . ";\n" . $found[0]
-		. 'var el = {textContent: ' . json_encode($text) . "};\nbump(el, " . (int) $delta . ");\nconsole.log(JSON.stringify(el.textContent));\n");
+	file_put_contents($file, $source . $line);
 	$out = array();
 	exec('node ' . escapeshellarg($file) . ' 2>&1', $out);
 	unlink($file);
 
 	return json_decode(implode("\n", $out), true);
+}
+
+// The text of a figure after bump() moved it.
+function translations_screen_thousands_test_bump($text, $delta, $mark)
+{
+	return translations_screen_thousands_test_run(array('figure', 'bump'), $mark, 'var el = {textContent: ' . json_encode($text) . "};\nbump(el, " . (int) $delta . ");\nconsole.log(JSON.stringify(el.textContent));\n");
+}
+
+function test_translations_screen_script_writes_its_counts_with_the_mark()
+{
+	$line = "var strings = {done: '{var} of {var2}', engine: 'Sent to {var}'};\nconsole.log(JSON.stringify([text('done', 1200, 15000), text('engine', '4500x'), text('done', 0)]));\n";
+	$told = translations_screen_thousands_test_run(array('figure', 'text'), '.', $line);
+
+	if ($told !== null) {
+		pg_assert_same(array('1.200 of 15.000', 'Sent to 4500x', '0 of '), $told, 'numbers carry the mark, words stay');
+	}
 }
 
 function test_translations_screen_script_keeps_the_thousands_mark()
@@ -63,4 +84,8 @@ function test_translations_screen_figures_follow_the_language()
 
 	pg_assert_same(0, preg_match_all('/(?<![\w])number_format\(/', $screen), 'number_format() writes a comma in every language');
 	pg_assert_contains("'thousands'  => pg_number_separators()['thousands']", $screen, 'the script is given the mark the page wrote');
+
+	foreach (array('$total_rows)', '(int) $review_all_shown', '(int) $stat[\'translated\']', '(int) $picture_queue_count') as $bare) {
+		pg_assert_false(strpos($screen, 'array(' . $bare) || strpos($screen, "' . " . $bare . " '"), $bare . ' is shown without the mark');
+	}
 }

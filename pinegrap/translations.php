@@ -644,7 +644,7 @@ foreach ($pages as $row) {
     }
 
     $output_pages .= $rail_row($url(array('page_id' => $pid, 'group' => '', 'p' => 0)), $pid === $page_id, ($row['page_home'] === 'yes') ? 'bi-house-door' : '', h($row['page_name']),
-        ($stat['total'] > 0) ? (($pid === $page_id) ? '<span class="pg-tr-scope-done">' . (int) $stat['translated'] . '</span>' : (int) $stat['translated']) . '/' . (int) $stat['total'] : h(lang('Not scanned')), pg_tr_screen_share($stat['translated'], $stat['total']), $output_verdict, $title, true);
+        ($stat['total'] > 0) ? (($pid === $page_id) ? '<span class="pg-tr-scope-done">' . pg_format_number($stat['translated'], 0) . '</span>' : pg_format_number($stat['translated'], 0)) . '/' . pg_format_number($stat['total'], 0) : h(lang('Not scanned')), pg_tr_screen_share($stat['translated'], $stat['total']), $output_verdict, $title, true);
 }
 
 if (!$pages) {
@@ -843,7 +843,7 @@ if ($output_jobs !== '') {
     $output_jobs = '<div class="table-responsive"><table class="table table-hover align-middle mt-0 mb-0 pg-tr-jobs">'
         . '<thead class="pg-table-light"><tr><th scope="col">' . lang('Status') . '</th><th scope="col">' . lang('What') . '</th><th scope="col">' . lang('Engine') . '</th><th scope="col">' . lang('Progress') . '</th><th scope="col">' . lang('By') . '</th><th scope="col">' . lang('Started') . '</th><th scope="col">' . lang('Took') . '</th></tr></thead>'
         . '<tbody>' . $output_jobs . '</tbody></table></div>'
-        . '<div class="d-flex align-items-center justify-content-end gap-3 p-3 border-top"><span class="pg-text-2">' . h(lang(array('string' => '{var:1}–{var:2} of {var:3}', 'vars' => array($activity_from, $activity_to, $activity['total'])))) . '</span>'
+        . '<div class="d-flex align-items-center justify-content-end gap-3 p-3 border-top"><span class="pg-text-2">' . h(lang(array('string' => '{var:1}–{var:2} of {var:3}', 'vars' => array(pg_format_number($activity_from, 0), pg_format_number($activity_to, 0), pg_format_number($activity['total'], 0))))) . '</span>'
         . (($activity_page > 1) ? '<a class="pg-icon-button pg-icon-button-sm" href="' . h($activity_link(array('ap' => $activity_page - 1))) . '" aria-label="' . h(lang('Previous')) . '"><i class="bi bi-chevron-left" aria-hidden="true"></i></a>' : '')
         . (($activity_to < $activity['total']) ? '<a class="pg-icon-button pg-icon-button-sm" href="' . h($activity_link(array('ap' => $activity_page + 1))) . '" aria-label="' . h(lang('Next')) . '"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>' : '')
         . '</div>';
@@ -994,7 +994,7 @@ if ($index_watch && $selected_page) {
 
     if ($filter === 'blocking') {
         if ($index_reasons) {
-            $output_index_note .= '<div class="mt-3">' . h(lang(array('string' => '{var:1} text(s) here have no translation, or one that is neither approved nor the same as the source text. They come from:', 'vars' => array($total_rows)))) . '</div><ul class="mb-1 ps-5">';
+            $output_index_note .= '<div class="mt-3">' . h(lang(array('string' => '{var:1} text(s) here have no translation, or one that is neither approved nor the same as the source text. They come from:', 'vars' => array(pg_format_number($total_rows, 0))))) . '</div><ul class="mb-1 ps-5">';
 
             foreach ($index_reasons as $reason) {
                 $output_index_note .= '<li>' . h($index_owner_label($reason['kind'], $reason['name'])) . ' <span class="opacity-75">' . (int) $reason['count'] . '</span></li>';
@@ -1378,7 +1378,7 @@ echo pg_page_shell(array(
             <div class="pg-tr-main min-w-0">
                 <div class="d-flex flex-wrap align-items-baseline gap-3 mb-3">
                     <h2 class="pg-title-section mb-0">' . ($selected_page ? h($selected_page['page_name']) : (($group !== '') ? h($owner_groups[$group]['label']) : lang('All texts'))) . '</h2>
-                    <span class="pg-text-2">' . h(lang(array('string' => '{var:1} text(s)', 'vars' => array($total_rows)))) . '</span>' . (($selected_page && $language_served) ? '
+                    <span class="pg-text-2">' . h(lang(array('string' => '{var:1} text(s)', 'vars' => array(pg_format_number($total_rows, 0))))) . '</span>' . (($selected_page && $language_served) ? '
                     <a class="ms-auto pg-text-2" href="' . h(PATH . pg_tr_prefix($language) . '/' . (($selected_page['page_home'] === 'yes') ? '' : encode_url_path($selected_page['page_name']))) . '" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> ' . lang('Open the page') . '</a>' : '') . '
                 </div>
                 <nav class="pg-figures pg-tr-tiles" aria-label="' . h(lang('Filter')) . '">' . $output_tiles . '</nav>
@@ -1395,9 +1395,9 @@ echo pg_page_shell(array(
                             </label>
                         </form>
                         <span class="pg-toolbar-grow"></span>' . (($picture_queue_count > 0) ? '
-                        <a class="pg-button pg-button-quiet pg-button-sm" href="' . h($url(array('draw' => 1, 'p' => 0))) . '"><i class="bi bi-brush" aria-hidden="true"></i>' . lang('Draw the waiting pictures') . ' <span class="pg-count">' . (int) $picture_queue_count . '</span></a>' : '') . '
+                        <a class="pg-button pg-button-quiet pg-button-sm" href="' . h($url(array('draw' => 1, 'p' => 0))) . '"><i class="bi bi-brush" aria-hidden="true"></i>' . lang('Draw the waiting pictures') . ' <span class="pg-count">' . pg_format_number($picture_queue_count, 0) . '</span></a>' : '') . '
                         <button type="button" class="pg-button pg-button-quiet no-popover' . (($review_all_shown > 0) ? '' : ' d-none') . '" id="pg_tr_review_all" data-bs-toggle="tooltip" title="' . h(lang('Mark every machine translation here as reviewed in one go')) . '">
-                            <i class="bi bi-check2-all" aria-hidden="true"></i>' . lang('Approve all') . ' <span class="pg-count pg-tr-review-all-shown">' . (int) $review_all_shown . '</span>
+                            <i class="bi bi-check2-all" aria-hidden="true"></i>' . lang('Approve all') . ' <span class="pg-count pg-tr-review-all-shown">' . pg_format_number($review_all_shown, 0) . '</span>
                         </button>
                     </div>
                     <div class="card-body pt-0 px-0 pg-tr-list">' . $output_index_note . (($group === 'ui') ? '<div class="small fg-secondary py-3 border-bottom"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>' . lang('The texts of the cookie window: the notice, its settings and what each cookie is for. This language has no language file, so the window is translated here; until a text is translated, the English wording is shown. The rest of the software\'s wording is not translated here.') . '</div>' : '')
@@ -1468,7 +1468,7 @@ echo pg_page_shell(array(
                         <p class="small fg-secondary">' . lang(array('string' => 'The translations of the texts shown here are deleted, so the next "{var:1}" sends the texts to the engine again. A text that is also used elsewhere loses its translation there too.', 'vars' => h($update_button_label))) . '</p>
                         <div class="form-field mb-5">
                             <input value="1" class="check pg-tr-clear-reviewed" type="checkbox" id="pg_tr_clear_reviewed"' . (($clear_all_count > $clear_machine_count) ? '' : ' disabled="disabled"') . '/>
-                            <label class="" for="pg_tr_clear_reviewed">' . lang('Delete the reviewed translations as well') . ' <span class="opacity-75 pg-tr-clear-reviewed-count">' . ($clear_all_count - $clear_machine_count) . '</span></label>
+                            <label class="" for="pg_tr_clear_reviewed">' . lang('Delete the reviewed translations as well') . ' <span class="opacity-75 pg-tr-clear-reviewed-count">' . pg_format_number($clear_all_count - $clear_machine_count, 0) . '</span></label>
                         </div>
                         <p class="fw-semibold mb-0 pg-tr-clear-count"></p>
                     </div>
@@ -1486,7 +1486,7 @@ echo pg_page_shell(array(
                         <p class="small fg-secondary">' . lang('The machine translations of the texts shown here are marked as reviewed, as the engine gave them.') . '</p>
                         <div class="form-field mb-1">
                             <input value="1" class="check pg-tr-review-all-flagged" type="checkbox" id="pg_tr_review_all_flagged"' . (($review_all_flagged > 0) ? '' : ' disabled="disabled"') . '/>
-                            <label class="" for="pg_tr_review_all_flagged">' . lang('Approve the ones flagged suspicious as well') . ' <span class="opacity-75 pg-tr-review-all-flagged-count">' . (int) $review_all_flagged . '</span></label>
+                            <label class="" for="pg_tr_review_all_flagged">' . lang('Approve the ones flagged suspicious as well') . ' <span class="opacity-75 pg-tr-review-all-flagged-count">' . pg_format_number($review_all_flagged, 0) . '</span></label>
                         </div>
                         <p class="small fg-secondary ms-7 mb-5">' . lang('An answer that repeats the source text, whose length is out of proportion to it, or that looks like the translation of the text before or after it is flagged suspicious.') . (($review_all_flagged > 0) ? ' <a href="' . h($url(array('filter' => 'suspicious', 'p' => 0))) . '">' . lang('Show the suspicious ones') . '</a>' : '') . '</p>
                         <p class="fw-semibold mb-0 pg-tr-review-all-count"></p>
