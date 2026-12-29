@@ -108,10 +108,10 @@ function test_paid_at_the_door_an_order_is_found_by_its_parcels_number()
 		'start' => strtotime('2026-11-24'), 'stop' => strtotime('2026-12-24'),
 	));
 	$parcels = array_values(array_filter($search['columns'], function ($column) {
-		return is_string($column) && (strpos($column, 'shipping_tracking_numbers') !== false);
+		return is_array($column) && (strpos(($column['in'] ?? '') . $column['expr'], 'shipping_tracking_numbers') !== false);
 	}));
 
-	pg_assert_same(1, count($parcels), 'the search reads the parcels\' numbers');
+	pg_assert_same(2, count($parcels), 'the search reads the parcels\' numbers, over a short period and over a long one');
 
 	if (!$parcels || !class_exists('PDO') || !in_array('sqlite', PDO::getAvailableDrivers(), true)) {
 		return;
@@ -122,16 +122,21 @@ function test_paid_at_the_door_an_order_is_found_by_its_parcels_number()
 	$db->exec('CREATE TABLE shipping_tracking_numbers (order_id INT, number TEXT)');
 	$db->exec('INSERT INTO orders VALUES (4), (5), (6)');
 	$db->exec("INSERT INTO shipping_tracking_numbers VALUES (4, 'TRK0004'), (5, 'TRK0005'), (5, 'TRK0055')");
-	$find = function ($term) use ($db, $parcels) {
-		$st = $db->prepare('SELECT id FROM orders WHERE ' . $parcels[0] . ' LIKE ? ORDER BY id');
-		$st->execute(array('%' . $term . '%'));
 
-		return array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN));
-	};
+	foreach ($parcels as $column) {
+		unset($column['can']);
+		$find = function ($term) use ($db, $column) {
+			$where = pg_list_search_where(array($term), array(isset($column['in']) ? $column : $column['expr']), array(), '');
+			$st = $db->prepare('SELECT id FROM orders WHERE ' . $where['sql'] . ' ORDER BY id');
+			$st->execute($where['params']);
 
-	pg_assert_same(array(4), $find('TRK0004'));
-	pg_assert_same(array(5), $find('TRK0055'), 'the second parcel as well');
-	pg_assert_same(array(), $find('TRK9'));
+			return array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN));
+		};
+
+		pg_assert_same(array(4), $find('TRK0004'));
+		pg_assert_same(array(5), $find('TRK0055'), 'the second parcel as well');
+		pg_assert_same(array(), $find('TRK9'));
+	}
 }
 
 // What Payment Received asks: no transfer is coming for a parcel paid at the
