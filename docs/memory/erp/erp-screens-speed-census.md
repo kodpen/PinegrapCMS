@@ -28,6 +28,7 @@ Before → after, a year of rows. The bytes of every page stayed the same but th
 - Cash forecast: `erp_cash_forecast_terms()` reads the accounts' terms once. Delivery Notes: rows in parts. Bank statement suggestions: the open invoices are read once for the statement.
 
 ## What is still slow?
+- Profit and loss with 46,953 invoices: 466 queries, 1.9 s; what belongs to the documents was read in lists of 500 ids (#23246).
 - Profit and loss, year: 136 queries, 96 ms CPU, 213 ms: `erp_stock_cost()` and `pg_bundle_items()` in `includes/erp/profit.php` still run for one product at a time.
 - Tax report, Excel: about 140 of its 190 ms of writing is the zip compression. A lower level would make a larger file; left.
 - Tax report, year: one document at a time is still added up in PHP; its queries that remain are the frame and one group a block.
