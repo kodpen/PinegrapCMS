@@ -11690,7 +11690,7 @@
     "The time to take the page \"{var:1}\" off the site has passed, so it was taken off now.": "L’heure de retrait de la page « {var:1} » est passée, elle a donc été retirée maintenant.",
     "The time to take the page \"{var:1}\" off the site is not a date and time.": "L’heure de retrait de la page « {var:1} » n’est pas une date et une heure.",
     "The time to take the page off the site has to be after its publish time.": "L’heure de retrait de la page doit être postérieure à son heure de publication.",
-    "The time until {var:1} can be booked again. Switched off, it stays taken.": "Le temps jusqu'à {var:1} peut de nouveau être réservé. Désactivé, il reste occupé.",
+    "The time until {var:1} can be booked again. Switched off, it stays taken.": "Le temps jusqu’à {var:1} peut de nouveau être réservé. Désactivé, il reste occupé.",
     "The time was being invoiced by somebody else at the same moment. Try again.": "Le temps était facturé par quelqu’un d’autre au même moment. Réessayez.",
     "The time was saved.": "Le temps a été enregistré.",
     "The time we kept for you ran out and is no longer free. Please pick another one.": "L’horaire que nous vous gardions a expiré et n’est plus libre. Choisissez-en un autre.",
