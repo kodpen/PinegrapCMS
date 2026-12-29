@@ -66,7 +66,7 @@
 - back-in-stock-send-retry-shared-dates.md: Back-in-stock and waiting list senders (PR #10712): a mail failed in the request waits again; a series sharing its places is read on its last date and named without a date
 - back-in-stock-sms.md: Back-in-stock notice by SMS (PR #1864): kind stock (transactional, owner decision), the stock_back event, the optional number field, text instead of mail, the one-message promise [decision: decisions-made-messages.md]
 - back-in-stock-withdraw.md: Taking a back-in-stock or waiting list request back (#10713): withdraw=1 on stock_notify.php, which row goes, one answer with or without a row, the "Stop waiting" button [decision: here]
-- barcode-label-data.md: What a product's barcode label prints beside the code (picture, price, attributes), the same from Edit Product's Barcode card and the products list's Print Barcode; the Label Designer's size names
+- barcode-label-data.md: What a barcode label prints beside the code (picture, price, attributes), the same from Edit Product and the products list; the Label Designer's size names
 - barcode-label-print-escaping.md: The barcode label print page (LabelEditor buildPrintHTML() in backend.src.js): barcode and template values read as numbers, CSS values or escaped text before they reach the print window
 - barcode-product-code-overlap.md: A barcode, typed or generated, may not be another product's code, nor a product code another product's barcode; a scanned code that is both is refused (#4715, #6664)
 - barcode-screens-hunt.md: Bug hunt of the barcode stock screens (2026-12-13, #15317): units a decrease took, the location on each row, blank code, Read feedback, Enter, the phone table; what read clean
@@ -875,6 +875,7 @@
 - order-reference-code-link.md: How the cart, quote and express order pages read the ?r= / ?reference_code= saved-cart link (one string, list = not given), and the order history screens' translated messages.
 - order-refund-attempts.md: The table order_refund_attempts: a refund is written down before the payment service is asked; its states, what an open attempt holds back, how an unclear one is settled
 - order-refund-by-lines-gives-back.md: What View Order's refund by lines takes back, as a return's refund does: folder access, membership days, gift cards of the lines; the refusal for a used card, the box's lines, what is noted [decision: here]
+- order-refund-stock.md: "Put back into stock" of a refund by lines: which refunded units go back on sale, the one count behind the box, the dry run and the write, a later cancel and restore, the API parameter
 - order-refunded-amount-writes.md: How orders.refunded_amount is written: every writer adds to the column (pg_order_refunded_add_expr()) under the order's payment refund lock, a return's refund after its return lock
 - order-refunded-with-card-part.md: When an order reads "Refunded", "Partially refunded" or "Paid": the payment and the gift card part count together; pg_order_refund_state(), its SQL twin and its readers (#20425)
 - order-reorder-new-price.md: Reorder of the order history names a product whose price is not the old order's any more, dearer or cheaper; when the two prices are not compared [decision: decisions-made-product-351.md]
@@ -1597,6 +1598,7 @@
 - uk-shop-hunt.md: "Bug hunt of a small shop in the United Kingdom (2026-12-29, PR #23193), from the installer to the VAT quarter: what was fixed, what read clean, what was left"
 - unit-price-cart-line.md: The price per kilo, litre, metre or piece on a cart and checkout line, and the designer's Unit price and Content bindings beside Price: where, one read, never twice [decision: decisions-made-product-418.md, decisions-made-schema-139.md]
 - unit-price-feeds.md: A product's content in the Google feed, the Merchant Center push, both RSS feeds and the structured data (unit_pricing_measure, UnitPriceSpecification): units, two decimals, when nothing is sent [decision: decisions-made-product-418.md, decisions-made-schema-139.md]
+- unit-price-shelf-label.md: The price per kilo or litre and the content on a printed shelf label: the Label Designer's two fields, the shipped label's own line, what a saved template sees (#23392) [decision: here]
 - unit-price-shop-window.md: The price per kilo, litre, metre or piece beside a shop window price: where it stands, which variant a group card speaks for, the functions and script keys, what it costs [decision: decisions-made-product-418.md, decisions-made-schema-139.md]
 - united-states-shop-hunt.md: Bug hunt of a small shop in the United States (2026-12-29), from its installation to its first quarter: what was fixed, what read clean, what is left
 - units-to-send.md: The one reader of what has left the shop and what is still to send, per order line: pg_units_to_send(), pg_orders_units_to_send(); what counts as sent, refunded before sending, not known [decision: decisions-made-product-398.md]
