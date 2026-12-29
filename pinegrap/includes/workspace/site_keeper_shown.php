@@ -225,7 +225,7 @@ function ws_keeper_fields_not_given($type, $fields, $shown, $types)
 function ws_keeper_change_not_given($type, $action, $id, $fields, $made = false, $duty = '')
 {
     // The texts of a translation, by their ids.
-    if (((string) $type === 'record_translation') && !$made) {
+    if ((string) $type === 'record_translation') {
         $texts = ws_keeper_shown_texts($id, ws_keeper_shown_fields($id, $duty));
         $ids = array();
 

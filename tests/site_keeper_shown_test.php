@@ -271,6 +271,28 @@ function test_site_keeper_shown_an_answer_beside_the_changed_one_is_no_change()
 	}
 }
 
+// A change of a translation keeps the whole set of the record's texts by id: the
+// check is shown the ones that change, and none of a field the run is not given.
+function test_site_keeper_shown_the_second_check_reads_the_changed_texts_alone()
+{
+	$change = function ($to) {
+		$from = array(11 => 'Tee', 12 => '', 15 => 'Langsamer Zahler');
+
+		return array('id' => 9, 'record_type' => 'record_translation', 'action' => 'update', 'record_id' => 8,
+			'fields' => json_encode(array(array('name' => 'de', 'from' => $from, 'to' => $to + $from))));
+	};
+
+	site_keeper_shown_test_on(true);
+	pg_assert_same(array(12 => 'Guter Tee'), ws_keeper_second_fields($change(array(12 => 'Guter Tee')))['de']['to']);
+	pg_assert_same(array(12 => ''), ws_keeper_second_fields($change(array(12 => 'Guter Tee')))['de']['from']);
+	pg_assert_same(array(), \PgKeeperShownTest\ws_keeper_second_hidden($change(array(12 => 'Guter Tee'))));
+	pg_assert_same(array('de'), \PgKeeperShownTest\ws_keeper_second_hidden($change(array(15 => 'Zahlt nie'))), 'a text of a field the page does not show');
+
+	$list = array('fields' => json_encode(array(array('name' => 'ids', 'from' => array(3, 4), 'to' => array(3, 5)), array('name' => 'answers', 'from' => array('a' => 'x'), 'to' => array()))));
+	pg_assert_same(array(3, 5), ws_keeper_second_fields($list)['ids']['to'], 'a list is whole');
+	pg_assert_same(array('a' => 'x'), ws_keeper_second_fields($list)['answers']['from'], 'and so is what is emptied');
+}
+
 // The texts a translation is written by come for the fields the page draws,
 // so that a post can be written in the site's second language.
 function test_site_keeper_shown_the_texts_a_translation_is_written_by()
