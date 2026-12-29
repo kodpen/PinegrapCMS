@@ -104,9 +104,10 @@ function mp_import_order($account, $package) {
 	// The unique key on (account_id, remote_package_id) is what makes this
 	// idempotent: there are no transactions on these tables, so the only
 	// protection against importing an order twice is a row that already exists
-	// saying somebody is importing it. A crash after this point leaves a row in
-	// 'importing' with no order, which the next pass reports rather than
-	// silently repeating.
+	// saying somebody is importing it. A write that stops after this point
+	// leaves a row in 'importing' with no order; mp_import_settle() says what
+	// became of it, at once after an error (mp_import_order_caught()) and an
+	// hour later when the process itself was ended (mp_import_settle_left()).
 	$existing = db_item("SELECT id, order_id, status, remote_timestamp, lines_json, last_error FROM marketplace_order_map
 		WHERE (account_id = '" . e($account_id) . "') AND (remote_package_id = '" . e($package_id) . "')");
 
@@ -118,7 +119,7 @@ function mp_import_order($account, $package) {
 		// The UPDATE is the claim: only a row still 'failed' with no order, and
 		// a pass that loses the race to it changes nothing. An 'importing' row
 		// with no order is left alone; it may be a write in progress, or one
-		// that stopped half-way and left an order behind.
+		// that stopped half-way, which mp_import_settle() looks into.
 		if (($existing['status'] === 'failed') && !(int)$existing['order_id']) {
 
 			db("UPDATE marketplace_order_map
@@ -216,6 +217,185 @@ function mp_import_order($account, $package) {
 
 }
 
+// The map row this pass claimed last, 0 for none: what an error thrown on the
+// way out of mp_import_order() has to settle. Another pass's row is not ours
+// to touch, so the row is remembered rather than looked up by its package.
+function mp_import_claim_held($map_id = null) {
+
+	static $held = 0;
+
+	if ($map_id !== null) {
+
+		$held = (int) $map_id;
+
+	}
+
+	return $held;
+
+}
+
+// mp_import_order() for a list of packages: an error in one of them is caught,
+// so the packages behind it are still read. A failed query ends the process
+// otherwise (db()), and the same package came first again on the next run.
+//
+// Answers mp_import_order()'s shape. 'thrown' is there only after such an
+// error: it may pass by itself (a lock somebody held), unlike a refusal.
+//
+// $import is the test's stand-in.
+function mp_import_order_caught($account, $package, $import = 'mp_import_order') {
+
+	$throws = pg_error_throws();
+
+	pg_error_throws(true);
+
+	mp_import_claim_held(0);
+
+	try {
+
+		return call_user_func($import, $account, $package);
+
+	} catch (Throwable $e) {
+
+		// Without its database nothing can be told or written.
+		pg_db_guard_stop_if_lost();
+
+		// The order number is taken under a table lock, in which no other
+		// query may run, and a refund entry may have left a transaction open.
+		@mysqli_query(db::$con, "UNLOCK TABLES");
+
+		if (function_exists('erp_tx_depth') && (erp_tx_depth() > 0)) {
+
+			erp_tx_rollback();
+
+		}
+
+		$error = trim((string) $e->getMessage());
+
+		error_log('Marketplace order ' . (isset($package['remote_order_id']) ? (string) $package['remote_order_id'] : '') . ': ' . $error);
+
+		$order_id = 0;
+
+		try {
+
+			if (mp_import_claim_held() > 0) {
+
+				$order_id = mp_import_settle(mp_import_claim_held(), $error);
+
+			}
+
+		} catch (Throwable $again) {
+
+			// The row stays 'importing' and mp_import_settle_left() takes it.
+			error_log('Marketplace order: ' . $again->getMessage());
+
+		}
+
+		return array('ok' => false, 'order_id' => $order_id, 'skipped' => false, 'error' => $error, 'thrown' => true);
+
+	} finally {
+
+		pg_error_throws($throws);
+
+	}
+
+}
+
+// What becomes of a map row whose import stopped before it was finished.
+//
+// 'wait'  - the row is not one of those: finished, refused, or with an order;
+// 'retry' - no order was written, so the package may be taken again;
+// 'half'  - an order was written. It is never written a second time: its lines
+//           and its stock may be there already.
+function mp_import_left_state($map, $order_id) {
+
+	if (!is_array($map) || ($map['status'] !== 'importing') || ((int) $map['order_id'] > 0)) {
+
+		return 'wait';
+
+	}
+
+	return ((int) $order_id > 0) ? 'half' : 'retry';
+
+}
+
+// Settle one map row whose import stopped. The half-written order is found by
+// what mp_order_write() writes first: the marketplace's order number, on an
+// order no map row holds, written after the row was. Answers its id, or 0.
+function mp_import_settle($map_id, $error = '') {
+
+	$map = db_item("SELECT id, order_id, status, remote_order_id, imported_timestamp FROM marketplace_order_map
+		WHERE id = '" . e((int) $map_id) . "'");
+
+	if (mp_import_left_state($map, 0) === 'wait') {
+
+		return 0;
+
+	}
+
+	$remote = mb_substr((string) $map['remote_order_id'], 0, 50);
+
+	$order_id = ($remote === '') ? 0 : (int) db_value("SELECT orders.id FROM orders
+		LEFT JOIN marketplace_order_map ON marketplace_order_map.order_id = orders.id
+		WHERE (orders.type = 'marketplace')
+		  AND (orders.last_modified_timestamp >= '" . e((int) $map['imported_timestamp']) . "')
+		  AND (orders.transaction_id = '" . e($remote) . "')
+		  AND (marketplace_order_map.id IS NULL)
+		ORDER BY orders.id ASC
+		LIMIT 1");
+
+	if (mp_import_left_state($map, $order_id) === 'retry') {
+
+		mp_order_failed($map_id, trim(lang('The import stopped before the order was written.') . ' ' . $error));
+
+		return 0;
+
+	}
+
+	// The note also keeps the package from being accepted and its shipment
+	// from being reported by the job: somebody has to look at it first.
+	$note = lang('The import stopped halfway. Check this order\'s lines and stock against the marketplace.');
+
+	db("UPDATE marketplace_order_map
+		SET order_id = '" . e($order_id) . "', status = 'imported', last_error = '" . e(mb_substr(trim($note . ' ' . $error), 0, 500)) . "',
+			updated_timestamp = UNIX_TIMESTAMP()
+		WHERE (id = '" . e((int) $map_id) . "') AND (status = 'importing') AND (order_id = 0)");
+
+	if (mysqli_affected_rows(db::$con) === 1) {
+
+		log_activity(lang(array(
+			'string' => 'The import of marketplace order {var:1} stopped halfway. Check the order\'s lines and stock against the marketplace.',
+			'vars'   => array($remote)
+		)), 'system');
+
+		create_notification(array(
+			'action'   => 'new_order',
+			'type'     => 'warning',
+			'title'    => $remote . ' - ' . $note,
+			'order_id' => $order_id,
+			'user'     => 'system'
+		));
+
+	}
+
+	return $order_id;
+
+}
+
+// The rows whose process was ended in the middle (a time limit, a restart):
+// nobody could settle them then. An hour is longer than any import takes.
+function mp_import_settle_left() {
+
+	foreach ((array) db_items("SELECT id FROM marketplace_order_map
+		WHERE (status = 'importing') AND (order_id = 0) AND (updated_timestamp < UNIX_TIMESTAMP() - 3600)
+		ORDER BY id ASC
+		LIMIT 50") as $row) {
+
+		mp_import_settle((int) $row['id']);
+
+	}
+
+}
+
 // Whether a package copy is older than what its map row already applied:
 // its placed_at (the feed's modification time) is before the row's
 // remote_timestamp. A copy or a row without a time is never older, so a feed
@@ -232,6 +412,8 @@ function mp_order_delivery_is_older($package, $applied_timestamp) {
 // Write the order of a package whose map row this pass holds ('importing').
 // Answers the same shape as mp_import_order().
 function mp_import_claimed($account, $package, $map_id) {
+
+	mp_import_claim_held($map_id);
 
 	// Cancelled before an order was written for it - between two pulls, before
 	// the first one, or while a refused package waited for its product to be

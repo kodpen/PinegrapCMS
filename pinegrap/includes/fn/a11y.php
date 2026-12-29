@@ -1005,6 +1005,13 @@ function pg_a11y_run($time_budget)
     $checked = 0;
     $failed = 0;
 
+    // The last run ended inside a page: nobody could tell it then.
+    if (is_array($state) && isset($state['after'], $state['page'])) {
+        log_activity(lang(array(
+            'string' => 'The accessibility check ended while it rendered the page {var:1}. The page was left out and the check goes on.',
+            'vars'   => (string) $state['page'])), '');
+    }
+
     foreach ($pages as $page_id => $row) {
 
         if ($page_id <= $after) {
@@ -1015,19 +1022,28 @@ function pg_a11y_run($time_budget)
             return array('checked' => $checked, 'failed' => $failed, 'done' => false, 'ready' => true);
         }
 
+        // The place is kept before the page is rendered, the page counted as
+        // failed and named: one whose own code ends the process (exit, the
+        // memory limit) would otherwise be the first page of every run, and
+        // no page behind it would be checked again.
+        $place = array(
+            'after'   => $page_id,
+            'checked' => $pass_checked + $checked,
+            'failed'  => $pass_failed + $failed + 1,
+        ) + $cursor;
+        @file_put_contents(pg_a11y_state_path(), json_encode($place + array('page' => (string) $row['page_name'])), LOCK_EX);
+
         if (pg_a11y_check_page($page_id, $row)) {
             $checked++;
         } else {
             $failed++;
         }
 
-        // The place is kept after every page: a process stopped from outside
-        // (a runner's time limit) carries on after the last page it checked.
-        $after = $page_id;
-        @file_put_contents(pg_a11y_state_path(), json_encode(array(
-            'after'   => $after,
-            'checked' => $pass_checked + $checked,
-            'failed'  => $pass_failed + $failed) + $cursor), LOCK_EX);
+        // And after it: a process stopped from outside (a runner's time
+        // limit) between two pages has lost none.
+        $place['checked'] = $pass_checked + $checked;
+        $place['failed'] = $pass_failed + $failed;
+        @file_put_contents(pg_a11y_state_path(), json_encode($place), LOCK_EX);
     }
 
     db(
