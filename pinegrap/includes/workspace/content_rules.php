@@ -72,7 +72,7 @@ function ws_content_rules_check($text)
     $length = mb_strlen($text, 'UTF-8');
 
     if ($length > WS_CONTENT_RULES_MAX) {
-        return array('ok' => false, 'text' => $text, 'error' => lang(array('string' => 'The content rules are {var:1} characters long. Write at most {var:2}.', 'vars' => array(number_format($length), number_format(WS_CONTENT_RULES_MAX)))));
+        return array('ok' => false, 'text' => $text, 'error' => lang(array('string' => 'The content rules are {var:1} characters long. Write at most {var:2}.', 'vars' => array(pg_format_number($length, 0), pg_format_number(WS_CONTENT_RULES_MAX, 0)))));
     }
 
     return array('ok' => true, 'text' => $text, 'error' => '');
@@ -1458,7 +1458,7 @@ function ws_content_rules_fold($text)
     $length = mb_strlen((string) $text, 'UTF-8');
 
     return array(
-        'line'      => ($length > 0) ? lang(array('string' => '{var:1} characters, read before content is written', 'vars' => number_format($length))) : lang('No rules written'),
+        'line'      => ($length > 0) ? lang(array('string' => '{var:1} characters, read before content is written', 'vars' => pg_format_number($length, 0))) : lang('No rules written'),
         'pill'      => null,
         'attention' => false,
     );
@@ -1503,7 +1503,7 @@ function ws_content_rules_card_html($text, $admin)
                 <input type="hidden" name="ws_content_rules_was" value="' . ws_content_rules_drawn($text) . '">' : '') . '
                 <label class="pg-field-label" for="ws_content_rules">' . h(lang('What to keep in posts, pages and product texts')) . '</label>
                 <textarea class="pg-input" name="ws_content_rules" id="ws_content_rules" rows="8" aria-describedby="ws_content_rules-help"' . ($admin ? '' : ' disabled') . '>' . h($text) . '</textarea>
-                <div class="pg-field-help" id="ws_content_rules-help">' . h(lang(array('string' => 'Every assistant reads this before it writes what visitors read. It gives nobody a right. Up to {var:1} characters.', 'vars' => number_format(WS_CONTENT_RULES_MAX)))) . ' ' . h(lang('It is sent to the assistants\' providers: do not write a password or anything secret here.')) . ' ' . h(lang('Name here too the subjects that are never written about and what is never promised to a customer.')) . '</div>'
+                <div class="pg-field-help" id="ws_content_rules-help">' . h(lang(array('string' => 'Every assistant reads this before it writes what visitors read. It gives nobody a right. Up to {var:1} characters.', 'vars' => pg_format_number(WS_CONTENT_RULES_MAX, 0)))) . ' ' . h(lang('It is sent to the assistants\' providers: do not write a password or anything secret here.')) . ' ' . h(lang('Name here too the subjects that are never written about and what is never promised to a customer.')) . '</div>'
                 . (($chips !== '') ? '
                 <div class="d-flex flex-wrap gap-2 mt-3" role="group" aria-label="' . h(lang('Example lines')) . '">' . $chips . '</div>' : '') . '
             </div>

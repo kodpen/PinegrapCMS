@@ -685,11 +685,11 @@ function pg_company_renamed($old)
     $done = pg_company_renamed_stored($old, $new);
 
     if ($done['campaigns'] > 0) {
-        $said['notices'][] = lang(array('string' => '{var:1} e-mail campaign(s) waiting to be sent took the new organization details.', 'vars' => array(number_format($done['campaigns']))));
+        $said['notices'][] = lang(array('string' => '{var:1} e-mail campaign(s) waiting to be sent took the new organization details.', 'vars' => array(pg_format_number($done['campaigns'], 0))));
     }
 
     if ($done['profiles'] > 0) {
-        $said['notices'][] = lang(array('string' => '{var:1} campaign profile(s) now send under the new organization name.', 'vars' => array(number_format($done['profiles']))));
+        $said['notices'][] = lang(array('string' => '{var:1} campaign profile(s) now send under the new organization name.', 'vars' => array(pg_format_number($done['profiles'], 0))));
     }
 
     if ($done['feeds']) {

@@ -552,7 +552,7 @@ function pg_address_move_list($places)
     $parts = array();
 
     foreach ($places as $label => $count) {
-        $parts[] = $label . ' (' . number_format($count) . ')';
+        $parts[] = $label . ' (' . pg_format_number($count, 0) . ')';
     }
 
     return implode(', ', $parts);
@@ -579,15 +579,15 @@ function pg_address_move_lines($old_host, $left)
     }
 
     if ($left['passkeys'] > 0) {
-        $lines[] = lang(array('string' => 'Passkeys work only on the address they were made on: {var:1} passkey(s) no longer sign in. Their owners sign in another way and add a new one.', 'vars' => array(number_format($left['passkeys']))));
+        $lines[] = lang(array('string' => 'Passkeys work only on the address they were made on: {var:1} passkey(s) no longer sign in. Their owners sign in another way and add a new one.', 'vars' => array(pg_format_number($left['passkeys'], 0))));
     }
 
     if ($left['push'] > 0) {
-        $lines[] = lang(array('string' => 'Browser notifications are tied to the old address: {var:1} subscriber(s) have to turn them on again on the new one.', 'vars' => array(number_format($left['push']))));
+        $lines[] = lang(array('string' => 'Browser notifications are tied to the old address: {var:1} subscriber(s) have to turn them on again on the new one.', 'vars' => array(pg_format_number($left['push'], 0))));
     }
 
     if ($left['followers'] > 0) {
-        $lines[] = lang(array('string' => 'The site\'s Fediverse address changed with the Hostname: {var:1} follower(s) still follow the old one.', 'vars' => array(number_format($left['followers']))));
+        $lines[] = lang(array('string' => 'The site\'s Fediverse address changed with the Hostname: {var:1} follower(s) still follow the old one.', 'vars' => array(pg_format_number($left['followers'], 0))));
     }
 
     if ($left['search_console']) {
@@ -603,19 +603,19 @@ function pg_address_move_lines($old_host, $left)
     }
 
     if ($left['apps'] > 0) {
-        $lines[] = lang(array('string' => '{var:1} application(s) with an API key or a sign-in of this site, such as a stock program, the phone app or Claude, still call the old address: enter the new one in each.', 'vars' => array(number_format($left['apps']))));
+        $lines[] = lang(array('string' => '{var:1} application(s) with an API key or a sign-in of this site, such as a stock program, the phone app or Claude, still call the old address: enter the new one in each.', 'vars' => array(pg_format_number($left['apps'], 0))));
     }
 
     if ($left['calendars'] > 0) {
-        $lines[] = lang(array('string' => '{var:1} person(s) read their Workspace calendar in another calendar app from the old address: each adds the new subscription address there.', 'vars' => array(number_format($left['calendars']))));
+        $lines[] = lang(array('string' => '{var:1} person(s) read their Workspace calendar in another calendar app from the old address: each adds the new subscription address there.', 'vars' => array(pg_format_number($left['calendars'], 0))));
     }
 
     if ($left['product_feeds'] > 0) {
-        $lines[] = lang(array('string' => '{var:1} product feed(s) are read from the old address: give the platforms the new addresses shown on Product feeds.', 'vars' => array(number_format($left['product_feeds']))));
+        $lines[] = lang(array('string' => '{var:1} product feed(s) are read from the old address: give the platforms the new addresses shown on Product feeds.', 'vars' => array(pg_format_number($left['product_feeds'], 0))));
     }
 
     if ($left['flows'] > 0) {
-        $lines[] = lang(array('string' => '{var:1} flow(s) start when an outside program calls their web address, and that program still calls the old one: copy the new address from each flow into that program.', 'vars' => array(number_format($left['flows']))));
+        $lines[] = lang(array('string' => '{var:1} flow(s) start when an outside program calls their web address, and that program still calls the old one: copy the new address from each flow into that program.', 'vars' => array(pg_format_number($left['flows'], 0))));
     }
 
     return $lines;

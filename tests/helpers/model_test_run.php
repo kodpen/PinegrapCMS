@@ -159,6 +159,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/ai_prompts.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/bank_number.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/ai_quota.php');
 
+function pg_format_number($number, $decimals) { return number_format($number, $decimals); }
+
 // No flow's job is run here (assist_trial.php).
 function ws_assist_trial_tool_kinds() { return array(); }
 

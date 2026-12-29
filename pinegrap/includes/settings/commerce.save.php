@@ -383,7 +383,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     $mail_senders_moved = pg_mail_queue_senders_follow($mail_senders_before);
 
     if ($mail_senders_moved > 0) {
-        $liveform->add_notice(h(lang(array('string' => '{var:1} e-mail(s) in the mail queue will leave from the new address.', 'vars' => array(number_format($mail_senders_moved))))));
+        $liveform->add_notice(h(lang(array('string' => '{var:1} e-mail(s) in the mail queue will leave from the new address.', 'vars' => array(pg_format_number($mail_senders_moved, 0))))));
     }
 
     // With Tax or Allow tax-exempt off, the carts that are open lose what the

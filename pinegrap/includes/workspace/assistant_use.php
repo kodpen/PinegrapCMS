@@ -372,7 +372,7 @@ function ws_assistant_use_cap_input($value)
     }
 
     if (($digits === null) || !preg_match('/^[0-9]{1,8}$/', $digits) || ((int) $digits < WS_TALK_LIMIT_MIN) || ((int) $digits > 10000000)) {
-        return array('ok' => false, 'tokens' => 0, 'error' => lang(array('string' => 'Write a number of tokens from {var:1} to {var:2}, or leave it empty.', 'vars' => array(number_format(WS_TALK_LIMIT_MIN), number_format(10000000)))));
+        return array('ok' => false, 'tokens' => 0, 'error' => lang(array('string' => 'Write a number of tokens from {var:1} to {var:2}, or leave it empty.', 'vars' => array(pg_format_number(WS_TALK_LIMIT_MIN, 0), pg_format_number(10000000, 0)))));
     }
 
     return array('ok' => true, 'tokens' => (int) $digits, 'error' => '');
@@ -392,7 +392,7 @@ function ws_assistant_use_cap_save($tokens)
     }
 
     log_activity(((int) $tokens > 0)
-        ? lang(array('string' => 'the largest context a person may set for an assistant is now {var:1} tokens', 'vars' => number_format((int) $tokens)))
+        ? lang(array('string' => 'the largest context a person may set for an assistant is now {var:1} tokens', 'vars' => pg_format_number((int) $tokens, 0)))
         : lang('the largest context a person may set for an assistant is now each assistant\'s own'), (string) ($_SESSION['sessionusername'] ?? ''));
 
     return true;

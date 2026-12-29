@@ -69,7 +69,7 @@ if (!$_POST) {
     // Summary rows of the status column: the events held at the location,
     // then when and by whom it was last saved.
     $output_status =
-        pg_calendar_event_location_form_status_row(lang('Events'), number_format((int) $row['number_of_events']), false)
+        pg_calendar_event_location_form_status_row(lang('Events'), pg_format_number((int) $row['number_of_events'], 0), false)
         . pg_calendar_event_location_form_status_row(lang('Last Modified'), pg_record_saved_html($row['last_modified_timestamp'], $row['user_username']));
 
     print 

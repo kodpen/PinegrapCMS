@@ -306,7 +306,7 @@ function ws_highlight_make_check($args)
         }
 
         if ((int) ($counts['mine'] ?? 0) >= WS_HIGHLIGHTS_PERSON_MAX) {
-            return $refuse(lang(array('string' => 'You keep {var:1} highlights, as many as you can. Remove some in My highlights.', 'vars' => array(number_format(WS_HIGHLIGHTS_PERSON_MAX)))), '', 'limit_person');
+            return $refuse(lang(array('string' => 'You keep {var:1} highlights, as many as you can. Remove some in My highlights.', 'vars' => array(pg_format_number(WS_HIGHLIGHTS_PERSON_MAX, 0)))), '', 'limit_person');
         }
     }
 
