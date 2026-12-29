@@ -28,7 +28,7 @@ require_once(__DIR__ . '/helpers/function_text.php');
 
 function dashboard_v2_keeper_test_facts($more = array(), $use = array())
 {
-	return $more + array('on' => true, 'runs' => 2, 'changes' => 4, 'waits' => 0, 'next' => 0, 'allowance' => $use + array('from' => 'setting', 'day' => 600, 'used' => 220));
+	return $more + array('on' => true, 'reason' => '', 'runs' => 2, 'changes' => 4, 'waits' => 0, 'next' => 0, 'allowance' => $use + array('from' => 'setting', 'day' => 600, 'used' => 220));
 }
 
 /**
@@ -41,11 +41,13 @@ function dashboard_v2_keeper_test_facts($more = array(), $use = array())
  */
 function dashboard_v2_keeper_test_run($case)
 {
-	$case += array('role' => 0, 'workspace' => true, 'offered' => true, 'ready' => true, 'member' => true, 'living' => true, 'state' => 'set_up', 'allowed' => true, 'from' => 'setting', 'refusal' => '', 'paused' => array(), 'keeper' => true);
+	$case += array('role' => 0, 'workspace' => true, 'offered' => true, 'ready' => true, 'member' => true, 'living' => true, 'state' => 'set_up', 'allowed' => true, 'from' => 'setting', 'refusal' => '', 'lack' => '', 'code' => '', 'paused' => array(), 'keeper' => true);
 
 	$own = pg_test_function_text('includes/workspace/site_keeper.php', 'ws_site_keeper_may') . "\n"
 		. pg_test_function_text('includes/workspace/site_keeper_wakes_card.php', 'ws_keeper_wakes_with_single') . "\n"
-		. pg_test_function_text('includes/workspace/site_keeper_running.php', 'ws_keeper_wakes_ahead') . "\n";
+		. pg_test_function_text('includes/workspace/site_keeper_running.php', 'ws_keeper_wakes_ahead') . "\n"
+		. pg_test_function_text('includes/workspace/site_keeper_running.php', 'ws_keeper_running_stop') . "\n"
+		. pg_test_function_text('includes/workspace/site_keeper_allowance.php', 'ws_keeper_stop_sentence') . "\n";
 
 	return pg_test_php_run('$case = ' . var_export($case, true) . ";\n" . $own . <<<'PHP'
 define('PG_SITE_KEEPER_ID', 99); define('REAL_DIR', $pg_dir);
@@ -71,6 +73,8 @@ function ws_keeper_permission() { return asked('permission', array('allowed' => 
 function ws_keeper_allowance() { return asked('allowance', array('from' => $GLOBALS['case']['from'], 'day' => 600, 'used' => 220, 'starts_at' => 500)); }
 function ws_keeper_figures($actor, $from, $to) { return asked('figures ' . $actor . ' ' . $from . ' ' . $to, array('a1' => array('runs' => 1, 'changes' => 3, 'waits' => 1), 'a2' => array('runs' => 1, 'changes' => 1, 'waits' => 0))); }
 function ws_site_keeper_assistant_refusal() { return asked('refusal', $GLOBALS['case']['refusal']); }
+function ws_keeper_running_lack($key) { $lack = asked('lack ' . $key, $GLOBALS['case']['lack']); return ($lack === '') ? null : array('text' => $lack, 'settings' => 'settings.php'); }
+function ws_keeper_start_code($keeper, $allowance, $estimate, $now) { return asked('code ' . $estimate . ' ' . $now, $GLOBALS['case']['code']); }
 function ws_site_keeper_next_wakes() { return asked('wakes', array('a1' => 1500, 'a2' => 2000, 'gone' => 1200)); }
 function ws_site_keeper_wakes_waiting() { return asked('waiting', array()); }
 function ws_keeper_stops() { return asked('stops', array('stops' => array('paused' => $GLOBALS['case']['paused']))); }
@@ -145,6 +149,46 @@ function test_dashboard_v2_keeper_strip_forms_of_an_administrator()
 		pg_assert_same(array(1, 0, 0), array(substr_count($none['html'], '<a '), substr_count($none['html'], 'pg-pill'), substr_count($none['html'], 'progressbar')), $name);
 		pg_assert_same(false, in_array('allowance', $none['asked'], true), $name);
 	}
+}
+
+// A keeper that is on while no duty can start says why, in the words and the
+// order of its own screen's band, and is not green.
+function test_dashboard_v2_keeper_strip_says_why_nothing_starts()
+{
+	$cases = array(
+		'share spent'       => array(array('code' => 'share_spent'), 'The Site keeper used its share of the day\'s tokens.', true),
+		'allowance spent'   => array(array('code' => 'allowance_spent'), 'The assistant\'s allowance is used up, so the Site keeper starts no duty.', true),
+		'allowance unread'  => array(array('code' => 'allowance_unread', 'from' => 'unread'), 'The assistant\'s allowance could not be read, so the Site keeper starts no duty.', true),
+		'model stopped'     => array(array('code' => 'model_stopped'), 'The version of the Site keeper\'s assistant must not work unattended for now, so it starts no duty.', true),
+		'test not passed'   => array(array('refusal' => 'No test.'), 'Its assistant has not passed its test, or its model changed since, so no duty starts.', false),
+		'assistant lacks'   => array(array('lack' => 'Ada <b> cannot answer yet: It is paused.'), 'Ada <b> cannot answer yet: It is paused.', true),
+		'lack before stop'  => array(array('lack' => 'It is paused.', 'code' => 'share_spent'), 'It is paused.', true),
+		'lack before unfit' => array(array('lack' => 'It is paused.', 'refusal' => 'No test.'), 'It is paused.', false),
+	);
+
+	foreach ($cases as $name => $case) {
+		$ran = dashboard_v2_keeper_test_run($case[0]);
+
+		if ($ran === null) {
+			return;
+		}
+
+		pg_assert_contains('<span class="pg-pill pg-tone-amber">Running</span>', $ran['html'], $name);
+		pg_assert_contains('<p class="pg-dash-keeper-line">' . htmlspecialchars($case[1], ENT_QUOTES, 'UTF-8') . '</p>', $ran['html'], $name);
+		pg_assert_same($case[2] ? 1 : 0, substr_count($ran['html'], '<p class="pg-dash-keeper-line">Next wake: at 1500</p>'), $name);
+		pg_assert_same(array(0, 1), array(substr_count($ran['html'], 'run today'), substr_count($ran['html'], '<a ')), $name);
+		pg_assert_same(false, in_array('figures 99 500 1001', $ran['asked'], true), $name . ': what is not said is not read');
+	}
+
+	// A figure kept from the day before is no reason, as on the keeper's screen.
+	$kept = dashboard_v2_keeper_test_run(array('code' => 'allowance_unread'))['html'];
+	pg_assert_contains('pg-tone-teal">Running</span>', $kept);
+	pg_assert_contains('2 jobs run today', $kept);
+
+	$paused = dashboard_v2_keeper_test_run(array('state' => 'paused', 'code' => 'share_spent', 'lack' => 'It is paused.'));
+	pg_assert_contains('pg-tone-gray">Paused</span>', $paused['html']);
+	pg_assert_same(false, strpos($paused['html'], 'It is paused.'));
+	pg_assert_same(array(), array_values(array_intersect(array('lack ai', 'code 0 1000'), $paused['asked'])));
 }
 
 // Every form is one strip with the keeper's tile, its name and one button,
