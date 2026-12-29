@@ -133,7 +133,7 @@ function pg_store_tax_area_shrinks(array $countries, array $states, array $new_c
  * Makes the rows of a link table that belong to one record these values. The
  * missing ones are added first, in one statement, and what is not kept goes
  * after that: a refused write leaves the record with the links it had, never
- * with none.
+ * with none. Two saves of one record's links run one after the other.
  *
  * @param string $table
  * @param string $key    the column of the record
@@ -144,6 +144,8 @@ function pg_store_tax_area_shrinks(array $countries, array $states, array $new_c
  */
 function pg_store_links_write($table, $key, $id, $column, array $values)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/turn.php');
+    $turn = pg_turn_take($table . ':' . $key . ':' . (int) $id);
     $values = array_values(array_unique($values));
     $new = array_values(array_diff($values, (array) db_values("SELECT " . $column . " FROM " . $table . " WHERE " . $key . " = '" . (int) $id . "'")));
     $parameters = array();
@@ -153,10 +155,15 @@ function pg_store_links_write($table, $key, $id, $column, array $values)
     }
 
     if ($new && !db_q("INSERT INTO " . $table . " (" . $key . ", " . $column . ") VALUES " . implode(', ', array_fill(0, count($new), '(?, ?)')), $parameters)) {
+        pg_turn_give($turn);
+
         return false;
     }
 
-    return (bool) db_q("DELETE FROM " . $table . " WHERE " . $key . " = ?" . ($values ? " AND " . $column . " NOT IN (" . implode(', ', array_fill(0, count($values), '?')) . ")" : ''), array_merge(array((int) $id), $values));
+    $written = (bool) db_q("DELETE FROM " . $table . " WHERE " . $key . " = ?" . ($values ? " AND " . $column . " NOT IN (" . implode(', ', array_fill(0, count($values), '?')) . ")" : ''), array_merge(array((int) $id), $values));
+    pg_turn_give($turn);
+
+    return $written;
 }
 
 /**
