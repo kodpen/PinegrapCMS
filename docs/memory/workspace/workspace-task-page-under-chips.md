@@ -12,7 +12,7 @@ description: The task page under the chips (TL2): the description's heading and 
 - No description and no list: a 48 px tinted box "Add a description…" opening the writing box, for who may change the task; a reader gets no part.
 
 ## Which parts are drawn?
-- `partKeys()`: only those holding something, open under their heading and count, in today's order: Files, Tagged records, Assistant, Time spent, Dependencies, Customer approval, the survey answer, Notes. Time spent holds something once time is logged or a timer runs. Time, links and approvals draw themselves again: `figures()` keeps their headings' counts (#23460).
+- `partKeys()`: only those holding something, open under their heading and count, in today's order: Files, Tagged records, Assistant, Time spent, Dependencies, Customer approval, the survey answer, Notes. Time spent holds something once time is logged or a timer runs. Time, links and approvals redraw alone: `figures()` keeps their counts (#23460).
 - An empty part stays in the page hidden: its tile of "Add to the task" shows it, scrolls to it and focuses its first field (`openPart()`); it stays shown on a redraw. A refused file or record shows its part with the sentence.
 - "Files": tiles 104 by 78 px in a line that scrolls sideways, the cover's first, "Add" at the heading's right (`fileTiles()`, `workspace-task-files-card.md`).
 
