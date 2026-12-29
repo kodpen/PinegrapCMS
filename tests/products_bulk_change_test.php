@@ -124,7 +124,44 @@ function test_products_mass_change_bundle_and_location_refusals()
 	pg_assert_contains('pg_products_mass_bundle_skips(', $screen, 'the bundle rule');
 	pg_assert_contains("lang('A bundle priced as the sum of its products takes no price of its own.')", $screen, 'says why the price stayed');
 	pg_assert_contains("lang('This product is a bundle: its stock follows the products in it. Change their stock instead.')", $screen, 'says why the stock stayed');
-	pg_assert_contains("\$location_result['error'] === 'too_many'", $screen, 'the location refusal');
+	pg_assert_contains('pg_products_bulk_location_left($location_result)', $screen, 'the location refusal');
 	pg_assert_contains('$location_refused_only', $screen, 'not counted when it was the only change');
 	pg_assert_contains('$number_of_quantity_changed_products > 0', $screen, 'stock quantity changed only when a count was written');
+}
+
+// A location keeps no count of a product that does not track stock, and may
+// refuse one for another reason: neither is told as changed.
+function test_products_bulk_count_a_location_does_not_take()
+{
+	pg_assert_true(pg_products_bulk_count_untracked(true, '0', ''), 'stored as untracked');
+	pg_assert_true(pg_products_bulk_count_untracked(true, '1', '0'), 'tracking switched off by the same edit');
+	pg_assert_false(pg_products_bulk_count_untracked(true, '0', '1'), 'tracking switched on by the same edit');
+	pg_assert_false(pg_products_bulk_count_untracked(true, 1, ''), 'tracked');
+	pg_assert_false(pg_products_bulk_count_untracked(false, '0', ''), 'one count for the whole product');
+
+	pg_assert_same('', pg_products_bulk_location_left(array('ok' => true, 'error' => '')), 'written');
+	pg_assert_same('too_large', pg_products_bulk_location_left(array('ok' => false, 'error' => 'too_many')), 'past the top');
+	pg_assert_same('failed', pg_products_bulk_location_left(array('ok' => false, 'error' => 'location')), 'a location closed meanwhile');
+	pg_assert_same('failed', pg_products_bulk_location_left(false), 'no answer');
+
+	pg_assert_same('partial', pg_explorer_bulk_edit_status(2, 0, 0, 0, 0, 1), 'some products kept their count');
+	pg_assert_same('error', pg_explorer_bulk_edit_status(0, 0, 0, 0, 0, 1), 'none was changed');
+}
+
+// Those left are named, one sentence a reason.
+function test_products_bulk_left_products_are_named()
+{
+	pg_assert_same(array(), pg_products_bulk_left_sentences(array()), 'nothing left');
+
+	$sentences = pg_products_bulk_left_sentences(array('untracked' => array('SKU-1', 'SKU-2'), 'bundle_stock' => array('SET-9')));
+
+	pg_assert_same(2, count($sentences), 'a sentence a reason');
+	pg_assert_contains('SET-9', $sentences[0], 'the bundle');
+	pg_assert_contains('SKU-1, SKU-2', $sentences[1], 'the untracked ones');
+
+	foreach (array('edit_products.php' => PG_FUNCTIONS_DIR . '/edit_products.php', 'handle_products_bulk.php' => PG_FUNCTIONS_DIR . '/includes/explorer/handle_products_bulk.php') as $name => $file) {
+		$source = (string) pg_test_read_source($file);
+		pg_assert_contains('pg_products_bulk_left_sentences($', $source, $name . ' names them');
+		pg_assert_contains('pg_products_bulk_count_untracked($', $source, $name . ' asks before the write');
+	}
 }

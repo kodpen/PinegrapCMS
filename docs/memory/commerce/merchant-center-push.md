@@ -5,7 +5,7 @@ module: merchant_center_push
 ---
 
 ## Why the marketplace layer and not a table of its own? (#4389)
-- Architect (2026-11-01): the outbound layer (`marketplace-outbound-layer.md`) already has accounts, a mapping row per product, a leased queue with backoff and `pg_marketplace_product_changed()` at every stock or price writer; a table of its own would copy them, columns on `products` widen the hot table.
+- Architect (2026-11-01): the outbound layer (`marketplace-outbound-layer.md`) already has accounts, a mapping row per product, a leased queue with backoff and `pg_marketplace_product_changed()` at every stock or price writer that a table of its own would copy; columns on `products` widen the hot table.
 - The credentials JSON of `marketplace_accounts` is opaque per provider: `{connection_id, account, country}` points at the connected Google account (purpose `merchant_center`); `pg_connect_api()` renews the token.
 
 ## How is the account row made? (#4423)
@@ -20,13 +20,15 @@ module: merchant_center_push
 - A feed priced in a market is pushed in its currency with the feed's figure (`pg_product_feed_priced()`).
 - The daily feed job queues every product pushed before at priority 9 (`pg_merchant_requeue_pushed()`): the supplement beats the fetch. `salePriceEffectiveDate` ends it before.
 - An offer's start or end queues too (`offer-prices-look.md`).
-- No task id: the batch answers `pushed` (`last_pushed` written), `refused` (4xx but 401/403/404/408/429, `pg_merchant_push_verdict()`) and `deferred` (after a failure or the 15 s `PG_MERCHANT_PUSH_BUDGET`), put back after `retry_after` (60 s on 429, else 30 s) with no attempt counted. A failure on the first product is a retryable batch error; 403/404 (verdict `account`: access lost, source deleted) one not retried (`merchant-center-push-hunt.md`).
+- No task id: the batch answers `pushed`, `refused` (4xx but 401/403/404/408/429, `pg_merchant_push_verdict()`), `failed` and `deferred` (after a stop or the 15 s `PG_MERCHANT_PUSH_BUDGET`; 60 s on 429, else 30 s, no attempt counted).
+- `failed`: a product whose own call got no answer or a 5xx. Only it counts an attempt. Three in a row, or none through: a retryable batch error (PR #23490).
+- 401/429 stops the pass; 403/404 (`account`) closes the batch (`merchant-center-push-hunt.md`).
 - `listing_status`: `products.get` on `{lang}~{country}~{offerId}`; disapproving issues = `rejected` (row in error, read again until approved), found = `approved` (key as `remote_id`, not read again), 404 = unknown (`pg_merchant_listing_state()`).
 
 ## What does the product screen do?
-- A "Google Merchant Center" card in edit mode once an account row exists (`pg_merchant_product_card()`): last push time, queued, last error, or "not in the Google feed". "Send to Merchant Center" posts a form drawn outside the product form; `edit_product.php` calls `pg_merchant_product_push()` = `mp_enqueue($id, 'stock_price', 1)`, no network call, and saves nothing else.
+- A "Google Merchant Center" card in edit mode once an account row exists (`pg_merchant_product_card()`): last push time, queued, last error, or "not in the Google feed". "Send to Merchant Center" posts a form drawn outside the product form; `edit_product.php` calls `pg_merchant_product_push()` = `mp_enqueue($id, 'stock_price', 1)`, no network call.
 
 ## What is not verified?
-- Live calls. Tests: `tests/merchant_center_push_test.php`.
+- Live calls.
 
 Related: docs/memory/commerce/merchant-center.md, docs/memory/commerce/marketplace-outbound-layer.md

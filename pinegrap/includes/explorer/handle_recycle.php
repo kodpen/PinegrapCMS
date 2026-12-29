@@ -448,10 +448,10 @@ function pg_explorer_handle_recycle_delete($type, $request, $user)
                 }
 
                 // A variant draft of an open experiment stays until it ends.
-                $held = pg_experiment_variant_hold_message($item_id, $page['page_name']);
+                $variant_hold = pg_experiment_variant_hold_message($item_id, $page['page_name']);
 
-                if ($held !== '') {
-                    $errors[] = $held;
+                if ($variant_hold !== '') {
+                    $errors[] = $variant_hold;
                     break;
                 }
 
@@ -877,6 +877,8 @@ function pg_explorer_handle_recycle_restore($type, $request, $user)
 
     $root_id = pg_explorer_root_folder_id();
     $restored = 0;
+    // What came back, for the screen's undo.
+    $restored_items = array();
     $errors = array();
 
     // What came back changed: put in the root, renamed, or a page whose
@@ -887,6 +889,10 @@ function pg_explorer_handle_recycle_restore($type, $request, $user)
     // the names a restored folder could not get back.
     $home_marks = array();
     $name_holders = array();
+
+    // Asked of what was picked, before anything moves: an item another one
+    // brings back with it is not missing.
+    $gone = pg_explorer_bin_gone_count($items);
 
     // A page style comes back with the pages that went into the bin
     // with it. They are added to this restore right behind it, so they
@@ -958,6 +964,7 @@ function pg_explorer_handle_recycle_restore($type, $request, $user)
             }
 
             $restored++;
+            $restored_items[] = array('kind' => $item_kind, 'id' => $item_id);
             continue;
         }
 
@@ -1046,6 +1053,7 @@ function pg_explorer_handle_recycle_restore($type, $request, $user)
             $notes = array_merge($notes, pg_explorer_restore_notes($restore_short_link['name'], '', $restore_short_link_name));
 
             $restored++;
+            $restored_items[] = array('kind' => $item_kind, 'id' => $item_id);
             continue;
         }
 
@@ -1179,6 +1187,12 @@ function pg_explorer_handle_recycle_restore($type, $request, $user)
         }
 
         $restored++;
+        $restored_items[] = array('kind' => $item_kind, 'id' => $item_id);
+    }
+
+    if ($gone > 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/bulk_result.php');
+        $errors[] = pg_bulk_result_gone_sentence($gone);
     }
 
     if ($restored > 0) {
@@ -1198,6 +1212,8 @@ function pg_explorer_handle_recycle_restore($type, $request, $user)
         'status' => pg_explorer_bin_status($restored, $errors),
         'request' => $type,
         'restored' => $restored,
+        'restored_items' => $restored_items,
+        'gone' => $gone,
         'errors' => $errors,
         'home_offer' => $home_offer ? array('id' => $home_offer['id'], 'name' => $home_offer['name']) : null,
         'name_holders' => $name_holders,
@@ -1389,6 +1405,34 @@ function pg_explorer_lies_in_bin($item_kind, $item_id)
     }
 
     return pg_recycle_is_inside((int) db_value($places[$item_kind] . e((int) $item_id) . "'"));
+}
+
+// How many of the items picked in the bin are not there any more: restored,
+// or deleted for good, by somebody else meanwhile.
+function pg_explorer_bin_gone_count($items)
+{
+    $gone = 0;
+
+    foreach ((array) $items as $item) {
+        $kind = is_array($item) ? ($item['kind'] ?? '') : '';
+        $id = is_array($item) ? (int) ($item['id'] ?? 0) : 0;
+
+        if (($id <= 0) || !in_array($kind, pg_recycle_item_types(), true)) {
+            continue;
+        }
+
+        if ($kind === 'style') {
+            $there = (pg_recycle_style_record($id) !== null);
+        } elseif ($kind === 'short_link') {
+            $there = ((int) db_value("SELECT id FROM recycle_bin WHERE (item_type = 'short_link') AND (item_id = '" . e($id) . "')") > 0);
+        } else {
+            $there = pg_explorer_lies_in_bin($kind, $id);
+        }
+
+        $gone += $there ? 0 : 1;
+    }
+
+    return $gone;
 }
 
 // Deletes bin entries for good; all:true empties the bin, and without the

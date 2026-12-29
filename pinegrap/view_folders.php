@@ -13495,8 +13495,14 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         api({ type: 'explorer_recycle_restore', items: payload }, function (response) {
             restoreToast(response);
 
-            if (response.status !== 'error') {
-                pushUndo({ undo: { type: 'bin', items: payload }, redo: { type: 'restore', items: payload } });
+            // An item somebody else restored meanwhile is not put back in the bin.
+            var back = response.restored_items || [];
+            var moved = payload.filter(function (item) {
+                return back.some(function (done) { return done.kind === item.kind && Number(done.id) === Number(item.id); });
+            });
+
+            if (moved.length) {
+                pushUndo({ undo: { type: 'bin', items: moved }, redo: { type: 'restore', items: moved } });
             }
 
             reload();

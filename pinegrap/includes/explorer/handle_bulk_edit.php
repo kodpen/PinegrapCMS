@@ -18,6 +18,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_bulk.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/bulk_result.php');
 
 // A text that ends like a sentence: a full stop is added when it has none.
 function pg_explorer_sentence_end($text)
@@ -108,6 +109,7 @@ function pg_explorer_handle_pages_bulk_edit($type, $request, $user)
 
     $pages = array();
     $errors = array();
+    $gone = 0;
 
     foreach ($items as $item) {
 
@@ -122,6 +124,7 @@ function pg_explorer_handle_pages_bulk_edit($type, $request, $user)
         $page = pg_page_bulk_fetch($item_id, 0);
 
         if (!$page) {
+            $gone++;
             continue;
         }
 
@@ -131,6 +134,11 @@ function pg_explorer_handle_pages_bulk_edit($type, $request, $user)
         }
 
         $pages[(int) $page['page_id']] = $page;
+    }
+
+    // Deleted since the window drew them.
+    if ($gone > 0) {
+        $errors[] = pg_bulk_result_gone_sentence($gone);
     }
 
     $allowed = array_keys($pages);
@@ -187,7 +195,7 @@ function pg_explorer_handle_pages_bulk_edit($type, $request, $user)
 
     // The refusals come after what was done, so a partial answer still says
     // how many pages were updated.
-    $message = trim($bulk_pages_message . ' ' . implode(' ', $left_alone) . ' ' . implode(' ', $errors));
+    $message = implode(' ', array_filter(array_merge(array($bulk_pages_message), $left_alone, $errors), 'strlen'));
 
     respond(array(
         'status' => pg_explorer_bulk_pages_status($written, $errors, count($left_alone)),
@@ -275,6 +283,7 @@ function pg_explorer_handle_files_bulk_edit($type, $request, $user)
 
     $allowed = array();
     $errors = array();
+    $gone = 0;
     $held = ($target_folder_id > 0) ? pg_explorer_refused_files($items, $user, true) : array();
 
     foreach ($items as $item) {
@@ -288,6 +297,7 @@ function pg_explorer_handle_files_bulk_edit($type, $request, $user)
         $file = db_item("SELECT id, name, folder, design FROM files WHERE id = '" . e($item_id) . "'");
 
         if (!$file || pg_folder_hidden($file['folder'])) {
+            $gone++;
             continue;
         }
 
@@ -317,6 +327,12 @@ function pg_explorer_handle_files_bulk_edit($type, $request, $user)
         $allowed[] = (int) $file['id'];
     }
 
+    if ($gone > 0) {
+        $errors[] = pg_bulk_result_gone_sentence($gone);
+    }
+
+    $message = (count($allowed) == 1) ? lang(array('string' => '{var:1} file was updated', 'vars' => 1)) : lang(array('string' => '{var:1} files were updated', 'vars' => count($allowed)));
+
     if (count($allowed) > 0) {
         $audit_before = pg_audit_fetch_many('files', $allowed);
 
@@ -337,7 +353,7 @@ function pg_explorer_handle_files_bulk_edit($type, $request, $user)
             pg_file_storage_bring_home($allowed);
         }
 
-        log_activity(((count($allowed) == 1) ? lang(array('string' => '{var:1} file was updated', 'vars' => 1)) : lang(array('string' => '{var:1} files were updated', 'vars' => count($allowed)))), $_SESSION['sessionusername']);
+        log_activity($message, $_SESSION['sessionusername']);
     }
 
     respond(array(
@@ -346,6 +362,6 @@ function pg_explorer_handle_files_bulk_edit($type, $request, $user)
         'updated' => count($allowed),
         'errors' => $errors,
         'message' => (count($errors) > 0)
-            ? implode(' ', $errors)
-            : ((count($allowed) == 1) ? lang(array('string' => '{var:1} file was updated', 'vars' => 1)) : lang(array('string' => '{var:1} files were updated', 'vars' => count($allowed))))));
+            ? trim(((count($allowed) > 0) ? pg_explorer_sentence_end($message) : '') . ' ' . implode(' ', $errors))
+            : $message));
 }

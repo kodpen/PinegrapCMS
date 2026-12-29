@@ -298,7 +298,7 @@ function test_explorer_bulk_edit_counts_only_written_products()
 	pg_assert_true($skip !== false, 'a product with nothing to write is skipped');
 	pg_assert_true($skip < strpos($handler, 'foreach ($bulk_allow_zones as $zone_id)'), 'before any write');
 	pg_assert_true($skip < strpos($handler, '$updated++;'), 'and not counted');
-	pg_assert_contains("'status' => pg_explorer_bulk_edit_status(\$updated, \$price_skipped, \$price_too_large, \$quantity_too_large, count(\$set_refusals)),", $handler, 'the answer\'s status');
+	pg_assert_contains("'status' => pg_explorer_bulk_edit_status(\$updated, \$price_skipped, \$price_too_large, \$quantity_too_large, count(\$set_refusals), count(\$left) + \$gone),", $handler, 'the answer\'s status');
 	pg_assert_contains('if ($price_written) {' . "\n                pg_price_history_queue(", $handler, 'history only for a written price');
 
 	// A count the check before the write found too large is counted once:

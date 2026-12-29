@@ -177,6 +177,10 @@ function mp_merchant_center_push($account, $rows) {
 
 	$deferred = array();
 
+	$failed = array();
+
+	$failed_in_a_row = 0;
+
 	$failure = null;
 
 	foreach ($ids as $product_id) {
@@ -225,13 +229,32 @@ function mp_merchant_center_push($account, $rows) {
 
 			$pushed[] = $product_id;
 
+			$failed_in_a_row = 0;
+
 		} elseif ($verdict === 'refused') {
 
 			$refused[$product_id] = $call['error'];
 
+			$failed_in_a_row = 0;
+
+		} elseif ($verdict === 'later' && !in_array((int)$call['status'], array(401, 429), true)) {
+
+			// No answer or their error may be about this product alone, so
+			// the ones after it are still sent; three in a row are not.
+			$failed[$product_id] = $call['error'];
+
+			$failed_in_a_row++;
+
+			if ($failed_in_a_row >= 3) {
+
+				$failure = $call;
+
+			}
+
 		} else {
 
-			// 'later' or 'account': the products not sent yet wait.
+			// A rate limit, an expired token or an account without access
+			// meets every product alike: the ones not sent yet wait.
 			$failure = $call;
 
 			$deferred[] = $product_id;
@@ -244,7 +267,15 @@ function mp_merchant_center_push($account, $rows) {
 	// left for the time budget go on the next pass.
 	$retry_after = ($failure === null) ? 0 : (((int)$failure['status'] === 429) ? 60 : 30);
 
-	// The first call already failed: a batch error, so the rows count an
+	// Every product failed, or the first ones did: a batch error too. Where the
+	// time budget ended first, the products not tried are not told to have.
+	if ($failure === null && $failed && !$pushed && !$refused && !$deferred) {
+
+		$failure = $call;
+
+	}
+
+	// Nothing went through: a batch error, so the rows count an
 	// attempt and back off, and stop after six. No access to the account or
 	// no update source (403, 404) is refused alike for every product, so the
 	// rows are closed with the reason instead of each written off as the
@@ -266,6 +297,7 @@ function mp_merchant_center_push($account, $rows) {
 		'sent'        => count($pushed),
 		'pushed'      => $pushed,
 		'refused'     => $refused,
+		'failed'      => $failed,
 		'deferred'    => $deferred,
 		'retry_after' => $retry_after
 	));
