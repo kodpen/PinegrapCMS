@@ -2107,6 +2107,7 @@
     "{var:1} is paid on the customer's behalf and carries no tax, so this was left out: {var:2}.": "{var:1} müşteri adına ödenmiştir ve vergi taşımaz, bu yüzden şu alınmadı: {var:2}.",
     "{var:1} is part of a bundle. Take it out of the bundle before deleting it.": "{var:1} bir paketin parçası. Silmeden önce paketten çıkarın.",
     "{var:1} is plain text already": "{var:1} zaten düz metin",
+    "{var:1} is protected with a password.": "{var:1} parolayla korunuyor.",
     "{var:1} is published.": "{var:1} yayınlandı.",
     "{var:1} is registered for e-Invoice at GİB{var:2}.": "{var:1} GİB'de e-Fatura mükellefi{var:2}.",
     "{var:1} is removed": "{var:1} kaldırılır",

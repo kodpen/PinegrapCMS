@@ -239,3 +239,23 @@ function test_order_payments_file_screen_has_no_recording_of_its_own()
 	pg_assert_false(strpos($module, 'erp_post_receipt('));
 	pg_assert_contains('import_payments.php', (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_orders.php'));
 }
+
+// A backslash at the end of a cell stays in it: the amount beside it, and the
+// next line, used to run into the cell.
+function test_order_payments_file_keeps_a_backslash_before_a_quote()
+{
+	$path = tempnam(sys_get_temp_dir(), 'pgo');
+	file_put_contents($path, "\"Tracking number\";\"Note \\\";\"Collected amount\"\n\"1ZAA1\";\"C:\\\";\"250,00\"\n\"1ZAA2\";\"a \\\"\"b\"\"\";\"10,50\"\n");
+	$rows = array();
+
+	foreach (pg_order_payments_file_csv_rows(fopen($path, 'rb')) as $line => $cells) {
+		$rows[$line] = $cells;
+	}
+
+	@unlink($path);
+	pg_assert_same(array(
+		1 => array('Tracking number', 'Note \\', 'Collected amount'),
+		2 => array('1ZAA1', 'C:\\', '250,00'),
+		3 => array('1ZAA2', 'a \\"b"', '10,50'),
+	), $rows);
+}

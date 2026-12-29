@@ -153,11 +153,39 @@ function _pg_library_css_skip($css, &$pos, $end)
     }
 }
 
-// The text of one rule as the item and the design write it.
+// A text of a rule with its strings, addresses and escapes taken out: what
+// is left holds only the characters that open, close and part the rule. A
+// quote mark or a bracket left in it was never closed. Null for a text too
+// long to be read.
+function _pg_library_css_bare($text)
+{
+    return preg_replace('/\\\\.|"(?:[^"\\\\\r\n]|\\\\.)*+"|\'(?:[^\'\\\\\r\n]|\\\\.)*+\'|\((?:[^()"\'\\\\]++|\\\\.|"(?:[^"\\\\\r\n]|\\\\.)*+"|\'(?:[^\'\\\\\r\n]|\\\\.)*+\'|(?R))*+\)/s', '', (string)$text);
+}
+
+/**
+ * Whether the text of a rule ends where its rule ends: the blocks of nested
+ * rules it opens are closed, no string, bracket or comment is left open,
+ * and it cannot close the style element it is written in.
+ */
+function pg_library_css_body_ok($body)
+{
+    if (stripos($body, '</style') !== false) return false;
+    $bare = _pg_library_css_bare($body);
+    if ($bare === null || strpos($bare, '/*') !== false || strpbrk($bare, '"\'()\\') !== false) return false;
+    $level = 0;
+    foreach (str_split(preg_replace('/[^{}]+/', '', $bare)) as $c) {
+        if ($c === '{') $level++;
+        if ($c === '}' && --$level < 0) return false;
+    }
+    return $level === 0;
+}
+
+// The text of one rule as the item and the design write it. A semicolon
+// inside a string or an address (data:image/png;base64) parts nothing.
 function pg_library_css_rule_text($rule)
 {
-    $body = preg_replace('/\s*;\s*/', ";\n    ", trim((string)$rule['body']));
-    $body = rtrim($body);
+    $body = preg_replace('/("(?:[^"\\\\]|\\\\.)*+"|\'(?:[^\'\\\\]|\\\\.)*+\'|url\([^)"\']*+\))(*SKIP)(*FAIL)|\s*;\s*/is', ";\n    ", trim((string)$rule['body']));
+    $body = rtrim(($body === null) ? trim((string)$rule['body']) : $body);
     $text = $rule['selector'] . " {\n    " . $body . "\n}";
     $media = isset($rule['media']) ? (array)$rule['media'] : array();
     for ($i = count($media) - 1; $i >= 0; $i--) {
@@ -1046,10 +1074,11 @@ function pg_library_item_decode($json)
     foreach ($item['rules'] as $rule) {
         if (!is_array($rule) || !isset($rule['selector'], $rule['body']) || !is_string($rule['selector']) || !is_string($rule['body'])) continue;
         // A rule that could close its block early is not a rule of this item.
-        if (strpbrk($rule['selector'] . $rule['body'], '{}<') !== false) continue;
+        if (strpbrk($rule['selector'], '{}<') !== false || !pg_library_css_body_ok($rule['body'])) continue;
         $media = array();
         foreach ((isset($rule['media']) ? (array)$rule['media'] : array()) as $m) {
-            if (is_string($m) && preg_match('/^@(media|supports|layer|container)\b[^{}<;]*$/i', $m)) $media[] = $m;
+            // "(width < 40em)" compares; "</" would start an end tag.
+            if (is_string($m) && preg_match('/^@(media|supports|layer|container)\b(?:[^{}<;]|<(?![\/!]))*$/i', $m)) $media[] = $m;
         }
         $rules[] = array('media' => $media, 'selector' => $rule['selector'], 'body' => $rule['body']);
     }

@@ -917,7 +917,8 @@ function _pg_design_tokens_walk($node, $path, $type, &$out, $depth)
         return;
     }
     foreach ($node as $name => $child) {
-        if ((string)$name === '' || $name[0] === '$') continue;
+        // A name of digits comes out of the JSON as an integer.
+        if ((string)$name === '' || strncmp((string)$name, '$', 1) === 0) continue;
         $p = $path;
         $p[] = (string)$name;
         _pg_design_tokens_walk($child, $p, $type, $out, $depth + 1);
@@ -1085,10 +1086,15 @@ function pg_design_variables_tokens_import($text, $model, $defaults)
                         $ok = true;
                     }
                 } else {
+                    if ($kind === 'font' && is_string($value) && strpbrk($value, ',"\'') === false) {
+                        // One name; a text with a comma is a whole stack.
+                        $value = array($value);
+                    }
                     if ($kind === 'font' && is_array($value)) {
                         $names = array();
                         foreach ($value as $n) {
-                            if (is_string($n)) $names[] = (preg_match('/\s/', trim($n)) ? '"' . trim($n) . '"' : trim($n));
+                            // A blank, or a digit in front, needs the quotes.
+                            if (is_string($n)) $names[] = (preg_match('/\s|^-?\d/', trim($n)) ? '"' . trim($n) . '"' : trim($n));
                         }
                         $value = implode(', ', $names);
                     } elseif ($kind === 'size') {
