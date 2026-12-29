@@ -56,6 +56,7 @@
 - booking-widget-confirm.md: Booking widget details step and confirm (#6596): form fields by name, signed-in prefill, auto_confirm status, expired hold rebooked when free, taken path, privacy page link [decision: decisions-made-product-284.md]
 - booking-widget-cookies-two-tabs.md: Booking widget with cookies blocked (told before a time is held, code cookies) and with two tabs open (confirm books only the time its form shows, code other_window)
 - booking-widget-open-parts.md: Booking widget's twelve parts on the canvas (CB8): steps and details form drawn as their elements, the six parts the script fills drawn as samples from the server's words (settings only)
+- booking-widget-says-once.md: Booking widget writes each sentence once on the screen (#23617): held time and closing words in their own part, the copy for screen readers hidden, the status line only when the part is left out
 - booking-widget.md: The booking system widget (#6224): parts by binding, data-pg-booking settings, booking_slots.php (month, day, hold), "anyone" picks the freest, one hold per session
 - bootstrap-direct-child-canvas.md: Bootstrap direct-child selectors break on the canvas because of .sd-wrap: two-part fix (display:contents + re-applied rule), the td display:flex ban, the selected-child lift.
 - bound-href-scheme.md: A form field bound to a link's, form's, picture's or player's address never prints a javascript:, vbscript: or data: address, but an img src keeps an inline image
