@@ -20,6 +20,7 @@ if (!validate_erp_access($user)) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_saved_once.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/stock_count_screen.php');
 include_once('liveform.class.php');
 $liveform = new liveform('erp_stock_count');
@@ -75,7 +76,11 @@ if ($_POST) {
             go($self);
         }
 
-        $scanned = erp_stock_count_scan($count_id, (string) ($_POST['code'] ?? ''), $quantity, !empty($_POST['set']));
+        // The same scan sent once more after its answer was lost is counted
+        // once; the next scan comes from a page drawn anew.
+        $scanned = pg_form_saved_once_answer('erp_stock_count_scan', function () use ($count_id, $quantity) {
+            return erp_stock_count_scan($count_id, (string) ($_POST['code'] ?? ''), $quantity, !empty($_POST['set']));
+        });
 
         if ($scanned['success']) {
             $liveform->add_notice(h(lang(array('string' => '{var:1}: {var:2} counted.', 'vars' => array($scanned['product'], erp_quantity_text($scanned['counted']))))));
@@ -298,7 +303,7 @@ pg_page_shell([
     <div class="row">
         <div class="col-12 lg:col-8 2xl:col-9 order-1">
             ' . ($open ? '<form method="post" action="erp_stock_count.php" id="erp_stock_count_scan" class="card mb-7 disable_shortcut" autocomplete="off">
-                ' . get_token_field() . '
+                ' . get_token_field() . pg_form_saved_once_field() . '
                 <input type="hidden" name="id" value="' . $count_id . '" />
                 <input type="hidden" name="erp_action" value="scan" />
                 <h2 class="card-header bg-reset border-0 pg-title-section">

@@ -108,3 +108,105 @@ function erp_order_exchange_owed_off($order_id, array $invoice)
         erp_invoice_returned_total((int) $invoice['id']), (int) ($order['refunded_amount'] ?? 0), (string) $invoice['status'] === 'cancelled'
     );
 }
+
+/**
+ * What an order's exchanges take off its invoice's total when the account's
+ * credit is read as its money: the part of an exchange order a return paid,
+ * which its first order gives back, the difference its buyer never paid, and
+ * what its own returns paid other orders with. Pure.
+ *
+ * @param int $paid     what a return paid of the order (pg_order_return_paid())
+ * @param int $paid_now what of it the order still answers for (pg_order_return_paid_now())
+ * @param int $short    the unpaid difference inside its total
+ * @param int $away     pg_order_exchanged_away()
+ * @param int $given    erp_order_exchange_given()
+ * @return int
+ */
+function erp_order_exchange_guess_shift($paid, $paid_now, $short, $away, $given)
+{
+    return max(0, (int) $paid - (int) $paid_now) + max(0, (int) $short) + max(0, (int) $away) + max(0, (int) $given);
+}
+
+/**
+ * erp_order_exchange_guess_shift() of an order, 0 for one no exchange touches.
+ *
+ * @param int $order_id
+ * @return int minor units of the order's currency
+ */
+function erp_order_exchange_guess_off($order_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+    $order_id = (int) $order_id;
+    $row = pg_order_return_paid_row(array('id' => $order_id));
+    $exchange = (string) $row['follows_kind'] === 'exchange';
+
+    return erp_order_exchange_guess_shift(
+        pg_order_return_paid($row), $exchange ? pg_order_return_paid_now($order_id) : 0,
+        $exchange ? (int) $row['gift_card_short'] : 0, pg_order_exchanged_away(array('id' => $order_id)), erp_order_exchange_given($order_id)
+    );
+}
+
+/**
+ * What a till paid back on a cancelled exchange order beyond the money its
+ * buyer paid for it: that was the return's, so the first order does not owe
+ * it any more. Pure.
+ *
+ * @param int $out   payments back and store credit recorded on the exchange order
+ * @param int $in    its receipts
+ * @param int $asked what it asked for in money (pg_order_money_asked()), paid with no receipt too
+ * @param int $paid  pg_order_return_paid()
+ * @param int $held  pg_order_return_paid_now(), taken off the first order already
+ * @return int
+ */
+function erp_order_exchange_given_part($out, $in, $asked, $paid, $held)
+{
+    return max(0, min((int) $paid, (int) $out - max((int) $in, (int) $asked)) - max(0, (int) $held));
+}
+
+/**
+ * erp_order_exchange_given_part() over the cancelled exchange orders of an
+ * order.
+ *
+ * @param int $first_id
+ * @return int minor units of the order's currency
+ */
+function erp_order_exchange_given($first_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+    $given = 0;
+
+    if (!pg_order_return_paid_ready() || !erp_overdue_column_exists('erp_cash_transactions', 'order_id')) {
+        return 0;
+    }
+
+    foreach ((array) db_items("SELECT * FROM orders WHERE follows_order_id = '" . (int) $first_id . "'
+        AND follows_kind = 'exchange' AND status = 'cancelled' AND return_paid > 0") as $order) {
+        $order_id = (int) $order['id'];
+        $invoice = erp_order_flow_invoice_row($order);
+
+        if (!is_array($invoice)) {
+            continue;
+        }
+
+        $rows = erp_order_money_rows($invoice, $order_id);
+
+        if (!$rows['refunds']) {
+            continue;
+        }
+
+        $currency = erp_order_flow_money_currency($invoice);
+        $rate = (float) $invoice['exchange_rate'];
+        $sum = function (array $money) use ($currency, $rate) {
+            return (int) erp_fx_money_sum($money, $currency, function ($code, $date) use ($currency, $rate) {
+                return erp_fx_day_rate($code, $date, $currency, $rate);
+            })['amount'];
+        };
+
+        $given += erp_order_exchange_given_part(
+            $sum($rows['refunds']) + erp_store_credit_posted($order_id)['amount'], $sum($rows['receipts']),
+            pg_order_money_asked($order), pg_order_return_paid($order), pg_order_return_paid_now($order_id)
+        );
+    }
+
+    return $given;
+}

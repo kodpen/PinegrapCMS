@@ -235,6 +235,8 @@
     "ERP invoice {var:1} was issued from order #{var:2} through the API.": "ERP faturası {var:1}, #{var:2} numaralı siparişten API üzerinden kesildi.",
     "ERP invoice {var:1} was issued through the API.": "ERP faturası {var:1} API üzerinden kesildi.",
     "ERP invoice {var:1} was set to repeat through the API.": "ERP faturası {var:1} API üzerinden tekrarlanacak şekilde ayarlandı.",
+    "ERP make #{var:1} was saved through the API.": "ERP üretimi #{var:1} API üzerinden kaydedildi.",
+    "ERP make #{var:1} was undone through the API.": "ERP üretimi #{var:1} API üzerinden geri alındı.",
     "ERP minimum stock was changed through the API for {var:1} product(s).": "ERP minimum stoku API üzerinden {var:1} ürün için değiştirildi.",
     "ERP period lock lifted (was {var:1}).": "ERP dönem kilidi kaldırıldı (önceki: {var:1}).",
     "ERP purchase order {var:1} was changed through the API.": "ERP satın alma siparişi {var:1} API üzerinden değiştirildi.",

@@ -134,6 +134,7 @@
 - erp-edoc-unclear-answer.md: A send or a hand-over to GİB that ended without an answer is asked about before it runs again: how it is known, the mark on the invoice row, who may confirm (#21890)
 - erp-efatura-threshold-settings.md: The two e-Fatura threshold settings: config columns, constants, the card that edits them and how a typed amount is read.
 - erp-efatura-threshold.md: The e-Fatura threshold warning (includes/erp/efatura_threshold.php): sales without VAT, last year weighed until 1 July, the daily cache, the System Status tile. [decision: decisions-made.md]
+- erp-exchange-refund-once.md: Which order offers the money of a cancelled exchange in "Refund of the money": the first order what the return paid, the exchange order only what its buyer paid beside it (#23285, PR 23309)
 - erp-expense-category-names.md: Expense Categories names: each is its own (case and spacing ignored), blank and nameless-code rows refused, old duplicates still save (#14045)
 - erp-expense-change-lock.md: A change of an expense locks its row and is refused when it was paid or cancelled since the form read it, so it is never paid twice or rewritten behind its till movement
 - erp-expense-change-reaches-repeat.md: Changing an expense also updates the active repeat of its family (supplier, tax number, category, description, amount, tax rate, tax_deductible); frequency, day, end and till stay [decision: decisions-made-product-28.md]
@@ -217,6 +218,7 @@
 - erp-long-lists-hunt.md: Bug hunt of a site ten years old (2026-12-22): 50,000 contacts, 20,000 orders, 18,000 invoices; what was slow or cut without a word in the ERP and was fixed, what read clean, what was left
 - erp-mail-attachments.md: Which files an ERP invoice's e-mail carries and under which names (erp_mail_invoice_attachments()), and what the API's rehearsal of it (erp.invoices.email, X-Dry-Run) names and does not foresee
 - erp-mail-failed-bell.md: The bell notice (mail_failed) of automatic ERP invoice e-mails that did not leave: one names its customer, several ring once with their number, and who sees it [decision: here]
+- erp-make-api.md: Makes in the external API and MCP (/erp/makes: list, read, create, undo), erp.make.created and erp.make.cancelled, make_id in erp.stock.moves, and the assistant's kind erp_make
 - erp-make-ledger.md: A make (goods in, other goods out, no recipe) in the stock ledger: tables erp_makes, erp_make_items, kinds make_out, make_in, make_undo, the average cost, undoing, Opening costs [decision: decisions-made-product-417.md, decisions-made-schema-138.md]
 - erp-make-rules.md: The rules of a make (goods used, goods made) in includes/erp/makes.php: checking, saving, undoing, reading, what is refused, the lock, how the cost is shared, the events
 - erp-make-screens.md: The screens of a make: Make entries (erp_makes.php), New make (add_erp_make.php) and one make with Undo (erp_make.php), the live result, a form sent twice, the line editor's attributes, speed
@@ -248,6 +250,7 @@
 - erp-open-deposit-note.md: The note on an open ERP invoice naming the account's receipts no invoice has taken (a deposit, an advance to a supplier): how much is held, which receipts, currency, rights, many receipts (#19475)
 - erp-opening-balance-correction.md: An account's opening balance typed wrong is corrected in place (Accounts, Opening balances, Entered; API erp.accounts.update): when it is refused, what covers it, the rate, the log line [decision: here]
 - erp-opening-balance-lines.md: An account's opening balance entered in lines, one for each old open document with its number, date and due date (Opening balances, "In lines"): aging, allocation, correction, step 11.0.456 [decision: here]
+- erp-opening-lines-overdue.md: An open line of an opening balance past its due date counts in every overdue sum (aging, My Invoices, menu count, Workspace figures, order warning, letter); why the reminders do not read it yet [decision: here]
 - erp-order-cancel-and-refund.md: How a cancelled or refunded order reaches the ERP: the order card's two reverse steps, cancel or return invoice, the money owed per order (4.66), the card refund by line, orders writes.
 - erp-order-card-invoice-cancel-rules.md: The order documents card's invoice cancel (cash right with allocations, confirm), re-invoicing after a cancel (the note moves over) and its notices.
 - erp-order-card-returns.md: The order screen's documents card lists every return invoice of the order's invoice (number, day, amount, state, View) under the invoice, for whoever may open the ERP

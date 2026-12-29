@@ -842,7 +842,9 @@ function erp_order_flow_reverse_steps($order, $invoice, $account, $provider_labe
         $step['reason'] = rtrim($step['reason'] . ' ' . erp_order_flow_refund_marked($order));
     } elseif (($money['in'] === 0) && empty($money['refunds'])) {
         $step['state'] = 'unavailable';
-        $step['reason'] = lang('No receipt was recorded for this order, so there is no money to record going back. A card payment that reached the bank without a receipt in the ERP is not in the tills either.');
+        $step['reason'] = (($money['return_paid'] ?? 0) > 0)
+            ? lang('A return paid this order, so there is no money to record going back here: the first order gives it back, once that return is refunded.')
+            : lang('No receipt was recorded for this order, so there is no money to record going back. A card payment that reached the bank without a receipt in the ERP is not in the tills either.');
     } else {
         $step['state'] = 'done';
         $step['title'] = lang('Nothing is owed to the customer');
@@ -975,11 +977,12 @@ function erp_order_flow_paid_by_card($order)
  * An invoice cancelled from the card frees its allocations first, so the
  * money that paid it is no longer tied to it. Then the account's credit is
  * the only measure left, and the figure is marked as a guess for the form.
- * An invoice of 0.00 took no money, so nothing is guessed for it.
+ * An invoice of 0.00 took no money, so nothing is guessed for it, and of an
+ * exchange order no more than what its buyer paid beside the return.
  *
  * @param array $order
  * @param array $invoice
- * @return array ['currency' => string, 'in' => int, 'worth' => int, 'receipts' => array, 'refunds' => array, 'owed' => int, 'guessed' => bool]
+ * @return array ['currency' => string, 'in' => int, 'worth' => int, 'receipts' => array, 'refunds' => array, 'owed' => int, 'guessed' => bool, 'return_paid' => int]
  *               in, worth and owed in minor units of currency; each refund in its own currency
  */
 function erp_order_flow_money($order, $invoice)
@@ -1005,12 +1008,12 @@ function erp_order_flow_money($order, $invoice)
 
     // What a return paid of an exchange order is not owed back here.
     require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_exchange_money.php');
-    $settled = $store_credit['amount'] + erp_order_exchange_owed_off($order_id, $invoice);
+    $settled = $store_credit['amount'] + erp_order_exchange_owed_off($order_id, $invoice) + erp_order_exchange_given($order_id);
 
     $money = erp_order_flow_money_count($receipts, $refunds, $worth, $settled, $currency, function ($code, $date) use ($currency, $rate) {
         return erp_fx_day_rate($code, $date, $currency, $rate);
     });
-    $money += array('receipts' => $receipts, 'refunds' => $refunds, 'guessed' => false);
+    $money += array('receipts' => $receipts, 'refunds' => $refunds, 'guessed' => false, 'return_paid' => pg_order_return_paid(array('id' => $order_id)));
 
     // A cancelled invoice has no allocations left to count. If nothing tied
     // to the order says what came in, the account's credit stands in for it
@@ -1023,6 +1026,11 @@ function erp_order_flow_money($order, $invoice)
         && !(pg_schema_has('order_refunds', 'refund_type') && ((int) db_value("SELECT COUNT(*) FROM order_refunds
             WHERE order_id = '" . $order_id . "' AND refund_type = 'credit'") > 0))) {
         $owed = 0;
+        $grand = (int) $invoice['grand_total'];
+
+        // The account's credit is the first order's as far as a return paid
+        // this one, and that order offers it itself.
+        $exchanged = min($grand, erp_order_exchange_guess_off($order_id));
 
         // The credit in the invoice's own currency; without one the money
         // came in the home currency.
@@ -1030,7 +1038,7 @@ function erp_order_flow_money($order, $invoice)
             $balance = (int) db_value("SELECT COALESCE(SUM(CASE WHEN direction = 'debit' THEN amount ELSE -amount END), 0)
                 FROM erp_account_transactions WHERE account_id = '" . (int) $invoice['account_id'] . "'
                   AND currency = '" . escape($currency) . "' AND kind <> 'fx_diff'") - erp_held_deposit_position((int) $invoice['account_id'], $currency);
-            $owed = erp_order_flow_guessed_owed($balance, (int) $invoice['grand_total'] - $store_credit['amount']);
+            $owed = erp_order_flow_guessed_owed($balance, $grand - $store_credit['amount'] - $exchanged);
         }
 
         if ($owed > 0) {
@@ -1038,7 +1046,8 @@ function erp_order_flow_money($order, $invoice)
         } else {
             $balance = (int) db_value("SELECT COALESCE(SUM(CASE WHEN direction = 'debit' THEN amount_base ELSE -amount_base END), 0)
                 FROM erp_account_transactions WHERE account_id = '" . (int) $invoice['account_id'] . "'") - erp_held_deposit_position((int) $invoice['account_id']);
-            $owed = erp_order_flow_guessed_owed($balance, (int) $invoice['grand_total_base'] - $store_credit['base']);
+            $owed = erp_order_flow_guessed_owed($balance, (int) $invoice['grand_total_base'] - $store_credit['base']
+                - (int) round((int) $invoice['grand_total_base'] * $exchanged / $grand));
             $money['currency'] = ($owed > 0) ? $base : $currency;
         }
 

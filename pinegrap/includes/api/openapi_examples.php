@@ -321,6 +321,7 @@ function api_openapi_example_said()
         'erp.purchase_orders.update'    => array('lines' => $line),
         'erp.waybills.create'           => array('invoice_id' => null, 'account_id' => null, 'ship_to_id' => null),
         'erp.stock_counts.items'        => array('items' => array(array('product_id' => 1, 'quantity' => 1, 'mode' => 'add'))),
+        'erp.makes.create'              => array('used' => array(array('product_id' => 1, 'quantity' => 2)), 'made' => array(array('product_id' => 2, 'quantity' => 1))),
         'workspace.approvals.create'    => array('agents' => null),
         'workspace.changes.propose'     => array('changes' => $change),
         'workspace.tasks.changes.propose' => array('changes' => $change),

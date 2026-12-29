@@ -213,6 +213,7 @@ function ws_ai_parity_kinds()
         'erp_account'          => 'erp.accounts.create',
         'erp_quote'            => 'erp.quotes.create',
         'erp_invoice'          => 'erp.invoices.create',
+        'erp_make'             => 'erp.makes.create',
         'review_date'          => 'content_review.update',
         'page'                 => 'pages.update',
         'folder'               => 'folders.create',
