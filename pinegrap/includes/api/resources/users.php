@@ -728,8 +728,10 @@ function api_user_fields_new() {
 // Lays the sent values over $fields. Answers array('fields' => ...) or
 // array('error' => message, 'field' => name). $offered is what
 // api_user_permissions_offered() lists, $page_types the page types of the
-// site; $owner_role bounds the role.
-function api_user_fields_apply($fields, $params, $owner_role, $offered, $page_types) {
+// site; $owner_role bounds the role. $held is what the read answers for the
+// account (api_user_permissions_present()): a right or a page type this site
+// does not offer passes with the value it has there, and is not written.
+function api_user_fields_apply($fields, $params, $owner_role, $offered, $page_types, $held = array()) {
 
 	foreach (array('username', 'email', 'badge_label') as $name) {
 
@@ -805,7 +807,7 @@ function api_user_fields_apply($fields, $params, $owner_role, $offered, $page_ty
 
 				foreach ($value as $type) {
 
-					if (!is_string($type) || !in_array($type, $page_types, true)) {
+					if (!is_string($type) || (!in_array($type, $page_types, true) && !in_array($type, isset($held['page_types']) ? $held['page_types'] : array(), true))) {
 
 						return array('error' => lang(array('string' => 'The page type {var:1} is not offered on this site.', 'vars' => is_scalar($type) ? (string)$type : '')), 'field' => 'permissions');
 
@@ -824,6 +826,12 @@ function api_user_fields_apply($fields, $params, $owner_role, $offered, $page_ty
 			}
 
 			if (!in_array((string)$key, $offered, true) || !isset($columns[$key])) {
+
+				if (is_bool($value) && isset($held[$key]) && ($held[$key] === $value)) {
+
+					continue;
+
+				}
 
 				return array('error' => lang(array('string' => 'The right {var:1} is not offered on this site.', 'vars' => (string)$key)), 'field' => 'permissions');
 
@@ -911,6 +919,13 @@ function api_user_write_columns($optional, $packing) {
 			$columns[] = $column[0];
 
 		}
+
+	}
+
+	// Read only: a permissions field sent back whole is compared with it.
+	if (!empty($optional['assistants'])) {
+
+		$columns[] = 'use_assistants';
 
 	}
 
@@ -1197,7 +1212,7 @@ function api_users_update($params) {
 
 	}
 
-	$applied = api_user_fields_apply(api_user_fields_from_row($row), $params, $owner['role'], api_user_permissions_offered(), pg_user_write_site_page_types());
+	$applied = api_user_fields_apply(api_user_fields_from_row($row), $params, $owner['role'], api_user_permissions_offered(), pg_user_write_site_page_types(), api_user_permissions_present($row));
 
 	if (isset($applied['error'])) {
 

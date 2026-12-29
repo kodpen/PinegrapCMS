@@ -56,7 +56,7 @@ function ws_personal_plan_api_routes()
         array('name' => 'repeat_every', 'in' => 'body', 'type' => 'int', 'min' => 1, 'max' => WS_PERSONAL_PLAN_REPEAT_INTERVAL_MAX, 'description' => 'Every how many days, weeks, months or years; 1 when left out.'),
         array('name' => 'repeat_end', 'in' => 'body', 'type' => 'enum', 'values' => array('never', 'until', 'count'), 'description' => 'When the repeat ends: never, until (repeat_until) or count (repeat_count).'),
         array('name' => 'repeat_until', 'in' => 'body', 'type' => 'string', 'max_length' => 10, 'description' => 'With repeat_end until: the last day a time may start on, YYYY-MM-DD.'),
-        array('name' => 'repeat_count', 'in' => 'body', 'type' => 'int', 'min' => 1, 'max' => WS_PERSONAL_PLAN_REPEAT_COUNT_MAX, 'description' => 'With repeat_end count: how many times, counted from the first.'),
+        array('name' => 'repeat_count', 'in' => 'body', 'type' => 'int', 'min' => 1, 'max' => WS_PERSONAL_PLAN_REPEAT_COUNT_MAX, 'blank' => true, 'description' => 'With repeat_end count: how many times in all; otherwise empty.'),
     );
     // One time of a repeating plan, or it and the ones after it, as "This one"
     // and "This and the following" on My calendar. In the query
