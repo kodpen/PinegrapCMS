@@ -6,13 +6,13 @@ module: js_errors
 
 ## What records a panel script error?
 - `assets/js/backend.src.js`, at its top: listeners for `error` and `unhandledrejection` post `{token, kind, message, file, line, column, stack, screen}` to `js_error_report.php` with `fetch` (`keepalive`). Only where `software_backend_user` is true.
-- A body that would pass 4,000 bytes (a message in a script of three-byte letters, repeated at the top of Chrome's stack) keeps the stack's frame lines only, then no stack, then 120 characters of the message: the collector's 413 would lose it.
-- Not sent: "Script error." with no file (a script of another origin), a browser extension's script, the same message, file and line twice on one page, more than ten a browser session (`sessionStorage` key `pg_js_error_sends`).
+- A body that would pass 4,000 bytes keeps the stack's frame lines only, then no stack, then 120 characters of the message: the collector's 413 would lose it.
+- Not sent: "Script error." with no file (a script of another origin), a browser extension's script, the same message, file and line twice on one page, more than ten a browser session (`sessionStorage` key `pg_js_error_sends`), the browser's "ResizeObserver loop" notice, a fourth of the same fault (`panel-js-errors-notices.md`).
 
 ## What does the collector refuse?
 - GET (405); an empty body (400); a body over 4 KB (413, nothing past 4,097 bytes is read).
-- A cross-site request (`pg_request_cross_site()`, 403); no session or an account without panel work (`waf_user_is_staff()`, 401); a token that is not the session's (403); the eleventh report of a session (`$_SESSION['software']['js_error_sends']`, 429). Every refusal is a bare status; the listener never reads it.
-- Unlike `csp_report.php` it loads `init.php`: it needs the session. Staff are exempt from the firewall's sensitive allowance, so ten posts never cost an operator a 429 elsewhere.
+- A cross-site request (`pg_request_cross_site()`, 403); no session or an account without panel work (`waf_user_is_staff()`, 401); a token that is not the session's (403); the eleventh report of a session, 429 (`js_error_sends`; what is not recorded takes no place). Every refusal is a bare status; the listener never reads it.
+- Unlike `csp_report.php` it loads `init.php`: it needs the session. Staff are exempt from the firewall's sensitive allowance.
 
 ## What is kept, and what never is?
 - `pg_js_error_record()` (`includes/fn/js_errors.php`): kind, folded message, script, function of the first stack frame, line:column, the screen's script name.
