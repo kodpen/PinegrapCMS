@@ -172,4 +172,23 @@ fill('page', 350, function ($i) { return array('page_id' => $i, 'page_name' => '
 take('workspace/flow_record_get', array('ws_flow_form_answer_forms'));
 $out['forms'] = count(ws_flow_form_answer_forms(array('id' => 4, 'role' => 3)));
 
+// The choices of a feedback survey: 1,100 answers to choose from on a page
+// that is no form, then the form's; 1,100 site members before the staff.
+function pg_schema_has($table) { return $table === 'calendar_events'; }
+function pg_user_enabled_sql() { return ' AND (user_disabled_at = 0)'; }
+function pg_calendar_event_names_apart($events) { return array_column($events, 'name', 'id'); }
+$con->exec('CREATE TABLE form_fields (id INT, page_id INT, name TEXT, label TEXT, type TEXT, sort_order INT)');
+$con->exec('CREATE TABLE user (user_id INT, user_username TEXT, user_role INT, manage_workspace INT, user_disabled_at INT)');
+$con->exec('CREATE TABLE aclfolder (aclfolder_user INT, aclfolder_rights TEXT)');
+$con->exec('CREATE TABLE calendar_events (id INT, name TEXT, start_time TEXT, all_day INT, reservations INT)');
+fill('form_fields', 1101, function ($i) { return array('id' => $i, 'page_id' => ($i <= 1100) ? 0 : 350, 'name' => 'f' . $i, 'label' => '', 'type' => 'pick list', 'sort_order' => $i); });
+fill('user', 1106, function ($i) {
+	return array('user_id' => $i, 'user_username' => sprintf('u%04d', $i), 'user_role' => ($i === 1101) ? 2 : 3, 'manage_workspace' => ($i === 1102) ? 1 : 0, 'user_disabled_at' => ($i === 1105) ? 9 : 0);
+});
+$con->exec("INSERT INTO aclfolder VALUES (1103, '2'), (1104, '1')");
+fill('calendar_events', 520, function ($i) { return array('id' => $i, 'name' => 'Event ' . $i, 'start_time' => '2027-01-01 10:00:00', 'all_day' => 0, 'reservations' => 1); });
+take('fn/feedback_surveys', array('pg_feedback_survey_choices'));
+$new = pg_feedback_survey_choices();
+$out['survey'] = array('fields' => array_keys($new['fields']), 'users' => array_keys($new['users']), 'kept' => array_keys(pg_feedback_survey_choices(array(0, '7', 1105))['users']), 'events' => count($new['events']));
+
 echo '@@RESULT@@' . json_encode($out);

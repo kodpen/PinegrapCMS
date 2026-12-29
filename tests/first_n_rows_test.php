@@ -85,3 +85,13 @@ function test_first_n_rows_a_flow_offers_every_form_the_person_may_edit()
 {
 	pg_assert_same(30, first_n_rows_test_run('forms'), 'forms of others that come first by name take no place in the list');
 }
+
+function test_first_n_rows_a_survey_keeps_what_it_stores()
+{
+	$survey = first_n_rows_test_run('survey');
+	pg_assert_same(array(1101), $survey['fields'], 'the fields of forms only, however many others there are');
+	pg_assert_same(array(1101, 1102, 1103), $survey['users'], 'staff, a user with the Workspace and one with edit rights; no site member');
+	pg_assert_same(array(7, 1101, 1102, 1103), $survey['kept'], 'a stored person is kept in the list, a disabled one is not');
+	pg_assert_same(520, $survey['events'], 'every event that takes reservations');
+	pg_assert_contains("\$fs_survey['fallback_user_id'], \$fs_survey['escalation_user_id']", (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_feedback_survey.php'), 'the edit screen names the stored people');
+}
