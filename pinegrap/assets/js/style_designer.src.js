@@ -9099,12 +9099,23 @@ const StyleDesigner = (function () {
     // The size goes on the element; one with a col-* class of its own is
     // left to that class, which comes later in Bootstrap and wins on the page
     // (this selector is more specific than it).
+    // From a see-through shared component (sd-part-bare) to the wrappers of
+    // the elements it puts on the page: straight in its inner holder, or in
+    // the root's own div of a component that keeps several.
+    var _SD_PART_AT = [' > :where(.sd-shared-inner) > ', ' > :where(.sd-shared-inner) > :where([data-sd-type="root"]) > :where(:not(.sd-tb)) > '];
+    // One rule for the columns a component draws in `row` (`.row`).
+    function _sdPartColRule(row, not, decl) {
+        return _SD_PART_AT.map(function (at) {
+            return row + ' > .sd-part-bare' + at + '.sd-wrap[data-sd-type="col"]' + not;
+        }).join(', ') + ' { ' + decl + ' }';
+    }
     function _sdRowColsCss() {
         var sizes = [['auto', 'auto'], ['1', '100%'], ['2', '50%'], ['3', '33.33333333%'], ['4', '25%'], ['5', '20%'], ['6', '16.66666667%']];
         return _sdBreakpointCss(function (bp) {
             return sizes.map(function (s) {
                 return '.row-cols' + bp + '-' + s[0] + ' > .sd-wrap:not([data-sd-type="col"]) > :not([class*="col-"])' + _SD_FX_EL +
-                    ' { flex:0 0 auto; width:' + s[1] + '; }';
+                    ' { flex:0 0 auto; width:' + s[1] + '; } ' +
+                    _sdPartColRule('.row-cols' + bp + '-' + s[0], ':not([class*="col-"])', 'flex:0 0 auto; width:' + s[1] + ';');
             }).join(' ');
         });
     }
@@ -9113,6 +9124,73 @@ const StyleDesigner = (function () {
     // or system widget's frame goes on its child there.
     var _SD_PART_BOXLESS = ['.btn-group', '.btn-group-vertical', '.input-group', '.nav', '.navbar-nav', '.list-group',
         '.accordion', '.progress', '.ratio', '.carousel', '.carousel-inner', '.placeholder-glow', '.placeholder-wave'];
+    // The wrappers that are the page's element itself: a column, a summary,
+    // a part of a table. Any other element is inside its wrapper.
+    var _SD_PART_SELF = ':is([data-sd-type="col"], [data-sd-self], thead, tbody, tfoot, tr, th, td)';
+    var _SD_PART_ELS = _SD_PART_AT.reduce(function (out, at) {
+        out.push(at + '.sd-wrap' + _SD_PART_SELF, at + '.sd-wrap:not(' + _SD_PART_SELF + '):not([data-sd-type="root"]) > ' + _SD_FX_EL);
+        return out;
+    }, []);
+    // One rule for those elements: `prefix.sd-wrap.sd-part-bare state { decl }`.
+    function _sdPartElsRule(states, decl, prefix) {
+        var sel = [];
+        states.forEach(function (st) {
+            _SD_PART_ELS.forEach(function (e) { sel.push((prefix || '') + '.sd-wrap.sd-part-bare' + st + e); });
+        });
+        return sel.join(', ') + ' { ' + decl + ' }';
+    }
+    // The canvas rules that look for a wrapper directly under its parent
+    // (`.row > .sd-wrap`, `.list-group > .sd-wrap + .sd-wrap`) also find the
+    // wrapper a see-through shared component holds there: each such selector
+    // is followed by the same one through the component. What is added is
+    // :where(), so the weight stays; a position test (:last-child) is asked
+    // of the component, which is the parent's child.
+    function _sdPartTwinCss(css) {
+        return css.replace(/(^|[{}])([^{}]*[>+~] \.sd-wrap[^{}]*)(?=\{)/g, function (all, open, list) {
+            if (/^\s*@/.test(list)) return all;
+            var sels = _sdSelSplitList(list);
+            if (!sels) return all;
+            var twins = [];
+            sels.forEach(function (sel) { twins = twins.concat(_sdPartTwins(sel)); });
+            return twins.length ? open + sels.concat(twins).join(', ') + ' ' : all;
+        });
+    }
+    // Put on the canvas once a component there is see-through, so a page
+    // without one matches no selector more.
+    function _sdPartTwinSheet() {
+        var st = canvasDoc.getElementById('sd-canvas-css');
+        if (!st || st._sdTwins) return;
+        st._sdTwins = true;
+        st.textContent = _sdPartTwinCss(st.textContent);
+    }
+
+    function _sdPartTwins(sel) {
+        var out = [], re = /[>+~] \.sd-wrap(?![\w-])/g, m;
+        // The frames of those elements themselves need no twin; the rules of a
+        // component's column do, for a component inside a component.
+        if (sel.indexOf('.sd-wrap.sd-part-bare') !== -1) return out;
+        var held = sel.indexOf('.sd-part-bare') !== -1;
+        while ((m = re.exec(sel))) {
+            if (!held && /(sd-shared-inner|sd-cf-rule-fade|body)[^\s>+~]*\s*$/.test(sel.slice(0, m.index))) continue;
+            // The wrapper's compound: up to the next space, comma or the
+            // bracket it stands in.
+            var from = m.index + 2, i = from, depth = 0;
+            for (; i < sel.length; i++) {
+                var ch = sel.charAt(i);
+                if (ch === '(' || ch === '[') depth++;
+                else if (ch === ')' || ch === ']') { if (--depth < 0) break; }
+                else if (depth === 0 && /[\s,>+~]/.test(ch)) break;
+            }
+            var own = sel.slice(from, i);
+            if (/^\.sd-wrap(\.[\w-]+)*(\.sd-shared-wrap|\.sd-ws-part|\[data-sd-type="root"\])/.test(own)) continue;
+            var place = '';
+            own = own.replace(/:not\(:(?:first|last|only)-child\)|:(?:first|last|only)-child/g, function (p) { place += p; return ''; });
+            _SD_PART_AT.forEach(function (at) {
+                out.push(sel.slice(0, from) + ':where(.sd-part-bare)' + place + at + own + sel.slice(i));
+            });
+        }
+        return out;
+    }
     // One rule for every boxless parent: `prefix parent suffix { decl }`.
     function _sdPartBoxless(suffix, decl, prefix) {
         return _SD_PART_BOXLESS.map(function (c) { return (prefix || '') + c + suffix; }).join(', ') + ' { ' + decl + ' }';
@@ -9126,7 +9204,7 @@ const StyleDesigner = (function () {
             sel.push('.sd-wrap.sd-shared-wrap' + st);
             _SD_PART_BOXLESS.forEach(function (c) { sel.push(c + ' > .sd-wrap.sd-shared-wrap' + st + ' > :not(.sd-tb)'); });
         });
-        return sel.join(', ') + ' { ' + decl + ' }';
+        return sel.join(', ') + ' { ' + decl + ' } ' + _sdPartElsRule(states, decl);
     }
     // A responsive offcanvas ("Below LG" in Offcanvas Options) carries
     // `offcanvas` beside `offcanvas-lg`, and Bootstrap's `offcanvas` rule
@@ -9351,16 +9429,16 @@ const StyleDesigner = (function () {
         '.sd-region-email-note { display:block; padding:4px 8px 0; color:#6366f1; font-size:11px; line-height:1.4; text-align:center; }',
         'html[data-bs-theme="dark"] .sd-region-email-note { color:#a5b4fc; }',
         // Drop active on parent
-        // Drop indicators — doubled selector boosts specificity so semantic-wrap rules
+        // Drop indicators — tripled selector boosts specificity so semantic-wrap rules
         // (.sd-shared-wrap, .sd-custom-html-wrap, .sd-custom-php-wrap) with their own
         // !important box-shadows don't hide the drop feedback.
-        '.sd-drop-hl.sd-drop-hl { box-shadow:inset 0 0 0 2px #0d6efd !important; background:rgba(13,110,253,.04) !important; }',
+        '.sd-drop-hl.sd-drop-hl.sd-drop-hl { box-shadow:inset 0 0 0 2px #0d6efd !important; background:rgba(13,110,253,.04) !important; }',
         // Sibling insertion-line indicators (vertical stack: top/bottom bars)
-        '.sd-insert-before.sd-insert-before { box-shadow:0 -2px 0 0 #0d6efd !important; }',
-        '.sd-insert-after.sd-insert-after  { box-shadow:0  2px 0 0 #0d6efd !important; }',
+        '.sd-insert-before.sd-insert-before.sd-insert-before { box-shadow:0 -2px 0 0 #0d6efd !important; }',
+        '.sd-insert-after.sd-insert-after.sd-insert-after  { box-shadow:0  2px 0 0 #0d6efd !important; }',
         // Horizontal insertion indicators (inline siblings inside a/button/.nav-link/.btn): left/right bars
-        '.sd-insert-before-x.sd-insert-before-x { box-shadow:-2px 0 0 0 #0d6efd !important; }',
-        '.sd-insert-after-x.sd-insert-after-x  { box-shadow: 2px 0 0 0 #0d6efd !important; }',
+        '.sd-insert-before-x.sd-insert-before-x.sd-insert-before-x { box-shadow:-2px 0 0 0 #0d6efd !important; }',
+        '.sd-insert-after-x.sd-insert-after-x.sd-insert-after-x  { box-shadow: 2px 0 0 0 #0d6efd !important; }',
         // Let the icon behave inline like a span, rather than taking the full
         // width: on the baseline and with no vertical margin, as the icon
         // sits on the page's text line (middle-aligned with the content
@@ -9589,6 +9667,15 @@ const StyleDesigner = (function () {
         // 768px drew at three quarters of the row). With zero specificity
         // (:where()) the element's own col-* class still wins, as on the page.
         _SD_BX + ':where(.row > .sd-wrap:not([data-sd-type="col"]) > ' + _SD_FX_EL + ') { flex-shrink:0; width:100%; max-width:100%; }',
+        // A shared component whose element is a table row: its cells take what
+        // Bootstrap gives `.table > :not(caption) > * > *`.
+        _SD_BX + _SD_PART_AT.map(function (at) { return '.table > :not(caption) > .sd-part-bare' + at + 'tr > *'; }).join(', ') +
+            ' { padding:.5rem; color:var(--bs-table-color-state, var(--bs-table-color-type, var(--bs-table-color))); background-color:var(--bs-table-bg); ' +
+            'border-bottom-width:var(--bs-border-width); box-shadow:inset 0 0 0 9999px var(--bs-table-bg-state, var(--bs-table-bg-type, var(--bs-table-accent-bg))); }',
+        // A shared component whose element is a column: the column is the
+        // row's child on the page, and takes what Bootstrap gives `.row > *`.
+        _SD_BX + _sdPartColRule('.row', '', 'padding:0 calc(var(--bs-gutter-x) * .5); margin-top:var(--bs-gutter-y);'),
+        _SD_BX + ':where(' + _sdPartColRule('.row', '', '').split(' {')[0] + ') { flex-shrink:0; width:100%; max-width:100%; }',
         _SD_BX + _sdRowColsCss(),
         // sd-wrap has no box when display:contents, so its toolbar would render in free space and
         // its selection outline would disappear. Hide the toolbar, and transfer outlines to the
@@ -9892,10 +9979,26 @@ const StyleDesigner = (function () {
         // component its tag inside its top left corner; a system widget's
         // tag stays for the pointer. The Q2 frames above still apply.
         'body.sd-parts-lit .sd-wrap.sd-shared-wrap::after { content:""; position:absolute; inset:0; z-index:30; pointer-events:none; border-radius:2px; background:rgba(var(--sd-part),.06); box-shadow:inset 0 0 0 1px rgba(var(--sd-part),.55); }',
-        'body.sd-parts-lit .sd-wrap.sd-shared-wrap:not(.sd-system-wrap):not(.sd-selected):not(:hover) > .sd-tb { display:flex !important; top:0 !important; left:0 !important; right:auto !important; border-radius:0 0 4px 0 !important; background:rgb(var(--sd-part)) !important; }',
-        'body.sd-parts-lit .sd-wrap.sd-shared-wrap:not(.sd-system-wrap):not(.sd-selected):not(:hover) > .sd-tb > .sd-tb-name.sd-part-tag { display:flex !important; }',
+        'body.sd-parts-lit .sd-wrap.sd-shared-wrap:not(.sd-system-wrap):not(.sd-part-bare):not(.sd-selected):not(:hover) > .sd-tb { display:flex !important; top:0 !important; left:0 !important; right:auto !important; border-radius:0 0 4px 0 !important; background:rgb(var(--sd-part)) !important; }',
+        'body.sd-parts-lit .sd-wrap.sd-shared-wrap:not(.sd-system-wrap):not(.sd-part-bare):not(.sd-selected):not(:hover) > .sd-tb > .sd-tb-name.sd-part-tag { display:flex !important; }',
         _sdPartBoxless(' > .sd-wrap.sd-shared-wrap::after', 'display:none !important;'),
-        _sdPartBoxless(' > .sd-wrap.sd-shared-wrap > :not(.sd-tb)', 'outline:1px solid rgba(var(--sd-part),.55) !important; outline-offset:-1px !important; background-color:rgba(var(--sd-part),.06);', 'body.sd-parts-lit '),
+        _sdPartBoxless(' > .sd-wrap.sd-shared-wrap > :not(.sd-tb)', 'outline:1px solid rgba(var(--sd-part),.55) !important; outline-offset:-1px !important; box-shadow:inset 0 0 0 9999px rgba(var(--sd-part),.06);', 'body.sd-parts-lit '),
+        // A shared component whose element is laid out by the parent it stands
+        // in (_sdPartBareWants(): a column of a row, an item of a flex box or
+        // a grid, a word in a line) has no box: the page prints the element
+        // there with nothing round it. The frames, the wash and the drop
+        // marks go on the element; the tag is placed at it
+        // (_sdPlaceChromeOf()) while it shows.
+        '.sd-wrap.sd-shared-wrap.sd-part-bare:not(.d-none):not(.sd-state-off), .sd-part-bare > .sd-shared-inner, ' +
+            '.sd-part-bare > .sd-shared-inner > .sd-wrap[data-sd-type="root"], .sd-part-bare > .sd-shared-inner > .sd-wrap[data-sd-type="root"] > :not(.sd-tb) { display:contents !important; }',
+        '.sd-wrap.sd-shared-wrap.sd-part-bare.sd-part-bare::before, .sd-wrap.sd-shared-wrap.sd-part-bare.sd-part-bare::after { display:none !important; }',
+        '.sd-wrap.sd-part-bare:not(.sd-selected):not(.sd-part-hov) > .sd-tb { display:none !important; }',
+        _sdPartElsRule([''], 'outline:1px solid rgba(var(--sd-part),.55) !important; outline-offset:-1px !important; box-shadow:inset 0 0 0 9999px rgba(var(--sd-part),.06);', 'body.sd-parts-lit '),
+        _sdPartElsRule(['.sd-drop-hl'], 'box-shadow:inset 0 0 0 2px #0d6efd !important;'),
+        _sdPartElsRule(['.sd-insert-before'], 'box-shadow:0 -2px 0 0 #0d6efd !important;'),
+        _sdPartElsRule(['.sd-insert-after'], 'box-shadow:0 2px 0 0 #0d6efd !important;'),
+        _sdPartElsRule(['.sd-insert-before-x'], 'box-shadow:-2px 0 0 0 #0d6efd !important;'),
+        _sdPartElsRule(['.sd-insert-after-x'], 'box-shadow:2px 0 0 0 #0d6efd !important;'),
         // A selected place: the elements of the component open per place
         // (_sdCoOutline()); the one typed in place.
         '.sd-co-open-el { outline:1px dashed rgba(16,185,129,.85) !important; outline-offset:1px; }',
@@ -10224,11 +10327,11 @@ const StyleDesigner = (function () {
         '.sd-wrap.sd-fx-flat.sd-hov.sd-hov:hover > ' + _SD_FX_EL + ' { outline:1px solid rgba(13,110,253,.35); outline-offset:-1px; }',
         '.sd-wrap.sd-fx-flat.sd-has-issue > ' + _SD_FX_EL + ' { outline:1px solid rgba(240,192,64,.7); outline-offset:-1px; }',
         '.sd-wrap.sd-fx-flat.sd-selected > ' + _SD_FX_EL + ' { outline:1px solid rgba(13,110,253,.7) !important; outline-offset:-1px !important; }',
-        '.sd-wrap.sd-fx-flat.sd-drop-hl > ' + _SD_FX_EL + ' { box-shadow:inset 0 0 0 2px #0d6efd !important; }',
-        '.sd-wrap.sd-fx-flat.sd-insert-before > ' + _SD_FX_EL + ' { box-shadow:0 -2px 0 0 #0d6efd !important; }',
-        '.sd-wrap.sd-fx-flat.sd-insert-after > ' + _SD_FX_EL + ' { box-shadow:0 2px 0 0 #0d6efd !important; }',
-        '.sd-wrap.sd-fx-flat.sd-insert-before-x > ' + _SD_FX_EL + ' { box-shadow:-2px 0 0 0 #0d6efd !important; }',
-        '.sd-wrap.sd-fx-flat.sd-insert-after-x > ' + _SD_FX_EL + ' { box-shadow:2px 0 0 0 #0d6efd !important; }',
+        '.sd-wrap:is(.sd-fx-flat, .sd-mark-in).sd-drop-hl > ' + _SD_FX_EL + ' { box-shadow:inset 0 0 0 2px #0d6efd !important; }',
+        '.sd-wrap:is(.sd-fx-flat, .sd-mark-in).sd-insert-before > ' + _SD_FX_EL + ' { box-shadow:0 -2px 0 0 #0d6efd !important; }',
+        '.sd-wrap:is(.sd-fx-flat, .sd-mark-in).sd-insert-after > ' + _SD_FX_EL + ' { box-shadow:0 2px 0 0 #0d6efd !important; }',
+        '.sd-wrap:is(.sd-fx-flat, .sd-mark-in).sd-insert-before-x > ' + _SD_FX_EL + ' { box-shadow:-2px 0 0 0 #0d6efd !important; }',
+        '.sd-wrap:is(.sd-fx-flat, .sd-mark-in).sd-insert-after-x > ' + _SD_FX_EL + ' { box-shadow:2px 0 0 0 #0d6efd !important; }',
         '.sd-wrap.sd-fx-flat.sd-binding-off > ' + _SD_FX_EL + ' { opacity:.42; filter:grayscale(1); }',
         '.sd-wrap.sd-fx-flat.sd-binding-off.sd-selected > ' + _SD_FX_EL + ' { opacity:.75; filter:none; }',
         '.sd-wrap.sd-fx-flat.sd-binding-off::after { display:none; }',
@@ -14157,10 +14260,54 @@ const StyleDesigner = (function () {
     function _sdWrapEl(w) {
         // A summary is its own wrapper (_sdSelfWrapped()).
         if (w && w.hasAttribute && w.hasAttribute('data-sd-self')) return w;
+        if (w && w.classList && w.classList.contains('sd-part-bare')) return _sdPartEls(w)[0] || null;
         for (var c = w ? w.firstElementChild : null; c; c = c.nextElementSibling) {
             if (!c.matches(_SD_FX_CHROME)) return c;
         }
         return null;
+    }
+
+    // The page's elements a shared component's wrapper holds, past its inner
+    // holder and the root of a component of several elements. Empty while the component is only a placeholder.
+    function _sdPartEls(w) {
+        var inner = w.querySelector(':scope > .sd-shared-inner');
+        var top = inner ? inner.querySelector(':scope > .sd-wrap') : null;
+        if (!top) return [];
+        var wraps = top.getAttribute('data-sd-type') === 'root'
+            ? Array.prototype.slice.call(top.querySelectorAll(':scope > :not(.sd-tb) > .sd-wrap')) : [top];
+        return wraps.map(function (x) {
+            return x.matches(_SD_PART_SELF) ? x : _sdWrapEl(x);
+        }).filter(Boolean);
+    }
+
+    // Whether a shared component's wrapper stands between its element and the
+    // layout that places it on the page (sd-part-bare): the parent lays its
+    // children out itself (a row, a flex box, a grid, a table), styles its
+    // direct children (a button group, an accordion), or the element runs in
+    // the line, floats or is placed absolutely. In a plain run of blocks the
+    // box changes nothing and stays: it holds the part's frame and tag.
+    function _sdPartBareWants(w, win) {
+        if (w.style.display) return false;
+        var el = _sdPartEls(w)[0], p = el ? _sdLayoutParent(w) : null;
+        if (!p) return false;
+        // No wrapper has a box there (_sdFxFlatOn()).
+        if (_sdFxFlatOn()) return true;
+        if (/flex|grid|table(?!-cell|-caption)/.test(win.getComputedStyle(p).display)) return true;
+        if (p.matches(_SD_PART_BOXLESS.join(', '))) return true;
+        var cs = win.getComputedStyle(el);
+        return cs.display.indexOf('inline') === 0 || cs.position === 'absolute' || cs.cssFloat !== 'none';
+    }
+
+    // Sets sd-part-bare where it is wanted. A component inside another one is
+    // measured again once the outer one is out of its way.
+    function _sdPartBarePass(win) {
+        var parts = Array.prototype.slice.call(canvasDoc.querySelectorAll('div.sd-shared-wrap:not(.sd-system-wrap)'));
+        for (var turn = 0; parts.length && turn < 4; turn++) {
+            var flip = parts.filter(function (w) { return _sdPartBareWants(w, win) !== w.classList.contains('sd-part-bare'); });
+            if (!flip.length) return;
+            _sdPartTwinSheet();
+            flip.forEach(function (w) { w.classList.toggle('sd-part-bare'); });
+        }
     }
 
     // The nearest ancestor that draws a box; display:contents ones are
@@ -14177,6 +14324,17 @@ const StyleDesigner = (function () {
     function _sdBoxRect(w) {
         var r = w.getBoundingClientRect();
         if (r.width || r.height) return r;
+        // A shared component of several elements stands for all of them.
+        if (w.classList.contains('sd-part-bare')) {
+            var rs = _sdPartEls(w).map(function (e) { return e.getBoundingClientRect(); })
+                .filter(function (b) { return b.width || b.height; });
+            if (rs.length) {
+                var l = Math.min.apply(null, rs.map(function (b) { return b.left; })), t = Math.min.apply(null, rs.map(function (b) { return b.top; }));
+                return new w.ownerDocument.defaultView.DOMRect(l, t,
+                    Math.max.apply(null, rs.map(function (b) { return b.right; })) - l,
+                    Math.max.apply(null, rs.map(function (b) { return b.bottom; })) - t);
+            }
+        }
         var el = _sdWrapEl(w);
         return el ? el.getBoundingClientRect() : r;
     }
@@ -14233,7 +14391,7 @@ const StyleDesigner = (function () {
             }
             var el = flat ? _sdWrapEl(w) : w;
             if (!el) return;
-            var er = el.getBoundingClientRect();
+            var er = _sdBoxRect(w);
             if (!er.width && !er.height) return;
             parts.forEach(function (p) {
                 if (win.getComputedStyle(p).display === 'none') return;
@@ -14564,6 +14722,7 @@ const StyleDesigner = (function () {
         var win = canvasDoc.defaultView;
         if (!win) return;
         _sdBridgeSheets();
+        _sdPartBarePass(win);
         // An inline wrapper around an element its classes turn into a block
         // (span.d-block.ratio, a.d-block, a.btn.w-100) kept the tag's inline
         // display and shrank around it: a 16:9 picture frame came out zero
@@ -14657,6 +14816,7 @@ const StyleDesigner = (function () {
                         // stays positioned: script does not place those. The
                         // element is then placed by that wrapper, inside the
                         // widget, as before this pass.
+                        if (p.classList.contains('sd-part-bare')) continue;
                         if (p.classList.contains('sd-binding-off') || p.classList.contains('sd-shared-wrap')) break;
                         if (unposWraps.indexOf(p) === -1) unposWraps.push(p);
                         continue;
@@ -14837,6 +14997,9 @@ const StyleDesigner = (function () {
     // rewrite the browser rejects leaves the rule as it was.
 
     var _SD_BR_WRAP = 'div.sd-wrap:not([data-sd-type="col"])';
+    // Not the wrapper right inside a see-through shared component: its place
+    // is the component's.
+    var _SD_BR_NOT_PART = ':not(:where(.sd-part-bare > .sd-shared-inner) > *)';
     // Appended to every compound: a wrapper, a piece of editor chrome or a
     // canvas-only holder is never one of the page's elements. They all carry
     // an `sd-` class; the page elements that do too are a ghost record, a
@@ -15281,8 +15444,17 @@ const StyleDesigner = (function () {
         }
         return {
             plain: base,
-            u: base + struct.join('') + (struct.length ? ':not(:where(' + _SD_BR_WRAP + ') > *)' : ''),
-            w: ':where(' + _SD_BR_WRAP + ')' + structW + ' > ' + base,
+            u: base + struct.join('') + (struct.length ? ':not(:where(' + _SD_BR_WRAP + ') > *)' + _SD_BR_NOT_PART : ''),
+            w: ':where(' + _SD_BR_WRAP + ')' + structW + (struct.length ? _SD_BR_NOT_PART : '') + ' > ' + base,
+            // The same through a see-through shared component, whose place
+            // among its siblings is the element's: an element that is its own
+            // wrapper (a column) and one inside its wrapper, alone in the
+            // component or in its root.
+            part: _SD_PART_AT.reduce(function (out, at) {
+                var head = ':where(.sd-part-bare)' + structW + at;
+                out.push(head + base, head + ':where(' + _SD_BR_WRAP + ') > ' + base);
+                return out;
+            }, []),
             hasStruct: struct.length > 0,
             pe: pe
         };
@@ -15306,11 +15478,11 @@ const StyleDesigner = (function () {
             var comb = i ? toks[i - 1].v : '';
             var alts;
             if (!comb) {
-                alts = cp.hasStruct ? [cp.u, cp.w] : [cp.plain];
+                alts = cp.hasStruct ? [cp.u, cp.w].concat(cp.part) : [cp.plain];
             } else if (comb === ' ') {
-                alts = cp.hasStruct ? [ctx + ' ' + cp.u, ctx + ' ' + cp.w] : [ctx + ' ' + cp.plain];
+                alts = (cp.hasStruct ? [cp.u, cp.w].concat(cp.part) : [cp.plain]).map(function (a) { return ctx + ' ' + a; });
             } else if (comb === '>') {
-                alts = [ctx + ' > ' + cp.u, ctx + ' > ' + cp.w];
+                alts = [cp.u, cp.w].concat(childCount <= 3 ? cp.part : []).map(function (a) { return ctx + ' > ' + a; });
                 // A loop area renders its records straight into this parent
                 // (a .row, mostly): its records are children here too.
                 if (childCount <= 2 && last) {
@@ -15318,7 +15490,11 @@ const StyleDesigner = (function () {
                     alts.push(ctx + ' > ' + W + ' > ' + LA + ' > ' + cp.w);
                 }
             } else if (comb === '+' || comb === '~') {
-                alts = [ctx + ' ' + comb + ' ' + cp.u, W + ':has(> :is(' + ctx + ')) ' + comb + ' ' + cp.w];
+                // Either neighbour may be the element of a shared component.
+                var beside = W + ':has(> :is(' + ctx + '), ' + _SD_PART_AT.map(function (at) {
+                    return at.trim() + ' :is(' + ctx + '), ' + at.trim() + ' ' + W + ' > :is(' + ctx + ')';
+                }).join(', ') + ') ' + comb + ' ';
+                alts = [ctx + ' ' + comb + ' ' + cp.u].concat([cp.w].concat(cp.part).map(function (a) { return beside + a; }));
             } else {
                 return null;
             }
@@ -24788,9 +24964,17 @@ const StyleDesigner = (function () {
             if (m !== mark && cl.contains(m)) cl.remove(m);
         }
         if (mark) {
-            if (!cl.contains(mark)) cl.add(mark);
+            if (!cl.contains(mark)) {
+                cl.add(mark);
+                // A wrapper without a box (an item of a flex row or a grid)
+                // shows no line of its own: its element shows it.
+                var win = el.ownerDocument && el.ownerDocument.defaultView;
+                if (win && win.getComputedStyle(el).display === 'contents') cl.add('sd-mark-in');
+                else if (cl.contains('sd-mark-in')) cl.remove('sd-mark-in');
+            }
             _sdDropMarkEl = el;
         } else {
+            if (cl.contains('sd-mark-in')) cl.remove('sd-mark-in');
             el._sdDropZone = null;
             if (_sdDropMarkEl === el) _sdDropMarkEl = null;
         }
@@ -89747,6 +89931,20 @@ const StyleDesigner = (function () {
         return ['pre', 'textarea', 'code'].indexOf(String(node.props.tag || '').toLowerCase()) === -1;
     }
 
+    function _sdInlineTagged(c) {
+        return !!(c && c.type === 'semantic' && _SD_INLINE_WRAP_TAGS.indexOf(String(c.props.tag || '').toLowerCase()) !== -1);
+    }
+
+    // Whether a shared component puts only inline elements on the page.
+    function _sdSharedRunsInline(c) {
+        if (!c || c.type !== 'shared_ref') return false;
+        var held = _sharedCache[parseInt((c.props && c.props.sharedId) || 0, 10)];
+        var top = held && held.tree;
+        if (!top) return false;
+        var els = top.type === 'root' ? (top.children || []) : [top];
+        return els.length > 0 && els.every(function (x) { return _sdIsPhrasing(x) || _sdInlineTagged(x); });
+    }
+
     // Where the canvas draws a space between two children: entry i is true
     // when child i and the inline child written before it are kept apart by
     // the line break _sdEmitKidsRuns() writes between them, which the
@@ -89774,7 +89972,8 @@ const StyleDesigner = (function () {
             // An inline element of other parts (a label, a button) is
             // written on lines of its own, never joined: a space on each
             // side where it stands between inline neighbours.
-            var inl = c && c.type === 'semantic' && _SD_INLINE_WRAP_TAGS.indexOf(String(c.props.tag || '').toLowerCase()) !== -1;
+            // So is a shared component's element.
+            var inl = _sdInlineTagged(c) || _sdSharedRunsInline(c);
             if (inl && prev !== null) gaps[i] = true;
             prev = inl ? true : null;
         });
