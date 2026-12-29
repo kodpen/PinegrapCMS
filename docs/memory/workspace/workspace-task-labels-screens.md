@@ -16,7 +16,7 @@ description: Task labels on the task screens (BD5): the drawer's "Labels" row an
 - A tone is `.ws-lb-tone-<tone>` (`--ws-lb-tone`); green is `--pg-tone-lime`, orange amber and rose mixed.
 
 ## How does the drawer's picker work?
-- `PGWsTaskLabels.row(ctx, parts)`, called from `rows()` in workspace_task_read.js with its `valueRow`, `redraw` and `stillShown`. It saves on its own with `ws_task_labels` (the whole set), not through the hidden form and `ws_task_save`.
+- `PGWsTaskLabels.row(ctx, parts)`, called from `rows()` in workspace_task_read.js with its `valueRow`, `redraw` and `stillShown`. It saves on its own with `ws_task_labels` (what the press put on or took off), not through the hidden form and `ws_task_save`.
 - 280 px, the search "Search or make a label" with the focus, the groups "Team" and "This channel", tick rows (box, tone dot, name). A press ticks and saves; the page is drawn again with the picker open and the search kept. A refusal (the eleventh label) is the store's sentence under the row.
 - An archived label the task carries is listed with "In the archive", so it can be taken off; never offered.
 - "Make a label “name”" is the last row when the typed name matches no label and the person may make one. Its form: the name, the eight tones (the first unused one chosen), the Segmented control "This channel" / "Team" only for who may make both, "Cancel", "Make the label". The new label is ticked on the task.
