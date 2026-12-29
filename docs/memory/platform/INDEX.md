@@ -594,6 +594,7 @@
 - page-rename-follow.md: What takes a renamed page's new name (pg_page_rename_follow()): widget settings by page name, promoted search results, Cookie Policy Address, Canonical Address; what does not
 - page-rename-redirect.md: A renamed page's old address as a 301 short link to the page (2026.11.0): where it is offered, what is skipped, why a redirect of the page's own gives its name back [decision: decisions-made-product-299.md]
 - panel-files-round-trip-hunt.md: Bug hunt of files the panel gives and takes back (2026-12-29, #23527): which export belongs to which import, what came back changed and was fixed, what read clean, what was left and not tried
+- panel-files-round-trip-second-hunt.md: Files the panel gives and takes back, second half (2026-12-29, #23539): notes, designer library and tokens, theme and order CSV, Explorer archives, corrections, backups
 - panel-picture-change-stamp.md: A panel picture drawn by a file's own address carries its change stamp (?v=, pg_file_stamped_address()), so a picture saved again under its name shows at once (#8913) [decision: decisions-made-product-46.md]
 - panel-upload-door.md: The panel's upload_files action (api.php): where the product and variant set screens and the Pictures card store their files, its checks in order and the answer they read
 - passkey-two-step-hunt.md: Bug hunt of passkeys and two-step sign-in end to end (2026-12-17): reset link and owed setup, device notifications after passkey and rule sign-outs fixed; what read clean, what was left
