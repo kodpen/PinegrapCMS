@@ -4,7 +4,7 @@ description: Folded rows of a Site Settings pane (Assistants and agents, AT1): p
 ---
 
 ## What is a folded row?
-- A part of a settings pane drawn as one row: icon tile, name, one line of state, a state pill, a chevron; its card opens under it. One row is open at a time. First user: Site Settings › Assistants and agents (AT1, #10807).
+- A part of a settings pane drawn as one row: icon tile, name, one line of state, a state pill, a chevron; its card opens under it. One row is open at a time, over all groups where the pane has them. First user: Site Settings › Assistants and agents (AT1, #10807).
 - Why: owner (2026-11-20) asked the tab gathered and Claude's guide out of the pane (`workflow/decisions-made-panel-11.md`); poll 190 said yes to the drawing (`workflow/decisions-made-panel-12.md`).
 - Helper: `pg_settings_fold($rows)` (`includes/settings/fold.php`); a row is key, name, icon, tone, line, pill, attention, html. Row ids start with `pg-fold-`, never `pgset-`: that ends the card before it in the search index (`pg_settings_card_labels()`).
 - Style: the "Folded rows of a settings pane" block of `backend.src.css`, after `.pg-set-drawer`. Inside a row a card loses its frame and heading; a heading holding a button (Add an agent, Add a server) keeps it.

@@ -86,7 +86,8 @@ function test_look_examples_settings_pane_pattern()
 	$html = $patterns['pattern-settings'];
 
 	pg_assert_contains('class="pg-sm-heading"', $html, 'the purpose line under the pane title');
-	pg_assert_same(1, substr_count($html, 'data-pg-folds'), 'one list of folded rows, drawn by pg_settings_fold()');
+	pg_assert_same(2, substr_count($html, 'data-pg-folds'), 'a list of folded rows a group, drawn by pg_settings_fold_groups()');
+	pg_assert_same(2, substr_count($html, '<div class="pg-group-label"'), 'each under its label');
 	pg_assert_true(substr_count($html, 'class="pg-set-fold-item') >= 4, 'a row a part');
 	pg_assert_same(1, substr_count($html, 'pg-set-fold-item is-open'), 'one row open');
 	pg_assert_same(substr_count($html, 'class="pg-set-fold-item'), substr_count($html, 'pg-set-fold-chevron'), 'each row its chevron');
