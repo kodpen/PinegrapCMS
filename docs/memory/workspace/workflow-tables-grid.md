@@ -25,7 +25,7 @@ description: A Data table's cells changed in the grid (workspace_wtables.php?id=
 - The arrow keys move between cells; ArrowDown or ArrowRight from the grid's box or a row's number enters the cells.
 
 ## Where does a post from the grid go back to?
-- Save and Delete of the row drawer, Delete of a row's "⋯" menu, and a column's Move left/right and Delete from its head post `wt_back`, the page's query (conditions, sort, totals switch, `from` or `after`/`after_id`); `ws_wtable_grid_back_qs()` reads it again and the screen goes back to that page (PR #12362). Before, they went to the first page with no filter. A row move carried its page already.
+- Save and Delete of the row drawer, Delete of a row's "⋯" menu, and a column's Move left/right and Delete from its head post `wt_back`, the page's query (conditions, sort, totals switch, `from` or `after`/`after_id`); `ws_wtable_grid_back_qs()` reads it again and the screen goes back to that page (PR #12362).
 
 ## Where is it?
 - `assets/js/workspace_wtable_grid.js`, its own bundle `workspace_wtable_grid.min.js`, printed with its settings (`ws_wtable_grid_script_config()`, `#ws-wt-grid-config`) for a writer of a table with columns.
