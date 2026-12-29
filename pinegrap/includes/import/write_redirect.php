@@ -596,6 +596,8 @@ function pg_import_redirect_add($import, $name, $destination)
         return array('result' => 'failed', 'id' => 0, 'reason' => lang('The redirect could not be saved.'));
     }
 
+    pg_audit_brought('short_links', array($id));
+
     return array('result' => 'made', 'id' => $id, 'reason' => '');
 }
 

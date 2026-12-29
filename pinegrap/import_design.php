@@ -715,6 +715,7 @@ if ($action != 'import') {
             $page_id = mysqli_insert_id(db::$con);
             // A reused id (MySQL 5.7) starts with no revisions of the page deleted under it.
             pg_page_revisions_forget($page_id);
+            pg_audit_brought('page', array($page_id));
 
             $imported_items[$url] = array(
                 'url' => $url,
@@ -879,6 +880,7 @@ if ($action != 'import') {
 
             $file_id = mysqli_insert_id(db::$con);
             $imported_file_ids[(int) $file_id] = true;
+            pg_audit_brought('files', array($file_id));
 
             $imported_items[$url] = array(
                 'url' => $url,
