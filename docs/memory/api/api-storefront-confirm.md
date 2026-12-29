@@ -5,7 +5,7 @@ module: order_placing
 ---
 
 ## Which orders does it place? (`includes/api/resources/storefront_confirm.php`)
-- Offline payment, or nothing due. A method that goes through a payment service is 409 `payment_method_unavailable`.
+- Offline payment, or nothing due. A method that goes through a payment service is 409 `payment_method_unavailable`. A service with a page of its own has its code, not offered: [[api-storefront-payment-page]].
 - Architect (2026-12-27): the order has no checkout page. Its Pre-Save and Post-Save Hook Code does not run (the API text and the scope's description say so), its custom fields are not asked, the receipt is the plain one, and an account is opened only where a line grants a folder.
 
 ## What does it ask, in which order?

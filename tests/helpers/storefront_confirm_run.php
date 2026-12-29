@@ -86,13 +86,13 @@ function api_fail($status, $code, $message, $field = null, $errors = null, $id =
 }
 function api_fail_not_found($what = '') { throw new Answered('404'); }
 function api_fail_validation($message, $field) { throw new Answered('422 ' . $field); }
-function api_ok($data, $status = 200) { throw new Answered($status . ' ' . $data['order_number'] . ' ' . $data['payment_status'] . ' ' . ($data['payment_method'] ?? '-')); }
+function api_ok($data, $status = 200) { throw new Answered($status . ' ' . $data['order_number'] . ' ' . $data['payment_status'] . ' ' . ($data['payment_method'] ?? '-') . (isset($data['next_action']) ? ' ' . $data['next_action']['type'] . ' ' . $data['next_action']['url'] : '')); }
 function api_dry_run_stop($would, $resource, $detail) { if (S::$dry) { throw new Answered('rehearsed ' . $would); } }
 function api_dry_run_requested() { return S::$dry; }
 function api_request_method() { return 'POST'; }
 function api_header($name) { return S::$headers[$name] ?? ''; }
 function api_extra_headers($name, $value) {}
-function api_current_app() { return array('id' => 7); }
+function api_current_app() { return array('id' => 7, 'api_key' => 'pg_live_7'); }
 function api_storefront_shopper() { return array('kind' => 'guest', 'user_id' => 0, 'contact_id' => 0, 'order_id' => 0); }
 function api_storefront_stated_address($address) { return $address; }
 function waf_rate_exceeded() { return false; }
@@ -122,6 +122,18 @@ function api_storefront_checkout_state($order_id, $messages = array(), $credit =
 function api_storefront_payment_rows($order_id, $checkout)
 {
 	return array(array('method' => 'Offline Payment', 'kind' => S::$says['kind'] ?? 'offline', 'message' => null), array('method' => 'PayPal Checkout', 'kind' => 'redirect', 'message' => null));
+}
+function api_storefront_payment_services() { return S::$says['services'] ?? \api_storefront_payment_services(); }
+function pg_payment_order_driver($method) { return ($method === 'PayPal Checkout') ? 'paypal' : ''; }
+function pg_storefront_payment_drivers() { return array('paypal' => '', 'pay_with_iyzico' => ''); }
+function api_storefront_shopper_address() { return '5.6.7.8'; }
+function api_return_hosts_of($app_id, $api_key) { return array('app.example.com'); }
+function api_return_address_check($address, $hosts, $api_key) { return \api_return_address_check($address, $hosts, $api_key); }
+function pg_storefront_payment_start($order_id, $totals, $method, $driver, $acceptance, $buyer, $return)
+{
+	S::$steps[] = 'started ' . $totals['total'] . ' ' . $driver . ' ' . $acceptance . ' ' . $buyer['ip'] . ' to ' . $return;
+
+	return S::$says['start'] ?? array('url' => 'https://service.example/pay', 'error' => '');
 }
 function pg_legal_document_labels() { return array('preinfo' => 'P', 'contract' => 'C', 'kvkk' => 'K'); }
 function pg_legal_document_types() { return array('preinfo' => 'P', 'contract' => 'C'); }
@@ -163,8 +175,13 @@ function pg_order_placing_complete($order_id, $totals, $method, $acceptance, $ad
 	return S::$says['complete'] ?? array('status' => 'completed', 'order_number' => 1000 + $order_id);
 }
 
+// The switch as it stands, and the check of a return address.
+require_once dirname(__DIR__, 2) . '/pinegrap/includes/api/return_hosts.php';
+preg_match('/^function api_storefront_payment_services\(\) \{.*?^\}/ms', (string) file_get_contents(dirname(__DIR__, 2) . '/pinegrap/includes/api/resources/storefront_checkout_pay.php'), $switch);
+eval(str_replace("\r", '', $switch[0]));
+
 // The files as they are, in this namespace; what they load is played above.
-foreach (array('storefront_cart', 'resources/storefront_confirm') as $file) {
+foreach (array('storefront_cart', 'resources/storefront_confirm_page', 'resources/storefront_confirm') as $file) {
 	$source = (string) file_get_contents(dirname(__DIR__, 2) . '/pinegrap/includes/api/' . $file . '.php');
 	$source = (string) preg_replace('/^\s*require_once\([^;]*;\r?$/m', '', $source);
 	eval('namespace Confirm;' . substr($source, 5));
@@ -206,6 +223,17 @@ $out = array(
 	'nothing due'     => asked(array('total' => 0), array('total' => 0, 'method' => 'PayPal Checkout')),
 	'card fell short' => asked(array('total' => 0, 'short' => '5'), array('total' => 0)),
 	'no documents'    => asked(array('documents' => false), array('accepted_documents' => array())),
+);
+
+// A service's own page, as if the service were offered already.
+$page = array('method' => 'PayPal Checkout', 'return_address' => 'https://app.example.com/done?x=1');
+$out['page'] = array(
+	'started'       => asked(array('services' => array('paypal')), $page),
+	'no address'    => asked(array('services' => array('paypal')), array('return_address' => null) + $page),
+	'other host'    => asked(array('services' => array('paypal')), array('return_address' => 'https://evil.example/') + $page),
+	'not started'   => asked(array('services' => array('paypal'), 'start' => array('url' => '', 'error' => 'no')), $page),
+	'other service' => asked(array('services' => array('stripe')), $page),
+	'as it stands'  => asked(array(), $page),
 );
 
 $refusals = array(

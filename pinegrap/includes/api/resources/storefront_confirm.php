@@ -20,6 +20,7 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 }
 
 require_once(dirname(__FILE__) . '/storefront_checkout_pay.php');
+require_once(dirname(__FILE__) . '/storefront_confirm_page.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_in_flight.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_checks.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_placing.php');
@@ -117,7 +118,7 @@ function api_storefront_confirm_method($order_id, $checkout, $params) {
 
 		if ($row['method'] === $method) {
 
-			if ($row['kind'] === 'offline') {
+			if (($row['kind'] === 'offline') || (($row['kind'] === 'redirect') && (api_storefront_confirm_page_driver($method) !== ''))) {
 
 				return $method;
 
@@ -269,6 +270,8 @@ function api_storefront_confirm_place($shopper, $params) {
 
 	$method = api_storefront_confirm_method($order_id, $checkout, $params);
 	$accepted = api_storefront_confirm_documents($params);
+	$driver = api_storefront_confirm_page_driver($method);
+	$return = ($driver !== '') ? api_storefront_confirm_page_address($params) : '';
 
 	api_storefront_confirm_check($order_id, $credit, false);
 	api_dry_run_stop('placed', 'order', array('total' => $checkout['totals']['total'], 'payment_method' => ($method !== '') ? $method : null));
@@ -278,14 +281,23 @@ function api_storefront_confirm_place($shopper, $params) {
 	pg_market_cart_seal($order_id);
 
 	$totals = $checkout['totals'];
-	$placed = pg_order_placing_complete($order_id, array(
+	$figures = array(
 		'subtotal'           => $totals['subtotal'],
 		'discount'           => $totals['discount'],
 		'tax'                => $totals['tax'],
 		'shipping'           => $totals['shipping'],
 		'gift_card_discount' => $totals['gift_card'],
 		'total'              => $totals['total']
-	), $method, pg_order_placing_acceptance($order_id, $accepted, $address), $address);
+	);
+	$acceptance = pg_order_placing_acceptance($order_id, $accepted, $address);
+
+	if ($driver !== '') {
+
+		api_storefront_confirm_page_start($shopper, $checkout, $method, $driver, $figures, $acceptance, $address, $return);
+
+	}
+
+	$placed = pg_order_placing_complete($order_id, $figures, $method, $acceptance, $address);
 
 	if ($placed['status'] !== 'completed') {
 
