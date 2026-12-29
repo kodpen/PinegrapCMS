@@ -10,7 +10,7 @@ module: update
 - The new files are first all brought next to their targets as `<name>.pg-new` (`pg_extract_archive_bring()`), with the mode of the file they replace, all or none: a full disk there refuses with nothing changed. Then each is renamed over its target in its own folder: a request reads the whole old file or the whole new one.
 - Why two steps: `data/` may be another filesystem (Docker volume, mount, symlink), where PHP's `rename()` silently copies over the live file, truncating it. Never rename from `data/temp` straight onto a live file.
 - One run at a time: a second one is refused while the first holds `data/temp/update_files.lock` or, between two calls, its claim (`update-replace-resumable.md`).
-- Where a rename is refused (a file held open on Windows) the file is copied over its target, counted in `copied` and logged by the replace step.
+- Where a rename is refused (held open on Windows) the file is copied over its target, counted in `copied` and logged by the replace step.
 
 ## In what order?
 - `pg_update_write_order()`: added files, changed ones, entry points (`pg_update_entry_is_entry_point()`: a file at the package's top or directly in `pinegrap/`), and `includes/migrations/versions.php` last.
@@ -32,6 +32,6 @@ module: update
 - Not run: a full update through the panel, and Windows.
 
 ## What was not taken?
-- Holding requests with a 503 during the replace: the owner's, asked only if a build with this still shows fatals inside a replace (architect, 2026-12-21, PR #17237). Dropping errors logged in the window from the problem report.
+- Holding requests with a 503 during the replace: the owner's, asked only if a build with this still shows fatals inside a replace (architect, 2026-12-21, PR #17237). One that fails: `api/api-php-during-update.md`. Dropping errors logged in the window from the problem report.
 
 Related: docs/memory/platform/update-package-extraction.md, docs/memory/platform/update-backup-rollback.md, docs/memory/platform/maintenance-mode-health.md

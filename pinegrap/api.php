@@ -115,6 +115,14 @@ $GLOBALS['pg_request_body_bytes'] = strlen($raw_request);
 
 unset($raw_request);
 
+// From here a request that fails because an update replaces the software files
+// under it answers 503 and Retry-After. The calls that do the replacing keep
+// their 500: their screen tells the two apart (pg_update_steps_script()).
+if (!in_array(($request['action'] ?? ''), array('software_update', 'software_rollback'), true)) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/update_fault.php');
+    pg_update_fault_guard();
+}
+
 // If login info was included in the request, then store it, so that initialize_user() can login user.
 //
 // Both halves or neither. A body carrying a name and no password used to define
