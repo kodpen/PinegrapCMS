@@ -104,6 +104,7 @@ function pg_dashboard_v2_cards()
     $built = array_merge($built, array('seo', 'forms'));
     $built = array_merge($built, array('customers', 'markets'));
     $built = array_merge($built, array('bookings', 'chats'));
+    $built[] = 'moves';
 
     $card = function ($title, $icon, $category, $width, $period, $gate) {
         return array(
@@ -141,6 +142,7 @@ function pg_dashboard_v2_cards()
         'forms'      => $card(lang('Form submissions'), 'bi-ui-checks', 'content', 'S', 1, 'submitted_forms'),
         // Visitors
         'visitors'   => $card(lang('Visitor Summaries'), 'bi-graph-up', 'visitors', 'M', 0, 'visitors'),
+        'moves'      => $card(lang('Content moves'), 'bi-arrow-down-up', 'visitors', 'S', null, 'visitors'),
         'visitmap'   => $card(lang('Visitor map'), 'bi-geo-alt', 'visitors', 'S', 2, 'visitors'),
         'engagement' => $card(lang('Online Engagement'), 'bi-broadcast-pin', 'visitors', 'S', null, 'staff'),
         'gsearch'    => $card(lang('Google Search'), 'bi-google', 'visitors', 'S', 1, 'gsearch'),

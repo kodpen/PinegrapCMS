@@ -4776,6 +4776,7 @@
     "Content info": "İçerik bilgisi",
     "Content is an amount above zero with its unit, such as 250 g; the units are {var:1}.": "İçerik, sıfırdan büyük bir miktar ve birimidir, örneğin 250 g. Birimler: {var:1}.",
     "Content mode — text, and the areas marked for you.": "İçerik modu — metinler ve size işaretlenmiş alanlar.",
+    "Content moves": "İçerik hareketleri",
     "Content review": "İçerik gözden geçirme",
     "Content review item": "İçerik incelemesi öğesi",
     "Content review waits for a database update. Run the update, then try again.": "İçerik incelemesi bir veritabanı güncellemesini bekliyor. Güncellemeyi çalıştırıp yeniden deneyin.",
