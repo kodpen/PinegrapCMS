@@ -215,3 +215,18 @@ function test_site_forms_sent_the_quick_add_row_holds_what_is_read()
 		pg_assert_contains("'" . $column . "' =>", $row, $column . ' stands in the row of a product not found');
 	}
 }
+
+// The three boxes stop at their columns' widths: a longer name was cut
+// without a word.
+function test_site_forms_sent_the_booking_link_boxes_have_their_widths()
+{
+	$dump = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/install/baseline.sql');
+	pg_assert_same(1, preg_match('/CREATE TABLE `bookings` \((.*?)\n\)/s', $dump, $table));
+	pg_assert_same(1, preg_match('/\$bw_widths = array\((.*?)\);/', _site_forms_sent_source('book_with.php'), $widths), 'the widths are set');
+	pg_assert_contains("maxlength=\"' . \$bw_widths[\$name]", _site_forms_sent_source('book_with.php'));
+
+	foreach (array('name', 'email', 'phone') as $name) {
+		pg_assert_same(1, preg_match('/`' . $name . '` varchar\((\d+)\)/', $table[1], $column), $name);
+		pg_assert_contains("'" . $name . "' => " . $column[1], isset($widths[1]) ? $widths[1] : '', $name);
+	}
+}

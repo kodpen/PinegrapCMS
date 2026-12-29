@@ -257,10 +257,12 @@ if ($bw_show_form) {
     // The required mark is printed here, not left to the panel script, so it
     // shows in every state, before any script has run.
     $bw_required_mark = '<span class="pg-required-marker fg-danger ms-1" aria-hidden="true">*</span>';
-    $bw_field = function ($name, $label, $type, $autocomplete, $required) use ($bw_values, $bw_errors, $bw_required_mark) {
+    $bw_widths = array('name' => 100, 'email' => 191, 'phone' => 40);
+    $bw_field = function ($name, $label, $type, $autocomplete, $required) use ($bw_widths, $bw_values, $bw_errors, $bw_required_mark) {
         $invalid = isset($bw_errors[$name]);
         $id = 'bw_' . $name;
         $attributes = ' id="' . $id . '" name="' . $name . '" autocomplete="' . $autocomplete . '"' . ($required ? ' required' : '')
+            . (isset($bw_widths[$name]) ? ' maxlength="' . $bw_widths[$name] . '"' : '')
             . ($invalid ? ' aria-invalid="true" aria-describedby="' . $id . '_error"' : '');
         $control = ($type === 'textarea')
             ? '<textarea class="pg-input"' . $attributes . ' rows="3" maxlength="1000">' . h($bw_values[$name]) . '</textarea>'
