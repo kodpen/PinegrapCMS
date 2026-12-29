@@ -1219,6 +1219,7 @@
 - popover-orphaned-control.md: A hover popover or tooltip whose control is redrawn or removed while it shows is disposed at once by pgDropOrphanedTitlePopovers() in backend.src.js
 - print-order-product-links.md: The order print view's product name and image are real links to edit_product.php, reachable from the keyboard
 - print-views-light-paper.md: The order print view and packing slip force the light theme, carry their own title and the store icon; the packing slip's address lines; the campaign popups' title and icon
+- printed-empty-last-sheet.md: An empty sheet at the end of a printed page (Ctrl+P, PDF) - what makes it on panel screens, the Queue desk and the shared board, the rules that take it away, how to find one
 - private-label-hunt.md: Bug hunt of Private label branding (2026-12-22): where Pinegrap's own mark or name still showed, what read clean, what is left as an issue
 - private-label-panel-head.md: The panel's head with Private label branding on: how the Logo address picture is fitted into the top bar at each width, the tab title without a separator, the application name
 - product-attribute-shared-form.md: The product attribute create and edit screens share includes/forms/product_attribute_form.php: what it holds, what stays in the screens
