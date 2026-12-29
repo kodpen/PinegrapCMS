@@ -78,3 +78,30 @@ echo json_encode($out);
 PHP
 	, array(array('5 10 2', '5 11 0', '5 12 2', '5 13 1', '6 10 2'), array('5 2', '5 3', '6 1'), array('5 2', '5 3', '6 1'), array('5 2', '6 1'), array('5 2', '6 1'), array('5 2', '6 1'), array('5 2', '6 1'), array('1')), 'the rights of a user');
 }
+
+function test_list_half_taxes()
+{
+	_test_list_half(<<<'PHP'
+foreach (array('pg_tax_parts_put', 'pg_zone_taxes_delete', 'pg_zone_taxes_save', 'pg_order_tax_parts_save', 'pg_order_line_tax_parts_save') as $name) {
+	if (strpos(test_list_rows_source('includes/fn/tax_parts.php'), 'function ' . $name . '(')) { eval(test_function('includes/fn/tax_parts.php', $name)); }
+}
+function pg_zone_taxes($id) { return array(); }
+function pg_tax_parts_units($rate) { return (int) round($rate * 1000); }
+function pg_tax_parts_rate_text($units) { return number_format($units / 1000, 3, '.', ''); }
+function pg_tax_parts_of_lines($lines, $taxes, $step) { return array(5 => array(array('name' => 'A', 'rate' => '1.000', 'amount' => 1, 'position' => 0), array('name' => 'B', 'rate' => '2.000', 'amount' => 2, 'position' => 1))); }
+function pg_order_tax_parts($id) { return db_items('SELECT * FROM order_tax_parts WHERE order_id = ' . (int) $id); }
+$start = test_tables(array('tax_zone_taxes' => 'id INTEGER PRIMARY KEY AUTOINCREMENT, tax_zone_id INT, name TEXT, rate TEXT, position INT', 'order_tax_parts' => 'id INTEGER PRIMARY KEY AUTOINCREMENT, order_id INT, order_item_id INT, name TEXT, rate TEXT, amount INT, position INT'),
+	array('tax_zone_taxes' => array(array(1, 7, 'GST', '5.000', 0), array(2, 7, 'PST', '7.000', 1), array(3, 8, 'VAT', '20.000', 0)),
+		'order_tax_parts' => array(array(1, 9, 5, 'GST', '5.000', 50, 0), array(2, 9, null, 'GST', '5.000', 10, 0), array(3, 9, 6, 'GST', '5.000', 60, 0))));
+$zone = test_lines('tax_zone_taxes', 'tax_zone_id, position, name, rate');
+$order = test_lines('order_tax_parts', 'order_item_id, position, name, amount');
+$parts = array(array('name' => 'A', 'rate' => '1.000', 'amount' => 1), array('name' => 'B', 'rate' => '2.000', 'amount' => 2));
+echo json_encode(array(
+	test_kept('tax_zone_taxes', 1, $start, function () { return pg_zone_taxes_save(7, array(array('name' => 'GST', 'rate' => '5'), array('name' => "Q'ST", 'rate' => '9.975'))); }, $zone),
+	test_kept('order_tax_parts', 1, $start, function () use ($parts) { return pg_order_tax_parts_save(9, 5, $parts); }, $order),
+	test_kept('order_tax_parts', 1, $start, function () use ($parts) { return pg_order_tax_parts_save(9, null, $parts); }, $order),
+	test_kept('order_tax_parts', 1, $start, function () { return pg_order_line_tax_parts_save(9, array(5 => array()), array(5 => 3)); }, $order)));
+PHP
+	, array(array('7 0 GST 5.000', "7 1 Q'ST 9.975", '8 0 VAT 20.000'), array('NULL 0 GST 10', '5 0 A 1', '5 1 B 2', '6 0 GST 60'),
+		array('NULL 0 A 1', 'NULL 1 B 2', '5 0 GST 50', '6 0 GST 60'), array('NULL 0 GST 10', '5 0 A 1', '5 1 B 2')), 'the named taxes');
+}
