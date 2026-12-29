@@ -125,16 +125,16 @@ function test_site_keeper_whose_words_one_rule_for_lists_and_opened_ones()
 	$list = array('read' => array('data' => array(array('id' => 3, 'name' => 'Lamp', 'price_minor' => 80), array('id' => 4, 'name' => 'Chair', 'price_minor' => 90))));
 
 	$judged = ws_keeper_words_judged('read_site', array('kind' => 'products'), $list, $foreign, $texts);
-	pg_assert_false($judged['outside'], 'a list makes no run wait');
+	pg_assert_same('', $judged['outside'], 'a list makes no run wait');
 	pg_assert_same(array('id' => 3, 'price_minor' => 80), $judged['result']['read']['data'][0], 'known another\'s, in a list');
 	pg_assert_same($list['read']['data'][1], $judged['result']['read']['data'][1], 'not known: told');
 
 	$open = array('type' => 'product', 'record' => array('tag' => '<#product:3>', 'name' => 'Lamp'));
-	pg_assert_same(array('result' => $open, 'outside' => true), ws_keeper_words_judged('read_record', array('type' => 'product', 'id' => 3), $open, $foreign, $texts), 'known another\'s, opened');
-	pg_assert_same(array('result' => $open, 'outside' => true), ws_keeper_words_judged('read_record', array('type' => 'product_group', 'id' => 6), $open, $foreign, $texts), 'named in an opened one');
+	pg_assert_same(array('result' => $open, 'outside' => 'product:3'), ws_keeper_words_judged('read_record', array('type' => 'product', 'id' => 3), $open, $foreign, $texts), 'known another\'s, opened');
+	pg_assert_same(array('result' => $open, 'outside' => 'product:3'), ws_keeper_words_judged('read_record', array('type' => 'product_group', 'id' => 6), $open, $foreign, $texts), 'named in an opened one');
 
 	$own = array('record' => array('tag' => '<#product:4>', 'name' => 'Chair'));
-	pg_assert_same(array('result' => $own, 'outside' => false), ws_keeper_words_judged('read_record', array('type' => 'product', 'id' => 4), $own, $foreign, $texts), 'not known, opened');
+	pg_assert_same(array('result' => $own, 'outside' => ''), ws_keeper_words_judged('read_record', array('type' => 'product', 'id' => 4), $own, $foreign, $texts), 'not known, opened');
 
 	$top = array('data' => array(array('item_type' => 'form', 'item_id' => 7, 'title' => 'One'), array('item_type' => 'form', 'item_id' => 8, 'title' => 'Two'), array('item_type' => 'elsewhere', 'item_id' => 9, 'title' => 'Three')));
 	pg_assert_same(array('One', '', ''), array_map(function ($row) {
@@ -181,10 +181,76 @@ function test_site_keeper_whose_words_of_what_woke_the_run()
 	};
 	$text = 'Look at {{trigger.name}} again.';
 
-	pg_assert_same(array('outside_words' => 1, 'outside_else' => 1), ws_keeper_words_start($run(3), $text, $foreign), 'known another\'s: waits from its start');
+	pg_assert_same(array('outside_words' => 1, 'outside_else' => 1, 'outside_record' => 'product:3'), ws_keeper_words_start($run(3), $text, $foreign), 'known another\'s: waits from its start');
 	pg_assert_same(array(), ws_keeper_words_start($run(4), $text, $foreign), 'not known');
 	pg_assert_same(array(), ws_keeper_words_start($run(3), 'Look at the product again.', $foreign), 'no value of it in the text');
 	pg_assert_same(array(), ws_keeper_words_start($run(3, 'schedule'), $text, $foreign), 'a duty at its time');
+}
+
+// The right to edit the record in the panel makes a hand the site's, not the role.
+function test_site_keeper_whose_words_of_persons()
+{
+	$edits = function ($what, $place, $person) {
+		return in_array($what, array('folder', 'menu'), true) && ($place === 5) && ($person['id'] === 7);
+	};
+	$person = function ($role, $shop = false, $id = 7, $gone = false) {
+		return array('id' => $id, 'role' => $role, 'rights' => $shop ? array('ecommerce') : array(), 'gone' => $gone);
+	};
+
+	pg_assert_true(ws_keeper_words_staff($person(0), 'page', 0, $edits), 'an administrator');
+	pg_assert_true(ws_keeper_words_staff($person(3), 'page', 5, $edits), 'a writer who may edit the page\'s folder');
+	pg_assert_true(ws_keeper_words_staff($person(3), 'file', 5, $edits));
+	pg_assert_false(ws_keeper_words_staff($person(3), 'page', 6, $edits), 'another folder');
+	pg_assert_false(ws_keeper_words_staff($person(3, true, 8), 'page', 5, $edits), 'a member');
+	pg_assert_false(ws_keeper_words_staff($person(3), 'page', 0, $edits), 'a page that is gone');
+
+	foreach (array('folder', 'menu', 'menu_item', 'form') as $kind) {
+		pg_assert_true(ws_keeper_words_staff($person(3), $kind, 5, $edits), 'its own: ' . $kind);
+		pg_assert_false(ws_keeper_words_staff($person(3), $kind, 6, $edits), 'another: ' . $kind);
+	}
+
+	pg_assert_true(ws_keeper_words_staff(array('rights' => array('calendars')) + $person(3), 'calendar_event', 0, $edits));
+	pg_assert_true(ws_keeper_words_staff(array('rights' => array('forms')) + $person(3, false, 8), 'form', 6, $edits));
+	pg_assert_false(ws_keeper_words_staff($person(3, true), 'calendar_event', 0, $edits), 'the shop is not the calendar');
+	pg_assert_false(ws_keeper_words_staff($person(3, true), 'short_link', 0, $edits), 'none below a manager writes one');
+
+	foreach (array('product', 'product_group', 'offer', 'product_attribute') as $kind) {
+		pg_assert_true(ws_keeper_words_staff($person(3, true), $kind, 0, $edits), 'who manages the shop: ' . $kind);
+		pg_assert_false(ws_keeper_words_staff($person(3), $kind, 5, $edits), 'who does not: ' . $kind);
+	}
+
+	pg_assert_true(ws_keeper_words_staff($person(2, false, 7, true), 'page', 0, $edits), 'a manager deleted since');
+	pg_assert_true(ws_keeper_words_staff($person(3, true, 7, true), 'page', 0, $edits), 'one of staff deleted since');
+	pg_assert_false(ws_keeper_words_staff($person(3, false, 7, true), 'page', 5, $edits), 'a member deleted since');
+	pg_assert_true(ws_keeper_words_staff(null, 'page', 5, $edits), 'nobody known any more: nothing is known');
+}
+
+function test_site_keeper_whose_words_the_record_is_named()
+{
+	$job = function ($config) {
+		return array('config' => json_encode($config));
+	};
+
+	pg_assert_same('Product #3', ws_keeper_words_named('product:3'));
+	pg_assert_same('Form record #8', ws_keeper_words_named('form:8'));
+	pg_assert_same('', ws_keeper_words_named(''));
+	pg_assert_same('', ws_keeper_words_named('elsewhere:3'));
+	pg_assert_same(' They stand in this record: Page #7.', ws_keeper_words_held_by($job(array('outside_words' => 1, 'outside_record' => 'page:7')), 'words'));
+	pg_assert_same('', ws_keeper_words_held_by($job(array('outside_words' => 1)), 'words'), 'words of no record');
+	pg_assert_same('', ws_keeper_words_held_by($job(array('outside_record' => 'page:7')), 'day'), 'held by something else');
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_record.php');
+	$line = ws_assist_record_sentence(array('kind' => 'outside_read', 'values' => array('record_type' => 'offer', 'record_id' => 4)), array('title' => function () { return 'A title'; }, 'place' => function () { return ''; }));
+	pg_assert_same(array('Offer #4'), $line['detail'], 'the kind and the number, no words of it');
+}
+
+function test_site_keeper_whose_words_of_a_copy()
+{
+	pg_assert_same(1, preg_match('/' . WS_KEEPER_WORDS_NONE . '/', pg_audit_json(array('copied_from' => 7))), 'the line of a copy brings no words itself');
+
+	foreach (array('includes/fn/ecommerce.php', 'duplicate_products.php', 'duplicate_page_f.php', 'duplicate_style.php', 'includes/fn/page_copy_parts.php') as $file) {
+		pg_assert_contains('pg_audit_copied(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file);
+	}
 }
 
 function test_site_keeper_whose_words_of_forms_offers_and_sold_products()
@@ -200,17 +266,17 @@ function test_site_keeper_whose_words_of_forms_offers_and_sold_products()
 	$answer = $given('read_module', array('kind' => 'forms'), $forms);
 	pg_assert_same(array('id' => 4, 'field_count' => 2), $answer['result']['data'][0], 'a form is a page');
 	pg_assert_same($forms['data'][1], $answer['result']['data'][1]);
-	pg_assert_false($answer['outside']);
-	pg_assert_true($given('read_module', array('kind' => 'form_fields', 'of_id' => 4), array('data' => array(array('id' => 9, 'label' => 'Name'))))['outside'], 'the fields of another hand\'s form');
-	pg_assert_false($given('read_module', array('kind' => 'form_fields', 'of_id' => 5), array('data' => array(array('id' => 9, 'label' => 'Name'))))['outside']);
+	pg_assert_same('', $answer['outside']);
+	pg_assert_same('page:4', $given('read_module', array('kind' => 'form_fields', 'of_id' => 4), array('data' => array(array('id' => 9, 'label' => 'Name'))))['outside'], 'the fields of another hand\'s form');
+	pg_assert_same('', $given('read_module', array('kind' => 'form_fields', 'of_id' => 5), array('data' => array(array('id' => 9, 'label' => 'Name'))))['outside']);
 
 	$offers = array('data' => array(array('id' => 11, 'code' => 'TEN', 'description' => 'Ten off', 'start_date' => '2026-12-01', 'enabled' => true), array('id' => 12, 'code' => 'FIVE', 'description' => 'Five off')));
 	$answer = $given('read_site', array('kind' => 'offers'), $offers)['result']['data'];
 	pg_assert_same(array('id' => 11, 'start_date' => '2026-12-01', 'enabled' => true), $answer[0]);
 	pg_assert_same($offers['data'][1], $answer[1]);
 	pg_assert_same(array('tag' => '<#offer:11>'), $given('search_records', array('type' => 'offer'), array('records' => array(array('tag' => '<#offer:11>', 'title' => 'Ten off'))))['result']['records'][0]);
-	pg_assert_true($given('read_record', array('type' => 'offer', 'id' => 11), array('fields' => array('description' => 'Ten off')))['outside']);
-	pg_assert_false($given('read_record', array('type' => 'offer', 'id' => 12), array('fields' => array('description' => 'Five off')))['outside']);
+	pg_assert_same('offer:11', $given('read_record', array('type' => 'offer', 'id' => 11), array('fields' => array('description' => 'Ten off')))['outside']);
+	pg_assert_same('', $given('read_record', array('type' => 'offer', 'id' => 12), array('fields' => array('description' => 'Five off')))['outside']);
 
 	$sold = array('figures' => array('products' => array(array('product_id' => 3, 'name' => 'Lamp', 'units' => 4), array('product_id' => 2, 'name' => 'Cup', 'units' => 1))));
 	$answer = $given('read_report', array('report' => 'products_sold'), $sold)['result']['figures']['products'];
@@ -230,13 +296,8 @@ function test_site_keeper_whose_words_every_inside_kind_has_its_rule()
 		'read_module translation_progress' => 'counts',
 		'read_module glossary'             => 'the team\'s words',
 		'read_module form_fields'          => 'looked up as it is opened',
-		'read_site folders'                => 'counts as the site\'s own',
-		'read_site menus'                  => 'counts as the site\'s own',
-		'read_site short_links'            => 'counts as the site\'s own',
-		'read_site product_attributes'     => 'counts as the site\'s own',
 		'search_records page_text'         => 'looked up as it is opened',
 		'search_records variant_set'       => 'looked up as it is opened',
-		'search_records folder'            => 'counts as the site\'s own',
 		'search_records setting'           => 'the site\'s settings',
 		'search_records translation'       => 'the languages of the site\'s own texts',
 	);
@@ -259,4 +320,72 @@ function test_site_keeper_whose_words_every_inside_kind_has_its_rule()
 	pg_assert_same(array(), $without, 'look it up in ws_keeper_words_looked(), or write its reason');
 	pg_assert_same(array(), array_values(array_diff(array_keys($reasons), $walked)), 'a reason of a kind that is gone');
 	pg_assert_same(array('page' => array(7)), array_intersect_key(ws_keeper_words_opened('read_record', array('type' => 'page_text', 'id' => 7), array()), array('page' => true)));
+}
+
+// Of a menu each line has a hand of its own; a link's page or file too.
+function test_site_keeper_whose_words_of_menus_and_links()
+{
+	$foreign = function ($kind, $ids) {
+		return array_intersect($ids, array('menu_item' => array(2), 'file' => array(8), 'folder' => array(6), 'product_attribute' => array(9))[$kind] ?? array());
+	};
+	$given = function ($name, $args, $result) use ($foreign) {
+		return ws_keeper_words_judged($name, $args, $result, $foreign, function () { return array(); });
+	};
+
+	$menu = array('id' => 1, 'name' => 'Main', 'items' => array(array('id' => 2, 'menu_id' => 1, 'name' => 'Words', 'url' => '/x', 'page_id' => 0), array('id' => 3, 'menu_id' => 1, 'name' => 'About', 'url' => '/about', 'page_id' => 4)));
+	$cut = $given('read_site', array('kind' => 'menus', 'id' => 1), $menu)['result'];
+	pg_assert_same('Main', $cut['name']);
+	pg_assert_same(array(array('id' => 2, 'menu_id' => 1, 'page_id' => 0), $menu['items'][1]), $cut['items']);
+
+	$links = array('data' => array(array('id' => 5, 'name' => 'list', 'file_id' => 8, 'file_name' => 'words.pdf', 'target' => '/words.pdf'), array('id' => 6, 'name' => 'about', 'page_id' => 4, 'page_name' => 'about', 'target' => '/about')));
+	$cut = $given('read_site', array('kind' => 'short_links'), $links)['result']['data'];
+	pg_assert_same(array('id' => 5, 'name' => 'list', 'file_id' => 8), $cut[0], 'the file it leads to is of another hand');
+	pg_assert_same($links['data'][1], $cut[1], 'a link is judged by its own number, not its page\'s');
+
+	pg_assert_same(array('id' => 6), $given('read_site', array('kind' => 'folders'), array('data' => array(array('id' => 6, 'name' => 'Words'))))['result']['data'][0]);
+	pg_assert_same(array('id' => 9, 'options' => array(array('id' => 1))), $given('read_site', array('kind' => 'product_attributes'), array('data' => array(array('id' => 9, 'name' => 'Colour', 'options' => array(array('id' => 1, 'label' => 'Red'))))))['result']['data'][0]);
+	pg_assert_same('folder:6', $given('read_record', array('type' => 'folder', 'id' => 6), array('fields' => array('name' => 'Words')))['outside']);
+	pg_assert_same('Calendar event #4', ws_keeper_words_named('calendar_event:4'));
+}
+
+// Of an event nobody of the site is known to have written, the name, the
+// place and the times are told, not what it says.
+function test_site_keeper_whose_words_of_events()
+{
+	$event = function ($id) {
+		return array('id' => $id, 'name' => 'Concert', 'short_description' => 'Short', 'location' => 'Hall', 'start' => '2027-01-04 19:00:00', 'end' => '2027-01-04 21:00:00', 'description' => 'Long');
+	};
+	$written = function ($kind, $column, $ids) {
+		return array_values(array_intersect($ids, ($column === 'full_description') ? array(1, 2) : array(1)));
+	};
+	$answer = ws_keeper_words_judged('read_module', array('kind' => 'calendar_events'), array('data' => array($event(1), $event(2), $event(3), $event(4))), function ($kind, $ids) {
+		return ($kind === 'calendar_event') ? array_values(array_intersect($ids, array(4))) : array();
+	}, function () { return array(); }, $written);
+	$rows = $answer['result']['data'];
+
+	pg_assert_same('', $answer['outside'], 'the run goes on');
+	pg_assert_same($event(1), $rows[0]);
+	pg_assert_same(array_diff_key($event(2), array('short_description' => 1)), $rows[1]);
+	pg_assert_same(array_diff_key($event(3), array('short_description' => 1, 'description' => 1)), $rows[2]);
+	pg_assert_same(array('id' => 4, 'start' => '2027-01-04 19:00:00', 'end' => '2027-01-04 21:00:00'), $rows[3], 'a known other hand\'s');
+	pg_assert_same(WS_KEEPER_WORDS_UNSIGNED, $answer['result']['descriptions_left_out']);
+	pg_assert_same(WS_KEEPER_WORDS_LEFT_OUT, $answer['result']['words_left_out']);
+}
+
+// An opened article is named too, and the first record that made it wait stays.
+function test_site_keeper_whose_words_an_opened_article_is_named()
+{
+	$ran = pg_test_php_run('
+		function ws_assist_config_change($id, $change) { $GLOBALS["config"] = $change($GLOBALS["config"] ?? array()); }
+		define("PG_FUNCTIONS_DIR", $pg_dir);
+		require $pg_dir . "/includes/workspace/outside_words.php";
+		$told = array();
+		foreach (array("list" => array(false, "form:8"), "opened" => array(true, "form:8"), "another" => array(true, "form:9")) as $step => $of) {
+			ws_outside_words_mark(array("id" => 1, "config" => json_encode($GLOBALS["config"] ?? array())), $of[0], false, $of[0] ? $of[1] : "");
+			$told[$step] = $GLOBALS["config"]["outside_record"] ?? "";
+		}
+		echo json_encode($told);
+	');
+	pg_assert_same(array('list' => '', 'opened' => 'form:8', 'another' => 'form:8'), $ran);
+	pg_assert_contains("'form:' . (int) (\$args['id']", pg_test_function_source('ws_assist_tool_run'));
 }

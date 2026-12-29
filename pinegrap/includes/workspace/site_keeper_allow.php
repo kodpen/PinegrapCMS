@@ -254,6 +254,10 @@ function ws_keeper_allow_publishing_html($duty)
             . '<p class="pg-field-help mb-0" id="' . h($id) . '-line">' . h(lang('An article over this number waits as a draft until the next day.')) . '</p></div>';
     }
 
+    if (in_array('apply', $duty['areas'], true)) {
+        $html .= '<p class="pg-text-meta mb-0">' . h(lang('Texts of pages, products, files and offers from before this version, and those an import or a feed brought, I take as the site\'s own.')) . '</p>';
+    }
+
     if (in_array($duty['areas']['records'] ?? 'off', array('propose', 'apply'), true)) {
         $html .= '<p class="pg-text-meta mb-0">' . h(lang('If I read a post by a visitor, an application, an import or a design template, or one whose author is not known, what I publish waits for you, unless I may publish after reading the web. Have your team write such a post anew, and it counts as the site\'s own.')) . '</p>';
     }

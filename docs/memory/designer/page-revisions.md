@@ -13,7 +13,7 @@ description: Page revisions (page_revisions, 11.0.15): what a row holds, when a 
 - `settings_json` (`pg_page_revision_settings_from_row()`): name, folder, title, description, search flags, sitemap, noindex/nofollow, home, comments, meta tags, JSON-LD, canonical, robots extras; missing columns left out. No times: a schedule change writes a row only when it moves the folder.
 
 ## What do the source labels mean?
-- `publish` (editor save, external API), `restore` (History, the API, a bundle taken back), `import` (HTML/ZIP/site importer, design template), `ai` (the AI editor), `bundle` (`release-bundle-publish.md`). Callers pass `revision_source`; `pg_page_revision_source()` turns anything else into `publish`: a bad label mislabels, never breaks.
+- `publish` (editor save, external API), `restore` (History, the API, a bundle taken back), `import` (HTML/ZIP/site importer, design template), `ai` (the AI editor), `bundle` (`release-bundle-publish.md`), `replace` (Find and Replace, `tree_search.php`; before PR #23397 `publish`). Callers pass `revision_source`; `pg_page_revision_source()` turns anything else into `publish`: a bad label mislabels, never breaks.
 
 - A restore through the API or a card first records the stored layout when no revision holds it (`pg_page_revision_keep_stored()`).
 
