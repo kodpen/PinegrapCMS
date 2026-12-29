@@ -1,0 +1,110 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for saves the database refuses half way: what a record had is still
+ * there, and whoever saved is told. db_q() answers false and goes on, so a
+ * list emptied before its new rows are written is lost without a word.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+/**
+ * Runs $script over a stand-in database that refuses the statements matching
+ * $refuse and keeps the others.
+ *
+ * @param array  $functions the ones under test; one that does not exist is left out
+ * @param string $refuse    regular expression
+ * @param string $script    sets $answer
+ * @return array|null answer, written (first words and table of each write
+ *                    that went through); null when no second process can run
+ */
+function saved_but_not_written_test_run($functions, $refuse, $script)
+{
+	if (!function_exists('pg_pb_save_zones')) {
+		require_once PG_FUNCTIONS_DIR . '/product_builder.php';
+	}
+
+	require_once PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_writes.php';
+	$source = '';
+
+	foreach (array_filter($functions, 'function_exists') as $name) {
+		$source .= pg_test_function_source($name) . "\n";
+	}
+
+	return pg_test_php_run('
+		class db { public static $con; }
+		$GLOBALS["refuse"] = ' . var_export($refuse, true) . ';
+		$GLOBALS["written"] = array();
+		$GLOBALS["rows"] = array();
+		function db_q($sql, $values = array()) {
+			$sql = trim(preg_replace("/\s+/", " ", $sql));
+			if (preg_match($GLOBALS["refuse"], $sql)) { return false; }
+			if (preg_match("/^(INSERT (?:IGNORE )?INTO|UPDATE|DELETE(?: FROM)?) ([a-z_]+)/", $sql, $found)) { $GLOBALS["written"][] = $found[1] . " " . $found[2]; }
+			return true;
+		}
+		function db($sql) { if (!db_q($sql)) { output_error("Query failed."); } return true; }
+		function db_values($sql) { foreach ($GLOBALS["rows"] as $like => $rows) { if (strpos($sql, $like) !== false) { return $rows; } } return array(); }
+		function db_value($sql) { return (strpos($sql, "SELECT id FROM markets") === 0) ? "7" : ""; }
+		function db_item($sql) { return array(); }
+		function output_error($text) { echo json_encode(array("answer" => "error", "written" => $GLOBALS["written"])); exit; }
+		function lang($text) { return is_array($text) ? $text["string"] : $text; }
+		function e($text) { return addslashes((string) $text); }
+		function h($text) { return htmlspecialchars((string) $text); }
+		' . $source . $script . '
+		echo json_encode(array("answer" => $answer, "written" => $GLOBALS["written"]));');
+}
+
+function saved_but_not_written_test_same($expected, $out, $label)
+{
+	if ($out === null) {
+		pg_assert_true(true, 'no second process here');
+		return;
+	}
+
+	pg_assert_same($expected, array($out['answer'] ?? null, $out['written'] ?? null), $label);
+}
+
+function test_saved_but_not_written_zone_keeps_its_places()
+{
+	$functions = array('pg_store_links_write', 'pg_store_zone_tables', 'pg_store_zone_link_ids', 'pg_store_zone_save_links');
+	$script = '$GLOBALS["rows"] = array("state_id" => array("5", "6"), "country_id" => array("1", "2")); $answer = pg_store_zone_save_links("zone", 3, array(1, 9), array(6, 7));';
+
+	saved_but_not_written_test_same(array(false, array()), saved_but_not_written_test_run($functions, '/^INSERT INTO zones_states_xref/', $script), 'the states are refused');
+	saved_but_not_written_test_same(array(true, array('INSERT INTO zones_states_xref', 'DELETE FROM zones_states_xref', 'INSERT INTO zones_countries_xref', 'DELETE FROM zones_countries_xref')),
+		saved_but_not_written_test_run($functions, '/^$/', $script), 'and written');
+}
+
+function test_saved_but_not_written_links_write_only_what_is_missing()
+{
+	$functions = array('pg_store_links_write');
+	$rows = '$GLOBALS["rows"] = array("zone_id" => array("1", "2")); ';
+
+	saved_but_not_written_test_same(array(true, array('DELETE FROM products_zones_xref')), saved_but_not_written_test_run($functions, '/^$/', $rows . '$answer = pg_store_links_write("products_zones_xref", "product_id", 3, "zone_id", array(2, 1));'), 'nothing is new');
+	saved_but_not_written_test_same(array(true, array('DELETE FROM products_zones_xref')), saved_but_not_written_test_run($functions, '/ NOT IN \(/', $rows . '$answer = pg_store_links_write("products_zones_xref", "product_id", 3, "zone_id", array());'), 'an empty list takes all');
+	saved_but_not_written_test_same(array(false, array()), saved_but_not_written_test_run($functions, '/^DELETE/', '$answer = pg_store_links_write("products_zones_xref", "product_id", 3, "zone_id", array());'), 'a refused delete is told');
+}
+
+function test_saved_but_not_written_shipping_method_keeps_its_zones_and_dates()
+{
+	$functions = array('pg_store_links_write', 'pg_store_zone_link_ids', 'pg_shipping_method_save_zones', 'pg_shipping_method_save_links');
+	$script = '$GLOBALS["rows"] = array("FROM zones" => array("4")); $answer = pg_shipping_method_save_links(3, array(4), array("2027-01-01"));';
+
+	saved_but_not_written_test_same(array(false, array()), saved_but_not_written_test_run($functions, '/^INSERT INTO shipping_methods_zones_xref/', $script), 'the zones are refused');
+	saved_but_not_written_test_same(array(false, array('INSERT INTO shipping_methods_zones_xref', 'DELETE FROM shipping_methods_zones_xref')),
+		saved_but_not_written_test_run($functions, '/^INSERT INTO excluded_transit_dates/', $script), 'the dates are refused');
+}
+
+function test_saved_but_not_written_product_keeps_its_zones()
+{
+	saved_but_not_written_test_same(array(false, array()), saved_but_not_written_test_run(array('pg_store_links_write', 'pg_pb_insert_row', 'pg_pb_save_zones'), '/^INSERT INTO products_zones_xref/', '
+		$answer = pg_pb_save_zones(3, array(4, 5));'), 'the zones are refused');
+}
+

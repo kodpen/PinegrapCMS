@@ -170,18 +170,7 @@ function pg_pb_save_zones($product_id, $zone_ids)
 {
     $product_id = (int) $product_id;
 
-    if (!$product_id || !db_q("DELETE FROM products_zones_xref WHERE product_id = ?", array($product_id))) {
-        return false;
-    }
-
-    foreach (array_unique(array_filter(array_map('intval', (array) $zone_ids))) as $zone_id) {
-        pg_pb_insert_row('products_zones_xref', array(
-            'product_id' => $product_id,
-            'zone_id'    => $zone_id,
-        ));
-    }
-
-    return true;
+    return $product_id && pg_store_links_write('products_zones_xref', 'product_id', $product_id, 'zone_id', array_filter(array_map('intval', (array) $zone_ids)));
 }
 
 /**
