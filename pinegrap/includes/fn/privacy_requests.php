@@ -1934,7 +1934,7 @@ function pg_privacy_centre_views($active, $open)
         // request has a word of its own.
         'requests'  => array(lang('Data requests'), 'privacy_centre.php?view=requests'),
     );
-    $html = '<nav class="pg-seg mb-5" aria-label="' . h(lang('Privacy centre')) . '">';
+    $html = '<nav class="pg-seg pg-seg-wrap mb-5" aria-label="' . h(lang('Privacy centre')) . '">';
 
     foreach ($views as $key => $view) {
         $html .= '<a class="pg-seg-item' . (($key === $active) ? ' is-active' : '') . '" href="' . h($view[1]) . '"' . (($key === $active) ? ' aria-current="page"' : '') . '>' . h($view[0])
