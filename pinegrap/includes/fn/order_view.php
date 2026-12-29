@@ -192,12 +192,7 @@ function pg_order_view_preorders($order_id, $counter = false)
 
     if ($notes) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_made_state.php');
-
-        foreach (pg_orders_units_back(array($order_id)) as $id => $line) {
-            if (count($line['units']) >= $line['quantity']) {
-                unset($notes[$id]);
-            }
-        }
+        $notes = array_diff_key($notes, pg_order_lines_back_whole($order_id));
     }
 
     return $notes;

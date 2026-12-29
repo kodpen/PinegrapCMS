@@ -190,6 +190,20 @@ function pg_orders_units_back(array $order_ids)
 }
 
 /**
+ * The lines of an order of which every unit was given back: nothing of them is
+ * to be sent, so no screen promises a day for them.
+ *
+ * @param int $order_id
+ * @return array order item id => true
+ */
+function pg_order_lines_back_whole($order_id)
+{
+    return array_fill_keys(array_keys(array_filter(pg_orders_units_back(array($order_id)), function ($line) {
+        return count($line['units']) >= $line['quantity'];
+    })), true);
+}
+
+/**
  * Whether the piece an answer is about was given back. One form for a whole
  * line is about all its units, so it is back only with the last of them. Pure.
  *

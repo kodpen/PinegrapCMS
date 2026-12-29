@@ -224,8 +224,11 @@ function get_view_order_screen_body($properties)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_receipt_notes.php');
     $line_notes = array('members' => array(), 'no_renewal' => false, 'booking' => null, 'contents' => pg_bundle_order_contents($row['id']));
 
-    // The pre-order notes of the lines, by line: the day each was sold with.
+    // The pre-order notes of the lines, by line: the day each was sold with,
+    // none for a line given back whole.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_made_state.php');
     $preorder_labels = pg_preorder_order_labels($row['id']);
+    $preorder_labels = $preorder_labels ? array_diff_key($preorder_labels, pg_order_lines_back_whole($row['id'])) : array();
 
     // A bank transfer that came only in part.
     $output_order_state .= pg_order_part_payment_notice(pg_order_part_payment_of($row));

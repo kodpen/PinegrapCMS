@@ -95,4 +95,9 @@ function test_order_preorder_notes_places()
 	$print = (string) file_get_contents(PG_FUNCTIONS_DIR . '/print_order.php');
 	pg_assert_contains('pg_order_view_preorders($id)', $print);
 	pg_assert_same(2, substr_count($print, "\$preorder_notes[(int) \$order_item_id] ?? ''"), 'the lines of an address and those without one');
+
+	$order_page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_view_order_screen_content.php');
+	pg_assert_contains("array_diff_key(\$preorder_labels, pg_order_lines_back_whole(\$row['id']))", $order_page, "the member's order page drops a line given back");
+	$widget = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
+	pg_assert_contains("isset(\$_ov_back[(int) \$r['item_id']]) ? '' : pg_preorder_order_line_label(", $widget, 'and so does the order widget');
 }

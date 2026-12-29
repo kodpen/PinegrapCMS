@@ -10262,6 +10262,8 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
 
     $items = array();
     $_ov_today = pg_preorder_today();
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_made_state.php');
+    $_ov_back = pg_order_lines_back_whole($order_id);
     // The price before an offer is looked up only for a design that shows it.
     $_ov_was_named = strpos($tree_json, '__item_original_price') !== false;
     // The page a line's product opens on, as the cart links it.
@@ -10320,9 +10322,10 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
                 'ship_to'           => $item_ship_to,
                 'ship_to_id'        => (int)$r['ship_to_id'],
                 // "Pre-order, ships from <date>" when the line was sold on
-                // pre-order (its stored date, includes/fn/preorder.php), else ''.
+                // pre-order (its stored date, includes/fn/preorder.php) and not
+                // given back whole, else ''.
                 'preorder_label'    => pg_order_gift_card_label_with(
-                    pg_preorder_order_line_label($r, $_ov_today, $_ov_line_preorder),
+                    isset($_ov_back[(int) $r['item_id']]) ? '' : pg_preorder_order_line_label($r, $_ov_today, $_ov_line_preorder),
                     $_ov_cards_waiting = $_ov_cards_waiting ?? pg_order_gift_card_waiting_labels((int) $order_id),
                     $r['item_id']),
                 'entity'            => $item_entity,
