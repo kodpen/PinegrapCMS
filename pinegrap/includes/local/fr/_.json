@@ -3488,6 +3488,7 @@
     "{var:1} vote{suffix:1}": "{var:1} vote{suffix:1}",
     "{var:1} wait for you": "{var:1} vous attendent",
     "{var:1} waiting": "{var:1} en attente",
+    "{var:1} waiting article{suffix:1} left the source or were too many": "Articles en attente disparus de la source ou trop nombreux : {var:1}",
     "{var:1} waiting changes": "{var:1} modifications en attente",
     "{var:1} waiting comments": "{var:1} commentaires en attente",
     "{var:1} waiting comment{suffix:1}": "{var:1} commentaire(s) en attente",

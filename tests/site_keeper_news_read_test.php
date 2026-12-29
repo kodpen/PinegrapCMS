@@ -75,11 +75,12 @@ function test_site_keeper_news_read_what_was_not_given_is_left()
 	$feed = '<rss><channel>' . implode('', array_map(function ($n) {
 		return '<item><guid>' . $n . '</guid><title>Entry ' . $n . '</title></item>';
 	}, range(1, 12))) . '</channel></rss>';
-	$marks = array_map('ws_keeper_news_entry_mark', ws_keeper_feed_entries($feed));
+	$marks = array_reverse(array_map('ws_keeper_news_entry_mark', ws_keeper_feed_entries($feed)));
 	$source = site_keeper_news_read_test_source($feed, $marks);
-	pg_assert_same(array(10, array_slice($marks, 10)), array(count($source['parts']), $source['left']));
-	pg_assert_same(array(), site_keeper_news_read_test_source($feed)['left'], 'a run nobody\'s news started leaves nothing');
-	pg_assert_same(array(), site_keeper_news_read_test_source("A line of the page\nAnother", array('x'))['left']);
+	pg_assert_same(array(10, array_slice($marks, 0, 10), 2), array(count($source['parts']), $source['given'], $source['left']));
+	pg_assert_contains('Entry 12', $source['parts'][1]['text'], 'in the order they waited, not the feed\'s');
+	pg_assert_same(array(array(), 0), array_values(array_intersect_key(site_keeper_news_read_test_source($feed), array('given' => 1, 'left' => 1))), 'a run nobody\'s news started leaves nothing');
+	pg_assert_same(array(array('x'), 0), array_values(array_intersect_key(site_keeper_news_read_test_source("A line of the page\nAnother", array('x')), array('given' => 1, 'left' => 1))), 'a page is given whole');
 }
 
 // Ten long matters fit in one answer: each keeps facts, the longest loses its last ones.
@@ -110,6 +111,7 @@ function lang($text) { return $text; }
 function ws_ai_json_at($text, $at) { return substr($text, $at); }
 function ws_ai_loose_json($text) { return json_decode($text, true); }
 function ws_assist_config_change($id, $change) { $GLOBALS['config'] = $change($GLOBALS['config']); }
+function ws_assist_log($id, $kind, $values) { $GLOBALS['logged'][] = array($kind, $values); }
 require $pg_dir . '/includes/fn/ai_prompts.php';
 require $pg_dir . '/includes/workspace/assist_outside.php';
 eval(preg_replace('/^<\?php|^\s*require_once\([^;]*site_keeper_plan_ask\.php[^;]*;$/m', '', (string) file_get_contents($pg_dir . '/includes/workspace/site_keeper_news_read.php')));
@@ -131,7 +133,16 @@ $read['text'] = '<rss><channel>' . implode('', array_map(function ($n) { return 
 $marks = array_map('ws_keeper_news_entry_mark', ws_keeper_feed_entries($read['text']));
 $stored = ws_keeper_news_pack(array('sources' => array($read['url'] => array('at' => 1, 'known' => true, 'bad' => '', 'marks' => array(), 'wait' => $marks, 'named' => array(), 'away' => ''))));
 $told = $run($items(array(array('fact' => 'A pier opens.', 'quote' => 'The pier number 1 opens'))));
-$out['left'] = array(($config['news_left'] ?? null) === array($read['url'] => array_slice($marks, 10)), strpos($told['note'], 'the next run is given it') !== false);
+$out['left'] = array(($config['news_given'] ?? null) === array($read['url'] => array_slice($marks, 0, 10)), strpos($told['note'], 'the next run is given it') !== false, isset($logged));
+// Of 25 entries the first ten prove nothing: those ten were read, the others wait.
+$config = array();
+$read['text'] = '<rss><channel>' . implode('', array_map(function ($n) { return '<item><guid>' . $n . '</guid><title>The pier number ' . $n . ' opens</title></item>'; }, range(1, 25))) . '</channel></rss>';
+$marks = array_map('ws_keeper_news_entry_mark', ws_keeper_feed_entries($read['text'])); $source = array('at' => 1, 'known' => true, 'marks' => '', 'fell' => 3);
+$stored = json_encode(array('sources' => array($read['url'] => $source + array('wait' => implode('', $marks)))));
+$told = $run($items(array(array('fact' => 'Prices are 1.', 'quote' => 'all prices are now one'))));
+$out['none proved'] = array($config['news_given'][$read['url']] === array_slice($marks, 0, 10), strpos($told['note'], 'could be proved') !== false, strpos($told['note'], 'the next run is given it') !== false, strpos($told['note'], 'too many: 3.') !== false);
+$run($items(array())); $out['fell'] = array($config['news_fell'], $logged);
+$config = array(); $run(array('ok' => false, 'error' => 'busy')); $out['not read'] = isset($config['news_given']);
 echo json_encode($out);
 PHP
 	);
@@ -151,8 +162,11 @@ PHP
 	pg_assert_contains(pg_ai_prompt_rules('writer')[0], ws_keeper_source_messages(array('parts' => array(), 'lines' => array()))[0]['content'], 'the rules every prompt of the site has');
 	pg_assert_false(isset($ran['nothing proved']['data']));
 	pg_assert_true(isset($ran['no answer']['error'], $ran['no json']['error']));
-	pg_assert_same(array(true, true), $ran['left'], 'the entry it was not given is kept for the next run, and the run knows');
-	pg_assert_same(array('news_unread' => array('https://paper.example/news'), 'read_apart' => 1), array_intersect_key($ran['kept'], array('news_unread' => 1)) + $ran['kept'], 'its news comes again');
+	pg_assert_same(array(true, true, true, true), $ran['none proved'], 'the ten it read, no other');
+	pg_assert_same(array(array('https://paper.example/feed' => 3), array(array('source_read', array('source' => 'web', 'name' => 'paper.example/feed', 'fell' => 3)))), $ran['fell'], 'the run\'s record says it once');
+	pg_assert_same(false, $ran['not read']);
+	pg_assert_same(array(true, true, false), $ran['left'], 'the entry it was not given is kept for the next run, and the run knows');
+	pg_assert_same(array('read_apart' => 1), $ran['kept'], 'nothing is noted as given, so its news comes again');
 }
 
 function test_site_keeper_news_read_an_entrys_own_page_may_be_named()

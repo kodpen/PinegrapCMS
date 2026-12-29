@@ -3532,6 +3532,7 @@
     "{var:1} vote{suffix:1}": "{var:1} oy",
     "{var:1} wait for you": "{var:1} tanesi sizi bekliyor",
     "{var:1} waiting": "{var:1} bekliyor",
+    "{var:1} waiting article{suffix:1} left the source or were too many": "Bekleyen {var:1} yazı kaynaktan kalktı veya sıraya sığmadı",
     "{var:1} waiting changes": "{var:1} bekleyen değişiklik",
     "{var:1} waiting comments": "{var:1} yorumu",
     "{var:1} waiting comment{suffix:1}": "{var:1} yorumu",

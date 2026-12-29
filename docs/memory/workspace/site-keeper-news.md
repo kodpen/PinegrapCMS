@@ -10,15 +10,15 @@ description: Site keeper, the ready duty that follows sources: the look before a
 
 ## What counts as new?
 - The first look at an address only keeps what stands there, so a new duty or a new source does not retell old news. The duty's row says so.
-- A feed (`site_keeper_feed.php`): an entry whose address and time were not there (its id where it has no address). A corrected title is not new, one published anew is; neither is an entry two days older than the look before.
+- A feed (`site_keeper_feed.php`): an entry whose address and time were not there (its id where it has no address). A corrected title is not new, one published anew is; neither is an entry met for the first time and two days older than the look before.
 - A page: a line of text that was not there. Clock times are left out, a line under 40 characters is compared without its figures, one with fewer than 8 letters is passed over.
-- Known limit: a page with a long line that differs at every load starts a run at every wake. Its feed is the better source.
+- Known limit: a page with a long line that differs at every load starts a run at every wake; its feed is better.
 - An address that cannot be read is no change. The duty's row names it with the reason; a page only a browser fills is "shows no text without a browser".
 - Architect (2026-12-28): the site takes a feed's address and time to tell what is new; its title and short text are a source's words and reach the writing run only through the reading call, never raw.
 
 ## What is kept, and where?
 - One row of `config_text` a duty, `ws_site_keeper_news_<key>`: times and, for each address, marks of 6 characters, 400 at most. No text of a source. It goes with its duty and with the keeper (`ws_keeper_news_tidy()`); a source taken off the list goes at the next look.
-- New marks wait (`wait`) until the run they started ended well (`ws_keeper_news_run()`): done or waiting for a person. A failed or cut run sees the same news again; entries beyond the ten one reading takes (`news_left` of the job's config) come at the next wake.
+- When a mark counts as seen, and what waits: `site-keeper-news-waiting.md`.
 
 ## Whose list is it?
 - The person's: `sources` of the duty's input becomes `web` of the plan (`ws_keeper_news_duty()`); what the assistant answers under `web` is dropped. Without an address the duty cannot be done.
@@ -32,7 +32,7 @@ description: Site keeper, the ready duty that follows sources: the look before a
 - A read stops at 64 KB, so a long feed is no whole document: entries are taken one by one and the half one is left out. An entity the feed defines opens nothing.
 
 ## What was tried?
-- Sandbox, `ws_scheduled_run()` with a stand-in provider and local sources (confirmed 1, 2026-12-28): with nothing new, and with a source slow (12 s, given up after 10), down, moved to another host or a picture, the wake made no run, no request and no model call. A change in both sources made one run; the wake after it none. Not tried: a real provider, a real feed.
+- Sandbox with a stand-in provider and local sources (confirmed 1, 2026-12-28): with nothing new, or a source slow, down, moved away or a picture, the wake made no run and no request. A change in both made one run, the wake after it none. Not tried: a real provider, a real feed.
 
 Tests: `tests/site_keeper_news_test.php`, `tests/site_keeper_feed_test.php`.
 Related: docs/memory/workspace/site-keeper-wakes.md, docs/memory/workspace/workspace-flows-assist-outside.md

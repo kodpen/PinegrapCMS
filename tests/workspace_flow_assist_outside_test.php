@@ -237,6 +237,10 @@ function test_workspace_flow_assist_outside_record_line()
 	pg_assert_same('Source read', $read['text']);
 	pg_assert_same(array('tarimtakvimi.org/aylik', '2.1 KB', 'untrusted data'), $read['detail']);
 
+	$fell = ws_assist_record_source_read(array('source' => 'web', 'name' => 'tarimtakvimi.org/feed', 'fell' => 12));
+	pg_assert_same(array(lang('News left unread'), 'tarimtakvimi.org/feed'), array($fell['text'], $fell['detail'][0]));
+	pg_assert_contains('12', $fell['detail'][1]);
+
 	$refused = ws_assist_record_source_read(array('source' => 'web', 'name' => 'kargofirmasi.com/hakkinda', 'refused' => 'not_listed'));
 
 	pg_assert_same('Outside its permission', $refused['text']);

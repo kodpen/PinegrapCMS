@@ -22,9 +22,12 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(__DIR__ . '/helpers/php_run.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_news.php');
 
-/** One look over $pages (address => text, or a refusal in an array). */
-function site_keeper_news_test_look($kept, $pages, $now, $before = 'none', $step = 0)
+/** One look over $pages (address => text, or a refusal in an array); a run that ended well was given $given, or all that waited. */
+function site_keeper_news_test_look($kept, $pages, $now, $before = 'none', $step = 0, $given = null, $said = array())
 {
+	$given = $given ?? array_map(function ($one) {
+		return $one['wait'];
+	}, $kept['sources'] ?? array());
 	$asked = array();
 	$spent = 0;
 	$out = ws_keeper_news_look($kept, array_keys($pages), $before, $now, function ($url) use ($pages, &$asked, &$spent, $step) {
@@ -34,7 +37,7 @@ function site_keeper_news_test_look($kept, $pages, $now, $before = 'none', $step
 		return is_array($pages[$url]) ? $pages[$url] + array('ok' => false, 'error' => '', 'text' => '') : array('ok' => true, 'refused' => '', 'error' => '', 'text' => $pages[$url]);
 	}, function () use (&$spent) {
 		return $spent;
-	});
+	}, $given, array(), $said);
 
 	return $out + array('asked' => $asked);
 }
@@ -97,6 +100,101 @@ function test_site_keeper_news_marks_wait_for_the_run()
 	$works = site_keeper_news_test_look($found, $two, 3000, 'open');
 	pg_assert_same(array(), $works['asked'], 'while the run works nothing is asked');
 	pg_assert_same($found, $works['kept']);
+}
+
+/** A feed of entries (number => time), the newest first. */
+function site_keeper_news_test_dated($times)
+{
+	arsort($times);
+
+	return '<rss><channel>' . implode('', array_map(function ($n, $at) {
+		return '<item><title>Matter ' . $n . '</title><link>https://a.example/feed/' . $n . '</link><pubDate>' . gmdate('D, d M Y H:i:s', $at) . ' GMT</pubDate></item>';
+	}, array_keys($times), $times)) . '</channel></rss>';
+}
+
+/** What a run reads of a feed: the numbers of its entries, and their marks. */
+function site_keeper_news_test_read($text, $kept)
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_news_read.php');
+	$source = ws_keeper_source_parts($text, 'https://a.example/feed', $kept['sources']['https://a.example/feed']['wait']);
+
+	return array(array_map(function ($part) {
+		return (int) substr($part['url'], 23);
+	}, array_values($source['parts'])), $source['given'], $source['left']);
+}
+
+// A duty of every week: what found no room is older than the look before by the next one, and waits all the same.
+function test_site_keeper_news_a_weekly_duty_loses_no_entry()
+{
+	$a = 'https://a.example/feed';
+	$week = 7 * 86400;
+	$now = 1800000000;
+	$kept = site_keeper_news_test_look(array(), array($a => site_keeper_news_test_dated(array(100 => $now - 86400))), $now)['kept'];
+	$times = array(100 => $now - 86400);
+
+	foreach (range(1, 14) as $n) {
+		$times[$n] = $now + $n * 3600;
+	}
+
+	$first = site_keeper_news_test_look($kept, array($a => site_keeper_news_test_dated($times)), $now + $week);
+	list($read, $given, $left) = site_keeper_news_test_read(site_keeper_news_test_dated($times), $first['kept']);
+	pg_assert_same(array(14, range(1, 10), 4), array($first['new'][$a], $read, $left), 'the oldest first');
+
+	// One entry comes in the second week; the four held back go before it, one that slid back into the feed is no news.
+	$times += array(15 => $now + $week + 3600, 99 => $now - 30 * 86400);
+	$second = site_keeper_news_test_look($first['kept'], array($a => site_keeper_news_test_dated($times)), $now + 2 * $week, 'well', 0, array($a => $given));
+	list($read, $given) = site_keeper_news_test_read(site_keeper_news_test_dated($times), $second['kept']);
+	pg_assert_same(array(5, array(11, 12, 13, 14, 15)), array($second['new'][$a], $read));
+
+	$third = site_keeper_news_test_look($second['kept'], array($a => site_keeper_news_test_dated($times)), $now + 3 * $week, 'well', 0, array($a => $given));
+	pg_assert_same(array(array(), 0), array($third['new'], $third['kept']['sources'][$a]['fell']), 'each was given once');
+
+	// A run that failed, one that was not written, and one that never opened the source gave nothing.
+	foreach (array(array('badly', $given), array('none', array()), array('well', array())) as $ended) {
+		pg_assert_same(5, site_keeper_news_test_look($second['kept'], array($a => site_keeper_news_test_dated($times)), $now + 3 * $week, $ended[0], 0, array($a => $ended[1]))['new'][$a] ?? 0, $ended[0]);
+	}
+}
+
+// What cannot be read now, and what the look had no time for, waits on and starts no run.
+function test_site_keeper_news_what_waits_outlasts_a_source_that_is_down()
+{
+	$a = 'https://a.example/feed';
+	$first = site_keeper_news_test_look(array(), array($a => site_keeper_news_test_feed(array(1 => 'One'))), 1000)['kept'];
+	$two = array($a => site_keeper_news_test_feed(array(2 => 'Two', 1 => 'One')));
+	$found = site_keeper_news_test_look($first, $two, 2000)['kept'];
+	$down = site_keeper_news_test_look($found, array($a => array('refused' => 'failed')), 3000, 'well', 0, array());
+	pg_assert_same(array(array(), $found['sources'][$a]['wait']), array($down['new'], $down['kept']['sources'][$a]['wait']));
+	pg_assert_same(array($a => 1), site_keeper_news_test_look($down['kept'], $two, 4000)['new']);
+
+	$late = site_keeper_news_test_look($found, array('https://b.example/' => 'x', $a => $two[$a]), 3000, 'none', WS_KEEPER_NEWS_TIME)['kept'];
+	pg_assert_same($found['sources'][$a]['wait'], $late['sources'][$a]['wait']);
+}
+
+// The list is bounded; what falls off it, or leaves the feed unread, is counted until a run's record names it.
+function test_site_keeper_news_what_falls_off_is_counted()
+{
+	$a = 'https://a.example/feed';
+	$now = 1800000000;
+	$kept = site_keeper_news_test_look(array(), array($a => site_keeper_news_test_dated(array(100 => $now))), $now)['kept'];
+	$times = array(100 => $now);
+
+	foreach (range(1, 60) as $n) {
+		$times[$n] = $now + $n * 60;
+	}
+
+	$look = site_keeper_news_test_look($kept, array($a => site_keeper_news_test_dated($times)), $now + 7200)['kept'];
+	list($read, $given) = site_keeper_news_test_read(site_keeper_news_test_dated($times), $look);
+	pg_assert_same(array(WS_KEEPER_NEWS_WAITING, 10, range(11, 20)), array(count($look['sources'][$a]['wait']), $look['sources'][$a]['fell'], $read), 'the oldest fall off');
+	pg_assert_same($look, ws_keeper_news_kept(ws_keeper_news_pack($look)), 'the count is kept in the row');
+
+	$gone = array_diff_key($times, array(21 => 1, 22 => 1, 23 => 1));
+	$next = site_keeper_news_test_look($look, array($a => site_keeper_news_test_dated($gone)), $now + 9000, 'well', 0, array($a => $given), array($a => 10))['kept'];
+	pg_assert_same(array(37, 3), array(count($next['sources'][$a]['wait']), $next['sources'][$a]['fell']), 'the ten were told; three left the feed unread');
+	pg_assert_same(3, site_keeper_news_test_look($next, array($a => site_keeper_news_test_dated($gone)), $now + 9900, 'badly')['kept']['sources'][$a]['fell'], 'untold, they stay');
+
+	$page = site_keeper_news_test_look($next, array($a => 'The feed moved and this page stands here now'), $now + 9900)['kept'];
+	pg_assert_same(40, $page['sources'][$a]['fell'], 'a page in the place of the feed loses them all');
+	pg_assert_same(40, site_keeper_news_test_look($page, array($a => 'Another line of the page is in its place'), $now + 9950)['kept']['sources'][$a]['fell'], 'a page\'s own lines are not counted');
 }
 
 function test_site_keeper_news_a_corrected_title_and_an_old_entry_are_not_new()
@@ -264,7 +362,7 @@ $duty = array('key' => 'a', 'ready' => 'news', 'web' => array($a, $b));
 $page = function ($lines) { return array('body' => '<html><body><script>var t = ' . count($lines) . ';</script><p>' . implode('</p><p>', $lines) . '</p></body></html>'); };
 $feed = function ($titles) { $out = ''; foreach ($titles as $id => $title) { $out .= '<item><guid>' . $id . '</guid><title>' . $title . '</title></item>'; } return array('body' => '<rss><channel>' . $out . '</channel></rss>', 'headers' => array('content-type' => 'application/rss+xml')); };
 $start = function ($now, $fill = array()) { return ws_keeper_news_waits(8, array('key' => 'a'), $fill, $now); };
-$job = function ($at, $status, $outcome = '', $log = '') use ($pdo) { $pdo->exec("INSERT INTO ws_flow_runs (flow_id, status, started_at) VALUES (8, '" . (($status === 'running') ? 'running' : 'done') . "', $at)"); $pdo->exec("INSERT INTO ws_assist_jobs (flow_id, run_id, actor_id, status, outcome, log, created_at) VALUES (8, " . $pdo->lastInsertId() . ", " . PG_SITE_KEEPER_ID . ", '$status', '$outcome', '$log', $at)"); };
+$job = function ($at, $status, $outcome = '', $log = '', $given = null) use ($pdo) { $given = $given ?? array_map(function ($one) { return $one['wait']; }, ws_keeper_news_kept($GLOBALS['rows']['ws_site_keeper_news_a'] ?? '')['sources']); $pdo->exec("INSERT INTO ws_flow_runs (flow_id, status, started_at) VALUES (8, '" . (($status === 'running') ? 'running' : 'done') . "', $at)"); $pdo->exec("INSERT INTO ws_assist_jobs (flow_id, run_id, actor_id, status, outcome, log, config, created_at) VALUES (8, " . $pdo->lastInsertId() . ", " . PG_SITE_KEEPER_ID . ", '$status', '$outcome', '$log', '" . json_encode(array('news_given' => $given)) . "', $at)"); };
 $web = array($a => $page(array('The ferry sails again from Monday')), $b => $feed(array(1 => 'Tea week begins')));
 $out = array();
 PHP
@@ -293,11 +391,11 @@ $out['it was cut'] = $start(10000);
 $job(10060, 'waiting', '');
 $out['its draft waits for a person'] = $start(11800);
 $web[$b] = $feed(array(3 => 'A new pier opens', 2 => 'Snow closes the pass', 1 => 'Tea week begins')); $web[$a] = $page(array('A storm closes the harbour tonight', 'The ferry sails again from Monday'));
-$out['both new'] = $start(12000); $job(12060, 'done', 'nothing'); $pdo->exec("UPDATE ws_assist_jobs SET config = '" . json_encode(array('news_unread' => array($b))) . "' WHERE created_at = 12060");
+$out['both new'] = $start(12000); $job(12060, 'done', 'nothing', '', array($a => ws_keeper_news_kept($rows['ws_site_keeper_news_a'])['sources'][$a]['wait']));
 $out['one could not be read'] = array($start(13000), array_map('count', array_column(ws_keeper_news_kept($rows['ws_site_keeper_news_a'])['sources'], 'wait')));
 $job(13060, 'done', 'nothing'); $start(13500);
 $web[$b] = $feed(array(5 => 'Two', 4 => 'One', 3 => 'A new pier opens')); $start(13510); $wait = ws_keeper_news_kept($rows['ws_site_keeper_news_a'])['sources'][$b]['wait'];
-$job(13512, 'done', 'nothing'); $pdo->exec("UPDATE ws_assist_jobs SET config = '" . json_encode(array('news_left' => array($b => array($wait[1])))) . "' WHERE created_at = 13512");
+$job(13512, 'done', 'nothing', '', array($b => array($wait[0])));
 $out['one was not given'] = array($start(13520), ws_keeper_news_kept($rows['ws_site_keeper_news_a'])['sources'][$b]['wait'] === array($wait[1]));
 $job(13522, 'done', 'nothing'); $out['then it was'] = $start(13530);
 $asked = array();

@@ -614,9 +614,10 @@ function ws_assist_record_sentence($line, $context)
  * list, a redirect off it, a private address, a port of its own) is
  * "Outside its permission"; any other failed read (an error answer, no
  * answer, not text, a service that answers later, an unknown reason) is
- * "Source not read" with its reason. Pure but for lang().
+ * "Source not read" with its reason. With "fell" it says how many entries
+ * waited there and were never read. Pure but for lang().
  *
- * @param array $values source, name, bytes, cut, refused
+ * @param array $values source, name, bytes, cut, refused, fell
  * @return array text, detail
  */
 function ws_assist_record_source_read($values)
@@ -644,6 +645,12 @@ function ws_assist_record_source_read($values)
         }
 
         return array('text' => lang('Source not read'), 'detail' => $detail);
+    }
+
+    $fell = (int) ($values['fell'] ?? 0);
+
+    if ($fell > 0) {
+        return array('text' => lang('News left unread'), 'detail' => array($name, lang(array('string' => '{var:1} waiting article{suffix:1} left the source or were too many', 'vars' => $fell, 'suffix' => ($fell === 1) ? '' : 's'))));
     }
 
     $bytes = (int) ($values['bytes'] ?? 0);
