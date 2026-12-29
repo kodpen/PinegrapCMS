@@ -1499,8 +1499,7 @@ JS
 // column; round a box in the way; null with no way; path() rounds the
 // turns; lanes() spreads legs sharing a gap, closer when the room is
 // short; 300 routes of a redraw in
-// under 100 ms of processor time, or four times a fixed piece of work on a
-// slower machine.
+// under 100 ms.
 function test_graph_canvas_route()
 {
 	$result = graph_canvas_test_node(<<<'JS'
@@ -1584,7 +1583,8 @@ out.room = G.lanes(many, 6, 12).map(function (points) { return points[1].x; });
 
 // Time: 300 routes over the arrangement of forty pages and fifty parts,
 // as a redraw routes them in a session (a first drawing of 300 others
-// before, untimed: the script engine has compiled the router by then).
+// before, untimed: the script engine has compiled the router by then;
+// the fastest of three batches).
 var laid = G.arrange([{ id: 'g', items: range('p', 40) }], { w: 248, h: 300, gapX: 96, gapY: 96, before: { id: 'shared', h: 114, gap: 96, maxH: 'grid', items: range('s', 50) } });
 function batch(shift) {
     var all = Object.keys(laid.places).map(function (id) { return { id: id, x: laid.places[id].x, y: laid.places[id].y, w: 248, h: id.charAt(0) === 's' ? 114 : 300 }; });
@@ -1598,34 +1598,16 @@ function batch(shift) {
     return found;
 }
 batch(3);
-// The processor time of a piece of work, the best of three, so that other
-// tests at work on the same machine do not decide it.
-function spent(work) {
-    var best = Infinity;
-    for (var run = 0; run < 3; run++) {
-        var from = process.cpuUsage();
-        work(run);
-        var used = process.cpuUsage(from);
-        best = Math.min(best, (used.user + used.system) / 1000);
-    }
-    return Math.round(best);
-}
+var best = Infinity;
 var found = 0;
-var routes = spent(function (run) { found = batch(run); });
-// A fixed piece of work of the same kind and about the same length (small
-// objects made, sorted and read), which tells how fast this machine is.
-function yard() {
-    var sum = 0;
-    for (var k = 0; k < 170; k++) {
-        var list = [];
-        for (var i = 0; i < 1000; i++) { list.push({ x: (i * 7919 + k) % 1009, y: i }); }
-        list.sort(function (a, b) { return a.x - b.x || a.y - b.y; });
-        for (var j = 1; j < list.length; j++) { sum += Math.abs(list[j].y - list[j - 1].y); }
-    }
-    return sum;
+// The best of three, so that another process on the machine does not
+// decide it.
+for (var run = 0; run < 3; run++) {
+    var started = Date.now();
+    found = batch(run);
+    best = Math.min(best, Date.now() - started);
 }
-yard();
-out.time = [routes, found, spent(yard)];
+out.time = [best, found];
 console.log(JSON.stringify(out));
 JS
 	);
@@ -1654,8 +1636,7 @@ JS
 	pg_assert_same(16, $result['lanesKept'], 'the ways given are not changed');
 	pg_assert_same(array(4.0, 6.4, 8.8, 11.2, 13.6, 16.0, 18.4, 20.8, 23.2, 25.6, 28.0), array_map(function ($x) { return round((float) $x, 1); }, $result['room']), 'more ways than fit 6 apart in the room are drawn closer, none past it');
 	pg_assert_same(300, $result['time'][1], 'every one of 300 routes found');
-	$limit = max(100, 4 * $result['time'][2]);
-	pg_assert_true($result['time'][0] < $limit, '300 routes in under ' . $limit . ' ms: ' . $result['time'][0] . ' ms, the fixed work ' . $result['time'][2] . ' ms');
+	pg_assert_true($result['time'][0] < 100, '300 routes in under 100 ms: ' . $result['time'][0] . ' ms');
 }
 
 // create() with route 'elbow': the arrows drawn run in right angles with
