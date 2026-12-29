@@ -4291,9 +4291,10 @@ function prepare_form_data_for_output($data, $type, $prepare_for_html = true, $d
                     $prepare_for_html = false;
 
                 // Plain text - an e-mail body, an export - gets an address the
-                // reader can open instead of markup they would have to read.
+                // reader can open instead of markup they would have to read. No
+                // page completes a path there, so the address names the site.
                 } else {
-                    $output = OUTPUT_PATH . $data . (($signature_note !== '') ? ' (' . $signature_note . ')' : '');
+                    $output = ((defined('URL_SCHEME') && defined('HOSTNAME_SETTING')) ? URL_SCHEME . HOSTNAME_SETTING : '') . OUTPUT_PATH . $data . (($signature_note !== '') ? ' (' . $signature_note . ')' : '');
                 }
 
                 break;

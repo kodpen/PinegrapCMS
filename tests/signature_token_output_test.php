@@ -61,7 +61,9 @@ function signature_token_test_print($data, $type, $strokes, $stored)
 <?php
 define('PG_FUNCTIONS_DIR', $argv[1]);
 define('PG_API_ENTRY', true);
-define('OUTPUT_PATH', 'https://site.test/');
+define('OUTPUT_PATH', '/');
+define('URL_SCHEME', 'https://');
+define('HOSTNAME_SETTING', 'site.test');
 $asked = array();
 function h($text) { return htmlspecialchars((string) $text, ENT_QUOTES); }
 function e($text) { return addslashes((string) $text); }
@@ -105,9 +107,24 @@ function test_signature_token_says_a_typed_name()
 		return;
 	}
 
-	pg_assert_contains('<img src="https://site.test/' . $name . '"', $result['html']);
+	pg_assert_contains('<img src="/' . $name . '"', $result['html']);
 	pg_assert_contains('Not drawn: signed by typing the name Ada &lt;b&gt;', $result['html'], 'escaped in HTML');
 	pg_assert_same('https://site.test/' . $name . ' (Not drawn: signed by typing the name Ada <b>)', $result['text'], 'one line of plain text');
+}
+
+// A plain text e-mail has no page around it to complete a path, so the address
+// there names the site; the picture on a page keeps the path alone.
+function test_signature_token_plain_text_address_is_whole()
+{
+	$name = 'signature_12_34_0123456789abcdef.png';
+	$result = signature_token_test_print($name, 'signature', '[[[1,2,0]]]', $name);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same('https://site.test/' . $name, $result['text'], 'scheme and host in front');
+	pg_assert_contains('src="/' . $name . '"', $result['html'], 'the page keeps the path');
 }
 
 // A drawn signature, a file no record holds and a file that is not the
@@ -131,7 +148,7 @@ function test_signature_token_without_a_typed_name_prints_the_picture()
 			return;
 		}
 
-		pg_assert_same('<img src="https://site.test/' . $values[0] . '" alt="Signature" style="max-width:320px;height:auto;background-color:#ffffff">', $result['html'], $case);
+		pg_assert_same('<img src="/' . $values[0] . '" alt="Signature" style="max-width:320px;height:auto;background-color:#ffffff">', $result['html'], $case);
 		pg_assert_same('https://site.test/' . $values[0], $result['text'], $case);
 	}
 }
