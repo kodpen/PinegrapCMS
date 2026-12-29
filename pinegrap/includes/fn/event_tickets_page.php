@@ -136,13 +136,15 @@ function pg_event_tickets_page_rows($order_id)
  */
 define('PG_EVENT_TICKET_FIRST_NAME_PATTERN', '(^|[^a-z0-9])(first[^a-z0-9]?name|given[^a-z0-9]?name|forename|vorname|prenom|nombre|nome|ad|adi)($|[^a-z0-9])');
 define('PG_EVENT_TICKET_LAST_NAME_PATTERN', '(^|[^a-z0-9])(last[^a-z0-9]?name|family[^a-z0-9]?name|surname|nachname|nom|apellidos?|cognome|sobrenome|soyad|soyadi)($|[^a-z0-9])');
-define('PG_EVENT_TICKET_WHOLE_NAME_PATTERN', '((^|[^a-z0-9])(full[^a-z0-9]?name|name|isim)($|[^a-z0-9]))|((^|[^a-z0-9])(guest|attendee|participant)([^a-z0-9]?[0-9]+)?$)');
+define('PG_EVENT_TICKET_WHOLE_NAME_PATTERN', '((^|[^a-z0-9])(full[^a-z0-9]?name|name|isim)($|[^a-z0-9]))|((^|[^a-z0-9])(guest|attendee|participant)([^a-z0-9]?[0-9]+)?$)|(^(candidate|examinee|pupil|learner|aday)([^a-z0-9]?[0-9]+)?$)');
 
 /**
  * The names that are not the guest's of today: a firm, an event, the person
- * to call, the table or the friend to sit with, a name from before.
+ * to call, the table or the friend to sit with, a name from before. A school
+ * or an examination is one unless a person's word follows it
+ * ("exam_candidate_name"). Read by PHP alone, on the name in plain letters.
  */
-define('PG_EVENT_TICKET_OTHER_NAME_PATTERN', '(^|[^a-z0-9])(company|firm|firma|organi[sz]ation|employer|business|school|university|team|event|product|emergency|table|friends?|teacher|maiden|former|previous|birth|naissance)($|[^a-z0-9])');
+define('PG_EVENT_TICKET_OTHER_NAME_PATTERN', '(^|[^a-z0-9])(company|firm|firma|organi[sz]ation|employer|business|sirket|kurum|entreprise|empresa|team|takim|event|etkinlik|product|urun|emergency|acil|table|masa|friends?|arkadas|teacher|ogretmen|maiden|kizlik|former|previous|onceki|birth|naissance|(school|university|college|exam|examination|course|class|okul|universite|kolej|sinav|kurs|sinif|ecole|examen|cours|schule|pruefung|escuela|curso|scuola|esame|corso)(?![^a-z0-9]+(candidate|examinee|pupil|student|learner|guest|attendee|participant|aday|ogrenci)))($|[^a-z0-9])');
 
 /** Every field pg_event_ticket_guest_name() may read, for a search in SQL. */
 define('PG_EVENT_TICKET_GUEST_FIELD_PATTERN', '(' . PG_EVENT_TICKET_FIRST_NAME_PATTERN . ')|(' . PG_EVENT_TICKET_LAST_NAME_PATTERN . ')|(' . PG_EVENT_TICKET_WHOLE_NAME_PATTERN . ')');
@@ -156,7 +158,7 @@ define('PG_EVENT_TICKET_GUEST_FIELD_PATTERN', '(' . PG_EVENT_TICKET_FIRST_NAME_P
  */
 function pg_event_ticket_name_part($name)
 {
-    $name = strtolower(strtr((string) $name, array('é' => 'e', 'ı' => 'i', 'İ' => 'i')));
+    $name = strtolower(strtr((string) $name, array('é' => 'e', 'É' => 'e', 'ı' => 'i', 'İ' => 'i', 'ş' => 's', 'Ş' => 's', 'ö' => 'o', 'Ö' => 'o', 'ü' => 'u', 'Ü' => 'u', 'ğ' => 'g', 'Ğ' => 'g')));
 
     if (preg_match('/' . PG_EVENT_TICKET_OTHER_NAME_PATTERN . '/', $name)) {
         return '';
