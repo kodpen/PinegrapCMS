@@ -33,10 +33,10 @@ description: privacy_erase.php (#1706): erasing one person after a dry run; what
 ## What does the audit trail keep?
 - One line: `pg_audit('erase', 'person', 0, [], after, '')`, `after` = token (`others`), ids, counts, no address or name.
 - Refusals kept: `staff-answer-consent-rows.md`.
-- Earlier lines of the person (user, order, return by id; export by address; contact: `core/audit-trail-contacts.md`): `pg_privacy_erase_audit_row()` replaces the field list's columns in before/after and clears a user's or export's label. Actor, time, action stay
+- Earlier lines of the person (user, order, return by id; export by address; contact: `core/audit-trail-contacts.md`): `pg_privacy_erase_audit_row()` replaces the field list's columns in before/after and clears a user's or export's label. Actor, time stay
 
 ## Not reached?
-- Paraşüt's copies, customer channels, `visitors`; Data tables others open (`account-own-workspace-rows.md`).
+- Paraşüt's copies, customer channels, `visitors`; typed cells of Data tables: listed (`erasure-workspace-names.md`).
 - Copied texts: `privacy-copied-texts.md`.
 
 Related: [[erasure-open-books]], [[personal-data-export]], [[consent-log-and-audit-trail]], [[audit-trail-writers]]

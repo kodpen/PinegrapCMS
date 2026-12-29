@@ -275,3 +275,27 @@ function test_application_decisions_a_place_given_up_is_not_called_refused()
 	pg_assert_false(strpos($screen, "lang('Declined')") !== false, 'the state on the Decisions tab is not the refusal word');
 	pg_assert_contains("lang('Place declined')", $screen);
 }
+
+function test_application_decisions_name_the_emails_with_an_empty_place()
+{
+	$texts = array(
+		'accepted' => array('subject' => 'Welcome', 'body' => 'Your number: ^^Register_No^^. [[Room ^^room^^||No room]] ^^reference_code^^'),
+		'rejected' => array('subject' => 'About ^^first^^', 'body' => 'Reason: ^^reason^^'),
+	);
+	$fields = array('register_no' => 'register_no', 'room' => 'room', 'first' => 'first', 'reason' => 'reason');
+	$sendable = array(
+		array('form_id' => 1, 'decision' => 1),
+		array('form_id' => 2, 'decision' => 1),
+		array('form_id' => 3, 'decision' => 2),
+	);
+	$filled = array(1 => array('register_no' => true), 3 => array('first' => true));
+
+	pg_assert_same(array('register_no', 'reference_code'), pg_application_mail_printed_fields($texts['accepted']['body']));
+	// A place with its own words for an empty field, and a value that is no
+	// field of the form, are not named.
+	pg_assert_same(array(2 => array('register_no'), 3 => array('reason')), pg_application_mail_gaps($sendable, $texts, $fields, $filled));
+	pg_assert_same(array(), pg_application_mail_gaps(array($sendable[0]), $texts, $fields, $filled));
+
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_application_program.php');
+	pg_assert_same(1, substr_count($screen, 'pg_application_mail_gaps_html('));
+}

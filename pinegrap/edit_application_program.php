@@ -1016,6 +1016,7 @@ if ($ap_view === 'decisions') {
                 <h6 class="pg-title-section mb-3">1. ' . h(lang('Who gets which e-mail')) . '</h6>
                 <div class="pg-gather mb-6">' . $ap_count_lines . '</div>
                 ' . pg_application_mail_conflict_html($ap_entry_rows, pg_application_mail_sendable_rows($ap_queue, $ap_program['texts'])) . '
+                ' . pg_application_mail_gaps_html($ap_program, $ap_entry_rows, pg_application_mail_sendable_rows($ap_queue, $ap_program['texts'])) . '
                 <h6 class="pg-title-section mb-3">2. ' . h(lang('Preview')) . '</h6>
                 ' . (($ap_previews !== '') ? $ap_previews : '<p class="pg-text-meta mb-6">' . h(lang('Nothing to preview: no e-mail waits, or its text is not written.')) . '</p>') . '
                 <h6 class="pg-title-section mb-3">3. ' . h(lang('Send')) . '</h6>

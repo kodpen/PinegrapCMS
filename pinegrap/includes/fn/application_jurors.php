@@ -324,7 +324,9 @@ function pg_application_fix_send(array $application)
     $url = URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/application_fix.php?t=' . $token;
 
     list($subject, $body) = pg_site_lang(function () use ($program, $labels, $url) {
-        $until = ((int) $program['closes_at'] > 0) ? lang(array('string' => 'The link works until {var:1}.', 'vars' => array(get_absolute_time(array('timestamp' => (int) $program['closes_at'], 'format' => 'plain_text'))))) : '';
+        // The applicant is not the member of staff who sends it: the site's clock,
+        // not the sender's own time zone.
+        $until = ((int) $program['closes_at'] > 0) ? lang(array('string' => 'The link works until {var:1}.', 'vars' => array(get_absolute_time(array('timestamp' => (int) $program['closes_at'], 'format' => 'plain_text', 'timezone_type' => 'site'))))) : '';
 
         return array(
             lang(array('string' => '{var:1}: please correct your application', 'vars' => array($program['name']))),

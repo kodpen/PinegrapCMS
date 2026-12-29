@@ -11,8 +11,9 @@ module: privacy_workspace_names, privacy_names_left
 - Order: own lines and sessions, then channels (`last` 1), then guests (`last` 2): the lines and a channel's name are read from the guest's name, the rooms from the channel's tie. An erasure finished later finds the guests by the kept ids (docs/memory/core/privacy-erasure-can-be-finished.md).
 
 ## What is listed instead?
-- What people wrote or named: a channel's name, topic and summary, messages, forwards, voice transcripts, questions to the assistant, MCP calls, tasks and their notes, every memory (of a person's own only whose it is: `person-assistant-memory-privacy.md`), blocked senders (the block goes on working), and guests of other rooms with exactly this name. Kinds: `pg_privacy_ws_names_left_kinds()`.
+- What people wrote or named: a channel's name, topic and summary, messages, forwards, voice transcripts, questions to the assistant, MCP calls, tasks and their notes, every memory (of a person's own only whose it is: `person-assistant-memory-privacy.md`), blocked senders, and guests of other rooms with exactly this name. Kinds: `pg_privacy_ws_names_left_kinds()`.
 - Each kind but the guests is read for the person's e-mail address and phone numbers as well as the name (#22922): "call back ada@…, 0532 …" in a task names nobody. Before, only the memory was, so such a task or message stayed without being listed. A number is known only where the person's record gives it with a country.
+- Rows of Data tables and rows in their bin (`pg_privacy_tables_left_kinds()`, #23279): a register filled from a file holds the name, address and number as typed cells, which the erasure leaves; before, nothing named the table. First and last name in two columns are not read as one name. Tables that go with the person's account are left out.
 - "… left the channel: the account was deleted" outside the person's rooms is listed too: no id ties it to them.
 - The kinds are linked for Manager and above; a private channel is named by its number alone and opens only to its members.
 

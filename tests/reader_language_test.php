@@ -160,6 +160,8 @@ function test_reader_language_application_links()
 	$fix = 'pg_application_fix_send';
 	reader_language_test_inside($fix, "lang('The correction link could not be made.')", '= pg_site_lang(function () use (', 'the refusals stay in the panel\'s language');
 	reader_language_test_inside($fix, '= pg_site_lang(function () use (', 'get_absolute_time(', 'the last day');
+	// And on the site's clock, not on that of the member of staff who sends it.
+	reader_language_test_inside($fix, 'get_absolute_time(', "'timezone_type' => 'site'", 'the last hour on the site\'s clock');
 	reader_language_test_inside($fix, '= pg_site_lang(function () use (', "'{var:1}: please correct your application'", 'the correction\'s subject');
 	reader_language_test_inside($fix, '= pg_site_lang(function () use (', 'does not meet the programme', 'the correction\'s body');
 
