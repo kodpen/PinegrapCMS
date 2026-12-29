@@ -197,7 +197,9 @@
             waiting: 0,
             sign: null,
             after: null,
-            atEnd: false
+            atEnd: false,
+            // Whether the field has taken the focus since the window opened.
+            focused: false
         };
 
         // ── The window ──
@@ -257,16 +259,12 @@
 
             ui.input.addEventListener('keydown', onKey);
 
-            // Words handed in keep the caret at their end, unselected, so
-            // the next key adds to them; opened without, the field is
-            // selected.
+            // Only a field the opening could not focus is focused here: letters
+            // may already stand in the other, and a selection would have the
+            // next key replace them.
             root.pgUI.dialog.on(ui.node, 'shown', function () {
-                ui.input.focus();
-
-                if (state.atEnd) {
-                    ui.input.setSelectionRange(ui.input.value.length, ui.input.value.length);
-                } else {
-                    ui.input.select();
+                if (!state.focused) {
+                    takeFocus();
                 }
             });
 
@@ -721,9 +719,22 @@
 
         // ── Opening and closing ──
 
+        // Words handed in keep the caret at their end, unselected, so the next
+        // key adds to them; opened without, the field is selected and the next
+        // key replaces the words of the last time.
+        function takeFocus() {
+            var end = ui.input.value.length;
+
+            ui.input.focus();
+            state.focused = (document.activeElement === ui.input);
+            ui.input.setSelectionRange(state.atEnd ? end : 0, end);
+        }
+
         // opening.query: the words to search for at once; without them the
         // field keeps its last ones.
         function open(opening) {
+            var again = state.open;
+
             build();
             state.atEnd = !!(opening && (typeof opening.query === 'string'));
 
@@ -734,7 +745,23 @@
             state.open = true;
             drawFilters();
             search();
+
+            // Asked for once more while it is open, the window leaves the
+            // caret where it stands.
+            if (again) {
+                return;
+            }
+
+            state.focused = false;
             root.pgUI.dialog.show(ui.node);
+
+            // At once, not when the opening animation has ended: what is typed
+            // meanwhile belongs in the field. The stylesheet keeps the field
+            // visible in the dialog that is still hidden, or it could not take
+            // the focus.
+            if (!state.focused) {
+                takeFocus();
+            }
         }
 
         // after runs once the window has closed, at once when it is not open.

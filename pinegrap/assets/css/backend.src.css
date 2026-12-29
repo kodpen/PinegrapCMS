@@ -35950,6 +35950,11 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
     box-shadow: none;
     font-size: 1.05rem;
 }
+/* Bootstrap opens a dialog hidden and turns it visible along its transition;
+   the field takes the focus, and the first letters typed, from the start. */
+.pg-search-window[open] .pg-search-window-input {
+    visibility: visible;
+}
 .pg-search-window-esc {
     background: var(--pg-bg-2);
     color: var(--pg-fg-2);
