@@ -42097,6 +42097,7 @@
             var view = node.querySelector('.ws-nb-versions-view');
             var footer = node.querySelector('.dialog-footer');
             var chosen = null;
+            var asked = 0;
 
             view.appendChild(el('div', 'small fg-secondary', t('notes_version_pick')));
 
@@ -42110,10 +42111,12 @@
             footer.appendChild(restore);
 
             restore.addEventListener('click', function () {
+                var picked = chosen;
+
                 // By its id: somebody else's change drawn meanwhile makes
                 // the open note another object.
                 var here = function () {
-                    return chosen && field && current && current.id === note.id && editable();
+                    return picked && field && current && current.id === note.id && editable();
                 };
 
                 if (!here()) {
@@ -42128,14 +42131,14 @@
                         return null;
                     }
 
-                    field.rich.setMarkup(chosen.body || '', chosen.labels || {}, true);
-                    current.titleInput.value = chosen.title || '';
+                    field.rich.setMarkup(picked.body || '', picked.labels || {}, true);
+                    current.titleInput.value = picked.title || '';
 
                     if (head) {
                         head.setName(current.titleInput.value.trim() || t('notes_untitled'));
                     }
 
-                    current.putBack = chosen.id;
+                    current.putBack = picked.id;
                     dirty = true;
                     pgUI.dialog.hide(node);
 
@@ -42178,7 +42181,18 @@
 
                         item.classList.add('active');
 
+                        // Until the picked version is read, none can be put
+                        // back; a late answer of another one is not drawn.
+                        var mine = ++asked;
+
+                        chosen = null;
+                        restore.disabled = true;
+
                         api('ws_note_get', { note_id: note.id, version: version.id }).then(function (got) {
+                            if (mine !== asked) {
+                                return;
+                            }
+
                             chosen = got.version;
                             clear(view);
 
@@ -42191,7 +42205,12 @@
                             chipMenus(html);
                             view.appendChild(html);
                             restore.disabled = false;
-                        }).catch(fail);
+                        }).catch(function (error) {
+                            if (mine === asked) {
+                                clear(view);
+                                fail(error);
+                            }
+                        });
                     });
 
                     list.appendChild(item);

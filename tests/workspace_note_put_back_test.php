@@ -75,8 +75,8 @@ function test_workspace_note_put_back_screens_send_the_title()
 	$click = substr($screen, $start, strpos($screen, "api('ws_note_get', { note_id: note.id, versions: 1 })", $start) - $start);
 
 	pg_assert_contains('savedToLeave()', $click, 'the notes screen saves what is typed first, so it can be kept');
-	pg_assert_contains("current.titleInput.value = chosen.title || '';", $click, 'writes the title');
-	pg_assert_contains('current.putBack = chosen.id;', $click, 'and names the version in the save');
+	pg_assert_contains("current.titleInput.value = picked.title || '';", $click, 'writes the title');
+	pg_assert_contains('current.putBack = picked.id;', $click, 'and names the version in the save');
 	pg_assert_false(strpos($click, 'current !== note') !== false, 'a note drawn again meanwhile is still the same note');
 
 	$action = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');

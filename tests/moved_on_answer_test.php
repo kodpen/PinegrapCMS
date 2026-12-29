@@ -229,6 +229,39 @@ JS
 	}
 }
 
+function test_moved_on_answer_of_a_version_is_not_the_one_put_back()
+{
+	$steps = <<<'JS'
+var draw = function (id) { return { version: { id: id, html: 'v' + id } }; };
+press(0); asked[0].yes(draw(1)); await wait(); out.push([shown(), idle(), chosen.id]);
+press(1); out.push([idle(), chosen]);
+press(0); asked[2].yes(draw(1)); await wait(); asked[1].yes(draw(2)); await wait(); out.push([shown(), idle(), chosen.id]);
+press(1); asked[3].no({ message: 'lost' }); await wait(); out.push([shown(), idle(), chosen, said]);
+JS;
+	$wanted = array(array('v1', false, 1), array(true, null), array('v1', false, 1), array('', true, null, array('lost')));
+
+	$mine = moved_on_part('assets/js/workspace.js', "                    item.addEventListener('click', function () {\n                        Array.prototype.forEach.call(list", "\n                    });");
+	$out = moved_on_run('var note = { id: 1 }, list = el("div"), view = el("div"), restore = { disabled: true }, chosen = null, rows = [];
+function setHtml(node, html) { node.text = html; } function chipMenus() {}
+function shown() { return words(view); } function idle() { return restore.disabled; } function press(i) { rows[i].press(); }
+(function () { var asked = 0; [{ id: 1 }, { id: 2 }].forEach(function (version) { var item = el("button"); list.appendChild(item); rows.push(item);
+' . $mine . ' }); })();', $steps);
+
+	if ($out !== null) {
+		pg_assert_same($wanted, $out);
+	}
+
+	$channel = moved_on_part('assets/js/workspace_channel_notes.js', '        var showOne = function (version, row) {', "\n        };");
+	$out = moved_on_run('var card = { id: 1 }, list = el("div"), view = el("div"), putBack = { disabled: true }, editable = true, chosen = null, showOne;
+var kit = { api: api, fail: fail, clear: clear, el: el }, hooks = { setHtml: function (node, html) { node.text = html; }, chipMenus: function () {} };
+function shown() { return words(view); } function idle() { return putBack.disabled; } var rows = [el("div"), el("div")]; list.kids = rows; function press(i) { showOne({ id: i + 1, saved: "" }, rows[i]); }
+(function () { var asked = 0; ' . str_replace('var showOne =', 'showOne =', $channel) . ' })();', $steps);
+
+	if ($out !== null) {
+		pg_assert_same($wanted, $out);
+	}
+}
+
 function test_an_order_of_channels_that_was_not_kept_goes_back()
 {
 	$out = moved_on_run('function byName(a, b) { return a < b ? -1 : 1; }
