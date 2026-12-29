@@ -4,7 +4,7 @@
  *
  * Tests for the one rule of which records a person is told by name
  * (pg_content_named(), includes/dashboard/v2/cards/moves.php) and its two
- * callers, the dashboard's Content moves card and the Content section of
+ * callers, the dashboard's Content moves card and the Content tab of
  * Visitors: who is told what, lists that stay full, and reads that do not
  * grow with the rows.
  *
@@ -75,19 +75,32 @@ function test_content_named_the_card_and_the_section_agree()
 		pg_assert_same(array_values($run[$person]['named']), $run[$person]['card'], 'the card: ' . $person);
 	}
 
-	pg_assert_same(array('form:1', 'form:11', 'page:50'), $run['folder_1']['lists']['page'], 'the thirty before them take no place');
-	pg_assert_same(array('form:1', 'page:50'), $run['nothing']['lists']['page']);
-	pg_assert_same(5, count($run['folder_2']['lists']['page']), 'full');
+	pg_assert_same(array('form:1', 'form:11'), $run['folder_1']['shown'], 'the thirty before them take no place');
+	pg_assert_same(array('form:1'), $run['nothing']['lists']['article']);
+	pg_assert_same(32, count($run['folder_2']['lists']['article']), 'their folder and what a record page shows');
 	pg_assert_same(array('product:1'), $run['nothing']['lists']['product']);
 	pg_assert_same(array('product:1', 'product:2'), $run['shop']['lists']['product']);
-	pg_assert_same(array('product_group:2'), $run['nothing']['lists']['product_group'], 'groups are not the rule\'s');
-	pg_assert_same(array('form:101', 'form:102', 'form:103', 'form:104', 'form:105'), $run['staff']['lists']['page'], 'others see all');
+	pg_assert_same(array('product_group:2', 'page:50'), $run['nothing']['lists']['page'], 'groups are not the rule\'s, another form\'s record is told to nobody of them');
+	pg_assert_same(array('form:2', 'form:31', 'product_group:2', 'page:50'), $run['staff']['lists']['page'], 'others see all but a record no longer there');
+	pg_assert_same(33, count($run['staff']['lists']['article']), 'and every article');
+	pg_assert_same($run['nothing']['lists']['article'], $run['nothing']['shown'], 'the table opens on the articles');
+	pg_assert_same(array(array('10' => 'Blog'), array('10' => 'Blog', '20' => 'News')), array($run['folder_1']['names'], $run['staff']['names']), 'a collection none of whose records is told has no name in the menu');
 
 	$card = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/moves.php');
 	preg_match('/^function pg_content_moves\(.*?^}/ms', $card, $match);
 	pg_assert_contains('pg_content_named($user', $match[0]);
-	$section = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/visitors/content.php');
-	pg_assert_contains('$window, true, $user)', $section, 'the lists are asked for the person');
+}
+
+function test_content_named_cards_of_the_tab()
+{
+	if (($run = content_named_test_run()) === null) {
+		return;
+	}
+
+	pg_assert_same(array('rising' => array(101, 1), 'falling' => array(11)), $run['staff']['moves']['article'], 'an unfinished record is on no card');
+	pg_assert_same(array('rising' => array(1), 'falling' => array(11)), $run['folder_1']['moves']['article']);
+	pg_assert_same(array('rising' => array(1), 'falling' => array()), $run['nothing']['moves']['article'], 'only what they are told');
+	pg_assert_same(array('rising' => array(), 'falling' => array(1)), $run['nothing']['moves']['product']);
 }
 
 function test_content_named_landing_pages()

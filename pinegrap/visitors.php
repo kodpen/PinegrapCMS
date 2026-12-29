@@ -56,6 +56,11 @@ if ($later_part !== null) {
     pg_visitors_later_reply($later_part, $period, $user);
 }
 
+if (($_GET['content_export'] ?? '') === '1') {
+    require_once(PG_FUNCTIONS_DIR . '/includes/visitors/content.php');
+    pg_visitors_content_export($period, $user);
+}
+
 $tabs = pg_visitors_open_tabs();
 $tab = pg_visitors_tab_asked($_GET, $tabs);
 

@@ -17,7 +17,7 @@ description: How a record page (blog post, collection record) is measured as a p
 ## Where is each part?
 - No reply wait: a content form's rows leave `pg_submitted_form_list_unanswered_sql()` and its readers (`ui/submitted-forms-answered-filter.md`, `ui/dashboard-v2-forms-card.md`).
 - Landing and views on the record's own address: `record-landing-page.md`.
-- Ranked among the pages by title in the visitor lists, the dashboard and the API: `visitor-record-rows.md`.
+- Ranked among the pages by title on the dashboard and in the API, a kind of its own on the Content tab of Visitors: `visitor-record-rows.md`.
 - Its own SEO audit: rows `seo-record-audit-rows.md`, the pass `seo-record-pass.md`, the screens and the API `seo-record-screens.md`.
 
 ## What stays as it was?

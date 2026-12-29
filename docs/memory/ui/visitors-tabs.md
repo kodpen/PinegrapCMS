@@ -27,4 +27,4 @@ module: visitor_periods
 - Keys chosen for their Turkish: "What needs attention" and "In search" (the tab is a noun; "Search" is the button's verb).
 
 ## How fast is a tab?
-- Sandbox, 300,000 visits, 30 days (PHP 8.6): one screen before 606 ms / 370 queries; Overview 104 / 86, Visitors 270 / 217, Content 159 / 63, Search 188 / 95, Conversions 40 / 83, Experience 56 / 45. Peak memory 2.1 MB against 2.3 (90 days: 2.5 both).
+- Sandbox, 300,000 visits, 30 days (PHP 8.6): one screen before 606 ms / 370 queries; Overview 104 / 86, Visitors 270 / 217, Content 159 / 63 (its later figures: `visitors-content-tab.md`), Search 188 / 95, Conversions 40 / 83, Experience 56 / 45. Peak memory 2.1 MB against 2.3 (90 days: 2.5 both).

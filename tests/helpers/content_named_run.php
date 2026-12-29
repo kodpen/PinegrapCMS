@@ -5,7 +5,7 @@
  * Asks which records a person is told by name on an in-memory SQLite
  * database, in a PHP of its own so its stubs meet no other test's functions:
  * the rule of the dashboard's Content moves card, the card itself and the
- * lists of the Content section of Visitors, all the product's own code.
+ * lists of the Content tab of Visitors, all the product's own code.
  * Prints one JSON object for tests/content_named_test.php.
  *
  * @author      Erdal Güral (Kodpen)
@@ -31,10 +31,16 @@ define('ECOMMERCE', true);
 
 require __DIR__ . '/sqlite.php';
 
-$pdo = pg_test_sqlite(array('CONCAT' => function (...$parts) { return implode('', $parts); }));
+$pdo = pg_test_sqlite(array(
+	'CONCAT' => function (...$parts) { return implode('', $parts); },
+	'FIELD' => function ($value, ...$list) { $at = array_search((string) $value, $list, true); return ($at === false) ? 0 : $at + 1; },
+	'GREATEST' => function (...$values) { return max($values); },
+));
 $pdo->exec('CREATE TABLE visitor_content_hourly (id INTEGER PRIMARY KEY, stat_date TEXT, stat_hour INTEGER, page_id INTEGER, page_name TEXT, item_type TEXT, item_id INTEGER, views INTEGER)');
 $pdo->exec('CREATE TABLE forms (id INTEGER PRIMARY KEY, page_id INTEGER, submitted_timestamp INTEGER, complete INTEGER)');
 $pdo->exec('CREATE TABLE page (page_id INTEGER PRIMARY KEY, page_name TEXT, page_folder INTEGER)');
+$pdo->exec('CREATE TABLE custom_form_pages (page_id INTEGER PRIMARY KEY, form_name TEXT, collection INTEGER)');
+$pdo->exec("INSERT INTO custom_form_pages VALUES (10, 'Blog', 1), (20, 'News', 1), (30, 'Contact', 0)");
 $pdo->exec('CREATE TABLE products (id INTEGER PRIMARY KEY, enabled INTEGER, created_timestamp INTEGER)');
 
 // Form 10 and form 20 are articles' forms in folders 1 and 2, form 30 is
@@ -56,6 +62,10 @@ foreach (array(1, 2, 11, 21, 31, 99) as $id) {
 }
 
 $pdo->exec("INSERT INTO visitor_content_hourly (stat_date, stat_hour, page_id, page_name, item_type, item_id, views) VALUES ('2026-12-20', 3, 50, 'about', '', 0, 5), ('2026-12-20', 3, 60, 'shop', 'product', 1, 30), ('2026-12-20', 3, 60, 'shop', 'product', 2, 30), ('2026-12-20', 3, 60, 'shop', 'product_group', 2, 30)");
+
+// The two days before: record 1 rose, record 11 and product 1 fell, and what
+// nobody but some may see rose the most.
+$pdo->exec("INSERT INTO visitor_content_hourly (stat_date, stat_hour, page_id, page_name, item_type, item_id, views) VALUES ('2026-12-18', 1, 21, 'a/r-1', 'form', 1, 20), ('2026-12-19', 1, 21, 'a/r-11', 'form', 11, 100), ('2026-12-19', 1, 21, 'b/r-101', 'form', 101, 20), ('2026-12-19', 1, 21, 'a/r-2', 'form', 2, 20), ('2026-12-18', 1, 60, 'shop', 'product', 1, 90)");
 
 $queries = array();
 $folders_read = 0;
@@ -79,26 +89,32 @@ function db_q($sql, array $params = array())
 }
 
 function db_items($sql) { return db_q($sql)->fetchAll(PDO::FETCH_ASSOC); }
+function db_value($sql) { return db_q($sql)->fetchColumn(); }
 function db_values($sql) { return db_q($sql)->fetchAll(PDO::FETCH_COLUMN); }
 function pg_visitor_rollup_ready() { return true; }
+function pg_visitor_records_home_ids() { return array(); }
+function lang($text) { return is_array($text) ? $text['string'] : $text; }
 
 // What other modules answer: person 7 edits folder 1, person 8 folder 2.
 function get_folders_that_user_has_access_to($user_id) { global $folders_read; $folders_read++; return array(7 => array(1), 8 => array(2))[$user_id] ?? array(); }
 function pg_page_judged_folder_sql($folders) { return $folders ? 'page.page_folder IN (' . implode(',', $folders) . ')' : '0'; }
-function pg_form_content_context() { return array(); }
+function pg_form_content_context() { return array('blog_page_id' => 0, 'collections' => true); }
 function pg_form_content_sql($table) { return $table . '.page_id IN (10, 20)'; }
 function pg_designer_not_binned_sql($column) { return ' AND ' . $column . ' <> 9'; }
 function pg_catalog_bin_live_sql($table) { return ''; }
 function pg_form_reference_has_record_page($form_page_id) { return (int) $form_page_id === 10; }
 function pg_reference_shown_sql($form_page_id, $strict) { return 'forms.id < 10'; }
 function pg_visitor_pages_home_names() { return array('home'); }
+function pg_content_moves_names(array $lists) { return $lists; }
+function pg_content_moves_published($form_page_id, array $submitted) { return $submitted; }
 function pg_visitor_records_read(array $ids) { $out = array(); foreach ($ids as $id) { $out[$id] = array('title' => 'Record ' . $id, 'form_name' => '', 'reference_code' => ''); } return $out; }
 
 foreach (array(
 	'includes/fn/visitor_pages.php' => array('pg_visitor_page_key'),
-	'includes/fn/visitor_records.php' => array('pg_visitor_record_is_address', 'pg_visitor_record_key_map', 'pg_visitor_record_views_read', 'pg_visitor_record_keys'),
-	'includes/dashboard/v2/cards/moves.php' => array('pg_content_named', 'pg_content_named_keep', 'pg_content_named_articles', 'pg_content_named_products', 'pg_content_named_lists', 'pg_content_moves_shown', 'pg_content_moves_articles', 'pg_content_moves_products', 'pg_content_move_is_new'),
-	'includes/visitors/content.php' => array('pg_visitors_content_dates', 'pg_visitors_content_lists', 'pg_visitors_content_sums', 'pg_visitors_content_rank', 'pg_visitors_content_in_order', 'pg_visitors_content_names', 'pg_visitors_content_lower_names', 'pg_visitors_content_landing_records', 'pg_visitors_content_page_names'),
+	'includes/fn/visitor_records.php' => array('pg_visitor_record_drop_drawing', 'pg_visitor_record_is_address', 'pg_visitor_record_key_map', 'pg_visitor_record_views_read', 'pg_visitor_record_keys'),
+	'includes/dashboard/v2/cards/moves.php' => array('pg_content_named', 'pg_content_named_keep', 'pg_content_named_articles', 'pg_content_named_products', 'pg_content_named_lists', 'pg_content_moves_shown', 'pg_content_move', 'pg_content_moves_candidates', 'pg_content_moves_pick', 'pg_content_moves_articles', 'pg_content_moves_products', 'pg_content_move_is_new'),
+	'includes/visitors/shell.php' => array('pg_visitors_change_data'),
+	'includes/visitors/content.php' => array('pg_visitors_content_window', 'pg_visitors_content_choice', 'pg_visitors_content_read', 'pg_visitors_content_split', 'pg_visitors_content_sort', 'pg_visitors_content_ids', 'pg_visitors_content_search', 'pg_visitors_content_data', 'pg_visitors_content_moves', 'pg_visitors_content_lower_names', 'pg_visitors_content_landing_records', 'pg_visitors_content_page_names'),
 ) as $file => $functions) {
 	$code = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
 	$code = str_replace('@mysqli_fetch_assoc($result)', '$result->fetch(PDO::FETCH_ASSOC)', $code);
@@ -131,6 +147,7 @@ $people = array(
 $ids = array('form' => array(1, 2, 11, 21, 31, 99), 'product' => array(1, 2));
 $window = array('first' => '2026-12-20', 'last' => '2026-12-21', 'last_hour' => 23);
 $period = array('from_ts' => 50, 'to_ts' => 200);
+$days = array('compare' => true, 'from_ts' => strtotime('2026-12-20'), 'to_ts' => strtotime('2026-12-22'), 'previous_from_ts' => strtotime('2026-12-18'), 'previous_to_ts' => strtotime('2026-12-20'));
 $answer = array();
 
 // What a list names, in its order: form:1, product:2, page:50.
@@ -157,8 +174,10 @@ foreach ($people as $name => $user) {
 		}
 	}
 
-	list($lists, $reads, $rights) = $count(function () use ($window, $user) {
-		return pg_visitors_content_lists(array('page' => 5, 'product' => 5, 'product_group' => 5), $window, true, $user);
+	list($data, $reads, $rights) = $count(function () use ($days, $user) {
+		$data = pg_visitors_content_data($days, $user, array());
+
+		return $data + array('moves' => pg_visitors_content_moves($data, $days));
 	});
 
 	$landing = array();
@@ -177,7 +196,11 @@ foreach ($people as $name => $user) {
 			array_column(pg_content_moves_articles($rows['form'], $named['form'], $period), 'id'),
 			array_column(pg_content_moves_products($rows['product'], $named['product'], $period), 'id'),
 		),
-		'lists'   => array_map($told, $lists),
+		'lists'   => array_map($told, $data['lists']),
+		'kind'    => $data['choice']['kind'],
+		'shown'   => $told($data['rows']),
+		'moves'   => array_map(function ($ways) { return array_map(function ($rows) { return array_column($rows, 'id'); }, $ways); }, $data['moves']),
+		'names'   => $data['collections'],
 		'landing' => array_column($landed, 'value'),
 		'titles'  => array_values(array_filter(array_map(function ($row) { return $row['record']['title'] ?? ''; }, $landed))),
 		'reads'   => array($reads, $rights, $landing_reads, $landing_rights),
@@ -188,8 +211,10 @@ foreach ($people as $name => $user) {
 // Twice the records, the same reads.
 $pdo->exec("INSERT INTO visitor_content_hourly (stat_date, stat_hour, page_id, page_name, item_type, item_id, views) SELECT stat_date, stat_hour, page_id, page_name || 'x', item_type, item_id + 1000, views FROM visitor_content_hourly WHERE item_type = 'form'");
 $pdo->exec('INSERT INTO forms SELECT id + 1000, page_id, submitted_timestamp, complete FROM forms');
-$answer['twice'] = array_slice($count(function () use ($window, $people) {
-	return pg_visitors_content_lists(array('page' => 5, 'product' => 5, 'product_group' => 5), $window, true, $people['nothing']);
+$answer['twice'] = array_slice($count(function () use ($days, $people) {
+	$data = pg_visitors_content_data($days, $people['nothing'], array());
+
+	return pg_visitors_content_moves($data, $days);
 }), 1);
 
 echo json_encode($answer);

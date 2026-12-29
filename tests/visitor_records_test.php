@@ -147,13 +147,6 @@ function test_visitor_pages_with_records_adds_the_fields()
 
 function test_visitor_record_rows_in_the_tables()
 {
-	$html = pg_visitors_content_table('Pages', array(
-		array('label' => 'Yaz <notları>', 'note' => 'Blog & haber', 'url' => 'https://x.test/blog/yaz', 'views' => 5, 'before' => null),
-	), false);
-
-	pg_assert_contains('Yaz &lt;notları&gt;', $html, 'the title escaped');
-	pg_assert_contains('<span class="pg-visitors-cell-note text-break">Blog &amp; haber</span>', $html, 'the form on the quieter line');
-
 	$html = pg_visitors_pages_table(array(
 		'blog-post?r=ab12' => array('key' => 'blog-post?r=ab12', 'clicks' => null, 'impressions' => null, 'ctr' => null, 'position' => null,
 			'visits' => 3, 'page_views' => 4, 'forms' => 0, 'orders' => 0, 'score' => null, 'page_id' => 0,
