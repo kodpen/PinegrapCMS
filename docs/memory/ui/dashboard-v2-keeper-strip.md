@@ -17,8 +17,11 @@ description: The Site keeper's strip at the foot of the new dashboard's greeting
 ## Why is "Open it" the button and not "Open"?
 "Open" is translated as the state (Açık). The act is a key of its own, "Open it" (Aç).
 
-## Why does a running keeper show no next wake?
-Its assistant may not work (`ws_site_keeper_assistant_refusal()`: off, or its test not passed), its duties are paused, or no wake is set. The reason stands on the keeper's screen.
+## What does it say of a keeper that is on, but starts nothing?
+- The pill "Running" turns amber and the day's line gives way to the reason the keeper screen's band gives, asked in the band's order: what its assistant lacks (`ws_keeper_running_lack()`), then why no duty starts (`ws_keeper_running_stop()`). The words are those functions' own, so the two screens cannot differ.
+- Symptom before: a spent share, a paused assistant or one without its key read a green "Running", with a next wake, while the keeper's screen gave the reason.
+- The next wake stands under the reason, as on the band, and is left out where the band leaves it out: an assistant that may not work (`ws_site_keeper_assistant_refusal()`), every duty paused, or no wake set.
+- A paused keeper says only that it is paused.
 
 ## What does it cost?
 - Measured on a sandbox (12 loads each, PR #23538): not offered 1 query more (the licence row that tells it), not set up 2, paused 5, running with 2 duties 21 and 3 ms, with 20 duties 38 and 10 ms (confirmed 1, 2026-12-29).
