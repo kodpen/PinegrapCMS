@@ -2770,7 +2770,7 @@ function pg_data_site_people_named($table_id)
         return $named;
     }
 
-    $rows = (array) db_items("SELECT p.action, p.user_id, u.user_username, c.first_name, c.last_name
+    $rows = (array) db_items("SELECT p.action, p.user_id, u.user_username, c.first_name, c.last_name, c.business_country
         FROM ws_wtable_site_people AS p
         JOIN user AS u ON u.user_id = p.user_id
         LEFT JOIN contacts AS c ON c.id = u.user_contact
@@ -2780,7 +2780,7 @@ function pg_data_site_people_named($table_id)
     foreach ($rows as $row) {
         if (isset($names[(int) $row['action']])) {
             $named[$names[(int) $row['action']]][(int) $row['user_id']] = function_exists('pg_user_picker_text')
-                ? pg_user_picker_text($row['first_name'], $row['last_name'], $row['user_username'])
+                ? pg_user_picker_text($row['first_name'], $row['last_name'], $row['user_username'], $row['business_country'])
                 : (string) $row['user_username'];
         }
     }

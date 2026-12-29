@@ -340,7 +340,7 @@ $page_header = function ($sticker, $title, $lead, $tone, $icon_name) use ($el, $
             $el('div', 'p-4 p-lg-5 rounded-5 border border-4 pl-ink shadow bg-' . $tone . '-subtle', lang('Header Card'), array(
                 $row(array(
                     $col(array(
-                        $span($sticker, 'badge rounded-pill text-bg-secondary fs-6 mb-3', lang('Sticker')),
+                        $span($sticker, 'badge rounded-pill text-bg-secondary fs-6 mb-3 text-wrap', lang('Sticker')),
                         $heading('h1', $title, 'display-4 fw-bolder mb-2'),
                         $para($lead, 'lead mb-0'),
                     ), '', '9'),
@@ -1931,7 +1931,7 @@ $widgets = array(
             $container(array(
                 $el('div', 'd-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 p-4 p-lg-5 mb-4 rounded-5 border border-4 pl-ink shadow bg-primary-subtle', lang('Account Header'), array(
                     $el('div', '', lang('Greeting'), array(
-                        $span(lang('Welcome back'), 'badge rounded-pill text-bg-secondary fs-6 mb-3', lang('Sticker')),
+                        $span(lang('Welcome back'), 'badge rounded-pill text-bg-secondary fs-6 mb-3 text-wrap', lang('Sticker')),
                         $heading('h1', lang('Jane Cooper'), 'display-6 fw-bolder mb-1', $bind('__display_name')),
                         $para(lang('jane.cooper@example.com'), 'mb-0', $bind('email_address')),
                     )),
@@ -2698,7 +2698,7 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('Playground'),
-    'version'     => '1.2.9',
+    'version'     => '1.2.10',
     'framework'   => 'bootstrap5',
     'order'       => 15,
     'icon'        => 'bi-emoji-smile',

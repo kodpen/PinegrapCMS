@@ -6,11 +6,12 @@ description: How a cancelled or refunded order reaches the ERP: the order card's
 ## Does cancelling or refunding an order change the ERP?
 - No: `process_order_cancellation()` and the driver's card refund only take back an automatic receipt (erp-auto-receipt-taken-back.md). The order's documents card (`order_flow.php`) then offers two steps, "Return or cancellation" and "Refund of the money" (`erp_order_flow_reverse_steps()`).
 - The steps appear once the order is cancelled or any amount was refunded, and its invoice is not a draft. How the card runs a step: erp-order-documents-flow.md.
+- When a refund counts as covered: erp-refund-cover-by-pieces.md.
 
 ## Is the invoice cancelled or answered with a return?
 - Never sent to a provider (no `edoc_external_id`, `edoc_status` none/error/rejected): cancelled; the number stays in the register as cancelled.
 - At a provider the driver decides (`erp_edoc_invoice_cancellable()`): a draft there is deleted first, an e-Archive invoice may be cancelled through the API or on the provider's screen, an e-Invoice gets a return. Without a driver answer, `created` (a draft waiting there) means delete it there and confirm here; anything else means a return. Nothing changes here unless the provider lets the document go (`erp_edoc_invoice_provider_cancel()`; erp-edoc-send-and-cancel.md).
-- No provider (a paper invoice): cancel when the printed invoice has not reached the customer, otherwise a return. The return form opens with what is left (`add_erp_return.php?invoice_id=…&back_order=…`).
+- No provider (a paper invoice): cancel when the printed invoice has not reached the customer, otherwise a return.
 - The cancel step first removes the invoice's settlements (the money stays on the account as credit; a receipt spent wholly on this invoice is tied to the order), then `erp_invoice_cancel()` sets `orders.erp_invoice_id = 0` so the order can be invoiced again. An order's invoice, cancelled or not: `erp_order_flow_invoice_row()`.
 
 ## And a free order's 0.00 invoice?

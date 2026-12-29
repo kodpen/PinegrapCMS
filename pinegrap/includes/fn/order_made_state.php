@@ -190,6 +190,29 @@ function pg_orders_units_back(array $order_ids)
 }
 
 /**
+ * The lines of an order of which nothing is to be sent any more, so no screen
+ * promises a day for them: every unit was given back, or the order was
+ * cancelled.
+ *
+ * @param int $order_id
+ * @return array order item id => true
+ */
+function pg_order_lines_not_coming($order_id)
+{
+    $cancelled = (array) db_items("SELECT order_items.id FROM order_items
+        INNER JOIN orders ON orders.id = order_items.order_id AND orders.status = 'cancelled'
+        WHERE order_items.order_id = '" . (int) $order_id . "'");
+
+    if ($cancelled) {
+        return array_fill_keys(array_map('intval', array_column($cancelled, 'id')), true);
+    }
+
+    return array_fill_keys(array_keys(array_filter(pg_orders_units_back(array($order_id)), function ($line) {
+        return count($line['units']) >= $line['quantity'];
+    })), true);
+}
+
+/**
  * Whether the piece an answer is about was given back. One form for a whole
  * line is about all its units, so it is back only with the last of them. Pure.
  *
