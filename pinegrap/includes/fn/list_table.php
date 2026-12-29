@@ -920,6 +920,8 @@ function pg_list_table_search_terms(array $source, $search)
     $phones = false;
 
     foreach ($source['search']['columns'] ?? array() as $column) {
+        // The phone column of another table stands inside its subquery.
+        $column = (is_array($column) && is_array($column['expr'] ?? null)) ? $column['expr'] : $column;
         $phones = $phones || (is_array($column) && (($column['term'] ?? '') === 'pg_phone_search_national'));
     }
 

@@ -169,3 +169,32 @@ function test_comment_mail_sentences_are_translated()
 		}
 	}
 }
+
+// The staff's e-mail: the subject a page does not give names the request by
+// its code, the text by its name and its code.
+function test_comment_admin_mail_names_the_thread()
+{
+	$sentence = 'A message has been added and published.';
+	$record = array('Door repair', 'WI3VX0BU2Z');
+
+	pg_assert_same('A message has been added and published: WI3VX0BU2Z', pg_comment_admin_mail_subject($sentence, $record), 'the code, never the name');
+	pg_assert_same('A message has been added and published: Steel lock', pg_comment_admin_mail_subject($sentence, array("Steel\r\nlock", '')), 'a product or a page by its name, on one line');
+	pg_assert_same($sentence, pg_comment_admin_mail_subject($sentence, array('', '')), 'nothing to name');
+
+	pg_assert_same("About: Door repair (WI3VX0BU2Z)\n\n", pg_comment_admin_mail_about($record), 'both in the text');
+	pg_assert_same("About: WI3VX0BU2Z\n\n", pg_comment_admin_mail_about(array('', 'WI3VX0BU2Z')), 'a record without a title');
+	pg_assert_same("About: WI3VX0BU2Z\n\n", pg_comment_admin_mail_about(array('WI3VX0BU2Z', 'WI3VX0BU2Z')), 'a record named by its code');
+	pg_assert_same('', pg_comment_admin_mail_about(array('', '')), 'no line');
+}
+
+// Both senders of that e-mail name the thread, in each of their sentences.
+function test_comment_admin_mail_senders_name_the_thread()
+{
+	$add = file_get_contents(dirname(__DIR__) . '/pinegrap/add_comment.php');
+	$mail = file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/mail.php');
+
+	foreach (array(array($add, 2, 'add_comment.php'), array($mail, 1, 'mail.php')) as list($source, $times, $file)) {
+		pg_assert_same($times, substr_count($source, '$subject = pg_comment_admin_mail_subject('), $file . ': the subject');
+		pg_assert_same($times, substr_count($source, 'pg_comment_admin_mail_about($thread)'), $file . ': the text');
+	}
+}

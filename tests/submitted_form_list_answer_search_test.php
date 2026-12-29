@@ -46,6 +46,12 @@ function submitted_form_list_answer_search_test_db()
 		'concat_ws' => function ($between, ...$parts) {
 			return implode($between, array_filter($parts, 'is_string'));
 		},
+		'number' => function ($text) {
+			return str_replace(pg_sms_number_separators(), '', (string) $text);
+		},
+		'char_length' => function ($text) {
+			return mb_strlen((string) $text, 'UTF-8');
+		},
 	));
 	$db->exec('CREATE TABLE forms (id INTEGER, page_id INTEGER, reference_code TEXT, complete INTEGER)');
 	$db->exec('CREATE TABLE form_data (form_id INTEGER, form_field_id INTEGER, data TEXT)');
@@ -78,14 +84,15 @@ function submitted_form_list_answer_search_test_db()
 
 /**
  * The ids a condition on forms lists. SQLite has one encoding and spells the
- * null-safe comparison and the joined text otherwise.
+ * null-safe comparison and the joined text otherwise; its parser takes no
+ * REPLACE nested once for each separator of a phone number.
  */
 function submitted_form_list_answer_search_test_ids($db, $where)
 {
 	$sql = preg_replace(
 		array('/ COLLATE \w+/', '/ USING \w+\)/', '/\bCONVERT\(/', '/<=>/', "/ SEPARATOR '\n'\)/"),
 		array('', ')', '(', 'IS', ', char(10))'),
-		$where['sql']);
+		str_replace(pg_sms_number_sql('form_data.data'), 'number(form_data.data)', $where['sql']));
 	$statement = $db->prepare('SELECT forms.id FROM forms WHERE ' . $sql . ' ORDER BY forms.id');
 	$statement->execute($where['params']);
 
@@ -220,4 +227,29 @@ function test_submitted_form_list_answer_search_joins_no_text()
 	pg_assert_false(strpos($where['sql'], 'GROUP_CONCAT'), 'the search box');
 	pg_assert_false(strpos(pg_submitted_form_list_field_condition(12, 'sea', true)['sql'], 'GROUP_CONCAT'), 'a field\'s box');
 	pg_assert_same(substr_count($where['sql'], '?'), count($where['params']));
+}
+
+// A caller's number is looked for by its digits, however the visitor and the
+// person at the desk each wrote it.
+function test_submitted_form_list_answer_search_finds_a_phone_number_however_written()
+{
+	if (!extension_loaded('pdo_sqlite')) {
+		return;
+	}
+
+	$db = submitted_form_list_answer_search_test_db();
+	$db->exec("INSERT INTO form_data VALUES (1, 1, '0555 000 00 11'), (2, 1, '+90 (555) 000-00-11'), (3, 1, '0555 000 00 12'),
+		(4, 1, 'The parts we need are 5550 and 000 and 011, to be brought on Monday')");
+	$source = array('search' => array('labels' => array(), 'columns' => array_slice(pg_submitted_form_list_search()['columns'], 5)));
+	$ids = function ($typed) use ($db, $source) {
+		return submitted_form_list_answer_search_test_ids($db,
+			pg_list_search_where(pg_list_table_search_terms($source, $typed), $source['search']['columns'], array(), ''));
+	};
+
+	foreach (array('0555 000 00 11', '05550000011', '+90 555 000 00 11', '555 000 00 11', '0090 555 0000011') as $typed) {
+		pg_assert_same(array(1, 2), $ids($typed), $typed);
+	}
+
+	pg_assert_same(array(4), $ids('5550 000'), 'a part of a number stays words');
+	pg_assert_same(array(2, 4), $ids('zebra'), 'a word that is no number');
 }
