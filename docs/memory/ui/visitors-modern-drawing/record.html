@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="tr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>Visitors, one record's own view: an article's views, clicks and scroll depth; the Clicks list by record; the record choice in the designer's Clicks layer</title>
+<link rel="stylesheet" href="../../../../pinegrap/assets/fonts/bootstrap-icons/bootstrap-icons.min.css">
+<link rel="stylesheet" href="../look-sheet/sheet.css">
+<link rel="stylesheet" href="drawing.css">
+</head>
+<body>
+<div class="stage">
+<div class="cap"><b>Ziyaretçiler: bir kaydın kendi görünümü</b>Bir makalenin ya da ürünün gösterimi, tıklamaları ve kaydırması tek ekranda. İçerik sekmesindeki satırdan, “Dikkat isteyenler”deki bağlantıdan ve pano kartından açılır.</div>
+<div class="screen">
+  <aside class="menu">
+    <div class="logo"><i></i><span class="sk" style="width:92px"></span></div>
+    <div class="mi"><i></i><span class="sk" style="width:74px"></span></div>
+    <div class="mi"><i></i><span class="sk" style="width:104px"></span></div>
+    <div class="mi"><i></i><span class="sk" style="width:62px"></span></div>
+    <span class="sk mh"></span>
+    <div class="mi"><i></i><span class="sk" style="width:88px"></span></div>
+    <div class="mi on"><i></i><span class="sk" style="width:70px"></span></div>
+    <div class="mi"><i></i><span class="sk" style="width:112px"></span></div>
+    <div class="mi"><i></i><span class="sk" style="width:80px"></span></div>
+    <span class="sk mh"></span>
+    <div class="mi"><i></i><span class="sk" style="width:96px"></span></div>
+    <div class="mi"><i></i><span class="sk" style="width:66px"></span></div>
+  </aside>
+  <div class="main">
+    <div class="top"><span class="sk s"></span><span class="sp"></span><span class="sk c"></span><span class="sk c"></span></div>
+    <div class="content">
+      <div class="wrap">
+        <span class="pin" style="top:36px">1</span><span class="pin" style="top:88px">2</span><span class="pin" style="top:140px">3</span><span class="pin" style="top:272px">4</span><span class="pin" style="top:536px">5</span><span class="pin" style="top:536px;left:auto;right:-30px">6</span>
+        <div class="crumb"><span>Ziyaretçiler</span><i class="bi bi-chevron-right"></i><span>İçerik</span><i class="bi bi-chevron-right"></i><span>Makaleler</span></div>
+        <div class="phead"><h1 class="disp">Beden ölçüsü tablosu nasıl hazırlanır</h1><span class="tag">Makale · Blog</span><span class="cnt">blog-detay/beden-olcusu-tablosu-nasil-hazirlanir</span><span class="sp"></span><button class="btn quiet"><i class="bi bi-box-arrow-up-right"></i>Sayfayı aç</button><button class="btn quiet"><i class="bi bi-cursor"></i>Tıklamaları sayfada göster</button></div>
+        <div class="tools">
+          <div class="in pd"><i class="bi bi-calendar3"></i><b>Son 30 gün</b><span class="num">30 Kas – 29 Ara 2026</span><span class="end"><i class="bi bi-chevron-down"></i></span></div>
+          <span class="fp">Cihaz: <b>Tüm cihazlar</b> <i class="bi bi-chevron-down"></i></span>
+        </div>
+        <div class="figs">
+          <section class="pcard fig"><div class="k"><span class="tile t-violet"><i class="bi bi-eye"></i></span>Gösterim</div><div class="v num">1.257</div><div class="d"><span class="up"><i class="bi bi-arrow-up-short"></i>%48</span>önceki 30 güne göre</div></section>
+          <section class="pcard fig"><div class="k"><span class="tile t-blue"><i class="bi bi-cursor"></i></span>Tıklama</div><div class="v num">312</div><div class="d"><span class="up"><i class="bi bi-arrow-up-short"></i>%22</span>önceki 30 güne göre</div></section>
+          <section class="pcard fig"><div class="k"><span class="tile t-teal"><i class="bi bi-arrow-down-square"></i></span>Sonuna kadar kaydıran</div><div class="v num">%41</div><div class="d"><span class="up"><i class="bi bi-arrow-up-short"></i>%6</span>önceki 30 güne göre</div></section>
+          <section class="pcard fig"><div class="k"><span class="tile t-amber"><i class="bi bi-exclamation-diamond"></i></span>Sorunlu tıklama</div><div class="v num">9</div><div class="d">3 öfke tıklaması · 6 boş tıklama</div></section>
+        </div>
+        <section class="pcard ch">
+          <div class="hd"><b>Gösterim</b><small>günlük</small><span class="sp"></span><span class="lg"><i></i>Bu dönem</span><span class="lg prev"><i></i>Önceki dönem</span><span class="seg" style="margin-left:8px"><span class="on">Gösterim</span><span>Tıklama</span></span></div>
+          <div class="plot" id="plot"></div>
+        </section>
+        <div class="two">
+          <section class="pcard bars wide">
+            <div class="hd"><b>En çok tıklananlar</b><small>tıklama · 30 gün</small></div>
+            <div class="brow"><span>Tabloyu indir <small>· düğme</small></span><span class="tr"><b style="width:100%"></b></span><span class="v num">124</span><span class="p num">%39,7</span></div>
+            <div class="brow"><span>Beden ara <small>· alan</small></span><span class="tr"><b style="width:55%"></b></span><span class="v num">68</span><span class="p num">%21,8</span></div>
+            <div class="brow"><span>Ölçü alma rehberi <small>· bağlantı</small></span><span class="tr"><b style="width:36%"></b></span><span class="v num">45</span><span class="p num">%14,4</span></div>
+            <div class="brow"><span>İletişim <small>· menü</small></span><span class="tr"><b style="width:25%"></b></span><span class="v num">31</span><span class="p num">%9,9</span></div>
+            <div class="brow"><span>Bültene abone ol <small>· düğme</small></span><span class="tr"><b style="width:18%"></b></span><span class="v num">22</span><span class="p num">%7,1</span></div>
+            <div class="brow"><span>Diğer tıklamalar</span><span class="tr"><b style="width:18%"></b></span><span class="v num">22</span><span class="p num">%7,1</span></div>
+          </section>
+          <section class="pcard bars">
+            <div class="hd"><b>Kaydırma derinliği</b><small>gösterimlerin payı · 30 gün</small></div>
+            <div class="brow"><span>Sayfanın %25'i</span><span class="tr"><b style="width:92%"></b></span><span class="v num">1.156</span><span class="p num">%92</span></div>
+            <div class="brow"><span>Sayfanın %50'si</span><span class="tr"><b style="width:71%"></b></span><span class="v num">892</span><span class="p num">%71</span></div>
+            <div class="brow"><span>Sayfanın %75'i</span><span class="tr"><b style="width:55%"></b></span><span class="v num">691</span><span class="p num">%55</span></div>
+            <div class="brow"><span>Sayfanın sonu</span><span class="tr"><b style="width:41%"></b></span><span class="v num">515</span><span class="p num">%41</span></div>
+            <div class="sub"><i class="bi bi-info-circle"></i><span>Bu koleksiyonun ortalaması: sonuna kadar kaydıran <b>%33</b></span></div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="ruler"><span style="width:250px">menü 250</span><span style="flex:1">boş</span><span class="on" style="width:1276px">içerik 1280 · sayı kartları, grafik ve çubuklar rapor ekranının parçaları</span><span style="flex:1">boş</span></div>
+
+<div class="parts">
+  <div class="part">
+    <div class="cap"><b>Değişiklikler</b>Numara, ekrandaki işaretin numarasıdır.</div>
+    <section class="pcard chg"><ol>
+      <li><span class="n">1</span><span><b>Kaydın başlığı.</b> Yeni ekran: yol satırı, kaydın adı, türü ve koleksiyonu, adresi; sağda “Sayfayı aç” ve “Tıklamaları sayfada göster”. İkincisi tasarımcının Tıklamalar katmanını bu kayıtla açar. <em>Adım 4; düğmenin açtığı katman adım 6.</em></span></li>
+      <li><span class="n">2</span><span><b>Dönem ve cihaz.</b> Tek satır: Ziyaretçiler'in dönem alanı ve yanında cihaz seçimi (Tüm cihazlar, Masaüstü, Telefon, Tablet), ikisi de menüyle açılır. Cihaz bugün de sayılıyor, yalnız seçimi yok. <em>Adım 4.</em></span></li>
+      <li><span class="n">3</span><span><b>Dört sayı.</b> Gösterim, tıklama, sonuna kadar kaydıran, sorunlu tıklama (öfke ve boş tıklama). Bugün: bu sayılar yalnız sayfa için var; “blog-detay” bütün makalelerin toplamını verir. Olur: her kaydın kendi sayısı. <em>Adım 1 (sayaç), adım 4 (ekran).</em></span></li>
+      <li><span class="n">4</span><span><b>Günlük grafik.</b> Rapor ekranının grafiği; gösterim ya da tıklama, önceki dönem kesik çizgi. <em>Adım 4.</em></span></li>
+      <li><span class="n">5</span><span><b>En çok tıklananlar.</b> Bugün: “Tıklamalar ve kaydırma” bölümünde sayfa başına liste. Olur: kaydın kendi listesi; parçanın adı ve türü, sayı ve pay. Günde bir kayıt için en çok 200 parça tutulur, kalanı “Diğer tıklamalar”dır. <em>Adım 1, adım 4.</em></span></li>
+      <li><span class="n">6</span><span><b>Kaydırma derinliği.</b> Bugün: sayfa başına dört basamak. Olur: kaydın kendi basamakları ve koleksiyon ortalamasıyla karşılaştırma. <em>Adım 1, adım 4.</em></span></li>
+      <li><span class="n">–</span><span><b>Değişmeyen.</b> Sayfanın bütün kayıtlarını toplayan satırlar yerinde kalır. Kimlik ve çerez tutulmaz; onay gerekmez. Geçmiş bölünemez: bir kaydın sayıları sayacın kayda göre saymaya başladığı günden başlar.</span></li>
+    </ol></section>
+  </div>
+  <div class="part">
+    <div class="cap"><b>Bugün ve sonrası: Tıklamalar listesi</b>Deneyim sekmesindeki liste. Üstte bugünkü hâli, altta olacak hâli.</div>
+    <section class="pcard frame mini">
+      <div class="thd"><b>Bugün</b><small>sayfa başına tek satır</small></div>
+      <table class="rt">
+        <thead><tr><th>Sayfa</th><th>Gösterim</th><th>Tıklama</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Blog ayrıntısı<small>blog-detay · bütün makaleler tek satırda</small></th><td>4.812</td><td class="q">1.094</td></tr>
+          <tr><th scope="row">Ürün ayrıntısı<small>urun · bütün ürünler tek satırda</small></th><td>6.120</td><td class="q">2.310</td></tr>
+        </tbody>
+      </table>
+    </section>
+    <section class="pcard frame mini" style="margin-top:16px">
+      <div class="thd"><b>Olur</b><small>sayfa satırı açılır, altında kayıtları</small></div>
+      <table class="rt">
+        <thead><tr><th>Sayfa / Kayıt</th><th>Gösterim</th><th>Tıklama</th></tr></thead>
+        <tbody>
+          <tr><th scope="row" style="font-weight:600"><i class="bi bi-chevron-down" style="font-size:11px;color:var(--fg3);margin-right:8px"></i>Blog ayrıntısı</th><td style="font-weight:600">4.812</td><td style="font-weight:600">1.094</td></tr>
+          <tr class="hov"><th scope="row" style="padding-left:42px">Beden ölçüsü tablosu nasıl hazırlanır</th><td>1.257</td><td class="q">312</td></tr>
+          <tr><th scope="row" style="padding-left:42px">E-ticarette kargo ücreti nasıl belirlenir</th><td>640</td><td class="q">118</td></tr>
+          <tr><th scope="row" style="padding-left:42px;color:var(--fg2)">62 makale daha</th><td class="q">2.915</td><td class="q">664</td></tr>
+          <tr><th scope="row" style="font-weight:600"><i class="bi bi-chevron-right" style="font-size:11px;color:var(--fg3);margin-right:8px"></i>Ürün ayrıntısı</th><td style="font-weight:600">6.120</td><td style="font-weight:600">2.310</td></tr>
+        </tbody>
+      </table>
+    </section>
+  </div>
+  <div class="part">
+    <div class="cap"><b>Tasarımcıda Tıklamalar katmanı</b>Kayıt gösteren bir sayfada katmanın araç satırına kayıt seçimi gelir. Adım 6.</div>
+    <section class="pcard bar"><span class="lbl">Kayıt</span><div class="in"><span>Beden ölçüsü tablosu nasıl hazırlanır</span><span class="end"><i class="bi bi-chevron-down"></i></span></div><span class="seg"><span class="on">30 gün</span><span>7 gün</span></span></section>
+    <div class="cap" style="margin-top:26px"><b>Sayaçta değişen</b>Adım 1; şema değişikliği.</div>
+    <section class="pcard note">
+      <p><b>İki sütun ve bir anahtar.</b> Tıklama tablosuna kaydın türü ve numarası eklenir; sayfanın bugünkü satırları olduğu gibi kalır, kaydın satırları yanlarına yazılır.</p>
+      <p><b>İmzalı etiket.</b> Sayfadaki sayaç etiketi, gösterilen kaydı imzasıyla taşır; kayıt adı dışarıdan değiştirilemez.</p>
+      <p><b>Sınırlar.</b> Bir kayıt için günde en çok 200 parça satırı, 400 gün saklama; kayıt sayısı çok olan sitedeki yükü adım kendi ölçer.</p>
+    </section>
+  </div>
+</div>
+</div>
+<script src="drawing.js"></script>
+<script>
+pgSheetPlot('plot', { width: 1238, height: 176, max: 80, ticks: [0, 20, 40, 60, 80],
+  cur: [24, 22, 27, 31, 29, 26, 21, 28, 33, 36, 34, 39, 42, 30, 35, 41, 44, 40, 47, 52, 38, 43, 49, 55, 51, 58, 63, 47, 60, 57],
+  prv: [22, 20, 24, 26, 27, 25, 19, 23, 27, 29, 28, 31, 33, 25, 27, 30, 32, 31, 34, 37, 28, 30, 33, 36, 34, 38, 40, 31, 38, 36],
+  days: ['30 Kas', '5 Ara', '10 Ara', '15 Ara', '20 Ara', '25 Ara', '29 Ara'], at: [0, 5, 10, 15, 20, 25, 29] });
+</script>
+</body>
+</html>
