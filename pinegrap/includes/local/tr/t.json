@@ -8168,6 +8168,7 @@
     "The order is tax-exempt": "Sipariş vergiden muaf",
     "The order is the deposit of a booking: {var:1}.": "Sipariş bir randevunun kaporasıdır: {var:1}.",
     "The order just opened an account for the buyer": "Sipariş alıcı için az önce bir hesap açtı",
+    "The order keeps its own copy of these answers: correct it there as well.": "Sipariş bu yanıtların kendi kopyasını tutar: orada da düzeltin.",
     "The order keeps only the last four digits of the card, so please ask the customer for the card.": "Sipariş kartın yalnızca son dört hanesini saklar, bu yüzden lütfen kartı müşteriden isteyin.",
     "The order keeps this number itself. The contact card and the ERP account stay as they are.": "Sipariş bu numarayı kendisi saklar. Kişi kartı ve ERP carisi olduğu gibi kalır.",
     "The order line could not be found.": "Sipariş satırı bulunamadı.",

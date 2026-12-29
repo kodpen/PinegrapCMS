@@ -122,7 +122,9 @@ function pg_order_made_forms_line($order_id, $order_item_id, array $viewer)
 
 /**
  * The link from a record to the order whose line made it, for a person who
- * may open orders.
+ * may open orders. Where the buyer answered a form on that line, a sentence
+ * says that the record is a copy: a name corrected here stays as it was on
+ * the ticket and at the door.
  *
  * @param int   $form_id
  * @param array $viewer  role, manage_ecommerce
@@ -136,7 +138,8 @@ function pg_order_made_forms_order($form_id, array $viewer)
     }
 
     $order = db_item(
-        "SELECT orders.id, orders.order_number
+        "SELECT orders.id, orders.order_number,
+            EXISTS (SELECT 1 FROM form_data WHERE form_data.order_item_id = order_items.id) AS answered
         FROM forms
         INNER JOIN order_items ON order_items.id = forms.made_by_order_item_id
         INNER JOIN orders ON orders.id = order_items.order_id
@@ -147,7 +150,10 @@ function pg_order_made_forms_order($form_id, array $viewer)
     }
 
     return '<a class="pg-link-secondary" href="view_order.php?id=' . (int) $order['id'] . '">'
-        . h(lang(array('string' => 'Order #{var:1}', 'vars' => array($order['order_number'])))) . '</a>';
+        . h(lang(array('string' => 'Order #{var:1}', 'vars' => array($order['order_number'])))) . '</a>'
+        . (!empty($order['answered'])
+            ? '<div class="small fg-secondary">' . h(lang('The order keeps its own copy of these answers: correct it there as well.')) . '</div>'
+            : '');
 }
 
 /**
