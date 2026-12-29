@@ -21,7 +21,7 @@ module: preorder, seo, product_insights, widgets_starters, order_list
 - "Pre-order" (blue) while one runs, tracked or not, before "Backorder" (#19375, `pg_product_insights_stock_pill()`).
 
 ## What does the dashboard say of an advance order?
-- An address with only running pre-orders is not to ship: `pg_order_list_quick_sql('to_ship')` leaves it out by the pick waves' condition (`pg_preorder_address_waits_sql()`), so the lane, Next up, the greeting, the pipeline flag, the menu count, the digest and the list the count opens agree (#19374). One line that ships now, or another address, keeps the order in, and only the addresses to send are its packages.
+- An address with only running pre-orders is not to ship: `pg_order_list_quick_sql('to_ship')` leaves it out by the pick waves' condition (`pg_preorder_address_waits_sql()`; only the waves also pass over a line refunded before sending), so the lane, Next up, the greeting, the pipeline flag, the menu count, the digest and the list the count opens agree (#19374). One line that ships now, or another address, keeps the order in, and only the addresses to send are its packages.
 - Late counts from the day the first address could be sent, not from the order's date (`pg_preorder_order_waiting_since_sql()`).
 - All Orders without a filter and the advanced filter "Shipping Status: Unshipped" still list it. An order placed more than 30 days before its day stands in the lane's quiet line of older orders once the product is out.
 

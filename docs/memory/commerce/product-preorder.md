@@ -21,10 +21,10 @@ module: preorder
 - A bundle takes the latest date still to come among its products: [[product-bundle-parts-told]].
 
 ## Where is the note shown?
-- Catalog list and product page widgets: `__preorder` (0/1), `__preorder_date`, `__preorder_label` ("Pre-order, ships from <date>"), next to the `__out_of_stock` family; the product starter places `__preorder_label`.
-- Cart line: `__item_preorder_label` (cart starter places it), live from today's product: nothing is sold yet.
-- Order view widget (the HTML receipt mail and account order page): `__item_preorder_label`; plain-text receipt: appended to the line's description. Both read the line's stored date through `pg_preorder_order_line_label()`, not today's product (#13255); the receipt e-mail, drawn before the line is stored, reads the product. The note stays after the date passes.
-- Classic shop pages; order form, express order, order preview widgets: [[preorder-classic-pages]]. Feeds: `book-launch-hunt.md`. Not in the panel's orders.
+- Catalog list and product page widgets: `__preorder` (0/1), `__preorder_date`, `__preorder_label` ("Pre-order, ships from <date>"), beside `__out_of_stock`; the product starter places it.
+- Cart line: `__item_preorder_label` (cart starter places it), live from today's product.
+- Order view widget (the HTML receipt mail and account order page): `__item_preorder_label`; plain-text receipt: appended to the line's description. Both read the line's stored date through `pg_preorder_order_line_label()` (#13255); the receipt e-mail, drawn before the line is stored, reads the product. The note stays after the date passes.
+- Classic shop pages; order form, express order, order preview widgets: [[preorder-classic-pages]]. Feeds: `book-launch-hunt.md`. View Order and Print Order too; none on a line given back or cancelled (`pg_order_lines_not_coming()`).
 
 ## How is the arrival date bound?
 - `get_shipping_methods()` (shipping.php) answers `code => 'arrival_date'` when a real requested arrival date (custom or fixed choice) falls before the latest running pre-order date of the order's active lines (`pg_preorder_order_earliest_arrival()`).
