@@ -2147,7 +2147,8 @@ function pg_privacy_fediverse_ids(array $actors)
  *                kept_form_ids stay with other people's answers (threads,
  *                pg_privacy_kept_threads()), shared_row_ids (rows another
  *                record keeps, pg_privacy_erase_form_scope()), of which
- *                linked_row_ids point to the person, account_ids,
+ *                linked_row_ids point to the person, account_ids and
+ *                left_account_ids (pg_privacy_person_accounts()),
  *                conversation_ids, file_ids,
  *                return_ids, audit_ids, cell_ids, revision_form_ids,
  *                wtable_row_ids, wtable_bin_ids, wtable_added_ids,
@@ -2187,6 +2188,7 @@ function pg_privacy_erase_scope(array $found, $listed = false)
         'kept_form_ids'    => array(),
         'threads'          => array('kept' => array(), 'gone' => array()),
         'account_ids'      => array(),
+        'left_account_ids' => array(),
         'conversation_ids' => array(),
         'file_ids'         => array(),
         'return_ids'       => array(),
@@ -2276,29 +2278,6 @@ function pg_privacy_erase_scope(array $found, $listed = false)
     }
 
     $scope['revision_form_ids'] = pg_privacy_erase_revision_form_ids($scope['form_ids'], $cell_form_ids);
-
-    // ERP accounts: the contacts', the person's orders' (not a counter sale
-    // rung up by them), and those naming the contact or the address; never
-    // the shared walk-in account of counter sales.
-    if (pg_schema_has('erp_accounts', 'is_person')) {
-        $linked = _pg_privacy_export_column(array_values($found['contacts']), 'erp_account_id');
-        $mine = pg_privacy_erase_named_orders_where($scope);
-
-        if ($scope['order_ids'] && ($mine !== '') && pg_schema_has('orders', 'erp_account_id')) {
-            $linked = array_merge($linked, db_values("SELECT DISTINCT erp_account_id FROM orders WHERE " . _pg_privacy_export_in('id', $scope['order_ids']) . " AND " . $mine));
-        }
-
-        $where = _pg_privacy_export_any(array(_pg_privacy_export_in('id', _pg_privacy_export_ids($linked)), pg_privacy_erase_where(array('contact_id' => 'contact_ids', 'email' => 'emails'), $scope, 'erp_accounts')));
-        $walkin = defined('ERP_WALKIN_ACCOUNT_ID') ? (int) ERP_WALKIN_ACCOUNT_ID : 0;
-
-        if ($where !== '') {
-            $scope['account_ids'] = _pg_privacy_export_ids(db_values("SELECT id FROM erp_accounts WHERE (is_person = 1) AND (id <> '" . $walkin . "') AND " . $where));
-        }
-    }
-
-    if (pg_schema_has('erp_document_mails', 'to_address')) {
-        $scope['document_mail_ids'] = _pg_privacy_export_column(_pg_privacy_erase_document_mail_rows($scope), 'id');
-    }
 
     if (pg_schema_has('chat_conversations', 'party_email')) {
         $where = _pg_privacy_export_any(array(
@@ -2410,6 +2389,19 @@ function pg_privacy_erase_scope(array $found, $listed = false)
         if ($conditions) {
             $scope['audit_ids'] = _pg_privacy_export_ids(db_values("SELECT id FROM audit_log WHERE " . _pg_privacy_export_any($conditions)));
         }
+    }
+
+    // ERP accounts that are the person's own, by one rule for the export and
+    // the erasure; it reads the names the trail kept.
+    if (pg_schema_has('erp_accounts', 'is_person')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_accounts.php');
+        $accounts = pg_privacy_person_accounts($found, $scope);
+        $scope['account_ids'] = $accounts['own'];
+        $scope['left_account_ids'] = $accounts['left'];
+    }
+
+    if (pg_schema_has('erp_document_mails', 'to_address')) {
+        $scope['document_mail_ids'] = _pg_privacy_export_column(_pg_privacy_erase_document_mail_rows($scope), 'id');
     }
 
     // Workflow table rows linked to the person's submissions: those a flow
