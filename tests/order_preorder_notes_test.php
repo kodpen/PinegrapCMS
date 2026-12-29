@@ -32,7 +32,7 @@ require $helpers . '/sqlite.php';
 $pdo = pg_test_sqlite();
 $pdo->exec('CREATE TABLE products (id INT, inventory INT, inventory_quantity INT, preorder INT, preorder_date TEXT)');
 $pdo->exec('CREATE TABLE orders (id INT, status TEXT)');
-$pdo->exec('CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, product_id INT, quantity INT, shipped_quantity INT DEFAULT 0, stock_taken INT DEFAULT 0, saved_for_later INT DEFAULT 0, preorder_date TEXT)');
+$pdo->exec('CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, product_id INT, quantity INT, shipped_quantity INT DEFAULT 0, stock_taken INT DEFAULT 0, stock_returned INT, saved_for_later INT DEFAULT 0, preorder_date TEXT)');
 $pdo->exec('CREATE TABLE forms (id INT, made_by_order_item_id INT)');
 $day = date('Y-m-d', time() + 86400 * 100);
 $moved = date('Y-m-d', time() + 86400 * 130);

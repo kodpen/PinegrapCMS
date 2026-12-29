@@ -4176,6 +4176,7 @@
     "Put aside": "Mis de côté",
     "Put aside. It is listed under \"Put aside\" and can be brought back.": "Mis de côté. Il figure sous « Mis de côté » et peut être rétabli.",
     "Put back": "Rétabli",
+    "Put back into stock": "Remettre en stock",
     "Put back on the list": "Remettre dans la liste",
     "Put back the canvas as it was before this edit? The edit stays among the versions.": "Rétablir le canevas tel qu’il était avant cette modification ? La modification reste parmi les versions.",
     "Put back the page as it was before this edit? The edit stays among the versions.": "Rétablir la page telle qu’elle était avant cette modification ? La modification reste parmi les versions.",
@@ -4717,6 +4718,7 @@
     "purchase_order_line is only taken on a purchase invoice draft made from a purchase order.": "purchase_order_line n’est accepté que sur un brouillon de facture d’achat créé à partir d’un bon de commande.",
     "purchase_order_replacement is only taken beside purchase_order_line.": "purchase_order_replacement n’est accepté qu’avec purchase_order_line.",
     "put {var:1} on the site": "a mis {var:1} sur le site",
+    "put_stock_back goes only with lines.": "put_stock_back ne va qu’avec lines.",
     "puts the draft it made on the site; not after reading words from outside, nor for an outside assistant or web search": "met sur le site le brouillon qu’il a créé ; pas après avoir lu des mots venus de l’extérieur, ni pour un assistant externe ou la recherche web",
     "puts the draft on the site": "met le brouillon sur le site"
 }

@@ -4176,6 +4176,7 @@
     "Put aside": "Apartado",
     "Put aside. It is listed under \"Put aside\" and can be brought back.": "Apartado. Figura en \"Apartado\" y se puede recuperar.",
     "Put back": "Devuelto",
+    "Put back into stock": "Devolver a las existencias",
     "Put back on the list": "Volver a poner en la lista",
     "Put back the canvas as it was before this edit? The edit stays among the versions.": "¿Devolver el lienzo a como estaba antes de esta edición? La edición queda entre las versiones.",
     "Put back the page as it was before this edit? The edit stays among the versions.": "¿Devolver la página a como estaba antes de esta edición? La edición queda entre las versiones.",
@@ -4717,6 +4718,7 @@
     "purchase_order_line is only taken on a purchase invoice draft made from a purchase order.": "purchase_order_line solo se acepta en un borrador de factura de compra creado a partir de una orden de compra.",
     "purchase_order_replacement is only taken beside purchase_order_line.": "purchase_order_replacement solo se admite junto con purchase_order_line.",
     "put {var:1} on the site": "puso {var:1} en el sitio",
+    "put_stock_back goes only with lines.": "put_stock_back solo va con lines.",
     "puts the draft it made on the site; not after reading words from outside, nor for an outside assistant or web search": "pone en el sitio el borrador que creó; no después de leer palabras de fuera, ni para un asistente externo ni con búsqueda web",
     "puts the draft on the site": "pone el borrador en el sitio"
 }

@@ -36,6 +36,7 @@ function pay($set) { db("UPDATE money SET " . $set . " WHERE id = 7"); }
 function pg_refund_attempts_ready() { return $GLOBALS["ready"]; }
 function pg_order_money_asked($order) { return (int) $order["total"]; }
 function pg_order_exchanged_away($order) { return 0; }
+function pg_order_refund_remaining($order) { return $order["total"] - $order["refunded_amount"]; }
 function pg_order_refund_source($id, $user) { return $user["manage_erp"] ? $GLOBALS["lines"] : null; }
 function pg_payment_provider_label($driver) { return "Stand-in"; }
 function pg_payment_refund_lock_name($id) { return "refund" . $id; }

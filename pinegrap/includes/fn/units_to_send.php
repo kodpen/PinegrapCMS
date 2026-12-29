@@ -387,9 +387,12 @@ function pg_ship_to_part_sent($order_id, $ship_to_id)
  *
  * @param int[]    $order_ids
  * @param int|null $now
+ * @param array    $more      order id => line id => units to count as refunded
+ *                            by lines beside the recorded ones: a refund that
+ *                            is only planned, below 0 for one to leave out
  * @return array order id => pg_units_to_send()
  */
-function pg_orders_units_to_send(array $order_ids, $now = null)
+function pg_orders_units_to_send(array $order_ids, $now = null, array $more = array())
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/pick_waves.php');
 
@@ -428,7 +431,9 @@ function pg_orders_units_to_send(array $order_ids, $now = null)
             $left = array_intersect_key($tracked[$order_id] ?? array(), array((int) $line['ship_to_id'] => true, 0 => true));
             $line['tracked'] = (bool) $left;
             $line['refunded_before'] = ($left && isset($notes[$order_id])) ? pg_units_refunded_before($notes[$order_id], $line['id'], min($left)) : 0;
-            $lines[$order_id][] = $line + ($refunds[$order_id][(int) $line['id']] ?? array('refunded' => 0, 'returned' => 0));
+            $line += $refunds[$order_id][(int) $line['id']] ?? array('refunded' => 0, 'returned' => 0);
+            $line['refunded'] = max(0, (int) $line['refunded'] + (int) ($more[$order_id][(int) $line['id']] ?? 0));
+            $lines[$order_id][] = $line;
         }
 
         foreach ($orders as $order_id => $order) {
