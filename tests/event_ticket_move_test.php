@@ -87,6 +87,18 @@ function test_event_ticket_move_counts_places_not_pieces()
 	pg_assert_same(array(array('', array(array(1, 3)), 0), 10, null, null), $run['no limit'], 'an event without a limit keeps no places');
 }
 
+// Seven divers on a boat with nine places of which divers may have six more:
+// "Not enough left · 9 left" sent staff looking for the fault.
+function test_event_ticket_move_names_the_pieces_a_date_still_sells()
+{
+	pg_assert_same(6, pg_event_ticket_move_pieces_left(array('places' => 1), 9, 6), 'the most per date');
+	pg_assert_same(2, pg_event_ticket_move_pieces_left(array('places' => 4), 9, 6), 'two families of four on nine places');
+	pg_assert_same(9, pg_event_ticket_move_pieces_left(array('places' => 1), 9, null));
+	pg_assert_same(6, pg_event_ticket_move_pieces_left(array('places' => 0), 9, 6), 'a kind without a place');
+	pg_assert_same(null, pg_event_ticket_move_pieces_left(array('places' => 1), null, null), 'no limit');
+	pg_assert_contains("\$date['pieces']", pg_test_function_source('pg_event_ticket_move_dates_html'), 'said beside Not enough left');
+}
+
 function test_event_ticket_move_waits_for_the_others()
 {
 	$run = event_ticket_move_test_run();

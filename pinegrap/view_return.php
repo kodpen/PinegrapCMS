@@ -246,6 +246,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $liveform_return = new liveform('add_erp_return');
             $liveform_return->add_notice(h($done) . ' ' . h(lang('Issue the return invoice for the same lines to finish.')));
 
+            // Less was given back than the goods are worth, a course left
+            // half way say: whole pieces would credit the rest as well.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_refund_less.php');
+            $refund_less = pg_return_refund_less_text((int) $refunded['amount'], (int) ($refund_asked['suggested'] ?? 0), function ($amount) use ($refund_asked) {
+                return pg_return_money_text($amount, $refund_asked['order']);
+            });
+
+            if ($refund_less !== '') {
+                $liveform_return->add_warning(h($refund_less));
+            }
+
             require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
             require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_refund.php');
             go(PATH . SOFTWARE_DIRECTORY . '/add_erp_return.php?' . http_build_query(array(

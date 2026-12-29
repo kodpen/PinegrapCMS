@@ -6,7 +6,7 @@ module: event_ticket_form
 
 ## When does an event page list kinds?
 - With two rows or more in "Ticket kinds" (`pg_event_ticket_form_on()`). An event with one product keeps its one button, page and mails to the byte (`tests/event_ticket_form_test.php`; compared with the base commit on a sandbox).
-- `pg_event_ticket_form()` (`includes/fn/event_ticket_form.php`) draws it on the classic and the designed page: a row a kind (name, price, places it takes, a stepper), the places left, one button. Inline styles hold the layout, as a classic theme has no Bootstrap.
+- `pg_event_ticket_form()` (`includes/fn/event_ticket_form.php`) draws it on the classic and the designed page: a row a kind (name, price, places it takes, a stepper), the places left, one button.
 - A kind that no longer fits reads "Full" and links to the waiting line; one out of stock "Out of stock"; a kind without a place is full once no other can be bought. The boxes open at 0, at 1 when one kind alone is left.
 - 7 to 9 queries more than the page of an event with one product, whatever the number of kinds.
 
@@ -28,7 +28,7 @@ module: event_ticket_form
 - "Stop waiting" takes back all requests of the address for the date.
 
 ## Where is the kind named?
-- Cart, order page and receipt: each kind is a line with the event under it, as before. The block above a checkout or an order, and the tickets mail, write "2 × Adult: Entry 10:00, …" (`pg_event_ticket_order_lines()`).
+- Cart, order page and receipt: each kind is a line with the event under it, as before. The block above a checkout or an order, and the tickets mail, write "2 × Adult: Entry 10:00, …" (`pg_event_ticket_order_lines()`). The mail counts the tickets, so it then names every reservation line (`$whole`): it said 4 and named 3.
 - The ticket: "Family · Admits 4 people", in the door's words. The door's list, answer and file: `event-check-in-list.md`.
 
 Related: docs/memory/commerce/event-ticket-kinds.md, docs/memory/commerce/event-tickets-waiting-list-requests.md, docs/memory/commerce/calendar-reserve-occurrence.md
