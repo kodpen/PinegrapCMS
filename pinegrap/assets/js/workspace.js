@@ -16828,7 +16828,14 @@
             showOffcanvas(node);
         },
 
-        reloadChannels: function (openId) {
+        // The list again, and the channel something was changed in, drawn
+        // anew only while it is still the one open: the person may have gone
+        // to another channel before the answer came.
+        reloadHere: function (channelId) {
+            this.reloadChannels(channelId, true);
+        },
+
+        reloadChannels: function (openId, onlyHere) {
             var self = this;
 
             api('ws_channels').then(function (data) {
@@ -16837,7 +16844,7 @@
                 BOOT.threads = data.threads || BOOT.threads || [];
                 self.drawSide();
 
-                if (openId) {
+                if (openId && (!onlyHere || (self.channel && (self.channel.id === openId) && (!self.openAsked || (self.openAsked === openId))))) {
                     self.open(openId, 0);
                 }
             }).catch(fail);
@@ -17991,10 +17998,15 @@
             // answer for the one pressed before it may come after it.
             var opening = self.opening = (self.opening || 0) + 1;
 
+            // The channel on its way, 0 once it came or did not.
+            self.openAsked = channelId;
+
             api('ws_channel_open', { channel_id: channelId, message_id: messageId || 0, era_id: eraId || 0, keep_unread: keepUnread ? 1 : 0 }).then(function (data) {
                 if (opening !== self.opening) {
                     return;
                 }
+
+                self.openAsked = 0;
 
                 // A discussion asked for as a channel: its channel, with the
                 // discussion beside it.
@@ -18169,6 +18181,7 @@
                     return;
                 }
 
+                self.openAsked = 0;
                 fail(error);
 
                 // No answer: the channel on the screen stays, and goes on.
@@ -18254,7 +18267,7 @@
 
                             api('ws_guest_end', { channel_id: channel.id }).then(function () {
                                 toast(t('guest_ended_toast'), 'success');
-                                self.reloadChannels(channel.id);
+                                self.reloadHere(channel.id);
                             }).catch(fail);
                         });
                     });
@@ -18344,7 +18357,7 @@
                         var chosen = fields.value();
 
                         api('ws_share_relink', { channel_id: channel.id, guest_id: guest.id, mode: chosen.mode, duration: chosen.duration }).then(function (result) {
-                            self.reloadChannels(channel.id);
+                            self.reloadHere(channel.id);
                             guestLinkShow(result.url, result.qr || '');
                         }).catch(fail);
                     });
@@ -18362,7 +18375,7 @@
 
                             api('ws_share_end', { channel_id: channel.id, guest_id: guest.id }).then(function () {
                                 toast(t('share_ended_toast'), 'success');
-                                self.reloadChannels(channel.id);
+                                self.reloadHere(channel.id);
                             }).catch(fail);
                         });
                     });
@@ -18377,7 +18390,7 @@
                 var add = button('pg-button pg-button-fill pg-button-sm', t('share_add'), 'bi-plus-lg');
                 add.addEventListener('click', function () {
                     hideOffcanvas(node);
-                    shareForm(channel, function () { self.reloadChannels(channel.id); });
+                    shareForm(channel, function () { self.reloadHere(channel.id); });
                 });
                 footer.appendChild(add);
             } else {
@@ -18399,7 +18412,7 @@
                 var chosen = fields.value();
 
                 api('ws_guest_relink', { channel_id: channel.id, mode: chosen.mode, duration: chosen.duration }).then(function (result) {
-                    self.reloadChannels(channel.id);
+                    self.reloadHere(channel.id);
                     guestLinkShow(result.url, result.qr || '');
                 }).catch(fail);
             });
@@ -18752,7 +18765,7 @@
                 joinBar.appendChild(el('span', 'flex-grow-1', t('not_joined')));
                 var join = button('pg-button pg-button-fill pg-button-sm', t('join'));
                 join.addEventListener('click', function () {
-                    api('ws_channel_join', { channel_id: channel.id }).then(function () { self.reloadChannels(channel.id); }).catch(fail);
+                    api('ws_channel_join', { channel_id: channel.id }).then(function () { self.reloadHere(channel.id); }).catch(fail);
                 });
                 joinBar.appendChild(join);
                 card.appendChild(joinBar);
@@ -19257,7 +19270,7 @@
             if (channel.joined) {
                 [['all', t('notify_all')], ['mentions', t('notify_mentions')], ['none', t('notify_none')]].forEach(function (option) {
                     item(option[1], option[0] === 'none' ? 'bi-bell-slash' : 'bi-bell', function () {
-                        api('ws_channel_notify', { channel_id: channel.id, notify: option[0] }).then(function () { self.reloadChannels(channel.id); }).catch(fail);
+                        api('ws_channel_notify', { channel_id: channel.id, notify: option[0] }).then(function () { self.reloadHere(channel.id); }).catch(fail);
                     }, '', channel.notify === option[0], true);
                 });
                 divider();
@@ -19300,7 +19313,7 @@
 
                     asked.then(function (yes) {
                         if (yes) {
-                            api('ws_channel_claude', { channel_id: channel.id, allowed: allow ? 1 : 0 }).then(function () { self.reloadChannels(channel.id); }).catch(fail);
+                            api('ws_channel_claude', { channel_id: channel.id, allowed: allow ? 1 : 0 }).then(function () { self.reloadHere(channel.id); }).catch(fail);
                         }
                     });
                 }, '', !!channel.claude.allowed);
@@ -19314,7 +19327,7 @@
 
                     asked.then(function (yes) {
                         if (yes) {
-                            api('ws_channel_ai', { channel_id: channel.id, allowed: allow ? 1 : 0 }).then(function () { self.reloadChannels(channel.id); }).catch(fail);
+                            api('ws_channel_ai', { channel_id: channel.id, allowed: allow ? 1 : 0 }).then(function () { self.reloadHere(channel.id); }).catch(fail);
                         }
                     });
                 }, '', !!channel.ai.allowed);
@@ -19331,7 +19344,7 @@
 
                     asked.then(function (yes) {
                         if (yes) {
-                            api('ws_channel_voice', { channel_id: channel.id, allowed: allow ? 1 : 0 }).then(function () { self.reloadChannels(channel.id); }).catch(fail);
+                            api('ws_channel_voice', { channel_id: channel.id, allowed: allow ? 1 : 0 }).then(function () { self.reloadHere(channel.id); }).catch(fail);
                         }
                     });
                 }, '', !!channel.voice.allowed);
@@ -19342,7 +19355,7 @@
                 item(t('make_private'), 'bi-lock', function () {
                     ask(((channel.members || []).length === 1) ? t('make_private_confirm_one') : t('make_private_confirm', (channel.members || []).length), t('make_private'), true).then(function (yes) {
                         if (yes) {
-                            api('ws_channel_make_private', { channel_id: channel.id }).then(function () { self.reloadChannels(channel.id); }).catch(fail);
+                            api('ws_channel_make_private', { channel_id: channel.id }).then(function () { self.reloadHere(channel.id); }).catch(fail);
                         }
                     });
                 });
@@ -19352,7 +19365,7 @@
                 item(t('make_public'), 'bi-unlock', function () {
                     ask(t('make_public_confirm'), t('make_public'), true).then(function (yes) {
                         if (yes) {
-                            api('ws_channel_make_public', { channel_id: channel.id }).then(function () { self.reloadChannels(channel.id); }).catch(fail);
+                            api('ws_channel_make_public', { channel_id: channel.id }).then(function () { self.reloadHere(channel.id); }).catch(fail);
                         }
                     });
                 });
@@ -19366,7 +19379,7 @@
             if (window.PGWsTemplates && CFG.templates && CFG.templates.ready && !self.era && (channel.kind === 'public' || channel.kind === 'private')) {
                 if (channel.can_post && !channel.archived) {
                     item(t('tpl_apply'), 'bi-layout-text-window', function () {
-                        window.PGWsTemplates.applyDialog(channel, { api: api, toast: toast, fail: fail, done: function () { self.reloadChannels(channel.id); } });
+                        window.PGWsTemplates.applyDialog(channel, { api: api, toast: toast, fail: fail, done: function () { self.reloadHere(channel.id); } });
                     });
                 }
 
@@ -19383,7 +19396,7 @@
                     if (channel.shares && channel.shares.guests.length) {
                         self.shareManage(channel);
                     } else {
-                        shareForm(channel, function () { self.reloadChannels(channel.id); });
+                        shareForm(channel, function () { self.reloadHere(channel.id); });
                     }
                 });
             }
@@ -19407,13 +19420,13 @@
                     if (channel.archived) {
                         window.PGWsChannelBack.bring(channel).then(function (done) {
                             if (done) {
-                                self.reloadChannels(channel.id);
+                                self.reloadHere(channel.id);
                             }
                         }).catch(fail);
                         return;
                     }
 
-                    api('ws_channel_archive', { channel_id: channel.id, archive: 1 }).then(function () { self.reloadChannels(channel.id); }).catch(fail);
+                    api('ws_channel_archive', { channel_id: channel.id, archive: 1 }).then(function () { self.reloadHere(channel.id); }).catch(fail);
                 });
             }
 
@@ -19422,9 +19435,12 @@
                     ask(channel.kind === 'private' ? t('leave_private_confirm') : t('leave_confirm'), t('leave_channel'), true).then(function (yes) {
                         if (yes) {
                             api('ws_channel_leave', { channel_id: channel.id }).then(function (result) {
-                                self.channel = null;
+                                if (self.channel && (self.channel.id === channel.id)) {
+                                    self.channel = null;
+                                    self.drawEmptyCenter();
+                                }
+
                                 self.reloadChannels(0);
-                                self.drawEmptyCenter();
                                 staysOn(result.stays_on);
                             }).catch(fail);
                         }
@@ -33466,8 +33482,12 @@
                     var save = button('pg-button pg-button-fill pg-button-sm', t('save'), 'bi-check2');
                     save.addEventListener('click', function () {
                         api('ws_channel_summary', { channel_id: channel.id, summary: rich ? rich.value() : area.value }).then(function (data) {
-                            self.channel = data.channel;
-                            self.drawCenter();
+                            // Another channel may be open by now.
+                            if (self.channel && (self.channel.id === channel.id)) {
+                                self.channel = data.channel;
+                                self.drawCenter();
+                            }
+
                             toast(t('summary_saved'), 'success');
                         }).catch(fail);
                     });

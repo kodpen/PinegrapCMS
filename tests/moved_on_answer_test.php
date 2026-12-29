@@ -182,3 +182,49 @@ JS
 		pg_assert_same(array(array(array(6), 6), array(6, array()), null, array(array(), null)), $out);
 	}
 }
+
+function moved_on_app()
+{
+	return 'var app = { opened: [], drawSide: function () {}, open: function (id) { this.opened.push(id); } };
+Object.assign(app, {' . moved_on_part('assets/js/workspace.js', "\n        reloadHere: function (channelId) {", "\n        showArchived: function () {") . '} });';
+}
+
+function test_moved_on_answer_of_a_channels_setting_does_not_pull_back()
+{
+	$out = moved_on_run(moved_on_app(), <<<'JS'
+var list = { channels: [], groups: [] };
+app.channel = { id: 2 }; app.reloadHere(2); asked[0].yes(list); await wait(); out.push(app.opened.slice());
+app.reloadHere(2); app.channel = { id: 3 }; asked[1].yes(list); await wait(); out.push(app.opened.slice());
+app.channel = { id: 2 }; app.openAsked = 3; app.reloadHere(2); asked[2].yes(list); await wait(); out.push(app.opened.slice());
+app.reloadChannels(4); asked[3].yes(list); await wait(); out.push(app.opened.slice());
+JS
+	);
+
+	if ($out !== null) {
+		pg_assert_same(array(array(2), array(2), array(2), array(2, 4)), $out);
+	}
+
+	// The settings of the open channel's menu all go that way.
+	$menu = moved_on_part('assets/js/workspace.js', "api('ws_guest_end', { channel_id", "api('ws_channel_leave', { channel_id");
+	pg_assert_false(strpos($menu, 'self.reloadChannels(channel.id)'));
+}
+
+function test_moved_on_answer_of_a_leave_or_a_summary_keeps_the_open_channel()
+{
+	$leave = moved_on_part('assets/js/workspace.js', "api('ws_channel_leave', { channel_id: channel.id })", '.catch(fail);');
+	$summary = moved_on_part('assets/js/workspace.js', "api('ws_channel_summary', { channel_id: channel.id", '.catch(fail);');
+	$out = moved_on_run('var channel = { id: 2 }, rich = null, area = { value: "x" }, drawn = [];
+function staysOn() {}
+var self = { reloadChannels: function () {}, drawEmptyCenter: function () { drawn.push("empty"); }, drawCenter: function () { drawn.push(this.channel.id); } };
+function leave() { ' . $leave . ' } function summary() { ' . $summary . ' }', <<<'JS'
+self.channel = { id: 2 }; leave(); summary(); self.channel = { id: 3 };
+asked[0].yes({}); asked[1].yes({ channel: { id: 2 } }); await wait(); out.push([drawn.slice(), self.channel.id, said.slice()]);
+self.channel = { id: 2 }; summary(); asked[2].yes({ channel: { id: 2, n: 1 } }); await wait(); out.push([drawn.slice(), self.channel.n]);
+leave(); asked[3].yes({}); await wait(); out.push([drawn.slice(), self.channel]);
+JS
+	);
+
+	if ($out !== null) {
+		pg_assert_same(array(array(array(), 3, array('summary_saved')), array(array(2), 1), array(array(2, 'empty'), null)), $out);
+	}
+}
