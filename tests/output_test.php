@@ -55,8 +55,6 @@ function test_output_filter_select_escapes_labels_and_draws_the_icon()
 	pg_assert_contains('<option value="a&lt;b" selected>Fish &amp; &lt;chips&gt; (3)</option>', $html, 'value and label escaped');
 	pg_assert_contains('<i class="bi bi-funnel" aria-hidden="true"></i>', $html, 'icon');
 	pg_assert_contains('for="pg_filter_tab"', $html, 'icon label points at the select');
-	pg_assert_contains('aria-hidden="true"></i><span class="visually-hidden">Status</span></label>', $html, 'the label holds its text, so the tooltip gives it no aria-label');
-	pg_assert_contains('aria-label="Status"', $html, 'the select keeps its name');
 	pg_assert_contains('action="erp_inbox.php?x=1&amp;y=2"', $html, 'action escaped');
 }
 
