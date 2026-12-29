@@ -588,8 +588,8 @@ function pg_order_page_list_search_tables()
         pg_name_search_column(pg_order_page_list_name_sql('search_contact.first_name', 'search_contact.last_name'),
             '(' . $order_name . ') IS NULL AND orders.contact_id IN (SELECT search_contact.id FROM contacts AS search_contact WHERE 1 = 1'),
         array(
-            'expr' => 'member.member_id',
-            'in' => 'orders.contact_id IN (SELECT member.id FROM contacts AS member WHERE 1 = 1',
+            'expr' => 'search_member.member_id',
+            'in' => 'orders.contact_id IN (SELECT search_member.id FROM contacts AS search_member WHERE 1 = 1',
         ),
         pg_name_search_column('search_user.user_username', 'orders.user_id IN (SELECT search_user.user_id FROM user AS search_user WHERE 1 = 1'),
         array(
