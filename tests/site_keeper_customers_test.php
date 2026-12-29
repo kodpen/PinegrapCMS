@@ -69,6 +69,79 @@ function test_site_keeper_customers_a_visitors_text_is_covered()
 	pg_assert_same(601, mb_strlen(ws_keeper_visitor_text(str_repeat('şu ', 400))));
 }
 
+/** What read_outside_source gives for so many matters, each of eight facts of $long letters. */
+function site_keeper_customers_test_reading($matters, $long, $more = array())
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_outside.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_news_read.php');
+	$items = array();
+
+	for ($n = 1; $n <= $matters; $n++) {
+		$items[] = array('title' => 'Harbour ' . $n, 'time' => '', 'url' => 'https://paper.example/' . $n, 'facts' => array_map(function ($at) use ($n, $long) {
+			return array('fact' => 'Fact ' . $n . '-' . $at . ' ' . str_repeat('w', $long), 'quote' => 'The words of it');
+		}, range(1, 8)));
+	}
+
+	$items[0]['facts'] = array_merge($items[0]['facts'], $more);
+
+	return array('note' => 'What the site took out of this source.', 'addresses' => array_column($items, 'url')) + ws_assist_outside_data('web', 'https://paper.example/feed', ws_keeper_source_text($items), false);
+}
+
+// What the site took out of a source and bounded itself arrives whole.
+function test_site_keeper_customers_a_sources_reading_comes_whole()
+{
+	$read = site_keeper_customers_test_reading(10, 50);
+	pg_assert_same($read, ws_keeper_answer_of('read_outside_source', array('source' => 'web'), $read), 'ten matters, every fact, the lines around them');
+
+	$fact = function ($text) {
+		return array('fact' => $text, 'quote' => 'As it stands there');
+	};
+	$read = site_keeper_customers_test_reading(2, 50, array($fact('Call 05321234567 or jo@doe.com'), $fact('The password is Kestane42!'), $fact('The pier opens')));
+	$told = ws_keeper_answer_of('read_outside_source', array('source' => 'web'), $read)['data'];
+	pg_assert_same(str_replace(array('05321234567', 'jo@doe.com', '- The password is Kestane42! | Quote: "As it stands there"'), '[covered]', $read['data']), $told, 'a contact is covered in its line, a secret takes its own line alone');
+
+	$key = "Before\n\n-----BEGIN RSA PRIVATE KEY-----\n" . str_repeat('Ab3', 20) . "\n-----END RSA PRIVATE KEY-----\n\nAfter";
+	pg_assert_same("Before\n\n[covered]\n\nAfter", ws_keeper_bounded_text($key), 'a secret of several lines');
+
+	$list = array('web' => array(), 'mcp' => array(array('tool' => 'weather.today', 'about' => 'The weather', 'parameters' => array('city' => array('type' => 'string')))), 'note' => '');
+	pg_assert_same($list, ws_keeper_answer_of('read_outside_source', array('source' => 'list'), $list), 'a parameter called city is no person\'s');
+}
+
+// Longer than an answer may be: the end goes, the closing line stays, and it is said.
+function test_site_keeper_customers_a_reading_beyond_an_answer_says_it_is_cut()
+{
+	foreach (array('lines' => site_keeper_customers_test_reading(10, 250), 'one line' => ws_assist_outside_data('mcp', 'a.b', str_repeat('"wört" ', 5000), false)) as $what => $read) {
+		$told = ws_keeper_answer_of('read_outside_source', array('source' => 'web'), $read);
+		pg_assert_same(true, $told['cut'], $what);
+		pg_assert_contains('left out', $told['left_out']);
+		pg_assert_same("\n…\n<<<end outside source>>>", mb_substr($told['data'], -27), $what);
+		$length = ws_ai_answer_length($told);
+		pg_assert_true(($length <= WS_AI_ANSWER_ROOM) && ($length > WS_AI_ANSWER_ROOM - 1100), $what . ' ' . $length);
+	}
+}
+
+// The articles a run looks at before it writes are the site's list too.
+function test_site_keeper_customers_the_list_of_articles_comes_whole()
+{
+	$listed = array('facts' => pg_ai_data_block('facts of other articles', str_repeat("- The pier opens\n", 60)), 'articles' => pg_ai_data_block('articles by title', str_repeat("2026-12-28 The pier | /blog/pier\n", 50)), 'others' => array(4), 'note' => 'x');
+	$told = ws_keeper_answer_of('search_records', array('type' => 'form'), $listed);
+	pg_assert_same($listed, array_intersect_key($told, $listed));
+	pg_assert_same(false, strpos($told['visitors'], 'is cut'));
+	pg_assert_same(601, mb_strlen(ws_keeper_answer_of('read_posts', array(), array('posts' => array(array('articles' => $listed['articles']))))['posts'][0]['articles']), 'a record cannot call itself that list');
+}
+
+// A visitor's own text is cut as before, and the answer says it.
+function test_site_keeper_customers_a_cut_text_is_said()
+{
+	$long = str_repeat('word ', 200);
+	$told = ws_keeper_answer_of('read_file', array(), array('text' => $long, 'cut' => false));
+	pg_assert_same(array(601, true), array(mb_strlen($told['text']), $told['cut']));
+	pg_assert_contains('cut after 600 characters', $told['visitors']);
+	$told = ws_keeper_answer_of('read_file', array(), array('text' => 'Short', 'cut' => false));
+	pg_assert_same(array('text' => 'Short', 'cut' => false), array_diff_key($told, array('visitors' => 1)));
+	pg_assert_same(false, strpos($told['visitors'], 'cut after'));
+}
+
 // A list of comments: the parts named for a person go, the words are marked.
 function test_site_keeper_customers_lists_leave_people_out()
 {

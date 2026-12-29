@@ -20,8 +20,10 @@ description: How little of a customer reaches the Site keeper (site_keeper_custo
 - The record in hand of a list stands in the first message, not in a tool's answer: `ws_assist_start()` and an agent's hand-over cut it the same way.
 
 ## What of a text a visitor wrote?
-- Whatever `ws_outside_words_tool()` calls outside: the parts named for a person are left out (`WS_KEEPER_PERSON_PARTS`), e-mails, phones, cards, IBANs and identity numbers with right check digits are covered, a text is cut at 600 characters, and the answer says that it is data.
+- Whatever `ws_outside_words_tool()` calls outside: the parts named for a person are left out (`WS_KEEPER_PERSON_PARTS`), e-mails, phones, cards, IBANs and identity numbers with right check digits are covered, a text is cut at 600 characters, and the answer says that it is data and whether a text was cut.
 - A text that still reads as a password or a key is left out whole.
+- Not cut at 600: what the site itself read or listed and bounded, namely the answer of `read_outside_source` and the articles listed before a new one (`facts`, `articles`). `ws_keeper_bounded_text()` covers it line by line, so one line that reads as a secret goes alone, and leaves a data block's first and last line as they are.
+- Beyond one tool answer (`WS_AI_ANSWER_ROOM`) the last lines go and `cut` and `left_out` say so. Cut at 600 before #23179, ten matters of a source came as the first two or three and the answer said it was whole.
 - Not caught: a name or a street inside a free text.
 
 Related: docs/memory/workspace/site-keeper-gate.md, docs/memory/workspace/job-outside-words-mark.md

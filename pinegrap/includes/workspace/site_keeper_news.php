@@ -317,9 +317,10 @@ function ws_keeper_news_pack($kept)
  * @param callable $spent  the seconds this look took so far
  * @param string[] $unread addresses that run could not read: their news comes again
  * @param string[] $told   addresses of entries that run wrote of before it failed
+ * @param array    $left   address => marks of the entries that run was not given: they come again
  * @return array kept, new (address => how many new things)
  */
-function ws_keeper_news_look($kept, $urls, $before, $now, $read, $spent, $unread = array(), $told = array())
+function ws_keeper_news_look($kept, $urls, $before, $now, $read, $spent, $unread = array(), $told = array(), $left = array())
 {
     $kept += ws_keeper_news_kept('');
 
@@ -331,7 +332,7 @@ function ws_keeper_news_look($kept, $urls, $before, $now, $read, $spent, $unread
 
     foreach ($urls as $url) {
         $one = $kept['sources'][$url] ?? array('at' => 0, 'known' => false, 'bad' => '', 'marks' => array(), 'wait' => array(), 'named' => array(), 'away' => '');
-        $one['marks'] = (($before === 'well') && !in_array($url, $unread, true)) ? ws_keeper_news_joined($one['wait'], $one['marks']) : $one['marks'];
+        $one['marks'] = (($before === 'well') && !in_array($url, $unread, true)) ? ws_keeper_news_joined(array_values(array_diff($one['wait'], (array) ($left[$url] ?? array()))), $one['marks']) : $one['marks'];
         $one['wait'] = array();
         $sources[$url] = $one;
     }
@@ -429,7 +430,7 @@ function ws_keeper_news_waits($flow_id, $graph, $fill, $now)
     $name = WS_KEEPER_NEWS_ROW . $key;
     $stored = pg_config_text($name);
     $kept = ws_keeper_news_kept($stored);
-    list($before, $unread, $told) = ws_keeper_news_run($flow_id, $kept['began'], $now);
+    list($before, $unread, $told, $left) = ws_keeper_news_run($flow_id, $kept['began'], $now);
 
     if ($before === 'open') {
         return lang('The run before is still at work.');
@@ -440,7 +441,7 @@ function ws_keeper_news_waits($flow_id, $graph, $fill, $now)
         return ws_assist_outside_fetch($url, $duty['web']);
     }, function () use ($began) {
         return microtime(true) - $began;
-    }, $unread, $told);
+    }, $unread, $told, $left);
 
     // Of two looks at the same moment one goes on.
     if (!pg_config_text_claim($name, $stored, ws_keeper_news_pack($look['kept']))) {
@@ -457,18 +458,18 @@ function ws_keeper_news_waits($flow_id, $graph, $fill, $now)
  * @param int $began   when that look was, 0 when it started none
  * @param int $now
  * @return array open | well | badly | none, the addresses it could not read, and those a run that
- *               ended badly wrote of already
+ *               ended badly wrote of already, and the marks of the entries it was not given
  */
 function ws_keeper_news_run($flow_id, $began, $now)
 {
     if (ws_site_keeper_works($flow_id, $now)) {
-        return array('open', array(), array());
+        return array('open', array(), array(), array());
     }
 
     $job = ($began > 0) ? db_item("SELECT id, status, outcome, log, config FROM ws_assist_jobs WHERE flow_id = '" . (int) $flow_id . "' AND actor_id = '" . PG_SITE_KEEPER_ID . "' AND created_at >= '" . (int) $began . "' ORDER BY id LIMIT 1") : null;
 
     if (!is_array($job)) {
-        return array('none', array(), array());
+        return array('none', array(), array(), array());
     }
 
     // One that waits has told its news: what is left is a person's decision.
@@ -476,7 +477,9 @@ function ws_keeper_news_run($flow_id, $began, $now)
 
     $well = $ended && (strpos((string) $job['log'], '"kind":"stopped"') === false);
 
-    return array($well ? 'well' : 'badly', (array) (json_decode((string) $job['config'], true)['news_unread'] ?? array()), $well ? array() : ws_keeper_news_told(ws_keeper_news_texts("assist_job_id = '" . (int) $job['id'] . "'")));
+    $config = (array) json_decode((string) $job['config'], true);
+
+    return array($well ? 'well' : 'badly', (array) ($config['news_unread'] ?? array()), $well ? array() : ws_keeper_news_told(ws_keeper_news_texts("assist_job_id = '" . (int) $job['id'] . "'")), (array) ($config['news_left'] ?? array()));
 }
 
 /**

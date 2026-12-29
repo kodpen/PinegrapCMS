@@ -296,6 +296,10 @@ $web[$b] = $feed(array(3 => 'A new pier opens', 2 => 'Snow closes the pass', 1 =
 $out['both new'] = $start(12000); $job(12060, 'done', 'nothing'); $pdo->exec("UPDATE ws_assist_jobs SET config = '" . json_encode(array('news_unread' => array($b))) . "' WHERE created_at = 12060");
 $out['one could not be read'] = array($start(13000), array_map('count', array_column(ws_keeper_news_kept($rows['ws_site_keeper_news_a'])['sources'], 'wait')));
 $job(13060, 'done', 'nothing'); $start(13500);
+$web[$b] = $feed(array(5 => 'Two', 4 => 'One', 3 => 'A new pier opens')); $start(13510); $wait = ws_keeper_news_kept($rows['ws_site_keeper_news_a'])['sources'][$b]['wait'];
+$job(13512, 'done', 'nothing'); $pdo->exec("UPDATE ws_assist_jobs SET config = '" . json_encode(array('news_left' => array($b => array($wait[1])))) . "' WHERE created_at = 13512");
+$out['one was not given'] = array($start(13520), ws_keeper_news_kept($rows['ws_site_keeper_news_a'])['sources'][$b]['wait'] === array($wait[1]));
+$job(13522, 'done', 'nothing'); $out['then it was'] = $start(13530);
 $asked = array();
 $out['others'] = array($start(13600, array('by_hand' => true)), $start(13600, array('event' => 'order.created')), $start(13600, array('start_key' => 'wake:3')), $asked);
 $duty['ready'] = '';
@@ -323,6 +327,8 @@ PHP
 		'its draft waits for a person' => $nothing,
 		'both new'                     => '',
 		'one could not be read'        => array('', array(0, 1)),
+		'one was not given'            => array('', true),
+		'then it was'                  => $nothing,
 		'others'                       => array('', '', '', array()),
 		'another duty'                 => array('', array()),
 		'no address'                   => 'It has no address to follow.',

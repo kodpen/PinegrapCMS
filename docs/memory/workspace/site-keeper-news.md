@@ -7,7 +7,6 @@ description: Site keeper, the ready duty that follows sources: the look before a
 - `ws_flow_anchor_start()` asks `ws_keeper_news_waits()` (`site_keeper_news.php`) after the allowance. The site itself reads the listed addresses; with nothing new the start is "skipped": no run, no request, no failure, and no silence alert (`site-keeper-wakes.md`).
 - Only a start at a time looks. A single wake, an event and a press begin at once. While the run before works, nothing is asked.
 - The look stops asking after 20 seconds (`WS_KEEPER_NEWS_TIME`), as it runs in the general job; the addresses left out come first at the next wake.
-- No shortest wake of its own: the scheduler's holds.
 
 ## What counts as new?
 - The first look at an address only keeps what stands there, so a new duty or a new source does not retell old news. The duty's row says so.
@@ -15,12 +14,11 @@ description: Site keeper, the ready duty that follows sources: the look before a
 - A page: a line of text that was not there. Clock times are left out, a line under 40 characters is compared without its figures, one with fewer than 8 letters is passed over.
 - Known limit: a page with a long line that differs at every load starts a run at every wake. Its feed is the better source.
 - An address that cannot be read is no change. The duty's row names it with the reason; a page only a browser fills is "shows no text without a browser".
-
 - Architect (2026-12-28): the site takes a feed's address and time to tell what is new; its title and short text are a source's words and reach the writing run only through the reading call, never raw.
 
 ## What is kept, and where?
 - One row of `config_text` a duty, `ws_site_keeper_news_<key>`: times and, for each address, marks of 6 characters, 400 at most. No text of a source. It goes with its duty and with the keeper (`ws_keeper_news_tidy()`); a source taken off the list goes at the next look.
-- New marks wait (`wait`) until the run they started ended well (`ws_keeper_news_run()`): done or waiting for a person. A failed or cut run sees the same news again.
+- New marks wait (`wait`) until the run they started ended well (`ws_keeper_news_run()`): done or waiting for a person. A failed or cut run sees the same news again; entries beyond the ten one reading takes (`news_left` of the job's config) come at the next wake.
 
 ## Whose list is it?
 - The person's: `sources` of the duty's input becomes `web` of the plan (`ws_keeper_news_duty()`); what the assistant answers under `web` is dropped. Without an address the duty cannot be done.
