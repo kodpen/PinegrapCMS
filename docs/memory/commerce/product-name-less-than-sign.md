@@ -19,4 +19,4 @@ module: order_list
 
 ## And the page's title, og:title and meta description?
 - `pg_sw_item_text()` (`includes/fn/seo.php`) reads them with `pg_text_without_tags()`: a "<" followed by no letter, "/", "!" or "?" is text, every tag goes. Before #23335 the page of "Cable <5 m, red" was titled "Cable" in the browser, in search results and in shared links, while its heading, its structured data and the preview on Edit Product had the whole name.
-- `pg_text_without_tags()` is also what cleans a booking's name and notes (the booking widget) and the texts of Settings > Bookings (`pg_booking_settings_plain()`).
+- `pg_text_without_tags()` is also what cleans a booking's name and notes (the booking widget) and the texts of Settings > Bookings (`pg_booking_settings_plain()`). The texts of an event read it too: its name and place in the mails about a change, its place on the tickets page and at the door (Ticket check-in).
