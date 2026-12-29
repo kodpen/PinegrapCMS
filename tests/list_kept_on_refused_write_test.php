@@ -264,6 +264,10 @@ $save = function () use ($block) {
 $read = function () { return db_values("SELECT ip_address || ' ' || list_type || ' ' || source FROM banned_ip_addresses ORDER BY id"); };
 $out = test_kept('banned_ip_addresses', 1, $start, $save, $read);
 $out['lost'] = array_values(array_diff($out['start'], $out['refused']));
+$start();
+$test_before_delete = $save;
+$save();
+$out['twice'] = $read();
 echo json_encode($out);
 PHP
 	);
@@ -274,6 +278,7 @@ PHP
 
 	pg_assert_true(!isset($answer['error']), json_encode($answer));
 	pg_assert_same(array('198.51.100.9 block auto', '203.0.113.9 block manual', '203.0.113.7 block manual', '2001:DB8::1 allow manual'), $answer['saved'] ?? null, 'the lists as typed, a ban of its own left alone');
+	pg_assert_same($answer['saved'] ?? null, $answer['twice'] ?? null, 'two saves side by side leave the lists whole');
 	pg_assert_same(array(array(), 'Query failed.'), array($answer['lost'] ?? null, $answer['said'] ?? ''), 'a refused address leaves every address there was');
 }
 
