@@ -279,3 +279,19 @@ JS
 		pg_assert_same(array('312', array('123', 1, array('lost')), array('312', 1), '312'), $out);
 	}
 }
+
+function test_a_channel_list_that_was_not_read_is_not_told_as_no_channel()
+{
+	$out = moved_on_run('var parts, foot, seq = 0, pgUI = { dialog: { show: function () {} } };
+function docDialog() { parts = { body: el("div"), root: {} }; return parts; } function field(label, control) { return control; } function docFoot() { return { disabled: false }; }
+' . moved_on_part('assets/js/pg_assistant_cards.js', '    function sendDocument(data, words, post) {', "\n    }\n") . '
+var line = { doc_no_channel: "none", failed: "not read" };
+function run(answer) { sendDocument({ title: "", text: "" }, line, function () { return answer; }); return wait().then(function () { return words(parts.body); }); }', <<<'JS'
+out.push(await run(Promise.reject('')), await run(Promise.reject('refused')), await run(Promise.resolve({ channels: [] })), await run(Promise.resolve({ channels: [{ id: 1, name: 'alpha' }] })));
+JS
+	);
+
+	if ($out !== null) {
+		pg_assert_same(array('not read', 'refused', 'none', 'alpha'), $out);
+	}
+}
