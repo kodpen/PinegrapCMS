@@ -1520,13 +1520,24 @@ function local_sale_contact_row_sub($row, $name, $account, $text)
         pg_phone_search_shown($row, array('mobile_phone', 'business_phone', 'home_phone'), $text),
         trim((string) $row['business_state']),
     ), array($name, ''));
+    $parts[] = local_sale_contact_account_text($account, array_merge($parts, array($name)));
+
+    return implode(' · ', array_diff($parts, array('')));
+}
+
+/**
+ * How a contact's row in a search names the ERP account the contact is linked
+ * to; '' when the row already says that title. Pure.
+ *
+ * @param string $account  the account's title, '' for none
+ * @param array  $said     what the row says of the contact: name, company
+ * @return string
+ */
+function local_sale_contact_account_text($account, $said)
+{
     $account = trim((string) $account);
 
-    if (($account !== '') && ($account !== $name) && !in_array($account, $parts, true)) {
-        $parts[] = lang('Ledger account') . ': ' . $account;
-    }
-
-    return implode(' · ', $parts);
+    return (($account === '') || in_array($account, $said, true)) ? '' : lang('Ledger account') . ': ' . $account;
 }
 
 /**

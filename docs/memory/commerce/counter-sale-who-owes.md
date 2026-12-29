@@ -23,7 +23,7 @@ module: local_order
 - One row for one customer: the contact's, which ends with "Ledger account: <title>" (`local_sale_contact_row_sub()`), left out when it is the contact's name or company. A row of its own is only for an account with no contact.
 - A contact with several accounts (old data; linking refuses a second) is found by any of them; the row names the one the sale is billed to, the lowest id.
 - The accounts are read once per search (materialized), about 15 ms more with 30,000 contacts and 30,000 accounts on MariaDB 10.11.
-- The Contact box of Create Cart Quote (`add_cart_quote.php`) asks the contact's own card only; it offers no new account.
+- The Contact box of Create Cart Quote (`add_cart_quote.php`) searches with the same function and names the account the same way: `ui/cart-quote-screen-layout.md`.
 
 ## What does "New account" say of a number that is taken?
 - `erp_account_number_taken_text()` (`includes/erp/account_quick.php`), shared with the New account dialog of the ERP's document screens: "Search for it instead" only where that screen's search lists the account (`erp_account_number_unlisted()`), else the sentence above. The document screens list suppliers, so only a passive account is explained there.
