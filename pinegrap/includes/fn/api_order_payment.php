@@ -22,6 +22,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_under_payment.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_placing.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/storefront_payment.php');
 
 /* ---------------------------------------------------------------------------
    The signed address (pure)
@@ -85,7 +86,14 @@ function pg_api_payment_return_read($token, $key)
  */
 function pg_api_order_payment_io()
 {
-    return pg_order_under_payment_io() + array(
+    return array(
+        // PayPal's money is taken by the return alone, so it waits for a
+        // request that only looks.
+        'lock'    => 'pg_payment_order_lock',
+        'ask'     => function ($driver, $order, $total) {
+            return call_user_func(pg_storefront_payment_drivers()[$driver], $order, $total, 'pg_payment_call');
+        },
+    ) + pg_order_under_payment_io() + array(
         'before'  => function ($order, $amount, $driver) {
             return pg_payment_earlier($order, $amount, $driver, array());
         },
@@ -122,7 +130,8 @@ function pg_api_order_payment_io()
  * @param int   $order_id
  * @param array $what method, driver, totals (as pg_order_placing_figures(),
  *                    with the surcharge), acceptance, address, token,
- *                    return_to, app_id, customer_id
+ *                    return_to, app_id, customer_id; request: what the
+ *                    service's own page needs beside that
  * @param array $io   stand-ins for pg_api_order_payment_io()
  * @return array status placed (order_number, payment: paid, held, settling),
  *               redirect (url), declined or unclear (error)
@@ -172,7 +181,7 @@ function pg_api_order_pay($order_id, array $what, array $io = array())
             return array('status' => 'declined', 'error' => lang('This payment method is not available.'));
         }
 
-        $answer = $io['charge']($driver, $order, $total, array(
+        $answer = $io['charge']($driver, $order, $total, ($what['request'] ?? array()) + array(
             'token'       => $what['token'],
             'return_url'  => $io['address']($token),
             'recurring'   => $io['recurring']($order_id),
@@ -183,6 +192,12 @@ function pg_api_order_pay($order_id, array $what, array $io = array())
 
     if (!$answer['success']) {
         return pg_api_order_payment_failed($order, $answer, $driver, false, $io);
+    }
+
+    // Without its reference on the order the payment could not be asked about
+    // later, so nobody is sent to it.
+    if (($answer['status'] === 'redirect') && (((string) $answer['transaction_id'] === '') || ((string) $answer['redirect_url'] === ''))) {
+        return pg_api_order_payment_failed($order, array('success' => false, 'error' => lang('The payment was not accepted.')) + $answer, $driver, false, $io);
     }
 
     $write((string) $answer['transaction_id']);
@@ -276,8 +291,17 @@ function pg_api_payment_return(array $says, array $sent, array $io = array())
         $order = $io['order']($says['order']);
         $named = (isset($sent['payment_intent']) && is_string($sent['payment_intent'])) ? $sent['payment_intent'] : '';
 
-        if (!is_array($order) || ((string) $order['status'] !== 'incomplete') || (pg_payment_earlier_driver($order) !== 'stripe')
-            || ($named === '') || ($named !== (string) $order['transaction_id'])) {
+        if (!is_array($order) || ((string) $order['status'] !== 'incomplete')) {
+            return null;
+        }
+
+        $driver = pg_payment_earlier_driver($order);
+
+        if (isset(pg_storefront_payment_drivers()[$driver])) {
+            return pg_storefront_payment_back($order, $driver, $sent, $io);
+        }
+
+        if (($driver !== 'stripe') || ($named === '') || ($named !== (string) $order['transaction_id'])) {
             return null;
         }
 
