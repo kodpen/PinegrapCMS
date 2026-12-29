@@ -19481,7 +19481,8 @@ function pg_order_event_places(array $lines, $on, $calendars = true)
 
 /**
  * An order's event lines as pg_order_event_places() reads them, with what
- * each got (places_taken) and the places a piece of its kind takes.
+ * each got (places_taken, sold_places) and the places a piece of its kind
+ * takes.
  *
  * @param int $order_id
  * @return array
@@ -19572,7 +19573,7 @@ function pg_order_event_places_move($order_id, $direction, $tickets_back = null)
     // line's units and its refunded units are places.
     foreach ($lines as $index => $line) {
         $order_item_id = (int) $line['order_item_id'];
-        $piece = pg_reservation_piece_places($line['places_taken'], $asked[$index]['quantity'], $line['piece_places']);
+        $piece = pg_reservation_piece_places($line['places_taken'], $asked[$index]['quantity'], $line['piece_places'], $line['sold_places'] ?? null);
         $line['quantity'] *= $piece;
         $refunded[$order_item_id] = ($refunded[$order_item_id] ?? 0) * $piece;
 

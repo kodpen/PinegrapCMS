@@ -253,8 +253,8 @@ function pg_reservation_spots_taken($had, $asked)
  */
 function pg_reservation_piece_places($taken, $asked, $places = 1, $sold = null)
 {
-    if ((int) $sold > 0) {
-        return (int) $sold;
+    if (($sold !== null) && ($sold !== '')) {
+        return max(0, (int) $sold);
     }
 
     $taken = max(0, (int) $taken);
@@ -300,8 +300,8 @@ function pg_reservation_places_to_open($taken, $asked, $before, $units, $places 
  * opens: what the line got less what its refunds opened
  * (pg_reservation_places_to_open()). Pure.
  *
- * @param array $lines    rows with order_item_id, quantity, places_taken and
- *                        piece_places
+ * @param array $lines    rows with order_item_id, quantity, places_taken,
+ *                        piece_places and sold_places
  * @param array $refunded order item id => units (pg_event_tickets_refunded_units())
  * @return array
  */
@@ -310,20 +310,24 @@ function pg_reservation_lines_to_open(array $lines, array $refunded)
     foreach ($lines as $index => $line) {
         $asked = max(0, (int) ($line['quantity'] ?? 0));
         $before = (int) ($refunded[(int) ($line['order_item_id'] ?? 0)] ?? 0);
-        $lines[$index]['quantity'] = pg_reservation_places_to_open($line['places_taken'] ?? null, $asked, $before, $asked - $before, $line['piece_places'] ?? 1);
+        $lines[$index]['quantity'] = pg_reservation_places_to_open($line['places_taken'] ?? null, $asked, $before, $asked - $before, $line['piece_places'] ?? 1, $line['sold_places'] ?? null);
     }
 
     return $lines;
 }
 
 /**
- * The select column places_taken of order_items, NULL before its step.
+ * The select columns of what an order line got when it was sold:
+ * places_taken, and sold_places, the places a piece took then
+ * (order_items.piece_places; piece_places of a row is what its kind takes
+ * now). Each is NULL before its step.
  *
  * @return string
  */
 function pg_order_places_taken_column()
 {
-    return pg_schema_has('order_items', 'places_taken') ? 'order_items.places_taken' : 'NULL AS places_taken';
+    return (pg_schema_has('order_items', 'places_taken') ? 'order_items.places_taken' : 'NULL AS places_taken')
+        . ', ' . (pg_schema_has('order_items', 'piece_places') ? 'order_items.piece_places AS sold_places' : 'NULL AS sold_places');
 }
 
 /**
@@ -346,17 +350,21 @@ function pg_order_places_taken_recorded($order_item_id)
  * gave back included, so that places_taken less what the refunds opened is
  * always what the line holds (pg_reservation_places_to_open()).
  *
- * @param int $order_item_id
- * @param int $taken 0 when it got none
+ * @param int      $order_item_id
+ * @param int      $taken 0 when it got none
+ * @param int|null $piece the places a piece takes, kept at the sale; null
+ *                        leaves what the line has
  * @return bool whether it was written
  */
-function pg_order_places_taken_record($order_item_id, $taken)
+function pg_order_places_taken_record($order_item_id, $taken, $piece = null)
 {
     if (((int) $order_item_id <= 0) || !pg_schema_has('order_items', 'places_taken')) {
         return false;
     }
 
-    return (bool) db_q("UPDATE order_items SET places_taken = ? WHERE id = ?", array((string) max(0, (int) $taken), (string) (int) $order_item_id));
+    $size = (($piece !== null) && pg_schema_has('order_items', 'piece_places')) ? ', piece_places = ' . max(0, (int) $piece) : '';
+
+    return (bool) db_q("UPDATE order_items SET places_taken = ?" . $size . " WHERE id = ?", array((string) max(0, (int) $taken), (string) (int) $order_item_id));
 }
 
 /**
@@ -364,8 +372,8 @@ function pg_order_places_taken_record($order_item_id, $taken)
  * not recorded) less what its refunds opened
  * (pg_reservation_places_to_open()). Pure.
  *
- * @param array $lines rows with quantity, places_taken, refunded (units) and
- *                     piece_places
+ * @param array $lines rows with quantity, places_taken, refunded (units),
+ *                     piece_places and sold_places
  * @return int
  */
 function pg_reservation_spots_held(array $lines)
@@ -375,7 +383,7 @@ function pg_reservation_spots_held(array $lines)
     foreach ($lines as $line) {
         $asked = max(0, (int) $line['quantity']);
         $refunded = max(0, (int) $line['refunded']);
-        $held += pg_reservation_places_to_open($line['places_taken'], $asked, $refunded, $asked - $refunded, $line['piece_places'] ?? 1);
+        $held += pg_reservation_places_to_open($line['places_taken'], $asked, $refunded, $asked - $refunded, $line['piece_places'] ?? 1, $line['sold_places'] ?? null);
     }
 
     return $held;
@@ -566,7 +574,8 @@ function pg_reservation_spots_recount_sides($recount, $mode, $quantity, $left_ou
  *
  * @param array $lines  the date's standing lines, the oldest order first: rows
  *                      with order_item_id, order_id, order_number, quantity,
- *                      places_taken, refunded (units) and piece_places
+ *                      places_taken, refunded (units), piece_places and
+ *                      sold_places
  * @param int   $places the places that come back
  * @return array covers: list of order_item_id, order_id, order_number, places
  *               (given now) and taken (the line's places_taken after); rest:
@@ -588,8 +597,8 @@ function pg_reservation_cover_plan(array $lines, $places)
 
         $asked = max(0, (int) $line['quantity']);
         $refunded = min($asked, max(0, (int) $line['refunded']));
-        $piece = pg_reservation_piece_places($line['places_taken'], $asked, $line['piece_places']);
-        $held = pg_reservation_places_to_open($line['places_taken'], $asked, $refunded, $asked - $refunded, $piece);
+        $piece = pg_reservation_piece_places($line['places_taken'], $asked, $line['piece_places'], $line['sold_places'] ?? null);
+        $held = pg_reservation_places_to_open($line['places_taken'], $asked, $refunded, $asked - $refunded, $piece, $piece);
         $given = min($rest, (($asked - $refunded) * $piece) - $held);
 
         if ($given <= 0) {
@@ -630,7 +639,7 @@ function pg_reservation_cover_lines($event_id, $date, $except = 0)
     $of = "(order_items.calendar_event_id = '" . (int) $event_id . "') AND (order_items.recurrence_number = '" . max(0, (int) $date) . "')";
     $result = db_q(
         "SELECT order_items.id AS order_item_id, order_items.order_id, orders.order_number, order_items.calendar_event_id, order_items.product_id,
-            order_items.quantity, order_items.places_taken, " . pg_calendar_event_returned_sql($of) . " AS refunded
+            order_items.quantity, " . pg_order_places_taken_column() . ", " . pg_calendar_event_returned_sql($of) . " AS refunded
         FROM order_items
         INNER JOIN orders ON orders.id = order_items.order_id
         WHERE " . $of . "
@@ -794,10 +803,12 @@ function pg_order_event_places_cover_preview($order_id)
  *                         where they went; 0 for none (an event that grew)
  * @param int    $refunded a retake: the places of the line's units refunded
  *                         before, which came back with the refund
+ * @param int|null $piece  a take of a sale: the places a piece of the line
+ *                         takes, kept beside the places it got
  * @return bool whether the date's places moved; false for places given back
  *              that all went to orders, and when a query failed
  */
-function pg_reservation_spots_write($event_id, $date, $mode, $quantity, $initial = 0, &$had = null, $order_item_id = 0, $refunded = 0)
+function pg_reservation_spots_write($event_id, $date, $mode, $quantity, $initial = 0, &$had = null, $order_item_id = 0, $refunded = 0, $piece = null)
 {
     $had = null;
     $event_id = (int) $event_id;
@@ -872,7 +883,7 @@ function pg_reservation_spots_write($event_id, $date, $mode, $quantity, $initial
         // A restore of a date with no row takes nothing from its count, so
         // the line keeps the figure it had.
         if (($mode === 'take') || (($mode === 'retake') && $plan['changed'])) {
-            pg_order_places_taken_record($order_item_id, pg_reservation_spots_taken($had, $quantity) + (($mode === 'retake') ? max(0, (int) $refunded) : 0));
+            pg_order_places_taken_record($order_item_id, pg_reservation_spots_taken($had, $quantity) + (($mode === 'retake') ? max(0, (int) $refunded) : 0), $piece);
         }
 
         // The count was too high before: the places the date does not have are
@@ -1040,7 +1051,7 @@ function pg_order_event_places_over_units(array $lines, array $refunded, $over)
     $units = array();
 
     foreach (pg_event_tickets_places_left($lines, $refunded) as $line) {
-        $piece = pg_reservation_piece_places($line['places_taken'] ?? null, $line['quantity'] + ($refunded[(int) $line['order_item_id']] ?? 0), $line['piece_places'] ?? 1);
+        $piece = pg_reservation_piece_places($line['places_taken'] ?? null, $line['quantity'] + ($refunded[(int) $line['order_item_id']] ?? 0), $line['piece_places'] ?? 1, $line['sold_places'] ?? null);
 
         foreach (pg_order_event_places(array($line), true) as $place) {
             $key = $place[0] . ':' . $place[1];
@@ -1077,7 +1088,7 @@ function pg_order_event_places_none_held($order_id, array $units)
         $id = (int) $line['order_item_id'];
 
         if (($units[$id] ?? 0) > 0) {
-            pg_order_places_taken_record($id, (int) ($refunded[$id] ?? 0) * pg_reservation_piece_places($line['places_taken'], $line['quantity'], $line['piece_places']));
+            pg_order_places_taken_record($id, (int) ($refunded[$id] ?? 0) * pg_reservation_piece_places($line['places_taken'], $line['quantity'], $line['piece_places'], $line['sold_places'] ?? null));
         }
     }
 }

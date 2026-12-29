@@ -102,7 +102,8 @@ function pg_event_visitors_events(array $month, array $user)
  *
  * @param int[] $event_ids
  * @return array sold (rows of calendar_event_id, recurrence_number,
- *               product_id, sold, refunded) and came (the same with came)
+ *               product_id, sold, refunded) and came (the same with came and
+ *               sold_places, the places a piece took at the sale or null)
  */
 function pg_event_visitors_rows(array $event_ids)
 {
@@ -128,25 +129,30 @@ function pg_event_visitors_rows(array $event_ids)
 
     $series = pg_event_ticket_checkins_ready();
     $entered = $series ? " AND NOT EXISTS (SELECT 1 FROM event_ticket_checkins WHERE event_ticket_checkins.ticket_id = event_tickets.id)" : '';
+    $kept = pg_schema_has('order_items', 'piece_places');
+    $size = $kept ? 'order_items.piece_places' : 'NULL';
+    $line = $kept ? "
+        LEFT JOIN order_items ON order_items.id = event_tickets.order_item_id" : '';
+    $by = $kept ? ', order_items.piece_places' : '';
     $rows['came'] = pg_check_in_rows(
-        "SELECT calendar_event_id, recurrence_number, product_id, COUNT(*) AS came
-        FROM event_tickets
-        WHERE (calendar_event_id IN (" . $ids . ")) AND (state = 'used')" . $entered . "
-        GROUP BY calendar_event_id, recurrence_number, product_id"
+        "SELECT event_tickets.calendar_event_id, event_tickets.recurrence_number, event_tickets.product_id, " . $size . " AS sold_places, COUNT(*) AS came
+        FROM event_tickets" . $line . "
+        WHERE (event_tickets.calendar_event_id IN (" . $ids . ")) AND (event_tickets.state = 'used')" . $entered . "
+        GROUP BY event_tickets.calendar_event_id, event_tickets.recurrence_number, event_tickets.product_id" . $by
         . ($series ? "
         UNION ALL
-        SELECT event_tickets.calendar_event_id, event_ticket_checkins.recurrence_number, event_tickets.product_id, COUNT(*) AS came
+        SELECT event_tickets.calendar_event_id, event_ticket_checkins.recurrence_number, event_tickets.product_id, " . $size . " AS sold_places, COUNT(*) AS came
         FROM event_ticket_checkins
-        INNER JOIN event_tickets ON event_tickets.id = event_ticket_checkins.ticket_id
+        INNER JOIN event_tickets ON event_tickets.id = event_ticket_checkins.ticket_id" . $line . "
         WHERE (event_tickets.calendar_event_id IN (" . $ids . ")) AND (event_tickets.state <> 'void')
-        GROUP BY event_tickets.calendar_event_id, event_ticket_checkins.recurrence_number, event_tickets.product_id" : ''), array());
+        GROUP BY event_tickets.calendar_event_id, event_ticket_checkins.recurrence_number, event_tickets.product_id" . $by : ''), array());
 
     return $rows;
 }
 
 /**
  * The month's figures by event and kind. A ticket admits the places a piece
- * of its kind takes, and one person where it takes none, as the door says
+ * took at the sale, else those its kind takes, and one person where it takes none, as the door says
  * (pg_check_in_admits_text()). A series whose dates share their places is
  * sold as a whole: its pieces stand in the month of its first date, the
  * people in the month they came. Pure.
@@ -190,7 +196,7 @@ function pg_event_visitors_by_event(array $events, array $rows, array $month, $p
             $line = $found[$event_id][$product_id] ?? array('event_id' => $event_id, 'product_id' => $product_id, 'sold' => 0, 'refunded' => 0, 'people' => 0);
             $line['sold'] += (int) ($row['sold'] ?? 0);
             $line['refunded'] += (int) ($row['refunded'] ?? 0);
-            $line['people'] += (int) ($row['came'] ?? 0) * max(1, (int) call_user_func($places, $event_id, $product_id));
+            $line['people'] += (int) ($row['came'] ?? 0) * max(1, (int) ($row['sold_places'] ?? call_user_func($places, $event_id, $product_id)));
             $found[$event_id][$product_id] = $line;
         }
     }

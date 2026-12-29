@@ -342,11 +342,13 @@ function pg_order_view_gift_card_pieces(array $order_item_ids)
  * @param int      $places  the places a piece of its kind takes
  * @param array    $notes   where places went or came from, as HTML
  *                          (pg_order_view_place_notes())
+ * @param mixed    $sold    the places a piece took when it was sold, null
+ *                          for not recorded
  * @return string
  */
-function pg_order_view_places_taken_fact($taken, $asked, $tickets = null, $places = 1, array $notes = array())
+function pg_order_view_places_taken_fact($taken, $asked, $tickets = null, $places = 1, array $notes = array(), $sold = null)
 {
-    $asked = (int) $asked * pg_reservation_piece_places($taken, $asked, $places);
+    $asked = (int) $asked * pg_reservation_piece_places($taken, $asked, $places, $sold);
 
     if (($taken === null) || ($taken === '') || ((int) $taken >= (int) $asked)) {
         return pg_order_view_line_meta_part(h(lang('Event places')), implode('; ', $notes));
@@ -453,11 +455,11 @@ function pg_order_view_line_places($order_id, $order_item_id)
 
             $tickets = pg_event_tickets_on() ? "(SELECT COUNT(*) FROM event_tickets WHERE (event_tickets.order_item_id = order_items.id) AND " . pg_event_ticket_unit_stands_sql() . ")" : "NULL";
 
-            foreach ((array) db_items("SELECT order_items.id, order_items.calendar_event_id, order_items.product_id, order_items.quantity, order_items.places_taken, " . $tickets . " AS tickets
+            foreach ((array) db_items("SELECT order_items.id, order_items.calendar_event_id, order_items.product_id, order_items.quantity, " . pg_order_places_taken_column() . ", " . $tickets . " AS tickets
                 FROM order_items
                 WHERE (order_items.order_id = '" . $order_id . "') AND (order_items.calendar_event_id > 0) AND (order_items.places_taken IS NOT NULL)") as $line) {
                 $orders[$order_id][(int) $line['id']] = pg_order_view_places_taken_fact($line['places_taken'], $line['quantity'], $line['tickets'],
-                    pg_event_ticket_piece_places($line['calendar_event_id'], $line['product_id']), $notes[(int) $line['id']] ?? array());
+                    pg_event_ticket_piece_places($line['calendar_event_id'], $line['product_id']), $notes[(int) $line['id']] ?? array(), $line['sold_places']);
             }
         }
     }
