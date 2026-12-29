@@ -548,7 +548,8 @@ function pg_install_order_shipped_choice($profiles)
 // shipped, for every order, from the site's name and e-mail address (as the
 // installer addresses the starter's profiles), with no blind copy. The
 // tracking lines drop out when the shipment has none, the recipients' line
-// when the order goes to one address. Pure but for lang().
+// when the order goes to one address, the last one when all of the order has
+// left. Pure but for lang().
 function pg_install_order_shipped_profile($language, $from_name, $email_address)
 {
     $language = pg_software_language_offered($language) ? $language : 'en';
@@ -562,6 +563,7 @@ function pg_install_order_shipped_profile($language, $from_name, $email_address)
         . '[[' . "\n" . $t('For: {var:1}', array('^^recipient_names^^')) . '||]]'
         . '[[' . "\n\n" . $t('Tracking number: {var:1}', array('^^tracking_numbers^^')) . '||]]'
         . '[[' . "\n" . $t('Track your parcel: {var:1}', array('^^tracking_url^^')) . '||]]'
+        . '[[' . "\n\n" . $t('This is a part of your order. Still to come: {var:1}', array('^^still_to_come^^')) . '||]]'
         . "\n\n" . $t('Thank you for shopping with us.');
 
     $email_address = trim((string) $email_address);

@@ -1,15 +1,15 @@
 ---
 name: workspace-flows-shipment-start-values
-description: Values a flow started by "Order shipped" or "Order delivered" gives its e-mail: tracking, recipient_names (not in webhooks), ^^tracking_numbers^^; shipments with no number
+description: Values a flow started by "Order shipped" or "Order delivered" gives its e-mail: tracking, recipient_names and still_to_come (not in webhooks), ^^tracking_numbers^^; shipments with no number
 module: events, campaign_profile_flow, order_ship_mark
 ---
 
 ## What does a shipment's start box give?
-- `order.shipped` and `order.delivered`: the order, `tracking_numbers_text`, `carrier_name`, `tracking_url`, `recipient_names` ("Recipient names (order to several addresses)"); `order.delivered` also `delivery_date`. One list, `ws_flow_event_outputs()` (`includes/workspace/flow_anchors.php`): the canvas, the conditions, the API and the assistants all read it.
-- `recipient_names` follows the campaign's rule by the same function, `pg_shipment_recipient_names()`: empty for an order with one address ([[commerce/shipment-mail-recipient-names]]).
+- `order.shipped` and `order.delivered`: the order, `tracking_numbers_text`, `carrier_name`, `tracking_url`, `recipient_names` ("Recipient names (order to several addresses)"), `still_to_come` ("Still to come (what has not been sent yet)"); `order.delivered` also `delivery_date`. One list for all readers: `ws_flow_event_outputs()` (`includes/workspace/flow_anchors.php`).
+- `recipient_names` follows the campaign's rule by the same function, `pg_shipment_recipient_names()`: empty for an order with one address ([[commerce/shipment-mail-recipient-names]]). `still_to_come`: `pg_shipment_still_to_come()`, worded when the event is kept ([[commerce/shipment-mail-still-to-come]]).
 
-## Why does a webhook not carry `recipient_names`?
-- A webhook's shipment body names no person (`ship_to_id` tells the address; the receiver reads the rest with its own right), and the value is only for a text. `pg_event_workspace_payload()` (`includes/fn/events.php`) adds it to the copy the Workspace keeps, whoever sends the event.
+## Why does a webhook not carry `recipient_names` and `still_to_come`?
+- A webhook's shipment body names no person (`ship_to_id` tells the address; the receiver reads the rest with its own right), and the values are only for a text (it may name a person too). `pg_event_workspace_payload()` (`includes/fn/events.php`) adds them to the copy the Workspace keeps, whoever sends the event.
 - The names may stay in that row (`ws_events_in`): erasing the person empties it by their orders, a taken row goes after 7 days, nothing prints its payload, and a run gets the value only while the flow's owner may see orders.
 
 ## How are the campaign's words written in a flow's e-mail?
@@ -23,7 +23,7 @@ module: events, campaign_profile_flow, order_ship_mark
 
 ## What of an address shipped without a tracking number? (#20288)
 - The start box of "When an order is shipped" has "Also when no tracking number is entered": `untracked` in its config and rule, kept only when on. On in a flow made from a profile, in a quick flow and when the event is picked on the canvas; a box without the key hears a recorded number alone, as before.
-- The box says "tracked or not" or "only when tracked" (`trackingNote()` in `workspace_flow.js`), and so do the flow list and the conversion's dry run. A card shows it on a line of its own, else the width cuts it off.
+- The box says "tracked or not" or "only when tracked" (`trackingNote()` in `workspace_flow.js`), and so do the flow list and the conversion's dry run..
 - `update_order()` records such an address with `pg_event_record()` alone, its payload marked `untracked` (`pg_order_ship_flows_only()`): no webhook, SMS or WhatsApp. Only start boxes hear it (`ws_events_untracked()`): no waiting box, leave rule or watched channel.
 - Not for a marketplace order, whose customer the campaign does not write to either.
 - A save with a number and the mark starts the flow once. A number entered later starts it again, as the campaign's e-mail goes again.

@@ -88,8 +88,8 @@ function test_workspace_flow_shipment_untold_leaves_the_webhook_as_it_was()
 	$names = function () { return ''; };
 
 	pg_assert_same(
-		json_encode(pg_event_workspace_payload('order.shipped', $payload, 'pg_contact_of_address', $names)),
-		json_encode(array_diff_key(pg_event_workspace_payload('order.shipped', $payload + array('untold' => 1), 'pg_contact_of_address', $names), array('untold' => 1))),
+		json_encode(pg_event_workspace_payload('order.shipped', $payload, 'pg_contact_of_address', $names, $names)),
+		json_encode(array_diff_key(pg_event_workspace_payload('order.shipped', $payload + array('untold' => 1), 'pg_contact_of_address', $names, $names), array('untold' => 1))),
 		'nothing else of the copy changes');
 }
 

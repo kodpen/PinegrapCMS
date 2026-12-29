@@ -50,6 +50,10 @@ function db_item($sql)
 			'billing_email_address' => 'buyer@example.com',
 		);
 	}
+	// The order's state, asked for what of it is still to come.
+	if (strpos($sql, 'SELECT orders.id, orders.status') === 0) {
+		return array('id' => 3, 'status' => 'cancelled');
+	}
 	throw new Exception('unexpected db_item: ' . $sql);
 }
 
