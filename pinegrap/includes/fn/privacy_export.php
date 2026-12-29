@@ -1752,23 +1752,12 @@ function pg_privacy_export_collect(array $found, $operator_id = 0, $sent_to = ''
 
     // ERP: the person's current accounts, and their documents by reference.
     if (pg_schema_has('erp_accounts', 'contact_id')) {
-        $account_ids = array_merge(
-            _pg_privacy_export_column($contacts, 'erp_account_id'),
-            _pg_privacy_export_column($sections['orders']['rows'], 'erp_account_id')
-        );
-
-        $account_where = _pg_privacy_export_any(array(
-            _pg_privacy_export_in('id', _pg_privacy_export_ids($account_ids)),
-            _pg_privacy_export_in('contact_id', $contact_ids),
-            pg_privacy_address_where('erp_accounts', 'email', $emails, $meant),
-        ));
-
-        // Never the shared walk-in account of counter sales: its documents
-        // are every walk-in customer's.
-        $walkin = defined('ERP_WALKIN_ACCOUNT_ID') ? (int) ERP_WALKIN_ACCOUNT_ID : 0;
-
-        $sections['erp_accounts'] = _pg_privacy_export_select("SELECT * FROM erp_accounts WHERE (id <> '" . $walkin . "') AND " . $account_where . " ORDER BY id", ($account_where !== '') ? array(1) : array());
-        $account_ids = _pg_privacy_export_column($sections['erp_accounts']['rows'], 'id');
+        // An order may be billed to the account of somebody else: that one,
+        // and its documents, stay out and are told as a number. The erasure
+        // takes the same accounts.
+        $account_ids = $erase_scope['account_ids'];
+        $sections['accounts_left'] = count($erase_scope['left_account_ids']);
+        $sections['erp_accounts'] = _pg_privacy_export_select("SELECT * FROM erp_accounts WHERE " . _pg_privacy_export_in('id', $account_ids) . " ORDER BY id", $account_ids);
 
         $documents = array();
 
@@ -2328,7 +2317,8 @@ function pg_privacy_export_check_users(array $found)
  *                         staff reads)
  * @return array  status (empty | refused | choose | places | not_found |
  *                unticked | ok), found, document, left (records left out as
- *                they name nobody), places (pg_privacy_places());
+ *                they name nobody), accounts_left (ERP accounts left out,
+ *                pg_privacy_person_accounts()), places (pg_privacy_places());
  *                choose: several people share the address and nobody is
  *                ticked; places: a tick is none of these; unticked:
  *                nothing but places, none of them ticked
@@ -2357,13 +2347,15 @@ function pg_privacy_export_build(array $input, array $operator, array $meta)
     }
 
     $meta['time'] = time();
-    $document = pg_privacy_export_document($found['person'], pg_privacy_export_collect($found, (int) ($operator['id'] ?? 0), (string) ($meta['sent_to'] ?? '')), $meta);
+    $collected = pg_privacy_export_collect($found, (int) ($operator['id'] ?? 0), (string) ($meta['sent_to'] ?? ''));
+    $document = pg_privacy_export_document($found['person'], $collected, $meta);
 
     return array(
         'status'   => array_sum(pg_privacy_export_counts($document)) ? 'ok' : ($places['rows'] ? 'unticked' : 'not_found'),
         'found'    => $found,
         'document' => $document,
         'left'     => pg_privacy_address_left(),
+        'accounts_left' => (int) ($collected['accounts_left'] ?? 0),
         'places'   => $places,
     );
 }

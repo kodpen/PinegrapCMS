@@ -1438,6 +1438,7 @@
     "{var:1} created a label that could not be recorded here. Do not create another: its tracking number is {var:2}, its reference there {var:3}.": "{var:1} bir etiket oluşturdu, ancak etiket buraya kaydedilemedi. Lütfen yeni bir etiket oluşturmayın: takip numarası {var:2}, servisteki referansı {var:3}.",
     "{var:1} created in Parasut.": "Paraşüt'te {var:1} oluşturuldu.",
     "{var:1} created this channel": "{var:1} bu kanalı oluşturdu",
+    "{var:1} current accounts found with this person are left out: they are a company's, somebody else's, or cannot be told to be theirs.": "Bu kişiyle birlikte bulunan {var:1} cari hesap dışarıda bırakıldı: bir şirkete ya da başka birine aitler veya bu kişiye ait oldukları anlaşılamıyor.",
     "{var:1} customer{suffix:1}": "{var:1} müşteri",
     "{var:1} d": "{var:1} g",
     "{var:1} d {var:2} h": "{var:1} gün {var:2} sa",

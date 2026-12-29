@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once(__DIR__ . '/helpers/email_sql.php');
 
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_accounts.php');
 
 // A counter sale keeps the cashier in user_id, and a submission entered in
 // the panel the staff member: neither is theirs, so an export of the cashier
@@ -40,7 +41,7 @@ function test_privacy_export_reads_only_the_persons_orders_and_forms()
 
 	pg_assert_contains("pg_privacy_export_orders_where(\$user_ids, \$contact_ids, \$emails, pg_schema_has('orders', 'type'), \$meant)", $collect, 'the orders section');
 	pg_assert_contains("pg_privacy_export_forms_where(\$user_ids, \$contact_ids, \$form_ids, 'f.', \$erase_scope['member_ids'])", $collect, 'the submissions section');
-	pg_assert_contains("(id <> '\" . \$walkin . \"')", $collect, 'never the shared walk-in account, whose documents are everybody\'s');
+	pg_assert_contains("(id <> '\" . \$walkin . \"')", pg_test_function_source('pg_privacy_person_accounts'), 'never the shared walk-in account, whose documents are everybody\'s');
 }
 
 // A form submission past its period loses only the files it owns: a library

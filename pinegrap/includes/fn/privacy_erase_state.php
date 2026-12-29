@@ -541,8 +541,9 @@ function pg_privacy_erase_scope_kept(array $scope, $work)
     foreach ($work->ids as $key => $ids) {
         $now = (isset($scope[$key]) && is_array($scope[$key])) ? $scope[$key] : array();
 
-        // A submission stays or goes as it was decided the first time.
-        $other = array('gone_form_ids' => 'kept_form_ids', 'kept_form_ids' => 'gone_form_ids');
+        // A submission, and an account, stays or goes as it was decided the
+        // first time.
+        $other = array('gone_form_ids' => 'kept_form_ids', 'kept_form_ids' => 'gone_form_ids', 'account_ids' => 'left_account_ids', 'left_account_ids' => 'account_ids');
 
         if (isset($other[$key])) {
             $now = array_diff($now, (array) ($work->ids[$other[$key]] ?? array()));

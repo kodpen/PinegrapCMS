@@ -1428,6 +1428,7 @@
     "{var:1} created a label that could not be recorded here. Do not create another: its tracking number is {var:2}, its reference there {var:3}.": "{var:1} creó una etiqueta que no se pudo registrar aquí. No cree otra: su número de seguimiento es {var:2} y su referencia allí {var:3}.",
     "{var:1} created in Parasut.": "{var:1} creados en Parasut.",
     "{var:1} created this channel": "{var:1} creó este canal",
+    "{var:1} current accounts found with this person are left out: they are a company's, somebody else's, or cannot be told to be theirs.": "{var:1} cuentas corrientes encontradas con esta persona se dejan fuera: son de una empresa, de otra persona o no se puede saber si son suyas.",
     "{var:1} customer{suffix:1}": "{var:1} cliente(s)",
     "{var:1} d": "{var:1} d",
     "{var:1} d {var:2} h": "{var:1} d {var:2} h",

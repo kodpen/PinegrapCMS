@@ -186,7 +186,11 @@ if (is_array($privacy_export_result) && ($privacy_export_result['status'] === 'r
                 </div>';
     }
 
-    $privacy_export_body = '
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_accounts.php');
+    $privacy_export_accounts_left = pg_privacy_accounts_left_text((int) ($privacy_export_result['accounts_left'] ?? 0));
+
+    $privacy_export_body = (($privacy_export_accounts_left !== '') ? '
+            <div class="alert theme-warning">' . h($privacy_export_accounts_left) . '</div>' : '') . '
             <div class="card overflow-hidden mb-12">
                 <div class="card-header bg-reset border-0 pg-title-section d-flex justify-content-between align-items-center">
                     <span>' . h(lang('What the site keeps')) . '</span>

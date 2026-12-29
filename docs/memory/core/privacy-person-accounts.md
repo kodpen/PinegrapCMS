@@ -1,0 +1,28 @@
+---
+name: privacy-person-accounts
+description: Which ERP accounts the personal data export and the erasure take as the person's own (pg_privacy_person_accounts()), what is left out and counted, and the sentence staff read
+module: privacy_accounts
+---
+
+## Which rule do the export and the erasure follow?
+- Architect (2026-12-29, agent channel message 12920): both read ONE function, `pg_privacy_person_accounts()` (`includes/fn/privacy_accounts.php`), through `pg_privacy_erase_scope()`. An account that is not the person's is not touched, its documents neither, and it is counted.
+- Every section of a person's data copy follows the persons chosen ([[personal-data-request-one-person]]).
+
+## Which accounts are looked at?
+- Those the person's contacts name (`contacts.erp_account_id`), those linked to them (`erp_accounts.contact_id`), those of their orders, and those with their address as `pg_privacy_address_where()` reads it. Never `ERP_WALKIN_ACCOUNT_ID`, not counted either.
+
+## Which of them are the person's own?
+- A company's (`is_person = 0`) never, not even linked to their contact.
+- Linked to a contact that still exists: that contact decides alone.
+- Linked to none: the name agrees TOGETHER with the person's e-mail address, phone number or full postal address (the measure of `workflow/decisions-made-product-381.md`). A name alone is not enough, an address alone neither. One that somebody else's contact names is not theirs.
+- A name or number from an order that only their user account placed proves nothing.
+
+## What happens to the rest?
+- `account_ids` are taken, `left_account_ids` are left. The order itself stays in the copy, and the erasure still replaces the person's fields on it.
+- An erasure finished later keeps the side each account had the first time (`pg_privacy_erase_scope_kept()`).
+- `pg_privacy_accounts_left_text()` gives the number its own sentence on Personal data export, Personal data erasure and the request's Answer tab. It is for staff: the person's file does not carry it.
+
+## How is it held?
+- `tests/privacy_persons_chosen_test.php`: the rule on made-up people, and that the copy and the erasure read the one function.
+
+Related: [[personal-data-erasure]], [[personal-data-export-document-mails]], [[personal-data-request-one-person]]

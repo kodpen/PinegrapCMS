@@ -224,6 +224,10 @@ if (is_array($privacy_erase_result) && in_array($privacy_erase_result['status'],
     $privacy_erase_body = (($privacy_erase_said !== '') ? '
             <div class="alert theme-warning">' . h($privacy_erase_said) . '</div>' : '')
         . ($privacy_erase_done ? '' : pg_privacy_erase_cannot_html($privacy_erase_result['work']->cannot));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_accounts.php');
+    $privacy_erase_said = pg_privacy_accounts_left_text(count($privacy_erase_result['scope']['left_account_ids'] ?? array()));
+    $privacy_erase_body .= ($privacy_erase_said !== '') ? '
+            <div class="alert theme-warning">' . h($privacy_erase_said) . '</div>' : '';
 
     foreach ($privacy_erase_result['tables'] as $privacy_erase_table => $privacy_erase_done_table) {
         // What a kept section replaces, by the inventory's categories.
