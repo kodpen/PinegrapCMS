@@ -5756,7 +5756,7 @@ function ws_ai_changes_guide($asker, $channel_id, $told = null, $alone = false, 
 
         // Its payment reminder: which invoices and how much, the site reads.
         if (($key === 'erp_account') && in_array('remind', $type['actions'], true)) {
-            $line .= '. remind e-mails one account a payment reminder of all its overdue sales invoices (id, no field; the site names them and the sums, and a person applies it); one a day; several accounts, or everybody who is overdue, are one propose_bulk_change (operation run, value remind), never one call each';
+            $line .= '. remind e-mails one account a payment reminder of all its overdue sales invoices and opening balance lines (id, no field; the site names them and the sums, and a person applies it); one a day; several accounts, or everybody who is overdue, are one propose_bulk_change (operation run, value remind), never one call each';
         }
 
         // A draft, and what is done with it.

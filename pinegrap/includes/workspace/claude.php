@@ -2460,7 +2460,8 @@ Work through the queue:
           (customer|supplier|both) and is_person, and needs title or
           contact_id, whose card fills what is left out. A contact has one
           account. remind (no fields) e-mails the account a payment reminder of
-          all its overdue sales invoices, one a day; a person applies it.
+          all its overdue sales invoices and opening balance lines, one a day;
+          a person applies it.
         erp_quote (create, invoice, accept, reject, reopen, email): a sales quote, never a cart quote. account_id (a list
           of one active current account, not a supplier alone), issue_date and
           valid_until (YYYY-MM-DD; today and 30 days later when left out),

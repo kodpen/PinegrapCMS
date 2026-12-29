@@ -20,6 +20,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_opening_line_reminder.php');
+
 /** Empty rows on the form; saving it opens the same screen for more. */
 const ERP_OPENING_LINES_ROWS = 5;
 
@@ -265,6 +267,7 @@ function erp_opening_lines_list(array $lines, $account_id, $currency)
     }
 
     $rows = '';
+    $snoozed = erp_opening_lines_snoozed(array_column($lines, 'id'), time());
     $side = function ($credit) {
         return '<span class="fg-secondary">' . ($credit ? lang('you owe') : lang('owes you')) . '</span> ';
     };
@@ -275,7 +278,7 @@ function erp_opening_lines_list(array $lines, $account_id, $currency)
                         <li class="list-group-item px-5">
                             <div class="d-flex flex-wrap align-items-center gap-3">
                                 <div class="flex-grow-1 text-break">' . h($line['opening_number']) . '
-                                    <div class="pg-text-meta">' . h(lang(array('string' => '{var:1}, due {var:2}', 'vars' => array(prepare_form_data_for_output((string) $line['opening_date'], 'date'), prepare_form_data_for_output((string) $line['opening_due_date'], 'date'))))) . '</div></div>
+                                    <div class="pg-text-meta">' . h(lang(array('string' => '{var:1}, due {var:2}', 'vars' => array(prepare_form_data_for_output((string) $line['opening_date'], 'date'), prepare_form_data_for_output((string) $line['opening_due_date'], 'date'))))) . (($open > 0) ? erp_opening_line_bell_html($snoozed[(int) $line['id']] ?? 0) : '') . '</div></div>
                                 <div class="text-end pg-text-2">' . $side((string) $line['direction'] === 'credit') . h(erp_money_out_currency((int) $line['amount'], $currency))
             . (((int) $line['paid'] > 0) ? '<div class="pg-text-meta">' . (($open > 0) ? h(lang(array('string' => 'Open: {var:1}', 'vars' => erp_money_out_currency($open, $currency)))) : lang('Paid')) . '</div>' : '') . '</div>
                                 <a class="pg-button pg-button-quiet" href="erp_accounts.php?view=openings&amp;lines_of=' . (int) $account_id . '&amp;line=' . (int) $line['id'] . '" aria-label="' . h(lang(array('string' => 'Change: {var:1}', 'vars' => $line['opening_number']))) . '">' . lang('Change') . '</a>
@@ -324,10 +327,26 @@ function erp_opening_line_change_screen($user, $account_id, $line_id, $currency,
         'amount' => erp_money_input((int) $entry['amount'], $currency),
     );
     $error = array();
+    $here = $self . '&line=' . (int) $line_id;
+    $reminded = isset($_POST['erp_action']) ? erp_overdue_line($account_id, $line_id) : null;
+    $reminder_error = '';
 
     if ($_POST) {
         validate_token_field();
+    }
 
+    // The reminders' card has forms of its own beside the line's.
+    if ($reminded) {
+        $done = erp_opening_line_reminder_act($account_id, $reminded, $_POST);
+
+        if ($done['error'] === '') {
+            $liveform->add_notice(h($done['notice']));
+            go(PATH . SOFTWARE_DIRECTORY . '/' . $here);
+        }
+
+        $reminder_error = $done['error'];
+        $liveform->mark_error('_error', h($done['error']));
+    } elseif (isset($_POST['lines'])) {
         $typed = is_array($_POST['lines'][0] ?? null) ? $_POST['lines'][0] : array();
         $rows = erp_opening_lines_posted(array($typed));
         $nothing = is_scalar($typed['amount'] ?? null) && erp_amount_text_valid(trim((string) $typed['amount'])) && (erp_kurus((string) $typed['amount'], $currency) === 0);
@@ -361,7 +380,7 @@ function erp_opening_line_change_screen($user, $account_id, $line_id, $currency,
         }
     }
 
-    $closed = $_POST ? '' : (erp_lock_refusal((string) $entry['doc_date']) ?: erp_opening_change_covered_refusal($entry));
+    $closed = isset($_POST['lines']) ? '' : (erp_lock_refusal((string) $entry['doc_date']) ?: erp_opening_change_covered_refusal($entry));
     $held = ($closed !== '') ? ' disabled' : '';
 
     $card = '
@@ -378,7 +397,9 @@ function erp_opening_line_change_screen($user, $account_id, $line_id, $currency,
                     </div>
                 </div>';
 
-    erp_opening_lines_page($liveform, lang('Change a line'), lang('The entry itself is corrected; no second movement is added to the account.'), $self . '&line=' . (int) $line_id, $card);
+    erp_opening_lines_page($liveform, lang('Change a line'), lang('The entry itself is corrected; no second movement is added to the account.'), $here, $card,
+        ($line = erp_overdue_line($account_id, $line_id)) ? erp_opening_line_reminder_card($line, $here,
+            (($reminder_error !== '') && is_scalar($_POST['snooze_until'] ?? null)) ? trim((string) $_POST['snooze_until']) : '', $reminder_error) : '');
 }
 
 /**
@@ -389,9 +410,10 @@ function erp_opening_line_change_screen($user, $account_id, $line_id, $currency,
  * @param string   $description
  * @param string   $action  The form's own address
  * @param string   $card    HTML
+ * @param string   $after   HTML under the form, with forms of its own
  * @return void
  */
-function erp_opening_lines_page($liveform, $title, $description, $action, $card)
+function erp_opening_lines_page($liveform, $title, $description, $action, $card, $after = '')
 {
     erp_openings_page($liveform, array(
         'title' => $title,
@@ -405,6 +427,7 @@ function erp_opening_lines_page($liveform, $title, $description, $action, $card)
         'placeholder' => '',
         'hidden' => array(),
         'card' => $card,
+        'after' => $after,
         'side' => erp_openings_side_card(lang('What a line does'), array(
             lang('Each line is aged by its own due date. Without one it is due on the date of the document.'),
             lang('A receipt or a payment is allocated to a line on its own screen, as to an invoice.'),

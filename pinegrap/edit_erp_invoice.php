@@ -1098,7 +1098,8 @@ if (($reminder['phase'] !== 'off') || ($reminder['notified_at'] > 0) || ($remind
     // The purchase invoices that cover it, each on its own screen.
     if ($reminder['covered_by']) {
         $output_reminder_lines .= '<div>' . h(lang('Covered by')) . ' ' . implode(', ', array_map(function ($purchase) {
-            return '<a href="edit_erp_invoice.php?id=' . (int) $purchase['id'] . '" class="pg-link-body-emphasis">' . h(($purchase['number'] !== '') ? $purchase['number'] : '#' . (int) $purchase['id']) . '</a>';
+            // A line of an opening balance has no document to open.
+            return ((int) $purchase['id'] <= 0) ? h($purchase['number']) : '<a href="edit_erp_invoice.php?id=' . (int) $purchase['id'] . '" class="pg-link-body-emphasis">' . h(($purchase['number'] !== '') ? $purchase['number'] : '#' . (int) $purchase['id']) . '</a>';
         }, $reminder['covered_by'])) . '</div>';
     }
 

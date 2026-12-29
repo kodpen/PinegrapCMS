@@ -17,9 +17,9 @@ module: erp_opening_lines
 - Its movements name each line by number and due date (the line's own description). The letter states no overdue sum; its sentence on money not matched yet reads the open lines too, as `erp_held_money()` joins them itself. Before, that sentence left them out and the figures did not add up to the balance.
 
 ## Where does the menu's "Overdue" lead?
-- The invoice list does not show a line, so with an overdue one it opens the aging report (`pg_erp_overdue_list_url()`), as the ERP Dashboard's "Overdue receivables" does. The Next up card does the same: "N document(s) past due" with "Show", and "Remind" only while invoices alone are late.
+- The invoice list does not show a line, so with an overdue one it opens the aging report (`pg_erp_overdue_list_url()`), as the ERP Dashboard's "Overdue receivables" does. The Next up card does the same: "N document(s) past due" with "Remind", or "Show" until the reminders read the lines.
 
 ## Do the reminders read them?
-- Yes (#23306): the panel's notice, the digest, the customer's e-mail and text message and the reminder sent by hand read an open line as they read an invoice. The line's own four columns on `erp_account_transactions` (step 11.0.460) keep what was announced, put off and mailed.
+- Yes (#23306), with stamps of the line's own: `erp-opening-lines-reminders.md`. It also says who is told on the first run after the update.
 
-Tests: `tests/erp_opening_lines_overdue_test.php`, `tests/dashboard_v2_queue_test.php`. Related: docs/memory/erp/erp-opening-balance-lines.md, docs/memory/erp/erp-overdue-menu-count.md, docs/memory/erp/erp-overdue-reminders.md, docs/memory/erp/erp-held-money-named.md
+Tests: `tests/erp_opening_lines_overdue_test.php`, `tests/dashboard_v2_queue_test.php`. Related: docs/memory/erp/erp-opening-balance-lines.md, docs/memory/erp/erp-overdue-menu-count.md, docs/memory/erp/erp-opening-lines-reminders.md, docs/memory/erp/erp-held-money-named.md
