@@ -128,3 +128,26 @@ function test_site_keeper_articles_stand_in_the_gates_place()
 	pg_assert_true(strpos($source, 'ws_keeper_twin_refused($job, $name, $args)') !== false);
 	pg_assert_true(strpos($source, 'ws_keeper_job_stop(') < strpos($source, 'ws_keeper_twin_refused('), 'a stopped run asks nothing more');
 }
+
+// The refusal of a second article names the first by its address; one of
+// another hand by its number, while the run may still write by itself.
+function test_site_keeper_articles_a_twin_is_named_without_another_hands_words()
+{
+	$named = pg_test_php_run('
+define("PG_FUNCTIONS_DIR", $pg_dir); define("PATH", "/shop/");
+$clean = true;
+function ws_keeper_run_clean($job) { return $GLOBALS["clean"]; }
+function ws_keeper_texts_foreign($ids) { return array_intersect($ids, array(7)); }
+function ws_keeper_words_foreign($kind, $ids) { return array_intersect($ids, array(9)); }
+function ws_keeper_content_at($item, $query) { return array("blog/lamps" => array("form" => 7, "page" => 3), "blog/ours" => array("form" => 8, "page" => 9), "lamps" => array("form" => 0, "page" => 9))[$item . $query] ?? null; }
+$source = substr(file_get_contents(PG_FUNCTIONS_DIR . "/includes/workspace/site_keeper_articles.php"), 5);
+$at = strpos($source, "function ws_keeper_twin_named(");
+eval(preg_replace("~require_once\\([^;]*\\);~", "", substr($source, $at, strpos($source, "\n}\n", $at) - $at) . "\n}"));
+$site = "https://example.com/shop/";
+$out = array(ws_keeper_twin_named(array(), $site . "blog/lamps"), ws_keeper_twin_named(array(), $site . "blog/ours"), ws_keeper_twin_named(array(), $site . "lamps"), ws_keeper_twin_named(array(), $site . "gone"));
+$clean = false;
+$out[] = ws_keeper_twin_named(array(), $site . "blog/lamps");
+echo json_encode($out);
+');
+	pg_assert_same(array('<#form:7>', 'at https://example.com/shop/blog/ours', '<#page:9>', 'at https://example.com/shop/gone', 'at https://example.com/shop/blog/lamps'), $named);
+}

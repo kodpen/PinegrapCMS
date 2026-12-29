@@ -310,7 +310,8 @@ function test_site_keeper_second_facts_what_an_answer_showed()
 	pg_assert_same(array(array('form:7', 'form:8'), array()), $shown('read_module', array('kind' => 'form_submissions'), $rows));
 	pg_assert_same(array(array('form:9'), array()), $shown('read_module', array('kind' => 'submission_revisions', 'id' => 9), array('read' => array('data' => array()))));
 
-	pg_assert_same($unknown, $shown('read_module', array('kind' => 'calendar_events', 'id' => 9), $rows), 'nobody can say who wrote an event');
+	pg_assert_same(array(array(), array('calendar_event:9')), $shown('read_module', array('kind' => 'calendar_events'), array('read' => array('data' => array(array('tag' => '<#calendar_event:9>'))))), 'an event is looked up');
+	pg_assert_same(array(array('form:8'), array()), $shown('read_posts', array('home' => 12), array('without_words' => array(7)) + $rows), 'a post told without its words is the source of nothing');
 
 	foreach (array(array(), array('of_id' => 12), array('search' => 'x')) as $of) {
 		pg_assert_same($unknown, $shown('read_module', array('kind' => 'translation_strings', 'status' => 'all') + $of, array('read' => array('data' => array(array('source' => 'Words'))))), 'texts of the whole site, or of the records a page shows');

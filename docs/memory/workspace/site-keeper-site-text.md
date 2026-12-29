@@ -8,7 +8,7 @@ description: Which published posts of the site are no reading from outside for t
 - Architect (2026-12-28): inside is a published post or page whose text only staff or this keeper wrote; what a visitor can write and what an application changed stay outside.
 
 ## How is it proved?
-- `ws_keeper_site_text_holds()` (pure), its facts read anew by `ws_keeper_site_texts($ids)`. What cannot be proved is outside.
+- `ws_keeper_site_text_holds()` (pure), its facts read anew by `ws_keeper_site_texts($ids)`. What cannot be proved is outside. `read_posts` asks less: known to be another hand's (`site-keeper-reads-posts.md`).
 - Author, last editor and form editor are staff (role below 3) or the keeper; none of the columns a form sent from the site fills (IP address, contact, order, referrer, tracking code); no audit line that it was given to an account; no revision by the API or by a member.
 - Each change of it in the journal is this keeper's, from a run that read nothing from outside. Its proposal applied by a person counts too. Any other assistant's change makes it outside.
 - An application, an assistant (`draft_post` too), a design's sample and a list import leave their own line (`docs/memory/core/form-app-saves.md`): a post with one is outside, and so is one the site importer brought.
