@@ -233,7 +233,7 @@ eval('function pg_returns_ready() { return true; }');
 // counts as recorded.
 eval('function pg_order_list_ids($ids) { return array(); }');
 
-foreach (array('returns', 'return_pieces', 'return_exchange', 'order_refund_attempts', 'return_mail_tick') as $module) {
+foreach (array('order_line_apart', 'returns', 'return_pieces', 'return_exchange', 'order_refund_attempts', 'return_mail_tick') as $module) {
 	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php'));
 	// The parts that read the whole shop have a stand-in above.
 	$source = preg_replace('/^function (pg_return_(pieces_lines|order_lines|delivery_state|refund_plan|money_text|refund_lock_names|customer_id|order_fully_refunded|came_back))\(/m', 'function shop_$1(', $source);
