@@ -23,6 +23,15 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_excel.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_import_run.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_import.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/translate/jobs.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/short_link_redirects.php');
+
+foreach (array('PG_MCP_ENTRY', 'PG_API_PANEL', 'PG_ERP_ENTRY') as $gate) {
+	defined($gate) || define($gate, true);
+}
+
+foreach (array('workspace/refs', 'workspace/commands', 'workspace/wtables', 'workspace/wtable_screen', 'workspace/render', 'workspace/blocks', 'workspace/calc', 'workspace/wtable_import', 'erp/import', 'erp/export') as $part) {
+	require_once(PG_FUNCTIONS_DIR . '/includes/' . $part . '.php');
+}
 
 // Texts whose backslash stands before a quote or at the end of the cell.
 function panel_files_round_trip_test_texts()
@@ -130,4 +139,78 @@ function test_panel_files_a_date_and_time_at_midnight_comes_back()
 {
 	pg_assert_same('2044-12-31 00:00', pg_submitted_form_import_value('2044-12-31', 'date and time'));
 	pg_assert_same(null, pg_submitted_form_import_value('31.12.2044', 'date and time'), 'a day typed by hand still needs its time');
+}
+
+function test_panel_files_data_table_workbook_keeps_an_apostrophe_before_a_sign()
+{
+	$columns = array(
+		1 => array('name' => "'=Name", 'type' => 'text', 'options' => array()),
+		2 => array('name' => 'Note', 'type' => 'text', 'options' => array()),
+		3 => array('name' => 'Quantity', 'type' => 'number', 'options' => array('decimals' => 0)),
+	);
+	$rows = array(array('cells' => array(1 => "'-5", 2 => '=SUM(A1)', 3 => -7)), array('cells' => array(1 => "'plain", 2 => '+90 532', 3 => 0)));
+	$sheet = ws_wtable_export_workbook_sheet(ws_wtable_export_sheet($columns, $rows, array()));
+	$path = tempnam(sys_get_temp_dir(), 'pgpf');
+	pg_xlsx_write_plain($sheet['headings'], $sheet['rows'], $path, 'Table');
+	$read = ws_wtable_import_file_table($path, 'table.xlsx', 100);
+	unlink($path);
+
+	$table = $read['table'];
+	$match = ws_wtable_import_match(ws_wtable_import_names(array_shift($table)), $columns);
+	pg_assert_same(array(), $match['unmatched'], 'every heading finds its column');
+
+	foreach ($rows as $index => $row) {
+		$cells = ws_wtable_row_cells_input($columns, ws_wtable_import_row_cells($table[$index], $match['map'], $columns, array()));
+		pg_assert_same($row['cells'], $cells['cells']);
+	}
+}
+
+function test_panel_files_erp_accounts_csv_keeps_a_backslash_before_a_quote()
+{
+	$rows = array();
+
+	foreach (panel_files_round_trip_test_texts() as $text) {
+		$rows[] = array('Example', $text, 'Customer');
+	}
+
+	$path = tempnam(sys_get_temp_dir(), 'pgpf');
+	$handle = fopen($path, 'w');
+
+	foreach (array_merge(array(array('Name', 'Notes', 'Type')), $rows) as $row) {
+		erp_export_csv_put($handle, $row, ';');
+	}
+
+	fclose($handle);
+	$bytes = (string) file_get_contents($path);
+	$read = erp_import_read($path, ';');
+	pg_assert_contains('C:\\""dir"" x', $bytes, 'the quotes are doubled, as a spreadsheet reads them');
+
+	foreach ($rows as $index => $row) {
+		pg_assert_same($row, $read['rows'][$index]['cells']);
+	}
+
+	// A file an earlier version wrote.
+	$handle = fopen($path, 'w');
+	fputcsv($handle, array('Name', 'Notes', 'Type'), ';', '"', '\\');
+	fputcsv($handle, array('Example', 'C:\\"dir" x', 'Customer'), ';', '"', '\\');
+	fclose($handle);
+	$read = erp_import_read($path, ';');
+	unlink($path);
+	pg_assert_same(array('Example', 'C:\\"dir" x', 'Customer'), $read['rows'][0]['cells']);
+}
+
+function test_panel_files_short_links_csv_keeps_a_backslash_before_a_quote()
+{
+	$links = array();
+
+	foreach (array('https://example.com/?q=C:\\"dir" x', 'https://example.com/?q=a\\', 'https://example.com/?q=a,b"c') as $index => $url) {
+		$links[] = array('name' => 'link-' . $index, 'destination_type' => 'url', 'url' => $url, 'redirect_code' => 302, 'link_mode' => 'permanent', 'expires_at' => 0);
+	}
+
+	$rows = pg_short_link_csv_rows(pg_short_link_csv($links));
+
+	foreach ($links as $index => $link) {
+		pg_assert_same($link['url'], $rows[$index]['to']);
+		pg_assert_same('302', $rows[$index]['code']);
+	}
 }

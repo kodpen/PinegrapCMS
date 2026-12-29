@@ -1059,6 +1059,20 @@ function erp_export_build($profile, $filters)
 // -- writers -------------------------------------------------------------------
 
 /**
+ * One CSV line as a spreadsheet and erp_import_read() read it: a quote inside
+ * a cell is doubled, also after a backslash, which is a letter like any
+ * other. NUL is the escape no text holds; '' is taken from PHP 7.4 on only.
+ *
+ * @param resource $handle
+ * @param array    $row
+ * @param string   $delimiter
+ */
+function erp_export_csv_put($handle, $row, $delimiter)
+{
+    fputcsv($handle, array_map('strval', $row), $delimiter, '"', "\0");
+}
+
+/**
  * A CSV file: UTF-8 with a byte order mark, semicolons, the heading row first.
  *
  * @param array  $columns
@@ -1083,7 +1097,7 @@ function erp_export_write_csv($columns, $rows, $path)
     $write = function ($row) use ($handle, $line, $delimiter) {
         ftruncate($line, 0);
         rewind($line);
-        fputcsv($line, array_map('strval', $row), $delimiter, '"', '\\');
+        erp_export_csv_put($line, $row, $delimiter);
         rewind($line);
 
         return pg_stream_write_all($handle, (string) stream_get_contents($line));
