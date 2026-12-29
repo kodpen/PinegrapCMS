@@ -52,7 +52,7 @@ function pg_submitted_form_import_values($cell, $field, $code_of = null)
     // A collection's number field sorts and filters by the stored text, so
     // '12,5' must be stored as '12.5' (it sorted as 12).
     if ((string) ($field['kind'] ?? '') === 'number') {
-        $number = pg_submitted_form_import_number($data);
+        $number = pg_submitted_form_import_number(pg_import_cell_minus($data));
         if ($number === null) {
             return array('values' => array(), 'problem' => 'number');
         }
