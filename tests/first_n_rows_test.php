@@ -70,3 +70,8 @@ function test_first_n_rows_quote_followups_are_settled_past_other_tasks()
 {
 	pg_assert_same(array(205, 210), first_n_rows_test_run('settled'), 'every follow-up of the job is closed, the tasks written by hand stay');
 }
+
+function test_first_n_rows_a_deleted_agents_requests_are_all_cancelled()
+{
+	pg_assert_same(array(1119, 2), first_n_rows_test_run('requests'), 'every open request is cancelled; one that refuses and another agent\'s stay');
+}

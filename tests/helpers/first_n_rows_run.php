@@ -133,4 +133,22 @@ fill('ws_refs', 415, function ($i) { return array('source_type' => 'task', 'sour
 take('erp/alerts', array('erp_quote_followups_settle'));
 $out['settled'] = array(erp_quote_followups_settle(), (int) db_value("SELECT COUNT(*) FROM ws_tasks WHERE status = 'todo'"));
 
+// A deleted agent's open requests: 1,120 of them, one that cannot be cancelled.
+function ws_agent_activity_keys($agent) { return array($agent['key']); }
+function ws_message_touch($id) {}
+function ws_agent_request_cancel($id, $why)
+{
+	if ($id === 3) {
+		return false;
+	}
+
+	$GLOBALS['con']->exec("UPDATE ws_ai_requests SET status = 'cancelled' WHERE id = " . $id);
+
+	return true;
+}
+$con->exec('CREATE TABLE ws_ai_requests (id INT, message_id INT, agent TEXT, status TEXT)');
+fill('ws_ai_requests', 1121, function ($i) { return array('id' => $i, 'message_id' => $i, 'agent' => ($i <= 1120) ? 'model:7' : 'model:8', 'status' => 'queued'); });
+take('workspace/agents_settings', array('ws_agents_settings_close_requests'));
+$out['requests'] = array(ws_agents_settings_close_requests(array('key' => 'model:7')), (int) db_value("SELECT COUNT(*) FROM ws_ai_requests WHERE status = 'queued'"));
+
 echo '@@RESULT@@' . json_encode($out);
