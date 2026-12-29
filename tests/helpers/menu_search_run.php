@@ -54,6 +54,19 @@ class MenuSearchRunFile
 		return true;
 	}
 
+	// The word index of a language, kept by an earlier run, is read by place.
+	public function stream_seek($offset, $whence)
+	{
+		$this->at = $offset + (($whence === SEEK_CUR) ? $this->at : (($whence === SEEK_END) ? strlen($this->code) : 0));
+
+		return true;
+	}
+
+	public function stream_tell()
+	{
+		return $this->at;
+	}
+
 	public function stream_read($count)
 	{
 		$part = (string) substr($this->code, $this->at, $count);
