@@ -130,12 +130,21 @@ if ((MEMBERSHIP_EXPIRATION_WARNING_EMAIL == true) && (MEMBERSHIP_EXPIRATION_WARN
                 require_once(PG_FUNCTIONS_DIR . '/includes/fn/outside_mail_language.php');
                 pg_auto_campaign_renderer_language();
 
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_page_failed.php');
+
                 // In the member's language: the page, the subject and its date.
                 list($subject, $body) = pg_outside_mail_lang(array('contact_id' => $contact['id'], 'email' => $contact['email_address']), function () use ($contact) {
                     return array(
                         pg_tr_text(MEMBERSHIP_EXPIRATION_WARNING_EMAIL_SUBJECT) . ' ' . prepare_form_data_for_output($contact['expiration_date'], 'date'),
-                        pg_tr_email(get_page_content(MEMBERSHIP_EXPIRATION_WARNING_EMAIL_PAGE_ID, $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true, array('email_sent' => true))));
+                        pg_mail_page_body(MEMBERSHIP_EXPIRATION_WARNING_EMAIL_SUBJECT, function () {
+                            return pg_tr_email(get_page_content(MEMBERSHIP_EXPIRATION_WARNING_EMAIL_PAGE_ID, $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true, array('email_sent' => true)));
+                        }));
                 });
+
+                // Not marked, so the member is warned once the page is mended.
+                if ($body === null) {
+                    continue;
+                }
 
                 // The site hears of a failed warning only when no later run can
                 // send it: a passing failure is tried again on the next run.

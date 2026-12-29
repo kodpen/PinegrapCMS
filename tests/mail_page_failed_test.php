@@ -83,3 +83,14 @@ function test_mail_page_failure_of_an_automatic_campaign_is_logged_once_a_day()
 		pg_assert_true(($at !== false) && (strpos(substr($source, $from, $at - $from), 'pg_mail_page_failed_log(') !== false), $line);
 	}
 }
+
+// The member is not marked as warned, so the warning goes once the page is mended.
+function test_mail_page_failure_leaves_out_one_member_of_the_warnings()
+{
+	$source = _mail_page_failed_source('membership_job.php');
+	$drawn = strpos($source, 'pg_mail_page_body(MEMBERSHIP_EXPIRATION_WARNING_EMAIL_SUBJECT');
+	$send = strpos($source, '$sent = email(array(');
+
+	pg_assert_true(($drawn !== false) && ($drawn < strpos($source, 'get_page_content(MEMBERSHIP_EXPIRATION_WARNING_EMAIL_PAGE_ID')), 'the warning draws its page this way');
+	pg_assert_same(1, preg_match('/if \(\$body === null\) \{\s*continue;/', substr($source, (int) $drawn, $send - (int) $drawn)), 'the job goes on with the next member');
+}
