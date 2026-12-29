@@ -1386,3 +1386,32 @@ console.log(JSON.stringify(out));');
 		pg_assert_true($row['focused'], 'and focused');
 	}
 }
+
+// A canvas's picture drawn while the drawer is open: the page is read again
+// once, when a file that was blank is blank no more.
+function test_workspace_task_read_follows_a_picture_drawn_later()
+{
+	$blank = workspace_task_read_test_function('blankFiles');
+	$drawn = workspace_task_read_test_function('drawnSince');
+
+	pg_assert_true(($blank !== '') && ($drawn !== ''), 'blankFiles() and drawnSince() are in workspace_task_read.js');
+	pg_assert_contains('watchDrawn(ctx, drawer.delegatePart.node)', workspace_task_read_test_source(), 'the assistant part is watched');
+
+	$result = workspace_task_read_test_node($blank . $drawn . '
+var one = { runs: [{ made: { designs: [{ file_id: 7, pending: true }, { file_id: 8, pending: false }], pictures: [{ file_id: "9", pending: true }] } }, { made: null }] };
+var two = { runs: [{ made: { designs: [{ file_id: 7, pending: false }, { file_id: 8, pending: false }], pictures: [{ file_id: "9", pending: true }] } }, { made: null }] };
+console.log(JSON.stringify({ one: blankFiles(one), two: blankFiles(two), none: blankFiles(null),
+	drawn: drawnSince(blankFiles(one), blankFiles(two)), same: drawnSince(blankFiles(two), blankFiles(two)), fresh: drawnSince(blankFiles(null), blankFiles(one)) }));');
+
+	if ($result === null) {
+		pg_assert_false(workspace_task_read_test_has_node(), 'the Node script ran');
+		return;
+	}
+
+	pg_assert_same(array(7, 9), $result['one'], 'the files still blank');
+	pg_assert_same(array(9), $result['two'], 'one drawn');
+	pg_assert_same(array(), $result['none'], 'a task no assistant worked on');
+	pg_assert_true($result['drawn'], 'a file drawn since');
+	pg_assert_false($result['same'], 'nothing drawn: nothing read');
+	pg_assert_false($result['fresh'], 'a new blank file is no drawing');
+}
