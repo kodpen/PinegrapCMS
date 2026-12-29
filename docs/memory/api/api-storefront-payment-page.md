@@ -34,5 +34,8 @@ module: storefront_payment
 - When the base currency is changed while the shopper is at PayPal, the sums differ and nothing is captured.
 - The visit's ad conversion step does not run for these orders.
 
+## What was tried?
+- On a sandbox against a local stand-in for both services: paid, cancelled, declined, no answer, another sum, a changed address, no address of an application, a rehearsal, a late return of an earlier PayPal payment. Four returns at once left one order and one capture (confirmed 1, 2026-12-29).
+
 ## Tests?
 - `tests/storefront_payment_test.php`, `tests/api_storefront_confirm_test.php`.
