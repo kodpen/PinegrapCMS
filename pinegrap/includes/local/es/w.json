@@ -2196,8 +2196,6 @@
     "WhatsApp is not set up on this site.": "WhatsApp no está configurado en este sitio.",
     "WhatsApp is not set up.": "WhatsApp no está configurado.",
     "WhatsApp is not set up: no message is sent until the WhatsApp account above is saved and switched on.": "WhatsApp no está configurado: no se envía ningún mensaje hasta que la cuenta de WhatsApp de arriba esté guardada y activada.",
-    "WhatsApp is not set up: no message is sent until the WhatsApp account is saved and switched on in the Communication settings.": "WhatsApp no está configurado: no se envía ningún mensaje hasta que la cuenta de WhatsApp esté guardada y activada en la configuración de comunicación.",
-    "WhatsApp is not set up: the surveys wait until the WhatsApp account is saved and switched on in the Communication settings.": "WhatsApp no está configurado: las encuestas esperan hasta que la cuenta de WhatsApp esté guardada y activada en la configuración de comunicación.",
     "WhatsApp is reviewing this template; a review takes up to 24 hours. Its state is read again every six hours.": "WhatsApp está revisando esta plantilla; una revisión tarda hasta 24 horas. Su estado se vuelve a leer cada seis horas.",
     "WhatsApp is switched on but cannot send until every step below is filled in.": "WhatsApp está activado pero no puede enviar hasta que se complete cada paso de abajo.",
     "WhatsApp is switched on but cannot send: the stored App secret and access token cannot be read with this site's encryption key. Enter them again.": "WhatsApp está activado pero no puede enviar: el secreto de la aplicación y el token de acceso guardados no se pueden leer con la clave de cifrado de este sitio. Introdúzcalos de nuevo.",

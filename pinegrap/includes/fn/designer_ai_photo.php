@@ -375,7 +375,7 @@ function pg_design_ai_photo_refusal($state)
     }
 
     if ((string) ($state['ai'] ?? '') !== '') {
-        return $refusal . ' ' . lang('It is set up in Workspace Settings, Pinegrap AI.');
+        return $refusal . ' ' . lang('It is set up in Site Settings › Assistants and agents › Pinegrap AI.');
     }
 
     return empty($state['assistants']) ? $refusal . ' ' . lang('The "May use assistants" permission of your user account allows it.') : $refusal;

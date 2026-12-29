@@ -184,6 +184,30 @@ function test_panel_place_names_settings_cards_and_switches()
 	pg_assert_same(array(), panel_place_names_test_holders(array('(Settings › Bookings)', '"Show submissions"', 'in Settings › Communication › SMS', 'Settings > Firewall >', 'Features, Image Optimization')));
 }
 
+// The provider's account of SMS and WhatsApp is on Connections, the SMS switch
+// on its card of Communication; mail and scheduled jobs have their own cards,
+// and an agent's switches stand on its application.
+function test_panel_place_names_messages_mail_and_agents()
+{
+	$sms = 'Site Ayarları › İletişim › SMS';
+	$connections = 'Bağlantılar\'daki sayfasında';
+
+	panel_place_names_test_texts(array(
+		array('edit_sms_campaign.php', 'The sender identity and the type label from Site Settings › Communication › SMS messages are added below the text of every message.', $sms . ' mesajları'),
+		array('includes/fn/messages_campaigns.php', 'SMS is not set up: a campaign is kept, but every number is refused until a provider is connected on its page of Connections and SMS is switched on in Site Settings › Communication › SMS.', $connections . ' bağlanana ve SMS, ' . $sms),
+		array('includes/fn/sms.php', 'The general job has not run in the last 15 minutes, so text messages wait in the queue until it runs. Schedule it in Site Settings › Updates and maintenance › Scheduled jobs.', 'Site Ayarları › Güncellemeler ve Bakım › Zamanlanmış görevler'),
+		array('includes/workspace/flows.php', 'WhatsApp is not set up: no message is sent until the WhatsApp account is saved and switched on on its page of Connections.', $connections),
+		array('includes/fn/whatsapp_forms.php', 'WhatsApp is not set up: no message is sent until the WhatsApp account is saved and switched on on its page of Connections.', $connections),
+		array('includes/fn/feedback_whatsapp.php', 'WhatsApp is not set up: the surveys wait until the WhatsApp account is saved and switched on on its page of Connections.', $connections),
+		array('includes/fn/mail_queue.php', 'The server cannot send e-mail with PHP mail(). Set up an SMTP server in Site Settings › E-mail › How e-mail leaves.', 'Site Ayarları › E-posta › E-posta nasıl gönderilir'),
+		array('edit_email_campaign.php', 'The test could not be sent ({var:1}): check the campaign mail server in Site Settings › E-mail › Campaign mail.', 'Site Ayarları › E-posta › Kampanya e-postası'),
+		array('includes/workspace/site_keeper.php', 'Turn on "Works only on what it is asked" for this agent first (System tools › Application Access, the application\'s AI agent tab).', 'Sistem Araçları › Uygulama Erişimi'),
+		array('includes/fn/designer_ai_photo.php', 'It is set up in Site Settings › Assistants and agents › Pinegrap AI.', 'Site Ayarları › Asistanlar ve ajanlar › Pinegrap AI'),
+	));
+
+	pg_assert_same(array(), panel_place_names_test_holders(array('Settings, Communication', 'in the Communication settings', 'under Cron Jobs', 'server in SMTP Settings.\'))', "lang('SMTP Settings')", 'Settings > Application', 'Workspace Settings, Pinegrap AI', 'Site Settings > Mailboxes', '(Settings, Commerce)')));
+}
+
 // What the panel shows of a Data table is called that; the API and the
 // webhooks keep their own word, "workflow table".
 function test_panel_place_names_data_tables()

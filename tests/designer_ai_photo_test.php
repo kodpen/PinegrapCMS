@@ -80,7 +80,7 @@ function test_designer_ai_photo_who_may_draw()
 	$may = array('ai' => '', 'ready' => true, 'reason' => '', 'assistants' => true, 'versions' => true, 'draws' => true);
 
 	pg_assert_same('', pg_design_ai_photo_refusal($may));
-	pg_assert_contains('Workspace Settings, Pinegrap AI', pg_design_ai_photo_refusal(array('ai' => 'No model.') + $may));
+	pg_assert_contains('Site Settings › Assistants and agents › Pinegrap AI', pg_design_ai_photo_refusal(array('ai' => 'No model.') + $may));
 	pg_assert_contains('"May use assistants"', pg_design_ai_photo_refusal(array('assistants' => false) + $may));
 	pg_assert_same('This server cannot draw a canvas picture.', pg_design_ai_photo_refusal(array('draws' => false) + $may), 'no setting does');
 }
