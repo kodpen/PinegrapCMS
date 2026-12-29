@@ -4696,6 +4696,7 @@
     "workspace flow ({var:1}): its conditions and values on the column {var:2} of the table {var:3} were converted to the column's new type": "flujo del Espacio de trabajo ({var:1}): sus condiciones y valores sobre la columna {var:2} de la tabla {var:3} se convirtieron al nuevo tipo de la columna",
     "workspace flow ({var:1}): the box {var:2} is tried again in {var:3} failed run{suffix:3}": "flujo del Espacio de trabajo ({var:1}): se reintenta el cuadro {var:2} en {var:3} ejecuciones fallidas",
     "workspace flow ({var:1}): the share with {var:2} was changed to {var:3}": "flujo del Espacio de trabajo ({var:1}): el uso compartido con {var:2} cambió a {var:3}",
+    "workspace flow ({var:1}): the variable {var:2} was changed": "flujo del Espacio de trabajo ({var:1}): la variable {var:2} cambió",
     "workspace flow ({var:1}): the variable {var:2} was changed from \"{var:3}\" to \"{var:4}\"": "flujo del Espacio de trabajo ({var:1}): la variable {var:2} cambió de \"{var:3}\" a \"{var:4}\"",
     "workspace flow ({var:1}): the web address its owner before knew was kept": "flujo del espacio de trabajo ({var:1}): se conservó la dirección web que conocía su propietario anterior",
     "workspace flow ({var:1}): the web address its owner before knew was renewed": "flujo del espacio de trabajo ({var:1}): se renovó la dirección web que conocía su propietario anterior",

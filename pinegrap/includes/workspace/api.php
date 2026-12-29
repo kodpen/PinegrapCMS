@@ -3340,7 +3340,7 @@ function ws_api_routes()
             'dry_run'     => true,
             'returns'     => 'WorkspaceFlowVariable',
             'summary'     => 'Correct the value of a flow\'s variable',
-            'description' => 'Sets a variable of a flow the owner of the application may change to a value of its kind; runs read it from their next box on. A number variable takes a number of up to six decimal places, a text one up to 255 characters on one line. Run or view access is refused with 403; a name the live version does not declare is a 404; a value of the wrong kind is refused with 422 on value. The activity log gets a line with the value before and after.',
+            'description' => 'Sets a variable of a flow the owner of the application may change to a value of its kind; runs read it from their next box on. A number variable takes a number of up to six decimal places, a text one up to 255 characters on one line. Run or view access is refused with 403; a name the live version does not declare is a 404; a value of the wrong kind is refused with 422 on value. The activity log gets a line with the value before and after, or with the variable\'s name alone when its text came from private material.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'name', 'in' => 'path', 'type' => 'string', 'max_length' => 32, 'required' => true),
