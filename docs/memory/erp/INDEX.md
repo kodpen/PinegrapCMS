@@ -104,6 +104,7 @@
 - erp-credit-alerts-deductions-hunt.md: Bug hunt of the ERP credit limit, bell notices and an order's profit deductions (2026-12-22, #17658): what was fixed, what read clean, what was left [decision: decisions-made-product-450.md]
 - erp-credit-limit-and-on-account.md: ERP credit limit (4.98) and "Put it on my account" at checkout (10.60): where the limit is weighed, warn or block, the storefront rule, how the order is stored, queries that must tell it apart.
 - erp-credit-owed.md: What an ERP account owes as its credit limit weighs it, erp_credit_owed(): the balance without the deposits to be given back; every place that asks, the two figures on Edit Account (#20387) [decision: decisions-made-product-351.md, decisions-made-product-450.md]
+- erp-credit-paid-orders.md: A paid order and the ERP credit limit: its open invoice without a receipt does not weigh (#23287), nor a paid order without an invoice (#23047); how money on the account is not counted twice [decision: here]
 - erp-customer-documents-hunt.md: The bug hunt of how an ERP document reaches the customer (2026-12-22): invoice and quote links, signatures, kept files, the e-mail; what was fixed, what read clean, what was left
 - erp-dashboard-counters-hunt.md: Bug hunt of the ERP dashboard's cards and counters and the low stock notice (2026-12-15): the binned products in the Low stock count fixed, what read clean, what was left
 - erp-dev-environment-traps.md: Traps when developing ERP code on the dev setup: orders writes a test rollback misses, device_commit_files overwrite, long lint runs, strict sql_mode on migrations, PHP via Python heredoc.
@@ -280,6 +281,7 @@
 - erp-order-reverse-hunt.md: Bug hunt of a cancelled or refunded order's way into Accounting (order_refund.php, the reverse steps of order_flow.php): what was fixed, what read clean, what was left
 - erp-order-tax-number-difference.md: The order's tax number not on its ERP account: automatic invoice held, documents card shows both numbers, bell and log neither (owner decision 2026-10-23, #1307) [decision: here]
 - erp-order-waits-again.md: A paid bank transfer order goes back to awaiting payment when its ERP invoice stops being paid, or by hand with Take Back Payment Received; gates, refusals, what stays
+- erp-overdue-cancelled-order.md: The open invoice of a cancelled order: no reminder, text message or late payment fee to the customer; what the digest, My Invoices and Edit Invoice say of it (#23123) [decision: here]
 - erp-overdue-hunt.md: Bug hunt of the ERP overdue reminders and notices (notify.php, alerts.php, PR #17594): six faults fixed, the device-only digest's timeless read mark, what read clean, what was left
 - erp-overdue-menu-count.md: The ERP row's overdue count in the main menu, and the Workspace's scheduled overdue count and amount, read only settlements and live returns dated up to today
 - erp-overdue-reminders.md: ERP overdue receivable reminders (erp_overdue_check): thresholds, one summary per period, delivery channels, scheduling, recipients, Workspace collection follow-up.
@@ -414,6 +416,7 @@
 - erp-shared-prices.md: An ERP account using another account's prices (price_account_id, 11.0.235): one hop checked at the save, where the pointer is followed, retail in public [decision: here]
 - erp-shipment-date-follows-order.md: A corrected Ship Date of an order reaches its unsent ERP invoice (Shipment Date); when it is kept, what the invoice, View Order and the delivery note say, "Use the order's date"
 - erp-shipment-date-from-facts.md: Which day an ERP invoice, delivery note or e-document states as the day of dispatch: only an address whose goods left has one; an unsent order's estimate is never taken
+- erp-shipping-vat-sent-lines.md: Which lines of an order share the shipping's VAT: those with a recipient, not the gift card, download or donation beside them; from which order on, and where the mark is made (#23376) [decision: here]
 - erp-start-mid-year-hunt.md: "Starting the ERP in the middle of the year: opening balances of accounts opened from contacts, opening rate and stock cost, the aging note, orders older than the opening" [decision: decisions-made-product-441.md]
 - erp-statement-card-latest.md: An account's card (edit_erp_account.php) opens with its latest 200 movements and the balance carried forward; Show older, Show all, why the printed sheet stays whole, seconds before and after
 - erp-statement-on-paper.md: Ctrl+P on ERP Edit Account prints the Statement alone, and on Edit Till the Cash Book alone: the printed head, the print rule block, what it hides, how another edit screen takes it
