@@ -526,9 +526,10 @@ window.pgSettingsKeepOthers = function (drawn, held, now, fresh) {
 
     // The columns of a record's rows (name[7][from][], name[7][to][]) only
     // mean something together, and the mark of what a field was (name_was)
-    // belongs to its field.
+    // belongs to its field. An add form (name[new][…]) is one record: sent
+    // again after a lost answer it has to be the form that was sent.
     var group = function (name) {
-        var rows = /^([^\[]+\[[^\]]*\]).*\[\]$/.exec(name);
+        var rows = /^([^\[]+\[new\])\[/.exec(name) || /^([^\[]+\[[^\]]*\]).*\[\]$/.exec(name);
 
         return rows ? rows[1] : name.replace(/_was$/, '');
     };

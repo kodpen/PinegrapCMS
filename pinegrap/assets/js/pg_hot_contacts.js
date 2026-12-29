@@ -29,6 +29,9 @@
     // The list of the row whose button opened the dialog, read again after
     // a save so its Followed by names the reader.
     var list = null;
+    // The reminders whose answer was lost, by what they say: sent again, one
+    // is the same task (workspace_send_key.js, loaded before this script).
+    var sent = window.PGWsSendKey.keeper();
 
     function fill(text, values) {
         return String(text || '').replace(/\{(\d)\}/g, function (all, n) {
@@ -86,12 +89,25 @@
         save.disabled = true;
         say('');
 
-        window.pgTokenFetch({
+        var reminder = {
             action: 'ws_contact_followup',
             contact_id: form.elements.contact_id.value,
             title: value('title'),
             due_date: value('due_date'),
             due_time: value('due_time')
+        };
+
+        sent.send(JSON.stringify(reminder), function (key) {
+            return window.pgTokenFetch(Object.assign({ send_key: key }, reminder)).then(function (json) {
+                if (json && json.code === 'still_running') {
+                    throw new Error(json.code);
+                }
+
+                return json;
+            }).catch(function (error) {
+                error.lost = true;
+                throw error;
+            });
         }).then(function (json) {
             var task = (json && json.status === 'success' && json.data) ? json.data.task : null;
 

@@ -64,6 +64,30 @@ function test_booking_resource_settings_changed_rows()
 	pg_assert_same(array('name' => 'Laser', 'enabled' => 1, 'customer_sees' => 0, 'exceptions' => array()), $answer['new']);
 }
 
+// An add form whose answer was lost is sent again with the place it was drawn
+// with: the rooms that stand there already are not added a second time.
+function test_booking_resource_settings_new_ones_sent_again()
+{
+	$stored = array_merge(booking_resource_settings_test_rows(), array(
+		array('id' => '10', 'name' => 'Room 3', 'enabled' => '1', 'customer_sees' => '0', 'sort_order' => '3', 'exceptions' => '{}'),
+		array('id' => '11', 'name' => 'Room 4', 'enabled' => '1', 'customer_sees' => '0', 'sort_order' => '4', 'exceptions' => '{}'),
+	));
+	$check = function ($new, $rows) {
+		return pg_booking_resources_checked(array('new' => $new), $rows, '2026-12-26', true);
+	};
+	$two = array('name' => 'Room', 'count' => '2', 'enabled' => '1', 'order' => '3');
+	$nothing = array('rows' => array(), 'new' => null, 'errors' => array());
+
+	pg_assert_same(array('Room 3', 'Room 4'), $check($two, booking_resource_settings_test_rows())['new']['names'], 'sent the first time');
+	pg_assert_same($nothing, $check($two, $stored), 'sent again');
+	pg_assert_same($nothing, $check(array('name' => 'Room 4', 'enabled' => '1', 'order' => '4'), $stored), 'one alone sent again is no name in use');
+	pg_assert_same(array('Room 5', 'Room 6'), $check(array('order' => '5') + $two, $stored)['new']['names'], 'a form drawn since adds two more');
+	pg_assert_same(3, count($check(array('count' => '3') + $two, $stored)['new']['names']), 'another number is another form');
+	pg_assert_same(2, count($check(array('customer_sees' => '1') + $two, $stored)['new']['names']), 'so is another switch');
+	pg_assert_same(array(array('new', 'name', 'twice')), $check(array('name' => 'Room 4', 'enabled' => '1'), $stored)['errors'], 'without a place a name in use is refused');
+	pg_assert_contains('[order]', pg_test_read_source('pinegrap/includes/settings/bookings_resources.php'), 'the add drawer posts its place');
+}
+
 function test_booking_resource_settings_refusals()
 {
 	$errors = function ($posted, $adding = false) {

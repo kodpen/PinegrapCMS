@@ -20,6 +20,7 @@
 
 include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/local_sale.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_saved_once.php');
 
 /** The product rows the form shows. */
 define('ADD_CART_QUOTE_ROWS', 10);
@@ -136,6 +137,14 @@ $liveform = new liveform('add_cart_quote');
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     validate_token_field();
+
+    // Sent again because the answer was lost: the first quote opens. Its link
+    // is shown once, and whoever never saw it is told how to get another.
+    if (pg_form_saved_once_find($_SESSION['software']['forms_saved_once'] ?? null, 'add_cart_quote', $_POST) !== null) {
+        (new liveform('view_cart_quotes'))->add_notice(h(lang('If you did not copy the link of this cart quote, press New link: it makes a link that works in place of the first one.')));
+    }
+
+    pg_form_saved_once_open('add_cart_quote');
     $liveform->add_fields_to_session();
 
     $lines = array();
@@ -177,6 +186,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $list = new liveform('view_cart_quotes');
             $list->add_notice(h(lang('The cart quote was saved. Copy its link now: it is not shown again.'))
                 . pg_cart_quote_link_html(pg_cart_quote_url($result['token'])));
+
+            pg_form_saved_once_remember('add_cart_quote', PATH . SOFTWARE_DIRECTORY . '/view_cart_quotes.php?id=' . (int) $result['id'], 'view_cart_quotes');
 
             go(PATH . SOFTWARE_DIRECTORY . '/view_cart_quotes.php' . (($contact > 0) ? '?contact_id=' . $contact : ''));
         }
@@ -262,7 +273,7 @@ echo
     ' . $liveform->output_errors() . '
     ' . $liveform->output_notices() . '
     <form action="add_cart_quote.php" method="post" id="cart_quote_form">
-        ' . get_token_field() . '
+        ' . get_token_field() . pg_form_saved_once_field() . '
         <div class="row mt-7">
             <div class="col-12 lg:col-8 2xl:col-9 order-1">
                 <div class="card mb-7">
