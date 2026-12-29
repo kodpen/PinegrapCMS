@@ -103,8 +103,15 @@ function api_storefront_pay_place($order_id, $shopper, $checkout, $asked, $accep
 
 	if ($paid['status'] !== 'placed') {
 
-		$declined = ($paid['status'] === 'declined');
-		api_fail($declined ? 402 : 409, $declined ? 'payment_declined' : 'payment_unclear', api_storefront_plain($paid['error']), null, null, null, array('totals' => $totals, 'messages' => $checkout['messages']));
+		$now = array('totals' => $totals, 'messages' => $checkout['messages']);
+
+		if ($paid['status'] === 'declined') {
+
+			api_fail(402, 'payment_declined', api_storefront_plain($paid['error']), null, null, null, $now);
+
+		}
+
+		api_fail(409, 'payment_unclear', api_storefront_plain($paid['error']), null, null, null, $now);
 
 	}
 

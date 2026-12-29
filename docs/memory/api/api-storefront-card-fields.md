@@ -1,6 +1,7 @@
 ---
 name: api-storefront-card-fields
 description: A storefront API order paid with Stripe's own card fields - payment-intent, confirm with a token, 202 and the bank, the signed return, what the switch hides
+module: api_order_payment
 ---
 
 ## Is it offered?
@@ -14,12 +15,19 @@ description: A storefront API order paid with Stripe's own card fields - payment
 
 ## Why can a repeated confirm not charge twice?
 - The cart's payment lock is held for the whole call. The driver asks about the order's earlier payment first, and Stripe is sent a key made of order, token and amount: the same token twice is one payment.
-- The figures are written on the order before Stripe is asked, so its signed message can complete the order also when the answer was lost.
+- Everything sent with a token has to stay the same between two calls, the return address too (so it carries no time): Stripe answers a token repeated with other values with `idempotency_error`, which says nothing of the first charge and is 409 `payment_unclear`, never a refusal.
+- After `payment_unclear` a new token may start another payment, as on the website. The order's row has no payment id then, so Stripe's signed message only tells the staff.
+- After a 202 the row has the id: the message completes the order also when the buyer never returns.
 
 ## Where does the buyer come back to?
-- To `payment_return.php` of the site, whose address carries order, application, currency, time and the application's address, signed (`includes/fn/api_order_payment.php`). It asks Stripe about the payment the order's row names, completes the order and sends the buyer on.
+- To `payment_return.php` of the site, whose address carries order, application, currency and the application's address, signed (`includes/fn/api_order_payment.php`). It asks Stripe about the payment the order's row names, completes the order and sends the buyer on.
 - The address decides nothing: a wrong signature does nothing, and a return naming another payment than the row's asks nothing (asking would cancel a payment under way).
-- Without a `return_url`, or a day after the start, the buyer sees the site's own page with the order's number and nothing else of the order. It opens no session: the receipt page belongs to a visit, which such a buyer has not.
+- The application's host is looked up in its list again at the return ([[api-storefront-return-hosts]]).
+- Without a `return_url`, or with a host taken off the list since, the buyer sees the site's own page with the order's number and nothing else of the order. It opens no session: the receipt page belongs to a visit, which such a buyer has not.
+
+## Was it run?
+- On a sandbox with a stand-in for Stripe: declined, paid, the same key and token again, 202 with a paid, an unfinished and a refused return, the signed message without a return, a lost answer. Four returns at once, and five confirms at once with one token, left one order and one charge (confirmed 1, 2026-12-29).
+- With the switch empty the API's document was the same as before the change (confirmed 1, 2026-12-29). Stripe itself was never asked.
 
 ## Tests?
 - `tests/api_storefront_card_fields_test.php`.
