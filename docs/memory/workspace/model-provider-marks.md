@@ -10,6 +10,7 @@ description: The marks of a model provider's row (tools, pictures, PDFs, typed a
 - `forced`: `tool_choice: required` may be sent; where false `ws_model_payload()` sends `auto`. `parallel`: `parallel_tool_calls` may be sent; nothing sends it yet.
 - `think`: the body's fields for "Think deeply", as the provider's page names them for a call with tools; none where it names none. `echo`: what a thinking model's answer wants back with its tool calls, a field of the message or of each call (`ws_model_echo()`).
 - True for Gemini's `forced` means "sent as it always was": its page shows only `auto`. False for Gemini's and DeepSeek's `parallel`: their pages do not name it.
+- `mark` and `models`: its drawn picture and the beginnings of its models' names: `ui/agent-marks-files.md`.
 
 ## Which name leads to which provider?
 - `ws_model_provider_named($typed)` (pure): provider, name, note; null for any other name. It compares whole names, small letters and digits alone ("@le-chat" is "Le Chat"), from the rows' `names`.

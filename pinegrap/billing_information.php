@@ -174,11 +174,17 @@ if ($liveform->get_field_value('tax_exempt')) {
 // the form, and the order preview shows what was decided.
 $tax_exempt = pg_vat_checkout_apply($liveform, $tax_exempt, $_SESSION['ecommerce']['order_id'] ?? 0, new liveform('order_preview'));
 
+pg_referral_source_liveform_check($liveform, pg_referral_sources(), isset($_POST['referral_source']));
+
 // A Turkish district is saved in its listed spelling.
 pg_place_liveform_fix($liveform, 'billing_');
 
 // A text longer than its column would lose its end in the database.
 pg_address_liveform_lengths($liveform, 'billing_', array('tax_office', 'po_number'));
+
+// A country or a state the form does not offer comes back to be chosen.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/address_places.php');
+pg_address_liveform_places($liveform, 'billing_');
 
 // add data to orders table
 $query =

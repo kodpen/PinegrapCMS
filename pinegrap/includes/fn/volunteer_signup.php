@@ -766,7 +766,7 @@ function _pg_volunteer_self_move($volunteer_id, $action)
 
     $programme = $volunteer['programme'];
     $to = pg_volunteer_self_move_check($volunteer['state'], $action);
-    $volunteer['name'] = pg_person_name($volunteer['first_name'], $volunteer['last_name'], $volunteer['business_country']);
+    $volunteer['name'] = _pg_volunteer_row_name($volunteer);
 
     // The move is written against the state read, so a second press finds
     // it moved and is refused.

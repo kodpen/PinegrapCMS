@@ -130,12 +130,12 @@ if (($_GET['export'] ?? '') === 'xlsx') {
         $row = $line['row'];
         $table[] = ($line['few'] !== '')
             ? array($line['name'], $row['sent'], null, null, (($grouping !== 'staff') && ($line['few'] === $held_text)) ? $held_reason : $line['few'], null, null)
-            : array($line['name'], $row['sent'], $row['answered'], $row['rate'], pg_feedback_report_score_text($kind, $row['sum']), $row['low'], $row['extra']);
+            : array($line['name'], $row['sent'], $row['answered'], $row['rate'], pg_feedback_report_score_number($kind, $row['sum']), $row['low'], $row['extra']);
     }
 
     $table[] = $held_total
         ? array(lang('Total'), $fold['total']['sent'], null, null, $held_reason, null, null)
-        : array(lang('Total'), $fold['total']['sent'], $fold['total']['answered'], $fold['total']['rate'], pg_feedback_report_score_text($kind, $fold['total']['sum']), $fold['total']['low'], $fold['total']['extra']);
+        : array(lang('Total'), $fold['total']['sent'], $fold['total']['answered'], $fold['total']['rate'], pg_feedback_report_score_number($kind, $fold['total']['sum']), $fold['total']['low'], $fold['total']['extra']);
     list($notes_head, $notes) = pg_feedback_report_notes($comments);
 
     $sheets = array(

@@ -99,10 +99,14 @@ function pg_products_import_unguard_row($row)
 // One row of the import file, or false at its end. No line length limit: a
 // limit cut a cell past it (a long full description of a CSV export) and read
 // the rest of the line as a row of its own, so the description was stored
-// short and a product was made of its tail.
+// short and a product was made of its tail. The products export writes a
+// backslash as any other character and a converted spreadsheet writes it for
+// fgetcsv()'s escape; either is read right (pg_csv_row_read()).
 function pg_products_import_read_row($handle, $separator)
 {
-    return fgetcsv($handle, 0, $separator, '"', '\\');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/csv_row_read.php');
+
+    return pg_csv_row_read($handle, $separator);
 }
 
 // Whether an uploaded CSV file writes its prices with a decimal comma

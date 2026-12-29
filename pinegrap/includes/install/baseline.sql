@@ -5047,9 +5047,12 @@ CREATE TABLE `page_click_daily` (
   `label` varchar(60) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
   `hits` int(10) unsigned NOT NULL DEFAULT 0,
   `elements` smallint(5) unsigned NOT NULL DEFAULT 0,
+  `item_type` varchar(20) NOT NULL DEFAULT '',
+  `item_id` int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   KEY `idx_kind_day_page` (`kind`,`day`,`page_id`),
-  KEY `idx_page_day` (`page_id`,`day`)
+  KEY `idx_page_day` (`page_id`,`day`),
+  KEY `idx_item_kind_day` (`item_type`,`item_id`,`kind`,`day`,`page_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `page_drafts` (
   `page_id` int(10) unsigned NOT NULL,

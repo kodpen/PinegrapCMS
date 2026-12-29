@@ -29,6 +29,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 // How a cell is read as a date or a number.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/import_cell.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/csv_row_read.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/markdown.php');
 
 /**
@@ -947,7 +948,7 @@ function ws_wtable_import_file_table($path, $file_name, $max, $sheet = 0, $encod
     $table = array();
     $more = false;
 
-    while (($row = fgetcsv($handle, 0, $separator, '"', '\\')) !== false) {
+    while (($row = pg_csv_row_read($handle, $separator, count($table ? $table[0] : array()))) !== false) {
         $row = array_map('trim', array_map('strval', (array) $row));
         // Off again is the apostrophe a CSV download puts before a heading or
         // text that starts like a formula, so +90 532... comes back as stored.

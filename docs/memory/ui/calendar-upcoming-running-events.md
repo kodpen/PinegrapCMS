@@ -20,6 +20,9 @@ module: calendar
 
 - A day of another year is headed with its year ("Thursday, June 10, 2027"), one of this year without: `pg_calendar_upcoming_day()` (#20278). Order and punctuation are the page language's (`pg_date_reader_order()`): "Dienstag, 5. Januar 2027" on a month-first site (#23380). Before, a tour sold a year ahead read like one of this June.
 
+## What do the calendar widgets print when an event hides its start or end time?
+- As the classic pages (`get_time_range()`): start only, "ends at …", or no time; the date stays (`_pg_sw_time_range()`, `_pg_sw_date_range()`, #23525). The calendar file, structured data and a date format with time letters keep the real times.
+
 ## What does the API count that the list does not?
 - Every repeating event, also one whose last repeat is over: the API lists events, the list occurrences.
 

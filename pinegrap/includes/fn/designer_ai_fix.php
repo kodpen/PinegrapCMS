@@ -267,7 +267,7 @@ function pg_design_ai_fix_contrast_rows($colours, $pairs)
             'code'   => 'contrast:' . $pair['text'] . ':' . $pair['surface'] . ':' . $pair['mode'],
             'text'   => lang(array('string' => '{var:1} on {var:2} ({var:3}): {var:4}:1, under 4.5:1', 'vars' => array(
                 $names[$pair['text']] ?? $pair['text'], $names[$pair['surface']] ?? $pair['surface'],
-                ($pair['mode'] === 'dark') ? lang('dark') : lang('light'), number_format((float) $pair['ratio'], 2),
+                ($pair['mode'] === 'dark') ? lang('dark') : lang('light'), pg_format_number((float) $pair['ratio'], 2),
             ))),
             'node'   => '',
         );

@@ -767,6 +767,12 @@ function pg_products_export_sheet($table, $path)
                 $letters[$index] = pg_products_export_column_letter($index);
             }
 
+            // The import takes one apostrophe off before a formula sign: a
+            // text that starts so itself gets one more, as in the CSV.
+            if (pg_csv_formula_unguard($value) !== (string) $value) {
+                $value = "'" . $value;
+            }
+
             $line .= '<c r="' . $letters[$index] . $row_number . '"' . (isset($text_columns[$index]) ? ' s="2"' : '') . ' t="inlineStr"><is><t xml:space="preserve">' .
                 pg_products_export_xml(pg_products_export_cell_cut($value)) . '</t></is></c>';
         }

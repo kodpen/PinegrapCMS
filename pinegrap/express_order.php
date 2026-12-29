@@ -949,6 +949,9 @@ if ($order_submitted == false) {
         }
     }
     
+    // An answer the buyer sent now; the way back from a gateway sends none.
+    pg_referral_source_liveform_check($liveform, pg_referral_sources(), !$is_gateway_return && isset($_POST['referral_source']));
+
     // A Turkish district is saved in its listed spelling.
     pg_place_liveform_fix($liveform, 'billing_');
 
@@ -956,6 +959,10 @@ if ($order_submitted == false) {
     // asked on the way back from a gateway: the payment may be taken already.
     if (!$is_gateway_return) {
         pg_address_liveform_lengths($liveform, 'billing_', array('tax_office', 'po_number'));
+
+        // A country or a state the form does not offer comes back to be chosen.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/address_places.php');
+        pg_address_liveform_places($liveform, 'billing_');
     }
 
     // update order information
@@ -1583,6 +1590,9 @@ if (ECOMMERCE_SHIPPING) {
         if (!$is_gateway_return) {
             pg_address_liveform_lengths($liveform, $prefix);
             $zip_code = $liveform->get($prefix . 'zip_code');
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/address_places.php');
+            pg_address_liveform_places($liveform, $prefix);
+            $state = $liveform->get($prefix . 'state');
         }
 
         // If the country has been selected and the state has also been selected or the state is not

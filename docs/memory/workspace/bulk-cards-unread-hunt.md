@@ -22,6 +22,6 @@ On a sandbox (confirmed 1, 2026-12-29), the cards written through the functions 
 - A card for all, a group or a search takes what it reaches at Apply.
 
 ## What was not tried?
-- A process killed in the middle: read only, the cut-off tests cover it. Texts Pinegrap AI writes: no key. Undo of labels and of a board column. Undo by a person who may change only some of the rows.
+- Texts Pinegrap AI writes: no key. A run killed in the middle, Undo of labels and of a board column, and Undo by a person who may change only some of the rows were tried afterwards: read-not-tried-hunt.md.
 
 Related: assistant-bulk-cards-hunt.md, assistant-bulk-work.md

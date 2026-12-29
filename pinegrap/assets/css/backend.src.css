@@ -14575,6 +14575,13 @@ html.pg-is-leaving * { cursor: progress !important; }
 .pg-set-fold-item + .pg-set-fold-item {
   border-top: 1px solid var(--pg-border-color-translucent);
 }
+/* A pane whose rows stand in groups: a list a group under its label. */
+.pg-set-fold-group + .pg-set-fold-group {
+  margin-top: 20px;
+}
+.pg-set-fold-group > .pg-group-label {
+  margin: 0 2px 8px;
+}
 .pg-set-fold-item.is-open {
   background: color-mix(in srgb, var(--pg-accent) 3%, transparent);
 }

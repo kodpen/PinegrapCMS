@@ -30,6 +30,9 @@
     // order of its customer may change meanwhile.
     var KEEP_MS = 60000;
 
+    // After a failure the list is asked again this much later.
+    var AGAIN_MS = 5000;
+
     // channel id => { at, items, loading }
     var cache = {};
 
@@ -127,7 +130,9 @@
                     done();
                 }
             }).catch(function () {
-                cache[key] = { at: Date.now(), items: [], loading: false };
+                // What was read before stands, and the list is asked again
+                // soon: a failure is not kept as "no replies".
+                cache[key] = { at: Date.now() - KEEP_MS + AGAIN_MS, items: (entry && entry.items) || [], loading: false };
             });
         }
 
@@ -173,7 +178,10 @@
                 holder.appendChild(part(items.filter(function (item) { return item.scope !== 'team'; }), 'personal', true, t('replies_mine'), t('reply_new'), t('replies_none')));
                 holder.appendChild(part(items.filter(function (item) { return item.scope === 'team'; }), 'team', !!data.manage_team, t('replies_team'), t('reply_new_team'),
                     data.manage_team ? t('replies_team_none') : t('replies_team_none_read')));
-            }).catch(h.fail);
+            }).catch(function (error) {
+                h.clear(holder);
+                holder.appendChild(el('div', 'small fg-danger', (error && error.message) || t('error_generic')));
+            });
         }
 
         // One scope's replies under its heading; a new one only where the

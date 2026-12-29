@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="tr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>Visitors, the menu's flyout: the six tabs in place of the eleven section links</title>
+<link rel="stylesheet" href="../../../../pinegrap/assets/fonts/bootstrap-icons/bootstrap-icons.min.css">
+<link rel="stylesheet" href="../look-sheet/sheet.css">
+<link rel="stylesheet" href="drawing.css">
+<style>
+/* The flyout the main menu opens for Visitors, drawn on the look's tokens. */
+.fly { position: relative; width: 250px; padding: 10px 8px 12px; border: 1px solid var(--line); border-radius: 16px; background: var(--menu); box-shadow: var(--shadow-card); font-size: 14px; color: var(--fg); }
+.fly .fh { display: flex; align-items: center; height: 36px; padding: 0 10px; margin-bottom: 8px; border-radius: 10px; background: var(--quiet); }
+.fly .fh b { flex: 1; text-align: center; margin-right: 16px; font-weight: 650; }
+.fly .fi { display: flex; align-items: center; gap: 11px; height: 38px; padding: 0 8px; border-radius: 9px; font-weight: 500; white-space: nowrap; }
+.fly .fi.on { background: color-mix(in srgb, var(--blue) 20%, transparent); font-weight: 650; }
+.fly .rail { display: grid; margin: 2px 0 4px 21px; padding-left: 13px; border-left: 1px solid var(--line); }
+.fly .rail span { display: flex; align-items: center; height: 27px; padding: 0 8px; border-radius: 7px; font-size: 13px; color: var(--fg2); }
+.fly .rail span.on { background: color-mix(in srgb, var(--blue) 20%, transparent); color: var(--fg); font-weight: 600; }
+.fly hr { border: 0; border-top: 1px solid var(--line); margin: 8px 6px; }
+.pair { display: flex; align-items: flex-start; gap: 44px; }
+.pair small { display: block; margin: 0 4px 8px; font-size: 12px; color: var(--fg3); }
+.was img { display: block; width: 100%; border-radius: 15px; }
+</style>
+</head>
+<body>
+<div class="stage">
+<div class="cap"><b>Ziyaretçiler: menünün açılır listesi</b>Ana menüde Ziyaretçiler'e basınca açılan liste. On bir bölüm bağlantısının yerini altı sekme alır; listenin kalanı olduğu gibi durur.</div>
+<div class="parts" style="margin-top:8px">
+  <div class="part" style="width:420px">
+    <div class="cap"><b>Bugün</b>Açık ve koyu tema. “Genel Bakış”ın altındaki on bir bağlantı aynı uzun sayfada bir bölüme iner.</div>
+    <section class="pcard was"><img src="../visitors-screen-look/menu.webp" alt=""></section>
+  </div>
+  <div class="part" style="width:560px">
+    <div class="cap"><b>A · Önerilen</b>Bugünkü biçim korunur: “Genel bakış” satırı ve altında öbür beş sekme.</div>
+    <div class="pair">
+      <div>
+        <small>Genel bakış sekmesi açıkken</small>
+        <aside class="fly">
+          <span class="pin" style="top:66px">1</span><span class="pin" style="top:262px">3</span>
+          <div class="fh"><i class="bi bi-arrow-left"></i><b>Ziyaretçiler</b></div>
+          <div class="fi on"><span class="tile t-teal"><i class="bi bi-speedometer2"></i></span>Genel bakış</div>
+          <div class="rail"><span>Ziyaretçiler</span><span>İçerik</span><span>Arama</span><span>Dönüşümler</span><span>Deneyim</span></div>
+          <hr>
+          <div class="fi"><span class="tile t-teal"><i class="bi bi-clipboard-data"></i></span>Kayıtlı raporlar</div>
+          <div class="fi"><span class="tile t-teal"><i class="bi bi-plus-lg"></i></span>Ziyaretçi Raporu Oluştur</div>
+          <hr>
+          <div class="fi"><span class="tile t-teal"><i class="bi bi-graph-up"></i></span>Tüm Sipariş Raporları</div>
+          <div class="fi"><span class="tile t-teal"><i class="bi bi-plus-lg"></i></span>Sipariş Raporu Oluştur</div>
+          <hr>
+          <div class="fi"><span class="tile t-teal"><i class="bi bi-bar-chart"></i></span>Nakliye Raporu</div>
+          <hr>
+          <div class="fi"><span class="tile t-teal"><i class="bi bi-google"></i></span>Search Console ayarları</div>
+          <hr>
+          <div class="fi"><span class="tile t-teal"><i class="bi bi-box-arrow-up-right"></i></span>Web Sitesi Analitiği</div>
+        </aside>
+      </div>
+      <div>
+        <small>İçerik sekmesi açıkken</small>
+        <aside class="fly">
+          <span class="pin" style="top:126px">2</span>
+          <div class="fh"><i class="bi bi-arrow-left"></i><b>Ziyaretçiler</b></div>
+          <div class="fi"><span class="tile t-teal"><i class="bi bi-speedometer2"></i></span>Genel bakış</div>
+          <div class="rail"><span>Ziyaretçiler</span><span class="on">İçerik</span><span>Arama</span><span>Dönüşümler</span><span>Deneyim</span></div>
+          <hr>
+          <div class="fi"><span class="tile t-teal"><i class="bi bi-clipboard-data"></i></span>Kayıtlı raporlar</div>
+          <div class="fi"><span class="tile t-teal"><i class="bi bi-plus-lg"></i></span>Ziyaretçi Raporu Oluştur</div>
+          <hr>
+          <div class="fi"><span class="tile t-teal"><i class="bi bi-graph-up"></i></span>Tüm Sipariş Raporları</div>
+          <div class="fi"><span class="tile t-teal"><i class="bi bi-plus-lg"></i></span>Sipariş Raporu Oluştur</div>
+          <hr>
+          <div class="fi"><span class="tile t-teal"><i class="bi bi-bar-chart"></i></span>Nakliye Raporu</div>
+          <hr>
+          <div class="fi"><span class="tile t-teal"><i class="bi bi-google"></i></span>Search Console ayarları</div>
+          <hr>
+          <div class="fi"><span class="tile t-teal"><i class="bi bi-box-arrow-up-right"></i></span>Web Sitesi Analitiği</div>
+        </aside>
+      </div>
+    </div>
+  </div>
+  <div class="part" style="width:270px">
+    <div class="cap"><b>B · Seçenek</b>Altı sekme eşit satırlar olarak, her biri kendi simgesiyle.</div>
+    <small style="display:block;margin:0 4px 8px;font-size:12px;color:var(--fg3)">İçerik sekmesi açıkken</small>
+    <aside class="fly">
+      <span class="pin" style="top:66px">4</span>
+      <div class="fh"><i class="bi bi-arrow-left"></i><b>Ziyaretçiler</b></div>
+      <div class="fi"><span class="tile t-teal"><i class="bi bi-speedometer2"></i></span>Genel bakış</div>
+      <div class="fi"><span class="tile t-teal"><i class="bi bi-people"></i></span>Ziyaretçiler</div>
+      <div class="fi on"><span class="tile t-teal"><i class="bi bi-file-earmark-text"></i></span>İçerik</div>
+      <div class="fi"><span class="tile t-teal"><i class="bi bi-search"></i></span>Arama</div>
+      <div class="fi"><span class="tile t-teal"><i class="bi bi-bullseye"></i></span>Dönüşümler</div>
+      <div class="fi"><span class="tile t-teal"><i class="bi bi-hand-index"></i></span>Deneyim</div>
+      <hr>
+      <div class="fi"><span class="tile t-teal"><i class="bi bi-clipboard-data"></i></span>Kayıtlı raporlar</div>
+      <div class="fi"><span class="tile t-teal"><i class="bi bi-plus-lg"></i></span>Ziyaretçi Raporu Oluştur</div>
+      <hr>
+      <div class="fi"><span class="tile t-teal"><i class="bi bi-graph-up"></i></span>Tüm Sipariş Raporları</div>
+      <div class="fi"><span class="tile t-teal"><i class="bi bi-plus-lg"></i></span>Sipariş Raporu Oluştur</div>
+          <hr>
+          <div class="fi"><span class="tile t-teal"><i class="bi bi-bar-chart"></i></span>Nakliye Raporu</div>
+          <hr>
+          <div class="fi"><span class="tile t-teal"><i class="bi bi-google"></i></span>Search Console ayarları</div>
+          <hr>
+          <div class="fi"><span class="tile t-teal"><i class="bi bi-box-arrow-up-right"></i></span>Web Sitesi Analitiği</div>
+    </aside>
+  </div>
+  <div class="part" style="width:640px">
+    <div class="cap"><b>Değişenler</b>Numaralar çizimdeki işaretlerdir.</div>
+    <section class="pcard chg"><ol>
+      <li><span class="n">1</span><span><b>Sekme bağlantıları.</b> Bugün: “Genel Bakış”ın altında on bir bölüm bağlantısı. Olan: “Genel bakış” satırı Genel bakış sekmesini açar; altındaki beş satır öbür sekmeleri. Her sekme kendi adresinde açılır. <em>Adım CI2.</em></span></li>
+      <li><span class="n">2</span><span><b>Açık sekmenin işareti.</b> Bugün: hangi bölümde olunursa olunsun yalnız “Genel Bakış” işaretli. Olan: açık olan sekmenin satırı işaretlenir; Genel bakış açıkken üst satır. <em>Adım CI2.</em></span></li>
+      <li><span class="n">3</span><span><b>Listenin kalanı.</b> Kayıtlı raporlar, rapor oluşturma, sipariş ve nakliye raporları, Search Console ayarları, Web Sitesi Analitiği: yerleri ve adları aynı kalır. <em>Değişmez.</em></span></li>
+      <li><span class="n">4</span><span><b>B seçeneği.</b> Altı sekme eşit ağırlıkta, altı simge karesiyle. Liste uzar ve simgeli satır sayısı sekizden on üçe çıkar; bu yüzden önerilen A'dır.</span></li>
+      <li><span class="n">·</span><span><b>Eski on bir bağlantı nerede.</b> Uyarılar → Genel bakış. Trafik, Kaynaklar, Yerler ve Cihazlar → Ziyaretçiler. İçerik → İçerik. Site Araması, Google Arama, Sayfalar ve Google, Yapay Zekâ Görünürlüğü → Arama. Dönüşümler → Dönüşümler. Sayfa Hızı → Deneyim. Eski adresler doğru sekmeyi açar. <em>Adım CI2.</em></span></li>
+    </ol></section>
+  </div>
+</div>
+</div>
+</body>
+</html>

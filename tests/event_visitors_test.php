@@ -45,6 +45,11 @@ function test_event_visitors_counts_by_the_day_of_the_visit()
 	pg_assert_same(array('1/1 4 0 4'), $run['april'][0], 'the same event\'s date in the next month');
 }
 
+function test_event_visitors_a_deleted_product_keeps_the_name_it_was_sold_by()
+{
+	pg_assert_same(array('Adult at the door 5 1 1', 'Family of four 1 0 4'), event_visitors_test_run()['deleted'], 'two deleted products are two names, not two equal rows');
+}
+
 function test_event_visitors_one_event_and_only_those_allowed()
 {
 	$run = event_visitors_test_run();

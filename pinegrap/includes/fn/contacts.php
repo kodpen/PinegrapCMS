@@ -2793,6 +2793,32 @@ function pg_contact_lead_source_check($value, array $sources, $current)
 }
 
 /**
+ * Checks "How did you hear about us?" of a checkout page before it is written
+ * to the order and the contact: a referral source of the site stays, by its
+ * code, and any other answer is emptied and marked. A site with no referral
+ * source draws no such field, so an answer is only emptied there. A value the
+ * buyer did not send (filled in from the contact, on a page without the field)
+ * is left alone: nothing on that page could correct it.
+ *
+ * @param object $liveform
+ * @param array  $sources  rows of name and code (pg_referral_sources())
+ * @param bool   $posted   whether the request held the field
+ */
+function pg_referral_source_liveform_check($liveform, array $sources, $posted)
+{
+    if (!$posted) {
+        return;
+    }
+
+    $checked = pg_contact_lead_source_check($liveform->get_field_value('referral_source'), $sources, '');
+    $liveform->assign_field_value('referral_source', ($checked['error'] === '') ? $checked['value'] : '');
+
+    if ($sources && ($checked['error'] !== '')) {
+        $liveform->mark_error('referral_source', lang(array('string' => 'Sorry, the value you entered for {var:1} is not valid.', 'vars' => array(lang('How did you hear about us?')))));
+    }
+}
+
+/**
  * The affiliate code an approval writes: the one the contact already has,
  * else a new one. Pure but for the generator it is given.
  *

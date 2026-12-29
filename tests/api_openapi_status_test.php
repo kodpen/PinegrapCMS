@@ -770,3 +770,20 @@ function test_api_openapi_status_oauth_scheme_with_an_empty_ceiling()
 
 	pg_assert_true(is_object($schemes['oauth2']['flows']['authorizationCode']['scopes']), 'an empty map encodes as {}');
 }
+
+// Nothing added to a variant set, its answer's measures are null.
+function test_api_openapi_variant_set_measures_may_be_null()
+{
+	foreach (api_schema() as $route) {
+		if ($route['id'] === 'product_groups.variant_sets_update') {
+			$measures = api_openapi_type_spec($route['returns']['measures']);
+
+			pg_assert_true(!empty($measures['nullable']));
+			pg_assert_same(array(array('$ref' => '#/components/schemas/VariantSetMeasures')), $measures['allOf'] ?? null);
+		}
+	}
+
+	$components = api_openapi_components();
+
+	pg_assert_same(array('weight', 'length', 'width', 'height', 'weight_unit', 'dimension_unit'), array_keys($components['VariantSetMeasures']['properties'] ?? array()));
+}

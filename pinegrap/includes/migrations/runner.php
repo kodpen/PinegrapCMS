@@ -2283,6 +2283,8 @@ function install_heavy_tables() {
 		// product_title in the same step.
 		// erp_stock_moves.kind (11.0.452) takes three more values at its end,
 		// which a server that cannot do so in place copies the table for.
+		// page_click_daily takes two columns and an index (11.0.458) on a
+		// site that ran an earlier shape of this version.
 		// The wider sums of an order and its tax number (11.0.460) copy orders
 		// once more, and contacts, form_field_options and
 		// verified_shipping_addresses with them.

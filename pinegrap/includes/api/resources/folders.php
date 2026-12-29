@@ -1182,13 +1182,23 @@ function api_folders_update($params) {
 
 	}
 
-	if (empty($set)) {
+	if (empty($set) && !array_key_exists('parent_id', $params) && !array_key_exists('access', $params)) {
 
 		api_fail_validation(lang('No writable field was sent.'));
 
 	}
 
 	api_dry_run_stop('updated', 'folder', array('id' => $id, 'fields' => count($set)));
+
+	// The place and the access the folder already has, sent back: nothing to
+	// write, and the answer is the folder, not a refusal.
+	if (empty($set)) {
+
+		api_folder_answer($id);
+
+		return;
+
+	}
 
 	pg_cloudflare_note_files(array(), array($id));
 

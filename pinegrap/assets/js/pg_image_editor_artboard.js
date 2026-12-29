@@ -2067,6 +2067,8 @@
 
                 self.canvasTemplate = !!r.template;
                 self.showMessage(t(self.canvasTemplate ? 'templateSaved' : 'templateRemoved'));
+            }, function () {
+                self.showMessage(t('saveError'), true);
             });
         } });
     }, { order: 70 }));
@@ -2447,7 +2449,7 @@
     // A photo's base row as a picture the painter draws from (its colour
     // layer, a matte's guide), read once per base.
     Editor.prototype.langBaseImage = function (data) {
-        var key = this.langFileId + ':' + data.base;
+        var self = this, key = this.langFileId + ':' + data.base;
 
         if (!this.langBases) {
             this.langBases = {};
@@ -2468,6 +2470,11 @@
                     img.onerror = reject;
                     img.src = URL.createObjectURL(blob);
                 });
+            });
+
+            // Not kept when it failed: the next Draw reads it again.
+            this.langBases[key].then(null, function () {
+                delete self.langBases[key];
             });
         }
 

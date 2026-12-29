@@ -196,7 +196,7 @@ function pg_campaign_test_body(array $campaign, array $fields, $address, $base =
         }
 
         $body .= "\n\n\n" . pg_mail_organization_line(pg_mail_organization()) . "\n\n"
-            . lang('Update email preferences or unsubscribe') . ':' . "\n\n"
+            . pg_site_lang(function () { return lang('Update email preferences or unsubscribe'); }, true) . ':' . "\n\n"
             . $base . '/email_preferences.php?' . pg_email_preferences_query((string) $address, $contact_id);
     }
 

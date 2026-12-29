@@ -457,6 +457,7 @@
     "Views the pages and files of the chosen private folders.": "Seçilen özel klasörlerin sayfalarını ve dosyalarını görüntüler.",
     "Views:": "Görüntüleme:",
     "Views: {var:1}": "Görüntülenme: {var:1}",
+    "Views: {var:1}, in the 30 days before: {var:2}": "Görüntüleme: {var:1}, önceki 30 günde: {var:2}",
     "Vignette": "Vinyet",
     "Villa": "Villa",
     "Villa with a pool and a view of the bay": "Havuzlu ve koy manzaralı villa",
