@@ -282,7 +282,7 @@ function pg_panel_eo_required_sections($request, $action)
         'eo_cart_items'             => lang('Cart items (filled by backend: table + quantity inputs)'),
         'eo_shipping'               => lang('Shipping address & carrier (filled by backend)'),
         'eo_billing'                => lang('Billing details, whole block (filled by backend)'),
-        'eo_billing_country_select' => lang('Country list (filled by backend, 240 countries)'),
+        'eo_billing_country_select' => lang('Country list (filled by the backend)'),
         'eo_payment'                => lang('Payment block, whole block (filled by backend)'),
         'eo_payment_methods'        => lang('Payment methods (radio buttons, per site setting)'),
         'eo_installment'            => lang('Installment picker (iyzico BIN lookup)'),

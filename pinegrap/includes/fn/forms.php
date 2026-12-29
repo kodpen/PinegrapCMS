@@ -3639,12 +3639,27 @@ function pg_zone_address_zones(array $country_zones, $state_id)
 }
 
 /**
+ * The country whose tax zones an address follows when no tax zone lists its
+ * own country, '' for none. The Isle of Man is a country of its own in the
+ * list and is charged the VAT of the United Kingdom; Jersey and Guernsey are
+ * outside it. Pure.
+ *
+ * @param string $country_code
+ * @return string
+ */
+function pg_country_taxed_as($country_code)
+{
+    return (strtoupper(trim((string) $country_code)) === 'IM') ? 'GB' : '';
+}
+
+/**
  * The zones an address falls in (pg_zone_address_zones()), read for tax
  * zones or for shipping zones: the zones that list the country, the states
  * of that country each of them lists, and the address's state among the
  * country's. A state code is unique only within its country (WA is
  * Washington and Western Australia), so the state is found in its country
- * and its links are read by its id.
+ * and its links are read by its id. A country no tax zone lists is read as
+ * the one it is taxed as (pg_country_taxed_as()).
  *
  * @param string $kind         'tax' for tax zones, 'shipping' for shipping zones
  * @param string $country_code
@@ -3675,7 +3690,9 @@ function pg_zone_address_zone_ids($kind, $country_code, $state_code)
     }
 
     if (!$country_zones) {
-        return array();
+        $taxed_as = ($kind === 'tax') ? pg_country_taxed_as($country_code) : '';
+
+        return ($taxed_as !== '') ? pg_zone_address_zone_ids($kind, $taxed_as, '') : array();
     }
 
     $rows = db_q_rows("SELECT id FROM countries WHERE code = ?", array((string) $country_code));
@@ -5659,6 +5676,8 @@ function get_country_number($country_code)
             return '316';
         case 'GT':
             return '320';
+        case 'GG':
+            return '831';
         case 'GN':
             return '324';
         case 'GW':
@@ -5695,6 +5714,8 @@ function get_country_number($country_code)
             return '376';
         case 'IT':
             return '380';
+        case 'JE':
+            return '832';
         case 'JM':
             return '388';
         case 'JP':

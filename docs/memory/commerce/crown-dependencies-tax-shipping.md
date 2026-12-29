@@ -21,4 +21,9 @@ module: forms, product_customs, shipping, install_seed
 - A parcel between the United Kingdom and the Isle of Man needs no customs form (`pg_label_customs_needed()`), being one customs area; one to Jersey or Guernsey does.
 - The three write their addresses as the United Kingdom does: "County", "Postcode", and "JE23AB" tidied to "JE2 3AB" ([[address-labels-by-country]]). A postcode is required.
 
+## How was it tried?
+- A new site with a tax zone of 20 % on the United Kingdom alone, one order to each of St Helier, St Peter Port, Douglas and Leeds up to the order preview (#23552): the first two paid no tax and read "No tax: delivered to Jersey, outside the shop's tax area.", Douglas and Leeds paid 20 %, all four were offered the International method.
+
+Tests: `tests/crown_dependencies_test.php`.
+
 Related: [[address-labels-by-country]], [[uk-shop-hunt]].
