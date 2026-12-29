@@ -116,7 +116,7 @@ function test_workspace_change_erp_invoice_what_stands_in_the_way()
 		array('issue', '', '', ''),
 		array('email', '', 'A draft is not a document yet; issue it first.', 'not_issued'),
 		array('edocument', '$GLOBALS["site"]["provider"] = "x";', 'A draft is not a document yet; issue it first.', 'not_issued'),
-		array('edocument', '', 'No e-document provider is selected on the E-Invoice card of the commerce settings.', ''),
+		array('edocument', '', 'No e-document provider is selected on the E-Invoice card of the accounting settings.', ''),
 		array('issue', '$GLOBALS["invoice"]["status"] = "issued";', 'Only a draft can be issued.', 'already'),
 		array('issue', '$GLOBALS["invoice"]["status"] = "cancelled";', 'Only a draft can be issued.', ''),
 		array('issue', '$GLOBALS["invoice"]["direction"] = "purchase";', 'Only a sales invoice is issued, sent or e-mailed from here; the others have their own screens.', ''),

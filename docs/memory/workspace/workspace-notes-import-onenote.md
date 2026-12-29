@@ -15,5 +15,5 @@ description: OneNote pages as notes (notes_onenote.php, #3291, decided in #3180)
 - Throttling: a 429/503 reads Retry-After (seconds or a date, else 30 s); up to 5 s (`WS_NOTE_ONENOTE_WAIT_MAX`) it waits and repeats once, longer is told to the person. Staging stops at the first throttled or signed-out page; earlier pages stay staged, the rest are warnings.
 
 ## Owner-side setup and what was not verified?
-- The Microsoft app (Settings › Connections) needs the delegated Graph permission `Notes.Read` in Entra; each person connects from the import window.
+- The Microsoft app (Site Settings › System tools › Connections) needs the delegated Graph permission `Notes.Read` in Entra; each person connects from the import window.
 - Tests: tests/notes_onenote_import_test.php (states, ids, paging, notebooks/pages, page → note → file → `ws_note_import_parse()`, throttled and refused). The live run against Graph needs a Microsoft account on dev.

@@ -540,7 +540,7 @@ function pg_zone_whole_country_mail(array $lines)
 
     $body = lang('An update of the software changed what these zones cover: a zone that lists a country and none of its states now covers the whole country, for an address whose state no zone names. Before, it matched no buyer whose state the site knows.') . "\n\n"
         . implode("\n", $lines) . "\n\n"
-        . lang('A zone that names the buyer\'s state still comes first. To keep a zone to some states, choose them in the zone (Commerce › Tax Zones, Shipping Zones).');
+        . lang('A zone that names the buyer\'s state still comes first. To keep a zone to some states, choose them in the zone (Shipping › All Tax Zones, All Shipping Zones).');
 
     foreach ($addresses as $address) {
         try {

@@ -5425,7 +5425,7 @@ function get_system_status_checks()
                         'bi-envelope-exclamation-fill',
                         'fg-danger',
                         'Incoming E-mail',
-                        'A mailbox could not be read, so the mail sent to it does not reach its channel. The reason is under Site Settings › Mailboxes.',
+                        'A mailbox could not be read, so the mail sent to it does not reach its channel. The reason is under Site Settings › E-mail › Mailboxes.',
                         lang(array('string' => '{var:1} failing', 'vars' => pg_format_number($mail_health['failing'], 0))),
                         $mail_href,
                         $mail_detail
@@ -5683,7 +5683,7 @@ function get_system_status_checks()
                 'bi-arrow-return-left',
                 'fg-warning',
                 'Return Period',
-                'The return period search engines are told, and who pays for sending goods back, have not been saved in their new place. So buyers still have 14 days and are told nothing of the cost. Check both in E-Commerce and save the screen: they count from then on.',
+                'The return period search engines are told, and who pays for sending goods back, have not been saved in their new place. So buyers still have 14 days and are told nothing of the cost. Check both in Site Settings › Ecommerce › Store and save: they count from then on.',
                 lang('Not saved'),
                 pg_settings_link('commerce', 'pgset-store')
             );

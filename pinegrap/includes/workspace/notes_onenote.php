@@ -80,7 +80,7 @@ function ws_note_onenote_state($app_ready, $connection_id)
     if (!$app_ready) {
         return array(
             'state'   => 'missing',
-            'message' => lang('OneNote is not set up on this site. An administrator sets up the Microsoft application under Settings › Connections.'),
+            'message' => lang('OneNote is not set up on this site. An administrator sets up the Microsoft application under System tools › Connections.'),
             'connect' => null,
         );
     }

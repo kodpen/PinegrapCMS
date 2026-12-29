@@ -2764,7 +2764,7 @@ function ws_handle_action($action, $request)
             // The room of a mailbox kept in no channel never opens as a
             // channel (mail_room.php): its mail is on the E-mails screen.
             if (ws_channel_is_mailbox($channel)) {
-                return ws_action_error(lang('This mailbox is read and answered on the E-mails screen.'));
+                return ws_action_error(lang('This mailbox is read and answered on the Incoming e-mail screen.'));
             }
 
             // A discussion opens beside its channel (threads.php): asked for

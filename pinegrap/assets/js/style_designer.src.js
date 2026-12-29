@@ -47862,7 +47862,7 @@ const StyleDesigner = (function () {
                     _laHiddenReason = _sdT('This widget is of type <strong>{var}</strong> — it shows a single record, so the repeat loop does not run. The loop area is hidden on the canvas and left out of the output.', _sdT('Form Item View'));
                 } else if (_laRt === 'my_account' && _laCfg.show_submissions !== true) {
                     _laHidden = true;
-                    _laHiddenReason = _sdT('This widget is of type <strong>My Account</strong> and <em>Show submissions</em> is off — the list is not rendered. The loop area is hidden on the canvas; turn on "Show submissions" in the System Widget settings to enable it.');
+                    _laHiddenReason = _sdT('This widget is of type <strong>My Account</strong> and <em>List form submissions</em> is off — the list is not rendered. The loop area is hidden on the canvas; turn on "List form submissions" in the System Widget settings to enable it.');
                 } else if (_laRt === 'login_form') {
                     _laHidden = true;
                     _laHiddenReason = _sdT('This widget is of type <strong>{var}</strong> — a loop_area is not used. The loop area is hidden on the canvas and left out of the output.', _sdT('Login'));
@@ -57663,7 +57663,7 @@ const StyleDesigner = (function () {
             booking_calendar: _sdT('The page draws the month calendar with the date control\'s own look; only the days with a free time can be picked.'),
             booking_times:    _sdT('The page fills in the free times of the chosen day.'),
             booking_summary:  _sdT('The page writes the held time here.'),
-            booking_done:     _sdT('The page writes these words when the booking is made (Settings › Bookings).'),
+            booking_done:     _sdT('The page writes these words when the booking is made (Site Settings › Bookings).'),
             booking_status:   _sdT('The page writes here what happens, read out to screen readers.')
         };
         var box = doc.createElement('div');

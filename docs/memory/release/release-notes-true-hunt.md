@@ -28,6 +28,6 @@ description: Bug hunt of what the 2026.11.0 release notes promise, tried on a si
 - Tick `page.sitemap` for a few pages before reading `llms.txt`: it lists only those. A headless browser's own user agent counts as a crawler, so visits and the 404 log stay empty; send an ordinary one.
 
 ## What was not tried?
-- Whatever needs an outside account: card payments, carriers, marketplaces, Google, Xero, Paraşüt, SMS, Pinegrap AI and Claude. Calls (two people), passkeys, double opt-in, rolling files back, and saving a base currency move.
+- Whatever needs an outside account: card payments, carriers, marketplaces, Google, Xero, Paraşüt, SMS, Pinegrap AI and Claude. What needs no account was walked since: `release-notes-second-pass-hunt.md`.
 
 Related: docs/memory/release/upgrade-changelog-rules.md, docs/memory/workflow/bug-hunt.md

@@ -12,7 +12,7 @@ description: How a mail is drawn in a Workspace channel (ws_mail_card_html(): fi
 - Mail messages cannot be edited, marked or deleted.
 
 ## Where are mailboxes added?
-- Site Settings › Mailboxes (holders of the Workspace settings right, whatever the switch), card `pgset-ws-mail` from `ws_mail_settings_card()` ([[workspace-mail-settings-dialog]]).
+- Site Settings › E-mail › Mailboxes (holders of the Workspace settings right, whatever the switch), card `pgset-ws-mail` from `ws_mail_settings_card()` ([[workspace-mail-settings-dialog]]).
 - A box: name (≤ 100), address, channel (a public or private channel the editor reads, `ws_mail_box_channels()`; a box keeps a channel its editor cannot see until another is picked), checking server (`settings.auth_server`, a host name; `mail-ingest.md`), on/off. Checked by the pure `ws_mail_box_input()`. Added or changed, with a Site Log line; no delete yet.
 - Reading (G2b, PR #2788): mail service (`ws_mail_providers()`: Gmail/Google Workspace, Yandex, iCloud, Zoho, Yahoo, Microsoft 365, another server; none = .eml only), which fills an empty IMAP server, port and checking server (only `mx.google.com` and `mx.zohomail.com` are fixed names; the others write under each host's own name). `settings`: `provider`, `host`, `port`, `user`, `move_folder`, `secret` (`pg_connect_seal(['password' => …])`); columns `folder`, `after_fetch`. Microsoft 365 / Outlook.com signs in with a connected account, no password (`mail-microsoft.md`).
 - The password is drawn empty with "Stored. Type a new one…"; an empty box keeps it, but a new server or user needs it typed again; no key (`pg_connect_can_seal()` false) refuses to save one.
