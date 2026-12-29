@@ -232,8 +232,8 @@ function test_order_made_forms_completion_writes_the_line_once_a_record()
 	$without = pg_order_form_insert_query(12, '7', '31', 'ABC123', array());
 	pg_assert_same(false, strpos($without['sql'], 'made_by_order_item_id'), 'no line, or a schema without the column');
 
-	// The only place that writes it: a copied order gets lines of its own
-	// and names no record.
+	// Completion is the only place that writes it: a copied order gets lines
+	// of its own and names no record. The other files read it, or take it off.
 	$writers = array();
 
 	foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(PG_FUNCTIONS_DIR . '/includes/fn', FilesystemIterator::SKIP_DOTS)) as $file) {
@@ -243,7 +243,7 @@ function test_order_made_forms_completion_writes_the_line_once_a_record()
 	}
 
 	sort($writers);
-	pg_assert_same(array('order_completion.php', 'order_made_forms.php', 'order_made_state.php'), $writers);
+	pg_assert_same(array('order_completion.php', 'order_made_forms.php', 'order_made_state.php', 'privacy_order_places.php'), $writers);
 }
 
 function test_order_made_forms_screens_and_answers_use_it()
