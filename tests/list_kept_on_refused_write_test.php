@@ -246,3 +246,33 @@ PHP
 		_test_list_kept_assert($answer, array('5 1 c', '2 1 x', '2 2 y'), 'the cut-offs');
 	}
 }
+
+function test_list_kept_addresses_of_the_firewall()
+{
+	$answer = _test_list_kept_run(<<<'PHP'
+$block = test_block('includes/settings/firewall.save.php', '    $waf_ip_columns_ready = (function_exists(', '    // Each list with an invalid entry is named');
+function waf_table_has_column($table, $column) { return true; }
+function waf_valid_ip_pattern($entry) { return true; }
+function pg_waf_list_entries($text) { return explode("\n", $text); }
+$pdo->exec("CREATE TABLE banned_ip_addresses (id INTEGER PRIMARY KEY AUTOINCREMENT, ip_address TEXT COLLATE NOCASE, list_type TEXT, source TEXT, created_at INT, hit_count INT DEFAULT 0, UNIQUE (ip_address, list_type, source))");
+$start = function () { db('DELETE FROM banned_ip_addresses'); db("INSERT INTO banned_ip_addresses (ip_address, list_type, source) VALUES
+	('203.0.113.7', 'block', 'manual'), ('203.0.113.8', 'block', 'manual'), ('198.51.100.9', 'block', 'auto'), ('2001:db8::1', 'allow', 'manual')"); };
+$save = function () use ($block) {
+	$_POST = array('banned_ip_addresses' => "203.0.113.9\n203.0.113.7\n", 'allowed_ip_addresses' => '2001:DB8::1');
+	eval($block);
+};
+$read = function () { return db_values("SELECT ip_address || ' ' || list_type || ' ' || source FROM banned_ip_addresses ORDER BY id"); };
+$out = test_kept('banned_ip_addresses', 1, $start, $save, $read);
+$out['lost'] = array_values(array_diff($out['start'], $out['refused']));
+echo json_encode($out);
+PHP
+	);
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_true(!isset($answer['error']), json_encode($answer));
+	pg_assert_same(array('198.51.100.9 block auto', '203.0.113.9 block manual', '203.0.113.7 block manual', '2001:DB8::1 allow manual'), $answer['saved'] ?? null, 'the lists as typed, a ban of its own left alone');
+	pg_assert_same(array(array(), 'Query failed.'), array($answer['lost'] ?? null, $answer['said'] ?? ''), 'a refused address leaves every address there was');
+}
