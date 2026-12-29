@@ -280,7 +280,7 @@ function pg_audit_list_row(array $line, array $live, array $query, $role = null)
     $field_names = array_column(pg_audit_view_changes($line['before_json'], $line['after_json']), 'field');
     $fields = count($field_names);
     $changes = ($fields > 0)
-        ? '<details class="pg-audit-changes" data-pg-audit-line="' . (int) $line['id'] . '"><summary class="small">' . h(lang(array('string' => '{var:1} fields', 'vars' => array($fields)))) . '</summary><div class="pg-audit-changes-body"></div></details>'
+        ? '<details class="pg-audit-changes" data-pg-audit-line="' . (int) $line['id'] . '"><summary class="small">' . h(($fields === 1) ? lang('1 field') : lang(array('string' => '{var:1} fields', 'vars' => array($fields)))) . '</summary><div class="pg-audit-changes-body"></div></details>'
         : '';
 
     $request = ((string) $line['request_id'] !== '')

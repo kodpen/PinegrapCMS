@@ -114,10 +114,10 @@ function test_audit_product_import_records_every_row()
 	$source = str_replace("\r\n", "\n", audit_panel_writers_test_source('import_products.php'));
 	$read = strpos($source, "\$audit_before = pg_audit_fetch('products', \$product_id)");
 	$update = strpos($source, "UPDATE products \n                        SET\n                            \$update_values");
-	$record = strpos($source, "pg_audit_record('update', 'products', \$product_id, \$audit_before)");
+	$record = strpos($source, "pg_audit_brought_record('update', 'products', \$product_id, \$audit_before)");
 	$insert = strpos($source, 'INSERT INTO products (');
 	$address = strpos($source, "\$insert_columns .= ', address_name';");
-	$created = strpos($source, "pg_audit_record('create', 'products', \$product_id)");
+	$created = strpos($source, "pg_audit_brought_record('create', 'products', \$product_id)");
 
 	pg_assert_true(($read !== false) && ($update !== false) && ($record !== false), 'read, update and record');
 	pg_assert_true(($read < $update) && ($update < $record) && ($record < $insert), 'an updated row is read before its update and recorded after it');

@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/helpers/php_run.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/audit.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_site_text.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_posts.php');
@@ -275,6 +276,7 @@ function ws_keeper_app_spans($now) { return array(); }
 define("PG_FORM_APP_SAVES_MARGIN", 100); function pg_form_import_spans($pages) { return array(1 => array(array(40, 160))); }
 $source = preg_replace("~require_once\\([^;]*\\);~", "", substr(file_get_contents(PG_FUNCTIONS_DIR . "/includes/workspace/site_keeper_site_text.php"), 5));
 eval(preg_replace("~function ws_keeper_app_spans\\b~", "function ws_keeper_app_spans_kept", $source));
+define("PG_AUDIT_BROUGHT", ' . var_export(PG_AUDIT_BROUGHT, true) . ');
 eval(preg_replace("~require_once\\([^;]*\\);~", "", substr(file_get_contents(PG_FUNCTIONS_DIR . "/includes/workspace/site_keeper_last_hand.php"), 5)));
 $foreign = ws_keeper_texts_foreign(array(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11)); sort($foreign);
 echo json_encode(array($foreign, ws_keeper_texts_foreign(array()), ws_keeper_posts_given(array("posts" => array()), null)));

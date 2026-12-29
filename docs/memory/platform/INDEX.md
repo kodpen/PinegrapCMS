@@ -594,6 +594,7 @@
 - page-rename-follow.md: What takes a renamed page's new name (pg_page_rename_follow()): widget settings by page name, promoted search results, Cookie Policy Address, Canonical Address; what does not
 - page-rename-redirect.md: A renamed page's old address as a 301 short link to the page (2026.11.0): where it is offered, what is skipped, why a redirect of the page's own gives its name back [decision: decisions-made-product-299.md]
 - panel-files-round-trip-hunt.md: Bug hunt of files the panel gives and takes back (2026-12-29, #23527): which export belongs to which import, what came back changed and was fixed, what read clean, what was left and not tried
+- panel-files-round-trip-second-hunt.md: Files the panel gives and takes back, second half (2026-12-29, #23539): notes, designer library and tokens, theme and order CSV, Explorer archives, corrections, backups
 - panel-picture-change-stamp.md: A panel picture drawn by a file's own address carries its change stamp (?v=, pg_file_stamped_address()), so a picture saved again under its name shows at once (#8913) [decision: decisions-made-product-46.md]
 - panel-upload-door.md: The panel's upload_files action (api.php): where the product and variant set screens and the Pictures card store their files, its checks in order and the answer they read
 - passkey-two-step-hunt.md: Bug hunt of passkeys and two-step sign-in end to end (2026-12-17): reset link and owed setup, device notifications after passkey and rule sign-outs fixed; what read clean, what was left
@@ -738,7 +739,7 @@
 - sms-iletimerkezi-driver.md: İleti Merkezi SMS driver (includes/sms/iletimerkezi.php, PR #3623): REST v1 send-sms and get-sender, panel-issued key and hash, answer codes, retry and uncertain rules
 - sms-inbox-hunt.md: The bug hunt in customers' SMS and SMS answers (2026-12-17): the inbox, the Twilio webhook, stop words, the answer and its queue row; what was fixed, read clean and left
 - sms-incoming-providers.md: Which SMS providers can receive a customer's message, how and at what cost (Twilio, İleti Merkezi, Netgsm; read 2026-11-13 for WA12, not tried live)
-- sms-incoming-stop-words.md: A stop word received by SMS (or WhatsApp): the words, the sms/marketing refusal per contact of the number, written once per answer and never over a newer one
+- sms-incoming-stop-words.md: A stop word received by SMS (or WhatsApp): the words, the sms/marketing refusal per contact of the number, written once per answer and never over a newer one [decision: here]
 - sms-incoming.md: A customer's SMS into a channel (WA16a #9412, WA16b): Twilio's webhook sms_webhook.php, Netgsm and İleti Merkezi asked by the general job, the Channel field, stop words to the consent log [decision: decisions-made-workspace-23.md]
 - sms-marketing-kind.md: The marketing SMS kind (PR #3820, #3570): sender identity and type label settings, appended to marketing texts only, the consent rule pg_sms_send() and pg_sms_enqueue() apply [decision: decisions-made-customers.md, decisions-made-product-8.md]
 - sms-netgsm-driver.md: Netgsm SMS driver (includes/sms/netgsm.php, PR #600): REST v2 send and msgheader calls, answer codes, when a send may be retried or is uncertain, refused vs could-not-ask, own cURL call

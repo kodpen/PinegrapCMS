@@ -57,14 +57,15 @@ function pg_sms_incoming_supported($provider)
 
 /**
  * The words that, written as the whole message, stop marketing messages to
- * the number: any case, Turkish letters folded, spaces and a closing dot
- * ignored. Owner (2026-11-13, #9286).
+ * the number: any case, letters' marks, spaces and punctuation ignored.
+ * English, Turkish, French, Spanish and German words, each counted on every
+ * site whatever its language: a customer answers in their own.
  *
  * @return string[]
  */
 function pg_sms_stop_words()
 {
-    return array('STOP', 'STOPALL', 'UNSUBSCRIBE', 'CANCEL', 'END', 'QUIT', 'IPTAL', 'RET', 'DUR');
+    return array('STOP', 'STOPALL', 'UNSUBSCRIBE', 'CANCEL', 'END', 'QUIT', 'IPTAL', 'RET', 'DUR', 'ARRET', 'BAJA', 'STOPP');
 }
 
 /**
@@ -72,7 +73,8 @@ function pg_sms_stop_words()
  * ("Stop,", quotes, brackets), invisible format characters (a byte-order
  * mark, a zero-width space a pasted text carries) and combining marks (the
  * dot a phone leaves on "i" when it lowercases "İ") are dropped first:
- * each made a stop read as a question, and no refusal was written.
+ * each made a stop read as a question, and no refusal was written. Letters
+ * lose their marks, so "ARRÊT" is ARRET and "İptal" is IPTAL.
  *
  * @param string $text
  * @return bool
@@ -80,8 +82,7 @@ function pg_sms_stop_words()
 function pg_sms_is_stop_word($text)
 {
     $text = trim((string) preg_replace('/[\s\p{P}\p{Cf}\p{Mn}]+/u', ' ', (string) $text));
-    $text = strtr($text, array('İ' => 'I', 'ı' => 'i', 'Ş' => 'S', 'ş' => 's', 'Ğ' => 'G', 'ğ' => 'g', 'Ü' => 'U', 'ü' => 'u', 'Ö' => 'O', 'ö' => 'o', 'Ç' => 'C', 'ç' => 'c'));
-    $text = strtoupper(str_replace(' ', '', $text));
+    $text = strtoupper(str_replace(' ', '', pg_transliterate_to_ascii($text)));
 
     return in_array($text, pg_sms_stop_words(), true);
 }

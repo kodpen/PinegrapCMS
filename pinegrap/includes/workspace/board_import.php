@@ -115,6 +115,7 @@ function ws_board_import_save($stage)
 
     if (@file_put_contents($temp, $json) === false) {
         ws_note_import_log_failure('writing the board stage');
+        @unlink($temp);
 
         return false;
     }

@@ -3251,6 +3251,9 @@ function pg_short_link_import($rows, $replace, $user_id = 0)
 
         if ($existing !== null) {
             db("UPDATE short_links SET " . $columns . " WHERE id = '" . (int) $existing['id'] . "'");
+            $was = pg_audit_as_brought(true);
+            pg_audit('update', 'short_link', (int) $existing['id'], array('url' => (string) $existing['url']), array('url' => (string) $url), $name);
+            pg_audit_as_brought($was);
             $summary['updated']++;
         } else {
             db("INSERT INTO short_links SET
@@ -3261,6 +3264,7 @@ function pg_short_link_import($rows, $replace, $user_id = 0)
                 " . $columns);
 
             $link['id'] = (int) mysqli_insert_id(db::$con);
+            pg_audit_brought('short_links', array($link['id']));
             $summary['added']++;
         }
 

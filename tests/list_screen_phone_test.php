@@ -155,8 +155,16 @@ function test_list_screen_phone_selection_bar_tools_never_wrap()
 	pg_assert_true(strpos((string) list_screen_phone_test_rule($phone, '.pg-list-table-bar > .pg-list-table-tools'), 'flex-wrap: nowrap') !== false, 'the tools never wrap');
 	pg_assert_true(strpos((string) list_screen_phone_test_rule($phone, '.pg-list-table-actions:empty'), 'display: none') !== false, 'a list with no bulk action has no empty strip pushing the tools down');
 
-	$all = (string) list_screen_phone_test_rule($phone, '.pg-list-table-bar > .pg-list-table-all > .pg-btn-label');
-	pg_assert_true(strpos($all, 'text-overflow: ellipsis') !== false && strpos($all, 'white-space: nowrap') !== false, 'Select all shortens its label instead of wrapping');
+	// "Tout sélectionner" was cut to "T…" on the Audit trail at 390 px: a
+	// label with no room goes to a line outside the button, icon alone.
+	$button = '.pg-list-table-bar > .pg-list-table-all';
+	$all = (string) list_screen_phone_test_rule($phone, $button);
+	pg_assert_true(strpos($all, 'flex-wrap: wrap') !== false && strpos($all, 'align-content: flex-start') !== false && strpos($all, 'overflow: hidden') !== false, 'a label with no room leaves the button whole');
+	pg_assert_true(preg_match('/min-width:\s*36px/', $all) === 1, 'the icon always keeps its room');
+	pg_assert_true(strpos((string) list_screen_phone_test_rule($phone, $button . ' > .bi'), 'height: 100%') !== false, 'the icon fills the height, so the second line is outside');
+	$label = (string) list_screen_phone_test_rule($phone, $button . ' > .pg-btn-label');
+	pg_assert_true(strpos($label, 'flex: 0 0 auto') !== false && strpos($label, 'white-space: nowrap') !== false && strpos($label, 'ellipsis') === false, 'the label is whole or not there');
+	pg_assert_true(strpos((string) list_screen_phone_test_rule($phone, '.pg-list-table-bar > .pg-list-table-count'), 'text-overflow: ellipsis') !== false, 'the count gives way before the tools leave the bar');
 
 	$details = (string) list_screen_phone_test_rule($phone, '.pg-list-table-details-switch .pg-btn-label');
 	pg_assert_true(strpos($details, 'clip: rect(0, 0, 0, 0)') !== false && strpos($details, 'display: none') === false, 'Details is an icon and keeps its name for a screen reader');

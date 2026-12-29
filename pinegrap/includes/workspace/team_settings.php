@@ -286,6 +286,12 @@ function ws_settings_department_save($viewer, $checked, $input, $team_ids)
     $primary = array_map('intval', (array) ($input['primary'] ?? array()));
     $members = array_values(array_unique(array_intersect(array_merge(array_map('intval', (array) ($input['members'] ?? array())), $leads, $primary), $team_ids)));
 
+    // One save at a time: two of one department would each take the members of
+    // the other away. One turn for every department, as somebody's own
+    // department is marked across them.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/turn.php');
+    $turn = pg_turn_take('ws_department_members');
+
     // Whoever is taken out here may have had it as their own.
     $before = array_map('intval', (array) db_values("SELECT user_id FROM ws_department_members WHERE department_id = '" . $department_id . "'"));
 
@@ -328,6 +334,7 @@ function ws_settings_department_save($viewer, $checked, $input, $team_ids)
     }
 
     ws_settings_own_departments_settle(array_merge($before, $members));
+    pg_turn_give($turn);
 
     // Nobody is taken out of the channel here: a conversation someone was
     // in stays theirs to leave.

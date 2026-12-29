@@ -163,6 +163,20 @@ function test_privacy_persons_chosen_only_accounts_left_out()
 	pg_assert_same(lang('No record of this person'), pg_privacy_request_gather_line(array('status' => 'not_found', 'lists' => array())), 'the gather line: nothing at all');
 	pg_assert_same(lang('Nothing was found that is surely this person\'s.'), pg_privacy_request_gather_line(array('status' => 'not_found', 'lists' => array(), 'accounts_left' => 4)), 'the gather line: some left out');
 
+	// The opened Gather step says the same as its line.
+	foreach (array('information' => 'found', 'erasure' => 'deleted') as $kind => $list) {
+		$request = array('id' => 7, 'kind' => $kind, 'status' => 'open', 'source' => 'staff', 'verified_at' => 5, 'email' => 'a@example.test', 'name' => '', 'contact_id' => 0, 'user_id' => 0, 'answer' => '');
+		$gathered = array('status' => 'not_found', 'lists' => array($list => array()));
+		$none = h(lang('Nothing of this person was found.')) . '</p>';
+		$unsure = h(lang('Nothing was found that is surely this person\'s.')) . '</p>';
+		$pane = pg_privacy_request_answer_pane($request, $gathered);
+		pg_assert_contains($none, $pane, $kind . ': nothing at all');
+		pg_assert_same(false, strpos($pane, $unsure), $kind . ': nothing at all');
+		$pane = pg_privacy_request_answer_pane($request, $gathered + array('accounts_left' => 4));
+		pg_assert_contains($unsure, $pane, $kind . ': some left out');
+		pg_assert_same(false, strpos($pane, $none), $kind . ': not "nothing"');
+	}
+
 	$box = pg_test_function_source('pg_privacy_request_answer_box');
 	pg_assert_contains("(int) (\$gathered['accounts_left'] ?? 0)", $box, 'the box hands the number over');
 

@@ -19,5 +19,7 @@ description: Bug hunt of the external API customers resource, 2026-12-05, #13610
 ## What read clean?
 - The user-role row rule on every route, the create's group choice, refusal of rule-filled groups, delete refusals (account, ERP) and its three deletes as the screens do, lead source check, e-mail check, cursor and keyset paging, include_count, wishlist, consents (cookie rows left out), subscription moves and their dry runs, allow-mail refusal, the buyer's name and card digits only with orders:read.
 
-## What was left?
-- `description` and `contact_group_id` are written but not in the Customer answer, so a client cannot read them back: the description may be a staff note, so whether it is answered is a question first. `salutation`, `title` and `address.line_2` are answered since #23489.
+## Which written fields does an answer give back?
+- `salutation`, `title` and `address.line_2` since #23489.
+- `contact_group_id`: the answer of POST /customers names the group the customer was filed in, null for none (`CustomerCreated`, `api_customer_created_present()`, #23498). No read names one, as a customer may be in several groups: GET /contact-groups/{id}/members.
+- `description` is write-only and its parameter says so: it may be a private staff note. Do not add it to an answer.

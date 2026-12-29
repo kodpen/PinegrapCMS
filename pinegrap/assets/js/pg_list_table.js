@@ -2397,8 +2397,8 @@
         this.count.textContent = (count === 0) ? '' : text(this.selection.all ? this.texts.all : this.texts.selected, count);
         this.clearButton.hidden = (count === 0);
         this.allButton.innerHTML = '<i class="bi ' + (all ? 'bi-x-square' : 'bi-check2-all') + '" aria-hidden="true"></i>';
-        // The label is a span of its own: on a phone it shortens with an
-        // ellipsis rather than wrap the selection bar onto another row.
+        // The label is a span of its own: on a phone whose bar has no room
+        // for it the sheet hides it whole and the icon stands alone.
         var allLabel = document.createElement('span');
 
         allLabel.className = 'pg-btn-label';
