@@ -217,6 +217,10 @@ function test_copyright_year_for_the_readers_of_a_stored_page()
 	$plain = pg_tree_search_plain_text($tree);
 	pg_assert_contains(date('Y') . ' Site', $plain, 'plain text');
 	pg_assert_same(false, strpos($plain, '2019'));
+	$range = $tree;
+	$range['children'][0]['props']['text'] = '© 2015–' . copyright_year_mark(2019) . ' Site';
+	pg_assert_same('© 2015–' . date('Y') . ' Site', trim(pg_tree_search_plain_text($range)), 'the mark leaves no space in a range');
+	pg_assert_same('© 2015–' . date('Y') . ' Site', pg_design_ai_plain_text($range['children'][0]['props']['text']));
 	pg_assert_same($now, ws_assist_pt_show(array('a' => $stored)), 'a proposed change as a line');
 
 	$view = pg_design_ai_view($tree);

@@ -23749,7 +23749,8 @@ const StyleDesigner = (function () {
     // An element's own text on one line, as a person reads it.
     function _sdTextWords(node) {
         var p = (node && node.props) || {};
-        var t = String(p.text || '').replace(/<[^>]*>/g, ' ');
+        // A copyright line's marked year (_sdYearLive) is no word of its own: its tags leave no space.
+        var t = String(_sdYearLive(p.text || '')).replace(/<span data-pg-year="\d{4}">(\d{4})<\/span>/g, '$1').replace(/<[^>]*>/g, ' ');
         return (_sdTextIsMarkup(node) ? _sdDecodeEntities(t) : t.replace(/&nbsp;/g, ' ')).replace(/\s+/g, ' ').trim();
     }
 
