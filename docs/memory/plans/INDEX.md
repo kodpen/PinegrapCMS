@@ -203,6 +203,7 @@
 - site-keeper-run-limits.md: Site keeper, figures and rules ruled on 2026-12-27 for SK5 to SK8: the day's base, the shares, a run's ceiling, when a cut run counts as failed, what must stand before a duty acts alone
 - site-keeper-runs.md: Site keeper, its wakes (repeating by permission, single ones by itself), the site's allowance and the keeper's share of it, the brakes, the run log and the e-mail report
 - site-keeper-screen.md: Site keeper, its screens in words: the empty state, the three set-up steps with the permission, then the status band, Duties, Waiting wakes, Runs, Notebook, Permission, Report
+- site-keeper-steps-2.md: Step SK19 of plans/site-keeper.md: the emergency step that turns the maintenance page on at the files-changed alert; what it builds, its switch row, what a test counts
 - site-keeper-steps.md: Steps SK0-SK18 of plans/site-keeper.md: what each builds, what it waits for, the schema question, what is open for the owner and for the architect
 - site-keeper.md: Plan (owner 2026-12-27): the Site keeper, one assistant a site that does daily duties unattended after one permission, wakes itself and reports by e-mail; steps SK0-SK18
 - slow-screens-query-count.md: Plan (2026-12-22): five panel screens the problem reports show at 14 to 18 s on a slow database server; each step counts the screen's queries on a sandbox and cuts them; steps SQ1-SQ5

@@ -607,6 +607,7 @@
 - sign-up-link-page.md: The page behind a sign-up's e-mailed link (confirm_sign_up.php) - what it shows, what stands there at the button counts, which consent_log rows it writes (signup_link)
 - sign-up-text-lengths.md: The longest e-mail address, username and name the sign-up, membership, e-mail preferences and account-opening custom forms take, and who refuses a longer one
 - site-fetch-language.md: Site-side fetch()/XMLHttpRequest calls send the page language (pg_lang from <html data-pg-lang>) themselves: which scripts do it, how the server reads it, the scan test
+- site-forms-sent-hunt-2.md: Visitor forms sent by a program nine ways each, second half (PR #23540): referral source, volunteer hours and visitor chat mended; bookings, proofs, quotes, courses, support read clean
 - site-forms-sent-hunt.md: How a program sent every form a visitor or a customer meets on the site, nine ways each: what it mended (PR #23524), what read clean, what it did not reach
 - site-log-client-address.md: Which address a site log row, an order, a form submission, a payment call and the ERP audit log record: pg_auth_request_address(), the visitor behind a trusted proxy (#2044, PR #14549)
 - site-mails-as-read-hunt.md: The bug hunt of the site's e-mails as readers see them (2026-12-23): cookie notice in mails, phone width, empty form subject, missing sender name; what read clean
