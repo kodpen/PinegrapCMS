@@ -104,7 +104,7 @@ function test_user_form_edit_save_guards_module_columns()
 	}
 
 	$form = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/user_form.php');
-	pg_assert_true((bool) preg_match('/CALENDARS\s*==\s*true\)\s*\{\s*if \(\$replace\)\s*\{\s*db_q\("DELETE FROM users_calendars_xref/', $form), 'the calendar grants are rewritten only while Calendars is on');
+	pg_assert_true((bool) preg_match('/CALENDARS\s*==\s*true\)\s*\{[^}]*\'users_calendars_xref\'/', $form), 'the calendar grants are rewritten only while Calendars is on');
 }
 
 function test_user_form_reward_points()

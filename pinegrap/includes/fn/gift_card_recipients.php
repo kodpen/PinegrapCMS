@@ -5,8 +5,8 @@
  * The gift card recipient check of the order preview: each card a gift card
  * line issues (pg_order_gift_card_count()) is issued from its own
  * order_item_gift_cards row, so every unit needs that row with a valid
- * recipient e-mail address before the order is placed. Loaded by
- * order_preview.php.
+ * recipient e-mail address before the order is placed. The carts and the
+ * order form write those rows through it too.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -123,6 +123,78 @@ function pg_order_item_gift_cards_trim($order_item_id, $quantity)
     db_q(
         "DELETE FROM order_item_gift_cards WHERE (order_item_id = ?) AND (quantity_number > ?)",
         array((string) (int) $order_item_id, (string) pg_order_gift_card_count($quantity)));
+}
+
+/**
+ * Writes the recipients a gift card line's units were given, the new rows
+ * before the old ones go, so a refused write leaves the recipients the
+ * customer gave. A column that was not sent keeps what the unit has.
+ *
+ * @param int     $order_id
+ * @param int     $order_item_id
+ * @param array[] $cards unit number => the columns sent: from_name,
+ *                       recipient_email_address, message, delivery_date
+ * @param bool    $whole the units left out of $cards lose their row
+ * @return bool false when the database refused
+ */
+function pg_order_item_gift_cards_write($order_id, $order_item_id, $cards, $whole)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_rows_replace.php');
+
+    $old = array();
+    $stored = array();
+    $rows = array();
+
+    foreach ((array) db_items("SELECT id, quantity_number, from_name, recipient_email_address, message, delivery_date
+        FROM order_item_gift_cards WHERE order_item_id = '" . (int) $order_item_id . "' ORDER BY id") as $row) {
+        if ($whole || isset($cards[(int) $row['quantity_number']])) {
+            $old[] = (int) $row['id'];
+            $stored[(int) $row['quantity_number']] = $row;
+        }
+    }
+
+    foreach ($cards as $unit => $card) {
+        $row = array('order_id' => (string) (int) $order_id, 'order_item_id' => (string) (int) $order_item_id, 'quantity_number' => (string) (int) $unit);
+
+        foreach (array('from_name', 'recipient_email_address', 'message', 'delivery_date') as $column) {
+            $row[$column] = (string) ($card[$column] ?? $stored[$unit][$column] ?? '');
+        }
+
+        $rows[] = $row;
+    }
+
+    return (pg_list_rows_insert('order_item_gift_cards', $rows) !== false) && pg_list_rows_delete('order_item_gift_cards', $old);
+}
+
+/**
+ * The columns of one unit's recipient in a posted cart or order form, for
+ * pg_order_item_gift_cards_write(): a field that is not on the form is left
+ * out. A delivery date of today or earlier means at once and is stored blank.
+ *
+ * @param liveform $liveform
+ * @param string   $prefix   'order_item_…_quantity_number_…_gift_card_'
+ * @param array    $post     the posted form
+ * @param string   $today    Y-m-d
+ * @return array
+ */
+function pg_gift_card_recipient_posted($liveform, $prefix, $post, $today)
+{
+    $card = array();
+
+    foreach (array('from_name', 'recipient_email_address', 'message', 'delivery_date') as $column) {
+        $value = (string) $liveform->get_field_value($prefix . $column);
+
+        if (($value !== '') || isset($post[$prefix . $column])) {
+            $card[$column] = $value;
+        }
+    }
+
+    if (isset($card['delivery_date'])) {
+        $card['delivery_date'] = (string) prepare_form_data_for_input($card['delivery_date'], 'date');
+        $card['delivery_date'] = ($card['delivery_date'] <= $today) ? '' : $card['delivery_date'];
+    }
+
+    return $card;
 }
 
 /**

@@ -289,31 +289,42 @@ function ws_settings_department_save($viewer, $checked, $input, $team_ids)
     // Whoever is taken out here may have had it as their own.
     $before = array_map('intval', (array) db_values("SELECT user_id FROM ws_department_members WHERE department_id = '" . $department_id . "'"));
 
+    $own = array();
+    $rows = array();
+
+    foreach ($members as $member_id) {
+        $is_primary = in_array($member_id, $primary, true);
+
+        // Somebody's first department is theirs until they say otherwise.
+        if (!$is_primary && ((int) db_value("SELECT COUNT(*) FROM ws_department_members WHERE user_id = '" . $member_id . "' AND department_id <> '" . $department_id . "' AND is_primary = 1") === 0)) {
+            $is_primary = true;
+        } elseif ($is_primary) {
+            $own[] = $member_id;
+        }
+
+        $rows[] = "('" . $department_id . "', '" . $member_id . "', '" . (in_array($member_id, $leads, true) ? 1 : 0) . "', '" . ($is_primary ? 1 : 0) . "')";
+    }
+
+    // The members are written in one statement and whoever left goes last, so
+    // a refused write leaves the department with the people it had.
+    if ($rows) {
+        db("INSERT INTO ws_department_members (department_id, user_id, is_lead, is_primary) VALUES " . implode(', ', $rows) . "
+            ON DUPLICATE KEY UPDATE is_lead = VALUES(is_lead), is_primary = VALUES(is_primary)");
+    }
+
+    // Nobody has two departments of their own: marking this one takes the
+    // mark off the other.
+    if ($own) {
+        db("UPDATE ws_department_members SET is_primary = 0 WHERE user_id IN (" . implode(', ', $own) . ") AND department_id <> '" . $department_id . "'");
+    }
+
     // Only the rows of the people in the team are replaced: the drawer lists
     // no one else, and somebody taken out of the team keeps their departments
     // for the day they are brought back.
     $replaced = ws_settings_department_replaced_where($department_id, $team_ids);
 
     if ($replaced !== '') {
-        db("DELETE FROM ws_department_members WHERE " . $replaced);
-    }
-
-    foreach ($members as $member_id) {
-        $is_primary = in_array($member_id, $primary, true);
-
-        // Nobody has two departments of their own: marking this one takes
-        // the mark off the other.
-        if ($is_primary) {
-            db("UPDATE ws_department_members SET is_primary = 0 WHERE user_id = '" . $member_id . "'");
-        }
-
-        // Somebody's first department is theirs until they say otherwise.
-        if (!$is_primary && ((int) db_value("SELECT COUNT(*) FROM ws_department_members WHERE user_id = '" . $member_id . "' AND is_primary = 1") === 0)) {
-            $is_primary = true;
-        }
-
-        db("INSERT INTO ws_department_members (department_id, user_id, is_lead, is_primary)
-            VALUES ('" . $department_id . "', '" . $member_id . "', '" . (in_array($member_id, $leads, true) ? 1 : 0) . "', '" . ($is_primary ? 1 : 0) . "')");
+        db("DELETE FROM ws_department_members WHERE (" . $replaced . ")" . ($members ? " AND user_id NOT IN (" . implode(', ', $members) . ")" : ''));
     }
 
     ws_settings_own_departments_settle(array_merge($before, $members));

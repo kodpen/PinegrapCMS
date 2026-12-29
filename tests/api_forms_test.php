@@ -546,7 +546,7 @@ function test_api_forms_update_takes_what_the_create_takes()
 	pg_assert_contains('pg_submitted_form_fields(', $update, 'the create\'s fields');
 	pg_assert_contains('api_form_submission_answers(', $update, 'the create\'s check');
 	pg_assert_contains('api_form_answer_rows(', $update, 'rows as the screen writes them');
-	pg_assert_true(strpos($update, 'DELETE FROM form_data') < strpos($update, 'INSERT INTO form_data'), 'a field\'s rows are replaced');
+	pg_assert_contains('pg_form_answer_replace($id, $field_id, api_form_answer_rows(', $update, 'a field\'s rows are replaced');
 
 	$choices = array(11 => array('news', 'guides'), 12 => array('a', 'b'), 16 => array('Draft', 'Published'));
 	$fields = api_forms_test_post_fields();

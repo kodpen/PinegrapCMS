@@ -2061,6 +2061,8 @@ function api_form_submission_update($params) {
 	// includes/fn/record_revisions.php).
 	$revision_before = pg_record_revision_before($id);
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_answer_replace.php');
+
 	$replaced = empty($params['values_was']) ? array() : api_form_replaced_items($fields, $params['values_was'], $answers, $uploads,
 		api_rows("SELECT form_field_id, data, file_id FROM form_data WHERE form_id = '" . $id . "' ORDER BY id"));
 
@@ -2074,12 +2076,9 @@ function api_form_submission_update($params) {
 
 		}
 
-		api_exec("DELETE FROM form_data WHERE form_id = '" . $id . "' AND form_field_id = '" . $field_id . "'");
+		if (!pg_form_answer_replace($id, $field_id, api_form_answer_rows($field, $answers[$field_id]))) {
 
-		foreach (api_form_answer_rows($field, $answers[$field_id]) as $data) {
-
-			api_exec("INSERT INTO form_data (form_id, form_field_id, data, name, type)
-				VALUES ('" . $id . "', '" . $field_id . "', '" . escape($data['data']) . "', '" . escape($data['name']) . "', '" . escape($data['type']) . "')");
+			api_query_stop(lang('A system error occurred.'));
 
 		}
 

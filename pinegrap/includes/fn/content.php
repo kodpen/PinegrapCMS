@@ -4349,13 +4349,16 @@ function pg_save_shared_component_grants($user_id, array $source)
         return;
     }
 
-    db("DELETE FROM users_shared_components_xref WHERE (user_id = '$user_id') AND (shared_component_id IN (" . implode(',', $open) . "))");
+    $given = array_diff(array_map('intval', (array) db_values("SELECT shared_component_id FROM users_shared_components_xref WHERE user_id = '$user_id'")), $open);
 
     foreach ($open as $id) {
         if ((string) ($source['shared_component_' . $id] ?? '') === '1') {
-            db("INSERT INTO users_shared_components_xref (user_id, shared_component_id) VALUES ('$user_id', '$id')");
+            $given[] = $id;
         }
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_rows_replace.php');
+    pg_list_links_replace('users_shared_components_xref', 'user_id', $user_id, 'shared_component_id', $given) or output_error('Query failed.');
 }
 function add_edit_button_for_images($object_type = '', $object_id = 0, $content = '', $column_to_update = '')
 {
