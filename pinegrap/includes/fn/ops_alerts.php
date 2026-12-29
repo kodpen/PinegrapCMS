@@ -35,6 +35,12 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 // The most characters of an alert's detail (pg_ops_alert_clean_detail()).
 define('PG_OPS_ALERT_DETAIL_MAX', 250);
 
+/** Seconds without a write to the software's files before a step may close the site: a slow copy pauses between two files, and the alerts look every ten minutes. */
+define('PG_OPS_EMERGENCY_REST', 600);
+
+/** Seconds a step waits for the files or for GitHub before a person is asked instead. */
+define('PG_OPS_EMERGENCY_WAIT_MAX', 7200);
+
 /**
  * Every alert this software raises, keyed by the code stored with it.
  *
@@ -969,6 +975,7 @@ function pg_ops_alert_key($code, $subject = '')
  *
  * - sent  key (pg_ops_alert_key()) => unix time the alert was last sent
  * - pass  unix time the checks last ran
+ * - emergency  code => unix time an alert was raised whose emergency step waits
  *
  * @param mixed $state
  * @return array
@@ -1852,7 +1859,7 @@ function pg_ops_alerts_check_cron($now)
 }
 
 /**
- * Software files: the integrity check finds files that differ from the release.
+ * Whether the integrity check finds files that differ from the release.
  *
  * check_directory_file_integrity() reads its paths relative to the working
  * directory, which is the software directory for a panel request and anything
@@ -1860,15 +1867,14 @@ function pg_ops_alerts_check_cron($now)
  * is put back. It keeps its own answer for an hour, so asking from every pass
  * hashes the files at most once an hour, as the dashboard already does.
  *
- * @param int $now
- * @return string the code of the problem found, '' for none; pg_ops_alert()
- *                decides whether it is told again
+ * @return bool false also while it cannot tell: in development mode, between
+ *              an update's files and its database, and while files are written
  */
-function pg_ops_alerts_check_integrity($now)
+function pg_ops_integrity_differs()
 {
     // The working tree of a development copy differs from every release.
     if (pg_ops_alert_silenced('integrity', pg_development_mode()) || !function_exists('check_directory_file_integrity')) {
-        return '';
+        return false;
     }
 
     // Between an update's file replacement and its database upgrade the new
@@ -1876,20 +1882,20 @@ function pg_ops_alerts_check_integrity($now)
     // them with the old release: a false alert that would also use up the
     // day's slot a real one needs.
     if (function_exists('pg_schema_upgrade_pending') && pg_schema_upgrade_pending()) {
-        return '';
+        return false;
     }
 
     // The same while an update, a repair or a rollback writes the files,
     // before the build file names the new build: half the files are the new
     // build's and the check would report hundreds as missing or tampered.
     if (function_exists('pg_update_replacing_active') && pg_update_replacing_active()) {
-        return '';
+        return false;
     }
 
     $previous = getcwd();
 
     if (!@chdir(PG_FUNCTIONS_DIR)) {
-        return '';
+        return false;
     }
 
     try {
@@ -1900,16 +1906,117 @@ function pg_ops_alerts_check_integrity($now)
         }
     }
 
-    if ($answer !== 'missing_or_tampered_files') {
+    return $answer === 'missing_or_tampered_files';
+}
+
+/**
+ * Software files: the check found files that differ from the release. The
+ * Site keeper's emergency step, where a person allowed it, is bound to this
+ * alert and is taken once the files are at rest.
+ *
+ * @param int $now
+ * @return string the code of the problem found, '' for none; pg_ops_alert()
+ *                decides whether it is told again
+ */
+function pg_ops_alerts_check_integrity($now)
+{
+    // An emergency step that waited at an earlier pass is looked at again,
+    // whatever this pass finds.
+    pg_ops_alert_emergency('integrity', $now);
+
+    if (!pg_ops_integrity_differs()) {
         return '';
     }
 
     $state = json_decode((string) @file_get_contents(PG_FUNCTIONS_DIR . '/data/temp/hash_reference_state.json'), true);
 
-    pg_ops_alert('integrity', lang('Files that do not match the released version of the software were found. The list is in the activity log; Repair Software puts the released files back.')
+    $told = pg_ops_alert('integrity', lang('Files that do not match the released version of the software were found. The list is in the activity log; Repair Software puts the released files back.')
         . (!empty($state['older_list']) ? ' ' . pg_integrity_older_list_text() : ''));
 
+    if ($told['sent']) {
+        pg_ops_alert_emergency('integrity', $now, true);
+    }
+
     return 'integrity';
+}
+
+/**
+ * Hands a raised alert to the Site keeper's emergency step, its module loaded
+ * only on a site whose keeper is at work. The step may have to wait, while
+ * files are still being written; it is then tried again at each pass until
+ * it was taken, is no longer needed or cannot be taken.
+ *
+ * @param string $code
+ * @param int    $now
+ * @param bool   $raised the alert was raised just now; false tries only a
+ *                       step that waits
+ */
+function pg_ops_alert_emergency($code, $now, $raised = false)
+{
+    $state = pg_ops_alert_state();
+    $since = (int) ($state['emergency'][$code] ?? 0);
+
+    if (!$raised && ($since <= 0)) {
+        return;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
+    $since = $raised ? (int) $now : $since;
+    $wait = false;
+
+    if (pg_site_keeper_works()) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_emergency.php');
+
+        $wait = ws_keeper_emergency($code, function () use ($now, $since) {
+            return pg_ops_integrity_sure($now, $since);
+        }, $now)['why'] === 'wait';
+    }
+
+    if ($wait || isset($state['emergency'][$code])) {
+        pg_ops_alert_state(function ($state) use ($code, $since, $wait) {
+            unset($state['emergency'][$code]);
+
+            return $wait ? array('emergency' => array($code => $since) + (array) ($state['emergency'] ?? array())) + $state : $state;
+        });
+    }
+}
+
+/**
+ * How sure the integrity alert is, for a step that closes the site. The files
+ * are read again, as the hour's kept answer may be older than a repair, but
+ * not while somebody still writes them: half a copy matches no build.
+ *
+ * @param int $now
+ * @param int $since when the alert was raised
+ * @return string '' it is over | so | wait | unsure (it waited long enough
+ *                and a person has to look)
+ */
+function pg_ops_integrity_sure($now, $since)
+{
+    $late = ($now - $since) >= PG_OPS_EMERGENCY_WAIT_MAX;
+    $writing = (function_exists('pg_schema_upgrade_pending') && pg_schema_upgrade_pending())
+        || (function_exists('pg_update_replacing_active') && pg_update_replacing_active())
+        || (($now - pg_integrity_last_written($now)) < PG_OPS_EMERGENCY_REST);
+
+    if ($writing && !$late) {
+        return 'wait';
+    }
+
+    pg_integrity_look_again();
+
+    if (!pg_ops_integrity_differs()) {
+        return '';
+    }
+
+    $state = json_decode((string) @file_get_contents(PG_FUNCTIONS_DIR . '/data/temp/hash_reference_state.json'), true);
+
+    // Compared with a list that may be of an older build.
+    if (!$writing && empty($state['older_list'])) {
+        return 'so';
+    }
+
+    return $late ? 'unsure' : 'wait';
 }
 
 /**

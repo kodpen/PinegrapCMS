@@ -957,6 +957,61 @@ function pg_integrity_tree_mismatches($files, $base_path, $ignored_files, $stop 
 }
 
 /**
+ * Lets the next check_directory_file_integrity() hash the files again, where
+ * its answer of the last hour is not good enough.
+ *
+ * @return void
+ */
+function pg_integrity_look_again()
+{
+    $path = PG_FUNCTIONS_DIR . '/data/temp/hash_reference_state.json';
+    $state = is_file($path) ? json_decode((string) @file_get_contents($path), true) : null;
+
+    if (is_array($state)) {
+        @file_put_contents($path, json_encode(array('last_local_check' => 0) + $state, JSON_PRETTY_PRINT));
+    }
+}
+
+/**
+ * When a file of the software was last written, by the inode's change time:
+ * a copy that keeps the files' own dates still sets it. A stamp in the future
+ * says nothing and is passed over.
+ *
+ * @param int $now
+ * @return int unix time, 0 when nothing could be read
+ */
+function pg_integrity_last_written($now)
+{
+    clearstatcache();
+    $last = 0;
+    $ignored = pg_integrity_ignored_files();
+    $look = function ($path) use (&$last, $now, $ignored) {
+        $at = in_array(basename($path), $ignored, true) ? 0 : (int) @filectime($path);
+        $last = ($at <= $now) ? max($last, $at) : $last;
+    };
+
+    foreach ((array) glob(PG_FUNCTIONS_DIR . '/*.php') as $path) {
+        $look($path);
+    }
+
+    foreach (array_merge(pg_integrity_scope_directories(), array('assets')) as $directory) {
+        if (!is_dir(PG_FUNCTIONS_DIR . '/' . $directory)) {
+            continue;
+        }
+
+        try {
+            foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(PG_FUNCTIONS_DIR . '/' . $directory, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::LEAVES_ONLY, RecursiveIteratorIterator::CATCH_GET_CHILD) as $file) {
+                $look((string) $file);
+            }
+        } catch (\UnexpectedValueException $e) {
+            continue;
+        }
+    }
+
+    return $last;
+}
+
+/**
  * Verifies the shipped source files - those directly in the software directory
  * and everything under pg_integrity_scope_directories() - against a reference,
  * to detect tampered or missing files. Ignores server-generated files like

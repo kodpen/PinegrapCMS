@@ -427,6 +427,10 @@ function ws_change_proposal_agent($change)
  */
 function ws_change_proposer($change)
 {
+    if (function_exists('ws_mp_keepers_own') && is_array($change) && ws_mp_keepers_own($change)) {
+        return lang('Site keeper');
+    }
+
     $agent = ws_change_proposal_agent($change);
 
     return ($agent !== '') ? ws_proposal_name($agent) : ws_change_model_name(ws_change_model_agent($change), (int) ($change['message_id'] ?? 0));

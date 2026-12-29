@@ -34,7 +34,7 @@ function ws_scheduled_draft_addresses($list) { return array_values(array_filter(
 function ws_scheduled_draft_line($value, $max) { return (string) $value; }
 function ws_scheduled_draft_int($value) { return (int) $value; }
 class db { public static $con; }
-foreach (array('fn/site_keeper_number', 'workspace/site_keeper', 'workspace/site_keeper_actor', 'workspace/site_keeper_plan', 'workspace/site_keeper_permission', 'workspace/site_keeper_readers', 'workspace/site_keeper_report') as $file) {
+foreach (array('fn/site_keeper_number', 'workspace/site_keeper', 'workspace/site_keeper_actor', 'workspace/site_keeper_emergency', 'workspace/site_keeper_plan', 'workspace/site_keeper_permission', 'workspace/site_keeper_readers', 'workspace/site_keeper_report') as $file) {
 	eval('?>' . str_replace(array('mysqli_affected_rows(db::$con)', 'function ws_site_keeper()'), array('$GLOBALS["changed"]', 'function not_asked()'), preg_replace('/^\s*require_once\([^;]*\);$/m', '', (string) file_get_contents($pg_dir . '/includes/' . $file . '.php'))));
 }
 $to = array('ada@shop', 'bo@shop', 'mia@shop', 'out@else'); $report = array('to' => $to, 'every' => 'daily'); $report['whose'] = ws_keeper_readers_whose($to, array());
