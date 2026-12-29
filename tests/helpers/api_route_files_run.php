@@ -61,6 +61,7 @@ foreach ($routes as $route) {
 	$file = api_route_file($route['id']);
 	$reach = ($file === '') ? array() : file_loads_reach('includes/api/resources/' . $file . '.php');
 	$own = isset($route['file']) ? array_flip(array_keys(file_loads_file('includes/' . $route['file'])['declared'])) : array();
+	$reach += isset($route['file']) ? file_loads_reach('includes/' . $route['file']) : array();
 	$names = array();
 	api_route_files_names($route, $names);
 
