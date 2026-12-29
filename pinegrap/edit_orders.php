@@ -199,6 +199,7 @@ if (!empty($_POST['orders'])) {
                 }
 
                 $query = "SELECT
+                    order_items.id as order_item_id,
                     order_items.product_id as product_id,
                     order_items.price as price,
                     order_items.product_name as product_name,
@@ -218,14 +219,15 @@ if (!empty($_POST['orders'])) {
                         $lines[] = array(
                             'amount' => (int) $order_item['price'] * (int) $order_item['quantity'],
                             'donation' => ($order_item['selection_type'] === 'donation'),
+                            'order_item_id' => (int) $order_item['order_item_id'],
                         );
                     }
 
                     // The order discount (an order offer or code) sits only on the
                     // order: each line carries its share in İNDİRİM TUTARI, so the
                     // invoice Paraşüt builds comes to what the customer paid. A
-                    // donation takes none.
-                    $line_totals = pg_order_discount_amounts(pg_order_discount_order_lines($lines, $order_id));
+                    // donation takes none, a marketplace's line its own.
+                    $line_totals = pg_order_discount_weights(pg_order_discount_order_lines($lines, $order_id));
                     $line_discounts = pg_order_parasut_line_discounts((int) $row['discount'], $line_totals);
 
                     foreach ($order_items as $line_key => $order_item) {

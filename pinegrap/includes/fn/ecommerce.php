@@ -6262,6 +6262,11 @@ function pg_order_charged_tax($lines, $discount, $step = 1, $include = 0)
     }
 
     if (!$rated) {
+        // A marketplace's line came with the tax its own discount left.
+        if (pg_order_discount_own($lines)) {
+            return $tax;
+        }
+
         $less = (int) round(max(0, $tax - $donation_tax) * ($discount / $subtotal));
 
         return max(0, $tax - (((int) $step > 1) ? pg_round_to_step($less, $step) : $less));

@@ -176,7 +176,8 @@ function erp_order_charged_items($order, $items, $clearcommerce = null)
  * carries tax_inside, for what a returned part of it gives back
  * (erp_return_build()).
  *
- * @param array     $order           Order row
+ * @param array     $order           Order row; line_discounts (its entry of pg_order_line_discounts(),
+ *                                   array() for none) spares a reader of many orders a query each
  * @param array     $items           order_items rows (saved_for_later already excluded), with
  *                                   product_selection_type (products.selection_type); a document's
  *                                   from erp_order_items_with_events()
@@ -225,15 +226,17 @@ function erp_order_lines($order, $items, $charges_taxed = null, $settle_charges 
         $sharing[$index] = array(
             'amount' => $line_total,
             'donation' => (($item['product_selection_type'] ?? '') === 'donation'),
+            'order_item_id' => (int) ($item['id'] ?? 0),
         );
     }
 
     // The order discount, spread over the lines that earned it: a donation
-    // takes none, but in an order placed before the site began to spare it.
+    // takes none, but in an order placed before the site began to spare it. A
+    // marketplace order's lines take their own.
     $discount = (int) ($order['discount'] ?? 0);
     $money_step = pg_currency_minor_step(pg_order_amount_currency($order, defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : ''));
-    $sharing = ($discount > 0) ? pg_order_discount_order_lines($sharing, (int) ($order['id'] ?? 0)) : $sharing;
-    $weights = ($discount > 0) ? pg_order_discount_amounts($sharing) : array();
+    $sharing = ($discount > 0) ? pg_order_discount_order_lines($sharing, (int) ($order['id'] ?? 0), $order['line_discounts'] ?? null) : $sharing;
+    $weights = ($discount > 0) ? pg_order_discount_weights($sharing) : array();
 
     if ($include && ($discount > 0) && !empty($weights)) {
         // The tax inside what the discount leaves, as the checkout took it.

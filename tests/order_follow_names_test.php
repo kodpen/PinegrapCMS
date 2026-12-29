@@ -298,6 +298,8 @@ function test_order_follow_names_rows_are_answered_in_one_read()
 		function pg_shop_money_step() { return 1; }
 		function pg_order_discount_order_lines($lines, $order_id) { return $lines; }
 		function pg_order_discount_shares() { return array(); }
+		function pg_order_line_discounts() { return array(); }
+		function pg_order_discount_own() { return false; }
 		require $pg_dir . "/includes/fn/return_exchange_order.php";
 		$row = function ($id, $made) { return array("id" => $id, "order_id" => 5, "refunded_at" => ($id === 4) ? 9 : 0, "exchange_order_id" => $made, "items" => array()); };
 		$told = function ($rows) { return array_map(function ($row) { return array($row["exchange_made"]["order_number"] ?? null, $row["exchange_settled"] ?? null); }, $rows); };

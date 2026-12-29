@@ -1636,9 +1636,11 @@ function erp_profit_order_lines($from, $to, $ids = null)
 
         $in = implode(',', $batch);
         $found = array();
+        $discounts = pg_order_line_discounts($batch);
 
         foreach (erp_order_profit_with_unsent(db_items("SELECT orders.*
             FROM orders WHERE orders.id IN (" . $in . ")")) as $order) {
+            $order['line_discounts'] = $discounts[(int) $order['id']] ?? array();
             $found[(int) $order['id']] = array('order' => $order, 'items' => array());
         }
 
