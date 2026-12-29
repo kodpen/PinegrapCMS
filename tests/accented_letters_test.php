@@ -180,3 +180,38 @@ JS
 
 	pg_assert_same(array("Bœuf, [œuvres] d\u{2019}[Élise]", "[E\u{301}]lis[e]", 'Œ[uv]re', 'Emma'), json_decode(implode("\n", $out), true));
 }
+
+// œ and æ are typed as two letters on a keyboard that lacks them, and LIKE
+// compares letter by letter.
+function test_accented_letters_ligatures_are_found_typed_apart()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_paging.php');
+
+	pg_assert_same(array('coeur', 'cœur'), pg_list_search_spellings('coeur'));
+	pg_assert_same(array('CŒUR', 'CoeUR'), pg_list_search_spellings('CŒUR'));
+	pg_assert_same(array('vitæ', 'vitae'), pg_list_search_spellings('vitæ'));
+	pg_assert_same(array('Élise'), pg_list_search_spellings('Élise'), 'a word without them is asked once');
+	pg_assert_same(array('%boeuf%', '%bœuf%'), pg_list_search_where(array('boeuf'), array('name'), array(), '')['params'], 'the condition of a list');
+}
+
+function test_accented_letters_ligatures_in_a_filter_box()
+{
+	$code = 1;
+	$out = array();
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		return;
+	}
+
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	pg_assert_true(preg_match('/^window\.pgFoldTR = function \(s\) \{.*?^\};$/ms', $source, $match) === 1, 'pgFoldTR()');
+
+	$file = tempnam(sys_get_temp_dir(), 'pgfold');
+	file_put_contents($file, "var window = {};\n" . $match[0] . "\nconsole.log(JSON.stringify(" . json_encode(array('Œuvre', 'Bœuf', 'Curriculum vitæ', 'Łódź', 'Weißgerber')) . '.map(window.pgFoldTR)));');
+	$out = array();
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	unlink($file);
+
+	pg_assert_same(array('oeuvre', 'boeuf', 'curriculum vitae', 'lodz', 'weissgerber'), json_decode(implode("\n", $out), true));
+}
