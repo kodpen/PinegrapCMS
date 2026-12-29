@@ -732,6 +732,11 @@ function pg_bundle_items_save($bundle_id, $items, $copied_from = 0)
         array_push($rows, $bundle_id, $item['product_id'], $item['quantity'], $sort_order);
     }
 
+    // Two saves of one bundle run one after the other: each would take the
+    // rows of the other away.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/turn.php');
+    $turn = pg_turn_take('product_bundle_items:' . $bundle_id);
+
     $saved = !$items || db_q(
         "INSERT INTO product_bundle_items (bundle_id, product_id, quantity, sort_order) VALUES " . implode(', ', array_fill(0, count($items), '(?, ?, ?, ?)')) . "
         ON DUPLICATE KEY UPDATE quantity = VALUES(quantity), sort_order = VALUES(sort_order)",
@@ -740,6 +745,8 @@ function pg_bundle_items_save($bundle_id, $items, $copied_from = 0)
     $saved = $saved && db_q(
         "DELETE FROM product_bundle_items WHERE bundle_id = ?" . ($items ? " AND product_id NOT IN (" . implode(', ', array_map('intval', array_column($items, 'product_id'))) . ")" : ''),
         array($bundle_id));
+
+    pg_turn_give($turn);
 
     return $saved ? '' : 'The bundle contents could not be saved.';
 }
