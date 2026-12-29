@@ -3457,7 +3457,7 @@ function output_header($properties = false)
     if (empty($properties['hide_menu'])) {
         $output_header_search = '
                 <div class="pg-searchbar pg-search-enable d-none">
-                    <button type="button" class="pg-searchbar-field no-popover" data-pg-search-open aria-haspopup="dialog" aria-label="' . lang('Search') . '">
+                    <button type="button" class="pg-searchbar-field no-popover" data-pg-search-open aria-haspopup="dialog">
                         <span class="bi bi-search pg-searchbar-icon" aria-hidden="true"></span>
                         <span class="pg-searchbar-text">' . lang('Search...') . '</span>
                         <span class="pg-searchbar-kbd" aria-hidden="true"><span data-pg-mod>Ctrl</span>+K</span>
