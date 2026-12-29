@@ -27,6 +27,26 @@ const PG_SUBMITTED_FORM_CHOOSE_AGAIN = '__choose_file_again';
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_meanwhile.php');
 
 /**
+ * The fields of a form whose answer is posted as a list, as
+ * pg_request_unexpected_lists() takes them: the check box groups and the pick
+ * lists. A form drawn while a group had several choices posts a list after it
+ * was cut down to one, so every group may.
+ *
+ * @param int $page_id the custom form's page
+ * @return array field id => 1
+ */
+function pg_submitted_form_list_fields($page_id)
+{
+    $lists = array();
+
+    foreach (db_values("SELECT id FROM form_fields WHERE (page_id = '" . (int) $page_id . "') AND (type IN ('check box', 'pick list'))") as $field_id) {
+        $lists[(int) $field_id] = 1;
+    }
+
+    return $lists;
+}
+
+/**
  * The state of a file upload field's attachment, from its form_data row
  * joined to files: 'none' (no file), 'deleted' (form_data still names a
  * file whose files row is gone), 'binned' (the file sits in the Recycle Bin:
