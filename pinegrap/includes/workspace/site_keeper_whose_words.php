@@ -367,7 +367,7 @@ function ws_keeper_words_judged($name, $args, $result, $foreign, $texts)
  * @param array  $result
  * @return array
  */
-function ws_keeper_words_given($job, $name, $args, $result)
+function ws_keeper_whose_words_given($job, $name, $args, $result)
 {
     if ((ws_keeper_words_kind($name, $args) === null) && !ws_keeper_words_opened($name, $args, $result)) {
         return $result;

@@ -22,7 +22,7 @@ A form's record has its own rule, the same for both: `ws_keeper_site_texts()` (`
 - Architect (2026-12-28): the line that imports and feeds should leave is the first work on the Site keeper after the version is cut.
 
 ## Where does it stand?
-- `ws_keeper_words_given()`, called once in `ws_keeper_tool_run()`; `ws_keeper_words_judged()` is the rule itself, tested without a database.
+- `ws_keeper_whose_words_given()`, called once in `ws_keeper_tool_run()`; `ws_keeper_words_judged()` is the rule itself, tested without a database.
 - Lists (`ws_keeper_words_looked()`): `read_report` top_content, page_clicks, page, vitals, seo_issues; `read_site` pages, products, products_picture_no_text, inventory, product_groups, files, artifacts; `search_records` page, product, product_group, file.
 - Opened (`ws_keeper_words_opened()`): `read_record` and `read_page` of those kinds; a record named in the answer by its tag counts too.
 - Started by an event (`ws_keeper_words_start()`, as its job begins, `assist_jobs.php`): a duty whose text is filled with values of a record known to be another hand's waits from its start. A text without values is told the record's number alone.

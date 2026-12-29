@@ -590,7 +590,7 @@ function ws_keeper_tool_run($row, &$state, $name, $args)
     if ($given) {
         // The words of a known other hand: left out of a list, a mark on the run that opened them.
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_whose_words.php');
-        $result = ws_keeper_words_given(ws_assist_job($job_id), $name, (array) $args, $result);
+        $result = ws_keeper_whose_words_given(ws_assist_job($job_id), $name, (array) $args, $result);
     }
 
     // A draft of somebody else on the subject stops nothing, and is named.
