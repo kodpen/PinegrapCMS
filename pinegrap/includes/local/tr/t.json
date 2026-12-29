@@ -10930,7 +10930,7 @@
     "The size could not be calculated.": "Boyut hesaplanamadı.",
     "The size of the model's context window. The agent reports the tokens it uses; the ring on its card fills from this size. Empty: only the used tokens are shown.": "Modelin bağlam penceresinin boyutu. Ajan kullandığı token sayısını bildirir; kartındaki halka bu boyuta göre dolar. Boş: yalnızca kullanılan token gösterilir.",
     "The size of the table, and a cleanup you can start yourself, are on the Database Engine screen.": "Tablonun boyutu ve elle başlatabileceğiniz temizlik Veritabanı Motoru ekranındadır.",
-    "The size of the tables could not be read. Have six times the size of the largest of these tables free: orders, order items, contacts.": "Tabloların boyutu okunamadı. Şu tabloların en büyüğünün altı katı kadar boş alanınız olsun: siparişler, sipariş kalemleri, kişiler.",
+    "The size of the tables could not be read. Have six times the size of the largest of these tables free: orders, order items, contacts, visits.": "Tabloların boyutu okunamadı. Şu tabloların en büyüğünün altı katı kadar boş alanınız olsun: siparişler, sipariş kalemleri, kişiler, ziyaretler.",
     "The size or colour you want instead of: {var:1}": "Şunun yerine istediğiniz beden veya renk: {var:1}",
     "The size or fit is wrong": "Beden ya da ölçü uymadı",
     "The sketch changed since the page was built.": "Sayfa oluşturulduktan sonra çizim değişti.",

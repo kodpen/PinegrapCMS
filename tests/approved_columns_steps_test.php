@@ -567,13 +567,13 @@ function test_approved_columns_order_staff_note()
 	$step = 'upgrade_2026_11_0_order_staff_note';
 	$answer = approved_columns_test_run($step, array('orders' => array('id')));
 
-	pg_assert_same(array('ALTER TABLE `orders` ADD `staff_note` TEXT NULL, ADD `return_paid` INT UNSIGNED NOT NULL DEFAULT 0'), $answer['writes'][0]);
+	pg_assert_same(array('ALTER TABLE `orders` ADD `staff_note` TEXT NULL, ADD `return_paid` BIGINT UNSIGNED NOT NULL DEFAULT 0'), $answer['writes'][0]);
 	pg_assert_same(array(), $answer['writes'][1], 'the second run changes nothing');
 	pg_assert_same('text DEFAULT NULL', approved_columns_test_baseline('orders')['staff_note'] ?? '');
-	pg_assert_same('int(10) unsigned NOT NULL DEFAULT 0', approved_columns_test_baseline('orders')['return_paid'] ?? '');
+	pg_assert_same('bigint(20) unsigned NOT NULL DEFAULT 0', approved_columns_test_baseline('orders')['return_paid'] ?? '');
 
 	$answer = approved_columns_test_run($step, array('orders' => array('id', 'staff_note')));
-	pg_assert_same(array('ALTER TABLE `orders` ADD `return_paid` INT UNSIGNED NOT NULL DEFAULT 0'), $answer['writes'][0], 'a run cut off between the two is finished');
+	pg_assert_same(array('ALTER TABLE `orders` ADD `return_paid` BIGINT UNSIGNED NOT NULL DEFAULT 0'), $answer['writes'][0], 'a run cut off between the two is finished');
 
 	$answer = approved_columns_test_run($step, array('orders' => array('id')), true);
 	pg_assert_same(true, $answer['paused'][0], 'a spent pass leaves the orders table to the next one');

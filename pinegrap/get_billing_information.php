@@ -622,7 +622,7 @@ function get_billing_information($properties) {
                     </tr>
                     <tr>
                         <td>' . h(lang('Company')) . '</td>
-                        <td>' . $form->output_field(array('type'=>'text', 'name'=>'billing_company', 'maxlength'=>'50', 'class'=>'software_input_text')) . '</td>
+                        <td>' . $form->output_field(array('type'=>'text', 'name'=>'billing_company', 'maxlength'=>pg_order_company_length(), 'class'=>'software_input_text')) . '</td>
                     </tr>
                     <tr>
                         <td>' . h(lang('Address 1')) . '*</td>
@@ -732,7 +732,7 @@ function get_billing_information($properties) {
         $form->set('billing_last_name', 'maxlength', 50);
         $form->set('billing_last_name', 'required', true);
 
-        $form->set('billing_company', 'maxlength', 50);
+        $form->set('billing_company', 'maxlength', pg_order_company_length());
         
         $form->set('billing_address_1', 'maxlength', pg_address_line_length());
         $form->set('billing_address_1', 'required', true);

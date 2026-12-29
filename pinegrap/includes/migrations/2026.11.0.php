@@ -446,6 +446,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_page_click_records();     // 11.0.458
 	upgrade_2026_11_0_translation_attribution(); // 11.0.459
 	upgrade_2026_11_0_waited_columns();         // 11.0.460
+	upgrade_2026_11_0_order_amounts();          // 11.0.461
 	upgrade_2026_11_0_version_end();            // 11.0.457
 
 }
@@ -976,7 +977,7 @@ function upgrade_2026_11_0_order_returns() {
 		closed_at                  INT UNSIGNED NOT NULL DEFAULT 0,
 		refund_due_notified_at     INT UNSIGNED NOT NULL DEFAULT 0,
 		refund_overdue_notified_at INT UNSIGNED NOT NULL DEFAULT 0,
-		refund_amount              INT UNSIGNED NOT NULL DEFAULT 0,
+		refund_amount              BIGINT UNSIGNED NOT NULL DEFAULT 0,
 		refund_method              VARCHAR(10) NOT NULL DEFAULT '',
 		refund_reference           VARCHAR(255) NOT NULL DEFAULT '',
 		refund_unclear             TINYINT UNSIGNED NOT NULL DEFAULT 0,
@@ -1052,7 +1053,7 @@ function upgrade_2026_11_0_return_reminders() {
 // 500 ids does it: no cursor and no pause.
 function upgrade_2026_11_0_order_return_refund() {
 
-	install_add_column('order_returns', 'refund_amount', "INT UNSIGNED NOT NULL DEFAULT 0");
+	install_add_column('order_returns', 'refund_amount', "BIGINT UNSIGNED NOT NULL DEFAULT 0");
 	install_add_column('order_returns', 'refund_method', "VARCHAR(10) NOT NULL DEFAULT ''");
 	install_add_column('order_returns', 'refund_reference', "VARCHAR(255) NOT NULL DEFAULT ''");
 	install_add_column('order_returns', 'refund_unclear', "TINYINT UNSIGNED NOT NULL DEFAULT 0");
@@ -4254,7 +4255,7 @@ function upgrade_2026_11_0_subscriptions() {
 		remote_id       VARCHAR(100) NOT NULL DEFAULT '',
 		status          VARCHAR(16) NOT NULL DEFAULT 'active',
 		period          VARCHAR(16) NOT NULL DEFAULT '',
-		amount          INT UNSIGNED NOT NULL DEFAULT 0,
+		amount          BIGINT UNSIGNED NOT NULL DEFAULT 0,
 		currency        CHAR(3) NOT NULL DEFAULT '',
 		next_charge_at  INT UNSIGNED NOT NULL DEFAULT 0,
 		retry_count     TINYINT UNSIGNED NOT NULL DEFAULT 0,
@@ -4278,7 +4279,7 @@ function upgrade_2026_11_0_subscriptions() {
 		subscription_id  INT UNSIGNED NOT NULL DEFAULT 0,
 		kind             VARCHAR(24) NOT NULL DEFAULT '',
 		order_id         INT UNSIGNED NOT NULL DEFAULT 0,
-		amount           INT UNSIGNED NOT NULL DEFAULT 0,
+		amount           BIGINT UNSIGNED NOT NULL DEFAULT 0,
 		remote_event_id  VARCHAR(100) NULL DEFAULT NULL,
 		detail           VARCHAR(255) NOT NULL DEFAULT '',
 		created_at       INT UNSIGNED NOT NULL DEFAULT 0,
@@ -7852,7 +7853,7 @@ function upgrade_2026_11_0_cart_recovery_touch() {
 		clicked_at      INT UNSIGNED NOT NULL DEFAULT 0,
 		restored_at     INT UNSIGNED NOT NULL DEFAULT 0,
 		completed_at    INT UNSIGNED NOT NULL DEFAULT 0,
-		completed_total INT NOT NULL DEFAULT 0,
+		completed_total BIGINT NOT NULL DEFAULT 0,
 		recovered       TINYINT UNSIGNED NOT NULL DEFAULT 0,
 		PRIMARY KEY (id),
 		KEY idx_order (order_id, sent_at),
@@ -9450,7 +9451,7 @@ function upgrade_2026_11_0_customer_rhythm() {
 		stage_before        TINYINT UNSIGNED NOT NULL DEFAULT 0,
 		stage_at            INT UNSIGNED NOT NULL DEFAULT 0,
 		chance              TINYINT UNSIGNED NOT NULL DEFAULT 0,
-		expected_value      INT UNSIGNED NOT NULL DEFAULT 0,
+		expected_value      BIGINT UNSIGNED NOT NULL DEFAULT 0,
 		next_due_at         INT UNSIGNED NOT NULL DEFAULT 0,
 		reminded_at         INT UNSIGNED NOT NULL DEFAULT 0,
 		held_back           TINYINT UNSIGNED NOT NULL DEFAULT 0,
@@ -11336,7 +11337,7 @@ function upgrade_2026_11_0_ws_assistant_talk() {
 // placed before the step keep 0. Column approved by the owner.
 function upgrade_2026_11_0_order_gift_card_short() {
 
-	install_add_column('orders', 'gift_card_short', "INT UNSIGNED NOT NULL DEFAULT 0");
+	install_add_column('orders', 'gift_card_short', "BIGINT UNSIGNED NOT NULL DEFAULT 0");
 
 	install_note(lang('An order whose gift card held less than expected now waits for payment and shows the missing amount.'));
 
@@ -12230,6 +12231,10 @@ function upgrade_2026_11_0_widen_columns($table, $widths) {
 // with it its character set), NULL, default and comment, read from the table.
 // None of them is in an index. A column already that wide, or made a TEXT, is
 // passed. pg_address_line_length() answers 255 once all ten are in place.
+// The amounts and the texts of orders and ship_tos that 11.0.460 and 11.0.461
+// widen go with them, so a site that comes from a released version copies the
+// two tables once for all three steps. A column of a later step is not there
+// yet; that step creates it wide.
 function upgrade_2026_11_0_address_line_widths() {
 
 	$tables = array(
@@ -12239,9 +12244,25 @@ function upgrade_2026_11_0_address_line_widths() {
 		'contacts'     => array('business_address_1', 'business_address_2', 'home_address_1', 'home_address_2'),
 	);
 
+	$amounts = upgrade_2026_11_0_order_amount_columns();
+
+	$amounts['orders'] += array('subtotal' => 'bigint', 'total' => 'bigint', 'refunded_amount' => 'bigint', 'tax_number' => 32);
+
 	foreach ($tables as $table => $names) {
 
-		upgrade_2026_11_0_widen_columns($table, array_fill_keys($names, 255));
+		$widths = array_fill_keys($names, 255);
+
+		foreach (in_array($table, array('orders', 'ship_tos'), true) ? $amounts[$table] : array() as $column => $width) {
+
+			if (install_column_exists($table, $column)) {
+
+				$widths[$column] = $width;
+
+			}
+
+		}
+
+		upgrade_2026_11_0_widen_columns($table, $widths);
 
 	}
 
@@ -13532,7 +13553,7 @@ function upgrade_2026_11_0_named_taxes() {
 		order_item_id  INT UNSIGNED DEFAULT NULL,
 		name           VARCHAR(50) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
 		rate           DECIMAL(6,3) NOT NULL DEFAULT 0.000,
-		amount         INT NOT NULL DEFAULT 0,
+		amount         BIGINT NOT NULL DEFAULT 0,
 		position       INT UNSIGNED NOT NULL DEFAULT 0,
 		PRIMARY KEY (id),
 		KEY idx_order (order_id),
@@ -14474,7 +14495,7 @@ function upgrade_2026_11_0_refund_attempts() {
 		checked_user_id  INT UNSIGNED NOT NULL DEFAULT 0,
 		created_at       INT UNSIGNED NOT NULL DEFAULT 0,
 		settled_at       INT UNSIGNED NOT NULL DEFAULT 0,
-		amount           INT NOT NULL DEFAULT 0,
+		amount           BIGINT NOT NULL DEFAULT 0,
 		payment_service  VARCHAR(40) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
 		status           VARCHAR(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'asked',
 		reference        VARCHAR(190) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
@@ -14528,7 +14549,7 @@ function upgrade_2026_11_0_return_item_parts() {
 		quantity        INT UNSIGNED NOT NULL DEFAULT 0,
 		kept_quantity   INT UNSIGNED NOT NULL DEFAULT 0,
 		fit_quantity    INT UNSIGNED NULL DEFAULT NULL,
-		kept_amount     INT NOT NULL DEFAULT 0,
+		kept_amount     BIGINT NOT NULL DEFAULT 0,
 		PRIMARY KEY (id),
 		UNIQUE KEY uq_return_item_part (return_item_id, product_id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
@@ -15613,7 +15634,7 @@ function upgrade_2026_11_0_order_staff_note() {
 
 	install_add_columns('orders', array(
 		'staff_note'  => "TEXT NULL",
-		'return_paid' => "INT UNSIGNED NOT NULL DEFAULT 0",
+		'return_paid' => "BIGINT UNSIGNED NOT NULL DEFAULT 0",
 	));
 
 }
@@ -16629,6 +16650,52 @@ function upgrade_2026_11_0_waited_columns() {
 	}
 
 	install_note(lang('Orders, contacts, form options and verified addresses hold longer texts, and the sum columns of an order have room for more than 21,474,836.47. No record is changed.'));
+
+}
+
+// The amounts of an order, its lines, its recipients, its payment and what
+// follows from it: 34 columns that take an order's total or a part of it, and
+// the two texts that were narrower than what is copied into them.
+function upgrade_2026_11_0_order_amount_columns() {
+
+	return array(
+		'orders' => array('tax' => 'bigint', 'discount' => 'bigint', 'shipping' => 'bigint', 'commission' => 'bigint', 'gift_card_discount' => 'bigint', 'surcharge' => 'bigint', 'installment_charges' => 'bigint', 'gift_card_short' => 'bigint', 'return_paid' => 'bigint', 'billing_company' => 255),
+		'ship_tos' => array('shipping_cost' => 'bigint', 'original_shipping_cost' => 'bigint'),
+		'order_items' => array('price' => 'bigint', 'tax' => 'bigint', 'tax_total' => 'bigint', 'shipping' => 'bigint'),
+		'order_tax_parts' => array('amount' => 'bigint'),
+		'order_refunds' => array('amount_cents' => 'bigint'),
+		'order_refund_attempts' => array('amount' => 'bigint'),
+		'order_returns' => array('refund_amount' => 'bigint'),
+		'order_return_item_parts' => array('kept_amount' => 'bigint'),
+		'iyzipay_3ds_state' => array('subtotal_cents' => 'bigint', 'discount_cents' => 'bigint', 'installment_charge_cents' => 'bigint', 'base_total_cents' => 'bigint'),
+		'applied_gift_cards' => array('amount' => 'bigint', 'old_balance' => 'bigint', 'new_balance' => 'bigint'),
+		'commissions' => array('amount' => 'bigint'),
+		'recurring_commission_profiles' => array('amount' => 'bigint'),
+		'subscriptions' => array('amount' => 'bigint'),
+		'subscription_events' => array('amount' => 'bigint'),
+		'cart_recovery_touch' => array('completed_total' => 'bigint'),
+		'customer_rhythm' => array('expected_value' => 'bigint'),
+		'target_options' => array('value' => 1000),
+		'visitors' => array('order_total' => 'bigint'),
+	);
+
+}
+
+// 11.0.461 - Those columns made wider. A sum above the end of an int was
+// stored as that end, 2,147,483,647 or 4,294,967,295 minor units, without a
+// word, and a longer text was cut. Sign, NULL, default and collation stay, no
+// row is changed and none of the columns is in an index. One ALTER a table,
+// each in a pass of its own where the one before used the pass up; a server
+// copies the whole table for it, visitors with every one of its partitions.
+function upgrade_2026_11_0_order_amounts() {
+
+	foreach (upgrade_2026_11_0_order_amount_columns() as $table => $widths) {
+
+		upgrade_2026_11_0_widen_columns($table, $widths);
+
+	}
+
+	install_note(lang('Every amount of an order has room for more than 21,474,836.47: its lines, tax, shipping, discounts, refunds, returns, gift cards and commissions. The company on an order holds up to 255 characters. No record is changed.'));
 
 }
 
