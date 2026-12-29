@@ -11,7 +11,7 @@ module: page_cache, widgets
 
 ## How old can a kept feed be?
 - Never older than the lifetime, counted from the start of the request that built it: no stale copy is sent while another request builds, unlike a page.
-- What a signed-in user, the API or the general job saves is in it at once, by the generation (`page-cache-invalidation.md`). A planned record's minute, an event's end, a stock count: within the lifetime.
+- What a signed-in user, the API or the general job saves is in it at once, by the generation (`page-cache-invalidation.md`). A planned record's minute too (`record-live-time.md`). An event's end, a stock count: within the lifetime.
 
 ## Which address is kept?
 - `?rss=true` alone, or `?list=<widget id>&rss=true` of a list the page carries, exactly so (`pg_page_cache_feed()`), at the page's name in its stored spelling. A part after the name only when it is a product group's address letter for letter: a designed catalog answers a made-up part with its whole feed.

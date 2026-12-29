@@ -67,7 +67,7 @@
  * initialize_timezone() behind function_exists(), pg_site_datetime_sql() and
  * pg_site_session_zone_set() of includes/fn/site_time_sql.php (which needs
  * nothing else and is loaded where it is used), the pure functions of
- * includes/fn/duration_field.php (the same), pg_form_payment_ended_sql() of
+ * includes/fn/duration_field.php (the same), pg_form_payment_stands_sql() of
  * includes/fn/form_payments.php (the same), pg_cf_option_answers() and
  * pg_cf_option_answers_sql() of includes/fn/form_option_answers.php (the
  * same), and PHP itself. Queries go
@@ -356,7 +356,8 @@ function pg_record_file_tree_shared_ids($tree)
 /**
  * Standard field names: pg_sw_standard_fields() and the names the list
  * template answers itself. A filter on one of them reads joined tables this
- * file does not build, so pg_record_file_filter_sql() gives no answer for it.
+ * file does not build, so pg_record_file_filter_sql() gives no answer for it
+ * without its $page.
  * The test keeps this list a superset of pg_sw_standard_fields().
  *
  * @return string[]
@@ -369,6 +370,20 @@ function pg_record_file_standard_names()
         'number_of_views', 'number_of_comments', 'recent_views', 'newest_comment_name', 'newest_comment',
         'newest_comment_date_and_time', 'newest_comment_id', 'newest_activity_date_and_time',
         'comment_attachments', 'form_item_view', 'submitted_form_id', 'submitter_user_id', 'submitter_name',
+    );
+}
+
+/**
+ * The standard fields read from the record's own row (or its fee order), so
+ * a query over `forms` alone can filter by them.
+ *
+ * @return string[]
+ */
+function pg_record_file_row_standard_names()
+{
+    return array(
+        'reference_code', 'complete', 'address_name', 'tracking_code', 'affiliate_code', 'referring_url',
+        'submitted_date_and_time', 'last_modified_date_and_time', 'order_number', 'paid',
     );
 }
 
@@ -417,15 +432,16 @@ function pg_record_file_sql_operation($operator, $operand_1, $operand_2)
  * `closed` is true when a filter names an unknown operator, comes after the
  * fiftieth, or names a field the form does not have; with $strict (a record
  * view) also for a filter valued from the address, which a list leaves out.
- * It is also true for a filter this file does not build: one on a standard
- * field, one compared with the viewer or the viewer's e-mail address, a
- * date typed in the site's own format, and a collection's reference field
- * compared with "is (not) equal to" a value. Those keep the file closed,
- * never open.
+ * It is also true for a filter this file does not build without $page: one
+ * on a standard field, one compared with the viewer or the viewer's e-mail
+ * address, a date typed in the site's own format, and a collection's
+ * reference field compared with "is (not) equal to" a value. Those keep the
+ * file closed, never open.
  *
- * With $page they are built too: who reads the page is known then
- * (pg_record_file_page_view_passes(), whose query has the standard fields'
- * joins).
+ * With $page they are built too. Without its viewer (a form field's own
+ * upload, pg_record_file_filter_verdict()) a filter that compares the person
+ * reading still closes, and so does a standard field that needs the joins of
+ * pg_record_file_page_view_passes()' query (pg_record_file_row_standard_names()).
  *
  * @param mixed $filters the widget's `filters`
  * @param array $fields  the form's fields keyed by lower-case name (id, name,
@@ -434,8 +450,9 @@ function pg_record_file_sql_operation($operator, $operand_1, $operand_2)
  *                       information blocks and nameless fields left out
  *                       (pg_sw_filter_form_fields())
  * @param bool  $strict
- * @param array|null $page viewer (pg_record_file_classic_filter_sql()'s) and
- *                       form_page_id
+ * @param array|null $page form_page_id, and viewer
+ *                       (pg_record_file_classic_filter_sql()'s) where the
+ *                       reader is known and the query has the joins
  * @return array where (string), closed (bool)
  */
 function pg_record_file_filter_sql($filters, $fields, $strict = false, $page = null)
@@ -489,6 +506,7 @@ function pg_record_file_filter_sql($filters, $fields, $strict = false, $page = n
 
         $key = mb_strtolower($field, 'UTF-8');
         $own = ($page === null) ? null : pg_record_file_page_standard($field, $page['form_page_id']);
+        if ($own !== null && !isset($page['viewer']) && !in_array($field, pg_record_file_row_standard_names(), true)) return $closed;
         if ($own === null && (($page === null && isset($standard[$key])) || !isset($fields[$key]) || !is_array($fields[$key]))) return $closed;
 
         $row      = ($own === null) ? $fields[$key] : array('id' => 0, 'type' => $own['type']);
@@ -587,7 +605,7 @@ function pg_record_file_filter_sql($filters, $fields, $strict = false, $page = n
                 default:
                     // The viewer and the viewer's e-mail address. One who is
                     // not known equals no value.
-                    if ($page === null) return $closed;
+                    if (!isset($page['viewer'])) return $closed;
                     $operand_2 = (string)$page['viewer'][($dynamic === 'viewer') ? 'username' : 'email_address'];
                     if (trim($operand_2) === '') {
                         $out['where'] .= ($operator === 'is not equal to' || $operator === 'does not contain')
@@ -648,8 +666,8 @@ function pg_record_file_page_standard($name, $form_page_id)
         if ($name === 'order_number') {
             $sql = '(SELECT orders.order_number FROM orders WHERE (forms.order_id != 0) AND (orders.id = forms.order_id) AND (orders.order_number != 0))';
         } elseif ($name === 'paid') {
-            if (!function_exists('pg_form_payment_ended_sql')) require_once(dirname(__FILE__) . '/fn/form_payments.php');
-            $sql = 'CASE WHEN (forms.paid_at > 0) AND (' . pg_form_payment_ended_sql('forms') . ' = \'\') THEN "Paid" ELSE "" END';
+            if (!function_exists('pg_form_payment_stands_sql')) require_once(dirname(__FILE__) . '/fn/form_payments.php');
+            $sql = 'CASE WHEN ' . pg_form_payment_stands_sql('forms') . ' THEN "Paid" ELSE "" END';
         } else {
             $sql = "IFNULL(NULLIF(TRIM(CONCAT_WS(' ', NULLIF(TRIM(submitter_contact.first_name), ''), NULLIF(TRIM(submitter_contact.last_name), ''))), ''),"
                 . " IFNULL(TRIM(submitter_contact.nickname), ''))";
@@ -1377,13 +1395,17 @@ function pg_record_file_filter_verdict($cfg, $form_page_id, $form_page_name, $fo
     ));
     if ($key !== false && isset($cache[$key])) return $cache[$key];
 
+    // A filter on a moment of the record reads it in the site's time zone.
+    $page = array('form_page_id' => (int)$form_page_id);
+    pg_record_file_site_zone();
+
     if (!$is_list) {
-        $clause = pg_record_file_filter_sql(pg_record_file_merge_filters(array(), $cfg), $fields, true);
+        $clause = pg_record_file_filter_sql(pg_record_file_merge_filters(array(), $cfg), $fields, true, $page);
     } else {
         $view   = pg_record_file_detail_view(isset($cfg['detail_page_id']) ? $cfg['detail_page_id'] : 0, $form_page_id, $form_page_name);
-        $clause = pg_record_file_filter_sql(pg_record_file_merge_filters(array(), $view), $fields, true);
+        $clause = pg_record_file_filter_sql(pg_record_file_merge_filters(array(), $view), $fields, true, $page);
         if (!$clause['closed']) {
-            $clause = pg_record_file_filter_sql(pg_record_file_merge_filters($cfg, $view), $fields, false);
+            $clause = pg_record_file_filter_sql(pg_record_file_merge_filters($cfg, $view), $fields, false, $page);
         }
     }
     if ($clause['closed']) {

@@ -623,9 +623,9 @@ function pg_form_payment_state($row)
  * forms.paid_at keeps the time the fee was paid, so it says none of them; an
  * order that is restored, or paid again, reads '' again. A part refunded
  * leaves the fee paid. A deleted order reads as delete_order_locked() kept it
- * in config_text, a table older than the fee columns. Pure, and it calls
- * nothing but pg_order_refund_state_sql(), as get_file.php reads it; the
- * caller checks pg_form_payment_ready() first.
+ * in config_text, a table older than the fee columns. Pure; the caller checks
+ * pg_form_payment_ready() first. Where functions.php is not loaded,
+ * pg_form_payment_stands_sql() asks whether the fee is paid.
  *
  * @param  string $table the forms table's name or alias in the query
  * @return string SQL
@@ -638,6 +638,32 @@ function pg_form_payment_ended_sql($table = 'forms')
         . " WHEN (" . $table . ".paid_at > 0) AND (orders.paid_at = 0) AND (orders.total > 0) THEN 'taken_back'"
         . " ELSE '' END FROM orders WHERE orders.id = " . $table . ".order_id),"
         . " (SELECT config_text.value FROM config_text WHERE config_text.name = CONCAT('form_fee_ended_', " . $table . ".order_id)), '')";
+}
+
+/**
+ * The condition that is true while a record's fee is paid and its order did
+ * not end: what pg_form_payment_ended_sql() answers with '' for a paid
+ * record, written out without the order helpers that rule is put together
+ * from, as get_file.php (includes/record_files.php) runs without
+ * functions.php. tests/order_refund_state_test.php holds the two to each
+ * other. Pure, and it calls nothing; the caller checks that the columns are
+ * there first.
+ *
+ * @param  string $table the forms table's name or alias in the query
+ * @return string SQL
+ */
+function pg_form_payment_stands_sql($table = 'forms')
+{
+    $cards = '(SELECT COALESCE(SUM(applied_gift_cards.amount), 0) FROM applied_gift_cards WHERE applied_gift_cards.order_id = orders.id)';
+    $returned = "(SELECT COALESCE(SUM(order_refunds.amount_cents), 0) FROM order_refunds WHERE order_refunds.order_id = orders.id AND order_refunds.refund_type = 'return_gift_card')";
+    $refunded = 'COALESCE(orders.refunded_amount, 0)';
+
+    return '((' . $table . '.paid_at > 0)'
+        . ' AND NOT EXISTS (SELECT 1 FROM orders WHERE (orders.id = ' . $table . ".order_id) AND ((orders.status = 'cancelled') OR (COALESCE(orders.refund_status, '') = 'refunded')"
+        . ' OR ((orders.paid_at = 0) AND (orders.total > 0))'
+        . ' OR ((' . $refunded . ' >= orders.total) AND (' . $cards . ' <= ' . $returned . ') AND ((' . $refunded . ' > 0) OR (' . $cards . ' > 0)))))'
+        . " AND NOT EXISTS (SELECT 1 FROM config_text WHERE (config_text.name = CONCAT('form_fee_ended_', " . $table . ".order_id)) AND (config_text.value != '')"
+        . ' AND NOT EXISTS (SELECT 1 FROM orders WHERE orders.id = ' . $table . '.order_id)))';
 }
 
 /**

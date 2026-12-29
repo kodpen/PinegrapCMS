@@ -235,10 +235,11 @@ function test_order_refund_state_form_fee()
 
 	$orders = _order_refund_state_rows();
 	$samples = _order_refund_state_samples();
-	foreach ($db->query('SELECT id, ' . pg_form_payment_ended_sql('forms') . ' AS ended, ' . pg_form_payment_taken_back_sql('forms') . ' AS taken_back FROM forms') as $row) {
+	foreach ($db->query('SELECT id, ' . pg_form_payment_ended_sql('forms') . ' AS ended, ' . pg_form_payment_taken_back_sql('forms') . ' AS taken_back, ' . pg_form_payment_stands_sql('forms') . ' AS stands, paid_at FROM forms') as $row) {
 		$id = (int) $row['id'];
 		$want = ($samples[$id][3] === 'refunded') ? 'refunded' : (($orders[$id]['status'] === 'cancelled') ? 'cancelled' : (empty($orders[$id]['paid_at']) ? 'taken_back' : ''));
 		pg_assert_same($want, $row['ended'], 'the fee of ' . $id);
+		pg_assert_same((intval($row['paid_at']) > 0) && ($want === '') ? 1 : 0, intval($row['stands']), 'the short form of the rule says the same of ' . $id);
 		pg_assert_same(empty($orders[$id]['paid_at']) ? 1 : 0, intval($row['taken_back']), 'its payment is there, or not: ' . $id);
 	}
 }
@@ -246,10 +247,12 @@ function test_order_refund_state_form_fee()
 /** What a record's fee reads as, by the rule every screen asks. */
 function _order_refund_state_fee($db, $form_id)
 {
-	$row = $db->query('SELECT order_id, paid_at, ' . pg_form_payment_ended_sql('forms') . ' AS fee_ended, ' . pg_form_payment_unpaid_where('forms') . ' AS unpaid FROM forms WHERE id = ' . $form_id)->fetch(PDO::FETCH_ASSOC);
+	$row = $db->query('SELECT order_id, paid_at, ' . pg_form_payment_ended_sql('forms') . ' AS fee_ended, ' . pg_form_payment_unpaid_where('forms') . ' AS unpaid, ' . pg_form_payment_stands_sql('forms') . ' AS stands FROM forms WHERE id = ' . $form_id)->fetch(PDO::FETCH_ASSOC);
 	$state = pg_form_payment_state($row);
 
 	pg_assert_same($state === 'unpaid' ? 1 : 0, (int) $row['unpaid'], 'the Unpaid filter keeps what reads Unpaid');
+
+	pg_assert_same($state === 'paid' ? 1 : 0, (int) $row['stands'], 'get_file.php reads it Paid when the screens do');
 
 	return $state;
 }
