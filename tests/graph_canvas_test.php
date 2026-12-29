@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/js_work.php');
 
 // The core is a bundle of its own, and the flows screen prints it before
 // the flow canvas: workspace_flow.js reads window.PGGraphCanvas as it runs.
@@ -93,8 +94,9 @@ function test_graph_canvas_css_on_pgc_tokens()
 }
 
 // Runs the core in Node with a stand-in viewport 800 x 600 at (100, 50) and
-// the script given; null when Node cannot run.
-function graph_canvas_test_node($script)
+// the script given; $before stands ahead of the core. Null when Node cannot
+// run.
+function graph_canvas_test_node($script, $before = '')
 {
 	if (!function_exists('exec')) {
 		return null;
@@ -131,7 +133,7 @@ JS;
 		return null;
 	}
 
-	file_put_contents($file, $stage . "\n" . $core . "\n" . $host . "\n" . $script);
+	file_put_contents($file, $before . $stage . "\n" . $core . "\n" . $host . "\n" . $script);
 	$out = array();
 	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
 	@unlink($file);
@@ -1498,8 +1500,7 @@ JS
 // of a side column, also a wrapped one (arrange() maxH) from its farthest
 // column; round a box in the way; null with no way; path() rounds the
 // turns; lanes() spreads legs sharing a gap, closer when the room is
-// short; 300 routes of a redraw in
-// under 100 ms.
+// short; the work of 300 routes of a redraw, counted.
 function test_graph_canvas_route()
 {
 	$result = graph_canvas_test_node(<<<'JS'
@@ -1581,10 +1582,9 @@ var many = [];
 for (var n = 0; n < 11; n++) { many.push([{ x: 0, y: n }, { x: 16, y: n }, { x: 16, y: 200 + n }, { x: 40, y: 200 + n }]); }
 out.room = G.lanes(many, 6, 12).map(function (points) { return points[1].x; });
 
-// Time: 300 routes over the arrangement of forty pages and fifty parts,
-// as a redraw routes them in a session (a first drawing of 300 others
-// before, untimed: the script engine has compiled the router by then;
-// the fastest of three batches).
+// Work: 300 routes over the arrangement of forty pages and fifty parts, as
+// a redraw routes them in a session, counted and not timed: a busy machine
+// changes the time, not the count.
 var laid = G.arrange([{ id: 'g', items: range('p', 40) }], { w: 248, h: 300, gapX: 96, gapY: 96, before: { id: 'shared', h: 114, gap: 96, maxH: 'grid', items: range('s', 50) } });
 function batch(shift) {
     var all = Object.keys(laid.places).map(function (id) { return { id: id, x: laid.places[id].x, y: laid.places[id].y, w: 248, h: id.charAt(0) === 's' ? 114 : 300 }; });
@@ -1597,20 +1597,12 @@ function batch(shift) {
     }
     return found;
 }
-batch(3);
-var best = Infinity;
 var found = 0;
-// The best of three, so that another process on the machine does not
-// decide it.
-for (var run = 0; run < 3; run++) {
-    var started = Date.now();
-    found = batch(run);
-    best = Math.min(best, Date.now() - started);
-}
-out.time = [best, found];
+out.work = pgWork(function () { found = batch(0); });
+out.found = found;
 console.log(JSON.stringify(out));
 JS
-	);
+		, pg_test_work_js());
 
 	if ($result === null) {
 		return;
@@ -1635,8 +1627,15 @@ JS
 	pg_assert_same(null, $result['lanes'][3], 'no way stays none');
 	pg_assert_same(16, $result['lanesKept'], 'the ways given are not changed');
 	pg_assert_same(array(4.0, 6.4, 8.8, 11.2, 13.6, 16.0, 18.4, 20.8, 23.2, 25.6, 28.0), array_map(function ($x) { return round((float) $x, 1); }, $result['room']), 'more ways than fit 6 apart in the room are drawn closer, none past it');
-	pg_assert_same(300, $result['time'][1], 'every one of 300 routes found');
-	pg_assert_true($result['time'][0] < 100, '300 routes in under 100 ms: ' . $result['time'][0] . ' ms');
+	pg_assert_same(300, $result['found'], 'every one of 300 routes found');
+
+	// Ten million blocks and 520,000 array elements when this was written;
+	// the limits are near twice that. A search that no longer heads for its
+	// goal, or a heap walked from end to end, runs more blocks; boxes worked
+	// out again for each arrow make more elements.
+	pg_assert_true($result['work']['blocks'] > 1000000, 'the search is counted: ' . $result['work']['blocks'] . ' blocks');
+	pg_assert_true($result['work']['blocks'] < 18000000, '300 routes in under 18 million blocks: ' . $result['work']['blocks']);
+	pg_assert_true($result['work']['elements'] < 1200000, '300 routes with under 1.2 million array elements made: ' . $result['work']['elements']);
 }
 
 // create() with route 'elbow': the arrows drawn run in right angles with
