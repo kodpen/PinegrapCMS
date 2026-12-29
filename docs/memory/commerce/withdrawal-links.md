@@ -33,7 +33,7 @@ module: withdrawal_links
 - On: 3 queries for a cart, the same for 1 and 100 lines; 1 on a product page; about 20 on an order page.
 
 ## What does the return form say of pieces withdrawn from?
-- "Already withdrawn" where a statement alone holds them, "Already in a return" once a return does (`pg_return_held()`, second argument).
+- "Already withdrawn" where a statement alone holds them, "Already in a return" once a return does (`pg_return_held()`, second argument); Record a Return too (#23271).
 
 Tests: `tests/withdrawal_links_test.php`.
 
