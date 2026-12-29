@@ -54,6 +54,8 @@ function mp_sync_run($seconds = 25) {
 
 	mp_sync_revive();
 
+	mp_import_settle_left();
+
 	// Two rounds: the accounts whose marketplace answered the last time, then
 	// the ones it did not. One call that is not answered can use up the whole
 	// run, and asked first on every run it would keep the others on old stock
@@ -1870,9 +1872,11 @@ function mp_sync_orders_account($account, &$summary) {
 	// marketplace. Null (gone, not active, not accepting) accepts nothing.
 	$accepting = $packages ? mp_sync_approve_account(mp_account($account_id)) : null;
 
+	$stopped = array();
+
 	foreach (mp_order_cancellations_first($account, $packages) as $package) {
 
-		$outcome = mp_import_order($account, $package);
+		$outcome = mp_import_order_caught($account, $package);
 
 		if (!empty($outcome['skipped'])) {
 
@@ -1896,6 +1900,13 @@ function mp_sync_orders_account($account, &$summary) {
 
 		$summary['order_errors']++;
 
+		// A half-written order is not taken again, so waiting helps it nothing.
+		if (!empty($outcome['thrown']) && !(int)$outcome['order_id']) {
+
+			$stopped[] = array($package, $outcome['error']);
+
+		}
+
 	}
 
 	if (!$result['ok']) {
@@ -1906,7 +1917,25 @@ function mp_sync_orders_account($account, &$summary) {
 
 	}
 
-	if ($complete) {
+	// An error may have been a lock somebody held: the cursor waits a while, so
+	// the next runs are handed the same packages again. Not for ever: a feed
+	// read from an old cursor would end before the newest orders one day.
+	$held = $complete && mp_sync_orders_held($stopped, $since, time());
+
+	if ($stopped && !$held) {
+
+		foreach ($stopped as $entry) {
+
+			log_activity(lang(array(
+				'string' => 'Marketplace order {var:1} could not be read: {var:2}',
+				'vars'   => array((string)$entry[0]['remote_order_id'], (string)$entry[1])
+			)), 'system');
+
+		}
+
+	}
+
+	if ($complete && !$held) {
 
 		// Only as far as the feed was actually read. Using "now" would skip
 		// anything written while the pages were being walked.
@@ -1929,6 +1958,14 @@ function mp_sync_orders_account($account, &$summary) {
 	mp_sync_ship_pending($account);
 
 	mp_account_outcome($account_id, true);
+
+}
+
+// Whether the orders cursor stays where it is because packages were stopped by
+// an error: for half an hour after the last pull that was read to its end.
+function mp_sync_orders_held($stopped, $since, $now) {
+
+	return $stopped && ((int)$since > 0) && ((int)$now - (int)$since < 1800);
 
 }
 
