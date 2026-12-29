@@ -3196,7 +3196,12 @@ $(document).ready(function () {
         var own = 0;
         var matched = true;
 
+        // "reset" asks for the list without its kept filters: no place of its own.
         url.searchParams.forEach(function (value, key) {
+            if (key === 'reset') {
+                return;
+            }
+
             own++;
 
             if (params.get(key) !== value) {
@@ -3225,6 +3230,8 @@ $(document).ready(function () {
         var here = window.location;
         var params = new URLSearchParams(here.search);
         var paramCount = 0;
+
+        params.delete('reset');
 
         // Run again when only the #section changes: the marks of the last run go first.
         Array.prototype.forEach.call(menu.querySelectorAll('.pg-menu-current'), function (link) {
