@@ -33,7 +33,7 @@ function subscription_skip_test_row(array $over = array())
 		'driver' => 'stripe', 'status' => 'active', 'period' => 'monthly', 'amount' => '1000', 'currency' => 'TRY',
 		'next_charge_at' => (string) mktime(10, 0, 0, 2, 28, 2097), 'retry_count' => '0', 'card_last4' => '4242',
 		'card_ref' => '', 'created_at' => (string) mktime(10, 0, 0, 1, 31, 2097), 'cancelled_at' => '0', 'ended_at' => '0',
-		'skip_ship_to_id' => '31', 'recurring_start_date' => '', 'skip_last_kind' => '', 'skip_last_detail' => '', 'skip_charge_sent' => '0',
+		'skip_ship_to_id' => '31', 'recurring_start_date' => '', 'skip_last_kind' => '', 'skip_last_detail' => '', 'skip_charge_sent' => '0', 'told' => array(),
 	), $over);
 }
 
@@ -244,10 +244,24 @@ function test_subscription_skip_is_asked_with_both_dates()
 
 	pg_assert_contains('<details class="pg-sw-subscription-skip">', $html);
 	pg_assert_contains('name="action" value="skip"', $html);
+	$back = pg_subscription_skip_back_shop_question(subscription_skip_test_row(), function ($time) {
+		return date('Y-m-d', $time);
+	});
+	pg_assert_contains(date('Y-m-d', (int) subscription_skip_test_row()['next_charge_at']), $back, 'the shop reads the day the customer has seen');
+
 	$asked = pg_subscription_skip_question(subscription_skip_test_row(), function ($time) {
 		return date('j/n/Y', $time);
 	});
 	pg_assert_true((strpos($asked, '28/2/2097') !== false) && (strpos($asked, '31/3/2097') !== false), $asked);
+
+	// An amount told stays with its day: the question says what the new day takes.
+	$date = function ($time) { return date('Y-m-d', $time); };
+	$figure = function ($amount) { return pg_money_figure($amount, 'USD') . ' USD'; };
+	$row = array('amount' => '2000', 'currency' => 'USD', 'told' => array(array('amount' => 3000, 'detail' => '2097-03-31; stands'), array('amount' => 2500, 'detail' => '2097-02-28; stands'))) + subscription_skip_test_row();
+	pg_assert_contains($figure(30), pg_subscription_skip_question($row, $date), 'told for the day after the skip');
+	pg_assert_contains($figure(20), pg_subscription_skip_question(array('told' => array()) + $row, $date), 'nothing told');
+	$row = array('next_charge_at' => (string) mktime(10, 0, 0, 3, 31, 2097), 'skip_last_kind' => 'skipped', 'skip_last_detail' => '2097-02-28 customer') + $row;
+	pg_assert_contains($figure(25), pg_subscription_skip_back_question($row, $date), 'the day it goes back to');
 	pg_assert_same(false, strpos(pg_subscription_customer_actions_html(subscription_skip_test_row(array('skip_last_kind' => 'skipped')), '/s', '/account', 'tok'), 'pg-sw-subscription-skip'));
 }
 

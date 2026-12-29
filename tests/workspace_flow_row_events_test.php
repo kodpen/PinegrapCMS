@@ -145,10 +145,11 @@ function test_workspace_flow_row_event_is_kept_where_the_store_writes()
 function test_workspace_flow_row_outputs()
 {
 	pg_assert_same(array('table_id', 'table_name', 'row_id', 'actor_id'), array_column(ws_flow_row_outputs(array()), 'key'));
-	pg_assert_same(array('table_id', 'table_name', 'row_id', 'actor_id', 'cell_7', 'cell_9'), array_column(ws_flow_trigger_outputs('row', array('columns' => ws_flow_row_test_columns())), 'key'));
+	pg_assert_same(array('table_id', 'table_name', 'row_id', 'actor_id', 'cell_7', 'cell_9', 'cell_9_text'), array_column(ws_flow_trigger_outputs('row', array('columns' => ws_flow_row_test_columns())), 'key'));
 
 	$cells = array_slice(ws_flow_row_outputs(ws_flow_row_test_columns()), 4);
-	pg_assert_same(array(array('key' => 'cell_7', 'type' => 'text', 'label' => 'Customer'), array('key' => 'cell_9', 'type' => 'number', 'label' => 'Amount')), $cells, 'a cell by its column\'s name');
+	pg_assert_same(array(array('key' => 'cell_7', 'type' => 'text', 'label' => 'Customer'), array('key' => 'cell_9', 'type' => 'number', 'label' => 'Amount'),
+		array('key' => 'cell_9_text', 'type' => 'text', 'label' => 'Amount, as the table writes it')), $cells, 'a cell by its column\'s name, money also as the table writes it');
 
 	foreach (ws_flow_row_outputs(ws_flow_row_test_columns()) as $output) {
 		pg_assert_true((bool) preg_match('/^[a-z_][a-z0-9_]{0,31}$/', $output['key']), $output['key'] . ' fits {{trigger.<field>}}');
@@ -176,13 +177,13 @@ function test_workspace_flow_row_trigger_values()
 	));
 	$names = array('columns' => ws_flow_row_test_columns());
 
-	pg_assert_same(array('table_id' => '4', 'table_name' => 'Deals', 'row_id' => '12', 'actor_id' => '3', 'cell_7' => 'Acme <b>', 'cell_9' => '1250'),
+	pg_assert_same(array('table_id' => '4', 'table_name' => 'Deals', 'row_id' => '12', 'actor_id' => '3', 'cell_7' => 'Acme <b>', 'cell_9' => '1250', 'cell_9_text' => '12.50'),
 		ws_step_trigger_values($context, true, $names), 'the declared values, the cell of a column gone left out');
-	pg_assert_same(array('table_id' => '', 'table_name' => '', 'row_id' => '', 'actor_id' => '', 'cell_7' => '', 'cell_9' => ''),
+	pg_assert_same(array('table_id' => '', 'table_name' => '', 'row_id' => '', 'actor_id' => '', 'cell_7' => '', 'cell_9' => '', 'cell_9_text' => ''),
 		ws_step_trigger_values($context, false, $names), 'an owner who no longer reads the table gets nothing');
 
 	unset($context['event_payload']);
-	pg_assert_same(array('table_id' => '', 'table_name' => '', 'row_id' => '', 'actor_id' => '', 'cell_7' => '', 'cell_9' => ''),
+	pg_assert_same(array('table_id' => '', 'table_name' => '', 'row_id' => '', 'actor_id' => '', 'cell_7' => '', 'cell_9' => '', 'cell_9_text' => ''),
 		ws_step_trigger_values($context, true, $names), 'a payload left out for its size: every field empty');
 
 	pg_assert_same(array(), ws_step_trigger_values(array('trigger' => 'manual') + $context, true, $names), 'a run by hand gives none');

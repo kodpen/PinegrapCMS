@@ -385,13 +385,17 @@ function ws_step_rows_get_outputs($columns)
 /**
  * Rows as the items of the box's list: each its id, its number in the
  * table and one value per column, as a read row gives its cells
- * (ws_flow_row_cell_text()). Pure.
+ * (ws_flow_row_cell_text()), and as the table writes it for the columns
+ * asked for alone: the list is cut at its size, so what no box reads must
+ * not take the place of a row. Pure but for the site's formats.
  *
  * @param array   $columns column id => column
  * @param array[] $rows    as read (ws_wtable_row_out())
- * @return array[] row_id, position, cell_<column id>
+ * @param int[]   $written the columns whose written value the flow reads (ws_flow_row_written_reads())
+ * @param array   $targets column id => the column a lookup or rollup shows
+ * @return array[] row_id, position, cell_<column id>, cell_<column id>_text
  */
-function ws_step_rows_get_items($columns, $rows)
+function ws_step_rows_get_items($columns, $rows, $written = array(), $targets = array())
 {
     $items = array();
 
@@ -404,6 +408,10 @@ function ws_step_rows_get_items($columns, $rows)
 
             if ($id > 0) {
                 $item['cell_' . $id] = ws_flow_row_cell_text($cells[(string) $id] ?? null);
+
+                if (in_array($id, (array) $written, true) && (ws_flow_row_written_type($column['type'] ?? '') || ws_wtable_joined_type($column['type'] ?? ''))) {
+                    $item['cell_' . $id . '_text'] = ws_flow_row_cell_written($column, $cells[(string) $id] ?? null, $targets[(string) $id] ?? null);
+                }
             }
         }
 
@@ -506,9 +514,10 @@ function ws_step_rows_get_said($table, $count, $kept, $filtered)
  *
  * @param array $owner  the flow's owner, checked
  * @param array $action ws_step_rows_get_check(), filled
+ * @param int[] $reads  the columns whose written value the flow reads (ws_flow_row_written_reads())
  * @return array ok, text, data
  */
-function ws_step_rows_get_do($owner, $action)
+function ws_step_rows_get_do($owner, $action, $reads = array())
 {
     $table = ws_wtable((int) $action['table_id']);
     $name = $table ? (string) $table['name'] : (string) ($action['table_name'] ?? '');
@@ -529,7 +538,7 @@ function ws_step_rows_get_do($owner, $action)
     $limit = max(1, min(WS_FLOW_LOOP_ITEMS_MAX, (int) ($action['limit'] ?? WS_FLOW_LOOP_ITEMS_MAX)));
     // The joined columns of the rows listed, with the owner's rights.
     $listed = ws_wtable_joined_fill($owner, $columns, array_slice($sorted, 0, $limit));
-    $list = ws_step_rows_get_list(ws_step_rows_get_items($columns, $listed), WS_FLOW_LOOP_ITEMS_BYTES);
+    $list = ws_step_rows_get_list(ws_step_rows_get_items($columns, $listed, $reads, empty($reads) ? array() : ws_wtable_joined_targets($owner, $columns)), WS_FLOW_LOOP_ITEMS_BYTES);
 
     return array(
         'ok'   => true,

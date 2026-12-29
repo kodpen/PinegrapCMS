@@ -146,6 +146,7 @@ function ws_change_named_fields()
         'order'                => array('address_id' => 'order_address'),
         'return'               => array('goods' => 'product', 'lines' => 'product'),
         'cart_quote'           => array('lines' => 'product', 'contact_id' => 'contact'),
+        'subscription'         => array('product_id' => 'product'),
         'shipping_method'      => array('zone_ids' => 'shipping_zone'),
         'state'                => array('country_id' => 'country'),
         'ship_date_adjustment' => array('shipping_method_id' => 'shipping_method'),
