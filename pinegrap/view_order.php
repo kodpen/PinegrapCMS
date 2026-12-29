@@ -2723,6 +2723,7 @@ if (!$_POST) {
             'gift_cards' => (int) db_value("SELECT COUNT(*) FROM gift_cards WHERE (order_id = '" . $cancel_order_id . "') AND ((expiration_date = '0000-00-00') OR (expiration_date > '" . $cancel_yesterday . "'))"),
             'commissions' => $cancel_commissions,
             'event_places' => $cancel_event_places,
+            'event_covers' => ($cancel_event_places > 0) ? pg_order_event_places_cover_preview($cancel_order_id) : array(),
             'invoice' => (is_array($erp_refund_invoice) && ((string) $erp_refund_invoice['status'] !== 'draft')) ? h((string) $erp_refund_invoice['full_number']) : '',
         ));
 
