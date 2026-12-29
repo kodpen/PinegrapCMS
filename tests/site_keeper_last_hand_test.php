@@ -122,6 +122,8 @@ function test_site_keeper_last_hand_asks_for_words_of_its_own()
 	pg_assert_false($anew(array('A <strong>red</strong>  lamp'), array('A red lamp')), 'bold letters');
 	pg_assert_false($anew(array('A red lamp', '2026'), array('A red lamp')), 'a figure');
 	pg_assert_false($anew(array('A red lamp'), array('A red big lamp')), 'a word taken out');
+	pg_assert_false($anew(array('One<br>three'), array('One<br>two<br>three')), 'a line taken out of the middle');
+	pg_assert_false($anew(array('A l<b>am</b>p'), array('A lamp')), 'letters inside a word made bold');
 	pg_assert_false($anew(array('A red lamp A table.'), array('A red lamp', 'A table')), 'two blocks joined, a full stop');
 	pg_assert_true($anew(array('A blue lamp', 'A table'), array('A red lamp', 'A table')));
 	pg_assert_true($anew(array('A red lamp', 'A chair'), array('A red lamp')));

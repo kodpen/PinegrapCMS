@@ -350,7 +350,7 @@ function ws_keeper_words_letters($tree)
 function ws_keeper_words_texts($tree)
 {
     return array_map(function ($text) {
-        return implode('', $text['runs']);
+        return implode(' ', $text['runs']);
     }, is_array($tree) ? pg_tree_search_texts($tree) : array());
 }
 
