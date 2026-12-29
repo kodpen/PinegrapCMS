@@ -484,8 +484,12 @@ if ($_POST) {
     // (see $mail_result below), not at the page top out of sight.
     if (($_POST['erp_action'] ?? '') === 'mail') {
 
-        $sent = erp_mail_invoice_send($invoice_id, (string) ($_POST['mail_to'] ?? ''), (string) ($_POST['mail_subject'] ?? ''),
-            (string) ($_POST['mail_message'] ?? ''), (int) $user['id']);
+        // Sent once more after the first answer was lost: one e-mail.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_saved_once.php');
+        $sent = pg_form_saved_once_answer('erp_invoice_mail', function () use ($invoice_id, $user) {
+            return erp_mail_invoice_send($invoice_id, (string) ($_POST['mail_to'] ?? ''), (string) ($_POST['mail_subject'] ?? ''),
+                (string) ($_POST['mail_message'] ?? ''), (int) $user['id']);
+        });
 
         $_SESSION['software']['erp_invoice_mail_result'][$invoice_id] = array(
             'type' => $sent['success'] ? 'notice' : 'error',
@@ -1652,9 +1656,10 @@ if (($mail_invoice !== null) && ((string) $invoice['direction'] === 'sales') && 
         $mail_address = pg_erp_account_address_html(pg_erp_account_address((int) $invoice['account_id']), pg_erp_account_address_may_use($user), true);
         $mail_address = ($mail_address === '') ? '' : '<div class="col-12"><button type="submit" class="d-none" tabindex="-1" aria-hidden="true"></button>' . $mail_address . '</div>';
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_saved_once.php');
         $output_mail_form = '
             <form name="mail_form" action="' . $self_action . '" method="post" class="row g-3" data-erp-send-once>
-                ' . get_token_field() . '
+                ' . get_token_field() . pg_form_saved_once_field() . '
                 <input type="hidden" name="id" value="' . $invoice_id . '" />
                 <input type="hidden" name="erp_action" value="mail" />
                 ' . $mail_address . '

@@ -158,7 +158,11 @@ if ($_POST) {
     // (see $mail_result below), not at the page top out of sight.
     if ($action === 'mail') {
         $mail_to = (string) ($_POST['mail_to'] ?? '');
-        $sent = erp_purchase_order_mail_send($order_id, $mail_to, (string) ($_POST['mail_subject'] ?? ''), (string) ($_POST['mail_message'] ?? ''), (int) $user['id']);
+        // Sent once more after the first answer was lost: one e-mail.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_saved_once.php');
+        $sent = pg_form_saved_once_answer('erp_purchase_order_mail', function () use ($order_id, $mail_to, $user) {
+            return erp_purchase_order_mail_send($order_id, $mail_to, (string) ($_POST['mail_subject'] ?? ''), (string) ($_POST['mail_message'] ?? ''), (int) $user['id']);
+        });
 
         if (!$sent['success']) {
             $_SESSION['software']['erp_purchase_order_mail_draft'][$order_id] = array(
@@ -463,9 +467,10 @@ if (function_exists('erp_mail_ready') && erp_mail_ready()) {
 
     if ($can_mail) {
         $output_mail_button = '<a class="pg-button pg-button-ghost" href="#erp-mail"><i class="bi bi-envelope" aria-hidden="true"></i>' . lang('E-mail') . '</a>';
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_saved_once.php');
         $output_mail_form = '
             <form name="mail_form" action="' . $self_action . '" method="post" class="row g-3" data-erp-send-once>
-                ' . get_token_field() . '
+                ' . get_token_field() . pg_form_saved_once_field() . '
                 <input type="hidden" name="id" value="' . $order_id . '" />
                 <input type="hidden" name="erp_action" value="mail" />
                 <div class="col-12 md:col-6 lg:col-12">

@@ -217,7 +217,12 @@ if ($_POST) {
             );
         };
 
-        $sent = erp_quote_mail_send_linked($quote_id, (string) ($_POST['mail_to'] ?? ''), (string) ($_POST['mail_subject'] ?? ''), (string) ($_POST['mail_message'] ?? ''), (int) $user['id'], !empty($_POST['mail_guest_link']));
+        // Sent once more after the first answer was lost: one e-mail, and the
+        // guest link in it goes on working.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_saved_once.php');
+        $sent = pg_form_saved_once_answer('erp_quote_mail', function () use ($quote_id, $user) {
+            return erp_quote_mail_send_linked($quote_id, (string) ($_POST['mail_to'] ?? ''), (string) ($_POST['mail_subject'] ?? ''), (string) ($_POST['mail_message'] ?? ''), (int) $user['id'], !empty($_POST['mail_guest_link']));
+        });
 
         if (!$sent['success']) {
             $keep_mail_draft();
@@ -424,9 +429,10 @@ if (function_exists('erp_mail_ready') && erp_mail_ready()) {
 
     if ($can_mail) {
         $output_mail_button = '<a class="pg-button pg-button-ghost" href="#erp-mail"><i class="bi bi-envelope" aria-hidden="true"></i>' . lang('E-mail') . '</a>';
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_saved_once.php');
         $output_mail_form = '
             <form name="mail_form" action="' . $self_action . '" method="post" class="row g-3" data-erp-send-once>
-                ' . get_token_field() . '
+                ' . get_token_field() . pg_form_saved_once_field() . '
                 <input type="hidden" name="id" value="' . $quote_id . '" />
                 <input type="hidden" name="erp_action" value="mail" />
                 <div class="col-12 md:col-6 lg:col-12">
