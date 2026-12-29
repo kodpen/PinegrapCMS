@@ -6,7 +6,7 @@ description: Which tax rate a repeating invoice's line takes: the product's rate
 ## Which tax rate does a new invoice's line take?
 - A line that started at its product's rate follows it: each new invoice takes the rate the product has on that day. The unit price stays net, so the total changes. Withholding, discount and campaign are copied as they are.
 - A line without a product, or one whose rate was typed by hand, keeps its stored rate. A rate typed by hand is never changed silently, on any path.
-- The product's rate is what the invoice form fills in when the product is picked: its own, or the tax zone of the account's address when it has none (`erp_product_line_rate()`, `includes/erp/products.php`, which `erp_product_for_line()` uses too).
+- The product's rate is what the invoice form fills in when the product is picked: 0 when it is not taxable, else its own, or the tax zone of the account's address when it has none (`erp_product_line_rate()`, `includes/erp/products.php`, which `erp_product_for_line()` uses too).
 
 ## How does a line know that it follows?
 - `erp_invoice_recurring_mark_line()` writes `tax_rate_follows` into the line in `erp_invoice_recurrences.form_data` when the repeat is started; no column. `erp_invoice_recurring_line_today()` picks the rate for the day. Both are pure (`tests/erp_invoice_recurring_tax_test.php`).
