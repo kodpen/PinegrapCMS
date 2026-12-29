@@ -2415,7 +2415,7 @@ function pg_ship_to_district_script()
         .   'var w=i.closest("[data-pg-district-wrap]")||i;'
         .   'var on=i.hasAttribute("data-pg-district-asks")&&!tr(c,i.getAttribute("data-pg-district-codes"));w.hidden=!on;}'
         . 'function lab(l){var f=l.closest("form"),c=f?f.elements[l.getAttribute("data-pg-addr-label")]:null;if(!c)return;'
-        .   'var t=l.getAttribute(tr(c,l.getAttribute("data-pg-addr-codes"))?"data-pg-addr-tr":"data-pg-addr-other"),n=l.firstChild;'
+        .   'var t=l.getAttribute(tr(c,l.getAttribute("data-pg-addr-codes"))?"data-pg-addr-tr":(c.value==="GB"&&l.hasAttribute("data-pg-addr-gb")?"data-pg-addr-gb":"data-pg-addr-other")),n=l.firstChild;'
         .   'if(n&&n.nodeType===3)n.nodeValue=t+(/\s$/.test(n.nodeValue)?" ":"");else l.insertBefore(document.createTextNode(t),n);}'
         . 'function all(){document.querySelectorAll("[data-pg-district]").forEach(sync);document.querySelectorAll("[data-pg-addr-label]").forEach(lab);}'
         . 'document.addEventListener("change",function(e){var t=e.target;if(!t||!t.name||!t.form)return;'
@@ -2430,11 +2430,12 @@ function pg_ship_to_district_script()
 /**
  * The words of an address's city and state labels, as English language keys:
  * a Turkish address is asked as İlçe ('District') in the city box and İl
- * ('Province') in the state box, any other as City and State / Province.
- * Pure.
+ * ('Province') in the state box, a British one as County, any other as City
+ * and State / Province. 'zip' is there only where the country has a word of
+ * its own for the code; elsewhere each form keeps the words it has. Pure.
  *
  * @param  string $country countries.code or countries.name
- * @return array  'city' => key, 'state' => key
+ * @return array  'city' => key, 'state' => key[, 'zip' => key]
  */
 function pg_address_labels($country)
 {
@@ -2442,33 +2443,56 @@ function pg_address_labels($country)
         return array('city' => 'District', 'state' => 'Province');
     }
 
+    if (pg_address_country_is_gb($country)) {
+        return array('city' => 'City', 'state' => 'County', 'zip' => 'Postcode');
+    }
+
     return array('city' => 'City', 'state' => 'State / Province');
 }
 
 /**
- * What a form says when its city or state box was left empty, with the word
- * the box's label has for the country that was sent. In the page's language.
+ * Whether an address is in the United Kingdom. Pure.
  *
- * @param  string $slot    'city' or 'state'
+ * @param  mixed $country countries.code or countries.name
+ * @return bool
+ */
+function pg_address_country_is_gb($country)
+{
+    return is_scalar($country) && in_array(strtolower(trim((string) $country)), array('gb', 'united kingdom'), true);
+}
+
+/**
+ * What a form says when its city, state or zip box was left empty, with the
+ * word the box's label has for the country that was sent. In the page's
+ * language.
+ *
+ * @param  string $slot    'city', 'state' or 'zip'
  * @param  string $country countries.code or countries.name, '' for none
  * @return string
  */
 function pg_address_required_error($slot, $country)
 {
-    return lang(array('string' => '{var:1} is required.', 'vars' => array(lang(pg_address_labels($country)[$slot]))));
+    $labels = pg_address_labels($country);
+
+    if (($slot === 'zip') && !isset($labels['zip'])) {
+        return lang('Zip/Postal Code is required.');
+    }
+
+    return lang(array('string' => '{var:1} is required.', 'vars' => array(lang($labels[$slot]))));
 }
 
 /**
- * Per label slot ('city', 'state'): the Turkish and the other words in the
- * page's language, and the default words a label may hold to be swapped
- * (English and translated; a label a designer or a layout reworded keeps its
- * words).
+ * Per label slot ('city', 'state', 'zip'): the Turkish, the British and the
+ * other words in the page's language, and the default words a label may hold
+ * to be swapped (English and translated; a label a designer or a layout
+ * reworded keeps its words). '' keeps the words the label has.
  *
- * @return array slot => array('tr' => …, 'other' => …, 'defaults' => list)
+ * @return array slot => array('tr' => …, 'gb' => …, 'other' => …, 'defaults' => list)
  */
 function pg_address_label_words()
 {
     $tr = pg_address_labels('TR');
+    $gb = pg_address_labels('GB');
     $other = pg_address_labels('');
     $extra = array('city' => array(), 'state' => array('State'));
     $words = array();
@@ -2483,10 +2507,18 @@ function pg_address_label_words()
 
         $words[$slot] = array(
             'tr' => lang($tr[$slot]),
+            'gb' => lang($gb[$slot]),
             'other' => lang($other[$slot]),
             'defaults' => array_values(array_unique($defaults)),
         );
     }
+
+    $words['zip'] = array(
+        'tr' => '',
+        'gb' => lang($gb['zip']),
+        'other' => '',
+        'defaults' => array_values(array_unique(array('Zip Code', lang('Zip Code'), 'Zip / Postal Code', lang('Zip / Postal Code')))),
+    );
 
     return $words;
 }
@@ -2508,16 +2540,31 @@ function pg_address_label_key($text)
 }
 
 /**
- * A label's text with its words swapped for the Turkish or the other ones,
+ * Which of a slot's words an address of $country takes. Pure.
+ *
+ * @param  mixed $country countries.code or countries.name
+ * @return string 'tr', 'gb' or 'other'
+ */
+function pg_address_label_form($country)
+{
+    if (pg_ship_to_district_country_is_tr($country)) {
+        return 'tr';
+    }
+
+    return pg_address_country_is_gb($country) ? 'gb' : 'other';
+}
+
+/**
+ * A label's text with its words swapped for those of one form of address,
  * keeping the spacing, asterisk and colon around them; null when the label
  * does not hold one of the slot's default words. Pure.
  *
  * @param  string $text  the label's text
  * @param  array  $words one slot of pg_address_label_words()
- * @param  bool   $is_tr the address is Turkish
+ * @param  string $form  pg_address_label_form(); a form without words of its own takes the other ones
  * @return string|null
  */
-function pg_address_label_swap($text, $words, $is_tr)
+function pg_address_label_swap($text, $words, $form)
 {
     if (!preg_match('~^(\s*)(.*?)(\s*\*?\s*:?\s*)$~su', (string) $text, $m) || ($m[2] === '')) {
         return null;
@@ -2533,13 +2580,19 @@ function pg_address_label_swap($text, $words, $is_tr)
         }
     }
 
-    return $found ? $m[1] . ($is_tr ? $words['tr'] : $words['other']) . $m[3] : null;
+    if (!$found) {
+        return null;
+    }
+
+    $word = isset($words[$form]) ? $words[$form] : $words['other'];
+
+    return $m[1] . (($word !== '') ? $word : $m[2]) . $m[3];
 }
 
 /**
- * Writes the country's words on the city and state labels of an address
+ * Writes the country's words on the city, state and zip labels of an address
  * form's designer tree (the labels beside the matched controls) and stamps
- * both texts for pg_ship_to_district_script(), which swaps them as the
+ * every text for pg_ship_to_district_script(), which swaps them as the
  * visitor changes the country. A label holding words of its own is left as
  * it is. Saved trees are not rewritten: the render applies it. Pure.
  *
@@ -2550,13 +2603,18 @@ function pg_address_label_swap($text, $words, $is_tr)
  * @param  string   $country      the country the form holds now
  * @param  array    $tr_codes     pg_ship_to_district_tr_codes()
  * @param  array    $words        pg_address_label_words()
+ * @param  callable|null $is_zip  receives a node: the zip control
  * @return void
  */
-function pg_address_labels_tree_stamp(&$tree, $is_city, $is_state, $country_name, $country, $tr_codes, $words)
+function pg_address_labels_tree_stamp(&$tree, $is_city, $is_state, $country_name, $country, $tr_codes, $words, $is_zip = null)
 {
-    $is_tr = pg_ship_to_district_country_is_tr($country);
+    $form = pg_address_label_form($country);
 
-    foreach (array('city' => $is_city, 'state' => $is_state) as $slot => $match) {
+    foreach (array('city' => $is_city, 'state' => $is_state, 'zip' => $is_zip) as $slot => $match) {
+        if (($match === null) || !isset($words[$slot])) {
+            continue;
+        }
+
         $path = pg_ship_to_district_tree_path($tree, $match);
 
         if (($path === null) || (count($path) === 0)) {
@@ -2576,18 +2634,20 @@ function pg_address_labels_tree_stamp(&$tree, $is_city, $is_state, $country_name
             }
 
             $text = (string) ($child['props']['text'] ?? '');
-            $tr = pg_address_label_swap($text, $words[$slot], true);
+            $tr = pg_address_label_swap($text, $words[$slot], 'tr');
 
             if ($tr === null) {
                 continue;
             }
 
-            $other = (string) pg_address_label_swap($text, $words[$slot], false);
-            $parent['children'][$k]['props']['text'] = $is_tr ? $tr : $other;
+            $gb = (string) pg_address_label_swap($text, $words[$slot], 'gb');
+            $other = (string) pg_address_label_swap($text, $words[$slot], 'other');
+            $parent['children'][$k]['props']['text'] = (string) pg_address_label_swap($text, $words[$slot], $form);
             pg_ship_to_district_node_attrs($parent['children'][$k], array(
                 'data-pg-addr-label' => (string) $country_name,
                 'data-pg-addr-codes' => implode(',', (array) $tr_codes),
                 'data-pg-addr-tr' => $tr,
+                'data-pg-addr-gb' => $gb,
                 'data-pg-addr-other' => $other,
             ));
         }
@@ -2598,7 +2658,7 @@ function pg_address_labels_tree_stamp(&$tree, $is_city, $is_state, $country_name
 
 /**
  * The attributes of a server-drawn label that follows the country (the
- * express order's per-recipient form): its text now and both texts for
+ * express order's per-recipient form): its text now and every text for
  * pg_ship_to_district_script(). Null text when $text is not a default word.
  *
  * The control it follows may be another than the country: the verified
@@ -2606,7 +2666,7 @@ function pg_address_labels_tree_stamp(&$tree, $is_city, $is_state, $country_name
  * states as $codes.
  *
  * @param  string     $text         the label's default text ('City*')
- * @param  string     $slot         'city' or 'state'
+ * @param  string     $slot         'city', 'state' or 'zip'
  * @param  string     $country_name name of the control the label follows
  * @param  string     $country      the value that control holds now
  * @param  array|null $codes        values that stand for Turkey; null: pg_ship_to_district_tr_codes(), and $country read as a country
@@ -2615,26 +2675,27 @@ function pg_address_labels_tree_stamp(&$tree, $is_city, $is_state, $country_name
 function pg_address_labels_html($text, $slot, $country_name, $country, $codes = null)
 {
     $words = pg_address_label_words();
-    $is_tr = ($codes === null) ? pg_ship_to_district_country_is_tr($country) : in_array((string) $country, array_map('strval', (array) $codes), true);
+    $form = ($codes === null) ? pg_address_label_form($country) : (in_array((string) $country, array_map('strval', (array) $codes), true) ? 'tr' : 'other');
     $codes = ($codes === null) ? pg_ship_to_district_tr_codes() : (array) $codes;
-    $tr = pg_address_label_swap($text, $words[$slot], true);
+    $tr = pg_address_label_swap($text, $words[$slot], 'tr');
 
     if ($tr === null) {
         return array('text' => h($text), 'attrs' => '');
     }
 
-    $other = (string) pg_address_label_swap($text, $words[$slot], false);
+    $gb = (string) pg_address_label_swap($text, $words[$slot], 'gb');
+    $other = (string) pg_address_label_swap($text, $words[$slot], 'other');
 
     return array(
-        'text' => h($is_tr ? $tr : $other),
+        'text' => h((string) pg_address_label_swap($text, $words[$slot], $form)),
         'attrs' => ' data-pg-addr-label="' . h($country_name) . '" data-pg-addr-codes="' . h(implode(',', $codes)) . '"'
-            . ' data-pg-addr-tr="' . h($tr) . '" data-pg-addr-other="' . h($other) . '"',
+            . ' data-pg-addr-tr="' . h($tr) . '" data-pg-addr-gb="' . h($gb) . '" data-pg-addr-other="' . h($other) . '"',
     );
 }
 
 /**
  * The properties a classic page adds to its software.init_country() call so
- * the default words of its city and state labels follow the country
+ * the default words of its city, state and zip labels follow the country
  * (software.address_labels() in frontend.src.js): the city control's id, the
  * codes that stand for Turkey and the words. Starts with ", ".
  *
@@ -2656,17 +2717,18 @@ function pg_address_labels_init_props($city_id, $tr_codes = null, $words = null)
 /**
  * What the visual editor needs to draw address labels as the site does: the
  * words of pg_address_label_words() and whether the store's default country
- * (countries.default_selected) is Turkey. Its starters write those words
+ * (countries.default_selected) is Turkey or the United Kingdom. Its starters write those words
  * and its canvas shows a default-word city or state label in them. Pure.
  *
  * @param  string     $country the store's default country code ('' for none)
  * @param  array|null $words   pg_address_label_words(), asked when null
- * @return array 'tr' => bool, 'words' => pg_address_label_words()
+ * @return array 'tr' => bool, 'gb' => bool, 'words' => pg_address_label_words()
  */
 function pg_address_labels_editor_config($country, $words = null)
 {
     return array(
         'tr' => pg_ship_to_district_country_is_tr($country),
+        'gb' => pg_address_country_is_gb($country),
         'words' => ($words === null) ? pg_address_label_words() : $words,
     );
 }

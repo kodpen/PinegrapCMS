@@ -133,7 +133,7 @@ function pg_form_payment_buyer_read($form, $method, array $order, array $places,
 
     $words = array('first_name' => lang('First Name is required.'), 'last_name' => lang('Last Name is required.'),
         'email_address' => lang('Email is required.'), 'phone_number' => lang('Phone is required.'), 'address_1' => lang('Address 1 is required.'),
-        'country' => lang('Country is required.'), 'zip_code' => lang('Zip/Postal Code is required.'));
+        'country' => lang('Country is required.'), 'zip_code' => pg_address_required_error('zip', $whole['billing_country'] ?? ''));
 
     foreach (pg_form_payment_missing($method, $values + $order, $places) as $field) {
         $form->mark_error('billing_' . $field, $words[$field] ?? pg_address_required_error($field, $whole['billing_country'] ?? ''));
@@ -308,7 +308,7 @@ function pg_form_payment_buyer_html(array $methods, array $order, $form_id, $pla
             continue;
         }
 
-        $label = ($field === 'city') ? pg_address_labels_html($box[0], 'city', 'billing_country', $country) : array('text' => h($box[0]), 'attrs' => '');
+        $label = in_array($field, array('city', 'zip_code'), true) ? pg_address_labels_html($box[0], ($field === 'city') ? 'city' : 'zip', 'billing_country', $country) : array('text' => h($box[0]), 'attrs' => '');
         $zip_free = ($field === 'zip_code') && !in_array($country, $places['zip'], true);
         $attrs = ' id="' . $name . '" name="' . $name . '" autocomplete="' . $box[2] . '"' . ($zip_free ? '' : $must) . ($wrong ? ' aria-invalid="true"' : '');
         $own = (count($askers[$field]) < count($asking)) ? ' data-pg-pay-for="' . h(implode('|', $askers[$field])) . '"' : '';

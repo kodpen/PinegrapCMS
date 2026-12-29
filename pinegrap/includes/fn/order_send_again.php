@@ -426,6 +426,10 @@ function pg_order_send_again_address(array $typed, array $first, array $states)
         }
     }
 
+    if ($address['zip_code'] !== trim((string) ($first['zip_code'] ?? ''))) {
+        $address['zip_code'] = pg_address_postcode_tidy($address['zip_code'], $country);
+    }
+
     foreach ($states as $state) {
         if (pg_state_is($state, $address['state'])) {
             $address['state'] = (string) $state['code'];
@@ -594,9 +598,9 @@ function pg_order_send_again_address_html($ship_to_id, array $address, $typed)
         $id = 'send_again_' . $column . '_' . (int) $ship_to_id;
         $name = 'send_again_address[' . $column . ']';
         $value = is_scalar($values[$column] ?? null) ? (string) $values[$column] : '';
-        // The city and the state follow the address's country, as in the checkout.
-        $label = in_array($column, array('city', 'state'), true)
-            ? pg_address_labels_html($widths[$column][1], $column, 'send_again_address[country]', $country)
+        // The city, the state and the zip follow the address's country, as in the checkout.
+        $label = in_array($column, array('city', 'state', 'zip_code'), true)
+            ? pg_address_labels_html($widths[$column][1], ($column === 'zip_code') ? 'zip' : $column, 'send_again_address[country]', $country)
             : array('text' => h(($column === 'country') ? lang('Country') : $widths[$column][1]), 'attrs' => '');
         $required = in_array($column, array('address_1', 'city', 'country'), true) ? ' required' : '';
         $boxes .= '<div class="col-12 md:col-' . ($spans[$column] ?? 6) . '">
@@ -756,7 +760,7 @@ function pg_order_send_again_script()
             event.target.closest("[data-send-again=\"address\"]").querySelectorAll("[data-pg-addr-label]").forEach(function (label) {
                 var turkish = label.getAttribute("data-pg-addr-codes").split(",").indexOf(event.target.value) !== -1;
                 // The text alone: the panel adds the mark of a required box to the label.
-                label.firstChild.nodeValue = label.getAttribute(turkish ? "data-pg-addr-tr" : "data-pg-addr-other");
+                label.firstChild.nodeValue = label.getAttribute(turkish ? "data-pg-addr-tr" : (event.target.value === "GB" ? "data-pg-addr-gb" : "data-pg-addr-other"));
             });
         }
         if (event.target.name === "send_again_kind") {

@@ -61,7 +61,7 @@ function pg_address_book_check($liveform, $controls, $user_id, $id, $address_typ
 
         if (pg_sw_posted_control($controls, 'zip_code') && db_value(
             "SELECT zip_code_required FROM countries WHERE code = '" . e($country) . "'")) {
-            $liveform->validate_required_field('zip_code', lang('Zip/Postal Code is required.'));
+            $liveform->validate_required_field('zip_code', pg_address_required_error('zip', $country));
         }
     }
 

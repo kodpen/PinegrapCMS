@@ -191,7 +191,7 @@ function api_storefront_cart_address($params, $whole, &$errors) {
 
 	if ($needs['zip_code']) {
 
-		$required['zip'] = lang('Zip/Postal Code is required.');
+		$required['zip'] = pg_address_required_error('zip', $address['country']);
 
 	}
 
@@ -234,6 +234,7 @@ function api_storefront_cart_address($params, $whole, &$errors) {
 	}
 
 	pg_address_liveform_lengths($form);
+	$address['zip_code'] = (string)$form->get_field_value('zip_code');
 
 	foreach ($form->field_error_texts() as $column => $message) {
 

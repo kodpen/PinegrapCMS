@@ -1596,7 +1596,7 @@ if (ECOMMERCE_SHIPPING) {
             if ($zip_code_required) {
                 $liveform->validate_required_field(
                     $prefix . 'zip_code',
-                    lang('Zip/Postal Code is required.') . $output_message_ship_to_name);
+                    pg_address_required_error('zip', $country) . $output_message_ship_to_name);
             }
         }
 
@@ -1604,6 +1604,7 @@ if (ECOMMERCE_SHIPPING) {
         // a field that holds a value.
         if (!$is_gateway_return) {
             pg_address_liveform_lengths($liveform, $prefix);
+            $zip_code = $liveform->get($prefix . 'zip_code');
         }
 
         // If the country has been selected and the state has also been selected or the state is not

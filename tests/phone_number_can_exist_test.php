@@ -241,7 +241,7 @@ function test_phone_number_refusal_outlives_the_required_check()
 
 	$after('submit_order.php', "validate_required_field('billing_phone_number'", "pg_address_liveform_lengths(\$liveform, 'billing_'");
 	$after('billing_information.php', "validate_required_field('billing_phone_number'", "pg_address_liveform_lengths(\$liveform, 'billing_'");
-	$after('express_order.php', "\$prefix . 'zip_code',\n                    lang('Zip/Postal Code is required.')", 'pg_address_liveform_lengths($liveform, $prefix)');
+	$after('express_order.php', "\$prefix . 'zip_code',\n                    pg_address_required_error('zip', ", 'pg_address_liveform_lengths($liveform, $prefix)');
 	$after('includes/fn/address_book.php', "validate_required_field('zip_code'", 'pg_address_liveform_lengths($liveform)');
 
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/submit_order.php');

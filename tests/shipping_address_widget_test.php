@@ -208,10 +208,10 @@ function test_shipping_address_handler_errors_are_translated()
 	$handler = (string) file_get_contents(PG_FUNCTIONS_DIR . '/shipping_address_and_arrival.php');
 	pg_assert_same(0, preg_match('/validate_required_field\([^;]*,\s*\'[^\']*is required/', $handler), 'no required-field message is passed untranslated');
 	foreach (array('First Name is required.', 'Last Name is required.', 'Address 1 is required.', 'Country is required.',
-		'Zip/Postal Code is required.', 'Address Type is required.', 'Requested Arrival Date is required.') as $m) {
+		'Address Type is required.', 'Requested Arrival Date is required.') as $m) {
 		pg_assert_true(strpos($handler, "lang('" . $m . "')") !== false, $m);
 	}
-	foreach (array('city', 'state') as $slot) {
+	foreach (array('city', 'state', 'zip') as $slot) {
 		pg_assert_contains("pg_address_required_error('" . $slot . "', ", $handler);
 	}
 	pg_assert_true(strpos($handler, "lang(array('string' => 'A custom arrival date is required, because you selected {var:1}.'") !== false, 'the custom day message names its choice through lang()');

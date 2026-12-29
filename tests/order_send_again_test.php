@@ -238,6 +238,6 @@ function test_order_send_again_address_words_follow_the_country()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_send_again.php');
 
-	pg_assert_contains("pg_address_labels_html(\$widths[\$column][1], \$column, 'send_again_address[country]', \$country)", $source, 'the labels');
+	pg_assert_contains("pg_address_labels_html(\$widths[\$column][1], (\$column === 'zip_code') ? 'zip' : \$column, 'send_again_address[country]', \$country)", $source, 'the labels');
 	pg_assert_contains('label.firstChild.nodeValue = label.getAttribute(', $source, 'the mark of a required box stays');
 }

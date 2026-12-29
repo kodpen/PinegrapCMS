@@ -56,7 +56,7 @@ function mysqli_num_rows($result) { return count($result); }
 function mysqli_insert_id($con) { return 77; }
 function pg_liveform_salutation_values($form, $names) {}
 function pg_address_liveform_lengths($form) {}
-function pg_address_required_error($slot, $country) { return (($country === 'TR') ? array('city' => 'District', 'state' => 'Province') : array('city' => 'City', 'state' => 'State / Province'))[$slot] . ' is required.'; }
+function pg_address_required_error($slot, $country) { return ($slot === 'zip') ? 'Zip/Postal Code is required.' : (($country === 'TR') ? array('city' => 'District', 'state' => 'Province') : array('city' => 'City', 'state' => 'State / Province'))[$slot] . ' is required.'; }
 
 function pg_return_create($order, $ship_to, $quantities, $reason, $note, $options) { Shop::$log[] = array('create', $order, $ship_to, $quantities, $reason, $note, $options); return Shop::$created; }
 function pg_return_send_request_mail($id) { Shop::$log[] = array('mail', $id); }

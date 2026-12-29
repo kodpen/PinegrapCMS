@@ -23676,14 +23676,16 @@ const StyleDesigner = (function () {
     // ── Address labels that follow the country ─────────────────────────
     // Twins of pg_address_label_key() / pg_address_label_swap() and of the
     // render stamp (pg_address_labels_tree_stamp()): a Turkish address is
-    // asked as İl (the state box) and İlçe (the city box). The canvas has
+    // asked as İl (the state box) and İlçe (the city box), a British one as
+    // County and Postcode (words.zip, whose '' keeps the label). The canvas has
     // no visitor's country, so it shows the store's default country
     // (regionData.address_labels: { tr, words: { city|state: { tr, other,
     // defaults } } }, pg_address_labels_editor_config()). Only a label
     // holding a default word changes; the tree is never rewritten.
     var _SD_ADDR_CONTROLS = {
         city:  ['city', 'billing_city', 'business_city', 'shipping_city'],
-        state: ['state', 'billing_state', 'business_state', 'shipping_state']
+        state: ['state', 'billing_state', 'business_state', 'shipping_state'],
+        zip:   ['zip_code', 'billing_zip_code', 'business_zip_code', 'shipping_zip_code']
     };
     function _sdAddrConfig() {
         var c = regionData && regionData.address_labels;
@@ -23694,7 +23696,7 @@ const StyleDesigner = (function () {
     function _sdAddrLabel(slot) {
         var c = _sdAddrConfig();
         if (!c) return slot === 'city' ? _sdT('City') : _sdT('State / Province');
-        return c.tr ? c.words[slot].tr : c.words[slot].other;
+        return c.words[slot][_sdAddrForm(c)] || c.words[slot].other;
     }
     // The store's word for its tax (VAT, GST, Sales tax) and whether an order
     // asks the buyer's tax office, which only a Turkish or EU store does
@@ -23720,17 +23722,21 @@ const StyleDesigner = (function () {
     function _sdAddrKey(text) {
         return String(text).replace(/[*:]/g, '').replace(/\s*\/\s*/g, '/').replace(/\s+/g, ' ').trim().toLowerCase();
     }
-    function _sdAddrSwap(text, words, isTr) {
+    // Twin of pg_address_label_form() for the store's default country.
+    function _sdAddrForm(c) {
+        return c.tr ? 'tr' : (c.gb ? 'gb' : 'other');
+    }
+    function _sdAddrSwap(text, words, form) {
         var m = /^(\s*)([\s\S]*?)(\s*\*?\s*:?\s*)$/.exec(String(text));
         if (!m || m[2] === '') return null;
         var key = _sdAddrKey(m[2]);
         var defaults = words.defaults || [];
         for (var i = 0; i < defaults.length; i++) {
-            if (_sdAddrKey(defaults[i]) === key) return m[1] + (isTr ? words.tr : words.other) + m[3];
+            if (_sdAddrKey(defaults[i]) === key) return m[1] + (words[form] || words.other || m[2]) + m[3];
         }
         return null;
     }
-    // 'city', 'state' or '' for a control node: its name, or its express
+    // 'city', 'state', 'zip' or '' for a control node: its name, or its express
     // order field binding.
     function _sdAddrSlotOf(n) {
         if (!n || n.type !== 'semantic' || !n.props) return '';
@@ -23744,15 +23750,21 @@ const StyleDesigner = (function () {
         }
         if (_SD_ADDR_CONTROLS.city.indexOf(name) !== -1) return 'city';
         if (_SD_ADDR_CONTROLS.state.indexOf(name) !== -1) return 'state';
+        if (_SD_ADDR_CONTROLS.zip.indexOf(name) !== -1) return 'zip';
         return '';
     }
-    // The canvas text of a label node: a default word beside a city or
-    // state control in the default country's words, else `text` as it is.
+    // The canvas text of a label node: a default word beside a city, state
+    // or zip control in the default country's words, else `text` as it is.
     function _sdAddrCanvasText(node, text) {
         var c = _sdAddrConfig();
         if (!c || !text || !node || !node.props || String(node.props.tag || '').toLowerCase() !== 'label') return text;
-        var swapped = { city: _sdAddrSwap(text, c.words.city, c.tr), state: _sdAddrSwap(text, c.words.state, c.tr) };
-        if (swapped.city === null && swapped.state === null) return text;
+        var form = _sdAddrForm(c);
+        var swapped = {
+            city: _sdAddrSwap(text, c.words.city, form),
+            state: _sdAddrSwap(text, c.words.state, form),
+            zip: c.words.zip ? _sdAddrSwap(text, c.words.zip, form) : null
+        };
+        if (swapped.city === null && swapped.state === null && swapped.zip === null) return text;
         var p = _sdAnyParent(node);
         var kids = (p && p.parent && p.parent.children) || [];
         for (var i = 0; i < kids.length; i++) {

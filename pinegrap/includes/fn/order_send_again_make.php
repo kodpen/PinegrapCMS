@@ -156,7 +156,7 @@ function pg_order_send_again_make(array $order, array $sent, $only_check = false
                 ? (array) db_items("SELECT code, name FROM states WHERE country_id = '" . (int) $known['id'] . "'") : array());
 
             if (!$address['errors'] && $known && !empty($known['zip_code_required']) && (trim((string) (is_scalar($typed['zip_code'] ?? null) ? $typed['zip_code'] : '')) === '')) {
-                $address['errors']['send_again_address'] = lang('Zip/Postal Code is required.');
+                $address['errors']['send_again_address'] = pg_address_required_error('zip', $country);
             }
         }
 

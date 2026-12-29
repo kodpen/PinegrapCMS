@@ -62,14 +62,14 @@ function test_address_labels_key()
 function test_address_labels_swap()
 {
 	$words = address_labels_test_words();
-	pg_assert_same('İlçe*', pg_address_label_swap('City*', $words['city'], true));
-	pg_assert_same('Şehir*', pg_address_label_swap('City*', $words['city'], false));
-	pg_assert_same('Şehir', pg_address_label_swap('İlçe', $words['city'], false), 'a Turkish layout abroad');
-	pg_assert_same(" İl\n", pg_address_label_swap(" State / Province\n", $words['state'], true));
-	pg_assert_same('İl *', pg_address_label_swap('Eyalet / İl *', $words['state'], true));
-	pg_assert_same(null, pg_address_label_swap('İlçe/Semt', $words['city'], true), 'a layout\'s own words');
-	pg_assert_same(null, pg_address_label_swap('Town', $words['city'], false), 'a designer\'s own words');
-	pg_assert_same(null, pg_address_label_swap('', $words['city'], true), 'no text');
+	pg_assert_same('İlçe*', pg_address_label_swap('City*', $words['city'], 'tr'));
+	pg_assert_same('Şehir*', pg_address_label_swap('City*', $words['city'], 'other'));
+	pg_assert_same('Şehir', pg_address_label_swap('İlçe', $words['city'], 'other'), 'a Turkish layout abroad');
+	pg_assert_same(" İl\n", pg_address_label_swap(" State / Province\n", $words['state'], 'tr'));
+	pg_assert_same('İl *', pg_address_label_swap('Eyalet / İl *', $words['state'], 'tr'));
+	pg_assert_same(null, pg_address_label_swap('İlçe/Semt', $words['city'], 'tr'), 'a layout\'s own words');
+	pg_assert_same(null, pg_address_label_swap('Town', $words['city'], 'other'), 'a designer\'s own words');
+	pg_assert_same(null, pg_address_label_swap('', $words['city'], 'tr'), 'no text');
 }
 
 // A field column of a designer tree: a label and one named control.

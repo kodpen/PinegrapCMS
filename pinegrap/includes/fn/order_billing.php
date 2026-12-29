@@ -73,7 +73,7 @@ function pg_order_billing_missing(array $order, array $needs)
         'billing_city'          => pg_address_required_error('city', $country),
         'billing_country'       => lang('Country is required.'),
         'billing_state'         => empty($needs['state']) ? '' : pg_address_required_error('state', $country),
-        'billing_zip_code'      => empty($needs['zip_code']) ? '' : lang('Zip/Postal Code is required.'),
+        'billing_zip_code'      => empty($needs['zip_code']) ? '' : pg_address_required_error('zip', $country),
         'billing_phone_number'  => lang('Phone is required.'),
     );
 
