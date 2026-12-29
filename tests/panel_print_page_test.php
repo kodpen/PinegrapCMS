@@ -57,6 +57,79 @@ function test_panel_print_page_cuts_nothing()
 	pg_assert_contains(':is(.pg-sort-btn, .pg-list-table-sort) { display: contents !important; }', $block);
 }
 
+// Runs pg_print_light.js under Node over made-up boxes and tells the marks they
+// carry while the page is printed and after it.
+function panel_print_page_marks($boxes)
+{
+	if (!function_exists('exec')) {
+		return null;
+	}
+
+	@exec('node --version 2>&1', $version, $status);
+
+	if ($status !== 0) {
+		return null;
+	}
+
+	$script = 'var on = {}, boxes = ' . json_encode($boxes) . ';'
+		. 'boxes.forEach(function (b) { b.marks = {}; b.querySelector = function () { return null; }; b.setAttribute = function (n) { b.marks[n] = 1; }; b.removeAttribute = function (n) { delete b.marks[n]; };'
+		. ' b.getClientRects = function () { return b.hidden ? [] : [{ width: b.width, height: b.clientHeight }]; }; });'
+		. 'var window = { addEventListener: function (n, f) { on[n] = f; }, getComputedStyle: function (b) { return { overflowX: b.x || "visible", overflowY: b.y || "visible" }; } };'
+		. 'var document = { documentElement: { getAttribute: function () { return null; }, setAttribute: function () {} },'
+		. ' querySelectorAll: function (s) { return /iframe/.test(s) ? [] : boxes; } };'
+		. "\n" . panel_print_page_source('assets/js/pg_print_light.js') . "\n"
+		. 'function told() { return boxes.map(function (b) { return Object.keys(b.marks).sort().join("+") || "-"; }).join(" "); }'
+		. 'on.beforeprint(); var out = told(); on.afterprint(); console.log(out + "|" + told());';
+	$file = tempnam(sys_get_temp_dir(), 'pgprint');
+	file_put_contents($file, $script);
+	$out = array();
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $status);
+	unlink($file);
+
+	return implode("\n", $out);
+}
+
+// My Calendar's week printed the hours in view alone: whatever box scrolls on
+// the screen is opened while the page is printed, so a new one needs no rule.
+function test_panel_print_page_opens_every_scroll_box()
+{
+	$told = panel_print_page_marks(array(
+		array('tagName' => 'DIV', 'width' => 900, 'clientHeight' => 600, 'scrollHeight' => 1150, 'y' => 'auto', 'x' => 'auto'),
+		array('tagName' => 'DIV', 'width' => 900, 'clientHeight' => 130, 'scrollHeight' => 130, 'y' => 'auto', 'x' => 'auto'),
+		array('tagName' => 'DIV', 'width' => 600, 'clientHeight' => 130, 'scrollHeight' => 400, 'y' => 'hidden', 'x' => 'hidden'),
+		array('tagName' => 'TEXTAREA', 'width' => 600, 'clientHeight' => 130, 'scrollHeight' => 400, 'y' => 'auto', 'x' => 'auto'),
+		array('tagName' => 'DIV', 'width' => 900, 'clientHeight' => 130, 'scrollHeight' => 400, 'y' => 'auto', 'x' => 'auto', 'hidden' => true),
+	));
+
+	if ($told !== null) {
+		pg_assert_same('data-pg-paper-open+data-pg-paper-tall+data-pg-paper-whole data-pg-paper-open - - -|- - - - -', $told);
+	}
+
+	$block = panel_print_page_block();
+
+	pg_assert_contains('[data-pg-paper-open] { max-height: none !important; overflow: visible !important; }', $block);
+	pg_assert_contains('.ws-mycal-hours { --ws-mycal-hour: 2rem; } @media (orientation: landscape) { .ws-mycal-hours { --ws-mycal-hour: 1.2rem; } }', $block, 'a day of 24 hours fits a sheet');
+	pg_assert_contains('[data-pg-paper-whole] { height: auto !important; }', $block);
+	pg_assert_contains('[data-pg-paper-tall] { break-inside: auto !important; }', $block);
+}
+
+// A card taller than a sheet was moved whole to the next one: the first sheet
+// held the heading alone. The height is reckoned at the width of the paper.
+function test_panel_print_page_lets_a_tall_card_break()
+{
+	$told = panel_print_page_marks(array(
+		array('tagName' => 'DIV', 'width' => 1100, 'clientHeight' => 700, 'scrollHeight' => 700),
+		array('tagName' => 'DIV', 'width' => 1100, 'clientHeight' => 200, 'scrollHeight' => 200),
+		array('tagName' => 'DIV', 'width' => 300, 'clientHeight' => 300, 'scrollHeight' => 300),
+	));
+
+	pg_assert_contains('.ws-shell, .ws-cal.card, #content .row:has(> .col-12:only-child) { display: block; }', panel_print_page_block());
+
+	if ($told !== null) {
+		pg_assert_same('data-pg-paper-tall - -|- - -', $told);
+	}
+}
+
 // A portrait page is narrower than the phone width, where a list is drawn as
 // cards: the print block makes it a table again.
 function test_panel_print_page_lists_stay_tables()
@@ -115,7 +188,7 @@ function test_panel_print_page_dark_panel_prints_light()
 	$script = 'var on = {}, attrs = {}, box = { clientHeight: 200, style: { height: "200px" } };'
 		. 'var frame = { parentElement: box, contentDocument: { body: { scrollHeight: 900 } } };'
 		. 'var window = { addEventListener: function (n, f) { on[n] = f; } };'
-		. 'var document = { documentElement: { getAttribute: function (n) { return attrs[n] || null; }, setAttribute: function (n, v) { attrs[n] = v; } }, querySelectorAll: function () { return [frame]; } };'
+		. 'var document = { documentElement: { getAttribute: function (n) { return attrs[n] || null; }, setAttribute: function (n, v) { attrs[n] = v; } }, querySelectorAll: function (s) { return /iframe/.test(s) ? [frame] : []; } };'
 		. "\n" . $source . "\n"
 		. 'var out = [];'
 		. 'function step(n) { on[n](); out.push(attrs["data-bs-theme"] + " " + box.style.height); }'

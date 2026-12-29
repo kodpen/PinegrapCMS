@@ -54134,6 +54134,18 @@ html.pg-light-draw .pg-health-flow-bloom {
       max-height: none !important;
       overflow: visible !important;
     }
+    /* Every other box that scrolls, marked while the page is printed
+       (pg_print_light.js), and what is taller than a sheet. */
+    [data-pg-paper-open] {
+      max-height: none !important;
+      overflow: visible !important;
+    }
+    [data-pg-paper-whole] {
+      height: auto !important;
+    }
+    [data-pg-paper-tall] {
+      break-inside: auto !important;
+    }
     .card,
     .pg-card,
     .pg-list-table {
@@ -54311,8 +54323,32 @@ html.pg-light-draw .pg-health-flow-bloom {
       -webkit-print-color-adjust: exact;
       print-color-adjust: exact;
     }
+    .ws-cal-day,
     .ws-msg {
       break-inside: avoid;
+    }
+    /* The week's 24 hours and its head on one sheet, upright and across. */
+    .ws-mycal-hours {
+      --ws-mycal-hour: 2rem;
+    }
+    @media (orientation: landscape) {
+      .ws-mycal-hours {
+        --ws-mycal-hour: 1.2rem;
+      }
+    }
+    /* A flex box goes whole to the next sheet when it fits there: the first
+       held the heading alone. */
+    .ws-shell,
+    .ws-cal.card,
+    #content .row:has(> .col-12:only-child) {
+      display: block;
+    }
+    /* An open note is printed without the list beside it. */
+    .ws-nb {
+      display: block;
+    }
+    #ws-root.ws-nb-open .ws-nb-list-col {
+      display: none;
     }
     .ws-cb-cols {
       display: grid !important;
