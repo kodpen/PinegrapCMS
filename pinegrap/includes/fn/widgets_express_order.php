@@ -5692,7 +5692,7 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
     // ship is taxed on the billing address. The helpers it calls further
     // down are function declarations, hoisted past that early return.
     var TAX_FIELD = /^(billing_country|billing_state|billing_same_as_shipping|shipping_\d+_(country|state))$/;
-    var taxTimer = null, taxSeq = 0;
+    var taxTimer = null, taxSeq = 0, exemptTouched = false;
     function taxFieldValues() {
         var body = { action: 'eo_tax_totals' };
         form.querySelectorAll('[name]').forEach(function (el) {
@@ -5704,6 +5704,11 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
             }
             body[el.name] = el.value;
         });
+        // Sent once the buyer touched the box: left as drawn it is no answer.
+        if (exemptTouched) {
+            var exempt = form.querySelector('input[type="checkbox"][name="tax_exempt"]');
+            if (exempt && !exempt.disabled) body.tax_exempt = exempt.checked ? '1' : '';
+        }
         return body;
     }
     function fetchTax() {
@@ -5782,7 +5787,10 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
         redrawShipping();
     }
     form.addEventListener('change', function (e) {
-        if (e.target && e.target.name && TAX_FIELD.test(e.target.name)) fetchTax();
+        if (!e.target || !e.target.name) return;
+        var exemptBox = e.target.name === 'tax_exempt';
+        if (exemptBox) exemptTouched = true;
+        if (exemptBox || TAX_FIELD.test(e.target.name)) fetchTax();
     });
 
     // ── Card surcharge by payment method ───────────────────────────────────

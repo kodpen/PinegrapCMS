@@ -488,3 +488,4 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/ws_task_bin.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/membership.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/panel_entry.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/donation_amount.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/print_paper.php');

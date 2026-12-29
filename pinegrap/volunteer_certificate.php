@@ -142,6 +142,7 @@ echo '<!DOCTYPE html>
 <link rel="stylesheet" href="' . $vf_software . '/assets/lib/bootstrap-6/css/bootstrap.min.css?v=' . $vf_version('/assets/lib/bootstrap-6/css/bootstrap.min.css') . '">
 <link rel="stylesheet" href="' . $vf_software . '/assets/fonts/bootstrap-icons/bootstrap-icons.min.css?v=' . $vf_version('/assets/fonts/bootstrap-icons/bootstrap-icons.min.css') . '">
 <link rel="stylesheet" href="' . $vf_software . '/assets/css/certificate.css?v=' . $vf_version('/assets/css/certificate.css') . '">
+<style>@media print { @page { size: ' . pg_paper_size() . ' landscape; } }</style>
 </head>
 <body class="pg-certificate-page">
 <main>' . $vf_body . '</main>

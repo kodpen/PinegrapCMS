@@ -1675,9 +1675,9 @@ function erp_waybill_street_postcode($street, array $postcodes)
 }
 
 /**
- * The lines of the address a note's goods go to (erp_address_lines()). In a
- * country with an order of its own the postcode kept behind the street is
- * set where that country writes it.
+ * The lines of the address a note's goods go to (erp_address_lines()). In
+ * the United States, and in a country with an order of its own, the postcode
+ * kept behind the street is set where that country writes it.
  *
  * @param array $waybill erp_waybills row
  * @return string[] plain text
@@ -1691,7 +1691,9 @@ function erp_waybill_ship_to_lines($waybill)
         $parts[$name] = (string) ($waybill['ship_to_' . $name] ?? '');
     }
 
-    if (pg_address_order_differs(array('address_1' => $parts['address'], 'country' => erp_account_country($country)) + $parts)) {
+    $code = erp_account_country($country);
+
+    if (($code === 'US') || pg_address_order_differs(array('address_1' => $parts['address'], 'country' => $code) + $parts)) {
         $postcodes = ((int) ($waybill['order_id'] ?? 0) > 0)
             ? (array) db_values("SELECT zip_code FROM ship_tos WHERE order_id = '" . (int) $waybill['order_id'] . "'") : array();
         $postcodes[] = erp_waybill_account($waybill)['postcode'];

@@ -2446,6 +2446,21 @@ function pg_address_labels($country)
 }
 
 /**
+ * The word for one part of the shop's country and for several, as English
+ * language keys, where a list or a report names them. Pure when a country is
+ * given.
+ *
+ * @param  string|null $country countries.code; null for the shop's own
+ * @return array  one, several
+ */
+function pg_address_state_words($country = null)
+{
+    $one = pg_address_labels(($country === null) ? pg_address_default_country() : $country)['state'];
+
+    return array($one, ($one === 'Province') ? 'Provinces' : 'States / Provinces');
+}
+
+/**
  * What a form says when its city or state box was left empty, with the word
  * the box's label has for the country that was sent. In the page's language.
  *

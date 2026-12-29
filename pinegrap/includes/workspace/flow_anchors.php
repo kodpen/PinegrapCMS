@@ -474,7 +474,7 @@ function ws_flow_event_outputs()
     // A delivery problem (pg_delivery_tower_event_payload()); usual_days may
     // be a fraction or empty, so it is offered as text.
     $problem = array($order, $coded('order_type', 'order_type', lang('Order type')), $value('number', 'text', lang('Tracking number')),
-        $coded('carrier', 'carrier', lang('Carrier')), $coded('kind', 'problem_kind', lang('Kind of problem')), $value('province', 'text', lang('Province')),
+        $coded('carrier', 'carrier', lang('Carrier')), $coded('kind', 'problem_kind', lang('Kind of problem')), $value('province', 'text', lang(pg_address_state_words()[0])),
         $value('days_in_transit', 'number', lang('Days in transit')), $value('usual_days', 'text', lang('Usual days')));
     // Customer rhythm (pg_customer_rhythm_event_payload()); the amounts in
     // minor units are not offered.

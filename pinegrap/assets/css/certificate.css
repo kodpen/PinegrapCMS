@@ -166,10 +166,10 @@ body.pg-certificate-page {
   unicode-bidi: plaintext;
 }
 
-/* Printed: one landscape page, black on white, without the button. */
+/* Printed: one landscape page, black on white, without the button. The page
+   names its paper, which is the one of the shop's country. */
 @media print {
   @page {
-    size: A4 landscape;
     margin: 12mm;
   }
 

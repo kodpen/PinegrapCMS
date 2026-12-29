@@ -161,8 +161,10 @@ return array(
         ),
         'us_territories' => array(
             'name' => array('string' => 'US Territories'),
+            // The territories are countries of the country list as well as
+            // states of the United States: an address may name either.
             'countries' => array(
-                'US',
+                'US', 'AS', 'FM', 'GU', 'MH', 'MP', 'PR', 'PW', 'UM', 'VI',
             ),
             'states' => array(
                 'US' => array(

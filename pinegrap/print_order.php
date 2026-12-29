@@ -1759,7 +1759,7 @@ output_header_secure(
 </script>
 <style>@layer custom {
 @media print {
-    @page { size: A4 portrait; margin: 8mm 12mm; }
+    @page { size: ' . pg_paper_size() . ' portrait; margin: 8mm 12mm; }
     /* An item row, the shipping card of a recipient and the totals never split
        between two sheets; the heading row of an item table repeats on each. */
     tr, .print-order-shipping-card, .print-order-totals { break-inside: avoid; }

@@ -21,6 +21,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/print_paper.php');
+
 // What a rendered value's opening brace is written as until the template is
 // done (erp_template_render()): a control character no template or value
 // keeps.
@@ -999,18 +1001,14 @@ function erp_document_ribbon_add($html, $text)
 }
 
 /**
- * The paper a document is laid out on: US Letter in the countries that use
- * it (the United States, Canada, Mexico, the Philippines and much of Latin
- * America), A4 everywhere else. The built-in templates take it through
- * {{paper}} in their @page rule; a template may still name its own size.
+ * The paper a document is laid out on (pg_paper_size()): the one of the
+ * store's country. The built-in templates take it through {{paper}} in their @page rule; a template may still name its own size.
  *
  * @return string  A4 | letter
  */
 function erp_paper_size()
 {
-    $letter = array('US', 'CA', 'MX', 'PH', 'CL', 'CO', 'VE', 'CR', 'GT', 'DO', 'PR', 'PA', 'SV', 'NI', 'HN');
-
-    return in_array(erp_account_country(''), $letter, true) ? 'letter' : 'A4';
+    return pg_paper_size(erp_account_country(''));
 }
 
 /**

@@ -76,7 +76,7 @@ if (($_GET['export'] ?? '') === 'xlsx') {
             $rows[] = $line;
         }
     } else {
-        $columns[] = lang('Province');
+        $columns[] = lang(pg_address_state_words()[0]);
 
         foreach ($figure_keys as $label) {
             $columns[] = lang($label);
@@ -165,7 +165,7 @@ if ($year) {
         $rows_id = 'pg_scorecard_provinces_' . $index;
         $toggle = $row['provinces']
             ? ' <button type="button" class="pg-gather-toggle ms-2" data-pg-scorecard-toggle="' . $rows_id . '" aria-expanded="false">'
-                . h(lang('Provinces')) . '<span class="bi bi-chevron-down" aria-hidden="true"></span></button>'
+                . h(lang(pg_address_state_words()[1])) . '<span class="bi bi-chevron-down" aria-hidden="true"></span></button>'
             : '';
 
         $output_rows .= '<tr class="pg-report-l1"><th scope="row" colspan="2">' . h($carrier_name($row['carrier'])) . $toggle . '</th>';

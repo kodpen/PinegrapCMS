@@ -727,7 +727,8 @@ function pg_panel_eo_tax_totals($request, $action)
     // The express order page asks again for its tax and totals when the
     // visitor edits an address, so the page shows the tax submit_order()
     // will charge before "Complete Order". Only the session's own cart is
-    // touched: the billing address on the order and the lines' taxes, never
+    // touched: the billing address and the tax-exempt box on the order and the
+    // lines' taxes, never
     // ship_tos (the shipping method, `complete` and the order screens read
     // that row) and never the form's session values.
     $order_id = (int) ($_SESSION['ecommerce']['order_id'] ?? 0);
@@ -748,6 +749,12 @@ function pg_panel_eo_tax_totals($request, $action)
         "SELECT id, country, state FROM ship_tos WHERE order_id = '" . $order_id . "' ORDER BY id ASC"
     );
     if (!is_array($ship_tos)) $ship_tos = array();
+
+    $exempt = pg_express_order_live_exempt_answer($request);
+
+    if ($exempt !== null) {
+        pg_express_order_live_exempt_write($order_id, $exempt);
+    }
 
     $posted = pg_express_order_live_tax_fields($request, array_column($ship_tos, 'id'), $shipping);
     pg_express_order_tax_pass($order_id, $ship_tos, $posted['fields'], $posted['same_as_shipping']);
