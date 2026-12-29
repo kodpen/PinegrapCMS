@@ -296,14 +296,14 @@ function ws_keeper_words_unasked_columns($entry)
 }
 
 /**
- * Of a page's versions, those that say somebody wrote its text in the
- * designer. The oldest kept one is the page as a save met it, one with the
+ * Of a page's versions, those of a save in the designer that may have written
+ * its text; whether one did, ws_keeper_words_anew() tells. The oldest kept one is the page as a save met it, one with the
  * layout of the one before holds settings, and one kept just before a
  * replacement is the page as that met it. Find and Replace reads no page. An
  * older version put back takes back what was written after it. Pure.
  *
  * @param array[] $versions tree_hash, source, created_at; oldest first
- * @return array[]
+ * @return array[] each with the version before it (before)
  */
 function ws_keeper_words_saves($versions)
 {
@@ -316,7 +316,7 @@ function ws_keeper_words_saves($versions)
         if ((string) $version['source'] === 'publish') {
             if (($at > 0) && ($version['tree_hash'] !== $versions[$at - 1]['tree_hash'])
                 && !($next && in_array($next['source'], array('restore', 'bundle'), true) && (($next['created_at'] - $version['created_at']) <= 60))) {
-                $wrote[$at] = $version;
+                $wrote[$at] = $version + array('before' => $versions[$at - 1]);
             }
         } elseif (!in_array((string) $version['source'], array('ai', 'replace'), true)) {
             $back = array_search($version['tree_hash'], array_column(array_slice($versions, 0, $at), 'tree_hash'), true);
@@ -325,6 +325,59 @@ function ws_keeper_words_saves($versions)
     }
 
     return array_values($wrote);
+}
+
+/**
+ * Has a page's layout words the one before it had not? Another colour or
+ * order, a block taken away or letters made bold bring none. Pure.
+ *
+ * @param array|null $tree
+ * @param array|null $before
+ * @return bool
+ */
+function ws_keeper_words_anew($tree, $before)
+{
+    $texts = function ($tree) {
+        return array_map(function ($text) {
+            return (string) preg_replace('/\s+/u', '', implode('', $text['runs']));
+        }, is_array($tree) ? pg_tree_search_texts($tree) : array());
+    };
+    $stood = implode("\n", $texts($before));
+
+    foreach ($texts($tree) as $text) {
+        if (ws_keeper_words_in($text, true) && ($text !== '') && (strpos($stood, $text) === false)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * When the site's own hand last wrote a page's text in the designer, of the
+ * saves since another hand wrote it: the only ones whose layouts are read.
+ *
+ * @param int      $id
+ * @param int      $place its folder
+ * @param int      $since
+ * @param int|null $until
+ * @return int 0 for never
+ */
+function ws_keeper_words_designed($id, $place, $since, $until)
+{
+    $tree = function ($version) use ($id) {
+        return json_decode((string) db_value("SELECT page_tree_json FROM page_revisions WHERE page_id = '" . (int) $id . "' AND revision_no = '" . (int) $version['revision_no'] . "'"), true);
+    };
+    $saves = pg_schema_has('page_revisions', 'source') ? ws_keeper_words_saves((array) db_items("SELECT revision_no, user_id, tree_hash, source, created_at FROM page_revisions
+        WHERE page_id = '" . (int) $id . "'" . (($until !== null) ? " AND created_at <= '" . (int) $until . "'" : '') . " ORDER BY revision_no")) : array();
+
+    foreach (array_reverse($saves) as $save) {
+        if (((int) $save['created_at'] >= $since) && ws_keeper_words_hand('page', $place, array('source' => 'panel', 'user_id' => $save['user_id'])) && ws_keeper_words_anew($tree($save), $tree($save['before']))) {
+            return (int) $save['created_at'];
+        }
+    }
+
+    return 0;
 }
 
 /**
@@ -364,16 +417,8 @@ function ws_keeper_words_events($kind, $id, $place, $row, $until = null)
         }
     }
 
-    // A save in the designer writes the text of a page anew, and no line of its own.
-    foreach ((($kind === 'page') && pg_schema_has('page_revisions', 'source')) ? ws_keeper_words_saves((array) db_items("SELECT user_id, tree_hash, source, created_at FROM page_revisions
-        WHERE page_id = '" . $id . "'" . ($until ? " AND created_at <= '" . (int) $until['at'] . "'" : '') . " ORDER BY revision_no")) : array() as $save) {
-        if (ws_keeper_words_hand($kind, $place, array('source' => 'panel', 'user_id' => $save['user_id']))) {
-            $events[] = array('own' => true, 'rank' => 0, 'fields' => array('page_text')) + $all($save['created_at']);
-        }
-    }
-
     foreach (pg_audit_ready() ? (array) db_items("SELECT id, user_id, source, action, after_json, created_at FROM audit_log WHERE entity_type = '" . $kind . "' AND entity_id = '" . $id . "'
-        AND source IN ('api', 'panel', 'site') AND (" . ws_keeper_words_sql() . " OR after_json LIKE '{\"copied_from\":%')" . ($until ? " AND id < '" . (int) $until['id'] . "'" : '') . " ORDER BY id") : array() as $line) {
+        AND ((source IN ('api', 'panel', 'site') AND " . ws_keeper_words_sql() . ") OR after_json LIKE '{\"copied_from\":%')" . ($until ? " AND id < '" . (int) $until['id'] . "'" : '') . " ORDER BY id") : array() as $line) {
         $from = (int) (json_decode((string) $line['after_json'], true)['copied_from'] ?? 0);
 
         if ($from <= 0) {
@@ -381,13 +426,21 @@ function ws_keeper_words_events($kind, $id, $place, $row, $until = null)
             continue;
         }
 
-        // What stood in the original then. A copy is made after it, so a chain ends.
-        if ($from < $id) {
-            $at = array('at' => (int) $line['created_at'], 'id' => (int) $line['id']);
-            $marks = ws_keeper_words_fed($kind, array($from)) ? array('*')
-                : ws_keeper_words_marked($kind, ws_keeper_words_events($kind, $from, ws_keeper_words_places($kind, array($from))[$from] ?? 0, $row, $at), $row);
-            $events[] = array('at' => $at['at'], 'rank' => 1, 'id' => $at['id'], 'own' => false, 'fields' => $marks);
-        }
+        // What stood in the original then, a draft that went live too. Each
+        // looks at older lines alone, so a chain ends.
+        $at = array('at' => (int) $line['created_at'], 'id' => (int) $line['id']);
+        $marks = ws_keeper_words_fed($kind, array($from)) ? array('*')
+            : ws_keeper_words_marked($kind, ws_keeper_words_events($kind, $from, ws_keeper_words_places($kind, array($from))[$from] ?? 0, $row, $at), $row);
+        $events[] = array('at' => $at['at'], 'rank' => 1, 'id' => $at['id'], 'own' => false, 'fields' => $marks);
+    }
+
+    // A save in the designer leaves no line of its own.
+    $others = array_filter(($kind === 'page') ? $events : array(), function ($event) {
+        return !$event['own'] && array_intersect(array('*', 'page_text'), $event['fields']);
+    });
+
+    if ($others && ($saved = ws_keeper_words_designed($id, $place, max(array_column($others, 'at')), $until ? $until['at'] : null))) {
+        $events[] = array('own' => true, 'rank' => 0, 'fields' => array('page_text')) + $all($saved);
     }
 
     return $until ? array_values(array_filter($events, function ($event) use ($until) {
@@ -549,9 +602,9 @@ function ws_keeper_words_signed($kind, $column, $ids)
         $id = (int) $line['entity_id'];
         $from = (int) (json_decode((string) $line['after_json'], true)['copied_from'] ?? 0);
 
-        // What a copy holds was written in the original.
+        // What a copy holds was written in the original; a draft that went live is newer than its page.
         if ($from > 0) {
-            $signed[$id] = ($from < $id) && ws_keeper_words_signed($kind, $column, array($from));
+            $signed[$id] = ($from < $id) ? (bool) ws_keeper_words_signed($kind, $column, array($from)) : !empty($signed[$id]);
         } elseif (ws_keeper_words_hand($kind, $places[$id] ?? 0, $line)) {
             $signed[$id] = true;
         }

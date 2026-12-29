@@ -9,10 +9,10 @@ description: Which titles and names a Site keeper's run is given (site_keeper_wh
 - The publication does not wait for a list; the answer says so (`WS_KEEPER_WORDS_LEFT_OUT`). A run that waits says which record made it wait, on the change's card and in its log.
 
 ## Who is a known other hand?
-`ws_keeper_words_foreign()` in `site_keeper_last_hand.php`, for the kinds of `ws_keeper_words_kinds()`. The last hand that wrote a text decides: staff who write it anew make it the site's. Each free text waits for its own edit; a name, an address, a code or a setting goes with any of them. Of a page's versions a designer's save with another layout counts, not Find and Replace (`ws_keeper_words_saves()`).
+`ws_keeper_words_foreign()` in `site_keeper_last_hand.php`, for the kinds of `ws_keeper_words_kinds()`. The last hand that wrote a text decides: staff who write it anew make it the site's. Each free text waits for its own edit; a name, an address, a code or a setting goes with any of them. A designer's save counts when it holds words the version before had not (`ws_keeper_words_anew()`), Find and Replace never.
 - a line of the audit trail of an application or of a person who is not the site's hand; one of numbers, dates or a yes and no alone does not count (`WS_KEEPER_WORDS_NONE`)
 - what an assistant that knew words from outside wrote with no person's yes; the site importer's list; a supplier feed's rows (not dismissed); a file sent in with a form
-- a copy of such a record, whoever made the copy (`copied_from`, `core/audit-trail-catalogue.md`).
+- a copy of such a record, whoever made it, and a page such a draft went live on (`copied_from`, `core/audit-trail-catalogue.md`).
 A form's record: `site-keeper-site-text.md`.
 
 ## Which person is the site's hand?
