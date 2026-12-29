@@ -154,6 +154,22 @@ function test_order_line_answers_audit_line_is_emptied_by_an_erasure()
 	pg_assert_same('{"line_answers":""}', $erased['after_json']);
 }
 
+// A proof closed with its booking, or with a line given back, takes no new version.
+function test_order_line_answers_saved_says_nothing_of_a_closed_proof()
+{
+	foreach (array('sent', 'approved') as $state) {
+		$line = array('state' => $state, 'given_back' => false, 'booking_over' => false);
+
+		pg_assert_same($state, pg_order_line_answers_proof_open_state($line));
+		pg_assert_same('', pg_order_line_answers_proof_open_state(array('booking_over' => true) + $line), $state . ', the booking is over');
+		pg_assert_same('', pg_order_line_answers_proof_open_state(array('given_back' => true) + $line), $state . ', given back');
+	}
+
+	pg_assert_same('', pg_order_line_answers_proof_open_state(array()), 'a line that asks for no proof');
+
+	pg_assert_contains('return pg_order_line_answers_proof_open_state(', pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/order_line_answers.php'));
+}
+
 // A name put right after the proof was made: the proof still shows the old one.
 function test_order_line_answers_saved_names_the_proof_that_shows_the_old_ones()
 {

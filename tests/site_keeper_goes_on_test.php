@@ -44,6 +44,8 @@ function test_site_keeper_goes_on_what_a_cut_run_is_done_with()
 	pg_assert_same(array('done' => array('order:1'), 'open' => array()), ws_keeper_run_done(array('opened' => array('order:1'), 'last' => array('order:1'))));
 	pg_assert_same(array('done' => array('order:1', 'order:2'), 'open' => array()), ws_keeper_run_done(array('opened' => array('order:1', 'order:2'))), 'an application agent\'s, whose turns are not counted');
 	pg_assert_same(array('done' => array(), 'open' => array()), ws_keeper_run_done(array()));
+	pg_assert_same(array('done' => array('order:1'), 'open' => array('order:2', 'order:3')), ws_keeper_run_done(array('opened' => array('order:1', 'order:2', 'order:3'), 'last' => array('order:3'), 'shut' => array('order:2', 'order:3'))), 'opened while it could propose nothing');
+	pg_assert_same(array('done' => array(), 'open' => array('order:1')), ws_keeper_run_done(array('opened' => array('order:1'), 'shut' => array('order:1'))));
 }
 
 function test_site_keeper_goes_on_the_first_message()
@@ -138,11 +140,16 @@ $ran('share', array('why' => 'share'), array()); $ran('share', array('why' => 's
 $ran('once', $turns, array()); $ran('once', $turns, array(), array('trial' => 1));
 $ran('order', $turns, array()); $ran('order', $turns, array(), array('run_id' => 5));
 $ran('person', $turns, array(), array('actor_id' => 7)); $ran('person', $turns, array(), array('actor_id' => 7));
+$told = function ($words, $shut = array()) { return array('config' => json_encode(array('keeper_run' => array('words' => $words), 'keeper' => array('opened' => array('order:2'), 'shut' => $shut)))); };
+$ran('words', $turns, array(), $told('one')); $ran('words', $turns, array(), $told('two'));
+$ran('undone', $turns, array(), array('config' => json_encode(array('keeper' => array('opened' => array('order:2'), 'undone' => 1))))); $ran('undone', $turns, array('order:2'));
+$ran('looked', $turns, array(), $told('one', array('order:2'))); $ran('looked', $turns, array(), $told('one'));
+$ran('told', $turns, array(), $told('one')); $ran('told', $turns, array(), $told('one'));
 echo json_encode(ws_keeper_cut_twice(900, 6000));
 PHP
 	);
 	ksort($out);
-	pg_assert_same(array('none', 'same'), array_keys($out), json_encode($out));
+	pg_assert_same(array('none', 'same', 'told'), array_keys($out), json_encode($out));
 	pg_assert_same('steps', $out['same']['why'], 'the last one\'s ceiling');
 
 	$row = array('runs' => 1, 'ended' => 1, 'changes' => 0, 'waits' => 0, 'refused' => 0, 'tokens' => 0, 'reasons' => array('ceiling:records' => 1), 'flow_id' => 0);

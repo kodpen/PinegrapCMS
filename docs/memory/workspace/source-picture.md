@@ -18,7 +18,7 @@ description: "A job takes a picture from a page it read: the tick at a listed so
 
 ## Which guards?
 - `ws_assist_outside_walk()` is the one way to an outside address, for a page and a picture: usual ports, no local or private network, each redirect checked as the first address, the resolved address checked where it is called.
-- At most 10 MB; type by its bytes (JPEG, PNG, GIF, WebP; SVG refused); at least 200 px on the short edge; at most `PG_SITE_PHOTOS_EDGE` on the long one. The pixels are drawn again, so the file's metadata is gone.
+- At most 10 MB; type by its bytes (JPEG, PNG, GIF, WebP; SVG refused); at least 200 px on the short edge; at most `PG_SITE_PHOTOS_EDGE` on the long one. Pixels are drawn again, metadata goes; no GD: refused.
 - File name: `picture-<host>-<sums>`, no word of the source.
 
 ## Who names the source?

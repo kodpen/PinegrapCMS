@@ -696,6 +696,7 @@ if (!$_POST) {
             'rounding' => $counter_rounding,
             'receipts' => $counter_receipts,
             'total' => $total_cents,
+            'returned' => pg_order_erp_returned($id),
             'cancelled' => ($status == 'cancelled'),
             'paid_now' => ((int) $order_paid_at > 0),
         ));
@@ -2183,7 +2184,10 @@ if (!$_POST) {
     $order_subscriptions_stopped = ($status === 'cancelled')
         ? pg_order_subscriptions_stopped_count($id)
         : 0;
-    $output_restore_button = pg_order_view_restore_button($status, $order_stock_returned, $order_restore_refused ? pg_order_restore_refused_text($id) : false, $order_subscriptions_stopped);
+    // Its place in a pre-order's limit may have been sold since.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/preorder_restore.php');
+    $order_preorder_over = (($status === 'cancelled') && !$order_restore_refused) ? pg_preorder_restore_over_text($id) : '';
+    $output_restore_button = pg_order_view_restore_button($status, $order_stock_returned, $order_restore_refused ? pg_order_restore_refused_text($id) : false, $order_subscriptions_stopped, $order_preorder_over);
 
     // if multi currency is enabled, output miscellaneous fieldset with currency information
     if ((ECOMMERCE_MULTICURRENCY === true) || ($charged_code !== '')) {
@@ -2564,7 +2568,7 @@ if (!$_POST) {
         $refund_instructions .= '<div class="small">' . lang(array('string' => '{var:1} of it was paid back already, as the ERP records. Store credit gives only the rest.', 'vars' => array($order_cents($refund_credit_owed['sent'])))) . '</div>';
     }
     if ($refund_credit_owed['payment'] > 0 || $refund_owed['total'] <= 0) {
-        $refund_instructions .= '<div class="small">' . pg_order_refund_instruction($payment_method, pg_payment_provider_name($head_order)) . '</div>';
+        $refund_instructions .= '<div class="small">' . pg_order_refund_instruction(pg_order_refund_way(array('id' => (int) $id, 'payment_method' => $payment_method) + $head_order), pg_payment_provider_name($head_order)) . '</div>';
         $refund_taken_back = pg_order_refund_taken_back_text($payment_method);
         $refund_instructions .= ($refund_taken_back !== '') ? '<div class="small">' . h($refund_taken_back) . '</div>' : '';
     }
@@ -2577,6 +2581,11 @@ if (!$_POST) {
     }
 
     if (in_array($refund_state, array('manual_required', 'failed', 'pending'), true)) {
+        // A counter sale's deposit that pays another sale by now, or whose
+        // receipt was cancelled.
+        if (($refund_owed['total'] <= 0) && pg_order_cancel_nothing_left($head_order)) {
+            $refund_instructions = '<div class="small">' . lang('Nothing is left to give back: the money pays another invoice, or its receipt was cancelled.') . '</div>';
+        }
 
         // A customer's order may get what it owes as store credit instead
         // (pg_credit_refund_cancelled_order()), the site's bonus on top of
@@ -2710,6 +2719,7 @@ if (!$_POST) {
         $cancel_effects = pg_order_cancel_effects(array(
             'payment' => $cancel_payment_plan,
             'transfer' => $cancel_by_transfer,
+            'counter' => (pg_order_refund_way(array('id' => (int) $id, 'payment_method' => $payment_method) + $head_order) === ''),
             'driver_label' => h(pg_payment_driver_label($cancel_driver)),
             'refunded_text' => $order_amount($cancel_payment_plan['refunded'] / 100),
             'remaining_text' => $order_amount($cancel_payment_plan['remaining'] / 100),
@@ -3180,8 +3190,12 @@ if (!$_POST) {
         return pg_order_tax_words($head_order['prices_include_tax'] ?? 0, $cents, $order_amount($cents / 100));
     };
     $output_tax_rows = '';
+    // No tax row in a shop that charges none, unless this order held tax.
+    $order_tax_rows = pg_order_view_period_tax_shown(pg_tax_switched_on(), (int) $head_order['tax'])
+        ? pg_tax_rows(pg_order_tax_lines($id, $head_order['tax'], ($status == 'incomplete') ? $head_order['discount'] : null), lang('Tax'), $order_tax_text($head_order['tax']), $order_tax_text)
+        : array();
 
-    foreach (pg_tax_rows(pg_order_tax_lines($id, $head_order['tax'], ($status == 'incomplete') ? $head_order['discount'] : null), lang('Tax'), $order_tax_text($head_order['tax']), $order_tax_text) as $tax_row) {
+    foreach ($order_tax_rows as $tax_row) {
         $output_tax_rows .= '<div><dt>' . $tax_row['label_html'] . '</dt><dd>' . $tax_row['amount'] . '</dd></div>';
     }
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_offer_code.php');
@@ -3524,7 +3538,7 @@ if (!$_POST) {
         if ($response['refund_status'] == 'refunded') {
             $liveform->add_notice(lang('The payment has been refunded.'));
         } elseif (!empty($response['payment_by_hand'])) {
-            $liveform->add_notice(pg_order_refund_instruction($cancelled_order_row['payment_method'] ?? '', pg_payment_provider_name($cancelled_order_row)));
+            $liveform->add_notice(pg_order_refund_instruction(pg_order_refund_way((array) $cancelled_order_row), pg_payment_provider_name($cancelled_order_row)));
 
             $cancelled_refusal = pg_order_refund_refusal_text(pg_payment_provider_name($cancelled_order_row), $response['refund_refusal'] ?? '');
             if ($cancelled_refusal !== '') {
@@ -3960,6 +3974,8 @@ if (!$_POST) {
         // money went back in full ($restore_refusal 'refunded'), or when a
         // cancellation or a restore under way did not end in time ('busy').
         $restore_refusal = '';
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/preorder_restore.php');
+        $restored_over = pg_preorder_restore_over_text($order_id);
         if (!pg_order_restore_cancelled($order_id, 'complete', $restore_refusal)) {
             $restore_answers = array('refunded' => pg_order_restore_refused_text($order_id), 'busy' => pg_order_cancel_busy_message(), 'refund_unclear' => pg_order_restore_unclear_message());
             $liveform->mark_error('_error', h($restore_answers[$restore_refusal] ?? lang('Only cancelled orders can be restored.')));
@@ -3988,6 +4004,10 @@ if (!$_POST) {
         $restored_key_code = pg_order_key_code_elsewhere_text($order_id);
         if ($restored_key_code !== '') {
             $liveform->add_warning(h($restored_key_code));
+        }
+
+        if ($restored_over !== '') {
+            $liveform->add_warning(h(pg_preorder_restore_notice($restored_over)));
         }
 
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_staff.php');

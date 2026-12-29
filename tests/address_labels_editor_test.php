@@ -27,7 +27,7 @@ function test_address_labels_editor_config()
 {
 	$words = array('city' => array('tr' => 'İlçe', 'other' => 'Şehir', 'defaults' => array('City')),
 		'state' => array('tr' => 'İl', 'other' => 'Eyalet / İl', 'defaults' => array('State / Province')));
-	pg_assert_same(array('tr' => true, 'words' => $words), pg_address_labels_editor_config('TR', $words));
+	pg_assert_same(array('tr' => true, 'gb' => false, 'words' => $words), pg_address_labels_editor_config('TR', $words));
 	pg_assert_same(true, pg_address_labels_editor_config('Türkiye', $words)['tr']);
 	pg_assert_same(false, pg_address_labels_editor_config('US', $words)['tr']);
 	pg_assert_same(false, pg_address_labels_editor_config('', $words)['tr']);

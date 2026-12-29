@@ -246,6 +246,6 @@ function test_csv_formula_guard_round_trip_of_any_text()
 function test_csv_formula_guard_scripts_know_the_full_width_signs()
 {
 	foreach (array('pg_proto_hotspots.js', 'pg_office_view.js') as $file) {
-		pg_assert_contains("/^'*[=+\\-@\\t\\r\\uFF1D\\uFF0B\\uFF0D\\uFF20]/", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/' . $file), $file);
+		pg_assert_contains("/^'*[=+\\-@\\t\\r\\n\\uFF1D\\uFF0B\\uFF0D\\uFF20]/", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/' . $file), $file);
 	}
 }

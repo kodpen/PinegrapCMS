@@ -231,7 +231,14 @@ function ws_wtable_rollup_display($rollup, $target)
         return null;
     }
 
-    return ($target['type'] === 'money') ? $target : array('id' => 0, 'name' => '', 'type' => 'number', 'options' => array());
+    if ($target['type'] === 'money') {
+        return $target;
+    }
+
+    // An average is shown short (ws_wtable_screen_cell_text()).
+    $options = ($rollup['op'] === 'avg') ? array('decimals' => (int) ($target['options']['decimals'] ?? 0), 'average' => true) : array();
+
+    return array('id' => 0, 'name' => '', 'type' => 'number', 'options' => $options);
 }
 
 /**

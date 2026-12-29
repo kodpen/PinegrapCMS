@@ -108,7 +108,7 @@ function erp_order_flow_return_refusal($state)
     }
 
     $invoice = (array) $state['invoice'];
-    $refunded = (int) ($state['order']['refunded_amount'] ?? 0);
+    $refunded = erp_order_flow_refunded((array) $state['order']);
 
     if (((string) $state['order']['status'] !== 'cancelled') && ($refunded < (int) $invoice['grand_total'])) {
         $currency = strtoupper(trim((string) $invoice['currency']));

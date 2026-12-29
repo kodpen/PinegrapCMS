@@ -3239,8 +3239,9 @@ var software = {
         country_pick_list.trigger('change');
     },
 
-    // The city and state labels of an address form take the country's words:
-    // İlçe and İl for Turkey, City and State / Province elsewhere
+    // The city, state and zip labels of an address form take the country's
+    // words: İlçe and İl for Turkey, County and Postcode for the United
+    // Kingdom, City and State / Province elsewhere
     // (pg_address_labels_init_props()). Only a label holding a default word
     // swaps, with its spacing and asterisk kept; a layout's own words stay.
     // Returns the function init_country() calls with the picked country.
@@ -3265,7 +3266,7 @@ var software = {
                 var match = (node && node.nodeType === 3) ? /^(\s*)([\s\S]*?)(\s*\*?\s*:?\s*)$/.exec(node.nodeValue) : null;
 
                 if (match && match[2] !== '' && software_$.inArray(key(match[2]), defaults) !== -1) {
-                    items.push({node: node, before: match[1], after: match[3], slot: slot});
+                    items.push({node: node, before: match[1], own: match[2], after: match[3], slot: slot});
                 }
             });
         };
@@ -3273,12 +3274,13 @@ var software = {
         add(properties.city_id, 'city');
         add(properties.state_text_box_id, 'state');
         add(properties.state_pick_list_id, 'state');
+        add(properties.zip_code_id, 'zip');
 
         return function(country) {
-            var turkish = software_$.inArray(country, config.codes) !== -1;
+            var form = software_$.inArray(country, config.codes) !== -1 ? 'tr' : (country === 'GB' ? 'gb' : 'other');
 
             software_$.each(items, function(index, item) {
-                item.node.nodeValue = item.before + config.words[item.slot][turkish ? 'tr' : 'other'] + item.after;
+                item.node.nodeValue = item.before + (config.words[item.slot][form] || item.own) + item.after;
             });
         };
     },

@@ -22,7 +22,7 @@ module: returns, return_pieces, return_tickets
 - They can still be named on the return's screen until the refund.
 
 ## How is the event's date told?
-- Under the line's name stands the event, its day, hours and place: Record a Return Request, View Return, the customer's list and the return mails (`pg_return_event_lines()`, called by `pg_return_tickets_lines()`; the mail writes it again in its own language). View Order's "Choose what came back" box has it too (`erp_order_refund_lines_events()`), also when its lines are the invoice's.
+- Under the line's name stands the event, its day, hours and place: Record a Return Request, View Return, the customer's list, the return on the buyer's own order (#23113) and the return mails (`pg_return_event_lines()`, called by `pg_return_tickets_lines()`; the mail writes it again in its own language). View Order's "Choose what came back" box has it too (`erp_order_refund_lines_events()`), also when its lines are the invoice's.
 - Before, four nights of one stay were four equal lines "First dog, one night", and the wrong night's place could go back on sale (#22790).
 
 ## What does the API do?

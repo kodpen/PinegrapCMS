@@ -807,6 +807,9 @@ function ws_wtable_screen_cell_text($column, $value, $people = array())
 
         case 'number':
         case 'formula':
+            // A rollup's average (ws_wtable_rollup_display()).
+            $value = empty($options['average']) ? $value : ws_wtable_average_short($column, $value);
+
             return ws_wtable_screen_figure_text(ws_wtable_screen_number_text($value));
 
         case 'person':

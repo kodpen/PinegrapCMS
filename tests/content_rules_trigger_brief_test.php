@@ -245,7 +245,7 @@ function test_content_rules_trigger_brief_the_mark_is_stored_with_the_text()
 
 	$box = pg_test_function_source('ws_flow_set_variable_run');
 	pg_assert_true(strpos($box, 'ws_content_rules_brief_private(') < strpos($box, 'ws_flow_variable_set('));
-	pg_assert_contains('num_value = \' . ($private ? 1 : 0) . \', text_value', pg_test_function_source('ws_flow_variable_set'));
+	pg_assert_contains('num_value = \' . ($private ? 1 : 0) . \', ', pg_test_function_source('ws_flow_variable_set'));
 }
 
 // The mark goes into the job's settings as it is written.

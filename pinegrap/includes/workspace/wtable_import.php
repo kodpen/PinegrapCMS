@@ -102,6 +102,11 @@ function ws_wtable_import_names($header)
  */
 function ws_wtable_import_number($text)
 {
+    // A small figure as a spreadsheet saves it to a CSV: 0,00004 as 4E-05.
+    if (preg_match('/^[-+]?[1-9](?:[.,][0-9]+)?E-[0-9]{2}$/', trim((string) $text))) {
+        return ltrim(pg_sheet_small_number_text(str_replace(',', '.', trim((string) $text))), '+');
+    }
+
     return pg_import_cell_number($text, ws_calc_decimal_comma() ? '.' : ',');
 }
 

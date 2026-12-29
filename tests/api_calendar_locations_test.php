@@ -130,7 +130,7 @@ function test_api_calendar_locations_presenters()
 
 	$row = array(
 		'id' => '31', 'order_id' => '9', 'order_number' => '1004', 'status' => 'complete',
-		'recurrence_number' => '2', 'quantity' => '3', 'order_date' => '0', 'contact_id' => '7',
+		'recurrence_number' => '2', 'quantity' => '3', 'piece_places' => 4, 'order_date' => '0', 'contact_id' => '7',
 		'billing_first_name' => 'Ada', 'billing_last_name' => 'Lovelace', 'billing_email_address' => 'ada@example.com',
 	);
 
@@ -141,7 +141,8 @@ function test_api_calendar_locations_presenters()
 	pg_assert_same(array_keys(api_calendar_reservation_customer_schema()), array_keys($with['customer']), 'the customer answers the declared fields');
 	pg_assert_same(1004, $with['order_number'], 'the order number');
 	pg_assert_same(2, $with['recurrence_number'], 'the repeat');
-	pg_assert_same(3, $with['quantity'], 'the spots');
+	pg_assert_same(array(3, 12), array($with['quantity'], $with['places']), 'the pieces, and the places they take');
+	pg_assert_same(array(3, 4), array_slice(array_values(array_intersect_key(api_calendar_reservation_present(array('returned' => '2') + $row, true), array('quantity' => 1, 'places' => 1))), 0, 2), 'a refunded ticket holds no place');
 
 	pg_assert_same(null, api_calendar_reservation_present($row, false)['customer'], 'no customer for an owner who may not open orders');
 }
@@ -239,9 +240,9 @@ function test_api_calendar_event_reserved_is_listed()
 function test_api_calendar_event_reserved_payload()
 {
 	pg_assert_same(
-		array('id' => 12, 'recurrence_number' => 3, 'quantity' => 2, 'order_item_id' => 81, 'order_id' => 40, 'order_number' => 1007, 'contact_id' => 5, 'start_at' => null, 'end_at' => null),
+		array('id' => 12, 'recurrence_number' => 3, 'quantity' => 2, 'places' => 20, 'order_item_id' => 81, 'order_id' => 40, 'order_number' => 1007, 'contact_id' => 5, 'start_at' => null, 'end_at' => null),
 		pg_order_reservation_event(
-			array('calendar_event_id' => '12', 'recurrence_number' => '3', 'quantity' => '2', 'order_item_id' => '81'),
+			array('calendar_event_id' => '12', 'recurrence_number' => '3', 'quantity' => '2', 'piece_places' => 10, 'order_item_id' => '81'),
 			'5',
 			array('order_id' => 40, 'order_number' => '1007')
 		),
@@ -249,6 +250,7 @@ function test_api_calendar_event_reserved_payload()
 	);
 
 	pg_assert_same(null, pg_order_reservation_event(array('calendar_event_id' => 1), 0, array())['contact_id'], 'no contact is null');
+	pg_assert_same(2, pg_order_reservation_event(array('calendar_event_id' => 1, 'quantity' => 2), 0, array())['places'], 'a piece is one place where its kind says nothing else');
 
 	// The reserved repeat's start, written in the site's zone, as ISO UTC.
 	$saved = date_default_timezone_get();

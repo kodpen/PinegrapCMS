@@ -244,6 +244,7 @@ function ws_calendar($viewer, $month, $person_id = 0, $department_id = 0, $agent
             'overdue'  => $open && ($due !== '') && ($due < $today),
             'dated'    => ($due !== ''),
             'due_date' => $due,
+            'time'     => ws_task_due_hour($row, $runs_from),
             'people'   => array_values($people),
             'labels'   => $dots[$task_id] ?? array(),
         );
@@ -294,6 +295,7 @@ function ws_calendar($viewer, $month, $person_id = 0, $department_id = 0, $agent
                 'overdue'    => false,
                 'dated'      => true,
                 'due_date'   => $copy['due'],
+                'time'       => ws_task_due_hour(array('due_date' => $copy['due']) + $row, $copy['due']),
                 'start_date' => ($copy['start'] !== $copy['due']) ? $copy['start'] : '',
                 'people'     => $people,
                 'upcoming'   => true,

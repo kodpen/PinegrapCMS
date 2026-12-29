@@ -6,7 +6,7 @@ description: What a guest sees of what agents and canvases put in a room (GP1-GP
 ## What does a guest see?
 - Owner decision: `workflow/decisions-made-workspace-33.md`. Everything is read only; a guest's own abilities did not change, and nothing a guest does asks an agent (`guest-agent-lines.md`).
 - Beside an agent's name: the badge, its role, its model, muted (GP1, #9693).
-- An agent's file or picture as a person's; a canvas as its drawn picture, or "The preview is not ready yet." while pending; an agent's task card (GP2, #9717).
+- An agent's file or picture as a person's; a canvas as its drawn picture, or "The preview is not ready yet." while pending; an agent's task card (GP2, #9717). A task card names the task only while it is in the guest's channel (`ws_guest_task_card()`).
 - An agent's live page as a card: name, "Live page by @handle. It is the agent's work, not the site's.", Open page and Full screen (GP3). No View source, versions, Undo or Download.
 - Unchanged (owner: "Yalnız türü, bugünkü gibi"): a record's tag reads as its kind; mail cards, change cards, buttons, request lines and other applications' lines stay hidden.
 

@@ -139,6 +139,7 @@ echo '<!DOCTYPE html>
 <link rel="stylesheet" href="' . $software . '/assets/lib/bootstrap-6/css/bootstrap.min.css?v=' . $version('/assets/lib/bootstrap-6/css/bootstrap.min.css') . '">
 <link rel="stylesheet" href="' . $software . '/assets/fonts/bootstrap-icons/bootstrap-icons.min.css?v=' . $version('/assets/fonts/bootstrap-icons/bootstrap-icons.min.css') . '">
 <link rel="stylesheet" href="' . $software . '/assets/css/certificate.css?v=' . $version('/assets/css/certificate.css') . '">
+<style>@media print { @page { size: ' . pg_paper_size() . ' landscape; } }</style>
 </head>
 <body class="pg-certificate-page">
 <main>' . $body . '</main>

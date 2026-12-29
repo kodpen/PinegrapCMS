@@ -602,7 +602,7 @@ function erp_invoice_recurring_returned_html($row, $url_base)
  * @param string $issue_date    Y-m-d
  * @param string $today         Y-m-d
  * @param string $resume_date   Y-m-d a stopped repeat was due next, or ''
- * @param int    $every_months  The stopped repeat's period
+ * @param int    $every_months  The period chosen
  * @param int    $day           The stopped repeat's day of the month
  * @return string  Y-m-d
  */
@@ -614,7 +614,7 @@ function erp_invoice_recurring_first_default($issue_date, $today, $resume_date =
         return erp_expense_recurring_first_date((string) $issue_date, max(1, (int) $every_months), $day, (string) $resume_date, (string) $today);
     }
 
-    $step = erp_expense_recurring_step((string) $issue_date, 1, (int) substr((string) $issue_date, 8, 2));
+    $step = erp_expense_recurring_step((string) $issue_date, max(1, (int) $every_months), (int) substr((string) $issue_date, 8, 2));
     $tomorrow = date('Y-m-d', strtotime((string) $today . ' +1 day'));
 
     return ($step > $tomorrow) ? $step : $tomorrow;

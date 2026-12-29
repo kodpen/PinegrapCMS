@@ -12,7 +12,7 @@ description: The country in an ERP address line (drawer, invoice, quote, purchas
 - In the order of the address's own country: the seller's by the country typed in Site Settings (the store's when that text names none), the buyer's by the buyer's. `erp_address_lines()` and `erp_seller_lines()` (`includes/erp/accounts.php`) give the whole address line by line, the country last; the title stays above it. A country whose order is the papers' own, the United States among them, prints the same bytes as before (`commerce/address-in-country-order.md`).
 - The built-in templates (invoice, purchase order, reconciliation letter, delivery note) repeat `seller.address_lines`, `account.address_lines` and `ship_to.address_lines` (`text`; `next` on every line but the first).
 - A template a shop saved itself prints the street and `locality` under it: that place line follows the country's order, but a town written above the street (Hungary, Japan) needs `address_lines`. ERP Settings lists the placeholder.
-- A delivery note has no field for the postcode, it stands behind the street; `erp_waybill_ship_to_lines()` sets it apart in a country with an order of its own.
+- A delivery note has no field for the postcode, it stands behind the street; `erp_waybill_ship_to_lines()` sets it apart there and in the United States ("New York, NY 10001").
 - An e-document is sent the address by its fields: no file of `includes/erp/edoc/` asks these functions.
 - Letters the PDF font lacks (`core/pdf-letters-not-drawn.md`) stand as empty boxes in the right order; the warning reads `address_lines` too.
 

@@ -12,6 +12,8 @@ description: Bug hunt of 2026.11.0 over New Year (2026-12-28): what landed since
 - `libfaketime` with an offset file read by MariaDB, `php -S` and the command line (`FAKETIME_TIMESTAMP_FILE`, `FAKETIME_CACHE_DURATION=1`), so the clock moves without a restart. The file stands where the mysql user can read it (`/run/mysqld/`).
 - `php job.php --now` every 5 minutes round the two midnights and every hour between them, 29 December 23:40 to 5 January 00:31; then the panel in English and Turkish at 31 December 22:30, 1 January 00:20 and 5 January on a site in Istanbul, and at 31 December 21:58 on one in New York.
 - For the unit tests: an offset (`FAKETIME=+<seconds>`, not `@<date>`), `FAKETIME_DONT_RESET=1` and `FAKE_UTIME=1`. Child programs and file times then move with the clock, and a red test is a real date fault; without them about fifty fail for nothing.
+- The whole suite on five moved clocks (1 and 4 January 2027 in UTC and Istanbul, 29 February 2028 in Istanbul): nothing red by the date but one test's fixed day of April 2027, mended.
+- With PHP itself in Istanbul time four tests are red on any day: three `test_workspace_forward_told_*` and `test_form_view_newest_activity_falls_back_to_a_number` expect UTC. The code is right.
 
 ## What read clean?
 - Every job and flow once, none skipped or doubled: daily 23:55 and 00:00, working days (1 January left out as a holiday), Monday and Friday, every second Monday, monthly on the 31st and the 1st, yearly on 31 December and 1 January, every 5 hours, scheduled messages at 23:59 and 00:00, plan reminders, overdue notices.

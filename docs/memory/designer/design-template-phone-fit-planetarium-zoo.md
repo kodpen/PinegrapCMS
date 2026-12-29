@@ -20,7 +20,7 @@ description: Templates Planetarium to Zoo on phones: the account bar row wraps (
 - Wedding timeline's "See the planning services" pill: `flex-shrink-0` in place of `text-nowrap`. It keeps one line beside the note and wraps when stacked.
 
 ## How is overflow measured at phone width?
-- With Playwright's `isMobile: true` the layout viewport widens to the content, so `innerWidth` grows too and `scrollWidth - innerWidth` stays 0. Compare `document.documentElement.scrollWidth` with the width you set. The first round of this work used innerWidth and missed the tables above.
+- With Playwright's `isMobile: true` the layout viewport widens to the content, so `innerWidth` grows too and `scrollWidth - innerWidth` stays 0. Compare `document.documentElement.scrollWidth` with its `clientWidth`; the width you set is the same only where the viewport starts at 1 (the starter site: `ui/visitor-phone-hunt.md`). The first round of this work used innerWidth and missed the tables above.
 - An absolutely positioned child escapes an `overflow-x:auto` wrapper that is not its containing block: look for `visually-hidden` and `position-absolute` inside table wrappers and scrolling strips.
 
 ## What tests it?
