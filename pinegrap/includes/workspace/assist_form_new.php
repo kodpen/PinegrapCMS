@@ -741,6 +741,7 @@ function ws_change_write_form_new($viewer, $action, $record, $values)
     }
 
     pg_cf_reconcile_page_form($page_id, (int) $viewer['id'], $settings);
+    pg_announce('page.created', array('id' => $page_id, 'name' => (string) $saved['page_name']));
     ws_change_log(lang(array('string' => 'Form ({var:1}) was made as a draft page in the Workspace, on an assistant\'s proposal.', 'vars' => $name)));
 
     if ($lent) {
