@@ -22,5 +22,10 @@ module: store_credit
 ## How is it named?
 - `pg_credit_applied_name()`: "Store credit" for a row whose card has a `user_id`, the masked code otherwise; used by the built-in and custom layout checkout lists, the designer gift card list (`credit` flag in `pg_sw_list_checkout_gift_cards()`), the HTML and plain-text receipts. View Order and the printed order show the code beside the label "Store credit" (staff look cards up by it). The totals line: `credit-name-in-totals.md`.
 
+## Is a card listed that gives nothing?
+- Not by the Order Preview widget (#23342, `_pg_op_card_gives()`): section, opened list and the flag `has_applied_gift_cards`, credit and gift card alike. A second credit read "-$0.00". It needs no Remove: the order drops it unspent, and it is listed once it gives.
+- Express Order and the built-in Order Preview list every applied card with its Remove link, without an amount.
+- A placed order has none: `pg_order_complete_gift_cards()` deletes the rows it did not need.
+
 ## What happens on cancel?
 - Nothing new: credit is a gift card, so a cancelled order follows `order-cancel-gift-cards.md` (REFUND ACTION REQUIRED line; staff put the amount back).
