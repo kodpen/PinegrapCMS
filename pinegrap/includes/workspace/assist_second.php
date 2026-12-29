@@ -97,13 +97,19 @@ function ws_step_assist_second_normalize($second, $assistant)
  * minutes after it was written. Pure.
  *
  * @param array      $config  the job's config
- * @param array|null $request ws_ai_requests (status, message_id, note_text, created_at)
+ * @param array|null $request ws_ai_requests (status, message_id, note_text, created_at, agent, ai_steps, ai_attempts)
  * @param int        $now
  * @return bool
  */
 function ws_assist_fallback_due($config, $request, $now)
 {
     $wake = ws_assist_fallback_wake($config, $request, $now);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_carry.php');
+
+    // It answers: its last call came back, and the next waits for a tick.
+    if (ws_request_is_carried($request) && ((int) ($request['ai_steps'] ?? 0) > 0) && ws_request_waits_carrier(array('assist_job_id' => 0) + $request, $now)) {
+        return false;
+    }
 
     return ($wake > 0) && ((int) $now >= (int) ($request['created_at'] ?? 0) + ws_step_assist_fallback_normalize($config['fallback'] ?? null, '')['after'] * 60);
 }
@@ -572,11 +578,13 @@ function ws_assist_second_ask($job, $row)
  */
 function ws_assist_second_request($job, $second, $ids)
 {
+    // It counts on whom the run counts on.
+    list($mark_column, $mark_value) = ws_assist_request_mark($job);
     list($pv_column, $pv_value) = pg_ai_prompt_version_insert();
 
-    db("INSERT INTO ws_ai_requests (channel_id, message_id, note_text, requested_by, status, agent, created_at, assist_job_id" . $pv_column . ")
+    db("INSERT INTO ws_ai_requests (channel_id, message_id, note_text, requested_by, status, agent, created_at, assist_job_id" . $pv_column . $mark_column . ")
         VALUES ('" . (int) $job['channel_id'] . "', '0', '" . e(ws_assist_second_note($ids)) . "', '" . (int) $job['actor_id'] . "',
-            'queued', '" . e($second) . "', '" . time() . "', '" . (int) $job['id'] . "'" . $pv_value . ")");
+            'queued', '" . e($second) . "', '" . time() . "', '" . (int) $job['id'] . "'" . $pv_value . $mark_value . ")");
     ws_assist_log((int) $job['id'], 'second_asked', array('changes' => $ids, 'assistant' => $second, 'name' => ws_assist_second_name($second)));
     ws_assist_kick_later();
 
@@ -922,7 +930,18 @@ function ws_assist_second_answered($row, $text)
         return false;
     }
 
-    ws_assist_second_keep($row, ws_assist_second_verdicts($text, (array) ws_assist_second_ids((string) $row['note_text'])));
+    $ids = (array) ws_assist_second_ids((string) $row['note_text']);
+
+    // The Site keeper's check answers in fields, by the codes of its call.
+    if (pg_user_id_is_keeper($row['requested_by'] ?? 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second.php');
+        $config = json_decode((string) (ws_assist_job((int) $row['assist_job_id'])['config'] ?? ''), true);
+        ws_assist_second_keep($row, ws_keeper_second_verdicts($text, $ids, (array) ($config['second_items'][(int) $row['id']] ?? array())));
+
+        return true;
+    }
+
+    ws_assist_second_keep($row, ws_assist_second_verdicts($text, $ids));
 
     return true;
 }

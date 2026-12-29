@@ -270,7 +270,7 @@ function ws_assist_claude_brief($row, $as = null, $rules = false)
     $site = ws_assist_site_settings();
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_memory.php');
     $memory = ws_assist_memory_given($row, $job, $actor, $as ? 'app' : 'claude');
-    $brief = ws_assist_brief(ws_person_name($actor['id']), (string) ($config['instruction'] ?? ''), $memory, date('Y-m-d'), ws_ai_language_name());
+    $brief = ws_assist_brief(ws_person_name($actor['id']), (string) ($config['instruction'] ?? ''), $memory, date('Y-m-d'), ws_ai_site_language_name(), ws_ai_language_name());
     $record = '';
     $proposed = ws_assist_proposed_count((int) $job['id']);
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making.php');
@@ -394,8 +394,8 @@ function ws_assist_claude_claimed($row)
 
     $first = (!$item || ((int) $item['position'] === (int) db_value("SELECT MIN(position) FROM ws_assist_items WHERE job_id = '" . (int) $job['id'] . "' AND request_id > 0")));
 
-    if ($first && ($memory['ids'] || $memory['left'])) {
-        ws_assist_log((int) $job['id'], 'memory_read', array('ids' => $memory['ids'], 'cut' => $memory['cut'], 'left' => $memory['left']));
+    if ($first && ($memory['ids'] || $memory['left'] || $memory['unlooked'])) {
+        ws_assist_log((int) $job['id'], 'memory_read', array('ids' => $memory['ids'], 'cut' => $memory['cut'], 'left' => $memory['left'], 'unlooked' => $memory['unlooked']));
     }
 
     if ($first && ($memory['held'] !== '')) {

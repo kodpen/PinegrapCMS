@@ -8,6 +8,8 @@ module: preorder, order_completion
 - Handling starts on the day the goods are there (`get_ship_date()`, `from`). An address with several days ships from the first and is delivered after the last (`pg_preorder_address_days()`): a tool in stock beside a plant for April ships now and is delivered in April. The right of withdrawal runs from that last day.
 - A requested arrival date is checked against the last day too, so a method that cannot bring the goods by then is not offered.
 - Before #20527 the dates were those of a product in stock: "Right of withdrawal until … (Ended)" stood on plants not sent yet, and the Shipping Report had them in the past. Orders placed before keep their dates until staff mark them shipped.
+- The note "Pre-order, ships from …" of a placed order's line names the product's day of now while the line waits for it (`pg_preorder_line_date_now()`, #23061), as View Order does. Before, the buyer's order page and receipt kept the day it was sold with. A line sent, stocked or older than 365 days keeps its own.
+- The dates kept on the order do not follow a day moved later; the right of withdrawal and the return do (#22883): while nothing was sent, `pg_return_delivery_state()` asks `pg_preorder_address_wait()` for the product's day now, so the last day is an estimate from it, and goods that all wait have not left. Before, a reward put off from November to September read "Ended" in December and the buyer was offered a return of goods never sent.
 
 ## When does a line stop waiting before its day?
 - When its product has stock, or when the line was given all of its units (`stock_taken`): goods that came early and were all owed leave the stock at 0, and their addresses are picked at once. A set waits while one of its parts is short.
@@ -16,7 +18,8 @@ module: preorder, order_completion
 ## How far back do the lists look?
 - An order's 90 days count from the line's own day, on orders up to 365 days old (`PG_PREORDER_ORDER_DAYS`): pick waves, the units still to send, goods that come in, a shelf count's and Pack's held units (`pg_preorder_line_recent_sql()`).
 - Symptom before: plants bought in January and out in April left the waves, or their goods were sold again.
-- Left: a day moved more than 90 days after the sale's own is not followed by the line's day.
+- A day put off since the sale is followed too: the line keeps the day it was sold with, so its product's day counts as well (`pg_preorder_line_moved_sql()`; PR #22883). Before, an order put off by more than 90 days got none of the goods that came in, and they were sold again.
+- Left: a product put on pre-order again within a year of the first run brings back that run's lines, where their sending was never recorded. A product whose pre-order was switched off has no day, so the line's own counts.
 
 ## What do the legal documents say?
 - The product's line carries "Pre-order, ships from …" (`pg_legal_documents_for_order()`). The delivery paragraph: [[order-legal-preorder-delivery]].

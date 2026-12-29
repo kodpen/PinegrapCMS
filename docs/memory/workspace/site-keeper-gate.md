@@ -10,7 +10,7 @@ description: The Site keeper's permission at the gate of its jobs (site_keeper_g
 ## What does it add to the box's gate?
 - A kind outside the areas is read only by its name: by id, in a search and in the list of kinds the job is told.
 - A change that stands by its name (`ws_keeper_by_name()`) needs it. Named, it is asked of nobody (`ws_change_keeper_writes()`).
-- An MCP tool passes only while its definition is the one that was allowed.
+- An MCP tool passes only from a service a person ticked (`site-keeper-services.md`), while its definition is the one allowed.
 
 ## Why is a held change not a card?
 - Architect (2026-12-27): a keeper asks nobody. What the permission allows at once and the site's settings hold back is not done (`ws_keeper_gate_level()`). A card stands only where the plan says "Proposes", and where `data/config.php` names `WS_SITE_KEEPER_ALONE` false.

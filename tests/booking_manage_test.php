@@ -91,9 +91,56 @@ function test_booking_customer_split_leaves_out_given_back_holds()
 	pg_assert_same(array(), $split['upcoming']);
 	pg_assert_same(array(2), array_column($split['past'], 'id'), 'a booking cancelled by someone stays; given-back holds are left out');
 
-	$reflection = new ReflectionFunction('pg_booking_customer_rows');
-	$source = implode('', array_slice(file($reflection->getFileName()), $reflection->getStartLine() - 1, $reflection->getEndLine() - $reflection->getStartLine() + 1));
-	pg_assert_contains("bookings.hold_until = 0", $source, 'the latest 50 are counted without the given-back holds');
+	foreach (array('upcoming', 'past') as $part) {
+		pg_assert_contains('bookings.hold_until = 0', pg_booking_customer_part_sql(7, $part, $now), $part . ': read without the given-back holds');
+	}
+}
+
+// A company that books its cars' washes for the weeks ahead has more than
+// fifty bookings to come: the nearest ones, which it may still change or
+// cancel, were the ones the newest fifty by start left out.
+function test_booking_manage_lists_every_booking_ahead()
+{
+	if (!class_exists('PDO') || !in_array('sqlite', PDO::getAvailableDrivers(), true)) {
+		pg_assert_true(true, 'no pdo_sqlite on this runner');
+		return;
+	}
+
+	$now = 1800000000;
+	$db = new PDO('sqlite::memory:');
+	$db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+	$db->exec('CREATE TABLE bookings (id INTEGER PRIMARY KEY, user_id INT, status TEXT, hold_until INT, start_at INT, end_at INT)');
+	$add = $db->prepare('INSERT INTO bookings (user_id, status, hold_until, start_at, end_at) VALUES (?, ?, ?, ?, ?)');
+
+	// 1-70 ahead; 71-130 washed; then one under way, a cancelled one far
+	// ahead, a hold, a hold given back and another customer's.
+	for ($i = 1; $i <= 70; $i++) {
+		$add->execute(array(7, ($i % 2) ? 'confirmed' : 'requested', 0, $now + $i * 86400, $now + $i * 86400 + 1800));
+	}
+
+	for ($i = 1; $i <= 60; $i++) {
+		$add->execute(array(7, ($i % 2) ? 'done' : 'confirmed', 0, $now - $i * 86400, $now - $i * 86400 + 1800));
+	}
+
+	$add->execute(array(7, 'confirmed', 0, $now - 600, $now + 600));
+	$add->execute(array(7, 'cancelled', 0, $now + 99 * 86400, $now + 99 * 86400 + 1800));
+	$add->execute(array(7, 'held', $now + 600, $now + 98 * 86400, $now + 98 * 86400 + 1800));
+	$add->execute(array(7, 'cancelled', $now - 60, $now + 97 * 86400, $now + 97 * 86400 + 1800));
+	$add->execute(array(8, 'confirmed', 0, $now + 86400, $now + 88200));
+
+	$rows = array();
+
+	foreach (array('upcoming', 'past') as $part) {
+		$rows[$part] = $db->query('SELECT bookings.* FROM bookings ' . pg_booking_customer_part_sql(7, $part, $now))->fetchAll(PDO::FETCH_ASSOC);
+	}
+
+	$ids = array_map('intval', array_column($rows['upcoming'], 'id'));
+	sort($ids);
+	pg_assert_same(array_merge(range(1, 70), array(131)), $ids, 'every booking to come, and the one under way');
+	pg_assert_same(array_merge(array(132), range(71, 119)), array_map('intval', array_column($rows['past'], 'id')), 'of the others the newest fifty');
+
+	$split = pg_booking_customer_split(array_merge($rows['upcoming'], $rows['past']), $now);
+	pg_assert_same(array(71, 50), array(count($split['upcoming']), count($split['past'])), 'the two reads and the split agree');
 }
 
 function test_booking_manage_months()
@@ -106,6 +153,27 @@ function test_booking_manage_months()
 	$end = (new DateTime('2026-11-30 12:00:00', new DateTimeZone('Europe/Istanbul')))->getTimestamp();
 	pg_assert_same(array('2026-11', '2026-12'), pg_booking_manage_months($end, 1, 'Europe/Istanbul'), 'a horizon over the month end');
 	pg_assert_same(25, count(pg_booking_manage_months($now, 730, 'Europe/Istanbul')), 'two years: 25 months at most');
+}
+
+// "Move to another time" opens at the month the booking is in: opened in
+// December, the link of a January booking said "No free times this month."
+function test_booking_manage_opens_at_the_bookings_month()
+{
+	$at = function ($time) {
+		return (new DateTime($time, new DateTimeZone('Europe/Istanbul')))->getTimestamp();
+	};
+	$months = array('2026-12', '2027-01', '2027-02');
+
+	pg_assert_same('2027-01', pg_booking_manage_month(null, $months, $at('2027-01-05 10:00:00'), 'Europe/Istanbul'), 'the booking\'s month');
+	pg_assert_same('2026-12', pg_booking_manage_month(null, $months, $at('2026-12-31 23:30:00'), 'Europe/Istanbul'), 'this month\'s booking');
+	pg_assert_same('2027-01', pg_booking_manage_month(null, $months, $at('2027-01-01 00:30:00'), 'Europe/Istanbul'), 'the month in the site\'s zone, December still in UTC');
+	pg_assert_same('2027-02', pg_booking_manage_month('2027-02', $months, $at('2027-01-05 10:00:00'), 'Europe/Istanbul'), 'the month the customer chose');
+	pg_assert_same('2027-01', pg_booking_manage_month('2027-09', $months, $at('2027-01-05 10:00:00'), 'Europe/Istanbul'), 'a month the calendar does not show');
+	pg_assert_same('2027-01', pg_booking_manage_month(array('2027-02'), $months, $at('2027-01-05 10:00:00'), 'Europe/Istanbul'), 'no text');
+	pg_assert_same('2026-12', pg_booking_manage_month(null, $months, $at('2027-06-05 10:00:00'), 'Europe/Istanbul'), 'a booking past the horizon');
+
+	pg_assert_contains("pg_booking_manage_month(\$_GET['m'] ?? null, \$bm_months, (int) \$bm_row['start_at'], \$bm_policy['zone'])",
+		(string) file_get_contents(PG_FUNCTIONS_DIR . '/booking_manage.php'), 'the page asks it');
 }
 
 // Times are shown in the site's zone with the zone named (bookings
@@ -210,8 +278,9 @@ function test_booking_manage_cancel_speaks_of_the_paid_deposit()
 	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/booking_manage.php');
 
 	pg_assert_contains("(pg_booking_deposit_view(\$bm_row)['state'] === 'paid')", $page, 'only for a paid deposit');
-	pg_assert_contains("lang('The time will be given to someone else.')) . '</p>' . ((\$bm_paid_deposit !== '') ? \$bm_paid_deposit . \$bm_reach", $page, 'the question');
-	pg_assert_contains("(int) \$bm_row['updated_at']))) . '</div>' . ((\$bm_paid_deposit !== '') ? \$bm_paid_deposit . \$bm_reach", $page, 'the answer');
+	pg_assert_contains("lang('The time will be given to someone else.')) . '</p>' . \$bm_money", $page, 'the question');
+	pg_assert_contains("(int) \$bm_row['updated_at']))) . '</div>' . \$bm_money", $page, 'the answer');
+	pg_assert_contains("\$bm_money = \$bm_paid_deposit . \$bm_order_text . (((\$bm_paid_deposit !== '') || \$bm_order_stays) ? \$bm_reach : '');", $page, 'the paid deposit, the order and whom to ask');
 }
 
 // On paper the page is the booking: the calendar button, the move and the

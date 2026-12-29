@@ -237,6 +237,18 @@ function test_ws_ai_change_kinds_by_area()
 	pg_assert_same(array('Orders: order', 'Other: some_new, x (y)'), ws_ai_change_areas_lines(array('' => array('some_new'), 'nope' => array('x (y)'), 'orders' => array('order'))), 'a kind with no known area is listed all the same');
 }
 
+// What a kind makes is not left to its key where another kind seems to say it
+// cannot be made: "file" lists the formats a canvas is saved in, and a request
+// for a workbook was refused with them.
+function test_ws_ai_change_kinds_a_new_workbook_is_said_beside_its_key()
+{
+	$short = ws_ai_change_kinds_test_guides()['short'];
+
+	foreach (ws_ai_wf_kinds()['channel_file']['fields']['new'][1] as $format) {
+		pg_assert_same(1, preg_match('/ channel_file \([^)]*\b' . $format . '\b[^)]*\)/', $short), $format);
+	}
+}
+
 // A kind that is made in, or from, a record of another area says so in its key
 // or in the words beside it: its own area's line would not lead to it.
 function test_ws_ai_change_kinds_say_the_record_of_another_area()

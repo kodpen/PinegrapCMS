@@ -21,6 +21,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/sub_fold.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allow.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan_difference.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_report.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_rights_screen.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_readers.php');
 
 /** Changes of the permission the screen shows, the newest first. */
 define('WS_KEEPER_HISTORY_SHOWN', 20);
@@ -103,6 +105,8 @@ function ws_keeper_kept_html($viewer, $keeper, $permission, $offered)
             $acts = ws_keeper_kept_acts($duty);
             $applies = $applies || $acts;
             $state = $acts ? lang('Applies') : (in_array('propose', $duty['areas'], true) ? lang('Proposes') : lang('Reads'));
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_services.php');
+            $state .= ws_keeper_services_wait($duty) ? ' · ' . lang('A service waits for your tick') : '';
             $duties .= pg_sub_fold(ws_keeper_duty_called($duty), $state, ws_keeper_allow_facts_html($viewer, $duty, $acts) . ws_keeper_page_fact($duty));
         }
     }
@@ -112,6 +116,7 @@ function ws_keeper_kept_html($viewer, $keeper, $permission, $offered)
         . '<p class="pg-text-2 mb-0">' . h(lang(array('string' => 'Allowed by {var:1}, {var:2}.', 'vars' => array($names[$keeper['allowed_by']] ?? lang('Former member'), pg_short_time_text($keeper['allowed_at']))))) . '</p>'
         . ($applies ? ws_keeper_allow_waits_html(ws_keeper_acts_alone($keeper)) : '')
         . (($duties !== '') ? '<div class="ws-keeper-allow ws-keeper-kept">' . $duties . '</div>' : '')
+        . ($offered ? ws_keeper_rights_html($viewer, $keeper, $permission['allowed'], time()) : '')
         . ($history ? pg_sub_fold(lang('History'), (string) count($permission['history']), ws_keeper_history_html($viewer, $history, $names, count($permission['history']))) : '')
         . '<div><button type="button" class="pg-button pg-button-quiet" data-ws-keeper-do="ws_site_keeper_remove" data-title="' . h(lang('Remove the keeper?')) . '" data-message="'
         . h(lang('Every run stops at once and its permission ends. What it changed stays, and what it left can be read here for 30 days. To have a keeper again you set up a new one.')) . '" data-confirm="' . h(lang('Remove the keeper')) . '" data-variant="danger"><i class="bi bi-trash" aria-hidden="true"></i>' . h(lang('Remove the keeper')) . '</button></div></section>';
@@ -182,6 +187,7 @@ function ws_keeper_history_text($viewer, $item, $went)
         case 'scope':
             return lang(array('string' => '{var:1}: in fewer places than before', 'vars' => ws_keeper_named($item['about'])));
 
+        case 'service':
         case 'template':
             $text = ws_keeper_difference_text($viewer, $item);
             break;
@@ -223,6 +229,7 @@ function ws_keeper_report_card_html($viewer, $keeper, $plan, $offered)
 {
     $report = ws_keeper_report($keeper['report']);
     $to = ws_keeper_report_to($keeper);
+    $readers = ws_keeper_readers(ws_keeper_report_named($keeper), $keeper['report']['whose'] ?? null);
     $channel = ($plan['report_channel'] > 0) ? ws_scheduled_channel_said($viewer, ws_channel($plan['report_channel'])) : '';
     $hours = array();
 
@@ -241,9 +248,9 @@ function ws_keeper_report_card_html($viewer, $keeper, $plan, $offered)
     };
 
     return '<section class="pg-card ws-keeper-card" aria-labelledby="ws-keeper-report"><h2 class="pg-title-section mb-0" id="ws-keeper-report">' . h(lang('Report')) . '</h2>'
-        . '<dl class="ws-keeper-facts"><div class="ws-keeper-fact"><dt>' . h(lang('E-mail addresses')) . '</dt><dd>' . h($to ? implode(', ', $to) : lang('None')) . '</dd></div>'
+        . '<dl class="ws-keeper-facts"><div class="ws-keeper-fact"><dt>' . h(lang('E-mail addresses')) . '</dt><dd>' . ws_keeper_readers_html($readers) . '</dd></div>'
         . (($channel !== '') ? '<div class="ws-keeper-fact"><dt>' . h(lang('Workspace channel')) . '</dt><dd>' . h($channel) . '</dd></div>' : '') . '</dl>'
-        . ($to ? '' : '<div class="alert theme-warning small py-3 mb-0">' . h(lang('The Site keeper has no report address, so nobody gets its mails.')) . '</div>')
+        . ($to ? '' : '<div class="alert theme-warning small py-3 mb-0">' . h($readers ? lang('None of these addresses may get the Site keeper\'s mails, so nobody gets them.') : lang('The Site keeper has no report address, so nobody gets its mails.')) . '</div>')
         . ($offered ? '<p class="pg-field-help mb-0">' . h(lang('Where it reports is part of the permission. To change it, press “Change” and go on to the last step.')) . '</p>' : '')
         . '<div class="ws-keeper-summary" data-ws-keeper-form>'
         . $select('every', lang('Summary by e-mail'), array('daily' => lang('Every day'), 'weekly' => lang('Every week')), $report['every'])

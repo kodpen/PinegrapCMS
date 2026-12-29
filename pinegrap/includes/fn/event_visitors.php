@@ -19,6 +19,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_names.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_check_in.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_check_in_day.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
@@ -75,7 +76,7 @@ function pg_event_visitors_events(array $month, array $user)
     $events = array();
 
     foreach (pg_check_in_rows(
-        "SELECT id, name, start_time, end_time, recurrence, recurrence_type, recurrence_month_type, recurrence_number, separate_reservations,
+        "SELECT id, name, start_time, end_time, all_day, recurrence, recurrence_type, recurrence_month_type, recurrence_number, separate_reservations,
             recurrence_day_sun, recurrence_day_mon, recurrence_day_tue, recurrence_day_wed, recurrence_day_thu, recurrence_day_fri, recurrence_day_sat
         FROM calendar_events
         WHERE (start_time <= ?) AND ((recurrence = 1) OR (start_time >= ?))
@@ -230,47 +231,6 @@ function pg_event_visitors_by_kind(array $lines, array $names)
 }
 
 /**
- * The events' names, the ones that share a name told apart: by the hour they
- * start at, by the first date too where two start at one hour, by the event's
- * number where that is the same as well. A name that stands alone is left as
- * it is. Pure.
- *
- * @param array    $events pg_event_visitors_events()
- * @param callable $hour   (event row) => the hour it starts at, as text
- * @param callable $date   (event row) => its first date, as text
- * @return array event id => name
- */
-function pg_event_visitors_labels(array $events, $hour, $date)
-{
-    $labels = array_map(function ($event) {
-        return (string) $event['name'];
-    }, $events);
-    $steps = array(
-        function ($id) use ($events, $hour) {
-            return ', ' . call_user_func($hour, $events[$id]);
-        },
-        function ($id) use ($events, $date) {
-            return ', ' . call_user_func($date, $events[$id]);
-        },
-        function ($id) {
-            return ' (#' . $id . ')';
-        },
-    );
-
-    foreach ($steps as $step) {
-        $at = array_count_values($labels);
-
-        foreach ($labels as $id => $label) {
-            if ($at[$label] > 1) {
-                $labels[$id] = $label . $step($id);
-            }
-        }
-    }
-
-    return $labels;
-}
-
-/**
  * A line as the CSV has it: a name that a spreadsheet would read as a formula
  * is shown as text; fputcsv() does the quoting. Pure.
  *
@@ -288,7 +248,7 @@ function pg_event_visitors_csv_row(array $line)
  * @param array $month    pg_event_visitors_month()
  * @param array $user     id, role, manage_calendars
  * @param int   $event_id one event, 0 for all
- * @return array events (id => pg_event_visitors_labels(): those to choose
+ * @return array events (id => pg_calendar_event_names_apart(): those to choose
  *               from), lines (pg_event_visitors_by_event() with event and
  *               kind, their names, and event_label), kinds (pg_event_visitors_by_kind()), total (sold,
  *               refunded, people)
@@ -307,11 +267,7 @@ function pg_event_visitors_read(array $month, array $user, $event_id = 0)
         $names[(int) $row['id']] = ($names[(int) $row['id']] !== '') ? $names[(int) $row['id']] : (string) $row['name'];
     }
 
-    $labels = pg_event_visitors_labels($events, function ($event) {
-        return pg_check_in_hour(strtotime((string) $event['start_time']));
-    }, function ($event) {
-        return prepare_form_data_for_output(substr((string) $event['start_time'], 0, 10), 'date');
-    });
+    $labels = pg_calendar_event_names_apart($events);
 
     foreach ($lines as $i => $line) {
         $lines[$i]['event_label'] = $labels[$line['event_id']];

@@ -168,7 +168,7 @@ function pg_order_send_again_deliveries($order_id)
 
 	return array(3 => array('address' => array('id' => 3, 'first_name' => 'Ada', 'last_name' => 'B', 'company' => '', 'address_1' => 'Street 1', 'address_2' => '', 'city' => 'Austin',
 		'state' => 'TX', 'zip_code' => '78701', 'country' => 'US', 'phone_number' => ''), 'goods_left' => true, 'most' => 4, 'lines' => array(
-		7 => array('id' => 7, 'name' => 'Cup', 'product_id' => 8) + $line, 8 => array('id' => 8, 'name' => 'Plate', 'product_id' => 9) + $line)));
+		7 => array('id' => 7, 'name' => 'Cup', 'product_id' => 8, 'stock_parts' => array(array('product_id' => 8, 'name' => 'CUP', 'each' => 1, 'stock' => 0))) + $line, 8 => array('id' => 8, 'name' => 'Plate', 'product_id' => 9) + $line)));
 }
 
 function press(array $sent, array $order = array(), $only_check = false)

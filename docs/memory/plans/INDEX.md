@@ -18,6 +18,9 @@
 - agent-channel-steps-7.md: Step A22 of plans/agent-channel.md (owner 2026-11-12, #8880): a channel's agents among its members in the head's faces and in Channel info, last seen for people and agents
 - agent-channel-trial.md: Live trial of the agent channel on dev (2026-11-10): what is still to try and what the trial found wrong, fixed or not
 - agent-channel.md: Plan (owner 2026-11-06, wake doors 2026-11-07): the Workspace channel from which the owner runs coordinators and agents: registry with @handles, wake rules and doors, scheduled wakes, queue, memory
+- agent-marks-shapes.md: The agent marks as drawn: the hexagon frame on a 64 box, its facet, the ten shapes with their paths, the colours of our own palette and the four sizes
+- agent-marks-steps.md: Steps AG1-AG4 of the plan agent-marks: the marks and their one function, the Workspace's lists and faces, the small mark on a channel line, the settings rows; each screen in words
+- agent-marks.md: Plan agent-marks (AG1-AG4): a drawn mark for every assistant and agent, a hexagon for someone else's model, a shape from the name and never the logo, the small mark before a channel line's model
 - agent-question-stack-phone.md: Plan agent-question-stack: the folded line, the phone's line and sheet (never over the message box), the height rule, "Waiting for you" on the stack and the bar's chip, the owner's words
 - agent-question-stack-pictures.md: Plan agent-question-stack: how the stack draws a question whose options carry pictures (split on a wide screen, a thumbnail on each row on a phone)
 - agent-question-stack-rules.md: Plan agent-question-stack, what holds for every step: the head band and a person's poll unchanged, the answer's line, no schema or API change, shared poll code, bundled sources
@@ -64,6 +67,12 @@
 - assistants-any-model-steps.md: Steps AM1-AM11 of the plan assistants-any-model: the provider registry, the Responses translation, pictures, the test, the talk, the setup card, the simple setup, the guides, the trial
 - assistants-any-model-test.md: The ability and security test of the plan assistants-any-model: what a model assistant is asked to do, how it is judged, where a passed result is kept, and what a pass opens
 - assistants-any-model.md: Plan (owner 2026-12-26): a model assistant of any provider reaches the level of Claude and Pinegrap AI; a named assistant that is not set up shows a setup card; AM1-AM11
+- assistants-pane-parts.md: Plan assistants-pane, the map: every part the pane Assistants and agents has today, by its row and English label, with its new place: stays, moves or goes
+- assistants-pane-permissions.md: Plan assistants-pane in words: the Permissions row with seven access tiles, the window as in Application Access with four stops, the Site keeper's row, the dashboard strip
+- assistants-pane-screen.md: Plan assistants-pane, the screen in words: the pane's five groups and their rows, the one list of assistants and agents with its pills, the Add window's four cards and three steps, the Turkish labels
+- assistants-pane-steps.md: Steps AP1-AP9 of the plan assistants-pane: the five groups, the one list, the Add window, the permission row and window, Do not touch, what runs by itself, the dashboard strip, the close-out
+- assistants-pane-true.md: Plan assistants-pane, what must be true: lines a test can count in the pane, the list, the Add window, the permission window and the dashboard strip, and what does not change
+- assistants-pane.md: Plan assistants-pane (AP1-AP9): Assistants and agents in Site Settings in one order: five groups, one list, one Add window, permissions as in Application Access, the keeper's row and dashboard strip
 - automation-platforms-features.md: Plan automation-platforms, features A1 to A13: the contract the apps rely on, newest-first lists, the subscription limit, event fields and samples, the panel's subscription form, the guide
 - automation-platforms-rules.md: Plan automation-platforms: what the API and Application Access do today that no step may lose (K1 to K9), the rules every step keeps, what a step's PR body carries
 - automation-platforms-steps-2.md: Plan automation-platforms, steps AU8 to AU10 and the order of all ten: the panel's sheet for the owner, the panel build (starting point, subscription form, sample, guide), the pages and close-out

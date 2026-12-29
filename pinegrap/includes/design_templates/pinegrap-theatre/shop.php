@@ -408,7 +408,7 @@ $seat_line = function ($p) use ($el, $span, $bind, $money, $th_bands, $th_swatch
             $shop_reference($money($p['price'])),
             pg_sw_stock_note(),
         )),
-        $el('p', 'text-nowrap text-end mb-0', lang('Price'), array(
+        $el('p', 'text-end mb-0', lang('Price'), array(
             $span($money($p['price']), 'pth-price fs-4 fw-semibold text-body-emphasis', lang('Amount'), $bind('__price_formatted')),
             $span(lang('a seat'), 'd-block d-sm-inline small text-body-secondary ms-1', lang('Text')),
         )),

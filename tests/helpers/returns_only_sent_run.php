@@ -130,6 +130,7 @@ function shop(array $sent = array(), array $parcels = array(), $days = 3, $refun
 		"CREATE TABLE order_refunds (id INTEGER PRIMARY KEY, order_id INT, refund_type TEXT, notes TEXT, created_at INT)",
 		"CREATE TABLE order_return_items (id INTEGER PRIMARY KEY, return_id INT, order_item_id INT, quantity INT, pieces TEXT, exchange_product_id INT NOT NULL DEFAULT 0)",
 		"CREATE TABLE order_returns (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, status TEXT, reason TEXT, customer_note TEXT, decision_note TEXT, source TEXT, requested_by INT, requested_at INT, updated_at INT, shipped_at INT DEFAULT 0, received_at INT DEFAULT 0, refunded_at INT DEFAULT 0, refund_amount INT DEFAULT 0, exchange_order_id INT DEFAULT 0)",
+		"CREATE TABLE order_return_item_parts (id INTEGER PRIMARY KEY, return_item_id INT, product_id INT, quantity INT, kept_quantity INT)",
 		"INSERT INTO orders VALUES (5, 'complete', 'online', " . (time() - $days * 86400) . ")",
 		"INSERT INTO products (id, short_description) VALUES (1, 'Box'), (2, 'Lid'), (3, 'Ribbon')",
 		"INSERT INTO order_items (id, order_id, ship_to_id, product_id, product_name, quantity) VALUES (11, 5, 9, 1, 'box', 60), (12, 5, 9, 2, 'lid', 4), (13, 5, 10, 3, 'ribbon', 2)",
@@ -254,5 +255,47 @@ shop(array(), array(9 => 'T1'), 3, 'lines:11=24', 3000);
 db::$asked = array();
 left();
 $out['queries'] = count(db::$asked);
+
+// The four lids are sets that came back, and the buyer kept $units of a part;
+// $row: the return's own columns.
+$kept = function ($units, array $row = array(), $line = 12, $quantity = 4) {
+	held($line, $quantity, $row);
+	db::$con->exec('INSERT INTO order_return_item_parts (return_item_id, product_id, quantity, kept_quantity) VALUES (' . db::$con->lastInsertId() . ', 90, 4, ' . $units . '), (' . db::$con->lastInsertId() . ', 91, 4, 0)');
+};
+$again = function ($line = 12, array $options = array('source' => 'panel', 'user_id' => 1)) {
+	return array_merge(ask(array($line => 2), $options), array(pg_return_create(5, 9, array($line => 2), 'changed_mind', '', $options)['code']));
+};
+shop();
+$kept(1, array('status' => 'received'));
+$out['kept_staff'] = $again();
+$out['kept_api'] = $again(12, array('source' => 'api', 'user_id' => 1));
+$out['kept_buyer'] = $again(12, $customer);
+$out['kept_app'] = $again(12, array('source' => 'api', 'user_id' => 1, 'customer_rules' => true));
+shop(array(12 => 3));
+$kept(1, array('status' => 'received'), 12, 2);
+$out['kept_limited'] = $again(12, $customer);
+shop();
+$kept(0, array('status' => 'received'));
+$out['kept_none'] = $again();
+shop();
+held(12, 4);
+$out['kept_no_set'] = $again();
+$kept(1, array('status' => 'rejected'));
+$out['kept_given_back'] = array_replace($again(), array(2 => 4));
+shop();
+$kept(1, array('status' => 'received'));
+held(11, 60);
+$out['kept_other_line'] = $again(11);
+
+$reads = function () {
+	db::$asked = array();
+	left(true);
+
+	return count(preg_grep('/order_return_item_parts/', db::$asked));
+};
+$out['kept_reads'] = array((function () use ($reads) { shop(); return $reads(); })());
+$kept(1, array('status' => 'received'));
+held(11, 60);
+$out['kept_reads'][] = $reads();
 
 echo '@@RESULT@@' . json_encode($out);

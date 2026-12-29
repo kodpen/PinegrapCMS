@@ -113,9 +113,10 @@ function ws_canvas_ai_operations($value)
  *
  * @param array $read
  * @param int   $message_id
+ * @param int   $file_id what make_video takes
  * @return array
  */
-function ws_canvas_ai_present($read, $message_id)
+function ws_canvas_ai_present($read, $message_id, $file_id)
 {
     $max = ws_canvas_ai_markup_max();
 
@@ -137,7 +138,20 @@ function ws_canvas_ai_present($read, $message_id)
         $read['versions'][$i]['created_at'] = gmdate('Y-m-d H:i', (int) $version['created_at']) . ' UTC';
     }
 
-    return array('message_id' => (int) $message_id) + $read;
+    return array('message_id' => (int) $message_id, 'file' => (int) $file_id) + $read;
+}
+
+/**
+ * What a drawn or edited canvas is answered with: the message it stands in,
+ * its file (what make_video takes) and its newest version. Pure.
+ *
+ * @param array $message
+ * @param int   $version
+ * @return array
+ */
+function ws_canvas_ai_told($message, $version)
+{
+    return array('ok' => true, 'message_id' => (int) $message['id'], 'file' => (int) $message['file_id'], 'version' => (int) $version);
 }
 
 /**
@@ -289,7 +303,7 @@ function ws_canvas_ai_read($message, $doc)
         $versions[$i]['doc'] = $agents[(int) $row['version_no']] ?? null;
     }
 
-    return ws_canvas_ai_present(ws_canvas_read($doc, $versions), (int) $message['id']);
+    return ws_canvas_ai_present(ws_canvas_read($doc, $versions), (int) $message['id'], $file_id);
 }
 
 /**
@@ -487,9 +501,7 @@ function ws_canvas_ai_tool_run($row, &$state, $name, $args, $asker, $app = null,
             return array('error' => 'The canvas stands in the task\'s channel (message ' . (int) $message['id'] . '), but it was not attached to the task: ' . $sent['error'] . ' Say so in your answer and do not draw it again.');
         }
 
-        // file is what make_video takes.
-        return array('ok' => true, 'message_id' => (int) $message['id'], 'file' => (int) $message['file_id'], 'version' => 1,
-            'note' => ($task ? 'The canvas is attached to this task and shown under your answer: say so.' : 'The canvas is posted under the request; the server or members\' browsers draw its picture.')
+        return ws_canvas_ai_told($message, 1) + array('note' => ($task ? 'The canvas is attached to this task and shown under your answer: say so.' : 'The canvas is posted under the request; the server or members\' browsers draw its picture.')
                 . ($beside ? ' It is a file of its own: the open canvas was not changed by it, so never say that it was.' : '') . (($loops['told'] !== '') ? ' ' . $loops['told'] : '') . ' Do not draw it again.')
             + ws_canvas_look($row, $state, $message, $doc, 1, $drawn, $asker, $sees) + ($made['words'] ?? array());
     }
@@ -669,6 +681,6 @@ function ws_canvas_ai_tool_run($row, &$state, $name, $args, $asker, $app = null,
     $state['canvas_done'] = 1;
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_look.php');
 
-    return array('ok' => true, 'message_id' => (int) $message['id'], 'version' => $target['version'] + 1) + (($loops['told'] !== '') ? array('note' => $loops['told']) : array())
+    return ws_canvas_ai_told($message, $target['version'] + 1) + (($loops['told'] !== '') ? array('note' => $loops['told']) : array())
         + ws_canvas_look($row, $state, $message, $doc, $target['version'] + 1, $drawn, $asker, $sees, $target['doc']) + ($edited['words'] ?? array());
 }

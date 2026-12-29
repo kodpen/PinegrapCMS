@@ -1631,6 +1631,69 @@ function ws_event_contact_pick($kind, $data, $current, $open)
 }
 
 /**
+ * A plan item form's request laid over the item as it is stored now: a field
+ * the person left as the form opened it takes the stored value, so a time,
+ * a person or a note a colleague changed meanwhile stays. The form sends its
+ * opening values as 'was'; without them the request stays as it is. The hours
+ * belong together, as do the two days and the scope with its department. Pure.
+ *
+ * @param array $request
+ * @param array $stored the item now, in the form's fields
+ * @return array
+ */
+function ws_event_form_request($request, $stored)
+{
+    if (!isset($request['was']) || !is_array($request['was'])) {
+        return $request;
+    }
+
+    $was = $request['was'];
+    $changed = ws_form_changes($request, $was);
+    unset($request['was']);
+
+    foreach (array(array('kind'), array('title'), array('note'), array('meeting_url'), array('start', 'end'),
+        array('all_day', 'start_time', 'end_time'), array('scope', 'department_id')) as $group) {
+        if (!array_intersect_key($changed, array_flip($group))) {
+            $request = array_intersect_key($stored, array_flip($group)) + $request;
+        }
+    }
+
+    // Another scope starts its list of people anew.
+    if (!array_key_exists('scope', $changed) && (($request['scope'] ?? '') === 'people')) {
+        $request['people'] = ws_form_list($stored['people'], array_map('intval', (array) ($was['people'] ?? array())),
+            array_map('intval', (array) ($request['people'] ?? array())));
+    }
+
+    return $request;
+}
+
+/**
+ * A stored plan item in its form's fields (ws_event_form_request()).
+ *
+ * @param array $event  a ws_events row
+ * @param int[] $people the people it names
+ * @return array
+ */
+function ws_event_form_stored($event, $people)
+{
+    $stored = array(
+        'kind'          => (string) $event['kind'],
+        'title'         => (string) $event['title'],
+        'note'          => (string) $event['note'],
+        'scope'         => (string) $event['scope'],
+        'department_id' => (int) $event['department_id'],
+        'people'        => array_map('intval', $people),
+        'start'         => date('Y-m-d', (int) $event['starts_at']),
+        'end'           => date('Y-m-d', (int) $event['ends_at']),
+        'all_day'       => (int) $event['all_day'],
+        'start_time'    => date('H:i', (int) $event['starts_at']),
+        'end_time'      => date('H:i', (int) $event['ends_at']),
+    );
+
+    return array_key_exists('meeting_url', $event) ? $stored + array('meeting_url' => (string) $event['meeting_url']) : $stored;
+}
+
+/**
  * Writes a plan item: a meeting, a visit, leave or a holiday.
  *
  * @param array $viewer

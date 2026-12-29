@@ -577,6 +577,12 @@ function api_order_refund_credit_refusal($row, $owed) {
 
 	}
 
+	if (pg_credit_refund_cancel_owed($row, $owed)['total'] <= 0) {
+
+		return pg_credit_refund_sent_text();
+
+	}
+
 	return (pg_order_card_rate($row) === null) ? pg_credit_refund_rate_error() : '';
 
 }
@@ -687,7 +693,9 @@ function api_orders_refund_record($params) {
 		// The card is in the store's base currency, with the site's bonus.
 		if ($recording && $credit) {
 
-			$detail['store_credit_amount'] = api_money(pg_credit_refund_card_base((int)$owed['total'], (int)$owed['payment'], pg_credit_refund_bonus(), pg_order_card_rate($row), pg_order_money_step($id)));
+			$credit_owed = pg_credit_refund_cancel_owed($row, $owed);
+
+			$detail['store_credit_amount'] = api_money(pg_credit_refund_card_base((int)$credit_owed['total'], (int)$credit_owed['payment'], pg_credit_refund_bonus(), pg_order_card_rate($row), pg_order_money_step($id)));
 
 		}
 

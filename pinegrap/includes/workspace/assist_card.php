@@ -327,10 +327,14 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
         $by_record[ws_assist_change_item($change, $items)][] = $change;
     }
 
+    // The Site keeper's flow is a duty: it carries the duty's name and its box none.
+    $title = (string) ($config['box_title'] ?? '');
+    $title = (($title === '') && pg_user_id_is_keeper($job['actor_id'] ?? 0)) ? (string) ($config['flow_name'] ?? '') : $title;
+
     $card = array(
         'job_id'    => (int) $job['id'],
         'state'     => $state,
-        'title'     => ((string) ($config['box_title'] ?? '') !== '') ? (string) $config['box_title'] : lang('Complete with an assistant'),
+        'title'     => ($title !== '') ? $title : lang('Complete with an assistant'),
         'pill'      => ws_assist_card_pill($state, (string) ($job['outcome'] ?? ''), $counts, (int) ($job['proposed'] ?? 1) === 0),
         'progress'  => null,
         'line'      => '',
@@ -1962,7 +1966,8 @@ function ws_assist_undo_run_offered($viewer, $job)
 
     foreach ((array) db_items("SELECT * FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND status = 'applied' AND applied_by_kind = 'assist'") as $change) {
         $count += (ws_agent_undo_open($change, $now) && (ws_agent_undo_reverse($change) !== null)
-            && ws_change_allowed($viewer, (string) $change['record_type'], (int) $change['record_id'])) ? 1 : 0;
+            && ws_change_allowed($viewer, (string) $change['record_type'], (int) $change['record_id'])
+            && (ws_assist_pn_undo_held($change) === '')) ? 1 : 0;
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');

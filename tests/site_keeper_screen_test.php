@@ -169,6 +169,20 @@ function test_site_keeper_screen_fills_the_duties_from_the_plan()
 	}
 }
 
+// Said once, before a duty that writes is chosen, and only where it is so.
+function test_site_keeper_screen_says_that_the_server_draws_no_covers()
+{
+	$said = array('engine' => 'This server draws no covers: a post is made without one.', 'check' => 'This server draws no covers: a post is made without one.',
+		'paused' => 'This server has paused drawing and tries again by itself within a day. Until then a post is made without a cover.');
+
+	foreach ($said as $cause => $words) {
+		pg_assert_same(1, substr_count(ws_keeper_setup_duties_html(ws_keeper_ready_duties(), array(), null, '', '', '', $cause), h(lang($words))), $cause);
+	}
+
+	pg_assert_same(false, strpos(ws_keeper_setup_duties_html(ws_keeper_ready_duties(), array(), null), h(lang($said['engine']))));
+	pg_assert_contains('ws_assist_making_cause(pg_image_draw_can())', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_setup.php'));
+}
+
 function test_site_keeper_screen_lists_the_addresses_of_the_news()
 {
 	$html = ws_keeper_setup_duties_html(ws_keeper_ready_duties(), array(
@@ -209,18 +223,30 @@ function test_site_keeper_screen_names_what_a_watch_duty_may_not_read()
 	}
 
 	pg_assert_same(array(), ws_keeper_ready_lacking(array('system:read', 'site_log:read', 'seo:read'), $groups));
-	pg_assert_same(array('watch_security' => array('reads' => array($labels['sign_in_counts']), 'permissions' => array(lang('Site Log')))), ws_keeper_ready_lacking(array('system:read', 'seo:read'), $groups));
+	pg_assert_same(array('watch_security' => array('reads' => array($labels['sign_in_counts']), 'permissions' => array(lang('Site Log')), 'scopes' => array('site_log:read'))), ws_keeper_ready_lacking(array('system:read', 'seo:read'), $groups));
 
 	$lacking = ws_keeper_ready_lacking(array('seo:read'), $groups);
 	pg_assert_same(array(lang('System')), $lacking['watch_site']['permissions'], 'each permission once');
 	pg_assert_same(false, in_array($labels['missing_pages'], $lacking['watch_site']['reads'], true));
 	pg_assert_same(array(lang('System'), lang('Site Log')), $lacking['watch_security']['permissions']);
 
-	$html = ws_keeper_setup_lacking_html($lacking, '<b>App</b>');
+	pg_assert_same(array('system:read', 'seo:read'), ws_keeper_ready_scopes('watch_site'));
+	pg_assert_same(array('system:read', 'site_log:read'), ws_keeper_ready_scopes('watch_security'));
+	pg_assert_same(array(), ws_keeper_ready_scopes('orders'));
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_lacking.php');
+	$app = array('id' => 4, 'name' => '<b>App</b>', 'assistants' => array('model:2', 'model:3'), 'lacking' => $lacking, 'may' => array('watch_site' => true, 'watch_security' => false));
+	$html = ws_keeper_lacking_html(array($app));
 	pg_assert_contains('&lt;b&gt;App&lt;/b&gt;', $html);
+	pg_assert_same(false, strpos($html, '<b>App'));
 	pg_assert_contains('href="api_settings.php"', $html);
 	pg_assert_same(array(1, 1), array(substr_count($html, 'data-ws-keeper-lacks="watch_site"'), substr_count($html, 'data-ws-keeper-lacks="watch_security"')));
-	pg_assert_same('', ws_keeper_setup_lacking_html(array(), 'App'));
+	pg_assert_same(2, substr_count($html, 'data-assistants="model:2 model:3" hidden'), 'said for the assistants of this application alone');
+	pg_assert_same(1, substr_count($html, 'data-ws-keeper-give='), 'no button for who may not give it');
+	pg_assert_contains('data-ws-keeper-give="watch_site" data-assistant="model:2" data-app="4"', $html);
+	pg_assert_same(1, substr_count($html, lang('An administrator gives this permission in Application Access.')));
+	pg_assert_same(1, substr_count(ws_keeper_lacking_html(array($app), array('watch_site')), ' hidden>'));
+	pg_assert_same('', ws_keeper_lacking_html(array()));
 }
 
 function test_site_keeper_screen_actions_take_the_token()

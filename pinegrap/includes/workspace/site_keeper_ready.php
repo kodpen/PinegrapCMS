@@ -148,7 +148,7 @@ function ws_keeper_ready_watches()
  * @param string[] $scopes the application's, with the reads its writes include
  * @param array    $groups api_scope_groups()
  * @return array ready duty => reads (names), permissions (as Application
- *               Access calls them); none for a duty that lacks nothing
+ *               Access calls them), scopes; none for a duty that lacks nothing
  */
 function ws_keeper_ready_lacking($scopes, $groups)
 {
@@ -168,6 +168,19 @@ function ws_keeper_ready_lacking($scopes, $groups)
     }
 
     return array_map(function ($one) {
-        return array('reads' => $one['reads'], 'permissions' => array_values($one['permissions']));
+        return array('reads' => $one['reads'], 'permissions' => array_values($one['permissions']), 'scopes' => array_keys($one['permissions']));
     }, $out);
+}
+
+/**
+ * Every permission a ready watch duty reads with. Pure.
+ *
+ * @param string $duty a key of ws_keeper_ready_watches()
+ * @return string[] scopes
+ */
+function ws_keeper_ready_scopes($duty)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/watch_reads.php');
+
+    return array_values(array_unique(array_column(array_intersect_key(ws_watch_kinds(), array_flip(ws_keeper_ready_watches()[$duty] ?? array())), 'scope')));
 }

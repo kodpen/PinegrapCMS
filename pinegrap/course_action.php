@@ -49,6 +49,9 @@ if ($method === 'GET') {
     } elseif (pg_course_throttled('view')) {
         $status = 429;
         $reply = array('error' => 'rate');
+    } elseif (pg_page_person_other($_SERVER['HTTP_X_PAGE_PERSON'] ?? '', USER_LOGGED_IN ? (int) USER_ID : 0)) {
+        $status = 403;
+        $reply = array('error' => 'person', 'message' => pg_page_person_message());
     } else {
         $course = pg_course_for_page($page_id);
         $reply = array('course' => ($course === null) ? null : pg_course_member_view($course, $page_id));
@@ -56,6 +59,7 @@ if ($method === 'GET') {
         if (USER_LOGGED_IN) {
             $reply['mine'] = pg_course_member_courses();
             $reply['token'] = (string) ($_SESSION['software']['token'] ?? '');
+            $reply['person'] = pg_page_person((int) USER_ID);
         }
     }
 } else {

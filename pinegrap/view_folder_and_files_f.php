@@ -489,6 +489,12 @@ function pg_explorer_copy_folder($source_id, $target_parent_id, $user, &$errors,
         // way design files are below; files and subfolders still copy.
         $can_copy_pages = pg_explorer_can_copy_pages($user);
 
+        // Under the Workspace's folder the pages stay behind the same way.
+        if (pg_page_folder_in_workspace($new_folder_id)) {
+            $errors[] = pg_page_workspace_text();
+            $pages = array();
+        }
+
         foreach ($pages as $page) {
 
             if (!$can_copy_pages) {

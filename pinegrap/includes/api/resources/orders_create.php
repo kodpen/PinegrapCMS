@@ -494,10 +494,10 @@ function api_orders_create($params) {
 
 	}
 
-	$result['account'] = $reads_accounts && local_sale_erp_on()
-		? api_local_sale_account($user, (int)db_value("SELECT erp_account_id FROM orders WHERE id = '" . (int)$order_id . "' LIMIT 1"), true)
-		: null;
 	$result['existing_account'] = $existing;
+	unset($result['who']);
+
+	api_idempotency_written('api_orders_create_answer', array($order_id, $result, $reads_accounts, 201));
 
 	log_activity(lang(array(
 		'string' => 'Order ({var:1}) was created through the API by the application {var:2} (key {var:3}).',
@@ -506,7 +506,21 @@ function api_orders_create($params) {
 
 	pg_audit_record('create', 'orders', $order_id);
 
-	api_ok(api_local_sale_present($result, api_order_full($order_id)), 201);
+	api_orders_create_answer($order_id, $result, $reads_accounts, 201);
+
+}
+
+// The answer of a completed sale: $result is what the completion did. A retry
+// comes here without the handler, so the sale's functions are loaded here too.
+function api_orders_create_answer($order_id, $result, $reads_accounts, $status) {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/local_order.php');
+
+	$result['account'] = $reads_accounts && local_sale_erp_on()
+		? api_local_sale_account(api_current_app()['owner'], (int)db_value("SELECT erp_account_id FROM orders WHERE id = '" . (int)$order_id . "' LIMIT 1"), true)
+		: null;
+
+	api_ok(api_local_sale_present($result, api_order_full((int)$order_id)), $status);
 
 }
 

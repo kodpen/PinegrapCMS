@@ -195,7 +195,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             if ($result === false) {
                 log_activity(pg_log_lang(array('string' => 'access denied (two-step code invalid)')), $username);
-                $error = lang('That code was not accepted. Each code works once: wait for the next one, and check the time on your phone.');
+                $error = pg_mfa_code_refused_text($code, pg_mfa_enabled($user_id) ? pg_mfa_secret_decode(pg_mfa_row($user_id)['totp_secret']) : '-');
             } else {
                 pg_mfa_attempt_clear($user_id);
 

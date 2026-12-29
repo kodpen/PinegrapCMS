@@ -1018,8 +1018,12 @@ const StyleDesigner = (function () {
     // tree `root`. A slide: its indicator goes, the others are renumbered
     // (data-bs-slide-to, a "Slide N" name), and when no slide is current the
     // first one is, with its indicator; Bootstrap shows nothing for a
-    // carousel without an active slide. The open tab pane, or the item of
-    // the active tab button: the first tab left opens with its pane.
+    // carousel without an active slide. A tab pane: the tab button that
+    // opened it goes, with its list item when the item held nothing else; on
+    // the site a click on it would close the open pane and show nothing. The
+    // open tab pane, or the item of the active tab button: the first tab
+    // left opens with its pane. A removed item's own pane stays: it may hold
+    // content the person did not mean to delete.
     function _sdAfterChildRemoved(root, parent, removed, index) {
         if (!root || !parent || !removed || !removed.props) return;
         function clsOf(n) { return String((n && n.props && n.props.cssClass) || '').split(/\s+/).filter(Boolean); }
@@ -1071,6 +1075,23 @@ const StyleDesigner = (function () {
         // tab set removed from a section leaves the section's others alone.
         var inNav = clsOf(parent).indexOf('nav') !== -1;
         if (cls.indexOf('tab-pane') === -1 && !inNav) return;
+        var paneId = cls.indexOf('tab-pane') !== -1 ? _sdNodeElementId(removed) : '';
+        // A tab list outside the area a content operator may change stays: the
+        // save would refuse it.
+        if (paneId && !find(function (n) { return _sdNodeElementId(n) === paneId; })) {
+            (function drop(n) {
+                if (!n || !Array.isArray(n.children)) return;
+                n.children = n.children.filter(function (c) {
+                    if (!c || !c.props) return true;
+                    var kids = Array.isArray(c.children) ? c.children.length : 0;
+                    drop(c);
+                    if (kids && !c.children.length && clsOf(c).indexOf('nav-item') !== -1) return false;
+                    if (!isTabToggle(c) || !_sdCanEditNode(c)) return true;
+                    var t = attrOf(c, 'data-bs-target') || attrOf(c, 'href');
+                    return String(t ? t.value : (c.props.href || '')).trim() !== '#' + paneId;
+                });
+            })(root);
+        }
         var wasOpen = false;
         (function walk(n) {
             if (!n || !n.props) return;
@@ -1105,7 +1126,7 @@ const StyleDesigner = (function () {
         (roots || []).forEach(function walk(n) {
             if (!n || typeof n !== 'object') return;
             var c = ' ' + String((n.props && n.props.cssClass) || '') + ' ';
-            var kind = c.indexOf(' modal ') !== -1 ? 'modal' : (c.indexOf(' offcanvas ') !== -1 ? 'offcanvas' : '');
+            var kind = c.indexOf(' modal ') !== -1 ? 'modal' : (/ offcanvas(-(sm|md|lg|xl|xxl))? /.test(c) ? 'offcanvas' : '');
             var id = kind ? _sdNodeElementId(n) : '';
             if (id && !seen[id]) {
                 seen[id] = true;
@@ -1298,8 +1319,12 @@ const StyleDesigner = (function () {
                                 _sdUndoSteps(function (step) { if (step.shared) delete step.shared[sid]; });
                             }
                             _sharedBase[sid] = item.base_hash || '';
-                            // Its ids count for the nodes added from now on.
-                            if (parsed) _sdRaiseIdCounter(parsed);
+                            // Its ids count for the nodes added from now on, and
+                            // a node without one gets it: a component that came
+                            // with a library item is stored without ids, and an
+                            // edit finds its node by the id - one deleted element
+                            // took all the others with it.
+                            if (parsed) _backfillIds(parsed);
                             _sharedCache[sid] = { name: item.name || '', tree: parsed, system_region_config: item.system_region_config || null,
                                                   // Opened to content editors, and whether this
                                                   // operator is one of them (_sdSharedOpenToContent()).
@@ -4130,6 +4155,32 @@ const StyleDesigner = (function () {
         return t;
     }
 
+    // A table question's rows answer `cols`, one text a column (null leaves a
+    // column as it is): every row's radios and labels, and the rules of the
+    // form that wait for an answer renamed here. Returns whether a radio
+    // held another text.
+    /* @pg-site-output */
+    function _cfTableAnswer(root, rows, cols) {
+        var touched = false;
+        rows.forEach(function (row) {
+            var before = [], after = [], name = '';
+            _cfTableKids(row, 'td').forEach(function (td, i) {
+                (td.children || []).forEach(function (k) {
+                    if (_cfInputType(k) === 'radio') {
+                        var was = _cfNodeAttr(k, 'value') || '';
+                        var now = (cols[i] == null) ? was : cols[i];
+                        name = name || _cfNodeAttr(k, 'name') || '';
+                        before.push(was);
+                        after.push(now);
+                        if (now !== was) { _cfSetAttr(k, 'value', now); touched = true; }
+                    } else if (cols[i] != null && _cfTagOf(k) === 'label') _cfSetNodeText(k, cols[i]);
+                });
+            });
+            _cfMoveRuleTexts(root, name, before, after);
+        });
+        return touched;
+    }
+
     /**
      * Change a table question's rows or columns: op 'row-add', 'row-set',
      * 'row-del', 'col-add', 'col-set' or 'col-del', `i` the row's or the
@@ -4185,13 +4236,7 @@ const StyleDesigner = (function () {
         if (op === 'col-set') {
             if (!heads[i] || t === '' || (cols.indexOf(t) !== -1 && cols.indexOf(t) !== i)) return false;
             _cfSetNodeText(heads[i], t);
-            p.rows.forEach(function (row) {
-                var td = _cfTableKids(row, 'td')[i];
-                (td && td.children || []).forEach(function (k) {
-                    if (_cfInputType(k) === 'radio') _cfSetAttr(k, 'value', t);
-                    else if (_cfTagOf(k) === 'label') _cfSetNodeText(k, t);
-                });
-            });
+            _cfTableAnswer(root, p.rows, cols.map(function (c, k) { return k === i ? t : null; }));
             return true;
         }
         if (op === 'col-del') {
@@ -4216,8 +4261,9 @@ const StyleDesigner = (function () {
     /**
      * Every table question of a form, before its names are checked: each
      * row's first radio carries the kind with the statement drawn in the
-     * row, so the server lists the row as "Table · Row"; a copied table gets
-     * an id of its own. Returns whether anything changed.
+     * row, so the server lists the row as "Table · Row", and each column's
+     * radios answer its head's text; a copied table gets an id of its own.
+     * Returns whether anything changed.
      */
     function _cfTableSync(root) {
         var touched = false, seen = {};
@@ -4231,7 +4277,12 @@ const StyleDesigner = (function () {
                     touched = true;
                 }
                 seen[tid] = true;
-                _cfTableParts(n).rows.forEach(function (tr) {
+                // A column's head typed over in its own cell is the answer
+                // the visitor reads, so it is the answer stored.
+                var parts = _cfTableParts(n), cols = _cfTableCols(n).map(_cfTableRowClean);
+                if (cols.every(function (c, i) { return c !== '' && cols.indexOf(c) === i; }) &&
+                    _cfTableAnswer(root, parts.rows.filter(function (tr) { return _cfTableKids(tr, 'td').length === cols.length; }), cols)) touched = true;
+                parts.rows.forEach(function (tr) {
                     var first = _cfTableRadios(tr)[0];
                     if (!first) return;
                     var th = _cfTableRowHead(tr);
@@ -4439,10 +4490,20 @@ const StyleDesigner = (function () {
         if (!w || !w.tree) return;
         var field = String(_cfControlName(node) || '').toLowerCase();
         if (!field) return;
-        before.forEach(function (b, i) {
-            var was = String(b.value || ''), now = String(after[i].value || '');
-            if (was === '' || now === '' || was === now) return;
-            _cfRuleNodesOf(w.tree).forEach(function (n) {
+        var values = function (list) { return list.map(function (c) { return String(c.value || ''); }); };
+        _cfMoveRuleTexts(w.tree, field, values(before), values(after));
+    }
+
+    // The same by the answers' texts, place by place. Only an answer that
+    // is gone moves, to one that is new: options put in another order keep
+    // their rules.
+    function _cfMoveRuleTexts(root, field, before, after) {
+        if (!root || !field) return;
+        var has = function (list, t) { return list.some(function (v) { return v.trim().toLowerCase() === t.trim().toLowerCase(); }); };
+        before.forEach(function (was, i) {
+            var now = after[i];
+            if (was === '' || now === '' || was === now || has(after, was) || has(before, now)) return;
+            _cfRuleNodesOf(root).forEach(function (n) {
                 var rules = _cfRulesOf(n);
                 ['required_when', 'shown_when'].forEach(function (kind) { _cfRuleRenameAnswer(rules[kind], field, was, now); });
             });
@@ -6785,7 +6846,8 @@ const StyleDesigner = (function () {
     // node in (_sdPasteFits()) — "I selected this area and pasted into it" —
     // and beside it otherwise, because a paragraph cannot contain a section.
     // Beside means in the tree the node lives in: the page's, or the shared
-    // component's or system widget's own tree (_sdAnyParent()).
+    // component's or system widget's own tree (_sdAnyParent()); a loop area
+    // the site leaves out is stepped out of (_sdBesideLeftOut()).
     function _sdPasteSpot(nodes) {
         var sel = selectedNode;
         if (!sel || sel === tree) return { parent: tree, index: (tree.children || []).length };
@@ -6803,8 +6865,11 @@ const StyleDesigner = (function () {
         }
         var found = _sdAnyParent(sel);
         var par = (found && found.parent) || tree;
+        var after = sel;
+        var beside = _sdBesideLeftOut((nodes || []).map(_sdCopyData), sel);
+        if (beside) { par = beside.parent; after = beside.sib; }
         if (!Array.isArray(par.children)) par.children = [];
-        var at = par.children.indexOf(sel);
+        var at = par.children.indexOf(after);
         return { parent: par, index: at === -1 ? par.children.length : at + 1 };
     }
 
@@ -6878,9 +6943,15 @@ const StyleDesigner = (function () {
         return nodes.every(function (n) {
             if (!n || !n.props) return false;
             if (n.type === 'col' && target.type === 'col') return false;
-            var probe = n.props._locked ? Object.assign({}, n, { props: Object.assign({}, n.props, { _locked: false }) }) : n;
-            return canDrop({ source: 'node', type: n.type, node: probe }, target);
+            return canDrop(_sdCopyData(n), target);
         });
+    }
+
+    // The drag payload canDrop() is asked with for a copy of `n`: a new node
+    // (`copy`), without the lock flag of the node it is copied from.
+    function _sdCopyData(n) {
+        var probe = (n.props && n.props._locked) ? Object.assign({}, n, { props: Object.assign({}, n.props, { _locked: false }) }) : n;
+        return { source: 'node', type: n.type, node: probe, copy: true };
     }
 
     // Pastes a fresh copy of `nodes` where _sdPasteSpot() says, as one
@@ -9043,6 +9114,19 @@ const StyleDesigner = (function () {
         });
         return sel.join(', ') + ' { ' + decl + ' }';
     }
+    // A responsive offcanvas ("Below LG" in Offcanvas Options) carries
+    // `offcanvas` beside `offcanvas-lg`, and Bootstrap's `offcanvas` rule
+    // keeps it off the screen at every width: from the breakpoint up it
+    // stands in the page's flow. The page's twins:
+    // pg_offcanvas_responsive_css(), pg_offcanvas_responsive_inject().
+    /* @pg-site-output */
+    var _SD_OFFCANVAS_RESP = {
+        pattern: /\sclass="(?=[^"]*\boffcanvas-(?:sm|md|lg|xl|xxl)(?![\w-]))(?:[^"]*\s)?offcanvas(?=[\s"])/,
+        css: [['sm', 576], ['md', 768], ['lg', 992], ['xl', 1200], ['xxl', 1400]].map(function (b) {
+            return '@media (min-width:' + b[1] + 'px){.offcanvas.offcanvas-' + b[0] + '.offcanvas-' + b[0] + '{' +
+                'position:static;width:auto;height:auto;max-width:none;max-height:none;color:inherit;visibility:visible;transform:none;transition:none}}';
+        }).join('')
+    };
     /* @pg-site-output */
     var IFRAME_CSS = [
         '*, *::before, *::after { box-sizing: border-box; }',
@@ -9729,6 +9813,7 @@ const StyleDesigner = (function () {
         _SD_BX + '.tab-content > .sd-wrap:has(> .tab-pane:not(.active)) { display: none !important; }',
         // Offcanvas: ensure .show state is visible in canvas (no JS transition needed)
         '.offcanvas.show { visibility:visible !important; transform:none !important; }',
+        _SD_OFFCANVAS_RESP.css,
         // Outline Grid mode — frames every element with a box-shadow, so layout is unaffected
         'body.sd-outline-grid .sd-wrap:not([data-sd-type="root"]) { box-shadow: inset 0 0 0 1px rgba(0,120,255,.35) !important; }',
         // Dark canvas theme
@@ -15886,6 +15971,7 @@ const StyleDesigner = (function () {
         var hideLoop = false;
         var isList = _sdListIsSourced(node);
         if (_sysWidgetRenderCfg && !isList) hideLoop = _sdLoopIsSingle(_sysWidgetRenderCfg);
+        var hideRows = hideLoop && _sdLoopLeftOut(_sysWidgetRenderCfg);
 
         var isRecipient = (node.type === 'recipient_loop_area');
         var listBand = isList ? _sdListBand(node) : null;
@@ -15939,7 +16025,7 @@ const StyleDesigner = (function () {
             if (!el) return;
             if (el.nodeType === 1) {
                 el.classList.add('sd-loop-tr');
-                if (hideLoop) el.classList.add('d-none');
+                if (hideRows) el.classList.add('d-none');
             } else if (el.nodeType === 11) {
                 // Nested fragment (e.g. a loop_area inside a loop_area's <tr> —
                 // not expected in practice, but stay safe rather than dropping it).
@@ -18071,7 +18157,7 @@ const StyleDesigner = (function () {
         // A paused subscription beside the active one; a used store credit
         // card beside the open one, and a second order that spent it.
         'account.subscriptions': [
-            { __subscription_id: '7', __subscription_product: _sdT('Coffee of the month'), __subscription_amount: '89,00 TRY',
+            { __subscription_id: '7', __subscription_product: _sdT('Coffee of the month'), __subscription_quantity: _sdT('Quantity:') + ' 2', __subscription_amount: '89,00 TRY',
               __subscription_status: 'paused', __subscription_status_label: _sdT('Paused'), __subscription_tone: 'secondary',
               __subscription_next: _sdT('Next charge:') + ' 01.12.2026', __subscription_price: '', __subscription_card: '',
               __subscription_event: _sdT('Last event:') + ' ' + _sdT('Paused') + ' (02.11.2026)', __subscription_confirm_url: '',
@@ -18258,6 +18344,55 @@ const StyleDesigner = (function () {
                (rt === 'calendar_event_view') ||
                (_SW_ACCOUNT_SINGLE[rt] === 1) ||
                (_SW_ONE_SCREEN[rt] === 1);
+    }
+
+    // Whether the site prints nothing of the main loop of a widget of `cfg`,
+    // whatever it holds: the kinds whose renderer drops the loop's slot. The
+    // other single kinds print a filled loop once.
+    function _sdLoopLeftOut(cfg) {
+        var rt = (cfg && typeof cfg.regionType === 'string') ? cfg.regionType : '';
+        return (rt === 'my_account' && cfg.show_submissions !== true) ||
+               (_SW_ACCOUNT_SINGLE[rt] === 1) ||
+               (_SW_ONE_SCREEN[rt] === 1);
+    }
+
+    // The loop area the site leaves out that `node` is or stands in
+    // (_sdLoopLeftOut()), or null.
+    function _sdLeftOutAreaOf(node) {
+        var sid = node ? _isInsideSystemWidget(node) : 0;
+        if (!sid || !_sdLoopLeftOut(_sdPaletteCfg(sid))) return null;
+        var loop = _sdFirstLoopArea(_sharedCache[sid].tree);
+        return (loop && (loop === node || isDescendant(loop, node))) ? loop : null;
+    }
+
+    // Whether dropping `data` into `target` would put something new into a
+    // loop area the site leaves out. What already stands in that area may be
+    // moved about in it, and a node aimed into itself is another rule's.
+    function _sdLeftOutBlocks(data, target) {
+        var loop = _sdLeftOutAreaOf(target);
+        if (!loop) return false;
+        var n = (data.source === 'node' && !data.copy) ? data.node : null;
+        return !(n && (n === target || isDescendant(n, target) || (n !== loop && isDescendant(loop, n))));
+    }
+
+    // Where drag payloads aimed at `target` go when it lies in a loop area
+    // the site leaves out: right after that area, one level further out
+    // while the parent does not take them, never out of the widget. Every
+    // way of adding asks here: { parent, sib, ok }, `ok` false when no place
+    // takes them (then the area's own neighbour); null when `target` is fine.
+    function _sdBesideLeftOut(list, target) {
+        var loop = _sdLeftOutAreaOf(target);
+        if (!loop || !list.some(function (d) { return _sdLeftOutBlocks(d, target); })) return null;
+        var first = null;
+        for (var child = loop, guard = 0; guard < 500; guard++) {
+            var up = _sdAnyParent(child);
+            if (!up || !up.parent) break;
+            var parent = up.parent;
+            if (!first) first = { parent: parent, sib: child, ok: false };
+            if (list.every(function (d) { return canDrop(d, parent); })) return { parent: parent, sib: child, ok: true };
+            child = parent;
+        }
+        return first;
     }
 
     // The rows drawn after a loop's card. A list: none when the site draws
@@ -18896,7 +19031,8 @@ const StyleDesigner = (function () {
                 // one goes altogether; one holding the layout (a form item
                 // view keeps its fields there) stays, band and frame hidden —
                 // hiding it whole left that layout invisible on the canvas.
-                if (node.children && node.children.length) {
+                // A kind that prints nothing of it shows nothing of it.
+                if (node.children && node.children.length && !_sdLoopLeftOut(_sysWidgetRenderCfg)) {
                     wrapper.classList.add('sd-loop-single');
                 } else {
                     wrapper.classList.add('d-none');
@@ -22864,6 +23000,7 @@ const StyleDesigner = (function () {
             __out_of_stock_message: _sdT('This product is out of stock right now.'),
             __mpn: 'LS-2026-M', __gtin: '8690000010019', __brand: _sdT('Cooper Studio'), __manufacturer: _sdT('Cooper Studio'),
             __weight: _sdMeasure(0.35, 0.77), __weight_with_unit: _sdMeasure(0.35, 0.77, _sdWeightUnit()), __shippable: '1', __taxable: '1',
+            __content: _sdT('Content: 300 g'), __unit_price: _sdMoney(1500) + ' / kg',
             __category_id: '12', __category_name: _sdT('Shirts'), __active_cat_id: '12', __active_cat_name: _sdT('Shirts'),
             __active_cat_description: _sdT('Shirts in linen and cotton for every season.'), __active_cat_code: '',
             __featured: '1', __is_new: '1', __has_variants: '1', __variant_count: '3', __has_children: '0', __has_breadcrumb: '1',
@@ -25173,6 +25310,10 @@ const StyleDesigner = (function () {
         if (data.source === 'node' && data.node && (hasLockedAncestor(data.node) || data.node.props._locked)) return false;
         if (target.props && target.props._locked) return false;
         if (hasLockedAncestor(target)) return false;
+
+        // Nothing new goes where the site prints nothing: the ways of adding
+        // put it beside that area (_sdBesideLeftOut()).
+        if (_sdLeftOutBlocks(data, target)) return false;
 
         // Nested shared components: one may be placed inside another, never
         // inside itself or inside a component it already contains.
@@ -31725,7 +31866,9 @@ const StyleDesigner = (function () {
         // independently of the original.
         (function reId(n) { n._id = gid(); if (n.children) n.children.forEach(reId); })(clone);
         _sdCopyFreshIds(clone, _sdIdsInUse());
-        var idx = p.children.indexOf(node);
+        var beside = _sdBesideLeftOut([_sdCopyData(node)], p);
+        if (beside) p = beside.parent;
+        var idx = p.children.indexOf(beside ? beside.sib : node);
         p.children.splice(idx + 1, 0, clone);
         _sdCoCopyFields(clone, sharedHit ? sharedHit.sid : 0);
         if (sharedHit) {
@@ -31755,8 +31898,13 @@ const StyleDesigner = (function () {
         });
         var clones = made.map(function (m) { return m.clone; });
         _sdCopyFreshIds({ children: clones }, _sdIdsInUse());
+        var put = null;
         made.forEach(function (m) {
-            m.owner.parent.children.splice(m.owner.parent.children.indexOf(m.of) + 1, 0, m.clone);
+            var beside = _sdBesideLeftOut([_sdCopyData(m.of)], m.owner.parent);
+            var at = beside || { parent: m.owner.parent, sib: m.of };
+            // Several copies put beside one area keep their order.
+            if (beside) { at = { parent: beside.parent, sib: (put && put.sib === beside.sib) ? put.last : beside.sib }; put = { sib: beside.sib, last: m.clone }; }
+            at.parent.children.splice(at.parent.children.indexOf(at.sib) + 1, 0, m.clone);
             _sdCoCopyFields(m.clone, m.owner.sid);
             expandAncestors(m.clone, tree);
             if (m.owner.sid) _sharedDirty[m.owner.sid] = true;
@@ -42021,6 +42169,7 @@ const StyleDesigner = (function () {
             case 'empty': return _sdT('{var} holds no other elements', name);
             case 'form': return _sdT('A form cannot go inside another form');
             case 'list': return _sdT('A list takes only list items');
+            case 'off': return _sdT('Nothing new goes into {var}: it is left out of the output', name);
         }
         return _sdT('{var} does not take this element', name);
     }
@@ -42075,6 +42224,7 @@ const StyleDesigner = (function () {
         var dn = data.source === 'node' ? data.node : null;
         if ((parent.props && parent.props._locked) || hasLockedAncestor(parent) ||
             (dn && ((dn.props && dn.props._locked) || hasLockedAncestor(dn)))) return 'locked';
+        if (_sdLeftOutBlocks(data, parent)) return 'off';
         var tag = _semTag(parent);
         var ct = parent.props ? parent.props.contentType : '';
         if (parent.type === 'region' || parent.type === 'shared_ref' ||
@@ -42094,20 +42244,24 @@ const StyleDesigner = (function () {
 
     // One Overview drop target: `parent` takes the element before `sib`, after
     // it with `after`, at its end with no `sib`. `li` is the row whose indent
-    // the line takes; `moving` the elements the drop would move.
+    // the line takes; `moving` the elements the drop would move. A place in a
+    // loop area the site leaves out becomes the one beside it (`beside`).
     function _sdTreeDropTarget(data, parent, sib, after, li, moving) {
+        var beside = _sdBesideLeftOut([data], parent);
+        if (beside && beside.ok) { parent = beside.parent; sib = beside.sib; after = true; }
+        else beside = null;
         var kids = parent.children || [];
         var at = sib ? kids.indexOf(sib) + (after ? 1 : 0) : kids.length;
         // Moved elements already in the parent before the place leave a gap.
         for (var i = 0, n = at; i < n && i < kids.length; i++) if (moving.indexOf(kids[i]) !== -1) at--;
         var dn = data.source === 'node' ? data.node : null;
         var code = '';
-        if (dn && sib === dn) code = 'same';
+        if (dn && (sib === dn || (beside && kids[kids.indexOf(sib) + 1] === dn))) code = 'same';
         else if (dn && (parent === dn || isDescendant(dn, parent))) code = 'self';
         else if (dn && !_sdMayEdit(sib || parent)) code = 'rights';
         else if (!canDrop(data, parent)) code = _sdTreeDropCode(data, parent);
         return { parent: parent, sib: sib, after: after, indent: parseFloat(li.style.getPropertyValue('--sd-ind')) || 0,
-            ok: !code, code: code, name: _sdTreeDropName(parent), place: at + 1 };
+            ok: !code, code: code, name: _sdTreeDropName(parent), place: at + 1, beside: !!beside };
     }
 
     // The targets of the gap above (`zone` 'before') or below a drawn row,
@@ -42628,7 +42782,8 @@ const StyleDesigner = (function () {
     // 'inside'), as a drop on the Overview would: the same rules, canDrop()
     // the judge. { code, why, parent }: code '' when it may, else
     // _sdTreeDropCode()'s and the words of _sdTreeDropWhy(). Into a shared
-    // component is into its own tree.
+    // component is into its own tree; into a loop area the site leaves out
+    // is beside it. `ref` and `pos` in the answer are the place itself.
     function _sdMoveCheck(nodes, ref, pos) {
         var parent = null;
         if (pos === 'inside') {
@@ -42639,7 +42794,11 @@ const StyleDesigner = (function () {
             var pi = _findParentAnywhere(ref);
             parent = pi ? pi.parent : null;
         }
-        var r = { code: '', why: '', parent: parent };
+        var beside = (parent && nodes && nodes.length && nodes.every(Boolean)) ? _sdBesideLeftOut(nodes.map(function (n) {
+            return { source: 'node', node: n, type: n.type };
+        }), parent) : null;
+        if (beside && beside.ok) { parent = beside.parent; ref = beside.sib; pos = 'after'; }
+        var r = { code: '', why: '', parent: parent, ref: ref, pos: pos };
         var name = parent ? _sdTreeDropName(parent) : '<body>';
         var say = function (code, who) { r.code = code; r.why = _sdTreeDropWhy(code, who || name); return r; };
         if (!nodes || !nodes.length || !ref) return say('rule');
@@ -42690,6 +42849,8 @@ const StyleDesigner = (function () {
         }
         saveState();
         var parent = c.parent;
+        ref = c.ref;
+        pos = c.pos;
         nodes.forEach(function (n) {
             var src = _findParentAnywhere(n);
             if (!src) return;
@@ -43288,6 +43449,9 @@ const StyleDesigner = (function () {
         var lockBadge = (node.type !== 'root' && node.props._locked)
             ? '<span class="sd-tree-lock-badge bi bi-lock-fill" title="' + esc(_sdT('Locked')) + '"></span>'
             : '';
+        var offBadge = (node.type === 'loop_area' && _sdLeftOutAreaOf(node) === node)
+            ? '<span class="sd-tree-off-badge bi bi-eye-slash" role="img" title="' + esc(_sdT('Hidden on the canvas')) + '" aria-label="' + esc(_sdT('Hidden on the canvas')) + '"></span>'
+            : '';
         // Shared / system widget badge — shown after the label in the tree panel
         var sharedBadge = '';
         if (node.type === 'shared_ref') {
@@ -43335,7 +43499,7 @@ const StyleDesigner = (function () {
             var _cnt = _sdTreeNodeCount(_sharedRefTree || node);
             if (_cnt) sectCount = '<span class="sd-tree-sect-count" title="' + esc(_sdT('{var} elements inside', _cnt)) + '">' + _cnt + '</span>';
         }
-        li.innerHTML = depthBadge + chevHtml + icon + ' <span class="sd-tree-lbl">' + esc(displayLabel) + '</span>' + hintHtml + idBadge + foldBadge + userLabelBadge + lockBadge + sharedBadge + editableBadge + noteBadge + openBadge + addBtn + sectCount;
+        li.innerHTML = depthBadge + chevHtml + icon + ' <span class="sd-tree-lbl">' + esc(displayLabel) + '</span>' + hintHtml + idBadge + foldBadge + userLabelBadge + lockBadge + offBadge + sharedBadge + editableBadge + noteBadge + openBadge + addBtn + sectCount;
         if (node.type === 'shared_ref') li.classList.add('sd-tree-shared');
         else if (node.props._locked) li.classList.add('sd-tree-locked');
         else if (hasLockedAncestor(node)) li.classList.add('sd-tree-locked-desc');
@@ -43551,7 +43715,7 @@ const StyleDesigner = (function () {
                 return;
             }
             e.preventDefault();
-            li.classList.add('sd-tree-drop-' + zone);
+            li.classList.add('sd-tree-drop-' + (m.list[pick.index].beside ? 'after' : zone));
             li.style.setProperty('--sd-drop-ind', pick.indent + 'px');
             li._dropPos = { zone: zone, t: m.list[pick.index] };
             _sdTreeDropLabel(pick.text, e.clientX, e.clientY, false);
@@ -43574,8 +43738,8 @@ const StyleDesigner = (function () {
             var dp = li._dropPos;
             li._dropPos = null;
             if (!dp) return;
-            var pos = dp.zone === 'inside' ? 'inside' : (dp.t.after ? 'after' : 'before');
-            var tgt = dp.zone === 'inside' ? node : dp.t.sib;
+            var pos = (dp.zone === 'inside' && !dp.t.beside) ? 'inside' : (dp.t.after ? 'after' : 'before');
+            var tgt = pos === 'inside' ? node : dp.t.sib;
 
             // ── Palette → Tree ──────────────────────────────────────────────
             if (dragData && dragData.source === 'palette') {
@@ -46235,7 +46399,7 @@ const StyleDesigner = (function () {
         var head = document.getElementById('sd-props-head');
         if (!head) return;
         head.hidden = !node;
-        head.innerHTML = node ? (mc ? mc.id : _sdIdentityRow(node) + _sdWidgetSwitchRow(node)) + _sdOptTabStrip(shown, _sdOptTab, counts) + (mc ? mc.tail : '') : '';
+        head.innerHTML = node ? (mc ? mc.id : _sdIdentityRow(node) + _sdWidgetSwitchRow(node) + _sdLeftOutHint(node)) + _sdOptTabStrip(shown, _sdOptTab, counts) + (mc ? mc.tail : '') : '';
         if (!node) { _sdSim = null; return; }
         if (_sdSim) _sdSimHead(head);
         if (!mc) { _sdIdentityBind(head, node); _sdWidgetSwitchBind(head, node); }
@@ -47635,6 +47799,24 @@ const StyleDesigner = (function () {
         return sect('bi-list-ul', esc(_sdT('List')), html);
     }
 
+    // The "Hidden on the canvas" note with its reason (markup).
+    function _sdLoopHiddenNote(reason) {
+        return '<div style="font-size:.75rem;color:#b45309;background:rgba(245,158,11,.1);' +
+            'padding:8px 10px 8px 12px;border-radius:4px;line-height:1.45;border:1px solid rgba(245,158,11,.35);margin-bottom:6px">' +
+                '<strong><span class="bi bi-eye-slash me-1" aria-hidden="true"></span>' + esc(_sdT('Hidden on the canvas')) + '</strong><br>' +
+                '<span style="color:var(--sd-text-muted);font-size:.72rem">' + reason + '</span>' +
+            '</div>';
+    }
+
+    // The same note over the options of an element that stands in a loop area
+    // the site leaves out; '' for every other element. The area itself has
+    // its own (propsLoopArea()).
+    function _sdLeftOutHint(node) {
+        var loop = _sdLeftOutAreaOf(node);
+        if (!loop || loop === node) return '';
+        return '<div style="padding:0 8px 2px">' + _sdLoopHiddenNote(esc(_sdT('This element stands in a loop area this widget leaves out of the output. Move it out of the area to show it on the site.'))) + '</div>';
+    }
+
     // Loop area props — explanatory section. Loop area itself has no prop knobs;
     // widget-level configuration (form selection, items per page, search, etc.)
     // is on the parent system widget's props (propsSharedRef).
@@ -47686,13 +47868,9 @@ const StyleDesigner = (function () {
             }
         }
 
-        var _hiddenNote = _laHidden
-            ? '<div style="font-size:.75rem;color:#b45309;background:rgba(245,158,11,.1);' +
-              'padding:8px 10px 8px 12px;border-radius:4px;line-height:1.45;border:1px solid rgba(245,158,11,.35);margin-bottom:6px">' +
-                  '<strong><span class="bi bi-eye-slash me-1"></span>' + esc(_sdT('Hidden on the canvas')) + '</strong><br>' +
-                  '<span style="color:var(--sd-text-muted);font-size:.72rem">' + _laHiddenReason + '</span>' +
-              '</div>'
-            : '';
+        // A single kind that prints a filled area once hides an empty one only.
+        var _laOnce = _laHidden && !!(n.children && n.children.length) && !_sdLeftOutAreaOf(n);
+        var _hiddenNote = (_laHidden && !_laOnce) ? _sdLoopHiddenNote(_laHiddenReason) : '';
 
         var _mainNote = _laHidden
             ? ''
@@ -53903,6 +54081,21 @@ const StyleDesigner = (function () {
         _sdCondWriteRows(node, rows, _sdCondJoin(node));
     }
 
+    // Whether a condition of `node` compares with a text nobody wrote yet:
+    // the site cannot read it, so it leaves the element out for everybody,
+    // whichever way the conditions join (pg_sw_cond_specs() false). Not where
+    // the conditions decide nothing: on a required form field, and outside a
+    // widget with a value the page does not read.
+    function _sdCondBlank(node) {
+        var rows = _sdCondRowsOf(node);
+        if (!rows.some(function (r) { return _sdCondRowBlank(r); }) || _sdCondHoldsRequired(node)) return false;
+        return !!(_isInsideSystemWidget(node) || _sdPartSidAt(node) || _sdPageFactRows(node));
+    }
+    function _sdCondRowBlank(r) {
+        var entry = _sdCondOp(r.op);
+        return !!(entry && entry[2]) && r.value.trim() === '';
+    }
+
     // The canvas chip of a node with conditions: "Only when: <value's
     // name> <operator> <compared text>", then "or …" or "and …" for each
     // further one, the three as numbered parts so a language can order
@@ -53919,7 +54112,7 @@ const StyleDesigner = (function () {
                 .filter(function (f) { return f[0] === r.token; })[0];
             // A value picked from the panel's list is named as the list does.
             var choice = ((fact && fact[2]) || []).filter(function (c) { return c.value === r.value; })[0];
-            var parts = [fact ? fact[1] : _swBindLabel(kind, r.token), entry ? entry[1] : String(r.op), (entry && entry[2]) ? (choice ? choice.label : r.value) : ''];
+            var parts = [fact ? fact[1] : _swBindLabel(kind, r.token), entry ? entry[1] : String(r.op), _sdCondRowBlank(r) ? _sdT('(no value yet)') : (entry && entry[2]) ? (choice ? choice.label : r.value) : ''];
             if (!i) return _sdT('Only when: {var:1} {var:2} {var:3}', parts);
             return any ? _sdT('or {var:1} {var:2} {var:3}', parts) : _sdT('and {var:1} {var:2} {var:3}', parts);
         }).join(' ').replace(/\s+/g, ' ').trim();
@@ -54172,6 +54365,9 @@ const StyleDesigner = (function () {
             }
             html += '</div>';
         });
+        html += '<div class="sd-ws-warn sd-sw-cond-blank" role="status"' + (_sdCondBlank(node) ? '' : ' style="display:none"') + '>' +
+            '<span class="bi bi-exclamation-triangle me-1"></span>' +
+            esc(_sdT('Write or choose the value to compare with. While it is empty, the page shows this element to nobody.')) + '</div>';
         if (!required && rows.length && shown.length === rows.length && rows.length < SD_COND_NAMES.length) {
             html += '<button type="button" class="btn btn-link btn-sm p-0 mt-1 sd-sw-cond-add">' + esc(_sdT('Add a condition')) + '</button>';
         }
@@ -54344,7 +54540,9 @@ const StyleDesigner = (function () {
             ['__price_range',       _sdT('Price range (formatted)')],
             ['__price_block_html',  _sdT('Price block (automatic struck-through + new, HTML)')],
             ['__reference_price',   _sdT('Price before the discount (the reference price rule, with symbol)')],
-            ['__reference_label',   _sdT('Reference price label (e.g. lowest price of the last 30 days)')]
+            ['__reference_label',   _sdT('Reference price label (e.g. lowest price of the last 30 days)')],
+            ['__unit_price',        _sdT('Unit price (e.g. per kg)')],
+            ['__content',           _sdT('Content (e.g. 250 g)')]
         ]},
         { label: _sdT('Image'), tokens: [
             ['__image_url',         _sdT('Image URL')],
@@ -54548,7 +54746,9 @@ const StyleDesigner = (function () {
             ['__price_range',       _sdT('Price range (formatted)')],
             ['__price_block_html',  _sdT('Price block (automatic struck-through + new, HTML)')],
             ['__reference_price',   _sdT('Price before the discount (the reference price rule, with symbol)')],
-            ['__reference_label',   _sdT('Reference price label (e.g. lowest price of the last 30 days)')]
+            ['__reference_label',   _sdT('Reference price label (e.g. lowest price of the last 30 days)')],
+            ['__unit_price',        _sdT('Unit price (e.g. per kg)')],
+            ['__content',           _sdT('Content (e.g. 250 g)')]
         ]},
         { label: _sdT('Image'), tokens: [
             ['__image_url',         _sdT('Main image URL')],
@@ -55095,6 +55295,8 @@ const StyleDesigner = (function () {
             ['__discount_percent',         _sdT('Discount percentage (number, without the % sign)')],
             ['__reference_price',          _sdT('Price before the discount (the reference price rule, with symbol)')],
             ['__reference_label',          _sdT('Reference price label (e.g. lowest price of the last 30 days)')],
+            ['__unit_price',               _sdT('Unit price (e.g. per kg)')],
+            ['__content',                  _sdT('Content (e.g. 250 g)')],
             ['__image_url',                _sdT('Image URL')],
             ['__image_alt',                _sdT('Image alt text')],
             ['__out_of_stock_label',       _sdT('Out of stock label')],
@@ -55178,6 +55380,8 @@ const StyleDesigner = (function () {
             ['__short_description',     _sdT('Product name (shown in the store)')],
             ['__description',           _sdT('Description (long)')],
             ['__price_formatted',       _sdT('Price (with symbol)')],
+            ['__unit_price',            _sdT('Unit price (e.g. per kg)')],
+            ['__content',               _sdT('Content (e.g. 250 g)')],
             ['__image_url',             _sdT('Image URL')],
             ['__image_alt',             _sdT('Image alt text')],
             ['__out_of_stock_message',  _sdT('Out of stock message')],
@@ -56491,7 +56695,9 @@ const StyleDesigner = (function () {
 
     // The steps of container `node` in a custom_form widget, as
     // pg_cf_step_groups() makes them: [{at: index of its break, title}],
-    // a step with nothing in it left out. null when it holds no break.
+    // a step with nothing in it left out. The designed step buttons are no
+    // content of a step: the site takes them out before it splits the form
+    // (pg_cf_take_step_nav()). null when it holds no break.
     function _sdFormStepPlan(node) {
         var kids = (node && node.children) || [];
         if (!kids.some(_sdIsFormStepBreak) || _getSystemWidgetRegionType(node) !== 'custom_form') return null;
@@ -56501,7 +56707,7 @@ const StyleDesigner = (function () {
             if (_sdIsFormStepBreak(c)) {
                 if (cur && cur.size) steps.push(cur);
                 cur = { at: i, title: String(c.props.text || '').trim(), size: 0 };
-            } else if (cur) {
+            } else if (cur && !(c && c.props && c.props._bindings && c.props._bindings.section === 'form_step_nav')) {
                 cur.size++;
             }
         });
@@ -58556,6 +58762,7 @@ const StyleDesigner = (function () {
                 ]),
                 _sdPartEl('div', 'small text-body-secondary', _sdT('Details'), {},
                     tones('me-2', '__subscription_status_label', '__subscription_tone', ['success', 'warning', 'secondary']).concat([
+                        bound('span', 'me-2', _sdT('Quantity'), '__subscription_quantity', _sdPartWhen('__subscription_quantity', 'not_empty')),
                         bound('span', 'me-2', _sdT('Next charge or the last day'), '__subscription_next', _sdPartWhen('__subscription_next', 'not_empty')),
                         bound('span', 'me-2', _sdT('Price change notice'), '__subscription_price', _sdPartWhen('__subscription_price', 'not_empty')),
                         bound('span', 'me-2', _sdT('Card'), '__subscription_card', _sdPartWhen('__subscription_card', 'not_empty')),
@@ -63159,6 +63366,10 @@ const StyleDesigner = (function () {
             return _sdCondRowsOf(selectedNode)[i] || { token: '', op: 'not_empty', value: '' };
         };
         var _sdCondEl = function (cls, i) { return document.querySelector('.' + cls + '[data-cond-row="' + i + '"]'); };
+        var _sdCondBlankShow = function () {
+            var line = document.querySelector('.sd-sw-cond-blank');
+            if (line) line.style.display = _sdCondBlank(selectedNode) ? '' : 'none';
+        };
         var _sdCondRedraw = function () {
             renderCanvas();
             if (typeof renderProperties === 'function') renderProperties();
@@ -63189,6 +63400,7 @@ const StyleDesigner = (function () {
                 _sdCondWrite(selectedNode, _sdCondNow(i).token, this.value, val ? val.value : '', i);
                 var entry = _sdCondOp(this.value);
                 if (val) val.style.display = (entry && entry[2]) ? '' : 'none';
+                _sdCondBlankShow();
                 renderCanvas();
             });
         });
@@ -63199,6 +63411,7 @@ const StyleDesigner = (function () {
                 saveState(_sdEditRun('cond:value:' + i));
                 var now = _sdCondNow(i);
                 _sdCondWrite(selectedNode, now.token, now.op, this.value, i);
+                _sdCondBlankShow();
                 renderCanvas();
             });
         });
@@ -76074,6 +76287,8 @@ const StyleDesigner = (function () {
             'private':      [_sdT('Private'), _sdT('Only the people given access to the folder open it.')]
         };
         var opt = sel.selectedIndex >= 0 ? sel.options[sel.selectedIndex] : null;
+        var gone = opt ? opt.getAttribute('data-gone') : '';
+        if (gone) { box.innerHTML = '<span class="fg-warning">' + esc(gone) + '</span>'; return; }
         var type = (opt && opt.getAttribute('data-access')) || 'public';
         var t = _sdAccessTexts[type] || _sdAccessTexts['public'];
         box.innerHTML = '<span class="sd-access-badge" data-access="' + esc(type) + '">' + esc(t[0]) + '</span>' + esc(t[1]);
@@ -78105,7 +78320,7 @@ const StyleDesigner = (function () {
     var _SW_ACCOUNT_TYPES  = { logout: 1, change_password: 1, set_password: 1, account_profile: 1, email_preferences: 1, address_book: 1, account_security: 1 };
     var _SW_ACCOUNT_SINGLE = { logout: 1, change_password: 1, set_password: 1, account_profile: 1 };
     // Other widgets that show one screen and never repeat their loop_area.
-    var _SW_ONE_SCREEN = { error_page: 1, login_region: 1, cart_link: 1, account_email: 1, menu_sequence_region: 1 };
+    var _SW_ONE_SCREEN = { error_page: 1, login_region: 1, cart_link: 1, account_email: 1, menu_sequence_region: 1, billing_information: 1, order_preview: 1, affiliate_sign_up_form: 1 };
     function _swTypeInfo(type) {
         for (var i = 0; i < SW_TYPES.length; i++) if (SW_TYPES[i].type === type) return SW_TYPES[i];
         return null;
@@ -80175,6 +80390,7 @@ const StyleDesigner = (function () {
                 ['__subscription_status',       _sdT('Status (raw text)')],
                 ['__subscription_status_label', _sdT('Status')],
                 ['__subscription_tone',         _sdT('Status colour (warning, success or secondary)')],
+                ['__subscription_quantity',     _sdT('Quantity')],
                 ['__subscription_next',         _sdT('Next charge or the last day')],
                 ['__subscription_price',        _sdT('Price change notice')],
                 ['__subscription_card',         _sdT('Card')],
@@ -91119,6 +91335,9 @@ const StyleDesigner = (function () {
                 return '    <link rel="stylesheet" href="' + esc(_siteHost + _pvThemeFile.url) + '">\n</head>';
             });
         }
+        if (_SD_OFFCANVAS_RESP.pattern.test(html)) {
+            html = html.replace('</head>', function () { return '    <style id="pg-offcanvas-css">' + _SD_OFFCANVAS_RESP.css + '</style>\n</head>'; });
+        }
         // Custom JS
         var _pvExtJs = '';
         var _pvInlineJs = '';
@@ -94340,6 +94559,9 @@ const StyleDesigner = (function () {
         }, SD_SKETCH.rest);
     }
 
+    // The step of the undo history the sketch stands at.
+    function _sdSketchStamp() { return _sdProto.sk.hist ? _sdProto.sk.hist.now : ''; }
+
     function _sdSketchUndo(back) {
         var sk = _sdProto.sk;
         _sdSketchData();
@@ -95156,6 +95378,7 @@ const StyleDesigner = (function () {
         h.fp = function (node) { return (_sdPartApis.sketchbuild && _sdPartApis.sketchbuild.pure) ? _sdPartApis.sketchbuild.pure.nodeFp(node) : ''; };
         h.post = function (extra) { return _pgApiPost('sketch_ai', extra); };
         h.undoSketch = function () { _sdSketchUndo(true); };
+        h.sketchStamp = function () { return _sdSketchStamp(); };
         h.off = function () { if (_design) _design.sketchAi = false; };
         // One undo step of the page's tab before the texts are written.
         h.step = function (p) {
@@ -102012,6 +102235,20 @@ const StyleDesigner = (function () {
         document.querySelectorAll('.sd-page-field[data-page-key]').forEach(function (el) {
             var k = el.dataset.pageKey;
             if (!k) return;
+            // A draft whose folder is gone and has to be chosen: the list
+            // opens with an empty choice, which stands for the gone one.
+            if (k === 'page_folder' && el.tagName === 'SELECT' && (p.page_folder_gone || el._sdGone)) {
+                if (el._sdGone) { el._sdGone.remove(); el._sdGone = null; }
+                if (p.page_folder_gone) {
+                    var none = document.createElement('option');
+                    none.value = String(p.page_folder_gone);
+                    none.textContent = _sdT('Choose a folder');
+                    none.setAttribute('data-access', 'private');
+                    none.setAttribute('data-gone', p.page_folder_hint || '');
+                    el.insertBefore(none, el.firstChild);
+                    el._sdGone = none;
+                }
+            }
             if (el.type === 'checkbox') el.checked = !!p[k];
             else el.value = (p[k] == null) ? '' : String(p[k]);
             _sdDateFieldRefresh(el);
@@ -102815,6 +103052,52 @@ const StyleDesigner = (function () {
         else _pgTabGroupRemove(key);
     }
 
+    // Who may open the pages of a folder, as the folder list of Page
+    // Settings says it (data-access); '' for a folder the list lacks.
+    function _pgFolderAccess(id) {
+        var sel = document.getElementById('pg_page_folder');
+        var opts = sel ? sel.options : [];
+        for (var i = 0; i < opts.length; i++) {
+            if ((parseInt(opts[i].value, 10) || 0) === id) return opts[i].getAttribute('data-access') || '';
+        }
+        return '';
+    }
+
+    // Whether visitors can open the form of a collection's own page: the
+    // page is on the site and its folder lets everybody in, at once or once
+    // they register.
+    function _pgCollFormOpen(p, access) {
+        if (!p.formSettings || parseInt(p.formSettings.collection, 10) !== 1 || p.page_draft) return false;
+        return access === 'public' || access === 'guest' || access === 'registration';
+    }
+
+    // The page put in the collections' private folder, as a choice made in
+    // Page Settings: Save writes it. `done(ok)` once the folder is known.
+    function _pgCollFormClose(key, done) {
+        _pgApiPost('collection_pages', { op: 'folder' }).then(function (res) {
+            var p = _pgPageByKey(key), sel = document.getElementById('pg_page_folder');
+            if (!res || res.status !== 'success' || !p || !sel) throw new Error((res && res.message) || '');
+            var id = parseInt(res.folder_id, 10) || 0;
+            // A folder made just now is not in the list yet.
+            if (!_pgFolderAccess(id)) {
+                var o = document.createElement('option');
+                o.value = String(id);
+                o.textContent = String(res.name || '');
+                o.setAttribute('data-access', 'private');
+                sel.appendChild(o);
+            }
+            p.page_folder = id;
+            if (key === _activeKey) { sel.value = String(id); _sdSettingsAccess(); }
+            _pgTabsRender();
+            _pgTabsRefreshDirty();
+            sdToast(esc(_sdT('Once saved, the page moves to the folder {folder} and visitors cannot open it.').replace('{folder}', function () { return String(res.name || ''); })), 'info');
+            done(true);
+        }).catch(function (e) {
+            sdToast(esc((e && e.message) || _sdT('Something went wrong. Please try again.')), 'warning');
+            done(false);
+        });
+    }
+
     // What the "New post" window (the part 'newrecord') works through:
     // its group of the "Content" tab, the reads and the create
     // (designer/record_new_*), and the fields the record page prints.
@@ -102872,7 +103155,8 @@ const StyleDesigner = (function () {
                         group: (p.tabGroup && _pgTabGroups[p.tabGroup]) ? p.tabGroup : '',
                         dirty: !!_pgPageDirty(p), draft: !!(_pgDraftsReady() && p.page_draft),
                         holder: locked ? '' : _pgTabHolder(p), badge: _pgContentChangeBadge(p, true),
-                        coll: !!(p.formSettings && parseInt(p.formSettings.collection, 10) === 1)
+                        coll: !!(p.formSettings && parseInt(p.formSettings.collection, 10) === 1),
+                        openForm: _pgCollFormOpen(p, _pgFolderAccess(p.page_folder))
                     };
                 });
             },
@@ -102900,6 +103184,8 @@ const StyleDesigner = (function () {
             canAdd: function () { return !!document.getElementById('sd-tab-new-page') && !_sdIsContentLevel(); },
             canRename: function () { return !_sdComponentOnly(); },
             canMove: _pgTabLayoutEditable,
+            canCloseForm: function () { return !_sdComponentOnly() && !_sdIsContentLevel() && _collab.mayEdit !== false; },
+            closeForm: _pgCollFormClose,
             // "New collection with pages": the window's second view.
             collection: function (win, back) {
                 _sdPartCall('collection', 'open', [win, _pgCollectionHost(back)]).catch(_sdPartFailed);
@@ -103372,7 +103658,8 @@ const StyleDesigner = (function () {
         var p = {
             key: 'new' + Date.now() + '_' + _pgNewTabSeq,
             page_id: 0, page_name: name,
-            page_folder: src.page_folder, page_title: src.page_title, page_meta_description: src.page_meta_description,
+            page_folder: src.page_folder, page_folder_gone: src.page_folder_gone || 0, page_folder_hint: src.page_folder_hint || '',
+            page_title: src.page_title, page_meta_description: src.page_meta_description,
             page_meta_tags: src.page_meta_tags || '', page_custom_jsonld: src.page_custom_jsonld || '',
             page_canonical_url: src.page_canonical_url || '', page_noarchive: src.page_noarchive ? 1 : 0,
             page_max_snippet: (src.page_max_snippet == null) ? '' : String(src.page_max_snippet),
@@ -103489,7 +103776,8 @@ const StyleDesigner = (function () {
         var p = {
             key: 'new' + Date.now() + '_' + _pgNewTabSeq,
             page_id: 0, page_name: name || ((sp.page_name || _sdT('page')) + '-' + _sdT('copy')),
-            page_folder: sp.page_folder || 0, page_title: sp.page_title || '', page_meta_description: sp.page_meta_description || '',
+            page_folder: sp.page_folder || 0, page_folder_gone: sp.page_folder_gone || 0, page_folder_hint: sp.page_folder_hint || '',
+            page_title: sp.page_title || '', page_meta_description: sp.page_meta_description || '',
             page_meta_tags: sp.page_meta_tags || '', page_custom_jsonld: sp.page_custom_jsonld || '',
             page_canonical_url: sp.page_canonical_url || '', page_noarchive: sp.page_noarchive ? 1 : 0,
             page_max_snippet: (sp.page_max_snippet == null) ? '' : String(sp.page_max_snippet),
@@ -105598,6 +105886,7 @@ const StyleDesigner = (function () {
         var p = {
             key: sp.key || ('p' + sp.page_id),
             page_id: sp.page_id, page_name: sp.page_name || '', savedName: sp.page_name || '', page_folder: sp.page_folder || 0,
+            page_folder_gone: sp.page_folder_gone || 0, page_folder_hint: sp.page_folder_hint || '',
             page_type: sp.page_type || 'standard',
             page_title: sp.page_title || '', page_meta_description: sp.page_meta_description || '',
             page_meta_tags: sp.page_meta_tags || '', page_custom_jsonld: sp.page_custom_jsonld || '',
@@ -105626,7 +105915,7 @@ const StyleDesigner = (function () {
             ai_fields: sp.ai_fields || []
         };
         _pgAiMarksInit(p, p.ai_fields);
-        if (p.tree) { _sdTreeObjects(p.tree); _normalizeToggleableShowState(p.tree); p.nodeIdCounter = reindex(p.tree); }
+        if (p.tree) { _sdTreeObjects(p.tree); _backfillIds(p.tree); _normalizeToggleableShowState(p.tree); p.nodeIdCounter = reindex(p.tree); }
         // Where it still lives. Until this design is saved the page's
         // page_style is unchanged, so on the server it is somebody else's
         // page — and every endpoint that acts on "a page of this design"
@@ -107841,6 +108130,8 @@ const StyleDesigner = (function () {
                 name: p.page_name || _sdT('New Page'),
                 // Shown as "New Page": the sheet asks for its name.
                 unnamed: !String(p.page_name || '').trim(),
+                // Its folder is gone: the sheet asks for another.
+                unplaced: (p.page_draft && p.page_folder_gone && p.page_folder === p.page_folder_gone) ? (p.page_folder_hint || '') : '',
                 state: state,
                 label: ver ? _sdT('Replaces {var:1}', ver.live_name || '') : ((hold && hold.label) || ''),
                 note: (hold && hold.hold_text) || '',
@@ -107870,6 +108161,22 @@ const StyleDesigner = (function () {
         _pgPageNameSet(p, val);
         var label = document.querySelector('.sd-tab[data-key="' + CSS.escape(key) + '"] .sd-tab-name');
         if (label) label.textContent = val || _sdT('New Page');
+    }
+
+    // A folder chosen in the Publish sheet: the page's and, for the open
+    // page, the page settings' field.
+    function _pgPublishFolderSet(key, id) {
+        var p = _pgPageByKey(key);
+        if (!p) return;
+        p.page_folder = parseInt(id, 10) || p.page_folder_gone || 0;
+        if (p.key === _activeKey) _pgLoadPageIntoFields(p);
+    }
+
+    // The folders the page settings offer, for the Publish sheet's field.
+    function _pgPublishFolders() {
+        var sel = document.getElementById('pg_page_folder');
+        return Array.prototype.filter.call(sel ? sel.options : [], function (o) { return !o.hasAttribute('data-gone'); })
+            .map(function (o) { return { id: o.value, label: o.textContent, off: o.disabled }; });
     }
 
     // The controls of the Publish sheet by what they are, for finding one
@@ -107990,6 +108297,12 @@ const StyleDesigner = (function () {
             naming: {
                 set: _pgPublishNameSet,
                 texts: { need: _sdT('This page needs a name'), label: _sdT('Page name'), help: _sdT('The name is also the page\'s address on the site.') }
+            },
+            // The folder field on the card of a draft whose folder is gone.
+            placing: {
+                set: _pgPublishFolderSet,
+                folders: _pgPublishFolders,
+                texts: { need: _sdT('This page needs a folder'), label: _sdT('Page Folder'), none: _sdT('Choose a folder') }
             },
             // Opened over the sheet; closing it gives the sheet back.
             compare: function (key) {
@@ -108164,7 +108477,8 @@ const StyleDesigner = (function () {
         var p = {
             key: sp.key, page_id: sp.page_id || 0, page_name: sp.page_name || '',
             page_type: sp.page_type || 'standard',
-            page_folder: sp.page_folder || 0, page_title: sp.page_title || '',
+            page_folder: sp.page_folder || 0, page_folder_gone: sp.page_folder_gone || 0, page_folder_hint: sp.page_folder_hint || '',
+            page_title: sp.page_title || '',
             page_meta_description: sp.page_meta_description || '',
             page_meta_tags: sp.page_meta_tags || '', page_custom_jsonld: sp.page_custom_jsonld || '',
             page_canonical_url: sp.page_canonical_url || '', page_noarchive: sp.page_noarchive ? 1 : 0,
@@ -108198,7 +108512,7 @@ const StyleDesigner = (function () {
             ai_fields: sp.ai_fields || []
         };
         _pgAiMarksInit(p, p.ai_fields);
-        if (p.tree) { _sdTreeObjects(p.tree); _normalizeToggleableShowState(p.tree); p.nodeIdCounter = reindex(p.tree); }
+        if (p.tree) { _sdTreeObjects(p.tree); _backfillIds(p.tree); _normalizeToggleableShowState(p.tree); p.nodeIdCounter = reindex(p.tree); }
         else p.tree = createDefaultTree();
         // The address the page is reachable at NOW — a rename in the
         // tab only takes effect on save.

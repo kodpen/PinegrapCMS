@@ -641,7 +641,13 @@ function ws_bulk_input($asker, $bulk, $for_proposal = false)
                     return $fail(lang('value is the new value; an empty text empties the field.'));
                 }
 
-                $value = ws_change_value($field, $bulk['value']);
+                $texts = ws_bulk_texts($asker, $type, $names[0], $field, array($bulk['value']));
+
+                if ($texts['error'] !== '') {
+                    return $fail($texts['error']);
+                }
+
+                $value = ws_change_value($field, $texts['values'][0]);
 
                 if ($value === null) {
                     return $fail(ws_change_value_refusal($field, $bulk['value'], $names[0]));
@@ -697,7 +703,13 @@ function ws_bulk_input($asker, $bulk, $for_proposal = false)
                     return $fail(lang(array('string' => 'values is an object of record id => new value, at most {var:1}.', 'vars' => WS_BULK_VALUES_MAX)));
                 }
 
-                foreach ($values as $id => $value) {
+                $texts = ws_bulk_texts($asker, $type, $names[0], $field, $values);
+
+                if ($texts['error'] !== '') {
+                    return $fail($texts['error']);
+                }
+
+                foreach ($texts['values'] as $id => $value) {
                     $checked = ws_change_value($field, $value);
 
                     if ((int) $id <= 0) {
@@ -762,6 +774,41 @@ function ws_bulk_input($asker, $bulk, $for_proposal = false)
     }
 
     return array('ok' => true, 'error' => '', 'spec' => $spec, 'matched' => (int) $match['total'], 'sample' => ws_bulk_sample($asker, $spec, $match['ids']));
+}
+
+/**
+ * The values of a bulk change held to what a change of one record is
+ * (change_plain_fields.php): a reference tag in a plain field becomes the
+ * record's name, and HTML the record does not hold already is refused.
+ *
+ * @param array  $asker
+ * @param string $type
+ * @param string $name   the field
+ * @param array  $field  ws_change_field()
+ * @param array  $values record id => value; 0 => the one value of them all
+ * @return array values, error
+ */
+function ws_bulk_texts($asker, $type, $name, $field, $values)
+{
+    if (!in_array($field[0], array('text', 'long'), true)) {
+        return array('values' => $values, 'error' => '');
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_plain_fields.php');
+
+    foreach ($values as $id => $value) {
+        $values[$id] = ws_plain_fields_worded($asker, $type, null, array($name => $value), array($name => $field))[$name];
+
+        if (ws_plain_field_tags($values[$id])) {
+            $markup = ws_plain_fields_values_refusal($type, ((int) $id > 0) ? ws_change_record($type, (int) $id) : null, array($name => $values[$id]));
+
+            if ($markup !== '') {
+                return array('values' => $values, 'error' => (((int) $id > 0) ? '#' . (int) $id . ': ' : '') . $markup);
+            }
+        }
+    }
+
+    return array('values' => $values, 'error' => '');
 }
 
 /**
@@ -975,7 +1022,7 @@ function ws_bulk_new_value($spec, $field, $record)
 
 /**
  * What a row of new products sets beside its names, price and pictures, each
- * under its field's label: options, compare-at price, prices by market and
+ * under its field's label: options, compare-at price, content, prices by market and
  * address.
  *
  * @param string $type
@@ -987,7 +1034,7 @@ function ws_bulk_create_more($type, $values)
     $kind = ws_change_types()[$type] ?? array('fields' => array());
     $out = array();
 
-    foreach (array('options', 'compare_at_price', 'market_prices', 'address') as $name) {
+    foreach (array('options', 'compare_at_price', 'content', 'market_prices', 'address') as $name) {
         $field = !empty($values[$name]) ? ws_change_field($kind, $name) : null;
 
         if ($field) {
@@ -1420,6 +1467,7 @@ function ws_bulk_step($change_id)
         return array('status' => 'failed', 'progress' => null);
     }
 
+    $state = ws_bulk_cut_off_told($state);
     $type = $spec['type'];
     $step = (($spec['action'] === 'create') || ws_bulk_work_is($spec)) ? WS_BULK_CREATE_STEP : (($spec['operation'] === 'generate') ? WS_BULK_AI_STEP : WS_BULK_STEP);
     $step = ws_bulk_sets_is($spec) ? WS_BULK_SETS_STEP : $step;
@@ -1581,8 +1629,9 @@ function ws_bulk_step($change_id)
 
         // The place, already counted in pos, is kept first: a request that
         // dies after the write does not raise a percent or add change twice
-        // on resume (as ws_bulk_create_row() does for a new record).
-        ws_bulk_save_state((int) $change['id'], $state);
+        // on resume (as ws_bulk_create_row() does for a new record), and is
+        // told of there (ws_bulk_cut_off_told()).
+        ws_bulk_save_state((int) $change['id'], $state + array('writing' => '#' . (int) $id));
 
         // Whoever is taken off their tasks is told once, at the end
         // (ws_bulk_finish(), task_taken.php).
@@ -1684,10 +1733,29 @@ function ws_bulk_save_state($change_id, $state)
 }
 
 /**
+ * The state of a bulk change that goes on after its request died while a
+ * record was being written: nobody knows whether that one was written, so it
+ * is counted among those that could not be and named for a look. Pure.
+ *
+ * @param array $state with writing, the record's name, when one was cut off
+ * @return array without writing
+ */
+function ws_bulk_cut_off_told($state)
+{
+    if (isset($state['writing'])) {
+        $state['failed'] = (int) ($state['failed'] ?? 0) + 1;
+        $state['errors'][] = lang(array('string' => '{var:1}: the work was cut off here, so it may or may not be written. Please look at it.', 'vars' => (string) $state['writing']));
+        unset($state['writing']);
+    }
+
+    return $state;
+}
+
+/**
  * Makes one row of a bulk create (ws_bulk_step(), under its lock). The
  * row's place, already counted in pos, is saved first: when the request
- * dies after the write, the row is not written again on resume, and at
- * worst it is neither counted nor written, never made twice.
+ * dies after the write, the row is not written again on resume, never made
+ * twice; the resume counts and names it (ws_bulk_cut_off_told()).
  *
  * @param array $viewer
  * @param int   $change_id
@@ -1733,7 +1801,7 @@ function ws_bulk_create_row($viewer, $change_id, $spec, &$state, $index)
         return;
     }
 
-    ws_bulk_save_state($change_id, $state);
+    ws_bulk_save_state($change_id, $state + array('writing' => rtrim($where, ': ')));
 
     // Drawn before the product is made: a row that asked for a placeholder
     // is never made without one.

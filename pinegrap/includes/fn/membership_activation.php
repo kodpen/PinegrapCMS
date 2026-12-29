@@ -517,6 +517,8 @@ function pg_membership_activation_data($form, array $opts, $vouched)
         'opts'    => array_intersect_key($opts, array('contact_fields' => 1, 'contact_group_id' => 1, 'opt_in_asked' => 1, 'sms_opt_in_asked' => 1, 'kvkk_consent' => 1)),
         'opt_in'  => $form->get('opt_in') ? '1' : '0',
         'vouched' => (bool) $vouched,
+        // Read again when staff confirm, in a request of their own language.
+        'language' => pg_tr_active() ? pg_tr_language() : '',
     );
 
     if (!empty($opts['sms_opt_in_asked'])) {
@@ -762,13 +764,14 @@ function pg_membership_activation_contact_columns(array $row)
  * @param string $email      the account's address
  * @param int    $user_id    the account
  * @param int    $contact_id the contact it now has
+ * @param string $language   the language the form was sent in, '' for the site's
  * @return void
  */
-function pg_membership_activation_confirmed_mail($email, $user_id, $contact_id)
+function pg_membership_activation_confirmed_mail($email, $user_id, $contact_id, $language = '')
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/outside_mail_language.php');
 
-    list($subject, $body) = pg_outside_mail_lang(array('contact_id' => $contact_id, 'user_id' => $user_id, 'email' => $email), function () {
+    list($subject, $body) = pg_outside_mail_lang(array('contact_id' => $contact_id, 'user_id' => $user_id, 'email' => $email, 'language' => (string) $language), function () {
         $site = (ORGANIZATION_NAME !== '') ? ORGANIZATION_NAME : HOSTNAME_SETTING;
 
         return array(
@@ -846,7 +849,7 @@ function pg_membership_activation_staff($contact_id, $confirmed)
         'expiration_date' => $own ? pg_membership_link_end($account['member_id'], $account['expiration_date'], $contact['expiration_date']) : $contact['expiration_date'],
     ));
 
-    pg_membership_activation_confirmed_mail($row['account_email'], $row['user_id'], $own ? $account['contact_id'] : $contact_id);
+    pg_membership_activation_confirmed_mail($row['account_email'], $row['user_id'], $own ? $account['contact_id'] : $contact_id, (string) ($row['data']['language'] ?? ''));
 
     log_activity(lang(array('string' => 'the account {var:1} was confirmed for the membership of contact {var:2}', 'vars' => array($row['account_name'], $contact_id))), $_SESSION['sessionusername'] ?? '');
 

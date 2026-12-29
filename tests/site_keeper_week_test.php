@@ -145,6 +145,7 @@ function test_site_keeper_week_names_every_wake_by_its_row()
 	pg_assert_same(array(array('11 08', false), array('11 15', true)), $week(array('a' => array(array('rule' => $rule('08:00'), 'next_at' => $at(11, 8)), array('rule' => $rule('15:00'), 'next_at' => $at(11, 15))))));
 	pg_assert_same(array(array('11 15', true)), $week(array('a' => array(array('rule' => $rule('08:00'), 'next_at' => $at(18, 8)), array('rule' => $rule('15:00'), 'next_at' => $at(11, 15))))), 'a row that is held until later is not due this week');
 	pg_assert_same(2, count($week(array())), 'without a live flow the plan says when');
+	pg_assert_same(false, \PgKeeperWeek\ws_keeper_week(array('id' => 3, 'allowed_at' => $now - 86400), $now)[0]['made'], 'and that no row starts it');
 }
 
 // A rehearsal publishes nothing: it runs as the person who started it, so the
@@ -207,7 +208,7 @@ function ws_keeper_week() { return $GLOBALS['week']; }
 function ws_keeper_permission() { return array('allowed' => $GLOBALS['plan']); }
 function ws_keeper_stops() { return array('stops' => array('paused' => $GLOBALS['paused'])); }
 function ws_site_keeper_administrators() { return array(7, 8); }
-function ws_flow_start_missed($flow) { if (!$GLOBALS['mail_works']) { return 0; } $GLOBALS['mails'][] = $flow['owner_id']; return 1; }
+function ws_flow_start_missed($flow) { if (!$GLOBALS['mail_works']) { return 0; } $GLOBALS['mails'][] = $flow['owner_id']; return 40 + count($GLOBALS['mails']); }
 function ws_assist_area_of($type) { return array('page' => 'page_info', 'comment' => 'comments')[$type] ?? ''; }
 function ws_assist_pn_publishes() { return false; }
 function ws_assist_change_fields($change) { return array_column(json_decode($change['fields'], true), 'name'); }
@@ -260,7 +261,7 @@ function test_site_keeper_week_the_permission_grows_old()
 		$keeper["paused"] = 1; $out["tell"][] = ws_keeper_rights_look_tell($now); unset($keeper["paused"]);
 		$out["tell"][] = ws_keeper_rights_look_tell($now); $out["tell"][] = ws_keeper_rights_look_tell($now + 89 * $day); $out["tell"][] = ws_keeper_rights_look_tell($now + 90 * $day);
 		ws_keeper_rights_looked($keeper, $now + 90 * $day, 30); $out["tell"][] = ws_keeper_rights_look_tell($now + 119 * $day); $out["tell"][] = ws_keeper_rights_look_tell($now + 120 * $day);
-		$keeper["allowed_at"] = $now + 119 * $day; $young = ws_keeper_rights_look($keeper, $now + 160 * $day - 20 * $day); $out["young"] = array($young["due"], $young["unused"]); $out["mails"] = $mails;');
+		$keeper["allowed_at"] = $now + 119 * $day; $young = ws_keeper_rights_look($keeper, $now + 160 * $day - 20 * $day); $out["young"] = array($young["due"], $young["unused"]); $out["mails"] = $mails; $out["told"] = ws_keeper_rights_look_told(ws_keeper_text_now(WS_KEEPER_RIGHTS_LOOK_ROW));');
 
 	if ($out === null) {
 		return;
@@ -272,4 +273,5 @@ function test_site_keeper_week_the_permission_grows_old()
 	pg_assert_same(array(false, false, true, false, true, false, true), $out['tell']);
 	pg_assert_same(array(false, array()), $out['young']);
 	pg_assert_same(array(7, 8, 7, 8, 7, 8), $out['mails'], 'every administrator, each time');
+	pg_assert_same(array(41, 42, 43, 44, 45, 46), $out['told'], 'the lines of every look, a change of the days between them loses none');
 }

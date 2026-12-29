@@ -22,7 +22,7 @@ module: order_proofs, order_line_answers, return_exchange_press
 - Decision: a buyer may cancel an order after approving its proof (#22716).
 - An exchange while nobody said which piece comes back takes the texts of the line's first pieces.
 - Not a fault: no purchase order is made from an order; Stock Planning suggests by the minimum and what is there.
-- Not walked: a marketplace's order in another currency, the month's report, the artist's payout (`affiliate-payout-hunt.md`, `consignment-sale-hunt.md`).
+- Walked later: a marketplace's order in another currency and the month's report (`shop-walks-left-untried-hunt.md`), the artist's payout (`affiliate-payout-hunt.md`, `consignment-sale-hunt.md`).
 
 Tests: `tests/order_proofs_test.php`, `tests/order_line_answers_test.php`, `tests/erp_waybill_units_test.php`, `tests/return_exchange_card_test.php`.
 

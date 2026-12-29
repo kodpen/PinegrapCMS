@@ -328,7 +328,7 @@ function pg_pasted_site_box($page_id, $widget_id)
 function pg_pasted_site_box_html($page_id, $widget_id, $text, $state, $error, $notice, array $extra)
 {
     $id = 'pg-order-list-' . (int) $widget_id;
-    $html = '<form action="' . h(_pg_acct_software_path() . '/order_form.php') . '" method="post" class="pg-order-list mt-4">' . get_token_field()
+    $html = '<form action="' . h(_pg_acct_software_path() . '/order_form.php') . '" method="post" class="pg-order-list container mt-4">' . get_token_field()
         . '<input type="hidden" name="page_id" value="' . (int) $page_id . '"><input type="hidden" name="require_cookies" value="true">'
         . '<input type="hidden" name="pg_widget_id" value="' . (int) $widget_id . '">'
         . '<div id="' . $id . '" tabindex="-1" style="outline:0">';

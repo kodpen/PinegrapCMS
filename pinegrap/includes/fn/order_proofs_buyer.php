@@ -268,7 +268,10 @@ function pg_order_proof_answer_text(array $proof, $date)
  *                      shop is on: the newest version leads to its page
  * @param int  $line_id one line alone, 0 for all
  * @return array rows: line_id, proof_id, product, version (0 for none sent),
- *               newest, state, label, open (the line takes answers), sent, file_name, file_url, note, answer,
+ *               newest, state, label, open (the line takes answers), closed
+ *               (why not while its order is open:
+ *               pg_order_proof_line_closed()), sent, file_name, file_url,
+ *               note, answer,
  *               answer_note, page_url; waits (the line's), sent_at and
  *               answered_at (Unix seconds), answered_by
  *               (pg_order_proof_answered_by()), answer_name (the buyer's
@@ -310,10 +313,11 @@ function pg_order_proof_buyer_rows($order_id, $owner, $line_id = 0)
     $rows = array();
 
     foreach ($lines as $id => $line) {
-        $open = $order_open && !$line['given_back'];
+        $closed = pg_order_proof_line_closed($line);
+        $open = $order_open && ($closed === '');
         $base = array(
             'line_id' => (int) $id, 'proof_id' => 0, 'product' => $products[$id] ?? '', 'version' => 0, 'newest' => true,
-            'state' => $line['state'], 'label' => pg_order_proof_state_shown($line['state'], $open), 'open' => $open, 'sent' => '', 'file_name' => '', 'file_url' => '',
+            'state' => $line['state'], 'label' => pg_order_proof_state_shown($line['state'], $open), 'open' => $open, 'closed' => $closed, 'sent' => '', 'file_name' => '', 'file_url' => '',
             'note' => '', 'answer' => '', 'answer_note' => '', 'page_url' => '',
             'waits' => $line['waits'], 'sent_at' => 0, 'answered_at' => 0, 'answered_by' => '', 'answer_name' => '', 'file_id' => 0,
         );
@@ -553,14 +557,16 @@ function pg_order_proof_body_html(array $rows, array $page)
     $row = $rows[0];
     $html = '<p class="pg-proof-of">' . h(lang('Order Number')) . ': <strong>' . h($page['order_number']) . '</strong><br><strong>' . h($row['product']) . '</strong></p>';
 
-    if ((string) ($page['error'] ?? '') !== '') {
+    $open = $page['open'] && $row['open'];
+    $closed = $open ? '' : pg_order_proof_refusal($page['open'] ? $row['closed'] : 'cancelled');
+
+    // An answer refused because the proof is closed says no more than the note.
+    if (!in_array((string) ($page['error'] ?? ''), array('', $closed), true)) {
         $html .= '<p class="pg-proof-note pg-proof-error" role="alert">' . h($page['error']) . '</p>';
     }
 
-    $open = $page['open'] && $row['open'];
-
     if (!$open) {
-        $html .= '<p class="pg-proof-note">' . h(pg_order_proof_refusal($page['open'] ? 'given_back' : 'cancelled')) . '</p>';
+        $html .= '<p class="pg-proof-note">' . h($closed) . '</p>';
     }
 
     if ($row['version'] <= 0) {

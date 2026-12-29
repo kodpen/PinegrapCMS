@@ -9,6 +9,10 @@ description: Account sync (4.69): the provider's customer and supplier cards bes
 - A read is on request (at most 50 pages; each page is one read of the provider's quota). It refreshes the provider's fields and never overwrites the store's decision (`status`, `account_id`, `no_auto_link`). A card missing from the last complete read is shown as gone (`erp_edoc_account_gone()`).
 - Every read is a full read. Paraşüt can list only the cards changed since a time (live, 2026-10-22): `filter[updated_at][gteq]=<date or ISO time>` (operators eq, lt, gt, gteq, lteq, not_eq), also with `filter[archived]=true`; 5 of the demo company's 13 cards for 2026-10-22. A bare `filter[updated_at]=` is `eq` and matched no card, not even at its own time; `gt` compares whole seconds; `updated_at` is no sort key. Such a read cannot see a card that is gone.
 
+## What happens to the cards when İşbaşı moves to another company?
+- A card belongs to the company it was read from. Saving İşbaşı's keys for another company (user name, tenant or address changed: `erp_edoc_isbasi_company()`) sets its cards aside (`erp_edoc_accounts_set_aside()`: provider `isbasi~`), so no invoice carries an old company's code; the save says how many (PR #22998).
+- The next read takes back, link included, a card with the same id, code and tax number (`erp_edoc_accounts_take_back()`): the same company again. Paraşüt's driver checks the linked contact's number itself and is left out.
+
 ## What happens on its own?
 - One thing: a card is linked to the single ERP account with the same tax key (`erp_edoc_accounts_autolink()`, `erp_edoc_account_tax_key()`), when the number is usable for its country and on no other card. A link somebody undid (`no_auto_link`) is not made again.
 - The walk-in account and the final-consumer number `11111111111` are never linked and send no card code on invoices (`erp_edoc_account_link_code()`).

@@ -387,6 +387,13 @@ function ws_keeper_call_refused($job, &$state, $name, $args)
         return 'There is no tool named ' . $name . ' in this job. Go on without it; nobody can be asked.';
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_article_wake.php');
+    $article = ws_keeper_article_refused(ws_keeper_article_run($job), $name, (array) $args);
+
+    if ($article !== '') {
+        return $article;
+    }
+
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_twins.php');
     $own = ws_keeper_own_twin_refused($job, $name, $args);
 
@@ -394,11 +401,25 @@ function ws_keeper_call_refused($job, &$state, $name, $args)
         return $own;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_dismissed.php');
+    $no = ws_keeper_dismissed_twin_refused($job, $name, $args);
+
+    if ($no !== '') {
+        return $no;
+    }
+
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_articles.php');
     $twin = ws_keeper_twin_refused($job, $name, $args);
 
     if ($twin !== '') {
         return $twin;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_photo.php');
+    $photo = ws_keeper_photo_call_refused($job, $name, (array) $args);
+
+    if ($photo !== '') {
+        return $photo;
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_publish.php');

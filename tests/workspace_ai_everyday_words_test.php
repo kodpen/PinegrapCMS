@@ -68,6 +68,24 @@ function workspace_ai_everyday_words_lines()
 		'Yazıcı kağıdının fiyatı 120 olsun' => 'product !form',
 		'Posterlerin fiyatını 90 yap' => 'product !form',
 
+		// What was earned: the profit and loss is a report.
+		'Geçen ayın kârı ne kadar?' => '+report',
+		'GEÇEN AYIN KÂRI NE KADAR?' => '+report',
+		'Geçen ayın karı ne kadar?' => '+report',
+		'Geçen ay ne kadar kâr ettik?' => '+report',
+		'Bu yıl kar ettik mi?' => '+report',
+		'Kasımda net kar neydi?' => '+report',
+		'Bu yılın kazancı ne?' => '+report',
+		'Geçen ay zarar mı ettik?' => '+report',
+		'Geçen ayın cirosu ne?' => '+report',
+		'What was last month\'s profit?' => '+report',
+		'Did we make a loss in November?' => '+report',
+		'What did we earn last month?' => '+report',
+		'Show me the turnover of November' => '+report',
+		'What was our net income this year?' => '+report',
+		'Bu siparişin kararını yarın verelim' => '-report',
+		'Kargo yarın çıksın' => '-report',
+
 		// Products and stock.
 		'Kırmızı kupanın fiyatını 90 yap' => 'product !ad',
 		'KIRMIZI KUPANIN FİYATINI 90 YAP' => 'product !ad',
@@ -103,6 +121,20 @@ function workspace_ai_everyday_words_lines()
 		'Kampanya için kısa link oluştur' => 'short_link +site',
 		'yaz-indirimi diye kısa bir adres aç, ürünlere gitsin' => 'short_link !ad +site',
 		'Make a short link for the sale page' => 'short_link +site',
+
+		// A new workbook or document in a channel, and a file that only names records.
+		'Bu kanala "Budget 2027.xlsx" adıyla yeni bir Excel dosyası koy: Ay, Tutar sütunları; Ocak 100, Şubat 120.' => 'channel_file +change',
+		'BU KANALA YENİ BİR EXCEL DOSYASI KOY' => 'channel_file +change',
+		'Make a new workbook named "Budget 2027.xlsx" in this channel.' => 'channel_file +change',
+		'Make an empty spreadsheet here' => 'channel_file +change',
+		'Yeni bir çalışma kitabı aç' => 'channel_file +change',
+		'Yeni bir calisma kitabi ac' => 'channel_file +change',
+		'Bana boş bir Word dosyası aç' => 'channel_file note_word +change',
+		'Boş bir Word belgesi oluştur' => 'channel_file note_word +change',
+		'Create a Word document for the minutes' => 'channel_file note_word +change',
+		'Bu Excel dosyasındaki ürünleri ekle' => 'product +change',
+		'Add the products of this Excel file' => 'product +change',
+		'Sayfadaki hatalı kelimeyi düzelt' => '!channel_file',
 
 		// Tasks, dates and the rest.
 		'Bu görevi Ali\'ye ver, cumaya yetişsin' => 'task !ad +task',

@@ -470,6 +470,79 @@ function ws_content_rules_hold(&$state, $name, $args, $step, $most, $text = null
    --------------------------------------------------------------------------- */
 
 /**
+ * Whether a thing is private material: what the administrator who wrote the
+ * rules could not open by their role. The one place that says so, asked by
+ * every way a thing reaches a request or a job: a call, a picture shown with
+ * the message, a record tagged in it, a forwarded copy, the task it was asked on.
+ *
+ * A message's file counts whichever channel the message stands in, but not in
+ * the person's own talk the request was asked in: its files are part of the
+ * talk. A task counts by its channel (ws_content_rules_task_private()), a file
+ * by where it stands (ws_content_rules_file_private()), a forwarded copy by the
+ * channel it was forwarded from: not of an open one, nor of the talk asked in.
+ *
+ * @param string $kind     message_file (the file a message carries, by the
+ *                         message's number), forward (a forwarded copy, by the
+ *                         number of the channel it came from), handed (words
+ *                         a flow's start hands a job, by the number of the
+ *                         channel they stand in) or a record's kind
+ * @param int    $id       0 for no one record, where the kind alone says it
+ * @param int    $asked_in the request's channel, 0 for a flow's job
+ * @return bool
+ */
+function ws_content_rules_private_thing($kind, $id, $asked_in = 0)
+{
+    if (in_array((string) $kind, array('note', 'plan', 'mail', 'message', 'channel'), true)) {
+        return true;
+    }
+
+    if ((string) $kind === 'task') {
+        return ws_content_rules_task_private(array((int) $id));
+    }
+
+    if ((string) $kind === 'file') {
+        return ws_content_rules_file_private((int) $id, (int) $asked_in);
+    }
+
+    if (in_array((string) $kind, array('forward', 'handed'), true)) {
+        return !ws_content_rules_channel_open((int) $id) && !ws_content_rules_own_talk((int) $id, (int) $asked_in);
+    }
+
+    if ((string) $kind !== 'message_file') {
+        return false;
+    }
+
+    $message = ws_message((int) $id);
+
+    return !$message || !ws_content_rules_own_talk((int) $message['channel_id'], (int) $asked_in);
+}
+
+/**
+ * @param int $channel_id
+ * @param int $asked_in   the request's channel, 0 for a flow's job
+ * @return bool it is the person's own talk the request was asked in
+ */
+function ws_content_rules_own_talk($channel_id, $asked_in)
+{
+    return ((int) $channel_id === (int) $asked_in) && ws_channel_is_assistant_talk(ws_channel((int) $asked_in));
+}
+
+/**
+ * Whether everybody reads a channel, of a discussion the channel it is in.
+ * One that is gone is not known to be open.
+ *
+ * @param int $channel_id
+ * @return bool
+ */
+function ws_content_rules_channel_open($channel_id)
+{
+    $channel = ((int) $channel_id > 0) ? ws_channel((int) $channel_id) : null;
+    $channel = ws_channel_is_thread($channel) ? ws_thread_parent_channel($channel) : $channel;
+
+    return $channel && ((string) $channel['kind'] === 'public');
+}
+
+/**
  * Whether a call reads what not everybody on the site may read: notes, a
  * person's plans, earlier talks, mail, the messages of the channels. Pure.
  *
@@ -486,14 +559,16 @@ function ws_content_rules_private_call($name, $args)
     $of = $args[((string) $name === 'read_module') ? 'kind' : 'type'] ?? '';
     $of = is_scalar($of) ? strtolower(trim((string) $of)) : '';
 
-    return (in_array((string) $name, array('read_record', 'search_records'), true) && in_array($of, array('note', 'plan', 'mail', 'message', 'channel'), true))
+    // A task and a file count by where they stand, asked once they are read.
+    return (in_array((string) $name, array('read_record', 'search_records'), true) && !in_array($of, array('task', 'file', 'message_file'), true) && ws_content_rules_private_thing($of, 0))
         || (((string) $name === 'read_module') && in_array($of, array('plan_items', 'plan_board', 'my_day', 'memory', 'decisions'), true));
 }
 
 /**
  * Whether the place a request was asked in is private itself: its words are
- * told with the request. The person's own talk with the assistant is not
- * counted, nor is a flow's job, which reads no channel. Pure.
+ * told with the request. One asked on a task stands where the task does. The
+ * person's own talk with the assistant is not counted, nor is a flow's job,
+ * which reads no channel.
  *
  * @param array      $row     ws_ai_requests
  * @param array|null $channel ws_channel(), of a discussion the channel it is in
@@ -505,7 +580,70 @@ function ws_content_rules_private_place($row, $channel)
         return false;
     }
 
-    return ((int) ($row['note_id'] ?? 0) > 0) || ($channel && !in_array((string) $channel['kind'], array('public', 'assistant'), true));
+    return ((int) ($row['note_id'] ?? 0) > 0) || ($channel && !in_array((string) $channel['kind'], array('public', 'assistant'), true))
+        || (((int) ($row['task_id'] ?? 0) > 0) && ws_content_rules_private_thing('task', (int) $row['task_id']));
+}
+
+/**
+ * Notes what a request carries before a tool is called: a record tagged in
+ * its words counts as the call that would have read it, a picture its turns
+ * show as view_image, a forwarded copy by where it came from. Read from the
+ * conversation's state, which also holds the lines written meanwhile and the
+ * messages that waited with it. A flow's job is judged by its brief as it is
+ * written (ws_content_rules_brief_private()).
+ *
+ * @param array $row   ws_ai_requests
+ * @param array $state the conversation's, by reference: request, images,
+ *                     forwarded_from (the channels of the copies told)
+ */
+function ws_content_rules_told($row, &$state)
+{
+    if (!empty($state['read_private']) || ((int) ($row['assist_job_id'] ?? 0) > 0)) {
+        return;
+    }
+
+    $things = array();
+
+    foreach (ws_tokens((string) ($state['request'] ?? '')) as $tag) {
+        if ($tag['sigil'] === '#') {
+            $things[$tag['type'] . ':' . $tag['id']] = array($tag['type'], (int) $tag['id']);
+        }
+    }
+
+    foreach ((array) ($state['images'] ?? array()) as $turn) {
+        foreach ((array) ($turn['files'] ?? array()) as $file) {
+            // A picture of the site, a look at a page or a draft of its own
+            // stands in no message.
+            if (((int) ($file['message_id'] ?? 0) > 0) && empty($file['site'])) {
+                $things['message_file:' . (int) $file['message_id']] = array('message_file', (int) $file['message_id']);
+            }
+        }
+    }
+
+    foreach ((array) ($state['forwarded_from'] ?? array()) as $channel_id) {
+        $things['forward:' . (int) $channel_id] = array('forward', (int) $channel_id);
+    }
+
+    if (ws_content_rules_things_private($things, (int) ($row['channel_id'] ?? 0))) {
+        $state['read_private'] = 1;
+        ws_content_rules_private_read((int) $row['id'], true);
+    }
+}
+
+/**
+ * @param array[] $things   kind and number of each
+ * @param int     $asked_in the request's channel, 0 for a flow's job
+ * @return bool one of them is private material
+ */
+function ws_content_rules_things_private($things, $asked_in)
+{
+    foreach ($things as $thing) {
+        if (ws_content_rules_private_thing($thing[0], $thing[1], $asked_in)) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 /**
@@ -551,6 +689,11 @@ function ws_content_rules_answer_read($row, &$state, $name, $args, $result)
     }
 
     ws_content_rules_job_read($row, $state, $name, $args, $result);
+
+    // The copies in a channel it read.
+    if ((string) $name === 'read_channel') {
+        ws_content_rules_told($row, $state);
+    }
 }
 
 /**
@@ -567,9 +710,8 @@ function ws_content_rules_private_found($name, $result)
 }
 
 /**
- * Whether a tool gave a talk or a channel a message's file, or a task that is
- * not open to everybody. A flow's job has its own list
- * (ws_content_rules_job_read_is()).
+ * Whether a tool gave a talk or a channel a file or a task that is private
+ * material. A flow's job asks for its own (ws_content_rules_job_read_is()).
  *
  * @param array  $row    ws_ai_requests
  * @param string $name
@@ -583,36 +725,78 @@ function ws_content_rules_talk_read_is($row, $name, $args, $result)
         return false;
     }
 
-    return ws_content_rules_talk_file((int) ($row['channel_id'] ?? 0), $name, $args)
-        || ws_content_rules_task_private(ws_content_rules_task_ids($name, $args, $result));
+    return ws_content_rules_things_private(ws_content_rules_things_read($name, $args, $result), (int) ($row['channel_id'] ?? 0));
 }
 
 /**
- * Whether a call read a message's file, whichever channel the message stands
- * in. Not one of the person's own talk the request was asked in: its files
- * are part of the talk. Nor a picture of the site, which visitors see.
+ * The files and the tasks an answered call gave. A picture of the site shown
+ * by its file name is not one: visitors see it. Pure.
  *
- * @param int    $asked_in the request's channel
  * @param string $name
  * @param array  $args
- * @return bool
+ * @param array  $result
+ * @return array[] kind (message_file, file, task) and number of each
  */
-function ws_content_rules_talk_file($asked_in, $name, $args)
+function ws_content_rules_things_read($name, $args, $result)
 {
-    if ((string) $name === 'view_image') {
-        // The site's picture is shown when both are given (ws_ai_view_image_run()).
-        if (is_scalar($args['file'] ?? null) && (trim((string) $args['file']) !== '')) {
-            return false;
-        }
+    $things = array();
+    $number = function ($key) use ($args) {
+        return is_scalar($args[$key] ?? null) ? (int) $args[$key] : 0;
+    };
+    $word = function ($key) use ($args) {
+        return is_scalar($args[$key] ?? null) ? strtolower(trim((string) $args[$key])) : '';
+    };
 
-        $message = ws_message((int) ($args['message_id'] ?? 0));
-    } elseif ((string) $name === 'read_file') {
-        $message = ws_message((int) ($args['message'] ?? 0));
-    } else {
-        return false;
+    if ((string) $name === 'read_file') {
+        $things[] = array('message_file', $number('message'));
+    } elseif (in_array((string) $name, array('read_canvas', 'read_live_page'), true)
+        // The site's picture is shown when both are given (ws_ai_view_image_run()).
+        || (((string) $name === 'view_image') && ($word('file') === ''))) {
+        $things[] = array('message_file', $number('message_id'));
+    } elseif (((string) $name === 'read_module') && ($word('kind') === 'board_file')) {
+        // The message's when both are given (ws_ai_bk_read_file()).
+        $things[] = ($number('id') > 0) ? array('message_file', $number('id')) : array('file', $number('of_id'));
+    } elseif ((((string) $name === 'read_record') && ($word('type') === 'file'))
+        || (((string) $name === 'read_site') && in_array($word('kind'), array('files', 'artifacts'), true) && ($number('id') > 0))) {
+        $things[] = array('file', $number('id'));
     }
 
-    return !$message || ((int) $message['channel_id'] !== (int) $asked_in) || !ws_channel_is_assistant_talk(ws_channel((int) $asked_in));
+    foreach (ws_content_rules_task_ids($name, $args, $result) as $id) {
+        $things[] = array('task', $id);
+    }
+
+    return $things;
+}
+
+/**
+ * Whether a file given by its number is private material, by where it stands:
+ * in a message, on a task's card (by the task's channel) or on a note. One of
+ * the person's own talk the request was asked in is part of the talk, and one
+ * that stands in the file manager alone is opened there by role.
+ *
+ * @param int $id       files.id
+ * @param int $asked_in the request's channel, 0 for a flow's job
+ * @return bool
+ */
+function ws_content_rules_file_private($id, $asked_in)
+{
+    $channels = array_map('intval', array_column((array) db_items("SELECT DISTINCT channel_id FROM ws_messages WHERE file_id = " . (int) $id), 'channel_id'));
+
+    if ($channels) {
+        return !in_array((int) $asked_in, $channels, true) || !ws_content_rules_own_talk((int) $asked_in, (int) $asked_in);
+    }
+
+    $tasks = array();
+
+    foreach ((array) db_items("SELECT source_type, source_id FROM ws_refs WHERE source_type IN ('task', 'note') AND ref_type = 'file' AND ref_id = " . (int) $id) as $place) {
+        if ((string) $place['source_type'] === 'note') {
+            return true;
+        }
+
+        $tasks[] = (int) $place['source_id'];
+    }
+
+    return ws_content_rules_task_private($tasks);
 }
 
 /**
@@ -673,10 +857,7 @@ function ws_content_rules_task_private($ids)
     $rows = (array) db_items("SELECT id, channel_id FROM ws_tasks WHERE id IN (" . implode(', ', array_map('intval', $ids)) . ")");
 
     foreach (array_unique(array_map('intval', array_column($rows, 'channel_id'))) as $channel_id) {
-        $channel = ($channel_id > 0) ? ws_channel($channel_id) : null;
-        $channel = ws_channel_is_thread($channel) ? ws_thread_parent_channel($channel) : $channel;
-
-        if (!$channel || ((string) $channel['kind'] !== 'public')) {
+        if (!ws_content_rules_channel_open($channel_id)) {
             return true;
         }
     }
@@ -709,7 +890,8 @@ function ws_content_rules_job_read($row, &$state, $name, $args, $result)
 
 /**
  * Whether a tool of a job gave private material: a private call that was
- * answered, a file (a message's), a search that found a note or a plan. Pure.
+ * answered, a message's file, a search that found a note or a plan, a file or
+ * a task by where it stands.
  *
  * @param string $name
  * @param array  $args
@@ -723,7 +905,7 @@ function ws_content_rules_job_read_is($name, $args, $result)
     }
 
     return ws_content_rules_private_call($name, (array) $args) || in_array((string) $name, array('read_file', 'view_image'), true)
-        || ws_content_rules_private_found($name, $result);
+        || ws_content_rules_private_found($name, $result) || ws_content_rules_things_private(ws_content_rules_things_read($name, (array) $args, $result), 0);
 }
 
 /**
@@ -735,6 +917,256 @@ function ws_content_rules_job_mark($job_id)
     return ws_assist_config_change((int) $job_id, function ($config) {
         return array('read_private' => 1) + $config;
     });
+}
+
+/**
+ * What a value of a flow's start counts as when a job is handed it: handed (a
+ * message's words, a channel's name), task (a task's title, its columns, its
+ * own fields) or mail. '' for the rest: a number, a state, who wrote it, a row
+ * or a record, whose reading call does not count either. Pure.
+ *
+ * @param string $start the start box's kind
+ * @param string $event
+ * @param string $field of {{trigger.<field>}}
+ * @return string
+ */
+function ws_content_rules_trigger_kind($start, $event, $field)
+{
+    $field = (string) $field;
+
+    if (in_array((string) $start, array('mention', 'join'), true)) {
+        return in_array($field, array('text', 'channel_name'), true) ? 'handed' : '';
+    }
+
+    if ((string) $start !== 'event') {
+        return '';
+    }
+
+    if ((string) $event === 'workspace.guest.message') {
+        return ($field === 'text') ? 'handed' : '';
+    }
+
+    if ((string) $event === 'workspace.mail.received') {
+        return in_array($field, array('subject', 'customer', 'customer_email', 'customer_phone'), true) ? 'mail' : '';
+    }
+
+    return ((strpos((string) $event, 'workspace.task.') === 0) || ((string) $event === 'workspace.approval.decided'))
+        && (in_array($field, array('title', 'stage_name', 'previous_stage_name'), true) || (strpos($field, 'task_field_') === 0)) ? 'task' : '';
+}
+
+/**
+ * Whether what a box gives under a field holds words of what it read or was
+ * given: an answer, a list, the item of a loop. Not a number, an outcome or a
+ * state, the sentence of a box that says what it did, or a row or record read
+ * from the site, whose reading call does not count either.
+ *
+ * @param array  $node  ws_flow_graph_normalize() box
+ * @param string $field of {{node.<id>.<field>}}
+ * @param array  $kinds ws_flow_kinds()
+ * @return bool
+ */
+function ws_content_rules_box_words($node, $field, $kinds)
+{
+    $kind = (string) ($node['kind'] ?? '');
+
+    if ($kind === 'value') {
+        return (ws_flow_derived_rules()[(string) ($node['config']['rule'] ?? '')] ?? '') === 'text';
+    }
+
+    if (in_array((string) $field, array('outcome', 'status'), true)
+        || in_array($kind, array('constants', 'row_get', 'rows_get', 'record_get', 'records_find', 'list_records'), true)) {
+        return false;
+    }
+
+    if ((string) $field === 'text') {
+        return in_array($kind, array('assist', 'mcp', 'webhook', 'write_post', 'set_variable'), true);
+    }
+
+    // One of the classes the box itself lists.
+    if (($kind === 'ai') && (($node['config']['mode'] ?? '') === 'classify')) {
+        return false;
+    }
+
+    return ws_flow_node_field_type($node, (string) $field, $kinds) === 'text';
+}
+
+/**
+ * Where the words of a job's brief come from: the values its instruction
+ * names, followed back through the boxes they are filled from. In a run a
+ * variable's text carries its own mark; before any run it is followed to the
+ * boxes that set it.
+ *
+ * @param array      $graph       ws_flow_graph_normalize()
+ * @param string     $instruction as the box holds it, its values not filled
+ * @param array|null $values      ws_step_run_values(), a box's empty value
+ *                                hands nothing; null before any run
+ * @return array start: fields of {{trigger.<field>}}, boxes: id => box,
+ *               variables: name => a box carried out before read it (else it is read now)
+ */
+function ws_content_rules_brief_sources($graph, $instruction, $values = null)
+{
+    $kinds = ws_flow_kinds();
+    $nodes = (array) ($graph['nodes'] ?? array());
+    $texts = array(array((string) $instruction, false));
+    $fields = array();
+    $boxes = array();
+    $read = array();
+
+    while ($texts) {
+        list($text, $before) = array_shift($texts);
+        preg_match_all(WS_STEP_VALUE_PATTERN, $text, $named, PREG_SET_ORDER);
+        preg_match_all(WS_FLOW_VARIABLE_PATTERN, $text, $variables);
+
+        foreach ($named as $value) {
+            if ((string) $value[1] === '') {
+                $fields[(string) $value[2]] = (string) $value[2];
+            }
+        }
+
+        foreach ($variables[1] as $name) {
+            $read[$name] = $before || !empty($read[$name]);
+        }
+
+        // Each box is followed once, so one that reads itself ends here.
+        foreach ($nodes as $node) {
+            $id = (string) ($node['id'] ?? '');
+            $name = (string) ($node['config']['name'] ?? '');
+            $reads = ($values === null) && (($node['kind'] ?? '') === 'set_variable') && in_array($name, $variables[1], true)
+                && (ws_flow_variable_kind_in($graph, $name) !== 'number');
+
+            foreach ($named as $value) {
+                $reads = $reads || (((string) $value[1] === $id) && ($id !== '') && ws_content_rules_box_words($node, (string) $value[2], $kinds)
+                    && (($values === null) || ($node['kind'] === 'value') || (trim((string) ($values[$id][(string) $value[2]] ?? '')) !== '')));
+            }
+
+            if ($reads && !isset($boxes[$id])) {
+                $boxes[$id] = $node;
+                $texts[] = array(implode(' ', ws_flow_node_texts($node)), $before || ($node['kind'] !== 'value'));
+            }
+        }
+    }
+
+    return array('start' => array_values($fields), 'boxes' => $boxes, 'variables' => $read);
+}
+
+/**
+ * Whether a job's brief, or the text a run puts in a variable, carries private
+ * material: a value with words in it that what started the run hands it, by
+ * the place it stands in; the result of a box before it: of a job that is
+ * marked itself or whose assistant's reads are not seen here, or an answer
+ * given in a channel, by that channel; or a variable whose text is marked, by
+ * this run or one before it.
+ *
+ * @param array  $context     ws_flow_run_context(): trigger, event, event_payload, join_channel_id
+ * @param array  $graph       the run's graph
+ * @param string $instruction as the box holds it, its values not filled
+ * @param array  $values      ws_step_run_values()
+ * @param int    $run_id
+ * @return bool
+ */
+function ws_content_rules_brief_private($context, $graph, $instruction, $values, $run_id)
+{
+    $sources = ws_content_rules_brief_sources($graph, $instruction, $values);
+    $start = (string) ($context['trigger'] ?? '');
+    $event = (string) ($context['event'] ?? '');
+    $payload = (array) ($context['event_payload'] ?? array());
+    $channel_id = (int) (($start === 'join') ? ($context['join_channel_id'] ?? 0) : ($payload['channel_id'] ?? 0));
+    $record = ws_events_record_of($event, $payload);
+    $things = array();
+    $jobs = array();
+    $over = array();
+
+    foreach ($sources['variables'] as $name => $before) {
+        if (!empty($values[WS_FLOW_VARIABLES_PRIVATE][$name]) && (trim((string) ($values[WS_FLOW_VARIABLES_KEY][$name] ?? '')) !== '')) {
+            return true;
+        }
+
+        // A box before may have read a text this run has written over since.
+        foreach ($before ? (array) ($graph['nodes'] ?? array()) : array() as $node) {
+            if (($node['kind'] === 'set_variable') && ((string) ($node['config']['name'] ?? '') === (string) $name)) {
+                $over[] = "'" . e((string) $node['id']) . "'";
+            }
+        }
+    }
+
+    foreach ($sources['start'] as $field) {
+        $kind = ws_content_rules_trigger_kind($start, $event, $field);
+
+        if (($kind === '') || (trim((string) ($values[WS_STEP_TRIGGER][$field] ?? '')) === '')) {
+            continue;
+        }
+
+        // An approval may be about no task: its title stands in its channel.
+        $things[] = (($kind === 'task') && ($record[0] === 'task')) ? array('task', (int) $record[1]) : array(($kind === 'task') ? 'handed' : $kind, $channel_id);
+    }
+
+    foreach ($sources['boxes'] as $id => $node) {
+        if ($node['kind'] === 'assist') {
+            $jobs[] = "'" . e((string) $id) . "'";
+        } elseif (in_array($node['kind'], array('agent', 'approval'), true)) {
+            $message = ws_message((int) ($values[$id]['message_id'] ?? 0));
+            $things[] = array('handed', $message ? (int) $message['channel_id'] : 0);
+        }
+    }
+
+    if ($things && ws_content_rules_things_private($things, 0)) {
+        return true;
+    }
+
+    foreach ($jobs ? (array) db_items("SELECT assistant, config FROM ws_assist_jobs WHERE run_id = '" . (int) $run_id . "' AND node_id IN (" . implode(', ', $jobs) . ")") : array() as $job) {
+        if (ws_content_rules_job_private($job) || ws_content_rules_job_unseen($job['assistant'])) {
+            return true;
+        }
+    }
+
+    foreach ($over ? (array) db_items("SELECT result FROM ws_flow_run_steps WHERE run_id = '" . (int) $run_id . "' AND node_id IN (" . implode(', ', $over) . ")") : array() as $step) {
+        if (!empty(((array) json_decode((string) $step['result'], true))['data']['over_private'])) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * Whether a box's brief may carry private material, known before any run: by
+ * the channel the start listens in, of any channel where a private one is
+ * among them, and by the boxes whose results its instruction carries, an
+ * assistant's that may read the Workspace or whose reads are not seen here, or
+ * one answered in a private channel.
+ *
+ * @param array $graph  ws_flow_graph_normalize()
+ * @param array $config the box's, with its instruction
+ * @return bool
+ */
+function ws_content_rules_brief_may($graph, $config)
+{
+    $sources = ws_content_rules_brief_sources($graph, (string) ($config['instruction'] ?? ''));
+    $start = ws_flow_trigger_node($graph);
+    $channel_id = (int) ($start['config']['channel_id'] ?? 0);
+
+    foreach ($start ? $sources['start'] : array() as $field) {
+        $kind = ws_content_rules_trigger_kind((string) $start['kind'], (string) ($start['config']['event'] ?? ''), $field);
+
+        // A join box with no channel hears the open ones alone.
+        if (($kind === 'mail') || (($kind !== '') && (($channel_id > 0) ? !ws_content_rules_channel_open($channel_id) : ((string) $start['kind'] !== 'join')))) {
+            return true;
+        }
+    }
+
+    foreach ($sources['boxes'] as $node) {
+        $of = (array) ($node['config'] ?? array());
+
+        $assistant = (string) ($of['assistant'] ?? '');
+
+        // An MCP agent's job reads nothing here.
+        if (($node['kind'] === 'assist') ? (ws_content_rules_job_unseen($assistant) || ((strpos($assistant, 'mcp:') !== 0) && (($of['areas']['workspace'] ?? 'read') !== 'off')))
+            : (in_array($node['kind'], array('agent', 'approval'), true) && !ws_content_rules_channel_open((int) ($of['channel_id'] ?? 0)))) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 /**
@@ -814,20 +1246,22 @@ function ws_content_rules_waits($change, $private, $outside, $rules)
 /**
  * Whether a flow's box that applies by itself may find its texts waiting: it
  * applies a kind visitors read, and it may read the Workspace (mail, messages,
- * notes, plans), or what its assistant reads is not seen here. Pure.
+ * notes, plans, tasks) or be handed what is private by its brief, or
+ * what its assistant reads is not seen here. Pure.
  *
  * @param array  $config  ws_step_assist_normalize()
  * @param string $ceiling the site's highest level
+ * @param bool   $handed  ws_content_rules_brief_may()
  * @return bool
  */
-function ws_content_rules_box_may_wait($config, $ceiling)
+function ws_content_rules_box_may_wait($config, $ceiling, $handed = false)
 {
     $assistant = (string) ($config['assistant'] ?? '');
     $areas = (array) ($config['areas'] ?? array());
 
     $reads = (($assistant === 'ai') || (strpos($assistant, 'model:') === 0)) && (($areas['workspace'] ?? 'read') !== 'off');
 
-    if (!$reads && !ws_content_rules_job_unseen($assistant)) {
+    if (!$reads && !$handed && !ws_content_rules_job_unseen($assistant)) {
         return false;
     }
 
@@ -860,11 +1294,20 @@ function ws_content_rules_flow_warnings($graph)
     $out = array();
 
     foreach ($boxes as $node) {
-        if (ws_content_rules_box_may_wait((array) $node['config'], (string) ws_assist_site_settings()['ceiling'])) {
+        $handed = ws_content_rules_brief_may($graph, (array) $node['config']);
+
+        if (ws_content_rules_box_may_wait((array) $node['config'], (string) ws_assist_site_settings()['ceiling'], $handed)) {
             $name = $names[(string) $node['id']] ?? '';
-            $out[] = ws_flow_problem('content_rules_wait', (string) $node['id'], null, ws_content_rules_job_unseen($node['config']['assistant'] ?? '')
-                ? lang(array('string' => 'The box {var:1} applies by itself, but a text it writes for visitors always waits for a person: the site has content rules, and what this assistant reads outside the job is not seen here.', 'vars' => array($name)))
-                : lang(array('string' => 'The box {var:1} applies by itself, but a text it writes for visitors waits for a person once it has read mail, messages, notes or plans, because the site has content rules. Turn the area Workspace off on its Permissions tab to keep it from reading them.', 'vars' => array($name))), true);
+
+            if ($handed) {
+                $said = lang(array('string' => 'The box {var:1} applies by itself, but a text it writes for visitors waits for a person when what starts the flow or a box before it hands it private words (of a channel, a task, a mail, notes or plans), because the site has content rules. Take that value out of its instruction to keep them from it.', 'vars' => array($name)));
+            } elseif (ws_content_rules_job_unseen($node['config']['assistant'] ?? '')) {
+                $said = lang(array('string' => 'The box {var:1} applies by itself, but a text it writes for visitors always waits for a person: the site has content rules, and what this assistant reads outside the job is not seen here.', 'vars' => array($name)));
+            } else {
+                $said = lang(array('string' => 'The box {var:1} applies by itself, but a text it writes for visitors waits for a person once it has read mail, messages, notes, plans or private tasks, because the site has content rules. Turn the area Workspace off on its Permissions tab to keep it from reading them.', 'vars' => array($name)));
+            }
+
+            $out[] = ws_flow_problem('content_rules_wait', (string) $node['id'], null, $said, true);
         }
     }
 
@@ -963,12 +1406,13 @@ function ws_content_rules_card_says($change, $level = '')
 
     return ((int) (((array) json_decode((string) $change['snapshot'], true))['rules_wait'] ?? 0) === 2)
         ? lang('It waits for a person: the site has content rules, and what this assistant read outside the job is not seen here.')
-        : lang('It waits for a person: the site has content rules, and the job read mail, messages, notes or plans.');
+        : lang('It waits for a person: the site has content rules, and the job read or was handed mail, messages, notes, plans or private tasks.');
 }
 
 /**
  * Why a change waits after words from outside, for its card and the job's
- * journal, naming the box's switch where that would let it.
+ * journal, naming the box's switch where that would let it, or the Site
+ * keeper's own step.
  *
  * @param array  $change    ws_ai_changes
  * @param string $assistant the job's
@@ -978,6 +1422,13 @@ function ws_content_rules_outside_says($change, $assistant)
 {
     if ((int) (((array) json_decode((string) ($change['snapshot'] ?? ''), true))['rules_wait'] ?? 0) !== 3) {
         return '';
+    }
+
+    // A duty of the Site keeper has no box a person opens.
+    $job = ((int) ($change['assist_job_id'] ?? 0) > 0) ? ws_assist_job((int) $change['assist_job_id']) : null;
+
+    if ($job && pg_user_id_is_keeper($job['actor_id'] ?? 0)) {
+        return lang('It waits for a person: people outside the team see it, and the job read words from outside. What this duty may put on the site by itself stands on the Site keeper\'s step “Permission”.');
     }
 
     return ws_content_rules_job_unseen($assistant)

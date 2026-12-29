@@ -21,7 +21,7 @@ module: image_editor
 - A scene with any of these effects goes into a presentation as a picture (`slideBox()`, read, not opened in PowerPoint).
 
 ## What was left?
-- A Look recolours locked layers: #22808, needs a decision. The outline of a Hebrew text: #22809.
+- Both faults left here are fixed: a Look keeps locked layers (`image-editor-looks-locked.md`), and a Hebrew text's outline reads from the right (`image-editor-outline.md`).
 - A Look leaves a text's shadow and the vector paths in their colours.
 - A device's long address is cut by UTF-16 units (`deviceAddressFit()`), so an emoji at the cut may break; `lookGroundOf()` reads a turned shape as if it were straight.
 

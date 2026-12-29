@@ -25,3 +25,6 @@ description: The language an assistant answers in: the person's last request, re
 ## Which text must a new caller pass?
 - The person's own words, not the text composed for the model: labels, a quoted answer or "No instruction: work from the task itself." are the site's. `ws_agent_brief()` and `ws_mcp_agent_run()` keep them as `$said`.
 - A line taken into a running request sets `$state['language']` anew (`ws_talk_added_tell()`, #22070): the reminders, the final answer and the line's short answer are in that line's language. Before, an English line in a Turkish request was answered in Turkish.
+
+## Which languages is an assistant's job told?
+- Two (`ws_assist_brief()`, #22931): texts for visitors in the site's language (`ws_ai_site_language_name()`), its answer and the reasons of its proposals in the panel's. Before, the panel's was told as the site's.

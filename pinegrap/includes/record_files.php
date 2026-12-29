@@ -599,7 +599,13 @@ function pg_record_file_filter_sql($filters, $fields, $strict = false, $page = n
             $operand_2 = '';
         }
 
-        $out['where'] .= ' AND (' . pg_record_file_sql_operation($operator, $operand_1, $operand_2) . ')';
+        // A record without the number is neither below nor above one, as in
+        // the list.
+        $answered = ($own === null && $type === 'text box' && strtolower(trim($kind)) === 'number' && is_numeric($operand_2)
+            && in_array($operator, array('is less than', 'is less than or equal to', 'is greater than', 'is greater than or equal to'), true))
+            ? "IFNULL(" . $operand_1 . ", '') != '' AND " : '';
+
+        $out['where'] .= ' AND (' . $answered . pg_record_file_sql_operation($operator, $operand_1, $operand_2) . ')';
     }
 
     return $out;

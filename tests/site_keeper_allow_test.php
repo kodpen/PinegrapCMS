@@ -219,6 +219,17 @@ PHP
 	pg_assert_contains("alone: plan.hasAttribute('data-alone')", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/site_keeper.js'));
 }
 
+// Said once, where such an assistant is given a duty that publishes.
+function test_site_keeper_allow_an_outside_assistants_articles_wait()
+{
+	$post = site_keeper_allow_test_duty(array('areas' => array('records' => 'apply'), 'tier3' => array('form.update.complete')));
+	$looks = site_keeper_allow_test_duty(array('areas' => array('products' => 'apply')));
+	$html = ws_keeper_allow_agent_html('agent:3', array($looks, $post, site_keeper_allow_test_full()));
+
+	pg_assert_same(1, substr_count($html, h(lang('This assistant works outside the site, which cannot see what it read. The articles and pages it writes wait for you on a card; you put each on the site with one press.'))));
+	pg_assert_same(array('', '', ''), array(ws_keeper_allow_agent_html('agent:3', array($looks)), ws_keeper_allow_agent_html('ai', array($post)), ws_keeper_allow_agent_html('model:2', array($post))), 'no duty publishes, or the site sees what its writer read');
+}
+
 // A right to publish the duty asked for and did not get stands open.
 function test_site_keeper_allow_a_withheld_right_to_publish_stands_open()
 {

@@ -12,6 +12,7 @@ description: The Spanish word for each of the panel's most used terms, so every 
 - Only the first word and names take a capital; months and days are lower case.
 - A state agrees with its noun; alone it is masculine. No "@", "x" or "/a" endings.
 - A count drops `{suffix:N}`: Producto(s), Canal(es).
+- 1,200=1.200; 1.5=1,5, as the shop writes.
 - Stay English: Widget, Token, Webhook, Cookie, Blog, Chat, Software, Marketplace, Studio.
 
 ## Which words for actions?

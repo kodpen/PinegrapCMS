@@ -70,6 +70,7 @@ function site_keeper_flows_test_unasked()
 		'ws_gone_flows_pause'          => 'pauses the flows of an account that is deleted',
 		'ws_keeper_removed_flows_empty' => 'empties the duties of a keeper removed 30 days ago',
 		'ws_keeper_report_names'       => 'names the keeper\'s own duties in the report its people are sent',
+		'ws_link_preview_sources'      => 'answers which addresses a flow\'s own message gets a preview for; shows nothing of it',
 		'ws_notice_join_sql'           => 'joins the inbox lines of its reader',
 		'ws_scheduled_convert'         => 'makes a flow of a person\'s scheduled action',
 		'ws_keeper_runs'               => 'lists the runs of the keeper\'s own duties on its screen, which administrators alone open',

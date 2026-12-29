@@ -212,8 +212,9 @@ function ws_keeper_own_opened($job, $name, $args)
 
 /**
  * Why a change of a draft the run opened as its own is left to a person: only
- * its publication alone goes on, of a draft that still is as it was stored.
- * '' for every other change.
+ * its publication alone goes on, of a draft that still is as it was stored,
+ * and the mend of what that publication put on the site broken. '' for every
+ * other change.
  *
  * @param array $job    ws_assist_jobs row, read now
  * @param array $change ws_ai_changes row
@@ -222,9 +223,16 @@ function ws_keeper_own_opened($job, $name, $args)
 function ws_keeper_own_held($job, $change)
 {
     $id = (int) $change['record_id'];
-    $own = (array) ((json_decode((string) $job['config'], true) ?: array())['keeper_own'] ?? array());
+    $config = json_decode((string) $job['config'], true) ?: array();
+    $own = (array) ($config['keeper_own'] ?? array());
 
     if (((string) $change['record_type'] !== 'form') || !in_array($id, array_map('intval', $own), true)) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_look_after.php');
+
+    if (ws_keeper_look_mend_is(ws_keeper_look_mending($config), $change)) {
         return '';
     }
 

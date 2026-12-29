@@ -1421,6 +1421,7 @@ function pg_profile_flow_action_names()
         'subscription_failed'        => lang('Subscription Payment Failed'),
         'subscription_cancelled'     => lang('Subscription Cancelled'),
         'subscription_price_changed' => lang('Subscription Price Changed'),
+        'subscription_updated'       => lang('Subscription Changed'),
         'product_ordered'            => lang('Product Ordered'),
         'booking_confirmed'          => lang('Booking Confirmed'),
         'booking_reminder'           => lang('Booking Reminder'),

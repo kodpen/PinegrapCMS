@@ -329,6 +329,45 @@ function test_smtp_tls_waits_are_short()
 	pg_assert_same(15, $mail->Timeout, 'set where the connection is readied');
 }
 
+// A message a job can send later gives the connection ten seconds; once it
+// stands, the server has its whole time for the message.
+function test_smtp_tls_short_connection_keeps_the_message_wait()
+{
+	$mail = new class {
+		public $Mailer = 'smtp';
+		public $Timeout = 15;
+		public $SMTPOptions = array();
+		public $smtp;
+		public $seen;
+		public $answers = true;
+		public function getSMTPInstance() { return $this->smtp; }
+		public function getTranslations() { return array(); }
+		public function smtpConnect($options) { $this->seen = array($this->Timeout, $this->smtp->Timelimit); return $this->answers; }
+	};
+	$mail->smtp = (object) array('Timelimit' => 60);
+
+	pg_smtp_tls_connect_short($mail);
+	pg_assert_same(array(10, 10), $mail->seen);
+	pg_assert_same(60, $mail->smtp->Timelimit);
+
+	$mail->answers = false;
+	$failed = '';
+
+	try {
+		pg_smtp_tls_connect_short($mail);
+	} catch (\Exception $e) {
+		$failed = $e->getMessage();
+	}
+
+	pg_assert_true(pg_smtp_tls_port_failure($failed), 'told as a server that did not answer');
+	pg_assert_same(60, $mail->smtp->Timelimit, 'also when it failed');
+
+	$mail->Mailer = 'mail';
+	$mail->seen = null;
+	pg_smtp_tls_connect_short($mail);
+	pg_assert_same(null, $mail->seen, 'nothing to connect to');
+}
+
 // A server that takes the connection and never greets ends the send within
 // the answer's limit.
 function test_smtp_tls_silent_server_gives_up()

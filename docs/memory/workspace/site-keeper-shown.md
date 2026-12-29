@@ -13,8 +13,11 @@ description: The Site keeper is given a form record visitors read (an article, a
 - Whose words it is says `site-keeper-site-text.md` alone, by the record's number and before it is read: only what staff or the keeper wrote is not from outside.
 - A draft the same duty wrote and nobody touched since (`ws_keeper_own_draft()`) is on no page yet and comes whole too, every field: else a later run would put it on the site unread.
 
+- Its texts by id (`translations`, which `write_translation` asks for) come for the same fields: a use `r<record>:<field>` of `translation_uses` names its field (`ws_keeper_shown_texts()`). They were dropped once, so no post reached a second language (#22936).
+
 ## What can it not change?
 - A field it is not given: `ws_keeper_change_not_given()`, asked in `ws_keeper_unread_refused()` before the other questions. The refusal names the field and says that a person changes it. A new record replaces nobody's words and is not asked; what an action takes and nothing stores (a refund's amount) is no such field.
+- Nor write a translation of a text it is not given: the refusal names "text <id>".
 - Orders and contacts are in no area of a permission, so the gate alone keeps them as they are; this rule holds if one ever is.
 
 ## What of the second check?

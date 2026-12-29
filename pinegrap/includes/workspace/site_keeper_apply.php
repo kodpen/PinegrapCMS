@@ -406,7 +406,7 @@ function ws_keeper_publish_after_words($job, $change)
  * @param array $change ws_ai_changes row
  * @param int   $now
  * @param bool  $last   right before the write, the change taken already
- * @return string '' | proposes (the duty only proposes this) | yes (the permission is older than its working by itself) | stopped | assistant | trial | permission | address | words | open | made | unread | changed | broken | repeated | replaced | own | embed | links | twin | day | mailed | second_waits | unchecked | second | quiet (ws_keeper_held_why())
+ * @return string '' | proposes (the duty only proposes this) | yes (the permission is older than its working by itself) | stopped | assistant | trial | permission | address | words | open | made | unread | changed | broken | repeated | dismissed | replaced | own | embed | links | twin | day | mailed | second_waits | unchecked | second | quiet (ws_keeper_held_why())
  */
 function ws_keeper_apply_why($job, $change, $now, $last = false)
 {
@@ -495,6 +495,12 @@ function ws_keeper_apply_why($job, $change, $now, $last = false)
         return 'broken';
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_dismissed.php');
+
+    if (ws_keeper_dismissed_holds($change)) {
+        return 'dismissed';
+    }
+
     return ws_keeper_replaced($change, $wrote, $marks) ? 'replaced' : ws_keeper_held_more($kept, $change, $duty, $now, $last);
 }
 
@@ -518,6 +524,7 @@ function ws_keeper_why_said($why)
         'changed'    => lang('Somebody changed the record after the job read it.'),
         'replaced'   => lang('A person changed what the Site keeper wrote here before, so it only proposes.'),
         'broken'     => lang('It was broken when the Site keeper last published it, so a person publishes it now.'),
+        'dismissed'  => lang('What the Site keeper proposed here before was turned down by a person, so it only proposes.'),
         'open'       => lang('Somebody has this page open in the editor.'),
         'own'        => lang('Only a draft that is still as the Site keeper wrote it goes on the site by itself.'),
         'embed'      => lang('The article holds a script, a form or an embedded page.'),
@@ -528,6 +535,9 @@ function ws_keeper_why_said($why)
         'mailed'     => lang('The Site keeper wrote to this customer about the same thing before.'),
         'second'     => lang('Held by the second check.'),
         'unseen'     => lang('The second check is not shown a customer\'s data, so it waits for a person.'),
+        'agent'      => lang('The Site keeper\'s assistant works outside this site, which cannot see what it read, so a person puts this on the site.'),
+        'sources'    => lang('The second check cannot be given the sources this was written from, so it waits for a person.'),
+        'apart'      => lang('A source of this says two different things about the same matter, so it waits for a person.'),
         'unchecked'  => lang('No other assistant on this site can check it, so it waits for a person.'),
         'quiet'      => lang('The quiet hours hold it; it is written when they end.'),
         'made'       => lang('Another run of the Site keeper has just made the same record.'),
@@ -608,6 +618,8 @@ function ws_keeper_apply($job, $actor, $change, $item)
             // got its Status and its date (ws_publish_change()).
             ws_keeper_written($job, array('fields' => (string) db_value("SELECT fields FROM ws_ai_changes WHERE id = '" . (int) $change['id'] . "'")) + $change);
             ws_keeper_after_web_follow($job, $actor, $change, $item);
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_article_wake.php');
+            ws_keeper_article_wake_set($job, $change, time());
 
             return true;
         }

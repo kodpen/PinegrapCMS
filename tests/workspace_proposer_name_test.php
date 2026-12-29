@@ -130,3 +130,23 @@ function test_ws_proposer_name_on_the_server()
 		pg_assert_same('', ws_proposer_name_test_name($agent, 7), 'not a model assistant: ' . $agent);
 	}
 }
+
+// An Undo's sentence names whoever made the change, never nobody.
+function test_ws_proposer_name_of_a_changes_maker()
+{
+	eval(str_replace(
+		array('function ws_change_maker(', 'ws_change_proposer(', 'db_value('),
+		array('function ws_proposer_name_test_maker(', 'ws_proposer_name_test_proposer(', 'ws_proposer_name_test_agent('),
+		pg_test_function_source('ws_change_maker')
+	) . '
+		function ws_proposer_name_test_proposer($change) { return ($change["request_id"] === 9) ? "Trial" : ""; }
+		function ws_proposer_name_test_agent($sql) { return array("1" => "ai", "2" => "claude", "3" => "mcp")[preg_replace("/^.*id = .([0-9]+).$/", "$1", $sql)] ?? ""; }');
+
+	$name = function ($request_id, $by = 4) {
+		return ws_proposer_name_test_maker(array('request_id' => $request_id, 'requested_by' => $by));
+	};
+
+	pg_assert_same(array('Pinegrap AI', 'Claude', lang('MCP server'), 'Trial', 'Claude'), array($name(1), $name(2), $name(3), $name(9), $name(0)));
+	pg_assert_same(array(lang('Site keeper'), lang('Site keeper')), array($name(1, PG_SITE_KEEPER_ID), $name(9, PG_SITE_KEEPER_ID)), 'the keeper, whichever assistant it works with');
+	pg_assert_contains('ws_change_maker($change)', pg_test_function_source('ws_change_unnamed_text'));
+}

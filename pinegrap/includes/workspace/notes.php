@@ -3704,19 +3704,22 @@ function ws_note_claude_ask($viewer, $note, $text)
         return array('ok' => false, 'error' => lang('No assistant is asked in a locked note.'), 'request_id' => 0);
     }
 
-    // Pinegrap AI (ai.php) is asked the same way, with its own tag.
-    $agent = (function_exists('ws_ai_asked') && ws_ai_schema_ready() && ws_ai_asked($text) && !ws_claude_asked($text)) ? 'ai' : 'claude';
+    // Pinegrap AI (ai.php) is asked the same way, with its own tag or name.
+    $rows = ws_talk_model_rows();
+    $asking = ws_note_asking_text($text, $rows, (string) ($note['body'] ?? ''));
+    $agent = (function_exists('ws_ai_asked') && ws_ai_schema_ready() && ws_ai_asked($asking) && !ws_claude_asked($asking)) ? 'ai' : 'claude';
 
-    // A model assistant is asked by its tag, where neither of the two is.
-    if (($agent === 'claude') && !ws_claude_asked($text)) {
-        $agent = ws_note_model_asked($text, ws_talk_model_rows()) ?: 'claude';
+    // A model assistant is asked by its tag or its handle, where neither of
+    // the two is.
+    if (($agent === 'claude') && !ws_claude_asked($asking)) {
+        $agent = ws_note_model_asked($asking, $rows) ?: 'claude';
     }
 
     if (!ws_user_may_use_assistants((int) $viewer['id'])) {
         return array('ok' => false, 'error' => ws_assistants_off_note(), 'request_id' => 0);
     }
 
-    if (!ws_note_claude_ready() || (($agent === 'claude') && !ws_claude_asked($text))) {
+    if (!ws_note_claude_ready() || (($agent === 'claude') && !ws_claude_asked($asking))) {
         return array('ok' => false, 'error' => lang('Invalid request.'), 'request_id' => 0);
     }
 
@@ -3772,6 +3775,56 @@ function ws_note_claude_ask($viewer, $note, $text)
     $request_id = (int) mysqli_insert_id(db::$con);
 
     return array('ok' => ($request_id > 0), 'error' => ($request_id > 0) ? '' : lang('Invalid request.'), 'request_id' => $request_id);
+}
+
+/**
+ * What of a note's line may ask an assistant, for ws_claude_asked(),
+ * ws_ai_asked() and ws_note_model_asked() to read: its picked tags, and its
+ * words with a model assistant's typed @handle as that assistant's tag
+ * (ws_mentions_typed(), a channel's rule). A quote and a line of a block of
+ * code give no words; a code span, a link's address and a web address are
+ * left out of them. The screen reads a line by the same rule before it sends
+ * it (asks() in assets/js/workspace_note_ask.js). Pure.
+ *
+ * @param string  $text the line, as written
+ * @param array[] $rows ws_talk_model_rows()
+ * @param string  $body the note, to know a line of its blocks of code; '' for the line alone
+ * @return string
+ */
+function ws_note_asking_text($text, $rows, $body = '')
+{
+    $text = (string) $text;
+    $words = '';
+    $line = ws_list_line($text);
+    $lines = explode("\n", str_replace("\r\n", "\n", (string) $body));
+    $code = ws_code_fence_lines($lines);
+    $in_code = false;
+
+    foreach ($lines as $index => $written) {
+        if (trim($written) === trim($text)) {
+            $in_code = isset($code[$index]);
+
+            // Written outside a block of code too: that one asks.
+            if (!$in_code) {
+                break;
+            }
+        }
+    }
+
+    if (!$in_code && (ws_code_fence_open($text) === null) && (!$line || ($line['kind'] !== 'quote'))) {
+        $handles = array();
+
+        foreach ((array) $rows as $row) {
+            $handles[] = array('label' => '@' . ($row['handle'] ?? ''), 'token' => '<@app:' . (int) $row['app_id'] . '>');
+        }
+
+        // Nothing left out leaves a space: what follows it starts no word.
+        $words = (string) preg_replace('/`[^`]*`|\]\([^)\s]*\)|(?:https?:\/\/|www\.)\S+/u', '`', ws_mentions_typed($text, $handles, array()));
+    }
+
+    preg_match_all('/<@app:[0-9]{1,10}>/', $text, $tags);
+
+    return $words . ' ' . implode(' ', $tags[0]);
 }
 
 /**
@@ -4260,7 +4313,7 @@ function ws_notes_js_strings()
         'notes_first_title'     => lang('Write your first note'),
         'notes_first_text'      => lang('A note is yours alone until you share it.'),
         'notes_title'           => lang('Title'),
-        'notes_text'            => lang('Write here. # tags a person or a record, @Claude asks Claude; a line that ends with = is worked out.'),
+        'notes_text'            => lang('Write here. # tags a person or a record; @ai or @Claude in a line asks that assistant when you press Enter; a line that ends with = is worked out.'),
         'notes_saving'          => lang('Saving…'),
         'notes_saved'           => lang('Saved'),
         'notes_unsaved'         => lang('Not saved'),

@@ -863,6 +863,8 @@
                     // (the price per kilo or litre, "Tax included") follows
                     // the price in both, as the server wrote it.
                     if ('price_block_html' in p) {
+                        // The design writes the unit price itself.
+                        if (data.unit_price_placed) p.price_tax_note = String(p.price_tax_note || '').replace(/ ?<small class="pg-unit-price"[^>]*>[\s\S]*?<\/small>/, '');
                         p.price_block_html += p.price_tax_note || '';
                         p.price_formatted = (String(p.has_discount) === '1') ? p.price_block_html : p.price_formatted + (p.price_tax_note || '');
                         p.price_range = p.price_formatted;

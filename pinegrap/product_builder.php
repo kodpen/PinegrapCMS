@@ -44,6 +44,7 @@ require_once(dirname(__FILE__) . '/seo.php');
 require_once(dirname(__FILE__) . '/seo_structure.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/sub_fold.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_opened_values.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_content_screen.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/product_several_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_sample.php');
 
@@ -1082,7 +1083,8 @@ function pg_pb_managed_product_columns()
 {
     return array(
         'name', 'enabled', 'short_description', 'full_description', 'details',
-        'code', 'keywords', 'image_name', 'price', 'compare_at_price', 'taxable', 'tax_rate', 'selection_type',
+        'code', 'keywords', 'image_name', 'price', 'compare_at_price', 'content_amount', 'content_unit',
+        'taxable', 'tax_rate', 'selection_type',
         'default_quantity', 'minimum_quantity', 'maximum_quantity',
         'title', 'meta_description', 'address_name',
         'inventory', 'inventory_quantity', 'backorder', 'out_of_stock_message',
@@ -1593,9 +1595,10 @@ function pg_pb_untouched_columns($product, $post, $kinds)
     }
 
     // A pre-order is its switch, its date and its limit, and it switches the
-    // back order on with it.
+    // back order on with it. A content's amount says nothing without its unit.
     return pg_form_opened_untouched($post['opened_values'] ?? null, $product, $kinds, array(
         array('preorder', 'preorder_date', 'preorder_limit', 'backorder'),
+        array('content_amount', 'content_unit'),
     ));
 }
 
@@ -2317,6 +2320,11 @@ function pg_pb_save_new_product()
     // being built, and each variant gets its own on its edit screen.
     if (pg_compare_at_price_ready()) {
         $product['compare_at_price'] = pg_pb_compare_at_price_posted();
+    }
+
+    // The content is one article's as well.
+    if (pg_product_content_ready()) {
+        $product = (pg_content_columns($_POST) ?: array()) + $product;
     }
 
     if ($ai_posted !== NULL) {
@@ -3438,9 +3446,9 @@ function pg_pb_render_attribute_card($attribute, $selected_option_ids = array(),
                 </div>
 
                 ' . pg_pb_render_number_box($attribute, $setting) : '
-                    <span class="pg-pb-option-add d-inline-flex align-items-center gap-1">
+                    <span class="pg-pb-option-add d-inline-flex align-items-center gap-1 max-w-100">
                         <button type="button" class="btn btn-sm btn-outline theme-secondary rounded-pill pg-pb-option-add-open" title="' . lang('Add Option') . '"><i class="bi bi-plus-lg"></i></button>
-                        <span class="pg-pb-option-add-form d-none input-group input-group-sm" style="width:16rem;">
+                        <span class="pg-pb-option-add-form d-none input-group input-group-sm min-w-0" style="width:16rem;">
                             <input type="text" class="form-control pg-pb-option-add-input" maxlength="255" placeholder="' . lang('Label') . '" aria-label="' . h(lang(array('string' => 'New option for {var:1}', 'vars' => array($attribute['name'])))) . '" />
                             <button type="button" class="btn btn-solid theme-primary pg-pb-option-add-save" title="' . lang('Save') . '"><i class="bi bi-check-lg"></i></button>
                             <button type="button" class="btn btn-outline theme-secondary pg-pb-option-add-cancel" title="' . lang('Cancel') . '"><i class="bi bi-x-lg"></i></button>
@@ -4954,6 +4962,22 @@ function pg_pb_render_styles()
             }
             .pg-pb-adv-wide { grid-column: 1 / -1; }
 
+            /* The spans of the form\'s fields ask the window, while the preview
+               and the Assistant column take their share of it: a quarter of
+               the row was 58px there and "ml" read as "m". Under the row\'s
+               own width named first a field takes half of the row, under the
+               second all of it: (N - 100%) * 999 is below zero, no floor,
+               as long as the row is wider than N. No container query: its
+               containment would hold a maximized text editor in the card. */
+            .order-1 .card-body .row > [class*=":col-3"] { min-width: max(min(50%, (39rem - 100%) * 999), min(100%, (19.5rem - 100%) * 999)); }
+            .order-1 .card-body .row > [class*=":col-4"] { min-width: max(min(50%, (36rem - 100%) * 999), min(100%, (24rem - 100%) * 999)); }
+            .order-1 .card-body .row > [class*=":col-6"] { min-width: min(100%, (26rem - 100%) * 999); }
+            /* A field alone in its row has the room: only its control is
+               capped, and never below what its value needs. */
+            .order-1 .pg-field-span-3 > :not(.form-label, .form-text, .invalid-feedback, legend) { min-width: min(10rem, 100%); }
+            .order-1 .pg-field-span-4 > :not(.form-label, .form-text, .invalid-feedback, legend) { min-width: min(11rem, 100%); }
+            .order-1 .pg-field-span-6 > :not(.form-label, .form-text, .invalid-feedback, legend) { min-width: min(12rem, 100%); }
+
             /* The box a switch opens stands in the page\'s flow, and its
                arrow reaches .5rem above it: that much room, or the arrow
                covers the switch\'s label. */
@@ -6320,6 +6344,17 @@ function pg_pb_render_product_screen($values = array(), $context = array())
             '</div>';
     }
 
+    // What one of the product contains, for the price per kilo or litre.
+    $output_content_row = pg_content_row(array(
+        'price'          => $v('price', '0'),
+        'content_amount' => $v('content_amount', ''),
+        'content_unit'   => $v('content_unit', ''),
+        'selection_type' => $v('selection_type', 'quantity'),
+        'gift_card'      => $v('gift_card', ''),
+        'bundle'         => $v('bundle', ''),
+        'bundle_pricing' => $v('bundle_pricing', 'fixed'),
+    ), ($pg_mode === 'edit') ? $pg_product_id : 0);
+
     // Customs data for parcels sent abroad, on a site that has the columns.
     // Empty is the shop default of the label driver's settings, which the
     // hint says, so an empty field is not read as "no customs data".
@@ -6668,6 +6703,11 @@ function pg_pb_render_product_screen($values = array(), $context = array())
         'Create'             => lang('Create'),
         'Create & Continue'  => lang('Create & Continue'),
         'days_for_two'       => lang('A quantity adds the days up: two give 2 × {days} = {sum} days.'),
+        'access_no_days'     => lang('leave blank for no expiration'),
+        // With PayPal Payments Pro the product's own switch decides it.
+        'access_no_days_recurring' => ($output_recurring_profile_disabled === '')
+            ? lang('Left blank, the access ends with the subscription. Enter days only for an access that ends earlier or later.')
+            : lang('leave blank for no expiration'),
         'membership_summary' => lang('Buying this extends the customer\'s membership by {days} days.'),
         'single_summary'     => lang('A single product will be created. No catalog group is added.'),
         'group_summary'      => lang('{count} products and one product group covering them will be created.'),
@@ -6971,6 +7011,7 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                                             )) .
                                             $output_on_behalf_row .
                                             $output_compare_at_price .
+                                            $output_content_row .
                                             // Recurring lives here rather than in a card of its own:
                                             // it changes what the variant rows offer, so it has to be
                                             // decided before the operator gets to them.
@@ -7463,7 +7504,7 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                                                             <option value="">-' . lang(array('string' => 'Select {var:1}', 'vars' => array(lang('Folder')))) . '-</option>' . $private_folder_options . '
                                                         </select>
                                                     </div>
-                                                    <div class="col-12 md:col-3">
+                                                    <div class="col-12 md:col-6">
                                                         <label for="private_days" class="form-label">' . lang('Access duration') . '</label>
                                                         <label class="form-control form-adorn form-adorn-end">
                                                             <span class="form-adorn-text" aria-hidden="true">' . lang('day(s)') . '</span>
@@ -8027,6 +8068,10 @@ function pg_pb_load_product($product_id)
     $row['compare_at_price_enabled'] = is_int($compare_at);
     $row['compare_at_price']         = is_int($compare_at) ? pg_money_box($compare_at, pg_shop_currency_code()) : '';
 
+    if (isset($row['content_amount'])) {
+        $row['content_amount'] = pg_content_box($row['content_amount']);
+    }
+
     $row = pg_pb_blank_unlimited_zeros($row);
 
     // The cover is products.image_name and the rest live in the xref, in the
@@ -8219,6 +8264,11 @@ function pg_pb_update_product($product_id)
     // Its switch off, or the amount emptied, takes the "was" price off.
     if (pg_compare_at_price_ready()) {
         $product['compare_at_price'] = pg_pb_compare_at_price_posted();
+    }
+
+    // So does the content's switch.
+    if (pg_product_content_ready()) {
+        $product = (pg_content_columns($_POST) ?: array()) + $product;
     }
 
     // A price or the Enabled switch nobody changed on the screen keeps what
@@ -8946,6 +8996,14 @@ function pg_pb_validate_product_post($user, $product_id = 0)
     }
 
     if ($product_id || (pg_pb_mode($variant_rows) === 'single')) {
+        // A content that is no amount, or an amount without its unit. A new
+        // variant set hides the row, so nothing in it is looked at.
+        $content_problem = pg_product_content_ready() ? pg_content_refusal($_POST) : '';
+
+        if ($content_problem !== '') {
+            output_error(h(lang('Content') . ': ' . $content_problem) . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
+        }
+
         $variant_problem = pg_pb_variant_set_problem(
             $product_id,
             $variant_rows,

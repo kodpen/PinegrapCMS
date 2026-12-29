@@ -62,7 +62,7 @@ function test_ws_bulk_step_reads_the_verdict_under_the_lock()
 function test_ws_bulk_step_keeps_an_update_place_before_its_write()
 {
 	$code = pg_test_ws_bulk_step_code('ws_bulk_step');
-	$save = strpos($code, 'ws_bulk_save_state((int) $change[\'id\'], $state);');
+	$save = strpos($code, 'ws_bulk_save_state((int) $change[\'id\'], $state + ');
 	$write = strpos($code, 'ws_change_write($viewer, $type, $spec[\'action\']');
 
 	pg_assert_true(($save !== false) && ($write !== false) && ($save < $write), 'a percent or add change is not applied twice on resume');

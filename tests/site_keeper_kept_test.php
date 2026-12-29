@@ -21,6 +21,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/delegation.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_running.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_kept.php');
+require_once(__DIR__ . '/helpers/function_text.php');
 
 function site_keeper_kept_test_duty($more = array())
 {
@@ -107,10 +108,18 @@ function test_site_keeper_kept_history_is_drawn_as_text()
 function test_site_keeper_kept_report_shows_who_really_gets_it()
 {
 	$plan = ws_keeper_plan(array('v' => WS_KEEPER_PLAN_VERSION, 'assistant' => 'ai', 'report_to' => array('a@example.test'), 'duties' => array(site_keeper_kept_test_duty())));
+
+	// Whose account an address is stands in tests/site_keeper_readers_test.php.
+	if (!function_exists('PgKeeperKeptTest\ws_keeper_report_card_html')) {
+		eval('namespace PgKeeperKeptTest; ' . pg_test_function_text('includes/workspace/site_keeper_kept.php', 'ws_keeper_report_card_html') . '
+			function ws_keeper_report_to($keeper) { return ws_keeper_report_named($keeper); }
+			function ws_keeper_readers($to, $whose) { return array_fill_keys($to, "outside"); }');
+	}
+
 	$card = function ($report) use ($plan) {
 		$keeper = array('id' => 3, 'living' => true, 'permission' => array('v' => WS_KEEPER_PERMISSION_VERSION, 'rev' => 1, 'allowed' => $plan), 'report' => $report);
 
-		return ws_keeper_report_card_html(array('id' => 1), $keeper, $plan, true);
+		return \PgKeeperKeptTest\ws_keeper_report_card_html(array('id' => 1), $keeper, $plan, true);
 	};
 	$weekly = $card(array('to' => array('a@example.test', 'b@example.test'), 'every' => 'weekly', 'day' => 3, 'hour' => 17));
 

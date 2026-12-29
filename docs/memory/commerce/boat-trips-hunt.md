@@ -26,7 +26,6 @@ module: reviews, cart_recovery, customer_order_cancel
 - Putting a date back tells everybody who held a place, the refunded too (`event-date-back-notice.md`).
 
 ## What is left?
-- A review request can go out before a trip still to come, when the order was shipped early.
 - Not walked: a whole-boat hire taken as a booking with a deposit, the night the clock changes (`bookings-clock-change-hunt.md` has it) and the last trip of the season.
 
 Related: docs/memory/commerce/timed-entry-tickets.md, docs/memory/commerce/event-changed-after-sale-hunt.md

@@ -31,7 +31,7 @@ function designer_component_copies_node($code)
 	$core = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js'));
 	$fns = '';
 
-	foreach (array('_sdCoEntries', '_sdCoNewFieldId', '_sdCoCopyFields', '_sdCopyFreshIds', '_sdIdsInUse', '_sdNodeElementId', '_findParentInShared', '_sdAnyParent', 'onDuplicate', '_sdPasteNodes', 'detachShared', '_sdDetachPlace') as $name) {
+	foreach (array('_sdCoEntries', '_sdCoNewFieldId', '_sdCoCopyFields', '_sdCopyFreshIds', '_sdIdsInUse', '_sdNodeElementId', '_findParentInShared', '_sdAnyParent', '_sdCopyData', 'onDuplicate', '_sdPasteNodes', 'detachShared', '_sdDetachPlace') as $name) {
 		$start = strpos($core, "\n    function " . $name . '(');
 		$end = ($start === false) ? false : strpos($core, "\n    }\n", $start);
 
@@ -59,6 +59,7 @@ var MODEL = window.PGComponentOverrides; delete window.PGComponentOverrides;
 var loaded = false, loadFails = false, loads = 0, failed = 0, saved = 0, n = 0;
 var tree, _sharedCache, _sharedDirty, selectedNode = null, selectedNodes = [], _sdCoVar = null, spot = null;
 function _sdComponentOnly() { return false; }
+function _sdBesideLeftOut() { return null; }
 function _sdT(s) { return s; }
 function cloneTree(x) { return JSON.parse(JSON.stringify(x)); }
 function gid() { return 'g' + (++n); }

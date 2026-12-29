@@ -23,6 +23,7 @@ if (PHP_SAPI !== 'cli') {
 require __DIR__ . '/event_places_shop.php';
 
 take('event_check_in', array('pg_check_in_event_day'));
+take('calendar_event_names');
 take('event_visitors');
 
 // Named as a callback, which is looked up outside the namespace.

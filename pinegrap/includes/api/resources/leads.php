@@ -234,6 +234,50 @@ function api_lead_journey_rights($owner, $scopes, $commerce) {
 
 }
 
+// One page of the journey's rows (newest first) after a cursor. The cursor is
+// the time of the last row given (v) and how many rows of that time were given
+// (i): a visit recorded between two pages stands above it and moves nothing,
+// where a count of rows gave the last row a second time. Pure.
+function api_lead_journey_page($rows, $cursor, $limit) {
+
+	$rows = array_values($rows);
+	$start = 0;
+
+	if ($cursor !== null) {
+
+		$left = (int)$cursor['i'];
+
+		while (isset($rows[$start]) && (((int)$rows[$start]['at'] > (int)$cursor['v'])
+			|| (((int)$rows[$start]['at'] === (int)$cursor['v']) && ($left-- > 0)))) {
+
+			$start++;
+
+		}
+
+	}
+
+	$page = array_slice($rows, $start, $limit);
+	$end = $start + count($page);
+
+	if (!$page || ($end >= count($rows))) {
+
+		return array('page' => $page, 'next' => null);
+
+	}
+
+	$at = (int)$rows[$end - 1]['at'];
+	$given = 0;
+
+	for ($index = $end - 1; ($index >= 0) && ((int)$rows[$index]['at'] === $at); $index--) {
+
+		$given++;
+
+	}
+
+	return array('page' => $page, 'next' => array('v' => $at, 'i' => $given));
+
+}
+
 // GET /customers/{id}/journey: the customer's visits and acts, newest first,
 // up to 200 of each source, a page at a time; first_touch says where it first
 // came from.
@@ -245,7 +289,7 @@ function api_customers_journey($params) {
 
 	$limit = isset($params['limit']) ? (int)$params['limit'] : 50;
 
-	$offset = 0;
+	$cursor = null;
 
 	if (isset($params['cursor']) && ($params['cursor'] !== '')) {
 
@@ -256,8 +300,6 @@ function api_customers_journey($params) {
 			api_fail(400, 'invalid_cursor', lang('The cursor is not readable. Start the listing again without one.'), 'cursor');
 
 		}
-
-		$offset = max(0, (int)$cursor['i']);
 
 	}
 
@@ -273,13 +315,12 @@ function api_customers_journey($params) {
 
 	$rows = ($journey === null) ? array() : $journey['rows'];
 
-	$page = array_slice($rows, $offset, $limit);
-
-	$next = ((count($rows) > ($offset + $limit)) && $page) ? api_cursor_encode(0, $offset + $limit) : null;
+	$paged = api_lead_journey_page($rows, $cursor, $limit);
+	$next = ($paged['next'] === null) ? null : api_cursor_encode($paged['next']['v'], $paged['next']['i']);
 
 	$out = array();
 
-	foreach ($page as $row) {
+	foreach ($paged['page'] as $row) {
 
 		$out[] = api_lead_journey_entry_present($row);
 

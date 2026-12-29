@@ -34,11 +34,11 @@ Workspace module: channels, tasks, plan board, rights, Claude in channels.
 - `agent-door-*`: 6 files; start at `agent-doors.md`.
 - `agent-question-*`: 7 files; start at `agent-questions.md`.
 - `assistant-answer-*`: 6 files.
-- `assistant-card-*`: 6 files.
-- `assistant-chain-*`: 38 files; start at `assistant-chains-overview.md`.
+- `assistant-card-*`: 7 files.
+- `assistant-chain-*`: 39 files; start at `assistant-chains-overview.md`.
 - `assistant-memory-*`: 7 files; start at `assistant-memory-overview.md`.
 - `assistant-reach-*`: 6 files.
-- `assistant-screen-*`: 24 files; start at `assistant-screen-overview.md`.
+- `assistant-screen-*`: 25 files; start at `assistant-screen-overview.md`.
 - `assistant-side-*`: 8 files.
 - `assistant-talk-*`: 34 files; start at `assistant-talk-overview.md`.
 - `automation-flows-*`: 6 files.
@@ -55,7 +55,7 @@ Workspace module: channels, tasks, plan board, rights, Claude in channels.
 - `pinegrap-ai-*`: 14 files; start at `pinegrap-ai-overview.md`.
 - `record-drag-*`: 6 files.
 - `share-links-*`: 8 files; start at `share-links.md`.
-- `site-keeper-*`: 58 files; start at `site-keeper-overview.md`.
+- `site-keeper-*`: 76 files; start at `site-keeper-overview.md`.
 - `workflow-tables-*`: 59 files; start at `workflow-tables.md`.
 - `workspace-ai-*`: 30 files; start at `workspace-ai-overview.md`.
 - `workspace-api-*`: 24 files; start at `workspace-api-overview.md`.
@@ -71,13 +71,13 @@ Workspace module: channels, tasks, plan board, rights, Claude in channels.
 - `workspace-daily-*`: 7 files.
 - `workspace-editor-*`: 9 files.
 - `workspace-file-*`: 19 files; start at `workspace-file-overview.md`.
-- `workspace-flows-*`: 301 files; start at `workspace-flows-overview.md`.
+- `workspace-flows-*`: 306 files; start at `workspace-flows-overview.md`.
 - `workspace-guest-*`: 7 files.
 - `workspace-mcp-*`: 6 files.
 - `workspace-menu-*`: 8 files.
 - `workspace-message-*`: 7 files.
 - `workspace-my-*`: 9 files.
-- `workspace-notes-*`: 35 files; start at `workspace-notes.md`.
+- `workspace-notes-*`: 36 files; start at `workspace-notes.md`.
 - `workspace-personal-*`: 14 files; start at `workspace-personal-overview.md`.
 - `workspace-record-*`: 6 files.
 - `workspace-rounder-*`: 9 files; start at `workspace-rounder-overview.md`.
