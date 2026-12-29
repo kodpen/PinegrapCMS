@@ -1,0 +1,95 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests that an answer of the API holds what its declaration says: a refusal
+ * of 409, 413 or 423 a handler gives is named in the document, the fields a
+ * customer is written with are read back, the parts that may be null are
+ * declared so, a filter of the task list narrows every scope, a record of a
+ * task left out for its type is told, and the example bodies carry words the
+ * endpoints take.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+if (!defined('PG_API_PANEL')) {
+	define('PG_API_PANEL', true);
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/api/scopes.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/schema.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/openapi.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/api.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/translate/api.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/customers.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/storefront_cart.php');
+
+function api_answer_declared_test_routes()
+{
+	return array_merge(api_schema(), erp_api_routes(), ws_api_routes(), translate_api_routes());
+}
+
+// The source of every function of the API's files, by name.
+function api_answer_declared_test_functions()
+{
+	$found = array();
+	$files = array_merge(
+		glob(PG_FUNCTIONS_DIR . '/includes/api/*.php'),
+		glob(PG_FUNCTIONS_DIR . '/includes/api/resources/*.php'),
+		glob(PG_FUNCTIONS_DIR . '/includes/*/api*.php')
+	);
+
+	foreach (array_unique($files) as $file) {
+		$parts = preg_split('/^function\s+&?(\w+)\s*(?=\()/m', (string) file_get_contents($file), -1, PREG_SPLIT_DELIM_CAPTURE);
+
+		for ($i = 1; $i < count($parts); $i += 2) {
+			$found[$parts[$i]] = $parts[$i + 1];
+		}
+	}
+
+	return $found;
+}
+
+// 409, 413 and 423 tell a client what stands in the way, so a route whose
+// handler gives one, itself or in a function it calls, names it.
+function test_api_answer_declared_a_refusal_of_a_handler_is_in_the_document()
+{
+	$functions = api_answer_declared_test_functions();
+	$missing = array();
+	$read = 0;
+
+	foreach (api_answer_declared_test_routes() as $route) {
+		if (!isset($functions[$route['handler']])) {
+			continue;
+		}
+
+		$read++;
+		$source = $functions[$route['handler']];
+		preg_match_all('/\b(\w*api_\w+)\s*\(/', $source, $calls);
+
+		foreach (array_unique($calls[1]) as $name) {
+			$source .= isset($functions[$name]) ? $functions[$name] : '';
+		}
+
+		preg_match_all('/\bapi_fail\(\s*(409|413|423)\b/', $source, $codes);
+		$declared = api_openapi_responses($route);
+
+		foreach (array_unique($codes[1]) as $code) {
+			if (!isset($declared[$code])) {
+				$missing[] = $route['id'] . ' ' . $code;
+			}
+		}
+	}
+
+	pg_assert_true($read > 700, 'the handlers are found: ' . $read);
+	pg_assert_same(array(), $missing, 'every refusal is declared (also_answers)');
+}

@@ -165,6 +165,7 @@ function ws_agent_request_api_routes()
             'id'          => 'workspace.agent_requests.brief',
             'method'      => 'GET',
             'path'        => '/workspace/agent-requests/{id}/brief',
+            'also_answers' => array('409' => 'closed: this request is closed, or the place it was asked in can no longer be read.'),
             'scope'       => 'workspace:read',
             'handler'     => 'ws_api_agent_request_brief',
             'mcp'         => 'agent',

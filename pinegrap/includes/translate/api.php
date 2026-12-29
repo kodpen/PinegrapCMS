@@ -381,6 +381,7 @@ function translate_api_routes()
             'id'          => 'translations.jobs.items',
             'method'      => 'GET',
             'path'        => '/translations/jobs/{id}/items',
+            'also_answers' => array('409' => 'closed: this job is already closed.'),
             'scope'       => 'translations:read',
             'handler'     => 'translate_api_jobs_items',
             'mcp'         => false,
