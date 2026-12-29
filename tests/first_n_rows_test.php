@@ -116,3 +116,8 @@ function test_first_n_rows_a_support_request_carries_the_whole_chat()
 	pg_assert_contains('ORDER BY chat_messages.id"', $source, 'the messages in order');
 	pg_assert_false(strpos($source, 'LIMIT 500') !== false, 'the newest ones are not left behind');
 }
+
+function test_first_n_rows_the_checkout_offers_every_saved_address()
+{
+	pg_assert_contains('ORDER BY ship_to_name ASC"', pg_test_function_source('_eo_render_saved_address_select'), 'a customer\'s own address book is not cut');
+}

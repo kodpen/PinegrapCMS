@@ -3872,8 +3872,7 @@ function _eo_render_saved_address_select($target = 'billing', $rid = 0)
                 city, state, zip_code, country, phone_number
          FROM address_book
          WHERE user = '" . $user_id . "' AND address_1 <> ''
-         ORDER BY ship_to_name ASC
-         LIMIT 25"
+         ORDER BY ship_to_name ASC"
     );
     foreach ((array)$book as $r) {
         $payload = array(
