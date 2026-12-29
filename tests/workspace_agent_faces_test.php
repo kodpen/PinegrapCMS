@@ -190,6 +190,45 @@ function test_workspace_agent_faces_a_tag_names_the_face()
 	}
 }
 
+function test_workspace_agent_faces_the_mark_before_a_model()
+{
+	$mark = function ($name) {
+		return PATH . SOFTWARE_DIRECTORY . '/assets/images/agent-marks/' . $name . '-plain.svg';
+	};
+
+	pg_assert_same($mark('claude'), ws_model_mark('claude-opus-4-1'));
+	pg_assert_same($mark('chatgpt'), ws_model_mark('openai/gpt-5.4'), 'by the model, whoever serves it');
+	pg_assert_same($mark('gemini'), ws_model_mark('GEMINI-3-pro'));
+	pg_assert_same('', ws_model_mark('house-model-7b'), 'a name nobody knows');
+	pg_assert_same('', ws_model_mark(''), 'no model reported');
+
+	$payload = pg_test_function_source('ws_message_payload');
+
+	pg_assert_contains("ws_model_mark(\$payload['model'])", $payload, 'named where the model is, for every list of messages');
+
+	// The part of the message's head that draws the model, run as it stands.
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$from = strpos($source, 'if (message.model) {');
+	$to = strpos($source, "// An MCP agent's answer, under the agent's own name", (int) $from);
+
+	pg_assert_true(($from !== false) && ($to !== false));
+
+	$result = workspace_agent_faces_test_node('function line(message) { var meta = el("div"); var wrote; meta.appendChild = function (c) { wrote = c; };'
+		. ' var make = el; el = function (tag, css, text) { var n = make(tag, css, text); n.insertBefore = function (c) { n.mark = c; }; return n; };'
+		. substr($source, $from, $to - $from) . ' el = make;'
+		. ' return wrote ? [wrote.title, wrote.mark ? wrote.mark.src : null, wrote.mark ? wrote.mark.alt : null, wrote.mark ? (wrote.mark.title || "") : null] : null; }'
+		. 'process.stdout.write(JSON.stringify([line({ model: "claude-x", model_mark: "/m.svg" }), line({ model: "house", model_mark: "" }), line({ model: "", model_mark: "" })]));');
+
+	if ($result !== null) {
+		pg_assert_same(array(array('claude-x', '/m.svg', '', ''), array('house', null, null, null), null), $result);
+	}
+
+	$css = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+
+	pg_assert_true((bool) preg_match('~\.ws-msg-model-mark \{[^}]*margin-block: -5px -3px;[^}]*border-width: 0;~', $css), 'no height and no frame of its own');
+	pg_assert_true((bool) preg_match('~\.ws-msg-meta > \.ws-msg-model \{\s*white-space: nowrap;~', $css), 'a long name is cut, not wrapped');
+}
+
 function test_workspace_agent_faces_nothing_asks_for_the_old_pictures()
 {
 	$names = '~\bws-(?:ai|assistant)\.svg~';

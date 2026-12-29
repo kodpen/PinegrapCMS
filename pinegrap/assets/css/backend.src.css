@@ -20005,6 +20005,19 @@ html[data-bs-theme="dark"] .ws-group-icon {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.ws-msg-meta > .ws-msg-model {
+  white-space: nowrap;
+}
+/* The model's mark takes no height of its own: the negative margins keep
+   the line as tall as its text. */
+.ws-msg-model-mark {
+  width: 18px;
+  height: 18px;
+  margin-block: -5px -3px;
+  margin-inline-end: 5px;
+  border-width: 0;
+  vertical-align: middle;
+}
 .ws-msg-meta b {
   color: var(--pg-fg-body);
   font-size: .9rem;
