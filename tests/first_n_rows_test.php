@@ -46,3 +46,12 @@ function test_first_n_rows_the_repeats_screen_says_how_many_of_how_many()
 	pg_assert_contains('$recurrences_count > count($recurrences)', $source, 'a cut list says so');
 	pg_assert_contains("array(pg_format_number(\$recurrences_count, 0))", $source, 'the toolbar gives the whole count');
 }
+
+function test_first_n_rows_open_invoices_of_the_receipts_currency()
+{
+	pg_assert_same(array(200, 221, 240, 200, 450), first_n_rows_test_run('open'), 'older invoices in another currency, and returned ones, take no place in the list');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/erp_receipt.php');
+	pg_assert_contains("201, \$is_collection ? 'sales' : 'purchase', erp_fx_money_currency(\$receipt))", $source, 'the receipt asks for its own currency, and one more to know of the rest');
+	pg_assert_contains('$more_invoices ?', $source, 'a cut list says so');
+}

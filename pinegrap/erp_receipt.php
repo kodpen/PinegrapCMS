@@ -557,9 +557,11 @@ if (!$readonly && !$no_allocation && $is_deposit && ($deposit['left'] > 0)) {
 if (!$readonly && !$no_allocation && ($unallocated > 0)) {
     // The lines of the opening balance came before every invoice. A deposit is
     // set against an invoice alone.
+    $account_invoices = erp_open_invoices((int) $receipt['account_id'], 201, $is_collection ? 'sales' : 'purchase', erp_fx_money_currency($receipt));
+    $more_invoices = (count($account_invoices) > 200);
     $open_invoices = array_merge(
         $is_deposit ? array() : erp_opening_lines_open((int) $receipt['account_id'], $is_collection ? 'sales' : 'purchase'),
-        erp_open_invoices((int) $receipt['account_id'], 200, $is_collection ? 'sales' : 'purchase')
+        array_slice($account_invoices, 0, 200)
     );
     $suggestion = $is_deposit ? array() : erp_settlement_suggest($ledger_id, $open_invoices);
 
@@ -599,7 +601,8 @@ if (!$readonly && !$no_allocation && ($unallocated > 0)) {
                     <div class="card-body">
                         <div class="form-text mb-3">' . ($is_deposit
                             ? lang('For damage or a last rent: type how much of the deposit pays which invoice. It counts from today; on an invoice that has, or had, a part of this deposit it can count from that part\'s day. The rest stays held.')
-                            : lang('The amounts are suggested oldest first; change them before saving. Nothing is written until you save.')) . '</div>
+                            : lang('The amounts are suggested oldest first; change them before saving. Nothing is written until you save.'))
+                            . ($more_invoices ? ' ' . h(lang(array('string' => 'The oldest {var:1} open invoices are listed; a newer one comes here once these are closed.', 'vars' => array(200)))) : '') . '</div>
                         <div class="table-responsive">
                             <table class="table table-sm align-middle mb-0" id="open_invoices_table" data-pg-sort>
                                 <thead>

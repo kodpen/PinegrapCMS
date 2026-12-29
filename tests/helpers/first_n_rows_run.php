@@ -89,4 +89,18 @@ fill('erp_invoice_recurrences', 530, function ($i) {
 });
 $out['repeats'] = array(count(erp_invoice_recurrences(true)), count(erp_invoice_recurrences(true, 0)), count(erp_invoice_recurrences(true, 0, '2027-02-01')), erp_invoice_recurrences_count(true), erp_invoice_recurrences_count(false));
 
+// The open invoices of an account: 210 old ones in dollars, 10 old ones
+// returned whole, then 240 in lira.
+function erp_fx_money_currency($row) { return (string) $row['currency']; }
+take('erp/settlement', array('erp_invoice_open_amount', 'erp_invoices_returned_totals', 'erp_open_invoices'));
+fill('erp_invoices', 460, function ($i) {
+	return array('id' => $i, 'account_id' => 1, 'direction' => 'sales', 'doc_type' => 'invoice', 'full_number' => 'F' . $i, 'issue_date' => ($i <= 220) ? '2026-01-01' : '2026-06-01',
+		'currency' => ($i <= 210) ? 'USD' : 'TRY', 'exchange_rate' => 1, 'grand_total' => 1000, 'paid_total' => 0, 'status' => 'issued', 'parent_invoice_id' => 0);
+});
+fill('erp_invoices', 10, function ($i) {
+	return array('id' => 1000 + $i, 'account_id' => 1, 'direction' => 'sales', 'doc_type' => 'return', 'grand_total' => 1000, 'paid_total' => 0, 'status' => 'issued', 'parent_invoice_id' => 210 + $i);
+});
+$lira = erp_open_invoices(1, 200, 'sales', 'TRY');
+$out['open'] = array(count($lira), (int) ($lira[0]['id'] ?? 0), count(erp_open_invoices(1, 500, 'sales', 'TRY')), count(erp_open_invoices(1, 200)), count(erp_open_invoices(1, 1000)));
+
 echo '@@RESULT@@' . json_encode($out);
