@@ -18,7 +18,12 @@ description: Counter sale (add_order.php): cash received short of the total is r
 ## What do Arrow Up and Arrow Down do in a line's quantity box?
 - One step from the box's whole number (`qtyStep()`); while the box holds none (emptied to type, a letter) from the line's own quantity. Before PR #12615 an emptied box read as 0: Arrow Down removed the line without a word.
 
+## What does a sale of 0.00 show in the payment card?
+- Only the ways of paying. With lines in the cart and a total of 0 (`nothingToPay()`, `add_order.js`) every part marked `data-sale-when` or `data-sale-when-not` is hidden: the notes about taking or owing money, the till, the split, Received. An empty cart keeps them. A new part about money takes one of the two marks.
+- `paymentSent()` sends no received amount and turns a split into cash: the server refuses a split without an amount. Before (#23115) the seller read "You take the payment; the invoice stays open…" though the invoice was issued as "Paid".
+
 ## Why does an empty cart show no column headings?
 - The empty cart is one row across every column, so the headings stood on widths of their own and jumped with the first scan. `thead#pg_sale_head` is `hidden` while the cart holds no line: on the page (`add_order.php`) and in `renderCart()` (PR #12722). Test: `tests/add_order_empty_cart_test.php`.
+
 ## Tests?
 - `tests/local_sale_qty_input_test.php`, `tests/add_order_cash_test.php`, `tests/add_order_next_quantity_test.php` (Node). Not run on a live instance.

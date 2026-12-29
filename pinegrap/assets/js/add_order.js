@@ -614,6 +614,7 @@
         }
 
         refreshButtons();
+        applyWhen();
         refreshChange();
         refreshSplit();
         refreshSavebar();
@@ -746,9 +747,15 @@
         return String(list || '').split(/\s+/).indexOf(state.method) > -1;
     }
 
+    // Lines in the cart and a total of 0 (a free visit under guarantee): no
+    // money is taken, owed or recorded.
+    function nothingToPay(sale) {
+        return (sale.count > 0) && (sale.total === 0);
+    }
+
     function isHiddenByMethod(node) {
         var box = node.closest('[data-sale-when-not]');
-        return !!box && methodIn(box.getAttribute('data-sale-when-not'));
+        return !!box && (nothingToPay(state) || methodIn(box.getAttribute('data-sale-when-not')));
     }
 
     function refreshButtons() {
@@ -791,12 +798,15 @@
 
     /* ── Payment: method, till, amount received, change ───────────────── */
 
+    // Every part that shows by the way of paying is about money, so none of
+    // them shows while there is nothing to pay.
     function applyWhen() {
+        var nothing = nothingToPay(state);
         root.querySelectorAll('[data-sale-when]').forEach(function (node) {
-            node.hidden = !methodIn(node.getAttribute('data-sale-when'));
+            node.hidden = nothing || !methodIn(node.getAttribute('data-sale-when'));
         });
         root.querySelectorAll('[data-sale-when-not]').forEach(function (node) {
-            node.hidden = methodIn(node.getAttribute('data-sale-when-not'));
+            node.hidden = nothing || methodIn(node.getAttribute('data-sale-when-not'));
         });
     }
 
@@ -1768,6 +1778,19 @@
         return (received > 0) ? Math.max(0, Math.min(state.total, cashOf(state.total)) - received) : 0;
     }
 
+    // The payment as the server is told it. With nothing to pay, what was
+    // typed before the total became 0 stays out: a split without an amount
+    // is refused, and cash received would be told as change due.
+    function paymentSent(sale, received, parts) {
+        var nothing = nothingToPay(sale);
+        var method = (nothing && (sale.method === 'split')) ? 'cash' : sale.method;
+        return {
+            method: method,
+            received: nothing ? 0 : received,
+            parts: (method === 'split') ? JSON.stringify(parts) : ''
+        };
+    }
+
     function complete() {
         if (state.done || state.completing || ((state.count === 0) && (state.pending === 0))) {
             return;
@@ -1782,12 +1805,13 @@
         }
         state.completing = true;
         refreshButtons();
+        var payment = paymentSent(state, el.received ? parseAmount(el.received.value) : 0, splitParts());
 
         send('complete', {
-            pay_method: state.method,
+            pay_method: payment.method,
             pay_till: el.till ? el.till.value : 0,
-            received: el.received ? parseAmount(el.received.value) : 0,
-            pay_parts: (state.method === 'split') ? JSON.stringify(splitParts()) : '',
+            received: payment.received,
+            pay_parts: payment.parts,
             credit_seen: state.creditKey,
             limit_seen: state.limitKey
         }).then(function () {
