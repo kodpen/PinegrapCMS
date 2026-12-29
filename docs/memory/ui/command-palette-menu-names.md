@@ -15,7 +15,7 @@ module: panel_screens
 - The label stays the name a line is drawn with; the visible words are one more key, so the short names keep their results and order.
 
 ## How is a name joined to the list?
-- By address: one the list already offers gets the menu's name as one more key; any other gets a line at the end, "Shipping - All Containers" (row, then name), as two rows may hold one name.
+- By address: one the list already offers gets the menu's names as more keys; any other gets a line at the end, "Shipping - All Containers" (row, then name), as two rows may hold one name.
 - A link the menu asks before following (Purge Cache, its address holds a token) gets no line: System Tools' own line opens the screen that asks. "Other" only opens a second panel and is no screen.
 - Not places, so not found: the commands inside the Workspace list (its search, new channel, the notice that direct messages are off).
 
@@ -24,6 +24,6 @@ module: panel_screens
 - The dashboard's pin card reads the same list; `pinChoices()` offers only what `pg_dashboard_v2_pins_clean()` stores, so no address with a fragment or of another site.
 
 ## How is it tested?
-- `tests/panel_search_menu_names_test.php`: `tests/helpers/menu_search_run.php` draws the real menu with a stand-in database, a process for each role and each single right; every name, whole and by its first word, must lead to the menu's address under Node, and nothing the viewer's menu lacks may be offered.
+- `tests/panel_search_menu_names_test.php`: `tests/helpers/menu_search_run.php` draws the real menu with a stand-in database, a process for each role and each single right, and for a shop switched off that still holds orders, in all five languages; every name, whole and by its first word, must lead to the menu's address under Node, and nothing the viewer's menu lacks may be offered. It reads the words a person sees beside `data-pg-menu-label`.
 
 Related: docs/memory/ui/command-palette-chips.md, docs/memory/ui/main-menu-overview.md

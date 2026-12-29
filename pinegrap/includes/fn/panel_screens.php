@@ -276,8 +276,9 @@ function pg_panel_search_chip_gates($rights)
 }
 
 // The links of the main menu as output_menu() draws it: each row, then each
-// entry of the panels. Each: name (as the menu shows it, without its count
-// or its "(opens in a new tab)"), row (the name of the row whose panel holds
+// entry of the panels. Each: name (its data-pg-menu-label, "Orders", or else
+// what it shows), shown (the words the menu shows, "All Orders", without its
+// count or its "(opens in a new tab)"), row (the name of the row whose panel holds
 // it, '' for a row itself), url, icon (its Bootstrap icon, '' when it is
 // drawn otherwise) and asks (the menu puts a question before it follows the
 // link). An entry that only opens a second panel (Other) is no screen and is
@@ -311,17 +312,13 @@ function pg_panel_menu_entries($menu)
                 continue;
             }
 
-            if (isset($attributes['data-pg-menu-label'])) {
-                $name = $attributes['data-pg-menu-label'];
-            } else {
-                // The drawing goes first (the Calendars row writes the day in
-                // it); a count and the words for a screen reader follow the name.
-                $name = preg_replace('/<svg\b.*?<\/svg>/s', '', $link[2]);
-                $name = preg_split('/<span class=["\'](?:pg-menu-badge|pg-menu-live|pg-menu-hint|visually-hidden)\b/', $name);
-                $name = html_entity_decode(strip_tags($name[0]), ENT_QUOTES, 'UTF-8');
-            }
-
-            $name = trim(preg_replace('/\s+/u', ' ', $name));
+            // The drawing goes first (the Calendars row writes the day in
+            // it); a count and the words for a screen reader follow the name.
+            $shown = preg_replace('/<svg\b.*?<\/svg>/s', '', $link[2]);
+            $shown = preg_split('/<span class=["\'](?:pg-menu-badge|pg-menu-live|pg-menu-hint|visually-hidden)\b/', $shown);
+            $shown = html_entity_decode(strip_tags($shown[0]), ENT_QUOTES, 'UTF-8');
+            $shown = trim(preg_replace('/\s+/u', ' ', $shown));
+            $name = isset($attributes['data-pg-menu-label']) ? trim(preg_replace('/\s+/u', ' ', $attributes['data-pg-menu-label'])) : $shown;
 
             if ($name === '') {
                 continue;
@@ -334,11 +331,12 @@ function pg_panel_menu_entries($menu)
             $drawn = (isset($attributes['class']) ? $attributes['class'] : '') . ' ' . $link[2];
 
             $entries[] = array(
-                'name' => $name,
-                'row'  => $row,
-                'url'  => $url,
-                'icon' => preg_match('/\bbi-(?!me-|chevron-)[a-z0-9-]+/', $drawn, $icon) ? $icon[0] : '',
-                'asks' => isset($attributes['data-confirm-content']),
+                'name'  => $name,
+                'shown' => $shown,
+                'row'   => $row,
+                'url'   => $url,
+                'icon'  => preg_match('/\bbi-(?!me-|chevron-)[a-z0-9-]+/', $drawn, $icon) ? $icon[0] : '',
+                'asks'  => isset($attributes['data-confirm-content']),
             );
         }
     }
@@ -355,9 +353,7 @@ function pg_panel_menu_workspace_entries($groups)
 
     foreach ($groups as $items) {
         foreach ($items as $item) {
-            foreach (array_unique(array($item['label'], isset($item['short']) ? $item['short'] : $item['label'])) as $name) {
-                $entries[] = array('name' => $name, 'row' => lang('Workspace'), 'url' => html_entity_decode($item['url'], ENT_QUOTES, 'UTF-8'), 'icon' => $item['icon'], 'asks' => false);
-            }
+            $entries[] = array('name' => $item['label'], 'shown' => isset($item['short']) ? $item['short'] : $item['label'], 'row' => lang('Workspace'), 'url' => html_entity_decode($item['url'], ENT_QUOTES, 'UTF-8'), 'icon' => $item['icon'], 'asks' => false);
         }
     }
 
@@ -389,7 +385,8 @@ function pg_panel_menu_entries_of($user)
 }
 
 // The search box's list with the names of the main menu: an address the list
-// already offers is found by its menu name too, and every other entry gets a
+// already offers is found by its menu names too (the short one and the words
+// shown), and every other entry gets a
 // line at the end, named after its row ("Shipping - All Containers"), as two
 // rows may hold entries of one name. A link the menu asks before following
 // is left to the list, whose line opens the screen that asks
@@ -419,8 +416,10 @@ function pg_panel_search_menu_actions($actions, $entries)
 
         $place = $places[$entry['url']];
 
-        if (!in_array($entry['name'], $actions[$place]['keys'], true)) {
-            $actions[$place]['keys'][] = $entry['name'];
+        foreach (array($entry['name'], $entry['shown']) as $name) {
+            if (($name !== '') && !in_array($name, $actions[$place]['keys'], true)) {
+                $actions[$place]['keys'][] = $name;
+            }
         }
     }
 
