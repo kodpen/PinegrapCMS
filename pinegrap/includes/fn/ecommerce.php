@@ -17296,8 +17296,8 @@ function iyzipay_cancel_payment($options, $payment_id, $conversation_id, $reason
 }
 
 /**
- * How many sales invoices are open and past due, for the badge on the ERP
- * menu entry.
+ * How many sales invoices, and open lines of the accounts' opening balances,
+ * are past due, for the badge on the ERP menu entry.
  *
  * The dashboard card's own number, so the badge and the card agree. Asked on
  * every panel page, so it is the cheapest possible question: status says

@@ -1867,7 +1867,8 @@ function _pg_acct_invoices_hours_link($row_tree)
 // of a site that does not use the ERP. The documents open through
 // get_account_document.php, which asks the same question again.
 //
-// loop_area: one row per document, newest first. Row tokens:
+// loop_area: one row per document, newest first; an open line of the account's
+// opening balance is one too, and its link opens the statement. Row tokens:
 // ^^__invoice_number^^, ^^__invoice_kind^^, ^^__invoice_date^^,
 // ^^__invoice_due_date^^, ^^__invoice_total^^, ^^__invoice_open^^,
 // ^^__invoice_status^^, ^^__invoice_overdue_days^^,
