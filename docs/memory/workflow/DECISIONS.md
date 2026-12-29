@@ -1269,6 +1269,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-464.md: How is the Visitors menu's flyout put together?
 - decisions-made-product-464.md: When do the plan's steps start?
 - decisions-made-product-464.md: May filters stand in rows one under another?
+- decisions-made-product-465.md: Is the "Powered by Google Translate" line drawn, and where does its switch start?
 - decisions-made-product-47.md: Does WhatsApp become a message channel, and how far at first? (owner, 2026-11-12, #8950)
 - decisions-made-product-47.md: Are WhatsApp templates designed in the panel, and can a message carry an offer code? (owner, 2026-11-12, #8950)
 - decisions-made-product-47.md: Is the campaigns area made anew as one messages area? (owner, 2026-11-12, #8961)
