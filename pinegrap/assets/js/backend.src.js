@@ -7717,6 +7717,7 @@ function product_submit_form_update_custom_form_fields() {
     var custom_form_page_id = $('input[name="submit_form_custom_form_page_id"]').val();
 
     submit_form_custom_form_fields = [];
+    submit_form_custom_form_fields_missing = false;
 
     // If a custom form is selected, then get fields for that custom form,
     // so that we can create a pick list of fields.
@@ -7728,12 +7729,26 @@ function product_submit_form_update_custom_form_fields() {
             async: false,
             success: function (data) {
                 submit_form_custom_form_fields = data;
+            },
+            // A field stored with the product stays picked by its number
+            // (product_submit_form_kept_field()), so a save does not lose it.
+            error: function () {
+                submit_form_custom_form_fields_missing = true;
+                window.pgToast({ message: window.pg_submit_form_fields_missing_text || lang('An error occurred.'), variant: 'danger' });
             }
         });
     };
 
     // Update where pick list.
     init_product_submit_form_update_where();
+}
+
+// Whether the custom form's fields could not be read.
+var submit_form_custom_form_fields_missing = false;
+
+// The option that keeps a stored field while the list is missing.
+function product_submit_form_kept_field(id) {
+    return (submit_form_custom_form_fields_missing && id) ? '<option value="' + h(id) + '" selected="selected">#' + h(id) + '</option>' : '';
 }
 
 function product_submit_form_add_field(properties) {
@@ -7786,7 +7801,12 @@ function product_submit_form_add_field(properties) {
         }
         output += '<option value="' + submit_form_custom_form_fields[index]['id'] + '"' + status + '>' + prepare_content_for_html(submit_form_custom_form_fields[index]['name']) + '</option>';
     }
-    output += '</select></div>';
+    output += product_submit_form_kept_field(form_field_id) + '</select></div>';
+
+    // The type is unknown then: a one line box would join a text of several.
+    if (submit_form_custom_form_fields_missing && /\n/.test(value)) {
+        field_type = 'text area';
+    }
 
     if (field_type != 'text area') {
         output += '<div class="col-12 md:col-6" id="submit_form_' + action + '_field_' + field_number + '_value_cell">\
@@ -7877,7 +7897,7 @@ function init_product_submit_form_update_where(field) {
         options += '<option value="' + submit_form_custom_form_fields[index]['id'] + '"' + selected + '>' + h(submit_form_custom_form_fields[index]['name']) + '</option>';
     }
 
-    options += '</optgroup>';
+    options += product_submit_form_kept_field((field != 'reference_code') ? field : '') + '</optgroup>';
 
     $('#submit_form_update_where_field').html(options);
 }

@@ -114,3 +114,40 @@ JS;
 		pg_assert_same(array('late' => 'orange', 'failed' => 'any colour', 'again' => 'orange', 'gone' => 'any colour'), $out, $which);
 	}
 }
+
+// Product form: the stored fields of the custom form outlive a list that
+// could not be read, so saving the product does not empty them.
+function test_request_failure_product_form_keeps_its_stored_fields()
+{
+	$source = request_failure_source('assets/js/backend.src.js');
+	$code = request_failure_part($source, 'function product_submit_form_update_custom_form_fields() {', "\n    $('#submit_form_update_where_field').html(options);\n}\n");
+	$out = request_failure_run(<<<'JS'
+var window = globalThis, said = [], html = {}, failing = true, last_submit_form_field_number = { create: 0 };
+window.pgToast = function (toast) { said.push(toast.message); };
+window.pg_submit_form_fields_missing_text = 'not loaded';
+function lang(t) { return t; } function h(t) { return String(t); } function prepare_content_for_html(t) { return String(t); }
+var document = { getElementById: function () { return {}; } };
+function $(selector) { return { val: function () { return '9'; }, append: function (t) { html[selector] = (html[selector] || '') + t; }, html: function (t) { html[selector] = t; }, change: function () {} }; }
+$.ajax = function (settings) { if (failing) { if (settings.error) { settings.error({}); } } else { settings.success([{ id: 319, name: 'Subject', type: 'text box' }]); } };
+JS
+		. "\n" . $code . "\n" . <<<'JS'
+function run() {
+	html = {}; said = [];
+	product_submit_form_update_custom_form_fields();
+	product_submit_form_add_field({ action: 'create', form_field_id: 319, value: "one\ntwo" });
+	init_product_submit_form_update_where('320');
+	return [said, (html['#submit_form_create_field'].match(/<option value="319" selected="selected">([^<]*)/) || [])[1] || null,
+		/<textarea/.test(html['#submit_form_create_field']), (html['#submit_form_update_where_field'].match(/<option value="320" selected="selected">/) || []).length];
+}
+var failed = run(); failing = false; var read = run();
+console.log(JSON.stringify([failed, read]));
+JS
+	);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(array('not loaded'), '#319', true, 1), $out[0], 'the list could not be read');
+	pg_assert_same(array(array(), 'Subject', false, 0), $out[1], 'the list was read');
+}
