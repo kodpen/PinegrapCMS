@@ -245,3 +245,58 @@ JS
 
 	pg_assert_same(array('failed', 'signed out', 'failed', '', 'alert failed'), $out);
 }
+
+// Invoice form: a barcode that could not be asked is no unknown barcode, and
+// the terms of the account chosen that did not come are said under the lines.
+function test_request_failure_invoice_form_says_what_was_not_read()
+{
+	$source = request_failure_source('assets/js/erp_invoice_editor.js');
+	$start = strpos($source, '    function answerOf(');
+	$code = ($start !== false) ? request_failure_part($source, '    function answerOf(', "\n    }\n") : '';
+	$code .= "\n" . request_failure_part($source, '    function markBarcode(', "\n    }\n");
+	$code .= "\n" . request_failure_part($source, '    function scan(', "\n    }\n");
+	$code .= "\n" . request_failure_part($source, '    function refreshZoneRates(', "\n    }\n");
+	$code .= "\n" . request_failure_part($source, '    var repriceRequest = 0;', "    function currencyChanged() {");
+	$code .= "\n    }\n";
+	$out = request_failure_run(<<<'JS'
+var window = globalThis, marks = [], next, productsUrl = '/p', zoneRequest = 0, accountSelect = null, currencySelect = { value: 'TRY' }, fxOn = true;
+var baseCurrency = 'TRY', texts = { notFound: 'unknown', requestFailed: 'failed', termsMissing: 'terms', repriced: '', repriceDiffering: '' };
+window.pgFieldInvalid = function (box, on, text) { marks.push(on ? text : ''); };
+window.fetch = function () { return next(); };
+var barcodeInput = { value: '123', focus: function () {}, select: function () {} };
+var repriceNote = { textContent: '', classList: { toggle: function () {} } };
+var root = { getAttribute: function () { return '1'; } };
+var line = { dataset: { erpZoneRate: '1' }, querySelector: function () { return { value: '7' }; } };
+function rows() { return [line]; } function zoneRows() { return [line]; } function field() { return { value: '1' }; }
+function accountParam() { return '&account_id=2'; } function isPurchase() { return false; } function currentCurrency() { return 'TRY'; }
+function recalc() {} function trimNumber(t) { return t; } function placeProduct() {}
+JS
+		. "\n" . $code . "\n" . <<<'JS'
+function down() { return Promise.reject(new TypeError('Failed to fetch')); }
+function refused() { return Promise.resolve({ ok: false, json: function () { return Promise.resolve({}); } }); }
+function none() { return Promise.resolve({ ok: true, json: function () { return Promise.resolve({ product: null }); } }); }
+function wait() { return new Promise(function (done) { setTimeout(done, 5); }); }
+(async function () {
+	var notes = [];
+	for (var way of [down, refused, none]) {
+		next = way; barcodeInput.value = '123'; scan('123'); await wait(); marks.push(barcodeInput.value, barcodeInput.disabled);
+	}
+	for (var call of [refreshZoneRates, repriceForAccount, followAccountCurrency]) {
+		for (way of [down, refused, none]) {
+			next = none; repriceForAccount(); await wait(); repriceNote.textContent = '';
+			next = way; call(); await wait(); notes.push(repriceNote.textContent);
+		}
+	}
+	next = down; repriceForAccount(); next = none; repriceForAccount(); await wait(); notes.push(repriceNote.textContent);
+	console.log(JSON.stringify([marks, notes]));
+})();
+JS
+	);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('failed', '123', false, 'failed', '123', false, 'unknown', '123', false), $out[0], 'the barcode box');
+	pg_assert_same(array('terms', 'terms', '', 'terms', 'terms', '', 'terms', 'terms', '', ''), $out[1], 'the note under the lines');
+}
