@@ -9244,6 +9244,13 @@ const StyleDesigner = (function () {
                 'position:static;width:auto;height:auto;max-width:none;max-height:none;color:inherit;visibility:visible;transform:none;transition:none}}';
         }).join('')
     };
+    // The Overline choice of the Decoration list: Bootstrap 5.3 has no rule
+    // for its class. The page's twins: pg_overline_text_css(),
+    // pg_overline_text_inject().
+    var _SD_OVERLINE = {
+        pattern: /\sclass="(?:[^"]*\s)?text-decoration-overline(?=[\s"])/,
+        css: '.text-decoration-overline{text-decoration-line:overline!important}'
+    };
     /* @pg-site-output */
     var IFRAME_CSS = [
         '*, *::before, *::after { box-sizing: border-box; }',
@@ -9945,6 +9952,7 @@ const StyleDesigner = (function () {
         // Offcanvas: ensure .show state is visible in canvas (no JS transition needed)
         '.offcanvas.show { visibility:visible !important; transform:none !important; }',
         _SD_OFFCANVAS_RESP.css,
+        _SD_OVERLINE.css,
         // Outline Grid mode — frames every element with a box-shadow, so layout is unaffected
         'body.sd-outline-grid .sd-wrap:not([data-sd-type="root"]) { box-shadow: inset 0 0 0 1px rgba(0,120,255,.35) !important; }',
         // Dark canvas theme
@@ -91753,6 +91761,9 @@ const StyleDesigner = (function () {
         }
         if (_SD_OFFCANVAS_RESP.pattern.test(html)) {
             html = html.replace('</head>', function () { return '    <style id="pg-offcanvas-css">' + _SD_OFFCANVAS_RESP.css + '</style>\n</head>'; });
+        }
+        if (_SD_OVERLINE.pattern.test(html)) {
+            html = html.replace('</head>', function () { return '    <style id="pg-overline-css">' + _SD_OVERLINE.css + '</style>\n</head>'; });
         }
         // Custom JS
         var _pvExtJs = '';
