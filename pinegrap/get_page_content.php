@@ -2333,7 +2333,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             $_pg_sw_page_full  = isset($_GET['page']) ? (string)$_GET['page'] : '';
             $_pg_sw_slash      = mb_strpos($_pg_sw_page_full, '/');
             $_pg_sw_sub_path   = ($_pg_sw_slash !== false) ? mb_substr($_pg_sw_page_full, $_pg_sw_slash + 1) : '';
-            $_pg_sw_title      = ($page_title != '') ? h(HOSTNAME) . ' - ' . h(trim($page_title)) : h(HOSTNAME) . ' - ' . h($page_name);
+            $_pg_sw_title      = ($page_title != '') ? h(HOSTNAME_SETTING) . ' - ' . h(trim($page_title)) : h(HOSTNAME_SETTING) . ' - ' . h($page_name);
             $_pg_sw_structured_data_enabled = ((defined('STRUTURED_DATA') == FALSE) || (STRUTURED_DATA == TRUE));
 
             // The product whose Product block the page writes, the widget that
@@ -2376,7 +2376,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                     // That page's feed of these records: ?rss=true, or
                     // ?list=<widget id>&rss=true for a further list.
                     $_pg_sw_feed_query = $_pg_sw_feed_list['query'];
-                    $_pg_sw_title = h(HOSTNAME) . ' - ' . h(trim($_pg_sw_feed_list['page_title']) !== '' ? trim($_pg_sw_feed_list['page_title']) : $_pg_sw_feed_page_name);
+                    $_pg_sw_title = h(HOSTNAME_SETTING) . ' - ' . h(trim($_pg_sw_feed_list['page_title']) !== '' ? trim($_pg_sw_feed_list['page_title']) : $_pg_sw_feed_page_name);
                 }
                 $rss_feeds[] = array(
                     'sort'         => 0,
@@ -2477,7 +2477,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 }
                 $rss_feeds = pg_sw_list_feed_links($_pg_sw_lists, $_pg_sw_no_page_feed
                     ? array('id' => 0, 'sort' => 0, 'output_title' => $_pg_sw_title, 'output_url' => '')
-                    : array('id' => $_pg_sw_first_list_id) + $rss_feeds[0], h(HOSTNAME));
+                    : array('id' => $_pg_sw_first_list_id) + $rss_feeds[0], h(HOSTNAME_SETTING));
             }
 
             if (is_array($_pg_sw_product) && $_pg_sw_product_widget) {
@@ -3078,7 +3078,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                     // The page's browser title, else its name, as the feed's
                     // channel names itself (pg_feed_channel_names()).
                     $_pg_feed_names = pg_feed_channel_names($system_region_properties['page_title'], '', $system_region_properties['page_name']);
-                    $output_rss_title = h(HOSTNAME) . ' - ' . $_pg_feed_names['title'];
+                    $output_rss_title = h(HOSTNAME_SETTING) . ' - ' . $_pg_feed_names['title'];
                     
                     // If this is a primary system region, then set the sort to 0,
                     // so that its link tag will be ouputted first.
