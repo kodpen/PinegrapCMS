@@ -71,9 +71,9 @@ function test_option_names_every_writer_of_options_is_known()
 
 	sort($writers);
 	pg_assert_same(array(
-		'includes/fn/custom_form.php',        // the design's writer, and the copier of whole rows
+		'includes/fn/custom_form.php',        // the copier of whole rows
+		'includes/fn/list_rows_replace.php',  // for the design's writer, Create Field and Edit Field
 		'includes/fn/variant_set_copy.php',   // whole rows of a variant set's template
-		'includes/forms/field_form.php',      // Create Field, Edit Field
 	), $writers);
 
 	$body = function ($file, $function) use ($root) {
@@ -86,7 +86,8 @@ function test_option_names_every_writer_of_options_is_known()
 	foreach (array('includes/fn/custom_form.php' => 'pg_cf_write_field_options', 'includes/forms/field_form.php' => 'pg_field_form_save_options') as $file => $function) {
 		$text = $body($file, $function);
 		$call = strpos($text, 'pg_cf_save_option_names(');
-		pg_assert_true(($call !== false) && ($call < strpos($text, 'DELETE FROM form_field_options')), $function . '() keeps the names before the options go');
+		$writes = strpos($text, ($function === 'pg_cf_write_field_options') ? 'DELETE FROM form_field_options' : 'pg_form_field_choices_replace(');
+		pg_assert_true(($call !== false) && ($call < $writes), $function . '() keeps the names before the options go');
 	}
 
 	pg_assert_contains('pg_cf_option_notes()', (string) file_get_contents($root . '/includes/designer_screen.php'), 'the designer says it');
@@ -270,8 +271,9 @@ function _test_option_run($rules, $calls)
 		function check_edit_access($folder) { return false; }
 		function validate_email_address($address) { return strpos($address, "@") > 0; }
 		function test_insert_id() { global $pdo; return $pdo->lastInsertId(); }
+		require ' . var_export(__DIR__ . '/helpers/list_rows_load.php', true) . ';
 		foreach (array("fn/custom_form", "forms/field_form") as $file) {
-			eval("?>" . str_replace("mysqli_insert_id(db::\$con)", "test_insert_id()", file_get_contents($pg_dir . "/includes/" . $file . ".php")));
+			eval("?>" . test_list_rows_source("includes/" . $file . ".php"));
 		}
 		require $pg_dir . "/includes/fn/custom_form_kind.php";
 		require $pg_dir . "/includes/fn/form_option_names.php";

@@ -1,0 +1,217 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Replaces the list a record owns (a field's choices, an offer's conditions,
+ * a view's filters) so that a refused write leaves the list it had: the new
+ * rows are written first and the old ones go after. No transaction is opened,
+ * as a caller may be inside one and a site's tables may still be MyISAM.
+ *
+ * Loaded by the screen or the job that writes such a list. Table and column
+ * names are the caller's own constants, never posted text.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+/**
+ * Writes rows one by one into a table with an auto id `id`. When one is
+ * refused, the ones written before it are taken back.
+ *
+ * @param string  $table
+ * @param array[] $rows column => value, each row with the same columns
+ * @return int[]|false the new ids in the order of $rows
+ */
+function pg_list_rows_insert($table, $rows)
+{
+    $ids = array();
+
+    foreach ($rows as $row) {
+        $written = db_q("INSERT INTO $table (" . implode(', ', array_keys($row)) . ")
+            VALUES (" . implode(', ', array_fill(0, count($row), '?')) . ")", array_values($row));
+
+        if (!$written) {
+            pg_list_rows_refused();
+            pg_list_rows_delete($table, $ids);
+
+            return false;
+        }
+
+        $ids[] = (int) mysqli_insert_id(db::$con);
+    }
+
+    return $ids;
+}
+
+/**
+ * Logs why the last statement was refused, before another one clears it.
+ */
+function pg_list_rows_refused()
+{
+    error_log('Pinegrap: query failed: ' . mysqli_error(db::$con));
+}
+
+/**
+ * @param string $table
+ * @param int[]  $ids
+ * @return bool
+ */
+function pg_list_rows_delete($table, $ids)
+{
+    return !$ids || (bool) db_q("DELETE FROM $table WHERE id IN (" . implode(', ', array_map('intval', $ids)) . ")");
+}
+
+/**
+ * Puts $rows in place of the rows that $key = $id has in a table with an
+ * auto id `id`.
+ *
+ * @param string  $table
+ * @param string  $key
+ * @param int     $id
+ * @param array[] $rows column => value, without $key
+ * @return bool false when the database refused; the old rows are still there
+ */
+function pg_list_rows_replace($table, $key, $id, $rows)
+{
+    $id = (int) $id;
+
+    foreach ($rows as $index => $row) {
+        $rows[$index] = array($key => $id) + $row;
+    }
+
+    $ids = pg_list_rows_insert($table, $rows);
+
+    if ($ids === false) {
+        return false;
+    }
+
+    $gone = db_q("DELETE FROM $table WHERE ($key = ?)" . ($ids ? " AND (id NOT IN (" . implode(', ', $ids) . "))" : ''), array($id));
+
+    if (!$gone) {
+        pg_list_rows_refused();
+        pg_list_rows_delete($table, $ids);
+
+        return false;
+    }
+
+    return true;
+}
+
+/**
+ * Puts $values in place of the ones linked to $key = $id in a link table of
+ * two ids, which has no row id: the missing ones are added in one statement,
+ * then the others go.
+ *
+ * @param string $table
+ * @param string $key
+ * @param int    $id
+ * @param string $column
+ * @param int[]  $values
+ * @return bool false when the database refused; every old link is still there
+ */
+function pg_list_links_replace($table, $key, $id, $column, $values)
+{
+    $id = (int) $id;
+    $values = array_values(array_unique(array_map('intval', $values)));
+    $missing = array_values(array_diff($values, array_map('intval', (array) db_values("SELECT $column FROM $table WHERE $key = '$id'"))));
+
+    if ($missing) {
+        $rows = array();
+
+        foreach ($missing as $value) {
+            $rows[] = "('$id', '$value')";
+        }
+
+        if (!db_q("INSERT INTO $table ($key, $column) VALUES " . implode(', ', $rows))) {
+            pg_list_rows_refused();
+
+            return false;
+        }
+    }
+
+    if (!db_q("DELETE FROM $table WHERE ($key = ?)" . ($values ? " AND ($column NOT IN (" . implode(', ', $values) . "))" : ''), array($id))) {
+        pg_list_rows_refused();
+
+        return false;
+    }
+
+    return true;
+}
+
+/**
+ * Puts new choices in place of a form field's, each with the choices of
+ * another pick list it shows (`target_options`, which name it by its id).
+ *
+ * @param int     $field_id
+ * @param array[] $choices  `row` the columns of form_field_options without
+ *                          form_field_id, `targets` a list of values
+ * @param array   $owner    the columns that name the form in target_options
+ * @return bool false when the database refused; the field has its old choices
+ */
+function pg_form_field_choices_replace($field_id, $choices, $owner)
+{
+    $field_id = (int) $field_id;
+    $old = array_map('intval', (array) db_values("SELECT id FROM form_field_options WHERE form_field_id = '$field_id'"));
+    $ids = array();
+    $target_ids = array();
+    $written = true;
+
+    foreach ($choices as $choice) {
+        $id = pg_list_rows_insert('form_field_options', array(array('form_field_id' => (string) $field_id) + $choice['row']));
+
+        if (!$id) {
+            $written = false;
+            break;
+        }
+
+        $ids[] = $id[0];
+        $targets = array();
+
+        foreach ($choice['targets'] as $value) {
+            $targets[] = $owner + array('trigger_form_field_id' => (string) $field_id, 'trigger_option_id' => (string) $id[0], 'value' => (string) $value);
+        }
+
+        $target_id = pg_list_rows_insert('target_options', $targets);
+
+        if ($target_id === false) {
+            $written = false;
+            break;
+        }
+
+        $target_ids = array_merge($target_ids, $target_id);
+    }
+
+    if ($written) {
+        $kept = $ids ? " AND (id NOT IN (" . implode(', ', $ids) . "))" : '';
+        $written = db_q("DELETE FROM form_field_options WHERE (form_field_id = '$field_id')" . $kept);
+
+        if (!$written) {
+            pg_list_rows_refused();
+        }
+    }
+
+    if (!$written) {
+        pg_list_rows_delete('target_options', $target_ids);
+        pg_list_rows_delete('form_field_options', $ids);
+
+        return false;
+    }
+
+    // What the old choices showed goes last: a row left here belongs to no
+    // choice any more, so the new choices stand when it stays.
+    $gone = db_q("DELETE FROM target_options
+        WHERE ((trigger_form_field_id = '$field_id')" . ($old ? " OR (trigger_option_id IN (" . implode(', ', $old) . "))" : '') . ")"
+        . ($target_ids ? " AND (id NOT IN (" . implode(', ', $target_ids) . "))" : ''));
+
+    if (!$gone) {
+        pg_list_rows_refused();
+    }
+
+    return true;
+}
