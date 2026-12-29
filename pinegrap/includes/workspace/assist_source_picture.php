@@ -391,11 +391,12 @@ function ws_source_picture_clean($bytes)
  *
  * @param string $jpeg
  * @param int    $turn 2 to 8
- * @return string '' when GD cannot read it
+ * @return string '' when GD cannot read it or is not there
  */
 function ws_source_picture_turned($jpeg, $turn)
 {
-    $image = @imagecreatefromstring($jpeg);
+    // A server may have Imagick alone, or a GD without JPEG.
+    $image = (function_exists('imagecreatefromstring') && function_exists('imagejpeg')) ? @imagecreatefromstring($jpeg) : false;
 
     if (!$image) {
         return '';

@@ -991,20 +991,26 @@ function pg_sales_watch_norm_data($now)
 
     $data = pg_sales_watch_norm_read(intdiv((int) $now, 3600));
 
+    pg_sales_watch_norm_keep($path, $data);
+
+    return $data;
+}
+
+/**
+ * Keeps the norm's counts in the cache file, written aside and renamed into
+ * place, so a reader never sees half and a full disk leaves no cut-off file.
+ *
+ * @param string $path pg_sales_watch_cache_path()
+ * @param array  $data pg_sales_watch_norm_read()
+ * @return bool
+ */
+function pg_sales_watch_norm_keep($path, $data)
+{
     if (!is_dir(dirname($path))) {
         @mkdir(dirname($path), 0755, true);
     }
 
-    // Written whole and renamed into place, so a reader never sees half.
-    $temp = $path . '.' . (function_exists('getmypid') ? getmypid() : uniqid()) . '.tmp';
-
-    if (@file_put_contents($temp, (string) json_encode($data)) !== false) {
-        if (!@rename($temp, $path)) {
-            @unlink($temp);
-        }
-    }
-
-    return $data;
+    return pg_file_write_whole($path, (string) json_encode($data));
 }
 
 /**

@@ -233,7 +233,8 @@ function pg_signature_png_from_data_url($data_url)
         pg_image_ensure_memory($size[0], $size[1]);
     }
 
-    $image = @imagecreatefromstring($binary);
+    // Without GD the pixels cannot be drawn again, so nothing is taken.
+    $image = function_exists('imagecreatefromstring') ? @imagecreatefromstring($binary) : false;
 
     if ($image === false) {
         return false;
