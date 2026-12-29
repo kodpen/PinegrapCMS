@@ -112,6 +112,7 @@ take('calendar', array('pg_calendar_occurrence_window', 'pg_calendar_occurrence_
 take('calendar_event_notice', array('pg_calendar_event_notice_windows'));
 take('stock_notify', array('pg_stock_notify_event_date', 'pg_stock_notify_event_shared'));
 take('event_check_in', array('pg_check_in_events_read'));
+take('seo', array('pg_text_without_tags'));
 take('reservation_spots');
 take('event_ticket_kinds');
 take('event_ticket_move');
