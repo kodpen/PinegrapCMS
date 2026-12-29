@@ -108,3 +108,27 @@ function test_saved_but_not_written_product_keeps_its_zones()
 		$answer = pg_pb_save_zones(3, array(4, 5));'), 'the zones are refused');
 }
 
+function test_saved_but_not_written_market_keeps_its_countries()
+{
+	$save = array('pg_store_links_write', 'pg_market_save');
+	$around = '
+		function pg_market_values_error($values) { return ""; }
+		function pg_markets_ready() { return true; }
+		function pg_market_get($id) { return array("id" => $id, "name" => "EU", "currency_code" => "EUR"); }
+		function pg_market_list() { return array(7 => array("id" => 7, "name" => "EU", "currency_code" => "EUR")); }
+		function pg_market_currency_change_error() { return ""; }
+		function pg_market_prices_count_market($id) { return 0; }
+		function pg_market_country_map() { return array(); }
+		function pg_market_country_conflicts() { return array(); }
+		function pg_market_order_count($id) { return 0; }
+		function pg_market_prices_delete_market($id) { $GLOBALS["written"][] = "prices"; }
+		$values = array("name" => "EU", "currency_code" => "EUR", "rounding" => "none", "enabled" => 1, "countries" => array(1, 2));';
+
+	saved_but_not_written_test_same(array(array('ok' => false, 'id' => 7, 'error' => 'The countries of the market could not be saved. Please try again.'), array('UPDATE markets')),
+		saved_but_not_written_test_run($save, '/^INSERT (IGNORE )?INTO market_countries/', $around . '$answer = pg_market_save($values, 7);'), 'the countries are refused');
+	saved_but_not_written_test_same(array(array('ok' => true, 'id' => 7, 'error' => ''), array('UPDATE markets', 'INSERT INTO market_countries', 'DELETE FROM market_countries')),
+		saved_but_not_written_test_run($save, '/^$/', $around . '$answer = pg_market_save($values, 7);'), 'and written');
+	saved_but_not_written_test_same(array(array('ok' => false, 'error' => 'The market could not be deleted. Please try again.'), array()),
+		saved_but_not_written_test_run(array('pg_market_delete'), '/^DELETE (FROM )?markets\b/', $around . '$answer = pg_market_delete(7);'), 'a market that stays keeps its countries');
+}
+
