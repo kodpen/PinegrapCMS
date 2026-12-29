@@ -130,7 +130,7 @@ function site_keeper_after_web_test_run($script)
 
 	$ran = pg_test_php_run('define("PG_FUNCTIONS_DIR", $pg_dir); require $pg_dir . "/../tests/helpers/sqlite.php";' . "\n" . <<<'PHP'
 $pdo = pg_test_sqlite(); $apart = true; $told = true;
-$pdo->exec("CREATE TABLE ws_assist_jobs (id INTEGER, config TEXT)"); $pdo->exec("INSERT INTO ws_assist_jobs VALUES (7, '{}')");
+$pdo->exec("CREATE TABLE ws_assist_jobs (id INTEGER, config TEXT, created_at INTEGER)"); $pdo->exec("INSERT INTO ws_assist_jobs VALUES (7, '{}', 1)");
 $pdo->exec("CREATE TABLE ws_ai_changes (id INTEGER PRIMARY KEY AUTOINCREMENT, assist_job_id INTEGER, record_type TEXT, action TEXT, record_id INTEGER, status TEXT, fields TEXT, requested_by INTEGER, decided_at INTEGER, snapshot TEXT)");
 $pdo->exec("CREATE TABLE forms (id INTEGER, page_id INTEGER, contact_id INTEGER)"); $pdo->exec("INSERT INTO forms VALUES (50, 12, 0), (51, 12, 0), (52, 13, 0)");
 $pdo->exec("CREATE TABLE custom_form_pages (page_id INTEGER, collection INTEGER)"); $pdo->exec("INSERT INTO custom_form_pages VALUES (12, 1), (13, 1)");
