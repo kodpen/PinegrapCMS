@@ -90,19 +90,48 @@ const StyleDesigner = (function () {
         var f = (typeof software_money_format !== 'undefined') ? software_money_format : null;
         return (f && f.base && f.base.symbol) ? f.base.symbol : _sdCurrencySymbol();
     }
-    // As pg_money_placed() writes it. symbol: another one than the visitor's.
-    function _sdMoney(amount, symbol) {
+    // The shop's own currency's code, as a subscription's amount carries it.
+    function _sdBaseCurrencyCode() {
+        var f = (typeof software_money_format !== 'undefined') ? software_money_format : null;
+        return (f && f.base && f.base.code) ? f.base.code : 'USD';
+    }
+    // As pg_money_placed() writes it, with the currency's decimals (none in
+    // yen, three in dinars). symbol: another one than the visitor's. An amount
+    // given with one is a stored price, whose fraction shows where the
+    // currency has none, as pg_money_decimals() has it; sample: it is not,
+    // and is rounded to a whole amount as one without a symbol is.
+    function _sdMoney(amount, symbol, sample) {
         var f = (typeof software_money_format !== 'undefined' && software_money_format)
             ? software_money_format : { decimal: '.', thousands: ',', symbol: '$' };
         var n = Number(amount) || 0;
-        var parts = Math.abs(n).toFixed(2).split('.');
-        parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, f.thousands);
         var sym = symbol || f.symbol || '';
+        var figure = _sdMoneyFigure(n, f, (symbol && f.base && f.base.symbol === symbol) ? f.base.decimals : f.decimals, !!symbol && !sample);
         var place = (sym && f.sign) || '-¤1';
         if (place !== '-¤1') sym = sym.trim();
         return place.replace(/[-¤1]/g, function (c) {
-            return c === '1' ? parts[0] + f.decimal + parts[1] : (c === '-' ? (n < 0 ? '-' : '') : sym);
+            return c === '1' ? figure : (c === '-' ? (n < 0 ? '-' : '') : sym);
         });
+    }
+    function _sdMoneyFigure(n, f, decimals, real) {
+        var places = (decimals === undefined || decimals === null) ? 2 : decimals;
+        if (places === 0 && real && Math.round(n * 100) % 100 !== 0) places = 2;
+        // A third decimal is always 0 (pg_money_figure()).
+        var parts = (places === 3 ? Math.abs(n).toFixed(2) + '0' : Math.abs(n).toFixed(places)).split('.');
+        return parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, f.thousands) + (parts[1] ? f.decimal + parts[1] : '');
+    }
+
+    // An amount in a value printed as HTML, kept on one line.
+    /* @pg-site-output */
+    function _sdMoneyNowrap(amount) {
+        return '<span style="white-space: nowrap">' + String(_sdMoney(amount)).replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</span>';
+    }
+
+    // An amount named by its code, in the shop's currency: "149.00 USD", as
+    // a subscription's is written (pg_subscription_customer_view_rows()).
+    function _sdMoneyCoded(amount) {
+        var f = (typeof software_money_format !== 'undefined' && software_money_format)
+            ? software_money_format : { decimal: '.', thousands: ',' };
+        return _sdMoneyFigure(Number(amount) || 0, f, f.base ? f.base.decimals : 2) + ' ' + _sdBaseCurrencyCode();
     }
 
     // A stored number with the marks of the pages' language, its decimals as
@@ -18343,7 +18372,7 @@ const StyleDesigner = (function () {
     var SD_LIST_SAMPLE_ROWS = {
         // An earlier order of the member, cancelled.
         'account.orders': [
-            { __order_id: '1038', __order_no: '12301', __order_total: '₺150,00', __order_status: 'cancelled', __order_is_cancelled: '1', __order_url: '/order?id=1038' }
+            { __order_id: '1038', __order_no: '12301', __order_total: _sdMoney(150), __order_status: 'cancelled', __order_is_cancelled: '1', __order_url: '/order?id=1038' }
         ],
         // A second upcoming booking still to be confirmed; a past one.
         'account.upcoming_bookings': [
@@ -18359,7 +18388,7 @@ const StyleDesigner = (function () {
         // A paused subscription beside the active one; a used store credit
         // card beside the open one, and a second order that spent it.
         'account.subscriptions': [
-            { __subscription_id: '7', __subscription_product: _sdT('Coffee of the month'), __subscription_quantity: _sdT('Quantity:') + ' 2', __subscription_amount: '89,00 TRY',
+            { __subscription_id: '7', __subscription_product: _sdT('Coffee of the month'), __subscription_quantity: _sdT('Quantity:') + ' 2', __subscription_amount: _sdMoneyCoded(89),
               __subscription_status: 'paused', __subscription_status_label: _sdT('Paused'), __subscription_tone: 'secondary',
               __subscription_next: _sdT('Next charge:') + ' 01.12.2026', __subscription_price: '', __subscription_card: '',
               __subscription_event: _sdT('Last event:') + ' ' + _sdT('Paused') + ' (02.11.2026)', __subscription_confirm_url: '',
@@ -18369,11 +18398,11 @@ const StyleDesigner = (function () {
         ],
         'account.store_credit': [
             { __credit_id: '5', __credit_kind_label: _sdT('Refund'), __credit_reason: '', __credit_state: 'used',
-              __credit_state_label: _sdT('Used'), __credit_tone: 'secondary', __credit_balance: '₺0,00', __credit_amount: '₺40,00',
+              __credit_state_label: _sdT('Used'), __credit_tone: 'secondary', __credit_balance: _sdMoney(0), __credit_amount: _sdMoney(40),
               __credit_last_day: '', __credit_has_uses: '' }
         ],
         'account.store_credit_uses': [
-            { __credit_use_order_no: '12301', __credit_use_order_url: '/order?id=1038', __credit_use_date: '14.10.2026', __credit_use_amount: '₺15,00' }
+            { __credit_use_order_no: '12301', __credit_use_order_url: '/order?id=1038', __credit_use_date: '14.10.2026', __credit_use_amount: _sdMoney(15) }
         ],
         // An order whose tickets were all used, beside the preview's valid one.
         'account.tickets': [
@@ -18388,7 +18417,7 @@ const StyleDesigner = (function () {
         ],
         // A reward taken back, beside the preview's kept one.
         'account.referrals': [
-            { __referral_friend: 'M. Y.', __referral_date: '02.10.2026', __referral_amount: '₺50,00', __referral_state: 'taken_back',
+            { __referral_friend: 'M. Y.', __referral_date: '02.10.2026', __referral_amount: _sdMoney(50), __referral_state: 'taken_back',
               __referral_state_label: _sdT('Taken back'), __referral_tone: 'secondary' }
         ],
         // A waitlist place after the preview's signed shift.
@@ -18416,14 +18445,14 @@ const StyleDesigner = (function () {
         // mug, no product form.
         'checkout.lines': [
             { __line_key: '2', __line_title_html: _sdT('Ceramic Mug'), __line_name: 'PRD-1002', __line_qty: '1',
-              __line_price_html: '<span style="white-space: nowrap">₺150,00</span>', __line_has_price: '1',
-              __line_amount_html: '<span style="white-space: nowrap">₺150,00</span>', __line_forms_html: '', __line_has_forms: '' }
+              __line_price_html: _sdMoneyNowrap(150), __line_has_price: '1',
+              __line_amount_html: _sdMoneyNowrap(150), __line_forms_html: '', __line_has_forms: '' }
         ],
         // The checkout's gift cards after the first (_SD_LIST_ROW_PREVIEWS):
         // 25 + 40 + 10 make the sample order's gift card discount.
         'checkout.gift_cards': [
-            { __gift_card_code: '************5678', __gift_card_amount: '₺40,00', __gift_card_balance: '₺0,00', __gift_card_remove_url: '#' },
-            { __gift_card_code: '************9012', __gift_card_amount: '₺10,00', __gift_card_balance: '₺90,00', __gift_card_remove_url: '#' }
+            { __gift_card_code: '************5678', __gift_card_amount: _sdMoney(40), __gift_card_balance: _sdMoney(0), __gift_card_remove_url: '#' },
+            { __gift_card_code: '************9012', __gift_card_amount: _sdMoney(10), __gift_card_balance: _sdMoney(90), __gift_card_remove_url: '#' }
         ],
         // The second line of the sample order again: an item that may go to
         // the address, under the card's restricted one. Its amount is read when
@@ -18435,7 +18464,7 @@ const StyleDesigner = (function () {
             { __offer_code: 'SHIP500', __offer_text: _sdT('Free shipping over 500') }
         ],
         'checkout.periods': [
-            { __period_name: _sdT('Yearly'), __period_subtotal: '₺499,00', __period_tax: '₺99,80', __period_total: '₺598,80' }
+            { __period_name: _sdT('Yearly'), __period_subtotal: _sdMoney(499), __period_tax: _sdMoney(99.8), __period_total: _sdMoney(598.8) }
         ],
         'order.steps': [
             { __step_kind: 'paid', __step_label: _sdT('Payment Received'), __step_date: '20.10.2026 10:05' },
@@ -20740,16 +20769,16 @@ const StyleDesigner = (function () {
         '__item_summary': _sdT('A sample product description — short and clear.'),
         '__cart_section_label': _sdT('Cart'),
         '__currency_symbol': _sdCurrencySymbol(),
-        '__currency_code': 'USD',
+        '__currency_code': _sdBaseCurrencyCode(),
         '__order_number': 'PG-12345',
         '__order_status': _sdT('Completed'),
         '__shipping_method_name': _sdT('Standard Shipping'),
         '__add_button_label': _sdT('Continue'),
         '__back_label': _sdT('Back'),
         '__code': '',
-        '__product_line': _sdT('Sample Product Name') + ' ($45.00)',
-        '__product_lines_html': '<ul><li>' + _sdT('Sample Product Name') + ' ($45.00)</li></ul>',
-        '__product_choice_options': '<option selected>' + _sdT('Sample Product Name') + ' ($45.00)</option>',
+        '__product_line': _sdT('Sample Product Name') + ' (' + _sdMoney(45) + ')',
+        '__product_lines_html': '<ul><li>' + _sdT('Sample Product Name') + ' (' + _sdMoney(45) + ')</li></ul>',
+        '__product_choice_options': '<option selected>' + _sdT('Sample Product Name') + ' (' + _sdMoney(45) + ')</option>',
         '__keywords_html': '<a href="#">' + _sdT('Linen') + '</a>\n<a href="#">' + _sdT('Relaxed fit') + '</a>',
         '__folder_name': _sdT('Documents'),
         '__album_name': _sdT('Photo Gallery'),
@@ -22991,7 +23020,7 @@ const StyleDesigner = (function () {
     // is kept in (the base), whatever currency was picked on the site.
     function _sdOrderSampleMoney(region) {
         var symbol = (region === 'order_view') ? _sdBaseCurrencySymbol() : '';
-        return function (amount) { return _sdMoney(amount, symbol); };
+        return function (amount) { return _sdMoney(amount, symbol, true); };
     }
 
     // The two addresses, as lines: [first, last, company, line 1, line 2,
@@ -23052,7 +23081,7 @@ const StyleDesigner = (function () {
             __item_booking: '',
             __order_po_number: 'PO-7781', __order_custom_field_1_label: _sdT('Tax office'), __order_custom_field_1: _sdT('Springfield'),
             __order_custom_field_2_label: _sdT('Tax number'), __order_custom_field_2: '1234567890',
-            __order_gift_card_discount: money(0), __order_currency: 'TRY', __order_paid_date: stamp,
+            __order_gift_card_discount: money(0), __order_currency: _sdBaseCurrencyCode(), __order_paid_date: stamp,
             __order_cancelled_date: stamp, __order_cancellation_reason: _sdT('Ordered by mistake'),
             __order_refund_status: _sdT('Not refunded'), __order_refunded_amount: money(0), __order_refunded_date: stamp,
             __order_is_tax_exempt: '',
@@ -23273,13 +23302,13 @@ const StyleDesigner = (function () {
             __username: 'alex', username: 'alex', __user_username: 'alex', __user_badge_class: 'software_badge', account_id: '3',
             __email: email, __email_address: email, email_address: email, __user_email: email,
             __user_name: full, __user_first_name: bill[0], __user_initials: initials, __display_name: full,
-            __store_credit_balance: '₺35,00',
+            __store_credit_balance: _sdMoney(35),
             // The sentences of the lists that hold only the newest rows.
             __orders_note: _sdT('Showing the newest {var:1} of {var:2} orders. An older one opens from the link in its e-mail; if you no longer have it, please contact us.', ['50', '180']),
             __subscriptions_note: _sdT('Every subscription that can still charge you is listed. Of the cancelled and ended ones, the newest {var:1} of {var:2} are shown; for an older one, please contact us.', ['50', '180']),
             __tickets_note: _sdT('Showing the newest {var:1} of {var:2} orders with tickets. Older tickets open from the link in their e-mail; if you no longer have it, please contact us.', ['50', '180']),
             // The referral programme: a smallest order set, one reward kept.
-            __referral_reward: '₺50,00', __referral_smallest: '₺250,00', __referral_count: '1', __referral_earned: '₺50,00',
+            __referral_reward: _sdMoney(50), __referral_smallest: _sdMoney(250), __referral_count: '1', __referral_earned: _sdMoney(50),
             __referral_whatsapp_url: '#', __referral_email_url: '#', __referral_x_url: '#', __referral_facebook_url: '#',
             full_name: full, first_name: bill[0], last_name: bill[1],
             __user_badge: _sdT('Gold member'), member_id: 'M-1042', member: '1',
@@ -57669,7 +57698,7 @@ const StyleDesigner = (function () {
     // _apply_catalog_item_view_bindings()); '' for another section.
     /* @pg-site-output */
     function _sdCatalogDetailSectionHtml(section) {
-        var line = esc(_sdT('Sample Product Name')) + ' ($45.00)';
+        var line = esc(_sdT('Sample Product Name') + ' (' + _sdMoney(45) + ')');
         if (section === 'group_tree') return _sdCatalogGroupTreeHtml(SD_CATALOG_GROUPS_SAMPLE, SD_CATALOG_ACTIVE_GROUP, 0);
         if (section === 'keywords') return '<a href="#">' + esc(_sdT('Linen')) + '</a>\n<a href="#">' + esc(_sdT('Relaxed fit')) + '</a>';
         if (section === 'product_lines') return '<ul><li>' + line + '</li><li>' + line + '</li></ul>';
@@ -59612,7 +59641,7 @@ const StyleDesigner = (function () {
                         + _sdAccountSubscriptionAddressHtml(r.__subscription_product) };
             }));
         }
-        if (section === 'store_credit_convert') return _sdAccountCreditConvertHtml('120', '₺12,00');
+        if (section === 'store_credit_convert') return _sdAccountCreditConvertHtml('120', _sdMoney(12));
         if (section === 'tickets') return _sdAccountTicketsHtml([_SD_LIST_ROW_PREVIEWS].concat(SD_LIST_SAMPLE_ROWS['account.tickets']));
         if (section === 'requests') return _sdAccountRequestsHtml([_SD_LIST_ROW_PREVIEWS].concat(SD_LIST_SAMPLE_ROWS['account.requests']));
         if (section === 'volunteering') return _sdAccountVolunteeringHtml([_SD_LIST_ROW_PREVIEWS].concat(SD_LIST_SAMPLE_ROWS['account.volunteering']));
@@ -59630,7 +59659,7 @@ const StyleDesigner = (function () {
                 return { order_number: u.__credit_use_order_no, view_url: u.__credit_use_order_url, date_info: u.__credit_use_date, amount_info: u.__credit_use_amount };
             };
             var uses = [use(_SD_LIST_ROW_PREVIEWS)].concat(SD_LIST_SAMPLE_ROWS['account.store_credit_uses'].map(use));
-            return _sdAccountStoreCreditHtml('₺35,00', _sdAccountCreditConvertHtml('120', '₺12,00'), [_SD_LIST_ROW_PREVIEWS].concat(SD_LIST_SAMPLE_ROWS['account.store_credit']).map(function (c, i) {
+            return _sdAccountStoreCreditHtml(_sdMoney(35), _sdAccountCreditConvertHtml('120', _sdMoney(12)), [_SD_LIST_ROW_PREVIEWS].concat(SD_LIST_SAMPLE_ROWS['account.store_credit']).map(function (c, i) {
                 return { kind_label: c.__credit_kind_label, state: c.__credit_state, state_label: c.__credit_state_label, reason: c.__credit_reason,
                     balance_info: c.__credit_balance, amount_info: c.__credit_amount, last_day_info: c.__credit_last_day, uses: i === 0 ? uses : [] };
             }));
@@ -81237,15 +81266,15 @@ const StyleDesigner = (function () {
         __offer_action_url:    '#',
         __offer_action_label:  _sdT('More Info'),
         __gift_card_code:      '************1234',
-        __gift_card_amount:    '₺25,00',
-        __gift_card_balance:   '₺50,00',
+        __gift_card_amount:    _sdMoney(25),
+        __gift_card_balance:   _sdMoney(50),
         __gift_card_remove_url: '#',
         __ship_to_heading:     '1',
         __ship_to_person:      _sdT('Sam Carter'),
         __ship_to_address:     _sdT('Cooper Studio, Harbour Road 12, Portland, Oregon, 97201, United States'),
         __ship_to_arrival:     _sdT('Standard delivery'),
         __ship_to_method:      _sdT('Standard Shipping'),
-        __ship_to_cost_html:   '<span style="white-space: nowrap">₺49,90</span>',
+        __ship_to_cost_html:   _sdMoneyNowrap(49.9),
         __ship_to_has_cost:    '1',
         __ship_to_update_url:  '#',
         __ship_to_form_html:   '<dl class="row mb-0"><dt class="col-sm-4">' + _sdT('Door code') + '</dt><dd class="col-sm-8">4210</dd></dl>',
@@ -81254,9 +81283,9 @@ const StyleDesigner = (function () {
         __line_title_html:     _sdT('Linen Shirt'),
         __line_name:           'PRD-1001',
         __line_qty:            '2',
-        __line_price_html:     '<span style="white-space: nowrap">₺450,00</span>',
+        __line_price_html:     _sdMoneyNowrap(450),
         __line_has_price:      '1',
-        __line_amount_html:    '<span style="white-space: nowrap">₺900,00</span>',
+        __line_amount_html:    _sdMoneyNowrap(900),
         __line_stock_html:     '',
         __line_has_stock_note: '',
         __line_preorder_label: '',
@@ -81270,9 +81299,9 @@ const StyleDesigner = (function () {
         __line_card_email:     _sdT('sample@example.com'),
         __line_card_from:      _sdT('Alex Morgan'),
         __period_name:         _sdT('Monthly'),
-        __period_subtotal:     '₺49,90',
-        __period_tax:          '₺9,98',
-        __period_total:        '₺59,88',
+        __period_subtotal:     _sdMoney(49.9),
+        __period_tax:          _sdMoney(9.98),
+        __period_total:        _sdMoney(59.88),
         __recipient_index:     '1',
         __value_text:  _sdT('Example'),
         __value_param: 'example',
@@ -81287,7 +81316,7 @@ const StyleDesigner = (function () {
         __related_short_description: _sdT('Example product'),
         __related_url: '#',
         __related_image_url: '',
-        __related_price: '99.90',
+        __related_price: _sdMoney(99.9),
         __related_original_price: '',
         __related_reference_price: '',
         __related_reference_label: '',
@@ -81297,10 +81326,10 @@ const StyleDesigner = (function () {
         __bundle_item_url: '#',
         __bundle_item_image_url: '',
         __qty_break_quantity: '10',
-        __qty_break_price: '9.00',
-        __qty_break_label: _sdT('10 or more: each for 9.00'),
+        __qty_break_price: _sdMoney(9),
+        __qty_break_label: _sdT('{var:1} or more: each for {var:2}', ['10', _sdMoney(9)]),
         __product_line_name: _sdT('Sample Product Name'),
-        __product_line_price_html: '$45.00',
+        __product_line_price_html: _sdMoney(45),
         __product_line_stock: '',
         __product_line_preorder: '',
         __keyword_text: _sdT('Linen'),
@@ -81345,7 +81374,7 @@ const StyleDesigner = (function () {
         __booking_ics_url:      '#',
         __subscription_id:           '8',
         __subscription_product:      _sdT('Weekly flower box'),
-        __subscription_amount:       '149,00 TRY',
+        __subscription_amount:       _sdMoneyCoded(149),
         __subscription_status:       'active',
         __subscription_status_label: _sdT('Active'),
         __subscription_tone:         'success',
@@ -81364,14 +81393,14 @@ const StyleDesigner = (function () {
         __credit_state:       'open',
         __credit_state_label: _sdT('Open'),
         __credit_tone:        'success',
-        __credit_balance:     '₺35,00',
-        __credit_amount:      '₺50,00',
+        __credit_balance:     _sdMoney(35),
+        __credit_amount:      _sdMoney(50),
         __credit_last_day:    '31.12.2026',
         __credit_has_uses:    '1',
         __credit_use_order_no:  '12345',
         __credit_use_order_url: '/order?id=1042',
         __credit_use_date:      '20.10.2026',
-        __credit_use_amount:    '₺15,00',
+        __credit_use_amount:    _sdMoney(15),
         __tickets_order_no:     '12340',
         __tickets_order_date:   '18.11.2026',
         __tickets_events:       _sdT('Jazz night'),
@@ -81390,7 +81419,7 @@ const StyleDesigner = (function () {
         __request_url:         '#',
         __referral_friend:      'A. K.',
         __referral_date:        '18.11.2026',
-        __referral_amount:      '₺50,00',
+        __referral_amount:      _sdMoney(50),
         __referral_state:       'rewarded',
         __referral_state_label: _sdT('Rewarded'),
         __referral_tone:        'success',
@@ -81764,12 +81793,12 @@ const StyleDesigner = (function () {
                         sem('div', 'small text-body-secondary', _sdT('Quantity'), {}, [
                             text('span', '', _sdT('Quantity'), '1', '__item_qty'),
                             sem('span', '', _sdT('Times'), { text: ' × ' }),
-                            text('del', 'me-1', _sdT('Original unit price'), '₺129,90', '__item_original_price', '__item_original_price'),
-                            text('span', '', _sdT('Unit price'), '₺99,90', '__item_price')
+                            text('del', 'me-1', _sdT('Original unit price'), _sdMoney(129.9), '__item_original_price', '__item_original_price'),
+                            text('span', '', _sdT('Unit price'), _sdMoney(99.9), '__item_price')
                         ]),
                         text('div', 'small text-body-secondary', _sdT('Contents of the bundle as it was sold'), _sdT('Contents of the bundle as it was sold'), '__item_contents', '__item_contents')
                     ]),
-                    text('div', 'fw-semibold text-nowrap', _sdT('Row total'), '₺99,90', '__item_total')
+                    text('div', 'fw-semibold text-nowrap', _sdT('Row total'), _sdMoney(99.9), '__item_total')
                 ])
             ])]);
         };
@@ -81813,7 +81842,7 @@ const StyleDesigner = (function () {
                         sem('span', 'text-body-secondary', _sdT('Quantity'), {}, [
                             text('span', '', _sdT('Quantity'), '1', '__item_qty'),
                             sem('span', '', _sdT('Times'), { text: ' × ' }),
-                            text('span', '', _sdT('Unit price'), '₺99,90', '__item_price')
+                            text('span', '', _sdT('Unit price'), _sdMoney(99.9), '__item_price')
                         ])
                     ]),
                     sem('a', 'btn btn-sm btn-link text-body-secondary', _sdT('Remove from cart URL'),
@@ -81847,7 +81876,7 @@ const StyleDesigner = (function () {
                     sem('span', 'badge text-bg-secondary ms-2', _sdT('Cancelled'), { text: _sdT('Cancelled'),
                         _bindings: { show_if: '__order_is_cancelled' }, _bindParams: { show_if: { op: 'not_empty' } } })
                 ]),
-                text('span', '', _sdT('Grand total'), '₺99,90', '__order_total')
+                text('span', '', _sdT('Grand total'), _sdMoney(99.9), '__order_total')
             ])
         ])]);
     }
@@ -81899,12 +81928,12 @@ const StyleDesigner = (function () {
                         text('span', 'fw-semibold', _sdT('Gift card code (masked)'), '************1234', '__gift_card_code'),
                         sem('span', 'text-body-secondary ms-2', _sdT('Remaining Balance'), {}, [
                             sem('span', '', _sdT('Remaining Balance'), { text: _sdT('Remaining Balance') + ': ' }),
-                            text('span', '', _sdT('Remaining Balance'), '₺50,00', '__gift_card_balance')
+                            text('span', '', _sdT('Remaining Balance'), _sdMoney(50), '__gift_card_balance')
                         ])
                     ]),
                     sem('span', '', _sdT('Amount taken from the card'), {}, [
                         sem('span', '', '-', { text: '-' }),
-                        text('span', '', _sdT('Amount taken from the card'), '₺25,00', '__gift_card_amount'),
+                        text('span', '', _sdT('Amount taken from the card'), _sdMoney(25), '__gift_card_amount'),
                         sem('a', 'ms-2', _sdT('Remove'), { text: _sdT('Remove'), href: '#', _bindings: { href: '__gift_card_remove_url' } })
                     ])
                 ])
@@ -82147,7 +82176,7 @@ const StyleDesigner = (function () {
                 sem('h2', 'h6 mb-2', _sdT('Heading'), { text: _sdT('Quantity prices') }),
                 createNode('semantic', { tag: 'ul', cssClass: (bs ? 'list-group mb-0 ' : '') + 'pg-field-value', customName: _sdT('Quantity prices') }, [
                     createNode('loop_area', { source: source }, [
-                        sem('li', 'list-group-item small', _sdT('Quantity price'), { text: _sdT('10 or more: each for 9.00'),
+                        sem('li', 'list-group-item small', _sdT('Quantity price'), { text: _sdT('{var:1} or more: each for {var:2}', ['10', _sdMoney(9)]),
                             _bindings: { text: '__qty_break_label' } })
                     ])
                 ])
