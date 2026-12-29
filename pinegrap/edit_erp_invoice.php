@@ -1070,9 +1070,13 @@ if (($reminder['phase'] !== 'off') || ($reminder['notified_at'] > 0) || ($remind
             }
     }
 
+    if ($reminder['order_cancelled'] && ($reminder['phase'] !== 'counter_paid')) {
+        $reminder_lines[] = lang('Its order was cancelled: the customer gets no reminder and no late payment fee for this invoice. Cancel or return the invoice.');
+    }
+
     if ($reminder['customer_notified_at'] > 0) {
         $reminder_lines[] = lang(array('string' => 'The customer was e-mailed on {var:1}.', 'vars' => $date_stamp($reminder['customer_notified_at'])));
-    } elseif (defined('ERP_OVERDUE_NOTIFY_CUSTOMER') && ERP_OVERDUE_NOTIFY_CUSTOMER && !in_array($reminder['phase'], array('off', 'counter_paid'), true)) {
+    } elseif (defined('ERP_OVERDUE_NOTIFY_CUSTOMER') && ERP_OVERDUE_NOTIFY_CUSTOMER && !$reminder['order_cancelled'] && !in_array($reminder['phase'], array('off', 'counter_paid'), true)) {
         if (!$reminder['customer_wanted']) {
             $reminder_lines[] = lang('This account does not receive reminder e-mails.');
         } elseif ($reminder['customer_address'] === '') {

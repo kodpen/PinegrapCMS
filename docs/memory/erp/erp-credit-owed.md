@@ -5,6 +5,7 @@ description: What an ERP account owes as its credit limit weighs it, erp_credit_
 
 ## Which figure does a credit limit weigh?
 - Architect (2026-12-25): the ledger balance without the deposits that are to be given back (`erp-held-deposit.md`). Before, a deposit lowered the balance and so raised what the customer could buy.
+- The invoice of a paid order whose receipt is not written yet does not weigh either (`erp-credit-paid-orders.md`).
 - `erp_credit_owed()` (`includes/erp/credit.php`) is the one figure; `erp_credit_owed_sql()` is its twin for lists, over the same fragment (`erp_held_deposit_position_sql()`).
 - A deposit set against an invoice is a payment from that moment; one given back changes nothing, at another rate neither (`erp-held-deposit-readers.md`).
 
@@ -24,13 +25,9 @@ description: What an ERP account owes as its credit limit weighs it, erp_credit_
 - The orders are one condition, `erp_storefront_on_account_waiting_sql()`, and one sum, `erp_storefront_on_account_waiting()`. No figure of the account, the lists, the dashboards or the API counts them.
 - Counting them in the refusal too is the owner's question, #22929.
 
-## Does a paid order on account without an invoice still use the limit? (#23047)
-- No. An unpaid one counts whole; a paid one only up to the money that stands on the account with no document to take it (`erp_storefront_paid_orders_held()`, `erp_storefront_unallocated()`). Such money may be the order's receipt, which has lowered the balance already, so the payment frees the limit once. Before, it counted whole.
-- The balance alone does not tell whether a receipt was entered: an open invoice hides it, a deposit to be given back looks like one.
-- Money in the order's own currency is met first, at the rate it was booked at. A typed invoice's own order takes its receipt with it.
-- Kept: money held for another reason (store credit, part of an unpaid order) is taken for the paid order's receipt, so the limit is freed later, never twice. A receipt matched to another open invoice pays that invoice.
-- A cancelled order leaves the sum; a return needs an invoice.
+## Does a paid order still use the limit?
+- No, with its invoice or without one: `erp-credit-paid-orders.md`.
 
-Tests: `tests/erp_on_account_paid_test.php`, `tests/erp_held_deposit_test.php`, `tests/erp_credit_waiting_orders_test.php`, `tests/erp_credit_over_summary_test.php`.
+Tests: `tests/erp_held_deposit_test.php`, `tests/erp_credit_waiting_orders_test.php`, `tests/erp_credit_over_summary_test.php`.
 
-Related: docs/memory/erp/erp-credit-limit-and-on-account.md, docs/memory/erp/erp-held-deposit.md
+Related: docs/memory/erp/erp-credit-paid-orders.md, docs/memory/erp/erp-credit-limit-and-on-account.md, docs/memory/erp/erp-held-deposit.md

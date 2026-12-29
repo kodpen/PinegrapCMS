@@ -30,6 +30,11 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 // with a part of its shipping without tax (pg_order_shipping_apart()).
 define('PG_SHIPPING_APART_SINCE', 'shipping_apart_since');
 
+// The settings text that keeps when the checkout first held an order with a
+// line sent to nobody beside goods that are sent, at another rate: from then
+// on the shipping is shared by the goods that are sent alone.
+define('PG_SHIPPING_SENT_SINCE', 'shipping_sent_since');
+
 /**
  * A charge without the tax it holds, as the order's invoice splits it at
  * these goods (erp_order_charge_lines()): shared between their rates, the tax
@@ -463,11 +468,37 @@ function pg_order_recipients_apart(array $lines, $site_country)
 }
 
 /**
- * An order's lines with the recipients whose shipping holds no tax marked:
- * 'apart' is that recipient's shipping on its first line and 0 on its others
- * (pg_order_charges_reachable(), erp_order_charge_lines()). Read only for an
- * order with taxed and untaxed lines. One placed before its shipping was
- * taken so stays as it was invoiced.
+ * The lines of an order that are sent to nobody - a gift card, a download, a
+ * donation - beside goods that go to a recipient. Pure.
+ *
+ * @param array $lines  order_items id => ['ship_to_id', 'rate' (as charged)]
+ * @return int[] order_items ids, empty where nothing or everything is sent
+ */
+function pg_order_lines_unsent(array $lines)
+{
+    $unsent = array();
+
+    foreach ($lines as $id => $line) {
+        if (!isset($line['rate']) || ($line['rate'] === '')) {
+            return array();
+        }
+
+        if ((int) $line['ship_to_id'] <= 0) {
+            $unsent[] = (int) $id;
+        }
+    }
+
+    return (count($unsent) < count($lines)) ? $unsent : array();
+}
+
+/**
+ * An order's lines marked for how its shipping is shared between their rates
+ * (pg_order_charges_reachable(), erp_order_charge_lines()). 'apart', on the
+ * goods of a recipient whose shipping holds no tax, is that shipping on the
+ * recipient's first line and 0 on its others; read only for an order with
+ * taxed and untaxed lines. 'unsent' is true on a line sent to nobody beside
+ * goods that are sent, which has no share of the shipping. An order placed
+ * before its shipping was taken so stays as it was invoiced.
  *
  * @param int    $order_id
  * @param array  $lines    order_items id => line
@@ -489,45 +520,60 @@ function pg_order_shipping_apart($order_id, array $lines, $rate_key = 'rate')
  */
 function pg_orders_shipping_apart(array $orders, $rate_key = 'rate')
 {
-    $asked = array_filter(array_keys($orders), function ($order_id) use ($orders, $rate_key) {
-        $rates = array_map('floatval', array_column($orders[$order_id], $rate_key));
+    $rates = array();
 
-        return ((int) $order_id > 0) && (count($orders[$order_id]) > 1) && (max($rates ?: array(0)) > 0) && (min($rates) <= 0);
-    });
+    foreach ($orders as $order_id => $of_order) {
+        $of_order = array_map('floatval', array_column($of_order, $rate_key));
 
-    if (!$asked || !pg_order_charges_taxed()) {
+        if (((int) $order_id > 0) && (count(array_unique($of_order, SORT_REGULAR)) > 1)) {
+            $rates[(int) $order_id] = $of_order;
+        }
+    }
+
+    if (!$rates || !pg_order_charges_taxed()) {
         return $orders;
     }
 
     $since = (int) pg_config_text(PG_SHIPPING_APART_SINCE);
+    $sent_since = (int) pg_config_text(PG_SHIPPING_SENT_SINCE);
     $open = array();
     $placed = array();
+    $by_sent = array();
 
-    foreach ((array) db_items("SELECT id, status, order_date, " . (pg_schema_has('orders', 'type') ? 'type' : "'online' AS type") . " FROM orders WHERE id IN (" . implode(', ', $asked) . ")") as $order) {
+    foreach ((array) db_items("SELECT id, status, order_date, " . (pg_schema_has('orders', 'type') ? 'type' : "'online' AS type") . " FROM orders WHERE id IN (" . implode(', ', array_keys($rates)) . ")") as $order) {
         if ((string) $order['type'] !== 'online') {
             continue;
         }
 
-        if ((string) $order['status'] === 'incomplete') {
-            $open[] = (int) $order['id'];
-        } elseif (($since > 0) && ((int) $order['order_date'] >= $since)) {
-            $placed[] = (int) $order['id'];
+        $order_id = (int) $order['id'];
+        $is_open = ((string) $order['status'] === 'incomplete');
+
+        if ((max($rates[$order_id]) > 0) && (min($rates[$order_id]) <= 0)) {
+            if ($is_open) {
+                $open[] = $order_id;
+            } elseif (($since > 0) && ((int) $order['order_date'] >= $since)) {
+                $placed[] = $order_id;
+            }
+        }
+
+        if ($is_open || (($sent_since > 0) && ((int) $order['order_date'] >= $sent_since))) {
+            $by_sent[$order_id] = $is_open;
         }
     }
 
-    if (!$open && !$placed) {
+    if (!$open && !$placed && !$by_sent) {
         return $orders;
     }
 
     $lines = array();
 
-    foreach (array_merge($open, $placed) as $order_id) {
+    foreach (array_unique(array_merge($open, $placed, array_keys($by_sent))) as $order_id) {
         $lines += array_fill_keys(array_keys($orders[$order_id]), $order_id);
     }
 
     $rows = array();
     $addresses = $open ? pg_order_tax_addresses() : array();
-    $in_part = array_flip(pg_orders_exempt_in_part(array_merge($open, $placed)));
+    $in_part = ($open || $placed) ? array_flip(pg_orders_exempt_in_part(array_merge($open, $placed))) : array();
     $own = $in_part ? pg_shop_own_tax_state() : null;
 
     foreach ((array) db_items("SELECT order_items.id, order_items.ship_to_id, ship_tos.country" . ($in_part ? ", products.taxable, products.tax_rate" . pg_shop_tax_class_sql('products.') : '') . "
@@ -545,10 +591,22 @@ function pg_orders_shipping_apart(array $orders, $rate_key = 'rate')
         );
     }
 
+    foreach (array_intersect_key($rows, $by_sent) as $order_id => $of_order) {
+        foreach (pg_order_lines_unsent($of_order) as $id) {
+            $orders[$order_id][$id]['unsent'] = true;
+
+            // From here on such an order's invoice shares the shipping so.
+            if ($by_sent[$order_id] && ($sent_since <= 0)) {
+                $sent_since = time() - 1;
+                pg_config_text_claim(PG_SHIPPING_SENT_SINCE, '', (string) $sent_since);
+            }
+        }
+    }
+
     $country = (string) pg_erp_store_country();
     $apart = array_filter(array_map(function ($of_order) use ($country) {
         return array_flip(pg_order_recipients_apart($of_order, $country));
-    }, $rows));
+    }, array_intersect_key($rows, array_flip(array_merge($open, $placed)))));
 
     if (!$apart) {
         return $orders;
