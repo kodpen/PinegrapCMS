@@ -13,7 +13,7 @@ description: Repeating task with a last day, moved with "This and the following 
 - A series on several weekdays, or whose copy stands off its weekday, keeps its days and so its last day. A series without an end has none after a move.
 
 ## Which moves is that?
-- The Planning Board, My calendar and a channel's board (`ws_task_move`), and the API's `series: following`: all go through `ws_recurrence_moved()`. A due date typed in the task drawer is saved with the last day the drawer shows.
+- The Planning Board and a channel's board and timeline (`ws_task_move`), and the API's `series: following`: all go through `ws_recurrence_moved()`. My calendar does not ask: it moves the one copy, and the rule stays. A due date typed in the task drawer is saved with the last day the drawer shows.
 
 Tests: `tests/workspace_task_repeat_moved_end_test.php`.
 Related: docs/memory/workspace/task-repeat-kept-day.md
