@@ -1129,6 +1129,7 @@ function pg_record_revision_restore_files($form_id, $page_id, $revision, $skip_f
     $current = pg_record_revision_current_values($form_id);
     $plan    = pg_record_revision_restore_plan($fields, $values, $current, array_keys($names));
     $skip    = array_map('strval', (array) $skip_field_ids);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_answer_replace.php');
 
     foreach ($fields as $field) {
         $id = (string) (int) $field['id'];
@@ -1139,10 +1140,7 @@ function pg_record_revision_restore_files($form_id, $page_id, $revision, $skip_f
 
         $file_id = pg_record_revision_file_id($values[$id]);
 
-        db("DELETE FROM form_data WHERE form_id = '$form_id' AND form_id != '0' AND form_field_id = '$id'");
-        db_q(
-            "INSERT INTO form_data (form_id, form_field_id, file_id, name) VALUES (?, ?, ?, ?)",
-            array((string) $form_id, $id, (string) $file_id, (string) $field['name']));
+        pg_form_answer_replace($form_id, $id, array(array('file_id' => (string) $file_id, 'name' => (string) $field['name']))) or output_error('Query failed.');
         pg_record_old_file_replaced($form_id, $id, pg_record_revision_file_id($current[$id] ?? array()), $file_id);
     }
 }
@@ -1480,20 +1478,17 @@ function pg_record_revision_restore_values($form_id, $page_id, $revision)
         }
     }
 
-    foreach ($writes as $field_id => $rows) {
-        db("DELETE FROM form_data WHERE form_id = '$form_id' AND form_id != '0' AND form_field_id = '" . (int) $field_id . "'");
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_answer_replace.php');
 
-        foreach ($rows as $row) {
-            db_q(
-                "INSERT INTO form_data (form_id, form_field_id, data, name, type) VALUES (?, ?, ?, ?, ?)",
-                array(
-                    (string) $form_id,
-                    (string) (int) $field_id,
-                    ($row['type'] === 'html') ? pg_sanitize_rich_text($row['data'], 'editor') : $row['data'],
-                    $row['name'],
-                    $row['type'],
-                ));
+    foreach ($writes as $field_id => $rows) {
+        foreach ($rows as $index => $row) {
+            $rows[$index] = array(
+                'data' => ($row['type'] === 'html') ? pg_sanitize_rich_text($row['data'], 'editor') : $row['data'],
+                'name' => $row['name'],
+                'type' => $row['type']);
         }
+
+        pg_form_answer_replace($form_id, $field_id, $rows) or output_error('Query failed.');
     }
 
     pg_record_revision_restore_files($form_id, $page_id, $revision, array());

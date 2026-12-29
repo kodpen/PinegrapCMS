@@ -1035,39 +1035,29 @@ function pg_user_form_account_fields()
 }
 
 /**
- * Inserts the items of one table the posted form selected for a user, from
- * the "<prefix><id>" boxes of its permission panel.
+ * Puts the items of one table the posted form selected for a user, from the
+ * "<prefix><id>" boxes of its permission panel, in place of the ones the user
+ * had. The new ones are written first: a refused write takes no right away.
  *
- * @param string $select_sql  SELECT of the item ids, one `id` column
+ * @param string $select_sql  SELECT of the item ids, one `id` column; '' selects none
  * @param string $prefix  The posted field name before the id
  * @param string $xref_table
  * @param string $xref_column
  * @param int|string $user_id
  * @param array $post
+ * @param int[] $kept_ids  Held items that are not on the form
  */
-function pg_user_form_save_xref($select_sql, $prefix, $xref_table, $xref_column, $user_id, $post)
+function pg_user_form_save_xref($select_sql, $prefix, $xref_table, $xref_column, $user_id, $post, $kept_ids = array())
 {
-    $result = mysqli_query(db::$con, $select_sql) or output_error('Query failed.');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_rows_replace.php');
 
-    $items = array();
-
-    while ($row = mysqli_fetch_assoc($result)) {
-        $items[] = $row;
-    }
-
-    // loop through all items and input them if they were selected
-    foreach ($items as $item) {
-        if (($post[$prefix . $item['id']] ?? '') == 1) {
-            $query =
-                "INSERT INTO " . $xref_table . " (
-                    user_id,
-                    " . $xref_column . ")
-                VALUES (
-                    ?,
-                    ?)";
-            db_q($query, array((string) $user_id, (string) $item['id'])) or output_error('Query failed.');
+    foreach (($select_sql !== '') ? (array) db_values($select_sql) : array() as $id) {
+        if (($post[$prefix . $id] ?? '') == 1) {
+            $kept_ids[] = $id;
         }
     }
+
+    pg_list_links_replace($xref_table, 'user_id', $user_id, $xref_column, $kept_ids) or output_error('Query failed.');
 }
 
 /**
@@ -1222,18 +1212,16 @@ function pg_user_form_save_access($user_id, $role, $post, $replace, $person = nu
 
     $ends = $replace ? pg_user_form_marked_ends($user_id) : array();
 
-    if ($replace) {
-        // Delete current access control records in order to add new ones.
-        db_q("DELETE FROM aclfolder WHERE aclfolder_user = ?"
-            . ($kept_folder_ids ? " AND aclfolder_folder NOT IN (" . implode(',', $kept_folder_ids) . ")" : "")
-            . (($role != 3) ? " AND expiration_date <> '" . PG_FILE_AUTHOR_KEPT . "'" : ""), array((string) $user_id)) or output_error('Query failed.');
-    }
+    $rights = array();
 
     foreach (pg_user_form_written_folders($folder_ids, $kept_folder_ids) as $folder_id) {
         $folder_rights = pg_user_form_folder_rights($post, $folder_id, $ends[$folder_id] ?? '');
-
-        db_q("INSERT INTO aclfolder (aclfolder_user, aclfolder_folder, aclfolder_rights, expiration_date) VALUES (?, ?, ?, ?)", array((string) $user_id, (string) $folder_id, (string) $folder_rights['rights'], (string) $folder_rights['expiration_date'])) or output_error('Query failed.');
+        $rights[(int) $folder_id] = array($folder_rights['rights'], $folder_rights['expiration_date']);
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/folder_right_write.php');
+    pg_folder_rights_replace($user_id, $rights, ($kept_folder_ids ? " AND aclfolder_folder NOT IN (" . implode(',', $kept_folder_ids) . ")" : "")
+        . (($role != 3) ? " AND expiration_date <> '" . PG_FILE_AUTHOR_KEPT . "'" : "")) or output_error('Query failed.');
 
     // Only a user role carries access to single items.
     if ($role != 3) {
@@ -1241,52 +1229,34 @@ function pg_user_form_save_access($user_id, $role, $post, $replace, $person = nu
     }
 
     $sql_regions = "SELECT cregion_id AS id FROM cregion";
+    $kept_region_ids = array();
 
     if ($replace) {
-        db_q("DELETE FROM users_common_regions_xref WHERE user_id = ? AND " . pg_common_region_not_converted_sql('common_region_id'), array((string) $user_id)) or output_error('Query failed.');
-
+        $kept_region_ids = (array) db_values("SELECT common_region_id FROM users_common_regions_xref WHERE (user_id = '" . (int) $user_id . "') AND NOT (" . pg_common_region_not_converted_sql('common_region_id') . ")");
         $sql_regions .= " WHERE " . pg_common_region_not_converted_sql();
     }
 
-    pg_user_form_save_xref($sql_regions, 'common_region_', 'users_common_regions_xref', 'common_region_id', $user_id, $post);
+    pg_user_form_save_xref($sql_regions, 'common_region_', 'users_common_regions_xref', 'common_region_id', $user_id, $post, $kept_region_ids);
 
     // the shared components opened to content editors the user was given
     pg_save_shared_component_grants($user_id, $post);
 
-    if ($replace) {
-        db_q("DELETE FROM users_menus_xref WHERE user_id = ?", array((string) $user_id)) or output_error('Query failed.');
-    }
-
     pg_user_form_save_xref("SELECT id FROM menus", 'menu_', 'users_menus_xref', 'menu_id', $user_id, $post);
 
-    if ($replace) {
-        db_q("DELETE FROM users_contact_groups_xref WHERE user_id = ?", array((string) $user_id)) or output_error('Query failed.');
-    }
-
     // if manage contacts or manage e-mails was checked, check to see which contact groups the user needs to be given access to
-    if ((($post['manage_contacts'] ?? '') == 'yes') || (($post['manage_emails'] ?? '') == 'yes')) {
-        pg_user_form_save_xref("SELECT id FROM contact_groups", 'contact_group_', 'users_contact_groups_xref', 'contact_group_id', $user_id, $post);
-    }
+    $gives = (($post['manage_contacts'] ?? '') == 'yes') || (($post['manage_emails'] ?? '') == 'yes');
+    pg_user_form_save_xref($gives ? "SELECT id FROM contact_groups" : '', 'contact_group_', 'users_contact_groups_xref', 'contact_group_id', $user_id, $post);
 
     // The calendar list is drawn only while Calendars is on; while it is
     // off the stored grants stay for when it is switched back on.
     if (CALENDARS == true) {
-        if ($replace) {
-            db_q("DELETE FROM users_calendars_xref WHERE user_id = ?", array((string) $user_id)) or output_error('Query failed.');
-        }
-
         // if manage calendars was checked, check to see which calendars the user needs to be given access to
-        if (($post['manage_calendars'] ?? '') == 'yes') {
-            pg_user_form_save_xref("SELECT id FROM calendars", 'calendar_', 'users_calendars_xref', 'calendar_id', $user_id, $post);
-        }
+        $gives = (($post['manage_calendars'] ?? '') == 'yes');
+        pg_user_form_save_xref($gives ? "SELECT id FROM calendars" : '', 'calendar_', 'users_calendars_xref', 'calendar_id', $user_id, $post);
     }
 
     // If ads are enabled, then store access.
     if (ADS === true) {
-        if ($replace) {
-            db_q("DELETE FROM users_ad_regions_xref WHERE user_id = ?", array((string) $user_id)) or output_error('Query failed.');
-        }
-
         pg_user_form_save_xref("SELECT id FROM ad_regions", 'ad_region_', 'users_ad_regions_xref', 'ad_region_id', $user_id, $post);
     }
 }

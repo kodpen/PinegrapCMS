@@ -1102,59 +1102,6 @@ function pg_contact_merge_groups_write($keep_id, array $plan)
 }
 
 /**
- * Whether a merge writes an SMS marketing refusal for the contact that
- * stays: the last answer of one of the contacts is a no and its own is not.
- * The consent log's rows stay as they are, so a merged contact's no is read
- * for nobody once the contact is gone. Pure.
- *
- * @param int   $keep_id
- * @param array $answers contact id => latest status (pg_sms_marketing_answers())
- * @return bool
- */
-function pg_contact_merge_sms_refused($keep_id, array $answers)
-{
-    return in_array('refused', $answers, true) && (($answers[(int) $keep_id] ?? '') !== 'refused');
-}
-
-/**
- * Records the SMS marketing refusal of a merged contact for the contact
- * that stays (pg_contact_merge_sms_refused()), so a stop word or an unticked
- * box holds after the merge as contacts.opt_in does. The staff member who
- * merges is the source; the first answer keeps its own row and proof.
- *
- * @param int   $keep_id
- * @param array $merged_ids
- * @return void
- */
-function pg_contact_merge_keep_sms_refusal($keep_id, array $merged_ids)
-{
-    if (!pg_consent_log_ready()) {
-        return;
-    }
-
-    $rows = db_items(
-        "SELECT id, created_at, contact_id, channel, purpose, status
-        FROM consent_log
-        WHERE (channel = 'sms')
-            AND (purpose = 'marketing')
-            AND (contact_id IN (" . implode(',', array_map('intval', array_merge(array($keep_id), $merged_ids))) . "))");
-
-    if (!pg_contact_merge_sms_refused($keep_id, pg_sms_marketing_answers((array) $rows))) {
-        return;
-    }
-
-    pg_consent_log_record(array(
-        'channel'    => 'sms',
-        'purpose'    => 'marketing',
-        'status'     => 'refused',
-        'source'     => 'panel',
-        'contact_id' => (int) $keep_id,
-        'ip'         => '',
-        'user_agent' => '',
-    )) or output_error(lang('Query failed.'));
-}
-
-/**
  * The mailing lists an imported contact is opted out of: those it is
  * imported into that another contact with its address left (an opt_in row
  * of 0). The import makes a new contact without opt_in rows, which the
@@ -1601,14 +1548,14 @@ function pg_contact_merge_write($keep_id, array $merged_ids, array $changed)
     $in = implode(',', $merged_ids);
     $audit_before = pg_contact_merge_audit_before($keep_id, $merged_ids);
 
-    pg_contact_merge_keep_sms_refusal($keep_id, $merged_ids);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_merge_move.php');
+    pg_contact_merge_keep_sms_answer($keep_id, $merged_ids, $changed);
     pg_contact_merge_groups_write($keep_id, pg_contact_merge_groups_read($keep_id, $merged_ids));
 
     $values = array_map('strval', array_values($changed));
     $values[] = (string) $keep_id;
     db_q("UPDATE contacts SET " . implode(' = ?, ', array_keys($changed)) . " = ? WHERE id = ?", $values) or output_error(lang('Query failed.'));
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_merge_move.php');
     pg_contact_holders_move($merged_ids, $keep_id);
 
     foreach (array('contacts_contact_groups_xref' => 'contact_id', 'opt_in' => 'contact_id', 'contacts' => 'id') as $table => $column) {

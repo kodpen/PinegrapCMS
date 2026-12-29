@@ -5,7 +5,7 @@ description: Country names on screen through pg_geo_country_label() and pg_geo_s
 
 ## How is a stored country named on screen?
 - `pg_geo_country_label($name, $code)` (`includes/fn/geo.php`): the stored English name through `lang()` when the Turkish shards know it ("Turkey" → "Türkiye", "Brazil" → "Brezilya"), else the name intl gives for the ISO code. The language is the page's, else the panel's ([[page-language-figures]]): "Brasil" on a site in Portuguese with an English panel (`pg_geo_country_name()`: "Aland Islands" → "Åland Adaları"), else the stored name.
-- `pg_geo_sort_by_label($rows)` orders a list by that label with the language's `Collator` ("Çin" between "Brezilya" and "Danimarka"), case-insensitive byte order without intl.
+- `pg_geo_sort_by_label($rows)` orders a list by that label with the language's `Collator` case-insensitive byte order without intl.
 - Used by every country select and list of the site: account widgets, express order widget and classic page, billing page, shipping address page and affiliate form (#23188; a page's shared options, label => code: `pg_geo_country_select_values()`).
 - And of the panel: zone and tax zone forms, verified shipping addresses, `view_states.php`, `select_country()`, `view_countries.php`, the ERP account form, the delivery note form (`erp/erp-waybill-country-names.md`), the address book (#4697).
 - The site's order screens (View Order, Order Preview, Shipping Method) name a stored ship-to or billing code with `pg_geo_country_label_site()`, so a deleted country is named from its code (#16256).
@@ -13,6 +13,7 @@ description: Country names on screen through pg_geo_country_label() and pg_geo_s
 ## What if the administrator edited the name? (#5650, owner)
 - `pg_geo_country_name_unedited($name, $code)`: shipped, alias or translated name of that code (`pg_sales_map_iso_code()`), intl's `en`/`tr` name, or the name the installer wrote in the site's language (`pg_geo_country_name_seeded()`), normalised (`pg_sales_map_normalize()`), so "Turkey" and "Türkiye" both count. Any other name with a two-letter code is shown (and searched) as stored.
 - `pg_geo_label_disambiguate()` adds " (CODE)" to labels two rows share, in the countries list, `select_country()` and the zone form's country and state pickers (`pg_zone_form_labels()`, `ui/zone-no-country-and-fee-help.md`).
+- Without intl a code's English name goes through `lang()` and a name the installer wrote stays (#23495).
 - Tests: `tests/geo_country_label_test.php`.
 
 ## Why did the express order still show "Turkey" after #2522?

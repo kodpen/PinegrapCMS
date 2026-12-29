@@ -169,7 +169,7 @@ function test_record_give_doors()
 	$checked = strpos($update, 'api_form_give_fail(pg_record_give_refused(');
 	$given = strpos($update, 'api_form_give_fail(pg_record_give($id');
 	pg_assert_true(($checked !== false) && ($checked < strpos($update, 'api_dry_run_stop(')), 'a rehearsal is refused as the call is');
-	pg_assert_true((strpos($update, 'api_dry_run_stop(') < $given) && ($given < strpos($update, 'DELETE FROM form_data')), 'refused before anything is written');
+	pg_assert_true((strpos($update, 'api_dry_run_stop(') < $given) && ($given < strpos($update, 'pg_form_answer_replace($id')), 'refused before anything is written');
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_sender_give.php');
 

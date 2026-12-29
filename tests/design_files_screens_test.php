@@ -97,3 +97,12 @@ function test_design_files_bulk_skips_a_file_already_deleted()
 	pg_assert_true((bool) preg_match('/if \(!\$row\) \{\s+\$number_of_missing_files\+\+;\s+continue;/', $source), 'Delete Selected');
 	pg_assert_contains("{var:1} of the selected files no longer exist, so they were skipped.", $source);
 }
+
+function test_design_files_are_not_moved_to_a_folder_gone_or_in_the_bin()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/edit_files.php');
+	$asked = strpos($source, "!pg_upload_folder_open(\$_POST['move_to_folder'])");
+
+	pg_assert_true($asked !== false, 'the folder chosen for the move is looked up');
+	pg_assert_true($asked < strpos($source, "foreach (\$_POST['files'] as \$file_id)"), 'before any file is moved');
+}

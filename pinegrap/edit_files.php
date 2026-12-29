@@ -79,6 +79,13 @@ if (!$_POST) {
                         output_error(lang('You do not have access to move files to the folder that you selected') . '. <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
                     }
 
+                    // A folder deleted or sent to the Recycle Bin since the
+                    // list was drawn takes no file: it would be in no list,
+                    // and gone when the bin is emptied.
+                    if ($_POST['move_to_folder'] && !pg_upload_folder_open($_POST['move_to_folder'])) {
+                        output_error(lang('The folder you selected no longer exists. Please select another folder.') . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
+                    }
+
                     // 'resize' also scales images down; anything else truthy
                     // is the plain compress this screen has always done.
                     $optimize_mode = '';

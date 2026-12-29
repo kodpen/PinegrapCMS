@@ -1,6 +1,6 @@
 ---
 name: list-replace-keeps-old-rows
-description: Saves that write a record's list anew (field choices, offer conditions, filters, cut-offs, IP lists): new rows first, the old ones go after; which saves still delete first
+description: Saves that write a record's list anew (field choices, offer conditions, filters, cut-offs, IP lists): new rows first, the old ones go after
 module: list_rows_replace
 ---
 
@@ -20,14 +20,5 @@ module: list_rows_replace
 - `pg_cf_save_option_names()` stores a renamed choice's earlier value before the choices are written; after a refused save the next good one corrects it.
 - A site whose `banned_ip_addresses` has no `list_type` column is still emptied with TRUNCATE.
 
-## Which saves still delete first (read, not changed)?
-- `record_revisions.php`: `pg_record_revision_restore_values()`, its INSERT is not checked.
-- `workspace/changes.php`: a form's fields. `api/resources/forms.php`: a form's rows.
-- `cart_action.php`, `shopping_cart.php`: gift card rows; the shopper sees the error.
-- `forms/user_form.php`: folder rights, menus, common regions of a user.
-- `content.php`: grants of shared components.
-- `edit_product_group.php`, `product_group_pictures.php`, `product_pictures_write.php`: pictures, attributes.
-- `product_parts.php`: parts of a set. `sms_campaigns.php`: groups of a campaign.
-
-## Which ones did the list name that nobody has read yet?
-- `membership_activation.php`, `import_products_f.php`, `handle_catalog.php`, `page_bulk.php`, `data_site.php`, `whatsapp.php`, `tax_exemption.php`, `order_completion.php`, `time_rates.php`, `translate/content.php`, the filters of `view_order_report.php` and `view_visitor_report.php`, Workspace team settings, schedule, personal plans, roadmap templates.
+## Which other saves are done, and which still delete first?
+- `list-replace-more-saves.md`: rights, taxes, gift cards, products, record answers, Workspace people (#23496), and the saves that remain with what a loss would do.

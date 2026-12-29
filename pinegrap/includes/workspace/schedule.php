@@ -1774,8 +1774,6 @@ function ws_event_save($viewer, $data)
                 starts_at = '" . (int) $starts_at . "', ends_at = '" . (int) $ends_at . "', all_day = '" . ($all_day ? 1 : 0) . "'"
                 . $contact_set . "
             WHERE id = '" . $event_id . "'");
-
-        db("DELETE FROM ws_event_people WHERE event_id = '" . $event_id . "'");
     } else {
         db("INSERT INTO ws_events (kind, scope, department_id, title, note, starts_at, ends_at, all_day, created_by, created_at)
             VALUES ('" . $kind . "', '" . $scope . "', '" . (($scope === 'department') ? $department_id : 0) . "',
@@ -1792,6 +1790,11 @@ function ws_event_save($viewer, $data)
 
     foreach ($people as $user_id) {
         db("INSERT IGNORE INTO ws_event_people (event_id, user_id) VALUES ('" . $event_id . "', '" . (int) $user_id . "')");
+    }
+
+    // Whoever was taken off goes last, so a refused write loses nobody.
+    if ($current !== null) {
+        db("DELETE FROM ws_event_people WHERE (event_id = '" . $event_id . "')" . ($people ? " AND (user_id NOT IN (" . implode(', ', array_map('intval', $people)) . "))" : ''));
     }
 
     if (ws_meetings_ready() && ($event_id > 0)) {

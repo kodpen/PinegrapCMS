@@ -78,6 +78,7 @@ function db_item($sql) { return db_items($sql)[0] ?? null; }
 function db_value($sql) { $row = db_item($sql); return $row ? reset($row) : ''; }
 
 \pg_test_functions_define(array(
+	'includes/fn/folder_right_write.php' => array('pg_folder_right_write'),
 	'includes/fn/order_completion.php' => array('pg_order_complete_line_folder_access', 'pg_order_folder_access_lines', 'pg_order_folder_access_cancelled', 'pg_order_folder_access_restored'),
 	'includes/fn/subscriptions.php' => array('pg_subscription_set_status'),
 	'includes/fn/subscriptions_account.php' => array('pg_subscription_cancelled_ends_run'),

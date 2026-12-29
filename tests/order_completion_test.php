@@ -114,7 +114,7 @@ function test_order_completion_tail_writes_in_order()
 		'stock announced' => array('pg_product_stock_changed('),
 		'reservation spots' => array("pg_reservation_spots_write(\$calendar_event_id"),
 		'membership extended' => array('UPDATE contacts SET expiration_date = ? WHERE member_id = ?'),
-		'folder access' => array('"INSERT INTO aclfolder ('),
+		'folder access' => array('pg_folder_right_write('),
 		'gift cards issued' => array('"INSERT INTO gift_cards ('),
 		'product form read' => array('FROM form_data'),
 		'submitted form updated' => array('"UPDATE forms'),
