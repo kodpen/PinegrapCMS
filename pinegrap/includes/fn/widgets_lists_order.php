@@ -296,6 +296,26 @@ function pg_sw_order_steps_settled($events)
     return array_values(array_filter($events, function ($e) { return !is_array($e) || empty($e['estimate']) || !empty($e['returned']); }));
 }
 
+// The timeline steps of the addresses with goods on back order, in the place
+// of their estimates: no day is known, so the words stand where the date
+// does. $addresses: as pg_shipment_timeline_steps() takes them. The
+// recipient's name is the note when the order goes to several. Pure.
+function pg_sw_order_back_order_steps(array $addresses)
+{
+    $steps = array();
+    foreach ($addresses as $address) {
+        if (empty($address['back_order'])) continue;
+        $steps[] = array(
+            'label'    => lang('Shipment'),
+            'ts'       => lang('On back order, ships when it comes in'),
+            'kind'     => 'shipped',
+            'estimate' => true,
+            'note'     => (count($addresses) > 1) ? (string)($address['name'] ?? '') : '',
+        );
+    }
+    return $steps;
+}
+
 // The timeline step of an address the carrier brings its parcels back from.
 // $name: the recipient, '' when the whole order comes back; $date as the
 // timeline prints it. It takes the delivery step's place and is of its kind,
@@ -350,11 +370,15 @@ function pg_sw_order_steps_with_refunds(array $events, array $refunds)
 // is on its way or left to ship ($address, as pg_shipment_timeline_steps()
 // takes one) arrival_date stays, "Estimated delivery date"; after that no
 // estimate is left. delivery_date, stored as the checkout's estimate, becomes
-// the day the last parcel arrived, "Delivered date", or ''. Pure.
+// the day the last parcel arrived, "Delivered date", or ''. An address with
+// goods on back order ($address['back_order']) has no estimate: arrival_date
+// is '', and ship_date too until something was sent. Pure.
 function pg_sw_order_recipient_days($ship_to, $address)
 {
     $progress = pg_shipment_address_progress($address);
-    if (isset($ship_to['arrival_date']) && !$progress['waits']) $ship_to['arrival_date'] = '';
+    $back_order = !empty($address['back_order']);
+    if (isset($ship_to['arrival_date']) && (!$progress['waits'] || $back_order)) $ship_to['arrival_date'] = '';
+    if (isset($ship_to['ship_date']) && $back_order && !$progress['shipped']) $ship_to['ship_date'] = '';
     if (isset($ship_to['delivery_date'])) {
         $ship_to['delivery_date'] = (!$progress['waits'] && $progress['last'] > 0) ? date('Y-m-d', $progress['last']) : '';
     }

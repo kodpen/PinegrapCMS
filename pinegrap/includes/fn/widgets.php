@@ -10553,6 +10553,8 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         );
     }
     $st_addresses = array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_line_state.php');
+    $st_back_orders = pg_pack_back_order_addresses(array_column(is_array($st_dates) ? $st_dates : array(), 'id'));
     foreach ((is_array($st_dates) ? $st_dates : array()) as $_d) {
         $_st_id = (int)$_d['id'];
         $st_addresses[$_st_id] = array(
@@ -10560,6 +10562,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
             'ship_date'        => (string)$_d['ship_date'],
             'delivery_date'    => (string)$_d['delivery_date'],
             'told'             => pg_delivery_told($_d),
+            'back_order'       => isset($st_back_orders[$_st_id]),
             'shipped_quantity' => isset($st_lines[$_st_id]) ? array_sum(array_column($st_lines[$_st_id], 'shipped_quantity')) : 0,
             'parcels'          => isset($st_parcels[$_st_id]) ? $st_parcels[$_st_id] : array(),
             'lines'            => isset($st_lines[$_st_id]) ? $st_lines[$_st_id] : array(),
@@ -10623,6 +10626,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
             'estimate' => $shipment_steps['shipped']['estimate'],
         );
     }
+    $timeline_events = array_merge($timeline_events, pg_sw_order_back_order_steps($st_addresses));
     $_ov_arrivals = array();
     if ($shipment_steps['delivered']['ts'] > 0) {
         $_ov_arrivals[] = array(

@@ -167,6 +167,37 @@ function pg_pack_back_order_wait(array $states)
 }
 
 /**
+ * Which of these addresses have goods on back order. No ship or delivery day
+ * is known for such an address, so nobody is told an estimate of one. Before
+ * the database records what a sale took from the stock, none is known.
+ *
+ * @param int[] $ship_to_ids
+ * @return array ship_to_id => true
+ */
+function pg_pack_back_order_addresses(array $ship_to_ids)
+{
+    $ship_to_ids = array_values(array_unique(array_filter(array_map('intval', $ship_to_ids))));
+
+    if (($ship_to_ids === array()) || !pg_stock_taken_ready('order_items') || !pg_pack_back_order_wait(pg_pack_line_states($ship_to_ids))['waits']) {
+        return array();
+    }
+
+    if (count($ship_to_ids) === 1) {
+        return array($ship_to_ids[0] => true);
+    }
+
+    $out = array();
+
+    foreach ($ship_to_ids as $ship_to_id) {
+        if (pg_pack_back_order_wait(pg_pack_line_states(array($ship_to_id)))['waits']) {
+            $out[$ship_to_id] = true;
+        }
+    }
+
+    return $out;
+}
+
+/**
  * The read of pg_pack_line_states(). The components of a bundle are given
  * the shape of order lines, so that one rule tells of both whether a
  * pre-order is out (pg_preorder_line_waits_sql()). Pure but for the columns

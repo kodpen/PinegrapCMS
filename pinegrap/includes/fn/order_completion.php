@@ -1597,10 +1597,6 @@ function pg_order_complete($order_id, array $values, array $documents = array(),
         });
     }
 
-    // Each recipient's ship and delivery dates, and the address book of an
-    // account auto-registration created or found.
-    pg_order_complete_ship_dates($order_id, $values['order_date'], $context['auto_registration'], $user_id);
-
     // The order_completed auto e-mail campaigns.
     if (!in_array('order_campaigns', $left_out, true)) {
         pg_order_complete_campaigns($contact_id, $order_id);
@@ -1634,6 +1630,11 @@ function pg_order_complete($order_id, array $values, array $documents = array(),
 
         return $collected;
     });
+
+    // Each recipient's ship and delivery dates, and the address book of an
+    // account auto-registration created or found. After the lines: what they
+    // took from the stock tells which address has goods on back order.
+    pg_order_complete_ship_dates($order_id, $values['order_date'], $context['auto_registration'], $user_id);
 
     $contact_groups = $collected['contact_groups'];
 
@@ -2620,7 +2621,8 @@ function pg_order_method_knows_no_time(array $method, $transit_days)
  * cannot be worked out keeps its dates and goes on to the next. A method
  * that knows no time gives no estimate: without a requested arrival date the
  * delivery date stays empty, and the ship date too unless a product's
- * preparation time gives one.
+ * preparation time gives one. An address with goods on back order gets
+ * neither date, unless the customer asked for a day.
  *
  * @param int    $order_id
  * @param int    $order_date        unix time the order was placed
@@ -2694,6 +2696,8 @@ function pg_order_complete_ship_dates($order_id, $order_date, $auto_registration
         : null;
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_sign_in.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_line_state.php');
+    $back_orders = pg_pack_back_order_addresses(array_column($ship_tos, 'id'));
 
     foreach ($ship_tos as $ship_to) {
         // The address book comes before the dates, because the dates below
@@ -2766,6 +2770,11 @@ function pg_order_complete_ship_dates($order_id, $order_date, $auto_registration
             // The address ships from the day its first goods are there, and
             // the delivery is over when its last pre-order has come.
             $preorder_days = pg_preorder_address_days($ship_to['id']);
+
+            // Goods on back order have no day yet, so the address has none.
+            if (isset($back_orders[(int) $ship_to['id']])) {
+                continue;
+            }
 
             // Nobody said how long anything takes: neither date is stored.
             if ($knows_no_time && ((int) $preparation_time === 0) && ($preorder_days['first'] === '')) {

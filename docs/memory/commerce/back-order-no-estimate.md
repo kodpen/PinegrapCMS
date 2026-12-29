@@ -11,6 +11,7 @@ module: pack_line_state, order_completion, widgets_lists_order
 
 ## Which function knows?
 - `pg_pack_back_order_addresses($ship_to_ids)` (`includes/fn/pack_line_state.php`): the addresses a line's `waits` with no `preorder` day stands in (`pick-pack-line-state.md`). When the goods came in or were sent, the address is no longer one.
+- It reads `stock_taken`, so `pg_order_complete()` works the dates out after `pg_order_complete_lines()`: before the lines ran, no address was one and both dates were stored.
 
 ## What is stored?
 - `pg_order_complete_ship_dates()` leaves `ship_tos.ship_date` and `delivery_date` at `0000-00-00`, as for a method that knows no days (`shipping-method-no-days-no-estimate.md`). Nothing writes them when the goods come in: staff type a day, or it is sent.
