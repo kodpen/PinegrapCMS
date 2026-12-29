@@ -27,12 +27,12 @@ description: The invoice made from an order names the event and its date in the 
 - The line's `name` is the full text; `productDetail.name`, which opens the product's card, stays the product's own name (`erp_edoc_isbasi_card_names()`). Otherwise the first night sold would name the card for every later sale (erp-isbasi-product-card.md).
 
 ## Does the refund window name the event a second time?
-- View Order > Refund adds the order line's event in small letters, and to the quantity box's name, only where the line's description does not hold those words already (`erp_order_refund_lines_events()`); until #PRNUM every line of an invoiced order named it twice.
+- View Order > Refund adds the order line's event in small letters, and to the quantity box's name, only where the line's description does not hold those words already (`erp_order_refund_lines_events()`); until #23289 every line of an invoiced order named it twice.
 - They differ, and both are read, when the event was moved after the invoice, the description was typed by hand, the panel is in another language than the order, or the place or a long name was cut from the description.
 
 ## What does not name the date?
 - A delivery note made from the order (`erp/waybills.php`) still lists the title alone.
 
-Test: `tests/erp_order_line_event_test.php`.
+Tests: `tests/erp_order_line_event_test.php`, `tests/return_event_date_test.php`.
 
 Related: docs/memory/erp/erp-order-overview.md, docs/memory/erp/erp-order-invoice-header.md, docs/memory/commerce/order-event-names-day.md

@@ -149,9 +149,12 @@ function erp_order_refund_noted_invoices(array $notes)
 
 /**
  * Refund lines with the event date the order line reserved, so that several
- * dates of one product can be told apart. Pure.
+ * dates of one product can be told apart. A line whose description already
+ * holds those words, as an invoice made from the order writes them
+ * (erp_order_line_description()), gets none; one that says something else (the
+ * event was moved since, or the text was typed by hand) keeps both. Pure.
  *
- * @param array      $lines  refund lines with id
+ * @param array      $lines  refund lines with id and description
  * @param array      $events order item id => the date in words
  * @param array|null $map    invoice line id => order line id
  *                           (erp_order_refund_align()); null when the lines
@@ -162,7 +165,11 @@ function erp_order_refund_lines_events(array $lines, array $events, $map = null)
 {
     foreach ($lines as $key => $line) {
         $id = ($map === null) ? (int) $line['id'] : (int) ($map[(int) $line['id']] ?? 0);
-        $lines[$key]['event'] = (string) ($events[$id] ?? '');
+        $event = (string) ($events[$id] ?? '');
+
+        // Whole words only: "Room 1" is not named by "Room 12".
+        $named = ($event !== '') && preg_match('/(?<![\p{L}\p{N}])' . preg_quote($event, '/') . '(?![\p{L}\p{N}])/u', (string) ($line['description'] ?? ''));
+        $lines[$key]['event'] = $named ? '' : $event;
     }
 
     return $lines;

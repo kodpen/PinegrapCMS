@@ -85,6 +85,29 @@ function test_return_event_date_in_the_refund_box()
 	pg_assert_contains("h((string) \$refund_line['event'])", $dialog);
 }
 
+// An invoice made from the order names the event in the line's description.
+function test_return_event_date_is_named_once_in_the_refund_box()
+{
+	$event = 'Kennel: December 30, 2026, Room 1';
+	$cases = array(
+		array('Night - ' . $event, '', 'the invoice\'s own words'),
+		array($event . ' (Rex)', '', 'words with more behind them'),
+		array('Night - Kennel: December 29, 2026, Room 1', $event, 'the event was moved after the invoice'),
+		array('Night - ' . $event . '2', $event, 'another room whose name begins alike'),
+		array('Night', $event, 'a description typed by hand'),
+		array('Night - Kennel: 30 Aralık 2026, Room 1', $event, 'another language'),
+		array('Night - Kennel: December 30, 2026', $event, 'the place was left out of a long line'),
+	);
+
+	foreach ($cases as $case) {
+		$lines = erp_order_refund_lines_events(array(array('id' => 91, 'description' => $case[0])), array(5 => $event), array(91 => 5));
+		pg_assert_same($case[1], $lines[0]['event'], $case[2]);
+	}
+
+	$lines = erp_order_refund_lines_events(array(array('id' => 5, 'description' => 'Night')), array(5 => $event));
+	pg_assert_same($event, $lines[0]['event'], 'an order without an invoice');
+}
+
 // The buyer's own sheet of the order names the night under each line, in both
 // of its tables.
 function test_return_event_date_on_the_order_summary()
