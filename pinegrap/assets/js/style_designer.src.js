@@ -58003,7 +58003,7 @@ const StyleDesigner = (function () {
         if (section === 'booking_times') return buttons(w.slots);
         if (section === 'booking_calendar') return _sdBookingCalendarHtml();
         if (section === 'booking_summary') return esc(_sdBookingFill(w.held, { time: day + ' ' + w.slots[2] + ' (' + w.zone + ')', minutes: w.hold }));
-        if (section === 'booking_done') return esc(w.done);
+        if (section === 'booking_done') return esc(w.done) + ' <span class="d-block mt-2">' + esc(day + ' ' + w.slots[2] + ' (' + w.zone + ')') + '</span>';
         if (section === 'booking_status') {
             return esc(_sdBookingFill(w.times, { day: day }) + '. ' + _sdBookingFill(w.zoneNote, { zone: w.zone }));
         }

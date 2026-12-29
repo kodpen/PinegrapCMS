@@ -42,7 +42,7 @@ function booking_slow_line_run($scenario, $before = null)
 
 	$page = <<<'JS'
 function El(name) {
-    this.name = name; this.hidden = false; this.children = []; this.attrs = {}; this.on = {}; this.textContent = ''; this.disabled = false;
+    this.name = name; this.hidden = false; this.children = []; this.attrs = {}; this.on = {}; this.disabled = false; this.style = {};
     this.classList = { toggle: function () {} };
 }
 El.prototype = {
@@ -51,14 +51,17 @@ El.prototype = {
     hasAttribute: function (k) { return k in this.attrs; },
     removeAttribute: function (k) { delete this.attrs[k]; },
     addEventListener: function (type, fn) { this.on[type] = fn; },
-    appendChild: function (el) { this.children.push(el); return el; },
+    appendChild: function (el) { this.children.push(el); el.parentNode = this; return el; },
     querySelector: function () { return null; },
     querySelectorAll: function () { return this.children; },
     contains: function () { return true; },
+    getClientRects: function () { return this.hidden || this.away ? [] : [1]; },
+    removeChild: function (el) { this.children.splice(this.children.indexOf(el), 1); },
     focus: function () {}, reset: function () {}
 };
+Object.defineProperty(El.prototype, 'textContent', { get: function () { return this.text || ''; }, set: function (text) { this.text = text; this.children.forEach(function (el) { el.parentNode = null; }); this.children = []; } });
 Object.defineProperty(El.prototype, 'innerHTML', { get: function () { return ''; }, set: function () { this.children = []; } });
-var parts = {}, calls = [], picker = null;
+var parts = {}, calls = [], picker = null, later = [];
 ['step_service', 'step_staff', 'step_when', 'step_details', 'step_done', 'status', 'times', 'calendar', 'summary', 'form', 'done'].forEach(function (n) { parts[n] = new El(n); });
 var submit = new El('submit');
 parts.form.elements = { namedItem: function () { return null; } };
@@ -66,11 +69,13 @@ parts.form.querySelector = function () { return submit; };
 var root = new El('root');
 root.attrs['data-pg-booking'] = JSON.stringify({ url: '/slots', hold: 10, zone: 'UTC', staff: { 1: [{ id: 5, name: 'A' }] },
     words: { loading: 'loading', failed: 'failed', noTimes: 'none', times: 'times {day}', zoneNote: '{zone}', held: 'held {time}', sending: 'sending', taken: 'taken', noDays: 'no days' } });
-root.querySelector = function (s) { var m = /part="(\w+)"/.exec(s); return m ? (parts[m[1]] || null) : null; };
+function link() { return [].concat.apply([], ['done', 'step_done', 'status'].map(function (n) { return parts[n] ? parts[n].children : []; })).filter(function (el) { return 'data-pg-booking-manage' in el.attrs; })[0] || null; }
+root.querySelector = function (s) { var m = /part="(\w+)"/.exec(s); return m ? (parts[m[1]] || null) : (s.indexOf('booking-manage') > 0 ? link() : null); };
 var document = { readyState: 'complete', documentElement: { lang: 'en' }, createElement: function (n) { return new El(n); },
     querySelector: function () { return null; }, querySelectorAll: function () { return [root]; }, addEventListener: function () {}, activeElement: null };
 var window = { location: { pathname: '/book', search: '', hash: '' },
     fetch: function (url, o) { var c = { body: JSON.parse(o.body) }; c.promise = new Promise(function (ok, no) { c.ok = ok; c.no = no; }); calls.push(c); return c.promise; },
+    setTimeout: function (fn) { later.push(fn); return later.length; }, clearTimeout: function (n) { if (n) { later[n - 1] = null; } },
     pgDateTime: { whenReady: function (fn) { fn(); }, month: function (m, o) { picker = o; return { days: function () {}, destroy: function () {} }; } } };
 function tick() { return new Promise(function (r) { setTimeout(r, 0); }); }
 function find(action, n) { return calls.filter(function (c) { return c.body.action === action; })[n || 0]; }
@@ -81,6 +86,8 @@ function press(el) { if (!el.disabled && el.on.click) { el.on.click({}); } retur
 function act(name, extra) { var t = new El('b'); t.attrs = Object.assign({ 'data-pg-booking-action': name }, extra || {}); t.closest = function () { return t; }; root.on.click({ target: t, preventDefault: function () {} }); return tick(); }
 function shown() { return ['step_service', 'step_staff', 'step_when', 'step_details', 'step_done'].filter(function (n) { return !parts[n].hidden; }).join(); }
 function two() { return { ok: true, times: [{ start: 1000, staff: 5, label: '09:00' }, { start: 2000, staff: 5, label: '10:00' }] }; }
+function voice() { return root.children.filter(function (el) { return 'data-pg-booking-voice' in el.attrs; })[0].textContent; }
+function words(el) { return el.textContent + el.children.map(function (one) { return one.textContent; }).join(''); }
 function held(label) { return { ok: true, hold: { until: 1, label: label }, visitor: {} }; }
 JS;
 
@@ -435,15 +442,15 @@ function test_booking_confirmation_draws_the_manage_link()
 		await answer(find('confirm'), { ok: true, status: 'confirmed', message: 'booked', manage: %s });";
 	$link = "{ url: 'https://example.com/m?b=5&t=x', label: 'change it' }";
 	$got = booking_slow_line_run(sprintf($book, $link) . "
-		var a = parts.done.children[0] || {};
+		var a = parts.done.children[1] || {};
 		return [shown(), parts.done.textContent, parts.done.children.length, a.name, a.href, a.textContent, parts.status.textContent.indexOf('https')];");
 
 	if ($got === null) {
 		return;
 	}
 
-	pg_assert_same(array('step_done', 'booked', 1, 'a', 'https://example.com/m?b=5&t=x', 'change it', -1), $got);
-	pg_assert_same(array('booked', 0), booking_slow_line_run(sprintf($book, 'null') . ' return [parts.done.textContent, parts.done.children.length];'));
+	pg_assert_same(array('step_done', 'booked ', 2, 'a', 'https://example.com/m?b=5&t=x', 'change it', -1), $got);
+	pg_assert_same(array('booked ', 1), booking_slow_line_run(sprintf($book, 'null') . ' return [parts.done.textContent, parts.done.children.length];'));
 	pg_assert_same(1, booking_slow_line_run('var step = parts.step_done; delete parts.done;' . sprintf($book, $link) . ' return step.children.length;'), 'a design without the closing words has it in the step');
 }
 
@@ -514,17 +521,17 @@ function test_booking_a_paid_deposit_names_its_day_as_a_booking_without_one()
 		await press(parts.times.children[0]); await answer(find('hold'), held('09:00'));
 		root.on.submit({ target: parts.form, preventDefault: function () {} }); await tick();
 		await answer(find('confirm'), { ok: true, status: 'confirmed', message: 'booked' });
-		return [shown(), parts.done.textContent, parts.status.textContent];");
+		return [shown(), words(parts.done), parts.status.textContent, voice()];");
 
 	if ($plain === null) {
 		return;
 	}
 
 	$back = "root.pgBooking.resume(); await tick(); await answer(find('payment'), { ok: true, state: 'done', message: 'booked', when: %s });
-		return [shown(), parts.done.textContent, parts.status.textContent];";
-	pg_assert_contains('Wednesday, November 4, 2026 09:00', $plain[2]);
+		return [shown(), words(parts.done), parts.status.textContent, voice()];";
+	pg_assert_same(array('step_done', 'booked Wednesday, November 4, 2026 09:00 (UTC)', '', 'booked Wednesday, November 4, 2026 09:00 (UTC)'), $plain, 'seen once, read out once');
 	pg_assert_same($plain, booking_slow_line_run(sprintf($back, "{ day: '2026-11-04', label: '09:00' }")));
-	pg_assert_same(array('step_done', 'booked', 'booked'), booking_slow_line_run(sprintf($back, 'null')), 'a time that is not held');
+	pg_assert_same(array('step_done', 'booked', '', 'booked'), booking_slow_line_run(sprintf($back, 'null')), 'a time that is not held');
 }
 
 // A payment that may still be confirmed asks for the page to be loaded again,
@@ -545,4 +552,73 @@ function test_booking_an_open_payment_is_shown_again_on_reload()
 	foreach (array('done', 'expired', 'none') as $state) {
 		pg_assert_same(array('/book'), booking_slow_line_run(sprintf($run, $state)), $state);
 	}
+}
+
+// The held time is seen in its part alone and read out from the hidden
+// region, which empties itself; what the status line says next replaces it.
+function test_booking_the_held_time_is_said_once()
+{
+	$hold = "picker.onPick('2026-11-04'); await tick(); await answer(find('day'), two());
+		%s await press(parts.times.children[0]); await answer(find('hold'), held('09:00'));
+		var got = [parts.summary.textContent, parts.status.textContent, voice()];";
+	$text = 'held Wednesday, November 4, 2026 09:00 (UTC)';
+	$got = booking_slow_line_run(sprintf($hold, '') . "
+		later.filter(Boolean).forEach(function (fn) { fn(); }); got.push(voice());
+		root.on.submit({ target: parts.form, preventDefault: function () {} }); await tick(); got.push(parts.status.textContent, voice());
+		await answer(find('confirm'), { ok: false, error: 'expired', message: 'ran out' });
+		await answer(find('day', 1), two());
+		return got.concat([shown(), parts.summary.textContent, parts.summary.hidden, parts.status.textContent.indexOf('ran out times'), voice()]);");
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array($text, '', $text, '', 'sending', '', 'step_when', '', true, 0, ''), $got);
+}
+
+// A part the design left out, or that its step does not show, leaves the
+// status line as the only place, and it stays seen.
+function test_booking_the_status_line_stands_in_for_a_part_out_of_sight()
+{
+	$run = "%s picker.onPick('2026-11-04'); await tick(); await answer(find('day'), two());
+		await press(parts.times.children[0]); await answer(find('hold'), held('09:00')); var kept = [parts.status.textContent, voice()];
+		root.on.submit({ target: parts.form, preventDefault: function () {} }); await tick();
+		await answer(find('confirm'), { ok: true, status: 'confirmed', message: 'booked' });
+		return kept.concat([parts.status.textContent, voice()]);";
+	$when = 'Wednesday, November 4, 2026 09:00 (UTC)';
+
+	foreach (array('delete parts.summary; delete parts.done;', 'parts.summary.away = parts.done.away = true;') as $design) {
+		$got = booking_slow_line_run(sprintf($run, $design));
+
+		if ($got === null) {
+			return;
+		}
+
+		pg_assert_same(array('held ' . $when, '', 'booked ' . $when, ''), $got, $design);
+	}
+}
+
+// A design that keeps the services in sight lets a visitor book again in the
+// same tab: nothing of the first booking stays, in its parts or read out.
+function test_booking_a_second_booking_finds_no_old_words()
+{
+	$run = "
+		picker.onPick('2026-11-04'); await tick(); await answer(find('day'), two());
+		await press(parts.times.children[0]); await answer(find('hold'), held('09:00'));
+		root.on.submit({ target: parts.form, preventDefault: function () {} }); await tick();
+		await answer(find('confirm'), { ok: true, status: 'confirmed', message: 'booked', manage: { url: 'https://example.com/m', label: 'change it' } });
+		var drawn = link() !== null; await act('service', { 'data-pg-booking-service': '1' });
+		var again = [drawn, shown(), link(), words(parts.done).trim(), voice(), parts.summary.textContent];
+		picker.onPick('2026-11-04'); await tick(); await answer(find('day', 1), two());
+		await press(parts.times.children[1]); await answer(find('hold', 1), held('10:00'));
+		var second = parts.summary.hidden; await act('back');
+		return again.concat([second, parts.summary.textContent, parts.summary.hidden, voice()]);";
+	$got = booking_slow_line_run($run);
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array(true, 'step_when', null, '', '', '', false, '', true, ''), $got);
+	pg_assert_same(array(true, 'step_when', null), array_slice((array) booking_slow_line_run("delete parts.done;" . str_replace('words(parts.done).trim()', "''", $run)), 0, 3), 'the link in the step itself');
 }
