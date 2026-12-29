@@ -3025,9 +3025,15 @@ function email($properties)
         return $sent;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/mail/recipients.php');
     pg_mail_last_error('');
     pg_mail_last_error_permanent(false);
+    pg_mail_last_delivered(array());
     pg_smtp_tls_last_repair('');
+
+    // The addresses nothing can be sent to, left out so the others get the
+    // message: address => reason.
+    $left_out = array();
 
     // Set while the message is checked against what it was given: a failure
     // there is in the stored properties, so sending again fails the same way.
@@ -3184,33 +3190,21 @@ function email($properties)
                 : pg_log_lang(array('string' => 'The message has no content.')));
         }
 
-        // Addresses: PHPMailer throws on one it refuses.
+        // Addresses. One PHPMailer refuses is left out; the message fails
+        // when no main recipient is left.
         $permanent = true;
 
-        // Recipients
-        if (is_array($to)) {
-            foreach ($to as $addr) {
-                $mail->addAddress($addr);
-            }
-        } else {
-            $mail->addAddress($to, $to_name);
+        $refusal = pg_mail_add_people($mail, 'addAddress', $to, is_array($to) ? '' : $to_name, $left_out);
+
+        if ($refusal) {
+            throw $refusal;
         }
 
-        if (is_array($cc)) {
-            foreach ($cc as $ccAddr) {
-                $mail->addCC($ccAddr);
-            }
-        } elseif (!empty($cc)) {
-            $mail->addCC($cc);
-        }
+        pg_mail_add_people($mail, 'addCC', $cc, '', $left_out);
+        pg_mail_add_people($mail, 'addBCC', $bcc, '', $left_out);
 
-        if (is_array($bcc)) {
-            foreach ($bcc as $bccAddr) {
-                $mail->addBCC($bccAddr);
-            }
-        } elseif (!empty($bcc)) {
-            $mail->addBCC($bcc);
-        }
+        // Those who have it from an earlier attempt (pg_mail_with_delivered()).
+        $mail->passBy((array) ($properties['delivered'] ?? array()));
 
         $header_from = $from_email_address;
         $header_reply_to = $reply_to;
@@ -3237,9 +3231,7 @@ function email($properties)
                 $mail->addCustomHeader(pg_mail_bounce_header_name(), $bounce_way['header']);
             }
         }
-        if (!empty($header_reply_to)) {
-            $mail->addReplyTo($header_reply_to);
-        }
+        pg_mail_add_people($mail, 'addReplyTo', $header_reply_to, '', $left_out);
 
         $permanent = false;
 
@@ -3359,6 +3351,8 @@ function email($properties)
                 throw new Exception($delivery['error']);
             }
 
+            pg_mail_after_partly_sent($properties, $mail, $left_out);
+
             return true;
         }
 
@@ -3384,6 +3378,8 @@ function email($properties)
                     pg_mail_last_sent_mime('');
                 }
             }
+
+            pg_mail_after_partly_sent($properties, $mail, $left_out);
 
             return true;
         }
@@ -3423,6 +3419,10 @@ function email($properties)
 
         if ($sent && !empty($properties['keep_mime'])) {
             pg_mail_last_sent_mime($mail->getSentMIMEMessage());
+        }
+
+        if ($sent) {
+            pg_mail_after_partly_sent($properties, $mail, $left_out);
         }
 
         return $sent;
@@ -3484,6 +3484,7 @@ function email($properties)
         // own and resets the values.
         pg_mail_last_error($error);
         pg_mail_last_error_permanent($permanent);
+        pg_mail_last_delivered($mail->takenRecipients());
 
         return false;
     }
