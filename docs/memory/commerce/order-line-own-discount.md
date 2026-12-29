@@ -16,6 +16,9 @@ module: order_discount_donation
 - When the amounts do not fit the order as it is now: a held line without `order_item_id` (imported before the ids were kept), a line whose price times quantity is no longer the held one, a line's discount above its amount, or held discounts that do not add up to `orders.discount` (changed by hand).
 - An order no marketplace wrote is divided as before, to the cent.
 
+## What of a coupon on the whole marketplace order?
+- It is in the lines' own amounts already: a connector adds it to each line's `discount_total` (Etsy's receipt discount is shared by `pg_etsy_discount_shares()`), and the import writes `orders.discount` as their sum (`mp_order_totals()`). Nothing adds a coupon to a placed order, so own amounts never stand beside a rest.
+
 ## What does a new reader do?
 - Give the lines, keyed by `order_items.id` (or each with `order_item_id`), to `pg_order_discount_order_lines($lines, $order_id)`. It sets `own_discount` on every line or on none, and `pg_order_discount_shares()` goes by it.
 - A reader of many orders asks `pg_order_line_discounts($order_ids)` once and passes the order's entry as the third argument, `array()` for none.
