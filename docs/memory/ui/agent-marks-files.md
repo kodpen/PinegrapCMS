@@ -1,5 +1,5 @@
 ---
-name: agent-marks
+name: agent-marks-files
 description: The marks of assistants and agents: a hexagon for someone else's model or an agent, the function pg_agent_mark_file() that answers the file, the SVG files in two cuts, how a mark is added
 module: agent_marks
 ---
