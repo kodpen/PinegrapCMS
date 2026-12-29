@@ -213,7 +213,7 @@ if (!$_POST) {
         fseek($handle, $header_start + ((substr($header_line, 0, 3) === "\xEF\xBB\xBF") ? 3 : 0));
 
         // get column names from first row of CSV file
-        $columns = fgetcsv($handle, 100000, $separator, '"', '\\');
+        $columns = pg_csv_row_read($handle, $separator);
 
         // if file is empty
         if (!$columns) {

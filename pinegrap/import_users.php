@@ -417,7 +417,7 @@ if (!$_POST) {
         // writes ';').
         $separator = pg_csv_read_separator($handle);
         // get column names from first row of CSV file
-        $columns = fgetcsv($handle, 100000, $separator, '"', '\\');
+        $columns = pg_csv_row_read($handle, $separator);
 
         // if file is empty
         if (!$columns) {
