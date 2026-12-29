@@ -1973,6 +1973,12 @@ function pg_cf_write_form_settings($page_id, $settings, $old_fields, $new_fields
     if (array_key_exists('notify_email', $settings)) {
         // One address or a comma-separated list, same as the form screen.
         $set = pg_cf_notify_email_columns($settings['notify_email']) + $set;
+        // The addresses of the choices are written to by the same e-mail: it
+        // goes out for them without a notification address too.
+        if (($set['administrator_email'] ?? '') === '0'
+            && db_value("SELECT COUNT(*) FROM form_field_options WHERE page_id = '$page_id' AND email_address != ''")) {
+            $set['administrator_email'] = '1';
+        }
     }
     if (array_key_exists('notify_subject', $settings)) {
         $set['administrator_email_subject'] = mb_substr(trim((string)$settings['notify_subject']), 0, 255);
@@ -2044,8 +2050,8 @@ function pg_cf_write_form_settings($page_id, $settings, $old_fields, $new_fields
         $set['awaits_reply'] = (string)pg_cf_awaits_reply_value($settings['awaits_reply']);
     }
     if (array_key_exists('confirmation_message', $settings)) {
-        $msg = trim((string)$settings['confirmation_message']);
-        if ($msg !== '') $set['confirmation_message'] = $msg;
+        // Emptied: pg_cf_confirmation_message_or_default() thanks instead.
+        $set['confirmation_message'] = trim((string)$settings['confirmation_message']);
     }
     // Where the visitor lands after submitting: a page, or the message.
     // custom_form.php reads confirmation_type; the page id alone is not
