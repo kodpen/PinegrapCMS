@@ -40,7 +40,8 @@ function test_donation_amount_refusal()
 	pg_assert_same(lang('The amount must be greater than 0.'), pg_donation_amount_refusal('0,004', 0), 'under one minor unit');
 }
 
-// The columns are signed INT: 30,000,000.00 was stored as 21,474,836.47.
+// Without the widened columns of an order (tests/order_total_refusal_test.php
+// has the rest): 30,000,000.00 was stored as 21,474,836.47.
 function test_donation_amount_refusal_too_large()
 {
 	$max = pg_donation_amount_max();

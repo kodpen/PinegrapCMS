@@ -20,12 +20,6 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
-// The largest fee in minor units: the widest value of the signed INT
-// columns orders.total and order_items.price.
-if (!defined('PG_FORM_FEE_MAX')) {
-    define('PG_FORM_FEE_MAX', 2147483647);
-}
-
 /**
  * A form's payment setting in its one shape: product_id (0 = no fee),
  * amount_source ('product' or 'field'), amount_field (the field's name),
@@ -77,7 +71,7 @@ function pg_form_fee_settings_clean($raw)
  * where a refused amount has ok false and error 'no_amount' (nothing
  * positive could be read), 'fraction' (a third decimal other than 0, or no
  * one amount; 'typed' then has the text), 'below_min' or 'above_max' (also a figure past
- * PG_FORM_FEE_MAX, which no order can hold). A figure outside the
+ * pg_order_amount_max(), which no order can hold). A figure outside the
  * bounds is refused, never moved to the bound: the visitor sees what is
  * charged.
  *
@@ -129,12 +123,10 @@ function pg_form_fee($settings, $values)
     // Rounded as a float first: a figure past the integer range would wrap
     // into an arbitrary amount when cast.
     $minor = is_scalar($raw) ? round(pg_parse_amount((string) $raw) * 100) : 0.0;
-    $amount = ($minor > 0 && $minor <= PG_FORM_FEE_MAX) ? (int) $minor : 0;
+    $most = pg_order_amount_max();
+    $amount = ($minor > 0 && $minor <= $most) ? (int) $minor : 0;
 
-    if ($minor > PG_FORM_FEE_MAX) {
-        // orders.total and order_items.price are signed INT columns: a
-        // larger figure fails the order's insert on a strict server, or is
-        // stored cut to the column's limit and charged as that.
+    if ($minor > $most) {
         $fee['error'] = 'above_max';
     } elseif ($amount <= 0) {
         $fee['error'] = 'no_amount';

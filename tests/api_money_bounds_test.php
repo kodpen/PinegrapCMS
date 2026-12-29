@@ -90,6 +90,10 @@ function test_api_money_bounds_match_what_the_records_take()
 		// gift_cards.amount and balance are INT UNSIGNED.
 		'gift_cards.create.amount'        => array(1, 4294967295),
 		'gift_cards.update.balance'       => array(0, 4294967295),
+		// Amounts of an order: PG_ORDER_AMOUNT_MAX.
+		'orders.create.received'          => array(0, 1000000000000),
+		'orders.refund.record.amount'     => array(1, 1000000000000),
+		'returns.update.amount'           => array(0, 1000000000000),
 		// The ERP columns are BIGINT; only the floor is the rule.
 		'erp.accounts.create.credit_limit' => array(0, null),
 		'erp.accounts.update.credit_limit' => array(0, null),
