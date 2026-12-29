@@ -8,7 +8,9 @@
  * is worked out on every read from the plan's first time, moved by whole
  * calendar days so a time of day survives a clock change. A time deleted or
  * changed alone ("This one") leaves its day in ws_personal_plan_skips; a
- * changed one becomes a plan of its own naming its series (repeat_of).
+ * changed one becomes a plan of its own naming its series (repeat_of). A
+ * series cut on a short month's last day keeps the day of the month it
+ * repeats on (repeat_day, ws_personal_plan_kept_day()).
  *
  * The times are read only from rows the plan's gate let through
  * (ws_personal_plan_can_see()): a time is the plan itself, on another day.
@@ -48,6 +50,22 @@ function ws_personal_plan_repeat_ready()
     if ($ready === null) {
         $ready = function_exists('ws_personal_plans_ready') && ws_personal_plans_ready()
             && pg_schema_has('ws_personal_plans', 'repeat_frequency') && pg_schema_has('ws_personal_plan_skips');
+    }
+
+    return $ready;
+}
+
+/**
+ * Whether the database has the kept day of the month (2026.11.0, 11.0.460).
+ *
+ * @return bool
+ */
+function ws_personal_plan_repeat_day_ready()
+{
+    static $ready = null;
+
+    if ($ready === null) {
+        $ready = ws_personal_plan_repeat_ready() && pg_schema_has('ws_personal_plans', 'repeat_day');
     }
 
     return $ready;
@@ -126,14 +144,58 @@ function ws_personal_plan_repeat_step_days($frequency, $interval)
  * @param string $frequency
  * @param int    $interval
  * @param int    $k
+ * @param int    $day       ws_personal_plan_kept_day(); 0 when the first
+ *                          day says it
  * @return string Y-m-d
  */
-function ws_personal_plan_repeat_day($first, $frequency, $interval, $k)
+function ws_personal_plan_repeat_day($first, $frequency, $interval, $k, $day = 0)
 {
     // A rule that is none of the first three is a yearly one here.
     $frequency = in_array($frequency, array('daily', 'weekly', 'monthly'), true) ? $frequency : 'yearly';
 
-    return pg_repeat_date($first, $frequency, $interval, $k);
+    return pg_repeat_date($first, $frequency, $interval, $k, ((int) $day > 0) ? (int) $day : null);
+}
+
+/**
+ * The day of the month a monthly or yearly plan repeats on when its first
+ * day does not say it: the 31st of a series that starts on 28 February
+ * because it was cut there. 0 when the first day says it, as on every plan
+ * whose first day is not its month's last. The one reader of repeat_day.
+ * Pure.
+ *
+ * @param array $plan starts_at, repeat_frequency, repeat_day
+ * @return int 0, or 29 to 31
+ */
+function ws_personal_plan_kept_day($plan)
+{
+    $day = is_array($plan) ? (int) ($plan['repeat_day'] ?? 0) : 0;
+
+    if (($day < 1) || ($day > 31) || !in_array((string) ($plan['repeat_frequency'] ?? ''), array('monthly', 'yearly'), true)) {
+        return 0;
+    }
+
+    $first = (int) date('j', (int) $plan['starts_at']);
+
+    return (($day > $first) && ($first === (int) date('t', (int) $plan['starts_at']))) ? $day : 0;
+}
+
+/**
+ * The kept day of a series after a change: the one it had while its first
+ * day, frequency and step are the same, whatever else changed; 0 otherwise.
+ * Pure.
+ *
+ * @param array $from the series before
+ * @param array $to   the series after (starts_at, rule)
+ * @return int
+ */
+function ws_personal_plan_kept_day_after($from, $to)
+{
+    if (!ws_personal_plan_repeats($from) || !ws_personal_plan_repeats($to) || ws_personal_plan_rule_changed($from, $to)
+        || (date('Y-m-d', (int) $from['starts_at']) !== date('Y-m-d', (int) $to['starts_at']))) {
+        return 0;
+    }
+
+    return ws_personal_plan_kept_day($from);
 }
 
 /**
@@ -147,7 +209,7 @@ function ws_personal_plan_repeat_day($first, $frequency, $interval, $k)
 function ws_personal_plan_time($plan, $k)
 {
     $first = date('Y-m-d', (int) $plan['starts_at']);
-    $day = ws_personal_plan_repeat_day($first, (string) $plan['repeat_frequency'], (int) $plan['repeat_interval'], $k);
+    $day = ws_personal_plan_repeat_day($first, (string) $plan['repeat_frequency'], (int) $plan['repeat_interval'], $k, ws_personal_plan_kept_day($plan));
     $days = (int) round((gmmktime(0, 0, 0, (int) substr($day, 5, 2), (int) substr($day, 8, 2), (int) substr($day, 0, 4))
         - gmmktime(0, 0, 0, (int) substr($first, 5, 2), (int) substr($first, 8, 2), (int) substr($first, 0, 4))) / 86400);
     $move = function ($ts) use ($days) {
@@ -255,7 +317,8 @@ function ws_personal_plan_time_on($plan, $day, $skips = array())
  * end. Worked out on save from a last day or a number of times, so readers
  * never count. Pure.
  *
- * @param array  $plan  starts_at, ends_at, repeat_frequency, repeat_interval
+ * @param array  $plan  starts_at, ends_at, repeat_frequency, repeat_interval,
+ *                      repeat_day
  * @param string $end   never, until or count
  * @param string $day   the last day a time may start on (until)
  * @param int    $count the number of times (count)
@@ -318,16 +381,19 @@ function ws_personal_plan_wall_length($plan)
  * @param array $data  repeat ('' none, daily, weekly, monthly, yearly),
  *                     repeat_every, repeat_end (never, until, count),
  *                     repeat_until (Y-m-d), repeat_count
+ * @param array|null $from the series the plan goes on from, whose day of
+ *                     the month it keeps while its day and rule are the
+ *                     same; never read from $data
  * @return array repeat_frequency, repeat_interval, repeat_until,
- *               repeat_count; or error
+ *               repeat_count, repeat_day; or error
  */
-function ws_personal_plan_repeat_clean($clean, $data)
+function ws_personal_plan_repeat_clean($clean, $data, $from = null)
 {
     $text = function ($value) {
         return is_scalar($value) ? trim((string) $value) : '';
     };
     $frequency = $text($data['repeat'] ?? '');
-    $none = array('repeat_frequency' => '', 'repeat_interval' => 1, 'repeat_until' => 0, 'repeat_count' => 0);
+    $none = array('repeat_frequency' => '', 'repeat_interval' => 1, 'repeat_until' => 0, 'repeat_count' => 0, 'repeat_day' => 0);
 
     if ($frequency === '') {
         return $none;
@@ -345,6 +411,7 @@ function ws_personal_plan_repeat_clean($clean, $data)
     }
 
     $rule = array('starts_at' => $clean['starts_at'], 'ends_at' => $clean['ends_at'], 'repeat_frequency' => $frequency, 'repeat_interval' => (int) $every);
+    $rule['repeat_day'] = is_array($from) ? ws_personal_plan_kept_day_after($from, $rule) : 0;
 
     // Two times never overlap: the plan ends before its next time starts.
     // Times move by calendar days, so the length is read on the wall clock:
@@ -381,7 +448,8 @@ function ws_personal_plan_repeat_clean($clean, $data)
         return $until;
     }
 
-    return array('repeat_frequency' => $frequency, 'repeat_interval' => (int) $every, 'repeat_until' => (int) $until, 'repeat_count' => $count);
+    return array('repeat_frequency' => $frequency, 'repeat_interval' => (int) $every, 'repeat_until' => (int) $until, 'repeat_count' => $count,
+        'repeat_day' => $rule['repeat_day']);
 }
 
 /**
@@ -389,12 +457,13 @@ function ws_personal_plan_repeat_clean($clean, $data)
  *
  * @param array $plan
  * @return array repeat, repeat_every, repeat_end, repeat_until (the day the
- *               last time starts on), repeat_count
+ *               last time starts on), repeat_count, repeat_day (read only:
+ *               ws_personal_plan_kept_day())
  */
 function ws_personal_plan_repeat_present($plan)
 {
     if (!ws_personal_plan_repeats($plan)) {
-        return array('repeat' => '', 'repeat_every' => 1, 'repeat_end' => 'never', 'repeat_until' => '', 'repeat_count' => '');
+        return array('repeat' => '', 'repeat_every' => 1, 'repeat_end' => 'never', 'repeat_until' => '', 'repeat_count' => '', 'repeat_day' => 0);
     }
 
     $until = (int) ($plan['repeat_until'] ?? 0);
@@ -416,6 +485,7 @@ function ws_personal_plan_repeat_present($plan)
         'repeat_end'   => ($count > 0) ? 'count' : (($until > 0) ? 'until' : 'never'),
         'repeat_until' => $last,
         'repeat_count' => ($count > 0) ? (string) $count : '',
+        'repeat_day'   => ws_personal_plan_kept_day($plan),
     );
 }
 
@@ -646,8 +716,33 @@ function ws_personal_plans_as_times($plans, $from_ts, $to_ts)
 }
 
 /**
- * A plan as it stands on one of its times: the row with that time's start
- * and end, its day (time_day), and the times left counted from it. Null
+ * A series as it stands on one of its times: the row with that time's start
+ * and end, its day (time_day), the times left counted from it and the day of
+ * the month it repeats on, which that time's own day may not say. Pure.
+ *
+ * @param array $plan
+ * @param array $time ws_personal_plan_time()
+ * @return array
+ */
+function ws_personal_plan_from_time($plan, $time)
+{
+    $count = (int) ($plan['repeat_count'] ?? 0);
+
+    $out = array_merge($plan, array(
+        'starts_at'    => $time['starts_at'],
+        'ends_at'      => $time['ends_at'],
+        'time_day'     => $time['day'],
+        'time_k'       => $time['k'],
+        'repeat_count' => ($count > 0) ? max(1, $count - $time['k']) : 0,
+        'repeat_day'   => ws_personal_plan_kept_day($plan) ?: (int) date('j', (int) $plan['starts_at']),
+    ));
+    $out['repeat_day'] = ws_personal_plan_kept_day($out);
+
+    return $out;
+}
+
+/**
+ * A plan as it stands on one of its times (ws_personal_plan_from_time()). Null
  * when no time starts on the day. Pure but for the skipped days it reads.
  *
  * @param array  $plan a row the gate let through
@@ -666,15 +761,10 @@ function ws_personal_plan_at_time($plan, $day)
         return null;
     }
 
-    $count = (int) ($plan['repeat_count'] ?? 0);
+    $out = ws_personal_plan_from_time($plan, $time);
 
-    return array_merge($plan, array(
-        'starts_at'    => $time['starts_at'],
-        'ends_at'      => $time['ends_at'],
-        'time_day'     => $time['day'],
-        'time_k'       => $time['k'],
-        'repeat_count' => ($count > 0) ? max(1, $count - $time['k']) : 0,
-    ));
+    // Before the update has run a cut series cannot keep the day.
+    return ws_personal_plan_repeat_day_ready() ? $out : array_merge($out, array('repeat_day' => 0));
 }
 
 /**
@@ -815,7 +905,7 @@ function ws_personal_plan_save_time($viewer, $plan, $data)
         $new['repeat_of'] = (int) $plan['id'];
     }
 
-    $saved = ws_personal_plan_save($viewer, $new, 0);
+    $saved = ws_personal_plan_save($viewer, $new, 0, ws_personal_plan_from_time($plan, $time));
 
     if (isset($saved['error'])) {
         return $saved;

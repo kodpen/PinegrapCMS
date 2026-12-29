@@ -18,7 +18,7 @@ description: Plan assistants-pane, what must be true: lines a test can count in 
 
 ## What must be true of the Add window?
 - Four starting cards; three steps after any of them, under the same three names.
-- No field for a service's key or address: the step "Connection" leads to Connections and comes back.
+- No key field for a service that has a page on Connections: the step "Connection" leads there and comes back. A typed address, and a custom address with its key, are fields of the step.
 - An agent made here has its application; none is saved without one.
 
 ## What must be true of permissions?
