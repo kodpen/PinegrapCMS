@@ -1751,6 +1751,30 @@ function ws_erp_balance_out($balance)
 }
 
 /**
+ * What stands beside the balance of each current account that holds a deposit
+ * to be given back: the deposit, and what is owed without it. Such a deposit
+ * covers no debt, so the balance alone may read "you owe" of who owes. Asked
+ * for a reader who may see the balances.
+ *
+ * @param array $balances account id => base-currency minor units, a whole list
+ * @return string[] account id => plain text; no entry without a deposit
+ */
+function ws_erp_deposits_beside(array $balances)
+{
+    if (!$balances) {
+        return array();
+    }
+
+    if (!defined('PG_ERP_ENTRY')) {
+        define('PG_ERP_ENTRY', true);
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+
+    return erp_held_deposit_beside($balances);
+}
+
+/**
  * Load the ERP's file that reads the name a receipt was written to; the rest
  * of the ERP is not needed for it.
  */
@@ -2492,11 +2516,12 @@ function ws_refs_resolve($viewer, $tokens)
             : array();
 
         $kinds = array('customer' => lang('Customer'), 'supplier' => lang('Supplier'), 'both' => lang('Customer and supplier'));
+        $deposits = $viewer['erp'] ? ws_erp_deposits_beside(array_column($rows, 'balance', 'id')) : array();
 
         foreach ($rows as $row) {
             if ($viewer['erp']) {
                 $balance = ws_erp_balance_out($row['balance']);
-                $meta = trim(($kinds[$row['kind']] ?? '') . ' · ' . $balance, ' ·');
+                $meta = trim(($kinds[$row['kind']] ?? '') . ' · ' . $balance . ' · ' . ($deposits[(int) $row['id']] ?? ''), ' ·');
 
                 $put('erp_account', $row['id'], $row['title'], $base . 'edit_erp_account.php?id=' . (int) $row['id'], $meta,
                     ($row['status'] === 'passive') ? lang('Passive') : '', true, 'bi-building');
