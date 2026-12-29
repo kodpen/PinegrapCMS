@@ -132,13 +132,13 @@ function pg_checkout_contact_postcode($postcode)
 {
     $postcode = trim((string) $postcode);
 
-    if (!pg_name_too_long($postcode, 10)) {
+    if (mb_strlen($postcode, 'UTF-8') <= 10) {
         return $postcode;
     }
 
     $postcode = (string) preg_replace('/\s+/u', '', $postcode);
 
-    return pg_name_too_long($postcode, 10) ? '' : $postcode;
+    return (mb_strlen($postcode, 'UTF-8') > 10) ? '' : $postcode;
 }
 
 /**
