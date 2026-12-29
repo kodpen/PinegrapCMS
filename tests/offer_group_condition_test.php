@@ -102,12 +102,20 @@ function db($sql)
 	return true;
 }
 
+function db_q($sql, $values = array())
+{
+	return db(preg_replace_callback('/\?/', function () use (&$values) { return "'" . array_shift($values) . "'"; }, $sql));
+}
+
+function test_insert_id() { return 41; }
+
 require PG_FUNCTIONS_DIR . '/includes/authentication.php';
 require PG_FUNCTIONS_DIR . '/includes/fn/pasted_address.php';
 require PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php';
-require PG_FUNCTIONS_DIR . '/edit_offer_f.php';
 
 PHP
+		. 'require ' . var_export(__DIR__ . '/helpers/list_rows_load.php', true) . ";\n"
+		. "eval('?>' . test_list_rows_source('edit_offer_f.php'));\n"
 		. $body;
 
 	file_put_contents($file, $script);
@@ -224,8 +232,8 @@ PHP;
 	pg_assert_same(array(), $r['errors'], 'the editor takes the group with a quantity rule and a product discount');
 	pg_assert_same(array(array('type' => 'products', 'product_ids' => array(11), 'quantity' => 10)), $r['rule'], 'the break stays on the rule row');
 	pg_assert_same(array(array('type' => 'products', 'product_ids' => array(11), 'quantity' => 10)), $r['cart'], 'the up-sell counts the products, not the group');
-	pg_assert_same(array("DELETE FROM offer_conditions WHERE offer_id = '1'",
-		"INSERT INTO offer_conditions (offer_id, type, int_value, text_value) VALUES ( '1', 'contact group', '3', '')"), $r['writes'], 'the group is one row: type, group id');
+	pg_assert_same(array("INSERT INTO offer_conditions (offer_id, type, int_value, text_value) VALUES ('1', 'contact group', '3', '')",
+		"DELETE FROM offer_conditions WHERE (offer_id = '1') AND (id NOT IN (41))"), $r['writes'], 'the group is one row: type, group id');
 	pg_assert_contains('the customer is in Wholesale', $r['text'], 'the sentence names the group');
 	pg_assert_same(array(), $r['openErrors'], 'without the group the break is for everybody');
 	pg_assert_same(1, count($r['openRule']), 'on the same rule row');

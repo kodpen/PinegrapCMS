@@ -756,13 +756,7 @@ function pg_field_form_save_options($field_id, $type, $options_text, $form_type_
     $stored = $options ? pg_cf_stored_choices($field_id) : array();
     $same = $options ? pg_cf_save_option_names($field_id, $stored, $options) : array();
 
-    db_q("DELETE FROM form_field_options WHERE form_field_id = ?", array((string) $field_id)) or output_error('Query failed.');
-    db_q("DELETE FROM target_options WHERE trigger_form_field_id = ?", array((string) $field_id)) or output_error('Query failed.');
-
-    if (($type != 'pick list') && ($type != 'radio button') && ($type != 'check box')) {
-        return array($invalid_email_address, $invalid_trigger);
-    }
-
+    $choices = array();
     $count = 1;
 
     foreach ($options as $index => $option) {
@@ -820,7 +814,6 @@ function pg_field_form_save_options($field_id, $type, $options_text, $form_type_
             $columns[$column] = (string) $value;
         }
 
-        $columns['form_field_id'] = (string) $field_id;
         $columns['label'] = (string) $option['label'];
         $columns['value'] = (string) $option['value'];
         $columns['email_address'] = (string) $option['email_address'];
@@ -829,26 +822,13 @@ function pg_field_form_save_options($field_id, $type, $options_text, $form_type_
         $columns['target_form_field_id'] = (string) $target_field_id;
         $columns['upload_folder_id'] = (string) $upload_folder_id;
 
-        db_q(
-            "INSERT INTO form_field_options (" . implode(', ', array_keys($columns)) . ")
-            VALUES (" . implode(', ', array_fill(0, count($columns), '?')) . ")",
-            array_values($columns)) or output_error('Query failed.');
-
-        $option_id = mysqli_insert_id(db::$con);
-
-        foreach ($target_options as $target_option) {
-            db_q(
-                "INSERT INTO target_options (
-                    $target_column,
-                    trigger_form_field_id,
-                    trigger_option_id,
-                    value)
-                VALUES (?, ?, ?, ?)",
-                array((string) $target_id, (string) $field_id, (string) $option_id, (string) $target_option)) or output_error('Query failed.');
-        }
-
+        $choices[] = array('row' => $columns, 'targets' => $target_options);
         $count++;
     }
+
+    // A type without choices has none here, so the ones it had go.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_rows_replace.php');
+    pg_form_field_choices_replace($field_id, $choices, array($target_column => (string) $target_id)) or output_error('Query failed.');
 
     return array($invalid_email_address, $invalid_trigger);
 }

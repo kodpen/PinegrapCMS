@@ -118,9 +118,9 @@ function left_rights_query($sql, $values = array())
 			foreach ($rows as $key => $row) {
 				$GLOBALS['left_rights'][$key][1] = $m[1];
 			}
-		} elseif (preg_match("/^UPDATE aclfolder SET aclfolder_rights = '0'/", $sql)) {
+		} elseif (preg_match("/^UPDATE aclfolder SET aclfolder_rights = '([01])'(?:, expiration_date = '([\d-]*)')?/", $sql, $m)) {
 			foreach ($rows as $key => $row) {
-				$GLOBALS['left_rights'][$key][0] = 0;
+				$GLOBALS['left_rights'][$key] = array((int) $m[1], $m[2] ?? $row[1]);
 			}
 		}
 
