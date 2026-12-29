@@ -27,4 +27,4 @@ module: lang, forms
 - `tests/visitor_log_language_test.php` reads every root script without `validate_user()` and a list of modules, and refuses `lang()`, bare English or a variable filled with `lang()` in `log_activity()`. A module a visitor's request starts to log from is added to `visitor_log_language_files()`; a panel function in one goes to `visitor_log_language_allowed()` with its reason.
 - How a hunt is done: in a throwaway copy, `lang()` puts a mark before every text it takes from the page's language and `db()` / `db_q()` log each INSERT or UPDATE that holds the mark, with its trace; then walk the site under `/de/`.
 
-Related: docs/memory/core/reader-language.md, docs/memory/ui/site-log-paging.md
+Related: docs/memory/core/stored-names-language.md, docs/memory/core/reader-language.md, docs/memory/ui/site-log-paging.md

@@ -59,9 +59,10 @@ function booking_mail_profiles_test_run($site, $steps)
 		define("PG_FUNCTIONS_DIR", $pg_dir);
 		$site = ' . var_export($site + array('profiles' => array(), 'made' => '', 'flows' => array(), 'address' => 'a@example.com', 'ready' => true, 'saves' => true, 'log' => array(), 'locks' => 0), true) . ';
 		class db { public static $con; }
-		function lang($text) { return is_array($text) ? str_replace("{var:1}", implode("", (array) ($text["vars"] ?? "")), $text["string"]) : $text; }
-		function pg_log_lang($text) { return lang($text); }
-		function pg_site_lang($build) { return $build(); }
+		// "page" is a mark on every text worded in the language of the page.
+		function lang($text) { return ($GLOBALS["site"]["page"] ?? "") . (is_array($text) ? str_replace("{var:1}", implode("", (array) ($text["vars"] ?? "")), $text["string"]) : $text); }
+		function pg_log_lang($text) { return pg_site_lang(function () use ($text) { return lang($text); }); }
+		function pg_site_lang($build) { $page = $GLOBALS["site"]["page"] ?? ""; $GLOBALS["site"]["page"] = ""; $said = $build(); $GLOBALS["site"]["page"] = $page; return $said; }
 		function log_activity($text) { $GLOBALS["site"]["log"][] = $text; }
 		function e($text) { return addslashes($text); }
 		function pg_booking_ready() { return $GLOBALS["site"]["ready"]; }
@@ -128,6 +129,18 @@ function test_booking_mail_profile_first_move_makes_one()
 
 	pg_assert_same(array(array('mail'), array(), true, 0, 0, array('booking_rescheduled'), array('booking_rescheduled', 1, 0), array('mail')), $out,
 		'said before it is made, made with the first move, not again with the second');
+}
+
+function test_booking_mail_profile_is_named_in_the_sites_language()
+{
+	$out = booking_mail_profiles_test_run(array('page' => 'de:'), '
+		pg_booking_mail_profile_ensure("booking_rescheduled");
+		pg_booking_mail_profile_ensure("booking_cancelled");
+		$out = array(array_column($site["saved"], 1), $site["log"], pg_booking_mail_names()["booking_cancelled"]);');
+
+	pg_assert_same(array('Booking Rescheduled', 'Booking Cancelled'), $out[0], 'the name the shop reads');
+	pg_assert_same('the campaign profile "Booking Cancelled" was made for the e-mails about bookings', $out[1][1], 'and its line in the Site Log');
+	pg_assert_same('de:Booking Cancelled', $out[2], 'a screen lists the names in its own language');
 }
 
 function test_booking_mail_profile_the_sites_choice_stays()
