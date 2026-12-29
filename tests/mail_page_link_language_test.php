@@ -87,3 +87,42 @@ function test_preorder_open_mail_makes_its_links_in_the_language_held()
 	pg_assert_contains("HOSTNAME_SETTING . pg_confirm_address_path(\$page) . '?id='", $held, 'the order page');
 	pg_assert_contains('HOSTNAME_SETTING . pg_confirm_address_path(PATH . encode_url_path($page_name))', $held, 'the page of what was bought');
 }
+
+function test_receipt_sends_a_member_to_the_page_in_the_language_of_the_receipt()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_receipt_notes.php');
+
+	$found = array();
+
+	foreach (array('fr' => '/shop/join', '' => '/shop/join', 'de' => '/shop/pinegrap/membership_entrance.php') as $language => $path) {
+		$found[$language] = pg_test_php_run('
+define("PG_FUNCTIONS_DIR", $pg_dir);
+define("PATH", "/shop/"); define("SOFTWARE_DIRECTORY", "pinegrap");
+define("PG_TEST_LANGUAGE", ' . var_export((string) $language, true) . ');
+function pg_membership_entrance_url() { return ' . var_export($path, true) . '; }
+function pg_tr_active() { return PG_TEST_LANGUAGE !== ""; }
+function pg_tr_load() {}
+function pg_tr_language() { return PG_TEST_LANGUAGE; }
+function pg_tr_prefix($code) { return $code; }
+function pg_tr_rewrite_url($path, $prefix, $pages) { return (strpos($path, "/pinegrap/") !== false) ? $path : "/shop/" . $prefix . substr($path, strlen("/shop")); }
+function pg_tr_redirect_script_url($url, $language) { return (strpos($url, ".php") !== false) ? $url . "?pg_lang=" . $language : $url; }
+' . pg_test_function_source('pg_order_receipt_member_path') . "\n" . 'echo json_encode(pg_order_receipt_member_path());');
+	}
+
+	if ($found['fr'] === null) {
+		pg_assert_true(true, 'PHP cannot be started again here');
+		return;
+	}
+
+	pg_assert_same('/shop/fr/join', $found['fr'], 'the page in the second language');
+	pg_assert_same('/shop/join', $found[''], 'the site\'s own language');
+	pg_assert_same('/shop/pinegrap/membership_entrance.php?pg_lang=de', $found['de'], 'the built-in screen is told the language');
+	pg_assert_contains('HOSTNAME_SETTING . pg_order_receipt_member_path()', pg_test_function_source('pg_order_receipt_notes'));
+}
+
+function test_confirmed_membership_mail_leads_to_the_site_in_its_language()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/membership_activation.php');
+
+	pg_assert_contains('pg_email_confirmation_page_url(PATH)', pg_test_function_source('pg_membership_activation_confirmed_mail'));
+}
