@@ -125,6 +125,7 @@ if (!$_POST) {
 // else the form has been submitted
 } else {
     validate_token_field();
+    pg_request_refuse_lists($liveform, 'add_calendar_event.php', PG_CALENDAR_EVENT_LISTS);
     pg_form_saved_once_open('add_calendar_event');
     
     $liveform->add_fields_to_session();

@@ -5,7 +5,7 @@
  *
  * assets/js/workspace.js asks this file for its part and lends it its own
  * helpers (api, t, el, button, toast, ...):
- *   PGWsTaskApproval.drawer(task, helpers)  the Customer approval part
+ *   PGWsTaskApproval.drawer(task, helpers, onChange)  the Customer approval part
  *
  * The part lists the approval requests about the task - who was asked and
  * how each answered - and, for staff who may post in the task's channel,
@@ -80,7 +80,7 @@
         return now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate());
     }
 
-    function drawer(task, h) {
+    function drawer(task, h, onChange) {
         var t = h.t;
         var el = h.el;
         var wrap = el('div', 'ws-task-approvals');
@@ -91,6 +91,10 @@
             }
 
             draw(focus);
+
+            if (approvals && onChange) {
+                onChange();
+            }
         }
 
         // The part of this task on the page now, this one or the one a

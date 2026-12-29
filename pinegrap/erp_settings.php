@@ -244,6 +244,7 @@ $placeholders = array(
         'invoice.supplier_invoice_no' => lang('Supplier Invoice Number'),
         'invoice.supplier_invoice_date' => lang('Supplier Invoice Date'),
         'invoice.place_of_supply' => lang('Place of supply, for a seller in India'),
+        'invoice.no_tax_charged' => lang('True for an invoice of a shop that charges no tax; the tax placeholders are then empty'),
     ),
     lang('Lines') => array(
         'lines' => lang('The lines of the document; repeat a block with {{#lines}} ... {{/lines}}'),

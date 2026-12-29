@@ -1946,7 +1946,7 @@ function erp_edoc_account_align_now($id, $choices, $user_id = 0)
 
             return $fail(empty($to_provider)
                 ? $error
-                : lang(array('string' => '{var:1} took its part, but the ERP card could not be saved: {var:2}', 'vars' => array($label, $error))));
+                : lang(array('string' => '{var:1} took its part, but the account in the ERP could not be saved: {var:2}', 'vars' => array($label, $error))));
         }
     }
 

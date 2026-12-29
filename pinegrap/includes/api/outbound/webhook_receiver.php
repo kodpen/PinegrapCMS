@@ -124,7 +124,7 @@ function mp_webhook_receive() {
 	// the same order as a pull's pass gives the stock back before it is taken.
 	foreach (mp_order_cancellations_first($account, $packages) as $package) {
 
-		$outcome = mp_import_order($account, $package);
+		$outcome = mp_import_order_caught($account, $package);
 
 		if (!empty($outcome['skipped'])) {
 

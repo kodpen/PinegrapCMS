@@ -113,7 +113,11 @@ function test_ws_ai_setting_fields_are_the_routes()
 		foreach ($kinds[$kind]['fields'] as $name => $field) {
 			$param = $params[$name] ?? array();
 
-			if (($field[0] === 'text') && ($param['type'] === 'string')) {
+			// The route documents the wide column; the card asks the one the site has.
+			if (($kind === 'verified_address') && in_array($name, array('address_1', 'address_2'), true)) {
+				pg_assert_same(255, (int) $param['max_length'], $kind . '.' . $name . ' has the wide column in the route');
+				pg_assert_same(pg_verified_address_line_length(), $field[1], $kind . '.' . $name . ' asks its column');
+			} elseif (($field[0] === 'text') && ($param['type'] === 'string')) {
 				pg_assert_same((int) $param['max_length'], $field[1], $kind . '.' . $name . ' has the route\'s length');
 			} elseif ($field[0] === 'money') {
 				pg_assert_same((int) $param['max'], $field[1], $kind . '.' . $name . ' has the route\'s most');

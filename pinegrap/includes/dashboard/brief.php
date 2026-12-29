@@ -644,10 +644,10 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
         // the nominative ("5 onay bekleyen yorum").
         $greeting_comments_one = (((int) $sig['comments']) === 1);
         $greeting_comments_suffix = $greeting_comments_one ? '' : 's';
-        $greeting_comments_link = $greeting_link('view_comments.php', lang(array(
+        $greeting_comments_link = $greeting_link('view_comments.php?verified=&questions=', lang(array(
             'string' => '{var:1} waiting comment{suffix:1}', 'vars' => pg_format_number($sig['comments'], 0),
             'suffix' => $greeting_comments_suffix)));
-        $greeting_comments_there = $greeting_link('view_comments.php', lang(array(
+        $greeting_comments_there = $greeting_link('view_comments.php?verified=&questions=', lang(array(
             'string' => '{var:1} comment{suffix:1} waiting for approval', 'vars' => pg_format_number($sig['comments'], 0),
             'suffix' => $greeting_comments_suffix)));
 
@@ -1171,7 +1171,7 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
 
         $greeting_features[] =
             h(lang('The comments waiting for approval turn up on the dashboard now, newest first.'))
-            . $greeting_ask('view_comments.php', lang('Want to go through them?'));
+            . $greeting_ask('view_comments.php?verified=&questions=', lang('Want to go through them?'));
     }
 
     // Manager and above, which is what settings_pane.php asks for
@@ -2358,7 +2358,7 @@ function pg_dashboard_brief_tips($role, $workspace, $view)
         // only ($widget_movable), the same readers the theme card is for.
         if ((int) $role < 2) {
             $tips[] = lang('Did you know the widgets can be dragged by the grip at the right of their headers?');
-            $tips[] = lang('You will find the widget theme settings in Site Settings, under Appearance.');
+            $tips[] = lang('You will find the look of the widgets, "Card style", in Site Settings › Appearance › Dashboard.');
         }
     } elseif (!empty($view['edit'])) {
         $tips[] = lang('In Edit dashboard the cards move by their grip, or with the arrow keys once the grip has focus.');

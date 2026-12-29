@@ -2600,6 +2600,24 @@ function pg_short_link_csv_rows($bytes, &$heading = null, $encoding = '', &$read
         return pg_csv_formula_unguard($text);
     };
 
+    // A quote after a backslash is written in two ways, by the list's own
+    // download and by pg_sheet_import_csv_line() for a workbook's sheet.
+    $read_line = function ($text) use ($delimiter) {
+        if (strpos($text, '\\"') === false) {
+            return str_getcsv($text, $delimiter, '"', '\\');
+        }
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/csv_row_read.php');
+
+        $handle = fopen('php://memory', 'w+');
+        fwrite($handle, $text);
+        rewind($handle);
+        $cells = pg_csv_row_read($handle, $delimiter);
+        fclose($handle);
+
+        return is_array($cells) ? $cells : str_getcsv($text, $delimiter, '"', '\\');
+    };
+
     $rows = array();
     $line = 0;
     $first = true;
@@ -2611,9 +2629,7 @@ function pg_short_link_csv_rows($bytes, &$heading = null, $encoding = '', &$read
             continue;
         }
 
-        // The backslash escape is the one pg_sheet_import_csv_line() writes a
-        // workbook's sheet with.
-        $cells = str_getcsv($text, $delimiter, '"', '\\');
+        $cells = $read_line($text);
 
         // Separators only: the row Excel writes for one whose cells were emptied.
         if (pg_csv_row_blank($cells)) {
@@ -3235,6 +3251,9 @@ function pg_short_link_import($rows, $replace, $user_id = 0)
 
         if ($existing !== null) {
             db("UPDATE short_links SET " . $columns . " WHERE id = '" . (int) $existing['id'] . "'");
+            $was = pg_audit_as_brought(true);
+            pg_audit('update', 'short_link', (int) $existing['id'], array('url' => (string) $existing['url']), array('url' => (string) $url), $name);
+            pg_audit_as_brought($was);
             $summary['updated']++;
         } else {
             db("INSERT INTO short_links SET
@@ -3245,6 +3264,7 @@ function pg_short_link_import($rows, $replace, $user_id = 0)
                 " . $columns);
 
             $link['id'] = (int) mysqli_insert_id(db::$con);
+            pg_audit_brought('short_links', array($link['id']));
             $summary['added']++;
         }
 

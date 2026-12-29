@@ -104,14 +104,20 @@ function pg_volunteer_day_html(array $programme, array $rows, $now)
  *
  * @param array $programme
  * @param array $queue pg_volunteer_hours_queue()
+ * @param int   $count how many wait; more than $queue holds is said under the title
  * @return string HTML
  */
-function pg_volunteer_hours_queue_html(array $programme, array $queue)
+function pg_volunteer_hours_queue_html(array $programme, array $queue, $count = 0)
 {
-    $html = '<section class="pg-card p-5 mb-5"><h2 class="pg-title-section mb-3">' . h(lang('Waiting for approval')) . ' <span class="pg-seg-count">' . count($queue) . '</span></h2>';
+    $count = max((int) $count, count($queue));
+    $html = '<section class="pg-card p-5 mb-5"><h2 class="pg-title-section mb-3">' . h(lang('Waiting for approval')) . ' <span class="pg-seg-count">' . pg_format_number($count, 0) . '</span></h2>';
 
     if (!$queue) {
         return $html . '<p class="pg-text-meta mb-0">' . h(lang('No hours wait for approval.')) . '</p></section>';
+    }
+
+    if ($count > count($queue)) {
+        $html .= '<p class="pg-text-meta mb-3">' . h(lang(array('string' => 'The oldest {var:1} of {var:2} are listed; the next ones come as you approve these.', 'vars' => array(pg_format_number(count($queue), 0), pg_format_number($count, 0))))) . '</p>';
     }
 
     $html .= '<div class="pg-card-inner">';

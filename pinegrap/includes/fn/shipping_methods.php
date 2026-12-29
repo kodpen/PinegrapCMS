@@ -110,19 +110,12 @@ function pg_shipping_method_save_zones($shipping_method_id, $zone_ids)
 {
     $shipping_method_id = (int) $shipping_method_id;
 
-    if (!db_q("DELETE FROM shipping_methods_zones_xref WHERE shipping_method_id = ?", array($shipping_method_id))) {
-        return false;
-    }
-
     // Only a zone that exists is linked: a form opened before a zone was
     // deleted still posts its id.
-    foreach (pg_store_zone_link_ids($zone_ids) as $zone_id) {
-        if (!db_q("INSERT INTO shipping_methods_zones_xref (shipping_method_id, zone_id) SELECT ?, id FROM zones WHERE id = ?", array($shipping_method_id, $zone_id))) {
-            return false;
-        }
-    }
+    $zone_ids = pg_store_zone_link_ids($zone_ids);
+    $zone_ids = $zone_ids ? array_map('intval', (array) db_values("SELECT id FROM zones WHERE id IN (" . implode(', ', $zone_ids) . ") ORDER BY id")) : array();
 
-    return true;
+    return pg_store_links_write('shipping_methods_zones_xref', 'shipping_method_id', $shipping_method_id, 'zone_id', $zone_ids);
 }
 
 /**
@@ -148,21 +141,8 @@ function pg_shipping_method_save_links($shipping_method_id, $zone_ids, $excluded
 {
     $shipping_method_id = (int) $shipping_method_id;
 
-    if (!pg_shipping_method_save_zones($shipping_method_id, $zone_ids)) {
-        return false;
-    }
-
-    if (!db_q("DELETE FROM excluded_transit_dates WHERE shipping_method_id = ?", array($shipping_method_id))) {
-        return false;
-    }
-
-    foreach (array_unique((array) $excluded_dates) as $date) {
-        if (!db_q("INSERT INTO excluded_transit_dates (shipping_method_id, date) VALUES (?, ?)", array($shipping_method_id, (string) $date))) {
-            return false;
-        }
-    }
-
-    return true;
+    return pg_shipping_method_save_zones($shipping_method_id, $zone_ids)
+        && pg_store_links_write('excluded_transit_dates', 'shipping_method_id', $shipping_method_id, 'date', array_map('strval', (array) $excluded_dates));
 }
 
 /**

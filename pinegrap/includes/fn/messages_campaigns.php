@@ -23,6 +23,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/messages_area.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_pick.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_right.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_send.php');
 
 /**
  * The statuses each state shows, per channel. Active: still to send or
@@ -280,7 +281,7 @@ function pg_messages_campaign_email_rows(array $statuses, array $user)
         // One held for its scheduler's right says so in place of Paused.
         $held = pg_email_campaign_held_reason($id, $campaign['status']);
         $status = ($held !== '') ? pg_email_campaign_held_cell($held) : get_email_campaign_status_name($campaign['status']);
-        $percentage = ($total > 0) ? $done / $total * 100 : 100;
+        $percentage = pg_email_campaign_percent($done, $total);
         $result = pg_messages_progress_html(
             $done,
             $total,
@@ -297,7 +298,7 @@ function pg_messages_campaign_email_rows(array $statuses, array $user)
                 'to' => pg_list_cell($to, 'align-middle', array('data-pg-sort-value' => $total)),
                 'status' => pg_list_cell($status),
                 'send_time' => pg_list_cell_export(pg_list_cell($start ? get_relative_time(array('timestamp' => $start)) : pg_messages_campaign_no_time(), 'align-middle', array('data-pg-sort-value' => $start)), 'datetime', $start ? (int) $start : false),
-                'result' => pg_list_cell($result, 'align-middle', array('data-pg-sort-value' => round($percentage, 2))),
+                'result' => pg_list_cell($result, 'align-middle', array('data-pg-sort-value' => $percentage)),
                 'last_modified' => pg_list_table_when_cell($campaign['last_modified_timestamp'], (string) $campaign['last_modified_username']),
             ),
         );
@@ -481,7 +482,7 @@ function pg_messages_campaign_warnings(array $channels, $mail_stopped, $sms_miss
     }
 
     if ($sms_missing && in_array('sms', $channels, true)) {
-        $html .= pg_messages_note(lang('SMS is not set up: a campaign is kept, but every number is refused until a provider is set up under Settings, Communication.') . $manager, $settings ? lang('Set up SMS') : '', pg_settings_link('contact', 'pgset-sms'));
+        $html .= pg_messages_note(lang('SMS is not set up: a campaign is kept, but every number is refused until a provider is connected on its page of Connections and SMS is switched on in Site Settings › Communication › SMS.') . $manager, $settings ? lang('Set up SMS') : '', pg_settings_link('contact', 'pgset-sms'));
     }
 
     return $html;

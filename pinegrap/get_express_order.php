@@ -2429,6 +2429,10 @@ function get_express_order_content($properties) {
                     </tr>';
             }
             
+            // The amounts above are decimals: their sum is made whole before it is
+            // asked whether anything is due.
+            $grand_total = pg_amount_whole($grand_total);
+
             $output_gift_card_discount = '';
             $gift_card_discount = 0;
             
@@ -2472,7 +2476,7 @@ function get_express_order_content($properties) {
                         $applied_balances['credit'], $applied_balances['cards'], pg_market_cart_step())['discount'] / 100;
                     
                     // update the grand total
-                    $grand_total = $grand_total - $gift_card_discount;
+                    $grand_total = pg_amount_whole($grand_total - $gift_card_discount);
                     
                     require_once(PG_FUNCTIONS_DIR . '/includes/fn/credit_in_totals.php');
 
@@ -3308,7 +3312,7 @@ function get_express_order_content($properties) {
                             $offline_payment_offered
                         ) {
                             // Output surcharge percentage with unnecessary zeros removed.
-                            $output_surcharge_message = '<div class="software_surcharge_message" style="margin-top: .25em">' . lang(array('string' => '{var:1}% surcharge has been added.', 'vars' => h(floatval(ECOMMERCE_SURCHARGE_PERCENTAGE)))) . '</div>';
+                            $output_surcharge_message = '<div class="software_surcharge_message" style="margin-top: .25em">' . lang(array('string' => '{var:1}% surcharge has been added.', 'vars' => h(str_replace('.', pg_number_separators()['decimal'], (string) floatval(ECOMMERCE_SURCHARGE_PERCENTAGE))))) . '</div>';
                         }
                     }
                     
@@ -3680,7 +3684,7 @@ function get_express_order_content($properties) {
                                         'type' => 'text',
                                         'id' => 'billing_company',
                                         'name' => 'billing_company',
-                                        'maxlength' => '50',
+                                        'maxlength' => pg_order_company_length(),
                                         'class' => 'software_input_text',
                                         'autocomplete' => 'section-billing billing organization',
                                         'spellcheck' => 'false')) . '
@@ -5166,6 +5170,10 @@ function get_express_order_content($properties) {
                     prepare_price_for_output($shipping * 100, false, $discounted_price = '', 'html'));
             }
 
+            // The amounts above are decimals: their sum is made whole before it is
+            // asked whether anything is due.
+            $total = pg_amount_whole($total);
+
             // If gift cards are enabled then get applied gift cards
             // and prepare to output gift card discount.
             if (ECOMMERCE_GIFT_CARD) {
@@ -5208,7 +5216,7 @@ function get_express_order_content($properties) {
                         $applied_balances['credit'], $applied_balances['cards'], pg_market_cart_step())['discount'] / 100;
                     
                     // update the grand total
-                    $total -= $gift_card_discount;
+                    $total = pg_amount_whole($total - $gift_card_discount);
 
                     $gift_card_discount_info = prepare_price_for_output($gift_card_discount * 100, false, $discounted_price = '', 'html');
                 }
@@ -5606,7 +5614,7 @@ function get_express_order_content($properties) {
             $form->set('billing_last_name', 'maxlength', 50);
             $form->set('billing_last_name', 'required', true);
 
-            $form->set('billing_company', 'maxlength', 50);
+            $form->set('billing_company', 'maxlength', pg_order_company_length());
             
             $form->set('billing_address_1', 'maxlength', pg_address_line_length());
             $form->set('billing_address_1', 'required', true);

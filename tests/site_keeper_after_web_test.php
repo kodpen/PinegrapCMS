@@ -168,7 +168,7 @@ function ws_change_record($type, $id) { return array('id' => $id, '__pn_live' =>
 function pg_submitted_form_completing_sends($page, $id, $contact) { return $GLOBALS['sends']; }
 $fn = file_get_contents($pg_dir . '/includes/workspace/site_keeper_after_web.php');
 $fn = str_replace('function ws_keeper_after_web_apart($duty)', 'function ws_keeper_after_web_apart($duty) { return $GLOBALS["apart"]; } function ws_keeper_after_web_apart_kept($duty)', $fn);
-$fn = preg_replace('~require_once\([^;]*/(?:site_keeper_gate|site_keeper_site_text|site_keeper_posts|outside_words|site_content)\.php\'\);~', '', $fn);
+$fn = preg_replace('~require_once\([^;]*/(?:site_keeper_gate|site_keeper_site_text|site_keeper_posts|site_keeper_last_hand|site_keeper_whose_words|site_keeper_second_facts|ai_drawn_page|short_link_redirects|outside_words|site_content)\.php\'\);~', '', $fn);
 $fn = str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_articles_read.php');", "", $fn);
 $fn = str_replace('function ws_keeper_after_web_told()', 'function ws_keeper_after_web_told() { return $GLOBALS["told"]; } function ws_keeper_after_web_told_kept()', $fn);
 function ws_keeper_own_web_draft($duty, $job, $id) { return ($GLOBALS['own_web'] ?? 0) === (int) $id; }
@@ -363,7 +363,7 @@ function site_keeper_after_web_test_calls($script)
 		function ws_keeper_job_duty($job) { return $GLOBALS["duty"]; }
 		function ws_assist_gate() { return "apply"; }
 		function ws_keeper_own_opened() { return false; }
-		function ws_keeper_site_texts($ids, $titles = false) { $GLOBALS["asked"][] = $titles; return array_intersect_key($GLOBALS["texts"], array_flip($ids)); }
+		function ws_keeper_site_texts($ids, $titles = false) { $GLOBALS["asked"][] = $titles; return array_intersect_key(array_diff_key($GLOBALS["texts"], $titles ? array() : ($GLOBALS["from_web"] ?? array())), array_flip($ids)); }
 		function ws_keeper_articles_read($job, $rows) { $GLOBALS["apart_rows"] = array_keys($rows); return array("facts" => "F"); }
 		function ws_keeper_post_title($id) { return "Lamp " . $id; }
 		function pg_site_content_folders() { return array(); } function pg_site_content_at($folders, $address, $end = false) { return $end ? array("url" => "/a") : null; } function pg_site_content_present($row) { return $row; }
@@ -408,7 +408,7 @@ function test_site_keeper_after_web_stands_the_duties_own_order_of_calls()
 	pg_assert_same(array(array(53), array(53), 'F'), $out['others'], 'another hand\'s is a number, and goes to the reader apart');
 	pg_assert_same(array('', $out['found']), array($out['none'], $out['posts']));
 	pg_assert_same(array('read_outside_source', 'find_post_homes', 'read_site', 'search_records', 'read_posts', 'find_photos'), ws_keeper_after_web_named());
-	pg_assert_same(array('ws_keeper_site_titles', array(true)), array($out['narrow'], $out['node']));
+	pg_assert_same(array('ws_keeper_site_titles', array(true, false)), array($out['narrow'], $out['node']));
 }
 
 // A record of another hand is listed by its number: nothing typed into it is in
@@ -442,7 +442,7 @@ function test_site_keeper_after_web_each_other_reading_closes_it()
 {
 	$calls = array(
 		'an article\'s text'     => array('read_record', array('type' => 'form', 'id' => 50)),
-		'a visitor\'s record'     => array('read_record', array('type' => 'form', 'id' => 53)),
+		'a visitor\'s record'     => array('read_record', array('type' => 'form', 'id' => 52)),
 		'another form\'s posts'  => array('read_posts', array('home' => 13)),
 		'a search of all kinds'  => array('search_records', array('type' => 'all', 'query' => 'lamp')),
 		'a search of comments'   => array('search_records', array('type' => 'comment', 'query' => 'lamp')),

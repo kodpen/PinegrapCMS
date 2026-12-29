@@ -119,7 +119,9 @@ function pg_aff_name_box($affiliate_name, $company)
 /**
  * The company the sign-up form writes beside the affiliate name: the posted
  * name, unless the contact is known under an affiliate name and has a
- * company of another name, which stays. Pure.
+ * company of another name, which stays. The company takes what its column
+ * holds (pg_contact_company_length()); one that is the first 50 characters of
+ * the name, as a shorter column kept it, goes on following it.
  *
  * @param mixed $posted         the posted affiliate_name
  * @param mixed $affiliate_name contacts.affiliate_name before the save
@@ -130,8 +132,40 @@ function pg_aff_company($posted, $affiliate_name, $company)
 {
     $affiliate_name = trim((string) $affiliate_name);
     $own_company = trim((string) $company);
+    $follows = in_array($own_company, array($affiliate_name, trim(mb_substr($affiliate_name, 0, 50, 'UTF-8'))), true);
 
-    return (($affiliate_name !== '') && ($own_company !== '') && ($own_company !== $affiliate_name)) ? (string) $company : (string) $posted;
+    return (($affiliate_name !== '') && ($own_company !== '') && !$follows) ? (string) $company : trim(mb_substr((string) $posted, 0, pg_contact_company_length(), 'UTF-8'));
+}
+
+/**
+ * Marks the boxes of the sign-up form that hold more than their contacts
+ * column: the session is not strict, and a postcode, an address or a website
+ * without its end was stored as if it had been typed that way. A box that
+ * carries an error keeps it.
+ *
+ * @param liveform $liveform
+ * @return void
+ */
+function pg_aff_text_lengths($liveform)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/address_lengths.php');
+
+    $country = (string) $liveform->get_field_value('country');
+    $fields = array(
+        'affiliate_name'    => array(100, lang('Affiliate/Company Name')),
+        'affiliate_website' => array(255, lang('Affiliate Website')),
+        'zip_code'          => pg_address_text_field('business_zip_code', $country),
+    );
+
+    foreach (array('address_1', 'address_2', 'city', 'state', 'phone_number', 'fax_number') as $name) {
+        $fields[$name] = pg_address_text_field($name, $country);
+    }
+
+    foreach ($fields as $name => $field) {
+        if (($liveform->check_field_error($name) == false) && pg_name_too_long($liveform->get_field_value($name), $field[0])) {
+            $liveform->mark_error($name, lang(array('string' => '{var:1} can be at most {var:2} characters long.', 'vars' => array($field[1], $field[0]))));
+        }
+    }
 }
 
 /**

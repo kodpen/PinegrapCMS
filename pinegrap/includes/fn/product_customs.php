@@ -382,7 +382,8 @@ function pg_label_customs_eu_countries()
 
 /**
  * Whether a parcel between two countries needs a customs declaration: every
- * route that crosses a border, except one within the EU customs union. A
+ * route that crosses a border, except one within the EU customs union or
+ * between the United Kingdom and the Isle of Man, which are one area. A
  * route with a country missing needs none here; the driver refuses it for
  * the missing country. Pure.
  *
@@ -394,6 +395,9 @@ function pg_label_customs_needed($from, $to)
 {
     $from = strtoupper(trim((string) $from));
     $to = strtoupper(trim((string) $to));
+
+    $from = ($from === 'IM') ? 'GB' : $from;
+    $to = ($to === 'IM') ? 'GB' : $to;
 
     if (($from === '') || ($to === '') || ($from === $to)) {
         return false;

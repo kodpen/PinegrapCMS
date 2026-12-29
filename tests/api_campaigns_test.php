@@ -238,3 +238,32 @@ function test_api_campaigns_create_shares_the_screen_path()
 	pg_assert_contains('pg_email_campaign_insert(', $screen, 'the screen writes through the shared function');
 	pg_assert_same(0, substr_count($screen, 'INSERT INTO email_campaigns'), 'no insert of its own');
 }
+
+// A group in both lists is written to: the answer and the rehearsal name it.
+function test_api_campaigns_a_group_in_both_lists_is_named()
+{
+	pg_assert_same('', api_campaign_groups_in_both_text(array('included' => array(3, 4), 'excluded' => array(5))), 'nothing to say');
+	pg_assert_same('', api_campaign_groups_in_both_text(array('included' => array(), 'excluded' => array())));
+
+	$text = api_campaign_groups_in_both_text(array('included' => array(3, 4, 7), 'excluded' => array(7, 5, 4)));
+
+	pg_assert_contains(': 4, 7.', $text, 'the groups by id');
+
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/resources/campaigns.php');
+	$create = substr($source, strpos($source, 'function api_campaigns_create('));
+
+	pg_assert_true(strpos($create, 'api_answer_warnings(') < strpos($create, 'api_dry_run_stop('), 'said in the rehearsal too');
+	pg_assert_same('string[]', api_campaign_schema()['warnings'], 'declared');
+}
+
+// A campaign's read answers bcc: null for one made by hand, so the empty value
+// goes back in its update; only an address is refused there.
+function test_api_campaigns_an_empty_blind_copy_is_taken_on_every_campaign()
+{
+	pg_assert_true(api_campaign_takes_bcc('manual', ''), 'null and the empty text');
+	pg_assert_true(api_campaign_takes_bcc('manual', null));
+	pg_assert_false(api_campaign_takes_bcc('manual', 'copy@example.com'), 'an address');
+	pg_assert_true(api_campaign_takes_bcc('automatic', 'copy@example.com'));
+
+	pg_assert_contains('!api_campaign_takes_bcc((string)$row[\'type\'], $params[\'bcc\'])', pg_test_function_source('api_campaigns_update'));
+}

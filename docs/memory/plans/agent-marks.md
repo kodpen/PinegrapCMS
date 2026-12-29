@@ -11,6 +11,7 @@ description: Plan agent-marks (AG1-AG4): a drawn mark for every assistant and ag
 - Owner (2026-12-29): "Bu yönde ilerle" to the ninth drawing (`decisions-made-product-462.md`). Lettered tiles were turned down: "çok basit ve kullanıcılar ile karışır".
 - The frame says who writes. Round with initials: a person. A hexagon: someone else's model, or an agent. A character: ours, Pinegrap AI and the Site keeper.
 - The shape in a hexagon comes from the name, never from the provider's logo; its colour is ours, not the brand's. No letters.
+- An MCP server that is an agent and answers under its own name is an agent here. An application outside the agent registry and an MCP server that only gives tools are outside this plan and keep the face they have (architect, 2026-12-29).
 - An agent without a picture has the hexagon with a chip. Under its name in a channel the small mark of its model stands before the model's text.
 - A provider's real logo replaces its mark only with that provider's written leave. A picture an administrator uploads for an assistant is the site's own choice.
 
@@ -27,7 +28,7 @@ description: Plan agent-marks (AG1-AG4): a drawn mark for every assistant and ag
 - `agent-marks-steps.md`: the steps and each screen in words.
 
 ## When?
-- Not given out before 2026.11.0 is cut: the architect marks the chain `free` then.
+- Owner (2026-12-29): now, with the other plans. The chain is given out; a step is in the version open when it lands.
 - The drawing is the ninth board of the owner's canvas of the Assistants and agents pane; a step builds its screen as drawn (`workflow/screen-follows-drawing.md`).
 
 ## What waits for the owner?

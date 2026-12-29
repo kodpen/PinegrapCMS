@@ -27,6 +27,26 @@ const PG_SUBMITTED_FORM_CHOOSE_AGAIN = '__choose_file_again';
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_meanwhile.php');
 
 /**
+ * The fields of a form whose answer is posted as a list, as
+ * pg_request_unexpected_lists() takes them: the check box groups and the pick
+ * lists. A form drawn while a group had several choices posts a list after it
+ * was cut down to one, so every group may.
+ *
+ * @param int $page_id the custom form's page
+ * @return array field id => 1
+ */
+function pg_submitted_form_list_fields($page_id)
+{
+    $lists = array();
+
+    foreach (db_values("SELECT id FROM form_fields WHERE (page_id = '" . (int) $page_id . "') AND (type IN ('check box', 'pick list'))") as $field_id) {
+        $lists[(int) $field_id] = 1;
+    }
+
+    return $lists;
+}
+
+/**
  * The state of a file upload field's attachment, from its form_data row
  * joined to files: 'none' (no file), 'deleted' (form_data still names a
  * file whose files row is gone), 'binned' (the file sits in the Recycle Bin:
@@ -2277,8 +2297,38 @@ function pg_submitted_form_rich_text_in($html, $visitor)
 }
 
 /**
+ * The rows of a record's answer to one field as they are now. They are read
+ * before the new answer is written and deleted after it
+ * (pg_submitted_form_answer_rows_delete()): a refused write leaves the answer
+ * the record had.
+ *
+ * @param int|string $form_id
+ * @param int|string $field_id
+ * @return int[]
+ */
+function pg_submitted_form_answer_rows($form_id, $field_id)
+{
+    if ((int) $form_id < 1) {
+        return array();
+    }
+
+    return array_map('intval', (array) db_values("SELECT id FROM form_data WHERE form_id = '" . (int) $form_id . "' AND form_field_id = '" . (int) $field_id . "'"));
+}
+
+/**
+ * Deletes the rows a new answer took the place of.
+ *
+ * @param int[] $row_ids pg_submitted_form_answer_rows()
+ * @return bool false when the database refused it
+ */
+function pg_submitted_form_answer_rows_delete(array $row_ids)
+{
+    return !$row_ids || db_q("DELETE FROM form_data WHERE id IN (" . implode(', ', array_map('intval', $row_ids)) . ")");
+}
+
+/**
  * Writes the posted value of one field (not a file upload or signature) as
- * form_data rows: one row per value of a check box group or multiple pick
+ * form_data rows, all or none: one row per value of a check box group or multiple pick
  * list. Date, date and time and time values keep their type; a rich-text
  * area is stored as html.
  *
@@ -2314,21 +2364,14 @@ function pg_submitted_form_save_value($liveform, $form_id, $field, $visitor = fa
         $values = array($values);
     }
 
+    $rows = array();
+
     foreach ($values as $value) {
-        // store form data
-        $query = "INSERT INTO form_data (
-                    form_id,
-                    form_field_id,
-                    data,
-                    name,
-                    type)
-                 VALUES (
-                    ?,
-                    ?,
-                    ?,
-                    ?,
-                    ?)";
-        db_q($query, array((string) $form_id, (string) $field['id'], (string) prepare_form_data_for_input($value, $field['type']), (string) $field['name'], (string) $form_data_type)) or output_error('Query failed.');
+        array_push($rows, (string) $form_id, (string) $field['id'], (string) prepare_form_data_for_input($value, $field['type']), (string) $field['name'], (string) $form_data_type);
+    }
+
+    if ($rows) {
+        db_q("INSERT INTO form_data (form_id, form_field_id, data, name, type) VALUES " . implode(', ', array_fill(0, count($values), '(?, ?, ?, ?, ?)')), $rows) or output_error('Query failed.');
     }
 }
 

@@ -200,6 +200,20 @@ function test_order_refund_service_says_what_the_customer_hears()
 	pg_assert_same('marketplace', api_order_refund_service_notice(array('type' => 'marketplace'), true, '', null, true));
 }
 
+// put_stock_back is about the units of the lines: an amount refuses it, and the
+// answer counts what the refund and the cancel after it put back.
+function test_order_refund_service_puts_the_stock_back()
+{
+	$route = pg_test_function_source('api_orders_refund_service');
+
+	pg_assert_contains("'put_stock_back'  => isset(\$params['put_stock_back']) ? (bool)\$params['put_stock_back'] : null", $route);
+	pg_assert_contains("api_fail_validation(lang('put_stock_back goes only with lines.'), 'put_stock_back');", $route);
+	pg_assert_contains("(\$plan['put_stock_back'] === false) ? 0 : pg_order_refund_stock_offer(\$plan)", $route, 'a dry run says what would go back');
+	pg_assert_contains("\$stock_put_back += is_array(\$followed['cancelled'])", $route);
+	pg_assert_true(array_key_exists('stock_put_back', api_order_refund_service_schema()));
+	pg_assert_contains("'put_stock_back'", pg_test_function_source('api_orders_refund_record'), 'a refund made elsewhere refuses it');
+}
+
 // No clear answer is 200: an error would give the Idempotency-Key back, and
 // the same call would send the money again.
 function test_order_refund_service_no_clear_answer_keeps_the_key()

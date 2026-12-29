@@ -126,17 +126,22 @@ function ws_keeper_words_staff($person, $kind, $place, $edits)
 }
 
 /**
- * Was a line of the audit trail written by the site's own hand?
+ * Was a line of the audit trail written by the site's own hand? What an
+ * import or a feed brought in was not, whoever started it.
  *
  * @param string $kind
  * @param int    $place
- * @param array  $line source, user_id
+ * @param array  $line source, user_id, after_json (its start is enough)
  * @return bool
  */
 function ws_keeper_words_hand($kind, $place, $line)
 {
     static $persons = array();
     $user = (int) $line['user_id'];
+
+    if (strpos((string) ($line['after_json'] ?? ''), PG_AUDIT_BROUGHT) === 0) {
+        return false;
+    }
 
     // A visitor who is not signed in has no number.
     if (((string) $line['source'] === 'api') || (($user <= 0) && ((string) $line['source'] === 'site'))) {
@@ -223,6 +228,10 @@ function ws_keeper_words_line($kind, $line, $own)
 {
     $after = json_decode((string) $line['after_json'], true);
     $fields = array();
+
+    if (is_array($after)) {
+        unset($after['brought_in']);
+    }
 
     if (is_array($after) && !empty($after['truncated']) && is_array($after['fields'] ?? null)) {
         // Too large to keep: which of them somebody of the site wrote is not told.
@@ -418,6 +427,49 @@ function ws_keeper_words_designed($id, $place, $since, $until)
 }
 
 /**
+ * The marks of a page copied in the designer, by the words it was first saved
+ * with: a tab is copied at one time and saved at another. Words no version
+ * of the original had are its saver's; the others are of the hand that wrote
+ * the version they stood in last.
+ *
+ * @param int      $id
+ * @param int      $from  the original
+ * @param array    $at    at, id of the line that names it
+ * @param string[] $marks as the original stood then
+ * @param array    $row
+ * @param bool     $own   the site's own hand saved it
+ * @return string[]
+ */
+function ws_keeper_words_copied($id, $from, $at, $marks, $row, $own)
+{
+    $first = pg_schema_has('page_revisions', 'source') ? db_item("SELECT page_tree_json, created_at FROM page_revisions WHERE page_id = '" . (int) $id . "' AND revision_no = 1") : null;
+    $versions = $first ? (array) db_items("SELECT revision_no, page_tree_json, created_at FROM page_revisions WHERE page_id = '" . (int) $from . "' AND created_at <= '" . $at['at'] . "' ORDER BY revision_no DESC") : array();
+
+    if (!$versions || (abs((int) $first['created_at'] - $at['at']) > 60)) {
+        return $marks;
+    }
+
+    $tree = json_decode((string) $first['page_tree_json'], true);
+    $until = $at['at'];
+    $stood = '';
+
+    foreach ($versions as $version) {
+        $letters = ws_keeper_words_letters(json_decode((string) $version['page_tree_json'], true));
+
+        if (!ws_keeper_words_anew($tree, $letters)) {
+            $then = ws_keeper_words_marked('page', ws_keeper_words_events('page', $from, ws_keeper_words_places('page', array($from))[$from] ?? 0, $row, array('at' => $until) + $at), $row);
+
+            return array_values(array_unique(array_merge(array_diff($marks, array('page_text')), array_intersect($then, array('page_text')))));
+        }
+
+        $stood .= "\n" . $letters;
+        $until = (int) $version['created_at'] - 1;
+    }
+
+    return ($own && ((int) end($versions)['revision_no'] === 1) && ws_keeper_words_anew($tree, $stood)) ? array_values(array_diff($marks, array('page_text'))) : $marks;
+}
+
+/**
  * Do a page's versions show that what a draft was written over has not come
  * back since? Where the versions of that time are gone, they do not.
  *
@@ -471,8 +523,9 @@ function ws_keeper_words_events($kind, $id, $place, $row, $until = null)
     }
 
     foreach (pg_audit_ready() ? (array) db_items("SELECT id, user_id, source, action, after_json, created_at FROM audit_log WHERE entity_type = '" . $kind . "' AND entity_id = '" . $id . "'
-        AND ((source IN ('api', 'panel', 'site') AND " . ws_keeper_words_sql() . ") OR after_json LIKE '{\"copied_from\":%')" . ($until ? " AND id < '" . (int) $until['id'] . "'" : '') . " ORDER BY id") : array() as $line) {
-        $from = (int) (json_decode((string) $line['after_json'], true)['copied_from'] ?? 0);
+        AND (" . ws_keeper_words_sql() . " OR after_json LIKE '{\"copied_from\":%')" . ($until ? " AND id < '" . (int) $until['id'] . "'" : '') . " ORDER BY id") : array() as $line) {
+        $after = json_decode((string) $line['after_json'], true);
+        $from = (int) ($after['copied_from'] ?? 0);
 
         if ($from <= 0) {
             $events[] = ws_keeper_words_line($kind, $line, ws_keeper_words_hand($kind, $place, $line));
@@ -484,6 +537,11 @@ function ws_keeper_words_events($kind, $id, $place, $row, $until = null)
         $at = array('at' => (int) $line['created_at'], 'id' => (int) $line['id']);
         $marks = ws_keeper_words_fed($kind, array($from)) ? array('*')
             : ws_keeper_words_marked($kind, ws_keeper_words_events($kind, $from, ws_keeper_words_places($kind, array($from))[$from] ?? 0, $row, $at), $row);
+
+        if (($kind === 'page') && !empty($after['designer_tab'])) {
+            $marks = ws_keeper_words_copied($id, $from, $at, $marks, $row, ws_keeper_words_hand($kind, $place, $line));
+        }
+
         $events[] = array('at' => $at['at'], 'rank' => 1, 'id' => $at['id'], 'own' => false, 'fields' => $marks, 'replaced' => (($from > $id) && ws_keeper_words_live_still($id, $at['at'])) ? array('page_text') : array());
     }
 
@@ -503,13 +561,13 @@ function ws_keeper_words_events($kind, $id, $place, $row, $until = null)
 
 /**
  * Of a line of the audit trail, that it brought words (WS_KEEPER_WORDS_NONE)
- * or made the record.
+ * or made the record; of a scheduled job's, that they came from outside.
  *
  * @return string
  */
 function ws_keeper_words_sql()
 {
-    return "(action <> 'update' OR COALESCE(after_json, '') NOT REGEXP '" . WS_KEEPER_WORDS_NONE . "')";
+    return "(source IN ('api', 'panel', 'site') OR after_json LIKE '" . PG_AUDIT_BROUGHT . "%') AND (action <> 'update' OR COALESCE(after_json, '') NOT REGEXP '" . WS_KEEPER_WORDS_NONE . "')";
 }
 
 /**
@@ -554,8 +612,8 @@ function ws_keeper_words_touched($kind, $ids)
     $out = array_column(ws_keeper_words_unasked(ws_keeper_words_kinds()[$kind][3], $ids), 'record_id');
     $places = ws_keeper_words_places($kind, $ids);
 
-    foreach (pg_audit_ready() ? (array) db_items("SELECT DISTINCT entity_id, user_id, source FROM audit_log WHERE entity_type = '" . $kind . "' AND entity_id IN (" . $in . ")
-        AND source IN ('api', 'panel', 'site') AND " . ws_keeper_words_sql()) : array() as $line) {
+    foreach (pg_audit_ready() ? (array) db_items("SELECT DISTINCT entity_id, user_id, source, CASE WHEN after_json LIKE '" . PG_AUDIT_BROUGHT . "%' THEN '" . PG_AUDIT_BROUGHT . "' ELSE '' END AS after_json FROM audit_log WHERE entity_type = '" . $kind . "' AND entity_id IN (" . $in . ")
+        AND " . ws_keeper_words_sql()) : array() as $line) {
         if (!ws_keeper_words_hand($kind, $places[(int) $line['entity_id']] ?? 0, $line)) {
             $out[] = $line['entity_id'];
         }
@@ -572,7 +630,7 @@ function ws_keeper_words_touched($kind, $ids)
 /**
  * Of these records, those with a text known to be another hand's now: what an
  * application wrote, somebody with no right to edit the record, an assistant
- * that knew words from outside with no person's yes, the site importer, a
+ * that knew words from outside with no person's yes, an import, a
  * supplier's feed, or whoever sent a file in; a copy of any of these too. A
  * text the site's own people wrote anew is theirs. What left no such mark is
  * not seen here.

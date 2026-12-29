@@ -24,6 +24,19 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_names.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_exchange_order.php');
 require_once(__DIR__ . '/helpers/php_run.php');
 
+// The list of orders says what is left of an open exchange, and asks the
+// database about no other order.
+function test_order_follow_list_says_what_is_left_to_pay()
+{
+	$run = order_follow_names_test_run('
+		$rows = db_items("SELECT id, status, total" . pg_order_exchange_to_pay_sql() . " FROM orders WHERE id IN (5, 6, 8, 14) ORDER BY id");
+		$reads = 0;
+		$out = array(array_map("pg_order_exchange_to_pay_text", $rows), $reads > 0);
+		$reads = 0; pg_order_exchange_to_pay_text($rows[0]); pg_order_exchange_to_pay_text($rows[3]); $out[] = $reads;');
+
+	pg_assert_same(($run === null) ? null : array(array('', '20.00 to pay', '', ''), true, 0), $run);
+}
+
 function order_follow_names_test_source($function)
 {
 	$it = new ReflectionFunction($function);
@@ -72,6 +85,7 @@ function pg_order_line_given_back_sql($line) { return $GLOBALS['back']; }
 $back = '';
 PHP
 	. "\n" . order_follow_names_test_source('pg_order_view_owner_matches') . order_follow_names_test_source('pg_order_rights_user_id') . order_follow_names_test_source('pg_order_log_number') . order_follow_names_test_source('pg_order_gift_card_short_waits') . order_follow_names_test_source('pg_return_refund_estimate')
+	. pg_test_function_source('pg_order_exchange_unpaid')
 	. 'require $pg_dir . "/includes/fn/order_follow_names.php";' . "\n" . $steps . "\necho json_encode(\$out);");
 }
 
@@ -298,6 +312,8 @@ function test_order_follow_names_rows_are_answered_in_one_read()
 		function pg_shop_money_step() { return 1; }
 		function pg_order_discount_order_lines($lines, $order_id) { return $lines; }
 		function pg_order_discount_shares() { return array(); }
+		function pg_order_line_discounts() { return array(); }
+		function pg_order_discount_own() { return false; }
 		require $pg_dir . "/includes/fn/return_exchange_order.php";
 		$row = function ($id, $made) { return array("id" => $id, "order_id" => 5, "refunded_at" => ($id === 4) ? 9 : 0, "exchange_order_id" => $made, "items" => array()); };
 		$told = function ($rows) { return array_map(function ($row) { return array($row["exchange_made"]["order_number"] ?? null, $row["exchange_settled"] ?? null); }, $rows); };

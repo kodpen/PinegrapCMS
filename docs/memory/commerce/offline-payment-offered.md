@@ -17,7 +17,7 @@ module: offline_payment_offer
 
 ## What does the designer's switch do?
 - Express Order Settings › Offline payment. The widget holds `offline_payment_always_allowed` only once somebody used the switch: no key means never touched, and the page's row decides; the switch then shows what the open page's row says (`list_all_pages`, `offline_always`).
-- A key wins over the row at once, for the submit too (`pg_checkout_page_offline_always()`), so a page left open in a browser is refused after the switch was turned off; the next view writes it into the row. The Order Preview widget's setting is read the same way.
+- A key wins over the row at once, for the submit too (`pg_checkout_page_offline_always()`), so a page left open in a browser is refused after the switch was turned off; the next view writes it into the row. The Order Preview widget's setting is read the same way, and its switch shows the page's row the same way (`stored`, #23544).
 
 ## What does the box do on the classic pages?
 - With the box off every order is offered it, also an order made while the box was on or one staff unticked. Before, the classic pages read only the order's own flag, which an order takes from the box when it is made.

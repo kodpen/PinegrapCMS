@@ -40,9 +40,16 @@ function test_event_visitors_counts_by_the_day_of_the_visit()
 
 	pg_assert_same(array(array(), array(), array(0, 0, 0), array()), $run['empty']);
 	pg_assert_same(array('1/1 3 1 1', '1/2 1 0 4', '2/1 2 0 0'), $run['march'][0], 'sold, refunded and people; a family is one piece and four people, an open return and a cancelled order count nothing');
+	pg_assert_same(array('1/1 3 1 1', '1/2 1 0 5', '2/1 2 0 0'), $run['kept size'], 'the people a ticket was sold for, whatever the kind takes now');
+	pg_assert_same($run['march'][0], $run['no size'], 'a line without the figure is read by its kind');
 	pg_assert_same(array('Adult 5 1 1', 'Family 1 0 4'), $run['march'][1], 'both events\' adults are one kind, named without its markup');
 	pg_assert_same(array(6, 1, 5), $run['march'][2]);
 	pg_assert_same(array('1/1 4 0 4'), $run['april'][0], 'the same event\'s date in the next month');
+}
+
+function test_event_visitors_a_deleted_product_keeps_the_name_it_was_sold_by()
+{
+	pg_assert_same(array('Adult at the door 5 1 1', 'Family of four 1 0 4'), event_visitors_test_run()['deleted'], 'two deleted products are two names, not two equal rows');
 }
 
 function test_event_visitors_one_event_and_only_those_allowed()

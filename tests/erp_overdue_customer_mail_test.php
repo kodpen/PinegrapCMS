@@ -62,7 +62,7 @@ function test_erp_overdue_invoice_state_skips_nothing_owed()
 {
 	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/notify.php');
 
-	pg_assert_contains("if (!erp_overdue_is_claim(\$invoice, erp_overdue_open_today((int) (\$invoice['id'] ?? 0), date('Y-m-d', \$now)))) {", $src);
+	pg_assert_contains("if (!erp_overdue_is_claim(\$invoice, \$open)) {", $src);
 }
 
 // An order whose money came in (a card, or a transfer marked Payment
@@ -96,7 +96,7 @@ function test_erp_overdue_customer_not_asked_for_a_paid_order()
 function test_erp_overdue_customer_paid_orders_left_out_first()
 {
 	$src = pg_test_function_source('erp_overdue_notify_customers');
-	$filter = strpos($src, 'erp_overdue_unpaid_documents(');
+	$filter = strpos($src, 'erp_overdue_asked_of_customer(');
 
 	pg_assert_true($filter !== false);
 	pg_assert_true($filter < strpos($src, 'erp_overdue_sms_queue('));

@@ -1874,9 +1874,10 @@ function ws_scheduled_addresses($given, $required = true)
  * The people an action names: members of the team only.
  *
  * @param mixed $given
+ * @param bool  $all   every one of them, not the first 50
  * @return int[]
  */
-function ws_scheduled_people($given)
+function ws_scheduled_people($given, $all = false)
 {
     $team = array_flip(ws_team_ids());
     $out = array();
@@ -1889,7 +1890,7 @@ function ws_scheduled_people($given)
         }
     }
 
-    return array_slice($out, 0, 50);
+    return $all ? $out : array_slice($out, 0, 50);
 }
 
 /**
@@ -5533,17 +5534,22 @@ function ws_scheduled_task_digest($viewer, $row, $action, $context)
 
     $people = ws_scheduled_people($action['user_ids'] ?? array());
 
-    // Nobody named: the people on the tasks, or the members of the channel.
+    // Nobody named: the people on the tasks, or the members of the channel,
+    // every one of them.
     if (empty($people)) {
         $people = ($mode === 'channel')
-            ? ws_scheduled_people(db_values("SELECT user_id FROM ws_channel_members WHERE channel_id = '" . $channel_id . "'"))
+            ? ws_scheduled_people(db_values("SELECT user_id FROM ws_channel_members WHERE channel_id = '" . $channel_id . "'"), true)
             : ws_scheduled_people(db_values("SELECT DISTINCT a.user_id FROM ws_task_assignees a
-                INNER JOIN ws_tasks t ON t.id = a.task_id WHERE " . implode(' AND ', $where) . " LIMIT 500"));
+                INNER JOIN ws_tasks t ON t.id = a.task_id WHERE " . implode(' AND ', $where)), true);
     }
+
+    // A mail to many goes through the queue, so the job is not held by it.
+    $sender = (count($people) > 50) ? array('queue' => true) : array();
 
     $channel_tasks = ($mode === 'channel')
         ? (array) db_items("SELECT t.* FROM ws_tasks t WHERE " . implode(' AND ', $where) . " ORDER BY (t.due_date IS NULL), t.due_date, t.id LIMIT 200")
         : array();
+    $channel_count = (count($channel_tasks) === 200) ? (int) db_value("SELECT COUNT(*) FROM ws_tasks t WHERE " . implode(' AND ', $where)) : count($channel_tasks);
 
     $limits = ws_scheduled_text_limits();
     $subject = ws_scheduled_fill_cut(ws_scheduled_fill(((string) ($action['subject'] ?? '') !== '') ? (string) $action['subject'] : (string) $row['name'], $context), $limits['digest_subject']);
@@ -5568,6 +5574,13 @@ function ws_scheduled_task_digest($viewer, $row, $action, $context)
         $tasks = ($mode === 'channel') ? $channel_tasks : (array) db_items("SELECT t.* FROM ws_tasks t
             INNER JOIN ws_task_assignees a ON a.task_id = t.id AND a.user_id = '" . (int) $user_id . "'
             WHERE " . implode(' AND ', $where) . " ORDER BY (t.due_date IS NULL), t.due_date, t.id LIMIT 200");
+        $count = ($mode === 'channel') ? $channel_count : count($tasks);
+
+        if (($mode !== 'channel') && ($count === 200)) {
+            $count = (int) db_value("SELECT COUNT(*) FROM ws_tasks t
+                INNER JOIN ws_task_assignees a ON a.task_id = t.id AND a.user_id = '" . (int) $user_id . "'
+                WHERE " . implode(' AND ', $where));
+        }
 
         $recap = $missed ? ws_recap_person($rights, $channel_id) : null;
 
@@ -5584,7 +5597,7 @@ function ws_scheduled_task_digest($viewer, $row, $action, $context)
 
         $tried++;
 
-        if (ws_scheduled_mail(array($address), $subject, ws_scheduled_digest_html($rights, $tasks, $subject, $intro, ($mode === 'channel'), $recap ? ws_recap_mail_html($recap, $summary) : ''), 'html') > 0) {
+        if (ws_scheduled_mail(array($address), $subject, ws_scheduled_digest_html($rights, $tasks, $subject, $intro, ($mode === 'channel'), $recap ? ws_recap_mail_html($recap, $summary) : '', $count), 'html', false, '', $sender) > 0) {
             $sent++;
             $listed += count($tasks);
         }
@@ -5613,9 +5626,10 @@ function ws_scheduled_task_digest($viewer, $row, $action, $context)
  * @param string  $intro
  * @param bool    $with_people list who is on each task
  * @param string  $missed  ws_recap_mail_html(), '' for none
+ * @param int     $count   how many tasks there are; more than $tasks holds is said under the table
  * @return string HTML
  */
-function ws_scheduled_digest_html($reader, $tasks, $title, $intro, $with_people, $missed = '')
+function ws_scheduled_digest_html($reader, $tasks, $title, $intro, $with_people, $missed = '', $count = 0)
 {
     $base = URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/';
     $statuses = ws_task_statuses();
@@ -5658,6 +5672,7 @@ function ws_scheduled_digest_html($reader, $tasks, $title, $intro, $with_people,
         . $missed
         . (empty($tasks) ? '' : (($missed !== '') ? '<h3 style="font-size:16px;margin:16px 0 8px">' . h($with_people ? lang('Tasks') : lang('Your tasks')) . '</h3>' : '')
             . '<table style="border-collapse:collapse;width:100%;max-width:760px">' . $head . $rows . '</table>'
+            . (($count > count($tasks)) ? '<p style="margin:12px 0 0">' . h(lang(array('string' => 'The first {var:1} of {var:2} tasks are listed.', 'vars' => array(count($tasks), $count)))) . '</p>' : '')
             . '<p style="margin:16px 0 0"><a href="' . h($base . 'workspace_tasks.php') . '">' . h(lang('Open My Tasks')) . '</a></p>')
         . '<p style="margin:12px 0 0;color:#6b7280;font-size:12px">' . h(lang(array('string' => 'Sent by the Workspace of {var:1} on {var:2}.', 'vars' => array((string) HOSTNAME_SETTING, pg_short_time_text(time()))))) . '</p>'
         . '</div>';
@@ -5757,16 +5772,13 @@ function ws_scheduled_task($viewer, $row, $action, $context)
 
     if (!empty($stage)) {
         $data['status'] = $stage['status'];
+        $data['stage_id'] = $stage['stage_id'];
     }
 
     $made = ws_task_create($viewer, $data);
 
     if (!$made['ok']) {
         return array('ok' => false, 'text' => lang(array('string' => 'The task could not be opened: {var:1}', 'vars' => $made['error'])), 'message_id' => 0);
-    }
-
-    if (!empty($stage)) {
-        ws_task_stage_place((int) $made['task_id'], $stage);
     }
 
     return array('ok' => true, 'text' => lang(array('string' => 'task {var:1} “{var:2}” opened', 'vars' => array(ws_task_number($made['task_id']), $data['title']))), 'message_id' => 0, 'task_id' => (int) $made['task_id']);
@@ -6586,6 +6598,7 @@ function ws_scheduled_js_strings()
     return array(
         'sa_title'          => lang('Scheduled actions'),
         'sa_record_search'  => lang('Search by name or number'),
+        'sa_record_choose'  => lang('Choose one from the list, or leave this field empty.'),
         'sa_next'           => lang('Next'),
         'sa_last'           => lang('Last run'),
         'sa_runs'           => lang('Runs'),

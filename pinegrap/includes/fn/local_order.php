@@ -163,7 +163,7 @@ function pg_local_order_tax_parts_save($order_id, array $lines)
 function pg_local_order_exempt_refusal($contact_id)
 {
     if (!pg_tax_exempt_offered()) {
-        return lang('This shop does not sell without tax: Allow tax-exempt is off in the Commerce settings.');
+        return lang('This shop does not sell without tax: Allow tax-exempt is off in Site Settings › Ecommerce › Store.');
     }
 
     return pg_local_order_tax_exempt($contact_id, true) ? '' : lang('This shop sells without tax only to customers with a tax exemption certificate that holds here today.');
@@ -994,7 +994,15 @@ function pg_local_order_check($user, $order_id, $lines, $input)
     // for the new one before the money is recorded. The answer draws the
     // cart again, and the next press completes it.
     $shown_total = (string) ($input['shown_total'] ?? '');
-    $total = (int) local_sale_totals($lines)['gross'];
+    $sums = local_sale_totals($lines);
+    $total = (int) $sums['gross'];
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_checks.php');
+    $total_refusal = pg_order_total_refusal(array((int) $sums['amount'], $total));
+
+    if ($total_refusal !== '') {
+        return local_sale_fail($total_refusal, array('level' => 'warning'));
+    }
 
     if (($shown_total !== '') && ((int) $shown_total !== $total)) {
         return local_sale_fail(lang(array(

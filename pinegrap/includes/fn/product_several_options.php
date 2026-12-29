@@ -148,6 +148,8 @@ function pg_product_options_screen_write($product_id, $plain, $post)
         return '';
     }
 
+    $rows_now = $stored;
+
     // A way to look at the product has slots of its own on the screen: its
     // options stay with their pictures but for the slots changed, whatever a
     // card drawn before it became one posts.
@@ -220,7 +222,7 @@ function pg_product_options_screen_write($product_id, $plain, $post)
     $pairs = $in_order($after['pairs']);
 
     if (($pairs !== $in_order($stored)) || ($kept_after !== $kept)) {
-        foreach (pg_product_options_statements($product_id, array_merge($pairs, $kept_after)) as $sql) {
+        foreach (pg_product_options_statements($product_id, array_merge($pairs, $kept_after), $rows_now) as $sql) {
             db($sql);
         }
     }

@@ -476,11 +476,7 @@ if (!$_POST || $drawn_again) {
     $row = mysqli_fetch_row($result);
     $number_of_completed_email_recipients = $row[0];
     
-    if ($number_of_email_recipients > 0) {
-        $output_progress_percentage = pg_format_number($number_of_completed_email_recipients / $number_of_email_recipients * 100, 0);
-    } else {
-        $output_progress_percentage = '100';
-    }
+    $output_progress_percentage = pg_email_campaign_percent($number_of_completed_email_recipients, $number_of_email_recipients);
 
     // Recipients the job gave up on after its last attempt. They count as
     // complete above, so the campaign can finish; this says how many of them
@@ -867,7 +863,7 @@ if (!$_POST || $drawn_again) {
             }
 
             if ($test_result['failed']) {
-                $edit_liveform->add_warning(lang(array('string' => 'The test could not be sent ({var:1}): check the campaign mail server in SMTP Settings.', 'vars' => array(implode(', ', $test_result['failed'])))));
+                $edit_liveform->add_warning(lang(array('string' => 'The test could not be sent ({var:1}): check the campaign mail server in Site Settings › E-mail › Campaign mail.', 'vars' => array(implode(', ', $test_result['failed'])))));
             }
         }
 

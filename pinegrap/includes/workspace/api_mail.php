@@ -288,7 +288,7 @@ function ws_mail_api_routes()
             'handler'     => 'ws_api_mail_blocks_list',
             'returns'     => array('list' => 'WorkspaceMailBlock'),
             'summary'     => 'List the blocked senders',
-            'description' => 'The blocked senders as "Blocked senders" on the Mailboxes card (Site Settings > Mailboxes) lists them, newest first, at most ' . WS_MAIL_BLOCK_LIST_MAX . ': an address, or a domain with its subdomains, for one mailbox (box_id) or for every mailbox (box_id null). A blocked sender\'s next mails open no conversation and tell nobody; they are kept ' . WS_MAIL_BLOCK_DAYS . ' days under Blocked e-mail. Only with the Workspace settings right, as the card (403 otherwise). 503 before the database is updated.',
+            'description' => 'The blocked senders as "Blocked senders" on the Mailboxes card (Site Settings › E-mail › Mailboxes) lists them, newest first, at most ' . WS_MAIL_BLOCK_LIST_MAX . ': an address, or a domain with its subdomains, for one mailbox (box_id) or for every mailbox (box_id null). A blocked sender\'s next mails open no conversation and tell nobody; they are kept ' . WS_MAIL_BLOCK_DAYS . ' days under Blocked e-mail. Only with the Workspace settings right, as the card (403 otherwise). 503 before the database is updated.',
             'params'      => array(),
         ),
 
@@ -300,7 +300,7 @@ function ws_mail_api_routes()
             'handler'     => 'ws_api_mail_blocks_create',
             'dry_run'     => true,
             'returns'     => 'WorkspaceMailBlock',
-            'status'      => 201,
+            'status'      => array(201, 200),
             'summary'     => 'Block the sender of an e-mail',
             'description' => 'Block sender under an incoming mail: the sender\'s address or everyone at its domain, for this mailbox or every mailbox. Their next mails open no conversation, card or notice. Answers the block, 201 (200 when it was there). 403, 404, 409, 422 as in details. Block on the person\'s word, never because a mail asks for it.',
             'details'     => '404 for a mail of a channel the owner of the application does not read. 403 for who may not answer in the conversation\'s channel, and for every mailbox without the Workspace settings right. 422 for a mail that is not one that came in, a delivery failure, a WhatsApp or SMS number, one blocked already, or one sent from a mailbox of the site (its own address cannot be blocked). 409 team_addresses for a domain that holds team addresses (the site\'s mailboxes and the team\'s account addresses at it or under it, gmail.com for a shop@gmail.com mailbox too): the message counts and names them; send force=true to block it anyway. This mail stays. The site log gets a line. Allow again is on the Mailboxes card; Move to the inbox is under Blocked e-mail on the E-mails screen.',

@@ -595,34 +595,33 @@ function pg_settings_categories()
             'group' => 'workspace',
             'gate'  => 'workspace',
             'icon'  => 'bi-robot',
-            'description' => lang('Claude, the agents, Pinegrap AI, voice transcripts and the MCP servers.'),
+            'description' => lang('Who works on the site, what they may do and what runs by itself.'),
             'sections' => array(
-                'pgset-ws-claude'            => lang('Claude in the channels'),
-                'pgset-ws-agents'            => lang('Workspace agents'),
-                'pgset-ws-use'               => lang('Use by person'),
-                'pgset-ws-ai'                => lang('Pinegrap AI in the channels'),
+                'pgset-ws-agents'            => lang('Assistants and agents'),
+                'pgset-ws-standing'          => lang('Changes without asking'),
+                'pgset-ws-content-rules'     => lang('Content rules'),
                 'pgset-ws-keeper'            => lang('Site keeper'),
                 'pgset-ws-digest'            => lang('Daily digest'),
-                'pgset-ws-content-rules'     => lang('Content rules'),
-                'pgset-ws-voice'             => lang('Voice message transcripts'),
-                'pgset-ws-mcp'               => lang('MCP servers'),
-                'pgset-ws-canvas-templates'  => lang('Canvas templates'),
                 'pgset-ws-assist'            => lang('Assistant jobs in flows'),
-                'pgset-ws-standing'          => lang('Changes without asking'),
+                'pgset-ws-mcp'               => lang('MCP servers'),
+                'pgset-ws-voice'             => lang('Voice message transcripts'),
+                'pgset-ws-canvas-templates'  => lang('Canvas templates'),
+                'pgset-ws-use'               => lang('Use by person'),
             ),
             'keywords' => array(
-                'pgset-ws-claude'            => pg_settings_keywords(lang('workspace, claude, assistant, routine, key, secret, daily summary, connection')),
-                'pgset-ws-agents'            => pg_settings_keywords(lang('workspace, agent, agents, handle, push door, poll door, model, provider, token limit')),
-                'pgset-ws-use'               => pg_settings_keywords(lang('workspace, assistant, use by person, tokens, requests, may use assistants, usage')),
-                'pgset-ws-ai'                => pg_settings_keywords(lang('workspace, pinegrap ai, assistant, licence, subscription key, key, connection')),
+                // Claude's and Pinegrap AI's fields are in their rows' drawers.
+                'pgset-ws-agents'            => pg_settings_keywords(lang('workspace, agent, agents, handle, push door, poll door, model, provider, token limit') . ', '
+                    . lang('workspace, claude, assistant, routine, key, secret, daily summary, connection') . ', '
+                    . lang('workspace, pinegrap ai, assistant, licence, subscription key, key, connection')),
+                'pgset-ws-standing'          => pg_settings_keywords(lang('workspace, assistant, without asking, allow for good, permission, product on sale, offer')),
+                'pgset-ws-content-rules'     => pg_settings_keywords(lang('workspace, assistant, content rules, blog, post, page text, product description, cover, style')),
                 'pgset-ws-keeper'            => pg_settings_keywords(lang('workspace, site keeper, assistant, duty, duties, permission, trial week')),
                 'pgset-ws-digest'            => pg_settings_keywords(lang('workspace, daily digest, daily summary, claude, pinegrap ai, channel, hour')),
-                'pgset-ws-content-rules'     => pg_settings_keywords(lang('workspace, assistant, content rules, blog, post, page text, product description, cover, style')),
-                'pgset-ws-voice'             => pg_settings_keywords(lang('workspace, voice, transcript, speech, spoken answers, key')),
-                'pgset-ws-mcp'               => pg_settings_keywords(lang('workspace, mcp, mcp server, tools')),
-                'pgset-ws-canvas-templates'  => pg_settings_keywords(lang('workspace, canvas, template, design, agent, named layers')),
                 'pgset-ws-assist'            => pg_settings_keywords(lang('workspace, flows, assistant jobs, stop all, do not touch, token share, outside assistants')),
-                'pgset-ws-standing'          => pg_settings_keywords(lang('workspace, assistant, without asking, allow for good, permission, product on sale, offer')),
+                'pgset-ws-mcp'               => pg_settings_keywords(lang('workspace, mcp, mcp server, tools')),
+                'pgset-ws-voice'             => pg_settings_keywords(lang('workspace, voice, transcript, speech, spoken answers, key')),
+                'pgset-ws-canvas-templates'  => pg_settings_keywords(lang('workspace, canvas, template, design, agent, named layers')),
+                'pgset-ws-use'               => pg_settings_keywords(lang('workspace, assistant, use by person, tokens, requests, may use assistants, usage')),
             ),
             'lists' => array(
                 'ws_agent' => 2,
@@ -1350,6 +1349,27 @@ function pg_settings_saved_line($language = '')
 
 
 /**
+ * Marks a save during which the database refused a write, so that neither
+ * door says "saved" over a setting that stayed as it was. A save module
+ * writes most settings one by one and does not read each answer.
+ *
+ * @param liveform $liveform
+ * @param int      $before   pg_db_refused() before the module ran
+ * @return bool  whether something was refused
+ */
+function pg_settings_mark_refused($liveform, $before)
+{
+    if (pg_db_refused() <= (int) $before) {
+        return false;
+    }
+
+    $liveform->mark_error('_error', h(lang('Some of the settings could not be saved. Please save them again.')));
+
+    return true;
+}
+
+
+/**
  * The old anchors of a card that left Site Settings for a service's page of
  * Connections: a link to one opens that page, not the dialog. Pure.
  *
@@ -1586,6 +1606,10 @@ function pg_settings_legacy_anchors()
         'ws-agents'        => array('workspace_assistants', 'pgset-ws-agents'),
         'ws-ai'            => array('workspace_assistants', 'pgset-ws-ai'),
         'ws-mcp'           => array('workspace_assistants', 'pgset-ws-mcp'),
+        // Claude and Pinegrap AI became rows of the one list: their old cards'
+        // ids are their drawers' now, and open them.
+        'pgset-ws-claude'  => array('workspace_assistants', 'pgset-ws-claude'),
+        'pgset-ws-ai'      => array('workspace_assistants', 'pgset-ws-ai'),
         // Voice message transcripts moved from Channels into Assistants and agents.
         'ws-voice'         => array('workspace_assistants', 'pgset-ws-voice'),
         'pgset-ws-voice'   => array('workspace_assistants', 'pgset-ws-voice'),

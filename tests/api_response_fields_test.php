@@ -20,8 +20,13 @@ if (!defined('PG_API_PANEL')) {
 	define('PG_API_PANEL', true);
 }
 
+if (!defined('PG_API_ENTRY')) {
+	define('PG_API_ENTRY', true);
+}
+
 require_once(PG_FUNCTIONS_DIR . '/includes/api/schema.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/openapi.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/response.php');
 
 // A core route by id.
 function api_response_fields_test_route($id)
@@ -43,6 +48,17 @@ function test_api_response_fields_webhooks_list_is_a_listing()
 
 	pg_assert_true(is_array($route), 'the route exists');
 	pg_assert_true(api_route_returns_listing($route), 'its rows are trimmed one by one');
+}
+
+// A row with none of the named fields and no id is an object, as a record is:
+// a typed client refuses a list where an object is declared.
+function test_api_response_fields_an_empty_row_stays_an_object()
+{
+	pg_assert_same('{}', json_encode(api_response_fields_kept(array('name' => 'x'), array('id' => true))));
+	pg_assert_same('{"id":3}', json_encode(api_response_fields_kept(array('id' => 3, 'name' => 'x'), array('id' => true))));
+	pg_assert_same('[]', json_encode(api_response_fields_kept(array(), array('id' => true))), 'an empty list stays one');
+	pg_assert_same('[]', json_encode(api_response_fields_kept(array('a', 'b'), array('id' => true))), 'and so does a list of words');
+	pg_assert_same('order.created', api_response_fields_kept('order.created', array('id' => true)), 'a row that is a word is left whole');
 }
 
 // A paged listing is one too; a single record and a record that merely has

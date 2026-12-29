@@ -520,7 +520,10 @@ $lines = (array) db_items("SELECT i.*, p.image_name, p.name AS product_code
 // column disappears entirely when it does not, rather than standing there
 // full of placeholders.
 $output_line_thumbs = erp_product_thumbs_on();
-$output_line_columns = $output_line_thumbs ? 9 : 8;
+// An invoice of a shop that charges no tax names none (erp_no_tax_charged()).
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/document_taxes.php');
+$no_tax_charged = erp_no_tax_charged($invoice);
+$output_line_columns = ($output_line_thumbs ? 9 : 8) - ($no_tax_charged ? 2 : 0);
 
 if ($output_line_thumbs) {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
@@ -652,8 +655,8 @@ foreach ($lines as $line) {
             <td class="align-middle text-end" data-sort="' . h(erp_price_exact($line, 'unit_price')) . '">' . h(erp_price_out(erp_price_exact($line, 'unit_price'), $currency)) . '</td>
             <td class="align-middle text-end" data-sort="' . (int) $discount . '">' . (($discount > 0) ? '<span class="text-nowrap">&minus;' . $money($discount) . '</span>' : '') . $output_discount_note . '</td>
             <td class="align-middle text-end" data-sort="' . ((int) $line['line_total'] - $discount) . '">' . $money((int) $line['line_total'] - $discount) . '</td>
-            <td class="align-middle text-end text-nowrap" data-sort="' . ((float) $line['tax_rate'] + (float) ($line['tax2_rate'] ?? 0)) . '">' . h(erp_percent_text($line['tax_rate']) . (((float) ($line['tax2_rate'] ?? 0) > 0) ? (' + ' . erp_percent_text($line['tax2_rate'])) : '')) . '</td>
-            <td class="align-middle text-end" data-sort="' . (int) $line['tax_total'] . '">' . $money((int) $line['tax_total']) . '</td>
+            ' . ($no_tax_charged ? '' : '<td class="align-middle text-end text-nowrap" data-sort="' . ((float) $line['tax_rate'] + (float) ($line['tax2_rate'] ?? 0)) . '">' . h(erp_percent_text($line['tax_rate']) . (((float) ($line['tax2_rate'] ?? 0) > 0) ? (' + ' . erp_percent_text($line['tax2_rate'])) : '')) . '</td>
+            <td class="align-middle text-end" data-sort="' . (int) $line['tax_total'] . '">' . $money((int) $line['tax_total']) . '</td>') . '
         </tr>';
 }
 
@@ -1070,9 +1073,13 @@ if (($reminder['phase'] !== 'off') || ($reminder['notified_at'] > 0) || ($remind
             }
     }
 
+    if ($reminder['order_cancelled'] && ($reminder['phase'] !== 'counter_paid')) {
+        $reminder_lines[] = lang('Its order was cancelled: the customer gets no reminder and no late payment fee for this invoice. Cancel or return the invoice.');
+    }
+
     if ($reminder['customer_notified_at'] > 0) {
         $reminder_lines[] = lang(array('string' => 'The customer was e-mailed on {var:1}.', 'vars' => $date_stamp($reminder['customer_notified_at'])));
-    } elseif (defined('ERP_OVERDUE_NOTIFY_CUSTOMER') && ERP_OVERDUE_NOTIFY_CUSTOMER && !in_array($reminder['phase'], array('off', 'counter_paid'), true)) {
+    } elseif (defined('ERP_OVERDUE_NOTIFY_CUSTOMER') && ERP_OVERDUE_NOTIFY_CUSTOMER && !$reminder['order_cancelled'] && !in_array($reminder['phase'], array('off', 'counter_paid'), true)) {
         if (!$reminder['customer_wanted']) {
             $reminder_lines[] = lang('This account does not receive reminder e-mails.');
         } elseif ($reminder['customer_address'] === '') {
@@ -1094,7 +1101,8 @@ if (($reminder['phase'] !== 'off') || ($reminder['notified_at'] > 0) || ($remind
     // The purchase invoices that cover it, each on its own screen.
     if ($reminder['covered_by']) {
         $output_reminder_lines .= '<div>' . h(lang('Covered by')) . ' ' . implode(', ', array_map(function ($purchase) {
-            return '<a href="edit_erp_invoice.php?id=' . (int) $purchase['id'] . '" class="pg-link-body-emphasis">' . h(($purchase['number'] !== '') ? $purchase['number'] : '#' . (int) $purchase['id']) . '</a>';
+            // A line of an opening balance has no document to open.
+            return ((int) $purchase['id'] <= 0) ? h($purchase['number']) : '<a href="edit_erp_invoice.php?id=' . (int) $purchase['id'] . '" class="pg-link-body-emphasis">' . h(($purchase['number'] !== '') ? $purchase['number'] : '#' . (int) $purchase['id']) . '</a>';
         }, $reminder['covered_by'])) . '</div>';
     }
 
@@ -1186,7 +1194,7 @@ if (((string) $invoice['direction'] === 'sales') && !$is_return && !$is_cancelle
 
     $waybill_read = (($output_waybill_button === '') && ($output_waybill_card === '') && !$erp_readonly) ? erp_waybill_data_from_invoice($invoice_id, 0, false) : null;
 
-    if (($waybill_read !== null) && (($waybill_read['code'] ?? '') === 'proof_waits')) {
+    if (($waybill_read !== null) && in_array($waybill_read['code'] ?? '', array('proof_waits', 'goods_wait'), true)) {
         $output_waybill_card = erp_waybill_invoice_card('', $waybill_read['error']);
     } elseif (($waybill_read !== null) && (($waybill_read['code'] ?? '') !== 'no_goods')) {
         $output_waybill_button = '<a class="pg-button pg-button-ghost" href="add_erp_waybill.php?invoice_id=' . $invoice_id . '"><i class="bi bi-truck" aria-hidden="true"></i>' . lang('Issue the Delivery Note') . '</a>';
@@ -1846,10 +1854,9 @@ $output_toolbar = pg_screen_toolbar(array(
 ));
 
 // The taxes by name where the document keeps names, else its one tax.
-require_once(PG_FUNCTIONS_DIR . '/includes/erp/document_taxes.php');
 $output_taxes = '';
 
-foreach (erp_document_tax_rows($invoice) ?: array(array('label' => erp_tax_label('tax'), 'amount' => (int) $invoice['tax_total'] - (int) ($invoice['tax2_total'] ?? 0))) as $row) {
+foreach ($no_tax_charged ? array() : (erp_document_tax_rows($invoice) ?: array(array('label' => erp_tax_label('tax'), 'amount' => (int) $invoice['tax_total'] - (int) ($invoice['tax2_total'] ?? 0)))) as $row) {
     $output_taxes .= '
                             <div class="d-flex justify-content-between gap-3 py-1">
                                 <span class="text-break">' . h($row['label']) . '</span><b class="text-nowrap">' . $money($row['amount']) . '</b>
@@ -1912,9 +1919,9 @@ pg_page_shell([
                                 <th class="text-end">' . lang('Quantity') . '</th>
                                 <th class="text-end">' . lang('Unit price') . '</th>
                                 <th class="text-end">' . lang('Discount') . '</th>
-                                <th class="text-end">' . lang('Taxable Amount') . '</th>
-                                <th class="text-end">' . lang('Rate') . '</th>
-                                <th class="text-end">' . h(erp_line_tax_label('tax', ((int) ($invoice['tax2_total'] ?? 0) !== 0))) . '</th>
+                                <th class="text-end">' . ($no_tax_charged ? lang('Amount') : lang('Taxable Amount')) . '</th>
+                                ' . ($no_tax_charged ? '' : '<th class="text-end">' . lang('Rate') . '</th>
+                                <th class="text-end">' . h(erp_line_tax_label('tax', ((int) ($invoice['tax2_total'] ?? 0) !== 0))) . '</th>') . '
                             </tr>
                         </thead>
                         <tbody>' . $output_lines . '</tbody>
@@ -2008,12 +2015,12 @@ pg_page_shell([
                 <div class="col-12 lg:col-5 ms-auto">
                     <div class="card pg-card my-7">
                         <div class="card-body">
-                            <div class="d-flex justify-content-between py-1">
+                            ' . (($no_tax_charged && ((int) $invoice['subtotal'] === (int) $invoice['grand_total'])) ? '' : '<div class="d-flex justify-content-between py-1">
                                 <span>' . lang('Subtotal') . '</span><b>' . $money((int) $invoice['subtotal']) . '</b>
                             </div>
                             <div class="d-flex justify-content-between py-1">
                                 <span>' . lang('Discount') . '</span><b>' . (((int) $invoice['discount_total'] !== 0) ? '&minus;' : '') . $money((int) $invoice['discount_total']) . '</b>
-                            </div>
+                            </div>') . '
                             ' . $output_taxes . (((int) ($invoice['tax2_total'] ?? 0) !== 0) ? '
                             <div class="d-flex justify-content-between py-1">
                                 <span>' . h((erp_tax2_name() !== '') ? erp_tax2_name() : lang('Second tax')) . '</span><b>' . $money((int) $invoice['tax2_total']) . '</b>

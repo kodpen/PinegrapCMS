@@ -12,7 +12,7 @@ module: walk_in_queue_report
 - The numbers whose `day` falls in the last 7, 30 (default) or 90 days ending on the place's day (`pg_waiting_report_range()`, `walk-in-queue-day.md`). Rows are read one at a time and folded (`pg_waiting_report_add()`), never loaded whole.
 - Wait: from `joined_at`, or the booked time for a booking that came early or within the place's grace minutes (`pg_waiting_report_wait_start()`, the order rule without a move back), to `called_at`; a moved-back number's wait runs to its last call. Counted for called, served and not-here numbers.
 - Handling: `done_at - called_at` of served numbers. Each time shows its median and its slowest tenth (90th percentile by nearest rank, `pg_waiting_report_slowest_tenth()`).
-- Counts: Numbers taken, Numbers served, Left the queue (`left`), Not here (`no_show`). By desk and staff member from `desk_id` / `staff_user_id` of the call; a removed desk reads `#<id>`.
+- Counts: Numbers taken, Numbers served, Left the queue (`left`), Not here (`no_show`). By desk and staff member from `desk_id` / `staff_user_id` of the call; a removed desk reads `#<id>`. A number nobody called (it left, or still waits) has neither: it folds under 0 and stands last as "Not assigned", so each table adds up to the figures above it (#23521).
 - Arrivals by weekday and hour: `joined_at` in the site's zone, all the period's days together; the grid runs from the first to the last hour seen.
 
 ## How is "Desks needed" worked out?

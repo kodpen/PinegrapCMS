@@ -450,7 +450,7 @@ function api_response_fields($body) {
 
 	$trim = function ($record) use ($keep) {
 
-		return is_array($record) ? array_intersect_key($record, $keep) : $record;
+		return api_response_fields_kept($record, $keep);
 
 	};
 
@@ -470,6 +470,22 @@ function api_response_fields($body) {
 	}
 
 	return $trim($body);
+
+}
+
+// One record, or one row of a listing, with the named fields alone. With none
+// of them and no id it is still an object, never an empty list.
+function api_response_fields_kept($record, $keep) {
+
+	if (!is_array($record)) {
+
+		return $record;
+
+	}
+
+	$kept = array_intersect_key($record, $keep);
+
+	return (($kept === array()) && !empty($record) && (array_values($record) !== $record)) ? (object)array() : $kept;
 
 }
 
@@ -1008,6 +1024,22 @@ function api_fail_not_found($what = '') {
 	}
 
 	api_fail(404, 'not_found', lang(array('string' => '{var:1} not found.', 'vars' => $what)));
+
+}
+
+// Refuses a text longer than its column holds on this site: the schema's
+// max_length is the open version's, and a column its upgrade has not widened
+// yet would keep the text without its end.
+function api_fail_text_too_long($field, $value, $length) {
+
+	if (mb_strlen((string)$value) > $length) {
+
+		api_fail_field_errors(array(api_field_error($field, 'too_long', lang(array(
+			'string' => '{var:1} is longer than the {var:2} characters accepted.',
+			'vars'   => array($field, $length)
+		)))));
+
+	}
 
 }
 

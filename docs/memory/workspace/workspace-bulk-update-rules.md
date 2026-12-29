@@ -17,6 +17,10 @@ description: Bulk update rules (bulk.php, #12739): money never lowered to zero, 
 ## What if more records match at Apply than when the card was made? (#22610)
 - An update takes what it reaches then. `ws_bulk_start()` refuses the whole when that is over 1000, and a delete when more match than the card said: nobody agreed to delete the new ones. The card turns failed with the reason and nothing is written.
 
+## What if a named record changed or went before Apply? (#23520)
+- A value given for each record (operation `values`): the card keeps a mark of what each held (`spec.was`, `ws_bulk_was()`); one that holds something else at Apply is left as it is and named "Changed after this was proposed…", as a single change is. set, percent and add work on the present value.
+- Of a card that names its records (scope `ids`, `values`), those deleted, binned or no longer empty count as left as they were, and the card and its message say how many (`ws_bulk_gone()`).
+
 ## Which records does the card's sample show?
 - Only those `ws_change_allowed()` lets the person change (`ws_bulk_sample()`): with the user role, no page or file of a folder they may not edit and no event of another calendar. Contacts were already left out by `ws_bulk_match()`. The count still includes such pages, files and events; Apply leaves them out ("left as they were").
 

@@ -6262,6 +6262,11 @@ function pg_order_charged_tax($lines, $discount, $step = 1, $include = 0)
     }
 
     if (!$rated) {
+        // A marketplace's line came with the tax its own discount left.
+        if (pg_order_discount_own($lines)) {
+            return $tax;
+        }
+
         $less = (int) round(max(0, $tax - $donation_tax) * ($discount / $subtotal));
 
         return max(0, $tax - (((int) $step > 1) ? pg_round_to_step($less, $step) : $less));
@@ -6659,10 +6664,12 @@ function pg_order_charge_shares($gross, $groups)
  * it is. Lines without a kept rate leave the charges alone. The shipping of a
  * recipient who pays no tax beside goods that are taxed holds none
  * (pg_order_shipping_apart()): it is set aside, and the rest of the shipping
- * is not shared with that recipient's goods, which are all at 0.
+ * is not shared with that recipient's goods, which are all at 0. Nor is it
+ * shared with the lines sent to nobody ('unsent') beside goods that are sent.
  *
  * @param array $lines     key => ['amount' => int minor units, 'rate' => float|string|null, 'donation' => bool,
- *                         'apart' => int, on the lines of such a recipient alone],
+ *                         'apart' => int, on the lines of such a recipient alone,
+ *                         'unsent' => true, on the lines pg_order_shipping_apart() marks],
  *                         the lines charged today in the order of their ids
  * @param int   $discount  the order discount charged today, minor units
  * @param array $charges   name => int minor units, tax inside, in the order they are settled
@@ -6705,6 +6712,7 @@ function pg_order_charges_reachable($lines, $discount, $charges, $step = 1, $inc
     $taxes = pg_tax_lines_by_rule($include, $nets);
     $totals = array();
     $groups = array();
+    $unsent = array();
 
     foreach ($nets as $key => $net) {
         $group = number_format($net['rate'], 3, '.', '');
@@ -6715,7 +6723,12 @@ function pg_order_charges_reachable($lines, $discount, $charges, $step = 1, $inc
                 $groups[$group] = array('rate' => $net['rate'], 'net' => 0, 'total' => 0);
             }
 
-            $groups[$group]['net'] += pg_line_amount_without_tax($include, $net['amount'], $taxes[$key]);
+            $without_tax = pg_line_amount_without_tax($include, $net['amount'], $taxes[$key]);
+            $groups[$group]['net'] += $without_tax;
+
+            if (!empty($lines[$key]['unsent'])) {
+                $unsent[$group] = ($unsent[$group] ?? 0) + $without_tax;
+            }
         }
     }
 
@@ -6736,13 +6749,13 @@ function pg_order_charges_reachable($lines, $discount, $charges, $step = 1, $inc
         $aside = 0;
         $every = $groups;
 
-        if (($name === 'shipping') && $apart) {
+        if (($name === 'shipping') && ($apart || $unsent)) {
             $aside = min($gross, (int) array_sum(array_column((array) $lines, 'apart')));
             $gross -= $aside;
             $charged[$name] = $gross;
-            $groups = pg_order_charge_groups_without($groups, array_sum(array_map(function ($net) {
+            $groups = pg_order_charge_shipping_groups($groups, array_sum(array_map(function ($net) {
                 return max(0, $net['amount']);
-            }, $apart)));
+            }, $apart)), $unsent);
         }
 
         for ($less = 0; ($less <= 10) && ($less < $gross); $less++) {
@@ -6781,24 +6794,41 @@ function pg_order_charges_reachable($lines, $discount, $charges, $step = 1, $inc
 }
 
 /**
- * The rates' groups the shipping is shared by, less the goods at 0 of the
- * recipients whose shipping holds no tax. Pure.
+ * The rates' groups less what some of their goods come to. Pure.
  *
  * @param array $groups rate key => ['rate', 'net', 'total']
- * @param int   $net    what those goods come to
- * @return array
+ * @param array $nets   rate key => int, what those goods come to
+ * @return array  the groups with something left
  */
-function pg_order_charge_groups_without(array $groups, $net)
+function pg_order_charge_groups_without(array $groups, array $nets)
 {
-    if (isset($groups['0.000'])) {
-        $groups['0.000']['net'] -= (int) $net;
+    foreach (array_intersect_key($nets, $groups) as $key => $net) {
+        $groups[$key]['net'] -= (int) $net;
 
-        if ($groups['0.000']['net'] <= 0) {
-            unset($groups['0.000']);
+        if ($groups[$key]['net'] <= 0) {
+            unset($groups[$key]);
         }
     }
 
     return $groups;
+}
+
+/**
+ * The rates' groups the shipping is shared by: without the goods at 0 of the
+ * recipients whose shipping holds no tax, and without the lines that are sent
+ * to nobody (a gift card, a download) while a line that is sent comes to
+ * something. Pure.
+ *
+ * @param array $groups rate key => ['rate', 'net', 'total']
+ * @param int   $apart  what the goods of those recipients come to
+ * @param array $unsent rate key => int, what the lines sent to nobody come to
+ * @return array
+ */
+function pg_order_charge_shipping_groups(array $groups, $apart, array $unsent)
+{
+    $groups = pg_order_charge_groups_without($groups, array('0.000' => (int) $apart));
+
+    return pg_order_charge_groups_without($groups, $unsent) ?: $groups;
 }
 
 /**
@@ -8009,7 +8039,9 @@ function pg_offer_current_customer_orders_sql()
     return pg_offer_customer_orders_sql(0, (string) db_value("SELECT billing_email_address FROM orders WHERE id = '" . e($order_id) . "'"));
 }
 
-function pg_offer_customer_conditions_met($offer_id)
+// $anew asks again: another order may have used the offer since the answer
+// this request keeps.
+function pg_offer_customer_conditions_met($offer_id, $anew = false)
 {
     static $answers = array();
     $offer_id = (int) $offer_id;
@@ -8022,7 +8054,7 @@ function pg_offer_customer_conditions_met($offer_id)
     // visitor in front of it, before and after the cart has an address.
     $customer_orders = pg_offer_current_customer_orders_sql();
     $key = $offer_id . ':' . $customer_orders;
-    if (isset($answers[$key])) {
+    if (!$anew && isset($answers[$key])) {
         return $answers[$key];
     }
     $user_id = pg_offer_guest_view() ? 0 : pg_buyer()['id'];
@@ -8064,7 +8096,7 @@ function pg_offer_customer_conditions_met($offer_id)
                 $total_limit = (int) $condition['int_value'];
                 $customer_limit = (int) $condition['text_value'];
                 if (($total_limit > 0) || ($customer_limit > 0)) {
-                    $counts = pg_offer_usage_counts($offer_id);
+                    $counts = pg_offer_usage_counts($offer_id, $anew);
                     if (($total_limit > 0) && ($counts['total'] >= $total_limit)) {
                         $met = false;
                     } elseif (($customer_limit > 0) && ($counts['customer'] >= $customer_limit)) {
@@ -8107,7 +8139,8 @@ function pg_offer_customer_conditions_met($offer_id)
 // who is neither signed in nor has given an address yet cannot be recognised,
 // and the per-customer limit does not hold them back.
 // Finished orders do not change while a request runs, so this is read once;
-// $anew counts again, for the request that finished one itself.
+// $anew counts again, for the request that finished one itself or that waited
+// for another checkout's lock.
 function pg_offer_usage_counts($offer_id, $anew = false)
 {
     static $answers = array();
@@ -8268,7 +8301,9 @@ function pg_order_offer_use_check($order_id)
         }
     }
     foreach ($offers as $key => $offer) {
-        $offers[$key]['conditions_met'] = pg_offer_customer_conditions_met($offer['id']);
+        // Asked anew: the shipping cost of this request may have read the limit
+        // before the lock, while another checkout was using its last use.
+        $offers[$key]['conditions_met'] = pg_offer_customer_conditions_met($offer['id'], true);
     }
     $offer_code = ($special_offer_code !== '') ? get_offer_code_for_special_offer_code($special_offer_code) : '';
     if (pg_offer_use_refused($offers, (string) db_value("SELECT CURRENT_DATE()"), $offer_code)) {
@@ -12351,7 +12386,9 @@ function pg_normalize_amount($value)
  * (pg_money_sign_pattern()), the visitor's symbol and how
  * many decimals a whole amount prints with (pg_currency_written_decimals()) in the
  * visitor's currency and in the base one. "whole" is true when a converted
- * amount is shown in whole units (pg_money_converted()).
+ * amount is shown in whole units (pg_money_converted()), "float_halves" when
+ * this PHP rounds a half by the float itself, as 8.4 and later do: 200.50 at a
+ * rate of 0.85 prints 170.42 there, 170.43 where 15 digits are rounded.
  *
  * @return string JSON
  */
@@ -12373,6 +12410,7 @@ function pg_money_format_json()
         'rate'      => pg_visitor_amount(1),
         'decimals'  => pg_currency_written_decimals($code),
         'whole'     => (pg_currency_decimals($code) === 0) && pg_money_converts(),
+        'float_halves' => number_format(200.5 * 0.85, 2, '.', '') === '170.42',
         'base'      => array(
             'symbol'   => pg_plain_text_currency_symbol(defined('BASE_CURRENCY_SYMBOL') ? BASE_CURRENCY_SYMBOL : ''),
             'code'     => $base,
@@ -12947,6 +12985,14 @@ function check_reservations($liveform)
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
             pg_event_ticket_kinds_prime(array_column($reservation_order_items, 'calendar_event_id'));
         }
+        // The product of a line as a notice names it, with its event and date;
+        // read only for a line that has one to tell.
+        $line_name = function ($product_description, $item) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_reserved_events.php');
+
+            return pg_reserved_line_name($product_description, pg_calendar_event_reserved($item['calendar_event_id'], $item['recurrence_number']));
+        };
+
         // loop through all reservation order items in order to perform maintenance on them
         foreach ($reservation_order_items as $reservation_order_item) {
             $calendar_event = get_calendar_event($reservation_order_item['calendar_event_id'], $reservation_order_item['recurrence_number']);
@@ -12988,7 +13034,7 @@ function check_reservations($liveform)
             // then remove order item and add notice because reservations should not be allowed for this product anymore
             if (($calendar_event == false) || pg_calendar_reserved_date_gone($calendar_event, $reservation_order_item['recurrence_number'], $removed_dates) || ($reservation_order_item['product_id'] == '') || ($reservation_order_item['product_enabled'] == 0) || ($calendar_event['published'] == 0) || ($calendar_event['reservations'] == 0) || ((($calendar_event['total_recurrence_number'] == 0) || ($calendar_event['separate_reservations'] == 1)) && (strtotime($calendar_event['end_date_and_time']) < time())) || (($calendar_event['total_recurrence_number'] > 0) && ($calendar_event['separate_reservations'] == 0) && (strtotime($calendar_event['end_date_and_time']) < time()) && (check_for_recurring_instance_in_the_future($calendar_event['id']) == false))) {
                 remove_order_item($reservation_order_item['id']);
-                $liveform->add_notice(lang(array('string' => 'We\'re sorry, {var:1} has been removed from your order because it is no longer available.', 'vars' => array(h($product_description)))));
+                $liveform->add_notice(lang(array('string' => 'We\'re sorry, {var:1} has been removed from your order because it is no longer available.', 'vars' => array(h($line_name($product_description, $reservation_order_item))))));
                 continue;
             }
 
@@ -13000,7 +13046,7 @@ function check_reservations($liveform)
 
             if (!$kind || $closed) {
                 remove_order_item($reservation_order_item['id']);
-                $liveform->add_notice(lang(array('string' => 'We\'re sorry, {var:1} has been removed from your order because it is no longer available.', 'vars' => array(h($product_description)))) . ($closed ? ' ' . h(pg_event_sale_closed_text()) : ''));
+                $liveform->add_notice(lang(array('string' => 'We\'re sorry, {var:1} has been removed from your order because it is no longer available.', 'vars' => array(h($line_name($product_description, $reservation_order_item))))) . ($closed ? ' ' . h(pg_event_sale_closed_text()) : ''));
                 continue;
             }
 
@@ -13016,12 +13062,12 @@ function check_reservations($liveform)
                 if (($kind_left === 0) || (($spots !== null) && ($spots < $kind['places']))) {
                     $removed_lines[$reservation_order_item['id']] = true;
                     remove_order_item($reservation_order_item['id']);
-                    $liveform->add_notice(lang(array('string' => 'We\'re sorry, {var:1} has been removed from your order because it is no longer available.', 'vars' => array(h($product_description)))) . ' ' . $calendar_event['no_remaining_spots_message']);
+                    $liveform->add_notice(lang(array('string' => 'We\'re sorry, {var:1} has been removed from your order because it is no longer available.', 'vars' => array(h($line_name($product_description, $reservation_order_item))))) . ' ' . $calendar_event['no_remaining_spots_message']);
                     // else the lines before this one took every remaining spot, so remove order item and add notice
                 } else if (($allowed_spots == 0) && ($reservation_order_item['quantity'] > 0)) {
                     $removed_lines[$reservation_order_item['id']] = true;
                     remove_order_item($reservation_order_item['id']);
-                    $liveform->add_notice(lang(array('string' => 'We\'re sorry, {var:1} has been removed from your order because the availabilty of the item is currently limited.', 'vars' => h($product_description))));
+                    $liveform->add_notice(lang(array('string' => 'We\'re sorry, {var:1} has been removed from your order because the availabilty of the item is currently limited.', 'vars' => h($line_name($product_description, $reservation_order_item)))));
                     // else there are remaining spots, so if the quantity is greater than the number of spots left for this line,
                     // then adjust quantity for order item and add notice
                 } else if ($reservation_order_item['quantity'] > $allowed_spots) {
@@ -13034,12 +13080,12 @@ function check_reservations($liveform)
                         require_once(PG_FUNCTIONS_DIR . '/shipping.php');
                         update_shipping_cost_for_ship_to($reservation_order_item['ship_to_id']);
                     }
-                    $liveform->add_notice(lang(array('string' => 'We\'re sorry, {var:1} is limited, so we were not able to add your requested quantity.', 'vars' => array(h($product_description)))));
+                    $liveform->add_notice(lang(array('string' => 'We\'re sorry, {var:1} is limited, so we were not able to add your requested quantity.', 'vars' => array(h($line_name($product_description, $reservation_order_item))))));
                 }
             }
 
             if (!isset($removed_lines[$reservation_order_item['id']])) {
-                $standing[(int) $reservation_order_item['id']] = array($date_key, $kind['places'], (int) $reservation_order_item['quantity'], $product_description);
+                $standing[(int) $reservation_order_item['id']] = array($date_key, $kind['places'], (int) $reservation_order_item['quantity'], $product_description, $reservation_order_item);
             }
         }
 
@@ -13047,7 +13093,7 @@ function check_reservations($liveform)
         // date that takes one.
         foreach ($standing ? pg_event_kind_lines_alone($standing) : array() as $order_item_id) {
             remove_order_item($order_item_id);
-            $liveform->add_notice(lang(array('string' => 'We\'re sorry, {var:1} has been removed from your order: it can only be reserved together with another ticket for the same date.', 'vars' => array(h($standing[$order_item_id][3])))));
+            $liveform->add_notice(lang(array('string' => 'We\'re sorry, {var:1} has been removed from your order: it can only be reserved together with another ticket for the same date.', 'vars' => array(h($line_name($standing[$order_item_id][3], $standing[$order_item_id][4]))))));
         }
     }
 }
@@ -15809,16 +15855,22 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
                     ? 'REFUND ACTION REQUIRED — order #{var:1} was cancelled. Payment method: {var:2}. Amount: {var:3}. Give the amount back to the customer.'
                     : 'REFUND ACTION REQUIRED — order #{var:1} was cancelled. Payment method: {var:2}. Amount: {var:3}. Send the amount back to the customer by bank transfer.')
                 : 'REFUND ACTION REQUIRED — order #{var:1} was cancelled. Payment method: {var:2}. Amount: {var:3}. Process refund in the gateway dashboard.',
-            'vars'   => array($order_log_number, pg_payment_provider_log_method($order), pg_order_money($order, $payment_plan['remaining'])))));
+            'vars'   => array($order_log_number, pg_payment_provider_log_method($order), pg_staff_lang(function () use ($order, $payment_plan) {
+                return pg_order_money($order, $payment_plan['remaining']);
+            })))));
         if ($payment_plan['refunded'] > 0) {
             log_activity(pg_log_lang(array(
                 'string' => 'Order #{var:1}: {var:2} of the payment was refunded before the cancellation, so the payment was not voided; only the amount above is still to return.',
-                'vars'   => array($order_log_number, pg_order_money($order, $payment_plan['refunded'])))));
+                'vars'   => array($order_log_number, pg_staff_lang(function () use ($order, $payment_plan) {
+                    return pg_order_money($order, $payment_plan['refunded']);
+                })))));
         }
         if (is_array($payment_plan['attempt'] ?? null)) {
             log_activity(pg_log_lang(array(
                 'string' => 'Order #{var:1}: its payment was not refunded by itself, because refund attempt {var:2} of {var:3} has no clear answer yet. Settle it on the order\'s screen before the money is given back another way.',
-                'vars'   => array($order_log_number, (int) $payment_plan['attempt']['id'], pg_order_money($order, (int) $payment_plan['attempt']['amount'])))));
+                'vars'   => array($order_log_number, (int) $payment_plan['attempt']['id'], pg_staff_lang(function () use ($order, $payment_plan) {
+                    return pg_order_money($order, (int) $payment_plan['attempt']['amount']);
+                })))));
         }
         if ($elsewhere['amount'] > 0) {
             log_activity(pg_log_lang(array(
@@ -16171,8 +16223,17 @@ function pg_order_log_currency_symbol()
     return defined('BASE_CURRENCY_SYMBOL') ? html_entity_decode((string) BASE_CURRENCY_SYMBOL, ENT_QUOTES | ENT_HTML5, 'UTF-8') : '';
 }
 
-// An amount in minor units as plain money text for a site log line.
+// An amount in minor units as plain money text for a site log line. Staff read
+// it, so its figures are the panel's, whatever language the page at hand speaks.
 function pg_order_log_money($cents)
+{
+    return pg_staff_lang(function () use ($cents) {
+        return pg_order_base_money_text($cents);
+    });
+}
+
+// The same in the language at hand, for a mail the customer reads.
+function pg_order_base_money_text($cents)
 {
     return pg_format_money(((int) round((float) $cents)) / 100, pg_order_log_currency_symbol());
 }
@@ -19450,7 +19511,8 @@ function pg_order_event_places(array $lines, $on, $calendars = true)
 
 /**
  * An order's event lines as pg_order_event_places() reads them, with what
- * each got (places_taken) and the places a piece of its kind takes.
+ * each got (places_taken, sold_places) and the places a piece of its kind
+ * takes.
  *
  * @param int $order_id
  * @return array
@@ -19541,7 +19603,7 @@ function pg_order_event_places_move($order_id, $direction, $tickets_back = null)
     // line's units and its refunded units are places.
     foreach ($lines as $index => $line) {
         $order_item_id = (int) $line['order_item_id'];
-        $piece = pg_reservation_piece_places($line['places_taken'], $asked[$index]['quantity'], $line['piece_places']);
+        $piece = pg_reservation_piece_places($line['places_taken'], $asked[$index]['quantity'], $line['piece_places'], $line['sold_places'] ?? null);
         $line['quantity'] *= $piece;
         $refunded[$order_item_id] = ($refunded[$order_item_id] ?? 0) * $piece;
 

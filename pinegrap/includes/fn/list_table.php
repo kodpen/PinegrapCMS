@@ -1654,6 +1654,9 @@ function pg_list_table_texts()
         'failed' => lang('The list could not be loaded.'),
         'retry' => lang('Try again'),
         'loaded' => lang(array('string' => '{var:1} rows loaded', 'vars' => array('%n'))),
+        // On paper, while the list goes on past the rows loaded.
+        'paper' => lang(array('string' => 'This print holds {var:1} of {var:2} rows.', 'vars' => array('%n', '%t'))),
+        'paperMore' => lang(array('string' => 'This print holds {var:1} rows and the list goes on.', 'vars' => array('%n'))),
         'countOne' => lang(array('string' => '{var:1} record', 'vars' => array('%n'))),
         'countMany' => lang(array('string' => '{var:1} records', 'vars' => array('%n'))),
         'selected' => lang(array('string' => '{var:1} selected', 'vars' => array('%n'))),

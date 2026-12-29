@@ -215,7 +215,7 @@ function erp_manual_lines_build($lines_in, $step = 1, $direction = 'sales')
         // one is refused rather than taxed at less than its document says.
         if (!$tax2_on && ((float) ($line['tax2_rate'] ?? 0) > 0)) {
             return $fail(lang(array(
-                'string' => 'Line {var:1} carries a second tax of {var:2} and the store names none. Name it again under Settings, or save the lines without it.',
+                'string' => 'Line {var:1} carries a second tax of {var:2} and the store names none. Name it again in Site Settings › Accounting › Documents, or save the lines without it.',
                 'vars' => array($row_no, erp_percent_text($line['tax2_rate'])),
             )), $field('tax2_rate'));
         }
@@ -1207,16 +1207,24 @@ function erp_invoice_issue($invoice_id, $created_by = 0, $zero_price_ok = false,
     // issued to it meanwhile is counted; it comes after the series lock, the
     // order an order's invoice takes the two in.
     if (($direction === 'sales') && function_exists('erp_credit_refusal_locked')
-        && (($refusal = erp_credit_refusal_locked((int) $invoice['account_id'], (int) $grand_total_base)) !== '')) {
+        && (($refusal = erp_credit_refusal_locked((int) $invoice['account_id'], erp_credit_adding($invoice, (int) $totals['grand_total'], (int) $grand_total_base))) !== '')) {
         erp_tx_rollback();
         return $fail($refusal);
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/document_taxes.php');
+
+    // A supplier's bill says what the supplier charged, whatever this shop does.
+    $no_tax_charged = ($direction === 'sales')
+        && erp_no_tax_charged_at_issue(pg_tax_switched_on(), erp_turkish_features(), array_map(function ($line, $row) {
+            return array('vat_exemption_code' => erp_vat_line_exemption_code(array('vat_exemption_code' => $row['vat_exemption_code'] ?? '') + $line)) + $line;
+        }, $built['lines'], array_intersect_key($rows, $built['lines'])));
 
     // One of 0 owes nothing and is paid from its issue.
     $issued = erp_invoice_issue_state((int) $totals['grand_total'], $issue_date, (string) ($invoice['payment_date'] ?? '0000-00-00'));
 
     $ok = erp_query("UPDATE erp_invoices SET
-            series = '" . escape($series) . "',
+            series = '" . escape($series) . "'," . erp_no_tax_charged_sql($no_tax_charged) . "
             number = '" . (int) $numbered['number'] . "',
             issue_year = '" . (int) $numbered['year'] . "',
             full_number = '" . escape($numbered['full']) . "',

@@ -252,5 +252,7 @@ function get_login($properties = array()) {
 
     $form->remove_form();
 
-    return $output;
+    require_once(PG_FUNCTIONS_DIR . '/includes/sign_in_fragment.php');
+
+    return $output . pg_sign_in_fragment_script();
 }

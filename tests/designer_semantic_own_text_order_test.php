@@ -91,7 +91,7 @@ function test_designer_semantic_own_text_order_editor()
 
 	$source = (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$cut = '';
-	foreach (array('_sdEmitNode', '_sdIsPhrasing', '_sdInlineJoins', '_sdEmitKidsRuns', '_sdEmitPlaceKids', '_sdCanvasRunGaps',
+	foreach (array('_sdEmitNode', '_sdIsPhrasing', '_sdInlineJoins', '_sdEmitKidsRuns', '_sdEmitPlaceKids', '_sdInlineTagged', '_sdSharedRunsInline', '_sdCanvasRunGaps',
 		'_sdCanvasDrawsGaps', '_sdOwnTextFirst', '_sdCanvasNodeGaps') as $name) {
 		$from = strpos($source, "\n    function " . $name . '(');
 		pg_assert_true($from !== false, $name . '() is in the editor');

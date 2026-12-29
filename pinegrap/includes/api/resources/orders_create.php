@@ -361,7 +361,7 @@ function api_orders_create($params) {
 
 	if ($tax_exempt && !pg_tax_exempt_offered()) {
 
-		api_fail_validation(lang('This shop does not sell without tax: Allow tax-exempt is off in the Commerce settings.'), 'tax_exempt');
+		api_fail_validation(lang('This shop does not sell without tax: Allow tax-exempt is off in Site Settings › Ecommerce › Store.'), 'tax_exempt');
 
 	}
 

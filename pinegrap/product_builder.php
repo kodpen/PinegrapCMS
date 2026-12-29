@@ -170,18 +170,7 @@ function pg_pb_save_zones($product_id, $zone_ids)
 {
     $product_id = (int) $product_id;
 
-    if (!$product_id || !db_q("DELETE FROM products_zones_xref WHERE product_id = ?", array($product_id))) {
-        return false;
-    }
-
-    foreach (array_unique(array_filter(array_map('intval', (array) $zone_ids))) as $zone_id) {
-        pg_pb_insert_row('products_zones_xref', array(
-            'product_id' => $product_id,
-            'zone_id'    => $zone_id,
-        ));
-    }
-
-    return true;
+    return $product_id && pg_store_links_write('products_zones_xref', 'product_id', $product_id, 'zone_id', array_filter(array_map('intval', (array) $zone_ids)));
 }
 
 /**
@@ -5367,7 +5356,7 @@ function pg_pb_variant_sets_screen()
                         pg_list_sort_menu('view_products.php', $sort_columns, $list_state['sorts'], $sort_default, array('mode' => 'variant_sets'), PG_VARIANT_SET_LIST),
                         '<form id="search_form" action="view_products.php?mode=variant_sets" method="get" class="pg-toolbar-filter disable_shortcut">
                         <div class="input-group input-group-sm w-auto flex-nowrap">
-                            <label class="input-group-text" for="status" title="' . h(lang('Enabled')) . '"><i class="bi bi-eye" aria-hidden="true"></i></label>
+                            <label class="input-group-text" for="status" title="' . h(lang('Enabled')) . '"><i class="bi bi-eye" aria-hidden="true"></i><span class="visually-hidden">' . h(lang('Enabled')) . '</span></label>
                             <select id="status" aria-label="' . h(lang('Enabled')) . '" name="status" class="form-control form-control-sm w-auto" onchange="this.form.submit()">' . $output_status_options . '</select>
                             <select id="parent" aria-label="' . h(lang('Parent Product Group')) . '" name="parent" class="form-control form-control-sm w-auto" onchange="this.form.submit()">' . $output_parent_options . '</select>
                             ' . ($filters_active
@@ -5865,7 +5854,10 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                                                             <label class="form-label" for="submit_form_custom_form_page_id">' . lang('Custom Form') . '</label>
                                                             ' . pg_picker_field('page_custom_form', 'submit_form_custom_form_page_id', $v('submit_form_custom_form_page_id'), array('value_attributes' => array('class' => 'collapse-if-selected', 'data-bs-target' => '#submit_form_custom_form_page_row', 'onchange' => 'product_submit_form_update_custom_form_fields()'), 'describedby' => 'submit_form_custom_form_page_id_help')) . '
                                                             <div class="form-text" id="submit_form_custom_form_page_id_help">' . lang('The form the record belongs to.') . '</div>
-                                                            <script>product_submit_form_update_custom_form_fields();</script>
+                                                            <script>
+                                                                var pg_submit_form_fields_missing_text = "' . escape_javascript(lang('The fields of the custom form could not be loaded. The ones stored here are kept; reload the page to change them.')) . '";
+                                                                product_submit_form_update_custom_form_fields();
+                                                            </script>
                                                             <div class="collapse popover fade bs-popover-bottom p-0 mb-3 w-100" id="submit_form_custom_form_page_row">
                                                                 <div class="popover-arrow" style="position: absolute; left: 0px; transform: translate(59px, 0px);"></div>
                                                                 <div class="popover-body">
@@ -6050,6 +6042,8 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                     sku:              ' . json_encode($bc_label['sku'] ?? '', JSON_HEX_TAG) . ',
                     price:            ' . json_encode($bc_label['price'] ?? '', JSON_HEX_TAG) . ',
                     attributes:       ' . json_encode($bc_label['attributes'] ?? '', JSON_HEX_TAG) . ',
+                    unitPrice:        ' . json_encode($bc_label['unit_price'] ?? '', JSON_HEX_TAG) . ',
+                    content:          ' . json_encode($bc_label['content'] ?? '', JSON_HEX_TAG) . ',
                     labelTemplate:    ' . json_encode(BARCODE_LABEL_TEMPLATE, JSON_HEX_TAG) . ',
                     productImageSrc:  ' . json_encode($bc_label['productImageSrc'] ?? '', JSON_HEX_TAG) . ',
                     apiToken:         ' . json_encode($_SESSION['software']['token'] ?? '', JSON_HEX_TAG) . '
@@ -8362,6 +8356,7 @@ function pg_pb_update_product($product_id)
     $stock_action     = 'write';
     $stock_guarded    = FALSE;
     $stock_kept       = NULL;
+    $bundle_refused   = '';
 
     // On a site with stock locations the screen posts one quantity per
     // location and no total (pg_pb_render_stock_quantity()): the stored total
@@ -8513,7 +8508,7 @@ function pg_pb_update_product($product_id)
     // The contents were checked by pg_pb_validate_product_post(). Switching
     // the bundle off empties them, so nothing refreshes the row any more.
     if ($bundle_posted) {
-        pg_bundle_items_save($product_id, $product['bundle'] ? pg_pb_bundle_items_posted() : array());
+        $bundle_refused = pg_bundle_items_save($product_id, $product['bundle'] ? pg_pb_bundle_items_posted() : array());
         pg_bundle_refresh($product_id);
     }
 
@@ -8601,7 +8596,8 @@ function pg_pb_update_product($product_id)
 
     // stock_kept: the stored count a changed count was not written over;
     // several_note: what became of ticks that could not all be saved.
-    return array('name' => $product['name'], 'stock_kept' => $stock_kept, 'several_note' => $several_note);
+    // bundle_refused: why the contents stay as they were, in English for lang().
+    return array('name' => $product['name'], 'stock_kept' => $stock_kept, 'several_note' => $several_note, 'bundle_refused' => $bundle_refused);
 }
 
 

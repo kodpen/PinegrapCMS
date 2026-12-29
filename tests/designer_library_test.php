@@ -446,3 +446,36 @@ function test_library_is_loaded_where_it_is_used()
 	pg_assert_true((strpos($panel, $line) !== false) && (strpos($panel, $line) < strpos($panel, 'pg_library_editor(')), 'before the window\'s calls');
 	pg_assert_contains($line, (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/designer_library_io.php'), 'export and import');
 }
+
+function test_library_file_keeps_the_rules_a_design_writes()
+{
+	$css = "@media (width <= 600px) {\n  .card-a { gap: 1rem; }\n}\n"
+		. "@container box (300px < width < 50em) { .card-a { order: 2; } }\n"
+		. ".card-a { color: red; &:hover { color: blue; } }\n"
+		. ".card-a::before { content: \"{ a; b }\"; }\n"
+		. ".card-a::after { background: url(data:image/png;base64,iVBORw0KGgo=); content: '; '; }\n"
+		. ".card-a i { background: url(\"data:image/svg+xml;utf8,<svg xmlns='x'></svg>\"); }\n";
+	$item = pg_library_item_from_subtree(
+		array('type' => 'container', 'props' => array('cssClass' => 'card-a'), 'children' => array()),
+		array('name' => 'Card'), array('css' => $css, 'vars' => array(), 'framework' => array()), array('rows' => array()));
+	pg_assert_same(6, count($item['rules']), 'the rules of the section');
+
+	$back = pg_library_item_decode(pg_library_item_encode($item));
+	pg_assert_same($item['rules'], $back['rules'], 'the file gives the rules back');
+
+	// The copy's text is read back as the same rules.
+	$text = implode("\n", array_map('pg_library_css_rule_text', $back['rules']));
+	pg_assert_contains('url(data:image/png;base64,iVBORw0KGgo=)', $text, 'an address keeps its semicolon');
+	pg_assert_contains('content: "{ a; b }"', $text, 'a text keeps its semicolon');
+	pg_assert_same(array_map('_pg_library_rule_key', $item['rules']), array_map('_pg_library_rule_key', pg_library_css_rules($text)));
+}
+
+function test_library_file_drops_a_rule_that_ends_early()
+{
+	foreach (array('x:1}', 'x:1} .b{y:2', '&:hover{x:1', 'x:"a}', "x:\"a\n} .b{y:2\"", 'x:(}', 'x:1;/*}', 'x:"</style>"', 'x:1\\') as $body) {
+		$json = json_encode(array('format' => PG_LIBRARY_FORMAT, 'version' => 1, 'name' => 'A', 'tree' => array('type' => 'container'),
+			'rules' => array(array('selector' => '.a', 'body' => $body))));
+		$item = pg_library_item_decode($json);
+		pg_assert_same(array(), $item['rules'], $body);
+	}
+}

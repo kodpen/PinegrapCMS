@@ -422,6 +422,19 @@ function pg_round_to_step($minor, $step)
 }
 
 /**
+ * An amount summed in decimals (7.99), made whole at the hundredth: sums and
+ * differences of such amounts leave a remainder like 1.8E-15, which is above
+ * zero although nothing is due. Pure.
+ *
+ * @param float|int $amount
+ * @return float  never the negative zero
+ */
+function pg_amount_whole($amount)
+{
+    return round($amount * 100) / 100 + 0.0;
+}
+
+/**
  * The shop's own currency, '' where none is set up.
  *
  * @return string  ISO 4217 code

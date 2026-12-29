@@ -1145,7 +1145,9 @@ function ws_api_flow_variables_list($params)
 
     $flow = ws_api_flow_or_404($viewer, $params['id']);
 
-    api_ok(array_values(array_map('ws_api_flow_variable_present', ws_flow_variable_rows($flow['id']))));
+    $rows = array_values(array_map('ws_api_flow_variable_present', ws_flow_variable_rows($flow['id'])));
+
+    api_ok_list($rows, max(1, count($rows)));
 }
 
 // A correction of a value by whoever may change the flow; runs read the new

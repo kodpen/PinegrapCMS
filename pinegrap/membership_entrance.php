@@ -297,5 +297,10 @@ if (!$_POST) {
             // send user back to previous form
             header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/membership_entrance.php' . $query_string);
         }
+
+    // Neither form of the screen: back to it, where a blank page would stay.
+    } else {
+        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/membership_entrance.php' . $query_string);
+        exit();
     }
 }

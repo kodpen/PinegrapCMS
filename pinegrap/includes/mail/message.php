@@ -13,6 +13,10 @@
  * ASCII is folded at its white space instead (RFC 5322, section 2.2.3). Text
  * that is not ASCII is left to PHPMailer.
  *
+ * It also knows who has the message. A server may refuse one recipient and
+ * take the others; PHPMailer hands the message over to those and then reports
+ * a failure, and a message sent again after it would reach them once more.
+ *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
  * @copyright   2017–2026 Kodpen
@@ -56,6 +60,99 @@ class PgMailMessage extends \PHPMailer\PHPMailer\PHPMailer
             return $folded . parent::createHeader();
         } finally {
             $this->CustomHeader = $added;
+        }
+    }
+
+    /** @var string[] lower-case addresses that have the message already */
+    private $passedBy = array();
+
+    /**
+     * Addresses that stay in the headers and are not sent to again.
+     *
+     * @param string[] $addresses
+     */
+    public function passBy(array $addresses)
+    {
+        $this->passedBy = array_map('strtolower', array_map('strval', $addresses));
+    }
+
+    /**
+     * The addresses the server took at the last sending.
+     *
+     * @return string[]
+     */
+    public function takenRecipients()
+    {
+        return $this->smtp->taken ?? array();
+    }
+
+    /**
+     * The addresses it refused: address => array('code', 'reason').
+     *
+     * @return array[]
+     */
+    public function refusedRecipients()
+    {
+        return $this->smtp->refused ?? array();
+    }
+
+    public function getSMTPInstance()
+    {
+        if (!is_object($this->smtp)) {
+            require_once __DIR__ . '/smtp.php';
+            $this->smtp = new PgMailSmtp();
+        }
+
+        return $this->smtp;
+    }
+
+    /**
+     * Sends to those who do not have the message yet. It is sent when one of
+     * its main recipients has it, whoever else was refused
+     * (refusedRecipients()); when none has, the failure stands.
+     */
+    protected function smtpSend($header, $body)
+    {
+        $smtp = $this->getSMTPInstance();
+
+        if (isset($smtp->taken)) {
+            $smtp->taken = array();
+            $smtp->refused = array();
+        }
+
+        $everybody = array($this->to, $this->cc, $this->bcc, $this->all_recipients);
+        $waiting = function ($person) {
+            return !in_array(strtolower($person[0]), $this->passedBy, true);
+        };
+
+        if ($this->passedBy) {
+            $this->to = array_values(array_filter($this->to, $waiting));
+            $this->cc = array_values(array_filter($this->cc, $waiting));
+            $this->bcc = array_values(array_filter($this->bcc, $waiting));
+            $this->all_recipients = array_diff_key($this->all_recipients, array_flip($this->passedBy));
+        }
+
+        $main = array_column($this->to, 0);
+
+        try {
+            return parent::smtpSend($header, $body);
+        } catch (\PHPMailer\PHPMailer\Exception $e) {
+            // Any other failure than of single recipients: nobody has it.
+            if ($e->getCode() !== self::STOP_CONTINUE) {
+                if (isset($smtp->taken)) {
+                    $smtp->taken = array();
+                }
+
+                throw $e;
+            }
+
+            if (array_intersect($main, $this->takenRecipients())) {
+                return true;
+            }
+
+            throw $e;
+        } finally {
+            list($this->to, $this->cc, $this->bcc, $this->all_recipients) = $everybody;
         }
     }
 }

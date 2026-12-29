@@ -545,7 +545,6 @@ function ws_task_brief($task, $assignees)
         'delegate'         => (string) ($task['delegate'] ?? ''),
         'delegate_name'    => ((string) ($task['delegate'] ?? '') !== '') ? ws_assistant_name($task['delegate']) : '',
         'delegate_icon'    => ((string) ($task['delegate'] ?? '') !== '') ? ws_assistant_mcp_icon($task['delegate']) : '',
-        'delegate_avatar'  => ((string) ($task['delegate'] ?? '') !== '') ? ws_task_holder_avatar($task['delegate']) : '',
         // What the assistants proposed on it and nobody has decided yet.
         'waiting_changes'  => $waiting,
         'labels'           => array_values($labels),
@@ -557,7 +556,7 @@ function ws_task_brief($task, $assignees)
         // The task an item of whose checklist it was made of (subtasks.php),
         // null while that task is in the bin.
         'parent'           => ws_subtask_parent_brief($task, array_key_exists('_ws_parents', $task) ? (array) $task['_ws_parents'] : ws_subtask_live_parents(array($task))),
-    ) + ws_task_stage_brief_fields($task);
+    ) + ws_task_holder_face($task['delegate'] ?? '') + ws_task_stage_brief_fields($task);
 }
 
 /**
@@ -960,12 +959,30 @@ function ws_task_create_check($viewer, $data)
 }
 
 /**
+ * When a task was finished and by whom, for the status it gets: a task made
+ * as done is finished the moment it is made, or the lists and figures of
+ * finished work, which count from this time, never show it. Pure.
+ *
+ * @param string $status
+ * @param int    $user_id
+ * @param int    $now
+ * @return int[] completed_at, completed_by
+ */
+function ws_task_finished_fields($status, $user_id, $now)
+{
+    $done = ($status === 'done');
+
+    return array('completed_at' => $done ? (int) $now : 0, 'completed_by' => $done ? (int) $user_id : 0);
+}
+
+/**
  * Creates a task.
  *
  * @param array $viewer
  * @param array $data    title, description, status, priority, start_date, due_date,
  *                       estimate_minutes, department_id, channel_id, source_message_id,
- *                       assignees (ids), refs (tokens), app_id (the application
+ *                       assignees (ids), refs (tokens), stage_id (the column of its channel's
+ *                       board, of the task's status), app_id (the application
  *                       that creates it, 0 for a person; left out: the request's)
  * @return array ok, error, field, task_id
  */
@@ -981,12 +998,13 @@ function ws_task_create($viewer, $data)
     $clean = $check['clean'];
     $assignees = $clean['assignees'] ?? array();
     $now = time();
+    $finished = ws_task_finished_fields((string) ($clean['status'] ?? 'todo'), (int) $viewer['id'], $now);
     $date = function ($value) {
         return ($value === null) ? 'NULL' : "'" . e($value) . "'";
     };
 
     db("INSERT INTO ws_tasks (title, description, channel_id, source_message_id, creator_id, department_id,
-            status, priority, start_date, due_date, estimate_minutes, created_at, updated_at)
+            status, priority, start_date, due_date, estimate_minutes, completed_at, completed_by, created_at, updated_at)
         VALUES (
             '" . e($clean['title']) . "',
             '" . e($clean['description'] ?? '') . "',
@@ -999,6 +1017,8 @@ function ws_task_create($viewer, $data)
             " . $date($clean['start_date'] ?? null) . ",
             " . $date($clean['due_date'] ?? null) . ",
             '" . (int) ($clean['estimate_minutes'] ?? 0) . "',
+            '" . $finished['completed_at'] . "',
+            '" . $finished['completed_by'] . "',
             '" . $now . "',
             '" . $now . "')");
 
@@ -1595,11 +1615,12 @@ function ws_task_set_status($viewer, $task, $status, $stage_id = 0)
 
     $now = time();
     $done = ($status === 'done');
+    $finished = ws_task_finished_fields($status, (int) $viewer['id'], $now);
 
     db("UPDATE ws_tasks SET
             status = '" . e($status) . "',
-            completed_at = '" . ($done ? $now : 0) . "',
-            completed_by = '" . ($done ? (int) $viewer['id'] : 0) . "',
+            completed_at = '" . $finished['completed_at'] . "',
+            completed_by = '" . $finished['completed_by'] . "',
             " . (ws_channel_stages_ready() ? "stage_id = '" . (int) $stage_id . "'," : '') . "
             " . (ws_board_place_ready() ? "board_position = 0," : '') . "
             updated_at = '" . $now . "'
@@ -2099,6 +2120,13 @@ function ws_tasks_filters_sql($filters)
             AND r.ref_type = '" . e($filters['ref_type']) . "' AND r.ref_id = '" . (int) $filters['ref_id'] . "'";
     }
 
+    // Beside another scope than their own.
+    foreach (array('in_department' => 't.department_id', 'in_channel' => 't.channel_id') as $key => $column) {
+        if ((int) ($filters[$key] ?? 0) > 0) {
+            $where[] = $column . " = '" . (int) $filters[$key] . "'";
+        }
+    }
+
     if (!empty($filters['updated_since'])) {
         $where[] = "t.updated_at >= '" . (int) $filters['updated_since'] . "'";
     }
@@ -2184,7 +2212,9 @@ function ws_tasks_filters_sql($filters)
  * @param array $viewer
  * @param array $filters scope (mine | created | department | channel | all),
  *                       status (open | done | all | a status), department_id,
- *                       channel_id, from, to (due date range), ref_type, ref_id,
+ *                       channel_id (each read by its own scope;
+ *                       in_department and in_channel narrow any scope),
+ *                       from, to (due date range), ref_type, ref_id,
  *                       updated_since, delegate (any | none | an assistant's
  *                       key), limit, agent_channels ('' | include |
  *                       only; only the readers that pass it leave agent

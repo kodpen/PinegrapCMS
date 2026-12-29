@@ -18,6 +18,7 @@ description: The Workspace list's All / Unread filter (#11141): which rows Unrea
 
 ## How do the keys move?
 - One `keydown` listener in workspace_side.js: Alt+Up / Alt+Down the row before / after the open one; with Shift the next holding something new (`sideStep()`, `tests/workspace_side_unread_test.php`). Nothing past the first or last row; with nothing open they start from the top.
+- `keysBusy()` leaves the keys to the page: an open dialog or drawer, the Flows editor, the Page Design Studio (`#sd-canvas-iframe`; there they move the selected element, #23468), a code editor, a select or date field, a writing box with a selection. Another screen that gives Alt and an arrow a meaning is added there.
 - The rows walked are those the last draw listed (`state.order`): each channel in drawn order (closed groups skipped; one not joined only with a notice), then its branch (a shut one passed), then the people of "Chats" while it is open; assistants are not walked. With Unread, only what is listed.
 - On the channel screen in place (`hooks.openChannel`, `hooks.openThread`), elsewhere by the row's address. Before the data has come the key asks `ws_side`, then steps.
 - Not taken while `pgUI.anyOpen('dialog'|'drawer')` or the Flows editor (`.wsf-app` shown), from a select or a date/time/number field, or while a writing box holds a selection; Ctrl or Cmd leave it to the page.

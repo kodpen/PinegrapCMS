@@ -115,6 +115,7 @@ function _test_cf_choice_run($calls)
 		$pdo->exec("INSERT INTO target_options VALUES (1, 3, 1, 2, \'Ada, Zoe\'), (2, 3, 1, 2, \'Max\')");
 		function e($value) { return str_replace("\'", "\'\'", (string) $value); }
 		function db($sql) { global $pdo; return $pdo->query($sql); }
+		function db_q($sql, $values = array()) { global $pdo; $q = $pdo->prepare($sql); $q->execute($values); return $q; }
 		function db_items($sql) { return db($sql)->fetchAll(PDO::FETCH_ASSOC); }
 		function db_values($sql) { return db($sql)->fetchAll(PDO::FETCH_COLUMN); }
 		function db_value($sql) { return db($sql)->fetchColumn(); }
@@ -122,8 +123,10 @@ function _test_cf_choice_run($calls)
 		function pg_email_one_spelling($address) { return (string) $address; }
 		function validate_email_address($address) { return (bool) preg_match("/^[^@ ]+@[^@ ]+[.][a-z]+$/", $address); }
 		function test_insert_id() { global $pdo; return $pdo->lastInsertId(); }
-		eval("?>" . str_replace("mysqli_insert_id(db::\$con)", "test_insert_id()", file_get_contents($pg_dir . "/includes/fn/custom_form.php")));
+		require ' . var_export(__DIR__ . '/helpers/list_rows_load.php', true) . ';
+		eval("?>" . test_list_rows_source("includes/fn/custom_form.php"));
 		function pg_schema_has($table, $column = "") { return false; }
+		function pg_schema_text_length($table, $column, $before, $wide) { return $before; }
 		require $pg_dir . "/includes/fn/custom_form_kind.php";
 		require $pg_dir . "/includes/fn/form_option_names.php";
 		function test_choices($field) {

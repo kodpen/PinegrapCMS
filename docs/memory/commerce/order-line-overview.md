@@ -8,6 +8,7 @@ description: Start file for the order-line-* files: a line's kept product name a
 
 ## Which file for the line itself?
 - The name the buyer saw, kept on the line: `order-line-product-title.md`.
+- Two sizes of one product told apart by their code on the withdrawal page and in a return: `order-line-sizes-apart.md`.
 - What is printed for a recurring product without a period, or a product with only a SKU or a name: `order-line-empty-period-and-name.md`.
 - Staff correct the answers of the product form after the order ("Edit the answers" on View Order): `order-line-answers-edit.md`.
 

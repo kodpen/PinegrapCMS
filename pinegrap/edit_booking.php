@@ -308,7 +308,7 @@ if ($_POST) {
 
     // The status it moves from is part of the write, so two screens cannot
     // both move it.
-    if (!pg_booking_agenda_status_write($booking, $status, $customer, $booking_now, $rooms['chosen'])) {
+    if (!pg_booking_agenda_status_write($booking, $status, $customer, $booking_now, $rooms['chosen'], !empty($_POST['free_rest']))) {
         // Taken between the check above and the write.
         if ($rooms['chosen'] && (pg_booking_agenda_write_errno() === 1062)) {
             $rooms_gone = pg_booking_agenda_rooms_chosen(pg_booking_agenda_booking_needs($booking, $move_service, $booking_resources, $booking_now)['needs'], $rooms['chosen'])['gone'];
@@ -344,7 +344,7 @@ if ($_POST) {
     $notice = new liveform('edit_booking');
     $notice->add_notice($cancel
         ? ($cancel_quiet ? lang('The booking has been cancelled. It had already ended, so the customer was sent no message.') : lang('The booking has been cancelled.'))
-        : lang('The booking has been saved.'));
+        : lang('The booking has been saved.') . ((pg_booking_time_freed($after) && !pg_booking_time_freed($booking)) ? ' ' . lang('The remaining time was freed.') : ''));
 
     $order_notice = $cancel ? pg_booking_cancel_order_notice(pg_booking_cancel_order_result($booking_id)) : null;
 
@@ -755,7 +755,7 @@ $link_button = pg_booking_link_again_open($booking, pg_booking_key(), $booking_n
     : '';
 
 $facts = array(
-    lang('Time')    => h(pg_booking_agenda_range($booking['start_at'], $booking['end_at'], true)),
+    lang('Time')    => h(pg_booking_agenda_range($booking['start_at'], $booking['end_at'], true)) . (pg_booking_time_freed($booking) ? '<div class="small fg-secondary">' . h(lang('The remaining time was freed.')) . '</div>' : ''),
     (lang(array('string' => 'Service (booked)', 'if_known' => true)) ?? lang('Service')) => h($service_name),
     lang('Staff')   => h($staff_name) . (($staff_state !== '') ? '<div class="small fg-secondary">' . h($staff_state) . '</div>' : ''),
     lang('Source')  => h(pg_booking_agenda_source_label($booking['source'])),
@@ -863,6 +863,15 @@ $cancel_field = in_array('cancelled', $status_options, true) && ($booking['statu
         . '</div>'
     : '';
 
+// The switch that frees the remaining time of a booking marked done before its
+// end is on until it is switched off; it shows only while Done is the chosen
+// status, and a save that was refused shows it as it was left.
+$free_field = (in_array('done', $status_options, true) && pg_booking_rest_can_be_freed($booking, 'done', $booking_now))
+    ? '<div id="booking_free_rest"' . (($liveform->get_field_value('status') === 'done') ? '' : ' hidden') . '>'
+        . pg_booking_free_rest_html($booking, $booking_now, empty($liveform->get_field_value('free_rest_shown')) || !empty($liveform->get_field_value('free_rest')))
+        . '</div>'
+    : '';
+
 // Where it was talked about in the workspace, and the tasks about it.
 $workspace_button = '';
 
@@ -928,7 +937,7 @@ pg_page_shell(array(
                         <div class="card-header bg-reset border-0 pg-title-section d-flex justify-content-between align-items-center"><h2 class="pg-title-status">' . h(lang('Booking')) . '</h2>' . pg_booking_agenda_badge($booking['status']) . '</div>
                         <div class="card-body">
                             <dl class="row small mb-5">' . $facts_html . '</dl>' . (($rooms_faults !== '') ? '<div class="mb-5">' . $rooms_faults . '</div>' : '') . $rooms_fields . '
-                            ' . ($final ? '<p class="small fg-secondary mb-0">' . h(lang('This status is final.')) . '</p>' : $status_field . $cancel_field) . '
+                            ' . ($final ? '<p class="small fg-secondary mb-0">' . h(lang('This status is final.')) . '</p>' : $status_field . $cancel_field . $free_field) . '
                         </div>
                     </div>
                 </div>
@@ -940,10 +949,19 @@ pg_page_shell(array(
         // Heard on the document: the card with the status is drawn again
         // when the booking changed meanwhile.
         document.addEventListener("change", function (event) {
-            var reason = document.getElementById("booking_cancel_reason");
+            var reason = document.getElementById("booking_cancel_reason"),
+                rest = document.getElementById("booking_free_rest");
 
-            if (reason && (event.target.id === "status")) {
+            if (event.target.id !== "status") {
+                return;
+            }
+
+            if (reason) {
                 reason.hidden = (event.target.value !== "cancelled");
+            }
+
+            if (rest) {
+                rest.hidden = (event.target.value !== "done");
             }
         });
     </script>

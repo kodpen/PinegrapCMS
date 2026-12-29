@@ -5,9 +5,9 @@
  * The period and the section list of the Visitors overview (visitors.php):
  * which days a preset or a custom range covers by the site's clock, the
  * period it is compared with, the grain its charts are drawn in (weeks start
- * on Monday), the links that keep it, and the sections the screen and the
- * Visitors menu list. Nothing here reads the database or the session; the
- * period travels in the query string only.
+ * on Monday), the links that keep it, and the tabs and sections of the
+ * screen, with the address of each. The period travels in the query string
+ * only.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -336,9 +336,9 @@ function pg_visitor_period_query(array $period, array $change = array())
 }
 
 /**
- * The overview's sections in the screen's order, name => heading. A section
- * is the file includes/visitors/<name>.php; its name is also its anchor
- * (visitors.php#sources).
+ * The screen's sections, name => heading. A section is the file
+ * includes/visitors/<name>.php; its name is also its anchor, and
+ * pg_visitors_tabs() says which tab it is in (visitors.php?tab=visitors#sources).
  *
  * @return array
  */
@@ -388,4 +388,105 @@ function pg_visitors_section_exists($name)
     $sections = pg_visitors_sections();
 
     return isset($sections[$name]) && is_file(PG_FUNCTIONS_DIR . '/includes/visitors/' . $name . '.php');
+}
+
+/**
+ * The tabs of the screen in their order, name => label and the sections
+ * each shows. A section is in one tab alone; the Overview draws its own
+ * cards, of which the alerts have an anchor.
+ *
+ * @return array
+ */
+function pg_visitors_tabs()
+{
+    return array(
+        'overview'    => array('label' => lang('Overview'), 'sections' => array('alerts')),
+        'visitors'    => array('label' => lang('Visitors'), 'sections' => array('traffic', 'sources', 'places')),
+        'content'     => array('label' => lang('Content'), 'sections' => array('content')),
+        'search'      => array('label' => lang('In search'), 'sections' => array('google', 'pages', 'site_search', 'ai')),
+        'conversions' => array('label' => lang('Conversions'), 'sections' => array('conversions', 'cart_recovery')),
+        'experience'  => array('label' => lang('Experience'), 'sections' => array('clicks', 'speed')),
+    );
+}
+
+/**
+ * The tabs that have something to show, as pg_visitors_tabs(), each with
+ * its ready sections: a section whose tables or whose commerce is not there
+ * is left out, and a tab left without a section is not drawn.
+ *
+ * @param array|null $ready section => bool, asked for when null
+ * @return array
+ */
+function pg_visitors_open_tabs($ready = null)
+{
+    if ($ready === null) {
+        $ready = array(
+            'site_search'   => pg_site_search_stats_ready(),
+            'speed'         => pg_vitals_ready(),
+            'ai'            => pg_ai_visibility_ready(),
+            'cart_recovery' => (ECOMMERCE === true) && pg_cart_recovery_ready(),
+        );
+    }
+
+    $tabs = array();
+
+    foreach (pg_visitors_tabs() as $name => $tab) {
+        $shown = array();
+
+        foreach ($tab['sections'] as $section) {
+            if (pg_visitors_section_exists($section) && (!isset($ready[$section]) || $ready[$section])) {
+                $shown[] = $section;
+            }
+        }
+
+        if ($shown) {
+            $tabs[$name] = array('label' => $tab['label'], 'sections' => $shown);
+        }
+    }
+
+    return $tabs;
+}
+
+/**
+ * The tab a section is in, 'overview' for a name that is none. Pure.
+ *
+ * @param string $section a key of pg_visitors_sections()
+ * @return string
+ */
+function pg_visitors_section_tab($section)
+{
+    foreach (pg_visitors_tabs() as $name => $tab) {
+        if (in_array((string) $section, $tab['sections'], true)) {
+            return $name;
+        }
+    }
+
+    return 'overview';
+}
+
+/**
+ * The address of a tab under the panel's directory. The Overview is the
+ * screen's plain address. Pure.
+ *
+ * @param string $tab   a key of pg_visitors_tabs()
+ * @param string $query the rest of the query (pg_visitor_period_query()), not escaped
+ * @return string not escaped
+ */
+function pg_visitors_tab_url($tab, $query = '')
+{
+    $query = implode('&', array_filter(array(($tab === 'overview') ? '' : 'tab=' . $tab, (string) $query), 'strlen'));
+
+    return 'visitors.php' . (($query !== '') ? '?' . $query : '');
+}
+
+/**
+ * The address of a section: its tab, scrolled to it. Pure.
+ *
+ * @param string $section a key of pg_visitors_sections()
+ * @param string $query   as in pg_visitors_tab_url()
+ * @return string not escaped
+ */
+function pg_visitors_section_url($section, $query = '')
+{
+    return pg_visitors_tab_url(pg_visitors_section_tab($section), $query) . '#' . pg_visitors_anchor($section);
 }

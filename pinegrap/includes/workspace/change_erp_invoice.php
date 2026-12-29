@@ -188,7 +188,7 @@ function ws_erp_invoice_issue_refusal($invoice, $built)
 
     $total = (int) $built['totals']['grand_total'];
 
-    return erp_credit_refusal($account, ($currency === $base) ? $total : (int) erp_home_value($total, $rate));
+    return erp_credit_refusal($account, erp_credit_adding($invoice, $total, ($currency === $base) ? $total : (int) erp_home_value($total, $rate)));
 }
 
 /**
@@ -366,7 +366,7 @@ function ws_erp_invoice_never($action)
         return lang('Sending invoices by e-mail comes with the software update; run the update to use it.');
     }
 
-    return (($action === 'email') && (erp_reconciliation_sender() === '')) ? lang('The store has no e-mail address to send from. Set one under Settings.') : '';
+    return (($action === 'email') && (erp_reconciliation_sender() === '')) ? lang('The store has no e-mail address to send from. Set one in Site Settings › Ecommerce › Store.') : '';
 }
 
 /**

@@ -20,6 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once(__DIR__ . '/helpers/email_sql.php');
 
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_accounts.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_erase_state.php');
 
 // escape() asks the connection class; without a database it falls back to
@@ -723,8 +724,7 @@ function test_privacy_erase_scope_takes_only_the_persons_records()
 	pg_assert_contains("pg_privacy_export_forms_where(\$scope['user_ids'], \$scope['contact_ids'], array(), '', \$scope['member_ids'])", $scope, 'submissions by account: the export\'s condition, sent from the site for nobody else');
 	pg_assert_false(strpos($scope, "_pg_privacy_export_in('id', _pg_privacy_export_ids(\$named))") !== false, 'no submission taken whole for a field value');
 	pg_assert_contains("SELECT id FROM form_data WHERE \" . _pg_privacy_export_in('data', \$scope['emails'])", $scope, 'fields holding the address');
-	pg_assert_contains("(id <> '\" . \$walkin . \"')", $scope, 'walk-in account left out');
-	pg_assert_contains("_pg_privacy_export_in('id', \$scope['order_ids']) . \" AND \" . \$mine", $scope, 'an order names an ERP account only when it is the person\'s by contact or address');
+	pg_assert_contains("(id <> '\" . \$walkin . \"')", pg_test_function_source('pg_privacy_person_accounts'), 'walk-in account left out');
 	pg_assert_false(strpos($scope, 'FROM address_book') !== false, 'no address book numbers');
 	pg_assert_false(strpos($scope, 'FROM ship_tos') !== false, 'no shipment numbers');
 }

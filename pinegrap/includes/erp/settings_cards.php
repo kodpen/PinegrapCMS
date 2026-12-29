@@ -680,7 +680,7 @@ function erp_settings_templates_status($editor_url)
     // The documents are rows of the card's inner card (look A's inner card
     // row, without its side padding: the card body already has it).
     return '
-                        <p class="fg-secondary">' . lang('The HTML the PDF documents are rendered from. They are edited, previewed and reset on the ERP Settings screen.') . '</p>
+                        <p class="fg-secondary">' . lang('The HTML the PDF documents are rendered from. They are edited, previewed and reset on the Document Templates screen.') . '</p>
                         ' . erp_pdf_letters_settings_notice() . '
                         <ul class="list-unstyled mb-0">' . $output . '
                         </ul>';

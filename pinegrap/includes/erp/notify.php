@@ -124,6 +124,81 @@ function erp_overdue_notify_schema_ready()
 }
 
 /**
+ * Whether the reminders read the open lines of opening balances: their stamps
+ * stand on the ledger's rows. Until the columns have arrived the invoices go
+ * on alone, or a line would be announced at every run.
+ *
+ * @return bool
+ */
+function erp_overdue_lines_ready()
+{
+    static $ready = null;
+
+    if ($ready === null) {
+        // The first and the last column of the step that adds them.
+        $ready = erp_overdue_notify_schema_ready() && erp_overdue_notify_followups_ready()
+            && pg_schema_has('erp_account_transactions', 'overdue_notified_at')
+            && pg_schema_has('erp_account_transactions', 'customer_notified_at');
+
+        if ($ready) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_opening_lines.php');
+            $ready = erp_opening_lines_ready();
+        }
+    }
+
+    return $ready;
+}
+
+/**
+ * The day the run first read the lines, noted by that run. Its customers are
+ * written to only about lines due from that day on
+ * (erp_overdue_lines_passed()): a site may have carried lines overdue for
+ * years, and all of those customers would be written to in one night.
+ *
+ * @param int  $now
+ * @param bool $note  write it when it is not there yet; the run does
+ * @return string  Y-m-d; today while nothing is noted
+ */
+function erp_overdue_lines_since($now, $note = false)
+{
+    $since = pg_config_text('erp_overdue_lines_since');
+
+    if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $since) === 1) {
+        return $since;
+    }
+
+    $today = date('Y-m-d', (int) $now);
+
+    if ($note) {
+        pg_config_text_claim('erp_overdue_lines_since', $since, $today);
+    }
+
+    return $today;
+}
+
+/**
+ * These documents, each line the run does not write to its customer about
+ * marked 'customer_passed': one due before the run first read the lines, or
+ * already late on the day it was entered. The digest lists it all the same,
+ * and a reminder sent by hand names it. Pure.
+ *
+ * @param array  $rows   erp_overdue_notify_candidates() rows
+ * @param string $since  erp_overdue_lines_since()
+ * @return array  the rows, in their order
+ */
+function erp_overdue_lines_passed($rows, $since)
+{
+    foreach ($rows as $index => $row) {
+        if (erp_overdue_row_key($row) < 0) {
+            $from = max((string) $since, date('Y-m-d', (int) ($row['entered_at'] ?? 0)));
+            $rows[$index]['customer_passed'] = ((string) $row['effective_due'] < $from);
+        }
+    }
+
+    return $rows;
+}
+
+/**
  * Whether the follow-up columns (second notice, snooze, customer mail) have
  * arrived. Without them the digest behaves as it did before they existed:
  * one announcement per document, nobody outside the panel is written to.
@@ -324,10 +399,16 @@ function erp_overdue_notify_threshold($account_days)
  * 'covered' the money on the account covers them (erp_overdue_notify_sort()):
  *           no reminder and no stamp, so they are new again if it goes away
  *
+ * The open lines of opening balances are among them once their stamps have
+ * columns (erp_overdue_lines_ready()); a line has no id, erp_overdue_row_key()
+ * tells one row from another.
+ *
  * Each row is what erp_aging_invoices() returns, plus 'threshold', the
- * stamps, and the account's customer-mail choice, address, phone and its
- * contact's mobile number, held_deposits (erp_held_deposit_amounts(): they cover
- * no document), and what erp_overdue_notify_sort() adds.
+ * stamps, of a line 'entered_at' (when it was entered), the account's
+ * customer-mail choice, address, phone and its contact's mobile number,
+ * held_deposits (erp_held_deposit_amounts(): they cover no document),
+ * order_cancelled (nobody asks the customer for it,
+ * erp_overdue_asked_of_customer()), and what erp_overdue_notify_sort() adds.
  *
  * @param int $now
  * @param int $account_id  one account's documents only; 0 = every account
@@ -346,6 +427,12 @@ function erp_overdue_notify_candidates($now = 0, $account_id = 0, $every = false
     // Every open document, not only the overdue sales: what an account's
     // money is free for depends on all of them (erp_aging_unallocated()).
     $open_rows = erp_aging_invoices('', $today, array('account_id' => (int) $account_id));
+    $with_lines = erp_overdue_lines_ready();
+
+    if ($with_lines) {
+        $open_rows = erp_opening_lines_joined($open_rows, $today, ($account_id > 0) ? array((int) $account_id) : null);
+    }
+
     $rows = array();
 
     foreach ($open_rows as $row) {
@@ -354,17 +441,17 @@ function erp_overdue_notify_candidates($now = 0, $account_id = 0, $every = false
         }
     }
 
-    $rows = erp_overdue_without_counter_paid($rows, erp_overdue_orders($rows));
+    $orders = erp_overdue_orders($rows);
+    $cancelled = erp_overdue_cancelled_orders($orders);
+    $rows = erp_overdue_without_counter_paid($rows, $orders);
 
     if (!$rows) {
         return erp_overdue_notify_sort(array(), array());
     }
 
-    $ids = array();
     $account_ids = array();
 
     foreach ($rows as $row) {
-        $ids[] = (int) $row['id'];
         if ((int) $row['account_id'] > 0) {
             $account_ids[] = (int) $row['account_id'];
         }
@@ -386,19 +473,40 @@ function erp_overdue_notify_candidates($now = 0, $account_id = 0, $every = false
     $stamps = array();
     $stamp_columns = "id, overdue_notified_at" . ($followups ? ", overdue_second_notified_at, overdue_snoozed_until, customer_notified_at" : "");
 
-    foreach ((array) db_items("SELECT " . $stamp_columns . " FROM erp_invoices WHERE id IN (" . implode(',', $ids) . ")") as $invoice) {
-        $stamps[(int) $invoice['id']] = $invoice;
+    $ids = erp_overdue_ids($rows);
+
+    if ($ids['invoices']) {
+        foreach ((array) db_items("SELECT " . $stamp_columns . " FROM erp_invoices WHERE id IN (" . implode(',', $ids['invoices']) . ")") as $invoice) {
+            $stamps[(int) $invoice['id']] = $invoice;
+        }
+    }
+
+    if ($ids['lines']) {
+        foreach ((array) db_items("SELECT " . $stamp_columns . ", created_at AS entered_at FROM erp_account_transactions WHERE id IN (" . implode(',', $ids['lines']) . ")") as $line) {
+            $stamps[-(int) $line['id']] = $line;
+        }
     }
 
     $second_after = erp_overdue_second_notice_days();
     $deposits = erp_held_deposit_sums(erp_held_deposit_rows($account_ids, 'sales', $today));
 
     foreach ($rows as $row) {
+        $row['order_cancelled'] = isset($cancelled[(int) ($row['order_id'] ?? 0)]);
         $row['held_deposits'] = array_map(function ($sum) {
             return $sum['amount'];
         }, $deposits[(int) $row['account_id']] ?? array());
         $account = isset($accounts[(int) $row['account_id']]) ? $accounts[(int) $row['account_id']] : array();
-        $stamp = isset($stamps[(int) $row['id']]) ? $stamps[(int) $row['id']] : array();
+        $key = erp_overdue_row_key($row);
+        $stamp = isset($stamps[$key]) ? $stamps[$key] : array();
+
+        // Without its stamps nobody knows whether a line was announced.
+        if (($key < 0) && !$stamp) {
+            continue;
+        }
+
+        if ($key < 0) {
+            $row['entered_at'] = (int) $stamp['entered_at'];
+        }
 
         $threshold = erp_overdue_notify_threshold(isset($account['overdue_notify_days']) ? $account['overdue_notify_days'] : 0);
 
@@ -442,7 +550,9 @@ function erp_overdue_notify_candidates($now = 0, $account_id = 0, $every = false
  * firm owes them on due invoices of theirs (own_debt.php). Pure.
  *
  * The money is set against the oldest document first, one put off or
- * announced before included; those under the threshold fell due later. When
+ * announced before included; those under the threshold fell due later. The
+ * document of a cancelled order comes after all the others: the customer is
+ * not asked for it, so it may not take what pays the ones they are asked for. When
  * nothing is left of the documents the digest would list, the customer is
  * not asked for them; otherwise all of them are listed and the mail says
  * what is held and what is left. Each currency is weighed alone: a receipt
@@ -466,7 +576,13 @@ function erp_overdue_notify_sort($documents, $unallocated, $own = array())
     $rest = array();
     $asked = array();
 
-    foreach ($documents as $index => $row) {
+    // Both parts keep their order, and the lists below keep the caller's.
+    $weighed = array_filter($documents, function ($row) {
+        return empty($row['order_cancelled']);
+    });
+    $weighed += $documents;
+
+    foreach ($weighed as $index => $row) {
         $account_id = (int) $row['account_id'];
         $code = erp_fx_money_currency($row);
         $money = array_map(function ($held) {
@@ -516,6 +632,45 @@ function erp_overdue_notify_sort($documents, $unallocated, $own = array())
 function erp_overdue_row_key($row)
 {
     return ((int) ($row['opening_txn_id'] ?? 0) > 0) ? -(int) $row['opening_txn_id'] : (int) $row['id'];
+}
+
+/**
+ * The ids behind these documents, by the table their stamps stand in. Pure.
+ *
+ * @param array $rows  erp_aging_invoices() or erp_opening_lines_joined()
+ * @return array  ['invoices' => int[], 'lines' => int[]]
+ */
+function erp_overdue_ids($rows)
+{
+    $ids = array('invoices' => array(), 'lines' => array());
+
+    foreach ($rows as $row) {
+        $key = erp_overdue_row_key($row);
+        $ids[($key < 0) ? 'lines' : 'invoices'][] = abs($key);
+    }
+
+    return $ids;
+}
+
+/**
+ * Writes one of the four stamps on these documents, each in its own table.
+ *
+ * @param string $column
+ * @param array  $rows
+ * @param int    $now
+ * @return void
+ */
+function erp_overdue_stamp($column, $rows, $now)
+{
+    $ids = erp_overdue_ids($rows);
+
+    if ($ids['invoices']) {
+        db("UPDATE erp_invoices SET " . $column . " = '" . (int) $now . "' WHERE id IN (" . implode(',', $ids['invoices']) . ")");
+    }
+
+    if ($ids['lines']) {
+        db("UPDATE erp_account_transactions SET " . $column . " = '" . (int) $now . "' WHERE id IN (" . implode(',', $ids['lines']) . ")");
+    }
 }
 
 /**
@@ -629,8 +784,7 @@ function erp_overdue_notify_total($rows)
  * The sales documents these accounts are late to pay today, by account: past
  * their due date whatever the reminder's threshold, less what the reminder
  * leaves out too (erp_overdue_accounts_of()). The open lines of an opening
- * balance are among them, which the reminder itself does not read: it keeps
- * what it announced on the invoice.
+ * balance are among them.
  *
  * @param int[] $account_ids
  * @return array  account id => erp_overdue_notify_sort() rows
@@ -682,14 +836,14 @@ function erp_overdue_accounts_of($open_rows, $orders, $unallocated, $own = array
 }
 
 /**
- * The absolute address of the overdue list in the panel, for the mail and the
- * device banner. The bell uses the relative form.
+ * The absolute address of the panel screen that shows every overdue sale, for
+ * the mail and the device banner. The bell uses the relative form.
  *
  * @return string
  */
 function erp_overdue_notify_url()
 {
-    return URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/erp_invoices.php?filter=overdue&direction=sales';
+    return URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/' . pg_erp_overdue_list_url();
 }
 
 /**
@@ -720,6 +874,19 @@ function erp_overdue_notify_headline($new, $second, $total)
 }
 
 /**
+ * The panel screen of one overdue document. Pure.
+ *
+ * @param array $row
+ * @return string  relative to the software's folder, not escaped
+ */
+function erp_overdue_row_url($row)
+{
+    return (erp_overdue_row_key($row) < 0)
+        ? 'edit_erp_account.php?id=' . (int) $row['account_id']
+        : 'edit_erp_invoice.php?id=' . (int) $row['id'];
+}
+
+/**
  * One table of documents for a mail body: the document with its dates under
  * it, and its open amount beside it. Two columns, because six in a row were
  * wider than a phone and the amount, the last one, was out of sight; the same
@@ -730,7 +897,9 @@ function erp_overdue_notify_headline($new, $second, $total)
  * @param array $rows
  * @param bool  $with_account  Show the account's name (the panel's digest);
  *                             the customer's own mail leaves it out.
- * @param bool  $with_link     Link the number to the panel screen
+ * @param bool  $with_link     Link the number to the panel screen: the
+ *                             invoice's, or the account of a line of its
+ *                             opening balance
  * @return string
  */
 function erp_overdue_notify_table_html($rows, $with_account, $with_link)
@@ -747,7 +916,7 @@ function erp_overdue_notify_table_html($rows, $with_account, $with_link)
         $number = h($row['full_number']);
 
         if ($with_link) {
-            $number = '<a href="' . h(URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/edit_erp_invoice.php?id=' . (int) $row['id']) . '">' . $number . '</a>';
+            $number = '<a href="' . h(URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/' . erp_overdue_row_url($row)) . '">' . $number . '</a>';
         }
 
         $lines = array();
@@ -758,6 +927,14 @@ function erp_overdue_notify_table_html($rows, $with_account, $with_link)
             array(lang('Days overdue'), (int) $row['days']),
         ) as $line) {
             $lines[] = h($line[0]) . ': ' . h($line[1]);
+        }
+
+        if ($with_account && !empty($row['order_cancelled'])) {
+            $lines[] = h(lang('Its order was cancelled: the customer is not reminded of it. Cancel or return the invoice.'));
+        }
+
+        if ($with_account && !empty($row['customer_passed'])) {
+            $lines[] = h(lang('From the opening balance and late before the reminders read it: the site does not write to the customer about it by itself.'));
         }
 
         $body .= '
@@ -1053,7 +1230,7 @@ function erp_overdue_notify_customer($account_id, $documents, $now, $by_hand = f
         return 'failed';
     }
 
-    db("UPDATE erp_invoices SET customer_notified_at = '" . (int) $now . "' WHERE id IN (" . implode(',', array_map('intval', array_column($documents, 'id'))) . ")");
+    erp_overdue_stamp('customer_notified_at', $documents, $now);
 
     return 'sent';
 }
@@ -1069,7 +1246,9 @@ function erp_overdue_notify_customer($account_id, $documents, $now, $by_hand = f
  * customer_notified_at so the invoice screen can say so. The invoice of an
  * order that is paid is left out (erp_overdue_unpaid_documents()): the digest
  * lists it, as its receipt is still to be recorded, but that is no debt of
- * the customer's.
+ * the customer's. So is the invoice of a cancelled order, which the digest
+ * lists with those words, and a line of an opening balance the run passes over
+ * (erp_overdue_lines_passed()).
  *
  * Beside the mail, and whatever the mail switch says, one text message per
  * account is queued while the SMS Messages card's overdue reminder is on
@@ -1090,7 +1269,11 @@ function erp_overdue_notify_customers($rows, $now)
 
     $by_account = array();
 
-    foreach (erp_overdue_money_owed(erp_overdue_unpaid_documents($rows, erp_overdue_orders($rows))) as $row) {
+    $rows = array_filter($rows, function ($row) {
+        return empty($row['customer_passed']);
+    });
+
+    foreach (erp_overdue_asked_of_customer($rows, erp_overdue_orders($rows)) as $row) {
         $by_account[(int) $row['account_id']][] = $row;
     }
 
@@ -1125,7 +1308,7 @@ function erp_overdue_notify_customers($rows, $now)
  * them. None on a site without orders.paid_at.
  *
  * @param array $rows  documents with order_id
- * @return array  orders rows: id, paid_at, type, gift_card_short and
+ * @return array  orders rows: id, status, paid_at, type, gift_card_short and
  *                follows_kind when they exist
  */
 function erp_overdue_orders($rows)
@@ -1136,7 +1319,7 @@ function erp_overdue_orders($rows)
         return array();
     }
 
-    return (array) db_items("SELECT id, paid_at" . (pg_schema_has('orders', 'type') ? ", type" : "") . (pg_schema_has('orders', 'gift_card_short') ? ", gift_card_short" : "") . (pg_schema_has('orders', 'follows_kind') ? ", follows_kind" : "") . "
+    return (array) db_items("SELECT id, status, paid_at" . (pg_schema_has('orders', 'type') ? ", type" : "") . (pg_schema_has('orders', 'gift_card_short') ? ", gift_card_short" : "") . (pg_schema_has('orders', 'follows_kind') ? ", follows_kind" : "") . "
         FROM orders WHERE id IN (" . implode(',', $ids) . ")");
 }
 
@@ -1186,6 +1369,47 @@ function erp_overdue_unpaid_documents($rows, $orders)
     }
 
     return $unpaid;
+}
+
+/**
+ * The cancelled ones of these orders. Pure.
+ *
+ * @param array $orders  erp_overdue_orders()
+ * @return array  order id => true
+ */
+function erp_overdue_cancelled_orders($orders)
+{
+    $cancelled = array();
+
+    foreach ((array) $orders as $order) {
+        if ((string) ($order['status'] ?? '') === 'cancelled') {
+            $cancelled[(int) $order['id']] = true;
+        }
+    }
+
+    return $cancelled;
+}
+
+/**
+ * The documents a letter or a text message may ask the customer to pay: what
+ * they still have to pay (erp_overdue_unpaid_documents()) without the invoice
+ * of a cancelled order, which the shop has to cancel or return, and without
+ * what the money on the account pays. Pure.
+ *
+ * My Invoices and the credit limit keep the cancelled order's invoice: it
+ * stands in the books until the shop takes it out.
+ *
+ * @param array $rows    from erp_overdue_notify_sort()
+ * @param array $orders  erp_overdue_orders()
+ * @return array  the rows, in their order
+ */
+function erp_overdue_asked_of_customer($rows, $orders)
+{
+    $cancelled = erp_overdue_cancelled_orders($orders);
+
+    return erp_overdue_money_owed(array_filter(erp_overdue_unpaid_documents($rows, $orders), function ($row) use ($cancelled) {
+        return !isset($cancelled[(int) ($row['order_id'] ?? 0)]);
+    }));
 }
 
 /**
@@ -1305,15 +1529,30 @@ function erp_overdue_customers_mailed_at($account_ids)
         return array();
     }
 
-    return array_map('intval', array_column((array) db_items("SELECT account_id, MAX(customer_notified_at) AS mailed_at FROM erp_invoices
+    $rows = (array) db_items("SELECT account_id, MAX(customer_notified_at) AS mailed_at FROM erp_invoices
         WHERE account_id IN (" . implode(',', $ids) . ") AND customer_notified_at > 0
-        GROUP BY account_id"), 'mailed_at', 'account_id'));
+        GROUP BY account_id");
+
+    if (erp_overdue_lines_ready()) {
+        $rows = array_merge($rows, (array) db_items("SELECT account_id, MAX(customer_notified_at) AS mailed_at FROM erp_account_transactions
+            WHERE doc_type = '' AND doc_id = 0 AND account_id IN (" . implode(',', $ids) . ") AND customer_notified_at > 0
+            GROUP BY account_id"));
+    }
+
+    $mailed = array();
+
+    foreach ($rows as $row) {
+        $mailed[(int) $row['account_id']] = max($mailed[(int) $row['account_id']] ?? 0, (int) $row['mailed_at']);
+    }
+
+    return $mailed;
 }
 
 /**
  * These documents without the ones a second mail of the day would name: an
  * account gets one reminder mail a day, whichever sent it. What is left out
- * is neither announced nor stamped, so a run of a later day takes it. Pure.
+ * is neither announced nor stamped, so a run of a later day takes it. A line
+ * nobody is written to about waits for no mail. Pure.
  *
  * @param array $rows    new and second rows
  * @param array $mailed  erp_overdue_customers_mailed_at()
@@ -1325,7 +1564,7 @@ function erp_overdue_without_mailed_today($rows, $mailed, $now)
     return array_values(array_filter($rows, function ($row) use ($mailed, $now) {
         $at = (int) ($mailed[(int) $row['account_id']] ?? 0);
 
-        return ($at <= 0) || (date('Y-m-d', $at) !== date('Y-m-d', (int) $now)) || (erp_overdue_customer_address($row) === '') || !erp_overdue_customer_mail_owed($row);
+        return ($at <= 0) || !empty($row['customer_passed']) || (date('Y-m-d', $at) !== date('Y-m-d', (int) $now)) || (erp_overdue_customer_address($row) === '') || !erp_overdue_customer_mail_owed($row);
     }));
 }
 
@@ -1566,21 +1805,21 @@ function erp_overdue_open_today($invoice_id, $today)
  * money on its account keeps it out. Pure.
  *
  * @param string $phase       erp_overdue_invoice_state()'s phase without the money
- * @param int    $invoice_id
+ * @param int    $key         erp_overdue_row_key() of it
  * @param array  $candidates  erp_overdue_notify_candidates() of its account
  * @return string
  */
-function erp_overdue_phase_with_money($phase, $invoice_id, $candidates)
+function erp_overdue_phase_with_money($phase, $key, $candidates)
 {
     return (in_array($phase, array('pending', 'pending_second'), true)
-        && in_array((int) $invoice_id, array_map('intval', array_column($candidates['covered'], 'id')), true)) ? 'covered' : $phase;
+        && in_array((int) $key, array_map('erp_overdue_row_key', $candidates['covered']), true)) ? 'covered' : $phase;
 }
 
 /**
  * Where one invoice stands with the reminders, for its screen.
  *
  * @param array $invoice  The erp_invoices row (SELECT *), with or without the
- *                        follow-up columns
+ *                        follow-up columns, or erp_overdue_line()
  * @param int   $now
  * @return array  phase: 'off' (reminders off, or not a claim that can be late),
  *                'not_due', 'below' (late, under the threshold), 'snoozed',
@@ -1590,7 +1829,8 @@ function erp_overdue_phase_with_money($phase, $invoice_id, $candidates)
  *                (its order is paid at the door and still on its way),
  *                'counter_paid' (paid at the till, its money to be recorded),
  *                'announced' (nothing more will be said); plus threshold, days, the four
- *                stamps and the account's customer-mail choice
+ *                stamps, the account's customer-mail choice and order_cancelled
+ *                (the digest lists it, the customer is not asked for it)
  */
 function erp_overdue_invoice_state($invoice, $now = 0)
 {
@@ -1608,17 +1848,24 @@ function erp_overdue_invoice_state($invoice, $now = 0)
         'customer_address'     => '',
         'money_used'           => 0,
         'covered_by'           => array(),
+        'order_cancelled'      => false,
     );
 
     // Only what the digest would list: open today. A full return leaves the
     // invoice issued but owing nothing; a cheque dated after today leaves it
     // paid but still owing today.
-    if (!erp_overdue_is_claim($invoice, erp_overdue_open_today((int) ($invoice['id'] ?? 0), date('Y-m-d', $now)))) {
+    $key = erp_overdue_row_key($invoice + array('id' => 0));
+    $open = ($key < 0) ? (int) $invoice['open'] : erp_overdue_open_today($key, date('Y-m-d', $now));
+
+    if (!erp_overdue_is_claim($invoice, $open)) {
         return $state;
     }
 
+    $orders = erp_overdue_orders(array($invoice));
+    $state['order_cancelled'] = (bool) erp_overdue_cancelled_orders($orders);
+
     // Said with the reminders off too: the payment is to be recorded.
-    if (!erp_overdue_without_counter_paid(array($invoice), erp_overdue_orders(array($invoice)))) {
+    if (!erp_overdue_without_counter_paid(array($invoice), $orders)) {
         $state['phase'] = 'counter_paid';
 
         return $state;
@@ -1646,7 +1893,7 @@ function erp_overdue_invoice_state($invoice, $now = 0)
 
     if ($state['days'] <= 0) {
         $state['phase'] = 'not_due';
-    } elseif (erp_invoices_on_road(array((int) $invoice['id']), date('Y-m-d', $now))) {
+    } elseif (($key > 0) && erp_invoices_on_road(array($key), date('Y-m-d', $now))) {
         $state['phase'] = 'on_road';
     } elseif ($state['snoozed_until'] > $now) {
         $state['phase'] = 'snoozed';
@@ -1663,10 +1910,10 @@ function erp_overdue_invoice_state($invoice, $now = 0)
 
     if (in_array($state['phase'], array('pending', 'pending_second'), true) && ((int) $invoice['account_id'] > 0)) {
         $candidates = erp_overdue_notify_candidates($now, (int) $invoice['account_id']);
-        $state['phase'] = erp_overdue_phase_with_money($state['phase'], (int) $invoice['id'], $candidates);
+        $state['phase'] = erp_overdue_phase_with_money($state['phase'], $key, $candidates);
 
         foreach (($state['phase'] === 'covered') ? $candidates['covered'] : array() as $row) {
-            if ((int) $row['id'] === (int) $invoice['id']) {
+            if (erp_overdue_row_key($row) === $key) {
                 $state['money_used'] = (int) $row['money_used'];
                 $state['covered_by'] = $row['covered_by'];
             }
@@ -1674,6 +1921,123 @@ function erp_overdue_invoice_state($invoice, $now = 0)
     }
 
     return $state;
+}
+
+/**
+ * The day reminders are put off to, read and checked. Pure but for the clock.
+ *
+ * @param string $until  Y-m-d
+ * @return array  ['error' => string, 'until' => int, 0 with an error]
+ */
+function erp_overdue_snooze_day($until)
+{
+    $until = trim((string) $until);
+    $parts = explode('-', $until);
+
+    if ((count($parts) !== 3) || (preg_match('/^\d{4}-\d{2}-\d{2}$/', $until) !== 1) || !checkdate((int) $parts[1], (int) $parts[2], (int) $parts[0])) {
+        return array('error' => lang('Please enter a valid date.'), 'until' => 0);
+    }
+
+    $stamp = mktime(0, 0, 0, (int) $parts[1], (int) $parts[2], (int) $parts[0]);
+    $today = mktime(0, 0, 0);
+
+    if ($stamp <= $today) {
+        return array('error' => lang('The date has to be after today.'), 'until' => 0);
+    }
+
+    if ($stamp > $today + erp_overdue_snooze_max_days() * 86400) {
+        return array('error' => lang(array('string' => 'Reminders can be put off for a year at most ({var:1} days).', 'vars' => erp_overdue_snooze_max_days())), 'until' => 0);
+    }
+
+    return array('error' => '', 'until' => $stamp);
+}
+
+/**
+ * One line of an opening balance that a customer owes, with what is open on
+ * it now, as erp_overdue_invoice_state() reads a document. A line the shop
+ * owes and one that is paid come back too: they are no claim.
+ *
+ * @param int $account_id
+ * @param int $line_id
+ * @return array|null  null before the columns and for a line of another account
+ */
+function erp_overdue_line($account_id, $line_id)
+{
+    if (!erp_overdue_lines_ready()) {
+        return null;
+    }
+
+    $where = " AND t.id = '" . (int) $line_id . "' AND t.account_id = '" . (int) $account_id . "'";
+    $line = erp_opening_lines_rows($where, date('Y-m-d'))[0] ?? null;
+    $stamps = is_array($line) ? db_item("SELECT overdue_notified_at, overdue_second_notified_at, overdue_snoozed_until, customer_notified_at, created_at AS entered_at
+        FROM erp_account_transactions WHERE id = '" . (int) $line_id . "' LIMIT 1") : null;
+
+    if (!is_array($stamps)) {
+        return null;
+    }
+
+    return $stamps + array(
+        'id' => 0,
+        'opening_txn_id' => (int) $line['id'],
+        'account_id' => (int) $line['account_id'],
+        'full_number' => (string) $line['opening_number'],
+        'direction' => ((string) $line['direction'] === 'credit') ? 'purchase' : 'sales',
+        'doc_type' => 'invoice',
+        'status' => 'issued',
+        'order_id' => 0,
+        'issue_date' => (string) $line['opening_date'],
+        'due_date' => (string) $line['opening_due_date'],
+        'effective_due' => (string) $line['opening_due_date'],
+        'open' => (int) $line['amount'] - (int) $line['paid'],
+    );
+}
+
+/**
+ * Puts the reminders for one line of an opening balance off until a date, or
+ * lets them resume. The same dates are taken as for an invoice.
+ *
+ * @param int    $account_id
+ * @param int    $line_id
+ * @param string $until  Y-m-d, '' to let them resume
+ * @return array  ['success' => bool, 'error' => string, 'until' => int]
+ */
+function erp_overdue_line_snooze($account_id, $line_id, $until)
+{
+    $refuse = function ($error) {
+        return array('success' => false, 'error' => $error, 'until' => 0);
+    };
+
+    if (!erp_overdue_lines_ready()) {
+        return $refuse(lang('The database has not been upgraded for this yet.'));
+    }
+
+    $line = erp_overdue_line($account_id, $line_id);
+
+    if (!$line) {
+        return $refuse(lang('That line does not belong to this account.'));
+    }
+
+    $stamp = 0;
+
+    if ((string) $until !== '') {
+        if (!erp_overdue_is_claim($line, $line['open'])) {
+            return $refuse(lang('Only an open line the customer owes can have its reminders put off.'));
+        }
+
+        $day = erp_overdue_snooze_day($until);
+
+        if ($day['error'] !== '') {
+            return $refuse($day['error']);
+        }
+
+        $stamp = $day['until'];
+    }
+
+    if (db("UPDATE erp_account_transactions SET overdue_snoozed_until = '" . $stamp . "' WHERE id = '" . (int) $line_id . "'") === false) {
+        return $refuse(lang('The change could not be saved.'));
+    }
+
+    return array('success' => true, 'error' => '', 'until' => $stamp);
 }
 
 /**
@@ -1702,23 +2066,13 @@ function erp_overdue_snooze($invoice_id, $until)
         return array('success' => false, 'error' => lang('Only an open sales invoice can have its reminders put off.'), 'until' => 0);
     }
 
-    $until = trim((string) $until);
-    $parts = explode('-', $until);
+    $day = erp_overdue_snooze_day($until);
 
-    if ((count($parts) !== 3) || (preg_match('/^\d{4}-\d{2}-\d{2}$/', $until) !== 1) || !checkdate((int) $parts[1], (int) $parts[2], (int) $parts[0])) {
-        return array('success' => false, 'error' => lang('Please enter a valid date.'), 'until' => 0);
+    if ($day['error'] !== '') {
+        return array('success' => false, 'error' => $day['error'], 'until' => 0);
     }
 
-    $stamp = mktime(0, 0, 0, (int) $parts[1], (int) $parts[2], (int) $parts[0]);
-    $today = mktime(0, 0, 0);
-
-    if ($stamp <= $today) {
-        return array('success' => false, 'error' => lang('The date has to be after today.'), 'until' => 0);
-    }
-
-    if ($stamp > $today + erp_overdue_snooze_max_days() * 86400) {
-        return array('success' => false, 'error' => lang(array('string' => 'Reminders can be put off for a year at most ({var:1} days).', 'vars' => erp_overdue_snooze_max_days())), 'until' => 0);
-    }
+    $stamp = $day['until'];
 
     if (db("UPDATE erp_invoices SET overdue_snoozed_until = '" . $stamp . "', updated_at = '" . time() . "' WHERE id = '" . $invoice_id . "'") === false) {
         return array('success' => false, 'error' => lang('The change could not be saved.'), 'until' => 0);
@@ -1891,6 +2245,12 @@ function erp_overdue_send($result, $now)
 
     $candidates = erp_overdue_notify_candidates($now);
 
+    if (erp_overdue_lines_ready()) {
+        $since = erp_overdue_lines_since($now, true);
+        $candidates['new'] = erp_overdue_lines_passed($candidates['new'], $since);
+        $candidates['second'] = erp_overdue_lines_passed($candidates['second'], $since);
+    }
+
     if (defined('ERP_OVERDUE_NOTIFY_CUSTOMER') && ERP_OVERDUE_NOTIFY_CUSTOMER && (erp_overdue_notify_sender() !== '')) {
         $mailed = erp_overdue_customers_mailed_at(array_column(array_merge($candidates['new'], $candidates['second']), 'account_id'));
         $candidates['new'] = erp_overdue_without_mailed_today($candidates['new'], $mailed, $now);
@@ -2022,42 +2382,36 @@ function erp_overdue_send($result, $now)
         return $result;
     }
 
-    $ids = array();
-    $ids_second = array();
     $second_after = erp_overdue_second_notice_days();
 
-    foreach ($candidates['new'] as $row) {
-        $ids[] = (int) $row['id'];
+    // Already a month past the threshold when first announced: this one
+    // appearance is all it gets, or the next digest would list it again.
+    $last = array_merge(array_filter($candidates['new'], function ($row) use ($second_after) {
+        return (int) $row['days'] >= ((int) $row['threshold'] + $second_after);
+    }), $candidates['second']);
 
-        // Already a month past the threshold when first announced: this one
-        // appearance is all it gets, or the next digest would list it again.
-        if ((int) $row['days'] >= ((int) $row['threshold'] + $second_after)) {
-            $ids_second[] = (int) $row['id'];
-        }
+    erp_overdue_stamp('overdue_notified_at', $candidates['new'], $now);
+
+    if (erp_overdue_notify_followups_ready()) {
+        erp_overdue_stamp('overdue_second_notified_at', $last, $now);
     }
 
-    foreach ($candidates['second'] as $row) {
-        $ids_second[] = (int) $row['id'];
-    }
-
-    if ($ids) {
-        db("UPDATE erp_invoices SET overdue_notified_at = '" . $now . "' WHERE id IN (" . implode(',', $ids) . ")");
-    }
-
-    if ($ids_second && erp_overdue_notify_followups_ready()) {
-        db("UPDATE erp_invoices SET overdue_second_notified_at = '" . $now . "' WHERE id IN (" . implode(',', $ids_second) . ")");
-    }
+    // A flow starts on an invoice and a follow-up is tagged with one: a line
+    // of an opening balance has none.
+    $invoices = array_values(array_filter($candidates['new'], function ($row) {
+        return erp_overdue_row_key($row) > 0;
+    }));
 
     // Each document listed for the first time, once, after its stamp: a
     // flow may start on it (erp.invoice.overdue).
-    foreach ((function_exists('erp_event_invoice') ? $candidates['new'] : array()) as $row) {
+    foreach ((function_exists('erp_event_invoice') ? $invoices : array()) as $row) {
         erp_event_invoice((int) $row['id'], 'erp.invoice.overdue', array('days_overdue' => (int) $row['days']));
     }
 
     // After the stamp: a document is announced for the first time once, so
     // it opens its follow-up once even if the task is closed in the meantime.
-    if (ERP_OVERDUE_FOLLOWUP && $candidates['new']) {
-        $result['followups'] = erp_overdue_followups($candidates['new']);
+    if (ERP_OVERDUE_FOLLOWUP && $invoices) {
+        $result['followups'] = erp_overdue_followups($invoices);
     }
 
     db("UPDATE config SET erp_overdue_notify_sent_at = '" . $now . "'");

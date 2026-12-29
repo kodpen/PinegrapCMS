@@ -11,6 +11,7 @@ description: What the form field screens refuse on save (type, a required field 
 
 ## Which choice lines are saved?
 - `pg_field_form_option_lines()`: a line with neither label nor value (blank, a lone `|`) is no choice; an empty value needs a label (`Select…|`). Blank lines used to become unnamed choices and unlabelled radio buttons.
+- A pick list stored with a nameless blank first choice is shown as `-Select-|` in Value Options (`pg_field_form_first_choice_named()`). Drawn as an empty line, the choice was dropped by a save that changed nothing, and the shop then preselected the first real one: a buyer who chose no size ordered "Womens Small" (#23507).
 - Edit Field deletes the stored choices and their `target_options` for every type, so a field turned into a text box keeps none.
 
 ## Which pages do the screens open for?

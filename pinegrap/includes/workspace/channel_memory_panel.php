@@ -58,7 +58,7 @@ function ws_memory_panel_tabs($viewer, $channel)
  * avatar() of workspace.js draws. Pure but for lang().
  *
  * @param string $via pinegrap_ai | claude | model, '' for none
- * @return array|null name, avatar, ai
+ * @return array|null name, avatar, avatar_kind or ai
  */
 function ws_memory_panel_assistant($via)
 {
@@ -66,13 +66,11 @@ function ws_memory_panel_assistant($via)
         return null;
     }
 
-    $ai = ($via === 'pinegrap_ai');
+    $names = array('pinegrap_ai' => 'Pinegrap AI', 'claude' => 'Claude');
+    $kinds = array('pinegrap_ai' => 'ai', 'claude' => 'claude');
 
-    return array(
-        'name'   => $ai ? 'Pinegrap AI' : (($via === 'claude') ? 'Claude' : lang('AI assistant')),
-        'avatar' => PATH . SOFTWARE_DIRECTORY . '/assets/images/' . ($ai ? 'pinegrap-ai-static.svg' : 'ws-assistant.svg'),
-        'ai'     => $ai,
-    );
+    // Which model it was is not kept: the hexagon of any agent.
+    return array('name' => $names[(string) $via] ?? lang('AI assistant')) + ws_agent_face(array('kind' => $kinds[(string) $via] ?? ''));
 }
 
 /**

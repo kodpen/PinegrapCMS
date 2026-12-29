@@ -319,7 +319,13 @@ function pg_access_ending_buy_url(array $sale, $user_id, $folder_id)
 
     $again = pg_order_access_last_order((int) $user_id, "products.grant_private_access = '1' AND products.private_folder = '" . (int) $folder_id . "'");
 
-    return ((string) $again[1] !== '') ? URL_SCHEME . HOSTNAME_SETTING . $again[1] : '';
+    if ((string) $again[1] === '') {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/confirm_address.php');
+
+    return URL_SCHEME . HOSTNAME_SETTING . pg_confirm_address_path((string) $again[1]);
 }
 
 /**

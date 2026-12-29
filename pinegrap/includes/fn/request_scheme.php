@@ -436,7 +436,7 @@ function pg_secure_mode_loop_guard_text($test_page_url, $translate)
     $link = '<a href="' . htmlspecialchars((string) $test_page_url, ENT_QUOTES, 'UTF-8') . '">'
         . htmlspecialchars((string) $translate('Secure Mode test page'), ENT_QUOTES, 'UTF-8') . '</a>';
 
-    return $translate('Secure Mode is enabled and your connection appears to be secure, but this server cannot verify it, because SSL is terminated by a proxy or CDN (for example Cloudflare Flexible SSL) that is not listed under Trusted Proxies in the Firewall settings.')
+    return $translate('Secure Mode is enabled and your connection appears to be secure, but this server cannot verify it, because SSL is terminated by a proxy or CDN (for example Cloudflare Flexible SSL) that is not listed under Trusted Proxies in Site Settings › Firewall and HTTPS.')
         . ' ' . str_replace('{var:1}', $link, $translate('Open the {var:1} to see which proxy to add and how to get back into the control panel.'))
         . ' ' . $translate('Once the control panel can be reached again, list the proxy there, or turn off Secure Mode.');
 }

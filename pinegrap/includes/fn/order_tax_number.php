@@ -204,7 +204,7 @@ function pg_order_tax_number_error($number, $country)
  *
  * @param int   $order_id
  * @param array $values   tax_number, tax_office, one or both
- * @return void
+ * @return bool false when the database refused them
  */
 function pg_order_tax_write($order_id, array $values)
 {
@@ -217,10 +217,10 @@ function pg_order_tax_write($order_id, array $values)
     }
 
     if (((int) $order_id <= 0) || !$set || !pg_order_tax_ready()) {
-        return;
+        return true;
     }
 
-    db_q("UPDATE orders SET " . implode(', ', array_keys($set)) . " WHERE id = ?", array_merge(array_values($set), array((int) $order_id)));
+    return (bool) db_q("UPDATE orders SET " . implode(', ', array_keys($set)) . " WHERE id = ?", array_merge(array_values($set), array((int) $order_id)));
 }
 
 /**

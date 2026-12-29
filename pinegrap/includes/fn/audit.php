@@ -26,6 +26,15 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
+ * How after_json starts on a line whose words came from outside, by an import
+ * or a supplier's feed (pg_audit_as_brought()). Its value is a number, so a
+ * line of figures alone is still told from one with words.
+ */
+if (!defined('PG_AUDIT_BROUGHT')) {
+    define('PG_AUDIT_BROUGHT', '{"brought_in":');
+}
+
+/**
  * Size limits: a string longer than 'value' bytes is kept compacted with its
  * first 'start' bytes; one side's JSON longer than 'json' bytes keeps only
  * the names of the fields that changed.
@@ -146,6 +155,91 @@ function pg_audit_as_site($on = null)
     }
 
     return $was;
+}
+
+/**
+ * Mark the lines that follow as words brought in from outside, by an import
+ * or a supplier's feed (PG_AUDIT_BROUGHT): whoever pressed the button wrote
+ * none of them. For a writer that records its rows already; one that records
+ * none calls pg_audit_brought().
+ *
+ * @param bool|null $on  true or false to switch, null to ask
+ * @return bool  the state before this call (the current one when asking)
+ */
+function pg_audit_as_brought($on = null)
+{
+    static $as_brought = false;
+
+    $was = $as_brought;
+
+    if ($on !== null) {
+        $as_brought = (bool) $on;
+    }
+
+    return $was;
+}
+
+/**
+ * pg_audit_record() of a row brought in from outside (pg_audit_as_brought()).
+ *
+ * @param string $action
+ * @param string $table
+ * @param int    $id
+ * @param array  $before  empty for a create
+ * @return bool  whether a line was written
+ */
+function pg_audit_brought_record($action, $table, $id, array $before = array())
+{
+    $was = pg_audit_as_brought(true);
+    $written = pg_audit_record($action, $table, $id, $before);
+    pg_audit_as_brought($was);
+
+    return $written;
+}
+
+/**
+ * A short line for each record an import or a feed made, where its writer
+ * leaves none: the mark alone, as the words stand in the record itself. Of
+ * records that are gone, nothing.
+ *
+ * @param string $table a key of pg_audit_tables()
+ * @param int[]  $ids
+ * @return int lines written
+ */
+function pg_audit_brought($table, array $ids)
+{
+    $tables = pg_audit_tables();
+    $ids = array_keys(pg_audit_created_rows($ids));
+
+    if (!isset($tables[$table]) || !$ids || !pg_audit_ready()) {
+        return 0;
+    }
+
+    $key = $tables[$table]['id'];
+    $rows = db_items("SELECT " . implode(', ', array_merge(array($key), $tables[$table]['label'])) . " FROM `" . $table . "` WHERE " . $key . " IN (" . implode(',', $ids) . ")");
+    $was = pg_audit_as_brought(true);
+    $written = 0;
+
+    foreach (is_array($rows) ? $rows : array() as $row) {
+        $written += pg_audit('create', $tables[$table]['type'], (int) $row[$key], array(), array(), pg_audit_label_of($table, $row)) ? 1 : 0;
+    }
+
+    pg_audit_as_brought($was);
+
+    return $written;
+}
+
+/**
+ * The stored side after a change, marked as brought in from outside: the mark
+ * comes first, so a reader finds it by the start of the text, also where the
+ * fields were too large to keep. Pure.
+ *
+ * @param string|null $json pg_audit_json()
+ * @return string
+ */
+function pg_audit_brought_json($json)
+{
+    return PG_AUDIT_BROUGHT . '1' . ((is_string($json) && (strlen($json) > 2)) ? ',' . substr($json, 1) : '}');
 }
 
 /**
@@ -752,7 +846,7 @@ function pg_audit($action, $entity_type, $entity_id = 0, array $before = array()
         'entity_id'   => $row['entity_id'],
         'label'       => $row['label'],
         'before_json' => $row['before_json'],
-        'after_json'  => $row['after_json'],
+        'after_json'  => pg_audit_as_brought() ? pg_audit_brought_json($row['after_json']) : $row['after_json'],
     );
 
     // A null goes in as NULL, everything else quoted, an int included.
@@ -1118,14 +1212,15 @@ function pg_audit_record($action, $table, $id, array $before = array(), $label =
  * @param string $table a key of pg_audit_tables()
  * @param int    $id    the copy
  * @param int    $from  the record it was copied from
+ * @param bool   $tab   a designer's tab, copied at one time and saved at another
  * @return bool whether a line was written
  */
-function pg_audit_copied($table, $id, $from)
+function pg_audit_copied($table, $id, $from, $tab = false)
 {
     $type = pg_audit_tables()[$table]['type'] ?? '';
 
     return ($type !== '') && ((int) $id > 0) && ((int) $from > 0)
-        && pg_audit('update', $type, (int) $id, array(), array('copied_from' => (int) $from), pg_audit_label_of($table, pg_audit_fetch($table, (int) $id)));
+        && pg_audit('update', $type, (int) $id, array(), array('copied_from' => (int) $from) + ($tab ? array('designer_tab' => 1) : array()), pg_audit_label_of($table, pg_audit_fetch($table, (int) $id)));
 }
 
 /**

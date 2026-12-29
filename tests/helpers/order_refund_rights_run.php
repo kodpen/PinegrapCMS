@@ -78,6 +78,7 @@ function lang($text)
 }
 
 function pg_log_lang($text) { return lang($text); }
+function pg_staff_lang(callable $build) { return $build(); }
 function log_activity($text, $user = '')
 {
 	db::$log[] = $text;
@@ -266,7 +267,10 @@ function pg_preorder_access_ready() { return false; }
 function pg_order_paid_access_ready() { return false; }
 function pg_preorder_access_day($line) { return date('Y-m-d', (int) $line['order_date']); }
 
-foreach (array('order_membership_back', 'order_refund_rights', 'order_refund_attempts', 'order_return_paid', 'order_refund') as $module) {
+// The stock has stories of its own (order_refund_stock_run.php).
+function pg_order_cancel_lock($order_id) { return false; }
+
+foreach (array('order_membership_back', 'order_refund_rights', 'order_refund_attempts', 'order_return_paid', 'order_refund_stock', 'order_refund') as $module) {
 	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php'));
 	$source = preg_replace(array('/^<\?php/', '/^require_once\(.*$/m', '/^function pg_order_refund_source\(/m'), array('', '', 'function shop_refund_source('), $source);
 	eval('namespace PgRefundRights; ' . $source);

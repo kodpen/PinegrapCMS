@@ -5,11 +5,11 @@ module: list_excel
 ---
 
 ## What does Export to Excel do?
-- Beside each panel list's CSV export (the lists below) an "Export to Excel" action gives the same file as a one-sheet .xlsx: bold, frozen heading row, money with two decimals, dates as dates, numbers as numbers, the rest text.
-- Written by the shared writer `pg_xlsx_write_plain()` (`includes/fn/xlsx_write.php`); no library.
+- Beside a list's CSV export an "Export to Excel" action gives the same file as a one-sheet .xlsx: bold, frozen heading row, money with two decimals, real dates and numbers, the rest text.
+- Written by `pg_xlsx_write_plain()` (`includes/fn/xlsx_write.php`).
 
 ## How does a list get it?
-- The list asks for the Excel form of its own CSV: `pg_list_excel_capture($types, $sheet_title)` (`includes/fn/list_excel.php`) where its CSV export starts. With `excel=1` in the request it holds back all output (`ob_start` handler into `php://temp`); a shutdown function reads the CSV back and sends the workbook. Same rows, filters and permission as the CSV, by construction; no new permission.
+- The list asks for the Excel form of its own CSV: `pg_list_excel_capture($types, $sheet_title)` (`includes/fn/list_excel.php`) where its CSV export starts. With `excel=1` in the request it holds back all output (`ob_start` handler into `php://temp`); a shutdown function reads the CSV back and sends the workbook. Same rows, filters and permission as the CSV.
 - `$types` maps a heading text (or a zero-based column index) to `number`, `money` or `date`; unlisted columns are text. A list with free headings gives a type for every column by index, or a field named like a heading takes its type (Submitted Forms: `pg_submitted_form_export_types()`, #19235). A cell that is not of its type stays text (e.g. a gift card's "Immediate" delivery date).
 - `$stacked` (Orders): an indented row's types come from its own heading.
 - The action: `pg_list_excel_action($csv_url)` (a `pg_screen_toolbar()` button), `pg_list_excel_link($csv_url, $class)` (a link with the CSV link's classes, `menu-item` in a menu), or `pg_list_excel_button($class, $attributes)` for a CSV export that is a button of a filter form (sends `excel=1` with the form's fields; the list's branch also opens on `pg_list_excel_asked()`: Orders, Contacts, Submitted Forms).
@@ -23,7 +23,7 @@ module: list_excel
 - A list writing its CSV with `fputcsv()` passes `pg_csv_escape_char()` too: `list-excel-export-limits.md`.
 - A semicolon file's decimal comma (ERP CSVs, `erp_csv_delimiter()`) is read as a decimal.
 - Dates: ISO (`Y-m-d`, `Y-m-d H:i[:s]`) and the panel's own form (`pg_csv_export_time()`, `n/j/Y` or `j/n/Y` by `DATE_FORMAT`, 12 or 24 hours, the zone dropped: the cell shows the site's wall clock). A worded date (the visitor report's) stays text.
-- Text loses the CSV formula guard (`pg_csv_formula_unguard()`): an inline string cell is never a formula.
+- Text loses the CSV formula guard (`pg_csv_formula_unguard()`): an inline string cell is never a formula. A text that itself starts with an apostrophe and a sign (`'=x`) keeps it for the import (#23527).
 
 ## What passes through unchanged?
 - A response that is not `text/csv` (a refusal page, a redirect, the orders "Multiple files" zip) and a response whose headers were already sent: the held-back output is printed as it was. A failed write (no `data/temp`) sends the CSV.

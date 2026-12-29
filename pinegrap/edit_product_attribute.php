@@ -178,11 +178,18 @@ if (!$_POST) {
         $settings = pg_product_attribute_form_settings_posted($liveform);
         $options = pg_product_attribute_form_final_options($options, $stored_options);
         $attribute_locked = pg_product_attribute_several_ready() && pg_product_attribute_several_lock();
+
+        // The settings and the options are kept whole or not at all: a
+        // refused option must not cost the products the one it replaces.
+        $refused_before = pg_db_refused();
+        db_q("START TRANSACTION");
         $attribute_problem = (!$attribute_locked && pg_product_attribute_several_ready())
             ? array('field' => '', 'text' => lang('Another change to the attributes of the shop is being saved. Please try again in a moment.'))
             : pg_product_attribute_settings_write($id, $settings, $options);
 
         if ($attribute_problem !== null) {
+            db_q("ROLLBACK");
+
             if ($attribute_locked) {
                 pg_product_attribute_several_unlock();
             }
@@ -265,8 +272,19 @@ if (!$_POST) {
             db_q("UPDATE product_groups_attributes_xref SET default_option_id = 0 WHERE (attribute_id = ?) AND (default_option_id IN (" . $in . "))", array($attribute_id));
         }
 
+        $attribute_saved = (pg_db_refused() === $refused_before) && db_q("COMMIT");
+
+        if (!$attribute_saved) {
+            db_q("ROLLBACK");
+        }
+
         if ($attribute_locked) {
             pg_product_attribute_several_unlock();
+        }
+
+        if (!$attribute_saved) {
+            $liveform->mark_error('_error', h(lang('The product attribute could not be saved; nothing was changed. Please try again.')));
+            go($_SERVER['PHP_SELF'] . '?id=' . $id);
         }
 
         // The log names the attribute by its new name, with the old one when

@@ -279,6 +279,9 @@ function ws_note_keep_attachment($lookup, $dir, $path)
  * bytes one import may link: a small zip can name one large, well packed
  * picture any number of times, and each name would copy it out again.
  *
+ * A JSON file beside the notes that is too large or cannot be read is named
+ * in the warnings; elsewhere in the zip it is another service's file.
+ *
  * @param string     $dir       the stage folder (its files/ is made here)
  * @param ZipArchive $archive   the uploaded zip, open
  * @param array      $entries   the zip's entries as ws_note_import_stage()
@@ -286,13 +289,15 @@ function ws_note_keep_attachment($lookup, $dir, $path)
  * @param int|null   $bytes_max attachment bytes copied in all; null for
  *                              WS_NOTE_IMPORT_FILES_BYTES
  * @return array keep, ok, error, entries (as ws_note_import_stage() keeps
- *               them; an attachment's row carries a fifth value, 1)
+ *               them; an attachment's row carries a fifth value, 1), warnings
  */
 function ws_note_keep_stage($dir, $archive, $entries, $bytes_max = null)
 {
-    $out = array('keep' => false, 'ok' => false, 'error' => '', 'entries' => array());
+    $out = array('keep' => false, 'ok' => false, 'error' => '', 'entries' => array(), 'warnings' => array());
     $lookup = array('path' => array(), 'lower' => array(), 'stem' => array());
     $notes = array();
+    $unread = array();
+    $folders = array();
 
     foreach ($entries as $row) {
         $path = (string) $row[0];
@@ -303,16 +308,19 @@ function ws_note_keep_stage($dir, $archive, $entries, $bytes_max = null)
     }
 
     foreach ($entries as $row) {
-        if ((strtolower((string) pathinfo((string) $row[0], PATHINFO_EXTENSION)) !== 'json') || ((int) $row[1] > WS_NOTE_IMPORT_TEXT_MAX)) {
+        if (strtolower((string) pathinfo((string) $row[0], PATHINFO_EXTENSION)) !== 'json') {
             continue;
         }
 
         $error = '';
-        $bytes = pg_zip_entry_contents($archive, (int) $row[3], WS_NOTE_IMPORT_TEXT_MAX, $error);
+        $bytes = ((int) $row[1] <= WS_NOTE_IMPORT_TEXT_MAX) ? pg_zip_entry_contents($archive, (int) $row[3], WS_NOTE_IMPORT_TEXT_MAX, $error) : false;
         $note = is_string($bytes) ? ws_note_keep_parse($bytes) : null;
 
         if ($note) {
             $notes[] = array($row, $note);
+            $folders[ws_note_import_dir_of((string) $row[0])] = true;
+        } elseif (!is_string($bytes) || (json_decode($bytes) === null)) {
+            $unread[] = (string) $row[0];
         }
     }
 
@@ -321,6 +329,15 @@ function ws_note_keep_stage($dir, $archive, $entries, $bytes_max = null)
     }
 
     $out['keep'] = true;
+
+    $unread = array_filter($unread, function ($path) use ($folders) {
+        return isset($folders[ws_note_import_dir_of($path)]);
+    });
+
+    if (!empty($unread)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/bulk_result.php');
+        $out['warnings'][] = lang(array('string' => '{var:1} could not be read.', 'vars' => pg_bulk_result_names(array_map('pg_basename', $unread))));
+    }
 
     if (!is_dir($dir . '/files') && !@mkdir($dir . '/files', 0755)) {
         ws_note_import_log_failure('creating the files folder of a Google Keep import');

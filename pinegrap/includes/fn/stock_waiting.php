@@ -29,11 +29,12 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/pick_waves.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/counter_handover.php');
 
 /**
  * The read of the lines whose sale took fewer units than it asked: active
- * lines with a delivery, of complete or exported orders since $since, counter
- * sales left out. A bundle line asks and takes on its component rows. Lines
+ * lines with a delivery, of complete or exported orders since $since, and a
+ * counter sale's pre-orders not handed over yet. A bundle line asks and takes on its component rows. Lines
  * with no record (stock_taken NULL) are left out. Pure.
  *
  * @param int[]  $product_ids
@@ -41,9 +42,10 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
  * @param string $active_sql pg_order_item_active_sql('oi')
  * @param bool   $components order_item_components has stock_taken
  * @param bool   $locations  orders has stock_location_id
+ * @param string $counter    pg_counter_line_waits_sql('oi', 'o')
  * @return string '' when no product is asked
  */
-function pg_stock_waiting_sql(array $product_ids, $since, $active_sql, $components, $locations = false)
+function pg_stock_waiting_sql(array $product_ids, $since, $active_sql, $components, $locations = false, $counter = '(1 = 0)')
 {
     $ids = array();
 
@@ -62,9 +64,8 @@ function pg_stock_waiting_sql(array $product_ids, $since, $active_sql, $componen
         . ($locations ? 'o.stock_location_id' : '0') . " AS stock_location_id";
     $orders = "JOIN orders o ON o.id = oi.order_id
         WHERE o.status IN ('complete', 'exported')
-        AND o.type <> 'local'
-        AND " . (is_int($since) ? 'o.order_date >= ' . $since : $since) . "
-        AND oi.ship_to_id > 0" . (string) $active_sql;
+        AND ((o.type <> 'local' AND oi.ship_to_id > 0) OR " . $counter . ")
+        AND " . (is_int($since) ? 'o.order_date >= ' . $since : $since) . (string) $active_sql;
 
     $sql = "SELECT 'order_items' AS row_table, oi.id AS row_id, " . $order . ",
             oi.product_id, 1 AS per_unit, oi.quantity AS asked, oi.stock_taken AS taken
@@ -165,7 +166,8 @@ function pg_stock_waiting_lines(array $product_ids, $select = null)
         pg_preorder_line_recent_sql(PG_PICK_WAITING_DAYS, time(), 'o', 'oi'),
         pg_order_item_active_sql('oi'),
         pg_bundles_ready() && pg_stock_taken_ready('order_item_components'),
-        pg_schema_has('orders', 'stock_location_id'));
+        pg_schema_has('orders', 'stock_location_id'),
+        pg_counter_line_waits_sql('oi', 'o'));
 
     if ($sql === '') {
         return array();
@@ -367,7 +369,9 @@ function pg_stock_waiting_serve($product_id, $was_out)
     );
 
     pg_stock_waiting_given($note);
-    log_activity(pg_log_lang(pg_stock_waiting_sentence($note)));
+    log_activity(pg_staff_lang(function () use ($note) {
+        return lang(pg_stock_waiting_sentence($note));
+    }));
 
     return $given;
 }

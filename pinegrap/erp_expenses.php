@@ -238,7 +238,7 @@ foreach ($totals['categories'] as $category) {
     $output_categories .= '
         <li class="list-group-item px-5 py-3">
             <div class="d-flex justify-content-between gap-3">
-                <a class="pg-link-body-emphasis text-decoration-none text-truncate" href="erp_expenses.php?' . h(http_build_query(array('period' => $period_choice, 'from' => $period['from'], 'to' => $period['to'], 'category_id' => (int) $category['category_id']))) . '">' . h($category['name']) . '</a>
+                <a class="pg-link-body-emphasis text-decoration-none text-truncate" href="erp_expenses.php?' . h(http_build_query(array('period' => $period_choice, 'from' => $period['from'], 'to' => $period['to'], 'category_id' => ((int) $category['category_id'] > 0) ? (int) $category['category_id'] : ERP_EXPENSE_NO_CATEGORY))) . '">' . h($category['name']) . '</a>
                 <span class="text-nowrap fw-semibold">' . $money($category['total']) . '</span>
             </div>
             <div class="pg-report-bar-track mt-1" role="progressbar" aria-label="' . h($category['name']) . '" aria-valuenow="' . (int) $share . '" aria-valuemin="0" aria-valuemax="100">
@@ -308,6 +308,8 @@ foreach ($categories as $category) {
     $output_category_options .= '<option value="' . (int) $category['id'] . '"' . (($filters['category_id'] === (int) $category['id']) ? ' selected' : '') . '>'
         . h($category['name'] . (((int) $category['is_active'] !== 1) ? ' (' . lang('off') . ')' : '')) . '</option>';
 }
+
+$output_category_options .= '<option value="' . ERP_EXPENSE_NO_CATEGORY . '"' . (($filters['category_id'] === ERP_EXPENSE_NO_CATEGORY) ? ' selected' : '') . '>' . h(lang('No category')) . '</option>';
 
 $output_status_options = '<option value="standing"' . (($filters['status'] === 'standing') ? ' selected' : '') . '>' . lang('All but cancelled') . '</option>';
 foreach ($statuses as $key => $label) {

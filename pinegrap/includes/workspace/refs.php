@@ -169,6 +169,7 @@ function ws_record_kinds()
                 'names'  => array('product_groups.name', 'product_groups.short_description'),
                 'exact'  => array(),
                 'people' => array(),
+                'rank'   => 'ws_product_group_search_order_sql',
                 'number' => true,
                 'sort'   => 'product_groups.enabled DESC, product_groups.name',
             ),
@@ -2285,6 +2286,10 @@ function ws_refs_resolve($viewer, $tokens)
 
             $put('app', $id, $tag['label'], '', $tag['meta'], '', $tag['known'], $tag['icon']);
 
+            if ($tag['face']) {
+                $out['app:' . (int) $id]['face'] = $tag['face'];
+            }
+
             if ($tag['gone']) {
                 $out['app:' . (int) $id]['gone'] = true;
             }
@@ -3067,6 +3072,20 @@ function ws_form_title_from_sql($form_id)
     return "FROM form_data AS title_data
         INNER JOIN form_fields AS title_field ON (title_field.id = title_data.form_field_id) AND (title_field.rss_field = 'title') AND (title_field.office_use_only = 0)
         WHERE (title_data.form_id = " . $form_id . ")";
+}
+
+/**
+ * The product group of the very name typed before those that only hold it:
+ * the few rows of the search would else leave it out.
+ *
+ * @param string $query
+ * @return string a part of ORDER BY, '' for nothing typed
+ */
+function ws_product_group_search_order_sql($query)
+{
+    $query = trim((string) $query);
+
+    return ($query === '') ? '' : "(product_groups.name = '" . e($query) . "') DESC, ";
 }
 
 /**

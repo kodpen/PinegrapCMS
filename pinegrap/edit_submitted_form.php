@@ -74,6 +74,9 @@ $complete = $row['complete'];
 $old_address_name = $row['address_name'];
 $contact_id = $row['contact_id'];
 
+// The page the edit came from and the lists to go back to are one value each.
+pg_request_single_values(array('form_item_view_page_id', 'form_list_view_send_to', 'give_to_user', 'reply_seen', 'request_seen'));
+
 // If there is a form_item_view_page_id submitted in the post,
 // then get properties for that page.  We will use these properties
 // in several places further below.
@@ -962,7 +965,10 @@ if (!$_POST) {
         
     // else form was not selected for deletion, so form is being edited
     } else {
-        $liveform->add_fields_to_session();
+        // A list sent for a field that takes one answer is refused; the other
+        // answers stay as typed.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/request_lists.php');
+        pg_request_take_fields($liveform, pg_submitted_form_list_fields($custom_form_page_id));
         
         $sql_form_editor = "";
 
@@ -1522,14 +1528,12 @@ if (!$_POST) {
                                 $replaced_changes[] = pg_submitted_form_replaced_item($field, $stored_answer);
                             }
 
-                            // delete existing values for this field
-                            $query = "DELETE FROM form_data
-                                     WHERE (form_id = ?) AND (form_id != '0') AND (form_field_id = ?)";
-                            $result = db_q($query, array((string) $id, (string) $field['id'])) or output_error('Query failed.');
-                            
+                            $replaced_rows = pg_submitted_form_answer_rows($id, $field['id']);
+
                             // A visitor's rich text is filtered as the site's
                             // form filters it; a forms manager's is kept.
                             pg_submitted_form_save_value($liveform, $id, $field, !$submitted_forms_manager);
+                            pg_submitted_form_answer_rows_delete($replaced_rows) or output_error('Query failed.');
                         }
                     }
                 }

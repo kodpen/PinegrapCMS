@@ -4,7 +4,7 @@
  *
  * Tests the line My Campaign Profiles > Export writes for one profile
  * (pg_csv_export_line()): read back with the campaign profiles import's
- * fgetcsv() and its backslash escape, a text cell ending in a backslash, a
+ * reader (pg_csv_row_read()), a text cell ending in a backslash, a
  * quote after a backslash and a formula trigger come back as they were.
  *
  * @author      Erdal Güral (Kodpen)
@@ -17,8 +17,10 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/csv_row_read.php');
+
 /**
- * The rows fgetcsv() reads from $bytes, as import_email_campaign_profiles.php
+ * The rows of $bytes, as import_email_campaign_profiles.php
  * reads them.
  */
 function campaign_profile_export_csv_test_rows($bytes)
@@ -28,7 +30,7 @@ function campaign_profile_export_csv_test_rows($bytes)
 	rewind($handle);
 	$rows = array();
 
-	while (($row = fgetcsv($handle, 100000, ',', '"', '\\')) !== false) {
+	while (($row = pg_csv_row_read($handle, ',')) !== false) {
 		$rows[] = $row;
 	}
 

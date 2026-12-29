@@ -253,7 +253,7 @@ function pg_volunteer_outside_input(array $post, $today)
         return array('error' => 'hours');
     }
 
-    $note = is_string($post['note'] ?? null) ? trim(preg_replace('/\s+/u', ' ', $post['note'])) : '';
+    $note = is_string($post['note'] ?? null) ? trim((string) preg_replace('/\s+/u', ' ', mb_convert_encoding($post['note'], 'UTF-8', 'UTF-8'))) : '';
 
     return array('row' => array('worked_on' => $day, 'minutes' => $minutes, 'note' => mb_substr($note, 0, 255)));
 }
@@ -454,8 +454,40 @@ function pg_volunteer_day_rows($programme_id, $day)
 }
 
 /**
+ * The FROM and WHERE of a programme's rows waiting for approval, the same
+ * rule as pg_volunteer_hours_waiting(), so no cut falls before it.
+ *
+ * @param int    $programme_id
+ * @param string $now
+ * @return string SQL
+ */
+function pg_volunteer_hours_queue_sql($programme_id, $now)
+{
+    return "FROM volunteer_signups LEFT JOIN volunteer_shifts ON volunteer_shifts.id = volunteer_signups.shift_id
+        INNER JOIN volunteers ON volunteers.id = volunteer_signups.volunteer_id LEFT JOIN contacts ON contacts.id = volunteers.contact_id
+        WHERE volunteer_signups.programme_id = '" . (int) $programme_id . "' AND volunteer_signups.approved_at = 0 AND volunteer_signups.state = 'signed'
+            AND (((volunteer_signups.shift_id IS NULL) AND (volunteer_signups.minutes > 0))
+                OR ((volunteer_signups.shift_id IS NOT NULL) AND (volunteer_signups.check_in IS NOT NULL)
+                    AND ((volunteer_signups.check_out IS NOT NULL) OR (volunteer_shifts.id IS NULL) OR (volunteer_shifts.end_time <= '" . escape($now) . "'))))";
+}
+
+/**
+ * How many rows of a programme wait for approval, those past the ones
+ * pg_volunteer_hours_queue() reads too.
+ *
+ * @param int    $programme_id
+ * @param string $now
+ * @return int
+ */
+function pg_volunteer_hours_queue_count($programme_id, $now)
+{
+    return (int) db_value("SELECT COUNT(*) " . pg_volunteer_hours_queue_sql($programme_id, $now));
+}
+
+/**
  * The hours rows of a programme waiting for approval, with their minutes
- * (pg_volunteer_signup_minutes()).
+ * (pg_volunteer_signup_minutes()): the 500 oldest, the next ones as these
+ * are approved.
  *
  * @param int    $programme_id
  * @param string $now
@@ -466,10 +498,7 @@ function pg_volunteer_hours_queue($programme_id, $now)
     $rows = array();
 
     foreach ((array) db_items("SELECT volunteer_signups.*, volunteer_shifts.place, volunteer_shifts.start_time, volunteer_shifts.end_time, contacts.first_name, contacts.last_name, contacts.business_country, contacts.email_address
-        FROM volunteer_signups LEFT JOIN volunteer_shifts ON volunteer_shifts.id = volunteer_signups.shift_id
-        INNER JOIN volunteers ON volunteers.id = volunteer_signups.volunteer_id LEFT JOIN contacts ON contacts.id = volunteers.contact_id
-        WHERE volunteer_signups.programme_id = '" . (int) $programme_id . "' AND volunteer_signups.approved_at = 0 AND volunteer_signups.state = 'signed'
-            AND (volunteer_signups.shift_id IS NULL OR volunteer_signups.check_in IS NOT NULL)
+        " . pg_volunteer_hours_queue_sql($programme_id, $now) . "
         ORDER BY COALESCE(volunteer_shifts.start_time, volunteer_signups.worked_on), volunteer_signups.id LIMIT 500") as $row) {
         $shift = ($row['shift_id'] !== null) ? array('start' => (string) $row['start_time'], 'end' => (string) $row['end_time'], 'place' => (string) $row['place']) : null;
 
@@ -528,6 +557,39 @@ function pg_volunteer_hours_approve($programme_id, array $ids, array $queue, $us
 }
 
 /**
+ * Keeps what was typed for hours outside a shift that were refused, for the
+ * next drawing of the form: the answer comes after a redirect, and the page
+ * it leads to would show the boxes empty.
+ *
+ * @param int   $volunteer_id
+ * @param array $post day, hours, note
+ */
+function pg_volunteer_outside_typed_keep($volunteer_id, array $post)
+{
+    $typed = array();
+
+    foreach (array('day' => 10, 'hours' => 5, 'note' => 255) as $field => $length) {
+        $typed[$field] = is_string($post[$field] ?? null) ? mb_substr(trim($post[$field]), 0, $length) : '';
+    }
+
+    $_SESSION['software']['volunteer_hours_typed'] = array((int) $volunteer_id => $typed);
+}
+
+/**
+ * What pg_volunteer_outside_typed_keep() kept for this volunteer, given once.
+ *
+ * @param int $volunteer_id
+ * @return array day, hours, note; empty where nothing was refused
+ */
+function pg_volunteer_outside_typed_take($volunteer_id)
+{
+    $typed = $_SESSION['software']['volunteer_hours_typed'][(int) $volunteer_id] ?? array();
+    unset($_SESSION['software']['volunteer_hours_typed'][(int) $volunteer_id]);
+
+    return is_array($typed) ? $typed : array();
+}
+
+/**
  * Adds hours a volunteer worked outside a shift: a row with no shift that
  * waits for approval. Active volunteers only.
  *
@@ -540,6 +602,8 @@ function pg_volunteer_outside_add($volunteer_id, array $post)
     $input = pg_volunteer_outside_input($post, date('Y-m-d'));
 
     if (isset($input['error'])) {
+        pg_volunteer_outside_typed_keep($volunteer_id, $post);
+
         return $input['error'];
     }
 

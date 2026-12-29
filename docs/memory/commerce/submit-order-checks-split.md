@@ -9,6 +9,7 @@ In this order, all in `includes/fn/order_checks.php`:
 - `pg_order_lines_check($order_id, $products, $liveform, $returned)`: lines of a product gone or off, a moved base currency, "Prices include tax" turned, quantity limits, a gift card line over its limit, stock, event places, product forms, required products, a free line alone in a shipment.
 - Then `submit_order()` itself compares the total with the one the page showed, and `pg_checkout_cards_check()` what the gift cards and store credit give with what it showed.
 - `pg_order_minimum_check($order_id, $liveform, $returned)`: the contact group's minimum order.
+- `pg_order_total_refusal()`: a total above 2147483647 cents (21,474,836.47) is refused before the payment, here, at the storefront API's confirm and at the counter sale (`pg_local_order_check()`); it was stored as that figure. `orders.total` is bigint now (`release/columns-open-issues-step.md`), the refusal stays: the rows of its payment, refund and lines are still int.
 - Then the page's pre-save code runs, so it finds what the checks above left.
 - `pg_order_uses_check($order_id, $liveform)`: the offers in use and a product's maximum per customer, under their locks until the request ends.
 - `pg_order_stock_hold_check($order_id, $liveform)`: the units are held; `placed` false when the order goes back.

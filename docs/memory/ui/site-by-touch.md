@@ -23,7 +23,7 @@ Script: `pinegrap/frontend.src.js` and the hand-patched `frontend.min.js`.
 
 ## Can the sign-in screens be zoomed?
 - Yes: `output_header_secure()` and the one column mobile layout (`get_system_style_code()`) no longer forbid it (#18284). Chrome on Android obeys `user-scalable=no` and `maximum-scale`, iOS does not.
-- A mobile style saved before keeps the old tag in its stored code until it is saved again. The panel's own header (`output_header()`) still carries `user-scalable=no`.
+- A mobile style saved before keeps the old tag in its stored code until it is saved again. The panel's own header (`output_header()`) does not forbid it either (`panel-zoom-and-landmarks.md`).
 - The sign-in fields are 16px, so no zoom on focus comes with it.
 
 ## What was not seen?

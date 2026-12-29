@@ -1908,6 +1908,14 @@ a.sd-vb-btn, a.sd-vb-btn:hover { text-decoration:none; }
 .sd-sp-bp-item > select:focus, .sd-sp-bp-item > input:focus, .sd-unit-field > input:focus {
     border-color: var(--sd-accent); box-shadow: var(--sd-focus-ring);
 }
+/* A picker field in the properties panel (a form's fee product): its box is
+   the field, so the search input inside keeps no ground, border or height of
+   its own, and its list stays inside the narrowest panel. */
+.sd-prop-control .pg-pfield-box { background-color: var(--sd-input-bg); border-color: var(--sd-input-border); border-radius: 9px; }
+.sd-prop-control .pg-pfield-box .pg-pfield-input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]):not([type=file]) {
+    height: auto; min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none;
+}
+.sd-prop-control .pg-pfield-pop { max-width: calc(var(--sd-right-width) - 3rem); }
 /* A Bootstrap switch in the properties panel (the form field and form settings
    panels) in the designer's own colours, like .sd-vb-switch: off a grey track
    with a muted knob, on the strong accent with a white knob. */

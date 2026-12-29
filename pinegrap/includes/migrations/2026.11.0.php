@@ -443,6 +443,10 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_subscription_line();      // 11.0.454
 	upgrade_2026_11_0_page_messages_redraw();   // 11.0.455
 	upgrade_2026_11_0_erp_opening_lines();      // 11.0.456
+	upgrade_2026_11_0_page_click_records();     // 11.0.458
+	upgrade_2026_11_0_translation_attribution(); // 11.0.459
+	upgrade_2026_11_0_waited_columns();         // 11.0.460
+	upgrade_2026_11_0_order_amounts();          // 11.0.461
 	upgrade_2026_11_0_version_end();            // 11.0.457
 
 }
@@ -973,7 +977,7 @@ function upgrade_2026_11_0_order_returns() {
 		closed_at                  INT UNSIGNED NOT NULL DEFAULT 0,
 		refund_due_notified_at     INT UNSIGNED NOT NULL DEFAULT 0,
 		refund_overdue_notified_at INT UNSIGNED NOT NULL DEFAULT 0,
-		refund_amount              INT UNSIGNED NOT NULL DEFAULT 0,
+		refund_amount              BIGINT UNSIGNED NOT NULL DEFAULT 0,
 		refund_method              VARCHAR(10) NOT NULL DEFAULT '',
 		refund_reference           VARCHAR(255) NOT NULL DEFAULT '',
 		refund_unclear             TINYINT UNSIGNED NOT NULL DEFAULT 0,
@@ -990,7 +994,9 @@ function upgrade_2026_11_0_order_returns() {
 	// while nobody has said; fit_location_id: the stock location that took them,
 	// 0 none. pieces: which pieces of a line with a form a piece come back, as
 	// their numbers ("1,3"), NULL while it was not said. exchange_product_id: the
-	// variant wished for instead, 0 money back.
+	// variant wished for instead, 0 money back. unsent_quantity: how many of the
+	// units had never left the shop when the return was refunded, NULL while that
+	// was not written down.
 	install_create_table('order_return_items', "CREATE TABLE order_return_items (
 		id              INT UNSIGNED NOT NULL AUTO_INCREMENT,
 		return_id       INT UNSIGNED NOT NULL DEFAULT 0,
@@ -1000,6 +1006,7 @@ function upgrade_2026_11_0_order_returns() {
 		fit_location_id INT(10) UNSIGNED NOT NULL DEFAULT 0,
 		pieces          TEXT NULL,
 		exchange_product_id INT UNSIGNED NOT NULL DEFAULT 0,
+		unsent_quantity INT(10) UNSIGNED NULL DEFAULT NULL,
 		PRIMARY KEY (id),
 		UNIQUE KEY uq_return_item (return_id, order_item_id),
 		KEY idx_order_item (order_item_id)
@@ -1046,7 +1053,7 @@ function upgrade_2026_11_0_return_reminders() {
 // 500 ids does it: no cursor and no pause.
 function upgrade_2026_11_0_order_return_refund() {
 
-	install_add_column('order_returns', 'refund_amount', "INT UNSIGNED NOT NULL DEFAULT 0");
+	install_add_column('order_returns', 'refund_amount', "BIGINT UNSIGNED NOT NULL DEFAULT 0");
 	install_add_column('order_returns', 'refund_method', "VARCHAR(10) NOT NULL DEFAULT ''");
 	install_add_column('order_returns', 'refund_reference', "VARCHAR(255) NOT NULL DEFAULT ''");
 	install_add_column('order_returns', 'refund_unclear', "TINYINT UNSIGNED NOT NULL DEFAULT 0");
@@ -1531,7 +1538,7 @@ function upgrade_2026_11_0_erp_efatura_threshold() {
 	install_add_column('config', 'erp_efatura_web_threshold', "BIGINT UNSIGNED NOT NULL DEFAULT 50000000");
 	install_add_column('config', 'erp_efatura_general_threshold', "BIGINT UNSIGNED NOT NULL DEFAULT 300000000");
 
-	install_note(lang('ERP: System Status warns when the year\'s sales come near the e-Fatura limit. You can change the amounts in the ERP settings.'));
+	install_note(lang('ERP: System Status warns when the year\'s sales come near the e-Fatura limit. You can change the amounts in Site Settings › Accounting › e-Fatura threshold.'));
 
 }
 
@@ -4248,7 +4255,7 @@ function upgrade_2026_11_0_subscriptions() {
 		remote_id       VARCHAR(100) NOT NULL DEFAULT '',
 		status          VARCHAR(16) NOT NULL DEFAULT 'active',
 		period          VARCHAR(16) NOT NULL DEFAULT '',
-		amount          INT UNSIGNED NOT NULL DEFAULT 0,
+		amount          BIGINT UNSIGNED NOT NULL DEFAULT 0,
 		currency        CHAR(3) NOT NULL DEFAULT '',
 		next_charge_at  INT UNSIGNED NOT NULL DEFAULT 0,
 		retry_count     TINYINT UNSIGNED NOT NULL DEFAULT 0,
@@ -4272,7 +4279,7 @@ function upgrade_2026_11_0_subscriptions() {
 		subscription_id  INT UNSIGNED NOT NULL DEFAULT 0,
 		kind             VARCHAR(24) NOT NULL DEFAULT '',
 		order_id         INT UNSIGNED NOT NULL DEFAULT 0,
-		amount           INT UNSIGNED NOT NULL DEFAULT 0,
+		amount           BIGINT UNSIGNED NOT NULL DEFAULT 0,
 		remote_event_id  VARCHAR(100) NULL DEFAULT NULL,
 		detail           VARCHAR(255) NOT NULL DEFAULT '',
 		created_at       INT UNSIGNED NOT NULL DEFAULT 0,
@@ -7203,7 +7210,8 @@ function upgrade_2026_11_0_ws_personal_plans() {
 	// repeat_frequency ('' does not repeat), repeat_interval, repeat_until and
 	// repeat_count are the repeat rule; remind_minutes: how long before each
 	// time the reminder comes; repeat_of: the plan a changed single time was
-	// taken from, 0 none.
+	// taken from, 0 none; repeat_day: the day of the month a monthly or yearly
+	// plan keeps, 0 the day of its first time.
 	install_create_table('ws_personal_plans', "CREATE TABLE ws_personal_plans (
 		id                   INT UNSIGNED NOT NULL AUTO_INCREMENT,
 		user_id              INT UNSIGNED NOT NULL DEFAULT 0,
@@ -7225,6 +7233,7 @@ function upgrade_2026_11_0_ws_personal_plans() {
 		repeat_count         SMALLINT UNSIGNED NOT NULL DEFAULT 0,
 		remind_minutes       INT UNSIGNED NOT NULL DEFAULT 0,
 		repeat_of            INT UNSIGNED NOT NULL DEFAULT 0,
+		repeat_day           TINYINT UNSIGNED NOT NULL DEFAULT 0,
 		PRIMARY KEY (id),
 		KEY idx_user_start (user_id, starts_at),
 		KEY idx_remind (reminded_at, remind_at),
@@ -7844,7 +7853,7 @@ function upgrade_2026_11_0_cart_recovery_touch() {
 		clicked_at      INT UNSIGNED NOT NULL DEFAULT 0,
 		restored_at     INT UNSIGNED NOT NULL DEFAULT 0,
 		completed_at    INT UNSIGNED NOT NULL DEFAULT 0,
-		completed_total INT NOT NULL DEFAULT 0,
+		completed_total BIGINT NOT NULL DEFAULT 0,
 		recovered       TINYINT UNSIGNED NOT NULL DEFAULT 0,
 		PRIMARY KEY (id),
 		KEY idx_order (order_id, sent_at),
@@ -8060,6 +8069,11 @@ function upgrade_2026_11_0_auto_dialog_daily() {
 // sum into one. idx_kind_day_page serves the period's page list, which reads
 // the views and depth rows only, and the sweep kind by kind; idx_page_day
 // one page's figures. No visitor data and no backfill.
+//
+// A page that shows one record (a collection's record, a product, a product
+// group) has the same rows once more for the record, item_type and item_id
+// beside the page id; the page's own rows hold '' and 0. idx_item_kind_day
+// serves one record's figures, and the page's own rows without the records'.
 function upgrade_2026_11_0_page_click_daily() {
 
 	install_create_table('page_click_daily', "CREATE TABLE page_click_daily (
@@ -8075,9 +8089,12 @@ function upgrade_2026_11_0_page_click_daily() {
 		label    VARCHAR(60) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
 		hits     INT UNSIGNED NOT NULL DEFAULT 0,
 		elements SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+		item_type VARCHAR(20) NOT NULL DEFAULT '',
+		item_id  INT UNSIGNED NOT NULL DEFAULT 0,
 		PRIMARY KEY (id),
 		KEY idx_kind_day_page (kind, day, page_id),
-		KEY idx_page_day (page_id, day)
+		KEY idx_page_day (page_id, day),
+		KEY idx_item_kind_day (item_type, item_id, kind, day, page_id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
 	install_note(lang('The site can count which links visitors click and how far they scroll. It stays off until you switch it on in Features.'));
@@ -9434,7 +9451,7 @@ function upgrade_2026_11_0_customer_rhythm() {
 		stage_before        TINYINT UNSIGNED NOT NULL DEFAULT 0,
 		stage_at            INT UNSIGNED NOT NULL DEFAULT 0,
 		chance              TINYINT UNSIGNED NOT NULL DEFAULT 0,
-		expected_value      INT UNSIGNED NOT NULL DEFAULT 0,
+		expected_value      BIGINT UNSIGNED NOT NULL DEFAULT 0,
 		next_due_at         INT UNSIGNED NOT NULL DEFAULT 0,
 		reminded_at         INT UNSIGNED NOT NULL DEFAULT 0,
 		held_back           TINYINT UNSIGNED NOT NULL DEFAULT 0,
@@ -10635,8 +10652,8 @@ function upgrade_2026_11_0_ws_direct_chat_move() {
 // pg_site_metric_units() in product_builder.php). ecommerce_metric_units is 1
 // for kilograms and centimetres, 0 for pounds and inches; the product columns
 // keep pounds and inches either way. A running site keeps 0, what its panel
-// showed so far; a new installation writes 1 as one of its last steps
-// (pg_install_owed_step()).
+// showed so far; a new installation writes the units of its country as one of
+// its last steps (pg_install_owed_step()).
 function upgrade_2026_11_0_metric_units() {
 
 	install_add_column('config', 'ecommerce_metric_units', "TINYINT(1) UNSIGNED NOT NULL DEFAULT 0");
@@ -11320,7 +11337,7 @@ function upgrade_2026_11_0_ws_assistant_talk() {
 // placed before the step keep 0. Column approved by the owner.
 function upgrade_2026_11_0_order_gift_card_short() {
 
-	install_add_column('orders', 'gift_card_short', "INT UNSIGNED NOT NULL DEFAULT 0");
+	install_add_column('orders', 'gift_card_short', "BIGINT UNSIGNED NOT NULL DEFAULT 0");
 
 	install_note(lang('An order whose gift card held less than expected now waits for payment and shows the missing amount.'));
 
@@ -12091,6 +12108,122 @@ function upgrade_2026_11_0_user_number() {
 
 }
 
+// Makes columns of a table wider in one ALTER, so the table is rebuilt once at
+// most. $widths: column => the characters a VARCHAR is to hold, or 'bigint' for
+// a whole number. Each column keeps its own collation (and with it its
+// character set), sign, NULL, default and comment, read from the table. One
+// already that wide, or of another type (a TEXT, a DECIMAL set by hand), is
+// passed, so a second run sends nothing.
+function upgrade_2026_11_0_widen_columns($table, $widths) {
+
+	if (!install_table_exists($table)) {
+
+		install_skipped(lang(array('string' => 'table {var:1} does not exist, skipped', 'vars' => $table)));
+
+		return;
+
+	}
+
+	$columns = array();
+
+	foreach ((array) db_items("SHOW FULL COLUMNS FROM " . install_quote_name($table) . " WHERE Field IN ('" . implode("', '", array_keys($widths)) . "')") as $row) {
+
+		$columns[(string) $row['Field']] = $row;
+
+	}
+
+	$changes = array();
+
+	foreach ($widths as $name => $width) {
+
+		if (!isset($columns[$name])) {
+
+			install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => $table . '.' . $name)));
+
+			continue;
+
+		}
+
+		$column = $columns[$name];
+
+		$definition = '';
+
+		if ($width === 'bigint') {
+
+			// MySQL 8.0.19 and later give no display width: "int".
+			if (preg_match('/^(?:tiny|small|medium)?int(?:\(\d+\))?( unsigned)?$/i', (string) $column['Type'], $match)) {
+
+				$definition = 'BIGINT' . (isset($match[1]) ? ' UNSIGNED' : '');
+
+			}
+
+		} elseif (preg_match('/^varchar\((\d+)\)/i', (string) $column['Type'], $match) && ((int) $match[1] < $width)) {
+
+			$definition = 'VARCHAR(' . $width . ')';
+
+			if ((string) $column['Collation'] !== '') {
+
+				$definition .= ' COLLATE ' . $column['Collation'];
+
+			}
+
+		}
+
+		if ($definition === '') {
+
+			install_skipped(lang(array('string' => '{var:1} already exists', 'vars' => $table . '.' . $name . ' (' . $column['Type'] . ')')));
+
+			continue;
+
+		}
+
+		$nullable = (strtoupper((string) $column['Null']) === 'YES');
+
+		$definition .= $nullable ? ' NULL' : ' NOT NULL';
+
+		// No default on a NOT NULL column stays no default.
+		if ($column['Default'] !== null) {
+
+			$definition .= " DEFAULT '" . e($column['Default']) . "'";
+
+		} elseif ($nullable) {
+
+			$definition .= ' DEFAULT NULL';
+
+		}
+
+		if ((string) ($column['Comment'] ?? '') !== '') {
+
+			$definition .= " COMMENT '" . e($column['Comment']) . "'";
+
+		}
+
+		$changes[$name] = 'MODIFY ' . install_quote_name($name) . ' ' . $definition;
+
+	}
+
+	if (count($changes) == 0) {
+
+		return;
+
+	}
+
+	if (install_pass_spent()) {
+
+		install_pause((count(preg_grep('/address_[12]$/', array_keys($changes), PREG_GREP_INVERT)) == 0)
+			? lang(array('string' => 'The longer address lines of {var:1} follow in the next pass', 'vars' => $table))
+			: lang(array('string' => 'The wider columns of {var:1} follow in the next pass', 'vars' => $table)));
+
+	}
+
+	db("ALTER TABLE " . install_quote_name($table) . " " . implode(', ', $changes));
+
+	install_schema_changed($table);
+
+	install_ran(lang(array('string' => '{var:1} changed', 'vars' => $table . '.' . implode(', ', array_keys($changes)))));
+
+}
+
 // 11.0.346 - Address 1 and Address 2 of the orders, the recipients, the
 // address book and the contacts hold 255 characters: a street address longer
 // than the old 50 had to be split by hand. Ten columns, one ALTER a table, so
@@ -12098,6 +12231,10 @@ function upgrade_2026_11_0_user_number() {
 // with it its character set), NULL, default and comment, read from the table.
 // None of them is in an index. A column already that wide, or made a TEXT, is
 // passed. pg_address_line_length() answers 255 once all ten are in place.
+// The amounts and the texts of orders and ship_tos that 11.0.460 and 11.0.461
+// widen go with them, so a site that comes from a released version copies the
+// two tables once for all three steps. A column of a later step is not there
+// yet; that step creates it wide.
 function upgrade_2026_11_0_address_line_widths() {
 
 	$tables = array(
@@ -12107,94 +12244,25 @@ function upgrade_2026_11_0_address_line_widths() {
 		'contacts'     => array('business_address_1', 'business_address_2', 'home_address_1', 'home_address_2'),
 	);
 
+	$amounts = upgrade_2026_11_0_order_amount_columns();
+
+	$amounts['orders'] += array('subtotal' => 'bigint', 'total' => 'bigint', 'refunded_amount' => 'bigint', 'tax_number' => 32);
+
 	foreach ($tables as $table => $names) {
 
-		if (!install_table_exists($table)) {
+		$widths = array_fill_keys($names, 255);
 
-			install_skipped(lang(array('string' => 'table {var:1} does not exist, skipped', 'vars' => $table)));
+		foreach (in_array($table, array('orders', 'ship_tos'), true) ? $amounts[$table] : array() as $column => $width) {
 
-			continue;
+			if (install_column_exists($table, $column)) {
 
-		}
-
-		$columns = array();
-
-		foreach ((array) db_items("SHOW FULL COLUMNS FROM " . install_quote_name($table) . " WHERE Field IN ('" . implode("', '", $names) . "')") as $row) {
-
-			$columns[(string) $row['Field']] = $row;
-
-		}
-
-		$changes = array();
-
-		foreach ($names as $name) {
-
-			if (!isset($columns[$name])) {
-
-				install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => $table . '.' . $name)));
-
-				continue;
+				$widths[$column] = $width;
 
 			}
 
-			$column = $columns[$name];
-
-			if (!preg_match('/^varchar\((\d+)\)/i', (string) $column['Type'], $width) || ((int) $width[1] >= 255)) {
-
-				install_skipped(lang(array('string' => '{var:1} already exists', 'vars' => $table . '.' . $name . ' (' . $column['Type'] . ')')));
-
-				continue;
-
-			}
-
-			$definition = 'VARCHAR(255)';
-
-			if ((string) $column['Collation'] !== '') {
-
-				$definition .= ' COLLATE ' . $column['Collation'];
-
-			}
-
-			$nullable = (strtoupper((string) $column['Null']) === 'YES');
-
-			$definition .= $nullable ? ' NULL' : ' NOT NULL';
-
-			// No default on a NOT NULL column stays no default.
-			if ($column['Default'] !== null) {
-
-				$definition .= " DEFAULT '" . e($column['Default']) . "'";
-
-			} elseif ($nullable) {
-
-				$definition .= ' DEFAULT NULL';
-
-			}
-
-			if ((string) ($column['Comment'] ?? '') !== '') {
-
-				$definition .= " COMMENT '" . e($column['Comment']) . "'";
-
-			}
-
-			$changes[$name] = 'MODIFY ' . install_quote_name($name) . ' ' . $definition;
-
 		}
 
-		if (count($changes) == 0) {
-
-			continue;
-
-		}
-
-		if (install_pass_spent()) {
-
-			install_pause(lang(array('string' => 'The longer address lines of {var:1} follow in the next pass', 'vars' => $table)));
-
-		}
-
-		db("ALTER TABLE " . install_quote_name($table) . " " . implode(', ', $changes));
-
-		install_ran(lang(array('string' => '{var:1} changed', 'vars' => $table . '.' . implode(', ', array_keys($changes)))));
+		upgrade_2026_11_0_widen_columns($table, $widths);
 
 	}
 
@@ -13485,7 +13553,7 @@ function upgrade_2026_11_0_named_taxes() {
 		order_item_id  INT UNSIGNED DEFAULT NULL,
 		name           VARCHAR(50) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
 		rate           DECIMAL(6,3) NOT NULL DEFAULT 0.000,
-		amount         INT NOT NULL DEFAULT 0,
+		amount         BIGINT NOT NULL DEFAULT 0,
 		position       INT UNSIGNED NOT NULL DEFAULT 0,
 		PRIMARY KEY (id),
 		KEY idx_order (order_id),
@@ -14314,13 +14382,13 @@ function upgrade_2026_11_0_forms_made_by_order() {
 }
 
 // 11.0.407 - An order keeps the tax number and the tax office it was placed
-// with: orders.tax_number and tax_office, as wide as the contact card's.
+// with: orders.tax_number and tax_office, as wide as the ERP account's.
 // orders.vat_id, the id VIES confirmed, is another thing and stays. No row is
 // written here: '' reads the contact card, as before.
 function upgrade_2026_11_0_order_own_tax_number() {
 
 	$columns = array(
-		'tax_number' => "VARCHAR(20) NOT NULL DEFAULT ''",
+		'tax_number' => "VARCHAR(32) NOT NULL DEFAULT ''",
 		'tax_office' => "VARCHAR(100) NOT NULL DEFAULT ''",
 	);
 
@@ -14427,7 +14495,7 @@ function upgrade_2026_11_0_refund_attempts() {
 		checked_user_id  INT UNSIGNED NOT NULL DEFAULT 0,
 		created_at       INT UNSIGNED NOT NULL DEFAULT 0,
 		settled_at       INT UNSIGNED NOT NULL DEFAULT 0,
-		amount           INT NOT NULL DEFAULT 0,
+		amount           BIGINT NOT NULL DEFAULT 0,
 		payment_service  VARCHAR(40) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
 		status           VARCHAR(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'asked',
 		reference        VARCHAR(190) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
@@ -14481,7 +14549,7 @@ function upgrade_2026_11_0_return_item_parts() {
 		quantity        INT UNSIGNED NOT NULL DEFAULT 0,
 		kept_quantity   INT UNSIGNED NOT NULL DEFAULT 0,
 		fit_quantity    INT UNSIGNED NULL DEFAULT NULL,
-		kept_amount     INT NOT NULL DEFAULT 0,
+		kept_amount     BIGINT NOT NULL DEFAULT 0,
 		PRIMARY KEY (id),
 		UNIQUE KEY uq_return_item_part (return_item_id, product_id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
@@ -15566,7 +15634,7 @@ function upgrade_2026_11_0_order_staff_note() {
 
 	install_add_columns('orders', array(
 		'staff_note'  => "TEXT NULL",
-		'return_paid' => "INT UNSIGNED NOT NULL DEFAULT 0",
+		'return_paid' => "BIGINT UNSIGNED NOT NULL DEFAULT 0",
 	));
 
 }
@@ -16314,7 +16382,7 @@ function upgrade_2026_11_0_ws_site_keeper_wakes() {
 		KEY idx_due (status, due_at)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note(lang('The Site keeper can keep the times it asks to be woken at once more.'));
+	install_note(lang('The Site keeper can remember the times at which it asks to be woken once more.'));
 
 }
 
@@ -16449,6 +16517,185 @@ function upgrade_2026_11_0_erp_opening_lines() {
 		install_drop_index('erp_settlements', 'uniq_pair_day');
 
 	}
+
+}
+
+// 11.0.458 - The clicks and the scroll depth by record: page_click_daily
+// takes item_type and item_id at its end and one key on them, as the table's
+// own step (11.0.224) makes it. The rows there are pages' own and hold ''
+// and 0, the columns' defaults, so none is written. The columns go in at once
+// where the server can; the key is one statement built over the table, so it
+// waits for the next pass once this one's budget is spent.
+function upgrade_2026_11_0_page_click_records() {
+
+	if (!install_table_exists('page_click_daily')) {
+
+		install_skipped(lang(array('string' => 'table {var:1} does not exist, skipped', 'vars' => 'page_click_daily')));
+
+		return;
+
+	}
+
+	install_add_columns('page_click_daily', array(
+		'item_type' => "VARCHAR(20) NOT NULL DEFAULT ''",
+		'item_id' => "INT UNSIGNED NOT NULL DEFAULT 0",
+	));
+
+	if (install_pass_spent() && !install_index_exists('page_click_daily', 'idx_item_kind_day')) {
+
+		install_pause(lang(array('string' => 'The index {var:1} follows in the next pass', 'vars' => 'page_click_daily.idx_item_kind_day')));
+
+	}
+
+	install_add_index('page_click_daily', 'idx_item_kind_day', 'INDEX idx_item_kind_day (item_type, item_id, kind, day, page_id)');
+
+	install_note(lang('With Clicks and scrolling on, each article, product and product group is counted by itself too, from the update on. What was counted before stays with its page.'));
+
+}
+
+// 11.0.459 - The "Powered by Google Translate" line. The switch
+// config.translation_attribution came on by default and drew nothing; now that
+// pages draw the line, a site that is running starts with it off and its
+// administrator turns it on. Once: the kept mark leaves what was chosen since
+// alone when the steps run again. A new installation runs these steps too and
+// keeps the switch on. No schema change; the pages kept in the cache go with
+// the version's end.
+function upgrade_2026_11_0_translation_attribution() {
+
+	if (!install_table_exists('config_text') || !install_column_exists('config', 'translation_attribution')) {
+
+		install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => 'config.translation_attribution')));
+
+		return;
+
+	}
+
+	if (install_place('translation_attribution_start') !== '') {
+
+		install_skipped(lang(array('string' => '{var:1} already exists', 'vars' => 'config_text translation_attribution_start')));
+
+		return;
+
+	}
+
+	if (pg_zone_whole_country_new_site(function_exists('pg_restore_state_read') ? pg_restore_state_read() : null)) {
+
+		install_place_keep('translation_attribution_start', 'new');
+
+		return;
+
+	}
+
+	db("UPDATE config SET translation_attribution = 0");
+
+	install_place_keep('translation_attribution_start', 'off');
+
+	install_note(lang('Languages: a page with Google translations nobody has reviewed can now show the line "Powered by Google Translate". It is off on this site; turn it on in Settings › Languages.'));
+
+}
+
+// 11.0.460 - Columns that readers and writers to come need, and columns too
+// narrow for what is typed into them. No row is filled and no key is added.
+// New: erp_invoices.no_tax_charged, 1 for a document issued while the shop
+// charges no tax and every line is without tax; order_return_items
+// .unsent_quantity, how many of the returned units had never left the shop when
+// the return was refunded, NULL for one refunded before; the four reminder
+// columns of erp_account_transactions, as erp_invoices has them;
+// ws_personal_plans.repeat_day, the day of the month a plan keeps, 0 for the
+// day of its first time; order_items.piece_places, how many places of a booking
+// one unit of the line takes, NULL for a line sold before.
+// Wider: a sum of an order above 2,147,483,647 minor units was stored as that
+// number, and a text longer than its column was cut without a word. None of the
+// widened columns is in an index. The orders table is rebuilt once.
+function upgrade_2026_11_0_waited_columns() {
+
+	$new = array(
+		'erp_invoices' => array('no_tax_charged' => "TINYINT(1) NOT NULL DEFAULT 0"),
+		'order_return_items' => array('unsent_quantity' => "INT(10) UNSIGNED NULL DEFAULT NULL"),
+		'erp_account_transactions' => array(
+			'overdue_notified_at' => "INT(10) UNSIGNED NOT NULL DEFAULT 0",
+			'overdue_second_notified_at' => "INT(10) UNSIGNED NOT NULL DEFAULT 0",
+			'overdue_snoozed_until' => "INT(10) UNSIGNED NOT NULL DEFAULT 0",
+			'customer_notified_at' => "INT(10) UNSIGNED NOT NULL DEFAULT 0",
+		),
+		'ws_personal_plans' => array('repeat_day' => "TINYINT(3) UNSIGNED NOT NULL DEFAULT 0"),
+		'order_items' => array('piece_places' => "INT(10) UNSIGNED NULL DEFAULT NULL"),
+	);
+
+	foreach ($new as $table => $columns) {
+
+		if (!install_table_exists($table)) {
+
+			install_skipped(lang(array('string' => 'table {var:1} does not exist, skipped', 'vars' => $table)));
+
+			continue;
+
+		}
+
+		install_add_columns($table, $columns);
+
+	}
+
+	$wider = array(
+		'orders' => array('subtotal' => 'bigint', 'total' => 'bigint', 'refunded_amount' => 'bigint', 'tax_number' => 32),
+		'contacts' => array('company' => 255, 'business_zip_code' => 50, 'tax_number' => 32),
+		'form_field_options' => array('label' => 1000, 'value' => 1000, 'email_address' => 255),
+		'verified_shipping_addresses' => array('address_1' => 255, 'address_2' => 255),
+	);
+
+	foreach ($wider as $table => $widths) {
+
+		upgrade_2026_11_0_widen_columns($table, $widths);
+
+	}
+
+	install_note(lang('Orders, contacts, form options and verified addresses hold longer texts, and the sum columns of an order have room for more than 21,474,836.47. No record is changed.'));
+
+}
+
+// The amounts of an order, its lines, its recipients, its payment and what
+// follows from it: 34 columns that take an order's total or a part of it, and
+// the two texts that were narrower than what is copied into them.
+function upgrade_2026_11_0_order_amount_columns() {
+
+	return array(
+		'orders' => array('tax' => 'bigint', 'discount' => 'bigint', 'shipping' => 'bigint', 'commission' => 'bigint', 'gift_card_discount' => 'bigint', 'surcharge' => 'bigint', 'installment_charges' => 'bigint', 'gift_card_short' => 'bigint', 'return_paid' => 'bigint', 'billing_company' => 255),
+		'ship_tos' => array('shipping_cost' => 'bigint', 'original_shipping_cost' => 'bigint'),
+		'order_items' => array('price' => 'bigint', 'tax' => 'bigint', 'tax_total' => 'bigint', 'shipping' => 'bigint'),
+		'order_tax_parts' => array('amount' => 'bigint'),
+		'order_refunds' => array('amount_cents' => 'bigint'),
+		'order_refund_attempts' => array('amount' => 'bigint'),
+		'order_returns' => array('refund_amount' => 'bigint'),
+		'order_return_item_parts' => array('kept_amount' => 'bigint'),
+		'iyzipay_3ds_state' => array('subtotal_cents' => 'bigint', 'discount_cents' => 'bigint', 'installment_charge_cents' => 'bigint', 'base_total_cents' => 'bigint'),
+		'applied_gift_cards' => array('amount' => 'bigint', 'old_balance' => 'bigint', 'new_balance' => 'bigint'),
+		'commissions' => array('amount' => 'bigint'),
+		'recurring_commission_profiles' => array('amount' => 'bigint'),
+		'subscriptions' => array('amount' => 'bigint'),
+		'subscription_events' => array('amount' => 'bigint'),
+		'cart_recovery_touch' => array('completed_total' => 'bigint'),
+		'customer_rhythm' => array('expected_value' => 'bigint'),
+		'target_options' => array('value' => 1000),
+		'visitors' => array('order_total' => 'bigint'),
+	);
+
+}
+
+// 11.0.461 - Those columns made wider. A sum above the end of an int was
+// stored as that end, 2,147,483,647 or 4,294,967,295 minor units, without a
+// word, and a longer text was cut. Sign, NULL, default and collation stay, no
+// row is changed and none of the columns is in an index. One ALTER a table,
+// each in a pass of its own where the one before used the pass up; a server
+// copies the whole table for it, visitors with every one of its partitions.
+function upgrade_2026_11_0_order_amounts() {
+
+	foreach (upgrade_2026_11_0_order_amount_columns() as $table => $widths) {
+
+		upgrade_2026_11_0_widen_columns($table, $widths);
+
+	}
+
+	install_note(lang('Every amount of an order has room for more than 21,474,836.47: its lines, tax, shipping, discounts, refunds, returns, gift cards and commissions. The company on an order holds up to 255 characters. No record is changed.'));
 
 }
 

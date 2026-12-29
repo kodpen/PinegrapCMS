@@ -56,15 +56,18 @@ function api_customer_present($row) {
 	return array(
 		'id'         => (int)$row['id'],
 		'member_id'  => $row['member_id'],
+		'salutation' => $row['salutation'] ?? null,
 		'first_name' => $row['first_name'],
 		'last_name'  => $row['last_name'],
 		'email'      => $row['email_address'],
 		'opt_in'     => ((int)($row['opt_in'] ?? 0) === 1),
 		'opt_in_unasked' => ((int)($row['opt_in_unasked'] ?? 0) === 1),
 		'company'    => $row['company'],
+		'title'      => $row['title'] ?? null,
 		'phone'      => api_customer_phone($row),
 		'address' => array(
 			'line_1'  => $row['business_address_1'],
+			'line_2'  => $row['business_address_2'] ?? null,
 			'city'    => $row['business_city'],
 			'state'   => $row['business_state'],
 			'zip'     => $row['business_zip_code'],
@@ -380,11 +383,11 @@ function api_customer_create_group($role, $own_group_ids, $sent) {
 
 function api_customer_select() {
 
-	return "SELECT contacts.id, contacts.member_id, contacts.first_name, contacts.last_name,
-			contacts.email_address, contacts.company,
+	return "SELECT contacts.id, contacts.member_id, contacts.salutation, contacts.first_name, contacts.last_name,
+			contacts.email_address, contacts.company, contacts.title,
 			" . api_customer_opt_in_select_sql(pg_contact_unasked_ready()) . "
 			contacts.mobile_phone, contacts.business_phone, contacts.home_phone,
-			contacts.business_address_1, contacts.business_city,
+			contacts.business_address_1, contacts.business_address_2, contacts.business_city,
 			contacts.business_state, contacts.business_zip_code, contacts.business_country,
 			contacts.lead_source,
 			contacts.affiliate_approved, contacts.affiliate_name, contacts.affiliate_code, contacts.affiliate_commission_rate,
@@ -1603,15 +1606,18 @@ function api_customer_schema() {
 	return array(
 		'id'         => 'integer',
 		'member_id'  => 'string?',
+		'salutation' => 'string?',
 		'first_name' => 'string?',
 		'last_name'  => 'string?',
 		'email'      => 'string?',
 		'opt_in'     => 'boolean',
 		'opt_in_unasked' => 'boolean',
 		'company'    => 'string?',
+		'title'      => 'string?',
 		'phone'      => 'string?',
 		'address'    => array(
 			'line_1'  => 'string?',
+			'line_2'  => 'string?',
 			'city'    => 'string?',
 			'state'   => 'string?',
 			'zip'     => 'string?',
@@ -1627,6 +1633,20 @@ function api_customer_schema() {
 
 }
 
+// What a create answers with: the customer, and the group it was filed in
+// (api_customer_create_group_or_fail()), null for none. Only the create says
+// it: a customer may be in several groups later. Pure.
+function api_customer_created_present($customer, $group) {
+
+	return $customer + array('contact_group_id' => ($group !== null) ? (int)$group['id'] : null);
+
+}
+
+function api_customer_created_schema() {
+
+	return api_customer_schema() + array('contact_group_id' => 'integer?');
+
+}
 
 // The columns a write may set, by the name the endpoint uses for them. The read
 // side presents one phone from three columns and the business address as "the"
@@ -1696,6 +1716,16 @@ function api_customer_set_clauses($params, $lead_source_current = '') {
 		if (($name === 'email') && ($value !== '') && !validate_email_address($value)) {
 
 			api_fail_validation(lang('That is not an e-mail address.'), 'email');
+
+		}
+
+		if ($column === 'company') {
+
+			api_fail_text_too_long($name, $value, pg_contact_company_length());
+
+		} elseif ($column === 'business_zip_code') {
+
+			api_fail_text_too_long($name, $value, pg_contact_postcode_length());
 
 		}
 
@@ -1910,7 +1940,7 @@ function api_customers_create($params) {
 
 	}
 
-	api_ok(api_customer_present(api_customer_rows_exemptions(array($row))[0]), 201);
+	api_ok(api_customer_created_present(api_customer_present(api_customer_rows_exemptions(array($row))[0]), $group), 201);
 
 }
 

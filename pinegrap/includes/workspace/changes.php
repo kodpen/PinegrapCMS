@@ -427,7 +427,7 @@ function ws_change_types()
                 'last_name'       => array('text', 50, lang('Last Name'), 'last_name'),
                 'suffix'          => array('text', 50, lang('Suffix'), 'suffix'),
                 'nickname'        => array('text', 50, lang('Nickname'), 'nickname'),
-                'company'         => array('text', 50, lang('Company'), 'company'),
+                'company'         => array('text', pg_contact_company_length(), lang('Company'), 'company'),
                 'title'           => array('text', 50, lang('Job Title'), 'title'),
                 'department'      => array('text', 50, lang('Department'), 'department'),
                 'office_location' => array('text', 50, lang('Office Location'), 'office_location'),
@@ -441,7 +441,7 @@ function ws_change_types()
                 'address_2'       => array('text', 50, lang('Work') . ' › ' . lang('Address 2'), 'business_address_2'),
                 'city'            => array('text', 50, lang('Work') . ' › ' . lang('City'), 'business_city'),
                 'state'           => array('text', 50, lang('Work') . ' › ' . lang('State'), 'business_state'),
-                'zip'             => array('text', 10, lang('Work') . ' › ' . lang('Zip Code'), 'business_zip_code'),
+                'zip'             => array('text', pg_contact_postcode_length(), lang('Work') . ' › ' . lang('Zip Code'), 'business_zip_code'),
                 'country'         => array('text', 50, lang('Work') . ' › ' . lang('Country'), 'business_country'),
                 'home_address_1'  => array('text', 50, lang('Home') . ' › ' . lang('Address 1'), 'home_address_1'),
                 'home_address_2'  => array('text', 50, lang('Home') . ' › ' . lang('Address 2'), 'home_address_2'),
@@ -452,7 +452,7 @@ function ws_change_types()
                 'home_phone'      => array('text', 50, lang('Home') . ' › ' . lang('Phone'), 'home_phone'),
                 'home_fax'        => array('text', 50, lang('Home') . ' › ' . lang('Fax'), 'home_fax'),
                 'lead_source'     => array('text', 50, lang('Lead Source'), 'lead_source'),
-                'tax_number'      => array('text', 20, lang('Tax number'), 'tax_number'),
+                'tax_number'      => array('text', pg_tax_number_length(), lang('Tax number'), 'tax_number'),
                 'tax_office'      => array('text', 100, lang('Tax Office'), 'tax_office'),
                 'description'     => array('long', 2000, lang('Description'), 'description'),
                 // The membership the contact holds (the "member ID" of the
@@ -881,7 +881,7 @@ function ws_change_types()
         'calendar_event' => array(
             'label'    => lang('Calendar Event'),
             'area'     => 'calendar', 'hint' => 'on the site\'s calendars',
-            'guide'    => 'A new one needs start_time and calendar_ids too. Visitors see it only with published true: when you leave that out, say that it is not on the site yet. Repeats and reservations are set on the event\'s own screen',
+            'guide'    => 'A new one needs start_time and calendar_ids too, and without end_time it lasts an hour. Visitors see it only with published true: when you leave that out, say that it is not on the site yet. Repeats and reservations are set on the event\'s own screen',
             'right'    => 'calendars',
             'tag'      => 'calendar_event',
             'table'    => 'calendar_events',
@@ -3938,6 +3938,12 @@ function ws_change_check($viewer, $type, $action, $record, $values)
                 return lang('An event cannot end before it starts.');
             }
 
+            // Nor as it starts: the event's own screen could not save it. A
+            // change of something else leaves an old event's times alone.
+            if (($start !== '') && ($end === $start) && (isset($values['end_time']) || (($action === 'update') && isset($values['start_time'])))) {
+                return lang('Please enter an end date & time that is after the start date & time.');
+            }
+
             foreach ((array) ($values['calendar_ids'] ?? array()) as $calendar_id) {
                 if (!ws_change_calendar_access($viewer, $calendar_id)) {
                     return lang(array('string' => 'You may not use the calendar {var:1}.', 'vars' => '#' . (int) $calendar_id));
@@ -6055,6 +6061,9 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
     foreach ($rows as $row) {
         $type = (string) $row['record_type'];
         $proposer = (string) ($proposers[(int) $row['request_id']] ?? '');
+        // The keeper's own closing: an administrator decides in its asker's place.
+        $keepers_own = isset($types['maintenance_page']) && ws_mp_keepers_own($row);
+        $proposer = $keepers_own ? lang('Site keeper') : $proposer;
 
         // A call of an MCP server's tool that writes (mcp_ask.php) is not a
         // kind of record, but waits on the same card.
@@ -6206,7 +6215,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_card_warning.php');
         $right = $types[$type]['right'];
         $sees = ws_change_card_sees($viewer, $type, $right, $row);
-        $asker = ((int) $row['requested_by'] === (int) $viewer['id']);
+        $asker = ((int) $row['requested_by'] === (int) $viewer['id']) || ($keepers_own && ws_mp_keeper_decides($viewer, $row));
 
         // The one who asked may apply it only with a right to this very record
         // (a role only an administrator, a page only in a folder they edit).
@@ -6675,7 +6684,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
             'decision_id'  => (int) $row['decision_message_id'],
             'can_apply'    => $pending && $may && !empty($can_post[$place]),
             'no_right'     => $pending && $asker && !$may,
-            'can_dismiss'  => $pending && !empty($can_post[$place]) && ($asker || ((int) $viewer['role'] < 3)),
+            'can_dismiss'  => $pending && !empty($can_post[$place]) && ($asker || (!$keepers_own && ((int) $viewer['role'] < 3))),
             'proposer'     => $proposer,
             'by_agent'     => $by_agent,
             'can_undo'     => $can_undo,
@@ -6795,7 +6804,12 @@ function ws_change_apply_check($viewer, $change_id, $choices = array(), $chain =
         ws_ai_voice_change($change);
     }
 
-    if ((int) $change['requested_by'] !== (int) $viewer['id']) {
+    // The keeper's own closing: an administrator decides in its asker's place.
+    if (isset(ws_change_types()['maintenance_page']) && ws_mp_keepers_own($change)) {
+        if (!ws_mp_keeper_decides($viewer, $change)) {
+            return $fail(lang('Only an administrator who reads this channel decides on this change.'));
+        }
+    } elseif ((int) $change['requested_by'] !== (int) $viewer['id']) {
         if ($proposer !== '') {
             return $fail(lang(array('string' => 'Only the person {var:1} proposed this change to can apply it.', 'vars' => $proposer)));
         }
@@ -7245,8 +7259,10 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
     // A field asked every time is applied by a person's press, or under the
     // permission somebody gave for good, which its decision names.
     $standing = ($by_kind !== '') ? ws_change_standing_leave($change, $types) : null;
+    // The keeper's emergency step, the one exception to both refusals below.
+    $emergency = ($type === 'maintenance_page') && ws_mp_emergency_writes($change, $by_kind);
 
-    if (($by_kind !== '') && !$standing && ws_change_row_asks_always($change, $types) && !ws_change_keeper_writes($change, $by_kind)) {
+    if (($by_kind !== '') && !$standing && !$emergency && ws_change_row_asks_always($change, $types) && !ws_change_keeper_writes($change, $by_kind)) {
         return $fail(lang('Only a person applies this change, with the button on its card.'));
     }
 
@@ -7268,7 +7284,7 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
 
     // Applied at once by an agent's tier, a leave or a job: never for a kind
     // a person presses every time.
-    if (($by_kind !== '') && ws_change_person_only($type, $types)) {
+    if (($by_kind !== '') && ws_change_person_only($type, $types) && !$emergency) {
         return $fail(lang('Only a person applies this change, with the button on its card.'));
     }
 
@@ -7682,6 +7698,8 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
         $body .= ' ' . ($undoable
             ? lang(array('string' => 'Applied at once within the tier this channel allows {var:1}; a member may undo it for 7 days.', 'vars' => ws_change_proposer($change)))
             : lang(array('string' => 'Applied at once within the tier this channel allows {var:1}.', 'vars' => ws_change_proposer($change))));
+    } elseif ($emergency) {
+        $body .= ' ' . lang('The Site keeper applied it at once, as its emergency step is allowed; it may be undone on its card for 7 days.');
     } elseif (($by_kind === 'assist') && ((int) ($change['assist_job_id'] ?? 0) > 0)) {
         $body .= ' ' . ($undoable
             ? lang('Applied at once as the job\'s permissions allow; it may be undone on the work card for 7 days.')
@@ -8404,6 +8422,10 @@ function ws_change_dismiss_check($viewer, $change_id)
 
     if (is_array($assist)) {
         return array('ok' => $assist['ok'], 'error' => $assist['error'], 'change' => $assist['ok'] ? $change : null);
+    }
+
+    if (isset(ws_change_types()['maintenance_page']) && ws_mp_keepers_own($change) && !ws_mp_keeper_decides($viewer, $change)) {
+        return $fail(lang('Only an administrator who reads this channel decides on this change.'));
     }
 
     if (((int) $change['requested_by'] !== (int) $viewer['id']) && ((int) $viewer['role'] >= 3)) {
@@ -10869,9 +10891,10 @@ function ws_change_write_calendar_event($viewer, $action, $record, $values)
         }
     }
 
-    // An event without an end ends when it starts.
+    // One without an end that no card filled in (a list of new events).
     if (isset($set['start_time']) && !isset($set['end_time']) && ($action === 'create')) {
-        $set['end_time'] = $set['start_time'];
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_event_times.php');
+        $set['end_time'] = ws_change_event_hour_on($set['start_time']);
     }
 
     if ($action === 'create') {

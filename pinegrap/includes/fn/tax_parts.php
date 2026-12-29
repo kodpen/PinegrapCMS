@@ -192,19 +192,41 @@ function pg_zone_taxes_save($tax_zone_id, $taxes)
         $taxes = array();
     }
 
-    if (!pg_zone_taxes_delete($tax_zone_id)) {
-        return false;
-    }
+    $rows = array();
 
     foreach ($taxes as $position => $tax) {
-        if (!db_q("INSERT INTO tax_zone_taxes (tax_zone_id, name, rate, position) VALUES (?, ?, ?, ?)", array(
-            (int) $tax_zone_id, trim((string) $tax['name']), pg_tax_parts_rate_text(pg_tax_parts_units($tax['rate'])), $position,
-        ))) {
+        $rows[] = array((int) $tax_zone_id, trim((string) $tax['name']), pg_tax_parts_rate_text(pg_tax_parts_units($tax['rate'])), $position);
+    }
+
+    return pg_tax_parts_put('tax_zone_taxes', "(tax_zone_id = " . (int) $tax_zone_id . ")", 'tax_zone_id, name, rate, position', $rows);
+}
+
+/**
+ * Puts rows of named taxes in place of those $where finds: the new ones go in
+ * first, so a refused write leaves the ones that were there.
+ *
+ * @param string  $table
+ * @param string  $where
+ * @param string  $columns
+ * @param array[] $rows    values in the order of $columns
+ * @param bool    $stored  false when $where is known to find nothing
+ * @return bool false when the database refused
+ */
+function pg_tax_parts_put($table, $where, $columns, $rows, $stored = true)
+{
+    $last = $stored ? (int) (db_items("SELECT MAX(id) AS id FROM $table WHERE $where")[0]['id'] ?? 0) : 0;
+
+    foreach (array_chunk($rows, 200) as $chunk) {
+        $marks = '(' . implode(', ', array_fill(0, count($chunk[0]), '?')) . ')';
+
+        if (!db_q("INSERT INTO $table ($columns) VALUES " . implode(', ', array_fill(0, count($chunk), $marks)), array_merge(...$chunk))) {
+            db_q("DELETE FROM $table WHERE $where AND (id > $last)");
+
             return false;
         }
     }
 
-    return true;
+    return !$last || (bool) db_q("DELETE FROM $table WHERE $where AND (id <= $last)");
 }
 
 /**
@@ -367,21 +389,15 @@ function pg_order_tax_parts_save($order_id, $order_item_id, $parts)
         return true;
     }
 
-    $line = ($order_item_id === null) ? 'NULL' : (string) (int) $order_item_id;
-
-    if (!db_q("DELETE FROM order_tax_parts WHERE (order_id = ?) AND (order_item_id " . (($order_item_id === null) ? "IS NULL" : "= " . $line) . ")", array((int) $order_id))) {
-        return false;
-    }
+    $line = ($order_item_id === null) ? null : (int) $order_item_id;
+    $rows = array();
 
     foreach (array_values((array) $parts) as $position => $part) {
-        if (!db_q("INSERT INTO order_tax_parts (order_id, order_item_id, name, rate, amount, position) VALUES (?, " . $line . ", ?, ?, ?, ?)", array(
-            (int) $order_id, (string) $part['name'], (string) $part['rate'], (int) $part['amount'], $position,
-        ))) {
-            return false;
-        }
+        $rows[] = array((int) $order_id, $line, (string) $part['name'], (string) $part['rate'], (int) $part['amount'], $position);
     }
 
-    return true;
+    return pg_tax_parts_put('order_tax_parts', "(order_id = " . (int) $order_id . ") AND (order_item_id " . (($line === null) ? "IS NULL" : "= " . $line) . ")",
+        'order_id, order_item_id, name, rate, amount, position', $rows);
 }
 
 /**
@@ -440,18 +456,8 @@ function pg_order_line_tax_parts_save($order_id, array $lines, array $taxes, $st
         return true;
     }
 
-    if ($stored && !db_q("DELETE FROM order_tax_parts WHERE (order_id = ?) AND (order_item_id IS NOT NULL)", array($order_id))) {
-        return false;
-    }
-
-    foreach (array_chunk($rows, 200) as $chunk) {
-        if (!db_q("INSERT INTO order_tax_parts (order_id, order_item_id, name, rate, amount, position) VALUES "
-            . implode(', ', array_fill(0, count($chunk), '(?, ?, ?, ?, ?, ?)')), array_merge(...$chunk))) {
-            return false;
-        }
-    }
-
-    return true;
+    return pg_tax_parts_put('order_tax_parts', "(order_id = " . $order_id . ") AND (order_item_id IS NOT NULL)",
+        'order_id, order_item_id, name, rate, amount, position', $rows, (bool) $stored);
 }
 
 /**

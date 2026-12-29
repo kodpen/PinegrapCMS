@@ -123,6 +123,7 @@
 - checkout-open-blocks.md: Order preview blocks opened (CB6d1): applied offers, gift cards and recurring payments as checkout lists (converter, starter), the installment choice and table drawn true; what stays closed [decision: here]
 - checkout-open-recipients.md: Order preview recipients opened (CB6d2): three checkout lists, one row builder for the section and the lists, raw values and their flags, what stays the form's
 - checkout-step-next-page.md: A classic checkout step with Next page 0, deleted or binned finds the next step's page; none found: shopper error, staff warning (#12882, PR #12916). [decision: here]
+- checkout-widget-stored-settings.md: What the settings panel of the Shipping Address, Billing Information, Order Preview and Order Form widgets shows for a choice the widget does not hold: the open page's own row (#23544)
 - chosen-picture-shape.md: A picture chosen for an Image element, or a photo "Describe it" puts in, keeps its shape (#19006, #19007): no size written, the last file's size goes, img-fluid for an unsized one
 - classic-form-list-filters-closed.md: A classic Form List View whose filter cannot be applied shows no record (page, directory, feed, sitemap, search index); its edit screen names the row and keeps the stored filter [decision: here]
 - classic-form-list-search-fields.md: Which fields the search of a classic Form List View reads for a visitor, a member and somebody who may edit the form's records; browse and advanced search follow it, stored filters and order do not
@@ -250,6 +251,7 @@
 - content-proposals-workspace.md: Waiting content changes asked in the Workspace: when and as whom, who is asked, what a yes or no does, a withdrawn or replaced change taking its request back [decision: here]
 - content-proposals.md: Content changes that wait for approval: the switch, which content-level saves are held, the operations kept in design_proposals, the assistant's readers skipping editor rows [decision: here]
 - copied-pages-links.md: Pages copied together (Duplicate Folder, a File Manager paste, a design's Duplicate) lead to one another: which settings move to the copies, what still names the original, the record comments left out
+- copyright-year.md: The living year of a copyright line (#22734): the marked year data-pg-year in a content text, who writes it, where it is renewed, what a typed year does, which years stay digits. [decision: decisions-made-product-433.md, decisions-made-product-469.md]
 - course-plain-pages.md: Where the standard "Mark as done" button of a lesson page without a course block comes from, and the standard lesson list and progress of a plain classroom; who gets them, what they cost [decision: here]
 - course-progress.md: Start file of courses: ordered and timed lessons on a private folder's pages, progress, quiz lessons, the learner's blocks, the certificate, the Courses screen; decisions, PRs, files, left out [decision: decisions-made-product-34.md]
 - custom-form-answered-once.md: "If User has already submitted form in the past, then show" (custom_form_pages.return_type) on the classic page, a designed form and the post: when it counts, drafts, staff, what the second post gets
@@ -262,6 +264,7 @@
 - custom-form-email-and-confirmation-fallbacks.md: Custom form submit fallbacks (empty plain text body -> field list without hidden fields for the submitter; missing or binned next page -> message) and what the legacy page screen refuses (#1209).
 - custom-form-fee-ended.md: A form fee that went back (refunded or cancelled order): what Edit Submitted Form, the Paid field of the form views and the submissions API (paid, fee_ended) say; part refund, restore
 - custom-form-fee-gives.md: What a form with a fee gives (membership, group, folder, key code, volunteer application), it gives when the payment is recorded: where it waits, to whom and how it is given once [decision: here]
+- custom-form-fee-product.md: The product picker that chooses a designed form's fee product (Custom Form Settings, Payment): how the field is drawn and redrawn, its price line, a deleted or missing product
 - custom-form-fee-record-deleted.md: Deleting a submitted form whose fee order is unpaid: the order goes with it, what stays, the question and its e-mail switch, what each door does, a payment that comes for a deleted record [decision: here]
 - custom-form-fee-taken-back.md: A form fee whose order had Take Back Payment Received reads Unpaid on every screen, filter and in the API; what a record reads once its fee order is deleted (form_fee_ended_<order id>)
 - custom-form-field-name-fold.md: The designer's Field name box refuses a name another field of the form has as the database compares it (no case, no diacritics), through _cfNameFold() (#11453)
@@ -613,8 +616,9 @@
 - design-template-salon-theme.md: Beauty Salon template 1.3.1, 1.4.0 and 1.4.2 (fonts under its own look only, no pill buttons or badges): what follows the palette and the look, fixed colours, what was opened
 - design-template-salon-words.md: Beauty Salon template wording (1.1.1, #4807): hizmet and randevu, own keys for the booking field, staff shortcut and statuses, e-posta page names; sample days and times fit the opening hours (#4944).
 - design-template-salon.md: Beauty Salon template (pinegrap-salon): its parts folder, the booking on the Clinic's request pattern, what is not built, the psl- look, tests.
-- design-template-sample-figures-words.md: Booking prices per base currency in every design template, words that need the shop, and shared lang keys that read wrong in Turkish
+- design-template-sample-figures-words.md: Which design template texts name no amount, what the sample bookings offer, words that need the shop, and shared lang keys that read wrong in Turkish
 - design-template-sample-pictures.md: A design template never says in words what a sample picture shows: no caption or legend that names marks, people, places or products on a picture; a marked drawing is the template's own inline SVG [decision: here]
+- design-template-sample-prices.md: Sample prices of the design templates per base currency (prices array, pg_design_template_price functions), the "From %s" wording in Turkish, what still names dollars in a text
 - design-template-sample-product-note.md: The text of a design template's sample product speaks to the visitor only; the go-live check tells the owner; which product counts as a sample; installed sites keep the old line [decision: here]
 - design-template-school-calendar-learning.md: Private School 2.1.0 (TR42): school calendar with a page per date, home learning on the course blocks in a learning folder, accessibility statement, features
 - design-template-school-pages.md: School template 2.0.0: home, programmes and the day page on the School blocks: the builders, each page's composition, motion, what left, the test
@@ -1458,6 +1462,7 @@
 - order-view-return-kept.md: A refused return request on the order view (widget and classic) comes back with the quantities, reason and note the customer sent; how the values travel and where they are read (PR #16475)
 - order-view-reverse-charge-note.md: The designed Order View names the reverse charge: the __order_vat_note value, the has_vat_note flag, the starter's two lines, and what converting a classic view order page does with the note
 - order-view-status-badge.md: The order view widget's status badge shows the status in the site's language (pg_order_log_status()), not the stored key; awaiting payment stays its own text (PR #16475, issue #16483)
+- overline-text-decoration.md: The Overline choice of Text decoration: Bootstrap has no text-decoration-overline class, so the page, the canvas and the Preview get one rule of their own when an element carries it
 - overview-chains-hints.md: Designer Overview (#10235): a chain of single-child wrappers folded into one line, opened by a click or by a selection in it; a hint after a name the page repeats; the pure functions
 - overview-drop-targets.md: Designer Overview drop targets (#10263): the gap between rows as one 14 px target, the middle 14 px as "inside", the level picked by the pointer among legal parents, the label and the refused row
 - overview-long-drags.md: Designer Overview long drags (#10309): tree folded to its sections, a closed branch opened after 600 ms, 48 px scroll zones, the tree given back after Esc or a drop
@@ -1534,6 +1539,7 @@
 - product-questions-hunt.md: Bug hunt of product questions and answers (2026-12-12, #15169): the questions widget's count and paging, the asker's mail on a later publish, what read clean, what was left
 - product-questions-output.md: Product questions outside the widget: the asker's mail when answered, API kind and answer_of, the Question/Answer JSON-LD on the Product, the templates' questions widget
 - product-questions.md: Product questions on the comments system: kind question/answer and answer_of, the widget Shows choice and its own claim, the answer box, the unanswered filter [decision: decisions-made-product-19.md]
+- proposal-take-back-details.md: Take back of an applied Assistant proposal that wrote page details (title, address, noindex): what is kept in steps, when it is refused because somebody changed a detail since, what older rows do
 - prototype-approval-events.md: Prototype review's events (PA6): prototype.approved, prototype.changes_requested, prototype.commented, the guest's words as data, the Workspace start events, the two read-only API routes and MCP tools
 - prototype-approval-fingerprints.md: Approve this page and Request changes on a prototype share link, pure rules (PA1a): draft and node fingerprints, what changed, a verdict's state, Answer by, mail timing
 - prototype-approval-hold.md: "Publish only after approval" on a prototype link (PA4): which link holds a draft, every writer of a draft going live reading the hold, role 0's Publish anyway with its reason in the Site Log [decision: decisions-made-product-252.md]
@@ -1682,6 +1688,7 @@
 - seo-score-live-check-parity.md: pg_seo_compose() must get all four groups wherever the same SEO score is computed (designer seo_check vs pg_seo_recalculate); which inputs come from where.
 - setup-missing-widget-badge.md: The designer badges the Language Switcher, Booking, Google Reviews and Order Form while what they need from elsewhere is missing, with one amber panel line linking to where it is set up
 - shared-component-alone-blocks.md: A block placed while a shared component is open on its own goes into the component, whichever way it came (palette, drag, paste, the Assistant); what cannot go in is refused with a message
+- shared-component-canvas-boxless.md: How the canvas lets a shared component's element stand in a row, flex box, grid, list or table as on the page, and how frames, tag and drop marks follow it
 - shared-component-content-editing.md: Shared components opened to content editors (the designer's common region): content_editable flag, users_shared_components_xref grants, the rule, content_update under the page merge, schema 11.0.8 [decision: here]
 - shared-component-edit-warning.md: The toast a selection inside a shared component or system widget shows: once per component a session, the widget wording, none for a widget placed only on this page (#17230) [decision: here]
 - shared-component-editor-cache.md: The editor's shared component cache: prefetch keeps a changed entry, the snapshot every drawn tree gets, what marks a component dirty, the flush at Save, a template placeholder.

@@ -905,6 +905,69 @@ function test_order_list_units_agree_however_many_came_back()
 	pg_assert_same(array_keys(array_filter($units)), array_map('intval', $listed), 'the orders with some left');
 }
 
+// The same with returns that kept how many of their units had not left the
+// shop: with money, without it, and one from before the figure was kept.
+function test_order_list_units_agree_with_the_unsent_units_of_the_returns()
+{
+	$db = _order_list_quick_db(array());
+
+	if ($db === null) {
+		pg_assert_true(true, 'no pdo_sqlite on this runner');
+		return;
+	}
+
+	$db->exec('ALTER TABLE order_return_items ADD COLUMN unsent_quantity INT DEFAULT NULL');
+	$parcel = 1800000000;
+	$lines = array();
+	$notes = array();
+
+	// A sent quantity is a typed one; null is a line with only a parcel.
+	foreach (array(0, 1, 2, 3, null) as $sent) {
+		for ($mix = 0; $mix < 4 * 6 * 3 * 2; $mix++) {
+			$id = count($lines) + 1;
+			$by_lines = $mix % 4;
+			list($paid, $paid_unsent) = array(array(0, 0), array(1, 0), array(1, 1), array(2, 1), array(3, 3), array(3, 2))[intdiv($mix, 4) % 6];
+			list($recorded, $recorded_unsent) = array(array(0, 0), array(1, 0), array(1, 1))[intdiv($mix, 24) % 3];
+			$old = intdiv($mix, 72);
+			$typed = ($sent === null) ? 0 : 1;
+			$note = 'lines:' . $id . '=' . $by_lines;
+			$db->exec("INSERT INTO orders VALUES ($id, 'complete', 'Credit/Debit Card', 't', 1, 100, 1)");
+			$db->exec("INSERT INTO order_items VALUES ($id, $id, $id, 3, " . (int) $sent . ", $typed)");
+			$db->exec("INSERT INTO order_refunds (order_id, refund_type, notes, created_at) VALUES ($id, 'refund', '$note', '" . date('Y-m-d H:i:s', $parcel - 60) . "')");
+
+			if (!$typed) {
+				$db->exec("INSERT INTO shipping_tracking_numbers (order_id, ship_to_id, number, status, source, created_at, shipped_at) VALUES ($id, $id, 'N', 'created', 'panel', $parcel, $parcel)");
+			}
+
+			foreach (array(array($paid, 5, $paid_unsent), array($recorded, 0, $recorded_unsent), array($old, 5, 'NULL')) as $index => $return) {
+				$return_id = $id * 3 + $index;
+				$db->exec("INSERT INTO order_returns (id, order_id, refunded_at, refund_amount) VALUES ($return_id, $id, 1, $return[1])");
+				$db->exec("INSERT INTO order_return_items (return_id, order_item_id, quantity, unsent_quantity) VALUES ($return_id, $id, $return[0], $return[2])");
+			}
+
+			$lines[$id] = array('id' => $id, 'quantity' => 3, 'shipped_quantity' => (int) $sent, 'show_shipped_quantity' => $typed, 'tracked' => !$typed,
+				'refunded' => $by_lines, 'refunded_before' => $by_lines, 'returned' => $paid + $recorded + $old, 'recorded' => $recorded, 'unsent' => $paid_unsent + $recorded_unsent, 'apart' => $paid);
+		}
+	}
+
+	$units = pg_units_to_send(array('order_date' => 1), $lines, 1, 90);
+	$read = function ($sql) use ($db) {
+		return array_map('intval', $db->query($sql)->fetchAll(PDO::FETCH_KEY_PAIR));
+	};
+
+	pg_assert_same(array_combine(array_keys($units), array_column($units, 'to_send')), $read('SELECT l.id, ' . pg_order_line_units_to_send_sql(true, 'unsent') . ' FROM order_items AS l ORDER BY l.id'), 'to send');
+	pg_assert_same(array_combine(array_keys($units), array_column($units, 'sent')), $read('SELECT id, ' . pg_order_line_shipped_units_sql(true, 'unsent') . ' FROM order_items ORDER BY id'), 'sent');
+	$waiting = array_keys(array_filter(array_combine(array_keys($units), array_column($units, 'to_send'))));
+	pg_assert_same($waiting, array_values($read('SELECT orders.id, orders.id FROM orders WHERE ' . pg_order_list_quick_sql('unshipped', '2026-11-22', true, true, false, false, false, 'unsent', false) . ' ORDER BY orders.id')), 'the orders with some left');
+	pg_assert_true(count($waiting) > 50, 'both kinds are in it');
+}
+
+function test_order_returns_known_keeps_what_it_was_told()
+{
+	pg_assert_same(array(true, false, 'unsent'), array(pg_order_returns_known(true), pg_order_returns_known(false), pg_order_returns_known('unsent')));
+	pg_assert_true(strpos(pg_order_line_units_to_send_sql(true, true) . pg_order_line_shipped_units_sql(true, true) . pg_order_line_units_left_sql('l', true, true), 'unsent_quantity') === false, 'the figure is not asked of a schema without it');
+}
+
 // An unpaid cash-on-delivery order is to ship only with a line to ship.
 function test_order_list_cod_needs_a_line_to_ship()
 {

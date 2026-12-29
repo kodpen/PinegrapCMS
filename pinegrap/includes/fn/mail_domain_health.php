@@ -598,14 +598,14 @@ function pg_mail_reputation_rates($sent, $bounces, $complaints)
 }
 
 /**
- * A rate as the card and the alert write it: 2.35 %.
+ * A rate as the card and the alert write it, with the reader's decimal mark: 2.35 %.
  *
  * @param float $rate 0-1
  * @return string
  */
 function pg_mail_reputation_percent($rate)
 {
-    return rtrim(rtrim(number_format((float) $rate * 100, 2, '.', ''), '0'), '.') . ' %';
+    return str_replace('.', pg_number_separators()['decimal'], rtrim(rtrim(number_format((float) $rate * 100, 2, '.', ''), '0'), '.')) . ' %';
 }
 
 /**

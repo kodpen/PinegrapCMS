@@ -398,107 +398,17 @@ function pg_booking_settings_price_text($cents, $separators)
 }
 
 /**
- * The products a service's deposit may name, as the deposit picker lists
- * them: id => name, the first 2000 by name (the designed form's fee product
- * list, list_fee_products) without the Recycle Bin, and every product a
- * service's deposit already names, a deleted one included, so a picker never
- * loses its stored product (pg_booking_settings_deposit_choices() keeps the
- * deleted one to that service).
+ * The name of a service's deposit product, for the box drawn disabled while
+ * Commerce is off.
  *
- * @return array
+ * @param int $product_id booking_services.deposit_product_id, 0 = none
+ * @return string "No product" for none and for one that is gone
  */
-function pg_booking_settings_deposit_products()
+function pg_booking_settings_deposit_product_name($product_id)
 {
-    $read = function ($sql) {
-        $products = array();
+    $name = ((int) $product_id > 0) ? (string) db_value("SELECT name FROM products WHERE id = '" . (int) $product_id . "'") : '';
 
-        foreach ((array) db_items($sql) as $row) {
-            $products[(int) $row['id']] = (string) $row['name'];
-        }
-
-        return $products;
-    };
-
-    return pg_booking_settings_deposit_merge(
-        $read("SELECT id, name FROM products
-            WHERE (id > 0)" . pg_catalog_bin_live_sql('products') . "
-            ORDER BY name ASC, id ASC LIMIT 2000"),
-        $read("SELECT products.id, products.name FROM products
-            INNER JOIN booking_services ON booking_services.deposit_product_id = products.id
-            GROUP BY products.id, products.name"));
-}
-
-/**
- * The deposit picker's products: the listed ones and the ones a deposit
- * names, once each, by name (any case), then by id. Pure.
- *
- * @param array $listed id => name
- * @param array $named  id => name
- * @return array id => name
- */
-function pg_booking_settings_deposit_merge($listed, $named)
-{
-    $products = (array) $listed + (array) $named;
-    $ids = array_keys($products);
-
-    usort($ids, function ($a, $b) use ($products) {
-        return pg_geo_label_compare($products[$a], $products[$b]) ?: ($a - $b);
-    });
-
-    $sorted = array();
-
-    foreach ($ids as $id) {
-        $sorted[$id] = $products[$id];
-    }
-
-    return $sorted;
-}
-
-/**
- * The deleted products a service's deposit still names: the ids of those in
- * the Recycle Bin.
- *
- * @return int[]
- */
-function pg_booking_settings_deposit_binned_ids()
-{
-    if (pg_catalog_bin_ready() == false) {
-        return array();
-    }
-
-    $ids = array();
-
-    foreach ((array) db_items("SELECT DISTINCT products.id FROM products
-        INNER JOIN booking_services ON booking_services.deposit_product_id = products.id
-        WHERE products.recycled = '1'") as $row) {
-        $ids[] = (int) $row['id'];
-    }
-
-    return $ids;
-}
-
-/**
- * The products one service's deposit picker offers: a deleted product only
- * where the service already names it, marked as deleted. Pure.
- *
- * @param array $products   id => name (pg_booking_settings_deposit_products())
- * @param array $binned_ids the ids in the Recycle Bin
- * @param int   $product_id the product the service names, 0 = none
- * @return array id => label
- */
-function pg_booking_settings_deposit_choices($products, $binned_ids, $product_id)
-{
-    $choices = array();
-
-    foreach ((array) $products as $id => $name) {
-        if (!in_array((int) $id, (array) $binned_ids, true)) {
-            $choices[(int) $id] = (string) $name;
-        } elseif ((int) $id === (int) $product_id) {
-            $choices[(int) $id] = $name . ' ' . lang('(deleted)');
-        }
-    }
-
-    return $choices;
+    return ($name !== '') ? $name : lang('No product');
 }
 
 /**

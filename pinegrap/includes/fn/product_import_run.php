@@ -92,6 +92,36 @@ function pg_product_run_money_refusal(array $before, array $now)
 }
 
 /**
+ * The cells of a row that hold more characters than their column keeps, each
+ * as "heading (length)", so that the row is left out and named: the
+ * non-strict session cuts a title, a barcode or a custom field without a word.
+ * Columns read by a reader of their own are not asked about. Pure.
+ *
+ * @param array $row
+ * @param array $column_names position => products column
+ * @param array $columns      the headings
+ * @param array $lengths      products column => characters (pg_import_column_lengths())
+ * @return string[]
+ */
+function pg_product_run_long_cells(array $row, array $column_names, array $columns, array $lengths)
+{
+    $long = array();
+    $own_reader = array('name', 'short_description', 'image_name', 'address_name', 'hs_code', 'origin_country', 'withdrawal_exempt', 'content_unit');
+
+    foreach ($column_names as $position => $column) {
+        if (!isset($lengths[$column], $row[$position]) || in_array($column, $own_reader, true)) {
+            continue;
+        }
+
+        if (mb_strlen((string) $row[$position], 'UTF-8') > $lengths[$column]) {
+            $long[] = trim((string) ($columns[$position] ?? $column)) . ' (' . $lengths[$column] . ')';
+        }
+    }
+
+    return $long;
+}
+
+/**
  * The columns of an import that goes on, as it began: a location or market
  * renamed since keeps its column, and one deleted since has its column left
  * out and named in the result. Pure.

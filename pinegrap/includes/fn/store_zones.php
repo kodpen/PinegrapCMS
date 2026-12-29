@@ -130,6 +130,43 @@ function pg_store_tax_area_shrinks(array $countries, array $states, array $new_c
 }
 
 /**
+ * Makes the rows of a link table that belong to one record these values. The
+ * missing ones are added first, in one statement, and what is not kept goes
+ * after that: a refused write leaves the record with the links it had, never
+ * with none. Two saves of one record's links run one after the other.
+ *
+ * @param string $table
+ * @param string $key    the column of the record
+ * @param int    $id
+ * @param string $column the column of the value
+ * @param array  $values integers or dates, as stored
+ * @return bool  false when a query failed
+ */
+function pg_store_links_write($table, $key, $id, $column, array $values)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/turn.php');
+    $turn = pg_turn_take($table . ':' . $key . ':' . (int) $id);
+    $values = array_values(array_unique($values));
+    $new = array_values(array_diff($values, (array) db_values("SELECT " . $column . " FROM " . $table . " WHERE " . $key . " = '" . (int) $id . "'")));
+    $parameters = array();
+
+    foreach ($new as $value) {
+        array_push($parameters, (int) $id, $value);
+    }
+
+    if ($new && !db_q("INSERT INTO " . $table . " (" . $key . ", " . $column . ") VALUES " . implode(', ', array_fill(0, count($new), '(?, ?)')), $parameters)) {
+        pg_turn_give($turn);
+
+        return false;
+    }
+
+    $written = (bool) db_q("DELETE FROM " . $table . " WHERE " . $key . " = ?" . ($values ? " AND " . $column . " NOT IN (" . implode(', ', array_fill(0, count($values), '?')) . ")" : ''), array_merge(array((int) $id), $values));
+    pg_turn_give($turn);
+
+    return $written;
+}
+
+/**
  * Replaces the countries and states a zone covers.
  *
  * @param string $kind     'zone' or 'tax_zone'
@@ -152,27 +189,10 @@ function pg_store_zone_save_links($kind, $zone_id, $country_ids, $state_ids)
         pg_store_tax_area_shrunk();
     }
 
-    if (!db_q("DELETE FROM " . $t['countries'] . " WHERE " . $t['key'] . " = ?", array($zone_id))) {
-        return false;
-    }
-
-    if (!db_q("DELETE FROM " . $t['states'] . " WHERE " . $t['key'] . " = ?", array($zone_id))) {
-        return false;
-    }
-
-    foreach (pg_store_zone_link_ids($country_ids) as $country_id) {
-        if (!db_q("INSERT INTO " . $t['countries'] . " (" . $t['key'] . ", country_id) VALUES (?, ?)", array($zone_id, $country_id))) {
-            return false;
-        }
-    }
-
-    foreach (pg_store_zone_link_ids($state_ids) as $state_id) {
-        if (!db_q("INSERT INTO " . $t['states'] . " (" . $t['key'] . ", state_id) VALUES (?, ?)", array($zone_id, $state_id))) {
-            return false;
-        }
-    }
-
-    return true;
+    // The states first: a country whose states are not written yet would be
+    // covered whole.
+    return pg_store_links_write($t['states'], $t['key'], $zone_id, 'state_id', pg_store_zone_link_ids($state_ids))
+        && pg_store_links_write($t['countries'], $t['key'], $zone_id, 'country_id', pg_store_zone_link_ids($country_ids));
 }
 
 /**

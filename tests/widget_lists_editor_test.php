@@ -87,6 +87,7 @@ function _widget_lists_editor_run_js($script, $stubs = '')
 	$parts = "var _sdPartDrawing = 0, PART_SID = {};\nfunction _sdPartSidAt(n) { return (n && PART_SID[n._id]) || 0; }\n";
 	// The sizes' labels name the site's unit, as the server's do.
 	$parts .= 'var software_metric_units = ' . (pg_site_metric_units() ? 'true' : 'false') . ";\n";
+	$parts .= "function _sdMoney(n) { return String(n); }\n";
 	file_put_contents($file, $parts . $stubs . $cut . "\n" . $script);
 	$out = array();
 	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);

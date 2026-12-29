@@ -146,7 +146,7 @@ function pg_order_payments_read($order_id, $receipts)
     if ($open > 0) {
         $out['invoice'] = $invoice;
         $out['currency'] = erp_fx_money_currency($invoice);
-        $out['amount'] = $open;
+        $out['amount'] = pg_order_payments_invoice_part($order, $open);
     } else {
         $out['amount'] = pg_order_cod_remainder(array(
             'received' => pg_order_erp_received((int) $order_id),
@@ -402,8 +402,11 @@ function pg_order_payments_record_one_held($order_id, array $options)
             $invoice = ($invoice_id > 0) ? erp_receipt_invoice_row($invoice_id) : null;
             $out['receipt'] = 'no_invoice';
 
-            if (($invoice !== null) && (erp_invoice_open_amount($invoice) > 0)) {
-                $posted = pg_order_payments_post_receipt($order_id, $user_id, $invoice, $options);
+            // By the order as it was before the mark, which clears its rest.
+            $amount = ($invoice !== null) ? pg_order_payments_invoice_part($read['order'], erp_invoice_open_amount($invoice)) : 0;
+
+            if ($amount > 0) {
+                $posted = pg_order_payments_post_receipt($order_id, $user_id, $invoice, $amount, $options);
                 $out['receipt'] = $posted['success'] ? 'recorded' : 'failed';
                 $out['error'] = (string) $posted['error'];
             }
@@ -473,7 +476,8 @@ function pg_order_payments_mark_and_receipt($order_id, $user_id, array $read, ar
     // read closed the invoice and marked the order.
     $invoice = erp_receipt_invoice_row((int) $read['invoice']['id'], true);
 
-    $open = ($invoice !== null) ? erp_invoice_open_amount($invoice) : 0;
+    $order = db_item("SELECT * FROM orders WHERE id = '" . (int) $order_id . "'");
+    $open = (($invoice !== null) && is_array($order)) ? pg_order_payments_invoice_part($order, erp_invoice_open_amount($invoice)) : 0;
 
     if (($open !== $read['amount']) || !pg_order_payments_mark($order_id, $user_id)) {
         erp_tx_rollback();
@@ -481,7 +485,7 @@ function pg_order_payments_mark_and_receipt($order_id, $user_id, array $read, ar
         return (($open > 0) && ($open !== $read['amount'])) ? 'changed' : 'paid';
     }
 
-    $posted = pg_order_payments_post_receipt($order_id, $user_id, $invoice, $options);
+    $posted = pg_order_payments_post_receipt($order_id, $user_id, $invoice, $open, $options);
 
     if (!$posted['success']) {
         erp_tx_rollback();
@@ -500,23 +504,44 @@ function pg_order_payments_mark_and_receipt($order_id, $user_id, array $read, ar
 }
 
 /**
- * The receipt of one order's invoice, over all it is short of. It carries the
- * order's id, by which the money of an order is found again.
+ * The part of an order's open invoice the payment closes: all it is short of.
+ * A return paid the rest of an exchange order, so only the unpaid difference
+ * comes in, though the invoice is open by both until the return invoice.
+ *
+ * @param array $order orders row before the payment is recorded
+ * @param int   $open  erp_invoice_open_amount()
+ * @return int minor units
+ */
+function pg_order_payments_invoice_part(array $order, $open)
+{
+    if (((string) ($order['follows_kind'] ?? '') !== 'exchange') || ((int) ($order['paid_at'] ?? 0) <= 0)) {
+        return (int) $open;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+
+    return min((int) $open, pg_order_short_asked($order));
+}
+
+/**
+ * The receipt of one order's invoice. It carries the order's id, by which the
+ * money of an order is found again.
  *
  * @param int   $order_id
  * @param int   $user_id
  * @param array $invoice erp_receipt_invoice_row()
+ * @param int   $amount  pg_order_payments_invoice_part()
  * @param array $options pg_order_payments_record_one()
  * @return array erp_post_receipt()'s answer
  */
-function pg_order_payments_post_receipt($order_id, $user_id, array $invoice, array $options)
+function pg_order_payments_post_receipt($order_id, $user_id, array $invoice, $amount, array $options)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
     return erp_post_receipt(array(
         'direction' => 'collection',
         'account_id' => (int) $invoice['account_id'],
         'cash_account_id' => (int) $options['till']['id'],
-        'amount' => erp_invoice_open_amount($invoice),
+        'amount' => (int) $amount,
         'doc_date' => (string) $options['date'],
         'currency' => (string) $options['till']['currency'],
         'payment_method' => (string) $options['till']['method'],
@@ -961,18 +986,22 @@ function pg_order_payments_script()
             confirm.disabled = (kept === 0);
         };
 
-        // The fee kept from the payment, read as the server reads it (the
+        // The fee kept from the payment, read as erp_kurus() reads it (the
         // last separator with one or two digits behind it is the decimal
-        // one), and what is left of the sum.
+        // one, and so is one with three or more that groups no thousands),
+        // and what is left of the sum.
         var fee = function () {
             var input = document.getElementById("order_payments_fee");
             if (!input) { return; }
 
             var text = input.value.replace(/[^0-9.,]/g, "");
             var at = Math.max(text.lastIndexOf(","), text.lastIndexOf("."));
-            var cut = (at > -1) && ((text.length - at - 1 <= 2) || ((input.getAttribute("data-decimals") === "3") && (text.charAt(at) === input.getAttribute("data-mark"))));
+            var cut = (at > -1) && (text.length - at - 1 <= 2);
             var whole = (cut ? text.slice(0, at) : text).replace(/[.,]/g, "");
             var kept = Math.round(parseFloat((whole || "0") + "." + ((cut && text.slice(at + 1)) || "0")) * 100);
+            if ((input.getAttribute("data-decimals") === "3") || (/[.,][0-9]{3,}$/.test(text) && !/^[1-9][0-9]{0,2}[.,][0-9]{3}$/.test(text))) {
+                kept = Math.floor(Math.round((window.pgTypedAmount(text, { decimal: input.getAttribute("data-mark") }) || 0) * 1000) / 10);
+            }
             var sum = Number(input.getAttribute("data-sum"));
             var look = /1([^0-9]*)234[^0-9]*567([^0-9]+)89/.exec(input.getAttribute("data-sample"));
 

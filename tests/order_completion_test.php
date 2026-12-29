@@ -49,7 +49,7 @@ function order_completion_test_tail()
 	$tail = substr($source, (int) strpos($source, 'pg_payment_checkout_driver('));
 	$module = PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php';
 
-	foreach (array('pg_order_complete', 'pg_order_complete_lines', 'pg_order_complete_receipt', 'pg_order_complete_ship_dates', 'pg_order_complete_line_stock', 'pg_order_complete_line_reservation', 'pg_order_complete_line_membership', 'pg_order_complete_line_folder_access', 'pg_order_complete_line_gift_cards', 'pg_order_line_product_form_fields', 'pg_order_complete_line_form_update', 'pg_order_line_watcher', 'pg_order_complete_line_form_create', 'pg_order_form_insert_query', 'pg_order_complete_line_watcher', 'pg_order_complete_campaigns', 'pg_order_complete_line_comments', 'pg_order_complete_line_email_page', 'pg_order_complete_line_campaigns', 'pg_order_complete_private_access', 'pg_order_complete_rewards', 'pg_order_complete_contact_groups', 'pg_order_complete_abandoned_campaigns', 'pg_order_complete_visitor', 'pg_order_complete_announce', 'pg_order_complete_key_code', 'pg_order_complete_gift_cards', 'pg_order_complete_commission') as $name) {
+	foreach (array('pg_order_complete', 'pg_order_complete_lines', 'pg_order_complete_receipt', 'pg_order_complete_preorder_days', 'pg_order_complete_ship_dates', 'pg_order_complete_line_stock', 'pg_order_complete_line_reservation', 'pg_order_complete_line_membership', 'pg_order_complete_line_folder_access', 'pg_order_complete_line_gift_cards', 'pg_order_line_product_form_fields', 'pg_order_complete_line_form_update', 'pg_order_line_watcher', 'pg_order_complete_line_form_create', 'pg_order_form_insert_query', 'pg_order_complete_line_watcher', 'pg_order_complete_campaigns', 'pg_order_complete_line_comments', 'pg_order_complete_line_email_page', 'pg_order_complete_line_campaigns', 'pg_order_complete_private_access', 'pg_order_complete_rewards', 'pg_order_complete_contact_groups', 'pg_order_complete_abandoned_campaigns', 'pg_order_complete_visitor', 'pg_order_complete_announce', 'pg_order_complete_key_code', 'pg_order_complete_gift_cards', 'pg_order_complete_commission') as $name) {
 		$call = strpos($tail, $name . '(');
 
 		if ($call !== false) {
@@ -107,14 +107,12 @@ function test_order_completion_tail_writes_in_order()
 		'affiliate commission' => array('"INSERT INTO commissions ('),
 		'recurring commission profiles' => array('"INSERT INTO recurring_commission_profiles ('),
 		'receipt e-mail' => array('pg_legal_documents_attachments('),
-		'address book' => array('"INSERT INTO address_book ('),
-		'ship and delivery dates' => array("delivery_date = '", 'delivery_date = ?'),
 		'order campaigns' => array("'action' => 'order_completed'"),
 		'stock' => array('pg_stock_order_take('),
 		'stock announced' => array('pg_product_stock_changed('),
 		'reservation spots' => array("pg_reservation_spots_write(\$calendar_event_id"),
 		'membership extended' => array('UPDATE contacts SET expiration_date = ? WHERE member_id = ?'),
-		'folder access' => array('"INSERT INTO aclfolder ('),
+		'folder access' => array('pg_folder_right_write('),
 		'gift cards issued' => array('"INSERT INTO gift_cards ('),
 		'product form read' => array('FROM form_data'),
 		'submitted form updated' => array('"UPDATE forms'),
@@ -125,6 +123,8 @@ function test_order_completion_tail_writes_in_order()
 		'comment e-mails' => array('send_comment_email_to_administrators('),
 		'page e-mailed' => array("'Product Information'"),
 		'product campaigns' => array("'action' => 'product_ordered'"),
+		'address book' => array('"INSERT INTO address_book ('),
+		'ship and delivery dates' => array("delivery_date = '", 'delivery_date = ?'),
 		'private access' => array('ECOMMERCE_PRIVATE_FOLDER_ID'),
 		'reward points' => array('UPDATE user SET user_reward_points = LAST_INSERT_ID(user_reward_points + ?)'),
 		'reward membership' => array('UPDATE contacts SET expiration_date = ? WHERE id = ?'),

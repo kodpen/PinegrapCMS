@@ -26,12 +26,13 @@ module: erp_opening_lines, erp_opening_lines_form
 ## Who reads the lines?
 - The aging report, its CSV and API, the dashboard's Receivables and Payables: `erp_opening_lines_joined()` puts the open lines among the invoices. The invoice list does not show them, so such an account's figures are not linked to it.
 - What money is unallocated: `erp_aging_unallocated()`, `erp_account_open_deposits()` and the late fee's history (`erp_held_money_histories()`) count a line as an open document.
+- The overdue reminders: `erp-opening-lines-reminders.md`.
 - The statement names each by its number and due date; the receipt's paper lists it with its number.
 - A receipt in the API: `settlements[].opening_line_id`, with `invoice_id` 0. Allocating to a line through the API is not there.
 - Xero and QuickBooks are sent a receipt's allocations to invoices only.
 
 ## What does not read them yet?
-- The reminders (`erp-opening-lines-overdue.md`), the cash forecast and the account import. An opening in one amount cannot be split into lines yet.
+- The cash forecast and the account import. An opening in one amount cannot be split into lines yet.
 
 Tests: `tests/erp_opening_lines_test.php`, `tests/erp_settlement_change_day_test.php`.
 

@@ -296,6 +296,26 @@ function pg_sw_order_steps_settled($events)
     return array_values(array_filter($events, function ($e) { return !is_array($e) || empty($e['estimate']) || !empty($e['returned']); }));
 }
 
+// The timeline steps of the addresses with goods on back order, in the place
+// of their estimates: no day is known, so the words stand where the date
+// does. $addresses: as pg_shipment_timeline_steps() takes them. The
+// recipient's name is the note when the order goes to several. Pure.
+function pg_sw_order_back_order_steps(array $addresses)
+{
+    $steps = array();
+    foreach ($addresses as $address) {
+        if (empty($address['back_order'])) continue;
+        $steps[] = array(
+            'label'    => lang('Shipment'),
+            'ts'       => lang('On back order, ships when it comes in'),
+            'kind'     => 'shipped',
+            'estimate' => true,
+            'note'     => (count($addresses) > 1) ? (string)($address['name'] ?? '') : '',
+        );
+    }
+    return $steps;
+}
+
 // The timeline step of an address the carrier brings its parcels back from.
 // $name: the recipient, '' when the whole order comes back; $date as the
 // timeline prints it. It takes the delivery step's place and is of its kind,
@@ -350,11 +370,15 @@ function pg_sw_order_steps_with_refunds(array $events, array $refunds)
 // is on its way or left to ship ($address, as pg_shipment_timeline_steps()
 // takes one) arrival_date stays, "Estimated delivery date"; after that no
 // estimate is left. delivery_date, stored as the checkout's estimate, becomes
-// the day the last parcel arrived, "Delivered date", or ''. Pure.
+// the day the last parcel arrived, "Delivered date", or ''. An address with
+// goods on back order ($address['back_order']) has no estimate: arrival_date
+// is '', and ship_date too until something was sent. Pure.
 function pg_sw_order_recipient_days($ship_to, $address)
 {
     $progress = pg_shipment_address_progress($address);
-    if (isset($ship_to['arrival_date']) && !$progress['waits']) $ship_to['arrival_date'] = '';
+    $back_order = !empty($address['back_order']);
+    if (isset($ship_to['arrival_date']) && (!$progress['waits'] || $back_order)) $ship_to['arrival_date'] = '';
+    if (isset($ship_to['ship_date']) && $back_order && !$progress['shipped']) $ship_to['ship_date'] = '';
     if (isset($ship_to['delivery_date'])) {
         $ship_to['delivery_date'] = (!$progress['waits'] && $progress['last'] > 0) ? date('Y-m-d', $progress['last']) : '';
     }
@@ -522,18 +546,21 @@ function pg_sw_list_account_order_total($o)
 // rows the order history reads (id, order_number, order_date as a unix
 // time, total in major units, status), newest first; $view_url: the view
 // order page ('' for none: the row links nowhere, '#'). The total is what
-// the order history prints, as plain text.
+// the order history prints, as plain text; the part an exchange still has to
+// be paid follows it, so a list drawn before says it too.
 function pg_sw_list_account_rows($account_id, $orders, $view_url, $date_format)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_names.php');
     $rows = array();
     foreach ((array)$orders as $o) {
         if (!is_array($o)) continue;
         $id = isset($o['id']) ? (int)$o['id'] : 0;
+        $to_pay = pg_order_exchange_to_pay_text($o);
         $rows[] = array(
             '__order_id'           => (string)$id,
             '__order_no'           => isset($o['order_number']) ? (string)$o['order_number'] : '',
             '__order_date'         => _pg_sw_short_date(isset($o['order_date']) ? (int)$o['order_date'] : 0, $date_format),
-            '__order_total'        => pg_sw_list_account_order_total($o),
+            '__order_total'        => pg_sw_list_account_order_total($o) . (($to_pay !== '') ? ' (' . $to_pay . ')' : ''),
             '__order_status'       => isset($o['status']) ? (string)$o['status'] : '',
             '__order_is_cancelled' => (isset($o['status']) && $o['status'] === 'cancelled') ? '1' : '',
             '__order_url'          => ((string)$view_url !== '') ? $view_url . '?id=' . $id : '#',

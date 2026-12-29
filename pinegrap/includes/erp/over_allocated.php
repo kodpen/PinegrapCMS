@@ -431,7 +431,9 @@ function erp_over_allocated_free($invoice_id, $seen, $created_by = 0, $txn_id = 
             'string' => ((string) $row['source_type'] === 'payment')
                 ? 'erp payment (#{var:1}): {var:2} on invoice ({var:3}) was freed after a return and is unallocated'
                 : 'erp receipt (#{var:1}): {var:2} on invoice ({var:3}) was freed after a return and is unallocated',
-            'vars' => array((int) $row['cash_id'], erp_money_out_currency($row['over'], (string) $invoice['currency']), (string) $invoice['full_number']),
+            'vars' => array((int) $row['cash_id'], pg_staff_lang(function () use ($row, $invoice) {
+                return erp_money_out_currency($row['over'], (string) $invoice['currency']);
+            }), (string) $invoice['full_number']),
         )));
     }
 

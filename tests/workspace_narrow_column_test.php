@@ -134,7 +134,7 @@ function test_workspace_narrow_record_names_stay_inside()
 	pg_assert_contains('max-width: 100%', workspace_narrow_rule($css, '.ws-chip'), 'a tag is at most its line');
 	pg_assert_contains('max-width: 100%', workspace_narrow_rule($css, '.pg-assistant-links > .pg-button'), 'a link button is at most its line');
 
-	foreach (array('.ws-chip > span', '.ws-tag-card-head span', '.pg-assistant-links > .pg-button > span') as $name) {
+	foreach (array('.ws-chip > span:not(.avatar)', '.ws-tag-card-head span', '.pg-assistant-links > .pg-button > span') as $name) {
 		pg_assert_contains('text-overflow: ellipsis', workspace_narrow_rule($css, $name), $name . ': cut with an ellipsis');
 	}
 

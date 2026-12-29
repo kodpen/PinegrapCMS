@@ -131,3 +131,28 @@ function test_api_text_bounds_name_and_short_description_are_one_hundred()
 
 	}
 }
+
+function test_api_text_bounds_storefront_checkout_fits_the_order()
+{
+	// The widths the setup SQL is older than come from the upgrade steps.
+	$columns = array('tax_number' => 32, 'tax_office' => 100, 'billing_address_1' => 255, 'billing_address_2' => 255)
+		+ api_text_bounds_test_columns('orders');
+	$own = array('email' => 'billing_email_address', 'phone' => 'billing_phone_number', 'zip' => 'billing_zip_code',
+		'po_number' => 'po_number', 'tax_number' => 'tax_number', 'tax_office' => 'tax_office');
+	$checked = 0;
+
+	foreach (api_storefront_checkout_params() as $param) {
+
+		$column = $own[$param['name']] ?? 'billing_' . $param['name'];
+
+		if (!isset($param['max_length']) || !isset($columns[$column])) {
+			continue;
+		}
+
+		$checked++;
+		pg_assert_true($param['max_length'] <= $columns[$column], $param['name'] . ' fits orders.' . $column);
+
+	}
+
+	pg_assert_true($checked >= 12, 'the fields of the order are read');
+}

@@ -154,7 +154,9 @@ function ws_bulk_reminders_does($fields)
 {
     $item = array_column((array) $fields, null, 'name')['reminder'] ?? array();
     $count = (int) ($item['to'] ?? 0);
-    $parts = array(lang(array('string' => '{var:1} overdue invoice{suffix:1}', 'vars' => $count, 'suffix' => ($count === 1) ? '' : 's')));
+    $parts = array(empty($item['seen']['lines'])
+        ? lang(array('string' => '{var:1} overdue invoice{suffix:1}', 'vars' => $count, 'suffix' => ($count === 1) ? '' : 's'))
+        : lang(array('string' => '{var:1} document(s) past due', 'vars' => $count)));
 
     foreach ((array) ($item['seen']['sums'] ?? array()) as $sum) {
         $parts[] = ws_erp_money_out((int) $sum['open'], (string) $sum['currency']);
@@ -348,7 +350,7 @@ function ws_bulk_reminders_refusal($bulk, $seen, $scopes)
  */
 function ws_bulk_reminders_guide()
 {
-    return 'A payment reminder to several accounts, two named ones as well, is one call: type erp_account, action update, operation run, value remind, with scope all (every account with an overdue sales invoice, found by the site) or ids. '
+    return 'A payment reminder to several accounts, two named ones as well, is one call: type erp_account, action update, operation run, value remind, with scope all (every account with an overdue sales invoice or opening balance line, found by the site) or ids. '
         . 'It makes one card with a row for each account, at most ' . WS_BULK_CREATE_MAX . '; an account it does not write to comes back in left_out with its reason: say how many and why. '
         . 'Leave no account out on your own judgement, such as a name that looks like a test: the card lists it and the person unticks it. ';
 }

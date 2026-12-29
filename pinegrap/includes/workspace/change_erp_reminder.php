@@ -6,8 +6,8 @@
  * (ws_change_types(), changes.php): the mail the overdue run writes to a
  * customer, sent now because a person pressed the card.
  *
- * It names every overdue sales invoice of the account, whatever the
- * threshold and the notices already sent, less what the run leaves out too
+ * It names every overdue sales invoice of the account and every overdue open
+ * line of its opening balance, whatever the threshold and the notices already sent, less what the run leaves out too
  * (erp_overdue_notify_candidates()), and goes through the run's own writer
  * (erp_overdue_notify_customer()). An account gets one reminder a day,
  * whichever of the two sent it.
@@ -54,7 +54,7 @@ function ws_erp_reminder_never()
         return lang('Payment reminders come with the software update; run the update to use them.');
     }
 
-    return (erp_overdue_notify_sender() === '') ? lang('The store has no e-mail address to send from. Set one under Settings.') : '';
+    return (erp_overdue_notify_sender() === '') ? lang('The store has no e-mail address to send from. Set one in Site Settings › Ecommerce › Store.') : '';
 }
 
 /**
@@ -101,7 +101,7 @@ function ws_erp_reminder_read($account_id, $names_orders = false)
 
     $candidates = erp_overdue_notify_candidates($now, $id, true);
     $rows = $candidates['new'];
-    $out['documents'] = erp_overdue_money_owed(erp_overdue_unpaid_documents($rows, erp_overdue_orders($rows)));
+    $out['documents'] = erp_overdue_asked_of_customer($rows, erp_overdue_orders($rows));
 
     if (!$out['documents']) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/reminder_reasons.php');
@@ -118,7 +118,8 @@ function ws_erp_reminder_read($account_id, $names_orders = false)
  * @param int     $mailed    when the last reminder went, 0 for never
  * @return array documents (a digest of what the mail names), mailed, sums
  *               (a list of currency, open, held, own, left), deposits
- *               (currency => amount)
+ *               (currency => amount), lines (how many of them are lines of
+ *               an opening balance)
  */
 function ws_erp_reminder_figures($documents, $mailed)
 {
@@ -130,7 +131,7 @@ function ws_erp_reminder_figures($documents, $mailed)
         $code = strtoupper((string) $row['currency']);
         $sums += array($code => array('currency' => $code, 'open' => 0, 'held' => 0, 'own' => 0, 'left' => 0));
         $sums[$code]['open'] += (int) $row['open'];
-        $named[] = array((int) $row['id'], $code, (int) $row['open'], (int) $row['money_left'], (int) $row['money_held'], (int) $row['own_debt']);
+        $named[] = array(erp_overdue_row_key($row), $code, (int) $row['open'], (int) $row['money_left'], (int) $row['money_held'], (int) $row['own_debt']);
     }
 
     // Weighed in the currency the money is in, which the mail names too.
@@ -142,7 +143,8 @@ function ws_erp_reminder_figures($documents, $mailed)
 
     $deposits = array_map('intval', (array) ($documents[0]['held_deposits'] ?? array()));
 
-    return array('documents' => md5(json_encode(array($named, $deposits))), 'mailed' => (int) $mailed, 'sums' => array_values($sums), 'deposits' => $deposits);
+    return array('documents' => md5(json_encode(array($named, $deposits))), 'mailed' => (int) $mailed, 'sums' => array_values($sums), 'deposits' => $deposits,
+        'lines' => count(erp_overdue_ids($documents)['lines']));
 }
 
 /**
@@ -205,7 +207,7 @@ function ws_erp_reminder_rows($fields)
     }
 
     $seen = (array) ($item['seen'] ?? array());
-    $add(lang('Overdue sales invoices'), (string) (int) $item['to']);
+    $add(empty($seen['lines']) ? lang('Overdue sales invoices') : lang('Overdue documents'), (string) (int) $item['to']);
 
     foreach ((array) ($seen['sums'] ?? array()) as $sum) {
         foreach (array('open' => lang('Overdue total'), 'held' => lang('Unallocated'), 'own' => lang('We owe, due')) as $name => $label) {

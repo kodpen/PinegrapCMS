@@ -949,6 +949,9 @@ if ($order_submitted == false) {
         }
     }
     
+    // An answer the buyer sent now; the way back from a gateway sends none.
+    pg_referral_source_liveform_check($liveform, pg_referral_sources(), !$is_gateway_return && isset($_POST['referral_source']));
+
     // A Turkish district is saved in its listed spelling.
     pg_place_liveform_fix($liveform, 'billing_');
 
@@ -956,6 +959,10 @@ if ($order_submitted == false) {
     // asked on the way back from a gateway: the payment may be taken already.
     if (!$is_gateway_return) {
         pg_address_liveform_lengths($liveform, 'billing_', array('tax_office', 'po_number'));
+
+        // A country or a state the form does not offer comes back to be chosen.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/address_places.php');
+        pg_address_liveform_places($liveform, 'billing_');
     }
 
     // update order information
@@ -1181,8 +1188,8 @@ foreach ($order_items as $order_item) {
 
     // If this order item is a gift card, then save gift card data.
     if ($order_item['gift_card'] == 1) {
-        // Delete existing gift card data for this order item, so that we can easily insert new data.
-        db("DELETE FROM order_item_gift_cards WHERE order_item_id = '" . $order_item['id'] . "'");
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/gift_card_recipients.php');
+        $pg_gift_cards = array();
 
         // If the quantity is 100 or less, then set the number of gift cards to the quantity.
         if ($order_item['quantity'] <= 100) {
@@ -1228,33 +1235,11 @@ foreach ($order_items as $order_item) {
                 }
             }
 
-            $delivery_date = prepare_form_data_for_input($liveform->get_field_value('order_item_' . $order_item['id'] . '_quantity_number_' . $quantity_number . '_gift_card_delivery_date'), 'date');
-
-            // If the delivery date is less than or equal to today, then store blank (immediate)
-            // value in the database.
-            if ($delivery_date <= date('Y-m-d')) {
-                $delivery_date = '';
-            }
-
-            // Save gift card data in database.
-            db(
-                "INSERT INTO order_item_gift_cards (
-                    order_id,
-                    order_item_id,
-                    quantity_number,
-                    from_name,
-                    recipient_email_address,
-                    message,
-                    delivery_date)
-                VALUES (
-                    '" . ($_SESSION['ecommerce']['order_id'] ?? '') . "',
-                    '" . $order_item['id'] . "',
-                    '" . $quantity_number . "',
-                    '" . escape($liveform->get_field_value('order_item_' . $order_item['id'] . '_quantity_number_' . $quantity_number . '_gift_card_from_name')) . "',
-                    '" . escape($liveform->get_field_value('order_item_' . $order_item['id'] . '_quantity_number_' . $quantity_number . '_gift_card_recipient_email_address')) . "',
-                    '" . escape($liveform->get_field_value('order_item_' . $order_item['id'] . '_quantity_number_' . $quantity_number . '_gift_card_message')) . "',
-                    '" . escape($delivery_date) . "')");
+            $pg_gift_cards[$quantity_number] = pg_gift_card_recipient_posted($liveform, $pg_prefix, $_POST, date('Y-m-d'));
         }
+
+        // The recipients given before stay when the new ones are refused.
+        pg_order_item_gift_cards_write($_SESSION['ecommerce']['order_id'] ?? 0, $order_item['id'], $pg_gift_cards, true) or output_error('Query failed.');
     }
     
     // Save the form data of the order item: its own form, then those of the
@@ -1605,6 +1590,9 @@ if (ECOMMERCE_SHIPPING) {
         if (!$is_gateway_return) {
             pg_address_liveform_lengths($liveform, $prefix);
             $zip_code = $liveform->get($prefix . 'zip_code');
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/address_places.php');
+            pg_address_liveform_places($liveform, $prefix);
+            $state = $liveform->get($prefix . 'state');
         }
 
         // If the country has been selected and the state has also been selected or the state is not

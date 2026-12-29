@@ -1198,6 +1198,32 @@ function ws_bulk_work_close($viewer, $change)
 }
 
 /**
+ * How a card ends whose run cannot go on (the account that applied it is
+ * gone): one of work with rows written is applied, its other rows left out,
+ * so that it says what was written and offers its Undo; any other failed.
+ *
+ * @param int        $change_id
+ * @param array|null $spec
+ * @param array|null $state
+ * @return string applied | failed
+ */
+function ws_bulk_work_stopped($change_id, $spec, $state)
+{
+    if (!is_array($spec) || !is_array($state) || !ws_bulk_work_is($spec) || ws_bulk_pressed_is($spec) || (ws_bulk_work_tally($state)['done'] === 0)) {
+        return 'failed';
+    }
+
+    foreach (ws_bulk_work_open($spec, $state) as $key) {
+        $state['rows'][$key] = array('left', '');
+    }
+
+    $state['pos'] = count((array) $state['ids']);
+    ws_bulk_save_state((int) $change_id, ws_bulk_work_tally($state) + $state);
+
+    return 'applied';
+}
+
+/**
  * The rule and state without one waiting row, null when it is the last. Pure.
  *
  * @return array|null spec, state
@@ -1316,18 +1342,24 @@ function ws_bulk_work_undo_allowed($viewer, $change)
 }
 
 /**
- * Puts back one row, unless a part the card wrote was changed since.
+ * Puts back one row, unless a part the card wrote was changed since. A task
+ * it made goes by the rule of one made alone (change_made_undo.php): it stays
+ * when somebody else worked on it.
  *
+ * @param array  $viewer
+ * @param string $type
+ * @param array  $one    id, before (none for a new record), after
+ * @param array  $change ws_ai_changes
  * @return array ok, error
  */
-function ws_bulk_work_back($viewer, $type, $one)
+function ws_bulk_work_back($viewer, $type, $one, $change)
 {
     $id = (int) $one['id'];
     $why = ws_bulk_work_reach($viewer, $type, $id);
     $now = ($why === '') ? json_decode((string) json_encode(ws_bulk_work_state($type, $id)), true) : array();
 
     if (($why !== '') || (array_intersect_key($now, $one['after']) !== $one['after'])) {
-        return array('ok' => false, 'error' => ($why !== '') ? $why : lang('The record changed after this change, so it cannot be undone.'));
+        return array('ok' => false, 'error' => ($why !== '') ? $why : lang('The record changed after this change, so it cannot be undone.'), 'reach' => ($why !== ''));
     }
 
     if (($type === 'task') && isset($one['before'])) {
@@ -1344,6 +1376,16 @@ function ws_bulk_work_back($viewer, $type, $one)
     }
 
     $record = ws_change_record($type, $id);
+
+    if (($type === 'task') && is_array($record)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_made_undo.php');
+        $why = ws_made_undo_worked(array('record_type' => $type, 'record_id' => $id) + $change, $record, array());
+
+        if ($why !== '') {
+            return array('ok' => false, 'error' => $why);
+        }
+    }
+
     $why = ws_change_check($viewer, $type, $action, $record, $values);
 
     return ($why === '') ? ws_change_write($viewer, $type, $action, $record, $values, true) : array('ok' => false, 'error' => $why);
@@ -1352,9 +1394,11 @@ function ws_bulk_work_back($viewer, $type, $one)
 /**
  * Undoes the rows the card wrote, the last first; one that cannot be put back
  * is counted. Each row is kept as it is put back: a request cut off in the
- * middle leaves the others to ws_bulk_work_undo_release().
+ * middle leaves the others to ws_bulk_work_undo_release(). A row that stands
+ * and that this person may not change stays applied: open says that the card
+ * keeps its Undo for whoever may.
  *
- * @return array ok, error, said
+ * @return array ok, error, said, open
  */
 function ws_bulk_work_undo($viewer, $change)
 {
@@ -1363,6 +1407,7 @@ function ws_bulk_work_undo($viewer, $change)
     $was = $state;
     $error = '';
     $taken = array();
+    $others = array();
 
     if (function_exists('set_time_limit')) {
         pg_time_limit(120);
@@ -1373,10 +1418,15 @@ function ws_bulk_work_undo($viewer, $change)
 
     foreach (array_reverse(ws_bulk_work_undo_of($change), true) as $key => $one) {
         ws_task_taken_hold(true);
-        $back = ws_bulk_work_back($viewer, (string) $spec['type'], $one);
+        $back = ws_bulk_work_back($viewer, (string) $spec['type'], $one, $change);
         $taken = ws_task_taken_merge($taken, ws_task_taken_hold(false));
         $state['rows'][$key] = array(!empty($back['ok']) ? 'back' : 'kept', !empty($back['ok']) ? '' : (string) $back['error']);
         $error = !empty($back['ok']) ? $error : (string) $back['error'];
+
+        if (!empty($back['reach']) && is_array(ws_change_record((string) $spec['type'], (int) $one['id']))) {
+            $others[$key] = $was['rows'][$key] ?? array('done', '');
+        }
+
         ws_bulk_save_state((int) $change['id'], $state);
     }
 
@@ -1390,9 +1440,16 @@ function ws_bulk_work_undo($viewer, $change)
         return array('ok' => false, 'error' => ($error !== '') ? $error : lang('This change can no longer be undone.'), 'said' => '');
     }
 
+    $said = ws_bulk_work_said($spec, $state);
+
+    if (!empty($others)) {
+        $state['rows'] = $others + $state['rows'];
+        unset($state['undone']);
+    }
+
     ws_bulk_save_state((int) $change['id'], $state);
 
-    return array('ok' => true, 'error' => '', 'said' => ws_bulk_work_said($spec, $state));
+    return array('ok' => true, 'error' => '', 'said' => $said, 'open' => !empty($others));
 }
 
 /**

@@ -15,6 +15,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/audit.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_whose_words.php');
 
@@ -163,6 +164,7 @@ function ws_assist_job($id) { return array("id" => $id); }
 function ws_outside_words_read($job) { return $job["id"] === 2; }
 function ws_file_is_text($name) { return false; }
 function ws_change_types() { return array("product" => array("fields" => array("description" => array("", "", "", "short_description")))); }
+define("PG_AUDIT_BROUGHT", ' . var_export(PG_AUDIT_BROUGHT, true) . ');
 define("WS_KEEPER_WORDS_NONE", ' . var_export(WS_KEEPER_WORDS_NONE, true) . ');
 eval(preg_replace("~require_once\\([^;]*\\);~", "", substr(file_get_contents(PG_FUNCTIONS_DIR . "/includes/workspace/site_keeper_last_hand.php"), 5)));
 $at = 100;
@@ -205,8 +207,21 @@ $line(4, "api", 1, array("page_text" => "changed"), "update", "page");
 $line(8, "api", 1, array("page_text" => "changed"), "update", "page");
 $line(5, "job", 0, array("copied_from" => 8), "update", "page"); $line(6, "panel", 1, array("copied_from" => 7), "update", "page"); $line(7, "api", 1, array("page_text" => "changed"), "update", "page"); $line(8, "panel", 1, array("copied_from" => 5), "update", "page");
 $pdo->exec("INSERT INTO files VALUES (1, \'a.pdf\', 5, 0, 1), (2, \'b.pdf\', 5, 1, 0), (3, \'c.pdf\', 5, 0, 8), (4, \'d.pdf\', 5, 0, 9), (5, \'e.pdf\', 5, 0, 66)");
+foreach (range(18, 25) as $id) { $pdo->exec("INSERT INTO page VALUES ($id, 5, \'About\')"); }
+$pdo->exec("INSERT INTO page_revisions VALUES (18, 1, \'a\', \'publish\', 1, 90, \'{\"t\":\"Red\"}\'), (18, 2, \'b\', \'ai\', 1, 300, \'{\"t\":\"Grey\"}\'), (18, 3, \'c\', \'publish\', 1, 500, \'{\"t\":\"Blue\"}\'),
+	(19, 1, \'b\', \'publish\', 1, 600, \'{\"t\":\"Grey\",\"c\":1}\'), (20, 1, \'c\', \'publish\', 1, 600, \'{\"t\":\"Blue\"}\'),
+	(21, 1, \'a\', \'publish\', 1, 90, \'{\"t\":\"Red\"}\'), (21, 2, \'b\', \'ai\', 1, 300, \'{\"t\":\"Grey\"}\'),
+	(22, 1, \'d\', \'publish\', 1, 600, \'{\"t\":\"Green\"}\'), (23, 1, \'b\', \'publish\', 1, 600, \'{\"t\":\"Grey\"}\'), (24, 1, \'d\', \'publish\', 8, 600, \'{\"t\":\"Green\"}\'),
+	(25, 1, \'d\', \'publish\', 1, 600, \'{\"t\":\"Green\"}\'), (25, 2, \'e\', \'publish\', 1, 900, \'{\"t\":\"Green\",\"c\":1}\')");
+$at = 298; $line(18, "api", 1, array("page_text" => "changed"), "update", "page"); $line(21, "api", 1, array("page_text" => "changed"), "update", "page");
+foreach (array(19 => 18, 20 => 18, 22 => 21, 23 => 21, 24 => 21, 25 => 21) as $id => $from) { $at = 599; $line($id, "panel", ($id === 24) ? 8 : 1, array("copied_from" => $from) + (($id === 25) ? array() : array("designer_tab" => 1)), "update", "page"); }
+foreach (range(21, 27) as $id) { $pdo->exec("INSERT INTO products VALUES ($id, \'P$id\', \'Lamp\', \'A lamp\')"); }
+$in = array("brought_in" => 1); $at = 400;
+$line(21, "job", 0, $in, "create"); $line(22, "panel", 1, $in + array("price" => "12")); $line(23, "panel", 1, $in + $words);
+$line(24, "panel", 1, $in + $words); $line(24, "panel", 1, $words); $line(25, "panel", 1, $words, "create"); $line(25, "panel", 1, array("copied_from" => 21));
+$line(26, "job", 0, $words, "create"); $line(27, "job", 0, $in, "create"); $line(27, "panel", 1, $words);
 $sorted = function ($ids) { sort($ids); return $ids; };
-$out = array("product" => $sorted(ws_keeper_words_foreign("product", array_merge(range(1, 20), array(99)))), "page" => $sorted(ws_keeper_words_foreign("page", range(1, 17))), "file" => $sorted(ws_keeper_words_foreign("file", array(1, 2, 3, 4, 5))), "none" => ws_keeper_words_foreign("elsewhere", array(1)));
+$out = array("product" => $sorted(ws_keeper_words_foreign("product", array_merge(range(1, 20), array(99)))), "page" => $sorted(ws_keeper_words_foreign("page", range(1, 25))), "file" => $sorted(ws_keeper_words_foreign("file", array(1, 2, 3, 4, 5))), "brought" => $sorted(ws_keeper_words_foreign("product", range(21, 27))), "none" => ws_keeper_words_foreign("elsewhere", array(1)));
 $line(1, "panel", 1, array("full_description" => "Words"), "create", "calendar_event"); $line(2, "api", 1, array("full_description" => "Words"), "create", "calendar_event");
 $line(3, "panel", 1, array("full_description" => "Words"), "create", "calendar_event"); $line(3, "panel", 1, array("copied_from" => 1), "update", "calendar_event");
 $line(5, "panel", 1, array("full_description" => "Words"), "create", "calendar_event"); $line(5, "panel", 1, array("copied_from" => 4), "update", "calendar_event");
@@ -219,7 +234,9 @@ echo json_encode($out);
 	}
 
 	pg_assert_same(array(1, 4, 7, 8, 11, 13, 14, 16), $read['product'], 'an application (1), a member (4), a visitor (7), a copy of one (8), an import (11) that writes on (13), a feed (14), an assistant that knew words from outside (16)');
-	pg_assert_same(array(1, 3, 4, 5, 7, 8, 11, 13, 15, 16), $read['page'], 'a designer\'s save writes the text anew (2), not one with the same words (4); somebody with no right in the folder (3); a draft that went live on an older page (5), not what was written on it afterwards (6); one of the site\'s own is that, though an application published it (9), but not once it was taken back (11) or where the versions of that time are gone (13); words taken out and put back are not new (15), nor known to be where older versions are gone (16), other words are (17)');
+	pg_assert_same(array(19, 21, 23, 24, 25), array_values(array_filter($read['page'], function ($id) { return $id > 17; })), 'a copy keeps the hand of the version its words stood in (19), not of what was written in the original since (20); words of its own from the first save (22) are the saver\'s, but not a member\'s (24), nor a copy\'s the server made at once (25)');
+	pg_assert_same(array(1, 3, 4, 5, 7, 8, 11, 13, 15, 16), array_values(array_filter($read['page'], function ($id) { return $id <= 17; })), 'a designer\'s save writes the text anew (2), not one with the same words (4); somebody with no right in the folder (3); a draft that went live on an older page (5), not what was written on it afterwards (6); one of the site\'s own is that, though an application published it (9), but not once it was taken back (11) or where the versions of that time are gone (13); words taken out and put back are not new (15), nor known to be where older versions are gone (16), other words are (17)');
+	pg_assert_same(array(21, 23, 25, 27), $read['brought'], 'made by an import in a job (21), a text a file brought (23), a copy of an imported one (25), one of whose texts staff wrote one alone (27); not a price a file brought (22), a text staff wrote anew (24), nor the software\'s own job (26)');
 	pg_assert_same(array(2, 3), $read['file'], 'sent in, or by a member');
 	pg_assert_same(array(), $read['none']);
 	pg_assert_same(array(1, 3), $read['signed'], 'a copy is signed where its original is');

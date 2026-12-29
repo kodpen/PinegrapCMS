@@ -447,6 +447,7 @@ if (!$_POST) {
             $page_id = mysqli_insert_id(db::$con);
             // A reused id (MySQL 5.7) starts with no revisions of the page deleted under it.
             pg_page_revisions_forget($page_id);
+            pg_audit_brought('page', array($page_id));
 
             $imported_items[$url] = array(
                 'url' => $url,
@@ -605,6 +606,7 @@ if (!$_POST) {
             }
 
             $imported_file_ids[(int) $file_id] = true;
+            pg_audit_brought('files', array($file_id));
 
             $imported_items[$url] = array(
                 'url' => $url,
@@ -641,10 +643,11 @@ if (!$_POST) {
 
 
     // Back to the screen that asked for the import when one named itself, and
-    // to the page list otherwise -- which is where this screen has always
-    // finished. The File Manager posts its own form here rather than carrying
-    // a second copy of any of the above.
-    go(pg_send_to_url(PATH . SOFTWARE_DIRECTORY . '/view_pages.php?query=' . urlencode($import_name)));
+    // to the folder the items were filed in otherwise (the page list when
+    // nothing was imported); both print the notices left above. The File
+    // Manager posts its own form here rather than carrying a second copy of
+    // any of the above.
+    go(pg_send_to_url(PATH . SOFTWARE_DIRECTORY . ($folder_id ? '/view_folders.php?folder=' . (int) $folder_id : '/view_pages.php')));
 }
 
 function get_protocol_relative_url($url)

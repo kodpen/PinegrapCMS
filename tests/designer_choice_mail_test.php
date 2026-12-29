@@ -171,6 +171,20 @@ function test_designer_choice_mail_same_choices_as_the_server()
 	}
 }
 
+// A form whose choices have addresses tells somebody: the panel does not say
+// it notifies nobody.
+function test_designer_choice_mail_any()
+{
+	$got = _test_choice_mail_node('var out = [mail.any(p)];
+		mail.rowsOf(p); p.formSettings.choice_mail_to = {"5:n1": "", "5:n2": ""}; out.push(mail.any(p));
+		p = {page_id: 3, formSettings: stored([["a", "Berlin", "a@x.test"]])}; now = []; out.push(mail.any(p));
+		p = {page_id: 3, formSettings: stored([["a", "Berlin", ""]])}; out.push(mail.any(p)); out.push(mail.any(null)); return out;');
+
+	if ($got !== null) {
+		pg_assert_same(array(true, false, true, false, false), $got, 'stored; both taken out; the tree on its way; none; no page');
+	}
+}
+
 function test_designer_choice_mail_wiring()
 {
 	pg_assert_contains('_cfMail().bindAll();', _test_choice_mail_function('saveState'), 'read before the first change');

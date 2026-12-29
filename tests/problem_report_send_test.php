@@ -429,3 +429,16 @@ function test_problem_report_privacy_transfer()
 		pg_assert_contains($what, $row['note']);
 	}
 }
+
+// A report sent before the server's clock was set carries a time of the
+// first day of 1970: no day to print, and not a fault to report either.
+function test_problem_report_last_line_prints_no_1970()
+{
+	$state = pg_problem_report_state_normalize(array('last_sent' => 40, 'last_result' => 'sent'));
+
+	pg_assert_same(lang('Never'), pg_problem_report_last_line($state, 1700000000));
+
+	$state = pg_problem_report_state_normalize(array('last_sent' => 1700000000, 'last_result' => 'sent'));
+
+	pg_assert_contains('2023', pg_problem_report_last_line($state, 1700000100));
+}

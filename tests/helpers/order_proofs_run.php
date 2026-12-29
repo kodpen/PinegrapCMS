@@ -39,6 +39,7 @@ class db
 
 function lang($value) { return is_array($value) ? $value['string'] : $value; }
 function pg_schema_has($table, $column = '') { return db::$ready; }
+function pg_return_unsent_ready() { return true; }
 function pg_returns_ready() { return true; }
 function pg_shipment_rows_ready() { return true; }
 function pg_shipment_statuses() { return array('created', 'in_transit', 'delivered', 'returned'); }
@@ -110,8 +111,8 @@ foreach (array(
 	"CREATE TABLE ship_tos (id INTEGER PRIMARY KEY, order_id INT, ship_date TEXT DEFAULT '0000-00-00')",
 	"CREATE TABLE shipping_tracking_numbers (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, number TEXT, status TEXT DEFAULT 'created', delivered_at INT DEFAULT 0, source TEXT DEFAULT 'panel')",
 	"CREATE TABLE order_refunds (id INTEGER PRIMARY KEY, order_id INT, refund_type TEXT DEFAULT 'refund', notes TEXT)",
-	"CREATE TABLE order_returns (id INTEGER PRIMARY KEY, order_id INT, refunded_at INT DEFAULT 0)",
-	"CREATE TABLE order_return_items (id INTEGER PRIMARY KEY, return_id INT, order_item_id INT, quantity INT)",
+	"CREATE TABLE order_returns (id INTEGER PRIMARY KEY, order_id INT, refunded_at INT DEFAULT 0, refund_amount INT DEFAULT 1, exchange_order_id INT DEFAULT 0)",
+	"CREATE TABLE order_return_items (id INTEGER PRIMARY KEY, return_id INT, order_item_id INT, quantity INT, unsent_quantity INT)",
 	"CREATE TABLE files (id INTEGER PRIMARY KEY, name TEXT)",
 	"CREATE TABLE bookings (id INTEGER PRIMARY KEY, order_id INT, status TEXT, end_at INT)",
 	"CREATE TABLE order_item_proofs (id INTEGER PRIMARY KEY, order_id INT, order_item_id INT, version INT, file_id INT, note TEXT, status TEXT, sent_by INT DEFAULT 0, sent_at INT DEFAULT 0, answered_by INT DEFAULT 0, answer_name TEXT DEFAULT '', answer_note TEXT, answered_at INT DEFAULT 0, reminded_at INT DEFAULT 0, reminders INT DEFAULT 0, updated_at INT DEFAULT 0, UNIQUE (order_item_id, version))",

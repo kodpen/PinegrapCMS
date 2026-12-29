@@ -168,8 +168,9 @@ function pg_booking_mail_subject_language($action, $subject, $codes)
  * The campaign profile of a booking action, column => value for
  * pg_email_campaign_profile_save(): plain text, on, not commercial, sent as
  * soon as the action happens, from the site's name and address, with no
- * blind copy. Its words are in the site's own language, its name in the
- * panel's. Pure but for the languages.
+ * blind copy. Its name and its words are in the site's own language: the
+ * request that makes it is often a customer's page in another one. Pure but
+ * for the languages.
  *
  * @param string $action
  * @param string $from_name
@@ -180,11 +181,11 @@ function pg_booking_mail_profile($action, $from_name, $email_address)
 {
     $email_address = trim((string) $email_address);
     $words = pg_site_lang(function () use ($action) {
-        return pg_booking_mail_words($action);
+        return pg_booking_mail_words($action) + array('name' => pg_booking_mail_names()[$action]);
     });
 
     return array(
-        'name'                => pg_booking_mail_names()[$action],
+        'name'                => $words['name'],
         'enabled'             => '1',
         'action'              => $action,
         'action_item_id'      => '0',

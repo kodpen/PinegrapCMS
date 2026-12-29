@@ -14,10 +14,10 @@ module: units_to_send
 
 ## What counts as sent?
 - Where a shipped quantity was typed (`show_shipped_quantity`), that many, a typed 0 too. Where none was: all of the line once its address has a tracking number that left (below), less what was refunded before it did (`left-the-shop-counted-once.md`), else none.
-- A counter sale (`orders.type` `local`): all, handed over as it was paid.
-- `ship_date` and `delivery_date` are never read: the checkout fills them in as an estimate, and staff type real days into the same columns.
+- A counter sale (`orders.type` `local`): all; a pre-order: its marked units (`counter-sale-preorder.md`).
+- `ship_date` and `delivery_date` are never read: the checkout fills them in as an estimate, staff type real days.
 - A line short of stock when its first parcel leaves gets what left written as its shipped quantity (`parcel-carries-what-is-here.md`). A later number counts what came in since (`second-parcel-counts-the-rest.md`).
-- `complete` says nothing. A pickup has only the shipped quantity. What each of several parcels carried: `pick-pack-parcels.md`.
+- `complete` says nothing. A pickup has only the shipped quantity. Several parcels: `pick-pack-parcels.md`.
 
 ## Does a bought label count as sent?
 - Architect: a number whose only source is the label service (`source` `carrier`) counts once it has moved: `delivered_at` filled, or a status past `created`. A number typed by staff, from a file, the API or a marketplace counts at once.
@@ -26,13 +26,13 @@ module: units_to_send
 - A label voided takes its number away: the address waits again. A delivery taken back sets `created`, so a label-only number reads as not moved until the carrier answers again.
 - An address with a label that did not move waits to be packed; a second label is only for another parcel.
 - The customer reads the same rule: the timeline's Shipped step (`pg_shipment_timeline_steps()`, `left` on each parcel), whether a return may be asked for (`pg_return_delivery_state()`), the ship time apps and guests see (`pg_shipment_rows_told()`).
-- A cancel reads it by order (`pg_order_parcels_left()`): the customer's gate. Stock: by unit (`order-cancel-stock.md`).
+- A customer's cancel reads it by order (`pg_order_parcels_left()`), stock by unit (`order-cancel-stock.md`).
 
 ## When is it not known?
-- Nothing typed and no number that left on an order older than `PG_PICK_WAITING_DAYS` (90) days: `known` is false and `to_send` 0. A newer one waits. A pre-order line counts from its own day or its product's later one, up to 365 days.
+- Nothing typed and no number that left on an order older than `PG_PICK_WAITING_DAYS` (90) days: `known` is false and `to_send` 0. A pre-order line counts from its own day or its product's later one, up to 365 days.
 
 ## What of refunds?
-- The order screen's refunds by lines and refunded returns, as `pg_credit_points_orders_counted()` reads them. A returned unit had been sent, as far as so many were: a refunded return of goods still in the shop counts as given back before sending: not picked. An invoiced order's refund from before the `points-lines` marker names no lines.
+- The order screen's refunds by lines and refunded returns, as `pg_credit_points_orders_counted()` reads them. A return's refund keeps how many of its units never left: those count as given back before sending (`order-returns-unsent-units.md`). A return without that figure names sent units first. An invoiced order's refund from before the `points-lines` marker names no lines.
 
 Tests: `units_to_send_test.php`, `orders_units_refunded_test.php`.
 

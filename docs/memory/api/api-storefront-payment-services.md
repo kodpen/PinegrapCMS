@@ -1,10 +1,10 @@
 ---
 name: api-storefront-payment-services
-description: Paying at Stripe or PayTR over the storefront API, not built yet: when a service may be turned on, what the two drivers give, what is missing, what a round in test mode has to show
+description: Paying at Stripe (built, not offered) or PayTR (not built) over the storefront API: when a service may be turned on, what the drivers give, what a round in test mode has to show
 ---
 
 ## When may a service be paid over the API?
-- Architect (2026-12-27): neither lands before 2026.11.0 is cut. After the cut each lands not offered: the list of payment ways leaves it out and confirm refuses it, both held by a test, and the API's document says why. The switch stands in the code, never in a setting: `api_storefront_payment_services()` (`storefront_checkout_pay.php`) names the services an application may start, none today. The list and the confirm both follow it.
+- Architect (2026-12-27): neither lands before 2026.11.0 is cut. After the cut each lands not offered: the list of payment ways leaves it out and confirm refuses it, both held by a test, and the API's document says why. The switch stands in the code, never in a setting: `api_storefront_payment_services()` (`includes/api/storefront_pay.php`) names the services an application may start, none today. The list and the confirm both follow it.
 - Each is turned on by a small PR of its own, after one round on the trial site in the service's test mode. A person pays in that round; no agent types a card number, a test card either.
 - If PayTR limits the host its page opens on, PayTR stays not offered and the architect is told.
 
@@ -13,10 +13,11 @@ description: Paying at Stripe or PayTR over the storefront API, not built yet: w
 - Start: `authorize()`, then `pg_order_payment_started_query()` keeps the payment's id (`orders.transaction_id`), the total and the figures. End: `pg_order_complete_from_payment()`, by the service's message or by the shopper's return, whichever is first. A repeated confirm asks about the earlier payment first.
 - The shopper's return address: [[api-storefront-return-hosts]].
 
-## Stripe: what is there, what is missing?
+## Stripe: how is it done?
+- The calls, the return and the switch: [[api-storefront-card-fields]].
 - `prepare()` gives an application's page what it needs: publishable key, amount in Stripe's units, currency, method types, capture method, locale. The page must build its fields with exactly these, or Stripe refuses the confirmation. BLIK is left out by itself: it needs the site's own waiting page (`page_step`).
 - `authorize()` takes the page's ConfirmationToken (`ctoken_…`) and a `return_url`, and answers paid, authorized (held), pending, redirect with the bank's address, refused or unclear.
-- `complete()` reads `payment_intent`, `order_id` and `amount` from the visit's state. An API order has no visit; the same three stand in its row (`transaction_id`, `id`, `total`), so the state is built from the row. This is new code.
+- `complete()` reads `payment_intent`, `order_id` and `amount` from the visit's state. An API order has no visit; the same three stand in its row (`transaction_id`, `id`, `total`), so `pg_api_payment_return()` builds the state from the row.
 
 ## PayTR: what is there, what is missing?
 - `authorize()` takes the two return addresses in `$settings` (`ok_url`, `fail_url`); today `pg_payment_paytr_return_urls()` makes them from a checkout page, which an API order has not.

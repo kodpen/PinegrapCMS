@@ -203,3 +203,46 @@ function test_ws_bulk_file_source_and_own_card()
 	pg_assert_false(strpos($script, 'bulkMakeProducts') !== false || strpos($script, 'bulk_products') !== false || strpos($script, 'ws_bulk_create_propose') !== false, 'and the file\'s button');
 	pg_assert_contains('result.command.bulk', $script, 'a bulk card from a command is told');
 }
+
+// A list with no header is read by its order: its first row is a product, not
+// a row of columns that were not read.
+function test_ws_bulk_table_rows_without_a_header_names_no_column()
+{
+	$laid = ws_bulk_table_rows(array(array('Mavi kupa', '129,90'), array('Tabak', '5')));
+	pg_assert_same(2, count($laid['rows']));
+	pg_assert_same(array(), $laid['ignored']);
+}
+
+// Beside a column of codes "Name" is the product's title; alone, or beside
+// the import file's own short_description, it is the code.
+function test_ws_bulk_table_rows_name_beside_a_code()
+{
+	foreach (array(array('Name', 'SKU', 'Price'), array('name', 'Product code', 'price')) as $header) {
+		$laid = ws_bulk_table_rows(array($header, array('Blue mug', 'HM-1', '10'), array('Blue mug', 'HM-2', '10')));
+		pg_assert_same(array('name' => 'HM-1', 'short_description' => 'Blue mug', 'price' => 1000), array('name' => $laid['rows'][0]['name'] ?? '') + ($laid['rows'][0] ?? array()), $laid['error']);
+		pg_assert_same(array(), $laid['ignored']);
+	}
+
+	$sku_first = ws_bulk_table_rows(array(array('SKU', 'Name'), array('HM-1', 'Blue mug')));
+	pg_assert_same(array('name' => 'HM-1', 'short_description' => 'Blue mug'), $sku_first['rows'][0]);
+
+	$import = ws_bulk_table_rows(array(array('name', 'short_description', 'code'), array('A-1', 'Kupa', 'X')));
+	pg_assert_same(array(array('name' => 'A-1', 'short_description' => 'Kupa')), $import['rows']);
+	pg_assert_same(array('code'), $import['ignored']);
+}
+
+// A list longer than is read is refused, never cut in the middle of a row.
+function test_ws_command_product_bulk_refuses_a_text_too_long()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+	$row = "Kupa %d;10;" . str_repeat('x', 3000) . "\n";
+	$text = '';
+
+	for ($i = 1; $i <= 80; $i++) {
+		$text .= sprintf($row, $i);
+	}
+
+	$out = ws_command_product_bulk(array('id' => 1), array('id' => 1), $text, array());
+	pg_assert_same('error', $out['type']);
+	pg_assert_contains('200000', $out['error']);
+}

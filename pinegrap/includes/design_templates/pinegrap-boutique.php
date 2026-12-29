@@ -427,7 +427,7 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $container
             )),
             // No payment marks: the text is written once, the shop's methods change.
             $el('p', 'small text-body-secondary text-center pt-4 mb-0', lang('Copyright'), array(
-                $span('© {{year}} {{site_name}}', '', lang('Text')),
+                array('type' => 'content', 'props' => array('contentType' => 'span', 'text' => '© {{year}} {{site_name}}', 'customName' => lang('Text')), 'children' => array()),
                 $span(' · ', '', lang('Separator')),
                 $span(lang('All rights reserved.'), '', lang('Text')),
             )),

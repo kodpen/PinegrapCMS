@@ -45,6 +45,7 @@ require_once($pg_api_directory . '/schema.php');
 require_once($pg_api_directory . '/router.php');
 require_once($pg_api_directory . '/route_files.php');
 require_once($pg_api_directory . '/openapi.php');
+require_once($pg_api_directory . '/storefront_pay.php');
 require_once($pg_api_directory . '/console.php');
 require_once($pg_api_directory . '/seo.php');
 

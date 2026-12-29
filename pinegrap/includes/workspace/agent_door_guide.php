@@ -190,7 +190,7 @@ function ws_agent_door_guide_text($base, $may_set = false)
         ws_agent_door_guide_set_text($base, $may_set),
         '',
         '8. The check',
-        'A GET of the address answers 405 and an unsigned POST 403. Then the person names you in a channel: the site knocks at once, and a request still waiting has "Knock now" in your drawer on the Agents card. The knock\'s line appears in the flag file and your listener ends; the drawer shows how the last knock went.',
+        'A GET of the address answers 405 and an unsigned POST 403. Then the person names you in a channel: the site knocks at once, and a request still waiting has "Knock now" in your drawer in the list Assistants and agents. The knock\'s line appears in the flag file and your listener ends; the drawer shows how the last knock went.',
         '',
         '9. What goes wrong',
         '- No address the site can reach: stay on the poll door.',

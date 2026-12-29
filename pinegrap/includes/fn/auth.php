@@ -5222,7 +5222,9 @@ function pg_form_spam_ip_listed($ip)
         return false;
     }
 
-    log_activity(pg_log_lang(array('string' => 'visitor\'s request was denied because the spam protection service reported that visitor\'s IP address was used by spammers. (confidence: {var:1}%, frequency: {var:2})', 'vars' => array(round((float) ($response['ip']['confidence'] ?? 0)), pg_format_number((int) ($response['ip']['frequency'] ?? 0), 0)))), 'UNKNOWN');
+    log_activity(pg_log_lang(array('string' => 'visitor\'s request was denied because the spam protection service reported that visitor\'s IP address was used by spammers. (confidence: {var:1}%, frequency: {var:2})', 'vars' => array(round((float) ($response['ip']['confidence'] ?? 0)), pg_staff_lang(function () use ($response) {
+        return pg_format_number((int) ($response['ip']['frequency'] ?? 0), 0);
+    })))), 'UNKNOWN');
 
     return true;
 }
@@ -6303,9 +6305,10 @@ function pg_login_record_failure($identifier)
     // one to name because it is the one an operator can lift by hand.
     $account_closed = in_array('u', $locked, true);
 
+    // Both logs are the shop's to read, whatever the sign-in page speaks.
     $subject_label = $account_closed
         ? trim((string) $identifier)
-        : lang('this address');
+        : pg_log_lang(array('string' => 'this address'));
 
     // Report the allowance that actually closed, not the account one, or the
     // log would claim an address shut after ten failures when it took fifty.

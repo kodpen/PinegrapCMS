@@ -35,6 +35,7 @@ validate_email_access($user);
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_switch.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_present_text.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_start.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/csv_row_read.php');
 pg_profile_flow_screen_go();
 
 include_once('liveform.class.php');
@@ -185,7 +186,7 @@ if (!$_POST) {
     do {
         $header_line++;
         $separator = pg_csv_read_separator($handle);
-        $row = fgetcsv($handle, 0, $separator, '"', '\\');
+        $row = pg_csv_row_read($handle, $separator);
     } while (($row !== false) && pg_csv_row_blank($row));
 
     // If the file is empty then add error and forward user back to previous screen.
@@ -279,7 +280,7 @@ if (!$_POST) {
     $written = array();
 
     // Loops through all rows of data in CSV file, in order to create or update campaign profiles.
-    while ($row = fgetcsv($handle, 0, $separator, '"', '\\')) {
+    while ($row = pg_csv_row_read($handle, $separator)) {
         // The file line the row starts on.
         $line = $next_line;
         $next_line += pg_csv_row_lines($row);

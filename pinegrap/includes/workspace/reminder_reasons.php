@@ -26,24 +26,27 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * Money that covers an invoice comes first: it may be the very payment its
  * order was paid with, and recording that again would count it twice. A paid
  * order comes before a day the invoice is put off to, as no reminder would go
- * after that day either.
+ * after that day either; so does a cancelled one.
  *
  * @param array[] $rows   erp_overdue_notify_candidates() rows of the account,
  *                        and its paid counter sales
  * @param array[] $orders erp_overdue_orders() of them
  * @param int     $now
- * @return array[] kind (none, covered, paid, later) and rows
+ * @return array[] kind (none, covered, paid, cancelled, later) and rows
  */
 function ws_reminder_reasons($rows, $orders, $now)
 {
-    $unpaid = array_column(erp_overdue_unpaid_documents($rows, $orders), 'id');
-    $reasons = array('covered' => array(), 'paid' => array(), 'later' => array());
+    $unpaid = array_map('erp_overdue_row_key', erp_overdue_unpaid_documents($rows, $orders));
+    $cancelled = erp_overdue_cancelled_orders($orders);
+    $reasons = array('covered' => array(), 'paid' => array(), 'cancelled' => array(), 'later' => array());
 
     foreach ($rows as $row) {
         if (isset($row['money_left']) && ((int) $row['money_left'] <= 0)) {
             $reasons['covered'][erp_fx_money_currency($row)][] = $row;
-        } elseif (!in_array($row['id'], $unpaid)) {
+        } elseif (!in_array(erp_overdue_row_key($row), $unpaid, true)) {
             $reasons['paid'][0][] = $row;
+        } elseif (isset($cancelled[(int) ($row['order_id'] ?? 0)])) {
+            $reasons['cancelled'][0][] = $row;
         } elseif ((int) ($row['snoozed_until'] ?? 0) > $now) {
             $reasons['later'][date('Y-m-d', (int) $row['snoozed_until'])][] = $row;
         }
@@ -74,7 +77,8 @@ function ws_reminder_reason_text($reason, $orders)
 
     foreach (array_slice($reason['rows'], 0, 5) as $row) {
         $number = ((string) $row['full_number'] !== '') ? (string) $row['full_number'] : '#' . (int) $row['id'];
-        $order = ($reason['kind'] === 'paid') ? (string) ($orders[(int) $row['order_id']] ?? '') : '';
+        $order = in_array($reason['kind'], array('paid', 'cancelled'), true) ? (string) ($orders[(int) $row['order_id']] ?? '') : '';
+        $number = (erp_overdue_row_key($row) < 0) ? lang(array('string' => '{var:1} (opening balance)', 'vars' => $number)) : $number;
         $numbers[] = ($order !== '') ? lang(array('string' => '{var:1} (order {var:2})', 'vars' => array($number, $order))) : $number;
     }
 
@@ -86,6 +90,10 @@ function ws_reminder_reason_text($reason, $orders)
 
     if ($reason['kind'] === 'paid') {
         return lang(array('string' => 'Invoice {var:1}: its order is already paid, but the payment is not recorded on the invoice. Record the payment on the invoice.', 'vars' => $numbers));
+    }
+
+    if ($reason['kind'] === 'cancelled') {
+        return lang(array('string' => 'Invoice {var:1}: its order was cancelled, so the customer is not reminded of it. Cancel or return the invoice.', 'vars' => $numbers));
     }
 
     if ($reason['kind'] === 'later') {
@@ -123,12 +131,12 @@ function ws_reminder_reason_text($reason, $orders)
 function ws_reminder_reasons_read($account_id, $candidates, $now, $names_orders)
 {
     $rows = array_merge(...array_values($candidates));
-    $ids = array_column($rows, 'id');
+    $ids = array_map('erp_overdue_row_key', $rows);
     $aged = array();
 
     // Overdue and in no list of the run: a counter sale its order says is paid.
     foreach (erp_aging_invoices('sales', date('Y-m-d', $now), array('account_id' => (int) $account_id)) as $row) {
-        if (((int) $row['days'] > 0) && !in_array($row['id'], $ids)) {
+        if (((int) $row['days'] > 0) && !in_array(erp_overdue_row_key($row), $ids, true)) {
             $aged[] = $row;
         }
     }
@@ -137,12 +145,13 @@ function ws_reminder_reasons_read($account_id, $candidates, $now, $names_orders)
     $orders = erp_overdue_orders($rows);
     $reasons = ws_reminder_reasons($rows, $orders, $now);
     $kinds = array_column($reasons, 'kind');
-    $numbers = ($names_orders && in_array('paid', $kinds, true) && $orders)
+    $numbers = ($names_orders && array_intersect(array('paid', 'cancelled'), $kinds) && $orders)
         ? array_column((array) db_items("SELECT id, order_number FROM orders WHERE id IN (" . implode(',', array_map('intval', array_column($orders, 'id'))) . ")"), 'order_number', 'id') : array();
     $general = array(
         'none'    => lang('This account has no overdue sales invoice.'),
         'covered' => lang('Money on the account or what you owe it covers what is overdue.'),
         'paid'    => lang('What is overdue belongs to an order already paid, and the payment is not recorded on the invoice.'),
+        'cancelled' => lang('What is overdue belongs to a cancelled order, and its invoice is still open.'),
         'later'   => lang('The reminder is put off to a later day.'),
     );
 

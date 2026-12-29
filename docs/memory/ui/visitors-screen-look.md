@@ -1,10 +1,10 @@
 ---
 name: visitors-screen-look
-description: How the Visitors overview is drawn: reference pictures, frames and blocks, one change column, folding lists, quiet dashes, anchors, calm charts, the menu's section links, the traps
+description: How the Visitors overview is drawn: reference pictures, frames and blocks, one change column, folding lists, quiet dashes, anchors, calm charts, the menu's tab links, the traps
 ---
 
 ## What should it look like?
-- The pictures beside this note (sandbox data, "Last 30 days", comparison on) are the reference a change is held to (owner, 2026-11-04): `visitors-screen-look/wide-light.webp` (1440 px), `phone-dark.webp` (390 px), `menu.webp` (the flyout, light and dark). A PR that changes the look replaces them.
+- The pictures beside this note (sandbox data, "Last 30 days", comparison on) are the reference a change is held to (owner, 2026-11-04): `visitors-screen-look/wide-light.webp` (1440 px), `phone-dark.webp` (390 px), `menu.webp` (the flyout, light). A PR that changes the look replaces them.
 
 ## What does a section look like?
 - One frame (`pg_visitors_section()`): an icon tile (`pg_visitors_section_icons()`) and the title; nothing inside is framed again. A titled part is `pg_visitors_block($title, $body)`: a small heading in sentence case over its table, list, chart or line. Wide screens put two blocks side by side in `.pg-visitors-grid.is-split` (`.is-half` children; the rest span both).
@@ -25,4 +25,4 @@ description: How the Visitors overview is drawn: reference pictures, frames and 
 
 ## How are the charts and the menu calmer?
 - Every chart is `pg_visitors_chart()`: level x labels skipped to fit, no x grid or axis lines, five y ticks, points on hover only beyond 14 labels, the first solid line on a light area. Conversions: forms and orders on one axis, revenue in the tooltip. Speed: LCP in s over a dashed good limit, INP, CLS and views in the tooltip.
-- The Visitors flyout lists the sections as `.pg-menu-anchor` (`includes/fn/output.php`, `backend.src.css`): no icon tile, 0.8125rem, muted, on a thin line down from Overview's tile (owner, 2026-11-04: they read as menu screens).
+- The Visitors flyout lists the tabs as `.pg-menu-anchor` (`includes/fn/output.php`, `backend.src.css`): no icon tile, 0.8125rem, muted, on a thin line down from Overview's tile (owner, 2026-11-04: they read as menu screens). Each is 27px high (24px is the least for links right under each other, WCAG 2.5.8); the open tab has the quiet fill and weight 600 of every current entry.

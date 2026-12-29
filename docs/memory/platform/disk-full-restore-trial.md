@@ -20,6 +20,7 @@ module: backup_restore
 
 ## What does the upgrade screen say on a full disk?
 - First that the disk, or the space the hosting gives the database, is most likely full, that nothing is lost and that the upgrade goes on from this version once there is room; then the server's own words (`install_describe_error()`). MariaDB names it "No more room in record file" (135) for a table it cannot make, which told an administrator nothing. (#22842)
+- While the server waits for room and gives no answer, a notice beside the run names the disk (#23588): `install-upgrade-standing-still.md`.
 
 ## What was wrong beside the files' placement?
 - "Try again" never tried: the form still held the messages that had stopped it. Each post now starts without them (`unmark_errors()` in `install/index.php`).

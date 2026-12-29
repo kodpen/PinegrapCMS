@@ -32,9 +32,8 @@ function test_translations_csv_export_guards_the_text_cells()
 {
 	$body = translations_bugs_test_body('includes/translate/jobs.php', 'pg_tr_csv_build');
 
-	pg_assert_true(strpos($body, "pg_csv_formula_guard(\$row['source_text'])") !== false, 'the source cell is guarded');
-	pg_assert_true(strpos($body, "pg_csv_formula_guard(\$row['text'])") !== false, 'the translation cell is guarded');
-	pg_assert_true(strpos($body, "pg_csv_formula_guard(\$row['hash'])") === false, 'the hash stays as it is');
+	// The cells at 3 and 4: the source and the translation, not the hash.
+	pg_assert_contains("), array(3, 4), ';');", $body, 'the source and translation cells are guarded');
 }
 
 function test_translations_csv_import_unguards_the_translation()

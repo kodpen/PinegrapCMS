@@ -5,11 +5,12 @@ module: visitor_insights
 ---
 
 ## Where is it?
-- `pg_visitor_speed_section($window, $device, $order)` in `includes/fn/visitor_insights.php` draws it; `includes/visitors/speed.php` (`pg_visitors_section_speed()`) puts it in `visitors.php#speed` with the overview's period as the window (V17, #6475). The section draws nothing until `pg_vitals_ready()`; the flyout anchor follows the same check.
-- `visitor_vitals.php` only answers a 301 to `visitors.php?…#speed`: its `p` kept (30 days when absent, its old default), `device` and `order` renamed (`pg_visitor_insight_overview_query()`). Panel search "Page Speed" opens the anchor.
+- `pg_visitor_speed_section($window, $device, $order)` in `includes/fn/visitor_insights.php` draws it; `includes/visitors/speed.php` (`pg_visitors_section_speed()`) puts it in the Experience tab (`visitors.php?tab=experience#speed`) with the overview's period as the window (V17, #6475). The section draws nothing until `pg_vitals_ready()`; the tab follows the same check.
+- `visitor_vitals.php` only answers a 301 to `visitors.php?tab=experience&…#speed`: its `p` kept (30 days when absent, its old default), `device` and `order` renamed (`pg_visitor_insight_overview_query()`). Panel search "Page Speed" opens the anchor.
 
 ## Which filters?
-- At the heading's end: device (all, desktop, mobile, tablet) and order (`lcp`, `inp`, `cls`, `views`) as `speed_device` and `speed_order`, so another section's `device` is never read; `pg_visitors_speed_choice()` takes only an offered value. Each filter is a `pg_filter_select()` form to `visitors.php#speed` keeping `p`, `from`, `to`, `compare` and the other filter.
+- At the heading's end: device (all, desktop, mobile, tablet) and order (`lcp`, `inp`, `cls`, `views`) as `speed_device` and `speed_order`, so another section's `device` is never read; `pg_visitors_speed_choice()` takes only an offered value. Each filter is a `pg_filter_select()` form to `visitors.php#speed` keeping `tab`, `p`, `from`, `to`, `compare` and the other filter.
+- Their names are "Device" and "Sort by": `lang('Order')` is a shop order in the language packs, never a sort order.
 - The period is the overview's (today to a custom range); `pg_visitor_insight_window()` stays for the old links' `p`.
 
 ## What does it show?

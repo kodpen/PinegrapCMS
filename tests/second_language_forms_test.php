@@ -41,11 +41,11 @@ define("PG_FUNCTIONS_DIR", $pg_dir);
 $db = new PDO("sqlite::memory:");
 $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 $db->exec("CREATE TABLE products (id INTEGER, enabled TEXT, form TEXT, form_name TEXT)");
-$db->exec("CREATE TABLE custom_form_pages (page_id INTEGER, form_name TEXT, confirmation_message TEXT, submitter_email TEXT, submitter_email_subject TEXT, submitter_email_format TEXT, submitter_email_body TEXT)");
+$db->exec("CREATE TABLE custom_form_pages (page_id INTEGER, form_name TEXT, submit_button_label TEXT, confirmation_message TEXT, return_message TEXT, submitter_email TEXT, submitter_email_subject TEXT, submitter_email_format TEXT, submitter_email_body TEXT)");
 $db->exec("CREATE TABLE form_fields (id INTEGER, page_id INTEGER, product_id INTEGER, label TEXT, information TEXT, validation_message TEXT, sort_order INTEGER)");
 $db->exec("CREATE TABLE form_field_options (id INTEGER, form_field_id INTEGER, label TEXT)");
 $db->exec("INSERT INTO products VALUES (1, \'1\', \'1\', \'Guest details\'), (2, \'0\', \'1\', \'Off sale\'), (3, \'1\', \'0\', \'Asks nothing\')");
-$db->exec("INSERT INTO custom_form_pages VALUES (9, \'Contact\', \'\', \'0\', \'\', \'html\', \'\')");
+$db->exec("INSERT INTO custom_form_pages VALUES (9, \'Contact\', \'\', \'\', \'\', \'0\', \'\', \'html\', \'\')");
 $db->exec("INSERT INTO form_fields VALUES (11, 0, 1, \'Shirt size\', \'One per guest\', \'Choose a size\', 1), (12, 0, 2, \'Hidden\', \'\', \'\', 1), (13, 0, 3, \'Unasked\', \'\', \'\', 1), (14, 9, 0, \'Message\', \'\', \'\', 1)");
 $db->exec("INSERT INTO form_field_options VALUES (1, 11, \'Small\'), (2, 14, \'Reply\')");
 function db_items($sql) { global $db; return $db->query($sql)->fetchAll(PDO::FETCH_ASSOC); }

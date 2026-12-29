@@ -176,7 +176,7 @@ if (!$_POST && isset($record_import['main'])) {
                                 </h2>
                                 <div class="card-body pt-0">
                                     <dl class="mb-0">'
-        . $status_row(lang('Custom Forms'), h(number_format(count($custom_form_options) - 1)), false)
+        . $status_row(lang('Custom Forms'), h(pg_format_number(count($custom_form_options) - 1, 0)), false)
         . $status_row(lang('Custom Form'), '<span id="submitted_form_import_summary_form">' . h(lang('None')) . '</span>', false)
         . $status_row(lang('File'), '<span id="submitted_form_import_summary_file">' . h(lang('None')) . '</span>', true) . '
                                     </dl>
@@ -328,7 +328,7 @@ if (!$_POST && isset($record_import['main'])) {
         $separator = $run ? '' : pg_csv_read_separator($handle);
 
         // get column names from first row of CSV file
-        $columns = $run ? $run['head']['columns'] : (pg_submitted_form_import_row($handle, $separator) ?: array());
+        $columns = $run ? $run['head']['columns'] : (pg_csv_row_read($handle, $separator) ?: array());
 
         // Which column fills which field, and the headings left out
         // (pg_submitted_form_import_notes()).

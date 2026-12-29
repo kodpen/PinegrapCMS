@@ -41,7 +41,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/settings_fields.php');
     // (pg_public_image_choice_ok()), nor a name no file carries unless it was
     // stored before.
     if ($site_icon_save_ready && !pg_public_image_choice_ok($site_icon_input, pg_site_icon_name(), array('png', 'svg'))) {
-        $liveform->mark_error('site_icon', lang('Choose a picture from the Files screen that everyone may see.'));
+        $liveform->mark_error('site_icon', lang('Choose a picture from the File Manager that everyone may see.'));
         return;
     }
 
@@ -51,7 +51,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/settings_fields.php');
     if ($app_icon_save_ready
         && !pg_public_image_choice_ok($app_icon_input, (string) db_value("SELECT app_icon FROM config"), pg_public_image_file_types())
     ) {
-        $liveform->mark_error('app_icon', lang('Choose a picture from the Files screen that everyone may see.'));
+        $liveform->mark_error('app_icon', lang('Choose a picture from the File Manager that everyone may see.'));
         return;
     }
 
@@ -61,7 +61,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/settings_fields.php');
     if ($og_default_image_ready
         && !pg_public_image_choice_ok($og_default_image_input, (string) db_value("SELECT og_default_image FROM config"), pg_public_image_file_types())
     ) {
-        $liveform->mark_error('og_default_image', lang('Choose a picture from the Files screen that everyone may see.'));
+        $liveform->mark_error('og_default_image', lang('Choose a picture from the File Manager that everyone may see.'));
         return;
     }
 

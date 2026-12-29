@@ -6,7 +6,7 @@ module: ecommerce
 
 ## How does a Site Log line write an amount?
 - Plain text, as the log escapes what it shows: `pg_order_log_money($cents)` for the base currency, `pg_order_money($order, $cents)` for an order's own currency, `erp_money_out_currency()` in the ERP, `pg_payment_decimal()` with the code for a payment service.
-- `pg_order_log_money()` takes minor units and decodes the stored sign itself, so its answer needs no second decoding.
+- `pg_order_log_money()` takes minor units and decodes the stored sign itself, so its answer needs no second decoding. Its figures are the panel's; the other printers need `pg_staff_lang()` round them (docs/memory/core/log-line-language.md).
 - Never `prepare_amount()`, `pg_format_money()` with a stored symbol, `pg_visitor_money()` or `prepare_price_for_output()`: they return HTML and the reader sees `&#8378;50,00`.
 
 ## Which lines were wrong?

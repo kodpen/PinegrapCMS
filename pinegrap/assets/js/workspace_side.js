@@ -2143,6 +2143,10 @@
                 var face = el('span', 'avatar ws-side-face ws-assistant-face');
                 var img = el('img', 'avatar-img');
 
+                // As avatar() of workspace.js draws an agent: its own
+                // picture cut to the hexagon, a mark as it is, Pinegrap AI's
+                // picture as it is.
+                face.classList.add('ws-agent-face', 'ws-agent-face-' + (row.avatar_kind === 'agent' ? 'picture' : (row.avatar_kind === 'mark' ? 'mark' : 'ai')));
                 img.src = row.avatar || '';
                 img.alt = '';
                 face.setAttribute('aria-hidden', 'true');
@@ -2666,11 +2670,13 @@
         }
     }
 
-    // Whether the keys are left to the page: a dialog, a drawer or the Flows
-    // editor is open, the field already uses Alt and an arrow (a select, a
-    // date or time field), or a writing box holds a selection.
+    // Whether the keys are left to the page: the page is the Page Design
+    // Studio (they move the selected element there), a dialog, a drawer or
+    // the Flows editor is open, the field already uses Alt and an arrow (a
+    // select, a date or time field, a code editor, where they move a line),
+    // or a writing box holds a selection.
     function keysBusy(target) {
-        if ((window.pgUI && (window.pgUI.anyOpen('dialog') || window.pgUI.anyOpen('drawer'))) || document.querySelector('.wsf-app:not(.d-none)')) {
+        if ((window.pgUI && (window.pgUI.anyOpen('dialog') || window.pgUI.anyOpen('drawer'))) || document.querySelector('.wsf-app:not(.d-none), #sd-canvas-iframe')) {
             return true;
         }
 
@@ -2680,7 +2686,7 @@
 
         var tag = target.tagName;
 
-        if ((tag === 'SELECT') || target.closest('[data-pg-date], [data-pg-datetime], [data-pg-time], .flatpickr-calendar')) {
+        if ((tag === 'SELECT') || target.closest('.cm-editor, .CodeMirror, [data-pg-date], [data-pg-datetime], [data-pg-time], .flatpickr-calendar')) {
             return true;
         }
 

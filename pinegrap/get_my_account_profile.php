@@ -308,7 +308,7 @@ function get_my_account_profile($properties = array()) {
                                 <table class="data">
                                     <tr>
                                         <td>' . lang('Organization') . '</td>
-                                        <td>' . $form->output_field(array('type'=>'text', 'name'=>'company', 'maxlength'=>'50', 'class'=>'software_input_text')) . '</td>
+                                        <td>' . $form->output_field(array('type'=>'text', 'name'=>'company', 'maxlength'=>pg_contact_company_length(), 'class'=>'software_input_text')) . '</td>
                                     </tr>
                                     <tr>
                                         <td>' . lang('Address') . '</td>
@@ -383,7 +383,7 @@ function get_my_account_profile($properties = array()) {
         $form->set('home_phone', 'autocomplete', 'tel');
         $form->set('business_fax', 'maxlength', 50);
 
-        $form->set('company', 'maxlength', 50);
+        $form->set('company', 'maxlength', pg_contact_company_length());
 
         $form->set('business_address_1', 'maxlength', pg_address_line_length());
         $form->set('business_address_2', 'maxlength', pg_address_line_length());
@@ -392,7 +392,7 @@ function get_my_account_profile($properties = array()) {
 
         $form->set('business_state', 'maxlength', 50);
 
-        $form->set('business_zip_code', 'maxlength', 50);
+        $form->set('business_zip_code', 'maxlength', pg_contact_postcode_length());
 
         $form->set('business_country', 'options', $business_country_options);
 

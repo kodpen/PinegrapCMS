@@ -94,6 +94,8 @@ function pg_install_owed_new($starter_language, $site_name, $user_id, $admin_cre
         // A new site's only, and said here: the state of an installation begun with an older
         // package may still wait when a running site is updated, which is not closed then.
         'search_closed' => ((string) $starter_language !== ''),
+        // A new site's only for the same reason: such a site keeps the units it runs with.
+        'metric_units' => ((string) $starter_language !== ''),
         'done' => array(),
     );
 }
@@ -151,9 +153,9 @@ function pg_install_owed_country($owed, $country)
     return pg_install_region_country($language, $country);
 }
 
-// The country the legal documents step asks with. A state kept by an older
-// package has none and takes the home country of its language; '' for a
-// restored backup.
+// The country the legal documents step and the units step ask with. A state
+// kept by an older package has none and takes the home country of its
+// language; '' for a restored backup.
 function pg_install_owed_legal_country($owed)
 {
     return pg_install_owed_country($owed, (is_array($owed) && isset($owed['country'])) ? $owed['country'] : '');
@@ -194,7 +196,7 @@ function pg_install_owed_pending($owed)
         'new_site_mark' => $starter,
         'design_template' => $starter && $design,
         'shipping_mail' => $starter && !$design,
-        'metric_units' => $starter,
+        'metric_units' => $starter && !empty($owed['metric_units']),
         'sample_pictures' => $starter && !empty($owed['baseline']),
         'search_closed' => $starter && !empty($owed['search_closed']),
         'site_purpose' => $starter && isset($owed['answers']['purpose']) && ((string) $owed['answers']['purpose'] !== ''),
@@ -508,12 +510,14 @@ function pg_install_owed_step($key, array $owed)
                 : array(lang('Prepared the design template'), $design['name'], 'ok');
             break;
 
-        // A new site shows and takes weights and sizes in kilograms and
-        // centimetres (pg_site_metric_units()); the upgrade added pounds and inches.
+        // A new site shows and takes weights and sizes in the units of its country
+        // (pg_site_metric_units()); the columns hold pounds and inches either way, so no
+        // sample product changes. The upgrade added pounds and inches.
         case 'metric_units':
             if (install_column_exists('config', 'ecommerce_metric_units')) {
-                db("UPDATE config SET ecommerce_metric_units = 1");
-                $answer['line'] = array(lang('Weights and sizes are in kilograms and centimetres'), lang('Site Settings › Ecommerce › Shipping'), 'ok');
+                $metric = pg_install_metric_country(pg_install_owed_legal_country($owed));
+                db("UPDATE config SET ecommerce_metric_units = " . ($metric ? 1 : 0));
+                $answer['line'] = array($metric ? lang('Weights and sizes are in kilograms and centimetres') : lang('Weights and sizes are in pounds and inches'), lang('Site Settings › Ecommerce › Shipping'), 'ok');
             }
             break;
 

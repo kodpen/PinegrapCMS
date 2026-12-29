@@ -210,6 +210,30 @@ function test_panel_print_page_cards_do_not_overlap()
 	pg_assert_contains('.mb-12 { margin-bottom: 1rem !important; }', $block, 'no empty last sheet');
 }
 
+// The margin under the last card stood in a flex column, which keeps it at the
+// foot of a sheet, and the two unseen lines a screen reader hears lay after
+// it: the queue desk printed one more sheet with nothing on it.
+function test_panel_print_page_ends_with_its_last_card()
+{
+	$block = panel_print_page_block();
+	$hidden = substr($block, 0, (int) strpos($block, 'display: none !important'));
+
+	pg_assert_contains('.software-container.expanded, .software-content { display: block !important; }', $block);
+	pg_assert_contains('#pg_live_polite, #pg_live_assertive,', $hidden);
+}
+
+// The shared board's page: the room under its last card, kept by the column,
+// the row of columns and the page, went to a sheet of its own.
+function test_panel_print_page_shared_board_ends_with_its_last_card()
+{
+	$css = panel_print_page_source('assets/css/workspace_guest.css');
+	$print = preg_replace('/\s+/', ' ', preg_replace('~/\*.*?\*/~s', '', substr($css, (int) strrpos($css, '@media print {'))));
+
+	pg_assert_contains('gap: 1.25rem .75rem;', $print);
+	pg_assert_contains('.pg-sb-col { width: auto; min-width: 0; margin-bottom: -.5rem; }', $print);
+	pg_assert_contains('.pg-guest-shared, .pg-sb, .pg-sb-cols, .pg-sb-col { padding-bottom: 0; }', $print);
+}
+
 // The printed order: its payment lines follow the totals, without the gap
 // that sent them to a sheet of their own.
 function test_panel_print_page_order_payment_follows_totals()

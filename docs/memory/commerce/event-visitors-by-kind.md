@@ -15,7 +15,7 @@ module: event_visitors
 ## What counts as sold, refunded, come?
 - Sold: the pieces of placed orders that are not cancelled, refunded ones among them; a date taken off the calendar still counts while its orders stand.
 - Refunded: what the returns and refunds by lines say (`pg_calendar_event_returned_sql()`), never the order's status.
-- People: tickets checked in times the places a piece of the kind takes now, one person where it takes none, as the door says.
+- People: tickets checked in times the places a piece took at its sale, else those the kind takes now, one person where it takes none, as the door says.
 
 ## Whose events?
 - Those this person may check in (`pg_check_in_day_allowed()`): all for roles 0-2, else the calendars they manage.
@@ -25,6 +25,9 @@ module: event_visitors
 
 ## How are two events of one name told apart?
 - In the event picker and the CSV by the hour, the first date and the number (`calendar-event-names.md`); the API keeps `event_name` plain beside `event_id`. Before (#22781) a film shown twice a day stood in two equal rows.
+
+## How is a product deleted since named?
+- As its last order line for these events has it (`pg_order_line_name_sql()`), so two deleted products do not read as two equal rows (#23529). "A product that was deleted" stays for one without any name.
 
 Tests: `tests/event_visitors_test.php`.
 

@@ -470,7 +470,8 @@ function pg_product_search_columns($where = 'panel', $alias = 'products', $barco
  * A GTIN and a barcode are long numbers any short one is found somewhere in:
  * four digits are looked for at their end, as people read them out, and
  * fewer only as the whole number. A UPC is the same number as the EAN with a
- * 0 in front, so the zeros in front of 12 to 14 digits are not asked for.
+ * 0 in front, so the zeros in front of 12 to 14 digits are not asked for. A
+ * book is found by either of its two numbers (pg_isbn_twin()).
  *
  * @param string $term
  * @param array  $column  array('expr' => SQL expression, 'code' => the code
@@ -505,6 +506,16 @@ function pg_product_search_column_where($term, $column, $charset)
     if ($code !== '') {
         $parts[] = pg_list_search_code_sql($column['expr'], $charset, $column['code']) . ' LIKE ?';
         $params[] = pg_list_like_pattern($code);
+    }
+
+    if ($column['code'] !== 'products.keywords') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/isbn.php');
+        $twin = pg_isbn_twin($code);
+
+        if ($twin !== '') {
+            $parts[] = pg_list_search_code_sql($column['expr'], $charset, $column['code']) . ' LIKE ?';
+            $params[] = $twin;
+        }
     }
 
     $sql = '(' . implode(' OR ', $parts) . ')';
@@ -618,7 +629,8 @@ function pg_product_search_sql($query, $alias = 'products', $where = 'panel', $m
  * The condition of the products a code names as a whole, its signs aside: a
  * scan or a typed code that must be one product, never a part of another
  * one's code. The ID / SKU, MPN, GTIN and barcodes; a UPC is the EAN with a
- * 0 in front. Pure apart from e() when the last two arguments are given.
+ * 0 in front, and a ten-digit ISBN is the 978 number of the same book. Pure
+ * apart from e() when the last two arguments are given.
  *
  * @param string      $query    as typed; '' matches no product
  * @param string      $alias
@@ -634,7 +646,9 @@ function pg_product_search_whole_sql($query, $alias = 'products', $charset = nul
         return '(1 = 0)';
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/isbn.php');
     $code = pg_list_search_code($query);
+    $twin = pg_isbn_twin($code);
     $charset = ($charset === null) ? pg_list_search_connection_charset() : (string) $charset;
     $parts = array();
 
@@ -650,6 +664,10 @@ function pg_product_search_whole_sql($query, $alias = 'products', $charset = nul
             $same .= ' OR ((CHAR_LENGTH(' . $stored . ') BETWEEN 11 AND 14) AND (LPAD(' . $stored . ", 14, '0') = '" . str_pad($code, 14, '0', STR_PAD_LEFT) . "'))";
         } elseif ($code !== '') {
             $same .= ' OR (' . $stored . " = '" . e($code) . "')";
+        }
+
+        if ($twin !== '') {
+            $same .= ' OR (' . $stored . " = '" . $twin . "')";
         }
 
         $parts[] = '(' . (isset($column['in']) ? $column['in'] . '(' . $same . '))' : $same) . ')';

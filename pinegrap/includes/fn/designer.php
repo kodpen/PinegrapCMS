@@ -1595,7 +1595,7 @@ function pg_common_region_component_finish($html, $email = false)
     if (stripos($html, 'data-pg-page-link=') !== false && function_exists('pg_page_link_expand')) {
         $html = pg_page_link_expand($html);
     }
-    if ((strpos($html, '<!--pg-pf:') !== false || strpos($html, '{pg-r') !== false) && function_exists('pg_page_facts_apply')) {
+    if ((strpos($html, '<!--pg-pf:') !== false || strpos($html, '{pg-r') !== false || strpos($html, 'data-pg-year') !== false) && function_exists('pg_page_facts_apply')) {
         $html = pg_page_facts_apply($html, $email);
     }
     if (strpos($html, '<!--pg-custom-php:') !== false) {
@@ -4618,11 +4618,13 @@ function pg_designer_page_insert_defaults($c_extra)
  *   published to), page_publish_at and page_unpublish_at (when the page goes
  *   on the site and comes off it, pg_page_schedule_parse(); '' for none),
  *   page_name_redirect (1 = a renamed page's old name sends visitors to it,
- *   pg_short_link_page_renamed())
+ *   pg_short_link_page_renamed()), copied_from (a new page's: the page it is
+ *   a copy of, for its audit trail)
  *
  * Returns array('ok' => bool, 'page_id' => int, 'errors' => [...], 'warnings' => [...],
  * 'draft' => bool), with 'revision_no' (the revision written, 0 for none)
- * when the save wrote, 'publish_at' / 'unpublish_at' (datetime-local
+ * when the save wrote, 'page_name', 'created' and 'changed' (for the caller's
+ * page.created or page.updated: a bulk door announces none), 'publish_at' / 'unpublish_at' (datetime-local
  * text) when the save decided the page's times, and 'renamed' (what
  * pg_short_link_page_renamed() did) when the save gave the page a new name.
  * On error nothing is written for this page.
@@ -5173,6 +5175,8 @@ function pg_designer_save_page($style_id, $page, $user, $dry_run = false)
         // A reused id (MySQL 5.7) starts with no revisions of the page deleted under it.
         pg_page_revisions_forget($page_id);
         $page_created = true;
+        // The page a new tab was copied from: its words are that page's.
+        pg_audit_copied('page', $page_id, (int)($page['copied_from'] ?? 0), true);
         update_tag_cloud_keywords_for_page($page_id, $search, $keywords, 0, '');
         log_activity(lang(array('string' => 'page ({var:1}) was created', 'vars' => array($name))), $_SESSION['sessionusername']);
     }
@@ -5284,7 +5288,11 @@ function pg_designer_save_page($style_id, $page, $user, $dry_run = false)
     // read it back by the row's own id: a MAX() taken here could already be
     // another save's number.
     $result = array('ok' => true, 'page_id' => $page_id, 'errors' => array(), 'warnings' => $warnings, 'draft' => ($draft_return > 0),
-                    'revision_no' => (int)$revision_no);
+                    'revision_no' => (int)$revision_no,
+                    // For the event of the door the save came through:
+                    // page.created, page.updated, or none for a page that
+                    // was stored as sent.
+                    'page_name' => $name, 'created' => $page_created, 'changed' => $changed);
     // The short link a rename added or removed, for the editor to say.
     if ($renamed_links !== null) {
         $result['renamed'] = $renamed_links;
@@ -6483,6 +6491,11 @@ function _render_tree_node($node, $indent = 0, $depth = 0)
     // door, so one hook covers them all (includes/fn/translate.php).
     if (defined('FRONTEND_LANGUAGE')) {
         $props = pg_tr_lang_attr_props(pg_tr_props($props, $type));
+    }
+
+    // A copyright line's year: the year of this drawing (page_facts.php).
+    if ($type === 'content' && isset($props['text']) && is_string($props['text']) && strpos($props['text'], 'data-pg-year') !== false) {
+        $props['text'] = pg_year_live($props['text']);
     }
 
     // Outside a widget, a binding to a value of the page's record prints
@@ -10258,9 +10271,15 @@ function pg_design_template_relink($value, $map)
 // (props._bindParams.href.page_id in a widget tree); Publish resolves it
 // there too (pg_sw_page_link_resolve_tabs()).
 // Walks props, _attrs and children.
+// {{year}} is the digits of the day, but in the copyright line of a content
+// node's text, where it is a marked year (pg_year_mark()).
 function _pg_tpl_fill($node, $vars)
 {
     if (is_array($node)) {
+        if (isset($node['type'], $node['props']['text'], $vars['year']) && $node['type'] === 'content' && is_string($node['props']['text'])
+            && in_array(isset($node['props']['contentType']) ? $node['props']['contentType'] : '', array('heading', 'link', 'paragraph', 'span', 'text'), true)) {
+            $node['props']['text'] = pg_year_mark($node['props']['text'], $vars['year']);
+        }
         foreach ($node as $k => $v) $node[$k] = _pg_tpl_fill($v, $vars);
         return $node;
     }

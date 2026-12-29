@@ -186,7 +186,8 @@ function test_shipping_method_links_only_zones_that_exist()
 	// written, and a link to no zone does not count as one on the list, so
 	// the No zone badge shows for a method checkout offers to no address.
 	$save = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/shipping_methods.php');
-	pg_assert_contains('INSERT INTO shipping_methods_zones_xref (shipping_method_id, zone_id) SELECT ?, id FROM zones WHERE id = ?', $save);
+	pg_assert_contains('db_values("SELECT id FROM zones WHERE id IN (', $save);
+	pg_assert_contains('pg_store_links_write(\'shipping_methods_zones_xref\', \'shipping_method_id\', $shipping_method_id, \'zone_id\', $zone_ids)', $save);
 
 	$list = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/shipping_method_list_edit.php');
 	pg_assert_contains("FROM shipping_methods_zones_xref

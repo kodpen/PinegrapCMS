@@ -1,8 +1,8 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * The Visitors overview (visitors.php): the period bar sends its form when a
- * choice is made, and every [data-pg-chart] canvas is drawn with Chart.js
+ * The Visitors screen (visitors.php): the strip of tabs, the period field's
+ * menu, and every [data-pg-chart] canvas is drawn with Chart.js
  * from the JSON next to it (pg_visitors_chart(), includes/visitors/shell.php),
  * again when the theme changes. Colours are the theme's ink tokens, resolved
  * through a probe element: Chart.js cannot read light-dark() text. The parts
@@ -20,64 +20,80 @@
 
     var charts = [];
 
-    // ── Period bar ────────────────────────────────────────────────────────
+    // ── Tabs and the period field ─────────────────────────────────────────
 
-    function periodBar() {
-        var form = document.getElementById('pg_visitors_period');
+    // A link from before the tabs names a section by its anchor alone; the
+    // address of the tab that shows it is in the page. true when it leaves.
+    function followAnchor() {
+        var main = document.querySelector('[data-pg-visitors-anchors]');
+        var map = main ? JSON.parse(main.getAttribute('data-pg-visitors-anchors')) : {};
+        var name = window.location.hash.slice(1);
 
-        if (!form) {
+        if (!name || !Object.prototype.hasOwnProperty.call(map, name)) {
+            return false;
+        }
+
+        window.location.replace(map[name]);
+
+        return true;
+    }
+
+    // The open tab is brought into view where the strip scrolls sideways,
+    // and the strip's end fades while there is more after it.
+    function tabStrip() {
+        var strip = document.querySelector('.pg-visitors-tabs .pg-seg');
+        var open = strip ? strip.querySelector('.is-active') : null;
+
+        if (!strip) {
             return;
         }
 
-        var preset = document.getElementById('pg_visitors_p');
-        var range = document.getElementById('pg_visitors_range');
-        var from = document.getElementById('pg_visitors_from');
-        var to = document.getElementById('pg_visitors_to');
-        var compare = document.getElementById('pg_visitors_compare');
-        var apply = form.querySelector('.pg-visitors-apply');
+        var fade = function () {
+            strip.classList.toggle('has-more', strip.scrollLeft + strip.clientWidth < strip.scrollWidth - 2);
+        };
 
-        // With the script running, a choice sends the form itself.
-        if (apply) {
-            apply.hidden = true;
+        if (open) {
+            strip.scrollLeft = open.offsetLeft - (strip.clientWidth - open.offsetWidth) / 2;
         }
 
-        var send = function () {
-            if (form.requestSubmit) {
-                form.requestSubmit();
-            } else {
-                form.submit();
-            }
-        };
+        strip.addEventListener('scroll', fade, { passive: true });
+        window.addEventListener('resize', fade);
+        fade();
+    }
 
-        preset.addEventListener('change', function () {
-            if (preset.value === 'custom') {
-                range.hidden = false;
-                from.focus();
-                return;
-            }
+    function periodField() {
+        var field = document.getElementById('pg_visitors_when');
 
-            // The range fields are not sent for a preset.
-            from.disabled = true;
-            to.disabled = true;
-            send();
+        if (!field) {
+            return;
+        }
+
+        var box = field.parentNode;
+        var row = box.querySelector('[data-pg-visitors-range]');
+        var range = document.getElementById('pg_visitors_range');
+        var compare = box.querySelector('[data-pg-visitors-go]');
+
+        row.addEventListener('click', function () {
+            range.hidden = !range.hidden;
+            row.setAttribute('aria-expanded', range.hidden ? 'false' : 'true');
+
+            if (!range.hidden) {
+                range.querySelector('.pg-input').focus();
+            }
         });
 
-        var rangeChanged = function () {
-            if ((preset.value === 'custom') && from.value && to.value) {
-                send();
-            }
-        };
-
-        from.addEventListener('change', rangeChanged);
-        to.addEventListener('change', rangeChanged);
-
         compare.addEventListener('change', function () {
-            if (preset.value !== 'custom') {
-                from.disabled = true;
-                to.disabled = true;
-            }
+            window.location.assign(compare.getAttribute('data-pg-visitors-go'));
+        });
 
-            send();
+        // The calendar of a date field stands outside the menu: a click in it
+        // does not close the menu.
+        document.addEventListener('hide.bs.menu', function (event) {
+            var click = event.clickEvent;
+
+            if (click && box.contains(event.target) && click.target.closest && click.target.closest('[data-vc]')) {
+                event.preventDefault();
+            }
         });
     }
 
@@ -171,6 +187,15 @@
                 return;
             }
 
+            // Of a chart with a measure switch, the chosen measure's series.
+            var group = document.querySelector('[data-pg-chart-switch="' + canvas.id + '"] .is-active');
+
+            if (group) {
+                data.series = data.series.filter(function (series) {
+                    return series.group === group.getAttribute('data-pg-chart-group');
+                });
+            }
+
             var right = false;
             // An axis is written in the unit of its first series.
             var units = { left: null, right: null };
@@ -179,7 +204,7 @@
             // only, unless the line has a handful of them.
             var points = (data.labels.length <= 14) ? 2 : 0;
             var datasets = data.series.map(function (series, index) {
-                var colour = colours.series[index % colours.series.length];
+                var colour = (group && series.dashed) ? colours.text : colours.series[index % colours.series.length];
 
                 right = right || (series.axis === 'right');
 
@@ -226,7 +251,7 @@
                     animation: false,
                     interaction: { mode: 'index', intersect: false },
                     plugins: {
-                        legend: { display: datasets.length > 1, position: 'bottom', align: 'start', labels: { color: colours.text, usePointStyle: true, boxWidth: 8, boxHeight: 8, padding: 16 } },
+                        legend: { display: !group && (datasets.length > 1), position: 'bottom', align: 'start', labels: { color: colours.text, usePointStyle: true, boxWidth: 8, boxHeight: 8, padding: 16 } },
                         tooltip: {
                             callbacks: {
                                 label: function (ctx) { return ctx.dataset.label + ': ' + withUnit(ctx.parsed.y, ctx.dataset.unit); },
@@ -452,8 +477,33 @@
         next();
     }
 
+    // A chart with a measure switch shows one group of its series at a time.
+    function measures() {
+        document.addEventListener('click', function (event) {
+            var button = event.target.closest ? event.target.closest('[data-pg-chart-group]') : null;
+
+            if (!button) {
+                return;
+            }
+
+            button.parentNode.querySelectorAll('[data-pg-chart-group]').forEach(function (one) {
+                one.classList.toggle('is-active', one === button);
+                one.setAttribute('aria-pressed', (one === button) ? 'true' : 'false');
+            });
+
+            draw();
+        });
+    }
+
     function start() {
-        periodBar();
+        if (followAnchor()) {
+            return;
+        }
+
+        window.addEventListener('hashchange', followAnchor);
+        tabStrip();
+        periodField();
+        measures();
         moreButtons();
         laterParts();
 

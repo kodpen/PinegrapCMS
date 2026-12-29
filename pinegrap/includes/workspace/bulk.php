@@ -773,6 +773,10 @@ function ws_bulk_input($asker, $bulk, $for_proposal = false)
         $spec['named'] = $named;
     }
 
+    if (($spec['operation'] ?? '') === 'values') {
+        $spec['was'] = ws_bulk_was($spec, $match['ids']);
+    }
+
     return array('ok' => true, 'error' => '', 'spec' => $spec, 'matched' => (int) $match['total'], 'sample' => ws_bulk_sample($asker, $spec, $match['ids']));
 }
 
@@ -1333,8 +1337,8 @@ function ws_bulk_present($row)
             'done'    => (int) ($state['done'] ?? 0),
             'skipped' => (int) ($state['skipped'] ?? 0),
             'failed'  => (int) ($state['failed'] ?? 0),
-            'total'   => count((array) $state['ids']),
-            'errors'  => array_slice(array_merge(array_filter(array(ws_ai_mk_moved_text($state)), 'strlen'), (array) ($state['errors'] ?? array())), 0, 5),
+            'total'   => count((array) $state['ids']) + (int) ($state['gone'] ?? 0),
+            'errors'  => array_slice(array_merge(array_filter(array(ws_ai_mk_moved_text($state), ws_bulk_gone_text($state)), 'strlen'), (array) ($state['errors'] ?? array())), 0, 5),
             // Beside "Applied by" once it is done.
             'outcome' => ws_bulk_outcome($state, ($spec['action'] ?? '') === 'create'),
         ) : null,
@@ -1389,11 +1393,14 @@ function ws_bulk_start($viewer, $change)
         return array('ok' => false, 'error' => lang(array('string' => '{var:1} records match now; the card said {var:2}. Nothing was deleted. Ask for it again to see them all.', 'vars' => array((int) $match['total'], (int) $state['matched']))));
     }
 
+    // Those the card named that are gone are left out with the others.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_reach.php');
+    $state['gone'] = ws_bulk_gone($spec, (int) ($state['matched'] ?? 0), count($match['ids']));
     $state['ids'] = $match['ids'];
-    $state['total'] = count($match['ids']);
+    $state['total'] = count($match['ids']) + $state['gone'];
     $state['pos'] = 0;
     $state['done'] = 0;
-    $state['skipped'] = 0;
+    $state['skipped'] = $state['gone'];
     $state['failed'] = 0;
     $state['errors'] = array();
     $state['lines'] = array();
@@ -1424,6 +1431,7 @@ function ws_bulk_start($viewer, $change)
  */
 function ws_bulk_step($change_id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_reach.php');
     $change = db_item("SELECT * FROM ws_ai_changes WHERE id = '" . (int) $change_id . "' AND action = 'bulk'");
 
     if (!is_array($change) || ($change['status'] !== 'applying')) {
@@ -1457,14 +1465,15 @@ function ws_bulk_step($change_id)
     $types = ws_change_types();
 
     if (($verdict !== 'run') || !is_array($spec) || !$viewer || !isset($types[$spec['type']])) {
-        db("UPDATE ws_ai_changes SET status = 'failed', error = '" . e(lang('Invalid request.')) . "' WHERE id = '" . (int) $change['id'] . "'");
+        $ended = ws_bulk_work_stopped((int) $change['id'], $spec, $state);
+        db("UPDATE ws_ai_changes SET status = '" . $ended . "', error = '" . e(lang('Invalid request.')) . "' WHERE id = '" . (int) $change['id'] . "'");
         // Tasks taken over before it stopped are told all the same.
         ws_task_taken_tell(is_array($state) ? ($state['taken'] ?? array()) : array(), (int) ($state['started_by'] ?? 0));
         db_value("SELECT RELEASE_LOCK('" . e($lock) . "')");
         ws_message_touch($change['message_id']);
         ws_change_told_job($change);
 
-        return array('status' => 'failed', 'progress' => null);
+        return array('status' => $ended, 'progress' => null);
     }
 
     $state = ws_bulk_cut_off_told($state);
@@ -1589,6 +1598,7 @@ function ws_bulk_step($change_id)
             $values = array();
         } else {
             $values = array();
+            $moved = false;
 
             foreach ((array) ($spec['fields'] ?: array($spec['field'])) as $name) {
                 $field = ws_change_field($types[$type], $name);
@@ -1598,6 +1608,13 @@ function ws_bulk_step($change_id)
                     $to = ($to === ws_change_current_value($field, $record)) ? null : $to;
                 } else {
                     $to = ws_bulk_new_value($spec, $field, $record);
+
+                    // A value made for this record is not written over what
+                    // somebody else wrote since, as a single change is not.
+                    if (($to !== null) && isset($spec['was'][(int) $id]) && ($spec['was'][(int) $id] !== ws_bulk_was_mark(ws_change_current_value($field, $record)))) {
+                        $moved = true;
+                        $to = null;
+                    }
                 }
 
                 // An empty text the model wrote is nothing to write; one
@@ -1609,6 +1626,11 @@ function ws_bulk_step($change_id)
 
             if (empty($values)) {
                 $state['skipped']++;
+
+                if ($moved) {
+                    $state['errors'][] = '#' . (int) $id . ': ' . lang('Changed after this was proposed, so it was left as it is.');
+                }
+
                 continue;
             }
 
@@ -1934,6 +1956,9 @@ function ws_bulk_finish($viewer, $change, $spec, $state)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
     $moved = ws_ai_mk_moved_text($state);
     $body .= ($moved !== '') ? ' ' . $moved : '';
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_reach.php');
+    $gone = ws_bulk_gone_text($state);
+    $body .= ($gone !== '') ? ' ' . $gone : '';
 
     if (!empty($state['lines'])) {
         $body .= "\n" . implode(' ', $state['lines']) . ((((int) $state['done'] > count($state['lines'])) && (!ws_bulk_pressed_is($spec) || (count($state['lines']) >= 30))) ? ' …' : '');

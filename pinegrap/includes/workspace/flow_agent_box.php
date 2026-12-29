@@ -1080,7 +1080,7 @@ function ws_flow_start_agent_stopped($app_id)
  */
 function ws_flow_agent_stopped_refusal($handle)
 {
-    return lang(array('string' => '@{var:1} is not active on the Agents card (Site Settings), so it starts no run of a flow; a person sets it back to Active there.', 'vars' => (string) $handle));
+    return lang(array('string' => '@{var:1} is not active in Site Settings › Assistants and agents, so it starts no run of a flow; a person sets it back to Active there.', 'vars' => (string) $handle));
 }
 
 /**

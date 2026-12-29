@@ -14,7 +14,8 @@ description: Panel list screens on a touch phone: toolbar and list fields at 16p
 - Before, the hover popovers of `pgBindTitlePopovers()` opened by a tap stayed over the screen until another opened.
 
 ## How does the selection bar sit on a phone?
-- Below 768 px the bar never wraps its tools: Select all at the left, Columns and Details at the right, one line at every text size. Details is an icon like Columns, its name kept for a screen reader (visually hidden `.pg-btn-label`). Select all shortens its label with an ellipsis where the row is short (320 px, a larger text size); the cross, the count and the tools keep their width.
+- Below 768 px the bar never wraps its tools: Select all at the left, Columns and Details at the right, one line at every text size. Details is an icon like Columns, its name kept for a screen reader (visually hidden `.pg-btn-label`).
+- There Select all shows its label whole or, where the row is short (fr, de, es on the Audit trail at 390 px; 320 px; a larger text size), its icon alone: the label goes to a line outside the button and stays its name. Before, "Tout sélectionner" read "T…". The count ends in an ellipsis only after that (fr, 320 px); the cross and the tools keep their width.
 - A list with no bulk action (Audit trail) draws the selected bar in one row: the cross, the count, Select all, the tools (`.pg-list-table-actions:empty` is hidden). Before, one picked line took three rows on the owner's phone (#13289).
 - A list with bulk actions (Contacts) keeps two rows: the cross, the count and `.pg-list-table-actions` (one line, `flex: 1 1 0%`, scrolling sideways), then Select all and the tools after a line-wide `::after` break. Wrapped, the buttons grew the bar by up to four lines and pushed the tapped row 210 px down.
 - From 768 px nothing changes.

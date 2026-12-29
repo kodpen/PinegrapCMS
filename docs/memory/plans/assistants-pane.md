@@ -9,7 +9,7 @@ description: Plan assistants-pane (AP1-AP9): Assistants and agents in Site Setti
 
 ## What did the owner say yes to?
 - Six drawings (2026-12-28, `decisions-made-product-452.md`). They replace poll 190's arrangement of this pane (`decisions-made-panel-12.md`). No setting is lost: each keeps its store; its place and its name become one.
-- The drawings join this plan's folder before its chain is marked `free`; a step builds its screen as drawn (`workflow/screen-follows-drawing.md`).
+- A step builds its screen from the file its line names (`assistants-pane-screen.md`, `-parts.md`, `-permissions.md`), which tell the six drawings in words, and waits for no picture (`workflow/screen-described-in-plan.md`).
 
 ## What holds in every step?
 - Keys and addresses live in Connections; a row leads there and comes back by itself (`settings-crossings-rule.md`).
@@ -29,4 +29,4 @@ description: Plan assistants-pane (AP1-AP9): Assistants and agents in Site Setti
 - `assistants-pane-true.md`: what a test counts, and what does not change.
 
 ## When?
-- Not given out before 2026.11.0 is cut: the architect marks the chain `free` then.
+- Owner (2026-12-29): now, with the other plans. The chain is given out; a step is in the version open when it lands.

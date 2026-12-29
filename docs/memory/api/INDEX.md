@@ -58,8 +58,9 @@
 - api-calendar-reserved-places.md: External API, reserved_places: how many places of a calendar event are reserved, answered by its deletes and by a change that moves it, dry runs too
 - api-calendar-writes.md: Calendar create, rename, delete over the API (calendars:write) through fn/calendar_writes.php shared with the screens; role-3 rules, name_taken, calendar_has_events
 - api-calendars-hunt.md: Bug hunt of the external API calendars and events (includes/api/resources/calendars.php, 2026-12-05, PR #13609): the three faults fixed and what read clean
-- api-campaign-create.md: POST /campaigns (plain-text draft) and POST /campaigns/{id}/schedule through the create screen's recipient pick and insert (fn/email_campaign_create.php); why HTML is not offered
-- api-campaign-profiles.md: /campaigns/profiles CRUD (#6353): shared write path, owner access checks, profiles turned into flows (#13569), partial updates, schedule time, refusals, user-role rows
+- api-called-not-declared-hunt.md: Campaigns, webhooks, repricing, purchase orders, submissions, addresses and Workspace records called on a sandbox, each answer sent back: what was mended, what is no fault
+- api-campaign-create.md: POST /campaigns (plain-text draft) and POST /campaigns/{id}/schedule through the create screen's recipient pick and insert (fn/email_campaign_create.php); why HTML is not offered [decision: decisions-made-product-469.md]
+- api-campaign-profiles.md: /campaigns/profiles CRUD (#6353): shared write path, owner access checks, profiles turned into flows (#13569), partial updates, schedule time, refusals, user-role rows [decision: decisions-made-product-469.md]
 - api-cart-quotes-key-codes-hunt.md: Bug hunt of the external API's cart quotes and key codes (2026-12-22, #17705): a date in milliseconds, a price on a quote's line; what read clean, what was left
 - api-catalogue-writes.md: External API writes to products, groups, pages and key codes: the screen's create function, list fields that replace, barcode, SEO rescoring, Recycle Bin deletes, key code vs offer code
 - api-change-rules.md: How the external API may change: by adding only, no version in the address, English endpoint texts, the checks every API change keeps, and what the 2026-11-17 test measured that is still open [decision: decisions-made-product-92.md]
@@ -88,7 +89,7 @@
 - api-customer-mail-suppression.md: email_suppressed on the Customer answer (the suppressed badge of the contact screens) and POST /customers/{id}/allow-mail, the contact card's "Allow again" with dry_run
 - api-customer-rhythm-report.md: GET /reports/customer-rhythm (RY5, orders:read, an MCP tool): customers per stage, the customers a page at a time, ?stage= and ?contact_id=, names with customers:read and the user role's reach
 - api-customer-subscriptions.md: GET /customers/{id}/subscriptions, the pause/resume/skip/unskip/cancel moves with dry_run
-- api-customers-hunt.md: Bug hunt of the external API customers resource, 2026-12-05, #13610: zip limit, search by every word with Turkish folding, opt-in for the whole address; what read clean, what was left
+- api-customers-hunt.md: Bug hunt of the external API customers resource, 2026-12-05, #13610: zip limit, search by every word with Turkish folding, opt-in for the whole address; what read clean, what was left [decision: decisions-made-product-469.md]
 - api-customers-phone.md: GET /customers?phone= finds a customer by a phone number in any spelling: which columns, what is refused, whose customers, the + of a query string, the MCP tool
 - api-database-unavailable.md: External API and MCP 503 database_unavailable (a lost database connection, with Retry-After) versus 503 service_unavailable (a feature waiting for its database update)
 - api-datetime-end-bound.md: External API datetime parameters: which forms are read (no relative words, no timestamp in milliseconds); a bare day as an end bound (to, *_to) counts to 23:59:59 site time (PR #4091)
@@ -114,6 +115,7 @@
 - api-edocument-and-label-cancel.md: An invoice sent to the e-document provider, its state read, and a shipping label cancelled over the Site API and MCP (#21830): the codes, an unclear answer
 - api-endpoint-rules.md: Writing an external API endpoint: one route row, one presenter, list paging and batch reads, body checks, nullable fields, error codes, formats, partial updates, mirroring panel changes [decision: decisions-made-schema-9.md]
 - api-erp-order-profit-routes.md: GET /erp/orders/{id}/profit and GET /erp/profitability (#10736): erp:read, what each answers, the period, channel and product filters, the break-even on a product row, the MCP tools [decision: here]
+- api-every-answer-walk.md: Every API route called on a filled sandbox and its answer held against its declaration (2026-12-29, #23489): how it is done again, what was mended, what is left
 - api-experiments-feedback-review-hunt.md: Bug hunt of the Site API's experiments, feedback and content review resources (2026-12-22): six faults fixed, what read clean, what was left
 - api-experiments.md: The experiments API resource (PX7, #6295; dry_run #8099): list, get with figures and the z-test, start/pause/end via the sheet move (dry_run), experiments:read/write for roles 0-1, two events
 - api-fault-envelope.md: An uncaught Throwable or a fatal error inside integration.php or mcp.php answers 500 server_error as JSON with request_id and X-Request-Id, never PHP's message; the error log line carries the same id
@@ -138,7 +140,7 @@
 - api-form-submission-revisions.md: The History of a collection item over the API: list revisions, one compared with the record, restore (dry_run), through includes/fn/record_revisions.php
 - api-form-submission-writes.md: POST /forms/{id}/submissions, its update and delete: the screens' write path, one answer check, refusals, events, the answer; start file of the form API [decision: decisions-made-product-126.md]
 - api-form-upload-answers.md: An upload field answered over the API and MCP: POST /files with form_id and field, then {name, file_id} on create and update; refusals, the screen's write and removal, file_id and url
-- api-forms-by-name.md: GET /forms and GET /forms/{id} carry form_name, form_page_ids and form_submission_count: the page forms of one form name grouped as the dashboard groups them (FN2)
+- api-forms-by-name.md: GET /forms and GET /forms/{id} carry form_name, form_page_ids and form_submission_count: the page forms of one form name grouped as the dashboard groups them (FN2) [decision: decisions-made-product-469.md]
 - api-github-channel-lines-read.md: The GitHub application's channel lines read back into their parts, and the Activity tab's repository numbers of today counted from them (KA4, #10803) [decision: decisions-made-product-128.md, decisions-made-product-181.md]
 - api-github-channel-links.md: GitHub repository links of a Workspace channel (G2): link tables, the settings card, hook creation and removal, github_webhook.php, the GitHub application, the [ci]/[pr]/[label] lines [decision: decisions-made-product-128.md]
 - api-http-manners.md: External API manners (#10142): HEAD as GET without a body, Location on a 201, Content-Language on an error, exposed headers, the Basic challenge on credentials_missing
@@ -197,6 +199,7 @@
 - api-pages-binned-name.md: Under which name the external API's /pages tells a page in the Recycle Bin (answers, dry run, Site Log lines, page.updated): its own, never pgbin_<id>_; url stays the stored address
 - api-panel-coverage-channels.md: The API beside the panel for channels and the agent channel (compared 2026-11-15, #9764, #9761; CA2-CA16 by 2026-11-16): each covered part and its topic file [decision: here]
 - api-panel-coverage.md: How far the external API covers what the panel manages (gap list #5239, X1-X13 landed; audit #7967), how a new write route reuses the screen's write path, and what deliberately has no endpoint
+- api-php-during-update.md: A request to api.php that fails because an update, Repair Software or a rollback replaced files under it answers 503 "updating", not 500 (#23595)
 - api-pick-pack-routes.md: GET /pick-waves, GET /pick-waves/{id} (the pick list), GET /orders/{id}/packs and POST /products/{id}/shelf (PUT too): scopes, fields, status words, MCP tools, what is not built [decision: decisions-made-product-311.md]
 - api-plugin-scopes.md: The 'moves_money' route mark and its per-path form: no money move for an OAuth connection over MCP, own-name only on the compact address, kept out of api_plugin_scopes(); the tests [decision: decisions-made-product-202.md, decisions-made-product-210.md]
 - api-privacy-routes.md: The read-only privacy API (KV6, #10897): GET /privacy/inventory, /privacy/requests and /privacy/requests/{id}, the privacy:read scope, views, cursor, steps [decision: here]
@@ -204,6 +207,7 @@
 - api-product-bundles.md: Product bundles in the external API: the bundle block on Product, the bundle fields POST /products/{id} writes, what it refuses, the price batch and inventory answers for a bundle
 - api-product-fields.md: Product fields POST and PATCH /products take beside name, price and stock (shipping cost, quantities, messages, market prices, slug, rate class): what each refuses and which setting it needs
 - api-product-question-answer.md: POST /comments/{id}/answer writes, changes or removes the staff answer to a product question through the comment screen's save (comments:write, dry_run); refusals, the asker's mail
+- api-read-sent-back.md: What a GET of the API answers can go back in the PATCH of the same field; the 'blank' parameter flag, a value the record already has, what stays refused and why, and the test that compares every pair
 - api-record-numbers.md: The Site API and MCP give the number beside every id of an order, invoice, quote, purchase order and receipt (order_number beside order_id); who gets it, how a page reads it, a new field's rule
 - api-refund-through-service.md: POST /orders/{id}/refund with method service: money of an order that stays, given back through its payment service as View Order does; repeats, no clear answer, the sign-in gate
 - api-refusals-report.md: Refused calls report: the Refused calls card of Application Access and GET /reports/api-refusals, read from api_request_log by route, error code and application with each code's guide section
@@ -235,6 +239,7 @@
 - api-store-markets.md: GET /store/markets names the ids the product field market_prices is keyed by: each market's name, currency, rounding, status and countries; why Markets has no write route [decision: here]
 - api-store-shipping-method-writes.md: Shipping method writes (store:write): write path shared with the screens, typed fields to columns, base rate tiers, days and times, zones, excluded dates, events
 - api-store-zone-writes.md: Shipping zone and tax zone writes (store:write): shared write functions the zone screens call too, partial updates, country and state input, zone.* and tax_zone.* events
+- api-storefront-card-fields.md: A storefront API order paid with Stripe's own card fields - payment-intent, confirm with a token, 202 and the bank, the signed return, what the switch hides
 - api-storefront-cart-account-hunt.md: Bug hunt of the storefront API's cart (token, lines, codes, shipping choice) and customer side (sign-in, profile, addresses, orders, returns): what was looked at, fixed and left
 - api-storefront-cart-shipping.md: Shipping a cart over the storefront API: the methods for an address (GET /storefront/cart/shipping-methods), the choice (POST /storefront/cart/shipping), the requested arrival date, several recipients
 - api-storefront-cart.md: The cart over the storefront API (/storefront/cart, lines, coupon): the guest's cart token, whose cart a call opens, a guest's cart joined to a customer, refusals, totals
@@ -249,7 +254,7 @@
 - api-storefront-customer-token.md: The storefront:* scopes and the shopper's customer token (SF2): sign-in, sign-up, refresh, sign-out, password reset, who the shopper is, limits by account and address, what stays out of every log
 - api-storefront-idempotency-key.md: Whose Idempotency-Key it is on a storefront route: the customer's session, the guest's cart or the stated address; tokens are asked before a recorded answer; how a retried confirm is answered [decision: here]
 - api-storefront-overview.md: Start here for the storefront API (/storefront/*): what a call may do, whose data it opens, the rules every step keeps, and which file tells the rest
-- api-storefront-payment-services.md: Paying at Stripe or PayTR over the storefront API, not built yet: when a service may be turned on, what the two drivers give, what is missing, what a round in test mode has to show [decision: here]
+- api-storefront-payment-services.md: Paying at Stripe (built, not offered) or PayTR (not built) over the storefront API: when a service may be turned on, what the drivers give, what a round in test mode has to show [decision: here]
 - api-storefront-return-hosts.md: Return addresses after a payment on Application Access: the hosts an application may send a shopper back to, where the list is kept, how an address is compared, what a test key may do [decision: here]
 - api-submission-for-the-customer.md: contact_id of POST /forms/{id}/submissions and of an assistant's new submission: the customer it is made for, as the box "For the customer"; refusals, scope, what follows, a merged contact [decision: here]
 - api-subscription-webhooks.md: The subscription.* webhooks: which written event is announced as which, from where, once each, what the payload holds, and the skipped_date of a skip and its take back

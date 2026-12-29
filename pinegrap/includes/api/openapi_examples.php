@@ -208,8 +208,8 @@ function api_openapi_example_text($name, $max_length = 0)
 {
     $texts = array(
         // Days that have to be ahead when the example is sent.
-        '/^(valid_until|preorder_date|closes_at|expires_at|end_date|schedule_time|publish_at|unpublish_at|repeat_until)$/' => '2030-06-17',
-        '/(^|_)emails?$|^(email_address|reply_to|to|cc|bcc)$/'  => 'name@example.com',
+        '/^(valid_until|preorder_date|closes_at|expires_at|end_date|schedule_time|publish_at|unpublish_at|send_at|repeat_until)$/' => '2030-06-17',
+        '/(^|_)emails?$|email_address$|^(reply_to|to|cc|bcc|email_bcc)$/' => 'name@example.com',
         '/(^|_)url$/'                                           => 'https://example.com/page',
         '/(^|_)phone$/'                                         => '+12025550123',
         '/(^|_)currency$/'                                      => 'USD',
@@ -218,7 +218,13 @@ function api_openapi_example_text($name, $max_length = 0)
         '/_date$|^(date|day|last_day|review_on|worked_on)$/'    => '2026-11-07',
         '/_time$/'                                              => '10:00',
         '/^(handling_on|transit_on)$/'                          => 'mon',
-        '/^(content|receipt)_base64$/'                          => 'SGVsbG8=',
+        '/^content_base64$/'                                    => 'SGVsbG8=',
+        // A picture of one pixel: a receipt is a picture or a PDF.
+        '/^receipt_base64$/'                                    => 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+        '/_exact$/'                                             => '19.99',
+        '/^content_unit$/'                                      => 'g',
+        '/^salutation$/'                                        => 'Ms.',
+        '/^timezone$/'                                          => 'Europe/London',
         '/^svg$/'                                               => '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10"/></svg>',
         '/^html$/'                                              => '<p>Hello</p>',
         '/^(background|color)$/'                                => '#ffffff',
@@ -260,7 +266,7 @@ function api_openapi_example_said()
 
     // What a product takes only where the shop has set it up, and its places
     // among records the shop may not have.
-    $unset = array('custom_field_1' => null, 'custom_field_2' => null, 'custom_field_3' => null, 'custom_field_4' => null, 'vat_exemption_code' => null, 'images' => null, 'barcode' => null, 'group_ids' => null, 'zone_ids' => null, 'attributes' => null);
+    $unset = array('custom_field_1' => null, 'custom_field_2' => null, 'custom_field_3' => null, 'custom_field_4' => null, 'vat_exemption_code' => null, 'images' => null, 'barcode' => null, 'group_ids' => null, 'zone_ids' => null, 'attributes' => null, 'withdrawal_exempt' => null);
 
     $states = array(array('country_code' => 'US', 'code' => 'CA'));
 
@@ -268,9 +274,20 @@ function api_openapi_example_said()
 
     $certificate = array(array('country' => 'US', 'state' => 'TX', 'certificate_number' => 'TX-12-3456', 'valid_until' => '2027-12-31'));
 
-    // A box that starts the flow by hand.
     $taxes = array(array('name' => 'GST', 'rate' => 5), array('name' => 'QST', 'rate' => 9.975));
+    // A box that starts the flow by hand.
     $boxes = array(array('id' => 'start', 'kind' => 'manual', 'label' => 'Start'));
+
+    // Two weeks of a room out of use, and an afternoon it is closed.
+    $closed = array(
+        'days_out_of_use' => array(array('day' => '2030-06-17', 'last_day' => '2030-06-30')),
+        'closed_hours'    => array(array('day' => '2030-07-01', 'last_day' => '2030-07-01', 'hours' => array(array('from' => '13:00', 'until' => '17:00'))))
+    );
+
+    // One of its destinations, sent on for good.
+    $link = array('product_group_id' => null, 'product_id' => null, 'url' => null, 'file_id' => null, 'redirect_code' => 301);
+
+    $rules = array('match' => 'all', 'conditions' => array(array('key' => 'country', 'op' => 'eq', 'value' => 'US')));
 
     return array(
         'batch'                         => array('requests' => array(array('id' => 'site', 'path' => '/meta'))),
@@ -286,19 +303,39 @@ function api_openapi_example_said()
         'product_attributes.create'     => array('role' => null, 'several' => null, 'kind' => 'color', 'unit' => null, 'meaning' => 'color', 'view_list' => null, 'view_product' => null, 'options' => array(array('label' => 'Red', 'color' => 'D32F2F'))),
         'product_attributes.update'     => array('role' => null, 'several' => null, 'kind' => 'color', 'unit' => null, 'meaning' => 'color', 'view_list' => null, 'view_product' => null, 'options' => array(array('id' => null, 'label' => 'Red', 'color' => 'D32F2F')), 'remove_option_ids' => null),
         'orders.create'                 => array('account_id' => null, 'tax_exempt' => null, 'payment_method' => 'cash', 'received' => null, 'payment_parts' => null),
+        // What only a refund through the payment service takes.
+        'orders.refund.record'          => array('lines' => null, 'refunded_was' => null, 'notify' => null, 'message' => null, 'cancel_booking' => null, 'put_stock_back' => null),
+        'orders.send_again'             => array('last_order_id' => null),
+        'products.sale_settings_update' => array('submit_form_create_fields' => null, 'submit_form_update_fields' => null, 'submit_form_update_where_field' => null, 'submit_form_update_where_value' => null),
+        'bookings.resources.create'     => $closed,
+        'bookings.resources.update'     => $closed,
+        'short_links.create'            => $link,
+        'short_links.update'            => $link + array('renew' => null),
+        'customers.credit.issue'        => array('last_day' => '2030-06-17'),
+        'erp.accounts.create'           => array('language' => null),
+        'erp.accounts.update'           => array('language' => null),
+        'erp.cash_transfers.create'     => array('to_cash_account_id' => 2, 'amount_received' => null, 'exchange_rate' => null),
+        'erp.accounts.prices.set'       => array('prices' => array(array('product_id' => 1, 'price' => 1999, 'price_exact' => '19.99'))),
+        'erp.cheques.step'              => array('account_id' => null, 'reason' => null),
+        'erp.receipts.create'           => array('held_deposit' => null),
+        'erp.expenses.receipt_put'      => array('content_base64' => api_openapi_example_text('receipt_base64')),
+        'campaigns.sms.create'          => array('excluded_contact_group_ids' => array(2)),
+        'campaigns.sms.update'          => array('excluded_contact_group_ids' => array(2)),
         'campaigns.update'              => array('status' => 'paused', 'bcc' => null),
         'campaigns.profiles.create'     => array('schedule_period' => 'after'),
         'campaigns.profiles.update'     => array('schedule_period' => 'after'),
+        'contact_groups.create'         => array('rules' => $rules),
+        'contact_groups.update'         => array('rules' => $rules),
         'contact_groups.members_update' => array('remove' => null),
         'customers.create'              => array('lead_source' => null, 'tax_exemptions' => $certificate),
         'customers.update'              => array('lead_source' => null, 'tax_exemptions' => $certificate),
-        'files.create'                  => array('source_url' => null),
+        'files.create'                  => array('name' => 'dot.png', 'content_base64' => api_openapi_example_text('receipt_base64'), 'source_url' => null, 'image_profile' => null, 'form_id' => null, 'field' => null),
         'files.drawings.create'         => array('layers' => null, 'file' => null),
         'offers.create'                 => array('conditions' => array(array('type' => 'subtotal', 'amount' => 1999)), 'actions' => array(array('type' => 'discount_order', 'percentage' => 10))),
         'store.arrival_dates.create'    => array('shipping_cutoffs' => array(array('shipping_method_id' => 1, 'date_and_time' => '2026-11-07T10:00'))),
         'store.arrival_dates.update'    => array('shipping_cutoffs' => array(array('shipping_method_id' => 1, 'date_and_time' => '2026-11-07T10:00'))),
         'store.currencies.create'       => array('code' => 'EUR', 'base' => null, 'base_change' => null),
-        'store.currencies.update'       => array('code' => 'EUR', 'base' => null, 'base_change' => null),
+        'store.currencies.update'       => array('code' => 'EUR', 'keep_rate' => null, 'base' => null, 'base_change' => null),
         'store.ship_date_adjustments.create' => array('zip_code_prefix' => '100'),
         'store.ship_date_adjustments.update' => array('zip_code_prefix' => '100'),
         'store.shipping_methods.create' => array('base_rates' => array(array('from_subtotal' => 0, 'rate' => 1999)), 'offered_on' => array(array('day' => 'mon', 'until' => '17:00')), 'label_driver' => null, 'label_service' => null, 'realtime_service' => null, 'realtime_rate' => null, 'excluded_transit_dates' => array('2026-12-25'), 'end_of_day' => '17:00'),
@@ -334,13 +371,15 @@ function api_openapi_example_said()
         'workspace.polls.again'         => array('options' => array(array('label' => 'Monday'), array('label' => 'Tuesday')), 'content_base64' => null),
         'workspace.tables.import'       => array('note_id' => null, 'note_table' => null, 'table_id' => null),
         'workspace.tasks.files.create'  => array('cover' => null, 'file_id' => null),
-        'workspace.tasks.update'        => array('blocked_by' => null),
+        'workspace.tasks.update'        => array('blocked_by' => null, 'refs' => array(array('type' => 'order', 'id' => 1))),
         'product_groups.products'       => array('remove' => null),
-        'product_groups.create'         => array('parent_id' => null),
-        'product_groups.variant_sets_create' => array('parent_id' => null),
+        'product_groups.create'         => array('parent_id' => null, 'images' => null),
+        'product_groups.update'         => array('images' => null),
+        'product_groups.variant_sets_create' => array('parent_id' => null, 'images' => null),
         'products.create'               => $unset,
         'products.update'               => $unset + array('bundle' => null, 'bundle_pricing' => null, 'bundle_discount_bp' => null, 'bundle_items' => null),
-        'menus.items.create'            => array('after' => null),
+        'menus.items.create'            => array('after' => null, 'page_id' => null),
+        'menus.items.update'            => array('after' => null, 'page_id' => null),
         'orders.returns.create'         => array('ship_to_id' => null),
         'webhooks.test'                 => array('event' => 'order.created'),
         'erp.invoices.return'           => array('issue_date' => null),

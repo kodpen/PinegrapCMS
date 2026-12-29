@@ -74,6 +74,11 @@ if (!$_POST) {
         exit();
     }
 
+    // Opened from the invoice itself, not after a refund on the order: goods
+    // the order did not send yet are given back there.
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/return_unsent.php');
+    $unsent = (($refund_key === '') && ($back_order_id < 1)) ? erp_return_unsent($invoice, $lines) : array('units' => 0, 'lines' => null);
+
     if ($liveform->field_in_session('issue_date') == false) {
         $liveform->assign_field_value('issue_date', prepare_form_data_for_output(date('Y-m-d'), 'date'));
 
@@ -115,7 +120,7 @@ if (!$_POST) {
             $preset = $preset_qty[(int) $line['id']] ?? 0;
             $quantity = ($preset_qty !== null)
                 ? min((float) $line['remaining_qty'], max(0, is_scalar($preset) ? (float) $preset : 0))
-                : (((int) $line['line_total'] < 0) ? 0 : (float) $line['remaining_qty']);
+                : (((int) $line['line_total'] < 0) ? 0 : erp_return_unsent_preset($unsent, $line['id'], $line['remaining_qty']));
             // Written the way the box is read back (erp_quantity_in()): the
             // store's decimal mark and no grouping, so 1250,5 is not taken
             // for 1.25 nor 1.250 for one and a quarter.
@@ -138,9 +143,13 @@ if (!$_POST) {
     $kept_names = $kept ? pg_return_kept_names(array_merge(...array_map('array_keys', array_column($kept, 'parts'))), $invoice['order_id']) : array();
     $output_lines = '';
 
+    // Sizes of one product share their name: the code tells which line comes back.
+    $codes = erp_line_product_codes($lines);
+
     // Opened from the invoice itself, not after a refund on the order.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_tickets.php');
     $output_tickets = (($refund_key === '') && ($back_order_id < 1)) ? pg_return_erp_tickets_note($invoice, $user) : '';
+    $output_unsent = erp_return_unsent_html($unsent['units'], (int) $invoice['order_id'], ((int) $user['role'] < 3) || !empty($user['manage_ecommerce']));
 
     foreach ($lines as $line) {
         $returned = (float) $line['returned_qty'];
@@ -154,7 +163,7 @@ if (!$_POST) {
         $output_lines .= '
             <tr>
                 <td class="align-middle fg-secondary d-none sm:d-table-cell">' . (int) $line['line_no'] . '</td>
-                <td class="align-middle">' . h($line['description'])
+                <td class="align-middle">' . h($line['description']) . erp_line_code_html($codes[(int) $line['product_id']] ?? '', $line['description'])
                     . (($returned > 0) ? '<div class="small fg-warning sm:d-none">' . lang('Already Returned') . ': ' . h(erp_quantity_text($returned)) . '</div>' : '') . $output_kept . '</td>
                 <td class="align-middle text-end text-nowrap">' . erp_quantity_unit_html($line['quantity'], (string) $line['unit_code']) . '</td>
                 <td class="align-middle text-end text-nowrap d-none sm:d-table-cell ' . (($returned > 0) ? 'fg-warning' : 'fg-secondary') . '">' . h(erp_quantity_text($returned)) . '</td>
@@ -191,7 +200,7 @@ if (!$_POST) {
         <div class="col-12">
             ' . $liveform->output_errors() . '
             ' . $liveform->get_warnings() . '
-            ' . $liveform->output_notices() . $output_tickets . '
+            ' . $liveform->output_notices() . $output_tickets . $output_unsent . '
 
             <form name="form" action="add_erp_return.php" method="post">
                 ' . get_token_field() . '

@@ -52,6 +52,7 @@ require_once $pg_dir . '/includes/workspace/calendar_sync.php';
 require_once $pg_dir . '/includes/workspace/channel_activity.php';
 require_once $pg_dir . '/includes/workspace/ai_kind_files.php';
 require_once $pg_dir . '/includes/workspace/assistants_fold.php';
+require_once $pg_dir . '/includes/workspace/assistants_list.php';
 require_once $pg_dir . '/includes/fn/mail_sending_rows.php';
 require_once $pg_dir . '/includes/install/run.php';
 require_once $pg_dir . '/includes/install/states.php';
@@ -98,8 +99,8 @@ echo json_encode(array(
 	'moved_none'  => ws_calsync_due_text(null),
 	'report'      => ws_agent_report_words($agent, $at + 60)['text'],
 	'window'      => ws_channel_activity_windows(array($agent))[0]['words'],
-	'claude_today' => ws_assistants_fold_claude($facts, $at + 60)['line'],
-	'claude_older' => ws_assistants_fold_claude($facts, $at + 5 * 86400)['line'],
+	'claude_today' => ws_assistants_list_claude($facts, $at + 60)['line'],
+	'claude_older' => ws_assistants_list_claude($facts, $at + 5 * 86400)['line'],
 	'decide_by'   => implode(' ', ws_assist_record_sentence(array('kind' => 'waiting', 'values' => array('pending' => 1, 'until' => $at)), $context)['detail']),
 	'record_time' => ws_assist_record_rows(array(array('t' => $at, 'kind' => 'waiting', 'values' => array('pending' => 1))), array(), 0, $context, array())[0]['time'],
 	'model_due'   => ws_status_ai_tasks(array(array('id' => 1, 'title' => 't', 'due' => 'x', 'due_date' => '2026-12-24', 'days' => 0)))[0],

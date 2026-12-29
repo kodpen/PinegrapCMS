@@ -1,0 +1,153 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * One address of several that nothing can be sent to, or that the mail server
+ * refuses: the others get the message, once.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once PG_FUNCTIONS_DIR . '/includes/mail/message.php';
+
+// A message whose server answers RCPT as $answers says (250 when unnamed) and
+// keeps who DATA went out to in $server->sent.
+function _mail_partly_message(array $answers)
+{
+	require_once PG_FUNCTIONS_DIR . '/includes/mail/recipients.php';
+	require_once PG_FUNCTIONS_DIR . '/includes/mail/smtp.php';
+
+	$server = new class($answers) extends PgMailSmtp {
+		public $answers;
+		public $sent = array();
+		private $asked = array();
+
+		public function __construct($answers) { $this->answers = $answers; }
+		public function connect($host, $port = null, $timeout = 30, $options = array()) { return true; }
+		public function connected() { return true; }
+		public function hello($host = '') { return true; }
+		public function quit($close_on_error = true) { return true; }
+		public function close() {}
+		public function getServerExt($name) { return null; }
+		public function mail($from) { $this->asked = array(); return true; }
+		public function data($body) { $this->sent[] = $this->asked; return true; }
+
+		protected function sendCommand($command, $string, $expect)
+		{
+			preg_match('/<([^>]+)>/', $string, $match);
+			$code = $this->answers[$match[1]] ?? 250;
+
+			if ($code !== 250) {
+				$this->setError($command . ' command failed', 'No such user', (string) $code);
+
+				return false;
+			}
+
+			$this->asked[] = $match[1];
+
+			return true;
+		}
+	};
+
+	$mail = new PgMailMessage(true);
+	$mail->isSMTP();
+	$mail->setSMTPInstance($server);
+	$mail->setFrom('shop@example.com');
+	$mail->Subject = 'Order';
+	$mail->Body = 'Thank you.';
+
+	return array($mail, $server);
+}
+
+// The copy to the shop is refused: the buyer has the message, so it is sent.
+function test_mail_refused_copy_is_a_sent_message()
+{
+	list($mail, $server) = _mail_partly_message(array('gone@example.com' => 550));
+	$mail->addAddress('buyer@example.com');
+	$mail->addBCC('gone@example.com');
+
+	pg_assert_true($mail->send());
+	pg_assert_same(array(array('buyer@example.com')), $server->sent);
+	pg_assert_same(array('gone@example.com' => array('code' => 550, 'reason' => '550 No such user')), $mail->refusedRecipients());
+}
+
+// The buyer is refused while the shop's copy went: still a failure, and the
+// next attempt passes the shop by.
+function test_mail_refused_buyer_is_tried_again_without_the_copy()
+{
+	list($mail, $server) = _mail_partly_message(array('buyer@example.com' => 451));
+	$mail->addAddress('buyer@example.com');
+	$mail->addBCC('shop@example.com');
+
+	$failed = false;
+
+	try {
+		$mail->send();
+	} catch (\PHPMailer\PHPMailer\Exception $e) {
+		$failed = true;
+	}
+
+	pg_assert_true($failed);
+	pg_assert_same(array('shop@example.com'), $mail->takenRecipients());
+
+	$again = pg_mail_with_delivered(array('to' => 'buyer@example.com'), $mail->takenRecipients());
+	pg_assert_same(array('shop@example.com'), $again['delivered']);
+
+	$server->answers = array();
+	$mail->passBy($again['delivered']);
+	pg_assert_true($mail->send());
+	pg_assert_same(array('buyer@example.com'), $server->sent[1]);
+	pg_assert_true(isset($mail->getAllRecipientAddresses()['shop@example.com']));
+}
+
+// An address no message can go to is left out; a blank one says nothing.
+function test_mail_unsendable_address_is_left_out()
+{
+	list($mail, $server) = _mail_partly_message(array());
+	$left_out = array();
+
+	pg_assert_same(null, pg_mail_add_people($mail, 'addAddress', array('', 'not an address', 'ok@example.com'), '', $left_out));
+	pg_mail_add_people($mail, 'addBCC', 'shop@@example.com', '', $left_out);
+	pg_mail_add_people($mail, 'addReplyTo', 'nobody', '', $left_out);
+
+	pg_assert_true($mail->send());
+	pg_assert_same(array(array('ok@example.com')), $server->sent);
+	pg_assert_same(array('not an address', 'shop@@example.com', 'nobody'), array_keys($left_out));
+	pg_assert_same('', $mail->ErrorInfo);
+}
+
+// With no usable main recipient the message fails, with the reason.
+function test_mail_only_address_unsendable_still_fails()
+{
+	list($mail) = _mail_partly_message(array());
+	$left_out = array();
+
+	pg_assert_true(pg_mail_add_people($mail, 'addAddress', 'not an address', '', $left_out) instanceof \Exception);
+	pg_assert_true($mail->ErrorInfo !== '');
+}
+
+// Only a refusal that may pass leaves a message for the rest, and it passes by
+// everybody who has it or was refused for good.
+function test_mail_for_the_rest_of_the_recipients()
+{
+	_mail_partly_message(array());
+	$sent = array('to' => 'a@example.com', 'bcc' => 'b@example.com', 'outcome_ref' => '7', 'on_outcome' => 'x', 'subject' => 'S');
+
+	pg_assert_same(null, pg_mail_for_the_rest($sent, array('a@example.com'), array('b@example.com' => array('code' => 550, 'reason' => ''))));
+
+	$rest = pg_mail_for_the_rest($sent, array('a@example.com'), array(
+		'b@example.com' => array('code' => 451, 'reason' => ''),
+		'c@example.com' => array('code' => 550, 'reason' => ''),
+	));
+
+	pg_assert_same(array('a@example.com', 'c@example.com'), $rest['delivered']);
+	pg_assert_false(isset($rest['outcome_ref']) || isset($rest['on_outcome']));
+	pg_assert_same('S', $rest['subject']);
+}

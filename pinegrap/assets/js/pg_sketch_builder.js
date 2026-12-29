@@ -468,7 +468,8 @@
     }
 
     // A new footer: the site's name, the year and its pages' links (the
-    // footer's own list when the site gives one).
+    // footer's own list when the site gives one). The year is a marked one,
+    // renewed on the day the page is read (pg_year_live()).
     /* @pg-site-output */
     function siteFooter(site, make) {
         var name = escapeText(str(site.name));
@@ -481,7 +482,7 @@
                 make('semantic', {tag: 'div', cssClass: 'd-flex flex-column flex-md-row justify-content-between align-items-center gap-3', customName: ''}, [
                     make('content', {contentType: 'heading', tag: 'span', text: name, cssClass: 'fw-bold mb-0'}),
                     make('semantic', {tag: 'ul', cssClass: 'nav justify-content-center', customName: ''}, items),
-                    make('content', {contentType: 'paragraph', text: '&copy; ' + (year ? year + ' ' : '') + name, cssClass: 'small text-body-secondary mb-0'})
+                    make('content', {contentType: 'paragraph', text: '&copy; ' + (year ? '<span data-pg-year="' + year + '">' + year + '</span> ' : '') + name, cssClass: 'small text-body-secondary mb-0'})
                 ])
             ])
         ]);

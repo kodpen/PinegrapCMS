@@ -1164,10 +1164,6 @@ if (!$_POST) {
         'footer' => $_POST['footer_content'],
         'search_advanced_layout' => $_POST['search_advanced_layout']));
 
-    // delete old filters
-    $query = "DELETE FROM form_list_view_filters WHERE page_id = ?";
-    $result = db_q($query, array((string) $page['id'])) or output_error('Query failed.');
-
     // get standard fields in order to determine field type
     $standard_fields = pg_form_list_view_fields();
 
@@ -1187,9 +1183,11 @@ if (!$_POST) {
         $custom_fields[] = $row;
     }
 
-    // loop through all filters in order to insert filters into database
+    $filters = array();
+
+    // loop through all filters in order to prepare them for the database
     for ($i = 1; $i <= $last_filter_number; $i++) {
-        // if filter exists and an operator was selected for this filter, then insert filter
+        // if filter exists and an operator was selected for this filter, then add filter
         if (($_POST['filter_' . $i . '_operator'] ?? '') != '') {
             // if field value is not numeric, then a standard field was selected
             if (is_numeric($_POST['filter_' . $i . '_field']) == false) {
@@ -1247,31 +1245,28 @@ if (!$_POST) {
                 $operator = '';
             }
 
-            // insert filter
-            $query =
-                "INSERT INTO form_list_view_filters (
-                    page_id,
-                    standard_field,
-                    form_field_id,
-                    operator,
-                    value,
-                    dynamic_value,
-                    dynamic_value_attribute)
-                VALUES (
-                    ?,
-                    ?,
-                    ?,
-                    ?,
-                    ?,
-                    ?,
-                    ?)";
-            $result = db_q($query, array((string) $page['id'], (string) $standard_field_value, (string) $form_field_id, $operator, (string) pg_form_list_view_filter_value_for_storage($_POST['filter_' . $i . '_value'] ?? '', $field_type), (string) $dynamic_value, (string) $dynamic_value_attribute)) or output_error('Query failed.');
+            $filters[] = array(
+                'standard_field' => (string) $standard_field_value,
+                'form_field_id' => (string) $form_field_id,
+                'operator' => $operator,
+                'value' => (string) pg_form_list_view_filter_value_for_storage($_POST['filter_' . $i . '_value'] ?? '', $field_type),
+                'dynamic_value' => (string) $dynamic_value,
+                'dynamic_value_attribute' => (string) $dynamic_value_attribute);
         }
     }
 
-    // Delete old browse fields.
-    $query = "DELETE FROM form_list_view_browse_fields WHERE page_id = ?";
-    $result = db_q($query, array((string) $page['id'])) or output_error('Query failed.');
+    // Two saves of one view run one after the other: each would take the
+    // browse fields of the other away.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/turn.php');
+    $turn = pg_turn_take('form_list_view_browse_fields:' . (int) $page['id']);
+
+    // The old filters go after the new ones are written: a list left without
+    // its filters shows every submission.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_rows_replace.php');
+    pg_list_rows_replace('form_list_view_filters', 'page_id', $page['id'], $filters) or output_error('Query failed.');
+
+    $old_browse_fields = array_map('intval', (array) db_values("SELECT form_field_id FROM form_list_view_browse_fields WHERE page_id = '" . (int) $page['id'] . "'"));
+    $browse_fields = array();
 
     // Loop through the custom fields in order to add active browse fields to database.
     foreach ($custom_fields as $field) {
@@ -1285,24 +1280,45 @@ if (!$_POST) {
                 $number_of_columns = 3;
             }
 
-            $query =
-                "INSERT INTO form_list_view_browse_fields (
-                    page_id,
-                    form_field_id,
-                    number_of_columns,
-                    sort_order,
-                    shortcut,
-                    date_format)
-                VALUES (
-                    ?,
-                    ?,
-                    ?,
-                    ?,
-                    ?,
-                    ?)";
-            $result = db_q($query, array((string) $page['id'], (string) $field['id'], (string) $number_of_columns, (string) ($_POST['browse_field_' . $field['id'] . '_sort_order'] ?? ''), (string) ($_POST['browse_field_' . $field['id'] . '_shortcut'] ?? ''), (string) ($_POST['browse_field_' . $field['id'] . '_date_format'] ?? ''))) or output_error('Query failed.');
+            // The table has no row id, so a field that is there is changed.
+            if (in_array((int) $field['id'], $old_browse_fields, true)) {
+                $query =
+                    "UPDATE form_list_view_browse_fields
+                    SET
+                        number_of_columns = ?,
+                        sort_order = ?,
+                        shortcut = ?,
+                        date_format = ?
+                    WHERE
+                        (page_id = ?)
+                        AND (form_field_id = ?)";
+            } else {
+                $query =
+                    "INSERT INTO form_list_view_browse_fields (
+                        number_of_columns,
+                        sort_order,
+                        shortcut,
+                        date_format,
+                        page_id,
+                        form_field_id)
+                    VALUES (
+                        ?,
+                        ?,
+                        ?,
+                        ?,
+                        ?,
+                        ?)";
+            }
+
+            $result = db_q($query, array((string) $number_of_columns, (string) ($_POST['browse_field_' . $field['id'] . '_sort_order'] ?? ''), (string) ($_POST['browse_field_' . $field['id'] . '_shortcut'] ?? ''), (string) ($_POST['browse_field_' . $field['id'] . '_date_format'] ?? ''), (string) $page['id'], (string) $field['id'])) or output_error('Query failed.');
+            $browse_fields[] = (int) $field['id'];
         }
     }
+
+    // The browse fields that are not active any more go last.
+    $query = "DELETE FROM form_list_view_browse_fields WHERE (page_id = ?)" . ($browse_fields ? " AND (form_field_id NOT IN (" . implode(', ', $browse_fields) . "))" : '');
+    $result = db_q($query, array((string) $page['id'])) or output_error('Query failed.');
+    pg_turn_give($turn);
 
     // update last modified for page
     $query =

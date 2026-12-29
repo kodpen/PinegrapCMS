@@ -109,7 +109,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/settings_fields.php');
     if ($organization_logo_ready
         && !pg_public_image_choice_ok($organization_logo_input, (string) db_value("SELECT organization_logo FROM config"), pg_public_image_file_types())
     ) {
-        $liveform->mark_error('organization_logo', lang('Choose a picture from the Files screen that everyone may see.'));
+        $liveform->mark_error('organization_logo', lang('Choose a picture from the File Manager that everyone may see.'));
         return;
     }
 
@@ -168,7 +168,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/settings_fields.php');
     $mail_senders_moved = pg_mail_queue_senders_follow($mail_senders_before);
 
     if ($mail_senders_moved > 0) {
-        $liveform->add_notice(h(lang(array('string' => '{var:1} e-mail(s) in the mail queue will leave from the new address.', 'vars' => array(number_format($mail_senders_moved))))));
+        $liveform->add_notice(h(lang(array('string' => '{var:1} e-mail(s) in the mail queue will leave from the new address.', 'vars' => array(pg_format_number($mail_senders_moved, 0))))));
     }
 
     // A new Hostname: the campaigns waiting to be sent take the new address
@@ -180,13 +180,13 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/settings_fields.php');
         $moved_campaigns = pg_address_move_campaigns(HOSTNAME_SETTING, PATH, URL_SCHEME . $hostname, PATH);
 
         if ($moved_campaigns > 0) {
-            $liveform->add_notice(h(lang(array('string' => 'The links of {var:1} e-mail campaign(s) waiting to be sent were changed to the new address.', 'vars' => array(number_format($moved_campaigns))))));
+            $liveform->add_notice(h(lang(array('string' => 'The links of {var:1} e-mail campaign(s) waiting to be sent were changed to the new address.', 'vars' => array(pg_format_number($moved_campaigns, 0))))));
         }
 
         $moved_queued = pg_address_move_queued(HOSTNAME_SETTING, PATH, URL_SCHEME . $hostname, PATH);
 
         if ($moved_queued > 0) {
-            $liveform->add_notice(h(lang(array('string' => 'The links of {var:1} e-mail(s) and text message(s) waiting in the queues were changed to the new address.', 'vars' => array(number_format($moved_queued))))));
+            $liveform->add_notice(h(lang(array('string' => 'The links of {var:1} e-mail(s) and text message(s) waiting in the queues were changed to the new address.', 'vars' => array(pg_format_number($moved_queued, 0))))));
         }
 
         pg_address_move_feeds_due();
@@ -194,7 +194,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/settings_fields.php');
         $moved_notes = pg_address_move_notes(HOSTNAME_SETTING, PATH, URL_SCHEME . $hostname, PATH);
 
         if ($moved_notes > 0) {
-            $liveform->add_notice(h(lang(array('string' => 'The pictures and files in {var:1} Workspace note(s) are read from the new address.', 'vars' => array(number_format($moved_notes))))));
+            $liveform->add_notice(h(lang(array('string' => 'The pictures and files in {var:1} Workspace note(s) are read from the new address.', 'vars' => array(pg_format_number($moved_notes, 0))))));
         }
 
         // The store, the backup copies and people's calendars stay the old address's until an

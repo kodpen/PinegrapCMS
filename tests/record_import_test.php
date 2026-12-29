@@ -170,9 +170,9 @@ function test_record_import_restore_file_reads_back()
 			file_put_contents($path, "\xEF\xBB\xBF" . pg_sheet_import_csv_line($heads, ",") . pg_record_import_restore_line("Race", $fields, $record, $was));
 			$handle = pg_csv_open($path);
 			$separator = pg_csv_read_separator($handle);
-			$columns = pg_submitted_form_import_row($handle, $separator);
-			$row = pg_submitted_form_import_row($handle, $separator);
-			$out = array("fixed" => pg_submitted_form_import_fixed_columns($columns), "code" => $row[pg_record_import_code_column($columns)], "end" => pg_submitted_form_import_row($handle, $separator), "wrong" => array());
+			$columns = pg_csv_row_read($handle, $separator);
+			$row = pg_csv_row_read($handle, $separator);
+			$out = array("fixed" => pg_submitted_form_import_fixed_columns($columns), "code" => $row[pg_record_import_code_column($columns)], "end" => pg_csv_row_read($handle, $separator), "wrong" => array());
 			unlink($path);
 			foreach (array_values($fields) as $i => $field) {
 				$cell = $row[13 + $i];

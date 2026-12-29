@@ -111,6 +111,7 @@ function test_order_proof_ship_every_door_asks()
 		'includes/workspace/change_order_ship.php' => 'pg_order_proof_ship_check(',
 		'includes/fn/pick_waves.php' => 'pg_order_proof_address_waits_sql(',
 		'includes/fn/pack.php' => 'pg_order_proof_ship_lines(',
+		'includes/fn/counter_handover.php' => 'pg_order_proof_line_waits_sql(',
 	);
 
 	foreach ($doors as $path => $call) {
@@ -139,5 +140,5 @@ function test_order_proof_ship_every_door_asks()
 	}
 
 	sort($writers);
-	pg_assert_same(array('includes/api/outbound/orders.php', 'includes/fn/shipment_labels.php', 'includes/fn/shipment_tracking.php', 'includes/fn/units_left.php', 'shipworks.php', 'update_order.php'), $writers);
+	pg_assert_same(array('includes/api/outbound/orders.php', 'includes/fn/counter_handover.php', 'includes/fn/shipment_labels.php', 'includes/fn/shipment_tracking.php', 'includes/fn/units_left.php', 'shipworks.php', 'update_order.php'), $writers);
 }

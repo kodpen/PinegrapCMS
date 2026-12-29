@@ -5,7 +5,7 @@ description: How a route and an object are declared for the OpenAPI document: re
 
 ## What does a route declare about its answer?
 - `'returns'`: an object name (`'ErpInvoice'`), `array('list' => 'ErpInvoice')` for a page (or the row's fields in place, `array('list' => array('label' => 'string'))`), and the envelope fields beside `list` when a listing carries its own (`array('list' => 'WorkspaceInboxItem', 'reload' => 'boolean')`, sent through `api_ok_list()`'s `$extra`).
-- A create that answers 201 declares `'status' => 201`. An answer with no body (`api_send(204, ...)`) declares `'status' => 204`, so the document says 204 instead of 200, and its route id goes into `$without_body` in `tools/check_api_schema.php` (today `webhooks.delete`).
+- A create that answers 201 declares `'status' => 201`; one that may change or find a record instead, `array(201, 200)`. An answer with no body (`api_send(204, ...)`) declares `'status' => 204`, so the document says 204 instead of 200, and its route id goes into `$without_body` in `tools/check_api_schema.php` (today `webhooks.delete`).
 - A file answer: `'binary' => true` instead of `returns` (`api-file-endpoints.md`).
 
 ## Where are an object's fields declared?
@@ -15,7 +15,7 @@ description: How a route and an object are declared for the OpenAPI document: re
 
 ## What about parameters?
 - A `'type' => 'list'` parameter names its items with `'of'`: `'integer'`, `'string'` or an inline object `array('hash' => 'string', ...)`. Without `'of'` the document calls it a list of objects.
-- `min`/`max` of an `int`, `money` or `decimal` parameter become `minimum`/`maximum` in the document and the MCP tool schema (`api_openapi_type()`): the router refuses values outside them, so a client must be told; decimal bounds were left out until the API schema bug hunt (tests/api_openapi_decimal_bounds_test.php).
+- `min`/`max` of an `int`, `money` or `decimal` parameter become `minimum`/`maximum` in the document and the MCP tool schema (`api_openapi_type()`): the router refuses values outside them (tests/api_openapi_decimal_bounds_test.php).
 - A body parameter's `description` is printed in the document and in the MCP tool a model reads: English, short, true.
 
 ## How does the panel build the document?

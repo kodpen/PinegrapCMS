@@ -32,3 +32,6 @@ module: software_languages
 
 ## How are the short month names written?
 - As German dates abbreviate them: Jan., Feb., März, Apr., Mai, Juni, Juli, Aug., Sept., Okt., Nov., Dez. (#12766); `tests/lang_pack_german_months_test.php` keeps them one way.
+
+## Which words were settled on the screens?
+- Custom form=Eigenes Formular; Menu item=Menüpunkt; Back order=Nachbestellung; Referral source=Herkunftsquelle: [[wording-read-on-screens]].

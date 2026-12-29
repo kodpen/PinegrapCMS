@@ -192,7 +192,7 @@ function pg_base_move_sale_tell($now)
 
     pg_staff_lang(function () use ($move) {
         return pg_ops_alert('base_move_stuck', lang(array(
-            'string' => 'The shop takes no order: it is moving from {var:1} to {var:2} and its prices are not converted yet. Open the currency in Commerce and press Convert Prices Now.',
+            'string' => 'The shop takes no order: it is moving from {var:1} to {var:2} and its prices are not converted yet. Open the currency in Shipping › All Currencies and press Convert Prices Now.',
             'vars' => array($move['old'], $move['new']),
         )), (string) (int) $move['at']);
     });

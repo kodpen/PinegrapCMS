@@ -617,13 +617,21 @@ function ws_personal_plan_save($viewer, $data, $plan_id = 0)
         ws_personal_plan_mail_plans($user_id, true);
     }
 
-    db("DELETE FROM ws_personal_plan_people WHERE plan_id = '" . $plan_id . "'");
+    // The new people first, then the ones who left: a refused write leaves the
+    // plan with the people it had. Two saves of one plan do it one after the
+    // other: each would take the people of the other away.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/turn.php');
+    $turn = pg_turn_take('ws_personal_plan_people:' . $plan_id);
+    $people = ($clean['visibility'] === 'people') ? array_map('intval', $people) : array();
 
-    if ($clean['visibility'] === 'people') {
+    if ($people) {
         db("INSERT IGNORE INTO ws_personal_plan_people (plan_id, user_id) VALUES " . implode(', ', array_map(function ($id) use ($plan_id) {
-            return "('" . $plan_id . "', '" . (int) $id . "')";
+            return "('" . $plan_id . "', '" . $id . "')";
         }, $people)));
     }
+
+    db("DELETE FROM ws_personal_plan_people WHERE (plan_id = '" . $plan_id . "')" . ($people ? " AND (user_id NOT IN (" . implode(', ', $people) . "))" : ''));
+    pg_turn_give($turn);
 
     return array('ok' => true, 'plan' => ws_personal_plan_for_reader($user_id, ws_personal_plan($user_id, $plan_id), $viewer));
 }

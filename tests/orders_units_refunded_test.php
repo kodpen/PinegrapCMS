@@ -64,6 +64,16 @@ function test_orders_units_refunded_two_queries_for_all_orders()
 	pg_assert_true($run['many']['all']['longest'] <= 500, 'no list of ids without end');
 }
 
+function test_orders_units_refunded_with_the_units_that_never_left()
+{
+	if (!($run = orders_units_refunded_test_run())) {
+		return;
+	}
+
+	pg_assert_same(array('refunded' => 0, 'returned' => 4, 'recorded' => 1, 'unsent' => 2, 'apart' => 1), $run['unsent'][1][11], 'the return without money is not apart from a refund by lines');
+	pg_assert_same(array(false, false), array(isset($run['unsent'][1][12]['unsent']), isset($run['unsent'][2][21]['unsent'])), 'a line that kept nothing says so');
+}
+
 function test_orders_units_refunded_same_as_an_order_at_a_time()
 {
 	if (!($run = orders_units_refunded_test_run())) {

@@ -46,7 +46,8 @@
         'ai_ask', 'assistant_talk_attach', 'assistant_talk_send', 'chat_attach', 'chat_send',
         'explorer_upload', 'ws_approval_create', 'ws_attach', 'ws_channel_create', 'ws_event_save', 'ws_file_office_copy', 'ws_file_office_new', 'ws_file_office_save', 'ws_file_text_save', 'ws_guest_send', 'ws_library_attach', 'ws_memory_save', 'ws_note_file',
         'ws_note_save', 'ws_personal_plan_save', 'ws_poll_create', 'ws_record_create', 'ws_saved_reply_save', 'ws_scheduled_message_save', 'ws_send',
-        'ws_task_approval_create', 'ws_task_item_add', 'ws_task_note_add', 'ws_task_save', 'ws_task_time_add'];
+        'ws_task_approval_create', 'ws_task_item_add', 'ws_task_note_add', 'ws_task_save', 'ws_task_time_add',
+        'ws_channel_customer_followup', 'ws_contact_followup', 'ws_flow_create', 'ws_forward', 'ws_poll_again', 'ws_template_apply'];
 
     function newKey() {
         var bytes = new Uint8Array(16);

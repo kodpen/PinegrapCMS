@@ -20,7 +20,7 @@ module: preorder_access
 - Each line is claimed by an UPDATE before its access is given, one transaction per order, so two runs never open or mail twice.
 - What was returned before the day is not opened; a cancelled order opens nothing, a restored one at the next job.
 - The read starts at the products that give access and takes the lines by the `product_id` index. Started at `order_items` it would read the whole table every hour.
-- A product that came out and gives no access closes its lines (`pg_preorder_access_none_close()`): a folder added to it later opens nothing for old orders.
+- A product that came out and gives no access closes its lines (`pg_preorder_access_none_close()`): a folder added to it later opens nothing for old orders. An access column that is not set counts as no access (`pg_preorder_access_none_sql()`, #23446).
 
 ## What does the buyer read?
 - Before: "Opens on <date>" in the shop's date form, "Opens when it is released" without a date, in place of the product's own receipt message with its download link: receipt page, receipt e-mail, order page, Purchased Access on My Account.

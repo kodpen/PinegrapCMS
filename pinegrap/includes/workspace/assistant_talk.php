@@ -96,7 +96,7 @@ function ws_talk_assistant_app($assistant)
  * a tag of their application. Empty for a person who may use no assistant.
  *
  * @param array $viewer ws_viewer()
- * @return array[] key, token, name, handle, avatar
+ * @return array[] key, token, name, handle, face (ws_agent_face())
  */
 function ws_talk_models_boot($viewer)
 {
@@ -114,7 +114,7 @@ function ws_talk_models_boot($viewer)
             'token'  => '<@app:' . (int) $row['app_id'] . '>',
             'name'   => (string) $row['name'],
             'handle' => '@' . $row['handle'],
-            'avatar' => ws_agent_avatar_url($row),
+            'face'   => ws_agent_face($row),
         );
     }
 

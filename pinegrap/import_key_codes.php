@@ -99,8 +99,8 @@ if (!$_POST) {
                                 </h2>
                                 <div class="card-body pt-0">
                                     <dl class="mb-0">'
-        . $status_row(lang('Key Codes'), h(number_format((int) db_value("SELECT COUNT(*) FROM key_codes"))), false)
-        . $status_row(lang('Offers'), h(number_format((int) db_value("SELECT COUNT(*) FROM offers"))), false)
+        . $status_row(lang('Key Codes'), h(pg_format_number((int) db_value("SELECT COUNT(*) FROM key_codes"), 0)), false)
+        . $status_row(lang('Offers'), h(pg_format_number((int) db_value("SELECT COUNT(*) FROM offers"), 0)), false)
         . $status_row(lang('File'), '<span id="key_code_import_summary_file">' . h(lang('None')) . '</span>', true) . '
                                     </dl>
                                 </div>
@@ -213,7 +213,7 @@ if (!$_POST) {
         fseek($handle, $header_start + ((substr($header_line, 0, 3) === "\xEF\xBB\xBF") ? 3 : 0));
 
         // get column names from first row of CSV file
-        $columns = fgetcsv($handle, 100000, $separator, '"', '\\');
+        $columns = pg_csv_row_read($handle, $separator);
 
         // if file is empty
         if (!$columns) {

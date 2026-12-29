@@ -2641,10 +2641,8 @@ function ws_wtable_site_save($viewer, $table, $input)
     $text = pg_data_site_rules_text($input['rules']);
     $sets[] = 'site_rules = ' . (($text === null) ? 'NULL' : "'" . e($text) . "'");
 
-    db("UPDATE ws_wtables SET " . implode(', ', $sets) . " WHERE id = '" . $table_id . "'");
-    db("DELETE FROM ws_wtable_site_people WHERE table_id = '" . $table_id . "'");
-
     $values = array();
+    $kept = array();
 
     foreach ((array) ($input['people'] ?? array()) as $action => $ids) {
         if (((int) $input['levels'][$action] !== PG_DATA_SITE_NAMED) || empty($ids)) {
@@ -2654,13 +2652,25 @@ function ws_wtable_site_save($viewer, $table, $input)
         $known = (array) db_values("SELECT user_id FROM user WHERE user_id IN ('" . implode("', '", array_map('intval', $ids)) . "')");
 
         foreach ($known as $user_id) {
-            $values[] = "('" . $table_id . "', '" . (int) pg_data_site_actions()[$action] . "', '" . (int) $user_id . "')";
+            $kept[] = "('" . (int) pg_data_site_actions()[$action] . "', '" . (int) $user_id . "')";
+            $values[] = "('" . $table_id . "', " . substr(end($kept), 1);
         }
     }
+
+    // Two saves of one table run one after the other: each would take the
+    // people of the other away.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/turn.php');
+    $turn = pg_turn_take('ws_wtable_site_people:' . $table_id);
 
     if ($values) {
         db("INSERT IGNORE INTO ws_wtable_site_people (table_id, action, user_id) VALUES " . implode(', ', $values));
     }
+
+    // The people go in before the levels that ask for them, and whoever is
+    // taken out goes last: a refused write shuts nobody out.
+    db("UPDATE ws_wtables SET " . implode(', ', $sets) . " WHERE id = '" . $table_id . "'");
+    db("DELETE FROM ws_wtable_site_people WHERE (table_id = '" . $table_id . "')" . ($kept ? " AND ((action, user_id) NOT IN (" . implode(', ', $kept) . "))" : ''));
+    pg_turn_give($turn);
 
     log_activity(lang(array('string' => 'site access of workspace table ({var:1}) was changed', 'vars' => (string) $table['name'])), (string) ($_SESSION['sessionusername'] ?? ''));
 

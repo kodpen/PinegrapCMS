@@ -20,6 +20,11 @@
  * pg_form_values.js holds a press until the form has its values: it asks for
  * the same line with the event pg-send-held (detail.on).
  *
+ * A script that sends in place (a like, one's own comment) and gets no answer
+ * asks with pg-send-lost before it goes the plain way: the site is asked, and
+ * detail.go() is called when it answers, else the line says that there is no
+ * connection and detail.stay() lets the control be pressed again.
+ *
  * Printed by get_page_content.php; data-text and data-offline are the lines,
  * translated.
  *
@@ -127,6 +132,26 @@
         if (e.detail && e.detail.on) {
             say(text);
         }
+    });
+
+    window.addEventListener('pg-send-lost', function (e) {
+        if (!offline || !e.detail || typeof window.fetch !== 'function') {
+            return;
+        }
+        e.preventDefault();
+        window.fetch(script.src, { method: 'HEAD', cache: 'no-store' }).then(e.detail.go, function () {
+            e.detail.stay();
+            clear();
+            say(offline);
+            // A browser that never noticed the loss tells of no return.
+            if (!window.navigator || window.navigator.onLine !== false) {
+                setTimeout(function () {
+                    if (!sent) {
+                        clear();
+                    }
+                }, HOLD);
+            }
+        });
     });
 
     // Back from the next page: everything can be sent again.

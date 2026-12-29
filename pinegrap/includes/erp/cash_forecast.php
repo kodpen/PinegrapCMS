@@ -403,10 +403,21 @@ function erp_cash_forecast_items($today, $horizon)
     $open = erp_aging_invoices('', $today);
     $held = 0;
 
+    // Of an exchange order the difference is still to come in; the return paid
+    // the rest of its invoice.
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_exchange_money.php');
+    $exchange = erp_exchange_orders_asked(erp_overdue_orders(array_filter($open, function ($row) {
+        return (string) $row['direction'] === 'sales';
+    })));
+
     foreach (array('sales' => 'sales_invoice', 'purchase' => 'purchase_invoice') as $direction => $kind) {
         $rows = array_values(array_filter($open, function ($row) use ($direction) {
             return (string) $row['direction'] === $direction;
         }));
+
+        if (($direction === 'sales') && $exchange) {
+            $rows = erp_exchange_documents_asked($rows, $exchange);
+        }
 
         // The money an account holds is in the tills already.
         foreach (erp_cash_forecast_less_money_held($rows, erp_aging_unallocated($open, $direction, $today)) as $row) {
@@ -478,7 +489,7 @@ function erp_cash_forecast_items($today, $horizon)
         }
     }
 
-    $recurrences = erp_invoice_recurrences(true);
+    $recurrences = erp_invoice_recurrences(true, 0, $last);
     $terms = erp_cash_forecast_terms($recurrences);
 
     foreach ($recurrences as $row) {

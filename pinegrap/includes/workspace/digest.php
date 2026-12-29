@@ -349,13 +349,7 @@ function ws_digest_channels($writers)
         $let[(int) $row['agent_id']][(int) $row['channel_id']] = $row;
     }
 
-    foreach ((array) db_values("SELECT id FROM ws_channels WHERE kind IN ('public', 'private') AND archived_at = 0 ORDER BY name LIMIT 200") as $id) {
-        $channel = ws_channel($id);
-
-        if (!$channel) {
-            continue;
-        }
-
+    foreach ((array) db_items("SELECT * FROM ws_channels WHERE kind IN ('public', 'private') AND archived_at = 0 ORDER BY name") as $channel) {
         foreach (array_keys($out) as $writer) {
             $model = ws_talk_model_id($writer);
 
@@ -757,16 +751,4 @@ function ws_digest_settings_card_html($v, $admin)
             </div>
         </div>
     </div>';
-}
-
-/**
- * The digest's line on Claude's row, where its hour and channel were: what
- * the digest does now, and a link to its row.
- *
- * @param array $fold ws_digest_fold()
- * @return string HTML
- */
-function ws_digest_claude_line_html($fold)
-{
-    return '<div class="pg-field-help m-0">' . h((string) $fold['line']) . ' · <a href="#settings/workspace_assistants/pgset-ws-digest">' . h(lang('Set in Daily digest')) . '</a></div>';
 }

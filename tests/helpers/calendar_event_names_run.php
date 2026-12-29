@@ -71,7 +71,8 @@ take('calendar', array('get_calendar_event_options'));
 
 $con->exec('CREATE TABLE calendar_events (id INT, name TEXT, short_description TEXT, start_time TEXT, all_day INT, reservations INT)');
 $con->exec('CREATE TABLE custom_form_pages (page_id INT, form_name TEXT)');
-$con->exec('CREATE TABLE user (user_id INT, user_username TEXT, user_role INT)');
+$con->exec('CREATE TABLE user (user_id INT, user_username TEXT, user_role INT, manage_workspace INT)');
+$con->exec('CREATE TABLE aclfolder (aclfolder_user INT, aclfolder_rights TEXT)');
 $con->exec('CREATE TABLE form_fields (id INT, page_id INT, name TEXT, label TEXT, type TEXT, sort_order INT)');
 
 // Aurora is shown twice a day; Cobalt once; Yoga is two courses at one hour;

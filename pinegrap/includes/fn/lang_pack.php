@@ -114,12 +114,39 @@ function pg_lang_wording_markup($text)
     return $markup;
 }
 
+// The sprintf() placeholders of $text without a number (%s, %d), in the
+// order they stand in: sprintf() fills them one after another.
+function pg_lang_wording_printf_order($text)
+{
+    preg_match_all('/%(?:\.\d+)?[sdf]\b/', (string) $text, $matches);
+
+    return $matches[0];
+}
+
+// Whether every typographic quotation mark of $text that opens is closed:
+// „…“ as German writes them, “…” and «…».
+function pg_lang_wording_quotes_closed($text)
+{
+    $text = (string) $text;
+    $closing = (strpos($text, '„') !== false) ? array('„' => '“') : array('“' => '”');
+    $closing['«'] = '»';
+
+    foreach ($closing as $opens => $closes) {
+        if (substr_count($text, $opens) !== substr_count($text, $closes)) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
 // What a translation $value breaks of its English $key, as a list of short
 // names (array() when it is fine): the placeholders lang(), sprintf() and
 // the JavaScript helpers replace, the tags and escaped entities the key
-// prints, the space at its start or end that joins it to other text, and an
-// empty value, which lang() would print as nothing. A value may drop an
-// English plural {suffix}, never add one.
+// prints, the space at its start or end that joins it to other text, its
+// line breaks (written as \n in a list the code splits), a quotation mark
+// left open, and an empty value, which lang() would print as nothing. A
+// value may drop an English plural {suffix}, never add one.
 function pg_lang_wording_problems($key, $value)
 {
     $key = (string) $key;
@@ -140,6 +167,8 @@ function pg_lang_wording_problems($key, $value)
 
     if (pg_lang_wording_printf($key) !== pg_lang_wording_printf($value)) {
         $problems[] = 'sprintf placeholders';
+    } elseif (pg_lang_wording_printf_order($key) !== pg_lang_wording_printf_order($value)) {
+        $problems[] = 'order of the sprintf placeholders';
     }
 
     if (pg_lang_wording_named($key) !== pg_lang_wording_named($value)) {
@@ -156,6 +185,14 @@ function pg_lang_wording_problems($key, $value)
 
     if (preg_match('/\s$/u', $key) && !preg_match('/\s$/u', $value)) {
         $problems[] = 'trailing space';
+    }
+
+    if ((substr_count($key, '\n') !== substr_count($value, '\n')) || (substr_count(trim($key), "\n") !== substr_count(trim($value), "\n"))) {
+        $problems[] = 'line breaks';
+    }
+
+    if (pg_lang_wording_quotes_closed($key) && !pg_lang_wording_quotes_closed($value)) {
+        $problems[] = 'a quotation mark left open';
     }
 
     return $problems;

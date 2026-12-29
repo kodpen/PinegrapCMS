@@ -1475,7 +1475,8 @@ function pg_notification_display($notification, $reader_role = null)
 
 		$display['title']       = lang('Overdue receivables');
 		$display['description'] = $sentence;
-		$display['url']         = 'erp_invoices.php?filter=overdue&direction=sales';
+		// The aging report while an open line of an opening balance is late too.
+		$display['url']         = function_exists('pg_erp_overdue_list_url') ? pg_erp_overdue_list_url() : 'erp_invoices.php?filter=overdue&direction=sales';
 		$display['icon']        = 'assets/images/notification-general.png';
 		$display['badge']       = 'assets/images/notification-general-badge.png';
 		$display['action']      = $action;

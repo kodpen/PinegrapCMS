@@ -75,6 +75,7 @@
 - audit-cut-openings.md: How audit_log masks the secrets in a compacted value's opening (a cut JSON text): pg_audit_mask_starts(), JSON text past 64 KB, the 11.0.38 remask of lines written before #905 [decision: here]
 - audit-log-export-whole.md: Audit trail Export CSV and Export to Excel: the file is sent only once every line was read, a failed read gives an error page and no file, and the trail's export line is written after that
 - audit-log-screens-hunt.md: Bug hunt of the Audit trail screen (view_audit_log.php), its list, changes fold, CSV and view exports and GET /audit-log, 2026-12-17: faults fixed, what read clean, what was left
+- audit-trail-brought-in.md: The trail line of a text an import or a supplier feed brought in (brought_in), who writes it, how large it is, how the Site keeper reads it, which imports have none
 - audit-trail-catalogue.md: Which saves of product groups, product attributes, calendar events, folders, menus, menu items, short links and the design API's pages write audit_log lines, moves and bin, and which have none
 - audit-trail-contacts.md: Contacts in audit_log (#2170, #2246, #2620, #2643, #2768): which panel, API, import, İYS, Workspace, storefront, job, merge paths write a line, the label, erasure [decision: here]
 - audit-trail-diff.md: How pg_audit_diff() decides a field changed: values as strings, NULL and '' equal when both sides hold the field
@@ -159,9 +160,11 @@
 - contact-of-person-names.md: How pg_contact_of_person() reads a name when several contacts share an e-mail address: family name first, one name alone, a company, another script, accents left out; when it answers the oldest
 - contact-of-person.md: pg_contact_of_person(): which contact a person is when several share an e-mail address, by the name and account a booking or form holds; who goes along when one of them changes the address (#19070)
 - contact-one-name.md: How a contact is named on panel screens, searches and notices: full name, else company, else e-mail (pg_contact_heading_name()); who leaves the address out, who names somebody else
+- content-translation-attribution.md: The line "Powered by Google Translate" at the end of a translated page's content: when it is drawn, where it stands, the switch of Settings › Languages, off once on updated sites [decision: decisions-made-product-465.md]
 - content-translation-booking-texts.md: The site's own booking texts (message after booking, time just taken) in the site translation: listed under Bookable services, where they are translated, which save opens a job
 - content-translation-calendar-events.md: Calendar events in the site translation: the Calendar Events group, which events enter and when they leave, their texts, where they are drawn, which saves open a job [decision: decisions-made-product-284.md]
 - content-translation-fallback-engine.md: A language's fallback engine (site_languages.fallback_engine) takes the texts an update failed on when it ends: which engines, which texts, once only (TS6) [decision: decisions-made-product-204.md]
+- content-translation-form-settings.md: Which settings of a custom form page are translated (title, button label, confirmation, "answered already" message, sender e-mail) and how an Edit Page save sends them
 - content-translation-google-lasting-error.md: A Google Cloud Translation error that trying again cannot mend (bad key, refused pair, 400/401/403 but no rate or quota limit) ends the update at once and hands it to the fallback engine (#14818) [decision: decisions-made-product-204.md]
 - content-translation-group-name.md: Which of a product group's two boxes each place prints (card, heading, tree, breadcrumb, Category chip); both are offered for translation, the same words as one row; a SKU never
 - content-translation-html-pieces.md: Translating stored HTML (custom HTML block, product description, form message): how a block is cut into texts so images, form controls, buttons and data-* attributes stay on the translated page
@@ -181,10 +184,11 @@
 - content-translation-result-check.md: pg_tr_result_check(): when a translation of a site text is refused or marked suspicious, and why a brand name the glossary keeps is not suspicious
 - content-translation-uses.md: translation_uses (where a text of the front-end translation is drawn): owner types, who rewrites them, and how a deleted or binned page's texts leave the counts and the pending list [decision: decisions-made-product-284.md]
 - create-contact-opt-in.md: Create Contact's "Opt-In Status" is three choices, Not asked yet, Has agreed, Has refused: what each writes, an address that refused before, an old open page, the doors beside it [decision] [decision: decisions-made-product-136.md]
+- create-form-sent-again.md: Key codes, cart quotes, volunteer programmes and shifts, queue places, stock counts and booking services sent again after a lost answer are made once; why a booking service needs no form key
 - cross-site-json-requests.md: api.php and booking_slots.php refuse a browser's cross-site request (pg_request_cross_site()), because the session cookie can be SameSite=None after a checkout.
 - css-bundles.md: The panel stylesheet served minified from one or more sources (pg_css_bundles(), tools/build_css.php, tools/css_minify.php): what the minifier keeps, src mode, private label, how it was proved equal
 - csv-escape-argument.md: Every fgetcsv(), fputcsv() and str_getcsv() call passes enclosure '"' and escape '\\': PHP 8.4 deprecates leaving the escape out; why '\\' and not '', and the test that holds it
-- csv-export-trailing-backslash.md: My Campaign Profiles > Export and the Forms export write each row with pg_csv_export_line(), so a cell ending in a backslash re-imports without eating the next one (#14067, #20437)
+- csv-export-trailing-backslash.md: List exports write plain CSV with pg_csv_export_line(), list imports read it with pg_csv_row_read(), so a backslash at a cell's end or before a quote comes back (#14067, #20437, #23527)
 - csv-exports.md: Panel CSV exports start with pg_csv_download_start() (UTF-8 charset and byte order mark) and stamp times with pg_csv_export_time() (site clock); pg_csv_open() steps over the mark on import
 - csv-formula-guard-products.md: The products and campaign profiles CSV exports guard their text cells against formulas; Import Products and Import Campaign Profiles take the guard off
 - csv-formula-guard.md: A cell that a spreadsheet program could read as a formula is exported as text (pg_csv_formula_guard()); pg_csv_formula_unguard() undoes it on import; which cells
@@ -372,6 +376,7 @@
 - mail-failure-reason.md: Screens that send an e-mail at once show the mail server's reason on failure through pg_mail_failure_sentence(), not a pointer at the log
 - mail-header-addresses-whole.md: List-Unsubscribe, In-Reply-To and References leave as plain addresses, folded only between two of them and never as encoded words, by PHP mail() and by SMTP (#21040, #21052)
 - mail-merge-values-once.md: replace_variables() and a form's e-mails (get_variable_submitted_form_data_for_content()) fill every ^^field^^ in one pass; a filled-in value is never read again as a field.
+- mail-one-bad-recipient.md: One malformed or refused address among the recipients of a mail; who still gets it, what is tried again, no second copy to those who have it
 - mail-page-addresses.md: How the links and pictures of a page sent as a mail become whole addresses on a site in a subfolder, which addresses stay as written, and why a name in angle brackets stays in the plain text part
 - mail-queue-hourly-job.md: An e-mail waits in the queue only when a job is known to come again soon (its last four runs); the room of one request; 'queue' => 'wait'
 - mail-queue-list-hunt.md: First bug hunt of includes/fn/mail_queue_list.php (2026-12-19): the unknown-outcome delete question fixed, what read clean, which parts no screen draws any more [decision: here]
@@ -506,6 +511,7 @@
 - picture-text-translation-queue.md: The picture drawing queue (#10266): "Draw the waiting pictures" on the Pictures group, the draw=1 view, which rows it draws, Stop and Continue
 - picture-text-translation-store.md: A Artifact Canvas picture's texts in the translation store: owner type file, layer fields read, file_translation states, what saves, deletes and translation writes do [decision: decisions-made-schema-25.md]
 - picture-translation-hunt.md: Bug hunt of picture texts in translation (2026-12-17): a removed language's pictures, the Workspace assistant's emptied text, the draw's re-check; what read clean, what is left
+- place-names-in-texts-hunt.md: Bug hunt of texts that send the reader to a screen, tab, button or setting by a name the panel does not draw, in English and inside the four translations; the test that holds the paths, what was left
 - preg-replace-replacement-escaping.md: Text put into a page through preg_replace() goes through pg_regex_replacement(): $NN and \N in it are back references, "$400'dan" printed as "0'dan"; where it applies and the guard test
 - pressed-twice-hunt.md: Bug hunt of an action done a second time (2026-12-22): pressed twice, sent again after Back, the answer reloaded, two requests at once; what was fixed, what read clean, what was left
 - privacy-centre-decisions.md: What binds the Privacy centre (KVKK): opt-in rules off by default, one removal engine, what no rule removes, staff never removed, public request form off, answer by link, who changes rules [decision: decisions-made-schema-36.md]
@@ -524,6 +530,7 @@
 - privacy-inventory.md: Personal data inventory (privacy_inventory.php): the catalogue beside the erase table list, live counts, transfers from the registry rows' country and data, the tests
 - privacy-log-retention.md: How long audit_log and consent_log keep lines: config.audit_log_retention_years (11.0.47), the Audit Trail settings card, the daily job pass, why the answer in force stays [decision: decisions-made-product-350.md]
 - privacy-order-places.md: Personal data erasure and export: places of other people's orders (product form answers) that carry the person's e-mail address; how they are found, ticked, emptied and exported, and what stays [decision: here]
+- privacy-person-accounts.md: Which ERP accounts the personal data export and the erasure take as the person's own (pg_privacy_person_accounts()), what is left out and counted, and the sentence staff read [decision: here]
 - privacy-request-answer.md: "Prepare the answer", the Answer tab of a privacy request's drawer (KV4b, #10894): four numbered steps, the gather (export counts or erase dry run), the kind's text, Send / Erase and send [decision: decisions-made-product-143.md]
 - privacy-request-erase-and-send.md: The order of "Erase and send" on an erasure request: erase, one mail when whole, then the request's own row; "Send again", "Finish without the answer", who reads the kept address
 - privacy-request-export-link.md: The signed download link of an information answer (KV4c, #10944): the file in data/privacy_exports, HMAC, 7 days, privacy_download.php 410, Send a new link, Withdraw the link [decision: decisions-made-product-165.md, decisions-made-product-95.md]
@@ -540,6 +547,8 @@
 - product-attribute-form-hunt.md: Bug hunt of the product attribute screens and product_attribute_action.php, 2026-12-08: edit id gate, action text lengths and posted lists, option labels for translation
 - professional-chamber-hunt.md: Bug hunt along a professional chamber of 900 members (2026-12-29): the register from Excel, the application, the yearly certificate, dues, credits, the public register, an objection, an erasure
 - push-disabled-account.md: The device push queue drops a disabled or deleted account's queued rows and browsers instead of waking them (pg_push_account_wakeable())
+- put-back-whole-hunt.md: Bug hunt (2026-12-29) of what does not come back whole when a record is put back: bins, archives, undo, reopened orders and documents, things switched on again; what was fixed, what read clean
+- put-back-whole-second-hunt.md: Bug hunt (2026-12-29) of what does not come back whole when it is put back, second half: collection items, content changes, trials, offers, popups, campaigns, stock, users, actions, channels, settings
 - qr-code-generator.md: QR code generation via includes/fn/qr.php (pg_qr_matrix, pg_qr_svg), its limits, forbidden library paths, and why secret QRs are inline SVG only.
 - qr-code-picture.md: A QR code read in a picture already on the page (PgQrScan.picture): an image element, a canvas or a file in, text and corners out; large photos, a picture of another site, a broken picture
 - qr-code-scanner.md: The camera scanner (PgQrScan) of Ticket check-in and the volunteer check-in: one call for a screen, own reader on iPhone and Firefox, when the camera is let go, what a missing camera says
@@ -562,7 +571,7 @@
 - remembered-sign-in-refusals.md: The one decision that refuses a remembered device (software[auth] token): disabled, blocked member, required two-step missing; asked by initialize_user() and get_file.php alike (#11454)
 - repeat-date-rule.md: One function gives the k-th date of a repeat, pg_repeat_date(): task series, personal plans, ERP expenses and invoices; month ends, the kept day, the script twin, copies left
 - request-lists-json-bodies.md: JSON body keys read as one value (token, action, mode, ids, text) that hold a list or an object count as not given: image editor API, translations calls, Workspace canvas save, notes import
-- request-lists-record-forms.md: pg_request_refuse_lists(): ten record forms (ad, ad region, auto dialog, contact group, container, key code, login region, menu, menu item, product attribute) refuse a field posted as a list
+- request-lists-record-forms.md: pg_request_refuse_lists(): the record forms (ads, menus, calendars, currencies, fields, product groups, comments and more) that refuse a field posted as a list, and those that do not yet
 - request-lists-record-screens.md: Edit Page, Edit Theme File and the Product Builder (add and edit) refuse a field posted as a list (name[]=x) before any write; pg_pb_list_fields() names the product form's own lists
 - request-lists-screen-parameters.md: One-value GET and POST parameters sent as a list (x[]=1) are dropped or read only as text on the screens a sandbox probe found; the tests that list them
 - request-parameter-arrays.md: How screens must treat a request parameter that arrives as an array (?id[]=x), missing records, and null passed to escaping helpers
@@ -572,6 +581,8 @@
 - rights-changed-while-signed-in-hunt.md: A person's rights, role or account changed while signed in: what ends a Login as User session and a waiting sign-in, what a deleted account closes, who gets the mail
 - rights-new-screens-hunt.md: Bug hunt of rights by role on the 2026.11.0 screens (volunteers, queue, pick and pack, Hot Contacts, launch journey, share links, prototype settings): two faults fixed in #11374
 - role-gates-hunt.md: Bug hunt of the panel's role gates and permission columns (2026-12-17, #15950): the product form upload viewer's commerce right; what read clean in the gates, helpers and root endpoints
+- same-record-each-door-hunt-2.md: Tasks, pages, bookings, files, users, stock moves, ERP expenses, folders, menus and links made through each door: what differed, what reads clean, what differs on purpose
+- same-record-each-door-hunt.md: Bug hunt (#23446) of one record made, changed and deleted through each of its doors and compared column by column: what differed and was mended, what reads clean, what was left
 - school-term-hunt.md: Bug hunt of one term of a small school (2026-12-23), from the application form to the copied next term: what was fixed between the modules, what read clean, what was left
 - script-dates-site-format.md: How any script writes a date - PGWsDates.text() in digits, .words() in letters; window.pgSiteDates (the site's order, clock, zone); who uses it, what stays with the browser, the guard test
 - sdt-designer-js-text-rules.md: How visible text in style_designer.src.js must use _sdT('English') keys: literal-key rule, server key scan and cache, variables instead of built keys, escaping, PHP/JS default twins, the checks.
@@ -598,6 +609,8 @@
 - sign-up-link-page.md: The page behind a sign-up's e-mailed link (confirm_sign_up.php) - what it shows, what stands there at the button counts, which consent_log rows it writes (signup_link)
 - sign-up-text-lengths.md: The longest e-mail address, username and name the sign-up, membership, e-mail preferences and account-opening custom forms take, and who refuses a longer one
 - site-fetch-language.md: Site-side fetch()/XMLHttpRequest calls send the page language (pg_lang from <html data-pg-lang>) themselves: which scripts do it, how the server reads it, the scan test
+- site-forms-sent-hunt-2.md: Visitor forms sent by a program nine ways each, second half (PR #23540): referral source, volunteer hours and visitor chat mended; bookings, proofs, quotes, courses, support read clean
+- site-forms-sent-hunt.md: How a program sent every form a visitor or a customer meets on the site, nine ways each: what it mended (PR #23524), what read clean, what it did not reach
 - site-log-client-address.md: Which address a site log row, an order, a form submission, a payment call and the ERP audit log record: pg_auth_request_address(), the visitor behind a trusted proxy (#2044, PR #14549)
 - site-mails-as-read-hunt.md: The bug hunt of the site's e-mails as readers see them (2026-12-23): cookie notice in mails, phone width, empty form subject, missing sender name; what read clean
 - site-path-detection.md: How a request finds the site path (PATH) from SCRIPT_NAME and the software folder, in any case; when config.path is written and when it is not (cron reads it)
@@ -623,6 +636,7 @@
 - staff-name-country.md: A staff member's name on the panel, the Workspace and the chat follows the person's own country (Nagy János), not the site's: the five functions, the column every SELECT reads, what is left
 - staff-who-is-customer-hunt.md: Bug hunt of a member of staff who also buys from the shop (2026-12-23): counter sales read as the cashier's own purchases, the readers fixed and what reads clean
 - start-page-passed-over.md: A start page the person cannot open now (private access or membership ended, binned, deleted) is passed over at every sign-in and link: pg_user_start_page_name(), who is asked
+- stored-names-language.md: The language of a name or a text a visitor's request stores for the shop's people (an automatic send's name, a flow box's result, the log's "this address"), and how to find one that takes the page's
 - street-market-stalls-hunt.md: Bug hunt of a street market's office over one season (2026-12-28, #22983): applications, places, the public list by day, the weekly programme's calendar file; fixed, clean, left, what was not walked
 - stripe-classic-embedding.md: The classic Stripe library (1.17.2, includes/stripe) behind the 'Stripe' gateway, and the local patch that keeps it quiet on PHP 8.1 to 8.5
 - style-tag-css.md: CSS printed inside a <style> element goes through pg_style_tag_css(), never h(); the theme designer preview in get_page.php (edit_theme) and its theme_id key
@@ -709,3 +723,4 @@
 - widget-families-left.md: The widget and comment files that stay in functions.php though a page may not need them: what each would free, how many places name it, why it stays [decision: decisions-made-product-370.md]
 - widget-files-load.md: How the files of a site's widgets are loaded: pg_widget_load() by family, the doors that call it, the helpers in widget_helpers.php that stay in every load, what the core costs a page [decision: decisions-made-product-397.md]
 - widget-small-families-load.md: How the order, cart and checkout lists, the part forms and the layout gallery's starters are loaded since functions.php no longer names them, and what it saved
+- wording-read-on-screens.md: "The German, Spanish and French packs read on the screens and in what a site sends: faults a word list hides, keys that took a second text, what the checks ask, what read clean"

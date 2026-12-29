@@ -106,7 +106,7 @@ foreach ($moves as $move) {
             <td class="align-middle text-nowrap" data-sort="' . h(str_replace('-', '', (string) $move['doc_date'])) . sprintf('%07d', (int) $move['id'] % 10000000) . '">' . h(prepare_form_data_for_output((string) $move['doc_date'], 'date')) . '</td>
             <td class="align-middle text-nowrap">' . $output_document . '</td>
             <td class="align-middle">' . h($kinds[(string) $move['kind']] ?? (string) $move['kind']) . '</td>
-            <td class="align-middle"><a class="pg-link-body-emphasis" href="erp_stock.php?product_id=' . (int) $move['product_id'] . '#erp_stock_moves">' . h($name) . '</a></td>
+            <td class="align-middle"><a class="pg-link-body-emphasis" href="erp_stock.php?product_id=' . (int) $move['product_id'] . '#erp_stock_moves">' . h($name) . '</a>' . erp_line_code_html($move['product_sku'], $name) . '</td>
             <td class="align-middle" data-sort="' . sprintf('%.4F', (((string) $move['direction'] === 'in') ? 1 : -1) * (float) $move['quantity']) . '">' . h(erp_stock_effect_text($move)) . '</td>
             <td class="align-middle text-end text-nowrap" data-sort="' . erp_stock_cost_millionths($move, 'unit_cost') . '">' . h($cost_texts['unit']) . '</td>
             <td class="align-middle text-end text-nowrap" data-sort="' . (int) $move['cost_total'] . '">' . h($cost_texts['total']) . '</td>
@@ -155,7 +155,7 @@ if (!empty($low_products)) {
 }
 
 if (!erp_stock_documents_on() && erp_stock_ready()) {
-    $output_notes .= '<div class="form-text px-5 pb-3">' . lang('Documents do not change stock counts (ERP settings); costs are still kept.') . '</div>';
+    $output_notes .= '<div class="form-text px-5 pb-3">' . lang('Documents do not change stock counts (Site Settings › Accounting › Sales); costs are still kept.') . '</div>';
 }
 
 if ($uncosted > 0) {

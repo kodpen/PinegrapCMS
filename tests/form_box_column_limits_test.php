@@ -66,7 +66,7 @@ function test_form_box_column_limits_contact_boxes()
 {
 	$source = form_box_column_limits_test_read('includes/forms/contact_form.php');
 
-	pg_assert_contains("\$kind . '_zip_code', lang('Zip Code'), 10,", $source, 'business and home zip hold VARCHAR(10)');
+	pg_assert_contains("\$kind . '_zip_code', lang('Zip Code'), (\$kind === 'business') ? pg_contact_postcode_length() : 10,", $source, 'the business zip asks its column, the home zip holds VARCHAR(10)');
 	pg_assert_contains("pg_contact_form_address_fields(\$values, 'business')", $source, 'the work address');
 	pg_assert_contains("pg_contact_form_address_fields(\$values, 'home')", $source, 'the home address');
 	pg_assert_contains("'mobile_phone', lang('Mobile Phone'), 50,", $source, 'mobile phone holds VARCHAR(50)');

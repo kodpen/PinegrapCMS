@@ -180,6 +180,13 @@ function api_openapi_build() {
 
 				}
 
+				// The empty text the read answers is a value of the enum too.
+				if (!empty($param['blank']) && isset($property['enum'])) {
+
+					$property['enum'][] = '';
+
+				}
+
 				$body_properties[$param['name']] = $property;
 
 				if (!empty($param['required'])) {
@@ -1110,6 +1117,7 @@ function api_openapi_objects()
         'ProductBundle' => 'api_product_bundle_schema',
         'ProductGroup' => 'api_product_group_schema',
         'ProductGroupUpdated' => 'api_product_group_updated_schema',
+        'VariantSetMeasures' => 'api_variant_set_measures_schema',
         'Order'        => 'api_order_schema',
         'OrderBooking' => 'api_order_booking_schema',
         'LocalSale'    => 'api_local_sale_schema',
@@ -1146,6 +1154,7 @@ function api_openapi_objects()
         'CartQuote'    => 'api_cart_quote_schema',
         'CartQuoteLine' => 'api_cart_quote_line_schema',
         'Customer'     => 'api_customer_schema',
+        'CustomerCreated' => 'api_customer_created_schema',
         'CustomerAffiliate' => 'api_customer_affiliate_schema',
         'CustomerTaxExemption' => 'api_customer_exemption_schema',
         'Page'         => 'api_page_schema',
@@ -1206,6 +1215,7 @@ function api_openapi_objects()
         'CampaignUnfilledField' => 'api_campaign_unfilled_field_schema',
         'CampaignRecipient' => 'api_campaign_recipient_schema',
         'CampaignProfile' => 'api_campaign_profile_schema',
+        'CampaignProfileWritten' => 'api_campaign_profile_written_schema',
         'ContactGroup' => 'api_contact_group_schema',
         'ContactGroupMember' => 'api_contact_group_member_schema',
         'KeyCode'      => 'api_key_code_schema',
@@ -1314,6 +1324,7 @@ function api_openapi_objects()
         'JourneyEntry'   => 'api_lead_journey_entry_schema',
         'JourneyFirstTouch' => 'api_lead_first_touch_schema',
         'LeadScore'      => 'api_lead_score_schema',
+        'LeadJourneyPage' => 'api_lead_journey_page_schema',
         'LeadSource'     => 'api_lead_source_schema',
         'LeadSourcesReport' => 'api_lead_sources_report_schema',
         'VitalsReport'   => 'api_vitals_report_schema',
@@ -1460,6 +1471,8 @@ function api_openapi_components()
             'message'    => 'string',
             'field'      => 'string?',
             'request_id' => 'string',
+            'id'         => 'integer?',
+            'docs'       => 'string?',
             // Every field the router refused, the first one also above
             // (api_validate_collect()); absent on any other error.
             'errors'     => array(array(
@@ -1567,6 +1580,73 @@ function api_route_returns_listing($route)
         && (substr($route['returns']['data'], -2) === '[]');
 }
 
+/**
+ * What the router itself may name in the warnings of a write's success: an
+ * update's fields that came as null and were left (api_null_fields()), and
+ * what the items of its lists held that nobody reads (api_unread_fields()).
+ *
+ * @param array $route
+ * @return array nulls => bool, unread => bool
+ */
+function api_openapi_router_notes($route)
+{
+    $methods = array_merge(array($route['method']), isset($route['also_accepts']) ? (array) $route['also_accepts'] : array());
+    $unread = false;
+
+    foreach ((empty($route['binary']) && isset($route['params'])) ? $route['params'] : array() as $param) {
+
+        if (isset($param['of']) && is_array($param['of']) && empty($param['more_fields'])) {
+
+            $unread = true;
+
+            break;
+
+        }
+
+    }
+
+    return array('nulls' => in_array('PATCH', $methods, true), 'unread' => $unread);
+}
+
+/**
+ * The schema of a success the router may add warnings to: declared here for
+ * every such route, so that no route has to name it. An answer that declares
+ * warnings of its own keeps them (a flow's are objects).
+ *
+ * @param array $schema
+ * @return array
+ */
+function api_openapi_with_warnings($schema)
+{
+    $warnings = array('type' => 'array', 'items' => array('type' => 'string'), 'description' => 'What was left or not read; absent when there is nothing to say.');
+
+    if (isset($schema['$ref'])) {
+
+        $objects = api_openapi_objects();
+        $name = substr($schema['$ref'], strlen('#/components/schemas/'));
+
+        api_openapi_load_declarations();
+
+        if (isset($objects[$name]) && function_exists($objects[$name]) && array_key_exists('warnings', call_user_func($objects[$name]))) {
+
+            return $schema;
+
+        }
+
+        // In 3.0 a $ref cannot carry a sibling keyword.
+        return array('allOf' => array($schema, array('type' => 'object', 'properties' => array('warnings' => $warnings))));
+
+    }
+
+    if (isset($schema['properties']) && !isset($schema['properties']['warnings'])) {
+
+        $schema['properties']['warnings'] = $warnings;
+
+    }
+
+    return $schema;
+}
+
 function api_openapi_responses($route) {
 
 	$error = array(
@@ -1579,6 +1659,11 @@ function api_openapi_responses($route) {
 					'message'    => array('type' => 'string'),
 					'field'      => array('type' => 'string'),
 					'request_id' => array('type' => 'string'),
+					// Without a description: this object stands under every refusal
+					// of every route. id: on some conflicts the record already
+					// there; docs: the address of the documentation.
+					'id'         => array('type' => 'integer'),
+					'docs'       => array('type' => 'string'),
 					'limit'      => array('type' => 'integer', 'description' => 'On some quota_exceeded: the day\'s number.'),
 					'resets_at'  => array('type' => 'string', 'format' => 'date-time', 'description' => 'On some quota_exceeded: when the number starts again, in UTC.'),
 					'hint'       => array('type' => 'string', 'description' => 'On some codes: what to do next, one sentence in English.'),
@@ -1605,7 +1690,17 @@ function api_openapi_responses($route) {
 
 	$schema = api_openapi_success_schema($route);
 
+	$notes = api_openapi_router_notes($route);
+
+	$noted = $notes['nulls'] || $notes['unread'];
+
 	if ($schema !== null) {
+
+		if ($noted) {
+
+			$schema = api_openapi_with_warnings($schema);
+
+		}
 
 		$success['content'] = array('application/json' => array('schema' => $schema));
 
@@ -1623,22 +1718,16 @@ function api_openapi_responses($route) {
 	}
 
 	// An update names what it got as null and left (api_null_fields()).
-	if (in_array('PATCH', array_merge(array($route['method']), isset($route['also_accepts']) ? $route['also_accepts'] : array()), true)) {
+	if ($notes['nulls']) {
 
 		$success['description'] .= ' null for a field that is not nullable counts as not sent: the field keeps its value and the answer names it in warnings. An empty string clears a field that may be empty.';
 
 	}
 
 	// What the items of its lists held that nobody reads (api_unread_answered()).
-	foreach ((empty($route['binary']) && isset($route['params'])) ? $route['params'] : array() as $param) {
+	if ($notes['unread']) {
 
-		if (isset($param['of']) && is_array($param['of']) && empty($param['more_fields'])) {
-
-			$success['description'] .= ' A field an item of a list does not take is not read; the answer names it in warnings, or in the message of the item where the answer has a row for each.';
-
-			break;
-
-		}
+		$success['description'] .= ' A field an item of a list does not take is not read; the answer names it in warnings, or in the message of the item where the answer has a row for each.';
 
 	}
 
@@ -1754,9 +1843,11 @@ function api_openapi_responses($route) {
 	// 'also_succeeds' => array('202' => array('description' => text, 'returns' => shape)).
 	foreach (isset($route['also_succeeds']) ? $route['also_succeeds'] : array() as $code => $answer) {
 
+		$also = api_openapi_type_spec($answer['returns']);
+
 		$responses[(string)$code] = array(
 			'description' => $answer['description'],
-			'content'     => array('application/json' => array('schema' => api_openapi_type_spec($answer['returns'])))
+			'content'     => array('application/json' => array('schema' => $noted ? api_openapi_with_warnings($also) : $also))
 		);
 
 	}

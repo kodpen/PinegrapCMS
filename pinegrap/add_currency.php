@@ -73,6 +73,10 @@ if (!$_POST) {
 // else the form has been submitted, validate the information.
 } else {
     validate_token_field();
+
+    // The form draws no list: a field posted as one is refused before it
+    // reaches the session.
+    pg_request_refuse_lists($liveform, 'add_currency.php');
     
     $liveform->add_fields_to_session();
     $liveform->assign_field_value('code', pg_currency_form_code($liveform->get_field_value('code')));

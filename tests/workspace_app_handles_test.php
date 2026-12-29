@@ -18,6 +18,10 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+if (!defined('SOFTWARE_DIRECTORY')) {
+	define('SOFTWARE_DIRECTORY', 'pinegrap');
+}
+
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mcp.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/app_handles.php');
 
@@ -166,6 +170,7 @@ function test_app_picker_draws_the_apps_a_mention_reaches()
 		'label' => '@order-bot',
 		'meta'  => 'Order Bot',
 		'icon'  => 'bi-plug',
+		'face'  => null,
 		'token' => '<@app:4>',
 		'shown' => '@order-bot',
 	), $entries[1]);
@@ -191,5 +196,5 @@ function test_app_picker_names_a_registry_agent_as_its_tag_reads()
 	$tag = ws_app_tag(12, array('id' => 12, 'name' => 'GitHub'), 9, 5, array(), array(12 => array('handle' => 'reviewer', 'name' => 'Code reviewer')));
 
 	pg_assert_same(array('@order-bot', '@reviewer'), array_column($entries, 'label'));
-	pg_assert_same(array('label' => $tag['label'], 'meta' => $tag['meta'], 'icon' => $tag['icon'], 'token' => '<@app:12>', 'shown' => $tag['label']), $entries[1]);
+	pg_assert_same(array('label' => $tag['label'], 'meta' => $tag['meta'], 'icon' => $tag['icon'], 'face' => $tag['face'], 'token' => '<@app:12>', 'shown' => $tag['label']), $entries[1]);
 }

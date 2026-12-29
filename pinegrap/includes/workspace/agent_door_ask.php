@@ -237,7 +237,7 @@ function ws_agent_door_ask_mark($ask)
  * @param array       $channel
  * @param string|null $known the stamp the screen holds
  * @param int         $now
- * @return array|null stamp, items: agent, mark, title, picture, host, path,
+ * @return array|null stamp, items: agent, mark, title, face, host, path,
  *                    reason, words
  */
 function ws_agent_door_asks($viewer, $channel, $known, $now)
@@ -256,7 +256,7 @@ function ws_agent_door_asks($viewer, $channel, $known, $now)
             'agent'   => (int) $agent['id'],
             'mark'    => ws_agent_door_ask_mark($ask),
             'title'   => lang(array('string' => '{var:1} asks for a push door', 'vars' => trim((string) $agent['name']) !== '' ? (string) $agent['name'] : '@' . $agent['handle'])),
-            'picture' => ws_channel_agent_avatar_url($agent['avatar'] ?? ''),
+            'face'    => ws_agent_face($agent),
             'host'    => (string) parse_url($ask['address'], PHP_URL_HOST),
             'path'    => (string) parse_url($ask['address'], PHP_URL_PATH),
             'reason'  => (string) $ask['reason'],
@@ -356,6 +356,49 @@ function ws_agent_door_ask_action($action, $request)
 }
 
 /**
+ * Reads the requests of several agents at once, with the channels and the
+ * people their sentences name, for a screen that is about to draw
+ * ws_agent_door_ask_words() for each.
+ *
+ * @param array[] $agents
+ * @param int     $now
+ */
+function ws_agent_door_asks_ahead($agents, $now)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/rows_ahead.php');
+
+    $names = array();
+
+    foreach ((array) $agents as $agent) {
+        if ((string) ($agent['kind'] ?? '') === 'app') {
+            $names['ws_agent_door_ask_' . (int) $agent['id']] = $agent;
+        }
+    }
+
+    if (!$names || !pg_schema_has('config_text')) {
+        return;
+    }
+
+    $texts = array_column((array) db_items("SELECT name, value FROM config_text WHERE name IN ('" . implode("','", array_keys($names)) . "')"), 'value', 'name');
+    $channels = array();
+    $people = array();
+    $asks = array();
+
+    foreach ($names as $name => $agent) {
+        $asks[(int) $agent['id']] = (string) ($texts[$name] ?? '');
+        $ask = ws_agent_door_ask_state($asks[(int) $agent['id']], $agent, $now);
+        $channels[] = ($ask['state'] === 'waiting') ? (int) $ask['channel'] : 0;
+        $people[] = (int) ($ask['by'] ?? 0);
+    }
+
+    ws_rows_ahead_keep('door_ask', array_keys($asks), $asks, '');
+
+    $held = &ws_channel_rows_held();
+    $held += ws_rows_ahead_read('channel', 'SELECT * FROM ws_channels', 'id', $channels);
+    ws_people($people);
+}
+
+/**
  * The line beside the door in the agent's drawer: who decided its last
  * request, what and when; '' for none. The drawer is an administrator's.
  *
@@ -365,7 +408,9 @@ function ws_agent_door_ask_action($action, $request)
  */
 function ws_agent_door_ask_words($agent, $now)
 {
-    $ask = ((string) ($agent['kind'] ?? '') === 'app') ? ws_agent_door_ask_of($agent, $now) : array('state' => '');
+    $text = ws_row_ahead('door_ask', (int) ($agent['id'] ?? 0));
+    $ask = ((string) ($agent['kind'] ?? '') !== 'app') ? array('state' => '')
+        : (($text === false) ? ws_agent_door_ask_of($agent, $now) : ws_agent_door_ask_state((string) $text, $agent, $now));
 
     if ($ask['state'] === '') {
         return '';

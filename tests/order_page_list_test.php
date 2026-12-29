@@ -40,6 +40,7 @@ function test_order_page_list_status_filter()
 	$default = "AND ((orders.status = 'complete') OR (orders.status = 'exported'))";
 
 	pg_assert_same('', pg_order_page_list_status_sql('any', true, true, false), 'every status');
+	pg_assert_same("AND (orders.status != 'incomplete')", pg_order_page_list_status_sql('placed', true, true, false), 'what the dashboard counts: every order but the carts');
 	pg_assert_same("AND (orders.status = 'incomplete')", pg_order_page_list_status_sql('incomplete', true, true, false), 'the carts');
 	pg_assert_same("AND (orders.status = 'cancelled')", pg_order_page_list_status_sql('canceled', true, true, false), 'an address kept with the old spelling');
 	pg_assert_same($default, pg_order_page_list_status_sql('', true, true, false), 'no choice: the placed orders');

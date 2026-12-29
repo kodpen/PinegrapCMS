@@ -163,7 +163,7 @@ function test_erp_waybill_addresses_queries_tell_a_donation()
 	$invoice = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_erp_invoice.php');
 	pg_assert_contains('$waybill_read = ', $invoice);
 	pg_assert_contains("(\$waybill_read['code'] ?? '') !== 'no_goods'", $invoice, 'the invoice offers no note either');
-	pg_assert_contains("(\$waybill_read['code'] ?? '') === 'proof_waits'", $invoice, 'nor for goods that wait for a proof: it says why');
+	pg_assert_contains("in_array(\$waybill_read['code'] ?? '', array('proof_waits', 'goods_wait'), true)", $invoice, 'nor for goods that wait: it says why');
 }
 
 // An advance order's units are known up to its pre-order day and after it,

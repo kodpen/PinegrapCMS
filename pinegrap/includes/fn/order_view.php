@@ -242,15 +242,18 @@ function pg_order_view_line_event($event, $gone)
  * The "Taken from stock: a of b" part of a line row's grey line, for a line
  * whose sale took fewer units than its quantity (stock_taken recorded and
  * below it; a back order line too) while its product tracks stock; ''
- * otherwise.
+ * otherwise. Units a refund put back are neither asked nor missed.
  *
  * @param mixed $taken    order_items.stock_taken, null for not recorded
  * @param int   $quantity the line's quantity
  * @param mixed $tracked  products.inventory (1 tracks stock)
+ * @param mixed $returned the row's stock_returned
  * @return string
  */
-function pg_order_view_stock_taken_fact($taken, $quantity, $tracked = true)
+function pg_order_view_stock_taken_fact($taken, $quantity, $tracked = true, $returned = 0)
 {
+    $quantity = max(0, (int) $quantity - max(0, (int) $returned));
+
     if (!pg_stock_taken_short($taken, $quantity, $tracked)) {
         return '';
     }
@@ -278,7 +281,7 @@ function pg_order_view_contents_fact(array $components, $quantity, $stock = true
     foreach ($components as $component) {
         $units = max(0, (int) ($component['quantity'] ?? 0)) * max(0, (int) $quantity);
         $name = pg_order_part_name($component['short_description'] ?? '', $component['code'] ?? '', 'both');
-        $short = $stock ? pg_order_view_stock_taken_fact($component['stock_taken'] ?? null, $units, $component['stock_tracked'] ?? 0) : '';
+        $short = $stock ? pg_order_view_stock_taken_fact($component['stock_taken'] ?? null, $units, $component['stock_tracked'] ?? 0, $component['stock_returned'] ?? 0) : '';
         $parts[] = pg_format_number($units, 0) . ' × ' . h($name) . (($short !== '') ? ' (' . $short . ')' : '');
     }
 
@@ -342,11 +345,13 @@ function pg_order_view_gift_card_pieces(array $order_item_ids)
  * @param int      $places  the places a piece of its kind takes
  * @param array    $notes   where places went or came from, as HTML
  *                          (pg_order_view_place_notes())
+ * @param mixed    $sold    the places a piece took when it was sold, null
+ *                          for not recorded
  * @return string
  */
-function pg_order_view_places_taken_fact($taken, $asked, $tickets = null, $places = 1, array $notes = array())
+function pg_order_view_places_taken_fact($taken, $asked, $tickets = null, $places = 1, array $notes = array(), $sold = null)
 {
-    $asked = (int) $asked * pg_reservation_piece_places($taken, $asked, $places);
+    $asked = (int) $asked * pg_reservation_piece_places($taken, $asked, $places, $sold);
 
     if (($taken === null) || ($taken === '') || ((int) $taken >= (int) $asked)) {
         return pg_order_view_line_meta_part(h(lang('Event places')), implode('; ', $notes));
@@ -453,11 +458,11 @@ function pg_order_view_line_places($order_id, $order_item_id)
 
             $tickets = pg_event_tickets_on() ? "(SELECT COUNT(*) FROM event_tickets WHERE (event_tickets.order_item_id = order_items.id) AND " . pg_event_ticket_unit_stands_sql() . ")" : "NULL";
 
-            foreach ((array) db_items("SELECT order_items.id, order_items.calendar_event_id, order_items.product_id, order_items.quantity, order_items.places_taken, " . $tickets . " AS tickets
+            foreach ((array) db_items("SELECT order_items.id, order_items.calendar_event_id, order_items.product_id, order_items.quantity, " . pg_order_places_taken_column() . ", " . $tickets . " AS tickets
                 FROM order_items
                 WHERE (order_items.order_id = '" . $order_id . "') AND (order_items.calendar_event_id > 0) AND (order_items.places_taken IS NOT NULL)") as $line) {
                 $orders[$order_id][(int) $line['id']] = pg_order_view_places_taken_fact($line['places_taken'], $line['quantity'], $line['tickets'],
-                    pg_event_ticket_piece_places($line['calendar_event_id'], $line['product_id']), $notes[(int) $line['id']] ?? array());
+                    pg_event_ticket_piece_places($line['calendar_event_id'], $line['product_id']), $notes[(int) $line['id']] ?? array(), $line['sold_places']);
             }
         }
     }
@@ -1052,8 +1057,8 @@ function pg_order_history_next_page_form($page_id)
  * refunded in full gets it disabled, saying why (pg_order_refunded_in_full()).
  *
  * @param string $status         orders.status
- * @param int    $stock_returned the units the cancel put back
- *                               (pg_order_stock_returned_units())
+ * @param int    $stock_returned the units a restore takes from the stock
+ *                               again (pg_order_stock_again_units())
  * @param bool|string $refunded  its money went back in full, or why it is refused
  *                               (pg_order_restore_refused())
  * @param int    $subscriptions_stopped pg_order_subscriptions_stopped_count()
@@ -2269,7 +2274,8 @@ function pg_order_cancel_stock_asked($shown, $switch)
  * The value of a cancelled order's "Stock put back" row, null for no row.
  * Pure.
  *
- * @param int $units the units the cancel put back (pg_order_stock_returned_units())
+ * @param int $units the units the cancel, and a refund before it, put back
+ *                   (pg_order_stock_returned_units())
  * @return array|null lang() argument
  */
 function pg_order_view_stock_put_back_text($units)

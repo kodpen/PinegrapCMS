@@ -34,7 +34,7 @@ $pdo = new $sqlite('sqlite::memory:');
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 $pdo->exec("CREATE TABLE order_refunds (id INTEGER PRIMARY KEY, order_id INTEGER, refund_type TEXT, notes TEXT)");
 $pdo->exec("CREATE TABLE order_returns (id INTEGER PRIMARY KEY, order_id INTEGER, refunded_at INTEGER, refund_amount INTEGER, exchange_order_id INTEGER DEFAULT 0)");
-$pdo->exec("CREATE TABLE order_return_items (id INTEGER PRIMARY KEY, return_id INTEGER, order_item_id INTEGER, quantity INTEGER)");
+$pdo->exec("CREATE TABLE order_return_items (id INTEGER PRIMARY KEY, return_id INTEGER, order_item_id INTEGER, quantity INTEGER, unsent_quantity INTEGER)");
 $pdo->exec("CREATE INDEX refunds_order ON order_refunds (order_id)");
 $pdo->exec("CREATE INDEX returns_order ON order_returns (order_id)");
 $pdo->exec("CREATE INDEX items_return ON order_return_items (return_id)");
@@ -73,6 +73,10 @@ function pg_returns_ready()
 
 function pg_schema_has($table, $column = null)
 {
+	if ($column === 'unsent_quantity') {
+		return !empty($GLOBALS['shop']['unsent']);
+	}
+
 	return ($column === 'refund_amount') ? $GLOBALS['shop']['amount'] : $GLOBALS['shop']['notes'];
 }
 
@@ -228,5 +232,11 @@ foreach (array('all', 'amount', 'returns', 'notes') as $missing) {
 		$shop[$missing] = true;
 	}
 }
+
+// The returns keep their units that never left: one with money and one
+// without; the order beside it kept nothing.
+$shop['unsent'] = true;
+$pdo->exec("UPDATE order_return_items SET unsent_quantity = 1 WHERE order_item_id = 11 AND return_id IN (SELECT id FROM order_returns WHERE order_id = 1 AND refund_amount != 500)");
+$out['unsent'] = pg_orders_units_refunded(array(1, 2));
 
 echo json_encode($out);

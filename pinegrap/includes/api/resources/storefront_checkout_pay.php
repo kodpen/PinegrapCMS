@@ -17,6 +17,7 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 }
 
 require_once(dirname(__FILE__) . '/storefront_checkout.php');
+require_once(dirname(dirname(__FILE__)) . '/storefront_pay.php');
 
 /* ----- Payment methods ---------------------------------------------------- */
 
@@ -30,16 +31,6 @@ function api_storefront_payment_method_schema() {
 		'total'     => 'integer?',
 		'message'   => 'string?'
 	);
-
-}
-
-// The payment services (driver keys) an application may start a payment at.
-// The list of methods leaves out every other, and the confirm takes only what
-// the list answers. A service is named here once a payment made from an
-// application's own page came back and completed its order.
-function api_storefront_payment_services() {
-
-	return array();
 
 }
 
@@ -116,6 +107,15 @@ function api_storefront_payment_rows($order_id, $checkout) {
 
 				$kind = 'website';
 				$message = lang('The shop confirms this order with a code sent by SMS, which only the website asks for.');
+
+			}
+
+			// The service's fields charge the token they give; saving a card
+			// for a subscription that starts later is the website's.
+			if (($kind === 'card_fields') && ($checkout['totals'] !== null) && ((int)$checkout['totals']['total'] === 0)) {
+
+				$kind = 'website';
+				$message = lang('Nothing is due today: the card is only saved for the subscription, which only the website does.');
 
 			}
 

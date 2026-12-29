@@ -21,6 +21,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/volunteer_certificate.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/volunteer_hours.php');
 
 /**
  * What the volunteer's hours tools say: the check-in page that reads a
@@ -36,6 +37,11 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/volunteer_certificate.php');
 function pg_volunteer_page_hours_values(array $form, array $c, array $profile, $minutes)
 {
     $id = 'vo_hours_' . (int) $profile['p'];
+    // Hours that were just refused come back in their boxes, the form open.
+    $typed = pg_volunteer_outside_typed_take((int) $profile['p']);
+    $value = function ($field) use ($typed) {
+        return isset($typed[$field]) ? ' value="' . h($typed[$field]) . '"' : '';
+    };
     // Look A's buttons mean look A's fields; else the site's (5.3.8).
     $look_a = (strpos($c['quiet'], 'pg-button') === 0);
     $label = 'class="' . ($look_a ? 'pg-field-label' : 'form-label') . '"';
@@ -45,13 +51,13 @@ function pg_volunteer_page_hours_values(array $form, array $c, array $profile, $
         'poster_url'      => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/volunteer_check_in.php',
         'number'          => pg_volunteer_hours_number((int) $minutes),
         'certificate_url' => pg_volunteer_certificate_url(array('p' => (int) $profile['p'])),
-        'form_html'       => '<details class="mb-5"><summary class="' . $c['quiet'] . '">' . h(lang('Add hours outside a shift')) . '</summary>'
+        'form_html'       => '<details class="mb-5"' . ($typed ? ' open' : '') . '><summary class="' . $c['quiet'] . '">' . h(lang('Add hours outside a shift')) . '</summary>'
             . '<form method="post" action="' . h($form['action']) . '" class="mt-3">' . $form['hidden']
             . '<input type="hidden" name="p" value="' . (int) $profile['p'] . '"><input type="hidden" name="action" value="hours">'
             . '<div class="d-flex flex-wrap gap-3 mb-3">'
-            . '<div><label ' . $label . ' for="' . $id . '_day">' . h(lang('Day')) . '</label><input type="date" class="' . $input . '" id="' . $id . '_day" name="day" max="' . date('Y-m-d') . '" min="' . pg_volunteer_add_days(date('Y-m-d'), -PG_VOLUNTEER_OUTSIDE_DAYS) . '" required></div>'
-            . '<div><label ' . $label . ' for="' . $id . '_hours">' . h(lang('Hours')) . '</label><input type="text" class="' . $input . '" id="' . $id . '_hours" name="hours" inputmode="decimal" maxlength="5" placeholder="2.5" required></div>'
-            . '</div><label ' . $label . ' for="' . $id . '_note">' . h(lang('What did you do?')) . '</label><input type="text" class="' . $input . ' mb-3" id="' . $id . '_note" name="note" maxlength="255">'
+            . '<div><label ' . $label . ' for="' . $id . '_day">' . h(lang('Day')) . '</label><input type="date" class="' . $input . '" id="' . $id . '_day" name="day"' . $value('day') . ' max="' . date('Y-m-d') . '" min="' . pg_volunteer_add_days(date('Y-m-d'), -PG_VOLUNTEER_OUTSIDE_DAYS) . '" required></div>'
+            . '<div><label ' . $label . ' for="' . $id . '_hours">' . h((lang(array('string' => 'Hours (worked)', 'if_known' => true)) ?? lang('Hours'))) . '</label><input type="text" class="' . $input . '" id="' . $id . '_hours" name="hours"' . $value('hours') . ' inputmode="decimal" maxlength="5" placeholder="2.5" required></div>'
+            . '</div><label ' . $label . ' for="' . $id . '_note">' . h(lang('What did you do?')) . '</label><input type="text" class="' . $input . ' mb-3" id="' . $id . '_note" name="note"' . $value('note') . ' maxlength="255">'
             . '<p class="' . $c['meta'] . '">' . h(lang('The coordinator approves the hours before they count.')) . '</p>'
             . '<button type="submit" class="' . $c['fill'] . '">' . h(lang('Send for approval')) . '</button></form></details>',
     );
@@ -66,7 +72,7 @@ function pg_volunteer_page_hours_values(array $form, array $c, array $profile, $
  */
 function pg_volunteer_page_hours_html(array $hours, array $c)
 {
-    return '<h3 class="h6 mb-2">' . h(lang('Hours')) . '</h3>'
+    return '<h3 class="h6 mb-2">' . h((lang(array('string' => 'Hours (worked)', 'if_known' => true)) ?? lang('Hours'))) . '</h3>'
         . '<p class="' . $c['meta'] . '">' . h(lang('At your shift, scan the QR poster of your place to check in and out.')) . ' <a href="' . h($hours['poster_url']) . '">' . h(lang('Scan the poster')) . '</a></p>'
         . '<p class="' . $c['meta'] . '">' . h(lang(array('string' => 'Approved hours this year: {var:1}.', 'vars' => array($hours['number'])))) . ' <a href="' . h($hours['certificate_url']) . '" target="_blank" rel="noopener">' . h(lang('Get my certificate')) . '</a></p>'
         . $hours['form_html'];

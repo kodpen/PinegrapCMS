@@ -60,7 +60,7 @@ function pg_refund_attempts_ready()
  *                       'invoice': whose line ids they are), invoice (its id),
  *                       units (order item id => units), cards (gift card id =>
  *                       the date it had), tell (bool), message,
- *                       cancel_booking (bool or null), freed
+ *                       cancel_booking and put_stock_back (bool or null), freed
  *                       (pg_return_refund_stood() of a return that was
  *                       refunded before, empty for any other)
  * @return string|null JSON; null when there is nothing to keep
@@ -97,6 +97,7 @@ function pg_refund_attempt_details(array $attempt)
         'tell'           => !empty($read['tell']),
         'message'        => is_string($read['message'] ?? null) ? $read['message'] : '',
         'cancel_booking' => isset($read['cancel_booking']) ? (bool) $read['cancel_booking'] : null,
+        'put_stock_back' => isset($read['put_stock_back']) ? (bool) $read['put_stock_back'] : null,
         'freed'          => $list('freed'),
     );
 }
@@ -270,7 +271,9 @@ function pg_refund_attempt_unclear(array $attempt, array $answer, array $order, 
 
     log_activity(pg_log_lang(array(
         'string' => 'The refund of {var:2} of order #{var:1} got no clear answer from {var:3}: the money may have been sent. No other refund of this order is sent before attempt {var:4} is settled on the order\'s screen.',
-        'vars'   => array(pg_order_log_number($order), pg_order_money($order, (int) $attempt['amount']), pg_payment_log_name((string) $attempt['payment_service']), (int) $attempt['id']))), $log_user);
+        'vars'   => array(pg_order_log_number($order), pg_staff_lang(function () use ($order, $attempt) {
+            return pg_order_money($order, (int) $attempt['amount']);
+        }), pg_payment_log_name((string) $attempt['payment_service']), (int) $attempt['id']))), $log_user);
 }
 
 /**
@@ -496,7 +499,9 @@ function pg_refund_attempt_log_settled(array $attempt, array $order, $paid, arra
 
     log_activity(pg_log_lang(array(
         'string' => $texts[($person ? 2 : 0) + ($paid ? 1 : 0)],
-        'vars'   => array((int) $attempt['id'], pg_order_log_number($order), pg_order_money($order, (int) $attempt['amount']), pg_payment_log_name((string) $attempt['payment_service'])))), (string) $how['log_user']);
+        'vars'   => array((int) $attempt['id'], pg_order_log_number($order), pg_staff_lang(function () use ($order, $attempt) {
+            return pg_order_money($order, (int) $attempt['amount']);
+        }), pg_payment_log_name((string) $attempt['payment_service'])))), (string) $how['log_user']);
 }
 
 // A cancellation's void went through: the order says so as after a clear
@@ -968,7 +973,8 @@ function pg_return_refund_attempt_paid(array $attempt, array $how, $release)
     }
 
     $amount = (int) $attempt['amount'];
-    $freed = pg_refund_attempt_details($attempt)['freed'];
+    $details = pg_refund_attempt_details($attempt);
+    $freed = $details['freed'];
 
     // What was left when the service was asked: nothing else was given back
     // since, as the attempt held it.
@@ -993,7 +999,7 @@ function pg_return_refund_attempt_paid(array $attempt, array $how, $release)
         'unmove'    => function () {},
         'release'   => $release,
         'elsewhere' => pg_refund_elsewhere((int) $return['order_id'], $amount),
-        'options'   => array('notify' => pg_refund_attempt_details($attempt)['tell']),
+        'options'   => array('notify' => $details['tell'], 'put_stock_back' => $details['put_stock_back']),
         'user_id'   => (int) $attempt['user_id'],
         'log_user'  => (string) $how['log_user'],
     ));
@@ -1024,6 +1030,9 @@ function pg_return_refund_undone($return_id, array $freed = array())
         SET status = CASE WHEN received_at > 0 THEN 'received' ELSE 'approved' END, refunded_at = 0, closed_at = 0" . (pg_schema_has('order_returns', 'refund_method')
             ? ", refund_amount = 0, refund_method = '', refund_reference = '', refund_unclear = 0" : '') . pg_return_touch_sql() . "
         WHERE (id = '" . (int) $return_id . "') AND (status IN ('refunded', 'closed')) AND (refunded_at > 0)");
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_refund_unsent.php');
+    pg_return_unsent_clear($return_id);
 }
 
 /**

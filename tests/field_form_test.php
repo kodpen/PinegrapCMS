@@ -442,3 +442,32 @@ class Pg_Field_Form_Marks
 		$this->marks[$name] = $message;
 	}
 }
+
+function test_field_form_long_choice()
+{
+	$mails = 'service.istanbul@example.com, service.ankara@example.com, service.izmir@example.com';
+
+	pg_assert_same('', pg_field_form_long_choice(pg_field_form_option_lines(str_repeat('ş', 255) . "\nCars|cars ^^" . $mails . '^^')), 'what fits');
+	pg_assert_contains('100', pg_field_form_long_choice(pg_field_form_option_lines("Bikes\nCars|cars ^^" . $mails . ', service.bursa@example.com^^')), 'the last address would lose its end');
+	pg_assert_contains(str_repeat('ş', 60) . '…', pg_field_form_long_choice(pg_field_form_option_lines(str_repeat('ş', 256) . '|yes')), 'a long label');
+	pg_assert_contains('Yes', pg_field_form_long_choice(pg_field_form_option_lines('Yes|' . str_repeat('y', 256))), 'a long value');
+}
+
+// A pick list stored with a blank first choice kept it only until the field
+// was saved: its line was blank, a blank line is no choice, and the first real
+// choice was then chosen for every customer.
+function test_field_form_blank_first_choice_survives()
+{
+	$blank = array('label' => '', 'value' => '', 'default_selected' => 0, 'upload_folder_id' => 0, 'email_address' => '', 'target_form_field_name' => null);
+	$line = pg_field_form_option_line(pg_field_form_first_choice_named($blank), array());
+	$options = pg_field_form_option_lines("\n" . $line . "\nBlack\nBrown");
+
+	pg_assert_same(array('', 'Black', 'Brown'), array_column($options, 'value'), 'the blank choice stays first');
+	pg_assert_same(lang('-Select-'), $options[0]['label'], 'under a label');
+
+	$named = array('label' => 'Black', 'value' => '') + $blank;
+	pg_assert_same($named, pg_field_form_first_choice_named($named), 'a labelled one is not touched');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/field_form.php');
+	pg_assert_contains("if ((\$type == 'pick list') && (\$text === '')) {", $source, 'the edit screen writes a pick list so');
+}

@@ -12,15 +12,16 @@ description: Which saves of product groups, product attributes, calendar events,
 - Switching a group on or off writes a line for each group whose switch really changed (`update_product_group_status()`; a caller that records the group itself passes `'audited' => true`).
 
 ## What of a copy?
-- A copy has its own `create` line and then an `update` that holds `copied_from` alone (`pg_audit_copied()`): products, product groups, pages (each through `pg_audit_record('create', …)` first), calendar events, folders, menus with their items, short links. A draft that goes live on another page (a release bundle, an experiment's winner) leaves that `update` on the live page (`pg_page_copy_onto_live()`).
+- A copy has its own `create` line and then an `update` that holds `copied_from` alone (`pg_audit_copied()`): products, product groups, pages (each through `pg_audit_record('create', …)` first), calendar events, folders, menus with their items, short links.
+- A page copied in the designer gets it from the save that makes it, which the new tab tells `copied_from`, a deleted original too, with `designer_tab` beside it. A draft that goes live on another page (a release bundle, an experiment's winner) leaves that `update` on the live page (`pg_page_copy_onto_live()`).
 
 ## Why does a save that changed nothing write a line on a calendar event?
 - `pg_audit_words_saved()`, called by `edit_calendar_event.php` alone: where no line of the trail holds the event's description yet, a person's save writes one with it. An event older than its trail becomes the site's word that way. The next unchanged save writes nothing.
 
 ## Which writes leave no line on purpose?
 - The calendars an event stands in, changed alone through the API.
-- Short links the software writes itself (address changes, site import, booking, meeting and guest links), and one that goes together with its page, product or group.
-- Folders, groups and attributes made by a list or design import, an installer sample, or as a system folder. The bin's own renaming of a folder, and `folder_level` of the folders under a moved one.
+- Short links the software writes itself (address changes, booking, meeting and guest links), and one that goes together with its page, product or group.
+- Folders Import My Site makes, folders, groups and attributes of an installer sample, or as a system folder. The bin's own renaming of a folder, and `folder_level` of the folders under a moved one.
 
 ## What does a new kind need?
 - An entry in `pg_audit_tables()`, its name in `pg_audit_view_labels()`, a line at every writer (panel, file manager, API), and its target in `ws_change_audit_target()`.

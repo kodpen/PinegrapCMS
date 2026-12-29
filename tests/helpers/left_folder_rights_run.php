@@ -82,8 +82,12 @@ function left_rights_query($sql, $values = array())
 
 	$sql = trim(preg_replace('/\s+/', ' ', $sql));
 
-	if (preg_match("/^INSERT INTO aclfolder \(.*?\) VALUES \( ?'(\d+)', ?'(\d+)', ?'(\d)'(?:, ?'([\d-]*)')? ?\)/", $sql, $m)) {
-		$GLOBALS['left_rights'][$m[1] . ' ' . $m[2]] = array((int) $m[3], ($m[4] ?? '') ?: '0000-00-00');
+	if (preg_match('/^INSERT INTO aclfolder \(.*?\) VALUES (.*)$/', $sql, $m)) {
+		preg_match_all("/\( ?'(\d+)', ?'(\d+)', ?'(\d)'(?:, ?'([\d-]*)')? ?\)/", $m[1], $rows, PREG_SET_ORDER);
+
+		foreach ($rows as $m) {
+			$GLOBALS['left_rights'][$m[1] . ' ' . $m[2]] = array((int) $m[3], ($m[4] ?? '') ?: '0000-00-00');
+		}
 
 		return array();
 	}
@@ -114,13 +118,19 @@ function left_rights_query($sql, $values = array())
 
 		if (strpos($sql, 'DELETE') === 0) {
 			$GLOBALS['left_rights'] = array_diff_key($GLOBALS['left_rights'], $rows);
+		} elseif (preg_match("/^UPDATE aclfolder SET aclfolder_rights = '(\d)', expiration_date = '([\d-]*)'/", $sql, $m)) {
+			foreach ($rows as $key => $row) {
+				$GLOBALS['left_rights'][$key] = array((int) $m[1], $m[2] ?: '0000-00-00');
+			}
+		} elseif (strpos($sql, 'SELECT COUNT(*)') === 0) {
+			return array(array(count($rows)));
 		} elseif (preg_match("/^UPDATE aclfolder SET expiration_date = '([\d-]*)'/", $sql, $m)) {
 			foreach ($rows as $key => $row) {
 				$GLOBALS['left_rights'][$key][1] = $m[1];
 			}
-		} elseif (preg_match("/^UPDATE aclfolder SET aclfolder_rights = '0'/", $sql)) {
+		} elseif (preg_match("/^UPDATE aclfolder SET aclfolder_rights = '([01])'(?:, expiration_date = '([\d-]*)')?/", $sql, $m)) {
 			foreach ($rows as $key => $row) {
-				$GLOBALS['left_rights'][$key][0] = 0;
+				$GLOBALS['left_rights'][$key] = array((int) $m[1], $m[2] ?? $row[1]);
 			}
 		}
 
@@ -230,11 +240,12 @@ function pg_cf_private_expiry_date($today, $days) { return date('Y-m-d', strtoti
 require PG_FUNCTIONS_DIR . '/includes/authentication.php';
 
 // These read their rows through the helpers above.
-foreach (array('fn/file_open', 'fn/file_copy_gate', 'forms/user_form', 'explorer/handle_folder_access', 'fn/form_gives', 'fn/order_completion') as $name) {
+foreach (array('fn/file_open', 'fn/file_copy_gate', 'fn/folder_right_write', 'forms/user_form', 'explorer/handle_folder_access', 'fn/form_gives', 'fn/order_completion') as $name) {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/' . $name . '.php');
 	$source = str_replace('@mysqli_query(db::$con, ', 'db_q(', $source);
 	$source = str_replace('mysqli_query(db::$con, ', 'db_q(', $source);
 	$source = preg_replace('/mysqli_fetch_(assoc|array)\(/', 'left_rights_fetch(', $source);
+	$source = str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/fn/folder_right_write.php');", '', $source);
 	$source = str_replace('mysqli_affected_rows(db::$con)', '1', $source);
 	$source = str_replace('return pg_load_user_row(', 'return left_rights_account(', str_replace('? pg_load_user_row(', '? left_rights_account(', $source));
 

@@ -6,14 +6,14 @@ module: preorder
 
 ## What is stored?
 - `products.preorder` TINYINT (0/1) and `products.preorder_date` DATE NULL (11.0.151). Every reader asks `pg_product_preorder_ready()` and selects through `pg_preorder_select_sql($alias, $ready)`, which reads zeros and NULLs before the upgrade.
-- `order_items.preorder_date` DATE NULL (step `upgrade_2026_11_0_order_item_preorder()`, 11.0.313; owner, `workflow/decisions-made-schema-63.md`): the pre-order date the line was sold with. `pg_order_complete_lines()` calls `pg_preorder_line_store()` before the line takes stock: the product's running pre-order date (`pg_preorder_line_date()`), else NULL. Marketplace imports do not go through it.
+- `order_items.preorder_date` DATE NULL (step `upgrade_2026_11_0_order_item_preorder()`, 11.0.313; owner, `workflow/decisions-made-schema-63.md`): the pre-order date the line was sold with. `pg_order_complete_lines()` calls `pg_preorder_line_store()` before the line takes stock: the product's running pre-order date (`pg_preorder_line_date()`), else NULL. Other doors: [[preorder-line-other-doors]].
 - A line placed before the step stays NULL: no note. Probe: `pg_order_item_preorder_ready()`; select: `pg_preorder_line_select_sql($alias, $ready)` (`line_preorder_date`).
 
 ## How is a pre-order product sold?
 - On the back order path: the product screen (`pg_preorder_from_post()`) and the API turn `backorder` on with it, so every stock gate of cart and checkout lets it through.
 - Turned on it needs a date after today (`pg_preorder_problem()`); refused otherwise.
 - How many may be sold this way: [[preorder-limit]].
-- The counter refuses it until its day (2026.11.0 only, #23006): [[counter-sale-preorder]].
+- Sold at the counter it waits for its hand-over: [[counter-sale-preorder]].
 
 ## When does a pre-order run?
 - `pg_preorder_active()`: flag set, date after today, and no stock in hand (tracked with quantity above 0 ships now; untracked: the date alone). Readers decide live.

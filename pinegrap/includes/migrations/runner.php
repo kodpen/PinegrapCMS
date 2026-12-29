@@ -1009,12 +1009,30 @@ function install_set_engine($table, $engine) {
 
 }
 
+// What the finished screen says about a table that stayed on MyISAM: openly a sentence of
+// the kind 'do', or the table's name of the kind 'room' or 'refused'
+// (includes/install/told.php joins the names of a kind into one line). A sentence of the
+// kind 'tell' goes to the folded list.
+function install_tell_left($text, $kind) {
+
+	global $install_runner;
+
+	$version = ($install_runner['version'] != '') ? $install_runner['version'] : '-';
+
+	$install_runner['told'][$version][] = array((string) $text, $kind);
+
+}
+
 // ALTER TABLE t ENGINE=InnoDB through pg_innodb_convert_table() (includes/fn/innodb.php),
 // which asks before it starts - the size limits in $options, an ALTER on the table still
 // running from an earlier request, an earlier attempt that never finished - and answers
 // every MySQL error as a result instead of an exception. The tables work on either engine,
 // so a table that could not be moved is a note and never stops the version. Returns the
 // result of the conversion, so the step can decide to pause on 'running' and 'busy'.
+//
+// A table whose move failed, or whose copy was cut (a server that stops on a full disk
+// leaves that behind), is told openly: only the operator can move it afterwards. One left
+// by design - over the size limits, too wide - is a line of the folded list with its reason.
 function install_move_to_innodb($table, $options = array()) {
 
 	global $install_runner;
@@ -1042,6 +1060,23 @@ function install_move_to_innodb($table, $options = array()) {
 	} else {
 
 		install_skipped($text);
+
+		if ($result['state'] == 'aborted') {
+
+			install_tell_left($text, 'do');
+
+		} elseif ($result['state'] == 'failed') {
+
+			$no_room = in_array((int) $result['errno'], array(1021, 1114), true)
+				|| (function_exists('pg_restore_disk_error') && pg_restore_disk_error($result['error']));
+
+			install_tell_left($table, $no_room ? 'room' : 'refused');
+
+		} elseif (($result['state'] != 'running') && ($result['state'] != 'busy')) {
+
+			install_tell_left($text, 'tell');
+
+		}
 
 		install_log($install_runner['version'] . ' ' . $table . ' left on MyISAM (' . $result['state'] . ')'
 			. (($result['errno'] > 0) ? ', MySQL ' . $result['errno'] . ' ' . $result['error'] : (($result['error'] != '') ? ', ' . $result['error'] : '')));
@@ -2283,7 +2318,16 @@ function install_heavy_tables() {
 		// product_title in the same step.
 		// erp_stock_moves.kind (11.0.452) takes three more values at its end,
 		// which a server that cannot do so in place copies the table for.
-		'2026.11.0' => array('products', 'page', 'style', 'comments', 'order_items', 'contacts', 'ship_tos', 'contacts_contact_groups_xref', 'forms', 'orders', 'shipping_tracking_numbers', 'user', 'files', 'erp_account_transactions', 'erp_cash_transactions', 'perf_stats', 'address_book', 'visitors', 'erp_stock_moves', 'seo_search_daily', 'page_click_daily', 'lead_browsers', 'erp_order_profit', 'ws_reactions', 'iyzipay_3ds_state', 'visitor_content_hourly', 'email_recipients', 'ws_messages', 'erp_invoice_items', 'erp_expenses', 'erp_settlements', 'order_item_components', 'form_data'),
+		// page_click_daily takes two columns and an index (11.0.458) on a
+		// site that ran an earlier shape of this version.
+		// The wider sums of an order and its tax number (11.0.460) copy orders
+		// once more, and contacts, form_field_options and
+		// verified_shipping_addresses with them.
+		// The amounts of an order as bigint (11.0.461) copy orders,
+		// order_items, ship_tos and visitors, and the smaller tables of an
+		// order's payment, returns and commissions. target_options takes a
+		// longer value in the same step.
+		'2026.11.0' => array('products', 'page', 'style', 'comments', 'order_items', 'contacts', 'ship_tos', 'contacts_contact_groups_xref', 'forms', 'orders', 'shipping_tracking_numbers', 'user', 'files', 'erp_account_transactions', 'erp_cash_transactions', 'perf_stats', 'address_book', 'visitors', 'erp_stock_moves', 'seo_search_daily', 'page_click_daily', 'lead_browsers', 'erp_order_profit', 'ws_reactions', 'iyzipay_3ds_state', 'visitor_content_hourly', 'email_recipients', 'ws_messages', 'erp_invoice_items', 'erp_expenses', 'erp_settlements', 'order_item_components', 'form_data', 'form_field_options', 'verified_shipping_addresses', 'order_tax_parts', 'order_refunds', 'order_returns', 'applied_gift_cards', 'commissions', 'subscription_events', 'cart_recovery_touch', 'customer_rhythm', 'target_options'),
 	);
 
 }
@@ -2405,6 +2449,128 @@ function install_table_size($table) {
 	}
 
 	return array('rows' => (int) $row['TABLE_ROWS'], 'bytes' => (float) $row['bytes'], 'engine' => (string) $row['ENGINE']);
+
+}
+
+// How many times its size a table that the upgrade rewrites needs free. InnoDB: the new copy
+// stands beside the old one and MariaDB sorts its indexes in temporary files as well; the two
+// took 2.7 times the table at 500,000 orders. Any other engine: the table is moved to InnoDB
+// on the way, where it is larger, and is rebuilt after that. Pure.
+function install_free_space_factor($engine) {
+
+	return (strcasecmp((string) $engine, 'InnoDB') == 0) ? 3 : 6;
+
+}
+
+// The free space the upgrade asks for: the largest need of the tables it rewrites. They are
+// rewritten one after the other, so the needs do not add up. The files are not counted: they
+// were replaced before this is read, so the free space is already without their room. $tables: install_table_size() of each; null when a size could not be
+// read, and then no sum is known (null). Pure.
+function install_free_space_needed($tables) {
+
+	if ($tables === null) {
+
+		return null;
+
+	}
+
+	$largest = 0;
+
+	foreach ($tables as $table) {
+
+		$largest = max($largest, install_free_space_factor($table['engine']) * (float) $table['bytes']);
+
+	}
+
+	return $largest;
+
+}
+
+// The sizes of the large tables the upgrade rewrites; null when one of them cannot be read.
+// A table that is not there needs nothing.
+function install_free_space_tables() {
+
+	$tables = array();
+
+	foreach (array('orders', 'order_items', 'contacts', 'visitors') as $table) {
+
+		if (!install_table_exists($table)) {
+
+			continue;
+
+		}
+
+		$size = install_table_size($table);
+
+		// a damaged table is listed without an engine and a size
+		if (empty($size['engine'])) {
+
+			return null;
+
+		}
+
+		$tables[$table] = $size;
+
+	}
+
+	return $tables;
+
+}
+
+// The line of the checks that says so, never an error: the database may stand on another
+// disk. $free is false where the server does not tell it.
+function install_free_space_check($tables, $free) {
+
+	$needed = install_free_space_needed($tables);
+
+	$value = array();
+
+	$detail = array();
+
+	$state = 'ok';
+
+	if ($needed === null) {
+
+		$state = 'info';
+
+		$detail[] = lang('The size of the tables could not be read. Have six times the size of the largest of these tables free: orders, order items, contacts, visits.');
+
+	} else {
+
+		$value[] = lang(array('string' => '{var:1} needed', 'vars' => install_size_label($needed)));
+
+	}
+
+	if ($free === false) {
+
+		$state = 'info';
+
+		$detail[] = lang('This server does not say how much space is free. Check it in your hosting panel before you start.');
+
+	} else {
+
+		$value[] = lang(array('string' => '{var:1} free', 'vars' => install_size_label($free)));
+
+		if (($needed !== null) && ((float) $free < $needed)) {
+
+			$state = 'warning';
+
+			// both were seen on a large shop: with little room the server waits for more, with
+			// somewhat more the upgrade ends and a table is left on MyISAM
+			$detail[] = lang('The update makes new copies of large tables. When the disk is full it may stand still until there is room, or finish and leave a large table in the old MyISAM format; you move that table later from the Database Engine screen. Make room first.');
+
+		}
+
+	}
+
+	$detail[] = lang('This is for a site and a database on the same disk.');
+
+	return array(
+		'label' => lang('Free space'),
+		'value' => (count($value) > 0) ? implode(' · ', $value) : lang('could not be checked'),
+		'state' => $state,
+		'detail' => implode(' ', $detail)
+	);
 
 }
 
@@ -2700,6 +2866,12 @@ function install_preflight_checks($versions, $from_key) {
 	if (function_exists('disk_free_space')) {
 
 		$free = @disk_free_space(is_dir($backups_path) ? $backups_path : dirname($backups_path));
+
+	}
+
+	if (in_array('2026.11.0', $pending, true)) {
+
+		$checks[] = install_free_space_check(install_free_space_tables(), $free);
 
 	}
 

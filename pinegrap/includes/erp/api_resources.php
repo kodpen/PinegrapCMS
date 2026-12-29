@@ -517,6 +517,11 @@ function erp_api_accounts_transactions($params)
 function erp_api_accounts_create($params)
 {
     $owner = erp_api_owner();
+    $country_refusal = erp_account_country_refusal((string) ($params['country_code'] ?? ''));
+
+    if ($country_refusal !== '') {
+        api_fail_validation($country_refusal, 'country_code');
+    }
 
     // Checked by the rules of the account's country (erp_tax_number_check()):
     // a Turkish VKN/TCKN by its digits, any other number as written.
@@ -866,6 +871,11 @@ function erp_api_accounts_update($params)
 
         if ($name === 'country_code') {
             $value = strtoupper($value);
+            $country_refusal = erp_account_country_refusal($value, (string) ($account['country_code'] ?? ''));
+
+            if ($country_refusal !== '') {
+                api_fail_validation($country_refusal, 'country_code');
+            }
         }
 
         $data[$name] = $value;
@@ -1923,7 +1933,7 @@ function erp_api_receipts_email($params)
     }
 
     if (erp_reconciliation_sender() === '') {
-        api_fail_validation(lang('The store has no e-mail address to send from. Set one under Settings.'));
+        api_fail_validation(lang('The store has no e-mail address to send from. Set one in Site Settings › Ecommerce › Store.'));
     }
 
     erp_api_receipt_paper_warn($paper);
@@ -4221,6 +4231,7 @@ function erp_api_aging_account_present($account)
         'unallocated' => api_money($account['unallocated']),
         'held_deposit' => api_money($account['held_deposit']),
         'own_debt' => api_money($account['own_debt']),
+        'unexplained' => api_money($account['unexplained']),
         'buckets' => erp_api_aging_buckets_present($account['buckets']),
     );
 }
@@ -4243,6 +4254,7 @@ function erp_api_aging_report_present($direction, $as_of, $folded, $openings)
         'unallocated' => api_money($folded['totals']['unallocated']),
         'held_deposit' => api_money($folded['totals']['held_deposit']),
         'own_debt' => api_money($folded['totals']['own_debt']),
+        'unexplained' => api_money($folded['totals']['unexplained']),
         'openings' => api_money($openings['amount']),
         'openings_count' => count($openings['accounts']),
         'openings_by_account' => array_map(function ($account) {
@@ -4265,6 +4277,7 @@ function erp_api_aging_report_schema()
         'unallocated' => 'integer',
         'held_deposit' => 'integer',
         'own_debt' => 'integer',
+        'unexplained' => 'integer',
         'openings' => 'integer',
         'openings_count' => 'integer',
         'openings_by_account' => array(array('account_id' => 'integer', 'title' => 'string', 'amount' => 'integer')),
@@ -4278,6 +4291,7 @@ function erp_api_aging_report_schema()
             'unallocated' => 'integer',
             'held_deposit' => 'integer',
             'own_debt' => 'integer',
+            'unexplained' => 'integer',
             'buckets' => erp_api_aging_buckets_schema(),
         )),
     );

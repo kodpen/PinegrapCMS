@@ -138,6 +138,28 @@ body.pg-guest {
   box-shadow: 0 0 0 2px var(--pg-bg-body);
 }
 
+/* An agent is a hexagon, as in the panel (backend.src.css): no ring, its own
+   picture cut to the marks' shape. */
+.pg-guest-face.ws-agent-face {
+  --bs-avatar-border-radius: 0;
+  border-radius: 0;
+  background-color: transparent;
+  box-shadow: none;
+}
+
+/* Pinegrap AI's own picture, whole. */
+.pg-guest-face.ws-agent-face-ai {
+  --bs-avatar-border-radius: 30%;
+  border-radius: 30%;
+}
+
+.pg-guest-face.ws-agent-face-picture > .avatar-img {
+  object-fit: cover;
+  background-color: var(--pg-bg-2);
+  -webkit-mask: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3e%3cpath d='M32 7 53.6 19.5v25L32 57 10.4 44.5v-25z' stroke='%23000' stroke-width='8' stroke-linejoin='round'/%3e%3c/svg%3e") center / 100% 100% no-repeat;
+  mask: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3e%3cpath d='M32 7 53.6 19.5v25L32 57 10.4 44.5v-25z' stroke='%23000' stroke-width='8' stroke-linejoin='round'/%3e%3c/svg%3e") center / 100% 100% no-repeat;
+}
+
 .pg-guest-log {
   flex: 1 1 auto;
   overflow-y: auto;
@@ -285,7 +307,7 @@ body.pg-guest {
   display: flex;
   min-width: 0;
   max-width: 100%;
-  margin: .25rem 0 .1rem;
+  margin: .3rem 0;
   padding-bottom: .4rem;
 }
 
@@ -2359,16 +2381,28 @@ body.pg-guest:has(> .pg-sb) {
     overflow-wrap: anywhere;
   }
 
+  /* Room kept under the last card is carried over to an empty sheet. */
+  .pg-guest-shared,
+  .pg-sb,
+  .pg-sb-cols,
+  .pg-sb-col {
+    padding-bottom: 0;
+  }
+
   .pg-sb-cols {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
-    gap: .75rem;
+    gap: 1.25rem .75rem;
     overflow: visible;
   }
 
+  /* The gap between two cards is left out where a sheet ends between them,
+     yet counted in the row's height: it is taken off under the column, and
+     the gap between two rows of columns is that much larger. */
   .pg-sb-col {
     width: auto;
     min-width: 0;
+    margin-bottom: -.5rem;
   }
 
   .pg-sb-card {

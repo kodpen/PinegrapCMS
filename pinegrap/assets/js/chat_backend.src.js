@@ -1209,13 +1209,15 @@ function pgChatMount(options) {
     }
 
     // The talk part with nothing chosen.
-    function renderEmptyTalk() {
+    // The talk's place with no talk in it. said: why the one asked for is not
+    // there; without it, the invitation to choose one.
+    function renderEmptyTalk(said) {
         if (!hasTalk) {
             return;
         }
 
         panel.textContent = '';
-        panel.appendChild(el('div', 'pg-chat-empty', STR.choose_conversation));
+        panel.appendChild(el('div', 'pg-chat-empty', said || STR.choose_conversation));
         root.classList.remove('pg-chat-talking');
     }
 
@@ -1624,7 +1626,7 @@ function pgChatMount(options) {
                 peer_read_id: data.peer_read_id || 0,
                 messages: data.messages || []
             });
-        });
+        }, alertRequestFailed);
     }
 
     function openConversationView(conversation) {
@@ -3013,10 +3015,9 @@ function pgChatMount(options) {
     // The id is all that is given; everything openConversationView needs
     // (title, peer, authority) is server-derived, so the list is fetched
     // and matched rather than trusted from the page. A conversation that is
-    // no longer in the list — closed in another tab, or past the list's own
-    // limit — leaves the page with nothing chosen, which is the honest
-    // result; an error dialog would say the click failed when the
-    // conversation simply is not waiting any more.
+    // no longer in the list — deleted, cleared by its retention rule, or
+    // not the person's to read — leaves the page with nothing chosen and
+    // says so in the talk's place: a mailed link is often pressed later.
     function openById(conversationId) {
         conversationId = parseInt(conversationId, 10);
 
@@ -3028,8 +3029,16 @@ function pgChatMount(options) {
             return;
         }
 
+        // The list did not come: the talk asked for may well be there.
+        function notRead(response) {
+            if (!state.conversation) {
+                renderEmptyTalk((response && response.message) || STR.request_failed);
+            }
+        }
+
         api('chat_bootstrap', {}, function (response) {
             if (response.status !== 'success') {
+                notRead(response);
                 return;
             }
 
@@ -3057,10 +3066,12 @@ function pgChatMount(options) {
                 }
             }
 
-            // No longer the person's to answer: in the frame, nothing chosen.
-            if (frame) {
-                renderEmptyTalk();
+            // A talk opened while the list was asked for stays.
+            if (!state.conversation) {
+                renderEmptyTalk(STR.conversation_missing);
             }
+        }, function () {
+            notRead(null);
         });
     }
 

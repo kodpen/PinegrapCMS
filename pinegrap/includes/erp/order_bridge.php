@@ -176,7 +176,8 @@ function erp_order_charged_items($order, $items, $clearcommerce = null)
  * carries tax_inside, for what a returned part of it gives back
  * (erp_return_build()).
  *
- * @param array     $order           Order row
+ * @param array     $order           Order row; line_discounts (its entry of pg_order_line_discounts(),
+ *                                   array() for none) spares a reader of many orders a query each
  * @param array     $items           order_items rows (saved_for_later already excluded), with
  *                                   product_selection_type (products.selection_type); a document's
  *                                   from erp_order_items_with_events()
@@ -225,15 +226,17 @@ function erp_order_lines($order, $items, $charges_taxed = null, $settle_charges 
         $sharing[$index] = array(
             'amount' => $line_total,
             'donation' => (($item['product_selection_type'] ?? '') === 'donation'),
+            'order_item_id' => (int) ($item['id'] ?? 0),
         );
     }
 
     // The order discount, spread over the lines that earned it: a donation
-    // takes none, but in an order placed before the site began to spare it.
+    // takes none, but in an order placed before the site began to spare it. A
+    // marketplace order's lines take their own.
     $discount = (int) ($order['discount'] ?? 0);
     $money_step = pg_currency_minor_step(pg_order_amount_currency($order, defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : ''));
-    $sharing = ($discount > 0) ? pg_order_discount_order_lines($sharing, (int) ($order['id'] ?? 0)) : $sharing;
-    $weights = ($discount > 0) ? pg_order_discount_amounts($sharing) : array();
+    $sharing = ($discount > 0) ? pg_order_discount_order_lines($sharing, (int) ($order['id'] ?? 0), $order['line_discounts'] ?? null) : $sharing;
+    $weights = ($discount > 0) ? pg_order_discount_weights($sharing) : array();
 
     if ($include && ($discount > 0) && !empty($weights)) {
         // The tax inside what the discount leaves, as the checkout took it.
@@ -378,16 +381,15 @@ function erp_order_lines($order, $items, $charges_taxed = null, $settle_charges 
     );
 
     // The shipping of a recipient who pays no tax beside goods that are taxed
-    // was charged without it and stands on a line of its own at 0.
+    // was charged without it and stands on a line of its own at 0; a gift
+    // card or a download beside goods that are sent has no share of it.
     $by_item = array();
     foreach ($lines as $index => $line) {
         $by_item[$line['order_item_id'] ?: -$index - 1] = array('index' => $index, 'rate' => $line['tax_rate']);
     }
     if (($charged['shipping'][1] > 0) && (array_sum(array_map('intval', array_column($items, 'ship_to_id'))) > 0) && (($charges_taxed === null) ? erp_shipping_taxed() : $charges_taxed)) {
         foreach (pg_order_shipping_apart((int) ($order['id'] ?? 0), $by_item) as $line) {
-            if (isset($line['apart'])) {
-                $lines[$line['index']]['apart'] = $line['apart'];
-            }
+            $lines[$line['index']] += array_intersect_key($line, array('apart' => 0, 'unsent' => 0));
         }
     }
 
@@ -404,7 +406,7 @@ function erp_order_lines($order, $items, $charges_taxed = null, $settle_charges 
     }
 
     foreach ($lines as $index => $line) {
-        unset($lines[$index]['apart']);
+        unset($lines[$index]['apart'], $lines[$index]['unsent']);
     }
 
     $shipping_lines = $charges['shipping'];
@@ -615,7 +617,9 @@ function erp_line_sent_text($line, $limit = 255)
  *
  * The shipping of a recipient who paid no tax beside goods that were taxed
  * ('apart' on its goods lines, pg_order_shipping_apart()) holds none: it is a
- * line at 0, and the rest of the shipping is shared without those goods.
+ * line at 0, and the rest of the shipping is shared without those goods. The
+ * lines sent to nobody beside goods that are sent ('unsent') have no share of
+ * the shipping either (pg_order_charge_shipping_groups()).
  *
  * @param array     $item_lines  The order's goods lines, discount applied, their tax final
  * @param array     $charges     name => [label, int kurus charged], in the order they are placed
@@ -661,6 +665,7 @@ function erp_order_charge_lines($item_lines, $charges, $taxed = null, $lower = a
     $goods_net = array();
     $goods_total = array();
     $shared = array();
+    $unsent = array();
 
     foreach ((array) $item_lines as $line) {
         $key = number_format(max(0, (float) $line['tax_rate']), 3, '.', '');
@@ -674,6 +679,10 @@ function erp_order_charge_lines($item_lines, $charges, $taxed = null, $lower = a
             }
 
             $shared[$key]['net'] += $base;
+
+            if (!empty($line['unsent'])) {
+                $unsent[$key] = ($unsent[$key] ?? 0) + $base;
+            }
         }
     }
 
@@ -704,10 +713,10 @@ function erp_order_charge_lines($item_lines, $charges, $taxed = null, $lower = a
         $every = $shared;
         $aside = 0;
 
-        if (($name === 'shipping') && $taxed && $apart) {
+        if (($name === 'shipping') && $taxed && ($apart || $unsent)) {
             $aside = min($gross, (int) array_sum(array_column($apart, 'apart')));
             $gross -= $aside;
-            $shared = pg_order_charge_groups_without($shared, $apart_net);
+            $shared = pg_order_charge_shipping_groups($shared, $apart_net, $unsent);
         }
 
         $shares = ($taxed && !empty($shared)) ? pg_order_charge_shares($gross, $shared) : array('0.000' => $gross);
@@ -1578,6 +1587,14 @@ function erp_invoice_from_order_locked($order_id, $options = array())
     $sale = erp_order_sale_fields($order);
     $issued = erp_invoice_issue_state((int) $totals['grand_total'], $issue_date, $sale['payment_date']);
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/document_taxes.php');
+
+    // The order's own lines too: one that keeps why it was sold without tax
+    // was sold by a shop that charges it.
+    $no_tax_charged = erp_no_tax_charged_at_issue(pg_tax_switched_on(), erp_turkish_features(), array_merge(array_map(function ($line) {
+        return array('vat_exemption_code' => erp_vat_line_exemption_code($line)) + $line;
+    }, $built['lines']), $items), erp_order_invoice_notes($order));
+
     $ok = erp_query("INSERT INTO erp_invoices SET
             direction = 'sales',
             doc_type = 'invoice',
@@ -1599,7 +1616,7 @@ function erp_invoice_from_order_locked($order_id, $options = array())
             shipping_total = '" . (int) $totals['shipping_total'] . "',
             surcharge_total = '" . (int) $totals['surcharge_total'] . "',
             gift_card_total = '" . (int) $totals['gift_card_total'] . "',
-            tax_total = '" . (int) $totals['tax_total'] . "',
+            tax_total = '" . (int) $totals['tax_total'] . "'," . erp_no_tax_charged_sql($no_tax_charged) . "
             grand_total = '" . (int) $totals['grand_total'] . "',
             grand_total_base = '" . erp_home_value((int) $totals['grand_total'], $money['rate']) . "',
             status = '" . escape($issued['status']) . "',
@@ -1630,8 +1647,6 @@ function erp_invoice_from_order_locked($order_id, $options = array())
         erp_tx_rollback();
         return $fail($error);
     }
-
-    require_once(PG_FUNCTIONS_DIR . '/includes/erp/document_taxes.php');
 
     // The names the order was charged its tax under, kept on the document.
     $taxes = erp_order_invoice_taxes(pg_order_tax_parts($order_id), $built['lines'], pg_currency_minor_step($money['currency']));

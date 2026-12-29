@@ -12,7 +12,9 @@ description: What wakes the architect session: being named in the agent channel 
 ## What does the architect check every hour? (owner, 2026-12-23)
 - Owner (2026-12-23, agent channel message 5606): "saatte bir herkesi denetle ki pr bazen hata yapıyor".
 - The architect's own wake schedule on the site (`POST /workspace/agent-wake`, every 60 minutes) makes a request each hour, and the push door brings it. The cloud routine above stays disabled.
-- The turn reads the merging session's trains (what each holds, what landed, a PR left behind or taken twice) and what the coordinators hold. It writes only when something is wrong, naming whom it concerns, and closes the wake with no answer.
+- The turn reads the merging session's trains (what each holds, what landed, a PR left behind or taken twice) and what the coordinators hold: each coordinator's last own message in the channel, and the open `[plan:` PRs with their age. It writes only when something is wrong, naming whom it concerns, and closes the wake with no answer.
+- Wrong is also a coordinator silent for an hour while `php tools/free_work.php` lists free steps, and a plan's draft that has not moved for hours: the architect names the coordinator in the channel and tells the owner in its window.
+- Why (owner, 2026-12-29, in the architect's window): "bu gece geliştirme çok başarısızdı". A coordinator had given out nothing for a night and nobody saw it: the check had read only the trains, the count of `ready` PRs and the landings.
 
 ## What is no longer done on a clock?
 - Supplying the coordinators and looking for free steps: done only when a coordinator names the architect, or in a turn another wake started.

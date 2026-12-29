@@ -100,6 +100,7 @@ function ws_keeper_kept_html($viewer, $keeper, $permission, $offered)
     $duties = '';
     $applies = false;
     $alone = ws_keeper_acts_alone($keeper);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_emergency.php');
 
     foreach ($permission['allowed']['duties'] as $duty) {
         if ($duty['can']) {
@@ -118,6 +119,7 @@ function ws_keeper_kept_html($viewer, $keeper, $permission, $offered)
         . '<p class="pg-text-2 mb-0">' . h(lang(array('string' => 'Allowed by {var:1}, {var:2}.', 'vars' => array($names[$keeper['allowed_by']] ?? lang('Former member'), pg_short_time_text($keeper['allowed_at']))))) . '</p>'
         . ($applies ? ws_keeper_allow_waits_html($alone) : '')
         . (($duties !== '') ? '<div class="ws-keeper-allow ws-keeper-kept">' . $duties . '</div>' : '')
+        . ws_keeper_emergency_kept_html($keeper, $permission['allowed'])
         . ($offered ? ws_keeper_rights_html($viewer, $keeper, $permission['allowed'], time()) : '')
         . ($history ? pg_sub_fold(lang('History'), (string) count($permission['history']), ws_keeper_history_html($viewer, $history, $names, count($permission['history']))) : '')
         . '<div><button type="button" class="pg-button pg-button-quiet" data-ws-keeper-do="ws_site_keeper_remove" data-title="' . h(lang('Remove the keeper?')) . '" data-message="'
@@ -199,6 +201,7 @@ function ws_keeper_history_text($viewer, $item, $went)
             break;
 
         case 'alone':
+        case 'emergency':
             $text = ws_keeper_difference_text($viewer, $item);
             break;
 

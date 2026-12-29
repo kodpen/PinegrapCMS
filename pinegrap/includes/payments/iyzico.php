@@ -805,7 +805,7 @@ function pg_payment_iyzico_authorize_with($order, $amount, $payment, $settings, 
     // the cause. The renewals refuse it the same way.
     if (($settings['protected_currency'] !== '') && !((float) $settings['protected_rate'] > 0)) {
         $log[] = pg_log_lang(array(
-            'string' => 'iyzico payment for order #{var:1} was not started: the protected currency {var:2} has no exchange rate. Check it under Currencies.',
+            'string' => 'iyzico payment for order #{var:1} was not started: the protected currency {var:2} has no exchange rate. Check it in Shipping › All Currencies.',
             'vars'   => array((int) pg_payment_iyzico_order_value($order, 'id'), (string) $settings['protected_currency']),
         ));
 

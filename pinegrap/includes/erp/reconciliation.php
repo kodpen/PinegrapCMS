@@ -435,7 +435,7 @@ function erp_reconciliation_data($account_id, $options)
 
         // Nothing is held any more, but the rates of a deposit given back in
         // another currency can still be in the balance.
-        $owed = erp_credit_owed(array('id' => $account_id, 'balance' => $balance['base'], 'held_position' => erp_held_deposit_position($account_id, '', $options['as_of'])));
+        $owed = erp_credit_owed(array('id' => $account_id, 'balance' => $balance['base'], 'held_position' => erp_held_deposit_position($account_id, '', $options['as_of']), 'paid_position' => 0));
 
         if (($owed['deposit'] > 0) && ($owed['owed'] > 0)) {
             $sentence .= ' ' . lang(array('string' => 'Without the deposit, {var:1} is owed in all.', 'vars' => erp_money_out($owed['owed'], false)));
@@ -726,7 +726,7 @@ function erp_reconciliation_send($account_id, $options, $to, $created_by = 0)
     $sender = erp_reconciliation_sender();
 
     if ($sender === '') {
-        return array('success' => false, 'error' => lang('The store has no e-mail address to send from. Set one under Settings.'), 'field' => '_error');
+        return array('success' => false, 'error' => lang('The store has no e-mail address to send from. Set one in Site Settings › Ecommerce › Store.'), 'field' => '_error');
     }
 
     $letter = erp_outsider_lang(erp_account_language($account_id), function () use ($account_id, $options) {

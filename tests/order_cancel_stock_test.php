@@ -57,6 +57,8 @@ function _order_cancel_stock_stories()
 		'two of four returned, one was sent' => array(array('stock' => array(5, 30), 'lines' => array(array(1, 4, 1, 4)), 'number' => true, 'settled' => 2, 'sent' => true), array(2, 0), array(7, 30)),
 		'one of two sent ones returned'      => array(array('stock' => array(5, 30), 'lines' => array(array(1, 4, 2, 4)), 'number' => true, 'settled' => 1, 'sent' => true), array(2, 1), array(8, 30)),
 		'a counter sale'                     => array(array('stock' => array(5, 30), 'lines' => array(array(1, 2, null, 2)), 'type' => 'local'), array(2, 0), array(7, 30)),
+		'a counter pre-order, none came in'  => array(array('stock' => array(5, 30), 'lines' => array(array(1, 2, 0, 0)), 'type' => 'local'), array(0, 0), array(5, 30)),
+		'a counter pre-order, one of two in' => array(array('stock' => array(5, 30), 'lines' => array(array(1, 2, 0, 1)), 'type' => 'local'), array(1, 0), array(6, 30)),
 		'an old order with nothing recorded' => array(array('stock' => array(5, 30), 'lines' => array(array(1, 2, null, 2)), 'days' => 200), array(2, 0), array(7, 30)),
 	);
 }

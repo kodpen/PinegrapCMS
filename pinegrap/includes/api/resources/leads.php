@@ -166,11 +166,24 @@ function api_lead_journey_entry_schema() {
 		'id'        => 'integer',
 		'at'        => 'datetime?',
 		'name'      => 'string?',
-		'pages'     => array(array('page' => 'string', 'seconds' => 'integer', 'item_type' => 'string?', 'item_id' => 'integer?')),
+		'pages'     => 'LeadJourneyPage[]?',
 		'minutes'   => 'integer?',
 		'amount'    => 'integer?',
 		'course_id' => 'integer?',
 		'complete'  => 'boolean?'
+	);
+
+}
+
+// One page of a visit in the journey; an entry that is no visit has no pages
+// (null).
+function api_lead_journey_page_schema() {
+
+	return array(
+		'page'      => 'string',
+		'seconds'   => 'integer',
+		'item_type' => 'string?',
+		'item_id'   => 'integer?'
 	);
 
 }

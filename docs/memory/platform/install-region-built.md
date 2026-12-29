@@ -9,10 +9,11 @@ module: install_region
 - Until the owner makes a zone and a method, a shippable product cannot be checked out: the checkout says no shipping method serves the address. The first zone made takes every product that is in none (`includes/fn/store_zones.php`).
 - Its prices hold their tax, but in the United States and Canada (`commerce/prices-with-tax-switch.md`); where no tax zone is, that changes no amount.
 - The tax's name on documents (`erp_tax_name`) where it is not VAT: `commerce/four-tax-countries-hunt.md`.
-- Unchanged by the country: kilograms and centimetres on every new site (`metric_units` owed step), clock and the week's first day (the language's; so is the date order but in English, `install-language-date-format.md`), automatic tax by the buyer's country (off).
+- Units: pounds and inches in the United States and Liberia, kilograms and centimetres in every other country (`pg_install_metric_country()`, owed step `metric_units`; `commerce/product-screen-units-and-commission.md`).
+- Unchanged by the country: clock and the week's first day (the language's; so is the date order but in English, `install-language-date-format.md`), automatic tax by the buyer's country (off).
 
 ## Where do the currency and the time zone come from?
-- `includes/install/countries.php`, 240 countries and 151 currencies; its header names the sources: ISO 4217 list one (published 2026-09-17) for code and decimals, Unicode CLDR 49.1 for names and signs, IANA zone.tab 2026f for the zone. Read only while a region is written or a country checked (some 250 KB of memory, freed after).
+- `includes/install/countries.php`, 243 countries and 151 currencies; its header names the sources: ISO 4217 list one (published 2026-09-17) for code and decimals, Unicode CLDR 49.1 for names and signs, IANA zone.tab 2026f for the zone. Read only while a region is written or a country checked (some 250 KB of memory, freed after).
 - A newer list: compare every row, change the file's date, and add a new name's wording in all four languages: the name is written once, at installation.
 - Two currencies in the list: the country's own (BTN, HTG, PAB, LSL, NAD, VES), only El Salvador USD. "No universal currency": Antarctica USD, Palestine ILS, South Georgia GBP.
 - A sign that ends in a letter carries a no-break space ("CHF 120.00"); `currencies.symbol` holds 10 characters.

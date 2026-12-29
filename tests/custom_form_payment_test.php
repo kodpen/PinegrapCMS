@@ -327,6 +327,7 @@ function test_custom_form_payment_order_of_a_gift_card_names_its_recipient()
 			function pg_schema_has($table, $column = "") { return false; }
 			function generate_order_reference_code() { return "NEW"; }
 			function pg_address_line_length() { return 50; }
+			function pg_order_company_length() { return 50; }
 			function output_error($text) { exit($text); }
 			function db_value($sql) { $GLOBALS["written"] = 0; return (strpos($sql, "gift_card") !== false) ? ' . var_export($gift_card, true) . ' : ""; }
 			function db_q($sql, $params = array()) {

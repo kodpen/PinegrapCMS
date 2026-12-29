@@ -83,12 +83,12 @@ function test_erp_receipt_no_till_hint_names_the_currency_and_the_way()
 	pg_assert_contains('href="add_erp_till.php?currency=EUR"', $open, 'the way opens one in that currency');
 
 	$off = erp_receipt_no_till_hint('EUR', false, false, 'welcome.php#settings/accounting/pgset-erp');
-	pg_assert_contains(h(lang(array('string' => 'No till or bank account is kept in {var:1}. Switch foreign currencies on in the ERP settings to open one.', 'vars' => 'EUR'))), $off, 'the switch comes first');
+	pg_assert_contains(h(lang(array('string' => 'No till or bank account is kept in {var:1}. Switch foreign currencies on in Site Settings › Accounting › Foreign currency to open one.', 'vars' => 'EUR'))), $off, 'the switch comes first');
 	pg_assert_contains('href="welcome.php#settings/accounting/pgset-erp"', $off, 'with the way to it');
 	pg_assert_same(false, strpos($off, 'add_erp_till.php'), 'a till in it cannot be opened yet');
 
 	$unused = erp_receipt_no_till_hint('EUR', true, false, '');
-	pg_assert_contains(h(lang(array('string' => '{var:1} is not among the ERP\'s foreign currencies. Choose it in the ERP settings to record money in it.', 'vars' => 'EUR'))), $unused, 'the currency is not used');
+	pg_assert_contains(h(lang(array('string' => '{var:1} is not among the ERP\'s foreign currencies. Choose it in Site Settings › Accounting › Foreign currency to record money in it.', 'vars' => 'EUR'))), $unused, 'the currency is not used');
 	pg_assert_same(false, strpos($unused, 'href='), 'no way for a person the settings are closed to');
 }
 

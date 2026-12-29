@@ -315,3 +315,22 @@ function test_api_orders_list_describes_the_delivery_addresses()
 	pg_assert_contains('$route[\'fields_told\']', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/openapi.php'));
 	pg_assert_same(array('id', 'line_1', 'line_2', 'district', 'city', 'state', 'zip', 'country'), array_keys(api_order_schema()['delivery_addresses'][0]));
 }
+
+// The Order object is one for the list and for one order: the document of the
+// list names each field a row leaves out.
+function test_api_orders_list_says_what_a_row_leaves_out()
+{
+	foreach (api_schema() as $route) {
+
+		if ($route['id'] === 'orders.list') {
+
+			foreach (array('items', 'shipments', 'delivery_addresses', 'booking', 'parasut_invoice_total', 'marketplace_notes', 'stock_put_back_notes') as $field) {
+
+				pg_assert_true(preg_match('/\b' . $field . '\b/', $route['description'] . ' ' . $route['details']) === 1, $field);
+
+			}
+
+		}
+
+	}
+}

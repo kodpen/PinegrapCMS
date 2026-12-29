@@ -97,6 +97,7 @@ function pg_email_keep_opt_out($id, $email, $asked, $own) { db::$steps[] = 'opt-
 function pg_checkout_opt_in_spread() {}
 function pg_email_move_waiting_mail($old, $new) { db::$steps[] = 'mail from ' . $old . ' to ' . $new; }
 function pg_consent_checkout_sms_answers() { return array(); }
+function pg_contact_postcode_length() { return 10; }
 function pg_checkout_sms_answers() { return array(); }
 function pg_consent_log_checkout($email, $user_id, $contact_id, $answered) { db::$steps[] = 'consent ' . $contact_id . ' ' . $answered; }
 function pg_announce_contact_created($id) { db::$steps[] = 'announces ' . $id . ' ' . (string) db("SELECT email_address FROM contacts WHERE id = '" . $id . "'"); }

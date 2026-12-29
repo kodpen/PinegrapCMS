@@ -4,7 +4,7 @@ description: "Add an assistant" in Site Settings, Assistants and agents: provide
 ---
 
 ## How is a model assistant added?
-- "Add an assistant" on the "Workspace agents" card opens the drawer of "Add an agent" (`pgset-ws-agent-0`) with the kind "Runs on a model": provider, its connection, model, then name and handle. After Add its own drawer opens, where the ability test stands (`model-assistant-test.md`).
+- "+ Add", "A model on your own key", in the list Assistants and agents opens the new agent's drawer (`pgset-ws-agent-0`) with the kind "Runs on a model": provider, its connection, model, then name and handle. After Add its own drawer opens, where the ability test stands (`model-assistant-test.md`).
 - The address `pgset-ws-agent-0-<provider>` opens it with the provider chosen; it looks for the form's `kind` and `provider` selects.
 
 ## Where does the list of models come from?

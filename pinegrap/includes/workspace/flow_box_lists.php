@@ -749,7 +749,7 @@ function ws_flow_list_door($viewer, $to)
             return pg_settings_may_open('features', $viewer) ? array('url' => $base . $link, 'label' => lang('Open Site Settings')) : $none;
 
         case 'update':
-            return $staff ? array('url' => $base . 'software_update.php', 'label' => lang('Open Software Update')) : $none;
+            return $staff ? array('url' => $base . 'software_update.php', 'label' => lang('Open Software Updater')) : $none;
 
         case 'studio':
             // The studio's home admits managers and up as its menu row does.

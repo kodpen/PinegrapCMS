@@ -187,7 +187,7 @@ function test_form_try_core_wiring()
 	pg_assert_contains("_sdPartCall('formtry', 'fade', [inner, cached.tree])", $core, 'the fade while off');
 	pg_assert_contains("note.textContent = _sdT('Trying the form. Nothing is sent.');", $core, 'the line while trying');
 	pg_assert_contains("_sdPartApis.formtry.drop(sid)", $core, 'off forgets what was typed');
-	pg_assert_contains("'.sd-wrap.sd-cf-rule-fade > :not(.sd-tb):not(.sd-chip-row):not(:has(> .sd-chip-row)) { opacity:.55; }'", $core, 'the 55 % draw');
+	pg_assert_contains("'.sd-wrap.sd-cf-rule-fade > :not(.sd-tb):not(.sd-chip-row):not(:has(> .sd-chip-row)) { filter:opacity(.55); }'", $core, 'the 55 % draw');
 	pg_assert_contains("'.sd-system-wrap.sd-cf-trying > .sd-shared-inner > .sd-system-template-band { display:inline-flex; }'", $core, 'the band stays while trying');
 	pg_assert_contains("'fieldset > .sd-wrap:has(> legend) + * { clear:left; }'", $core, 'a radio group\'s first answer stands under its legend');
 }

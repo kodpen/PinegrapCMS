@@ -28,6 +28,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/settings/fold.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/sub_fold.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistants_fold.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistants_list.php');
 
 // The starting-point window takes its cards from Application Access' own
 // registry (with the automation card's choices, app_access.php) and the
@@ -476,42 +477,24 @@ function pg_look_examples_patterns($prefix = 'light')
 
     $patterns = array();
 
-    // Site Settings > Assistants and agents: the MCP servers row open, its
-    // servers as rows with their actions (ws_mcp_settings_card()).
-    $server = function ($alias, $name, $details, $pill, $sign_in) {
-        return '<div class="ws-agset-row">'
-            . '<span class="pg-icon-tile ws-agset-face" aria-hidden="true"><i class="bi bi-plug"></i></span>'
-            . '<div class="ws-agset-main">'
-            . '<div class="ws-agset-name"><strong class="pg-list-row-title">@' . h($alias) . '</strong><span class="pg-text-meta">' . h($name) . '</span></div>'
-            . '<div class="pg-text-meta ws-agset-summary">' . h($details) . '</div>'
-            . '</div>'
-            . '<span class="pg-pill ws-agset-state ' . $pill[1] . '">' . h($pill[0]) . '</span>'
-            . '<div class="ws-agset-edit d-flex flex-wrap align-items-center gap-1">' . $sign_in
-            . '<button type="button" class="pg-icon-button pg-icon-button-sm" aria-label="' . h(lang('Ask the server for its tools again')) . '"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i></button>'
-            . '<button type="button" class="pg-icon-button pg-icon-button-sm" aria-label="' . h(lang('Turn off')) . '"><i class="bi bi-pause-circle" aria-hidden="true"></i></button>'
-            . '<button type="button" class="pg-icon-button pg-icon-button-sm" aria-label="' . h(lang('Remove')) . '"><i class="bi bi-trash" aria-hidden="true"></i></button>'
-            . '<button type="button" class="pg-button pg-button-quiet pg-button-sm"><i class="bi bi-sliders" aria-hidden="true"></i>' . h(lang('Tools and settings')) . '</button>'
-            . '</div></div>';
-    };
-
-    // The card head's buttons as the screen has them: "Add a server" is quiet
-    // with its plus, since the settings window's Save is the one filled button.
-    $servers = '<div class="d-flex flex-wrap align-items-center justify-content-end gap-3 mb-3">'
-        . '<a class="pg-button pg-button-ghost pg-button-sm" href="workspace_mcp.php"><i class="bi bi-person-gear" aria-hidden="true"></i>' . h(lang('My MCP connections')) . '</a>'
-        . '<button type="button" class="pg-button pg-button-quiet pg-button-sm"><i class="bi bi-plus-lg" aria-hidden="true"></i>' . h(lang('Add a server')) . '</button>'
-        . '</div>'
-        . '<div class="pg-card-inner ws-agset-list">'
-        . $server('docs', 'Docs', 'docs.example.com · ' . lang(array('string' => '{var:1} of {var:2} tools on', 'vars' => array(4, 6))), array(lang('Ready'), 'pg-tone-teal'),
-            '<button type="button" class="pg-button pg-button-ghost pg-button-sm"><i class="bi bi-x-circle" aria-hidden="true"></i>' . h(lang('Disconnect')) . '</button>')
-        . $server('crm', 'CRM', 'crm.example.com · ' . lang(array('string' => '{var:1} of {var:2} tools on', 'vars' => array(0, 9))), array(lang('Not connected'), 'pg-tone-gray'),
-            '<button type="button" class="pg-button pg-button-quiet pg-button-sm"><i class="bi bi-box-arrow-in-right" aria-hidden="true"></i>' . h(lang('Connect')) . '</button>')
-        . '</div>';
-
     $now = mktime(16, 30, 0, 11, 20, 2026);
+
+    // Site Settings > Assistants and agents: the one list's row open, its
+    // assistants with one state and one action each, "+ Add" on top.
+    $assistants = array(
+        ws_assistants_list_ai(array('enabled' => true, 'missing' => array())),
+        ws_assistants_list_claude(array('enabled' => true, 'missing' => array(), 'last_run' => mktime(14, 5, 0, 11, 20, 2026)), $now),
+        ws_assistants_list_server(array('id' => 0, 'name' => 'Docs', 'alias' => 'docs', 'url' => 'https://docs.example.com/mcp'), 'not_connected', ''),
+    );
+    $list = '';
+
+    foreach ($assistants as $row) {
+        $list .= ws_assistants_list_row_html($row, true, false);
+    }
+
     $parts = array(
-        'ws-claude' => ws_assistants_fold_claude(array('enabled' => true, 'missing' => array(), 'last_run' => mktime(14, 5, 0, 11, 20, 2026)), $now),
-        'ws-agents' => ws_assistants_fold_agents(array('total' => 3, 'not_seen' => 1, 'waiting' => 1)),
-        'ws-mcp'    => ws_assistants_fold_mcp(array('total' => 2, 'sign_in' => 1, 'unreachable' => 0, 'ready' => 1)) + array('html' => $servers),
+        'ws-agents' => ws_assistants_list_fold($assistants) + array('html' => '<div class="d-flex justify-content-end mb-3">' . ws_assistants_list_add_html(true, true, true) . '</div><div class="pg-card-inner ws-agset-list">' . $list . '</div>'),
+        'ws-mcp'    => ws_assistants_fold_mcp(array('total' => 2, 'sign_in' => 1, 'unreachable' => 0, 'ready' => 1)),
         // Switched off: what is missing is not shown then.
         'ws-voice'  => ws_assistants_fold_voice(array('enabled' => false, 'missing' => array('-'))),
     );
@@ -519,18 +502,25 @@ function pg_look_examples_patterns($prefix = 'light')
     $card = '<p class="pg-text-2">' . h(lang('The part\'s card opens here, its fields and buttons as they are.')) . '</p>';
 
     foreach ($parts as $key => $part) {
-        $rows[] = array('key' => $p . '-' . $key) + ws_assistants_fold_face($key) + $part + array('html' => $card);
+        $rows[$key] = array('key' => $p . '-' . $key) + ws_assistants_fold_face($key) + $part + array('html' => $card);
+    }
+
+    // The pane's own groups, each with the rows that are drawn here.
+    $groups = array();
+
+    foreach (ws_assistants_fold_groups() as $group) {
+        $groups[] = array('key' => $p . '-' . $group['key'], 'label' => $group['label'], 'rows' => array_values(array_intersect_key($rows, array_flip($group['rows']))));
     }
 
     $patterns[] = array(
         'id'      => 'pattern-settings',
         'title'   => lang('Settings pane'),
         'phone'   => true,
-        'classes' => array('.pg-sm-heading', '.pg-sm-desc', '.pg-set-fold', '.pg-set-fold-item', '.is-open', '.pg-set-fold-head', '.pg-set-fold-text', '.pg-set-fold-name', '.pg-set-fold-line', '.pg-set-fold-chevron', '.pg-set-fold-body', '.ws-agset-row', '.ws-agset-face', '.ws-agset-main', '.ws-agset-name', '.ws-agset-state', '.ws-agset-edit'),
+        'classes' => array('.pg-sm-heading', '.pg-sm-desc', '.pg-set-fold-group', '.pg-group-label', '.pg-set-fold', '.pg-set-fold-item', '.is-open', '.pg-set-fold-head', '.pg-set-fold-text', '.pg-set-fold-name', '.pg-set-fold-line', '.pg-set-fold-chevron', '.pg-set-fold-body', '.ws-agset-row', '.ws-agset-face', '.ws-agset-main', '.ws-agset-name', '.ws-agset-state', '.ws-agset-edit'),
         'html'    => '<div class="pg-look-stack">'
-            . '<div class="pg-sm-heading"><div class="pg-title-section">' . h(lang('Assistants and agents')) . '</div><p class="pg-sm-desc pg-text-2">' . h(lang('Claude, the agents, Pinegrap AI, voice transcripts, the MCP servers and bulk changes.')) . '</p></div>'
-            . pg_settings_fold($rows)
-            . '</div><p class="pg-text-meta">' . h(lang('From Site Settings › Assistants and agents: pg_settings_fold() draws the rows, and the row that needs attention arrives open.')) . '</p>',
+            . '<div class="pg-sm-heading"><div class="pg-title-section">' . h(lang('Assistants and agents')) . '</div><p class="pg-sm-desc pg-text-2">' . h(lang('Who works on the site, what they may do and what runs by itself.')) . '</p></div>'
+            . pg_settings_fold_groups($groups)
+            . '</div><p class="pg-text-meta">' . h(lang('From Site Settings › Assistants and agents: pg_settings_fold_groups() draws the rows under their groups, and the row that needs attention arrives open.')) . '</p>',
     );
 
     // A part inside an opened row folded under its name and its state
@@ -755,6 +745,7 @@ function pg_look_examples_patterns($prefix = 'light')
     $patterns[] = pg_look_examples_flow_counts_pattern();
     $patterns[] = pg_look_examples_menu_icon_pattern();
     $patterns[] = pg_look_examples_person_status_pattern($p);
+    $patterns[] = pg_look_examples_agent_marks_pattern();
     $patterns[] = pg_look_examples_picture_tiles_pattern();
     // The theme picker in its three widths (pg_theme_picker.js).
     $patterns[] = pg_look_examples_theme_picker_pattern($p);
@@ -856,7 +847,7 @@ function pg_look_examples_talk_samples($now)
     $images = $base . 'assets/images/';
     $assistants = pg_assistant_panel_assistants(array(
         'ai'     => array('avatar' => $images . 'pinegrap-ai-static.svg'),
-        'claude' => array('avatar' => $images . 'ws-assistant.svg'),
+        'claude' => array('avatar' => $base . pg_agent_mark_file('assistant', 'claude', 26), 'avatar_kind' => 'mark'),
     ));
     $line = function ($id, $mine, $text, $ago) use ($now) {
         return ws_talk_line(array('id' => $id, 'mine' => $mine, 'html' => '<p>' . h($text) . '</p>', 'time' => pg_short_time_text($now - $ago, 'time'), 'timestamp' => $now - $ago), '', $now, 'panel');
@@ -1347,7 +1338,7 @@ function pg_look_examples_attribute_patterns($p)
         'title'   => lang('Option samples'),
         'classes' => array('.pg-option-samples', '.pg-option-sample', '.pg-option-sample-color', '.pg-option-sample-button', '.pg-text-meta'),
         'html'    => '<div class="pg-look-stack">'
-            . '<div>' . pg_product_attribute_samples(PG_ATTRIBUTE_KIND_COLOR, array($option(lang('Red'), 'D32F2F'), $option(lang('White'), 'FFFFFF'), $option(lang('Black'), '101010'), $option(lang('Black and white'), '101010', 'FFFFFF'), $option(lang('No color yet')), $option(lang('Blue'), '1565C0'))) . '</div>'
+            . '<div>' . pg_product_attribute_samples(PG_ATTRIBUTE_KIND_COLOR, array($option(lang('Red'), 'D32F2F'), $option(lang('White'), 'FFFFFF'), $option((lang(array('string' => 'Black (colour)', 'if_known' => true)) ?? lang('Black')), '101010'), $option(lang('Black and white'), '101010', 'FFFFFF'), $option(lang('No color yet')), $option(lang('Blue'), '1565C0'))) . '</div>'
             . '<div>' . pg_product_attribute_samples(PG_ATTRIBUTE_KIND_BUTTON, array($option('S'), $option('M'), $option('L'))) . '</div>'
             . '</div><p class="pg-text-meta">' . h(lang('From All Product Attributes: the first options as the site draws them, then how many more. A swatch is its picture in a 24 px square; an option without its color or picture is a button with its label.')) . '</p>',
     );
@@ -2999,6 +2990,47 @@ function pg_look_examples_person_status_pattern($p)
             . '<div class="pg-look-line"><strong>' . h(lang('A team member')) . '</strong>' . $mark . '</div>'
             . '<div class="ws-person-status-line">' . $mark . '<span>' . h($words) . '</span><button type="button" class="pg-button pg-button-quiet pg-button-sm">' . h(lang('Change')) . '</button></div>'
             . '<p class="pg-text-meta">' . h(lang('A person\'s own status: the kind\'s icon in its tone beside a name, its words in the tooltip and for screen readers; the dot on the face stays the heartbeat.')) . '</p>',
+    );
+}
+
+/**
+ * The agent marks (agent_marks.php): a line a size, each with a person's
+ * round face first and every mark after it, in the cut that size takes.
+ * The largest line names them.
+ *
+ * @return array array('id', 'title', 'classes', 'html')
+ */
+function pg_look_examples_agent_marks_pattern()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/agent_marks.php');
+
+    $base = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/';
+    $lines = '';
+
+    foreach (array(56, 34, 26, 18) as $size) {
+        // The largest line writes each name under its picture; the others
+        // give it as the picture's own text.
+        $named = ($size === 56);
+        $under = function ($picture, $name) use ($named) {
+            return $named ? '<span class="pg-look-tile">' . $picture . '<span class="pg-text-meta">' . h($name) . '</span></span>' : $picture;
+        };
+        $person = pg_avatar_markup(array('initials' => 'AD', 'tone' => 1, 'avatar_kind' => 'contact', 'name' => $named ? '' : lang('A person')));
+        $items = $under(str_replace('<span class="avatar', '<span style="--bs-avatar-size:' . $size . 'px" class="avatar', $person), lang('A person'));
+
+        foreach (pg_agent_marks() as $mark => $name) {
+            $items .= $under('<img src="' . h($base . pg_agent_mark_path($mark, $size)) . '" width="' . $size . '" height="' . $size . '" alt="' . ($named ? '' : h(lang($name))) . '">', lang($name));
+        }
+
+        $lines .= '<div class="pg-look-line">' . $items . '</div>';
+    }
+
+    return array(
+        'id'      => 'pattern-agent-marks',
+        'title'   => lang('Agent marks'),
+        'classes' => array('.pg-look-line', '.pg-look-tile', '.avatar', 'pg_agent_mark_file()'),
+        'html'    => $lines
+            . '<p class="pg-text-meta">' . h(lang('Round is a person; a hexagon is another company\'s model or an agent. 56 px on a card, 34 at the head of a line, 26 in a list, 18 before a model\'s name; from 34 px down without the light facet.')) . '</p>'
+            . '<p class="pg-text-meta">' . h(lang('The file always comes from one function:')) . ' <code>pg_agent_mark_file()</code></p>',
     );
 }
 

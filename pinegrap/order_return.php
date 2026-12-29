@@ -121,7 +121,7 @@ if (($user_id <= 0) || !$order || ((int) $order['user_id'] !== $user_id)) {
 
 $back = pg_safe_redirect_path(isset($_POST['send_to']) ? $_POST['send_to'] : '', PATH);
 $messages = new liveform('order_receipt');
-$action = isset($_POST['action']) ? (string) $_POST['action'] : '';
+$action = (isset($_POST['action']) && is_string($_POST['action'])) ? $_POST['action'] : '';
 
 // A refused request is drawn again with what was sent
 // (pg_return_form_sent()), so the customer only fixes what the answer names.

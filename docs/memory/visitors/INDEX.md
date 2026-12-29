@@ -35,6 +35,7 @@
 - lead-touch-save-paths.md: The save paths that call pg_lead_became(): form, site order, payment callback, counter sale, marketplace order, booking, deposit booking, paid invoice
 - llms-pages-kept.md: The page list of llms.txt kept an hour in data/cache/llms-pages.txt: what makes it again, who makes it, what the others get meanwhile, what is never kept, figures
 - page-canonical-robots-directives.md: A page's own canonical address and noarchive / max-snippet (page.canonical_url, noarchive, max_snippet; 11.0.22, #802): storage, where it applies, languages, editors, PHP/JS twin.
+- page-clicks-by-record.md: Clicks and scroll depth counted by record (article, product, product group) beside the page: item_type, item_id, the signed tag, the bounds with their figures, how to read a record [decision: here]
 - page-clicks-designer-layer.md: The designer's Clicks layer (part clicks #10056, wired #10715): View menu row, palette row and panel, the read page_clicks, sdDesign.clicks, badges, tenth lines, side list, empty state
 - page-clicks-hunt.md: Bug hunt of Visitors › Clicks and scrolling (2026-12-18, #16504): section, Turn on button, script, page_clicks.php, the API route; what was fixed, read clean, left
 - page-clicks-scope.md: What the clicks and scroll depth counter is for and where it stops: the owner's and the architect's lines of 2026-11-16 (polls 67 and 75, messages 5763, 5774), the bounds, what is left out, whose look [decision: here]

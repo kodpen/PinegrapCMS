@@ -24,6 +24,7 @@ if (!defined('PG_INIT_LOADED')) {
             <form method="post">
 				<?=get_token_field()?>
 				<?php if ($screen == 'create'): ?>
+				<?=pg_form_saved_once_field()?>
 				<?=$liveform->field(array(
 					'type' => 'hidden',
 

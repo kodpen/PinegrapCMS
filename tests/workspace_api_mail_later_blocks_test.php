@@ -83,7 +83,7 @@ function test_ws_api_mail_more_routes()
 		pg_assert_same($route['method'] === 'POST', !empty($route['dry_run']), $id . ': a write rehearses');
 	}
 
-	pg_assert_same(201, workspace_api_mail_more_route('workspace.mail_blocks.create')['status'] ?? null);
+	pg_assert_same(array(201, 200), workspace_api_mail_more_route('workspace.mail_blocks.create')['status'] ?? null);
 
 	$block = workspace_api_mail_more_params(workspace_api_mail_more_route('workspace.mail_blocks.create'));
 	pg_assert_same(array('address', 'domain'), $block['kind']['values'], 'the address or everyone at its domain');

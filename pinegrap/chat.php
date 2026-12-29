@@ -2150,6 +2150,7 @@ function pg_chat_panel_strings()
         'search' => lang('Search a person or a conversation'),
         'new_conversation' => lang('New conversation'),
         'choose_conversation' => lang('Choose a conversation or start one.'),
+        'conversation_missing' => lang('This conversation could not be found, or it is not yours to read.'),
         'no_match' => lang('No results found.'),
         'online_users' => lang('Online Users'),
         'conversations' => lang('Conversations'),
@@ -3399,6 +3400,10 @@ function pg_chat_handle_site_action($action, $request)
     if (!pg_chat_site_enabled() && !pg_chat_site_continues($action)) {
         return array('status' => 'error', 'message' => lang('Chat is not available right now.'));
     }
+
+    // Every field of these calls holds one value: a list counts as not sent,
+    // or the word "Array" would be the visitor's name.
+    $request = array_filter((array) $request, 'is_scalar');
 
     if ($action != 'site_chat_bootstrap' && !pg_chat_site_token_ok($request)) {
         return array('status' => 'error', 'message' => pg_session_refusal_message($_COOKIE));

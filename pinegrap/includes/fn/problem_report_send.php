@@ -290,11 +290,12 @@ function pg_problem_report_state_write(array $state, $path = null)
     $temporary = $path . '.' . bin2hex(random_bytes(4)) . '.tmp';
     $json = json_encode(pg_problem_report_state_normalize($state), JSON_PRETTY_PRINT);
 
-    if (!is_string($json) || (@file_put_contents($temporary, $json . "\n") === false)) {
+    if (!is_string($json)) {
         return false;
     }
 
-    if (!@rename($temporary, $path)) {
+    // A full disk leaves the bytes that fitted, so the temporary file goes too.
+    if ((@file_put_contents($temporary, $json . "\n") === false) || !@rename($temporary, $path)) {
         @unlink($temporary);
         return false;
     }
@@ -662,7 +663,9 @@ function pg_problem_report_last_line(array $state, $now)
         return function_exists('get_absolute_time') ? get_absolute_time(array('timestamp' => $time, 'format' => 'plain_text')) : gmdate('Y-m-d H:i', $time);
     };
 
-    $sent = ($state['last_sent'] > 0) ? $when($state['last_sent']) : lang('Never');
+    // A clock not yet set when the report went (a server just started) is a
+    // time in the first days of 1970: not a day to print.
+    $sent = ($state['last_sent'] > 86400 * 365) ? $when($state['last_sent']) : lang('Never');
 
     if ($state['last_result'] === 'refused') {
         return lang(array('string' => '{var:1}; the last report was refused (HTTP {var:2})', 'vars' => array($sent, $state['last_status'])));

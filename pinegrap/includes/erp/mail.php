@@ -116,7 +116,18 @@ function erp_mail_invoice($invoice_id)
         WHERE i.id = '" . (int) $invoice_id . "'
         LIMIT 1");
 
-    return is_array($row) ? $row : null;
+    if (!is_array($row)) {
+        return null;
+    }
+
+    if (((string) $row['doc_type'] === 'invoice') && ((int) $row['order_id'] > 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_exchange_money.php');
+        $orders = erp_overdue_orders(array($row));
+        $row['exchange_asked'] = erp_exchange_orders_asked($orders)[(int) $row['order_id']] ?? null;
+        $row['order_paid'] = (bool) erp_storefront_paid_ids(array($row), $orders);
+    }
+
+    return $row;
 }
 
 /**
@@ -444,13 +455,24 @@ function erp_mail_invoice_attachments($invoice, $rehearse = false)
  * paid and what live returns credited back, as the invoice screen and the
  * overdue reminders count it. A return credits the invoice without a
  * payment, so leaving it out asked the customer for goods they had sent back.
+ * On the invoice of an exchange order it is at most the difference its buyer
+ * still owes; on that of a paid order it is nothing, though the invoice waits
+ * for the receipt, as My Invoices says (erp_storefront_paid_ids()).
  *
- * @param array $invoice  grand_total, paid_total, returned_total (kurus)
+ * @param array $invoice  grand_total, paid_total, returned_total (kurus),
+ *                        exchange_asked (erp_exchange_orders_asked()) or none,
+ *                        order_paid or none
  * @return int  kurus, never below 0
  */
 function erp_mail_invoice_amount_due($invoice)
 {
-    return max(0, (int) $invoice['grand_total'] - (int) $invoice['paid_total'] - (int) ($invoice['returned_total'] ?? 0));
+    if (!empty($invoice['order_paid'])) {
+        return 0;
+    }
+
+    $open = max(0, (int) $invoice['grand_total'] - (int) $invoice['paid_total'] - (int) ($invoice['returned_total'] ?? 0));
+
+    return isset($invoice['exchange_asked']) ? min($open, (int) $invoice['exchange_asked']) : $open;
 }
 
 /**
@@ -478,19 +500,16 @@ function erp_mail_invoice_held_rows($rows, $currency)
  */
 function erp_mail_invoice_held($invoice)
 {
-    if (((string) $invoice['doc_type'] !== 'invoice') || (erp_mail_invoice_amount_due($invoice) <= 0) || erp_storefront_paid_ids(array($invoice))) {
+    if (((string) $invoice['doc_type'] !== 'invoice') || (erp_mail_invoice_amount_due($invoice) <= 0)) {
         return array();
     }
 
     // An invoice dated ahead is among the open ones from its own day only.
     $as_of = max(date('Y-m-d'), (string) $invoice['issue_date']);
     $open_rows = erp_aging_invoices('', $as_of, array('account_id' => (int) $invoice['account_id']));
-    $paid = erp_storefront_paid_ids(array_filter($open_rows, function ($row) {
+    $asked = erp_overdue_unpaid_documents($open_rows, erp_overdue_orders(array_filter($open_rows, function ($row) {
         return (string) $row['direction'] === 'sales';
-    }));
-    $asked = array_values(array_filter($open_rows, function ($row) use ($paid) {
-        return !isset($paid[(int) $row['id']]);
-    }));
+    })));
     $currency = erp_fx_money_currency($invoice);
 
     return erp_mail_invoice_held_rows(
@@ -582,6 +601,9 @@ function erp_mail_invoice_html($invoice, $message)
         if ($date($invoice['due_date']) !== '') {
             $rows[] = array(lang('Due Date'), $date($invoice['due_date']));
         }
+    } elseif (!empty($invoice['order_paid']) && ((int) ($invoice['returned_total'] ?? 0) < (int) $invoice['grand_total'])) {
+        // Goods all given back read as returned, not as paid.
+        $rows[] = array(lang('Status'), lang('Paid'));
     }
 
     $output_rows = '';
@@ -709,7 +731,7 @@ function erp_mail_invoice_send($invoice_id, $to, $subject, $message, $user_id = 
     $sender = function_exists('erp_reconciliation_sender') ? erp_reconciliation_sender() : '';
 
     if ($sender === '') {
-        return $fail(lang('The store has no e-mail address to send from. Set one under Settings.'));
+        return $fail(lang('The store has no e-mail address to send from. Set one in Site Settings › Ecommerce › Store.'));
     }
 
     if ((int) $mail_id <= 0) {

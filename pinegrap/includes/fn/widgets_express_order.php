@@ -606,7 +606,19 @@ function _eo_legal_kvkk_tokens($kvkk)
 // server checks - stay in the base currency.
 function _eo_installment_sync_js()
 {
-    return 'function syncTotals(block){'
+    // The plans did not come: those of the card before go, with the one
+    // chosen of them, and the same card may ask again (lastBin).
+    return 'function instFailed(block){'
+        .   'lastBin="";'
+        .   'var hidden=block.querySelector(".pg-eo-installment-input");if(hidden)hidden.value="1";'
+        .   'syncTotals(block);block.__pgEoInstData=null;'
+        .   'block.querySelector(".pg-eo-installment-list").innerHTML="";'
+        .   'block.querySelector(".pg-eo-installment-meta").style.display="none";'
+        .   'block.querySelector(".pg-eo-installment-status").textContent=' . json_encode(lang('Could not load installments.')) . ';'
+        . '}'
+        // An error page is no answer about the card.
+        . 'function instAnswer(r){if(!r.ok)throw new Error("refused");return r.json();}'
+        . 'function syncTotals(block){'
         .   'var data=block.__pgEoInstData;if(!data||!data.installments)return;'
         .   'var hidden=block.querySelector(".pg-eo-installment-input");var n=parseInt(hidden?hidden.value:"1",10)||1;'
         .   'var plan=null;data.installments.forEach(function(o){if(o.number===n)plan=o;});if(!plan)return;'
@@ -3872,8 +3884,7 @@ function _eo_render_saved_address_select($target = 'billing', $rid = 0)
                 city, state, zip_code, country, phone_number
          FROM address_book
          WHERE user = '" . $user_id . "' AND address_1 <> ''
-         ORDER BY ship_to_name ASC
-         LIMIT 25"
+         ORDER BY ship_to_name ASC"
     );
     foreach ((array)$book as $r) {
         $payload = array(
@@ -4283,7 +4294,7 @@ function _eo_render_installment_box($lf)
           // server-side, but updating the UI is the proper UX fix).
           . _eo_installment_sync_js()
           . 'var lastBin="",aborter=null;'
-          . 'function fetchInst(inp){var bin=(inp.value||"").replace(/[^0-9]/g,"").slice(0,6);var block=blockFor(inp);if(!block)return;if(bin.length<6){var s=block.querySelector(".pg-eo-installment-status");if(s)s.textContent=' . json_encode(lang('Enter your card number to view installment options.')) . ';block.querySelector(".pg-eo-installment-list").innerHTML="";block.querySelector(".pg-eo-installment-meta").style.display="none";lastBin="";return;}if(bin===lastBin)return;lastBin=bin;var price=(currentPriceCents(inp.closest("form"))/100).toFixed(2);if(aborter)aborter.abort();aborter=new AbortController();block.querySelector(".pg-eo-installment-status").textContent=' . json_encode(lang('Loading installment options…')) . ';var body=JSON.stringify({action:"eo_get_installments",card:bin,price:price});fetch(apiUrl,{method:"POST",headers:{"Content-Type":"application/json"},body:body,signal:aborter.signal,credentials:"same-origin"}).then(function(r){return r.json();}).then(function(d){render(block,d);}).catch(function(e){if(e.name==="AbortError")return;var s=block.querySelector(".pg-eo-installment-status");if(s)s.textContent=' . json_encode(lang('Could not load installments.')) . ';});}'
+          . 'function fetchInst(inp){var bin=(inp.value||"").replace(/[^0-9]/g,"").slice(0,6);var block=blockFor(inp);if(!block)return;if(bin.length<6){var s=block.querySelector(".pg-eo-installment-status");if(s)s.textContent=' . json_encode(lang('Enter your card number to view installment options.')) . ';block.querySelector(".pg-eo-installment-list").innerHTML="";block.querySelector(".pg-eo-installment-meta").style.display="none";lastBin="";return;}if(bin===lastBin)return;lastBin=bin;var price=(currentPriceCents(inp.closest("form"))/100).toFixed(2);if(aborter)aborter.abort();aborter=new AbortController();block.querySelector(".pg-eo-installment-status").textContent=' . json_encode(lang('Loading installment options…')) . ';var body=JSON.stringify({action:"eo_get_installments",card:bin,price:price});fetch(apiUrl,{method:"POST",headers:{"Content-Type":"application/json"},body:body,signal:aborter.signal,credentials:"same-origin"}).then(instAnswer).then(function(d){render(block,d);}).catch(function(e){if(e.name==="AbortError")return;instFailed(block);});}'
           . 'var debTimer=null;'
           . 'document.addEventListener("input",function(e){var t=e.target;if(!t||t.id!=="card_number")return;clearTimeout(debTimer);debTimer=setTimeout(function(){fetchInst(t);},250);});'
           // Radio change → update hidden installment + re-sync sidebar totals.
@@ -4498,11 +4509,9 @@ function _eo_render_payment_methods($lf, $cfg, $hosted_card_html = '', $offline_
                   // access-control gate returns "Invalid login".
                   .     'var body=JSON.stringify({action:"eo_get_installments",card:bin,price:price});'
                   .     'fetch(apiUrl,{method:"POST",headers:{"Content-Type":"application/json"},body:body,signal:aborter.signal,credentials:"same-origin"})'
-                  .       '.then(function(r){return r.json();})'
+                  .       '.then(instAnswer)'
                   .       '.then(function(d){render(block,d);})'
-                  .       '.catch(function(e){if(e.name==="AbortError")return;'
-                  .         'var s=block.querySelector(".pg-eo-installment-status");'
-                  .         'if(s)s.textContent=' . json_encode(lang('Could not load installments.')) . ';});'
+                  .       '.catch(function(e){if(e.name==="AbortError")return;instFailed(block);});'
                   .   '}'
                   // Wire input handler + radio change.
                   .   'var debTimer=null;'
@@ -5876,10 +5885,10 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
     }
     // The figures of the summary: each stands in the page as often as the
     // design placed it (_eo_mark_summary_figures()).
-    // Rounded half up as pg_visitor_money() does: toFixed() alone turned the
-    // 269.955 of a converted 299.95 into 269.95 beside the server's 269.96.
+    // Worked out in the order of pg_visitor_amount(), so the float is the
+    // server's; software_format_money() rounds it as the server does.
     function visitorMoney(cents) {
-        return formatCost(Math.round(parseFloat((cents * moneyRate()).toPrecision(12))) / 100);
+        return formatCost(cents / 100 * moneyRate());
     }
     function drawFigure(name, text) {
         // On a right-to-left page the minus would stand after the amount

@@ -526,9 +526,10 @@ window.pgSettingsKeepOthers = function (drawn, held, now, fresh) {
 
     // The columns of a record's rows (name[7][from][], name[7][to][]) only
     // mean something together, and the mark of what a field was (name_was)
-    // belongs to its field.
+    // belongs to its field. An add form (name[new][…]) is one record: sent
+    // again after a lost answer it has to be the form that was sent.
     var group = function (name) {
-        var rows = /^([^\[]+\[[^\]]*\]).*\[\]$/.exec(name);
+        var rows = /^([^\[]+\[new\])\[/.exec(name) || /^([^\[]+\[[^\]]*\]).*\[\]$/.exec(name);
 
         return rows ? rows[1] : name.replace(/_was$/, '');
     };
@@ -1011,10 +1012,18 @@ $(function () {
             return;
         }
 
-        Array.prototype.forEach.call(list.children, function (other) {
-            if (other.classList.contains('pg-set-fold-item')) {
-                setOpen(other, other === item);
-            }
+        // A pane in groups (pg_settings_fold_groups()) holds a list a group;
+        // one row is open over all of them.
+        var group = list.parentNode;
+        var groups = (group && group.classList && group.classList.contains('pg-set-fold-group')) ? group.parentNode : null;
+        var lists = groups ? groups.querySelectorAll(':scope > .pg-set-fold-group > .pg-set-fold') : [list];
+
+        Array.prototype.forEach.call(lists, function (one) {
+            Array.prototype.forEach.call(one.children, function (other) {
+                if (other.classList.contains('pg-set-fold-item')) {
+                    setOpen(other, other === item);
+                }
+            });
         });
     };
 
@@ -3195,7 +3204,12 @@ $(document).ready(function () {
         var own = 0;
         var matched = true;
 
+        // "reset" asks for the list without its kept filters: no place of its own.
         url.searchParams.forEach(function (value, key) {
+            if (key === 'reset') {
+                return;
+            }
+
             own++;
 
             if (params.get(key) !== value) {
@@ -3224,6 +3238,8 @@ $(document).ready(function () {
         var here = window.location;
         var params = new URLSearchParams(here.search);
         var paramCount = 0;
+
+        params.delete('reset');
 
         // Run again when only the #section changes: the marks of the last run go first.
         Array.prototype.forEach.call(menu.querySelectorAll('.pg-menu-current'), function (link) {
@@ -7716,6 +7732,7 @@ function product_submit_form_update_custom_form_fields() {
     var custom_form_page_id = $('input[name="submit_form_custom_form_page_id"]').val();
 
     submit_form_custom_form_fields = [];
+    submit_form_custom_form_fields_missing = false;
 
     // If a custom form is selected, then get fields for that custom form,
     // so that we can create a pick list of fields.
@@ -7727,12 +7744,26 @@ function product_submit_form_update_custom_form_fields() {
             async: false,
             success: function (data) {
                 submit_form_custom_form_fields = data;
+            },
+            // A field stored with the product stays picked by its number
+            // (product_submit_form_kept_field()), so a save does not lose it.
+            error: function () {
+                submit_form_custom_form_fields_missing = true;
+                window.pgToast({ message: window.pg_submit_form_fields_missing_text || lang('An error occurred.'), variant: 'danger' });
             }
         });
     };
 
     // Update where pick list.
     init_product_submit_form_update_where();
+}
+
+// Whether the custom form's fields could not be read.
+var submit_form_custom_form_fields_missing = false;
+
+// The option that keeps a stored field while the list is missing.
+function product_submit_form_kept_field(id) {
+    return (submit_form_custom_form_fields_missing && id) ? '<option value="' + h(id) + '" selected="selected">#' + h(id) + '</option>' : '';
 }
 
 function product_submit_form_add_field(properties) {
@@ -7785,7 +7816,12 @@ function product_submit_form_add_field(properties) {
         }
         output += '<option value="' + submit_form_custom_form_fields[index]['id'] + '"' + status + '>' + prepare_content_for_html(submit_form_custom_form_fields[index]['name']) + '</option>';
     }
-    output += '</select></div>';
+    output += product_submit_form_kept_field(form_field_id) + '</select></div>';
+
+    // The type is unknown then: a one line box would join a text of several.
+    if (submit_form_custom_form_fields_missing && /\n/.test(value)) {
+        field_type = 'text area';
+    }
 
     if (field_type != 'text area') {
         output += '<div class="col-12 md:col-6" id="submit_form_' + action + '_field_' + field_number + '_value_cell">\
@@ -7876,7 +7912,7 @@ function init_product_submit_form_update_where(field) {
         options += '<option value="' + submit_form_custom_form_fields[index]['id'] + '"' + selected + '>' + h(submit_form_custom_form_fields[index]['name']) + '</option>';
     }
 
-    options += '</optgroup>';
+    options += product_submit_form_kept_field((field != 'reference_code') ? field : '') + '</optgroup>';
 
     $('#submit_form_update_where_field').html(options);
 }
@@ -10284,7 +10320,7 @@ function software_backup_start() {
  * opts.labelTemplate, dropping what was not saved.
  *
  * @param {Element} root
- * @param {Object} opts { labelTemplate, barcodeValue, productImageSrc, shortDescription, sku, price, attributes }
+ * @param {Object} opts { labelTemplate, barcodeValue, productImageSrc, shortDescription, sku, price, attributes, unitPrice, content }
  * @param {Function} saved called with the stored JSON; it shuts what the form stands in
  */
 function pgLabelTemplateForm(root, opts, saved) {
@@ -10324,6 +10360,8 @@ function pgLabelTemplateForm(root, opts, saved) {
         { key: 'sku', icon: 'bi-upc' },
         { key: 'short_description', icon: 'bi-tag' },
         { key: 'attributes', icon: 'bi-list-ul' },
+        { key: 'unit_price', icon: 'bi-tags' },
+        { key: 'content', icon: 'bi-box-seam' },
         { key: 'product_image', icon: 'bi-image' }
     ].forEach(function (f) {
         var $chip = $('<span class="badge border border-subtle-secondary fg-emphasis-secondary fw-normal px-3 py-1 d-inline-flex align-items-center gap-1" draggable="true" style="cursor:grab;user-select:none;">' +
@@ -10343,7 +10381,9 @@ function pgLabelTemplateForm(root, opts, saved) {
             short_description: opts.shortDescription || '',
             sku: opts.sku || 'SKU-001',
             price: opts.price || '0.00',
-            attributes: opts.attributes || ''
+            attributes: opts.attributes || '',
+            unit_price: opts.unitPrice || '',
+            content: opts.content || ''
         }
     });
 
@@ -10397,7 +10437,7 @@ function pgLabelTemplateForm(root, opts, saved) {
 
 function editBarcodeTemplate(opts) {
     // opts = window._pgBarcodeOpts: { productId, barcodeValue, shortDescription,
-    //         sku, price, attributes, labelTemplate, productImageSrc, apiToken }
+    //         sku, price, attributes, unitPrice, content, labelTemplate, productImageSrc, apiToken }
     opts = opts || {};
     var _L = (typeof pgLang !== 'undefined') ? pgLang : function (k) { return k; };
 
@@ -10551,6 +10591,8 @@ function pgPrintProductBarcode(productId, button) {
                 short_description: p.short_description || '',
                 price: p.price || '',
                 attributes: p.attributes || '',
+                unit_price: p.unit_price || '',
+                content: p.content || '',
                 productImageSrc: p.productImageSrc || ''
             });
             document.body.removeChild(tmpWrap);
@@ -11174,7 +11216,14 @@ function initSettingsAnchors() {
             return;
         }
         var target = document.getElementById(window.location.hash.slice(1));
-        if (target) {
+        if (target && target.matches('dialog.drawer')) {
+            // An address that names a card's drawer (pgset-ws-claude, an
+            // agent's) opens it, with its button's row open behind it.
+            window.pgSettingsFoldReveal(document.querySelector('#pg_settings_sections [data-bs-target="#' + target.id + '"]'));
+            if (!target.open && window.bootstrap && window.bootstrap.Drawer) {
+                window.bootstrap.Drawer.getOrCreateInstance(target).show();
+            }
+        } else if (target) {
             // A card in a folded row opens first.
             window.pgSettingsFoldReveal(target);
             // instant, not the page default of smooth: a smooth scroll is an
@@ -11438,6 +11487,8 @@ function bindPageRenameRedirect(ids) {
             case 'attributes': return pgLang('Attributes');
             case 'product_image': return pgLang('Product Image');
             case 'price': return pgLang('Price');
+            case 'unit_price': return pgLang('Unit price (e.g. per kg)');
+            case 'content': return pgLang('Content');
         }
         return '';
     }
@@ -11475,6 +11526,14 @@ function bindPageRenameRedirect(ids) {
                 field: 'sku',
                 x: 5, y: 31, width: 25, height: 5,
                 fontSize: 7, fontWeight: 'normal', align: 'left', color: '#555555',
+                scrollX: 0
+            },
+            // Printed only for a product with a unit price.
+            {
+                id: 'text_unit_price', type: 'text',
+                field: 'unit_price',
+                x: 30, y: 31, width: 25, height: 5,
+                fontSize: 8, fontWeight: 'bold', align: 'right', color: '#000000',
                 scrollX: 0
             }
         ]
@@ -11625,6 +11684,10 @@ function bindPageRenameRedirect(ids) {
                 text = fieldValues.price || '0.00';
             } else if (el.field === 'attributes') {
                 text = fieldValues.attributes || fieldName(el.field);
+            } else if (el.field === 'unit_price') {
+                text = fieldValues.unit_price || '0.00 / kg';
+            } else if (el.field === 'content') {
+                text = fieldValues.content || fieldName(el.field) + ': 250 g';
             } else {
                 text = el.text || el.label || '';
             }
@@ -12225,6 +12288,10 @@ function bindPageRenameRedirect(ids) {
                     else if (el.field === 'sku') txt = data.sku || '';
                     else if (el.field === 'price') txt = data.price || '';
                     else if (el.field === 'attributes') txt = data.attributes || '';
+                    else if (el.field === 'unit_price') txt = data.unit_price || '';
+                    else if (el.field === 'content') txt = data.content || '';
+                    // Without a text there is nothing to print.
+                    if (txt === '') return;
                     const scrollX = num(el.scrollX, 0);
                     const transform = scrollX ? `transform:translateX(${scrollX}px);` : '';
                     elementsHTML += `<div style="${base}display:flex;align-items:center;justify-content:${el.align === 'center' ? 'center' : (el.align === 'right' ? 'flex-end' : 'flex-start')};padding:0 2px;">
@@ -12505,14 +12572,16 @@ window.onload = function() {
                 productImageSrc: opts.productImageSrc || '',
                 fieldValues: {
                     short_description: opts.shortDescription || '',
-                    sku: opts.sku || '', price: opts.price || '', attributes: opts.attributes || ''
+                    sku: opts.sku || '', price: opts.price || '', attributes: opts.attributes || '',
+                    unit_price: opts.unitPrice || '', content: opts.content || ''
                 }
             });
             editor.loadTemplate(opts.labelTemplate || null);
             const html = editor.buildPrintHTML({
                 barcode, short_description: opts.shortDescription || '',
                 sku: opts.sku || '', price: opts.price || '',
-                attributes: opts.attributes || '', productImageSrc: opts.productImageSrc || ''
+                attributes: opts.attributes || '', unit_price: opts.unitPrice || '',
+                content: opts.content || '', productImageSrc: opts.productImageSrc || ''
             });
             document.body.removeChild(tmpWrap);
             const win = window.open('', '_blank', 'width=600,height=400');

@@ -130,7 +130,7 @@ function pg_shipment_lookup_email_failed($email) { db::$failed[] = $email; }
 
 function source($path) { return preg_replace('/^require_once\(.*$/m', '', str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $path))); }
 
-foreach (array('withdrawals.php', 'withdrawal_online.php', 'withdrawal_receipt.php', 'withdrawal_page.php', 'guest_order_lookup.php') as $path) {
+foreach (array('withdrawals.php', 'withdrawal_online.php', 'order_line_apart.php', 'withdrawal_receipt.php', 'withdrawal_page.php', 'guest_order_lookup.php') as $path) {
 	eval('namespace PgWithdrawalPage; ' . preg_replace('/^<\?php/', '', source($path)));
 }
 

@@ -20,7 +20,7 @@ module: event_ticket_move, event_ticket_move_html
 - `pg_event_ticket_move_write()`: the locks of both dates (`reservation-spots-write.md`) in one order, a transaction, the order's row held, everything read anew, then the line, its tickets, `take` on the new date, `give` on the old. A lock not had in 10 seconds moves nothing.
 - The old date is posted with the move: pressed twice, or moved by two people, the second finds the line gone and moves nothing.
 - With "Tickets" off the old places come back too (a cancel gives none back then).
-- A piece takes the places of its kind on the new event. `places_taken` is written anew, NULL where the new event has no limit.
+- A piece takes the places of its kind on the new event. `places_taken` and `piece_places` are written anew, NULL where it has no limit.
 - A piece without a place may leave the one it was sold beside.
 
 ## What follows a move?
@@ -35,7 +35,7 @@ module: event_ticket_move, event_ticket_move_html
 - Who may check in both events' tickets (`pg_check_in_allowed()`), on View Order too: commerce rights alone get no button, and `move_event_ticket.php` answers them 404.
 
 ## What does it cost?
-- 60 daily entries of a year each and 5,000 tickets today (sandbox, 2026-12-26): the window 185 ms, 17 queries, 22 KB; the move with its message 20 ms, 68 queries. The door's list of the day stays at 46 ms (confirmed 1, 2026-12-26).
+- 60 daily entries of a year, 5,000 tickets today (sandbox, 2026-12-26): the window 185 ms, 17 queries, 22 KB; the move with its message 20 ms, 68 queries. The door's list of the day stays at 46 ms (confirmed 1, 2026-12-26).
 
 Tests: `tests/event_ticket_move_test.php`.
 

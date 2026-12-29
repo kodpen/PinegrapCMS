@@ -37,6 +37,12 @@ if (!defined('PG_SETTINGS_ENTRY')) {
         }
     }
 
+    // A time that cannot be read would be stored as midnight, which closes the
+    // day of every shipping cut-off as it begins.
+    if ((trim((string) post_value('ecommerce_end_of_day_time')) !== '') && !validate_time(trim((string) post_value('ecommerce_end_of_day_time')))) {
+        $liveform->mark_error('ecommerce_end_of_day_time', h(lang('Enter the end of day time as a time, for example 17:00.')));
+    }
+
     // The return period (includes/fn/return_period.php): checked here too.
     $return_period_checked = null;
 
@@ -377,7 +383,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     $mail_senders_moved = pg_mail_queue_senders_follow($mail_senders_before);
 
     if ($mail_senders_moved > 0) {
-        $liveform->add_notice(h(lang(array('string' => '{var:1} e-mail(s) in the mail queue will leave from the new address.', 'vars' => array(number_format($mail_senders_moved))))));
+        $liveform->add_notice(h(lang(array('string' => '{var:1} e-mail(s) in the mail queue will leave from the new address.', 'vars' => array(pg_format_number($mail_senders_moved, 0))))));
     }
 
     // With Tax or Allow tax-exempt off, the carts that are open lose what the

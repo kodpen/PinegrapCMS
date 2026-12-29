@@ -261,7 +261,7 @@ function pg_site_key_missing_lines($two_step = 0, array $lost = array())
 
     // They cannot reach a settings screen to enter anything again.
     if ((int) $two_step > 0) {
-        array_splice($lines, 1, 0, array(lang(array('string' => '{var:1} person(s) sign in with codes from an authenticator app, which cannot be checked here. Each signs in with a recovery code and sets the app up again, or an administrator resets two-step verification on the person\'s user screen. If you are one of them and have no recovery code, restore the backup with the key.', 'vars' => array(number_format((int) $two_step))))));
+        array_splice($lines, 1, 0, array(lang(array('string' => '{var:1} person(s) sign in with codes from an authenticator app, which cannot be checked here. Each signs in with a recovery code and sets the app up again, or an administrator resets two-step verification on the person\'s user screen. If you are one of them and have no recovery code, restore the backup with the key.', 'vars' => array(pg_format_number((int) $two_step, 0))))));
     }
 
     return array_merge($lines, pg_site_key_lost_lines($lost));
@@ -329,7 +329,7 @@ function pg_site_key_lost_lines(array $lost)
         $parts = array();
 
         foreach ($lost['marks'] as $label => $count) {
-            $parts[] = $label . ' (' . number_format((int) $count) . ')';
+            $parts[] = $label . ' (' . pg_format_number((int) $count, 0) . ')';
         }
 
         $lines[] = lang(array('string' => 'These were made with the old key and no longer work: {var:1}. Make a new secret or address for each on its own screen; devices and shoppers sign in again.', 'vars' => array(implode(', ', $parts))));
@@ -342,7 +342,7 @@ function pg_site_key_lost_lines(array $lost)
     }
 
     if (!empty($lost['signatures'])) {
-        $lines[] = lang(array('string' => '{var:1} signature(s) on forms and quotes were sealed with the old key, so this site can no longer show that their records are unchanged. Keep the old site\'s data/config.php as long as you need them as proof.', 'vars' => array(number_format((int) $lost['signatures']))));
+        $lines[] = lang(array('string' => '{var:1} signature(s) on forms and quotes were sealed with the old key, so this site can no longer show that their records are unchanged. Keep the old site\'s data/config.php as long as you need them as proof.', 'vars' => array(pg_format_number((int) $lost['signatures'], 0))));
     }
 
     if (!empty($lost['tickets'])) {

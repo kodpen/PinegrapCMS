@@ -241,7 +241,9 @@ function api_campaign_schema() {
 		'excluded_contact_group_ids' => 'integer[]',
 		// Fields (^^key_code^^) this kind of campaign cannot fill: every
 		// recipient gets them as they are written.
-		'unfilled_fields'  => 'CampaignUnfilledField[]'
+		'unfilled_fields'  => 'CampaignUnfilledField[]',
+		// Only where a write has something to say beside the record.
+		'warnings'         => 'string[]'
 	);
 
 }
@@ -614,6 +616,14 @@ function api_campaign_email_or_fail($value, $field) {
 
 }
 
+// Whether a campaign takes this blind copy: an address only on an automatic
+// one. The empty value its read answers goes back on any campaign.
+function api_campaign_takes_bcc($type, $value) {
+
+	return ($type === 'automatic') || (trim((string)$value) === '');
+
+}
+
 // What the campaign screen lets be changed: its status, its words and its
 // sender, its time and its purpose. A sent campaign stays as it went out.
 function api_campaigns_update($params) {
@@ -692,7 +702,7 @@ function api_campaigns_update($params) {
 
 	if (array_key_exists('bcc', $params)) {
 
-		if ((string)$row['type'] !== 'automatic') {
+		if (!api_campaign_takes_bcc((string)$row['type'], $params['bcc'])) {
 
 			api_fail(409, 'campaign_bcc_automatic_only', lang('Only an automatic campaign takes a blind copy address.'), 'bcc');
 
@@ -1070,6 +1080,26 @@ function api_campaigns_sms_list_for($owner, $params) {
 
 }
 
+// Said when a group stands in both lists of a campaign: it is written to
+// (pg_email_campaign_checked_groups()), so leaving it out had no effect. ''
+// when none does.
+function api_campaign_groups_in_both_text($checked) {
+
+	$both = array_unique(array_intersect($checked['included'], $checked['excluded']));
+
+	if (!$both) {
+
+		return '';
+
+	}
+
+	return lang(array(
+		'string' => 'A contact group named to be left out is written to all the same, because it is named to be included too: {var:1}.',
+		'vars'   => array(implode(', ', $both))
+	));
+
+}
+
 // A new manual campaign, made as the create screen makes one: the same
 // checks, the same recipients picked from the same groups and the same rows
 // (includes/fn/email_campaign_create.php). It is kept paused (a draft) until
@@ -1091,6 +1121,14 @@ function api_campaigns_create($params) {
 	if ($checked['error'] !== '') {
 
 		api_fail_validation($checked['error'], $checked['field']);
+
+	}
+
+	$both = api_campaign_groups_in_both_text($checked);
+
+	if ($both !== '') {
+
+		api_answer_warnings(array($both));
 
 	}
 

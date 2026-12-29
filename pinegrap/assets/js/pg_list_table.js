@@ -431,6 +431,21 @@
         return (outside && (count === printed)) ? count + outside : count;
     }
 
+    /**
+     * What the paper says of a list that goes on past its loaded rows (more):
+     * how many it holds of how many. total: null while nobody knows it, and
+     * then, or when it is no higher than the rows held, that the list goes on.
+     */
+    function paperWords(held, total, more, texts) {
+        var number = function (value) { return value.toLocaleString(document.documentElement.lang || undefined); };
+
+        if (!more) {
+            return '';
+        }
+
+        return ((total === null) || (total <= held)) ? text(texts.paperMore, number(held)) : text(texts.paper, number(held)).replace('%t', number(total));
+    }
+
     // ------------------------------------------------------------------
     // Column preferences: order, shown or hidden, the details panel. Kept
     // in the browser per user and list (localStorage), never on the
@@ -1163,6 +1178,10 @@
                 self.sortBy(button.parentNode.getAttribute('data-pg-col'), event.shiftKey);
             }
         });
+
+        // Read as the print window opens: right whatever was loaded, searched
+        // or taken away before.
+        window.addEventListener('beforeprint', function () { self.paperNote(); });
 
         this.bindHold();
 
@@ -2378,8 +2397,8 @@
         this.count.textContent = (count === 0) ? '' : text(this.selection.all ? this.texts.all : this.texts.selected, count);
         this.clearButton.hidden = (count === 0);
         this.allButton.innerHTML = '<i class="bi ' + (all ? 'bi-x-square' : 'bi-check2-all') + '" aria-hidden="true"></i>';
-        // The label is a span of its own: on a phone it shortens with an
-        // ellipsis rather than wrap the selection bar onto another row.
+        // The label is a span of its own: on a phone whose bar has no room
+        // for it the sheet hides it whole and the icon stands alone.
         var allLabel = document.createElement('span');
 
         allLabel.className = 'pg-btn-label';
@@ -2436,6 +2455,27 @@
         }
 
         box.textContent = text((count === 1) ? this.texts.countOne : this.texts.countMany, count.toLocaleString(document.documentElement.lang || undefined));
+    };
+
+    /** The line above the rows on paper, taken away when every row is there. */
+    Driver.prototype.paperNote = function () {
+        var held = this.order().length;
+        // Rows on other pages: a search of this page says nothing of them.
+        var unknown = this.uncounted || (this.outside && (held !== this.tbody.rows.length));
+        var words = paperWords(held, unknown ? null : headTotal(this.total, held, this.outside || 0), !!(this.next || this.outside), this.texts);
+
+        if (!this.paper) {
+            this.paper = document.createElement('p');
+            this.paper.className = 'pg-paper-note px-3';
+        }
+
+        this.paper.textContent = words;
+
+        if (words) {
+            this.root.insertBefore(this.paper, this.root.firstChild);
+        } else if (this.paper.parentNode) {
+            this.paper.parentNode.removeChild(this.paper);
+        }
     };
 
     /**
@@ -3823,6 +3863,7 @@
         sortMarks: sortMarks,
         allSelected: allSelected,
         headTotal: headTotal,
+        paperWords: paperWords,
         tapToggles: tapToggles,
         holdSlipped: holdSlipped,
         holdHintDue: holdHintDue,

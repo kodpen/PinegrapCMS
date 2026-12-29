@@ -311,6 +311,21 @@
         return keys;
     }
 
+    // What stands beside a part's heading: the time logged, else how many it
+    // holds; '' for nothing. A part whose figure is not the task's own has
+    // none here (Tagged records, the survey answer).
+    function partFigure(task, key) {
+        switch (key) {
+            case 'files': return (task.files || []).length || '';
+            case 'time': return (task.time ? task.time.total_label : task.time_label) || '';
+            case 'links': return (task.blocked_by || []).length || '';
+            case 'approval': return ((task.approvals && task.approvals.items) || []).length || '';
+            case 'notes': return (task.notes || []).length || '';
+        }
+
+        return '';
+    }
+
     // The tiles of "Files": the cover's first and marked, then the rest in
     // the task's order; a picture shows its copy, another file its
     // extension (four letters at most).
@@ -2563,10 +2578,11 @@
         wrap.setAttribute('aria-labelledby', title.id);
         headRow.appendChild(title);
 
-        if ((count !== '') && (count !== null) && (count !== undefined)) {
-            headRow.appendChild(h.el('span', 'ws-tr-part-count', String(count)));
-        }
-
+        count = ((count === null) || (count === undefined)) ? '' : String(count);
+        // Kept for a part that draws itself again (figures()).
+        ctx.heads[key] = h.el('span', 'ws-tr-part-count', count);
+        ctx.heads[key].hidden = (count === '');
+        headRow.appendChild(ctx.heads[key]);
         headRow.appendChild(h.el('span', 'ws-grow'));
 
         if (action) {
@@ -2579,6 +2595,19 @@
         wrap.hidden = !ctx.held[key] && !opened.keys[key];
 
         return wrap;
+    }
+
+    // The figures beside the headings of the parts that draw themselves again
+    // after their own requests: the page is not drawn for them.
+    function figures(ctx) {
+        ['time', 'links', 'approval'].forEach(function (key) {
+            var count = String(partFigure(ctx.task, key));
+
+            if (ctx.heads[key]) {
+                ctx.heads[key].textContent = count;
+                ctx.heads[key].hidden = (count === '');
+            }
+        });
     }
 
     // A quiet link at a heading's right: "Add", "Show all 4".
@@ -2898,6 +2927,9 @@
         var refused = ctx.state.why ? ctx.state.why.key : '';
 
         ctx.held = {};
+        ctx.heads = {};
+        // Time, a dependency or an approval changed in its own part.
+        drawer.figuresChanged = function () { figures(ctx); };
         partKeys(task, { refs: recordCount(drawer) }).forEach(function (key) { ctx.held[key] = true; });
 
         // A refused cover, file or record says why with its part shown.
@@ -2915,7 +2947,7 @@
             }
 
             why(ctx, files, 'files', null);
-            box.appendChild(section(ctx, 'files', t('tr_files'), task.files.length || '', files, add));
+            box.appendChild(section(ctx, 'files', t('tr_files'), partFigure(task, 'files'), files, add));
         }
 
         if (refs) {
@@ -2942,15 +2974,15 @@
         }
 
         if (time) {
-            box.appendChild(section(ctx, 'time', t('tt_title'), (task.time && task.time.total_label) || task.time_label || '', time));
+            box.appendChild(section(ctx, 'time', t('tt_title'), partFigure(task, 'time'), time));
         }
 
         if (links) {
-            box.appendChild(section(ctx, 'links', t('tl_title'), (task.blocked_by || []).length || '', links));
+            box.appendChild(section(ctx, 'links', t('tl_title'), partFigure(task, 'links'), links));
         }
 
         if (approvals) {
-            box.appendChild(section(ctx, 'approval', t('tr_approval'), ((task.approvals && task.approvals.items) || []).length || '', approvals));
+            box.appendChild(section(ctx, 'approval', t('tr_approval'), partFigure(task, 'approval'), approvals));
         }
 
         if (feedback) {
@@ -2968,7 +3000,7 @@
                 });
             }
 
-            box.appendChild(section(ctx, 'notes', t('notes'), notes.length || '', notesPart(ctx), all));
+            box.appendChild(section(ctx, 'notes', t('notes'), partFigure(task, 'notes'), notesPart(ctx), all));
 
             // A note written, changed or deleted draws the page again.
             drawer.notesDrawn = function (changed) {
@@ -3340,7 +3372,14 @@
                 ctx.fieldDrawer = answer.field_drawer;
                 newFieldsDraw(ctx, {});
             }
-        }).catch(function () {});
+        }).catch(function (error) {
+            // A channel's required fields would go unseen: the place of the
+            // fields says that they could not be read.
+            if ((ctx.fieldChannel === channel) && document.body.contains(ctx.fieldsBox)) {
+                ctx.h.clear(ctx.fieldsBox);
+                ctx.fieldsBox.appendChild(ctx.h.el('div', 'small fg-danger', (error && error.message) ? error.message : ctx.h.t('error_generic')));
+            }
+        });
     }
 
     // The values as the controls hold them, a text box or a switch as it

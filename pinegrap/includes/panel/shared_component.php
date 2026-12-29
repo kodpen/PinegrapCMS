@@ -637,46 +637,28 @@ function pg_panel_shared_component($request, $action)
             respond(array('status' => 'success', 'groups' => $sc_pg_rows));
             break;
 
-        // ── LIST FEE PRODUCTS ───────────────────────────────────────────
-        // The products a designed form's fee may name (Custom Form
-        // Settings, Payment): id, name, title and price in minor units,
-        // the first 2000 by name. A product in the Recycle Bin is left out,
-        // but for one a form already names: it comes with deleted = true,
-        // and the picker keeps it to that form. Written with the page's form
-        // settings by administrators and designers only, as the folder list
-        // below.
-        case 'list_fee_products':
-            $sc_fp_rows = db_items(
-                "SELECT id, name, short_description, price
-                     FROM products
-                     WHERE (id > 0)" . pg_catalog_bin_live_sql('products') . "
-                     ORDER BY name ASC, id ASC
-                     LIMIT 2000"
-            );
-            $sc_fp_rows = is_array($sc_fp_rows) ? $sc_fp_rows : array();
-            $sc_fp_named = (pg_catalog_bin_ready() && pg_form_payment_ready())
-                ? pg_form_fee_named_product_ids(array_column((array)db_items(
-                    "SELECT payment FROM custom_form_pages WHERE payment <> ''"), 'payment'))
-                : array();
-            if ($sc_fp_named) {
-                foreach ((array)db_items(
-                    "SELECT id, name, short_description, price, recycled
-                         FROM products
-                         WHERE (recycled = '1') AND (id IN (" . implode(',', $sc_fp_named) . "))
-                         ORDER BY name ASC, id ASC"
-                ) as $sc_fp_row) {
-                    $sc_fp_rows[] = $sc_fp_row;
-                }
-            }
-            respond(array('status' => 'success', 'products' => array_map(function ($row) {
-                return array(
-                    'id'    => (int)$row['id'],
-                    'name'  => (string)$row['name'],
-                    'title' => (string)$row['short_description'],
-                    'price' => (int)$row['price'],
-                    'deleted' => !empty($row['recycled']),
-                );
-            }, $sc_fp_rows)));
+        // ── FEE PRODUCT FIELD ───────────────────────────────────────────
+        // The field a designed form's fee product is chosen in (Custom Form
+        // Settings, Payment): the product picker, which searches every
+        // product outside the Recycle Bin, with the product the setting
+        // names (product_id, 0 for none). That one is shown whatever became
+        // of it: a deleted one is marked and stays the form's. The price, in
+        // minor units, is null without a product. Written with the page's
+        // form settings by administrators and designers only, as the folder
+        // list below.
+        case 'fee_product_field':
+            $sc_fp_id = is_scalar($request['product_id'] ?? null) ? max(0, (int)$request['product_id']) : 0;
+            $sc_fp_row = ($sc_fp_id > 0) ? db_item("SELECT price FROM products WHERE id = '" . e($sc_fp_id) . "'") : null;
+            respond(array(
+                'status' => 'success',
+                'html'   => pg_picker_field('product', 'sd_cf_pay_product', ($sc_fp_id > 0) ? $sc_fp_id : '', array(
+                    'title'            => lang('Choose a product'),
+                    'placeholder'      => lang('— No fee —'),
+                    'browse'           => false,
+                    'value_attributes' => array('class' => 'sd-cf-pay', 'data-k' => 'product_id'),
+                )),
+                'price'  => $sc_fp_row ? (int)$sc_fp_row['price'] : null,
+            ));
             break;
 
         // ── LIST FOLDERS ────────────────────────────────────────────────
@@ -900,9 +882,11 @@ function pg_panel_shared_component($request, $action)
         // Returns every page row (page_id, page_name, page_title) sorted by
         // title then name. Used by the my_account widget's login-page picker so
         // the designer can select any page as the login redirect target.
-        // Response shape: { status:'success', pages:[{page_id,page_name,page_title,page_type,binned,widgets,offline_always?},...], offline_first }
+        // Response shape: { status:'success', pages:[{page_id,page_name,page_title,page_type,binned,widgets,offline_always?,stored?},...], offline_first }
         // offline_always stands on the pages with a designed checkout's settings row: whether the page
         // offers offline payment on every order; offline_first is what a page without a row starts with.
+        // stored is what the page's settings rows say, by the checkout widget that would write them
+        // (_sc_checkout_row_settings()): the panel shows it for a choice the widget does not hold.
         case 'list_all_pages':
             // Each page also carries its page_type and the system widgets
             // its tree holds, so a picker that asks for a sign-in page
@@ -931,8 +915,10 @@ function pg_panel_shared_component($request, $action)
             foreach ((array) db_items("SELECT page_id, offline_payment_always_allowed FROM express_order_pages") as $sc_ap_eo) {
                 $sc_ap_offline[(int) $sc_ap_eo['page_id']] = ((int) $sc_ap_eo['offline_payment_always_allowed'] === 1);
             }
+            $sc_ap_stored = _sc_checkout_stored_settings();
             foreach ($sc_ap_rows as &$sc_ap_row) {
                 $sc_ap_found = array();
+                if (isset($sc_ap_stored[(int) $sc_ap_row['page_id']])) $sc_ap_row['stored'] = $sc_ap_stored[(int) $sc_ap_row['page_id']];
                 if (isset($sc_ap_offline[(int) $sc_ap_row['page_id']])) $sc_ap_row['offline_always'] = $sc_ap_offline[(int) $sc_ap_row['page_id']];
                 if ($sc_ap_types && $sc_ap_row['page_tree_json'] !== '') {
                     preg_match_all('/"sharedId"\s*:\s*"?(\d+)/', (string) $sc_ap_row['page_tree_json'], $sc_ap_m);
@@ -1062,6 +1048,54 @@ function _sc_custom_form_page_id($request)
         if (isset($request[$key]) && is_scalar($request[$key]) && (int)$request[$key] > 0) return (int)$request[$key];
     }
     return 0;
+}
+
+// What a checkout widget's panel shows of a page's own settings row: the
+// widget's key => the value the row holds. A next page and a product group are
+// left out, their panel names the page's own setting itself. The receipt mail
+// is a page only while one is sent as HTML; receipt_plain_text says a plain
+// text one goes out. Pure.
+function _sc_checkout_row_settings($kind, $row)
+{
+    $keys = array(
+        'shipping_address_and_arrival' => array('address_type' => 'bool', 'address_type_page_id' => 'int'),
+        'billing_information' => array('custom_field_1_label' => 'text', 'custom_field_1_required' => 'bool',
+            'custom_field_2_label' => 'text', 'custom_field_2_required' => 'bool', 'po_number' => 'bool'),
+        'order_preview' => array('terms_page_id' => 'int', 'card_verification_number_page_id' => 'int',
+            'offline_payment_label' => 'text', 'offline_payment_always_allowed' => 'bool'),
+        'order_form' => array('product_layout' => 'text', 'add_button_label' => 'text', 'skip_button_label' => 'text'),
+    );
+    $shown = array();
+    foreach (isset($keys[$kind]) ? $keys[$kind] : array() as $key => $type) {
+        $value = isset($row[$key]) ? $row[$key] : '';
+        $shown[$key] = ($type === 'text') ? (string)$value : (($type === 'bool') ? ((int)$value === 1) : max(0, (int)$value));
+    }
+    if ($kind === 'order_preview') {
+        $page = ($row['order_receipt_email_format'] === 'html') ? max(0, (int)$row['order_receipt_email_page_id']) : 0;
+        $sent = ((int)$row['order_receipt_email'] === 1);
+        $shown['order_receipt_email_page_id'] = $sent ? $page : 0;
+        $shown['receipt_plain_text'] = $sent && ($page === 0);
+    }
+    return $shown;
+}
+
+// _sc_checkout_row_settings() of every page with such a row:
+// page id => (widget kind => settings).
+function _sc_checkout_stored_settings()
+{
+    $tables = array(
+        'shipping_address_and_arrival' => 'shipping_address_and_arrival_pages',
+        'billing_information' => 'billing_information_pages',
+        'order_preview' => 'order_preview_pages',
+        'order_form' => 'order_form_pages',
+    );
+    $stored = array();
+    foreach ($tables as $kind => $table) {
+        foreach ((array)db_items("SELECT * FROM " . $table) as $row) {
+            if (is_array($row)) $stored[(int)$row['page_id']][$kind] = _sc_checkout_row_settings($kind, $row);
+        }
+    }
+    return $stored;
 }
 
 // Marks the rows (each with page_folder) whose page is in the Recycle Bin

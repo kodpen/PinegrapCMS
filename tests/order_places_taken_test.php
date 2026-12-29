@@ -149,7 +149,7 @@ function test_order_places_taken_written_once_under_the_lock()
 	pg_assert_true($record < strrpos($write, 'RELEASE_LOCK'), 'before the lock is let go');
 	pg_assert_true(strpos($write, 'pg_order_places_taken_recorded(') > strpos($write, 'GET_LOCK'), 'asked under the lock');
 	pg_assert_true(strpos($write, 'pg_order_places_taken_recorded(') < strpos($write, 'pg_reservation_spots_plan('), 'a line that has its places takes none again');
-	pg_assert_contains("\$had, (int) (\$line['order_item_id'] ?? 0))", pg_test_function_source('pg_order_complete_line_reservation'), 'the completion names the line');
+	pg_assert_contains("\$had, (int) (\$line['order_item_id'] ?? 0), 0, \$line['piece_places'])", pg_test_function_source('pg_order_complete_line_reservation'), 'the completion names the line and the places a piece takes');
 
 	$writers = array();
 	foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(PG_FUNCTIONS_DIR, FilesystemIterator::SKIP_DOTS)) as $file) {

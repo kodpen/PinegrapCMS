@@ -432,3 +432,23 @@ function scenario_answered(&$out)
 	pass(0);
 	$out['row'] = queue_row();
 }
+
+// Merchant Center takes product by product: five changes, and the answers
+// named by $argv[2] ("3=500,4=400"; "all=503" is every product), for
+// $argv[3] passes five minutes apart.
+function scenario_merchant(&$out)
+{
+	global $argv, $dir, $merchant_answers;
+
+	require_once(__DIR__ . '/merchant_queue_stand_in.php');
+	merchant_shop(5);
+
+	foreach (explode(',', $argv[2]) as $answer) {
+		list($product, $status) = explode('=', $answer);
+		$merchant_answers[$product] = (int) $status;
+	}
+
+	for ($pass = 0; $pass < (int) $argv[3]; $pass++) {
+		pass(5, 5);
+	}
+}

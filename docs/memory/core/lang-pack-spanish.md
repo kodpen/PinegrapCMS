@@ -9,9 +9,8 @@ module: software_languages
 - Its wording is `includes/local/es/<shard>.json`, terms from [[lang-pack-spanish-terms]].
 
 ## How complete is it, and how are later keys added?
-- The fourth top-up (#22558, 2026-12-28) went from 94,106 of 99,338 Turkish
-  keys to 99,535 of 99,535. A key a later PR adds shows in English until a
-  top-up.
+- The fifth top-up (#23466, 2026-12-29) went from 99,762 of 100,849 Turkish keys to
+  100,849 of 100,849; a later key shows in English until the next.
 - `php tools/lang_pack.php es --missing > <file>`, translate, `php tools/tr_add.php --lang=es --from=<file.json>` ([[lang-pack-translating]]). A sentence that names a button quotes the Spanish label the panel shows.
 - `tests/lang_pack_spanish_test.php` stops a top-up that brings back a second word for a settled term, `período`, `vídeo`, « », a space before %, a capital month or day, or a translated slash command.
 
@@ -29,11 +28,12 @@ module: software_languages
 ## Why are "ago" and "from now" worded first?
 - `get_relative_time()` builds `{var:1} minute{suffix:1} {var:2}`; Spanish puts "hace" or "dentro de" (the second value) before the count: "hace 2 día(s)".
 
-## How is a date written?
-- Day first: "martes, 1 de diciembre de 2026"; short "mar 1 dic 2026" (`date_of` in the catalogue, [[date-language-pattern]]). Day and month names are lower case. A day the code writes month first ("enero 1") stands after a colon: "Comienzo: {var:1}".
+## How are a number and a date written?
+- 1.234,56, also in sample prices. A value typed or sent with a point ("1.5 h", 1250.50), a version and a CSS value keep it.
+- Day first: "martes, 1 de diciembre de 2026"; short "mar 1 dic 2026" (`date_of` in the catalogue, [[date-language-pattern]]). A day the code writes month first ("enero 1") stands after a colon: "Comienzo: {var:1}".
 
 ## What did the screens show at 1440 and 390 px?
-- Opened (#17547, #17665, #17862, #20233): nearly every screen of the panel, the Workspace and the ERP. Not opened: pages a site template builds, the queue's kiosk, lobby and visitor pages.
+- Opened (#20233): nearly every panel, Workspace and ERP screen. Not opened: template pages, the queue's kiosk, lobby and visitor pages.
 - Left: at 390 px the Channels screen (Communication) is 40 px too wide.
 
 ## Which English keys were one word for two senses?
@@ -41,4 +41,4 @@ module: software_languages
 
 ## What is still wrong?
 - "Start" is one key for a beginning ("Inicio") and for the button that starts the designer's tour; the button wants a key of its own.
-- Not wording: the rich text editor has no Spanish file, and a heading made of `{var:1}` prints the noun with its capital ("Crear Calendario").
+- The rich text editor has no Spanish file, and a heading made of `{var:1}` prints the noun with its capital ("Crear Calendario").

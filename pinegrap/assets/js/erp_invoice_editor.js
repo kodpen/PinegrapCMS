@@ -77,6 +77,8 @@ Array.prototype.forEach.call(document.querySelectorAll('[data-erp-editor]'), fun
         sku: root.getAttribute('data-text-sku') || 'SKU',
         zoneRate: root.getAttribute('data-text-zone-rate') || '',
         notFound: root.getAttribute('data-text-not-found') || '',
+        requestFailed: root.getAttribute('data-text-request-failed') || '',
+        termsMissing: root.getAttribute('data-text-terms-missing') || '',
         overStock: root.getAttribute('data-text-over-stock') || '',
         lastCost: root.getAttribute('data-text-last-cost') || '',
         avgCost: root.getAttribute('data-text-avg-cost') || '',
@@ -955,7 +957,9 @@ Array.prototype.forEach.call(document.querySelectorAll('[data-erp-editor]'), fun
             } else {
                 parts.push(fill(texts.stock, stock));
             }
-        } else if (texts.noStockTracking) {
+        } else if (row.dataset.erpStock !== undefined && texts.noStockTracking) {
+            // Not said of a line drawn with its code alone: its stock was
+            // not read (erp_invoice_form_line_row()).
             parts.push(texts.noStockTracking);
         }
         if (row.dataset.erpDisabled === '1' && texts.disabled) {
@@ -1387,14 +1391,23 @@ Array.prototype.forEach.call(document.querySelectorAll('[data-erp-editor]'), fun
         return target;
     }
 
-    // Marks the barcode box with its "not found" message under it, or clears
-    // both; the class alone when the panel helper is missing.
-    function markBarcode(on) {
+    // Marks the barcode box with a message under it, or clears both; the
+    // class alone when the panel helper is missing.
+    function markBarcode(on, message) {
         if (typeof window.pgFieldInvalid === 'function') {
-            window.pgFieldInvalid(barcodeInput, on, texts.notFound);
+            window.pgFieldInvalid(barcodeInput, on, message);
         } else {
             barcodeInput.classList.toggle('is-invalid', on);
         }
+    }
+
+    // The JSON of an answer; a refused request is a failure, not an answer
+    // without a product.
+    function answerOf(response) {
+        if (!response.ok) {
+            throw new Error('refused');
+        }
+        return response.json();
     }
 
     function scan(code) {
@@ -1406,7 +1419,7 @@ Array.prototype.forEach.call(document.querySelectorAll('[data-erp-editor]'), fun
         var askedFor = accountParam();
         fetch(productsUrl + '?barcode=' + encodeURIComponent(code) + askedFor, { credentials: 'same-origin' })
             .then(function (response) {
-                return response.ok ? response.json() : { product: null };
+                return answerOf(response);
             })
             .then(function (data) {
                 // The account changed meanwhile: the answer carries the terms
@@ -1421,13 +1434,15 @@ Array.prototype.forEach.call(document.querySelectorAll('[data-erp-editor]'), fun
                     barcodeInput.value = '';
                     placeProduct(data.product);
                 } else {
-                    markBarcode(true);
+                    markBarcode(true, texts.notFound);
                     barcodeInput.select();
                 }
                 barcodeInput.focus();
             })
             .catch(function () {
+                // Not asked at all: the code stays in the box.
                 barcodeInput.disabled = false;
+                markBarcode(true, texts.requestFailed);
                 barcodeInput.focus();
             });
     }
@@ -1503,7 +1518,7 @@ Array.prototype.forEach.call(document.querySelectorAll('[data-erp-editor]'), fun
         }
         fetch(productsUrl + '?zone_rate=1' + accountParam(), { credentials: 'same-origin' })
             .then(function (response) {
-                return response.ok ? response.json() : null;
+                return answerOf(response);
             })
             .then(function (data) {
                 if (request !== zoneRequest || !data || data.rate === undefined || data.rate === null) {
@@ -1514,7 +1529,9 @@ Array.prototype.forEach.call(document.querySelectorAll('[data-erp-editor]'), fun
                 });
                 recalc();
             })
-            .catch(function () {});
+            .catch(function () {
+                termsNotRead(request === zoneRequest);
+            });
     }
 
     if (accountSelect) {
@@ -1526,11 +1543,26 @@ Array.prototype.forEach.call(document.querySelectorAll('[data-erp-editor]'), fun
     var repriceNote = root.querySelector('[data-erp-reprice-note]');
     var repriceRequest = 0;
 
+    // Whether something of the account picked last could not be read.
+    var termsMissing = false;
+
+    // The lines still carry the terms of the account before: it is said in
+    // the note under them. An answer to an earlier choice says nothing.
+    function termsNotRead(latest) {
+        if (latest && !termsMissing) {
+            termsMissing = true;
+            showRepriceNote(0, 0);
+        }
+    }
+
     function showRepriceNote(repriced, differing) {
         if (!repriceNote) {
             return;
         }
         var parts = [];
+        if (termsMissing && texts.termsMissing) {
+            parts.push(texts.termsMissing);
+        }
         if (repriced > 0 && texts.repriced) {
             parts.push(fill(texts.repriced, repriced));
         }
@@ -1550,6 +1582,7 @@ Array.prototype.forEach.call(document.querySelectorAll('[data-erp-editor]'), fun
     // path (refreshZoneRates()). A purchase has no terms.
     function repriceForAccount() {
         var request = ++repriceRequest;
+        termsMissing = false;
         showRepriceNote(0, 0);
         if (!productsUrl || isPurchase()) {
             return;
@@ -1567,7 +1600,7 @@ Array.prototype.forEach.call(document.querySelectorAll('[data-erp-editor]'), fun
         }
         fetch(productsUrl + '?ids=' + ids.join(',') + accountParam(), { credentials: 'same-origin' })
             .then(function (response) {
-                return response.ok ? response.json() : null;
+                return answerOf(response);
             })
             .then(function (data) {
                 if (request !== repriceRequest || !data || !data.products || isPurchase()) {
@@ -1609,7 +1642,9 @@ Array.prototype.forEach.call(document.querySelectorAll('[data-erp-editor]'), fun
                 recalc();
                 showRepriceNote(plan.repriced, plan.differing);
             })
-            .catch(function () {});
+            .catch(function () {
+                termsNotRead(request === repriceRequest);
+            });
     }
 
     if (accountSelect) {
@@ -1653,7 +1688,7 @@ Array.prototype.forEach.call(document.querySelectorAll('[data-erp-editor]'), fun
         }
         fetch(productsUrl + '?zone_rate=1' + accountParam(), { credentials: 'same-origin' })
             .then(function (response) {
-                return response.ok ? response.json() : null;
+                return answerOf(response);
             })
             .then(function (data) {
                 if (request !== currencyRequest || !currencyFollows || !data || !data.currency || data.currency === currencySelect.value) {
@@ -1672,7 +1707,9 @@ Array.prototype.forEach.call(document.querySelectorAll('[data-erp-editor]'), fun
                 currencySelect.value = data.currency;
                 currencyChanged();
             })
-            .catch(function () {});
+            .catch(function () {
+                termsNotRead(request === currencyRequest);
+            });
     }
 
     if (accountSelect) {
@@ -1697,6 +1734,8 @@ Array.prototype.forEach.call(document.querySelectorAll('[data-erp-editor]'), fun
         if (picked) {
             noteProduct(row, picked);
             row.dataset.erpPickPrice = field(row, 'unit_price') ? field(row, 'unit_price').value.trim() : '';
+        }
+        if (row.dataset.erpSku) {
             updateHint(row);
         }
     });

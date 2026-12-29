@@ -693,7 +693,7 @@ function _render_system_widget_account_profile($tree_json, $widget_id, $cfg = ar
     // the country decides which posts (pg_sa_state_script()).
     pg_sa_state_list_fit($tree, 'business_state');
     $place = _pg_acct_states();
-    pg_sa_address_labels($tree, 'business_', $values['business_country']);
+    pg_sa_address_labels($tree, 'business_', $values['business_country'], array_intersect_key(pg_profile_text_fields(), array('company' => true)));
     pg_address_phone_errors_tree_mark($tree, $lf);
     pg_bi_fit_tax_number($tree, (string)pg_erp_store_country());
     $fill = $values;
@@ -2238,9 +2238,10 @@ function _pg_my_account_extras($logged_in, $cfg = array(), $tree = array())
         // The site orders and the counter sales made to the member; the
         // user_id of a counter sale is the cashier.
         $history_sql = pg_order_history_sql($viewer['id']);
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_names.php');
         $orders = (array)db_items(
             "SELECT id, order_number, order_date, (total / 100) AS total, status"
-             . (pg_order_charged_ready() ? ', charged_currency' : '') . " FROM orders
+             . (pg_order_charged_ready() ? ', charged_currency' : '') . pg_order_exchange_to_pay_sql() . " FROM orders
              WHERE " . $history_sql . "
              ORDER BY order_date DESC, id DESC LIMIT 50");
         if ($orders) {
@@ -2250,7 +2251,7 @@ function _pg_my_account_extras($logged_in, $cfg = array(), $tree = array())
                 $view !== '', array_map(function ($o) {
                     // An order kept in another currency than the base, in it.
                     return (pg_order_currency_code(pg_order_in_move($o)['charged_currency'] ?? '') !== '') ? pg_sw_list_account_order_total($o) : $o['total'];
-                }, $orders));
+                }, $orders), array_map('pg_order_exchange_to_pay_text', $orders));
             $out['orders']         = $orders;
             $newest('orders', count($orders), pg_acct_newest_total(count($orders), 50, "SELECT COUNT(*) FROM orders WHERE " . $history_sql));
             $out['order_view_url'] = $view;
@@ -2328,22 +2329,25 @@ function _pg_my_account_extras($logged_in, $cfg = array(), $tree = array())
  * total in major units, printed by prepare_amount() as before (the rows
  * carry it decoded to text), or a text already written in the order's own
  * currency (pg_order_money()), printed as it is. Pure; the designer canvas draws its twin
- * (_sdAccountOrderHistoryHtml()).
+ * (_sdAccountOrderHistoryHtml()), whose sample orders are paid.
  *
  * @param array $rows   the account.orders rows of the member
  * @param bool  $linked whether the site has a view order page
  * @param array $totals
+ * @param array $to_pay each order's pg_order_exchange_to_pay_text(), under its total
  * @return string
  */
-function pg_acct_order_history_html($rows, $linked, $totals)
+function pg_acct_order_history_html($rows, $linked, $totals, $to_pay = array())
 {
     $html = '<div class="list-group pg-sw-order-history">';
     $cls = 'list-group-item d-flex justify-content-between align-items-center';
     foreach (array_values((array)$rows) as $i => $o) {
+        $left = (string)($to_pay[$i] ?? '');
         $inner = '<span><span class="fw-semibold">#' . h($o['__order_no']) . '</span>'
                . '<span class="text-body-secondary small ms-2">' . h($o['__order_date']) . '</span>'
                . ($o['__order_is_cancelled'] !== '' ? '<span class="badge text-bg-secondary ms-2">' . h(lang('Cancelled')) . '</span>' : '')
-               . '</span><span>' . (is_numeric(isset($totals[$i]) ? $totals[$i] : 0) ? prepare_amount(isset($totals[$i]) ? $totals[$i] : 0) : h($totals[$i])) . '</span>';
+               . '</span><span' . ($left !== '' ? ' class="text-end"' : '') . '>' . (is_numeric(isset($totals[$i]) ? $totals[$i] : 0) ? prepare_amount(isset($totals[$i]) ? $totals[$i] : 0) : h($totals[$i]))
+               . ($left !== '' ? '<span class="d-block small text-body-secondary">' . h($left) . '</span>' : '') . '</span>';
         $html .= $linked
             ? '<a href="' . h($o['__order_url']) . '" class="' . $cls . ' list-group-item-action">' . $inner . '</a>'
             : '<div class="' . $cls . '">' . $inner . '</div>';

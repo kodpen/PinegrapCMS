@@ -338,7 +338,8 @@ function pg_sw_calendar_occurrence_details(array $occurrences)
     $rooms = array();
 
     foreach ((array) db_items(
-        "SELECT calendar_events.id, calendar_events.all_day, calendar_events.start_time, calendar_events.end_time, calendar_events.recurrence,
+        "SELECT calendar_events.id, calendar_events.all_day, calendar_events.show_start_time, calendar_events.show_end_time, calendar_events.start_time,
+            calendar_events.end_time, calendar_events.recurrence,
             calendar_events.recurrence_type, calendar_events.location, calendar_events.reservations, calendar_events.separate_reservations,
             calendar_events.limit_reservations, calendar_events.number_of_initial_spots, " . (pg_schema_has('calendar_events', 'reservations_close_minutes') ? 'calendar_events.reservations_close_minutes' : '0') . " AS reservations_close_minutes, products.id AS product_id,
             products.enabled AS product_enabled, products.inventory, " . pg_stock_web_sql('products') . " AS inventory_quantity, products.backorder

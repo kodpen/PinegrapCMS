@@ -1446,6 +1446,29 @@ function pg_schema_column_type($table, $column)
 }
 
 /**
+ * How many characters a form takes for a text column a step of the open
+ * version widens: the new width once the column has it, else the one before.
+ * The files of a version land before its upgrade runs, and the session is not
+ * strict, so a longer text would lose its end in a column still short.
+ *
+ * @param string $table
+ * @param string $column
+ * @param int    $before the width of the last release
+ * @param int    $wide   the width after the step
+ * @return int
+ */
+function pg_schema_text_length($table, $column, $before, $wide)
+{
+    $type = pg_schema_column_type($table, $column);
+
+    if (preg_match('/^varchar\((\d+)\)/', $type, $match)) {
+        return ((int) $match[1] >= $wide) ? (int) $wide : (int) $before;
+    }
+
+    return preg_match('/^(?:medium|long)?text\b/', $type) ? (int) $wide : (int) $before;
+}
+
+/**
  * Whether a value a program sent is a whole number as it stands: 500, 500.0
  * and " 500 ", not "500-BLK", "0500", 501.9, "1e3", true or a list, which
  * (int) reads as the records 500, 501, 1000 and 1. Pure.
@@ -1824,11 +1847,11 @@ function csv_cell($value)
     return str_replace('"', '""', pg_csv_formula_guard($value));
 }
 
-// One comma-separated export line for an importer that reads it back with
-// fgetcsv() and its backslash escape: the cells at $text_indexes take the
-// formula guard, then pg_sheet_import_csv_line() quotes every cell so that a
-// cell ending in a backslash keeps it without running into the next row.
-function pg_csv_export_line($cells, $text_indexes)
+// One line of an export that a spreadsheet opens and an importer reads back
+// (pg_csv_row_read()): the cells at $text_indexes take the formula guard,
+// every cell is quoted and its quotes doubled; a backslash is a character as
+// any other.
+function pg_csv_export_line($cells, $text_indexes, $separator = ',')
 {
     $cells = array_values($cells);
 
@@ -1838,7 +1861,7 @@ function pg_csv_export_line($cells, $text_indexes)
         }
     }
 
-    return pg_sheet_import_csv_line($cells, ',');
+    return '"' . implode('"' . $separator . '"', str_replace('"', '""', array_map('strval', $cells))) . "\"\n";
 }
 
 // The headers of a panel CSV download: UTF-8 named in the content type and

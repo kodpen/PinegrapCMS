@@ -35,6 +35,7 @@ $markets_refused = null;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     validate_token_field();
+    pg_request_refuse_lists($liveform, 'view_markets.php', array('countries' => 1));
     $market_id = (int) ($_POST['id'] ?? 0);
 
     if (isset($_POST['submit_delete'])) {

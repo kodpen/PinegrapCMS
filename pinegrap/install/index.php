@@ -271,6 +271,18 @@ if ((isset($_REQUEST['install_action'])) && ($_REQUEST['install_action'] == 'pro
 
 }
 
+// Whether the step at work stands still, asked beside the running upgrade. Answered here, before
+// the first connection of this screen reads a table: the step may hold any of them locked.
+if ((isset($_POST['install_action'])) && ($_POST['install_action'] === 'upgrade_watch')) {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/install/upgrade_watch.php');
+
+	pg_install_watch_answer($_POST['token'] ?? '');
+
+	exit();
+
+}
+
 // The translation function reads SOFTWARE_LANGUAGE, and that constant is normally set by the site
 // itself.  The install screen runs before a site exists, so we set it here.  Without this the whole
 // install screen is always in English.
@@ -387,6 +399,7 @@ require_once(dirname(__FILE__) . '/../includes/install/summary.php');
 require_once(dirname(__FILE__) . '/../includes/install/run.php');
 require_once(dirname(__FILE__) . '/../includes/install/states.php');
 require_once(dirname(__FILE__) . '/../includes/install/told.php');
+require_once(dirname(__FILE__) . '/../includes/install/upgrade_watch.php');
 
 // The firewall's functions, which the sign-in throttle counts with: the unlock form below
 // goes through pg_login_throttle_guard() and pg_login_record_failure() like the sign-in
@@ -2497,10 +2510,14 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 
 					}
 
-					// a run that stopped at one of the pending versions is continued, not started
-					if ($upgrade_preflight['last'] !== null) {
+					// An update that began and has not reached its end says so when the screen is opened again:
+					// a request that was killed leaves its note of the start, a failed version its message.
+					$upgrade_state = pg_install_upgrade_state($upgrade_preflight['locked'], ($upgrade_preflight['last'] !== null)
+						|| (pg_upgrade_start_from(is_file(pg_upgrade_start_path()) ? file_get_contents(pg_upgrade_start_path()) : '', $database_version, $software_version) !== ''));
 
-						$output_upgrade_button_label = lang('Continue the upgrade');
+					if ($upgrade_state !== 'ready') {
+
+						$output_upgrade_button_label = ($upgrade_state === 'running') ? lang('Follow the upgrade') : lang('Continue the upgrade');
 
 						$output_submit_button_label = $output_upgrade_button_label;
 
@@ -2535,10 +2552,18 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 						? pg_install_dashboard_note(db_value("SELECT notes_widget_data FROM dashboard LIMIT 1"))
 						: '';
 
+					// On a demonstration site this screen is open to anyone, and nothing runs there.
+					if ($install_demo == false) {
+
+						pg_install_watch_allow(install_lock_name());
+
+					}
+
 					$output_upgrade = pg_install_ui_upgrade(array(
 						'from' => $database_version,
 						'to' => $software_version,
 						'software' => $software_version,
+						'state' => $upgrade_state,
 						'count' => $upgrade_version_count,
 						'versions' => $output_upgrade_versions,
 						'checks' => $output_upgrade_preflight_rows,
@@ -3026,7 +3051,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 
 	if (($install_site_exists == true) && ($install_owed_result == false)) {
 
-		$output_existing_site_warning = pg_install_ui_existing_site(($upgrade_option == true) && ($liveform->get_field_value('install_type') != 'install'));
+		$output_existing_site_warning = pg_install_ui_existing_site(($upgrade_option == true) && ($liveform->get_field_value('install_type') != 'install'), ($database_version == $software_version) ? $database_version : '');
 
 	}
 
@@ -3542,16 +3567,102 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 
 		var pg_upgrade_timer = null;
 
+		var pg_upgrade_clock = null;
+
+		var pg_upgrade_asked_at = 0;
+
+		// another run held the lock at the last answer
+		var pg_upgrade_behind = false;
+
+		var pg_upgrade_watch_timer = null;
+
+		// the message of the last run that is already in the list
+		var pg_upgrade_last_told = "";
+
 		var pg_upgrade_success_html = ' . json_encode(pg_install_ui_upgrade_done()) . ';
 
 		function pg_upgrade_seconds() {
 			return ((new Date().getTime() - pg_upgrade_started_at) / 1000).toFixed(1);
 		}
 
+		// The heading of the upgrade follows its run: "running", then "done", "undone" (every
+		// version applied, a step left out) or, however it stopped, "stopped". What was to be read before the start gives way with the first press.
+		function pg_upgrade_say_state(state) {
+			var panel = $("#pg_upgrade_panel");
+			var running = (state === "running");
+			var heading = "' . escape_javascript(lang('The upgrade is not finished')) . '";
+			if (running) { heading = "' . escape_javascript(lang('The upgrade is running')) . '"; }
+			if (state === "undone") { heading = "' . escape_javascript(lang('The update is not finished')) . '"; }
+			if (state === "done") { heading = "' . escape_javascript(lang('The upgrade is complete')) . '"; }
+			panel.find(".pg-install-heading").first().text(heading);
+			panel.find(".pg-install-lead").first().toggleClass("d-none", !running)
+				.text("' . escape_javascript(lang('Please do not close this window. Each step is listed as it is done.')) . '");
+			$("#pg_upgrade_count, #pg_upgrade_preflight, #pg_upgrade_notice").addClass("d-none");
+			$("#pg_run_bar").toggleClass("progress-bar-striped progress-bar-animated", running);
+			if (pg_upgrade_clock) { clearInterval(pg_upgrade_clock); pg_upgrade_clock = null; }
+			if (running) {
+				pg_upgrade_say_time();
+				pg_upgrade_clock = setInterval(pg_upgrade_say_time, 1000);
+			}
+			clearTimeout(pg_upgrade_watch_timer);
+			pg_upgrade_say_watch("");
+			if (running) { pg_upgrade_watch_timer = setTimeout(pg_upgrade_watch, 3000); }
+		}
+
+		// Beside the run, twice a minute: whether one statement has been at work for minutes, and
+		// whether the disk is full. Only a notice comes of it, the run itself is left alone.
+		function pg_upgrade_watch() {
+			$.ajax({
+				url: pg_install_address,
+				type: "POST",
+				dataType: "json",
+				timeout: 25000,
+				data: { install_action: "upgrade_watch", token: $("input[name=token]").val() }
+			}).done(function(answer) {
+				if (pg_upgrade_active) { pg_upgrade_say_watch((answer && answer.state) || ""); }
+			}).fail(function(xhr) {
+				// a session that may no longer ask cannot tell when the step moves on
+				if (xhr.status === 403) { pg_upgrade_say_watch(""); }
+			}).always(function() {
+				clearTimeout(pg_upgrade_watch_timer);
+				if (pg_upgrade_active) { pg_upgrade_watch_timer = setTimeout(pg_upgrade_watch, 30000); }
+			});
+		}
+
+		function pg_upgrade_say_watch(state) {
+			$("#pg_upgrade_watch").children().each(function() {
+				$(this).toggleClass("d-none", $(this).attr("data-state") !== state);
+			});
+		}
+
+		// Beside the line of what runs: the time gone by and, with several versions, their share.
+		// How much of one version is done nobody knows, so a single one moves over the whole
+		// width without a percentage.
+		function pg_upgrade_say_time() {
+			if (!pg_upgrade_active) { return; }
+			var time = Math.floor((new Date().getTime() - pg_upgrade_started_at) / 1000) + " s";
+			var percent = Math.min(99, Math.round((pg_upgrade_applied / Math.max(1, pg_upgrade_total)) * 100));
+			var several = (pg_upgrade_total > 1);
+			$("#pg_run_bar").css("width", (several ? Math.max(5, percent) : 100) + "%");
+			$("#pg_run_percent").text(several ? (pg_install_percent(percent) + " · " + time) : time);
+			// The lock answers at once: a request that takes longer is applying the version itself.
+			if ((pg_upgrade_asked_at > 0) && (pg_upgrade_behind) && (new Date().getTime() - pg_upgrade_asked_at > 3000)) {
+				pg_upgrade_say_version();
+			}
+		}
+
+		function pg_upgrade_say_version() {
+			if (!pg_upgrade_current) { return; }
+			var text = "' . escape_javascript(lang(array('string' => 'Version {var:1} is being applied', 'vars' => '{n}'))) . '".replace("{n}", pg_upgrade_current);
+			// read out once, not every second
+			if ($("#pg_run_now").text() !== text) { $("#pg_run_now").text(text); }
+		}
+
 		function pg_upgrade_add_line(label, detail, state) {
 			var percent = Math.min(99, Math.round((pg_upgrade_applied / Math.max(1, pg_upgrade_total)) * 100));
 			pg_install_stream_step(pg_upgrade_line, pg_upgrade_seconds(), label, detail, state, percent);
 			pg_upgrade_line++;
+			pg_upgrade_say_time();
 		}
 
 		function pg_upgrade_start() {
@@ -3568,14 +3679,14 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			pg_install_seen_steps = {};
 			pg_install_notes = {};
 			$("#pg_run_console").empty();
+			pg_upgrade_last_told = "";
 			$("#pg_run_result").empty();
-			$("#pg_run_bar").css("width", "0");
-			$("#pg_run_percent").text(pg_install_percent(0));
 			$("#pg_run_now").text("' . escape_javascript(lang('Please Wait')) . '");
+			pg_upgrade_behind = false;
+			pg_upgrade_say_state("running");
 			$("#pg_run_area").removeClass("d-none");
 			$("#pg_upgrade_actions").addClass("d-none");
 			pg_install_focus_run();
-			$("#pg_upgrade_backup_row").addClass("d-none");
 			$("#pg_upgrade_reinstall, #pg_update_rollback").addClass("d-none");
 			pg_upgrade_add_line("' . escape_javascript(lang('Connected to the database')) . '", pg_upgrade_database, "ok");
 			pg_upgrade_add_line("' . escape_javascript(lang('Worked out the version chain')) . '", pg_upgrade_from + " → " + pg_upgrade_to, "ok");
@@ -3593,14 +3704,15 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			pg_install_finished = false;
 			$("#pg_run_result").empty();
 			if (pg_upgrade_started_at === 0) { pg_upgrade_start(); pg_upgrade_active = true; return; }
+			pg_upgrade_say_state("running");
 			pg_upgrade_step();
 		}
 
 		function pg_upgrade_step() {
 			if (pg_upgrade_timer) { clearTimeout(pg_upgrade_timer); pg_upgrade_timer = null; }
-			if (pg_upgrade_current) {
-				$("#pg_run_now").text("' . escape_javascript(lang('Version')) . ' " + pg_upgrade_current);
-			}
+			// while another run holds the lock, its line stays
+			if (!pg_upgrade_behind) { pg_upgrade_say_version(); }
+			pg_upgrade_asked_at = new Date().getTime();
 			$.ajax({
 				url: pg_install_address,
 				type: "POST",
@@ -3616,12 +3728,17 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 
 		function pg_upgrade_answer(answer) {
 			if ((!answer) || (typeof answer !== "object")) { pg_upgrade_failed(null, "empty"); return; }
+			pg_upgrade_asked_at = 0;
+			// an answer of the run itself: the step went on
+			if (!answer.locked) { pg_upgrade_say_watch(""); }
 			pg_upgrade_failures = 0;
 			if (answer.session) { pg_upgrade_session_lost(answer.error); return; }
 			if (answer.notes) {
 				$.each(answer.notes, function(version, notes) { pg_install_notes[version] = notes; });
 			}
-			if ((answer.last) && (answer.last.message)) {
+			// told once: while another run holds the lock, every answer brings it again
+			if ((answer.last) && (answer.last.message) && (pg_upgrade_last_told !== answer.last.message)) {
+				pg_upgrade_last_told = answer.last.message;
 				pg_upgrade_add_line("' . escape_javascript(lang('The last run stopped at')) . ' " + answer.last.version,
 					answer.last.message + (answer.last.statement ? " — " + answer.last.statement : ""), "warning");
 			}
@@ -3630,10 +3747,11 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 				// of this very screen, which the web server gave up on while the server kept going.
 				// The lock goes away with that connection, so we simply ask again in a moment.
 				pg_upgrade_lock_waits++;
-				$("#pg_run_now").text(answer.error || "");
+				pg_upgrade_behind = true;
 				if (pg_upgrade_lock_waits === 1) {
 					pg_upgrade_add_line("' . escape_javascript(lang('Another upgrade is running')) . '", answer.error || "", "warning");
 				}
+				$("#pg_run_now").text("' . escape_javascript(lang('Another upgrade is running')) . '");
 				if (pg_upgrade_lock_waits > 720) {
 					pg_upgrade_stop("' . escape_javascript(lang('Another upgrade has held the lock for an hour. Refresh this screen to see where it is.')) . '", true);
 					return;
@@ -3641,6 +3759,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 				pg_upgrade_timer = setTimeout(pg_upgrade_step, 5000);
 				return;
 			}
+			pg_upgrade_behind = false;
 			if (answer.paused) {
 				// The version is not finished: it stopped before the request could run into
 				// the limit of the web server (or is waiting for something on the database server)
@@ -3667,11 +3786,13 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 				pg_upgrade_add_line("' . escape_javascript(lang('Version')) . ' " + (answer.failed || "") + " ' . escape_javascript(lang('failed')) . '",
 					(answer.error || "") + (answer.statement ? " — " + answer.statement : ""), "error");
 				pg_upgrade_active = false;
+				pg_upgrade_say_state("stopped");
 				pg_install_stream_error({ version: answer.failed, message: answer.error, statement: answer.statement });
 				return;
 			}
 			if (answer.done) {
 				pg_upgrade_active = false;
+				pg_upgrade_say_state(answer.undone ? "undone" : "done");
 				// the last steps an installation that was cut still owed, run by this request
 				$.each(answer.owed || [], function(index, line) {
 					pg_upgrade_add_line(line[0], line[1], line[2]);
@@ -3715,6 +3836,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 				pg_upgrade_session_lost(xhr.responseJSON.error);
 				return;
 			}
+			pg_upgrade_asked_at = 0;
 			pg_upgrade_failures++;
 			var what = "";
 			if (status === "parsererror") { what = "' . escape_javascript(lang('the answer could not be read')) . '"; }
@@ -3734,6 +3856,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 
 		function pg_upgrade_stop(message, refresh_only) {
 			pg_upgrade_active = false;
+			pg_upgrade_say_state("stopped");
 			$("#pg_run_now").text("");
 			var safe = document.createElement("div");
 			safe.textContent = message;
@@ -3748,6 +3871,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 
 		function pg_upgrade_session_lost(message) {
 			pg_upgrade_active = false;
+			pg_upgrade_say_state("stopped");
 			$("#pg_run_now").text("");
 			var safe = document.createElement("div");
 			safe.textContent = message || "";
@@ -4576,6 +4700,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 				}).done(function(answer) {
 					if ((answer) && (answer.ok)) {
 						result.attr("class", "small fg-success").text("' . escape_javascript(lang('The backup is ready')) . ': data/backups/" + answer.folder + "/sql.sql · " + answer.size + " · " + answer.seconds + " s");
+						$("#pg_upgrade_notice.theme-warning").addClass("d-none");
 					} else {
 						result.attr("class", "small fg-danger").text(((answer) && (answer.error)) ? answer.error : "' . escape_javascript(lang('The backup could not be written.')) . '");
 						button.prop("disabled", false);
@@ -4873,7 +4998,7 @@ else {
 		}
 
 		// This request ran every version, so its own notes are the whole.
-		$install_told_shown = pg_install_told_shown(pg_install_told_join(null, install_told()), $upgrade_result['undone']);
+		$install_told_shown = pg_install_told_still(pg_install_told_shown(pg_install_told_join(null, install_told()), $upgrade_result['undone']), 'install_table_engine');
 
 		// What an installation that was cut still owes runs once its versions are done. An
 		// upgrade without a screen leaves the design template to a door that has one.
@@ -7847,7 +7972,7 @@ function output_install_upgrade_step($versions) {
 	// A request the lock turned away has said nothing and leaves the kept notes to the other.
 	$told = $result['locked'] ? array() : pg_install_told_keep(install_told(), $told_first, pg_install_told_path());
 
-	$told_shown = ($result['done'] == true) ? pg_install_told_shown($told, $result['undone']) : null;
+	$told_shown = ($result['done'] == true) ? pg_install_told_still(pg_install_told_shown($told, $result['undone']), 'install_table_engine') : null;
 
 	// where the database is now, and how much is left
 	$version_now = $database_version;

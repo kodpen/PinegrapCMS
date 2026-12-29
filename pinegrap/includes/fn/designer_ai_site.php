@@ -192,7 +192,7 @@ function pg_design_ai_site_check($op, $commerce)
         }
 
         if (isset($asked['shop']) && !$commerce) {
-            return $fail('parts: the shop needs the site\'s shop switched on (Settings, Commerce); it is off, so no shop pages are added. Say so to the person.');
+            return $fail('parts: the shop needs the site\'s shop switched on (Site Settings › Ecommerce); it is off, so no shop pages are added. Say so to the person.');
         }
 
         $parts = pg_site_kit_resolve_parts(array_keys($asked));
@@ -241,7 +241,7 @@ function pg_design_ai_site_check($op, $commerce)
         }
 
         if ($types[$type] === 'shop' && !$commerce) {
-            return $fail('type: ' . $type . ' is a shop page and the site\'s shop is off (Settings, Commerce). Say so to the person.');
+            return $fail('type: ' . $type . ' is a shop page and the site\'s shop is off (Site Settings › Ecommerce). Say so to the person.');
         }
 
         if ($type === 'standard' && $title === '') {

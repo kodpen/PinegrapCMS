@@ -139,6 +139,7 @@ function form_app_saves_test_writers()
 		'includes/fn/ecommerce.php pg_order_drop_saved_lines'                      => 'order',
 		'includes/fn/ecommerce.php pg_ship_to_after_line_left'                     => 'order',
 		'includes/fn/ecommerce.php remove_order_item'                              => 'order',
+		'includes/fn/form_answer_replace.php pg_form_answer_replace'               => 'part',
 		'includes/fn/form_answers.php pg_form_answers_delete_field'                => 'empties',
 		'includes/fn/form_finish.php pg_form_finish_sign'                          => 'person',
 		'includes/fn/order_completion.php pg_order_complete_line_form_create'      => 'order',
@@ -170,6 +171,7 @@ function form_app_saves_test_writers()
 		'includes/fn/submitted_form_writes.php pg_submitted_form_set_upload'       => 'part',
 		'includes/fn/subscription_line.php pg_subscription_line_answers_write'    => 'order',
 		'includes/fn/subscription_renewal.php pg_subscription_renewal_answers_sql' => 'order',
+		'includes/forms/submitted_form_form.php pg_submitted_form_answer_rows_delete' => 'part',
 		'includes/forms/submitted_form_form.php pg_submitted_form_save_value'      => 'part',
 		'includes/import/write_record.php pg_import_record_attach_picture'         => 'importer',
 		'includes/import/write_record.php pg_import_unwrite_record'                => 'importer',
@@ -184,7 +186,7 @@ function form_app_saves_test_writers()
 function form_app_saves_test_found()
 {
 	$writes = '/\b(?:INSERT\s+(?:IGNORE\s+)?INTO|REPLACE\s+INTO|UPDATE|DELETE\s+FROM)\s+`?form_data\b'
-		. '|\b(?:pg_submitted_form_create|pg_submitted_form_save_value|pg_record_revision_restore_values)\s*\(/i';
+		. '|\b(?:pg_form_answer_replace|pg_submitted_form_create|pg_submitted_form_save_value|pg_record_revision_restore_values)\s*\(/i';
 	$root = PG_FUNCTIONS_DIR . '/';
 	$found = array();
 

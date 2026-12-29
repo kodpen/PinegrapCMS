@@ -53,12 +53,14 @@ function test_visitors_speed_screen_redirects_and_anchors()
 {
 	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/visitor_vitals.php');
 	pg_assert_contains('validate_visitors_access($user);', $screen);
-	pg_assert_contains("array('device' => 'speed_device', 'order' => 'speed_order'))) . '#speed', true, 301);", $screen);
+	pg_assert_contains("pg_visitors_section_url('speed', http_build_query(pg_visitor_insight_overview_query(\$_GET, array('device' => 'speed_device', 'order' => 'speed_order')))), true, 301);", $screen);
 
 	$search = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/panel_screens.php');
-	pg_assert_contains("'visitors.php#speed'", $search);
+	pg_assert_contains("'visitors.php?tab=experience#speed'", $search);
 
 	$section = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/visitors/speed.php');
 	pg_assert_contains("if (!pg_vitals_ready()) {\n        return '';", $section, 'nothing before the table exists');
 	pg_assert_contains("'action' => 'visitors.php#speed'", $section, 'a filter comes back to the section');
+	// "Order" is the shop's order; the select chooses what the list is sorted by.
+	pg_assert_contains("pg_filter_select('speed_order', \$orders, \$order, array('label' => lang('Sort by'),", $section, 'the sort filter is named by sorting');
 }

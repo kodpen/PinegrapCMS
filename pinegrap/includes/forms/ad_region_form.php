@@ -441,8 +441,8 @@ function pg_ad_region_form_validate_behavior($liveform)
 }
 
 /**
- * The edit form's fields as an ad region is stored; the default duration is
- * a blank box. The name only for those who may rename a region: the others'
+ * The edit form's fields as an ad region is stored; the default duration and
+ * an interval left blank, both stored as 0, are blank boxes. The name only for those who may rename a region: the others'
  * form does not post one. Pure.
  *
  * @param array $row      the ad_regions row
@@ -456,7 +456,7 @@ function pg_ad_region_form_stored(array $row, $may_name)
         'transition_type' => (string) $row['transition_type'],
         'transition_duration' => ((int) $row['transition_duration'] === 0) ? '' : (string) $row['transition_duration'],
         'slideshow' => ((int) $row['slideshow'] === 1),
-        'slideshow_interval' => (string) $row['slideshow_interval'],
+        'slideshow_interval' => ((int) $row['slideshow_interval'] === 0) ? '' : (string) $row['slideshow_interval'],
         'slideshow_continuous' => ((int) $row['slideshow_continuous'] === 1),
     );
 

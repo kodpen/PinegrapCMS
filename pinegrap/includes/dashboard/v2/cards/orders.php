@@ -73,13 +73,14 @@ function pg_dashboard_v2_order_row($order, $shipping, $symbols = array())
 /**
  * Where the card's "See all" goes: a fresh view of the orders list (it keeps
  * its last filters in the session, so a filter another link left there
- * would hide orders the card lists) with every type of order. Pure.
+ * would hide orders the card lists) with every type of order, the cancelled
+ * ones too. Pure.
  *
  * @return string
  */
 function pg_dashboard_v2_orders_url()
 {
-    return 'view_orders.php?reset=true&type=any';
+    return 'view_orders.php?reset=true&status=placed&type=any';
 }
 
 /**

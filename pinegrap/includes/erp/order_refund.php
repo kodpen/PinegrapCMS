@@ -111,6 +111,7 @@ function erp_order_refund_lines($order_id)
                 $events, (array) erp_order_refund_align($invoice_lines, $order_lines)),
             'left_out' => $left_out,
             'step' => $step,
+            'codes' => erp_line_product_codes($invoice_lines),
         );
     }
 
@@ -123,7 +124,7 @@ function erp_order_refund_lines($order_id)
 
     return array('source' => 'order', 'invoice_id' => 0, 'invoice_number' => '',
         'lines' => erp_order_refund_lines_events(erp_order_refund_order_lines($built['lines'], $charged, $given, $step), $events),
-        'left_out' => $left_out, 'step' => $step);
+        'left_out' => $left_out, 'step' => $step, 'codes' => erp_line_product_codes($order_lines));
 }
 
 /**
@@ -757,19 +758,23 @@ function erp_order_refund_dialog($source, $order_id, $refunded_cents, $remaining
         $fraction = erp_order_refund_fraction($refund_line);
         $remaining = $fraction ? erp_quantity_out($refund_line['remaining_qty']) : (int) floor((float) $refund_line['remaining_qty'] + 0.00001);
         $refund_prices[$line_id] = erp_order_refund_line_prices($refund_line, 200, (int) ($source['step'] ?? 1));
+        // Sizes of one product share their name: the code tells them apart.
+        $code = (string) ($source['codes'][(int) ($refund_line['product_id'] ?? 0)] ?? '');
+        $code_shown = erp_line_code_shown($code, $refund_line['description']);
         $refund_rows .= '
                                     <tr>
-                                        <td class="text-break">' . h((string) $refund_line['description']) . (((string) ($refund_line['event'] ?? '') !== '') ? '<div class="small fg-secondary">' . h((string) $refund_line['event']) . '</div>' : '') . '
+                                        <td class="text-break">' . h((string) $refund_line['description']) . erp_line_code_html($code, $refund_line['description']) . (((string) ($refund_line['event'] ?? '') !== '') ? '<div class="small fg-secondary">' . h((string) $refund_line['event']) . '</div>' : '') . '
                                             <div class="small fg-secondary sm:d-none">' . lang('Refundable') . ': ' . h(erp_quantity_text($refund_line['remaining_qty'])) . '</div>
                                             ' . (((float) $refund_line['returned_qty'] > 0) ? '<div class="small fg-secondary">' . lang(array('string' => '{var:1} of {var:2} already returned', 'vars' => array(h(erp_quantity_text($refund_line['returned_qty'])), h(erp_quantity_text($refund_line['quantity']))))) . '</div>' : '') . '
                                             ' . (((int) $refund_line['line_total'] < 0) ? '<div class="small fg-secondary">' . lang('Left empty or at 0, it comes back with the goods in proportion.') . '</div>' : '') . '
                                         </td>
                                         <td class="text-end text-nowrap d-none sm:d-table-cell">' . h(erp_quantity_text($refund_line['remaining_qty'])) . '</td>
-                                        <td style="width:6.5rem"><input type="' . ($fraction ? 'text' : 'number') . '" class="form-control form-control-sm text-end" name="refund_qty[' . $line_id . ']" data-refund-line="' . $line_id . '"' . (((int) $refund_line['line_total'] < 0) ? ' data-refund-credit="1"' : '') . ' min="0" max="' . $remaining . '" step="' . ($fraction ? 'any' : '1') . '" value="0" inputmode="' . ($fraction ? 'decimal' : 'numeric') . '" aria-label="' . h(lang(array('string' => 'Quantity to refund: {var:1}', 'vars' => (string) $refund_line['description'] . (((string) ($refund_line['event'] ?? '') !== '') ? ' – ' . $refund_line['event'] : '')))) . '"></td>
+                                        <td style="width:6.5rem"><input type="' . ($fraction ? 'text' : 'number') . '" class="form-control form-control-sm text-end" name="refund_qty[' . $line_id . ']" data-refund-line="' . $line_id . '"' . (((int) $refund_line['line_total'] < 0) ? ' data-refund-credit="1"' : '') . ' min="0" max="' . $remaining . '" step="' . ($fraction ? 'any' : '1') . '" value="0" inputmode="' . ($fraction ? 'decimal' : 'numeric') . '" aria-label="' . h(lang(array('string' => 'Quantity to refund: {var:1}', 'vars' => (string) $refund_line['description'] . (($code_shown !== '') ? ' (' . $code_shown . ')' : '') . (((string) ($refund_line['event'] ?? '') !== '') ? ' – ' . $refund_line['event'] : '')))) . '"></td>
                                         <td class="text-end text-nowrap" data-refund-line-total="' . $line_id . '">-</td>
                                     </tr>';
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_stock.php');
     $refund_uncovered = 0;
     if ($source['source'] === 'invoice') {
         require_once(PG_FUNCTIONS_DIR . '/includes/erp/refund_cover.php');
@@ -800,6 +805,7 @@ function erp_order_refund_dialog($source, $order_id, $refunded_cents, $remaining
                             <div class="small fg-emphasis-danger d-none" id="payment_refund_refused" role="alert"></div>
                             <div class="small fg-emphasis-warning d-none" id="payment_refund_capped">' . lang('The lines come to more than is left on the card (part was paid another way); the card refund stops at what is left.') . '</div>
                             <ul class="list-unstyled small fg-secondary mt-3 mb-0 d-none text-break" id="payment_refund_back" aria-live="polite"></ul>
+                            ' . pg_order_refund_stock_switch_html() . '
                             <p class="form-text fg-secondary mt-3">' . (($source['source'] === 'invoice')
                                 ? lang(array('string' => 'After the refund, the return invoice against {var:1} opens with the same lines filled in; check it and save.', 'vars' => h($source['invoice_number'])))
                                 : lang('The order has no invoice yet. Once it is invoiced, issue a return invoice for these lines from the order\'s document card.')) . '</p>
@@ -862,6 +868,21 @@ function erp_order_refund_dialog($source, $order_id, $refunded_cents, $remaining
                                     });
                                     back.classList.toggle("d-none", !texts.length);
                                 };
+                                // The units that have not left: their switch, with what
+                                // happens either way; none, no switch.
+                                var stock = document.getElementById("payment_refund_stock");
+                                var stockSwitch = document.getElementById("payment_refund_stock_switch");
+                                var stockTexts = null;
+                                var stockSays = function () {
+                                    document.getElementById("payment_refund_stock_line").textContent = stockTexts ? (stockSwitch.checked ? stockTexts.on : stockTexts.off) : "";
+                                };
+                                var stocks = function (texts) {
+                                    stockTexts = (texts && texts.units > 0) ? texts : null;
+                                    stock.classList.toggle("d-none", !stockTexts);
+                                    stock.querySelector("[name=put_stock_back_shown]").disabled = !stockTexts;
+                                    stockSays();
+                                };
+                                stockSwitch.addEventListener("change", stockSays);
                                 var show = function (total, amounts, counts) {
                                     refused.classList.add("d-none");
                                     Object.keys(counts).forEach(function (id) {
@@ -880,7 +901,7 @@ function erp_order_refund_dialog($source, $order_id, $refunded_cents, $remaining
                                     Object.keys(counts).forEach(function (id) {
                                         if (counts[id] > 0) { quantities[id] = counts[id]; }
                                     });
-                                    if (!Object.keys(quantities).length) { takes([]); }
+                                    if (!Object.keys(quantities).length) { takes([]); stocks(null); }
                                     if (!Object.keys(quantities).length || !window.fetch) { return; }
                                     window.pgTokenFetch({action: "erp_refund_preview", order_id: orderId, quantities: quantities, recordable: button("record") ? 1 : 0}).then(function (answer) {
                                         if ((number !== asked) || !answer) { return; }
@@ -892,12 +913,14 @@ function erp_order_refund_dialog($source, $order_id, $refunded_cents, $remaining
                                             refused.classList.remove("d-none");
                                             document.getElementById("payment_refund_capped").classList.add("d-none");
                                             takes([]);
+                                            stocks(null);
                                             hold(true);
                                             return;
                                         }
                                         if ((answer.status !== "success") || !answer.data) { return; }
                                         show(parseInt(answer.data.amount, 10) || 0, answer.data.lines || {}, counts);
                                         takes(answer.data.back || []);
+                                        stocks(answer.data.stock);
                                         if (answer.data.refusal) {
                                             refused.textContent = answer.data.refusal;
                                             refused.classList.remove("d-none");

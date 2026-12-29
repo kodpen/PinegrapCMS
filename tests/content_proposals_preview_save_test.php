@@ -56,7 +56,7 @@ function db_items($sql, $key = '') {
 	return array();
 }
 function db_value($sql) { return (strpos($sql, 'GET_LOCK') !== false) ? '1' : ''; }
-function db_values($sql) { return array(); }
+function db_values($sql) { return preg_match('/^SELECT id FROM form_data\b/', $sql) ? array('70') : array(); }
 function pg_schema_has($table, $column = null) { return true; }
 function pg_config_text($name) { return ($name === 'content_approval') ? json_encode(array('on' => $GLOBALS['on'], 'channel_id' => 0)) : ''; }
 function escape($value) { return addslashes((string) $value); }
@@ -144,7 +144,7 @@ function test_content_proposals_preview_save_waits_when_on()
 function test_content_proposals_preview_save_passes_when_off()
 {
 	foreach (array(2, 3) as $role) {
-		content_proposals_preview_save_assert($role, 0, 'save', array('saved', array('DELETE FROM form_data', 'INSERT INTO form_data', 'UPDATE forms')), 'off, role ' . $role . ', save');
+		content_proposals_preview_save_assert($role, 0, 'save', array('saved', array('INSERT INTO form_data', 'DELETE FROM form_data', 'UPDATE forms')), 'off, role ' . $role . ', save');
 		content_proposals_preview_save_assert($role, 0, 'publish', array('invalid', array()), 'off, role ' . $role . ', publish');
 		content_proposals_preview_save_assert($role, 0, 'new', array('created', array('INSERT INTO forms')), 'off, role ' . $role . ', new record');
 	}

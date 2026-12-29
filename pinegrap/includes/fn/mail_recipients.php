@@ -136,7 +136,7 @@ function pg_mail_recipients_left_lines($left)
         $parts = array();
 
         foreach ($places as $label => $found) {
-            $parts[] = $label . (($found > 0) ? ' (' . number_format($found) . ')' : '');
+            $parts[] = $label . (($found > 0) ? ' (' . pg_format_number($found, 0) . ')' : '');
         }
 
         $lines[] = lang(array('string' => '"{var:1}" is still a recipient of the site\'s e-mails in: {var:2}. Change it where it should stop.', 'vars' => array($address, implode(', ', $parts))));

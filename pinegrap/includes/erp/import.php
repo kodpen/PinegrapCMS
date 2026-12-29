@@ -337,11 +337,13 @@ function erp_import_read($path, $delimiter, $limit = 0)
         return null;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/csv_row_read.php');
+
     $header = null;
     $rows = array();
     $line = 0;
 
-    while (($cells = fgetcsv($handle, 0, $delimiter, '"', '\\')) !== false) {
+    while (($cells = pg_csv_row_read($handle, $delimiter, count((array) $header))) !== false) {
         $line++;
 
         // A row of empty cells is a blank line too: Excel saves the rows it

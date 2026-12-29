@@ -56,7 +56,7 @@ function ws_personal_plan_api_routes()
         array('name' => 'repeat_every', 'in' => 'body', 'type' => 'int', 'min' => 1, 'max' => WS_PERSONAL_PLAN_REPEAT_INTERVAL_MAX, 'description' => 'Every how many days, weeks, months or years; 1 when left out.'),
         array('name' => 'repeat_end', 'in' => 'body', 'type' => 'enum', 'values' => array('never', 'until', 'count'), 'description' => 'When the repeat ends: never, until (repeat_until) or count (repeat_count).'),
         array('name' => 'repeat_until', 'in' => 'body', 'type' => 'string', 'max_length' => 10, 'description' => 'With repeat_end until: the last day a time may start on, YYYY-MM-DD.'),
-        array('name' => 'repeat_count', 'in' => 'body', 'type' => 'int', 'min' => 1, 'max' => WS_PERSONAL_PLAN_REPEAT_COUNT_MAX, 'description' => 'With repeat_end count: how many times, counted from the first.'),
+        array('name' => 'repeat_count', 'in' => 'body', 'type' => 'int', 'min' => 1, 'max' => WS_PERSONAL_PLAN_REPEAT_COUNT_MAX, 'blank' => true, 'description' => 'With repeat_end count: how many times in all; otherwise empty.'),
     );
     // One time of a repeating plan, or it and the ones after it, as "This one"
     // and "This and the following" on My calendar. In the query
@@ -88,7 +88,7 @@ function ws_personal_plan_api_routes()
             'handler'     => 'ws_api_personal_plans_list',
             'returns'     => array('list' => 'WorkspacePersonalPlan'),
             'summary'     => 'The person\'s own plans',
-            'description' => 'The plans of the signed-in person on My calendar that touch the days from..to, by start, all in one page (at most 1000). A repeating plan is listed once, with its rule; times holds every plan\'s times inside from..to (a plan that does not repeat has its one time). A plan another person shared with them is not listed. Closed to everybody else, administrators included. Only the person\'s own session or an OAuth connection they approved: an application key gets 403.',
+            'description' => 'The plans of the signed-in person on My calendar that touch the days from..to, by start, all in one page (at most 1000). A repeating plan is listed once, with its rule; times holds every plan\'s times inside from..to (a plan that does not repeat has its one time). steps come only with one plan. A plan another person shared with them is not listed. Closed to everybody else, administrators included. Only the person\'s own session or an OAuth connection they approved: an application key gets 403.',
             'details'     => trim($who),
             'params'      => array(
                 array('name' => 'from', 'in' => 'query', 'type' => 'string', 'max_length' => 10, 'description' => 'The first day, YYYY-MM-DD; today when left out.'),
@@ -104,7 +104,7 @@ function ws_personal_plan_api_routes()
             'handler'     => 'ws_api_personal_plans_get',
             'returns'     => 'WorkspacePersonalPlan',
             'summary'     => 'One of the person\'s plans',
-            'description' => 'A plan of the signed-in person; anybody else\'s plan is 404, a shared one too.' . $who,
+            'description' => 'A plan of the signed-in person; anybody else\'s plan is 404, a shared one too. It carries steps, its roadmap; times only the list has.' . $who,
             'params'      => array($id),
         ),
 
@@ -199,7 +199,16 @@ function ws_api_personal_plan_schema()
         // One plan only: its roadmap, objects of id, title, day, done, follows,
         // task_id, task_status, task_number.
         'steps'        => 'array',
+        // The mail it was made from; null without one, or for a reader who
+        // may not read it.
+        'mail'         => 'WorkspacePersonalPlanMail?',
     );
+}
+
+// The mail a plan was made from (ws_personal_plan_mail_line()).
+function ws_api_personal_plan_mail_schema()
+{
+    return array('conversation_id' => 'integer', 'subject' => 'string');
 }
 
 /** The fields a write may send. */

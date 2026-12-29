@@ -900,7 +900,7 @@ function erp_api_invoices_issue($params)
     $grand_total_base = ($currency === $base) ? (int) $built['totals']['grand_total'] : erp_home_value((int) $built['totals']['grand_total'], $rate);
 
     if (((string) $invoice['direction'] === 'sales') && function_exists('erp_credit_refusal')
-        && (($refusal = erp_credit_refusal($account, (int) $grand_total_base)) !== '')) {
+        && (($refusal = erp_credit_refusal($account, erp_credit_adding($invoice, (int) $built['totals']['grand_total'], (int) $grand_total_base))) !== '')) {
         api_fail(422, 'credit_limit', $refusal, 'account_id');
     }
 
@@ -1239,7 +1239,7 @@ function erp_api_invoices_email($params)
     }
 
     if (erp_reconciliation_sender() === '') {
-        api_fail_validation(lang('The store has no e-mail address to send from. Set one under Settings.'));
+        api_fail_validation(lang('The store has no e-mail address to send from. Set one in Site Settings › Ecommerce › Store.'));
     }
 
     $official = erp_mail_invoice_official($invoice);
@@ -1941,7 +1941,7 @@ function erp_api_quotes_email($params)
     }
 
     if (erp_reconciliation_sender() === '') {
-        api_fail_validation(lang('The store has no e-mail address to send from. Set one under Settings.'));
+        api_fail_validation(lang('The store has no e-mail address to send from. Set one in Site Settings › Ecommerce › Store.'));
     }
 
     erp_pdf_letters_api_warn('quote', (int) $quote['id'], (string) $quote['full_number']);

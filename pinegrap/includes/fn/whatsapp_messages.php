@@ -163,7 +163,7 @@ function pg_whatsapp_message_field_labels()
         'place'           => lang('Queue place'),
         'number'          => lang('Queue number'),
         'ahead'           => lang('People ahead'),
-        'desk'            => lang('Desk'),
+        'desk'            => (lang(array('string' => 'Desk (of a queue)', 'if_known' => true)) ?? lang('Desk')),
         'link'            => lang('Link to the number\'s page'),
         'programme'       => lang('Volunteer programme'),
         'shift'           => lang('Shift day and time'),
@@ -871,7 +871,7 @@ function pg_whatsapp_message_settings_fields()
 
     if (!$offered) {
         $html .= '
-                                        <div class="col-12"><div class="alert theme-info mb-0">' . lang('No approved template can be chosen yet. Templates are read from Meta every six hours and after the WhatsApp card is saved; one with an image, video or document header or a copy-code button cannot be used here.') . '</div></div>';
+                                        <div class="col-12"><div class="alert theme-info mb-0">' . lang('No approved template can be chosen yet. Templates are read from Meta every six hours and after WhatsApp is saved in Connections; one with an image, video or document header or a copy-code button cannot be used here.') . '</div></div>';
     }
 
     foreach (pg_whatsapp_message_events() as $event => $definition) {

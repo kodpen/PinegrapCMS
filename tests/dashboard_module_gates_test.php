@@ -69,7 +69,7 @@ function test_dashboard_brief_feature_links_follow_their_screens()
 		'view_product_groups.php' => $commerce,
 		'view_folders.php' => $folders,
 		'view_pages.php' => $folders,
-		'view_comments.php' => $folders,
+		'view_comments.php?verified=&questions=' => $folders,
 		'settings_security.php#pgset-device' => "\$user['role'] <= 2",
 	);
 

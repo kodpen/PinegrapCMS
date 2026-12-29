@@ -12,6 +12,8 @@ description: Making an external API write rehearsable (X-Dry-Run or ?dry_run=tru
 - Directly above the FIRST write, after every check (`includes/api/dry_run.php`). Everything above the call is what a rehearsal verifies, everything below what it skips; a stop placed early promises a validation that was never done. `$detail` carries what the handler already worked out (the id it would write to, the rows a batch would touch).
 - `tools/check_api_schema.php` fails a `dry_run` route whose handler calls neither `api_dry_run_stop()` nor `api_dry_run_requested()`.
 
+- A draw or a start that refuses in its own function is asked first by a check of its own: `POST /workspace/claude/requests/{id}/picture` (`ws_api_claude_picture_refusal()`) and `/page-design` (`pg_design_ai_reach_check()`) answered 200 to a rehearsal and 422 to the call (#23503).
+
 ## And a batch endpoint?
 - Ask `api_dry_run_requested()` once, run each row's checks, skip the writes and answer the per-row result at the end (`api_products_prices()`, `api_inventory_bulk()`).
 

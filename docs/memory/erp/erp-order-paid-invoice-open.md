@@ -9,6 +9,7 @@ module: cash_on_delivery
 - One reader decides it for the reminders, My Invoices and the late fee: `erp_overdue_unpaid_documents()` (`includes/erp/notify.php`).
 - Money the account holds unallocated may be that very receipt, so it is set against such invoices before they come off the balance (`erp_storefront_paid_orders_off()`), each currency alone; the held money My Invoices names and the late fee uses is what is left after that (`erp-held-money-named.md`).
 - The late fee stops on the day of `paid_at` (`erp_late_fee_order_facts()`).
+- An exchange order with its difference open counts with that difference: `erp-exchange-invoice-owed.md`.
 - Before (#19218) the invoice read "43 days overdue" beside an order that read Paid.
 
 ## Which payment method does the invoice of an order paid at the door carry?

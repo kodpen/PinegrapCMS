@@ -286,7 +286,7 @@
     }
 
     function picture(assistant, className) {
-        var img = el("img", className);
+        var img = el("img", className + (assistant.avatar_kind === "agent" ? " ws-hexagon-cut" : ""));
         img.src = assistant.avatar || "";
         img.alt = "";
 
@@ -483,6 +483,8 @@
         var failed = false;
         var failedText = "";
         var failedSay = "";
+        // Why the earlier lines did not come, under their button.
+        var earlierSay = "";
         // The answer a failed "Go on" took up, for Try again.
         var failedContinues = 0;
         // The file "+" picked for the next line (a File of this device, or
@@ -1974,6 +1976,11 @@
                 more.type = "button";
                 more.addEventListener("click", showEarlier);
                 log.appendChild(more);
+                if (earlierSay) {
+                    var said = el("p", "pg-text-meta pg-assistant-quiet", earlierSay);
+                    said.setAttribute("role", "alert");
+                    log.appendChild(said);
+                }
             } else if (continued && conversations) {
                 log.appendChild(conversations.above(continued, talkBox));
             }
@@ -2903,16 +2910,24 @@
         }
 
         function showEarlier() {
+            function missed() {
+                earlierSay = words.failed;
+                draw(true);
+            }
+
             send({action: "assistant_talk_open", assistant: assistant.key, before_id: lines.length ? lines[0].id : 0}).done(function (answer) {
                 var got = (answer && answer.status === "success" && answer.data) ? answer.data : null;
 
                 if (got) {
                     lines = designsNow(merge(got.lines || [], lines), got.lines || []);
                     earlier = !!got.earlier;
+                    earlierSay = "";
                     draw(true);
                     takeQuestions(got, true);
+                } else {
+                    missed();
                 }
-            });
+            }).fail(missed);
         }
 
         // Empties the field after a send, unless the person has written

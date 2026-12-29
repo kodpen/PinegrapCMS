@@ -4,7 +4,7 @@ description: The Agents card's activity per app and model agent: counts of 7 and
 ---
 
 ## Where is it?
-- `includes/workspace/agent_activity.php` (loaded from ai.php), drawn by `ws_agent_activity_block()` inside each agent's row of `ws_agents_settings_card()`; in the Site Settings drawer the buttons post `ws_agent_request_*` = the request's id, run after the pane's save ([[workspace-agent-settings]]). Tests: `tests/workspace_agent_activity_test.php`.
+- `includes/workspace/agent_activity.php` (loaded from ai.php), drawn by `ws_agent_activity_block()` in each agent's drawer (`ws_settings_agent_drawer()`); the buttons post `ws_agent_request_*` = the request's id, run after the pane's save ([[workspace-agent-settings]]). Tests: `tests/workspace_agent_activity_test.php`.
 
 ## How are an agent's requests found?
 - By every value its rows may carry (`ws_agent_activity_keys()`): an app agent's `agent:<id>` and the older `app:<id>`, a model agent's `model:<id>`; `ws_agent_activity_agent_id()` reads either back.

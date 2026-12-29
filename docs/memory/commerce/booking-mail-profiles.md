@@ -5,7 +5,7 @@ module: booking_mail_profiles, booking_messages, design_template_booking, bookin
 ---
 
 ## Which booking e-mails is a site given, and when?
-- `pg_booking_mail_profile_ensure($action)` makes the campaign profile of one booking action: on, Transactional, plain text, at once, from the site's name and address, in the site's own language (#20197, Direction 2).
+- `pg_booking_mail_profile_ensure($action)` makes the campaign profile of one booking action: on, Transactional, plain text, at once, from the site's name and address, its name and words in the site's own language (#20197, Direction 2; the name since PR #23458, [[stored-names-language]]).
 - Publish of a template with the booking widget: all four actions.
 - A running site: "Booking Rescheduled" and "Booking Cancelled" just before the first such message to a customer with an address (`pg_booking_message_send()`), so that first message goes too. Before, such a site told nobody.
 - The reminder never by itself on a running site: Settings › Bookings › Messages has the button "Save and make the reminder e-mail" while Reminders holds hours and no reminder profile exists.

@@ -204,10 +204,13 @@ function test_site_search_report_screen()
 {
 	$screen = site_search_stats_test_source('visitor_search.php');
 	pg_assert_contains('validate_visitors_access($user);', $screen);
-	pg_assert_contains("'#site_search', true, 301);", $screen, 'the old screen sends its links to the overview section');
+	pg_assert_contains("pg_visitors_section_url('site_search', ", $screen, 'the old screen sends its links to the section');
+	pg_assert_contains('true, 301);', $screen, 'for good');
+	pg_assert_same('visitors.php?tab=search&p=30d#site_search', pg_visitors_section_url('site_search', 'p=30d'));
 
 	$menu = site_search_stats_test_source('includes/fn/output.php');
-	pg_assert_contains("'site_search' => pg_site_search_stats_ready(),", $menu, 'the ready check of the menu anchor');
+	pg_assert_contains('foreach (pg_visitors_open_tabs() as ', $menu, 'the menu lists the tabs that are ready');
+	pg_assert_true((bool) preg_match("/'site_search'\\s*=> pg_site_search_stats_ready\\(\\),/", site_search_stats_test_source('includes/fn/visitor_periods.php')), 'the ready check of the section');
 	pg_assert_contains("case 'visitor_search.php':", $menu);
 }
 

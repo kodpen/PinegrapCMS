@@ -31,7 +31,7 @@ if (!defined('ENABLE_PARASUT') || !ENABLE_PARASUT || !defined('PARASUT_COMPANY_I
     // The sentence goes on the form of the page the user lands on: left on
     // this screen's form it is not shown there and comes back here later.
     $liveform_welcome = new liveform('welcome');
-    $liveform_welcome->mark_error('_error', lang('Parasut integration is not enabled. Please configure it in Settings.'));
+    $liveform_welcome->mark_error('_error', lang('Parasut integration is not enabled. Please configure it in Site Settings › Accounting › E-Invoice.'));
     go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . pg_settings_return_url('accounting', 'pgset-invoice'));
 }
 

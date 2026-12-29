@@ -86,18 +86,18 @@ function test_look_examples_settings_pane_pattern()
 	$html = $patterns['pattern-settings'];
 
 	pg_assert_contains('class="pg-sm-heading"', $html, 'the purpose line under the pane title');
-	pg_assert_same(1, substr_count($html, 'data-pg-folds'), 'one list of folded rows, drawn by pg_settings_fold()');
-	pg_assert_true(substr_count($html, 'class="pg-set-fold-item') >= 4, 'a row a part');
+	pg_assert_same(2, substr_count($html, 'data-pg-folds'), 'a list of folded rows a group, drawn by pg_settings_fold_groups()');
+	pg_assert_same(2, substr_count($html, '<div class="pg-group-label"'), 'each under its label');
+	pg_assert_true(substr_count($html, 'class="pg-set-fold-item') >= 3, 'a row a part');
 	pg_assert_same(1, substr_count($html, 'pg-set-fold-item is-open'), 'one row open');
 	pg_assert_same(substr_count($html, 'class="pg-set-fold-item'), substr_count($html, 'pg-set-fold-chevron'), 'each row its chevron');
 	pg_assert_contains('id="pg-fold-dark-', $html, 'the pane\'s theme keeps the row ids apart');
 	pg_assert_true(preg_match('/pg-set-fold-item is-open"[^>]*data-pg-fold-attention/', $html) === 1, 'the row that needs attention is the open one');
 	pg_assert_true(substr_count($html, 'class="ws-agset-row') >= 2, 'the open row lists its things as rows');
-	pg_assert_contains('aria-label="' . h(lang('Remove')) . '"', $html, 'a thing that was added can be removed from its row');
+	pg_assert_same(substr_count($html, 'class="ws-agset-row'), substr_count($html, 'ws-agset-edit"'), 'one action a row');
+	pg_assert_same(substr_count($html, 'class="ws-agset-row'), substr_count($html, 'class="pg-pill ws-agset-state'), 'and one state pill');
 	pg_assert_same(0, substr_count($html, 'pg-button-fill'), 'the settings window\'s Save is the one filled button');
-	pg_assert_true(preg_match('/class="pg-button pg-button-quiet pg-button-sm"><i class="bi bi-plus-lg" aria-hidden="true"><\/i>' . preg_quote(h(lang('Add a server')), '/') . '</', $html) === 1, 'Add is quiet with its plus');
-	pg_assert_contains('<span class="pg-pill ws-agset-state pg-tone-gray">' . h(lang('Not connected')) . '</span>', $html, 'not connected is gray');
-	pg_assert_true(strpos($html, 'pg-tone-amber">' . h(lang('Not connected'))) === false, 'never amber');
+	pg_assert_same(1, preg_match_all('/class="pg-button pg-button-quiet pg-button-sm"[^>]*data-ws-assistants-add><i class="bi bi-plus-lg" aria-hidden="true"><\/i>' . preg_quote(h(lang('Add')), '/') . '</', $html), 'one Add, quiet with its plus');
 }
 
 function test_look_examples_connect_row_and_empty_list()

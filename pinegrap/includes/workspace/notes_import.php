@@ -52,6 +52,11 @@ define('WS_NOTE_IMPORT_ENTRIES_MAX', 50000);
 define('WS_NOTE_IMPORT_FILES_BYTES', 536870912);
 
 /**
+ * How many bytes of a note file are read to know whose export it is from.
+ */
+define('WS_NOTE_IMPORT_HEAD_BYTES', 4096);
+
+/**
  * How long a stage nobody came back for is kept, and how long one batch
  * writes before it answers (seconds).
  */
@@ -297,6 +302,7 @@ function ws_note_import_save($stage)
 
     if (@file_put_contents($temp, $json) === false) {
         ws_note_import_log_failure('writing stage.json');
+        @unlink($temp);
 
         return false;
     }
@@ -477,6 +483,7 @@ function ws_note_import_stage($viewer, $files, $token = '', $encoding = '')
     // The app the notes come from, for the place each note is remembered
     // under (ws_note_sources).
     $provider = 'markdown';
+    $warnings = array();
 
     if (empty($files)) {
         return $fail($choose);
@@ -661,6 +668,9 @@ function ws_note_import_stage($viewer, $files, $token = '', $encoding = '')
         // A Google Takeout of Keep notes is laid out as an upload of
         // Markdown files (notes_keep.php); any other zip is read as it is.
         $keep = ws_note_keep_stage($dir, $archive, $entries);
+        $entries = ws_note_import_mark_files($entries, function ($entry) use ($archive) {
+            return (string) $archive->getFromIndex((int) $entry[3], WS_NOTE_IMPORT_HEAD_BYTES);
+        });
         $archive->close();
 
         if ($keep['keep']) {
@@ -669,6 +679,7 @@ function ws_note_import_stage($viewer, $files, $token = '', $encoding = '')
             }
 
             $entries = $keep['entries'];
+            $warnings = $keep['warnings'];
             $read_zip = false;
             $provider = 'keep';
             @unlink($path);
@@ -707,7 +718,51 @@ function ws_note_import_stage($viewer, $files, $token = '', $encoding = '')
         return $fail(lang('The file could not be saved.'), $dir);
     }
 
-    return array('ok' => true, 'error' => '', 'token' => $token);
+    return array('ok' => true, 'error' => '', 'token' => $token, 'warnings' => $warnings);
+}
+
+/**
+ * Marks the attachments of our own export (attachments/<note id>/, see
+ * ws_note_export_vault()) as files, so a .txt or .md kept with a note comes
+ * back as its file and not as a note. Only for an id the upload holds the
+ * note of: another app's attachments/2024/ stays what it is. Pure but for
+ * the reads.
+ *
+ * @param array[]  $entries name, size, time, index in the zip
+ * @param callable $read    the start of an entry
+ * @return array[] with a fifth value, true, on those files
+ */
+function ws_note_import_mark_files($entries, $read)
+{
+    $pattern = '~(?:^|/)attachments/([0-9]{1,10})/[^/]+$~';
+    $wanted = array();
+
+    foreach ($entries as $key => $entry) {
+        if (ws_note_import_is_note($entry[0]) && preg_match($pattern, $entry[0], $match)) {
+            $wanted[(int) $match[1]][] = $key;
+        }
+    }
+
+    foreach ($entries as $entry) {
+        if (empty($wanted)) {
+            break;
+        }
+
+        if (!preg_match('/\.md$/i', $entry[0]) || !ws_note_import_is_note($entry[0]) || preg_match($pattern, $entry[0])) {
+            continue;
+        }
+
+        $head = ws_note_import_front_matter(str_replace("\r\n", "\n", $read($entry)));
+        $id = (int) ($head['meta']['pinegrap_note'] ?? 0);
+
+        foreach ($wanted[$id] ?? array() as $key) {
+            $entries[$key][4] = true;
+        }
+
+        unset($wanted[$id]);
+    }
+
+    return $entries;
 }
 
 /**
@@ -1048,7 +1103,8 @@ function ws_note_import_entry($viewer, $stage, $entry)
 
 /**
  * How many files a text links to that the upload holds, and how many it
- * links to that it does not (or that a note cannot keep).
+ * links to that it does not (or that a note cannot keep: a refused type, a
+ * file too large).
  *
  * @param array  $stage
  * @param array  $index
@@ -1060,15 +1116,18 @@ function ws_note_import_count_files($stage, $index, $entry, $body)
 {
     $found = array();
     $missing = 0;
+    $file_max = ws_upload_max_bytes();
 
-    ws_note_import_relink($body, function ($link) use ($stage, $index, $entry, &$found, &$missing) {
+    ws_note_import_relink($body, function ($link) use ($stage, $index, $entry, $file_max, &$found, &$missing) {
         $target = ws_note_import_target($stage, $index, $entry, $link);
 
         if ($target['kind'] !== 'file') {
             return null;
         }
 
-        if (($target['entry'] < 0) || ws_upload_refused($stage['entries'][$target['entry']][0])) {
+        $file = ($target['entry'] >= 0) ? $stage['entries'][$target['entry']] : null;
+
+        if (!$file || ws_upload_refused($file[0]) || ((int) $file[1] > $file_max)) {
             $missing++;
         } else {
             $found[$target['entry']] = true;
@@ -1078,6 +1137,15 @@ function ws_note_import_count_files($stage, $index, $entry, $body)
     });
 
     return array('found' => count($found), 'missing' => $missing);
+}
+
+/**
+ * @param int $count links of one note whose file does not come in
+ * @return string
+ */
+function ws_note_import_files_left_text($count)
+{
+    return lang(array('string' => '{var:1} linked file(s) are not in the upload or cannot be kept here.', 'vars' => (int) $count));
 }
 
 /**
@@ -1102,7 +1170,7 @@ function ws_note_import_plan($viewer, $stage)
 
     foreach (array_slice($index['notes'], 0, WS_NOTE_IMPORT_NOTES_MAX) as $entry) {
         $item = ws_note_import_entry($viewer, $stage, $entry);
-        $row = array('i' => $entry, 'path' => (string) $stage['entries'][$entry][0], 'title' => $item['title'], 'kind' => 'error', 'note' => 0, 'name' => '', 'error' => $item['error'], 'warnings' => array(), 'files' => 0);
+        $row = array('i' => $entry, 'path' => (string) $stage['entries'][$entry][0], 'title' => $item['title'], 'kind' => 'error', 'note' => 0, 'name' => '', 'error' => $item['error'], 'warnings' => array(), 'files' => 0, 'missing' => 0);
 
         if (($item['set']['error'] ?? '') !== '') {
             $stage['refused'] = $row['path'] . ': ' . $item['error'];
@@ -1148,7 +1216,8 @@ function ws_note_import_plan($viewer, $stage)
         $row['files'] = $files['found'];
 
         if ($files['missing'] > 0) {
-            $row['warnings'][] = lang(array('string' => '{var:1} linked file(s) are not in the upload or cannot be kept here.', 'vars' => $files['missing']));
+            $row['missing'] = $files['missing'];
+            $row['warnings'][] = ws_note_import_files_left_text($files['missing']);
         }
 
         $rows[] = $row;
@@ -1178,10 +1247,12 @@ function ws_note_import_plan($viewer, $stage)
  * @param array  $note   one the person may change, with id
  * @param string $body
  * @param bool   $known  the note was there before the import
+ * @param int    $left   set to how many links kept no file
  * @return string
  */
-function ws_note_import_attach($viewer, &$stage, $index, $entry, $note, $body, $known)
+function ws_note_import_attach($viewer, &$stage, $index, $entry, $note, $body, $known, &$left = 0)
 {
+    $left = 0;
     $have = array();
     $kept = array();
 
@@ -1191,7 +1262,7 @@ function ws_note_import_attach($viewer, &$stage, $index, $entry, $note, $body, $
         }
     }
 
-    return ws_note_import_relink($body, function ($link) use ($viewer, &$stage, $index, $entry, $note, $have, &$kept) {
+    return ws_note_import_relink($body, function ($link) use ($viewer, &$stage, $index, $entry, $note, $have, &$kept, &$left) {
         $target = ws_note_import_target($stage, $index, $entry, $link);
 
         if ($target['kind'] !== 'file') {
@@ -1205,6 +1276,8 @@ function ws_note_import_attach($viewer, &$stage, $index, $entry, $note, $body, $
         // A file that is not in the upload, or that a note cannot keep, is
         // named; a path to nowhere would only show as written.
         if ($found < 0) {
+            $left++;
+
             return $label;
         }
 
@@ -1214,18 +1287,24 @@ function ws_note_import_attach($viewer, &$stage, $index, $entry, $note, $body, $
 
         if (!isset($kept[$found])) {
             if (((int) ($stage['bytes'] ?? 0) + (int) $stage['entries'][$found][1]) > WS_NOTE_IMPORT_FILES_BYTES) {
+                $left++;
+
                 return $label;
             }
 
             $bytes = ws_note_import_read($stage, $found, ws_upload_max_bytes());
 
             if ($bytes === false) {
+                $left++;
+
                 return $label;
             }
 
             $stored = ws_note_file_store_bytes($viewer, $note, $name, $bytes);
 
             if (!$stored['ok']) {
+                $left++;
+
                 return $label;
             }
 
@@ -1273,7 +1352,8 @@ function ws_note_import_links_notes($stage, $index, $entry, $body)
  * @param array  $row
  * @param string $mode update | new (a file exported from here makes a new note)
  * @return array state (added | updated | same | failed), note_id, written
- *               (the note's updated_at after the write), links, error
+ *               (the note's updated_at after the write), links, left (links
+ *               whose file was not kept), error
  */
 function ws_note_import_write($viewer, &$stage, $index, $row, $mode)
 {
@@ -1302,7 +1382,7 @@ function ws_note_import_write($viewer, &$stage, $index, $row, $mode)
     // The note it was exported from, brought up to date.
     if (($mode !== 'new') && in_array($access, array('owner', 'edit'), true)) {
         $note = $item['note'];
-        $body = ws_note_import_attach($viewer, $stage, $index, $entry, $note, $item['merged'], true);
+        $body = ws_note_import_attach($viewer, $stage, $index, $entry, $note, $item['merged'], true, $left);
         $data = array('note_id' => (int) $note['id'], 'body' => $body);
 
         if ($item['title'] !== ws_note_title($viewer, $note)) {
@@ -1322,6 +1402,7 @@ function ws_note_import_write($viewer, &$stage, $index, $row, $mode)
             'note_id' => (int) $note['id'],
             'written' => (int) db_value("SELECT updated_at FROM ws_notes WHERE id = '" . (int) $note['id'] . "'"),
             'links'   => ws_note_import_links_notes($stage, $index, $entry, $body),
+            'left'    => $left,
             'error'   => '',
         );
     }
@@ -1352,7 +1433,7 @@ function ws_note_import_write($viewer, &$stage, $index, $row, $mode)
     $remember($note_id);
 
     $note = ws_note($note_id);
-    $linked = ws_note_import_attach($viewer, $stage, $index, $entry, $note, $body, false);
+    $linked = ws_note_import_attach($viewer, $stage, $index, $entry, $note, $body, false, $left);
 
     // Addresses are longer than the names they replace: a note at its limit
     // keeps the names.
@@ -1367,13 +1448,14 @@ function ws_note_import_write($viewer, &$stage, $index, $row, $mode)
 
     ws_ref_source_write('note', array($note_id => ws_note_ref_tokens($body)));
 
-    return array('state' => 'added', 'note_id' => $note_id, 'written' => $updated, 'links' => ws_note_import_links_notes($stage, $index, $entry, $body), 'error' => '');
+    return array('state' => 'added', 'note_id' => $note_id, 'written' => $updated, 'links' => ws_note_import_links_notes($stage, $index, $entry, $body), 'left' => $left, 'error' => '');
 }
 
 /**
  * Writes the next rows of the plan, for as long as one request should take.
  * The first batch fixes what the person chose (mode, the files left out);
- * a row already written is never written twice.
+ * a row already written is never written twice. A note written without a
+ * file the plan had not named as missing is told among the failed.
  *
  * @param array  $viewer
  * @param array  $stage
@@ -1425,6 +1507,8 @@ function ws_note_import_batch($viewer, &$stage, $mode, $skip)
 
         if ($result['state'] === 'failed') {
             $failed[] = array('title' => $row['title'], 'path' => $row['path'], 'error' => $result['error']);
+        } elseif ((int) ($result['left'] ?? 0) > (int) ($row['missing'] ?? 0)) {
+            $failed[] = array('title' => $row['title'], 'path' => $row['path'], 'error' => ws_note_import_files_left_text($result['left']));
         }
     }
 

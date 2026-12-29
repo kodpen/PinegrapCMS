@@ -1351,8 +1351,9 @@
             } else {
                 channel.appendChild(el("option", "", words.doc_no_channel));
             }
-        }, function () {
-            channel.appendChild(el("option", "", words.doc_no_channel));
+        }, function (message) {
+            // Not read is not "no channel"; the window opened again asks again.
+            channel.appendChild(el("option", "", message || words.failed));
         });
     }
 

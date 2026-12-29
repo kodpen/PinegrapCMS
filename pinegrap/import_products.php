@@ -113,8 +113,8 @@ if (!$_POST) {
                                 </h2>
                                 <div class="card-body pt-0">
                                     <dl class="mb-0">'
-        . $status_row(lang('Products'), h(number_format((int) db_value("SELECT COUNT(*) FROM products"))), false)
-        . $status_row(lang('Product Groups'), h(number_format((int) db_value("SELECT COUNT(*) FROM product_groups"))), false)
+        . $status_row(lang('Products'), h(pg_format_number((int) db_value("SELECT COUNT(*) FROM products"), 0)), false)
+        . $status_row(lang('Product Groups'), h(pg_format_number((int) db_value("SELECT COUNT(*) FROM product_groups"), 0)), false)
         . $status_row(lang('Update Existing Products'), '<span id="product_import_summary_update" data-yes="' . h(lang('Yes')) . '">' . h(lang('No')) . '</span>', false)
         . $status_row(lang('File'), '<span id="product_import_summary_file">' . h(lang('None')) . '</span>', true) . '
                                     </dl>
@@ -555,6 +555,10 @@ if (!$_POST) {
         }
     }
 
+    // The minimum, maximum and default quantity columns, by position: a row
+    // the product screen would refuse for them is left out and named.
+    $quantity_positions = array_flip(array_intersect($column_names, pg_products_import_quantity_columns()));
+
     // The products on file by GTIN, before the import adds any: a new row with
     // the GTIN of one is often that product under a code the shop changed. The
     // ones added before an import was cut off are not among them.
@@ -600,6 +604,9 @@ if (!$_POST) {
             $text_positions[$text_column] = $text_position;
         }
     }
+
+    // What the other text columns keep, for pg_product_run_long_cells().
+    $text_lengths = pg_import_column_lengths(db_items("SHOW COLUMNS FROM products"));
 
     // A tax rate cell that is no number or lies outside 0..100 leaves the
     // row out: parse_tax_rate() would store 100 for 150 and follow the zone
@@ -651,6 +658,7 @@ if (!$_POST) {
     $rows_shelf_too_long = array();
     $rows_quantity_too_large = array();
     $rows_text_too_long = array();
+    $rows_cell_too_long = array();
     $rows_tax_rate_not_valid = array();
     $rows_not_yes_no = array();
     $rows_not_withdrawal = array();
@@ -729,6 +737,13 @@ if (!$_POST) {
 
             if (pg_products_import_row_text_too_long($row, $text_positions)) {
                 $rows_text_too_long[] = $row_label;
+                continue;
+            }
+
+            $row_long_cells = pg_product_run_long_cells($row, $column_names, $columns, $text_lengths);
+
+            if ($row_long_cells) {
+                $rows_cell_too_long[] = $row_label . ': ' . h(implode(', ', $row_long_cells));
                 continue;
             }
 
@@ -918,7 +933,7 @@ if (!$_POST) {
                     contact_group_id,
                     image_name,
                     enabled,
-                    address_name" . ($bin_ready ? ', recycled' : '') . (isset($customs_positions['hs_code']) ? ', hs_code' : '') . (array_intersect($column_names, pg_products_import_content_columns()) ? ', content_amount, content_unit' : '') . ($number_positions ? ', ' . implode(', ', array_keys($number_positions)) : '') . "
+                    address_name" . ($bin_ready ? ', recycled' : '') . (isset($customs_positions['hs_code']) ? ', hs_code' : '') . (array_intersect($column_names, pg_products_import_content_columns()) ? ', content_amount, content_unit' : '') . ($number_positions ? ', ' . implode(', ', array_keys($number_positions)) : '') . ($quantity_positions ? ', ' . implode(', ', pg_products_import_quantity_columns()) : '') . "
                 FROM products
                 WHERE name = ?";
             $result = db_q($query, array((string) $row[$name_key])) or output_error('Query failed.');
@@ -960,6 +975,13 @@ if (!$_POST) {
 
                     if ($bundle_part_refusal !== '') {
                         $rows_left_alone[] = array($row_number, $row[$name_key] . ': ' . $bundle_part_refusal);
+                        continue;
+                    }
+
+                    $quantities_problem = pg_products_import_quantities_problem($row, $quantity_positions, $row_2);
+
+                    if ($quantities_problem !== '') {
+                        $rows_left_alone[] = array($row_number, $row[$name_key] . ': ' . $quantities_problem);
                         continue;
                     }
 
@@ -1244,7 +1266,7 @@ if (!$_POST) {
                     }
 
                     pg_price_history_queue($product_id, 'import');
-                    pg_audit_record('update', 'products', $product_id, $audit_before);
+                    pg_audit_brought_record('update', 'products', $product_id, $audit_before);
 
                     // Queued even when the row changes nothing: a run that was
                     // stopped half way wrote its products and queued none.
@@ -1332,6 +1354,13 @@ if (!$_POST) {
 
                 if (pg_products_import_contact_group_refused($user['role'], pg_products_import_row_value($row, $contact_group_position), '', $contact_group_may)) {
                     $rows_contact_group_denied[] = $row_label;
+                    continue;
+                }
+
+                $quantities_problem = pg_products_import_quantities_problem($row, $quantity_positions);
+
+                if ($quantities_problem !== '') {
+                    $rows_left_alone[] = array($row_number, $row[$name_key] . ': ' . $quantities_problem);
                     continue;
                 }
 
@@ -1567,7 +1596,7 @@ if (!$_POST) {
 
                 pg_price_history_queue($product_id, 'import');
                 
-                pg_audit_record('create', 'products', $product_id);
+                pg_audit_brought_record('create', 'products', $product_id);
 
                 pg_products_import_submit_form_write($product_id, $submit_form_fields, $row);
 
@@ -1784,6 +1813,12 @@ if (!$_POST) {
     if ($rows_text_too_long) {
         $rows_listed = implode(', ', array_slice($rows_text_too_long, 0, 50)) . ((count($rows_text_too_long) > 50) ? ', ...' : '');
         $liveform_view_products->add_error(lang(array('string' => 'These rows were not imported because their name or short description is longer than 100 characters: {var:1}.', 'vars' => array($rows_listed))));
+    }
+
+    // Rows left out because another text is longer than its column.
+    if ($rows_cell_too_long) {
+        $rows_listed = implode('; ', array_slice($rows_cell_too_long, 0, 50)) . ((count($rows_cell_too_long) > 50) ? '; ...' : '');
+        $liveform_view_products->add_error(lang(array('string' => 'These rows were not imported because a cell holds more characters than the number shown beside its column: {var:1}.', 'vars' => array($rows_listed))));
     }
 
     // Rows left out because their tax rate is no number from 0 to 100.

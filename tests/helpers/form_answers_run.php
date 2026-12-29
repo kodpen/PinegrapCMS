@@ -43,7 +43,8 @@ function db($sql)
 	return true;
 }
 
-function db_q($sql, $values = array()) { return false; }
+function db_q($sql, $values = array()) { return (strpos(ltrim($sql), 'SHOW') === 0) ? false : db($sql); }
+function test_insert_id() { return 1; }
 function db_values($sql) { return array(); }
 function db_item($sql) { return $GLOBALS['pg_fa_input']['bodies'] ?? array('administrator_email_body' => '', 'submitter_email_body' => ''); }
 
@@ -79,7 +80,8 @@ function db_items($sql)
 }
 
 require PG_FUNCTIONS_DIR . '/includes/fn/form_list_filters.php';
-require PG_FUNCTIONS_DIR . '/includes/fn/custom_form.php';
+require __DIR__ . '/list_rows_load.php';
+eval('?>' . test_list_rows_source('includes/fn/custom_form.php'));
 require PG_FUNCTIONS_DIR . '/includes/fn/custom_form_kind.php';
 require PG_FUNCTIONS_DIR . '/includes/fn/form_option_names.php';
 

@@ -1609,6 +1609,7 @@ function pg_contact_list_hot_remind_dialog()
     </form>
 </dialog>
 ' . get_date_picker_format() . pg_fields_script() . '
+<script src="' . $path . '/assets/js/workspace_send_key.js?v=' . (int) @filemtime(PG_FUNCTIONS_DIR . '/assets/js/workspace_send_key.js') . '" defer></script>
 <script src="' . $path . '/assets/js/pg_hot_contacts.js?v=' . (int) @filemtime(PG_FUNCTIONS_DIR . '/assets/js/pg_hot_contacts.js') . '" defer></script>';
 }
 

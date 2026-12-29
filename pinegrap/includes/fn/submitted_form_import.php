@@ -19,6 +19,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 // How a cell is read as a date, a time or a number.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/import_cell.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/import_dates.php');
+// pg_csv_row_read(): the file's next row.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/csv_row_read.php');
 
 /**
  * The values one imported cell stores for a field (not a file upload), or
@@ -52,7 +54,7 @@ function pg_submitted_form_import_values($cell, $field, $code_of = null)
     // A collection's number field sorts and filters by the stored text, so
     // '12,5' must be stored as '12.5' (it sorted as 12).
     if ((string) ($field['kind'] ?? '') === 'number') {
-        $number = pg_submitted_form_import_number($data);
+        $number = pg_submitted_form_import_number(pg_import_cell_minus($data));
         if ($number === null) {
             return array('values' => array(), 'problem' => 'number');
         }
@@ -139,7 +141,7 @@ function pg_submitted_form_import_seconds($text)
  * so is a date of zeros only (pg_date_input_zero()); a value that is no real
  * date or time is null, so the caller leaves the field empty and names the
  * line: a date field takes no time but midnight, a date and time field needs
- * one. Other field types are returned as they are.
+ * one, but for a day written year first (a workbook's midnight). Other field types are returned as they are.
  *
  * @param mixed  $value
  * @param string $type the form field's type
@@ -173,6 +175,12 @@ function pg_submitted_form_import_value($value, $type)
 
     if ($type === 'date') {
         return (($read['time'] === '') || ($read['time'] === '00:00')) ? $read['date'] : null;
+    }
+
+    // A workbook's date at midnight has no time in it: the sheet reader gives
+    // the day alone, written year first.
+    if (($read['time'] === '') && ($read['date'] === trim($value))) {
+        return $read['date'] . ' 00:00';
     }
 
     return ($read['time'] !== '') ? $read['date'] . ' ' . $read['time'] : null;
@@ -424,114 +432,6 @@ function pg_submitted_form_import_unlisted($values, $field)
     }
 
     return '';
-}
-
-/**
- * The next row of the import's file, false at its end. No length cap: with
- * fgetcsv()'s 100,000, an unquoted cell longer than that was cut, and the
- * rest of its line came in as a record of its own.
- *
- * A quote after a backslash is written in two ways: a spreadsheet and the
- * earlier export double it and mean nothing by the backslash, so "C:\" is a
- * whole cell; pg_sheet_import_csv_line() (the export, a restore file, a
- * converted workbook) writes it for fgetcsv()'s backslash escape and quotes
- * every cell. A row that holds one is read as the second when it is whole
- * so, with a cell for each heading, and else as the first.
- *
- * @param resource $handle    pg_csv_open()
- * @param string   $separator pg_csv_read_separator()
- * @param int      $width     how many headings the file has, 0 for the
- *                            heading row itself
- * @return array|false
- */
-function pg_submitted_form_import_row($handle, $separator, $width = 0)
-{
-    $start = ftell($handle);
-    $row = fgetcsv($handle, 0, $separator, '"', '\\');
-    $end = ftell($handle);
-
-    if (($row === false) || ($start === false) || ($end === false) || ($end <= $start)) {
-        return $row;
-    }
-
-    fseek($handle, $start);
-    $text = (string) fread($handle, $end - $start);
-
-    // A memory or disk stream may give less than asked in one read.
-    while ((strlen($text) < $end - $start) && (($more = (string) fread($handle, $end - $start - strlen($text))) !== '')) {
-        $text .= $more;
-    }
-
-    $next = fgetc($handle);
-
-    // The two ways differ only where a quote follows a backslash. Where every
-    // cell is quoted, so is the first one of the next row.
-    $escaped = (strpos($text, '\\"') === false)
-        || ((($width === 0) || (count($row) === $width)) && in_array($next, array('"', "\r", "\n", false), true) && pg_submitted_form_import_whole($text, $separator, true));
-
-    if (!$escaped) {
-        $plain = pg_submitted_form_import_plain_text($handle, $start);
-
-        if (($plain !== '') && pg_submitted_form_import_whole($plain, $separator, false)) {
-            fseek($handle, $start);
-
-            // No character of a file's text is NUL: plain CSV on every PHP,
-            // as '' is taken from 7.4 on only.
-            return fgetcsv($handle, 0, $separator, '"', "\0");
-        }
-    }
-
-    fseek($handle, $end);
-
-    return $row;
-}
-
-/**
- * The text of the row at $start when a backslash means nothing: the lines
- * up to the one that closes every quote. '' for a row that does not end
- * within 8 MB or closes no quote.
- *
- * @param resource $handle
- * @param int      $start
- * @return string
- */
-function pg_submitted_form_import_plain_text($handle, $start)
-{
-    fseek($handle, $start);
-    $text = '';
-    $quotes = 0;
-
-    while ((strlen($text) < 8388608) && (($line = fgets($handle)) !== false)) {
-        $text .= $line;
-        $quotes += substr_count($line, '"');
-
-        if ($quotes % 2 === 0) {
-            return $text;
-        }
-    }
-
-    return '';
-}
-
-/**
- * Whether a row's text is well formed to its last character. Plain CSV: each
- * cell quoted whole, its quotes doubled, or without a quote at all. With the
- * backslash escape: every cell quoted as pg_sheet_import_csv_line() writes
- * it. Pure.
- *
- * @param string $text
- * @param string $separator
- * @param bool   $escape
- * @return bool
- */
-function pg_submitted_form_import_whole($text, $separator, $escape)
-{
-    $mark = preg_quote($separator, '/');
-    $cell = $escape
-        ? '"(?:[^"\\\\]++|\\\\.|"")*+"\\\\?'
-        : '(?:"(?:[^"]++|"")*+"|[^"' . $mark . '\r\n]*+)';
-
-    return preg_match('/\A' . $cell . '(?:' . $mark . $cell . ')*+\r?\n?\z/s', $text) === 1;
 }
 
 /**
@@ -1014,7 +914,7 @@ function pg_submitted_form_import_answer_dates()
 
     pg_import_dates_answer(function ($columns) use ($open, $map) {
         return $open ? pg_submitted_form_import_date_readers(array_column($map($columns)['fields'], 'type', 'key')) : array();
-    }, array('/'), 'pg_submitted_form_import_row', function ($tables) use ($open, $map, $page_id) {
+    }, array('/'), 'pg_csv_row_read', function ($tables) use ($open, $map, $page_id) {
         if (!$open) {
             return '';
         }

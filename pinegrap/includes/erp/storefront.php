@@ -377,7 +377,7 @@ function erp_storefront_on_account_waiting($account_id, $except_order_id = 0)
     }
 
     if ($paid_count > 0) {
-        $held = erp_storefront_unallocated($account_id);
+        $held = erp_credit_unallocated($account_id);
         $sum['paid'] = max(0, erp_storefront_paid_orders_held($paid, $held) - erp_storefront_paid_orders_held($excepted, $held));
     }
 
@@ -673,7 +673,10 @@ function erp_storefront_documents($account_id, $limit = 50)
         ORDER BY i.issue_date DESC, i.id DESC
         LIMIT " . $limit);
 
-    $paid = erp_storefront_paid_ids($rows);
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_exchange_money.php');
+    $orders = erp_overdue_orders($rows);
+    $paid = erp_storefront_paid_ids($rows, $orders);
+    $exchange = erp_exchange_orders_asked($orders);
 
     foreach ($rows as $index => $row) {
         $aged = isset($open[(int) $row['id']]) ? $open[(int) $row['id']] : null;
@@ -683,7 +686,7 @@ function erp_storefront_documents($account_id, $limit = 50)
             && (((string) $row['issue_date'] > $today) || ((int) $row['paid_total'] <= 0));
         $returned = $asked ? erp_invoice_returned_total((int) $row['id']) : 0;
 
-        $rows[$index] = erp_storefront_document_figures($row, $aged, $today, $returned, isset($paid[(int) $row['id']])) + $row;
+        $rows[$index] = erp_storefront_document_figures($row, $aged, $today, $returned, isset($paid[(int) $row['id']]), $exchange[(int) $row['order_id']] ?? null) + $row;
     }
 
     $lines = erp_storefront_opening_documents($account_id);
@@ -706,16 +709,17 @@ function erp_storefront_documents($account_id, $limit = 50)
  * may still wait for the receipt: the reminders' own rule
  * (erp_overdue_unpaid_documents()).
  *
- * @param array $rows  documents with id and order_id
+ * @param array      $rows    documents with id and order_id
+ * @param array|null $orders  erp_overdue_orders() of them when already read
  * @return array  document id => true
  */
-function erp_storefront_paid_ids($rows)
+function erp_storefront_paid_ids($rows, $orders = null)
 {
     if (!$rows) {
         return array();
     }
 
-    $unpaid = array_column(erp_overdue_unpaid_documents($rows, erp_overdue_orders($rows)), 'id');
+    $unpaid = array_column(erp_overdue_unpaid_documents($rows, ($orders === null) ? erp_overdue_orders($rows) : $orders), 'id');
 
     return array_fill_keys(array_map('intval', array_diff(array_column($rows, 'id'), $unpaid)), true);
 }
@@ -775,9 +779,11 @@ function erp_storefront_paid_orders_off($position, $paid, $held)
  * @param bool       $order_paid  its order is paid (erp_storefront_paid_ids()):
  *                              the customer owes nothing on it, though the
  *                              ledger waits for the receipt
+ * @param int|null   $at_most   what the buyer of an exchange order still owes
+ *                              (erp_exchange_orders_asked()), null for another
  * @return array  open, open_base, days, state (erp_storefront_document_state())
  */
-function erp_storefront_document_figures($row, $aged, $today, $returned = 0, $order_paid = false)
+function erp_storefront_document_figures($row, $aged, $today, $returned = 0, $order_paid = false, $at_most = null)
 {
     $open = 0;
     $open_base = 0;
@@ -795,6 +801,11 @@ function erp_storefront_document_figures($row, $aged, $today, $returned = 0, $or
 
     if ($order_paid && ($open > 0)) {
         return array('open' => 0, 'open_base' => 0, 'days' => 0, 'state' => 'paid');
+    }
+
+    if (($at_most !== null) && ($open > $at_most)) {
+        $open_base = (int) round($open_base * ($at_most / $open));
+        $open = (int) $at_most;
     }
 
     return array(
@@ -839,7 +850,8 @@ function erp_storefront_balance($position, $base, $fx_on)
  * erp_storefront_balance() picks; the overdue total is what the aging module
  * counts late, in the base currency, the open lines of the opening balance
  * among it. The invoice of an order that is paid is in
- * neither (erp_storefront_paid_ids()). Money the account holds that no invoice
+ * neither (erp_storefront_paid_ids()), and of an exchange order's invoice the
+ * unpaid difference alone is in them. Money the account holds that no invoice
  * has taken is named beside them and taken off neither; what the invoices of
  * paid orders still ask for is set against it first, as it may be their
  * receipt.
@@ -865,14 +877,27 @@ function erp_storefront_account_figures($account_id)
     $sales = array_values(array_filter($open_rows, function ($row) {
         return (string) $row['direction'] === 'sales';
     }));
-    $paid_ids = erp_storefront_paid_ids($sales);
+    // What the customer is asked for, by the reminders' rule; the rest of each
+    // document is paid as far as they are concerned.
+    $orders = erp_overdue_orders($sales);
+    $asked = erp_overdue_unpaid_documents($sales, $orders);
+    $asked = array_combine(array_map('erp_overdue_row_key', $asked), $asked);
     $paid = array();
 
     foreach ($sales as $aged) {
-        if (isset($paid_ids[(int) $aged['id']])) {
-            $paid[] = $aged;
-        } elseif ((int) $aged['days'] > 0) {
-            $overdue += (int) $aged['open_base'];
+        $row = $asked[erp_overdue_row_key($aged)] ?? array('open' => 0, 'open_base' => 0);
+        $off = (int) $aged['open'] - (int) $row['open'];
+
+        if ($off > 0) {
+            $paid[] = array(
+                'open' => $off,
+                'open_base' => (int) $aged['open_base'] - (int) $row['open_base'],
+                'open_ledger' => (int) round((int) ($aged['open_ledger'] ?? $aged['open_base']) * ($off / (int) $aged['open'])),
+            ) + $aged;
+        }
+
+        if (((int) $row['open'] > 0) && ((int) $aged['days'] > 0)) {
+            $overdue += (int) $row['open_base'];
             $count++;
         }
     }
@@ -884,9 +909,7 @@ function erp_storefront_account_figures($account_id)
     return erp_storefront_balance($position, erp_base_currency(), erp_fx_enabled()) + array(
         'overdue' => $overdue,
         'overdue_count' => $count,
-        'held' => erp_held_money($account_id, $today, 'sales', array_values(array_filter($open_rows, function ($row) use ($paid_ids) {
-            return !isset($paid_ids[(int) $row['id']]);
-        }))),
+        'held' => erp_held_money($account_id, $today, 'sales', erp_overdue_unpaid_documents($open_rows, $orders)),
         'deposits' => erp_held_deposit_amounts($account_id, 'sales', $today),
     );
 }
