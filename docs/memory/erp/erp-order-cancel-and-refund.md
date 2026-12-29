@@ -5,7 +5,7 @@ description: How a cancelled or refunded order reaches the ERP: the order card's
 
 ## Does cancelling or refunding an order change the ERP?
 - No: `process_order_cancellation()` and the driver's card refund only take back an automatic receipt (erp-auto-receipt-taken-back.md). The order's documents card (`order_flow.php`) then offers two steps, "Return or cancellation" and "Refund of the money" (`erp_order_flow_reverse_steps()`).
-- The steps appear once the order is cancelled or any amount was refunded, and its invoice is not a draft. How the card runs a step: erp-order-documents-flow.md.
+- They appear once the order is cancelled or any amount was refunded, and its invoice is not a draft. After a refund: erp-order-refund-covered-by-pieces.md. How a step runs: erp-order-documents-flow.md.
 
 ## Is the invoice cancelled or answered with a return?
 - Never sent to a provider (no `edoc_external_id`, `edoc_status` none/error/rejected): cancelled; the number stays in the register as cancelled.
@@ -28,6 +28,6 @@ description: How a cancelled or refunded order reaches the ERP: the order card's
 - Figures in the order's charged currency, panel separators, a named box per line; a refused choice holds Refund.
 
 ## Can an ERP rollback undo an orders write?
-- Do not count on it: `orders` can still be MyISAM (erp-dev-environment-traps.md), so the flow stays MyISAM-safe.
+- No: `orders` can still be MyISAM (erp-dev-environment-traps.md), so the flow stays MyISAM-safe.
 
 Related: docs/memory/erp/erp-order-refund-currency.md, docs/memory/erp/erp-invoice-cancel-and-open-amount.md, docs/memory/commerce/order-returns-refund.md

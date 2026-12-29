@@ -12,6 +12,7 @@ module: return_invoice_found
 - An exchange order in yen whose tax is one yen from its lines' got no invoice ("does not match the order total"): `erp_order_lines()` closes the gap in the currency's own unit.
 - An equal exchange left a cent open for the buyer or the shop: `order-exchange-made.md`.
 - A second return invoice for the same goods, while others of that line stayed with the buyer: offered by the Exchange card after the first was issued, and opened by the refund after the exchange order was cancelled. The customer's account showed that money owed twice. `pg_return_invoice_issued()`, `fn/return_invoice_found.php`.
+- The refund after a cancelled exchange came out one hundredth above its return invoice, and View Order then offered a second one with the goods the customer kept (#23161): `erp/erp-order-refund-covered-by-pieces.md`.
 - The tax report wrote 124,070.00 JPY: `pg_oss_money_text()` takes the currency (`whole-unit-currency-printing.md`).
 
 ## What read clean on the sandbox?
@@ -23,7 +24,6 @@ module: return_invoice_found
 - An exchange, its cancel and the refund that follows, in dollars, euro and yen: money and documents agree.
 
 ## What was left?
-- One hundredth, or one yen: the refund after a cancelled exchange is worked out on the pieces still on the invoice, so it can differ from the return invoice by that.
 - A return whose pieces a refund by lines gave back too counts as invoiced when that refund's return invoice has the same pieces.
 - A till kept in the old currency takes no money of the new one after the move; the sale names it.
 - Read only by the unit tests: a deposit in a foreign currency (`erp_held_deposit_test.php`).
