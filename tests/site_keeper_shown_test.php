@@ -306,6 +306,59 @@ function test_site_keeper_shown_the_second_check_reads_the_changed_texts_alone()
 	pg_assert_same(array('de'), \PgKeeperShownTest\ws_keeper_second_hidden($gone), 'a text that is not given, taken away');
 }
 
+// Every kind whose value has parts, laid as a change of it is stored: each part
+// that differs is shown, one taken away with null, and none that stays.
+function test_site_keeper_shown_the_second_check_reads_every_kind_with_parts()
+{
+	foreach (array('product_reach', 'product_reach_fields', 'change_picture', 'assist_translation', 'assist_page_text') as $file) {
+		require_once(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file . '.php');
+	}
+
+	$pair = function ($kind) {
+		return function ($from, $to) use ($kind) {
+			return ws_pf_pair(array($kind), $from, $to);
+		};
+	};
+	$file = function ($id) {
+		return array('id' => $id, 'name' => 'f' . $id . '.pdf');
+	};
+	$kinds = array(
+		'answers'       => array(array('Title' => 'Tee', 'body' => 'x', 'note' => 'y'), array('body' => 'z', 'note' => ''), 'array_merge'),
+		'texts'         => array(array(11 => 'Tee', 12 => 'Kaffee', 13 => 'Milch'), array(12 => 'Mokka', 13 => ''), function ($from, $to) {
+			return ws_assist_tr_merge($from, $to)['to'];
+		}),
+		'words'         => array(array('n1:text' => 'Tea', 'n2:text' => 'Milk'), array('n2:text' => 'Oat'), 'ws_assist_pt_pair'),
+		'market_prices' => array(array(3 => 1000, 4 => 2000, 5 => 3000), array(3 => null, 4 => 2100), 'ws_pr_prices_merge'),
+		'stock_places'  => array(array(1 => 5, 2 => 7), array(2 => 0), $pair('stock_places')),
+		'shelves'       => array(array(1 => 'A1', 2 => 'B2'), array(2 => ''), $pair('shelves')),
+		'image_alts'    => array(array('a.jpg' => 'A cup', 'b.jpg' => 'A pot'), array('b.jpg' => ''), $pair('image_alts')),
+		'record_files'  => array(array('cover' => $file(4), 'more' => $file(5)), array('more' => $file(6)), $pair('record_files')),
+	);
+	$gone = array();
+
+	foreach ($kinds as $kind => $of) {
+		$laid = $of[2]($of[0], $of[1]);
+		$whole = isset($laid['from'], $laid['to']) ? $laid : array('from' => $of[0], 'to' => $laid);
+		$row = array('fields' => json_encode(array(array('name' => 'x', 'from' => $whole['from'], 'to' => $whole['to']))));
+		$shown = ws_keeper_second_fields($row)['x'];
+		$changed = array_keys($of[1]);
+		$told = array_keys($shown['to']);
+		sort($changed);
+		sort($told);
+		pg_assert_same($changed, $told, $kind);
+
+		foreach ($changed as $part) {
+			pg_assert_same($of[0][$part], $shown['from'][$part], $kind . ' before');
+
+			if ($shown['to'][$part] === null) {
+				$gone[] = $kind . ' ' . $part;
+			}
+		}
+	}
+
+	pg_assert_same(array('market_prices 3'), $gone);
+}
+
 // The texts a translation is written by come for the fields the page draws,
 // so that a post can be written in the site's second language.
 function test_site_keeper_shown_the_texts_a_translation_is_written_by()
