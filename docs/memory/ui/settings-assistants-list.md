@@ -1,6 +1,6 @@
 ---
 name: settings-assistants-list
-description: Site Settings › Assistants and agents, the one list "Assistants and agents" (AP2): Pinegrap AI, Claude, each agent and named MCP server a row, its pill, its one action, the drawer behind it, old anchors
+description: Site Settings › Assistants and agents, the one list (AP2): Pinegrap AI, Claude, each agent and named MCP server a row, its pill, its one action, its drawer, old anchors
 ---
 
 ## What does the list hold?
