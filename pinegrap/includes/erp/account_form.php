@@ -529,7 +529,7 @@ function erp_account_form_country_options(array $rows, $value)
 
     $held = strtoupper(trim((string) $value));
 
-    if (($held !== '') && !isset($country_rows[$held])) {
+    if (($held !== '') && !empty($country_rows) && !isset($country_rows[$held])) {
         $options = array(h($held) => $held) + $options;
     }
 
