@@ -1343,7 +1343,6 @@
     "Line width": "Épaisseur du trait",
     "Line {var:1}": "Ligne {var:1}",
     "Line {var:1} ({var:2})": "Ligne {var:1} ({var:2})",
-    "Line {var:1} carries a second tax of {var:2} and the store names none. Name it again under Settings, or save the lines without it.": "La ligne {var:1} porte une seconde taxe de {var:2} et la boutique n’en nomme aucune. Nommez-la de nouveau sous Paramètres, ou enregistrez les lignes sans elle.",
     "Line {var:1} carries a surcharge, which a typed invoice line cannot hold.": "La ligne {var:1} porte un supplément, qu’une ligne de facture saisie ne peut pas contenir.",
     "Line {var:1} carries two VAT withholdings; a line can hold one.": "La ligne {var:1} porte deux retenues de TVA ; une ligne ne peut en contenir qu’une.",
     "Line {var:1} carries {var:2}, a tax other than VAT. The ERP keeps VAT only, so this invoice has to be entered by hand.": "La ligne {var:1} porte {var:2}, une taxe autre que la TVA. L’ERP ne gère que la TVA, cette facture doit donc être saisie à la main.",
