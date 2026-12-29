@@ -4,7 +4,8 @@
  *
  * What a contact merge does with the records that name a merged contact:
  * each is re-pointed to the contact that stays, by the holders of
- * pg_contact_holders() (includes/fn/contacts.php).
+ * pg_contact_holders() (includes/fn/contacts.php); and the SMS marketing
+ * answer the contact that stays is given.
  *
  * Loaded by pg_contact_merge_write() with its own require_once: no other
  * request needs it.
@@ -17,6 +18,157 @@
 
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
+}
+
+/**
+ * The SMS marketing answer a merge writes for the contact that stays. The
+ * consent log's rows stay as they are, so a merged contact's answer is read
+ * for nobody once the contact is gone.
+ *
+ * A no of any of them is written, unless the contact that stays says no
+ * itself. A no given at a checkout covers the order's billing phone, which
+ * is read only from an answer of source checkout: it is written with that
+ * source, also beside a no given elsewhere.
+ *
+ * A yes is written only when nobody said no, the contact that stays never
+ * answered, and the merged contact's yes was already about every number the
+ * answer is read for after the merge. Pure.
+ *
+ * @param int    $keep_id
+ * @param array  $said         contact id => status (its latest answer),
+ *                             source, created_at, checkout (whether any of
+ *                             its answers was given at a checkout)
+ * @param array  $mobiles      contact id => its number before the merge
+ * @param array  $orders       contact id => array(order id, number) of the
+ *                             latest order a checkout answer covers
+ * @param string $mobile_after the number of the contact that stays after it
+ * @return array|null status, source, from (the contact whose answer it is)
+ */
+function pg_contact_merge_sms_answer($keep_id, array $said, array $mobiles, array $orders, $mobile_after)
+{
+    $keep_id = (int) $keep_id;
+    $own = isset($said[$keep_id]) ? $said[$keep_id] : array('status' => '', 'checkout' => false);
+    $merged = array_diff_key($said, array($keep_id => true));
+    $refused = null;
+    $refused_at_checkout = null;
+
+    foreach ($merged as $id => $answer) {
+        if ($answer['status'] === 'refused') {
+            $refused = ($refused === null) ? $id : $refused;
+            $refused_at_checkout = (($refused_at_checkout === null) && $answer['checkout']) ? $id : $refused_at_checkout;
+        }
+    }
+
+    if (($refused_at_checkout !== null) && (($own['status'] !== 'refused') || !$own['checkout'])) {
+        return array('status' => 'refused', 'source' => 'checkout', 'from' => (int) $refused_at_checkout);
+    }
+
+    if (($refused !== null) && ($own['status'] !== 'refused')) {
+        return array('status' => 'refused', 'source' => 'panel', 'from' => (int) $refused);
+    }
+
+    if (($refused !== null) || ($own['status'] !== '')) {
+        return null;
+    }
+
+    $last_order = $orders ? max($orders) : array(0, '');
+
+    foreach ($merged as $id => $answer) {
+        if ($answer['status'] !== 'granted') {
+            continue;
+        }
+
+        $at_checkout = ($answer['source'] === 'checkout');
+        $asked = array((string) ($mobiles[$id] ?? ''), $answer['checkout'] ? (string) ($orders[$id][1] ?? '') : '');
+        $covers = array_diff(array((string) $mobile_after, $at_checkout ? (string) $last_order[1] : ''), array(''));
+
+        if ($covers && !array_diff($covers, $asked)) {
+            return array('status' => 'granted', 'source' => (string) $answer['source'], 'from' => (int) $id);
+        }
+    }
+
+    return null;
+}
+
+/**
+ * Records the SMS marketing answer the contact that stays is given
+ * (pg_contact_merge_sms_answer()), so a stop word or an unticked box holds
+ * after the merge as contacts.opt_in does. A yes keeps the time, address and
+ * browser it was given with; the first answer keeps its own row and proof.
+ *
+ * @param int   $keep_id
+ * @param array $merged_ids
+ * @param array $changed    the columns the merge writes to the contact
+ * @return void
+ */
+function pg_contact_merge_keep_sms_answer($keep_id, array $merged_ids, array $changed)
+{
+    if (!pg_consent_log_ready()) {
+        return;
+    }
+
+    $in = implode(',', array_map('intval', array_merge(array($keep_id), $merged_ids)));
+    $rows = db_items(
+        "SELECT id, created_at, contact_id, channel, purpose, status, source, ip, user_agent
+        FROM consent_log
+        WHERE (channel = 'sms')
+            AND (contact_id IN (" . $in . "))");
+    is_array($rows) or output_error(lang('Query failed.'));
+    $per_contact = array();
+    $said = array();
+
+    foreach ($rows as $row) {
+        $per_contact[(int) $row['contact_id']][] = $row;
+    }
+
+    foreach ($per_contact as $id => $contact_rows) {
+        $current = pg_consent_log_current($contact_rows);
+        $said[$id] = ($current['sms:marketing'] ?? array('status' => '', 'source' => ''))
+            + array('checkout' => in_array('checkout', array_column($contact_rows, 'source'), true));
+    }
+
+    if (!$said) {
+        return;
+    }
+
+    $contacts = db_items("SELECT id, mobile_phone, home_country, business_country FROM contacts WHERE id IN (" . $in . ")");
+    $placed = db_items(
+        "SELECT orders.id, orders.contact_id, orders.billing_phone_number, orders.billing_country
+        FROM orders
+        WHERE (orders.contact_id IN (" . $in . ")) AND " . pg_sms_checkout_order_sql('orders'));
+    (is_array($contacts) && is_array($placed)) or output_error(lang('Query failed.'));
+    $contacts = array_column($contacts, null, 'id');
+    $mobiles = array();
+    $orders = array();
+
+    foreach ($contacts as $id => $contact) {
+        $mobiles[(int) $id] = pg_sms_number($contact['mobile_phone'], pg_sms_contact_countries($contact));
+    }
+
+    foreach ($placed as $order) {
+        $orders[(int) $order['contact_id']] = array((int) $order['id'], pg_sms_number($order['billing_phone_number'], (string) $order['billing_country']));
+    }
+
+    $after = $changed + ($contacts[$keep_id] ?? array('mobile_phone' => ''));
+    $answer = pg_contact_merge_sms_answer($keep_id, $said, $mobiles, $orders, pg_sms_number($after['mobile_phone'], pg_sms_contact_countries($after)));
+
+    if ($answer === null) {
+        return;
+    }
+
+    $given = ($answer['status'] === 'granted') ? $said[$answer['from']] : array('created_at' => 0, 'ip' => '', 'user_agent' => '');
+
+    pg_consent_log_record(array(
+        'channel'    => 'sms',
+        'purpose'    => 'marketing',
+        'status'     => $answer['status'],
+        'source'     => $answer['source'],
+        'contact_id' => (int) $keep_id,
+        'created_at' => (int) $given['created_at'],
+        'ip'         => (string) $given['ip'],
+        'user_agent' => (string) $given['user_agent'],
+        'announce'   => ($answer['status'] !== 'granted'),
+    )) or output_error(lang('Query failed.'));
 }
 
 /**

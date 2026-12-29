@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_merge_move.php');
 
 function test_contact_merge_fill_takes_the_picture_file_id()
 {
@@ -109,10 +110,40 @@ function test_contact_merge_group_plan_writes_no_opt_out_nobody_gave()
 
 function test_contact_merge_sms_refusal_reaches_the_contact_that_stays()
 {
-	pg_assert_true(pg_contact_merge_sms_refused(8, array(3 => 'refused', 8 => 'granted')), 'a merged contact\'s no stops the kept contact\'s yes');
-	pg_assert_true(pg_contact_merge_sms_refused(8, array(3 => 'refused')), 'a no is kept when the kept contact gave no answer');
-	pg_assert_false(pg_contact_merge_sms_refused(8, array(3 => 'refused', 8 => 'refused')), 'a no already there is not written twice');
-	pg_assert_false(pg_contact_merge_sms_refused(8, array(3 => 'granted')), 'a merged yes is not given for somebody else');
+	$said = function ($status, $source = 'form') {
+		return array('status' => $status, 'source' => $source, 'checkout' => ($source === 'checkout'));
+	};
+	$written = function (array $said) {
+		$answer = pg_contact_merge_sms_answer(8, $said, array(3 => '905321112233', 8 => '905321112233'), array(), '905321112233');
+
+		return $answer ? array($answer['status'], $answer['source']) : null;
+	};
+
+	pg_assert_same(array('refused', 'panel'), $written(array(3 => $said('refused'), 8 => $said('granted'))), 'a merged contact\'s no stops the kept contact\'s yes');
+	pg_assert_same(array('refused', 'panel'), $written(array(3 => $said('refused'))), 'a no is kept when the kept contact gave no answer');
+	pg_assert_same(null, $written(array(3 => $said('refused'), 8 => $said('refused'))), 'a no already there is not written twice');
+	pg_assert_same(array('refused', 'checkout'), $written(array(3 => $said('refused', 'checkout'))), 'a no of the checkout stays one about the order\'s phone');
+	pg_assert_same(array('refused', 'checkout'), $written(array(3 => $said('refused', 'checkout'), 8 => $said('refused'))), 'a no about the mobile number alone does not cover the order\'s phone');
+	pg_assert_same(null, $written(array(3 => $said('refused', 'checkout'), 8 => $said('refused', 'checkout'))), 'nor is that one written twice');
+	pg_assert_same(array('refused', 'panel'), $written(array(2 => $said('granted'), 3 => $said('refused'))), 'a no wins over another merged contact\'s yes');
+}
+
+function test_contact_merge_carries_an_sms_yes_only_for_the_numbers_it_was_about()
+{
+	$form = array(3 => array('status' => 'granted', 'source' => 'form', 'checkout' => false));
+	$checkout = array(3 => array('status' => 'granted', 'source' => 'checkout', 'checkout' => true));
+	$a = '905321112233';
+	$b = '905335556677';
+
+	pg_assert_same(array('status' => 'granted', 'source' => 'form', 'from' => 3), pg_contact_merge_sms_answer(8, $form, array(3 => $a, 8 => $a), array(), $a), 'the same number');
+	pg_assert_same(3, pg_contact_merge_sms_answer(8, $form, array(3 => $a, 8 => ''), array(), $a)['from'], 'the number comes with its yes');
+	pg_assert_same(null, pg_contact_merge_sms_answer(8, $form, array(3 => $a, 8 => $b), array(), $b), 'a yes about another number is not given');
+	pg_assert_same(null, pg_contact_merge_sms_answer(8, $form, array(3 => '', 8 => ''), array(), ''), 'a yes about no number is not written');
+	pg_assert_same('checkout', pg_contact_merge_sms_answer(8, $checkout, array(3 => '', 8 => ''), array(3 => array(5, $a)), '')['source'], 'the order\'s phone keeps its yes');
+	pg_assert_same(null, pg_contact_merge_sms_answer(8, $checkout, array(3 => '', 8 => ''), array(3 => array(5, $a), 8 => array(9, $b)), ''), 'a later order of the other contact has another phone');
+	pg_assert_same(3, pg_contact_merge_sms_answer(8, $checkout, array(3 => '', 8 => ''), array(3 => array(9, $a), 8 => array(5, $b)), '')['from'], 'an earlier one is not read');
+	pg_assert_same(null, pg_contact_merge_sms_answer(8, $checkout, array(3 => '', 8 => $b), array(3 => array(5, $a)), $b), 'the kept contact\'s own number was not asked about');
+	pg_assert_same(null, pg_contact_merge_sms_answer(8, $form + array(8 => array('status' => 'granted', 'source' => 'form', 'checkout' => false)), array(3 => $a, 8 => $a), array(), $a), 'its own yes stands');
 }
 
 function test_contact_merge_never_shortens_a_membership()
@@ -189,7 +220,7 @@ function test_contact_merge_deletes_last()
 	$source = pg_test_function_source('pg_contact_merge_write');
 	$last = 0;
 
-	foreach (array('pg_contact_merge_audit_before(', 'pg_contact_merge_keep_sms_refusal(', 'pg_contact_merge_groups_write(', 'UPDATE contacts SET', 'pg_contact_holders_move(', "'contacts_contact_groups_xref' =>", "'opt_in' =>", "'contacts' =>", 'DELETE FROM', 'pg_contact_merge_audit($keep_id') as $step) {
+	foreach (array('pg_contact_merge_audit_before(', 'pg_contact_merge_keep_sms_answer(', 'pg_contact_merge_groups_write(', 'UPDATE contacts SET', 'pg_contact_holders_move(', "'contacts_contact_groups_xref' =>", "'opt_in' =>", "'contacts' =>", 'DELETE FROM', 'pg_contact_merge_audit($keep_id') as $step) {
 		$at = strpos($source, $step);
 		pg_assert_true(($at !== false) && ($at > $last), $step . ' comes after the step before it');
 		$last = (int) $at;
