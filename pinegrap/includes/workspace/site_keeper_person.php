@@ -73,11 +73,17 @@ function ws_keeper_run_for($viewer, $key, $order, $token, $now)
         return $refuse(lang('This duty is at work already. Try again when it has ended.'));
     }
 
-    ws_scheduled_execute((int) $anchor['id'], true, array('start_key' => $start_key, 'by_user' => (int) $viewer['id'], 'told' => trim($order)));
+    $went = ws_scheduled_execute((int) $anchor['id'], true, array('start_key' => $start_key, 'by_user' => (int) $viewer['id'], 'told' => trim($order)));
     $run_id = $made();
 
     if ($run_id) {
         return array('ok' => true, 'error' => '', 'run_id' => $run_id);
+    }
+
+    // Another press holds the row: no line was written for this one, and the
+    // last one there tells of another start.
+    if ($went === '') {
+        return $refuse(in_array((string) $anchor['status'], array('active', 'paused', 'failed'), true) ? lang('This duty is at work already. Try again when it has ended.') : lang('The run could not be started.'));
     }
 
     // What stood in the way is the last line of the start's own row.
@@ -179,4 +185,16 @@ function ws_keeper_box_told($action, $context)
 function ws_keeper_person_mark($user_id)
 {
     return ((int) $user_id > 0) ? 'person:' . (int) $user_id : '';
+}
+
+/**
+ * What a run is told of an order: that a person asked for it now, and when,
+ * without who. The order itself is the job's instruction.
+ *
+ * @param array $job ws_assist_jobs row
+ * @return string '' where nobody wrote one
+ */
+function ws_keeper_order_said($job)
+{
+    return (ws_keeper_order_of($job) === '') ? '' : "\n\n" . 'A person with the right to direct you asked for this now, on ' . date('Y-m-d', (int) $job['created_at']) . ', in the place of your duty\'s own text. It opens nothing the duty is not allowed.';
 }

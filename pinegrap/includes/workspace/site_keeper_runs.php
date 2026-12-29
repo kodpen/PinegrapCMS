@@ -21,6 +21,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_report.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allowance.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_lesson.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_asks.php');
 
 /** The runs drawn at once; "Older runs" brings as many more. */
 define('WS_KEEPER_RUNS_SHOWN', 20);
@@ -78,7 +79,7 @@ function ws_keeper_runs_rows_html($runs, $names, $open = 0)
         $html .= '<details class="pg-sub-fold" data-ws-keeper-run="' . (int) $run['id'] . '"' . (((int) $run['id'] === $open) ? ' open' : '') . '><summary class="pg-sub-fold-head"><span class="pg-sub-fold-name">' . h($names[$key] ?? lang('A duty that is no longer there')) . '</span>'
             . '<span class="pg-sub-fold-state pg-tabular">' . h(ws_keeper_run_time((int) $run['started_at'] ?: (int) $run['created_at'])) . '</span>'
             . '<span data-ws-keeper-run-state class="pg-pill pg-tone-' . h($pill['tone']) . '">' . h($pill['label']) . '</span><i class="bi bi-chevron-down pg-sub-fold-chevron" aria-hidden="true"></i></summary>'
-            . '<div class="pg-sub-fold-body" data-ws-keeper-run-body aria-live="polite"><p class="pg-text-2 mb-0">' . h(lang('Loading…')) . '</p></div></details>';
+            . '<div class="pg-sub-fold-body" data-ws-keeper-run-body aria-live="polite"><p class="pg-text-2 mb-0">' . h(lang('Loading…')) . '</p></div><div role="status" data-ws-keeper-run-says></div></details>';
     }
 
     if (count($runs) > WS_KEEPER_RUNS_SHOWN) {
@@ -306,7 +307,8 @@ function ws_keeper_run_html($viewer, $keeper, $job, $offered)
         . (($place !== '') ? '<p class="pg-text-2 mb-0">' . h(lang('What it published stays in one language, as its contents are not in the translation.')) . $place . '</p>' : '')
         . (($refused && $offered) ? '<p class="pg-text-2 mb-0">' . h(lang('It wanted something its permission does not hold.')) . ' <a href="site_keeper.php?step=2">' . h(lang('Change the duties')) . '</a></p>' : '')
         . (ws_keeper_run_undone($viewer, $keeper, (int) $job['id']) ? '<div><label class="pg-field-label" for="' . $id . '">' . h(lang('Why did you undo it?')) . '</label><div class="ws-keeper-share-row"><input type="text" class="pg-input ws-keeper-why" id="' . $id . '" maxlength="300" aria-describedby="' . $id . '-help">'
-            . '<button type="button" class="pg-button pg-button-quiet" data-ws-keeper-run-why="' . (int) $job['id'] . '">' . h(lang('Save')) . '</button></div><p class="pg-field-help mb-0" id="' . $id . '-help">' . h(lang('It stands in the notebook, and the next runs of the duty read it.')) . '</p></div>' : '');
+            . '<button type="button" class="pg-button pg-button-quiet" data-ws-keeper-run-why="' . (int) $job['id'] . '">' . h(lang('Save')) . '</button></div><p class="pg-field-help mb-0" id="' . $id . '-help">' . h(lang('It stands in the notebook, and the next runs of the duty read it.')) . '</p></div>' : '')
+        . ws_keeper_judge_html($job, ws_keeper_lesson_duty($keeper, $job), ws_keeper_judged_said($keeper, $job));
 }
 
 /**
@@ -314,7 +316,7 @@ function ws_keeper_run_html($viewer, $keeper, $job, $offered)
  *
  * @param string $action
  * @param array  $viewer
- * @param array  $request duty, before (the list); key (a run); value (the reason)
+ * @param array  $request duty, before (the list); key (a run); value (the reason); good (a judgement)
  * @return array ws_action_ok() with html and, after an act, said; or ws_action_error()
  */
 function ws_keeper_runs_action($action, $viewer, $request)
@@ -354,6 +356,11 @@ function ws_keeper_runs_action($action, $viewer, $request)
         }
 
         $said = $done['ok'] ? lang('The reason is in the notebook.') : '';
+    }
+
+    if ($action === 'ws_site_keeper_run_judge') {
+        $done = ws_keeper_judge($viewer, (int) $job['id'], !empty($request['good']), $text('value'), time());
+        $said = $done['ok'] ? lang('It stands in the notebook now.') : '';
     }
 
     if (isset($done) && !$done['ok']) {
