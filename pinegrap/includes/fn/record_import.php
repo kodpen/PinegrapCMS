@@ -759,7 +759,7 @@ function pg_record_import_read_file($form, $path, $options, &$state, $add)
     }
 
     $separator = pg_csv_read_separator($handle);
-    $columns = pg_submitted_form_import_row($handle, $separator) ?: array();
+    $columns = pg_csv_row_read($handle, $separator) ?: array();
     $map = pg_submitted_form_import_map($page_id, $columns, pg_coll_field_kinds($page_id));
     $key_column = $by_code ? pg_record_import_code_column($columns) : null;
     $mapped = array();
@@ -810,7 +810,7 @@ function pg_record_import_read_file($form, $path, $options, &$state, $add)
     $seen = array();
     $line = $first_line;
 
-    while ($row = pg_submitted_form_import_row($handle, $separator, count($columns))) {
+    while ($row = pg_csv_row_read($handle, $separator, count($columns))) {
         $key = '=' . pg_record_import_key($row[$key_column] ?? '', $key_field);
         $seen[$key] = isset($seen[$key]) ? array($seen[$key][0], $line) : array($line, 0);
         $line += pg_csv_row_lines($row);
@@ -844,7 +844,7 @@ function pg_record_import_read_file($form, $path, $options, &$state, $add)
     do {
         $batch = array();
 
-        while ((count($batch) < PG_RECORD_IMPORT_BATCH) && ($row = pg_submitted_form_import_row($handle, $separator, count($columns)))) {
+        while ((count($batch) < PG_RECORD_IMPORT_BATCH) && ($row = pg_csv_row_read($handle, $separator, count($columns)))) {
             $at = $line;
             $line += pg_csv_row_lines($row);
 

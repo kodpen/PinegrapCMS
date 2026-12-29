@@ -328,7 +328,7 @@ if (!$_POST && isset($record_import['main'])) {
         $separator = $run ? '' : pg_csv_read_separator($handle);
 
         // get column names from first row of CSV file
-        $columns = $run ? $run['head']['columns'] : (pg_submitted_form_import_row($handle, $separator) ?: array());
+        $columns = $run ? $run['head']['columns'] : (pg_csv_row_read($handle, $separator) ?: array());
 
         // Which column fills which field, and the headings left out
         // (pg_submitted_form_import_notes()).
