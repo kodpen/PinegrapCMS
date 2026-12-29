@@ -1624,6 +1624,7 @@ function pg_privacy_request_answer_pane(array $request, $gathered, $draft = '')
     $erase = (pg_privacy_request_gather_mode((string) $request['kind']) === 'erase');
     $lists = is_array($gathered) ? (array) $gathered['lists'] : array();
     $first = lang('Check who asks first.');
+    $nothing = (is_array($gathered) && !empty($gathered['accounts_left'])) ? lang('Nothing was found that is surely this person\'s.') : lang('Nothing of this person was found.');
     $work = pg_privacy_request_begun($gathered);
 
     // Whoever finishes the erasure sends what was written.
@@ -1725,10 +1726,10 @@ function pg_privacy_request_answer_pane(array $request, $gathered, $draft = '')
             . (!empty($lists['shared']) ? '<h6 class="pg-title-status">' . h(lang('What stays for other people, with the personal fields replaced')) . '</h6>' . _pg_privacy_request_gather_kv($lists['shared']) : '')
             . (!empty($lists['answered']) ? '<h6 class="pg-title-status">' . h(lang('What stays with other people\'s answers, without the person\'s name, texts and files')) . '</h6>' . _pg_privacy_request_gather_kv($lists['answered']) : '')
             . _pg_privacy_request_gather_notes($gathered)
-            . ((empty($lists['deleted']) && empty($lists['kept']) && empty($lists['shared']) && empty($lists['answered'])) ? '<p class="pg-text-2 mb-0">' . h(lang('Nothing of this person was found.')) . '</p>' : '');
+            . ((empty($lists['deleted']) && empty($lists['kept']) && empty($lists['shared']) && empty($lists['answered'])) ? '<p class="pg-text-2 mb-0">' . h($nothing) . '</p>' : '');
     } else {
         $ids = ((int) $request['contact_id'] > 0) ? 'contact_id=' . (int) $request['contact_id'] : (((int) $request['user_id'] > 0) ? 'user_id=' . (int) $request['user_id'] : '');
-        $gather = (!empty($lists['found']) ? _pg_privacy_request_gather_kv($lists['found']) : '<p class="pg-text-2">' . h(lang('Nothing of this person was found.')) . '</p>')
+        $gather = (!empty($lists['found']) ? _pg_privacy_request_gather_kv($lists['found']) : '<p class="pg-text-2">' . h($nothing) . '</p>')
             . (($ids !== '') ? '<a class="pg-button pg-button-quiet pg-button-sm" href="privacy_export.php?' . $ids . '"><i class="bi bi-download" aria-hidden="true"></i>' . h(lang('Personal data export')) . '</a>' : '');
     }
 

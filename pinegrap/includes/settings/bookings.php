@@ -163,19 +163,20 @@ $booking_today = date('Y-m-d');
 // not posted and the stored deposit stays.
 $booking_deposit_ready = function_exists('pg_booking_deposit_ready') && pg_booking_deposit_ready();
 $booking_deposit_on = defined('ECOMMERCE') && (ECOMMERCE == true);
-$booking_deposit_products = $booking_deposit_ready ? pg_booking_settings_deposit_products() : array();
-$booking_deposit_binned = $booking_deposit_ready ? pg_booking_settings_deposit_binned_ids() : array();
 
-// The deposit box and the product its order line names.
-$booking_deposit_fields = function ($name, $id, $service) use ($booking_separators, $booking_currency, $booking_deposit_products, $booking_deposit_binned, $booking_deposit_on, $booking_joins) {
+// The deposit box and the product its order line names: searched among every
+// product outside the Recycle Bin; a deleted one stays the service's own.
+$booking_deposit_fields = function ($name, $id, $service) use ($booking_separators, $booking_currency, $booking_deposit_on, $booking_joins, $booking_form) {
 
     $product_id = (int) ($service['deposit_product_id'] ?? 0);
     $off = $booking_deposit_on ? '' : ' disabled="disabled"';
-    $options = '<option value="0">' . h(lang('No product')) . '</option>';
 
-    foreach (pg_booking_settings_deposit_choices($booking_deposit_products, $booking_deposit_binned, $product_id) as $option_id => $option_name) {
-        $options .= '<option value="' . (int) $option_id . '"' . (($option_id === $product_id) ? ' selected="selected"' : '') . '>' . h($option_name) . '</option>';
-    }
+    $product = $booking_deposit_on
+        ? pg_picker_product_field($name . '[deposit_product]', ($product_id > 0) ? $product_id : '', $product_id, array(
+            'id'               => $id . '_deposit_product',
+            'placeholder'      => lang('No product'),
+            'value_attributes' => array('form' => $booking_form)))
+        : '<input type="text" id="' . $id . '_deposit_product" class="form-control" value="' . h(pg_booking_settings_deposit_product_name($product_id)) . '"' . $off . '/>';
 
     return '
                                 <div class="pg-f-xs">
@@ -187,7 +188,7 @@ $booking_deposit_fields = function ($name, $id, $service) use ($booking_separato
                                 </div>
                                 <div class="pg-f-md">
                                     <label for="' . $id . '_deposit_product" class="form-label">' . lang('Deposit product') . '</label>
-                                    <select name="' . $name . '[deposit_product]"' . $booking_joins . ' id="' . $id . '_deposit_product" class="form-control"' . $off . '>' . $options . '</select>
+                                    ' . $product . '
                                 </div>
                                 <div class="col-12">
                                     <div class="form-text mt-0">' . ($booking_deposit_on
@@ -468,7 +469,7 @@ $output_booking_services = '
                         : '
                         <div class="pg-text-meta">' . h(lang('No service yet. Add one, then choose the staff who take it.')) . '</div>') . '
                         <input type="hidden" name="booking_service[new][order]" value="' . (int) $booking_next_order . '"/>
-                    </div>';
+                    </div>' . (($booking_deposit_ready && $booking_deposit_on) ? pg_picker_script() : '');
 
 $booking_add_service = '<button type="button" class="pg-button pg-button-quiet pg-button-sm" data-bs-toggle="drawer" data-bs-target="#' . pg_booking_settings_service_drawer('new') . '" aria-controls="' . pg_booking_settings_service_drawer('new') . '"><i class="bi bi-plus-lg" aria-hidden="true"></i><span class="pg-btn-label">' . h(lang('Add a service')) . '</span></button>';
 

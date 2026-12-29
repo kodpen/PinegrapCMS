@@ -252,3 +252,47 @@ function test_disk_full_repeated_writers_leave_no_temporary_file()
 		pg_assert_same(array(), $left, $writer . ': no temporary file is left when it cannot be put in place');
 	}
 }
+
+// Writers that put a file in place from a temporary one beside it: a full disk
+// leaves the old file and no cut-off temporary one.
+function test_disk_full_state_writers_leave_no_temporary_file()
+{
+	$long = '$long = str_repeat("0123456789abcdef", 2000); ';
+	$workspace = 'define("PG_WORKSPACE_ENTRY", true); foreach (array("notes_import", "board_import", "board_import_write") as $part) { require_once(PG_FUNCTIONS_DIR . "/includes/workspace/" . $part . ".php"); } ';
+	$writers = array(
+		'pg_problem_report_state_write' => array('state.json', 'require_once(PG_FUNCTIONS_DIR . "/includes/fn/problem_report_send.php"); echo json_encode(pg_problem_report_state_write(array("mode" => "off"), $argv[1] . "/state.json"));', 0),
+		'ws_note_import_save' => array('stage.json', $workspace . $long . 'echo json_encode(ws_note_import_save(array("dir" => $argv[1], "text" => $long)));', 8),
+		'ws_board_import_save' => array('stage.json', $workspace . $long . 'echo json_encode(ws_board_import_save(array("dir" => $argv[1], "text" => $long)));', 8),
+		'ws_board_import_progress_save' => array('write.json', $workspace . $long . 'echo json_encode(ws_board_import_progress_save(array("dir" => $argv[1]), array("text" => $long)));', 8),
+	);
+
+	foreach ($writers as $writer => $parts) {
+		foreach (array($parts[2], 1024) as $kilobytes) {
+			$folder = pg_test_full_disk_folder();
+			file_put_contents($folder . '/' . $parts[0], 'old');
+			$answer = pg_test_full_disk_run($parts[1], array($folder), $kilobytes);
+			$kept = file_get_contents($folder . '/' . $parts[0]);
+			$left = array_keys(pg_test_full_disk_clean($folder));
+
+			if ($answer !== null) {
+				pg_assert_same($kilobytes === 1024, $answer, $writer . ' at ' . $kilobytes . ' KB');
+				pg_assert_same($kilobytes !== 1024, $kept === 'old', $writer . ': the old file stays when the new one does not fit');
+			}
+
+			pg_assert_same(array($parts[0]), $left, $writer . ': no temporary file is left');
+		}
+	}
+}
+
+// The signature's picture and the token cache are written after a question to
+// the database, so what they do with a write that failed is read.
+function test_disk_full_signature_and_token_cache_remove_what_fitted()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/parasut.php');
+
+	foreach (array('pg_signature_store' => 'temp_path', '_parasut_token_cache_write' => 'temporary') as $writer => $name) {
+		pg_assert_true(
+			preg_match('/file_put_contents\(\$' . $name . ',[^{]*=== false\) \{\s*@unlink\(\$' . $name . '\);\s*return/', pg_test_function_source($writer)) === 1,
+			$writer);
+	}
+}
