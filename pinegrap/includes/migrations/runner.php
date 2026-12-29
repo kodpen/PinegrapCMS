@@ -2458,9 +2458,9 @@ function install_free_space_factor($engine) {
 
 }
 
-// The free space the upgrade asks for: 350 MB for the files and what the updater writes, and
-// the largest need of the tables it rewrites. They are rewritten one after the other, so the
-// needs do not add up. $tables: install_table_size() of each; null when a size could not be
+// The free space the upgrade asks for: the largest need of the tables it rewrites. They are
+// rewritten one after the other, so the needs do not add up. The files are not counted: they
+// were replaced before this is read, so the free space is already without their room. $tables: install_table_size() of each; null when a size could not be
 // read, and then no sum is known (null). Pure.
 function install_free_space_needed($tables) {
 
@@ -2478,7 +2478,7 @@ function install_free_space_needed($tables) {
 
 	}
 
-	return (350 * 1048576) + $largest;
+	return $largest;
 
 }
 
@@ -2529,7 +2529,7 @@ function install_free_space_check($tables, $free) {
 
 		$state = 'info';
 
-		$detail[] = lang('The size of the tables could not be read. Have at least 350 MB free, and on top of it six times the size of the largest of these tables: orders, order items, contacts.');
+		$detail[] = lang('The size of the tables could not be read. Have six times the size of the largest of these tables free: orders, order items, contacts.');
 
 	} else {
 
@@ -2551,7 +2551,9 @@ function install_free_space_check($tables, $free) {
 
 			$state = 'warning';
 
-			$detail[] = lang('The update makes new copies of large tables and may stop when the disk is full. Make room first.');
+			// both were seen on a large shop: with little room the server waits for more, with
+			// somewhat more the upgrade ends and a table is left on MyISAM
+			$detail[] = lang('The update makes new copies of large tables. When the disk is full it may stand still until there is room, or finish and leave a large table in the old MyISAM format; you move that table later from the Database Engine screen. Make room first.');
 
 		}
 
