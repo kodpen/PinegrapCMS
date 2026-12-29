@@ -398,6 +398,7 @@ function ws_keeper_after_web_article($job, $name, $args)
     $title = '';
 
     if ($kind === 'page') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_whose_words.php');
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_last_hand.php');
         $made = (int) db_value("SELECT COUNT(*) FROM ws_ai_changes WHERE requested_by = '" . PG_SITE_KEEPER_ID . "' AND record_type = 'page_new' AND action = 'create' AND status = 'applied' AND record_id = '" . $id . "'") > 0;
 

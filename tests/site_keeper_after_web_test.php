@@ -152,7 +152,7 @@ function ws_change_record($type, $id) { return array('id' => $id, '__pn_live' =>
 function pg_submitted_form_completing_sends($page, $id, $contact) { return $GLOBALS['sends']; }
 $fn = file_get_contents($pg_dir . '/includes/workspace/site_keeper_after_web.php');
 $fn = str_replace('function ws_keeper_after_web_apart($duty)', 'function ws_keeper_after_web_apart($duty) { return $GLOBALS["apart"]; } function ws_keeper_after_web_apart_kept($duty)', $fn);
-$fn = preg_replace('~require_once\([^;]*/(?:site_keeper_gate|site_keeper_site_text|site_keeper_posts|site_keeper_last_hand|site_keeper_second_facts|ai_drawn_page|short_link_redirects|outside_words|site_content)\.php\'\);~', '', $fn);
+$fn = preg_replace('~require_once\([^;]*/(?:site_keeper_gate|site_keeper_site_text|site_keeper_posts|site_keeper_last_hand|site_keeper_whose_words|site_keeper_second_facts|ai_drawn_page|short_link_redirects|outside_words|site_content)\.php\'\);~', '', $fn);
 $fn = str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_articles_read.php');", "", $fn);
 $fn = str_replace('function ws_keeper_after_web_told()', 'function ws_keeper_after_web_told() { return $GLOBALS["told"]; } function ws_keeper_after_web_told_kept()', $fn);
 function ws_keeper_own_web_draft($duty, $job, $id) { return ($GLOBALS['own_web'] ?? 0) === (int) $id; }
