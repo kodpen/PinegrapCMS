@@ -11,22 +11,22 @@ module: ecommerce
 - Then `apply_offers_to_cart()` takes it off and the shopper is sent back with the notice "An offer on your order has ended or reached its usage limit, so it was removed and the total has changed…".
 
 ## Why?
-- The cart worked the discount out when it was last viewed, and `submit_order()` charged that discount and those line prices without asking again. Two checkouts with the last use of a code (in total or per customer) both completed; a cart opened before the end date was completed with the discount after it; a single-use key code went into two orders. Found by the coupons hunt (#11414).
+- The cart worked the discount out when it was last viewed, and `submit_order()` charged it without asking again. Two checkouts with the last use of a code (in total or per customer) both completed; a cart opened before the end date was completed with the discount after it; a single-use key code went into two orders.
 
 ## What does the shopper read before the submit?
-- A cart or checkout page opened after the offer's last day (or its key code's) says "The offer … has ended, so it was removed from your order", once; an expired gift card is taken off there with its own sentence (`includes/fn/cart_ended_notices.php`, `data/start-and-end-times-hunt.md`).
+- A cart or checkout page opened after the offer's last day (or its key code's) says "The offer … has ended, so it was removed from your order", once, as for an expired gift card (`includes/fn/cart_ended_notices.php`, `data/start-and-end-times-hunt.md`).
 
 - A single-use code another order used meanwhile, or one switched off, says "The code … can no longer be used, so what it gave was removed from your order" there (#20733); before, the discount went without a word.
 
 ## Which order uses up a single-use key code?
 - Only one the code gave something: the order carries an offer of the code by one of the three marks (`pg_order_key_code_gave()`, `includes/fn/order_offer_code.php`, asked by `pg_order_complete_key_code()`). (confirmed 1, 2026-12-25)
 - A cancelled order frees it: `order-cancel-key-code.md`.
-- Before #20733 every completed order used it up, also when another offer took more off or the order did not meet the code's conditions: the customer paid without it and lost it.
 - View Order names the code beside "Discount" only when the discount is of its offer (`pg_order_discount_code()`).
 
 ## What is the lock?
 - `pg_offer_use_lock_names()` (pure): `pg_offer_use_<id>` for each offer with a usage limit, `pg_key_code_use_<id>` for a single-use key code, sorted. `GET_LOCK(name, 10)`, held until the request ends, so through the payment and `pg_order_complete()`.
 - A lock not got in ten seconds: the notice "Another order is using the same offer right now…" and nothing is charged.
+- After the lock the conditions are asked anew (`pg_offer_customer_conditions_met($id, true)`): the shipping cost, worked out earlier in the request, reads the limit before the lock, and that kept answer let a code for 2 orders be used 4 times at the same moment (#23420).
 - Not covered: a payment that completes on a later request (3-D Secure, a bank's page, a payment callback). The lock ends with the first request; the order is checked there, but two such checkouts can still both complete.
 - On MySQL older than 5.7 a connection holds one named lock, so with two limited offers only the last one is held.
 
