@@ -56,6 +56,17 @@ function test_staff_name_country_screens()
 	}
 }
 
+// Drawn on every panel page: the country comes in the menu's one query of the
+// person, not in a query of its own.
+function test_staff_name_country_account_menu()
+{
+	$menu = pg_test_function_source('pg_account_menu');
+
+	pg_assert_contains('contacts.business_country AS contact_country', $menu, 'the country is read beside the name');
+	pg_assert_contains("pg_person_name(\$first_name, \$last_name, \$person['contact_country'] ?? '')", $menu, 'and handed on');
+	pg_assert_same(1, preg_match_all('/\bdb(?:_\w+)?\((?!\))/', $menu), 'one query for the person');
+}
+
 // The callers are found in the source, not listed: a file that names a staff
 // member through one of the functions reads the country in every SELECT that
 // reads the name of an account's contact, and hands it on in every call.
@@ -77,11 +88,6 @@ function test_staff_name_country_every_select_beside_a_caller()
 		}
 
 		$path = str_replace('\\', '/', substr($file->getPathname(), strlen(PG_FUNCTIONS_DIR) + 1));
-
-		// Two callers still written in the order of the site's country.
-		if (in_array($path, array('view_folder_and_files_f.php', 'includes/fn/data_site.php'), true)) {
-			continue;
-		}
 
 		preg_match_all('/(?<!function )\b(?:pg_user_display_name|pg_user_picker_text|pg_chat_display_name)\(((?:[^()]|\([^()]*\))+)\)/', $source, $calls);
 

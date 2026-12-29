@@ -672,12 +672,12 @@ function pg_explorer_editor_name($username)
     if ($names === null) {
         $names = array();
         $rows = db_items(
-            "SELECT user.user_username, contacts.first_name, contacts.last_name
+            "SELECT user.user_username, contacts.first_name, contacts.last_name, contacts.business_country
             FROM user
             LEFT JOIN contacts ON contacts.id = user.user_contact");
 
         foreach (($rows ? $rows : array()) as $row) {
-            $names[(string) $row['user_username']] = pg_user_display_name($row['first_name'], $row['last_name'], $row['user_username']);
+            $names[(string) $row['user_username']] = pg_user_display_name($row['first_name'], $row['last_name'], $row['user_username'], $row['business_country']);
         }
     }
 
