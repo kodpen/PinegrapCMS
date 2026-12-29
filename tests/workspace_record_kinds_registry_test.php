@@ -139,6 +139,11 @@ function workspace_record_kinds_registry_test_lists()
 			'registry' => $audited_changes,
 			'except'   => array(
 				'stock' => 'a product\'s stock is written on its product\'s row and recorded on products, as the product is',
+				'variant_set'       => 'a set is written on its product group\'s row and recorded on product_groups, as the group is',
+				'product_attribute' => 'a product attribute, no record kind',
+				'folder'            => 'a folder, no record kind',
+				'menu_item'         => 'a menu\'s item, no record kind',
+				'short_link'        => 'a short link, no record kind',
 			),
 		),
 		'audit_tables' => array(
@@ -151,6 +156,11 @@ function workspace_record_kinds_registry_test_lists()
 				'api_apps' => 'an application of the external API, no record kind',
 				'style'    => 'a visual design, traced for the designer\'s Activity tab, no record kind',
 				'shared_components' => 'a designer shared component, traced for the designer\'s Activity tab, no record kind',
+				'product_attributes' => 'a product attribute, no record kind',
+				'folder'            => 'a folder, no record kind',
+				'menus'             => 'a menu, no record kind',
+				'menu_items'        => 'a menu\'s item, no record kind',
+				'short_links'       => 'a short link, no record kind',
 			),
 		),
 		'quick_edit' => array(
@@ -334,7 +344,10 @@ function test_workspace_record_kinds_registry_audit_is_the_change_target()
 		pg_assert_same($entry['audit'], (string) ($target['table'] ?? ''), $kind . ': ws_change_audit_target() records its change ' . $entry['change'] . ' on ' . (($entry['audit'] === '') ? 'no table' : $entry['audit']));
 	}
 
-	foreach (pg_test_source_array('ws_change_audit_target', '$tables') as $change => $table) {
+	// Not a record kind, or a second kind of change: the lists above say why.
+	$no_kind = array('product_attribute', 'folder', 'menu_item', 'short_link');
+
+	foreach (array_diff_key(pg_test_source_array('ws_change_audit_target', '$tables'), array_flip($no_kind)) as $change => $table) {
 		pg_assert_contains($table, $registry_tables, $change . ': ws_change_audit_target() records it on ' . $table . ', the audit table of a kind of ws_record_kinds()');
 	}
 }

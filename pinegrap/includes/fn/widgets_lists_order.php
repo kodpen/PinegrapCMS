@@ -950,7 +950,7 @@ function pg_sw_list_order_return_form_rows($deliveries, $sent = array())
                 '__return_item_left'      => (string)$left,
                 '__return_item_gift_card' => !empty($line['gift_card']) ? '1' : '',
                 '__return_item_none'      => pg_sw_order_return_item_none($line),
-                '__return_item_qty_label' => lang(array('string' => 'How many to return: {var:1}', 'vars' => array((string)$line['name']))),
+                '__return_item_qty_label' => lang(array('string' => 'How many to return: {var:1}', 'vars' => array((string)pg_tr_data_text((string)$line['name'])))),
                 '__return_item_qty'       => $box['value'],
                 '__return_item_qty_invalid' => $box['invalid'] ? 'is-invalid' : '',
                 // The system's own ticks (pg_sw_order_return_pieces_wire()),

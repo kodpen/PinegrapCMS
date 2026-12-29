@@ -569,8 +569,10 @@ function pg_product_attribute_quick_update($id, $field, $value, $user_id)
         return array('ok' => false, 'code' => 'invalid', 'message' => lang('Sorry, the name that you entered is already in use, so please enter a different name.'));
     }
 
+    $audit_before = pg_audit_attribute((int) $id);
     db_q("UPDATE product_attributes SET `" . (($field === 'name') ? 'name' : 'label') . "` = ?, last_modified_user_id = ?, last_modified_timestamp = UNIX_TIMESTAMP() WHERE id = ?",
         array($value, (string) (int) $user_id, (string) (int) $id)) or output_error('Query failed.');
+    pg_audit_attribute_record('update', (int) $id, $audit_before);
 
     log_activity(lang(array('string' => '{var:1} ({var:2}) was modified', 'vars' => array(lang('product attribute'), ($field === 'name') ? $value : $rows[0]['name']))), $_SESSION['sessionusername'] ?? '');
 

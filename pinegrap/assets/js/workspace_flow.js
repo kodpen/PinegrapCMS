@@ -13557,7 +13557,8 @@
 
     // The totals a box that reads rows gives beside its count and list
     // (ws_step_rows_get_outputs()): the sum, average, smallest and largest
-    // value of each number, money and formula column of its table.
+    // value of each number, money and formula column of its table, one of
+    // money a second time as the table writes the amount.
     function rowsTotalValues(config) {
         var table = rowTable(config);
         var words = { sum: 'fl_rows_sum', avg: 'fl_rows_avg', min: 'fl_rows_min', max: 'fl_rows_max' };
@@ -13566,7 +13567,13 @@
         (table ? table.columns : []).forEach(function (column) {
             if (['number', 'money', 'formula'].indexOf(column.type) !== -1) {
                 Object.keys(words).forEach(function (what) {
-                    out.push({ key: what + '_' + column.id, label: t(words[what], column.name), type: 'number' });
+                    var label = t(words[what], column.name);
+
+                    out.push({ key: what + '_' + column.id, label: label, type: 'number' });
+
+                    if (column.type === 'money') {
+                        out.push({ key: what + '_' + column.id + '_text', label: t('fl_row_written', label), type: 'text' });
+                    }
                 });
             }
         });

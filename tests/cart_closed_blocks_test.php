@@ -234,7 +234,7 @@ function test_cart_blocks_quick_add_names_a_product_by_what_it_has()
 	$php  = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_cart.php');
 	$from = strpos($php, 'function _pg_render_quick_add(');
 	$body = substr($php, $from, strpos($php, "\nfunction ", $from + 10) - $from);
-	pg_assert_contains("\$text = pg_product_pair_name(\$r['name'], \$r['short_description']);", $body, 'both boxes joined by the shared namer');
+	pg_assert_contains("\$text = pg_product_pair_name(\$r['name'], pg_tr_data_text((string)\$r['short_description']));", $body, 'both boxes joined by the shared namer');
 	pg_assert_false(strpos($body, "' - ' : ''") !== false, 'no dash after a name standing alone');
 	pg_assert_same('SKU-1', pg_product_pair_name('SKU-1', ' '), 'a product without a short description');
 }

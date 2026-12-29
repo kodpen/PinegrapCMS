@@ -250,9 +250,10 @@ function ws_wtable_retype_reads($text, $column_id)
 
 /**
  * Does a box read the column's value as the table writes it
- * ({{node.<box>.cell_<id>_text}} or {{trigger.cell_<id>_text}}), which the
- * new type no longer has? Between two types that have one it is still
- * written right. Pure.
+ * ({{node.<box>.cell_<id>_text}} or {{trigger.cell_<id>_text}}), or a total
+ * of it ({{node.<box>.sum_<id>_text}} …, of money alone), which the new
+ * type no longer has? Between two types that have one it is still written
+ * right. Pure.
  *
  * @param string $text
  * @param int    $column_id
@@ -261,8 +262,14 @@ function ws_wtable_retype_reads($text, $column_id)
  */
 function ws_wtable_retype_written_lost($text, $column_id, $to)
 {
-    return !ws_flow_row_written_type($to['type'] ?? '')
-        && (preg_match('/\{\{(?:node\.[a-z][a-z0-9_]{0,31}|trigger)\.cell_' . (int) $column_id . '_text(?:\||\}\})/', (string) $text) === 1);
+    $lost = ws_flow_row_written_type($to['type'] ?? '') ? array() : array('cell');
+
+    if (($to['type'] ?? '') !== 'money') {
+        array_push($lost, 'sum', 'avg', 'min', 'max');
+    }
+
+    return !empty($lost)
+        && (preg_match('/\{\{(?:node\.[a-z][a-z0-9_]{0,31}|trigger)\.(?:' . implode('|', $lost) . ')_' . (int) $column_id . '_text(?:\||\}\})/', (string) $text) === 1);
 }
 
 /**

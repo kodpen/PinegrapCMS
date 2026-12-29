@@ -772,10 +772,10 @@
 - mail-blocks-own-domain.md: Blocks on the site's own addresses: a mailbox's address refused; a domain holding team addresses (gmail.com too) confirmed with the count; API 409 team_addresses and force [decision: here]
 - mail-blocks.md: A mailbox's block list (IB4, IB4b): Block sender under a mail, who may block where, what a blocked mail keeps, the list with Allow again on the Mailboxes card, the 30-day sweep, the schema step [decision: here]
 - mail-bounce-dev-check.md: Why conversation 48 on dev seemed to get no "Not delivered" line after an answer to a mistyped domain, and why mail_bounces has no row for a Workspace bounce (checked 2026-11-13) [decision: decisions-made-workspace-23.md]
-- mail-box-drawer.md: A mailbox's drawer in Site Settings › Mailboxes since #10934: head with the state pill, tabs General / Reading / Answers / Routing, the Advanced fold, routes as rows, the foot with Remove mailbox
+- mail-box-drawer.md: A mailbox's drawer in Site Settings › E-mail › Mailboxes: head with the state pill, tabs General / Reading / Answers / Routing, the Advanced fold, routes as rows, the foot with Remove mailbox
 - mail-box-moved-hunt.md: Bug hunt of a Workspace mailbox that moves to another provider and address (2026-12-23, #19126): what a changed box keeps, its former addresses, the customer of forwarded mail, why not a second box [decision: here]
-- mail-box-remove.md: Removing a mailbox (Site Settings › Mailboxes, MT1 #10900): the row, its settings, password, rules and own blocks go; every conversation stays; the check, posted name and confirm [decision: here]
-- mail-box-start-setup.md: Site Settings › Mailboxes: the Google and Microsoft set-up drawers opened from a box's Reading tab or Add a mailbox's Sign in step
+- mail-box-remove.md: Removing a mailbox (Site Settings › E-mail › Mailboxes, MT1 #10900): the row, its settings, password, rules and own blocks go; every conversation stays; the check, posted name and confirm [decision: here]
+- mail-box-start-setup.md: Site Settings › E-mail › Mailboxes: the Google and Microsoft set-up drawers opened from a box's Reading tab or Add a mailbox's Sign in step
 - mail-card-answered.md: The conversation's mail card in a channel since MA10b (#9453): "Answered · who · time" with no column, the Open e-mail link to Communication, what left the card, the touch after an answer [decision: decisions-made-product-47.md, decisions-made-workspace-20.md, decisions-made-workspace-21.md]
 - mail-card-quote.md: What a reply's quote line says of a mail card in a channel (plain() and quoteText() in workspace.js): the head, Show all and refused files left out, blocks read apart (#9011)
 - mail-card.md: How a mail is drawn in a Workspace channel (ws_mail_card_html(): first lines, Answered, Open e-mail; sender like a guest) and the Mailboxes card with the .eml upload (mail_settings.php)
@@ -934,6 +934,7 @@
 - personal-plan-month-end-cut.md: My calendar, "This and the following" on 28 February or 30 April of a plan on the 31st (#22494): why the later times go to the 28th, and why repeat_of cannot say the day [decision: decisions-made-product-418.md]
 - personal-plan-repeat-hunt.md: Bug hunt of repeating plans on My calendar (2026-12-19): skipped times came back after a series moved; what read clean [decision: here]
 - personal-plan-steps-hunt.md: Bug hunts of a personal plan's roadmap steps, customer and team templates (2026-12-08; 2026-12-22, #17578): steps lost on an early Save, in two tabs or with a repeat; what read clean
+- pest-control-firm-hunt.md: Bug hunt of a pest control firm (2026-12-29, #23348): a paid visit booked on a phone, a six-week contract, the signed visit report, a guarantee visit, branches with one payer, erasure; no fault found
 - pinegrap-ai-agenda-writes.md: PP4c writes: a comment deleted, a form submission made or deleted, kinds calendar and booking (ai_agenda_kinds.php); rights, ids, the leave
 - pinegrap-ai-campaign-writes.md: Change kinds campaign (a new one too), contact_group and event_location (ai_campaign_kinds.php): rights, ids, the leave, the recipients counted, who sees the groups
 - pinegrap-ai-content-writes.md: Change kinds menu_item, short_link and folder of ai_content_kinds.php (PP4b): who may propose and apply them, how Pinegrap AI finds their ids, what a leave applies
@@ -1139,7 +1140,7 @@
 - task-page-hunt.md: Bug hunt of the Workspace task page and New task form (#15288): the five faults fixed, the two left (a reminder blocks clearing the due date, the Due picker's foot below its scroll), what read clean
 - task-reminders-hunt.md: Bug hunt of Workspace task reminders (reminders.php, PR #13614): the three faults it fixed and what read clean
 - task-repeat-kept-day.md: Repeating task on the 29th, 30th or 31st: a new end date or "every N" set while the newest copy is on a short month's last day keeps the day of the month (#22544) [decision: decisions-made-product-418.md]
-- task-repeat-moved-end.md: Repeating task with a last day, moved with "This and the following copies": the last day moves too, so as many copies follow as before (#23186)
+- task-repeat-moved-end.md: Repeating task with a last day, moved with "This and the following copies" or by its due date in the task window: the last day moves too, so as many copies follow as before (#23186, #23317)
 - task-repeat-next-copy-takes.md: Repeating task: the next copy is made from the newest one, so a change made for one visit goes on to the later ones; the task page says so under its chips and in the repeat box (#22800) [decision: decisions-made-product-439.md]
 - task-repeat-what-goes-along.md: What the next copy of a repeating Workspace task takes from the newest one: people, text, labels, the description's files; a file only a note names stays with its copy (#22788)
 - task-run-read-scope.md: What a request on a task gives the assistant it is addressed to: the task block and the brief by one function, ws_task_run_given(), without tasks:read, while the request is open (#12500) [decision: here]
@@ -1207,6 +1208,7 @@
 - workflow-tables-numbers.md: How workflow tables read and show amounts and numbers (#3391, PR #3507, import PR #3524): ws_calc_number() for typed figures, site separators in file import and on display, machine form stored
 - workflow-tables-overview.md: Map of the Data tables (workflow tables) files: what a table is, the decisions that bind it, what every view and change keeps, which file holds each part, what is left out [decision: decisions-made-schema-71.md]
 - workflow-tables-pickers.md: A Data table's person and record link cells chosen from a search dropdown in the grid and the row drawer (#15613): the kinds, the ?wt_pick= answer, typed kind:id, keys, styles
+- workflow-tables-printed.md: A Data table on paper (Ctrl+P): every row and column of the grid, the heading on each sheet, "List every row", what the paper says while rows are missing
 - workflow-tables-query.md: The table screen's query bar, sort and totals line, and the rows API's where/join/sort/dir (wtable_query.php, PR #8453)
 - workflow-tables-relational.md: Workflow tables that behave like SQL tables: the owner's aim, the note of each part (keys, links, lookups, rollups, lists, type changes and more), the rules every new part keeps [decision: decisions-made-product-40.md]
 - workflow-tables-rollup.md: Rollup columns of workflow tables (type rollup, wtable_rollup.php, PR #8584): count, sum, average, smallest or largest over the rows of another table that link to the row, worked out on read [decision: here]

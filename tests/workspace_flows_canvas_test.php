@@ -2945,7 +2945,7 @@ JS
 		'{{node.rows.text}}:text:fl_values_text', '{{node.rows.outcome}}:text:fl_values_outcome', '{{node.rows.status}}:text:fl_values_status',
 		'{{node.rows.count}}:number:Rows found', '{{node.rows.rows}}:text:The rows as a list',
 		'{{node.rows.sum_9}}:number:fl_rows_sum Count', '{{node.rows.avg_9}}:number:fl_rows_avg Count', '{{node.rows.min_9}}:number:fl_rows_min Count', '{{node.rows.max_9}}:number:fl_rows_max Count',
-		'{{node.rows.sum_11}}:number:fl_rows_sum Price', '{{node.rows.avg_11}}:number:fl_rows_avg Price', '{{node.rows.min_11}}:number:fl_rows_min Price', '{{node.rows.max_11}}:number:fl_rows_max Price',
+		'{{node.rows.sum_11}}:number:fl_rows_sum Price', '{{node.rows.sum_11_text}}:text:fl_row_written fl_rows_sum Price', '{{node.rows.avg_11}}:number:fl_rows_avg Price', '{{node.rows.avg_11_text}}:text:fl_row_written fl_rows_avg Price', '{{node.rows.min_11}}:number:fl_rows_min Price', '{{node.rows.min_11_text}}:text:fl_row_written fl_rows_min Price', '{{node.rows.max_11}}:number:fl_rows_max Price', '{{node.rows.max_11_text}}:text:fl_row_written fl_rows_max Price',
 		'{{node.rows.sum_12}}:number:fl_rows_sum Total', '{{node.rows.avg_12}}:number:fl_rows_avg Total', '{{node.rows.min_12}}:number:fl_rows_min Total', '{{node.rows.max_12}}:number:fl_rows_max Total',
 	), $result['values'], 'the count, the list, and the totals of the number, money and formula columns');
 	pg_assert_same(array('cell_7:Name', 'cell_13_text:fl_row_written State', 'row_id:fl_rows_item_row', 'other:other'), $result['loop'], 'a For each box names the fields of a row after its table');

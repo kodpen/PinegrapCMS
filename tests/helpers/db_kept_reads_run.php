@@ -75,6 +75,7 @@ function kept_row($rows)
 
 function escape($value) { return str_replace("'", "''", (string) $value); }
 function e($value) { return escape($value); }
+function pg_tr_data_text($text) { return $text; }
 function lang($text) { return is_array($text) ? $text['string'] : $text; }
 function output_error($message) { throw new RuntimeException($message); }
 function pg_schema_has($table, $column = null) { return true; }

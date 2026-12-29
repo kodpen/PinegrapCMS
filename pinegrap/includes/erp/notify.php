@@ -493,17 +493,29 @@ function erp_overdue_notify_sort($documents, $unallocated, $own = array())
         }
     }
 
-    $owed = array_flip(array_column(erp_overdue_money_owed($asked), 'id'));
+    $owed = array_flip(array_map('erp_overdue_row_key', erp_overdue_money_owed($asked)));
 
     foreach ($documents as $row) {
         $covered = in_array($row['phase'], array('new', 'second'), true)
-            ? !isset($owed[$row['id']])
+            ? !isset($owed[erp_overdue_row_key($row)])
             : (($row['phase'] === 'known') && ($row['money_left'] <= 0));
 
         $result[$covered ? 'covered' : $row['phase']][] = $row;
     }
 
     return $result;
+}
+
+/**
+ * What tells one open document from another: the invoice's id, or the line's
+ * below zero, as a line of an opening balance has no invoice. Pure.
+ *
+ * @param array $row  erp_aging_invoices() or erp_opening_lines_joined()
+ * @return int
+ */
+function erp_overdue_row_key($row)
+{
+    return ((int) ($row['opening_txn_id'] ?? 0) > 0) ? -(int) $row['opening_txn_id'] : (int) $row['id'];
 }
 
 /**
@@ -616,7 +628,9 @@ function erp_overdue_notify_total($rows)
 /**
  * The sales documents these accounts are late to pay today, by account: past
  * their due date whatever the reminder's threshold, less what the reminder
- * leaves out too (erp_overdue_accounts_of()).
+ * leaves out too (erp_overdue_accounts_of()). The open lines of an opening
+ * balance are among them, which the reminder itself does not read: it keeps
+ * what it announced on the invoice.
  *
  * @param int[] $account_ids
  * @return array  account id => erp_overdue_notify_sort() rows
@@ -630,7 +644,8 @@ function erp_overdue_accounts(array $account_ids)
     }
 
     $today = date('Y-m-d');
-    $open_rows = erp_aging_invoices('', $today, array('account_ids' => $account_ids));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_opening_lines.php');
+    $open_rows = erp_opening_lines_joined(erp_aging_invoices('', $today, array('account_ids' => $account_ids)), $today, $account_ids);
 
     return erp_overdue_accounts_of($open_rows, erp_overdue_orders($open_rows), erp_aging_unallocated($open_rows, 'sales', $today), erp_own_debt($open_rows, $today));
 }

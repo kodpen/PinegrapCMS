@@ -63,6 +63,12 @@ function update_product_group_status($properties) {
         }
     }
 
+    // An audit line for each group whose switch really changes; the group
+    // itself is left to a caller that records it ('audited').
+    $audit_groups = pg_audit_fetch_many('product_groups', array_diff(array_keys(array_filter($group_enabled, function ($was) use ($enabled) {
+        return $was !== $enabled;
+    })), empty($properties['audited']) ? array() : array((int) $id)));
+
     // Loop through the product groups in order to update the status for each.
     foreach ($product_groups as $product_group) {
 
@@ -104,6 +110,8 @@ function update_product_group_status($properties) {
         $sql_not_in_product_groups .= " AND (products_groups_xref.product_group != '" . e($product_group['id']) . "')";
 
     }
+
+    pg_audit_record_many('update', 'product_groups', $audit_groups);
 
     // Get all the products in this group and child groups, so we can update
     // them. A binned product keeps its group row for the restore, so the bin

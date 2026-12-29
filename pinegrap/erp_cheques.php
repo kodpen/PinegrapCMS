@@ -19,6 +19,7 @@ if (!validate_erp_access($user, 'cash')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_saved_once.php');
 include_once('liveform.class.php');
 $liveform = new liveform('erp_cheques');
 
@@ -28,6 +29,7 @@ $self = PATH . SOFTWARE_DIRECTORY . '/erp_cheques.php';
 
 if ($_POST) {
     validate_token_field();
+    pg_form_saved_once_open('erp_cheques');
 
     // Every field of the form is one value. One posted as an array counts as
     // not given: (int) read an array account or till as record 1 and booked
@@ -70,6 +72,7 @@ if ($_POST) {
     $liveform->remove_form();
     $liveform_cheque = new liveform('erp_cheque');
     $liveform_cheque->add_notice(h(lang('Recorded, with its movement in the till and on the account.')));
+    pg_form_saved_once_remember('erp_cheques', PATH . SOFTWARE_DIRECTORY . '/erp_cheque.php?id=' . (int) $created['id'], 'erp_cheque');
     go(PATH . SOFTWARE_DIRECTORY . '/erp_cheque.php?id=' . (int) $created['id']);
 }
 
@@ -147,7 +150,7 @@ if (!$liveform->field_in_session('doc_date')) {
 
 $output_new = (!$ready || $readonly) ? '' : '
             <form method="post" action="erp_cheques.php" class="card pg-card my-7" id="erp_cheque_new" autocomplete="off">
-                ' . get_token_field() . '
+                ' . get_token_field() . pg_form_saved_once_field() . '
                 <h2 class="card-header bg-reset border-0 pg-title-section">' . lang('New cheque or note') . '</h2>
                 <div class="card-body">
                     <div class="row g-3">

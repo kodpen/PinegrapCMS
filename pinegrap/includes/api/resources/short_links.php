@@ -609,6 +609,8 @@ function api_short_links_create($params) {
 
 	}
 
+	pg_audit_record('create', 'short_links', $id);
+
 	log_activity(lang(array(
 		'string' => 'Short link ({var:1}) was created through the API by the application {var:2} (key {var:3}).',
 		'vars'   => array(($token !== '') ? substr($token, 0, 6) . '…' : $name, $app['name'], $app['api_key'])
@@ -733,9 +735,13 @@ function api_short_links_update($params) {
 
 	}
 
+	$audit_before = pg_audit_fetch('short_links', $id);
+
 	api_exec("UPDATE short_links SET " . implode(', ', $columns) . ",
 			last_modified_user_id = '" . (int)$app['owner']['id'] . "', last_modified_timestamp = UNIX_TIMESTAMP()
 		WHERE id = '" . $id . "'");
+
+	pg_audit_record('update', 'short_links', $id, $audit_before);
 
 	// The log says what the link is called now: the name is the address, and
 	// the old one no longer answers.
@@ -782,7 +788,11 @@ function api_short_links_delete($params) {
 
 		api_dry_run_stop('recycled', 'short_link', array('id' => $id, 'name' => $label));
 
+		$audit_before = pg_audit_fetch('short_links', $id);
+
 		api_exec("UPDATE short_links SET recycled = '1' WHERE id = '" . $id . "'");
+
+		pg_audit_record('recycle', 'short_links', $id, $audit_before);
 
 		// Replaced rather than added to, so a link that reaches here twice
 		// does not leave two restore records behind.
@@ -802,7 +812,11 @@ function api_short_links_delete($params) {
 
 	api_dry_run_stop('deleted', 'short_link', array('id' => $id, 'name' => $label));
 
+	$audit_before = pg_audit_fetch('short_links', $id);
+
 	api_exec("DELETE FROM short_links WHERE id = '" . $id . "'");
+
+	pg_audit_record('delete', 'short_links', $id, $audit_before);
 
 	if (pg_recycle_ready()) {
 

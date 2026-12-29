@@ -107,3 +107,16 @@ function test_erp_accountant_package_may_download()
 	pg_assert_true(erp_accountant_package_is_monthly($monthly), 'marked monthly');
 	pg_assert_false(erp_accountant_package_is_monthly($old), 'old row');
 }
+
+// The folder of the documents is named in the pack's language, as the
+// folders in it are.
+function test_erp_accountant_pack_documents_folder_follows_the_language()
+{
+	$source = erp_accountant_pack_bugs_source('includes/erp/accountant.php');
+	$at = strpos($source, 'function erp_accountant_build(');
+	$build = substr($source, $at, strpos($source, "\n}\n", $at) - $at);
+
+	pg_assert_contains("\$documents_folder = erp_accountant_file_part(lang('Documents'));", $build);
+	pg_assert_same(3, substr_count($build, '$zip->addFile('), 'the workbook, the documents and the receipts');
+	pg_assert_same(2, substr_count($build, "\$zip->addFile(\$file['path'], \$documents_folder . '/' . \$name);"), 'both kinds of file go into that folder');
+}

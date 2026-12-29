@@ -130,7 +130,9 @@ function pg_short_link_to_bin($short_link_id, $user)
 {
     $short_link_id = (int) $short_link_id;
 
+    $audit_before = pg_audit_fetch('short_links', $short_link_id);
     db("UPDATE short_links SET recycled = '1' WHERE id = '" . e($short_link_id) . "'");
+    pg_audit_record('recycle', 'short_links', $short_link_id, $audit_before);
 
     // Replaced rather than added to, so a link that reaches here twice does
     // not leave two restore records behind.

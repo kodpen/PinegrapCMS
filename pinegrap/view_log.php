@@ -364,6 +364,7 @@ if (!$_POST) {
             background: linear-gradient(to bottom, transparent, var(--pg-bg-body, #fff));
             pointer-events: none;
         }
+        .pg-log-msg:not(.pg-log-clip) + .pg-paper-note { display: none !important; }
         .pg-log-tools { margin-top: .25rem; }
         /* The delete buttons and the Show Error Logs switch share one form:
            it may shrink to the toolbar, so on a phone the switch wraps under

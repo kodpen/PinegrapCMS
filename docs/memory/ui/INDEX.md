@@ -147,7 +147,7 @@
 - canvas-presentation-doors.md: Presentations in the Artifact Canvas as a whole: scenes saved as a .pptx, the 16:9 size, "New presentation" doors, Present, the Slides view outside the editor and its doors [decision: decisions-made-product-126.md, decisions-made-product-131.md]
 - canvas-presentations-drawing.md: The drawing of presentations in the Artifact Canvas (2026-11-29), boards P1 to P5: the scene strip, the "New presentation" doors, what an output takes, Present's bar and options, the Slides view [decision: here]
 - canvas-video-hunt.md: Bug hunt of the Artifact Canvas's video, clips, sound, timeline and export (area 76, 2026-12-04, #13341): the six faults fixed, the issue opened, what read clean, what was not tried
-- cart-quote-screen-layout.md: The new cart quote screen (add_cart_quote.php) on the product_builder pattern: which card holds what, the Summary that follows the boxes, the boxes' searches
+- cart-quote-screen-layout.md: The new cart quote screen (add_cart_quote.php) on the product_builder pattern: which card holds what, the Summary that follows the boxes, the boxes' searches, a contact found by its linked ERP account
 - catalog-new-group-address.md: Catalog Manager New Product Group takes its address from its first name; delete badges carry the count in the sentence, the bin progress says so, New image hidden in the catalog
 - catalog-rename-live-row.md: Catalog Manager rename (grid, tree, Bulk Rename) refuses a product or group that is deleted or in the Recycle Bin
 - chart-destroy-before-markup-change.md: Destroy Chart.js charts (destroy_widget_charts in welcome.php) before .html()/.remove()/.append() replaces markup with canvases, or instances leak.
@@ -169,6 +169,7 @@
 - command-palette-chips.md: Which screens and settings the panel's Ctrl+K box offers a viewer (the main-menu entry's gate), how typed text matches their names and keys, their order, Enter, fast typing and reopening
 - command-palette-full-name.md: Panel search box (Ctrl+K): a contact's first and last name typed together find the contact and their orders; word order, doubled spaces, a NULL half, what it costs
 - command-palette-hunt.md: Bug hunt of the panel search box (Ctrl+K), PR #17100: the four faults fixed, what read clean, what was left
+- command-palette-menu-names.md: How the panel's Ctrl+K box finds every name of the main menu (read from output_menu(), Workspace places from ws_nav_groups()), what is left out, the cost, the test that draws the real menu
 - command-palette-own-kinds.md: The record kinds only the panel's Ctrl+K box finds (menus, calendars, campaign profiles, styles, regions, short links): ws_panel_record_kinds(), who finds each, rows left out, how to add one
 - command-palette-ranking.md: Panel search box (Ctrl+K) results: the relevance score, Turkish I folding, a fixed per-type cap read best first and the full tie-break that keep Load More pages disjoint
 - command-palette-records.md: Panel search box (Ctrl+K) record results: which records a viewer gets, the Turkish match of each type, the result picture's address, what a failed request shows
@@ -803,6 +804,7 @@
 - list-row-keys.md: Keys in a list table driver row (pg_list_table.js Driver.prototype.key): Enter opens and Space selects only from the row itself; a row's link or button keeps Enter and Space, a field every key
 - list-row-names.md: Orders, products, submitted forms, pages and files lists: row box names, SEO links, No Image, folder access by icon and word, names and descriptions that wrap instead of a cut
 - list-screen-phone.md: Panel list screens on a touch phone: toolbar and list fields at 16px (no iOS zoom), a tap outside hides a hover popover, the selection bar's rows (bulk buttons on one scrolling line, tools never wrap)
+- list-search-column-keys.md: The keys a search column of pg_list_search_where() may carry - expr, in, and, can, term - and what each is for
 - list-search-paging-hunt.md: Bug hunt of the server-paged lists' shared helpers in list_paging.php (2026-12-19, #17040): a !"quoted phrase" fixed; the search, Turkish folds, page number, stale filter and label sort read clean
 - list-search-phone-number.md: A phone number typed with spaces in a list's search box is one word where the list searches a phone column (Contacts, ERP > Accounts): which pieces are joined, and the one function that cuts the box
 - list-seo-details.md: On the Pages and Products lists the Details panel shows the row's stored SEO analysis as its last section, whichever cell was clicked; showing a row never recalculates, the run buttons do [decision: decisions-made-product-185.md]
@@ -1104,6 +1106,7 @@
 - panel-count-text.md: Panel counts read right at one: ERP due badges, Create Order cart count, Users lock, API application counts, delete/connection notices and File Manager answers use suffix or two-key forms
 - panel-covered-page-still.md: While the Settings window, a drawer or a dialog is open, <html> carries pg-page-covered; the page behind pauses its endless animations and draws no backdrop-filter [decision: decisions-made-panel-26.md]
 - panel-css-tokens.md: The panel's --pg-* CSS token layer (Bootstrap 6 step B3): names rules read, the alias block on :root and [data-bs-theme], color-mix() instead of -rgb, what is converted
+- panel-dark-and-paper-hunt.md: Hunt over the panel's screens in the dark look (measured contrast, canvas, SVG) and on paper (PDF, A4 upright and across): what was walked, what was fixed, what was left
 - panel-date-field-opt-in.md: Panel date, date-and-time and time fields open our calendar, never the browser's: the hook a new field needs, the scripts its screen prints, the help tie, the guard test [decision: decisions-made-panel.md]
 - panel-dates-site-order.md: Application Access, Connected applications, Connections, the chat window and the barcode scan logs show dates in the site's date order and 12/24-hour clock; chat times in the panel's zone
 - panel-datetime-control-hunt.md: Bug hunt of the panel date, date-and-time and time control (pg_datetime.js): what it fixed, what read clean, what was left
@@ -1511,6 +1514,7 @@
 - system-status-gauge-hunt.md: Bug hunt of the System Status gauge and chips (health_gauge.php, widget 2, the new dashboard's card): the one link gate for reader and host, what read clean, the grey-cost follow-up
 - system-status-gauge-layers.md: System Status gauge (widget 2) as five stacked SVGs: paint order, which layer animates, will-change, the off-screen pause and its redraw guard, reduced motion [decision: decisions-made-product-150.md]
 - system-status-hunt.md: Bug hunt of the System Status gauge, its chips and the checks behind them (2026-12-17): SSL read in a scheduled run, switched-off jobs read Off, what read clean, what was left [decision: here]
+- system-status-links-exist.md: Every link System Status, the bell and the operations alerts write names a panel file that exists; a settings card is linked through pg_settings_link(), never through the retired settings.php (#23321)
 - system-styles-hunt.md: Bug hunt of the System Styles screens (add, edit, list, View Source) and their save and delete (2026-12-18): a name cut by the column, Delete of a classic style, what read clean, what is left
 - table-empty-row.md: The sentence of an empty table that scrolls sideways on a phone: pg_table_empty_row() keeps it in the middle of the visible part and wraps it; which lists use it, which still write their own row
 - tablet-hunt.md: What the hunt over the panel and the site on a tablet (768 to 1180 px, upright and turned) fixed, what read clean, and what was left

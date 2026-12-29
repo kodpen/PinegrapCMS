@@ -674,6 +674,7 @@ function duplicate_page($request) {
 
     // Before the layout: a copy taken back below reads as made, then deleted.
     pg_audit_record('create', 'page', (int) $new_page['id']);
+    pg_audit_copied('page', (int) $new_page['id'], (int) $page_id);
 
     // If the page type supports a layout and this page has a custom layout,
     // and there is a layout file on the file system, then duplicate the layout file.

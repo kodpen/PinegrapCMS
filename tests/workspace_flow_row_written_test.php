@@ -189,6 +189,13 @@ function test_workspace_flow_row_written_retype()
 
 	$node['config']['body'] = '{{node.read.cell_3}}';
 	pg_assert_same(array(''), ws_wtable_retype_node($columns['3'], $cents, 4, $node)['run']);
+
+	// A total has one while the column is money alone.
+	$node['config']['body'] = '{{node.rows.sum_3_text}}';
+	pg_assert_same(array(), ws_wtable_retype_node($columns['3'], $cents, 4, $node)['run']);
+	pg_assert_same(array(''), ws_wtable_retype_node($columns['3'], $text, 4, $node)['run']);
+	pg_assert_true(ws_wtable_retype_written_lost('{{node.rows.max_3_text|none}}', 3, array('type' => 'date')), 'a date has a written cell, no written total');
+	pg_assert_false(ws_wtable_retype_written_lost('{{node.rows.max_3_text}}', 13, array('type' => 'date')));
 }
 
 function test_workspace_flow_row_written_source()
@@ -196,11 +203,11 @@ function test_workspace_flow_row_written_source()
 	foreach (array('ws_step_run', 'ws_flow_trial_data') as $function) {
 		$source = pg_test_function_source($function);
 		pg_assert_contains('ws_step_row_get_do($owner, $action, ws_flow_row_written_reads($graph))', $source);
-		pg_assert_contains('ws_step_rows_get_do($owner, $action, ws_flow_row_written_reads($graph))', $source);
+		pg_assert_contains('ws_step_rows_get_do($owner, $action, ws_flow_row_written_reads($graph), ws_step_rows_get_written_reads($graph))', $source);
 	}
 
 	$canvas = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
-	pg_assert_true(substr_count($canvas, "'_text', label: t('fl_row_written'") === 1, 'the picker offers it');
+	pg_assert_true(substr_count($canvas, "'_text', label: t('fl_row_written', column.name)") === 1, 'the picker offers it');
 	pg_assert_contains("labels['cell_' + column.id + '_text'] = t('fl_row_written', column.name);", $canvas, 'so does the list of a row\'s fields');
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_draft.php');
@@ -209,4 +216,6 @@ function test_workspace_flow_row_written_source()
 	foreach (array('row_get', 'rows_get') as $kind) {
 		pg_assert_contains('cell_COLUMN_ID_text', $hints[$kind] ?? '', $kind);
 	}
+
+	pg_assert_contains('sum_COLUMN_ID_text', $hints['rows_get'] ?? '');
 }

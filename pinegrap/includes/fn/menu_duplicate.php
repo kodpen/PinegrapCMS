@@ -130,7 +130,8 @@ function pg_menu_duplicate($menu_id, $new_name, $user_id)
     }
 
     // Table and column names come from the two reads above, never from the request.
-    $insert = function ($table, array $row) use ($user_id) {
+    $made = array('menus' => array(), 'menu_items' => array());
+    $insert = function ($table, array $row) use ($user_id, &$made) {
         $values = array();
 
         foreach ($row as $value) {
@@ -150,7 +151,9 @@ function pg_menu_duplicate($menu_id, $new_name, $user_id)
             return 0;
         }
 
-        return (int) mysqli_insert_id(db::$con);
+        $made[$table][] = (int) mysqli_insert_id(db::$con);
+
+        return end($made[$table]);
     };
 
     $undo = function ($new_menu_id) {
@@ -158,5 +161,18 @@ function pg_menu_duplicate($menu_id, $new_name, $user_id)
         db_q("DELETE FROM menus WHERE id = ?", array((int) $new_menu_id));
     };
 
-    return pg_menu_duplicate_copy($menu, $items, $insert, $undo);
+    $new_menu_id = pg_menu_duplicate_copy($menu, $items, $insert, $undo);
+
+    if ($new_menu_id > 0) {
+        pg_audit_record('create', 'menus', $new_menu_id);
+        pg_audit_copied('menus', $new_menu_id, $menu_id);
+        pg_audit_record_many('create', 'menu_items', pg_audit_created_rows($made['menu_items']));
+
+        // Made in the order they were copied in.
+        foreach (pg_menu_duplicate_order($items) as $index => $item) {
+            pg_audit_copied('menu_items', $made['menu_items'][$index] ?? 0, (int) $item['id']);
+        }
+    }
+
+    return $new_menu_id;
 }

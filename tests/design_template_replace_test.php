@@ -233,17 +233,94 @@ function test_design_template_replace_bins_only_pages_a_tab_replaces()
 	pg_assert_true(!pg_design_template_clash_asks($none), 'and nothing to ask');
 }
 
-function test_design_template_replace_items_name_the_pages_not_moved()
+function test_design_template_replace_messages_name_the_pages_not_moved()
 {
-	$items = pg_design_template_replace_items(array('anasayfa'),
-		array(array('name' => 'iletisim', 'message' => 'Access denied for iletisim.')));
+	$said = pg_design_template_replace_messages(array('anasayfa', 'sss'),
+		array(array('name' => 'iletisim', 'message' => 'Access denied for iletisim.', 'saved' => 'iletisim-2')));
 
-	pg_assert_same(2, count($items), 'one line a page moved, one a page not moved');
-	pg_assert_same('bin:anasayfa', $items[0]['key'], 'the page moved');
-	pg_assert_same('bi-trash', $items[0]['icon'], 'its icon');
-	pg_assert_same('kept:iletisim', $items[1]['key'], 'the page that stayed is listed too');
-	pg_assert_same('iletisim', $items[1]['label'], 'by its name');
-	pg_assert_same('Access denied for iletisim.', $items[1]['line'], 'with the reason it stayed');
-	pg_assert_same('warning', $items[1]['tone'], 'drawn as a warning');
-	pg_assert_same(array(), pg_design_template_replace_items(array(), array()), 'nothing moved, nothing refused');
+	pg_assert_same(1, count($said['notes']), 'one line for the pages moved');
+	pg_assert_contains('anasayfa, sss', $said['notes'][0], 'with their names');
+	pg_assert_same(1, count($said['warnings']), 'one warning a page not moved');
+	pg_assert_contains('Access denied for iletisim.', $said['warnings'][0], 'with the reason it stayed');
+	pg_assert_contains('iletisim-2', $said['warnings'][0], 'and the name the new page has');
+	$many = pg_design_template_replace_messages(array('a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7'), array());
+	pg_assert_contains('a1, a2, a3, a4, a5 and 2 more', $many['notes'][0], 'a whole site\'s pages do not fit a message');
+	pg_assert_same(array('notes' => array(), 'warnings' => array()), pg_design_template_replace_messages(array(), array()), 'nothing moved, nothing refused');
+}
+
+function test_design_template_replace_reads_the_tabs_from_the_save()
+{
+	$posted = array(
+		array('tab' => 't_home', 'key' => 'home', 'name' => 'anasayfa-2'),
+		array('tab' => 't_about', 'key' => 'about', 'name' => 'hakkimizda-2'),
+		array('tab' => 't_gone', 'key' => 'contact', 'name' => 'iletisim-2'),
+		array('tab' => 'p7', 'key' => 'faq', 'name' => 'sss-2'),
+	);
+	$pages = array(
+		array('key' => 't_home', 'page_id' => 0, 'page_name' => 'anasayfa-2'),
+		// The save itself moved the name on: it was taken meanwhile.
+		array('key' => 't_about', 'page_id' => 0, 'page_name' => ' hakkimizda-3 '),
+		array('key' => 'p7', 'page_id' => 7, 'page_name' => 'sss-2'),
+	);
+
+	pg_assert_same(array(
+		array('tab' => 't_home', 'key' => 'home', 'name' => 'anasayfa-2'),
+		array('tab' => 't_about', 'key' => 'about', 'name' => 'hakkimizda-3'),
+	), pg_design_template_replace_saved_tabs($posted, $pages),
+		'the tabs this save writes for the first time, under the names it gives them');
+	pg_assert_same(array(), pg_design_template_replace_saved_tabs($posted, array()), 'no page, no tab');
+}
+
+function test_design_template_replace_sets_the_home_page_before_the_checks()
+{
+	$pages = array(
+		array('key' => 'a', 'page_id' => 0, 'page_home' => 0, 'page_draft' => 1),
+		array('key' => 'b', 'page_id' => 0, 'page_home' => 1, 'page_draft' => 1),
+		array('key' => 'p9', 'page_id' => 9, 'page_home' => 1, 'page_draft' => 0),
+	);
+	$out = pg_design_template_replace_home_pages($pages, 'a');
+
+	pg_assert_same(array(1, 0), array($out[0]['page_home'], $out[0]['page_draft']), 'the home tab is the home page, on the site');
+	pg_assert_same(array(0, 1), array($out[1]['page_home'], $out[1]['page_draft']), 'another new tab is not the home page and keeps its state');
+	pg_assert_same($pages[2], $out[2], 'a saved page is left as it is');
+	pg_assert_same($pages, pg_design_template_replace_home_pages($pages, ''), 'no home tab, nothing changed');
+}
+
+function test_design_template_replace_names_and_links_of_the_saved_pages()
+{
+	$pages = array(
+		array('key' => 'a', 'page_id' => 0, 'page_name' => 'anasayfa-2', 'tree_json' => '{"props":{"href":"/iletisim-2"}}'),
+		array('key' => 'b', 'page_id' => 0, 'page_name' => 'iletisim-2', 'tree_json' => '{"props":{"text":"<a href=\"/anasayfa-2#x\">x</a>"}}',
+			'forms' => array(array('page_id' => 0, 'settings' => array('next' => '/anasayfa-2')))),
+	);
+	$out = pg_design_template_replace_name_pages($pages, array(
+		'names' => array('a' => 'anasayfa', 'b' => 'iletisim'),
+		'map'   => array('/anasayfa-2' => '/anasayfa', '/iletisim-2' => '/iletisim'),
+	));
+
+	pg_assert_same(array('anasayfa', 'iletisim'), array($out[0]['page_name'], $out[1]['page_name']), 'the template\'s own names');
+	pg_assert_same('{"props":{"href":"/iletisim"}}', $out[0]['tree_json'], 'a link in the tree follows');
+	pg_assert_same('{"props":{"text":"<a href=\"/anasayfa#x\">x</a>"}}', $out[1]['tree_json'], 'and one inside markup');
+	pg_assert_same('/anasayfa', $out[1]['forms'][0]['settings']['next'], 'and one in the form settings');
+	pg_assert_same($pages, pg_design_template_replace_name_pages($pages, array('names' => array(), 'map' => array())), 'no name given back, nothing changed');
+}
+
+function test_design_template_replace_moves_pages_only_past_the_last_refusal()
+{
+	$save = file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
+	$start = strpos($save, 'function pg_designer_screen_post($ctx)');
+	$end = strpos($save, "\nfunction ", $start + 10);
+	$save = substr($save, $start, ($end ? $end : strlen($save)) - $start);
+	$run = strpos($save, 'pg_design_template_replace_run($');
+
+	pg_assert_true($run !== false, 'the save moves the earlier pages');
+	pg_assert_true($run > strrpos($save, '$fail('), 'after everything that can refuse the save');
+	$write = strpos($save, 'pg_designer_save_page($style_id, $p, $user, false)');
+	$begin = strpos($save, 'db("START TRANSACTION")');
+	pg_assert_true($run < $write, 'and before the pages are written');
+	pg_assert_true($begin !== false && $begin < $run && $write < strpos($save, 'db("COMMIT")'),
+		'in one transaction with them, so the site answers all through');
+
+	$panel = file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/designer.php');
+	pg_assert_same(false, strpos($panel, 'pg_design_template_replace_run($'), 'the set-up, which a refused save can follow, moves nothing');
 }

@@ -11,7 +11,7 @@ description: Hunt (2026-12-29) over the pairs of shop, booking and ERP changes t
 - Record a Return counted withdrawn pieces under "Already in a return" with no return to be found; "Already withdrawn" stands under the number.
 
 ## What was found and left?
-- #23285: a cancelled exchange order offers the refund the first order offers in full.
+- #23285: a cancelled exchange order offered the refund the first order offers in full; mended, `docs/memory/erp/erp-exchange-refund-once.md`.
 - #23286: a cancelled counter sale whose refund is recorded still says "give the money back by hand".
 - #23287: the invoice of a paid order on account takes the credit limit again until its receipt is written (decision).
 - An order paid without a payment service has no refund by lines, on the screen or in the API: goods withdrawn before they left are given back by hand and only the statement's note says so.

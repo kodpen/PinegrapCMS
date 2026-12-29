@@ -1526,6 +1526,7 @@
     "List bound to “{var:1}”": "Liste “{var:1}” koleksiyonuna bağlandı",
     "List description": "Liste açıklaması",
     "List every order": "Tüm siparişleri listele",
+    "List every row": "Tüm satırları listele",
     "List fields": "Liste alanları",
     "List form submissions (loop_area)": "Form gönderilerini listele (loop_area)",
     "List item": "Liste öğesi",

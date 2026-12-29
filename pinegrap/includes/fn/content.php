@@ -2867,6 +2867,11 @@ function get_submitted_form_content_without_form_fields($properties)
 }
 function send_user_to_login_home()
 {
+    // The page or account screen named below stays in the language of the
+    // address it is reached from: a script has this already, a sign-in page
+    // opened by somebody signed in (/de/sign-in) does not.
+    pg_header_callback_add('pg_tr_redirect_hook');
+
     // get user information
     $user = validate_user();
     // get home page name, '' for one this user cannot open now

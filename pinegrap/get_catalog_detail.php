@@ -828,7 +828,7 @@ function get_catalog_detail($properties) {
                     $product_skus = array();
 
                     foreach ($products as $product) {
-                        $product_label = h(pg_product_store_name($product['short_description'], $product['name'])) . ($product['amount_asked'] ? '' : ' (' . pg_product_price_output($product['id'], $product['price'], $product['discounted'], $product['discounted_price'], $output_product_list ? 'html' : 'plain_text') . ')');
+                        $product_label = h(pg_tr_data_text(pg_product_store_name($product['short_description'], $product['name']))) . ($product['amount_asked'] ? '' : ' (' . pg_product_price_output($product['id'], $product['price'], $product['discounted'], $product['discounted_price'], $output_product_list ? 'html' : 'plain_text') . ')');
 
                         // if inventory is enabled for the product,
                         // and the product is out of stock,
@@ -842,7 +842,7 @@ function get_catalog_detail($properties) {
                             && ($product['out_of_stock_message'] != '')
                             && ($product['out_of_stock_message'] != '<p></p>')
                         ) {
-                            $out_of_stock_message = trim(convert_html_to_text($product['out_of_stock_message']));
+                            $out_of_stock_message = (string) pg_tr_data_text(trim(convert_html_to_text($product['out_of_stock_message'])));
 
                             // if the message is longer than 50 characters, then truncate it
                             if (mb_strlen($out_of_stock_message) > 50) {
@@ -1387,7 +1387,7 @@ function get_catalog_detail($properties) {
 
                     foreach ($products as $product) {
 
-                        $product['description'] = h(pg_product_store_name($product['short_description'], $product['name'])) . ($product['amount_asked'] ? '' : ' (' . pg_product_price_output($product['id'], $product['price'], $product['discounted'], $product['discounted_price'], $format) . ')');
+                        $product['description'] = h(pg_tr_data_text(pg_product_store_name($product['short_description'], $product['name']))) . ($product['amount_asked'] ? '' : ' (' . pg_product_price_output($product['id'], $product['price'], $product['discounted'], $product['discounted_price'], $format) . ')');
 
                         // if inventory is enabled for the product,
                         // and the product is out of stock,
@@ -1400,7 +1400,7 @@ function get_catalog_detail($properties) {
                             && ($product['out_of_stock_message'] != '')
                             && ($product['out_of_stock_message'] != '<p></p>')
                         ) {
-                            $out_of_stock_message = trim(convert_html_to_text($product['out_of_stock_message']));
+                            $out_of_stock_message = (string) pg_tr_data_text(trim(convert_html_to_text($product['out_of_stock_message'])));
                             
                             // if the message is longer than 50 characters, then truncate it
                             if (mb_strlen($out_of_stock_message) > 50) {

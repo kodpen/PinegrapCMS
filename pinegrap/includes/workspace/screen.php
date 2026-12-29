@@ -420,6 +420,7 @@ function ws_js_strings()
         'notify_none'            => lang('Never'),
         'ok'                     => lang('OK'),
         'older_messages'         => lang('Earlier messages'),
+        'older_on_paper'         => lang('The conversation starts earlier: the messages before this one are not on this paper.'),
         'newer_messages'         => lang('Later messages'),
         'one_week'               => lang('1 week'),
         'only_me'                => lang('Only me'),

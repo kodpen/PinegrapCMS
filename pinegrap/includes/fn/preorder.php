@@ -1898,7 +1898,7 @@ function pg_preorder_cart_check($liveform)
             continue;
         }
 
-        $name = h(pg_product_store_name($line['short_description'], $line['name']));
+        $name = h(pg_tr_data_text(pg_product_store_name($line['short_description'], $line['name'])));
         $claimed = false;
 
         foreach (array_keys($line['units']) as $limited_id) {

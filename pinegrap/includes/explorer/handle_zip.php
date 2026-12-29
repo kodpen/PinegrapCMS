@@ -304,6 +304,7 @@ function pg_explorer_handle_zip_extract($type, $request, $user)
             UNIX_TIMESTAMP())");
 
     $extract_folder_id = (int) mysqli_insert_id(db::$con);
+    pg_audit_record('create', 'folder', $extract_folder_id);
 
     $extracted = 0;
     $blocked = array();

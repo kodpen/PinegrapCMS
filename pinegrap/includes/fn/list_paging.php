@@ -754,7 +754,13 @@ function pg_list_search_text_sql($column, $query, $charset = null)
  *                       is array('expr' => its SQL, 'in' => 'id IN (SELECT …
  *                       WHERE …'), the open subquery its condition is added
  *                       to, read once instead of for each row; its 'expr'
- *                       may be a column with a 'term' itself. A product
+ *                       may be a column with a 'term' itself, and its 'and'
+ *                       a condition that costs a lookup for each row, asked
+ *                       after the word and so of the matching rows only.
+ *                       A 'can' beside any of these is a callable that takes
+ *                       the word and answers whether to look in the column;
+ *                       array('expr' => SQL, 'can' => callable) is a plain
+ *                       column otherwise. A product
  *                       code column is written by pg_product_search_columns(),
  *                       a column of names by pg_name_search_column()
  * @param array $labels  list of array('expr' => SQL expression,
@@ -786,6 +792,15 @@ function pg_list_search_where($terms, $columns, $labels = array(), $turkish = nu
         $address = pg_email_search_spelling($term);
 
         foreach ($columns as $column) {
+            if (is_array($column) && isset($column['can'])) {
+                if (!call_user_func($column['can'], $term)) {
+                    continue;
+                }
+
+                unset($column['can']);
+                $column = (count($column) === 1) ? $column['expr'] : $column;
+            }
+
             if (is_array($column) && isset($column['in']) && !isset($column['code'])) {
                 $in_where = pg_list_search_where(array($term), array(pg_name_search_is_column($column) ? pg_name_search_column($column['expr']) : $column['expr']), array(), $turkish);
 
@@ -794,7 +809,7 @@ function pg_list_search_where($terms, $columns, $labels = array(), $turkish = nu
                     continue;
                 }
 
-                $alternatives[] = $column['in'] . ' AND ' . $in_where['sql'] . ')';
+                $alternatives[] = $column['in'] . ' AND ' . $in_where['sql'] . (isset($column['and']) ? ' AND ' . $column['and'] : '') . ')';
                 $params = array_merge($params, $in_where['params']);
 
                 continue;

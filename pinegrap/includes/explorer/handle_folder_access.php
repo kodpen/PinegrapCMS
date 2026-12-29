@@ -300,12 +300,14 @@ function pg_explorer_handle_folder_access_set($type, $request, $user)
 
         pg_cloudflare_note_files(array(), array($folder_id));
 
+        $audit_before = pg_audit_fetch('folder', $folder_id);
         db(
             "UPDATE folder SET
                 folder_access_control_type = '" . e($access_control_type) . "',
                 folder_timestamp = UNIX_TIMESTAMP(),
                 folder_user = '" . e($user['id']) . "'
             WHERE folder_id = '" . e($folder_id) . "'");
+        pg_audit_record('update', 'folder', (int) $folder_id, $audit_before);
 
         log_activity(lang(array('string' => 'folder ({var:1}) was modified', 'vars' => array($folder['folder_name']))), $_SESSION['sessionusername']);
     }

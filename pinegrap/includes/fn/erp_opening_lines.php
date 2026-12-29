@@ -139,6 +139,7 @@ function erp_opening_lines_aged(array $rows, $as_of, $step)
             'title' => (string) $row['title'],
             'order_id' => 0,
             'issue_date' => (string) $row['opening_date'],
+            'booked_on' => (string) ($row['doc_date'] ?? ''),
             'due_date' => (string) $row['opening_due_date'],
             'effective_due' => (string) $row['opening_due_date'],
             'currency' => (string) $row['currency'],

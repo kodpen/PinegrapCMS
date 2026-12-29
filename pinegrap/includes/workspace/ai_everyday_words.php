@@ -89,7 +89,7 @@ function ws_ai_change_kinds_reading($kinds)
         'report' => array('redirect'),
         'site'   => array('redirect', 'short_link', 'menu_item', 'comment', 'folder', 'offer', 'gift_card', 'commission', 'cart_quote', 'subscription', 'return', 'product_attribute', 'shipping_method',
             'shipping_zone', 'tax_zone', 'country', 'currency', 'exchange_rates', 'arrival_date', 'ship_date_adjustment', 'verified_address', 'referral_source'),
-        'module' => array('erp_account', 'erp_quote', 'erp_invoice', 'calendar', 'calendar_day', 'calendar_event', 'event_location', 'booking', 'booking_room', 'booking_needs', 'campaign',
+        'module' => array('erp_account', 'erp_quote', 'erp_invoice', 'erp_make', 'calendar', 'calendar_day', 'calendar_event', 'event_location', 'booking', 'booking_room', 'booking_needs', 'campaign',
             'glossary_term', 'translation', 'record_translation', 'translation_update', 'plan_item', 'task_time', 'task_repeat', 'task_restore', 'board_column', 'board_statuses', 'board_field'),
         'runs'   => array('approval', 'flow_state'),
     );
@@ -114,6 +114,7 @@ function ws_ai_kind_finders()
 
     return array(
         'redirect'       => 'read_report not_found (search: a part of the address)',
+        'erp_make'       => 'read_module makes',
         'plan_item'      => 'read_module plan_items',
         'flow_state'     => 'read_flow',
         'keeper_rhythm'  => 'propose_change type keeper_rhythm without an id',

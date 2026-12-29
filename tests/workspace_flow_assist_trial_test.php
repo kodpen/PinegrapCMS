@@ -286,6 +286,17 @@ function test_workspace_flow_assist_trial_rows_new_records()
 		return array($row['state'], $row['text'], $row['change']);
 	}, $rows));
 	pg_assert_same((string) ws_change_types()['record_new']['label'], $rows[0]['title']);
+
+	// The job writes an item for what it proposes, for a new one too: record 0.
+	$item = array('id' => 3, 'record_type' => 'record_new', 'record_id' => 0, 'title' => 'A record', 'status' => 'proposed', 'note' => '', 'request_id' => 0);
+	pg_assert_same($rows, ws_assist_trial_rows(array($item), array($new, array('id' => 51) + $new), array(), 'strval'), 'an item of no record has no row');
+	pg_assert_same($rows, ws_assist_trial_rows(array(array('request_id' => 31) + $item), array($new, array('id' => 51) + $new), array(), 'strval'), 'nor takes the new records of its turn');
+
+	$rows = ws_assist_trial_rows(array_merge(array($items[0]), array($item)), array($new), array(), 'strval');
+	pg_assert_same(array('Winter care'), array_column($rows, 'title'), 'the records of the list stay');
+
+	$would = array('kind' => 'would', 'item' => 3, 'values' => array('thing' => 'page', 'name' => 'Order summary', 'changed' => 0));
+	pg_assert_same(1, count(ws_assist_trial_rows(array($item), array(), array($would), 'strval')), 'what it would make beside it is still told');
 }
 
 // What a run would make is told: a row for each, the arrow of a change.

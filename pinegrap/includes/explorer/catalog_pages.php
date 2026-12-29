@@ -421,6 +421,8 @@ function pg_catalog_copy_group($group_id, $target_id, $user, $depth = 0, &$creat
 
     $new_id = mysqli_insert_id(db::$con);
     $copied = 1;
+    pg_audit_record('create', 'product_groups', (int) $new_id);
+    pg_audit_copied('product_groups', (int) $new_id, (int) $row['id']);
 
     if (is_array($created)) {
         $created[] = (int) $new_id;

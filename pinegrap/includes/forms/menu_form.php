@@ -368,5 +368,9 @@ function pg_menu_form_save($liveform, $id, $user_id)
             last_modified_timestamp = UNIX_TIMESTAMP()
         WHERE id = ?";
 
-    return (bool) db_q($query, array_merge(pg_menu_form_values($liveform), array((string) (int) $user_id, (string) (int) $id)));
+    $audit_before = pg_audit_fetch('menus', $id);
+    $saved = (bool) db_q($query, array_merge(pg_menu_form_values($liveform), array((string) (int) $user_id, (string) (int) $id)));
+    pg_audit_record('update', 'menus', (int) $id, $audit_before);
+
+    return $saved;
 }

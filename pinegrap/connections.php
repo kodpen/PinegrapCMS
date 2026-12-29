@@ -5568,7 +5568,7 @@ function connections_mail_part($provider_key, $accounts, $ready, $return) {
 	return '
 			<div class="mt-5" id="connections-mail">
 				<div class="pg-field-label">' . h(lang('Mailboxes')) . '<span class="pg-count">' . $count . '</span></div>
-				<p class="pg-text-2 mb-3">' . h(lang('Mailboxes read their e-mail through an account connected for them; which account a mailbox uses is chosen in its form in Site Settings › Mailboxes.')) . '</p>
+				<p class="pg-text-2 mb-3">' . h(lang('Mailboxes read their e-mail through an account connected for them; which account a mailbox uses is chosen in its form in Site Settings › E-mail › Mailboxes.')) . '</p>
 				<div class="d-flex flex-wrap align-items-center gap-3">
 					<button type="button" class="pg-button pg-button-sm pg-button-quiet connections-connect"
 						data-provider="' . h($provider_key) . '" data-purpose="mail_read" data-connection="0" data-return="' . h($return) . '"' . ($ready ? '' : ' disabled') . '>

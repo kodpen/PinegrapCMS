@@ -60,7 +60,7 @@ function pg_cart_gone_line_notices($order_id)
     $notices = array();
 
     foreach (array_keys(is_array($kept) ? $kept : array()) as $name) {
-        $notices[] = lang(array('string' => 'We are sorry, {var:1} has been removed from your order because it is not currently available.', 'vars' => array(h((string) $name))));
+        $notices[] = lang(array('string' => 'We are sorry, {var:1} has been removed from your order because it is not currently available.', 'vars' => array(h(pg_tr_data_text((string) $name)))));
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_ended_notices.php');
@@ -218,7 +218,7 @@ function pg_required_product_notice($product, $required)
     $names = array();
 
     foreach (array($product, $required) as $item) {
-        $names[] = h(pg_product_store_name(trim((string) ($item['short_description'] ?? '')), (string) ($item['name'] ?? $item['product_name'] ?? '')));
+        $names[] = h(pg_tr_data_text(pg_product_store_name(trim((string) ($item['short_description'] ?? '')), (string) ($item['name'] ?? $item['product_name'] ?? ''))));
     }
 
     return lang(array(
@@ -242,10 +242,10 @@ function pg_required_product_error($name)
     $refusal = pg_line_quantity_refusal_take();
 
     if ($refusal !== '') {
-        return lang(array('string' => '{var:1} requires another product.', 'vars' => array(h($name)))) . ' ' . pg_line_quantity_refusal_html($refusal);
+        return lang(array('string' => '{var:1} requires another product.', 'vars' => array(h(pg_tr_data_text((string) $name))))) . ' ' . pg_line_quantity_refusal_html($refusal);
     }
 
-    return lang(array('string' => 'Sorry, {var:1} cannot be ordered now, because it requires a product that is not currently available. Please remove it from your order to continue.', 'vars' => array(h($name))));
+    return lang(array('string' => 'Sorry, {var:1} cannot be ordered now, because it requires a product that is not currently available. Please remove it from your order to continue.', 'vars' => array(h(pg_tr_data_text((string) $name)))));
 }
 
 /**
@@ -346,7 +346,7 @@ function pg_cart_unshipped_line_notices($order_id)
     $notices = array();
 
     foreach (array_keys(is_array($kept) ? $kept : array()) as $name) {
-        $notices[] = lang(array('string' => 'We have updated your order: {var:1} is no longer shipped, so it needs no address and no shipping is charged for it. Please check the total before you continue.', 'vars' => array(h((string) $name))));
+        $notices[] = lang(array('string' => 'We have updated your order: {var:1} is no longer shipped, so it needs no address and no shipping is charged for it. Please check the total before you continue.', 'vars' => array(h(pg_tr_data_text((string) $name)))));
     }
 
     return $notices;
@@ -595,7 +595,7 @@ function pg_cart_price_change_sentences($order_id, $changes)
 
     foreach ($changes as $change) {
         $notice = lang(array('string' => 'The price of {var:1} has changed from {var:2} to {var:3}. Please check the total before you continue.', 'vars' => array(
-            h($change['name']),
+            h(pg_tr_data_text((string) $change['name'])),
             prepare_price_for_output($change['from'], false, '', 'html'),
             prepare_price_for_output($change['to'], false, '', 'html'),
         )));

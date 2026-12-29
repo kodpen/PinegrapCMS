@@ -219,7 +219,7 @@ PHP
 	}
 
 	$card = 'Your card was not refused. Please save your card again';
-	$moved = 'The delivery you skipped is made after all: the next charge is on 3/31/2027, not on 4/30/2027.';
+	$moved = 'The skipped delivery is made after all: the next charge is on 3/31/2027, not on 4/30/2027. The amount on that day: 1,234.50 USD.';
 
 	pg_assert_contains($card, (string) json_encode($run['card'] ?? $run), 'the card has to be saved again');
 	pg_assert_contains($moved, stripslashes((string) json_encode($run['moved'] ?? $run)), 'the skipped delivery is made');

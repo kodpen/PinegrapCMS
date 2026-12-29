@@ -2496,6 +2496,13 @@ Work through the queue:
           ask, or why it cannot be recorded. An order's invoice is made by the
           order's action invoice and paid here too; an order that waits for its
           payment takes the order's action paid instead.
+        erp_make (create, update): goods used up and the goods made from them.
+          used and made, each a list of texts "product_id x quantity" ("88 x 3",
+          "88 x 1.5"), a product once in all; optional make_date (YYYY-MM-DD,
+          today when left out, never later), share_by (weight|quantity) and
+          note (255). A saved one is only undone: update with status cancelled
+          and cancel_reason, then a new one. A person applies each. Read them
+          with GET /erp/makes.
         product_group (update, create, delete, add, remove): name, title,
           short_description, full_description, meta_description, meta_keywords,
           keywords, enabled. A new one also takes parent_id (a group id; the top of

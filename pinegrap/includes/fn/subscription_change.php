@@ -821,8 +821,8 @@ function pg_subscription_change_mails()
  *
  * @param array  $row   the subscriptions row after the change, with its
  *                      facts, told and vat_id
- * @param string $moved Y-m-d, the day told before when the shop took the
- *                      customer's skip back
+ * @param string $moved Y-m-d, the day told before when the shop took a
+ *                      skip back
  * @return array fields of a campaign profile
  */
 function pg_subscription_change_mail_fields($row, $moved = '')

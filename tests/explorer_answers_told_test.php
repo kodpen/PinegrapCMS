@@ -542,5 +542,5 @@ told([
 	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folders.php');
 
 	pg_assert_same(2, substr_count($screen, 'var shrunkText = uploadShrunkText('), 'the queue and a file picked in the cloud');
-	pg_assert_contains('Site Settings, Features, Image Optimization', $screen, 'where the limit is');
+	pg_assert_contains('Site Settings › Features › Images', $screen, 'where the limit is');
 }

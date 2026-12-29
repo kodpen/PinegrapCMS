@@ -21,7 +21,7 @@ Lists and ERP pages: 2026-12-29 (`large-site-before-release-hunt.md`); the rest 
 |---|---|---|---|
 | Welcome, first / again | 2.3 / 0.17 s | | 103 |
 | Products list | 0.43 s | | |
-| Orders, all years: list / a word | 0.3 / 3–4 s (#23247) | | |
+| Orders, all years: list / a word | 0.3 / 0.5–1.5 s | | |
 | Contacts list | 0.21 s | | |
 | ERP profit, 47,000 invoices | 1.9 s (#23246) | | 466 |
 | ERP expenses | 0.10 s | | |

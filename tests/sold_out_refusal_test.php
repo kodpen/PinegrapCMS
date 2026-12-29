@@ -94,6 +94,6 @@ function test_sold_out_refusal_names_the_product_as_the_store_does()
 {
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/catalog_detail.php');
 
-	pg_assert_contains("'vars' => array(h(pg_product_store_name(\$short_description, \$name))))), false);", $source);
+	pg_assert_contains("'vars' => array(h(pg_tr_data_text(pg_product_store_name(\$short_description, \$name)))))), false);", $source);
 	pg_assert_false(strpos($source, "\$product_description") !== false, 'no SKU in front of the name');
 }

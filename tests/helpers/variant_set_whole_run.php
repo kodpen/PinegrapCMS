@@ -39,6 +39,8 @@ function db($sql) { db::$last = (stripos(ltrim($sql), 'INSERT') === 0) ? ++db::$
 function db_value($sql) { db::$last = 0; return 3; }
 function mysqli_insert_id($con) { return db::$last; }
 function e($text) { return $text; }
+function pg_audit_attribute($id) { db::$last = 0; return array(); }
+function pg_audit_attribute_record($action, $id, $before = array()) { db::$last = 0; return true; }
 
 // Read from the database the first time in a request.
 function pg_product_attribute_setting($id) { db::$last = 0; return array('kind' => 'text'); }

@@ -414,17 +414,28 @@ function pg_db_answer_time($catalog, $read = null)
         };
     }
 
+    // Two reads, not a join of the two: for a join, MariaDB opens the tables of
+    // every database the account can see.
     $result = @mysqli_query(db::$con,
-        "SELECT k.TABLE_NAME, k.COLUMN_NAME, c.DATA_TYPE
-        FROM information_schema.KEY_COLUMN_USAGE AS k
-        JOIN information_schema.COLUMNS AS c
-            ON (c.TABLE_SCHEMA = k.TABLE_SCHEMA)
-            AND (c.TABLE_NAME = k.TABLE_NAME)
-            AND (c.COLUMN_NAME = k.COLUMN_NAME)
-        WHERE
-            (k.TABLE_SCHEMA = DATABASE())
-            AND (k.CONSTRAINT_NAME = 'PRIMARY')
-        ORDER BY k.TABLE_NAME, k.ORDINAL_POSITION");
+        "SELECT TABLE_NAME, COLUMN_NAME, DATA_TYPE
+        FROM information_schema.COLUMNS
+        WHERE (TABLE_SCHEMA = DATABASE()) AND (COLUMN_KEY = 'PRI')");
+
+    if (!$result) {
+        return null;
+    }
+
+    $types = array();
+
+    while ($row = mysqli_fetch_row($result)) {
+        $types[$row[0]][$row[1]] = (string) $row[2];
+    }
+
+    $result = @mysqli_query(db::$con,
+        "SELECT TABLE_NAME, COLUMN_NAME
+        FROM information_schema.KEY_COLUMN_USAGE
+        WHERE (TABLE_SCHEMA = DATABASE()) AND (CONSTRAINT_NAME = 'PRIMARY')
+        ORDER BY TABLE_NAME, ORDINAL_POSITION");
 
     if (!$result) {
         return null;
@@ -433,7 +444,9 @@ function pg_db_answer_time($catalog, $read = null)
     $primary_keys = array();
 
     while ($row = mysqli_fetch_row($result)) {
-        $primary_keys[(string) $row[0]][] = array('column' => (string) $row[1], 'type' => (string) $row[2]);
+        if (isset($types[$row[0]][$row[1]])) {
+            $primary_keys[(string) $row[0]][] = array('column' => (string) $row[1], 'type' => $types[$row[0]][$row[1]]);
+        }
     }
 
     $pick = pg_db_answer_time_pick($catalog, $primary_keys);

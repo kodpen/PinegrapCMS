@@ -132,7 +132,7 @@
     "Mailbox": "Postfach",
     "Mailboxes": "Postfächer",
     "Mailboxes read incoming e-mail: the mail sent to a mailbox's address is brought in here, read and answered.": "Postfächer lesen eingehende E-Mails: Die an die Adresse eines Postfachs gesendeten E-Mails kommen hier herein, werden gelesen und beantwortet.",
-    "Mailboxes read their e-mail through an account connected for them; which account a mailbox uses is chosen in its form in Site Settings › Mailboxes.": "Postfächer lesen ihre E-Mails über ein für sie verbundenes Konto; welches Konto ein Postfach nutzt, wird in seinem Formular unter Website-Einstellungen › Postfächer gewählt.",
+    "Mailboxes read their e-mail through an account connected for them; which account a mailbox uses is chosen in its form in Site Settings › E-mail › Mailboxes.": "Postfächer lesen ihre E-Mails über ein für sie verbundenes Konto; welches Konto ein Postfach nutzt, wird in seinem Formular unter Website-Einstellungen › E-Mail › Postfächer gewählt.",
     "Mailchimp can keep a list in step with the site's customers, orders and products. It is set up on Mailchimp's page of Connections.": "Mailchimp kann eine Liste mit den Kunden, Bestellungen und Produkten der Website abgleichen. Es wird auf der Mailchimp-Seite unter Verbindungen eingerichtet.",
     "Mailchimp could not be reached. Nothing was saved; try again in a few minutes.": "Mailchimp war nicht erreichbar. Nichts wurde gespeichert; versuchen Sie es in einigen Minuten erneut.",
     "Mailing List": "Verteiler",

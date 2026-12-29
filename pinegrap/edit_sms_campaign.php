@@ -318,13 +318,25 @@ if ($readonly) {
         $waiting = ($campaign['status'] === 'queued') ? (int) ($outbox['queued'] ?? 0) : 0;
         $queue_text = $outbox ? pg_sms_campaign_queue_words($counts, $campaign['queued_at'], time())['text'] : '';
 
+        // The reasons the queue keeps, so the sender learns whether to mend the
+        // connection or the people refuse such messages.
+        $output_problems = '';
+
+        foreach (pg_sms_campaign_problem_lines(pg_sms_campaign_problems($campaign['id'])) as $problem_line) {
+            $output_problems .= '<p class="small fg-danger mb-0 text-break">' . h($problem_line) . '</p>';
+        }
+
+        if (($output_problems !== '') && ($user['role'] <= 2)) {
+            $output_problems .= '<p class="small mb-0"><a href="' . h(pg_settings_link('contact', 'pgset-sms')) . '">' . lang('SMS settings') . '</a></p>';
+        }
+
         $output_delivery .=
             '<div class="col-12 my-3"><div class="form-label">' . lang('Result') . '</div><p class="mb-0">'
             . ($counts['expired']
                 ? lang(array('string' => '{var:1} queued, {var:2} refused, {var:3} expired', 'vars' => array(pg_format_number($counts['queued'], 0), pg_format_number($campaign['refused_count'], 0), pg_format_number($counts['expired'], 0))))
                 : lang(array('string' => '{var:1} queued, {var:2} refused', 'vars' => array(pg_format_number($counts['queued'], 0), pg_format_number($campaign['refused_count'], 0)))))
             . (($queue_text !== '') ? '<br>' . h($queue_text) : '')
-            . '</p></div>';
+            . '</p>' . $output_problems . '</div>';
     }
 
     // The numbers as they are kept now, whichever they were when it was queued.

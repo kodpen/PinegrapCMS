@@ -202,6 +202,8 @@ function explorer_bin_purge_run($items, $all = false, $bin_id = 90, $ready = tru
 		}
 		function pg_delete_folder_recursive($id, $user, &$errors, &$removed, &$forms, &$theme) { global $touched; $touched[] = "folder " . $id; }
 		function log_activity($text, $user) {}
+		function pg_audit_fetch($table, $id = 0) { return array(); }
+		function pg_audit_record($action, $table, $id, $before = array()) { return true; }
 		function respond($answer) { global $touched; $answer["touched"] = $touched; print json_encode($answer); exit; }
 		' . $code . '
 		require(PG_FUNCTIONS_DIR . "/includes/explorer/handle_recycle.php");

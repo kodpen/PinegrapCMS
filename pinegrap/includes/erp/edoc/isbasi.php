@@ -306,7 +306,7 @@ function erp_edoc_isbasi_error_text($result)
     // address being wrong, not the credentials: most often the panel
     // address in the API address box.
     if (($code === 404) || ($code === 405)) {
-        return lang(array('string' => 'There is no İşbaşı API at this address (HTTP {var:1}). Check the API address on the e-Document card — the panel address you sign in to is a different one.', 'vars' => (string) $code));
+        return lang(array('string' => 'There is no İşbaşı API at this address (HTTP {var:1}). Check the API address on the E-Invoice card of the accounting settings — the panel address you sign in to is a different one.', 'vars' => (string) $code));
     }
 
     // 502/503/504 come back as a plain HTML page from the load balancer, not

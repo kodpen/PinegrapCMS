@@ -41,6 +41,7 @@ class db
 }
 
 function e($value) { return str_replace("'", "''", (string) $value); }
+function pg_tr_data_text($text) { return $text; }
 function h($value) { return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8'); }
 
 function lang($text)

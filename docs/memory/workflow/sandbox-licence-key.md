@@ -1,11 +1,17 @@
 ---
 name: sandbox-licence-key
-description: PINEGRAP_LICENSE_KEY holds only a made-up licence key for tools/setup_sandbox.sh; the real one is a network secret of the cloud environment; order of the first real answer from Pinegrap AI and 3D
+description: A sandbox asks no outside server (own network, a stand-in beside it); PINEGRAP_LICENSE_KEY holds only a made-up key, the real one is a network secret; order of the first real answer
 ---
 
 ## Where is the real key?
 - Never in a sandbox. It is a network secret of the cloud environment, set and deleted by the owner alone: the environment's proxy puts it in the `Authorization` header (`Bearer <key>`) of requests to its host.
 - `PINEGRAP_LICENSE_KEY` only ever holds a made-up key of the right shape, since without a key the site sends nothing.
+
+## Does a sandbox reach an outside server?
+- No, by default: trials had asked the real licence service unnoticed. `tools/setup_sandbox.sh` starts the site in a network of its own (`ip netns`, loopback only), gives `PG_VENDOR_API_URL`, `WS_AI_ENDPOINT` and cURL's proxy a dead local address in `data/config.php` after the installation, and tries cURL, a PHP stream and a bare address once.
+- The lines alone do not hold: a PHP stream and `CURLOPT_NOPROXY` pass by a proxy, and an assistant with its own provider key asks the provider. After "NOT CLOSED" try nothing that may ask outside.
+- `job.php`, a script that loads the site, a stand-in and a server started again run with the printed `ip netns exec pinegrap-<port>` in front; a browser needs nothing. A stand-in's address replaces the dead one.
+- Made another way: `unshare -n`, `ip link set lo up`, then site, stand-in, browser and scripts in that shell.
 
 ## Which hosts need the secret?
 - `ai.pinegrap.com`: Pinegrap AI (`WS_AI_ENDPOINT`).
@@ -19,7 +25,7 @@ description: PINEGRAP_LICENSE_KEY holds only a made-up licence key for tools/set
 - Every new panel session asks the licence check, and ten refused keys an hour close it for the whole address (`platform/license-check.md`).
 
 ## In what order is a real answer tried?
-- The owner sets the secret when he wants; the architect says so in the agent channel; the first assistant worker that starts a sandbox afterwards makes ONE request and writes the kind of answer into its own PR: "tried with a real answer on a sandbox", nothing of the key.
+- The owner sets the secret when he wants; the architect says so in the agent channel; the first assistant worker that starts a sandbox afterwards (with `PINEGRAP_SANDBOX_OPEN=1`, which closes nothing) makes ONE request and writes the kind of answer into its own PR: "tried with a real answer on a sandbox", nothing of the key.
 - A worker who gets no real answer knows the secret may simply not be set: it looks for no key and asks nobody for one.
 
 ## What does the script do?
