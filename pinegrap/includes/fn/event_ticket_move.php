@@ -38,10 +38,10 @@ const PG_EVENT_TICKET_MOVE_MOST = 500;
  * @param int $order_item_id
  * @return array|null order_item_id, order_id, order_number, status,
  *                    contact_id, product_id, title, calendar_event_id,
- *                    recurrence_number, quantity, places_taken, refunded
- *                    (units), pieces (those that still stand), used (its
- *                    tickets that were checked in); null for a line that
- *                    reserves no event
+ *                    recurrence_number, quantity, places_taken,
+ *                    sold_places, refunded (units), pieces (those that
+ *                    still stand), used (its tickets that were checked in);
+ *                    null for a line that reserves no event
  */
 function pg_event_ticket_move_line($order_item_id)
 {
@@ -157,7 +157,7 @@ function pg_event_ticket_move_kind(array $line, $event_id, array $kinds)
     if (($kind === null) && ((int) $event_id === (int) $line['calendar_event_id'])) {
         $kind = array(
             'product_id'   => (int) $line['product_id'],
-            'places'       => pg_reservation_piece_places($line['places_taken'], $line['quantity'], 1),
+            'places'       => pg_reservation_piece_places($line['places_taken'], $line['quantity'], 1, $line['sold_places'] ?? null),
             'max_per_date' => 0);
     }
 
@@ -533,17 +533,21 @@ function pg_event_ticket_move_stored($order_item_id, array $from, array $to, arr
     // What the line holds on its old date, by the kind it is there.
     $old = (array) db_item("SELECT reservations, limit_reservations, recurrence, separate_reservations FROM calendar_events WHERE id = '" . $was[0] . "'");
     $open = pg_reservation_places_to_open($line['places_taken'], $line['quantity'], $line['refunded'], $line['pieces'],
-        pg_event_ticket_piece_places($was[0], $line['product_id']));
+        pg_event_ticket_piece_places($was[0], $line['product_id']), $line['sold_places'] ?? null);
 
     // The refunded units are counted in the places the line got, as on every
     // line (pg_order_places_taken_record()).
     $taken = pg_schema_has('order_items', 'places_taken')
         ? ", places_taken = " . (($spots === null) ? 'NULL' : (int) $line['quantity'] * (int) $kind['places']) : '';
+    $taken .= pg_schema_has('order_items', 'piece_places') ? ", piece_places = " . (($spots === null) ? 'NULL' : (int) $kind['places']) : '';
 
     if (!db_q("UPDATE order_items SET calendar_event_id = ?, recurrence_number = ?" . $taken . " WHERE (id = ?) AND (calendar_event_id = ?) AND (recurrence_number = ?)",
         array((string) $to[0], (string) $to[1], (string) $id, (string) $was[0], (string) $was[1]))) {
         return $stop('failed');
     }
+
+    // What a piece takes where it is now, for what is announced.
+    $out['line']['piece_places'] = (int) $kind['places'];
 
     if (pg_event_tickets_ready()) {
         if (!db_q("UPDATE event_tickets SET calendar_event_id = ?, recurrence_number = ? WHERE (order_item_id = ?) AND (calendar_event_id > 0)",
@@ -617,7 +621,6 @@ function pg_event_ticket_move($order_item_id, array $from, array $to, $tell, arr
 
     $steps = array(
         function () use ($line, $from, $to, $after) {
-            $line['piece_places'] = pg_event_ticket_piece_places($to[0], $line['product_id']);
             pg_announce('calendar_event.reservation_moved', pg_event_ticket_line_event($line, $to[0], $to[1], $after) + array('from_id' => $from[0], 'from_recurrence_number' => $from[1]));
         },
         function () use ($line, $from, $to) {

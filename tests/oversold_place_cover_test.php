@@ -307,3 +307,17 @@ function test_oversold_place_cover_cancel_box()
 	pg_assert_same(array('Event places of this order go to orders sold without one: #1002 (1), #1003 (2).', 'Its other event places are freed for others.'),
 		$texts(array('event_places' => 1, 'event_covers' => array('orders' => $covers, 'rest' => 2))));
 }
+
+function test_oversold_place_cover_size_kept_at_the_sale()
+{
+	// One ticket of four places that got one.
+	pg_assert_same(4, pg_reservation_piece_places(1, 1, 4, 4));
+	// Its kind changed after the sale: the size of the sale stays.
+	pg_assert_same(4, pg_reservation_piece_places(1, 1, 2, 4));
+	// Two tickets of four that got four: the first one returned opens them.
+	pg_assert_same(4, pg_reservation_places_to_open(4, 2, 0, 1, 4, 4));
+	pg_assert_same(0, pg_reservation_places_to_open(4, 2, 1, 1, 4, 4));
+	// Nothing kept: read from the places taken, as before.
+	pg_assert_same(1, pg_reservation_piece_places(1, 1, 4, null));
+	pg_assert_same(2, pg_reservation_places_to_open(4, 2, 0, 1, 4));
+}
