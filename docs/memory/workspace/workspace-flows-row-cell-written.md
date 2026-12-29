@@ -11,7 +11,7 @@ description: cell_<id>_text beside cell_<id> in flows: a Data table's choice, mo
 
 ## Which columns have it, and where?
 - Choice, money and date columns only (`ws_flow_row_written_type()`). A lookup or a rollup has it too, written by the column it shows; the picker offers it only when that column is one of the three, or is in a table the person does not read (the flow runs as its owner).
-- The row start box, "Read a row", and the fields of each row of "Read rows of a table" (For each). The totals (`sum_<id>`) have none.
+- The row start box, "Read a row", and the fields of each row of "Read rows of a table" (For each). The totals of a money column there too: `sum_<id>_text`, `avg_`, `min_`, `max_`, labelled "Sum of Price, as the table writes it" (#23325; before it a mail said 12345 for 123.45). Totals of a number or formula column are written as kept.
 
 ## What is it when there is nothing to write?
 - An empty cell, a choice deleted since, a row that is not there: empty, never the key, so "When empty, write" works.
@@ -21,10 +21,10 @@ description: cell_<id>_text beside cell_<id> in flows: a Data table's choice, mo
 ## Does it change a flow made before?
 - No. `cell_<id>` and the row list are the same to the byte when no box reads a `_text` value.
 - The list of "Read rows of a table" is cut at 32 KB: a row carries `cell_<id>_text` only for the ids some box or For each field names (`ws_flow_row_written_reads($graph)`), so no running flow holds fewer rows than before.
-- "Read a row" keeps all of them while the box's result fits (`ws_step_row_get_fit()`), else only those read: the longest value is dropped from a result past its limit, and that must not be a kept cell.
+- "Read a row" keeps all of them while the box's result fits (`ws_step_row_get_fit()`), else only those read: the longest value is dropped from a result past its limit, and that must not be a kept cell. "Read rows of a table" does the same with its written totals (`ws_step_rows_get_fit()`), so its list stays.
 - A run made before the box read the value has no `_text` in its kept rows: a try against that run shows it empty, a new run fills it.
 
 ## What does a change of the column's type say?
-- `cell_<id>_text` is named among the values known only as the flow runs when the new type has no written value. Between the three types, or money at other decimals, it is written right and not named.
+- `cell_<id>_text` is named among the values known only as the flow runs when the new type has no written value. Between the three types, or money at other decimals, it is written right and not named. A total's text is named as soon as the new type is not money.
 
 Related: [[workspace-flows-code-names]], [[workspace-flows-row-get-box]], [[workspace-flows-rows-get-box]], [[workflow-tables-type-change-flows]]
