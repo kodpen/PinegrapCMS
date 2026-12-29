@@ -19,6 +19,9 @@ module: local_order
 - A contact is found by the number of the account it is linked to, though its own card has none (`local_sale_account_number_or_sql()`), inside the contact rule (`counter-sale-contact-rule.md`).
 - An account the search does not list is explained in the list: a passive one ("Set it to Active on its card, then search for it."), a supplier only ("Set it to Customer and supplier …").
 
+## Is a firm found by the title of an account linked to a contact?
+- Yes: an active customer account is found by its title and e-mail through the contact it is linked to, inside the contact rule, and the contact's row names the account.
+
 ## What does "New account" say of a number that is taken?
 - `erp_account_number_taken_text()` (`includes/erp/account_quick.php`), shared with the New account dialog of the ERP's document screens: "Search for it instead" only where that screen's search lists the account (`erp_account_number_unlisted()`), else the sentence above. The document screens list suppliers, so only a passive account is explained there.
 - Among several accounts of one number (`erp_accounts_by_tax_number()`) the one that is listed is named.
