@@ -99,6 +99,7 @@
 - base-currency-move-settings.md: Which amounts in settings a base currency move converts (BC5b; owner poll 369, architect 2026-12-23): bounds, limits, goals, points; the rate history, stored sums, what it cannot find [decision: decisions-made-product-293.md]
 - base-currency-move-sums-told.md: Base currency move, last part and end (BC5b, #18782): visit and daily totals, customer figures worked out again; the list of what is converted, left and looked at by hand, its notice
 - base-currency-overview.md: Start file for the base-currency-* files: a changed base currency of the shop, its decisions, the count of stored amounts, the move job and its parts, which file holds what [decision: decisions-made-product-290.md]
+- beekeeper-year-hunt.md: Bug hunt of a beekeeper's year (2026-12-28, #23157): jars by weight, pre-order, market stall, standing order, two tax rates, gift card, year's end; the one fault fixed, what read clean, what was left
 - bicycle-shop-hunt.md: Bug hunt of one week in a bicycle shop that sells, rents by the hour and repairs (2026-12-28, #22973): where the three meet, three faults fixed, what read clean, what was left
 - boat-trips-hunt.md: Bug hunt of a small firm that sells boat trips (2026-12-28), first ticket to the day the wind stops the boat: review requests, cart reminders, the customer's cancel fixed; what is left [decision: decisions-made-product-432.md]
 - book-launch-hunt.md: Bug hunt of a writer who brings out a book (#19349): advance orders in pick waves, the automatic label and the Google and OpenAI feeds; what read clean and what was left
@@ -348,6 +349,7 @@
 - countries-hunt.md: Bug hunt of the Countries list (All Countries, Create / Edit Country, the states screens) and where a country is read elsewhere (2026-12-18): what was fixed, what read clean, what was left
 - country-names-display.md: Country names on screen through pg_geo_country_label() and pg_geo_sort_by_label() in the current language; the starter dumps' corrected country rows (#2522) [decision: decisions-made-product-20.md]
 - country-names-in-addresses.md: The order view's address blocks and the address book name the stored country code in the site language; the country tokens keep the code
+- courier-firm-hunt.md: Bug hunt of a small courier firm (2026-12-29, #23159): the pickup asked on the site, the riders' day, tracking by a code, a firm's month; what was fixed, read clean, left
 - course-blocks.md: The course blocks on the site: pg_course.js, course_action.php (view and the "Mark as done" press), the checks in order, quiz score, rates
 - course-certificate.md: The course certificate (certificate.php): the member's printable page, the public code check and its rate, refusals in order, and the course.completed event for webhooks and flows (#10487)
 - course-changed-half-way-hunt.md: Bug hunt (2026-12-23) of a course changed while its students are half-way: lessons added, removed, re-ordered, unpublished, another quiz or product; what was fixed, read clean, left
@@ -421,7 +423,9 @@
 - delivery-tower-scorecard.md: Carrier Scorecard screen (view_carrier_scorecard.php, DT4): month and 12-month figures per carrier and province, Excel, the arrival check, the carrier order rule
 - delivery-tower-segments.md: The link segments "Problems" / "Carrier scorecard" under the head of Delivery problems and the Carrier scorecard (DT5b): who sees which, how they are drawn [decision: here]
 - delivery-tower.md: Delivery tower overview (carrier times, problem parcels, Delivery problems, Carrier Scorecard, label chooser): what binds it, its files, each feature's PR [decision: decisions-made-product-90.md]
+- dental-practice-hunt.md: Bug hunt of a small dental practice (2026-12-29): visits with a dentist and a chair, a treatment accepted in parts, instalments, a crown from the lab, the recall; fixed, clean, left
 - dog-boarding-hunt.md: Bug hunt of a dog boarding house over the holidays (2026-12-28, #22790): nights sold as event dates, a dog's form used again, a stay over New Year, one ended early, the waiting list [decision: decisions-made-product-443.md]
+- driving-range-hunt.md: Bug hunt of a golf driving range's season (2026-12-28, #23154): bays, members' prices, lessons, lent clubs, a company evening, the month; two faults fixed, what was left
 - driving-school-hunt.md: Bug hunt of a driving school (2026-12-24): lessons by appointment, a learner under age, the theory course, a colleague who takes over; what it fixed, what read clean, what was left
 - duplicate-product-copy-parts.md: What pg_product_copy_parts() adds to a product copy after its row and fields: a running pre-order, the order form fields' upload folder, file rule, pattern and translation switch [decision: here]
 - duplicate-products-hunt.md: Bug hunt of bulk Duplicate Products (2026-12-18): copy address from its own description, code free of barcodes, a set member copy leaves the set on a clash [decision: decisions-made-product-26.md, decisions-made-product-297.md]
@@ -1330,6 +1334,7 @@
 - shippo-driver-hunt.md: Bug hunt of the Shippo label driver (2026-12-05, #13665): four faults fixed (rate currency, asked service, ZPL reprint, refusal lists), what was read clean, what was left
 - shipworks-hunt.md: Bug hunt of shipworks.php (2026-12-18): values printed as XML text, orders sent oldest change first; what read clean and what was left
 - shipworks-order-feed.md: ShipWorks feed (getcount, getorders): which orders it sends (complete, exported, never cancelled), the exported mark's Audit trail line, no order status sent (#9138, #9142)
+- shop-booking-erp-evening-hunt.md: Bug hunt of the shop, booking and ERP changes of 2026-12-28 walked together (#23147): a limited pre-order in a cart link, the shipping day of a line given back
 - shop-closed-periods.md: Closed periods of a seasonal shop (config_text shop_closed_periods, #20703): how days are counted around them, what customer rhythm does in and after one, what Sales watch and Stock Planning can read [decision: decisions-made-product-374.md]
 - shop-closes-down-hunt.md: Bug hunt of a shop that closes for good (2026-12-25): what goes on after Commerce is switched off and where the switch says so, the card data sweep; what read clean, what was left
 - shop-country.md: The shop's country: Organization Country in General, taken by an empty "Merchant Country (2-letter code)" in SEO; the ERP's own (the Countries list's default) and the lines that name the difference [decision: here]
@@ -1528,6 +1533,7 @@
 - tr-district-plate-code.md: ship_tos.district and states.plate_code (step 11.0.134, decision #3569): the district as free text, the plate fill by province name, the readiness probe, what reads them so far [decision: here]
 - tr-place-list.md: The Turkish place list (includes/geo/places/TR.json, 81 provinces, 973 districts): lookup, the city box suggester, the spelling written at save, the order screen's note for an unlisted district [decision: decisions-made-product-17.md]
 - trade-fair-organiser-hunt.md: "Bug hunt of a trade fair's organiser who lets the stands (2026-12-29, #23127): applications, waiting list, quotes, stand list, tickets, what is owed; fixed, clean, left"
+- trade-walks-left-untried-hunt.md: Hunt (2026-12-29, #23165) of the lines the trade walks of 28 December left not walked, not tried or only read: which was tried, whose it was, how it came out; two faults fixed
 - transfer-buyer-bank-account.md: The shop's bank and IBAN or account number a transfer buyer reads (payment step, order page, order e-mail): which ERP account is taken, when the method reads "Bank transfer", when nothing changes [decision: here]
 - travel-agency-tours-hunt.md: Bug hunt of a travel agency's group tours (2026-12-24, #20278), from the booking for four to the called-off departure and the guest list: how it goes today, fixed, read clean, left [decision: decisions-made-product-348.md, decisions-made-schema-110.md]
 - trendyol-api-facts.md: Trendyol seller API (V2) facts for the connector: hosts, Basic auth + mandatory User-Agent, stage IP whitelist (503), category tree, V2 attributes with separately paged values, limits, test call.

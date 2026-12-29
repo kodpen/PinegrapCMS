@@ -99,11 +99,37 @@ function pg_form_account_other_sender($session, $typed, $known)
 }
 
 /**
+ * What of the session goes into the new one with the form this request sends:
+ * its token, the question it printed (get_captcha_fields()), which the request
+ * answers, and a kiosk's settings. Pure.
+ *
+ * @param array $session $_SESSION
+ * @param array $posted  $_POST
+ * @return array keys of $_SESSION['software']
+ */
+function pg_form_account_carried(array $session, array $posted)
+{
+    $software = $session['software'] ?? array();
+    $carried = array('token' => (string) ($software['token'] ?? ''));
+    $key = $posted['captcha_validation'] ?? '';
+
+    if (is_string($key) && is_array($software['form_captcha'][$key] ?? null)) {
+        $carried['form_captcha'] = array($key => $software['form_captcha'][$key]);
+    }
+
+    if (($software['kiosk'] ?? null) !== null) {
+        $carried['kiosk'] = $software['kiosk'];
+    }
+
+    return $carried;
+}
+
+/**
  * Ends the session before the form in this request is handled, when the entry
  * is another person's (pg_form_account_other_sender()): what follows sees a
  * new visitor. As a sign-out does it, the cart and the device's cookie go
- * too. The new session keeps the form's token, which the request carries, and
- * a kiosk's settings.
+ * too. The new session keeps what this request needs of the old one
+ * (pg_form_account_carried()).
  *
  * Called by init.php for custom_form.php, before the user is read.
  *
@@ -142,7 +168,7 @@ function pg_form_account_leave()
         return;
     }
 
-    $kiosk = $_SESSION['software']['kiosk'] ?? null;
+    $carried = pg_form_account_carried($_SESSION, $_POST);
 
     logout();
     pg_session_install_open();
@@ -151,11 +177,7 @@ function pg_form_account_leave()
         session_regenerate_id(true);
     }
 
-    $_SESSION['software']['token'] = $token;
-
-    if ($kiosk !== null) {
-        $_SESSION['software']['kiosk'] = $kiosk;
-    }
+    $_SESSION['software'] = $carried + (array) ($_SESSION['software'] ?? array());
 }
 
 /**

@@ -6167,6 +6167,7 @@ function ws_handle_action($action, $request)
                 'tag'         => $created['tag'],
                 'lines'       => $created['lines'],
                 'decision_id' => $created['decision_id'],
+                'warnings'    => $created['warnings'],
             ));
 
         // "Delete" in a task's menu puts it in the bin (ws_task_bin.php);

@@ -339,6 +339,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         'row'    => $row ? (int) $row['id'] : 0,
                         'values' => ($result['error'] === 'changed_meanwhile') ? null : $values,
                         'errors' => (array) ($result['errors'] ?? array()),
+                        'text'   => ws_wtable_screen_refusal_text($result),
                     );
                     $back = $table_url . $back_qs . ($row ? '&row=' . (int) $row['id'] : '') . '#ws-wt-row-form';
                 }
@@ -1785,6 +1786,7 @@ if (!$table) {
         // The row drawer: opened by a row's click, by New row, or by the
         // address's hash when a refused save comes back to it.
         $row_form = ws_wtable_grid_row_drawer(array(
+            'refused' => (string) ($mine['text'] ?? ''),
             'action' => $self_url,
             'title'  => $edit ? lang(array('string' => 'Row {var:1}', 'vars' => ws_wtable_row_label($edit))) : lang('New row'),
             'icon'   => $edit ? 'bi-pencil' : 'bi-plus-lg',
