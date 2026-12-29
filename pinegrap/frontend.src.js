@@ -4528,6 +4528,7 @@ var software = {
         var visitor_currency_code_for_output = properties.visitor_currency_code_for_output;
 
         var current_product_id = 0;
+        var product_asked = 0;
         var current_image_name = '';
         var current_short_description = '';
         var current_price = '';
@@ -5233,6 +5234,9 @@ var software = {
                 this.hidden = (matched_products.length != 1) || (this.getAttribute('data-pg-quality-of') != matched_products[0].id);
             });
 
+            // The answer about a product picked before this one is dropped.
+            var asked = ++product_asked;
+
             // If there is only one matched product, and it is different from the
             // current matched product, then get product info.
             if (
@@ -5250,13 +5254,20 @@ var software = {
                         product: {id: product.id}
                     }),
                     type: 'POST',
+                    // Without an answer the texts of the product picked before
+                    // do not stay under this one's name.
+                    error: function() {
+                        this.success(null);
+                    },
                     success: function(response) {
-                        // A product that is gone answers with an error and no product.
-                        if (!response || !response.product) {
+                        if (asked != product_asked) {
                             return;
                         }
 
-                        product = response.product;
+                        // A product that is gone answers with an error and no
+                        // product: the default texts, and it is asked for again
+                        // at the next choice.
+                        product = (response && response.product) || {id: 0, full_description: '', details: '', code: ''};
 
                         // If there is a full description for the product, then use it.
                         if ((product.full_description != '') && (product.full_description != '<p></p>')) {
