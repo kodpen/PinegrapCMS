@@ -340,8 +340,8 @@ function pg_event_ticket_only_told($text, $event = null)
 }
 
 /**
- * The address of the event's page on its first open date, '' when no page
- * that a visitor may open shows it.
+ * The address of the event's page on its first open date, in the language of
+ * the page asked for, '' when no page that a visitor may open shows it.
  *
  * @param array $event event_id, occurrence
  * @return string
@@ -355,7 +355,17 @@ function pg_event_ticket_only_url(array $event)
         $pages[$event_id] = pg_stock_notify_event_page_name($event_id);
     }
 
-    return pg_stock_notify_event_url(PATH, $pages[$event_id], $event_id, $event['occurrence']);
+    $url = pg_stock_notify_event_url(PATH, $pages[$event_id], $event_id, $event['occurrence']);
+
+    if ($url === '') {
+        return '';
+    }
+
+    // A script that draws its own page (the quote's) has no pass that puts
+    // its links into the language.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/confirm_address.php');
+
+    return pg_confirm_address_path($url);
 }
 
 /**
