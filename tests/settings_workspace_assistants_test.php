@@ -61,7 +61,7 @@ function test_settings_workspace_assistants_sections_and_anchors()
 	pg_assert_same(array('workspace_assistants', 'pgset-ws-claude'), pg_settings_legacy_anchors()['ws-claude'] ?? null, 'the old Claude anchor');
 	pg_assert_contains("'pgset-ws-voice'             => lang('Voice message transcripts'),", $entry, 'voice is a section');
 	pg_assert_true(strpos($entry, "'pgset-ws-ai'") < strpos($entry, "'pgset-ws-voice'"), 'voice comes after Pinegrap AI');
-	pg_assert_true(strpos($entry, "'pgset-ws-voice'") < strpos($entry, "'pgset-ws-mcp'"), 'and before the MCP servers');
+	pg_assert_true(strpos($entry, "'pgset-ws-mcp'") < strpos($entry, "'pgset-ws-voice'"), 'and after the MCP servers, as the rows stand');
 	pg_assert_true(strpos($entry, "'pgset-ws-voice'             => pg_settings_keywords(") !== false, 'its keywords moved with it');
 	pg_assert_same(array('workspace_assistants', 'pgset-ws-voice'), pg_settings_legacy_anchors()['ws-voice'] ?? null, 'the old #ws-voice lands on the moved card');
 	pg_assert_same(array('workspace_assistants', 'pgset-ws-voice'), pg_settings_legacy_anchors()['pgset-ws-voice'] ?? null, 'so does an old Channels link to the card');

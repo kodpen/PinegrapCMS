@@ -11,6 +11,7 @@ description: The drawing of the Visitors redraw: three sheets on the look's toke
 - `content.html` also shows the dashboard card and the 390 px width.
 - `record.html` also shows the Clicks list today and after, the record choice of the designer's Clicks layer, and what changes in the counter.
 - The figures and the records' names on the sheets are examples.
+- `menu.html`: the menu's flyout for Visitors, today's beside the two shapes offered. The owner chose A (poll 647): the line "Overview" with the five other tabs on the rail under it. Board B, six equal lines, was not chosen.
 
 ## What was refused first?
 - Three wireframe canvases. Owner (2026-12-29): a drawing is made with the panel's own parts, not as a supposition ("çizimleri varsayımsa değil panelin koduyla gerçek olarak yapıyoruz"). The sheets followed (`workflow/architect-draws-new-part.md`).

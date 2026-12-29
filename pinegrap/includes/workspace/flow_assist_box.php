@@ -724,7 +724,7 @@ function ws_step_assist_assistants($viewer)
         $meta = '';
 
         if (is_array($quota) && $quota['enabled'] && ((int) $quota['limit'] > 0)) {
-            $meta = lang(array('string' => '{var:1} / {var:2} tokens today', 'vars' => array(number_format((int) $quota['used']), number_format((int) $quota['limit']))));
+            $meta = lang(array('string' => '{var:1} / {var:2} tokens today', 'vars' => array(pg_format_number((int) $quota['used'], 0), pg_format_number((int) $quota['limit'], 0))));
         }
 
         $out['ai'] = array('key' => 'ai', 'name' => 'Pinegrap AI', 'icon' => 'bi-stars', 'meta' => $meta, 'off' => '');

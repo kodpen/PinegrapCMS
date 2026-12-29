@@ -757,7 +757,7 @@ function pg_migration_design_notice($name, $result)
         return $n === 1 ? '' : 's';
     };
     $pages = $count('pages');
-    $line = lang(array('string' => 'The design "{var:1}" was migrated as "{var:2}" with {var:3} page{suffix:1}.', 'vars' => array((string)$name, (string)$result['style_name'], number_format($pages)), 'suffix' => $s($pages)));
+    $line = lang(array('string' => 'The design "{var:1}" was migrated as "{var:2}" with {var:3} page{suffix:1}.', 'vars' => array((string)$name, (string)$result['style_name'], pg_format_number($pages, 0)), 'suffix' => $s($pages)));
     if (!empty($result['files']['kept'])) {
         $line .= ' ' . lang(array('string' => 'These design files were not copied because this site already uses their names: {var:1}.', 'vars' => implode(', ', $result['files']['kept'])));
     }
@@ -768,19 +768,19 @@ function pg_migration_design_notice($name, $result)
         return pg_migration_design_places_text(isset($result['places'][$what]) ? $result['places'][$what] : array());
     };
     if (($n = $count('links_dropped')) > 0) {
-        $line .= ' ' . lang(array('string' => '{var:1} link{suffix:1} pointed to a page that was not carried.', 'vars' => number_format($n), 'suffix' => $s($n)));
+        $line .= ' ' . lang(array('string' => '{var:1} link{suffix:1} pointed to a page that was not carried.', 'vars' => pg_format_number($n, 0), 'suffix' => $s($n)));
         if (($where = $places('links')) !== '') {
             $line .= ' ' . lang(array('string' => 'Check the links on {var:1}.', 'vars' => $where));
         }
     }
     if (($n = $count('groups_dropped')) > 0) {
-        $line .= ' ' . lang(array('string' => '{var:1} setting{suffix:1} named a contact group of the source site; set to no contact group.', 'vars' => number_format($n), 'suffix' => $s($n)));
+        $line .= ' ' . lang(array('string' => '{var:1} setting{suffix:1} named a contact group of the source site; set to no contact group.', 'vars' => pg_format_number($n, 0), 'suffix' => $s($n)));
         if (($where = $places('groups')) !== '') {
             $line .= ' ' . lang(array('string' => 'Choose a contact group again on {var:1}.', 'vars' => $where));
         }
     }
     if (($n = $count('records_dropped')) > 0) {
-        $line .= ' ' . lang(array('string' => '{var:1} setting{suffix:1} named a product group, calendar or product of the source site; left not set.', 'vars' => number_format($n), 'suffix' => $s($n)));
+        $line .= ' ' . lang(array('string' => '{var:1} setting{suffix:1} named a product group, calendar or product of the source site; left not set.', 'vars' => pg_format_number($n, 0), 'suffix' => $s($n)));
         if (($where = $places('records')) !== '') {
             $line .= ' ' . lang(array('string' => 'Choose them again on {var:1}; a catalog or calendar left not set shows nothing until then.', 'vars' => $where));
         }
@@ -820,7 +820,7 @@ function pg_migration_design_places_text($places)
     $more = count($out) - 10;
     if ($more > 0) {
         $out = array_slice($out, 0, 10);
-        $out[] = lang(array('string' => 'and {var:1} more', 'vars' => number_format($more)));
+        $out[] = lang(array('string' => 'and {var:1} more', 'vars' => pg_format_number($more, 0)));
     }
     return implode(', ', $out);
 }

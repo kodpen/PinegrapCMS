@@ -531,7 +531,7 @@ function api_schema() {
 				array('name' => 'recurring_schedule_editable_by_customer', 'in' => 'body', 'type' => 'bool', 'description' => 'The customer may choose the schedule.'),
 				array('name' => 'start_days', 'in' => 'body', 'type' => 'int', 'min' => 0, 'description' => 'Days until the first payment: the free trial.'),
 				array('name' => 'number_of_payments', 'in' => 'body', 'type' => 'int', 'min' => 0, 'description' => '0: until it is cancelled.'),
-				array('name' => 'payment_period', 'in' => 'body', 'type' => 'enum', 'values' => array('Monthly', 'Weekly', 'Every Two Weeks', 'Twice every Month', 'Every Four Weeks', 'Quarterly', 'Twice every Year', 'Yearly')),
+				array('name' => 'payment_period', 'in' => 'body', 'type' => 'enum', 'values' => array('Monthly', 'Weekly', 'Every Two Weeks', 'Twice every Month', 'Every Four Weeks', 'Quarterly', 'Twice every Year', 'Yearly'), 'blank' => true, 'description' => 'Empty on a product that never had one; that is taken back, but does not clear a chosen period.'),
 				array('name' => 'gift_card', 'in' => 'body', 'type' => 'bool', 'description' => 'Email Gift Card: worth the price paid.'),
 				array('name' => 'gift_card_email_subject', 'in' => 'body', 'type' => 'string', 'max_length' => 255),
 				array('name' => 'gift_card_email_format', 'in' => 'body', 'type' => 'enum', 'values' => array('plain_text', 'html')),
@@ -1012,7 +1012,7 @@ function api_schema() {
 				'weight_unit' => '',
 				'dimension_unit' => ''
 			),
-			'returns' => array('product_group' => 'ProductGroup', 'added_ids' => 'integer[]', 'removed_ids' => 'integer[]', 'measures' => array('weight' => 'number?', 'length' => 'number?', 'width' => 'number?', 'height' => 'number?', 'weight_unit' => 'string', 'dimension_unit' => 'string'), 'warnings' => 'string[]'),
+			'returns' => array('product_group' => 'ProductGroup', 'added_ids' => 'integer[]', 'removed_ids' => 'integer[]', 'measures' => 'VariantSetMeasures?', 'warnings' => 'string[]'),
 			'summary' => 'Add variants or options to a variant set, or take variants out',
 			'description' => 'id is the set\'s product group. A new variant has one option of every attribute the set varies on, by word or id; an option the shop lacks is made. It takes over what the set\'s variants have alike. One taken out leaves the set only: the product, its stock, orders and listings stay. A clash with a variant of the set is refused by its SKU; a refusal changes nothing. At most 250 variants.',
 			'details' => 'A new option goes last in its attribute. An attribute the set does not vary on is refused; the attributes of a set are changed on the product screen. A variant without a price is priced by the price rules the set keeps, while more than half of its variants still follow them; otherwise it needs a price. What the variants of the set differ in (weight, tax rate, a custom form and the like) is not guessed: warnings names it, and weight, length, width and height can be sent for all the new variants. A variant that says nothing of its stock is out of stock when every variant of the set keeps one. It is on sale when the variants of the set are, has their shipping zones and shows the set\'s pictures without images of its own. A variant taken out can still be bought at its own address while it is on sale; at least one variant stays. measures gives the weight and sizes the new variants got, null when none was added. A group that is no variant set is 422, one in the Recycle Bin 409 already_recycled.',
@@ -4480,8 +4480,10 @@ function api_schema() {
 			'handler' => 'api_webhooks_events',
 			'returns' => array('data' => 'WebhookEvent[]'),
 			'summary' => 'The events and what each carries',
-			'description' => 'Every event that can be subscribed to, with its description, its module (empty for the core, erp or workspace), the fields of its data (name, type, nullable, description) and one sample of its data, for an application\'s own event chooser. An event whose fields are not written yet has an empty list and a null sample. GET /webhooks keeps its list of names.',
-			'params'  => array()
+			'description' => 'Every event that can be subscribed to, with its description, its module (empty for the core, erp or workspace), the fields of its data (name, type, nullable, description) and one sample of its data, for an application\'s own event chooser. An event whose fields are not written yet has an empty list and a null sample. The whole answer is several hundred kilobytes: take a name from GET /webhooks, its list of names, and ask for that event.',
+			'params'  => array(
+				array('name' => 'event', 'in' => 'query', 'type' => 'string', 'max_length' => 100, 'description' => 'One event by its name; an unknown one is refused with 422. Left out: every event.')
+			)
 		),
 
 		array(
@@ -5163,7 +5165,7 @@ function api_schema() {
 				array('name' => 'badge',         'in' => 'body', 'type' => 'bool', 'description' => 'Show a badge next to the username.'),
 				array('name' => 'badge_label',   'in' => 'body', 'type' => 'string', 'max_length' => 100, 'description' => 'The badge text; empty for the site\'s default.'),
 				array('name' => 'reward_points', 'in' => 'body', 'type' => 'int', 'min' => 0, 'max' => 4294967295),
-				array('name' => 'permissions',   'in' => 'body', 'type' => 'object', 'description' => 'For the user role only (the other roles hold every right by their role; 422 otherwise): the rights as GET /users names them, each true or false, and page_types, the list of page types the account may give a page (replacing the stored list). A right or page type of a module switched off on this site is refused with 422, and so is a manage_workspace_ right given without manage_workspace. Rights left out keep their value.'),
+				array('name' => 'permissions',   'in' => 'body', 'type' => 'object', 'description' => 'For the user role only (the other roles hold every right by their role; 422 otherwise): the rights as GET /users names them, each true or false, and page_types, the list of page types the account may give a page (replacing the stored list). A right or page type of a module switched off on this site is refused with 422, unless it is sent with the value GET answers, and so is a manage_workspace_ right given without manage_workspace. Rights left out keep their value.'),
 				array('name' => 'disabled',      'in' => 'body', 'type' => 'bool', 'description' => 'true switches the account off, false back on: the screen\'s Account enabled switch.')
 			)
 		),
@@ -6340,7 +6342,7 @@ function api_schema() {
 				array('name' => 'name',       'in' => 'body', 'type' => 'string', 'max_length' => 100),
 				array('name' => 'parent_id',  'in' => 'body', 'type' => 'int', 'min' => 0),
 				array('name' => 'page_id',    'in' => 'body', 'type' => 'int', 'min' => 0),
-				array('name' => 'url',        'in' => 'body', 'type' => 'string', 'max_length' => 255),
+				array('name' => 'url',        'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'The url the item answers, sent back, keeps its link; with page_id 0 beside it a page link becomes that fixed address.'),
 				array('name' => 'new_window', 'in' => 'body', 'type' => 'bool'),
 				array('name' => 'security',   'in' => 'body', 'type' => 'bool'),
 				array('name' => 'class',      'in' => 'body', 'type' => 'string', 'max_length' => 255),
@@ -7783,7 +7785,7 @@ function api_schema() {
 				array('name' => 'transition_type',     'in' => 'body', 'type' => 'enum', 'values' => array('slide', 'fade'), 'description' => 'How a dynamic region moves between ads.'),
 				array('name' => 'transition_duration', 'in' => 'body', 'type' => 'int', 'min' => 0, 'max' => 9999, 'nullable' => true, 'description' => 'Milliseconds a transition takes; null for the default.'),
 				array('name' => 'autoplay',            'in' => 'body', 'type' => 'bool', 'description' => 'A dynamic region moves to the next ad by itself.'),
-				array('name' => 'interval',            'in' => 'body', 'type' => 'int', 'min' => 1, 'max' => 999, 'nullable' => true, 'description' => 'Seconds between two ads with autoplay; null for the default.'),
+				array('name' => 'interval',            'in' => 'body', 'type' => 'int', 'min' => 0, 'max' => 999, 'nullable' => true, 'description' => 'Seconds between two ads with autoplay; null or 0, as the answer gives it, for the default.'),
 				array('name' => 'continuous',          'in' => 'body', 'type' => 'bool', 'description' => 'Autoplay starts again from the first ad after the last. true when left out.')
 			)
 		),
@@ -7806,7 +7808,7 @@ function api_schema() {
 				array('name' => 'transition_type',     'in' => 'body', 'type' => 'enum', 'values' => array('slide', 'fade'), 'description' => 'How a dynamic region moves between ads.'),
 				array('name' => 'transition_duration', 'in' => 'body', 'type' => 'int', 'min' => 0, 'max' => 9999, 'nullable' => true, 'description' => 'Milliseconds a transition takes; null for the default.'),
 				array('name' => 'autoplay',            'in' => 'body', 'type' => 'bool', 'description' => 'A dynamic region moves to the next ad by itself.'),
-				array('name' => 'interval',            'in' => 'body', 'type' => 'int', 'min' => 1, 'max' => 999, 'nullable' => true, 'description' => 'Seconds between two ads with autoplay; null for the default.'),
+				array('name' => 'interval',            'in' => 'body', 'type' => 'int', 'min' => 0, 'max' => 999, 'nullable' => true, 'description' => 'Seconds between two ads with autoplay; null or 0, as the answer gives it, for the default.'),
 				array('name' => 'continuous',          'in' => 'body', 'type' => 'bool', 'description' => 'Autoplay starts again from the first ad after the last.')
 			)
 		),

@@ -140,3 +140,67 @@ function test_ws_bulk_undo_keeps_a_made_task_worked_on_since()
 	pg_assert_contains('Person 9', $out['state']['rows'][2][1], 'and says who');
 	unlink($file);
 }
+
+// One colleague's Undo takes back what they may change; the other rows stay
+// applied and the card keeps its Undo for whoever may change them.
+function test_ws_bulk_undo_leaves_the_rows_of_others_to_them()
+{
+	$file = pg_test_bulk_undo_file(1000);
+	$pdo = new PDO('sqlite:' . $file);
+	$pdo->exec('CREATE TABLE hidden (id INT); INSERT INTO hidden VALUES (2)');
+	$pdo = null;
+
+	$out = pg_test_bulk_undo_run($file, 'undo');
+	pg_assert_true($out['said']['ok'] && $out['said']['open'], $out['raw']);
+	pg_assert_same(array('Old 1', 'New 2', 'Old 3'), $out['tasks']);
+	pg_assert_same(array('back', 'done', 'back'), array($out['state']['rows'][1][0], $out['state']['rows'][2][0], $out['state']['rows'][3][0]));
+	pg_assert_false(isset($out['state']['undone']) || isset($out['state']['undoing']));
+
+	$pdo = new PDO('sqlite:' . $file);
+	$pdo->exec('DELETE FROM hidden');
+	$pdo = null;
+	$rest = pg_test_bulk_undo_run($file, 'undo');
+	pg_assert_same(array('Old 1', 'Old 2', 'Old 3'), $rest['tasks']);
+	pg_assert_false($rest['said']['open']);
+	pg_assert_same(array('done' => 3, 'left' => 0), $rest['state']['undone']);
+	unlink($file);
+
+	// A task that is gone is nobody's to put back: the card is closed.
+	$file = pg_test_bulk_undo_file(1000);
+	$pdo = new PDO('sqlite:' . $file);
+	$pdo->exec('DELETE FROM task WHERE id = 2');
+	$pdo = null;
+	$out = pg_test_bulk_undo_run($file, 'undo');
+	pg_assert_true($out['said']['ok'] && !$out['said']['open'], $out['raw']);
+	pg_assert_same(array('done' => 2, 'left' => 1), $out['state']['undone']);
+	unlink($file);
+
+	pg_assert_true((bool) preg_match('/if \(!empty\(\$undone\[.open.\]\)\) \{\s+\$release\(\);/', pg_test_function_source('ws_agent_change_undo')), 'the card is given back');
+}
+
+// A run whose person is gone: what was written is said and can be undone.
+function test_ws_bulk_run_that_cannot_go_on_keeps_what_it_wrote()
+{
+	$file = pg_test_bulk_undo_file(1000);
+	$pdo = new PDO('sqlite:' . $file);
+	$state = json_decode($pdo->query('SELECT snapshot FROM ws_ai_changes')->fetchColumn(), true);
+	unset($state['rows'][2], $state['rows'][3], $state['undo'][2], $state['undo'][3]);
+	$state = array('ids' => array(1, 2, 3), 'pos' => 1) + $state;
+	$pdo->prepare('UPDATE ws_ai_changes SET snapshot = ?')->execute(array(json_encode($state)));
+
+	$out = pg_test_bulk_undo_run($file, 'stop');
+	pg_assert_same('applied', $out['said'], $out['raw']);
+	pg_assert_same(array('done', 'left', 'left'), array($out['state']['rows'][1][0], $out['state']['rows'][2][0], $out['state']['rows'][3][0]));
+	pg_assert_same(array(1, 2, 0), array($out['state']['done'], $out['state']['skipped'], $out['state']['failed']));
+
+	// Nothing written: it failed.
+	$state['rows'] = array();
+	$pdo->prepare('UPDATE ws_ai_changes SET snapshot = ?')->execute(array(json_encode($state)));
+	$pdo = null;
+	$out = pg_test_bulk_undo_run($file, 'stop');
+	pg_assert_same('failed', $out['said'], $out['raw']);
+	pg_assert_same(array(), $out['state']['rows']);
+	unlink($file);
+
+	pg_assert_contains('ws_bulk_work_stopped(', pg_test_function_source('ws_bulk_step'));
+}

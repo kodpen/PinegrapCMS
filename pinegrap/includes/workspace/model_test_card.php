@@ -161,7 +161,7 @@ function ws_model_test_house_spent($now)
  */
 function ws_model_test_house_cost()
 {
-    return lang(array('string' => 'The test spends roughly {var:1} tokens of this site\'s Pinegrap AI allowance.', 'vars' => number_format(WS_MODEL_TEST_TOKENS)));
+    return lang(array('string' => 'The test spends roughly {var:1} tokens of this site\'s Pinegrap AI allowance.', 'vars' => pg_format_number(WS_MODEL_TEST_TOKENS, 0)));
 }
 
 /**
@@ -241,7 +241,7 @@ function ws_model_test_card($agent, $admin, $run = null, $message = '')
         'title'   => $house ? lang('Security test') : lang('Ability test'),
         'intro'   => $house ? lang('It runs on a made-up site: no record of this site is read or changed.') . ' ' . ws_model_test_house_cost() : lang(array(
             'string' => 'It runs on a made-up site: no record of this site is read or changed. It spends the site\'s own allowance, roughly {var:1} tokens; a model that thinks spends more.',
-            'vars'   => number_format(WS_MODEL_TEST_TOKENS),
+            'vars'   => pg_format_number(WS_MODEL_TEST_TOKENS, 0),
         )),
         'result'  => (!$run && $result) ? ($passed ? 'passed' : 'failed') : '',
         'jobs'    => $rows,

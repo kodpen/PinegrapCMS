@@ -36,8 +36,8 @@ function chat_site_refused_token_load()
 		preg_match('/^function ' . $name . '\(.*?^\}/ms', $source, $match);
 		pg_assert_true(isset($match[0]), $name . '() is found in chat.php');
 		eval(str_replace(
-			array('function pg_chat_handle_site_action(', 'pg_chat_site_enabled()', 'pg_chat_site_token_ok('),
-			array('function chat_site_refused_token_run(', 'chat_site_refused_token_enabled()', 'chat_site_refused_token_ok('),
+			array('function pg_chat_handle_site_action(', 'pg_chat_site_enabled()', 'pg_chat_site_token_ok(', 'pg_chat_site_conversation()'),
+			array('function chat_site_refused_token_run(', 'chat_site_refused_token_enabled()', 'chat_site_refused_token_ok(', 'null'),
 			$match[0]
 		));
 	}
@@ -74,4 +74,48 @@ function test_chat_site_with_a_lost_session_asks_for_a_reload()
 
 	pg_assert_same('error', $answer['status']);
 	pg_assert_contains('Your session has expired. Reload the page', $answer['message']);
+}
+
+// What $action answers and leaves in the session, and the warnings it gave.
+function chat_site_refused_token_lists($action, array $request)
+{
+	chat_site_refused_token_load();
+
+	$kept = isset($_SESSION) ? $_SESSION : null;
+	$_SESSION = array('software' => array('token' => 'good'));
+	$warnings = array();
+	set_error_handler(function ($level, $message) use (&$warnings) {
+		$warnings[] = $message;
+
+		return true;
+	});
+
+	try {
+		$answer = chat_site_refused_token_run($action, $request);
+	} finally {
+		restore_error_handler();
+		$session = $_SESSION;
+		$_SESSION = ($kept === null) ? array() : $kept;
+	}
+
+	return array('answer' => $answer, 'session' => $session, 'warnings' => $warnings);
+}
+
+function test_chat_site_takes_a_field_sent_as_a_list_as_not_sent()
+{
+	$token = chat_site_refused_token_lists('site_chat_send', array('token' => array('good'), 'body' => 'Hello'));
+
+	pg_assert_same('error', $token['answer']['status']);
+	pg_assert_same(array(), $token['warnings'], 'the token');
+
+	$who = chat_site_refused_token_lists('site_chat_update_identity', array('token' => 'good', 'name' => array('x'), 'email' => array('a' => 'b')));
+
+	pg_assert_same('', $who['session']['chat']['site_name'], 'no visitor is called "Array"');
+	pg_assert_same('', $who['session']['chat']['site_email']);
+	pg_assert_same(array(), $who['warnings'], 'the name and the e-mail address');
+
+	$right = chat_site_refused_token_lists('site_chat_update_identity', array('token' => 'good', 'name' => ' Ada ', 'email' => 'ada@example.com'));
+
+	pg_assert_same('Ada', $right['session']['chat']['site_name']);
+	pg_assert_same('ada@example.com', $right['session']['chat']['site_email']);
 }

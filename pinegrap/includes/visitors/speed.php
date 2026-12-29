@@ -76,7 +76,7 @@ function pg_visitors_section_speed(array $period, array $user)
     $keep = array('p', 'from', 'to', 'compare', 'speed_device', 'speed_order');
     $aside = '<div class="pg-visitors-speed-filters">'
         . pg_filter_select('speed_device', $devices, $device, array('label' => lang('Device'), 'icon' => 'phone', 'action' => 'visitors.php#speed', 'keep' => $keep, 'id' => 'pg_visitors_speed_device'))
-        . pg_filter_select('speed_order', $orders, $order, array('label' => lang('Order'), 'icon' => 'sort-down', 'action' => 'visitors.php#speed', 'keep' => $keep, 'id' => 'pg_visitors_speed_order'))
+        . pg_filter_select('speed_order', $orders, $order, array('label' => lang('Sort by'), 'icon' => 'sort-down', 'action' => 'visitors.php#speed', 'keep' => $keep, 'id' => 'pg_visitors_speed_order'))
         . '</div>';
 
     $sections = pg_visitors_sections();

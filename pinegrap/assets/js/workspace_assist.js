@@ -64,9 +64,11 @@
             if (diff === shown) {
                 fillDiff(answer || {});
             }
-        }).catch(function () {
+        }).catch(function (error) {
+            // A proposal that is gone says so in the server's words; a line
+            // that failed says that, not that the proposal is gone.
             if (diff === shown) {
-                fillDiff({ body: '' });
+                fillDiff({ said: error && error.message });
             }
         });
     }
@@ -91,7 +93,7 @@
         keepChoices(body);
 
         if (!answer.body) {
-            body.appendChild(diff.h.el('p', 'pg-text-2', diff.h.t('assist_gone')));
+            body.appendChild(diff.h.el('p', 'pg-text-2', answer.said || diff.h.t('assist_gone')));
         }
 
         // The foot lays its buttons out from the left, Dismiss and Open the

@@ -18,11 +18,15 @@ description: Plan assistants-pane in words: the Permissions row with seven acces
 ## What does the keeper's row show?
 - Not set up: one line of what it does, its duties as chips, quiet "Set up the Site keeper" (Site bekçisini kur), "How does this work?".
 - Running: its duties with rhythm and last result, the day's share of the site's allowance as a bar, "Open the Site keeper", "Pause".
+- Paused: the running form with the pill "Paused" in the keeper screen's own word and that screen's status line why no duty starts; "Go on" in place of "Pause", by the move the keeper's own switch makes (`ws_site_keeper_moves()`).
 - Where it is not offered: what `site-keeper-row.md` gives, nothing more.
 - Duties, permission, report and notebook stay on the keeper's own screen.
 
 ## What is the dashboard strip?
-- At the foot of the new dashboard's greeting card, under a line: the keeper's tile and name, then one of two.
+- At the foot of the new dashboard's greeting card, under a line: the keeper's tile and name, then one of three.
 - Running: the pill "Running", one line (jobs run today, what they did, the next wake), the day's share as a bar with its figures, quiet "Open" (Aç).
-- Not set up: one line of what it does and "Set up the Site keeper".
+- Paused: the running form with a grey pill "Paused", the status line that no duty starts, today's use as the bar, quiet "Open". No "Go on" here: the strip keeps one button.
+- Not set up, also after a keeper ended and with a set-up left half way: one line of what it does and "Set up the Site keeper", which opens the keeper's screen.
+- No bar where the day's allowance cannot be read (`workspace/keeper-running-screen.md`).
+- Architect (2026-12-29): the plan told two states; by its words a paused keeper read "Set up the Site keeper". The pause is today's (`workspace/site-keeper-row.md`), no new behaviour.
 - For an administrator alone. Nothing is drawn where the keeper is not offered.

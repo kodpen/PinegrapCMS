@@ -10,6 +10,7 @@
 - admin-screen-toolbar.md: Panel screen basics (frame, notices, fields, width, icons, help), the one-toolbar principle with view_folders.php as reference, slot order, classes and the pg_screen_toolbar() helper. [decision: decisions-made-product-12.md, decisions-made-product-14.md]
 - advanced-filters-hunt.md: Bug hunt of the list screens' Advanced Filters (2026-12-06, #13909): Submitted Forms reopened on stale forms and the shipping report's 2000/2030 links fixed, what read clean
 - advanced-filters-panel.md: The Advanced Filters panel's parts (OL2b): 48 px head with the count pill and Close, a body that alone scrolls with a 6 px bar, a foot with Clear and Update, 300 px right column from 1280 px [decision: here]
+- agent-marks-files.md: The marks of assistants and agents: a hexagon for someone else's model or an agent, the function pg_agent_mark_file() that answers the file, the SVG files in two cuts, how a mark is added
 - ai-write-alt-text.md: "Write with AI" for an image's alt text in the visual designer: the image_alt target, the browser's model only, the image read in the browser, where the button sits and when it shows [decision: decisions-made-product-111.md]
 - ai-write-browser.md: "Write with AI" on the browser's built-in AI (Prompt API) for a site without Pinegrap AI: when, the two server steps, languages and the translation bridge, gesture, long data
 - ai-write-decisions.md: Why "Write with AI" is built the way it is (decided 2026-10-19/20): one endpoint, the models, daily cap, brand voice, the panel, labelling and the marks, translation, alt text on the browser's model [decision: decisions-made-product-111.md]
@@ -331,6 +332,7 @@
 - dashboard-v2-mail-card.md: New dashboard Incoming e-mail card (cards/mail.php): who is offered it, the unread head and tab link, the eight newest Incoming conversations as the screen lists them, refresh [decision: decisions-made-product-78.md]
 - dashboard-v2-maps-carts-forms-hunt.md: Bug hunt of the new dashboard's Visitor map, Sales map data, Recovered carts, Form submissions and Ecommerce summary (2026-12-21): two fixes, what read clean
 - dashboard-v2-markets-card.md: New dashboard Marketplaces card (DG8): screen gate, none without an account, queue waiting and failed, account rows with state and orders today, reads shared with marketplace_settings.php
+- dashboard-v2-moves-card.md: The dashboard card "Content moves" (PR #23535): the one rule of what rose or fell that Visitors calls too, its order, who sees which record, its reads and their speed
 - dashboard-v2-new-site-default.md: On a new installation everyone starts on the new dashboard: the config_text marker new_installation, the default it gives a person without a row, the first row written, what an upgraded site keeps
 - dashboard-v2-notes-card.md: The new dashboard's My notes card as a shortcut to My Notes (PR #8693): the add box, the latest notes, who is offered it, the one move of the old card's text [decision: decisions-made-panel-5.md]
 - dashboard-v2-notfound-card.md: New dashboard Not found (404) card (DG6): the 404 log's gate, visitors' addresses of the last 7 days, five with their running total in "times", Redirect, the foot to the log
@@ -568,6 +570,7 @@
 - guided-tour.md: The guided tour engine (assets/js/pg_tour.js, pg_tour.css): who uses it, how steps are counted, Back at the start, how a step is read out, where focus goes at the end, the bubble's size
 - guided-tours-hunt.md: Bug hunt of the panel's guided tours (includes/fn/tour.php, assets/js/pg_tour.js, pg_tour.css): what was fixed, what read clean, what was left [decision: here]
 - icon-ligature-button-names.md: Buttons whose content is a Material Icons ligature (north, south, delete, living) are named by that word; how the product attribute and product group screens name them (#2893)
+- icon-only-label-name.md: A label with a title and only an icon gets a prohibited aria-label from the panel's title popover; it says its words in a .visually-hidden span
 - image-editor-access.md: The Artifact Canvas's access part: tool letters, the keyboard help sheet with its per-tool groups, shortcut names on the controls, Tab kept inside, reduced motion
 - image-editor-actions.md: The Artifact Canvas's selection bar, over the object on the desktop and at the stage's foot on a small screen: its commands (M.actionList()), labels, place and when it hides [decision: decisions-made-product-28.md, decisions-made-product-67.md]
 - image-editor-adjust.md: The Artifact Canvas's Adjust tool: eight adjustments, nine filters as fixed values of them, one colour matrix shared by the preview and the server, the vignette and sharpening, the GD colour layer
@@ -1171,6 +1174,7 @@
 - panel-unsaved-work-hunt.md: Bug hunt of work left unsaved in the panel and the Workspace (2026-12-22): leaving, an ended session, a refused save, a double press; what was fixed, what read clean, what was not tried
 - panel-validation-state.md: Invalid and valid fields in the panel on Bootstrap 6: why v6's own state was invisible, the panel rules on --pg-danger/--pg-success, focus ring, what stays on the bridge
 - panel-without-jquery-ui.md: The panel loads no jQuery UI (#2762): what is undefined on panel screens, what replaces each widget, the test that keeps it out, who still loads it
+- panel-zoom-and-landmarks.md: The panel can be pinch zoomed except the Page Design Studio: what each surface with a gesture of its own does about it, and the names of the panel shell's landmarks [decision: here]
 - password-strength-js.md: pg_password_strength.js, the panel copy of validate_password_strength() and the Bootstrap 6 Strength meter it drives (#1698, #2211, installer #2274): scoring on and off, where it shows, tests [decision: decisions-made-panel-3.md]
 - pasted-borders-and-headings.md: Text pasted from Word or Google Docs on a dark page: a black table border loses only its colour, a heading loses the program's own blue or grey; why currentcolor is never written; which colours stay
 - pasted-text-hunt.md: Bug hunt of text pasted from Word, Google Docs, a web page or an e-mail into the rich text editor (2026-12-23): pictures, comments, colours, wide tables; what read clean, what is left
@@ -1270,6 +1274,7 @@
 - report-view-country-names.md: The report screens name a country level's places by the site's countries list (#9718): where, which levels, what keeps the stored code
 - report-view.md: The report screens' shared view (report_view.php, pg_report_view.js): figures and a chart over the table, the chart per level, its data keys and bundles; order (#8709) and visitor (#8764) reports [decision: decisions-made-panel-5.md, decisions-made-panel-8.md]
 - reports-against-records-hunt.md: Bug hunt (2026-12-29, #23521) of the report screens outside the dashboard, held against the records they count - what was fixed, what read clean, what was left and what was not read
+- reports-against-records-second-half.md: Reports opened on a sandbox with awkward records and compared with SQL (campaigns, surveys, forms, visits by day, Translations screen): what was mended, agreed, or only read (#23529)
 - request-fails-second-half-hunt.md: Bug hunt of background requests that fail or answer late in the Workspace's scripts, the image editor, the assistant, Day close and the classic checkout: what was mended, read clean and left
 - request-fails-silent-hunt.md: Bug hunt of background requests that fail while the screen does not say so (2026-12-29, PR #23486); the nine places mended, the pg-send-lost event, what read clean, what was left
 - required-boxes-and-seo-counter.md: Boxes the server refuses blank carry required (Delete in the same form gets formnovalidate); the SEO character counter is the field's description and says count, target and state in words
@@ -1325,6 +1330,7 @@
 - settings-ai-voice-rows.md: Pinegrap AI's and Voice's opened rows in Site Settings › Assistants and agents (AT5): one column, the fold Application, their drawers, what a test pins
 - settings-appearance-footer-links.md: Footer links of Private label branding (Site Settings › Appearance) as list rows with a drawer each; Move up, Move down, Remove; the order function; the pane drawn after a save
 - settings-appearance.md: Site Settings › Appearance as folded rows: Panel look (acrylic, Panel CSS), Dashboard, Rich-text editor, Private label branding; who sees which row, what moved, what stayed
+- settings-assistants-groups.md: Site Settings › Assistants and agents in five groups (Who works, What they may do, Runs by itself, Tools and output, Use): which row stands where, one row open over all groups, old anchors [decision: here]
 - settings-assistants-help-lines.md: Site Settings › Assistants and agents, the help (AT3): one line per part with "How does this work?" opening a drawer of numbered steps; Add an agent's "Start from an application" [decision: here]
 - settings-assistants-long-lists.md: Site Settings › Assistants and agents, the long lists (AT6): MCP servers, Workspace agents and Canvas templates show at most five rows, then "Show all N" and the part's drawer [decision: here]
 - settings-card-chrome.md: Settings dialog visual details: no acrylic glass on it, the pg-alert-dismissible padding rule and the gap between cards.
@@ -1521,6 +1527,7 @@
 - submitted-forms-option-filter.md: The box of a question in Submitted Forms' advanced filters: when a text names one of the options and finds that option alone, when it is searched inside the answers, the case rules
 - submitted-forms-quick-edit-hunt.md: Bug hunt of the Submitted Forms list's quick edit (includes/fn/submitted_form_list_edit.php), 2026-12-19, #17012: what was fixed, what read clean, what was left [decision: here]
 - suggestion-lists.md: Search-as-you-type lists the screens build themselves (ERP account contact, product bundle, Create Order, ERP lines): keyboard, focus after a pick, how an empty or failed answer is said
+- switch-does-nothing-hunt.md: Bug hunt of switches, check boxes and choice lists outside Site Settings that are saved and that nothing reads, or that do something else than their label says (2026-12-29, #23525)
 - system-status-gauge-flow.md: System Status gauge's flow, the animation of its bar on both dashboards (pg_health_flow.js): data drifting under a slit, pace by score, red on a failed security check, light by card style, cost [decision: decisions-made-product-150.md]
 - system-status-gauge-hunt.md: Bug hunt of the System Status gauge and chips (health_gauge.php, widget 2, the new dashboard's card): the one link gate for reader and host, what read clean, the grey-cost follow-up
 - system-status-gauge-layers.md: System Status gauge (widget 2) as five stacked SVGs: paint order, which layer animates, will-change, the off-screen pause and its redraw guard, reduced motion [decision: decisions-made-product-150.md]

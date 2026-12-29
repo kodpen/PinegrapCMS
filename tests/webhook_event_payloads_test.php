@@ -943,6 +943,18 @@ function test_webhook_payloads_events_route_is_not_a_webhook_id()
 	pg_assert_same('api_webhooks_events', $routes['webhooks.events']['handler'] ?? null, 'answered by its handler');
 	pg_assert_true(function_exists('api_webhooks_events'), 'the handler is there');
 
+	// About 200 events with their samples are several hundred kilobytes, and a
+	// tool has no fields parameter: one event can be asked for.
+	$only = $routes['webhooks.events']['params'][0] ?? array();
+
+	pg_assert_same(array('event', 'query', true), array($only['name'] ?? '', $only['in'] ?? '', empty($only['required'])), 'one event by its name');
+
+	$one = api_webhook_events_asked(api_webhook_events(), 'order.created');
+
+	pg_assert_same(array('order.created'), array_keys($one));
+	pg_assert_same(api_webhook_events(), api_webhook_events_asked(api_webhook_events(), ''), 'left out: every event');
+	pg_assert_same(array(), api_webhook_events_asked(api_webhook_events(), 'order.nothing'), 'an unknown name is none');
+
 	$event = null;
 
 	foreach ($routes['webhooks.test']['params'] as $param) {

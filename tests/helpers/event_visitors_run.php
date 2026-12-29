@@ -74,6 +74,12 @@ $out['april'] = report('2030-04');
 $out['one event'] = report('2030-03', 2);
 $out['not allowed'] = report('2030-03', 0, array(1));
 
+// Two products deleted since: each keeps the name its order lines have.
+db::$con->exec("UPDATE order_items SET product_name = 'Adult at the door' WHERE product_id = 1");
+db::$con->exec("UPDATE order_items SET product_name = '<b>Family</b> of four' WHERE product_id = 2");
+db::$con->exec('DELETE FROM products');
+$out['deleted'] = report('2030-03')[1];
+
 // A series is sold on its first date and entered on each: twice in March,
 // once in April.
 open_shop();

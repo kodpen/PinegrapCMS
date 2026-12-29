@@ -14117,6 +14117,13 @@
 
     // ── The inbox ──────────────────────────────────────────────────────
 
+    // A list that did not come: its place says why, instead of standing
+    // empty or loading for ever.
+    function listFailed(box, error) {
+        clear(box);
+        box.appendChild(el('div', 'small fg-danger py-3', (error && error.message) || t('error_generic')));
+    }
+
     function openInbox(onChange) {
         var node = offcanvas('ws-inbox', t('inbox'));
         var body = clear(node.querySelector('.drawer-body'));
@@ -14136,7 +14143,8 @@
         });
         footer.appendChild(all);
 
-        body.appendChild(skeleton(3));
+        var waits = body.appendChild(skeleton(3));
+
         showOffcanvas(node);
 
         api('ws_inbox').then(function (data) {
@@ -14220,7 +14228,12 @@
 
                 body.appendChild(row);
             });
-        }).catch(fail);
+        }).catch(function (error) {
+            // Opened again meanwhile, the list that came stands.
+            if (waits.parentNode) {
+                listFailed(body, error);
+            }
+        });
     }
 
     // The ids of the Data tables this person opened last in this browser,
@@ -16853,11 +16866,14 @@
         showArchived: function () {
             var self = this;
             var node = offcanvas('ws-archived', t('archived_channels'));
-            var body = clear(node.querySelector('.drawer-body'));
+            var body = clear(node.querySelector('.drawer-body')).appendChild(el('div'));
             node.querySelector('.drawer-footer').classList.add('d-none');
+            body.appendChild(skeleton(2, 'ws-skeleton-sm'));
             showOffcanvas(node);
 
             api('ws_channels', { archived: 1 }).then(function (data) {
+                clear(body);
+
                 if (!data.archived.length) {
                     body.appendChild(el('div', 'ws-empty', t('no_archived')));
                 }
@@ -16873,7 +16889,9 @@
                     });
                     body.appendChild(row);
                 });
-            }).catch(fail);
+            }).catch(function (error) {
+                listFailed(body, error);
+            });
         },
 
         // The Memory screen as a drawer (assets/js/workspace_memory.js), on
@@ -16890,9 +16908,13 @@
             var body = clear(node.querySelector('.drawer-body'));
             node.querySelector('.drawer-footer').classList.add('d-none');
             body.appendChild(el('p', 'small fg-secondary', t('audit_help')));
+            body = body.appendChild(el('div'));
+            body.appendChild(skeleton(2, 'ws-skeleton-sm'));
             showOffcanvas(node);
 
             api('ws_audit_list').then(function (data) {
+                clear(body);
+
                 if (!data.channels.length) {
                     body.appendChild(el('div', 'ws-empty', t('no_private_channels')));
                 }
@@ -16949,7 +16971,9 @@
                     row.appendChild(openButton);
                     body.appendChild(row);
                 });
-            }).catch(fail);
+            }).catch(function (error) {
+                listFailed(body, error);
+            });
         },
 
         // ── The overview ──
@@ -36124,7 +36148,9 @@
                     }
                 }, onEdit));
             });
-        }).catch(fail);
+        }).catch(function (error) {
+            listFailed(box, error);
+        });
     }
 
     // ── Task rows (the tasks screen, a channel's task tab, drawers) ────
@@ -44555,6 +44581,7 @@
             var list = el('div');
             var picked = [];
             var seen = '';
+            var turn = 0;
 
             node.querySelector('.drawer-title').textContent = t('meeting_transfer_title');
             choice.id = nextId('ws-mt-channel-');
@@ -44594,7 +44621,11 @@
                 return line;
             }
 
+            // Only the channel picked last is drawn: an earlier one's rows
+            // would be handed over without being seen.
             function load() {
+                var mine = ++turn;
+
                 go.disabled = true;
                 seen = '';
                 picked = [];
@@ -44602,6 +44633,10 @@
                 list.appendChild(skeleton(2, 'ws-skeleton-sm'));
 
                 api('ws_meeting_transfer', { note_id: note.id, channel_id: parseInt(choice.value, 10) || 0 }).then(function (data) {
+                    if (mine !== turn) {
+                        return;
+                    }
+
                     seen = data.seen || '';
                     clear(list);
 
@@ -44626,7 +44661,12 @@
                     }
 
                     go.disabled = !channels.length;
-                }).catch(fail);
+                }).catch(function (error) {
+                    if (mine === turn) {
+                        listFailed(list, error);
+                        list.appendChild(button('pg-button pg-button-quiet pg-button-sm', t('meeting_transfer_again'), 'bi-arrow-clockwise')).addEventListener('click', load);
+                    }
+                });
             }
 
             choice.addEventListener('change', load);

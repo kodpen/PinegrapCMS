@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/csv_row_read.php');
+
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/email_campaign_profile_form.php');
 
@@ -34,7 +36,7 @@ function test_campaign_profiles_import_reads_rows_without_length_cap()
 	$source = campaign_profiles_import_hunt_test_source();
 
 	pg_assert_same(0, preg_match('/fgetcsv\(\$handle, [1-9]/', $source), 'no fgetcsv() with a length cap');
-	pg_assert_same(2, preg_match_all('/fgetcsv\(\$handle, 0, \$separator,/', $source), 'header and rows read with no cap');
+	pg_assert_same(2, substr_count($source, 'pg_csv_row_read($handle, $separator)'), 'header and rows read with no cap');
 
 	// What the cap did: a 150,000-byte unquoted cell came back cut, and its
 	// tail as one more row.
@@ -44,7 +46,7 @@ function test_campaign_profiles_import_reads_rows_without_length_cap()
 	rewind($handle);
 	$rows = array();
 
-	while (($row = fgetcsv($handle, 0, ',', '"', '\\')) !== false) {
+	while (($row = pg_csv_row_read($handle, ',')) !== false) {
 		$rows[] = $row;
 	}
 

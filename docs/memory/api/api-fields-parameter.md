@@ -13,7 +13,7 @@ description: External API ?fields= on reads: which answers are trimmed row by ro
 - A listing is trimmed row by row inside `data` and keeps its envelope whole. It is one when the body has `page` (`api_ok_list()`) **or** the route declares it so: `api_route_returns_listing($route)` (`includes/api/openapi.php`) is true for `'returns' => array('list' => X)` and for `array('data' => 'X[]', …)`.
 - Anything else is one record and is trimmed at its top level.
 
-- A record with none of the named fields and no `id` answers `{}`, never `[]` (#23489): a typed client refuses a list where an object is declared.
+- A record, or a row of a listing, with none of the named fields and no `id` answers `{}`, never `[]` (#23489, #23532): a typed client refuses a list where an object is declared.
 
 ## What went wrong before?
 - Only `page` marked a listing. `GET /webhooks` answers `array('data' => …, 'events' => …)` through `api_ok()` (no paging, declared `array('data' => 'Webhook[]', 'events' => 'string[]')`), so it was trimmed as a record: `data` and `events` dropped, no `id` at the top, answer `[]`. A client syncing its subscriptions with `?fields=url` read "no subscriptions" (issue #920, fixed by PR #1016).

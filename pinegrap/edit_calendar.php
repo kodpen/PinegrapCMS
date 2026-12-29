@@ -89,7 +89,7 @@ if (!$_POST) {
     // to its view, the pages of the site that show it, then when and by whom
     // it was last saved.
     $output_status =
-        pg_calendar_form_status_row(lang('Events'), '<a href="calendars.php?calendar_id=' . $id . '">' . number_format($number_of_calendar_events) . '</a>', false)
+        pg_calendar_form_status_row(lang('Events'), '<a href="calendars.php?calendar_id=' . $id . '">' . pg_format_number($number_of_calendar_events, 0) . '</a>', false)
         . pg_calendar_form_status_row(lang('Appears on these pages'), pg_calendar_pages_html($calendar_pages)
             . ($calendar_pages ? '' : '<div class="form-text fw-normal">' . h(pg_calendar_pages_how()) . '</div>'), false)
         . pg_calendar_form_status_row(lang('Last Modified'), pg_record_saved_html($row['last_modified_timestamp'], $row['user_username']));

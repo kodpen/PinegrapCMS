@@ -1193,7 +1193,7 @@ function pg_submitted_form_list_ticket_tools($state, $query)
 
     return array(
         'select' => '<div class="input-group input-group-sm w-auto">
-            <label class="input-group-text" for="ticket_state" title="' . h(lang('Ticket')) . '"><i class="bi bi-ticket-perforated" aria-hidden="true"></i></label>
+            <label class="input-group-text" for="ticket_state" title="' . h(lang('Ticket')) . '"><i class="bi bi-ticket-perforated" aria-hidden="true"></i><span class="visually-hidden">' . h(lang('Ticket')) . '</span></label>
             <select id="ticket_state" aria-label="' . h(lang('Ticket')) . '" name="ticket_state" class="form-control" title="' . h(lang('Ticket')) . '" onchange="submit_form(\'advanced_filters_form\')">' . $options . '</select>
         </div>',
         'switch' => '<a class="pg-button pg-button-quiet pg-button-sm' . ($with ? ' active' : '') . '" role="button" aria-pressed="' . ($with ? 'true' : 'false') . '" title="'

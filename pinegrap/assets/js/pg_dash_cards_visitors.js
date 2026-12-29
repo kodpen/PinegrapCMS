@@ -2,9 +2,9 @@
  * Pinegrap - Enterprise Website Platform
  *
  * The new dashboard's Visitors cards (assets/js/pg_dash.js draws the
- * frames): Visitor summaries, Visitor map, Online engagement, Google Search,
- * Google Analytics, Site search and Not found (404). The data is what
- * includes/dashboard/v2/cards/<id>.php returns. A search term and a missing
+ * frames): Visitor summaries, Content moves, Visitor map, Online engagement,
+ * Google Search, Google Analytics, Site search and Not found (404). The data
+ * is what includes/dashboard/v2/cards/<id>.php returns. A search term and a missing
  * address come from visitors, so every text is written with textContent.
  *
  * @author      Erdal Güral (Kodpen)
@@ -487,6 +487,61 @@
             });
             body.appendChild(list);
         } else {
+            body.appendChild(el("p", "pg-dash-item-none", data.none));
+        }
+
+        foot(body, "", data.url, data.link);
+    };
+
+    // Content moves: the records that rose, then those that fell, each with
+    // its kind under its name, its views and its change at the end.
+    pgDash.renderers.moves = function (body, data) {
+        var el = pgDash.el;
+        var groups = data.groups || [];
+        var box = body.closest(".pg-dash-card");
+        var span = box ? box.querySelector(".pg-dash-card-chip") : null;
+
+        if (span) {
+            span.textContent = data.span;
+            span.hidden = false;
+        }
+
+        groups.forEach(function (group) {
+            body.appendChild(el("h3", "pg-dash-rows-title", group.title));
+            var list = el("ul", "pg-dash-items pg-dash-moves-list");
+            group.rows.forEach(function (row) {
+                var item = el("li", "pg-dash-item");
+                var main = el("span", "pg-dash-item-main");
+                var text = el("span", "pg-dash-item-text", row.text);
+                text.title = row.text;
+                main.appendChild(text);
+                main.appendChild(el("span", "pg-dash-item-note", row.note));
+                item.appendChild(main);
+
+                var value = el("span", "pg-dash-item-value", row.value);
+                value.title = row.label;
+                item.appendChild(value);
+
+                var change = el("span", "pg-dash-moves-change");
+                change.setAttribute("data-move", row.move);
+                if (row.move === "new") {
+                    change.appendChild(el("span", "pg-dash-moves-new", row.change));
+                } else {
+                    var arrow = el("i", "bi bi-arrow-" + (row.move === "rising" ? "up" : "down") + "-short");
+                    arrow.setAttribute("aria-hidden", "true");
+                    change.appendChild(arrow);
+                    var figure = el("span", "", row.change);
+                    figure.setAttribute("aria-hidden", "true");
+                    change.appendChild(figure);
+                    change.appendChild(el("span", "visually-hidden", row.spoken));
+                }
+                item.appendChild(change);
+                list.appendChild(item);
+            });
+            body.appendChild(list);
+        });
+
+        if (!groups.length) {
             body.appendChild(el("p", "pg-dash-item-none", data.none));
         }
 

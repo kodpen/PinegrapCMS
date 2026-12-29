@@ -450,7 +450,7 @@ function api_response_fields($body) {
 
 	$trim = function ($record) use ($keep) {
 
-		return is_array($record) ? array_intersect_key($record, $keep) : $record;
+		return api_response_fields_kept($record, $keep);
 
 	};
 
@@ -469,10 +469,23 @@ function api_response_fields($body) {
 
 	}
 
-	$kept = $trim($body);
+	return $trim($body);
 
-	// A record with none of the named fields and no id is still an object.
-	return (($kept === array()) && !empty($body) && (array_values($body) !== $body)) ? (object)array() : $kept;
+}
+
+// One record, or one row of a listing, with the named fields alone. With none
+// of them and no id it is still an object, never an empty list.
+function api_response_fields_kept($record, $keep) {
+
+	if (!is_array($record)) {
+
+		return $record;
+
+	}
+
+	$kept = array_intersect_key($record, $keep);
+
+	return (($kept === array()) && !empty($record) && (array_values($record) !== $record)) ? (object)array() : $kept;
 
 }
 

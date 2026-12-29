@@ -479,7 +479,7 @@ function pg_look_examples_patterns($prefix = 'light')
     // Site Settings > Assistants and agents: the MCP servers row open, its
     // servers as rows with their actions (ws_mcp_settings_card()).
     $server = function ($alias, $name, $details, $pill, $sign_in) {
-        return '<div class="ws-agset-row">'
+        return '<div class="ws-agset-row ws-mcp-row">'
             . '<span class="pg-icon-tile ws-agset-face" aria-hidden="true"><i class="bi bi-plug"></i></span>'
             . '<div class="ws-agset-main">'
             . '<div class="ws-agset-name"><strong class="pg-list-row-title">@' . h($alias) . '</strong><span class="pg-text-meta">' . h($name) . '</span></div>'
@@ -519,18 +519,25 @@ function pg_look_examples_patterns($prefix = 'light')
     $card = '<p class="pg-text-2">' . h(lang('The part\'s card opens here, its fields and buttons as they are.')) . '</p>';
 
     foreach ($parts as $key => $part) {
-        $rows[] = array('key' => $p . '-' . $key) + ws_assistants_fold_face($key) + $part + array('html' => $card);
+        $rows[$key] = array('key' => $p . '-' . $key) + ws_assistants_fold_face($key) + $part + array('html' => $card);
+    }
+
+    // The pane's own groups, each with the rows that are drawn here.
+    $groups = array();
+
+    foreach (ws_assistants_fold_groups() as $group) {
+        $groups[] = array('key' => $p . '-' . $group['key'], 'label' => $group['label'], 'rows' => array_values(array_intersect_key($rows, array_flip($group['rows']))));
     }
 
     $patterns[] = array(
         'id'      => 'pattern-settings',
         'title'   => lang('Settings pane'),
         'phone'   => true,
-        'classes' => array('.pg-sm-heading', '.pg-sm-desc', '.pg-set-fold', '.pg-set-fold-item', '.is-open', '.pg-set-fold-head', '.pg-set-fold-text', '.pg-set-fold-name', '.pg-set-fold-line', '.pg-set-fold-chevron', '.pg-set-fold-body', '.ws-agset-row', '.ws-agset-face', '.ws-agset-main', '.ws-agset-name', '.ws-agset-state', '.ws-agset-edit'),
+        'classes' => array('.pg-sm-heading', '.pg-sm-desc', '.pg-set-fold-group', '.pg-group-label', '.pg-set-fold', '.pg-set-fold-item', '.is-open', '.pg-set-fold-head', '.pg-set-fold-text', '.pg-set-fold-name', '.pg-set-fold-line', '.pg-set-fold-chevron', '.pg-set-fold-body', '.ws-agset-row', '.ws-agset-face', '.ws-agset-main', '.ws-agset-name', '.ws-agset-state', '.ws-agset-edit'),
         'html'    => '<div class="pg-look-stack">'
-            . '<div class="pg-sm-heading"><div class="pg-title-section">' . h(lang('Assistants and agents')) . '</div><p class="pg-sm-desc pg-text-2">' . h(lang('Claude, the agents, Pinegrap AI, voice transcripts, the MCP servers and bulk changes.')) . '</p></div>'
-            . pg_settings_fold($rows)
-            . '</div><p class="pg-text-meta">' . h(lang('From Site Settings › Assistants and agents: pg_settings_fold() draws the rows, and the row that needs attention arrives open.')) . '</p>',
+            . '<div class="pg-sm-heading"><div class="pg-title-section">' . h(lang('Assistants and agents')) . '</div><p class="pg-sm-desc pg-text-2">' . h(lang('Who works on the site, what they may do and what runs by itself.')) . '</p></div>'
+            . pg_settings_fold_groups($groups)
+            . '</div><p class="pg-text-meta">' . h(lang('From Site Settings › Assistants and agents: pg_settings_fold_groups() draws the rows under their groups, and the row that needs attention arrives open.')) . '</p>',
     );
 
     // A part inside an opened row folded under its name and its state
@@ -755,6 +762,7 @@ function pg_look_examples_patterns($prefix = 'light')
     $patterns[] = pg_look_examples_flow_counts_pattern();
     $patterns[] = pg_look_examples_menu_icon_pattern();
     $patterns[] = pg_look_examples_person_status_pattern($p);
+    $patterns[] = pg_look_examples_agent_marks_pattern();
     $patterns[] = pg_look_examples_picture_tiles_pattern();
     // The theme picker in its three widths (pg_theme_picker.js).
     $patterns[] = pg_look_examples_theme_picker_pattern($p);
@@ -2999,6 +3007,47 @@ function pg_look_examples_person_status_pattern($p)
             . '<div class="pg-look-line"><strong>' . h(lang('A team member')) . '</strong>' . $mark . '</div>'
             . '<div class="ws-person-status-line">' . $mark . '<span>' . h($words) . '</span><button type="button" class="pg-button pg-button-quiet pg-button-sm">' . h(lang('Change')) . '</button></div>'
             . '<p class="pg-text-meta">' . h(lang('A person\'s own status: the kind\'s icon in its tone beside a name, its words in the tooltip and for screen readers; the dot on the face stays the heartbeat.')) . '</p>',
+    );
+}
+
+/**
+ * The agent marks (agent_marks.php): a line a size, each with a person's
+ * round face first and every mark after it, in the cut that size takes.
+ * The largest line names them.
+ *
+ * @return array array('id', 'title', 'classes', 'html')
+ */
+function pg_look_examples_agent_marks_pattern()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/agent_marks.php');
+
+    $base = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/';
+    $lines = '';
+
+    foreach (array(56, 34, 26, 18) as $size) {
+        // The largest line writes each name under its picture; the others
+        // give it as the picture's own text.
+        $named = ($size === 56);
+        $under = function ($picture, $name) use ($named) {
+            return $named ? '<span class="pg-look-tile">' . $picture . '<span class="pg-text-meta">' . h($name) . '</span></span>' : $picture;
+        };
+        $person = pg_avatar_markup(array('initials' => 'AD', 'tone' => 1, 'avatar_kind' => 'contact', 'name' => $named ? '' : lang('A person')));
+        $items = $under(str_replace('<span class="avatar', '<span style="--bs-avatar-size:' . $size . 'px" class="avatar', $person), lang('A person'));
+
+        foreach (pg_agent_marks() as $mark => $name) {
+            $items .= $under('<img src="' . h($base . pg_agent_mark_path($mark, $size)) . '" width="' . $size . '" height="' . $size . '" alt="' . ($named ? '' : h(lang($name))) . '">', lang($name));
+        }
+
+        $lines .= '<div class="pg-look-line">' . $items . '</div>';
+    }
+
+    return array(
+        'id'      => 'pattern-agent-marks',
+        'title'   => lang('Agent marks'),
+        'classes' => array('.pg-look-line', '.pg-look-tile', '.avatar', 'pg_agent_mark_file()'),
+        'html'    => $lines
+            . '<p class="pg-text-meta">' . h(lang('Round is a person; a hexagon is another company\'s model or an agent. 56 px on a card, 34 at the head of a line, 26 in a list, 18 before a model\'s name; from 34 px down without the light facet.')) . '</p>'
+            . '<p class="pg-text-meta">' . h(lang('The file always comes from one function:')) . ' <code>pg_agent_mark_file()</code></p>',
     );
 }
 

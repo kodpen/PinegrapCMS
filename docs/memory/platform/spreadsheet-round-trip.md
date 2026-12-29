@@ -32,4 +32,4 @@ module: sheet_import
 - Open issues: a data table's ticks from a German, Spanish or French panel (#17997) and the incomplete status in another panel language (#17999).
 - A key code that is the word TRUE comes back as DOĞRU and is added as a new code.
 
-Related: docs/memory/erp/erp-account-csv-reimport.md, docs/memory/platform/sheet-reader-leading-zeros.md
+Related: docs/memory/platform/panel-files-round-trip-hunt.md, docs/memory/erp/erp-account-csv-reimport.md, docs/memory/platform/sheet-reader-leading-zeros.md

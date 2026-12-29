@@ -1465,14 +1465,15 @@ function ws_bulk_step($change_id)
     $types = ws_change_types();
 
     if (($verdict !== 'run') || !is_array($spec) || !$viewer || !isset($types[$spec['type']])) {
-        db("UPDATE ws_ai_changes SET status = 'failed', error = '" . e(lang('Invalid request.')) . "' WHERE id = '" . (int) $change['id'] . "'");
+        $ended = ws_bulk_work_stopped((int) $change['id'], $spec, $state);
+        db("UPDATE ws_ai_changes SET status = '" . $ended . "', error = '" . e(lang('Invalid request.')) . "' WHERE id = '" . (int) $change['id'] . "'");
         // Tasks taken over before it stopped are told all the same.
         ws_task_taken_tell(is_array($state) ? ($state['taken'] ?? array()) : array(), (int) ($state['started_by'] ?? 0));
         db_value("SELECT RELEASE_LOCK('" . e($lock) . "')");
         ws_message_touch($change['message_id']);
         ws_change_told_job($change);
 
-        return array('status' => 'failed', 'progress' => null);
+        return array('status' => $ended, 'progress' => null);
     }
 
     $state = ws_bulk_cut_off_told($state);

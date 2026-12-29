@@ -1864,7 +1864,14 @@ function ws_api_wtable_columns_update($params)
     $data = ws_api_wtable_input($params, array('name', 'options'));
     $given = $data + ws_api_wtable_input($params, array('run_values', 'choice_targets'));
     $move = array_key_exists('position', $params) ? array('position' => $params['position']) : null;
-    $checked = ws_wtable_column_update_check($viewer, $table, $column, $data);
+
+    if (!$data && ($move !== null)) {
+        // The place alone is a change of its own: the check below refuses an
+        // update with neither a name nor options.
+        $checked = array('ok' => true, 'sets' => array(), 'formulas' => array());
+    } else {
+        $checked = ws_wtable_column_update_check($viewer, $table, $column, $data);
+    }
 
     if (!$checked['ok']) {
         ws_api_wtable_refused($checked, lang('Table column'));

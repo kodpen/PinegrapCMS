@@ -74,6 +74,9 @@ $complete = $row['complete'];
 $old_address_name = $row['address_name'];
 $contact_id = $row['contact_id'];
 
+// The page the edit came from and the lists to go back to are one value each.
+pg_request_single_values(array('form_item_view_page_id', 'form_list_view_send_to', 'give_to_user', 'reply_seen', 'request_seen'));
+
 // If there is a form_item_view_page_id submitted in the post,
 // then get properties for that page.  We will use these properties
 // in several places further below.
@@ -962,7 +965,10 @@ if (!$_POST) {
         
     // else form was not selected for deletion, so form is being edited
     } else {
-        $liveform->add_fields_to_session();
+        // A list sent for a field that takes one answer is refused; the other
+        // answers stay as typed.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/request_lists.php');
+        pg_request_take_fields($liveform, pg_submitted_form_list_fields($custom_form_page_id));
         
         $sql_form_editor = "";
 

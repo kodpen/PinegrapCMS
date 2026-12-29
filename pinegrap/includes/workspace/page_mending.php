@@ -386,7 +386,7 @@ function ws_mend_read($today, array $settings)
     $views = array();
 
     foreach ((array) db_items("SELECT page_id, device, " . $week . " AS week, SUM(hits) AS views FROM page_click_daily"
-        . " WHERE kind = 'view' AND " . $period . " GROUP BY page_id, device, week") as $row) {
+        . " WHERE kind = 'view' AND " . $period . pg_page_clicks_own_sql() . " GROUP BY page_id, device, week") as $row) {
         $views[(int) $row['page_id']][$row['device']][(int) $row['week']] = (int) $row['views'];
     }
 
@@ -407,7 +407,7 @@ function ws_mend_read($today, array $settings)
     $rows = array();
 
     foreach ((array) db_items("SELECT page_id, device, " . $week . " AS week, kind, area, role, url, label, SUM(hits) AS hits, COUNT(DISTINCT day) AS days"
-        . " FROM page_click_daily WHERE kind IN ('rage', 'dead', 'left') AND " . $period . " AND page_id IN (" . implode(',', $over) . ")"
+        . " FROM page_click_daily WHERE kind IN ('rage', 'dead', 'left') AND " . $period . pg_page_clicks_own_sql() . " AND page_id IN (" . implode(',', $over) . ")"
         . " GROUP BY page_id, device, week, kind, area, role, url, label") as $row) {
         foreach (array('page_id', 'week', 'hits', 'days') as $number) {
             $row[$number] = (int) $row[$number];
@@ -438,7 +438,7 @@ function ws_mend_since(array $row, $from, $to)
     }
 
     $result = db_q("SELECT COALESCE(SUM(IF(kind = 'view', hits, 0)), 0) AS views, COALESCE(SUM(IF(kind = 'view', 0, hits)), 0) AS hits FROM page_click_daily"
-        . " WHERE page_id = " . (int) $row['page_id'] . " AND " . $where . " AND (kind = 'view' OR (kind = ? AND area = ? AND role = ? AND url = ? AND label = ?))",
+        . " WHERE page_id = " . (int) $row['page_id'] . " AND " . $where . pg_page_clicks_own_sql() . " AND (kind = 'view' OR (kind = ? AND area = ? AND role = ? AND url = ? AND label = ?))",
         array($row['kind'], $row['area'], $row['role'], $row['url'], $row['label']));
     $sums = $result ? mysqli_fetch_assoc($result) : null;
 

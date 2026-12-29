@@ -754,9 +754,8 @@ function pg_email_campaign_prepare_html_body($body, $tracking_name, $with_footer
     
     $footer =
 			     '<div class="software_email_footer" style="font-family: arial; font-size: 11px; color: #666666; text-align: center; background-color: #ffffff; padding: 5px; margin-top: 15px">
-			         <a href="' . $page_url . '" style="color: #666666">' . lang('View this email at our site') . '</a><br>
-			         ' . pg_mail_organization_html(pg_mail_organization(), "\n\t\t\t         ") . '<br>
-			         <a href="' . $email_preferences_url . '" style="color: #666666">' . lang('Update email preferences') . '</a>' . lang(' or ') . '<a href="' . $email_preferences_url . '" style="color: #666666">' . lang('unsubscribe') . '</a><br>
+			         <a href="' . $page_url . '" style="color: #666666">' . pg_site_lang(function () { return lang('View this email at our site'); }, true) . '</a><br>
+			         ' . pg_mail_commercial_content_html(pg_mail_organization(), $email_preferences_url) . '
 			     </div>
 			     </body>';
 

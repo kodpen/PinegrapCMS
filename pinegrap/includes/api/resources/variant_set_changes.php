@@ -173,3 +173,16 @@ function api_product_groups_variant_sets_measures($row) {
 	) + api_product_measure_unit_names();
 
 }
+
+function api_variant_set_measures_schema() {
+
+	return array(
+		'weight'         => 'number?',
+		'length'         => 'number?',
+		'width'          => 'number?',
+		'height'         => 'number?',
+		'weight_unit'    => 'string',
+		'dimension_unit' => 'string'
+	);
+
+}

@@ -143,8 +143,8 @@ function test_town_library_forms_export_is_read_back_by_its_import()
 	file_put_contents($path, pg_csv_export_line($cells, array()) . pg_csv_export_line(array('next', 'row'), array()));
 	$handle = fopen($path, 'r');
 
-	pg_assert_same($cells, pg_submitted_form_import_row($handle, ','));
-	pg_assert_same(array('next', 'row'), pg_submitted_form_import_row($handle, ','));
+	pg_assert_same($cells, pg_csv_row_read($handle, ','));
+	pg_assert_same(array('next', 'row'), pg_csv_row_read($handle, ','));
 
 	fclose($handle);
 	unlink($path);

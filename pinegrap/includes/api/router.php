@@ -933,7 +933,10 @@ function api_validate_collect($route, $input, $body_keys) {
 		// the field. The type check would refuse it - an empty string is not a
 		// number - so it is answered before the type is looked at, and the
 		// handler decides what clearing means for its column.
-		if ($raw === '' && !empty($param['nullable'])) {
+		//
+		// 'blank' takes the empty text alone, where the read answers one: null
+		// still counts as not sent there.
+		if ($raw === '' && (!empty($param['nullable']) || !empty($param['blank']))) {
 
 			$values[$name] = '';
 

@@ -604,6 +604,7 @@ function pg_mail_queue_or_send(array $properties, $keep_refused, $queue)
 
         $error = pg_mail_last_error();
         $permanent = pg_mail_last_error_permanent();
+        $properties = pg_mail_kept_with_delivered($properties);
         $stored = $job_alive && !$permanent && (pg_mail_enqueue($properties, pg_mail_now_failed_state($error, $permanent, $job_alive)) > 0);
 
         if (!$stored) {
@@ -621,6 +622,15 @@ function pg_mail_queue_or_send(array $properties, $keep_refused, $queue)
     pg_mail_last_error_permanent(false);
 
     return true;
+}
+
+// The properties of a message email() just answered false for, with those who
+// have it all the same (pg_mail_last_delivered()), to be stored.
+function pg_mail_kept_with_delivered(array $properties)
+{
+    return function_exists('pg_mail_last_delivered')
+        ? pg_mail_with_delivered($properties, pg_mail_last_delivered())
+        : $properties;
 }
 
 // Write a message to the queue. Returns the row id, or 0 when it could not be
@@ -1444,6 +1454,15 @@ function pg_mail_queue_run($limit = 25, $seconds = 20, $only_id = 0)
         $error = pg_mail_clip(pg_mail_last_error(), 500);
 
         $permanent = pg_mail_last_error_permanent();
+
+        // Who has it already is passed by at the next attempt, or when staff
+        // press Retry.
+        $stored = pg_mail_properties_decode($row['properties']);
+        $kept = pg_mail_kept_with_delivered($stored);
+
+        if ($kept !== $stored) {
+            db_q("UPDATE mail_outbox SET properties = ? WHERE id = ?", array((string) pg_mail_properties_encode($kept), (string) $id));
+        }
 
         $retry_in = pg_mail_backoff($attempt);
 

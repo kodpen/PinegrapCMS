@@ -58,6 +58,16 @@ function test_output_filter_select_escapes_labels_and_draws_the_icon()
 	pg_assert_contains('action="erp_inbox.php?x=1&amp;y=2"', $html, 'action escaped');
 }
 
+// The icon label says its words in hidden text. Without text of its own the
+// panel's title popover (Bootstrap's _fixTitle()) writes aria-label on it,
+// which a label may not carry.
+function test_output_filter_select_icon_label_has_its_words()
+{
+	$html = pg_filter_select('tab', array('' => 'All'), '', array('icon' => 'funnel', 'label' => 'Status <b>', 'id' => 'f'));
+
+	pg_assert_contains('<label class="input-group-text" for="f" title="Status &lt;b&gt;"><i class="bi bi-funnel" aria-hidden="true"></i><span class="visually-hidden">Status &lt;b&gt;</span></label>', $html);
+}
+
 function output_test_range($start, $stop)
 {
 	return array(
