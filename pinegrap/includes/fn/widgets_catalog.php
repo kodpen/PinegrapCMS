@@ -2106,6 +2106,15 @@ function _pg_catalog_return_url($url)
     return substr($url, 0, $q_pos) . ($kept ? '?' . implode('&', $kept) : '') . $hash;
 }
 
+// One page of a list whose $set_count variant sets stand before its products,
+// $limit items from the item $from on: how many sets and how many products it
+// draws, and the product it goes on from. Pure.
+function _pg_catalog_sets_page($set_count, $from, $limit)
+{
+    $sets = max(0, min($set_count - $from, $limit));
+    return array('sets' => $sets, 'products' => $limit - $sets, 'from' => max(0, $from - $set_count));
+}
+
 function _render_system_widget_catalog_listing($product_group_id, $tree_json, $widget_id, $cfg = array())
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_cache_forms.php');
@@ -2843,9 +2852,10 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
     // products that fill the rest of it.
     $_pg_product_from = $offset_records + $offset;
     if ($_pg_set_count > 0) {
-        $children         = array_slice($children, $_pg_product_from, $page_limit);
-        $page_limit      -= count($children);
-        $_pg_product_from = max(0, $_pg_product_from - $_pg_set_count);
+        $_pg_page_parts = _pg_catalog_sets_page($_pg_set_count, $_pg_product_from, $page_limit);
+        $children       = array_slice($children, $_pg_product_from, $_pg_page_parts['sets']);
+        $page_limit     = $_pg_page_parts['products'];
+        $_pg_product_from = $_pg_page_parts['from'];
     }
     // ^^__page_number^^, ^^__page_count^^, the previous / next page links and
     // the flags has_prev_page, has_next_page, has_more_pages, as a form list

@@ -6,7 +6,7 @@ module: new_item_lists
 
 ## What is said of a new variant set?
 - "No list of the site shows this variant set…", with the pages whose list draws its product group as "None (products only)" and the setting to change ("Group navigation"). A variant set is a product group, and such a list draws no group.
-- Architect (2026-12-28): that setting keeps its meaning on running sites, so the maker is told; the ready designs' own lists change for new sites only (#22784).
+- Architect (2026-12-28): that setting keeps its meaning on running sites, so the maker is told; sites made from the ready designs show the set in those lists (`designer/catalog-list-variant-sets.md`), and nothing is said there.
 - Not said while a list with group navigation, or a classic catalog page, leads to the set's group from any group above it, nor when a list of the whole shop shows the variants one by one.
 - Not said when no list draws the parent group at all (a set put into the top group): the setting named would not help there.
 
