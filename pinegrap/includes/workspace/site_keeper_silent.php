@@ -82,7 +82,8 @@ function ws_keeper_unanswered($job)
  * Did the server end the work inside each call of the assistant? A call is
  * counted before it is made and a failed one leaves its hold, so a call that
  * was counted and left none never came back: the web server or PHP stopped
- * the process. (from ws_assist_request_failed())
+ * the process. The last call decides: a hold from before it is an earlier
+ * call's. (from ws_assist_request_failed())
  *
  * @param array  $row    ws_ai_requests
  * @param array  $job    ws_assist_jobs, with the tokens of this request
@@ -97,9 +98,18 @@ function ws_keeper_server_cut($row, $job, $reason, $late)
     }
 
     $model = ws_model_agent_id_of((string) $row['agent']);
-    $agent = $model ? db_item("SELECT name, door_failures FROM ws_agents WHERE id = '" . $model . "'") : null;
+    $agent = $model ? db_item("SELECT name, door_failures, door_last_knock FROM ws_agents WHERE id = '" . $model . "'") : null;
 
-    if ($model ? (!$agent || ((int) $agent['door_failures'] > 0)) : (((string) $row['agent'] !== 'ai') || ((int) (ws_ai_config(true)['hold_until'] ?? 0) > 0))) {
+    if ($model ? !$agent : ((string) $row['agent'] !== 'ai')) {
+        return false;
+    }
+
+    // Pinegrap AI's hold is kept by its end, always after the call that set
+    // it; a model assistant's by the moment its call failed.
+    $config = $model ? array() : ws_ai_config(true);
+    $sent = (int) ($row['sent_at'] ?? 0);
+
+    if ($model ? (((int) $agent['door_failures'] > 0) && ((int) $agent['door_last_knock'] >= $sent)) : ((int) ($config['hold_until'] ?? 0) > $sent)) {
         return false;
     }
 
