@@ -867,15 +867,12 @@ $(document).ready(function() {
 
     // Checkboxes
         
-    $('label.check-box').on("click",function() {
-        var checkbox = $(this).find('input');
-        if (checkbox.prop('checked') === false) {
-            checkbox.prop('checked', true);
-            $(this).addClass('active');
-        } else {
-            checkbox.prop('checked', false);
-            $(this).removeClass('active');
-        }
+    // The browser ticks the box, for the mouse and the space bar alike; the label
+    // only shows it.
+    $('label.check-box input').on('change', function() {
+        $(this).closest('label').toggleClass('active', this.checked);
+    }).each(function() {
+        $(this).closest('label').toggleClass('active', this.checked);
     });
 
     // Radio Buttons
