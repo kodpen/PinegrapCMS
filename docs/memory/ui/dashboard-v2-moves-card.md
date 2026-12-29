@@ -20,9 +20,11 @@ description: The dashboard card "Content moves" (PR #23535): the one rule of wha
 - The card asks the right to see Visitors. Articles are records of a collection's form, never of another form; products only where commerce is on.
 - A user (role 3) sees an article in a folder they may edit, or one the site shows them on its record page; and a product that is enabled, unless they manage commerce. Others see all.
 - What a person may not see is left out before the three are picked, so the lists stay full.
+- One function holds the rule, `pg_content_named($user, array('form' => $ids, 'product' => $ids))`: the ids named, by kind. The card and the Content section of Visitors call it; a new list that names records does too, never a copy.
+- For rows with `item_type` and `item_id` call `pg_content_named_lists(array('name' => $rows), $user)` once for all lists, before they are cut: it takes out what a user (role 3) is not told and leaves others' rows as they are.
 
 ## How is it read?
-- One grouped read of `visitor_content_hourly` on `idx_date_content`; then the moved records' forms and products in one read each, and the names of at most six rows. None a record; a user's rights add at most one read a form.
+- One grouped read of `visitor_content_hourly` on `idx_date_content`; then the moved records' forms and products in one read each, and the names of at most six rows. None a record; for a user (role 3) two reads of their rights and up to seven a form whose records they do not edit.
 - The read groups by numbers (`item_type = 'product'`), not by the type's text: 0.35 s in place of 0.58 s.
 
 ## What does it cost?
