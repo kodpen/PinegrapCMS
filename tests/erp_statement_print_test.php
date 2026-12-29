@@ -108,3 +108,26 @@ function test_erp_statement_print_rules()
 	pg_assert_contains('--erp-paper-ink: #000;', $block);
 	pg_assert_contains('.erp-paper * { color: var(--erp-paper-ink) !important; }', $block);
 }
+
+function test_erp_statement_print_period_with_a_deposit_held()
+{
+	// The total owed stands between the payments and the deposits, and the
+	// deposits follow every other movement whatever their day.
+	$text = erp_statement_print_period(array(
+		array('doc_date' => '2026-01-05'),
+		array('doc_date' => '2026-03-20'),
+		array('heading' => true, 'description' => 'Total', 'running_balance' => 0),
+		array('doc_date' => '2026-01-02'),
+		array('doc_date' => '2026-02-10'),
+	));
+
+	pg_assert_same(lang(array('string' => '{var:1} movement(s) between {var:2} and {var:3}', 'vars' => array(
+		4,
+		prepare_form_data_for_output('2026-01-02', 'date', false),
+		prepare_form_data_for_output('2026-03-20', 'date', false),
+	))), $text, 'the total is no movement, and the days are the first and the last of them all');
+
+	pg_assert_same('', erp_statement_print_period(array(
+		array('heading' => true, 'description' => 'Total', 'running_balance' => 0),
+	)), 'a total alone is no movement');
+}

@@ -157,7 +157,7 @@ if ($request === 'search_customers') {
     $results = array();
 
     $contacts = db_items(
-        "SELECT c.id, c.first_name, c.last_name, c.company, c.email_address, c.mobile_phone, c.business_phone, c.home_phone, c.business_state, c.business_country"
+        "SELECT c.id, c.first_name, c.last_name, c.company, c.email_address, c.mobile_phone, c.business_phone, c.home_phone, c.business_state, c.business_country, c.member_id"
         . ($erp_tables ? ", (SELECT a.id FROM erp_accounts a WHERE a.contact_id = c.id ORDER BY a.id ASC LIMIT 1) AS account_id" : ", 0 AS account_id") . "
          FROM contacts c
          WHERE (c.first_name LIKE '%" . $like . "%'
@@ -167,7 +167,7 @@ if ($request === 'search_customers') {
             OR c.email_address LIKE '%" . $like . "%'"
         . pg_email_search_or_sql(array('c.email_address'), $q) . pg_phone_search_or_sql(array('c.mobile_phone', 'c.business_phone', 'c.home_phone'), $q)
         . ($erp_tables ? erp_tax_number_search_or_sql('c.tax_number', $q) . local_sale_account_number_or_sql('c.id', $q) : '') . ")" . pg_local_order_contact_scope_sql($user, 'c.id') . "
-         ORDER BY c.last_name, c.first_name
+         ORDER BY c.last_name, c.first_name, c.id
          LIMIT 10"
     );
     foreach ((array) $contacts as $row) {
@@ -178,8 +178,10 @@ if ($request === 'search_customers') {
             'account_id' => (int) $row['account_id'],
             'label' => ($name !== '') ? $name : ('#' . (int) $row['id']),
             'sub' => trim(implode(' · ', array_filter(array_diff(array(trim((string) $row['company']), trim((string) $row['email_address']), pg_phone_search_shown($row, array('mobile_phone', 'business_phone', 'home_phone'), $q), trim((string) $row['business_state'])), array($name))))),
+            'member' => trim((string) $row['member_id']),
         );
     }
+    $results = pg_local_order_customer_rows_told($results);
 
     if ($erp_tables) {
         $accounts = db_items(

@@ -287,6 +287,34 @@ function local_sale_account_buys($account, $walkin_id)
 }
 
 /**
+ * The Customer box's contacts, those that read the same told apart: a member
+ * by the member number, any other by the contact's own number. A member who
+ * once ordered without signing in has two contacts of one name and address,
+ * and the sale's days, points and account go to the one that is picked. Pure.
+ *
+ * @param array[] $rows contact_id, label, sub, member (the member number, ''
+ *                      for none; taken off the rows)
+ * @return array[] the rows in their order
+ */
+function pg_local_order_customer_rows_told(array $rows)
+{
+    $same = array_count_values(array_map(function ($row) {
+        return $row['label'] . "\n" . $row['sub'];
+    }, $rows));
+
+    foreach ($rows as $key => $row) {
+        if ($same[$row['label'] . "\n" . $row['sub']] > 1) {
+            $told = ((string) $row['member'] !== '') ? lang('Member ID') . ': ' . $row['member'] : '#' . (int) $row['contact_id'];
+            $rows[$key]['sub'] = trim($row['sub'] . ' · ' . $told, ' ·');
+        }
+
+        unset($rows[$key]['member']);
+    }
+
+    return $rows;
+}
+
+/**
  * The contacts a counter sale may be made to, as a condition to append: every
  * contact from the manager role up, those filed in a contact group given to
  * the person for the user role (pg_contact_owner_sql()).
