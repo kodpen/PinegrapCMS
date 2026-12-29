@@ -1230,8 +1230,8 @@ function ws_channel_stage_for_new_task($stages, $stage_id)
 
 /**
  * The fields a flow's task box adds to the new task for its column: the
- * column's status, and its id to write once the task is made
- * (ws_task_stage_place()). Empty when the box names none or the column is
+ * column's status, and its id for ws_task_create(), so the task's event
+ * names the column. Empty when the box names none or the column is
  * gone.
  *
  * @param int $channel_id the task's channel
@@ -1247,18 +1247,4 @@ function ws_task_stage_new_fields($channel_id, $stage_id)
     $stage = ws_channel_stage_for_new_task(ws_channel_stages((int) $channel_id), (int) $stage_id);
 
     return ($stage !== null) ? array('status' => (string) $stage['status'], 'stage_id' => (int) $stage['id']) : array();
-}
-
-/**
- * Writes the column of a task just made in it with its status: no event,
- * as a template's task is placed (the task is new, it moved from nowhere).
- *
- * @param int   $task_id
- * @param array $fields ws_task_stage_new_fields()
- */
-function ws_task_stage_place($task_id, $fields)
-{
-    if (((int) $task_id > 0) && ((int) ($fields['stage_id'] ?? 0) > 0)) {
-        db_q("UPDATE ws_tasks SET stage_id = ? WHERE id = ? AND status = ?", array((int) $fields['stage_id'], (int) $task_id, (string) $fields['status']));
-    }
 }
