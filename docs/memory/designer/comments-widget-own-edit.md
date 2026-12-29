@@ -25,7 +25,7 @@ module: widgets_comments
 - `comment_edit` and `comment_delete` are reserved address names (`widgets.php`) and left out of every link the thread draws, or a permalink would open the form again.
 
 ## What does the script do?
-- `init_comment_actions()` (`frontend.src.js` and the hand-patched `frontend.min.js`): Edit or Delete draws the comment from its address in place and focuses the box or the button. The form posts with XHR: an edit draws the comment again from its permalink, a delete removes it; Cancel draws it again. A refusal or a failure sends the form the plain way.
+- `init_comment_actions()` (`frontend.src.js` and the hand-patched `frontend.min.js`): Edit or Delete draws the comment from its address in place and focuses the box or the button. The form posts with XHR: an edit draws the comment again from its permalink, a delete removes it; Cancel draws it again. A refusal sends the form the plain way; no answer stays.
 
 ## What does the canvas do?
 - `_sdCommentsBindingOff()`: the actions and `comment_is_mine` fade with "Off — Writers edit their comments is off in the widget" (questions: "Off — questions keep their words"). The pending sample is the member's own and edited while the switch is on.
