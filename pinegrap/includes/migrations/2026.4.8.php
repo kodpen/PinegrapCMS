@@ -457,7 +457,7 @@ function upgrade_2026_4_8_innodb_group($group, $label) {
 
 	$remaining = count($pending);
 
-	$left = array();
+	$left = 0;
 
 	foreach ($pending as $table => $bytes) {
 
@@ -499,7 +499,8 @@ function upgrade_2026_4_8_innodb_group($group, $label) {
 
 		} else {
 
-			$left[] = $table;
+			// told with its reason by install_move_to_innodb()
+			$left++;
 
 		}
 
@@ -510,19 +511,10 @@ function upgrade_2026_4_8_innodb_group($group, $label) {
 		'vars' => array($label, $on_innodb + $moved, count($status), $moved)
 	)));
 
-	if (count($left) > 0) {
-
-		install_note(lang(array(
-			'string' => '{var:1}: left on MyISAM: {var:2}',
-			'vars' => array($label, implode(', ', $left))
-		)));
-
-	}
-
 	// once per request, after the first group that converted or left a table
 	static $warned = false;
 
-	if ((!$warned) && (($moved > 0) || (count($left) > 0))) {
+	if ((!$warned) && (($moved > 0) || ($left > 0))) {
 
 		$warned = true;
 

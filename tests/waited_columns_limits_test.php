@@ -128,13 +128,13 @@ function test_waited_columns_limits_free_space_sum()
 {
     $innodb = array('orders' => array(100, 'InnoDB'), 'order_items' => array(50, 'InnoDB'), 'contacts' => array(20, 'InnoDB'));
     $cases = array(
-        'InnoDB, three times'            => array($innodb, 9000, '650 MB needed'),
-        'MyISAM, six times'              => array(array('orders' => array(100, 'MyISAM')) + $innodb, 9000, '950 MB needed'),
-        'another engine is copied too'   => array(array('orders' => array(100, 'Aria')) + $innodb, 9000, '950 MB needed'),
-        'the largest need, not size'     => array(array('order_items' => array(60, 'MyISAM')) + $innodb, 9000, '710 MB needed'),
-        'contacts may be the largest'    => array(array('contacts' => array(500, 'InnoDB')) + $innodb, 9000, '1850 MB needed'),
-        'a table that is not there'      => array(array('orders' => array(100, 'InnoDB')), 9000, '650 MB needed'),
-        'empty tables: the files alone'  => array(array('orders' => array(0, 'InnoDB')), 9000, '350 MB needed'),
+        'InnoDB, three times'            => array($innodb, 9000, '300 MB needed'),
+        'MyISAM, six times'              => array(array('orders' => array(100, 'MyISAM')) + $innodb, 9000, '600 MB needed'),
+        'another engine is copied too'   => array(array('orders' => array(100, 'Aria')) + $innodb, 9000, '600 MB needed'),
+        'the largest need, not size'     => array(array('order_items' => array(60, 'MyISAM')) + $innodb, 9000, '360 MB needed'),
+        'contacts may be the largest'    => array(array('contacts' => array(500, 'InnoDB')) + $innodb, 9000, '1500 MB needed'),
+        'a table that is not there'      => array(array('orders' => array(100, 'InnoDB')), 9000, '300 MB needed'),
+        'empty tables need nothing'      => array(array('orders' => array(0, 'InnoDB')), 9000, '0 MB needed'),
     );
     $lines = waited_limits_free_space_run(array_values($cases));
 
@@ -148,15 +148,18 @@ function test_waited_columns_limits_free_space_line()
 {
     $tables = array('orders' => array(100, 'MyISAM'), 'order_items' => array(10, 'InnoDB'), 'contacts' => array(10, 'InnoDB'));
     $lines = waited_limits_free_space_run(array(
-        array($tables, 949),
-        array($tables, 950),
+        array($tables, 599),
+        array($tables, 600),
         array($tables, false),
-        array(array('order_items' => null) + $tables, 949),
+        array(array('order_items' => null) + $tables, 599),
         array(array('contacts' => array(0, '')) + $tables, false),
     ));
 
     pg_assert_same(array('warning', 'ok', 'info', 'info', 'info'), array_column($lines, 0), 'too little is a warning, never an error');
-    pg_assert_same('950 MB needed', $lines[2][1], 'the free space is not told');
+    pg_assert_same('600 MB needed', $lines[2][1], 'the free space is not told');
+    pg_assert_contains('may stand still', $lines[0][2], 'what follows when the room runs out');
+    pg_assert_contains('Database Engine screen', $lines[0][2], 'a table left behind is moved later');
+    pg_assert_false(strpos($lines[1][2], 'stand still') !== false, 'room enough: no warning');
 
     foreach ($lines as $line) {
         pg_assert_contains('on the same disk', $line[2], 'the sum is for one disk');
@@ -165,5 +168,6 @@ function test_waited_columns_limits_free_space_line()
     foreach (array(3, 4) as $place) {
         pg_assert_false(strpos($lines[$place][1], 'needed') !== false, 'a size that cannot be read: no figure');
         pg_assert_contains('six times', $lines[$place][2], 'the rule in words');
+        pg_assert_false(strpos($lines[$place][2], '350') !== false, 'the files have taken their room already');
     }
 }
