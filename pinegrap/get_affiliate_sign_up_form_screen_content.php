@@ -243,7 +243,7 @@ function get_affiliate_sign_up_form_screen_content($properties)
                 </tr>
                 <tr>
                     <td>' . lang('Zip / Postal Code') . '<span id="zip_code_required" style="display: none">*</span></td>
-                    <td>' . $liveform->output_field(array('type'=>'text', 'id' => 'zip_code', 'name'=>'zip_code', 'maxlength'=>'50', 'class'=>'software_input_text')) . '</td>
+                    <td>' . $liveform->output_field(array('type'=>'text', 'id' => 'zip_code', 'name'=>'zip_code', 'maxlength'=>'10', 'class'=>'software_input_text')) . '</td>
                 </tr>
                 <tr>
                     <td>' . lang('Phone') . '*</td>
