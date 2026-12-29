@@ -1390,6 +1390,61 @@ function ws_wtable_import_people($viewer = null, $columns = array())
 }
 
 /**
+ * The columns of a file row whose figure has more decimals than they keep,
+ * so that the store rounds it: read as ws_wtable_import_cell() reads them.
+ * Pure.
+ *
+ * @param array $row     the file's row
+ * @param array $map     file column index => column id
+ * @param array $columns column id => column
+ * @return string[] the columns' names
+ */
+function ws_wtable_import_rounded($row, $map, $columns)
+{
+    $names = array();
+
+    foreach ($map as $index => $column_id) {
+        $column = $columns[$column_id] ?? array();
+        $decimals = ws_wtable_screen_decimals_kept($column);
+        $text = trim((string) ($row[$index] ?? ''));
+
+        if (($decimals === null) || ($text === '')) {
+            continue;
+        }
+
+        if ($column['type'] === 'money') {
+            $money = ws_wtable_import_money($text);
+            $figure = ($money === null) ? null : $money['amount'];
+        } else {
+            $figure = ws_wtable_import_number($text);
+        }
+
+        if (($figure !== null) && ws_wtable_screen_figure_rounds((float) $figure, $decimals)) {
+            $names[] = (string) $column['name'];
+        }
+    }
+
+    return $names;
+}
+
+/**
+ * The figures an import rounded, in words. Pure but for lang().
+ *
+ * @param array $rounded column name => how many figures
+ * @return string
+ */
+function ws_wtable_import_rounded_text($rounded)
+{
+    $counts = array();
+
+    foreach ((array) $rounded as $name => $count) {
+        $counts[] = $name . ' (' . (int) $count . ')';
+    }
+
+    return lang(array('string' => 'Figures with more decimals than their column keeps were rounded: {var:1}. How many a column keeps is its Decimals, under Columns.', 'vars' => implode(', ', $counts)));
+}
+
+/**
  * Add the file's rows to a table, each through ws_wtable_row_create() as
  * one person's add, none announced. A refused row is reported with its
  * number (the header is row 1) and its cells' codes by column name; at the row limit the rest
@@ -1399,7 +1454,7 @@ function ws_wtable_import_people($viewer = null, $columns = array())
  * @param array $table ws_wtable()
  * @param array $rows  the file's rows, header left out
  * @param array $map   file column index => column id
- * @return array added, updated (rows changed by their key), refused (list of line, error, errors), refused_count, erased (rows of the kept file left out for an erasure, when there are any)
+ * @return array added, updated (rows changed by their key), refused (list of line, error, errors), refused_count, erased (rows of the kept file left out for an erasure, when there are any), rounded (column name => figures its decimals rounded, when there are any)
  */
 function ws_wtable_import_rows($viewer, $table, $rows, $map)
 {
@@ -1466,6 +1521,10 @@ function ws_wtable_import_rows($viewer, $table, $rows, $map)
 
         if ($result['ok']) {
             $report[$stored ? 'updated' : 'added']++;
+
+            foreach (ws_wtable_import_rounded($row, $map, $columns) as $name) {
+                $report['rounded'][$name] = ($report['rounded'][$name] ?? 0) + 1;
+            }
 
             if (!$stored && ($value !== null)) {
                 $keyed[$value] = (int) $result['row_id'];
@@ -2043,6 +2102,13 @@ function ws_wtable_import_report_text($report)
         unset($report['erased']);
 
         return ws_wtable_import_report_text($report) . ' ' . $erased;
+    }
+
+    if (!empty($report['rounded'])) {
+        $rounded = ws_wtable_import_rounded_text($report['rounded']);
+        unset($report['rounded']);
+
+        return ws_wtable_import_report_text($report) . ' ' . $rounded;
     }
 
     return ($updated > 0)
