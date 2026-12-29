@@ -45,6 +45,32 @@ function pg_explorer_zip_entry_file_name($entry)
     return pg_basename(str_replace('\\', '/', $entry));
 }
 
+// Writes one file of an archive to $path. Returns '' when it came out whole,
+// otherwise a sentence that names it and says why; nothing stays at $path then.
+function pg_explorer_zip_entry_write($zip, $index, $path)
+{
+    $stat = $zip->statIndex($index);
+    $name = ($stat === false) ? '#' . $index : pg_explorer_zip_entry_file_name($stat['name']);
+
+    if (!empty($stat['encryption_method'])) {
+        return lang(array('string' => '{var:1} is protected with a password.', 'vars' => array($name)));
+    }
+
+    $error = pg_restore_archive_copy($zip, $index, $path);
+
+    if (($error === '') && !pg_photo_location_clean_file($path)) {
+        @unlink($path);
+        $error = lang('The file could not be written.');
+    }
+
+    if ($error === '') {
+        return '';
+    }
+
+    // The sentence of a damaged file names it already.
+    return (strpos($error, $name) !== false) ? $error : $name . ': ' . $error;
+}
+
 // ── Compress a selection into a zip file in this folder ─────────
 function pg_explorer_handle_zip_create($type, $request, $user)
 {
@@ -346,12 +372,11 @@ function pg_explorer_handle_zip_extract($type, $request, $user)
 
         $new_path = FILE_DIRECTORY_PATH . '/' . $new_name;
 
-        if (pg_restore_archive_copy($zip, $index, $new_path) !== '') {
-            continue;
-        }
+        $lost = pg_explorer_zip_entry_write($zip, $index, $new_path);
 
-        if (!pg_photo_location_clean_file($new_path)) {
-            @unlink($new_path);
+        // Named in the answer; the rest of the archive goes on.
+        if ($lost !== '') {
+            $not_recorded[] = $lost;
             continue;
         }
 
