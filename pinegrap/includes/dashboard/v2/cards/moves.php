@@ -6,8 +6,9 @@
  * most over the last 30 days against the 30 days before, and the three that
  * fell most, each named with its kind.
  *
- * The rule of a move (pg_content_move()) and its reading
- * (pg_content_moves()) are the Visitors screen's as well, so this file loads
+ * The rule of a move (pg_content_move()), its reading (pg_content_moves())
+ * and the rule of which records a person is told by name
+ * (pg_content_named()) are the Visitors screen's as well, so this file loads
  * without the dashboard. Views come from visitor_content_hourly alone.
  *
  * @author      Erdal Güral (Kodpen)
@@ -185,28 +186,47 @@ function pg_content_moves($user, array $types = array('form', 'product'), $limit
         }
     }
 
+    $named = pg_content_named($user, array('form' => array_keys($rows['form']), 'product' => array_keys($rows['product'])));
     $lists = pg_content_moves_pick(array_merge(
-        pg_content_moves_articles($rows['form'], $user, $period),
-        pg_content_moves_products($rows['product'], $user, $period)), $limit);
+        pg_content_moves_articles($rows['form'], $named['form'], $period),
+        pg_content_moves_products($rows['product'], $named['product'], $period)), $limit);
 
     return pg_content_moves_names($lists);
 }
 
 /**
- * Those of the moved form records that are articles the person may see, each
- * with whether it is new.
+ * The records a person is told by name, of those asked: the one rule of
+ * every list that names a record by its title. Articles are the complete
+ * records of the blog's form and of the collections, never of another form:
+ * a user (role 3) is told one in a folder they may edit or one its record
+ * page shows them. Products only with commerce on: a user is told one on
+ * sale, any one when they manage the shop. The rights are read once however
+ * many records are asked; a failed read names none.
  *
- * @param array $rows   record id => row
- * @param array $user   id, role
- * @param array $period pg_visitor_period()
- * @return array[] rows with is_new
+ * @param array $user id, role, manage_ecommerce
+ * @param array $ids  form => record ids, product => product ids
+ * @return array form => id => array(form_page_id, submitted), product => id
+ *               => array(created)
  */
-function pg_content_moves_articles(array $rows, $user, array $period)
+function pg_content_named($user, array $ids)
 {
-    if (!$rows) {
-        return array();
-    }
+    $shop = defined('ECOMMERCE') && (ECOMMERCE === true);
 
+    return array(
+        'form'    => empty($ids['form']) ? array() : pg_content_named_articles($ids['form'], $user),
+        'product' => (!$shop || empty($ids['product'])) ? array() : pg_content_named_products($ids['product'], $user),
+    );
+}
+
+/**
+ * The articles of pg_content_named().
+ *
+ * @param int[] $ids
+ * @param array $user id, role
+ * @return array record id => form_page_id, submitted
+ */
+function pg_content_named_articles(array $ids, $user)
+{
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reply.php');
 
     $all = ((int) $user['role'] < 3);
@@ -217,13 +237,13 @@ function pg_content_moves_articles(array $rows, $user, array $period)
         "SELECT forms.id, forms.page_id, forms.submitted_timestamp, " . $edits . " AS edits
         FROM forms
         INNER JOIN page ON page.page_id = forms.page_id
-        WHERE forms.id IN (" . implode(',', array_map('intval', array_keys($rows))) . ")
+        WHERE forms.id IN (" . implode(',', array_map('intval', $ids)) . ")
             AND forms.complete = 1
             AND " . pg_form_content_sql('forms', pg_form_content_context()) . pg_designer_not_binned_sql('page.page_folder')) as $record) {
         $forms[(int) $record['page_id']][(int) $record['id']] = array('submitted' => (int) $record['submitted_timestamp'], 'edits' => !empty($record['edits']));
     }
 
-    $out = array();
+    $named = array();
 
     foreach ($forms as $form_page_id => $records) {
         $hidden = array_keys(array_filter($records, function ($record) {
@@ -234,20 +254,119 @@ function pg_content_moves_articles(array $rows, $user, array $period)
             $records = array_diff_key($records, array_flip(array_diff($hidden, pg_content_moves_shown($form_page_id, $hidden))));
         }
 
+        foreach ($records as $id => $record) {
+            $named[$id] = array('form_page_id' => $form_page_id, 'submitted' => $record['submitted']);
+        }
+    }
+
+    return $named;
+}
+
+/**
+ * The products of pg_content_named().
+ *
+ * @param int[] $ids
+ * @param array $user role, manage_ecommerce
+ * @return array product id => created
+ */
+function pg_content_named_products(array $ids, $user)
+{
+    $all = ((int) $user['role'] < 3) || !empty($user['manage_ecommerce']);
+    $named = array();
+
+    foreach ((array) db_items(
+        "SELECT products.id, products.created_timestamp FROM products
+        WHERE products.id IN (" . implode(',', array_map('intval', $ids)) . ")"
+        . ($all ? '' : " AND products.enabled = '1'") . pg_catalog_bin_live_sql('products')) as $product) {
+        $named[(int) $product['id']] = array('created' => (int) $product['created_timestamp']);
+    }
+
+    return $named;
+}
+
+/**
+ * Lists of content rows without the records a user (role 3) is not told by
+ * name; any other person's lists are answered as they came. Judge a list
+ * before it is cut, so it stays full. All the lists are judged together.
+ *
+ * @param array $lists name => rows with item_type (form, product; any other
+ *                     is no record) and item_id
+ * @param array $user  id, role, manage_ecommerce
+ * @return array
+ */
+function pg_content_named_lists(array $lists, $user)
+{
+    if ((int) $user['role'] < 3) {
+        return $lists;
+    }
+
+    $ids = array('form' => array(), 'product' => array());
+
+    foreach ($lists as $rows) {
+        foreach ($rows as $row) {
+            if (isset($ids[$row['item_type']])) {
+                $ids[$row['item_type']][(int) $row['item_id']] = (int) $row['item_id'];
+            }
+        }
+    }
+
+    $named = pg_content_named($user, $ids);
+
+    foreach ($lists as $name => $rows) {
+        $lists[$name] = pg_content_named_keep($rows, $named);
+    }
+
+    return $lists;
+}
+
+/**
+ * The rows that are no record, and the records named. Pure.
+ *
+ * @param array $rows  as in pg_content_named_lists()
+ * @param array $named pg_content_named()
+ * @return array a list
+ */
+function pg_content_named_keep(array $rows, array $named)
+{
+    return array_values(array_filter($rows, function ($row) use ($named) {
+        return !in_array($row['item_type'], array('form', 'product'), true) || isset($named[$row['item_type']][(int) $row['item_id']]);
+    }));
+}
+
+/**
+ * The moved articles the person is told by name, each with whether it is
+ * new.
+ *
+ * @param array $rows   record id => row
+ * @param array $named  pg_content_named()['form']
+ * @param array $period pg_visitor_period()
+ * @return array[] rows with is_new
+ */
+function pg_content_moves_articles(array $rows, array $named, array $period)
+{
+    $forms = array();
+
+    foreach ($named as $id => $record) {
+        $forms[$record['form_page_id']][$id] = $record['submitted'];
+    }
+
+    $out = array();
+
+    foreach ($forms as $form_page_id => $records) {
         // Only one that rose from too few views, sent before the period, can
         // turn new by the date its record page held it back to.
         $late = array();
 
-        foreach ($records as $id => $record) {
-            if (($rows[$id]['now'] > $rows[$id]['before']) && ($record['submitted'] < $period['from_ts'])) {
-                $late[$id] = $record['submitted'];
+        foreach ($records as $id => $submitted) {
+            if (($rows[$id]['now'] > $rows[$id]['before']) && ($submitted < $period['from_ts'])) {
+                $late[$id] = $submitted;
             }
         }
 
         $published = $late ? pg_content_moves_published($form_page_id, $late) : array();
 
-        foreach ($records as $id => $record) {
-            $out[] = $rows[$id] + array('is_new' => pg_content_move_is_new($published[$id] ?? $record['submitted'], $period['from_ts'], $period['to_ts']));
+        foreach ($records as $id => $submitted) {
+            $out[] = $rows[$id] + array('is_new' => pg_content_move_is_new($published[$id] ?? $submitted, $period['from_ts'], $period['to_ts']));
         }
     }
 
@@ -313,28 +432,20 @@ function pg_content_moves_published($form_page_id, array $submitted)
 }
 
 /**
- * Those of the moved products the person may see, each with whether it is
- * new: one on sale, any one for who manages the shop.
+ * The moved products the person is told by name, each with whether it is
+ * new.
  *
  * @param array $rows   product id => row
- * @param array $user   role, manage_ecommerce
+ * @param array $named  pg_content_named()['product']
  * @param array $period pg_visitor_period()
  * @return array[] rows with is_new
  */
-function pg_content_moves_products(array $rows, $user, array $period)
+function pg_content_moves_products(array $rows, array $named, array $period)
 {
-    if (!$rows) {
-        return array();
-    }
-
-    $all = ((int) $user['role'] < 3) || !empty($user['manage_ecommerce']);
     $out = array();
 
-    foreach ((array) db_items(
-        "SELECT products.id, products.created_timestamp FROM products
-        WHERE products.id IN (" . implode(',', array_map('intval', array_keys($rows))) . ")"
-        . ($all ? '' : " AND products.enabled = '1'") . pg_catalog_bin_live_sql('products')) as $product) {
-        $out[] = $rows[(int) $product['id']] + array('is_new' => pg_content_move_is_new($product['created_timestamp'], $period['from_ts'], $period['to_ts']));
+    foreach ($named as $id => $product) {
+        $out[] = $rows[$id] + array('is_new' => pg_content_move_is_new($product['created'], $period['from_ts'], $period['to_ts']));
     }
 
     return $out;

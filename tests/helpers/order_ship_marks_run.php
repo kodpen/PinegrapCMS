@@ -54,6 +54,8 @@ function pg_credit_points_screen_noted($notes)
 }
 
 function pg_audit_ready() { return false; }
+// No return was made on any of these orders.
+function pg_returns_ready() { return false; }
 function pg_order_refunded_in_full($order) { return false; }
 
 // fn/shipping.php's own, whose file takes names the test runner has not.
