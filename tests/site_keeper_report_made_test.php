@@ -68,6 +68,10 @@ function test_site_keeper_report_made_says_what_happened()
 	pg_assert_same(array('https://a.test/blog/first', site_keeper_report_made_test_call('ws_keeper_made_run_url', 41)), array_column($parts[0]['links'], 'url'));
 	pg_assert_contains('/site_keeper.php?run=41', $parts[0]['links'][1]['url']);
 
+	// The run's Undo takes back what the keeper did by itself, not what a person applied.
+	$pressed = site_keeper_report_made_test_call('ws_keeper_made_parts', array(site_keeper_report_made_test_item(array('alone' => false))));
+	pg_assert_same(array(lang('See this run or undo it in the panel'), lang('See this run in the panel')), array($parts[0]['links'][1]['text'], $pressed[0]['links'][1]['text']));
+
 	// Not on the site any more, or with no run known: no link to nowhere.
 	$parts = site_keeper_report_made_test_call('ws_keeper_made_parts', array(site_keeper_report_made_test_item(array('url' => '', 'run' => 0, 'sources' => array()))));
 	pg_assert_same(array(), $parts[0]['links']);

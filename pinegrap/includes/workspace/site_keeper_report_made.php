@@ -386,7 +386,8 @@ function ws_keeper_made_parts($items)
         }
 
         if ($one['run'] > 0) {
-            $links[] = array('url' => ws_keeper_made_run_url($one['run']), 'text' => ($one['state'] === 'back') ? lang('See this run in the panel') : lang('See this run or undo it in the panel'));
+            // The run's Undo takes back what the keeper did by itself; what a person applied is not in it.
+            $links[] = array('url' => ws_keeper_made_run_url($one['run']), 'text' => (($one['state'] === 'back') || empty($one['alone'])) ? lang('See this run in the panel') : lang('See this run or undo it in the panel'));
         }
 
         $parts[] = array('title' => ws_keeper_made_title($one), 'lines' => $lines, 'links' => $links) + ($photos ? array('pictures' => $photos) : array());
