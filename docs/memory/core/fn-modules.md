@@ -89,7 +89,7 @@ description: Generated from the module field of the memory files: each includes/
 - `assistant_permission`: [[assistant-permission-card]], [[assistant-permission-tools]]
 - `audience_doors`: [[audiences-door-join]], [[audiences-doors]], [[audiences-orders-group]]
 - `audiences`: [[api-contact-group-rules]], [[audiences-did-not]], [[audiences-group-loop]], [[audiences-hunt]], [[audiences-interest]], [[audiences-overview]], [[audiences-recompute]], [[audiences-refunded-orders]], [[audiences-rules]], [[audiences-shop-off]], [[booking-group-rules]], [[contact-group-rules]], [[customer-rhythm-group-rule]], [[product-recall-hunt]], [[trade-fair-contacts-hunt]]
-- `audit`: [[audit-cut-openings]], [[audit-trail-diff]], [[audit-trail-file-content]], [[consent-log-and-audit-trail]]
+- `audit`: [[audit-cut-openings]], [[audit-trail-brought-in]], [[audit-trail-diff]], [[audit-trail-file-content]], [[consent-log-and-audit-trail]]
 - `audit_list`: [[audit-log-paging]], [[audit-log-screens-hunt]]
 - `audit_rules`: [[audit-rule-registry]]
 - `audit_view`: [[application-word]], [[audit-log-export-whole]], [[audit-trail-screen]], [[audit-trail-settings-name]]

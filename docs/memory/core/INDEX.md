@@ -75,6 +75,7 @@
 - audit-cut-openings.md: How audit_log masks the secrets in a compacted value's opening (a cut JSON text): pg_audit_mask_starts(), JSON text past 64 KB, the 11.0.38 remask of lines written before #905 [decision: here]
 - audit-log-export-whole.md: Audit trail Export CSV and Export to Excel: the file is sent only once every line was read, a failed read gives an error page and no file, and the trail's export line is written after that
 - audit-log-screens-hunt.md: Bug hunt of the Audit trail screen (view_audit_log.php), its list, changes fold, CSV and view exports and GET /audit-log, 2026-12-17: faults fixed, what read clean, what was left
+- audit-trail-brought-in.md: The trail line of a text an import or a supplier feed brought in (brought_in), who writes it, how large it is, how the Site keeper reads it, which imports have none
 - audit-trail-catalogue.md: Which saves of product groups, product attributes, calendar events, folders, menus, menu items, short links and the design API's pages write audit_log lines, moves and bin, and which have none
 - audit-trail-contacts.md: Contacts in audit_log (#2170, #2246, #2620, #2643, #2768): which panel, API, import, İYS, Workspace, storefront, job, merge paths write a line, the label, erasure [decision: here]
 - audit-trail-diff.md: How pg_audit_diff() decides a field changed: values as strings, NULL and '' equal when both sides hold the field
