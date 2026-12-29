@@ -173,6 +173,22 @@ function pg_tr_render_body_flags($set = null)
 }
 
 /**
+ * Whether the page drawn on this request holds Google output nobody has
+ * reviewed: in its cached body, or among the texts drawn since. The one
+ * answer the document's language mark and the attribution line go by; the
+ * texts from the database count once pg_tr_render_db_texts() has run.
+ *
+ * @return bool
+ */
+function pg_tr_render_google_drawn()
+{
+    $flags = pg_tr_render_body_flags();
+    $counts = pg_tr_render_counter('get');
+
+    return ((int) $flags['mt_google'] === 1) || ((int) $counts['google'] > 0);
+}
+
+/**
  * One text in the current language.
  *
  * @param string $text
@@ -1275,29 +1291,6 @@ function pg_tr_render_finalize($content)
         $row = $targets[$current];
         $prefix = pg_tr_prefix($current);
 
-        // The language of the document. Unreviewed Google output is marked the
-        // way the Cloud terms ask, with the source it was translated from.
-        $flags = pg_tr_render_body_flags();
-        $counts = pg_tr_render_counter('get');
-        $mt_google = (($flags['mt_google'] === 1) || ($counts['google'] > 0));
-        $lang_value = $current . ($mt_google ? '-x-mtfrom-' . $source : '');
-
-        $content = preg_replace_callback('~<html\b([^>]*)>~i', function ($match) use ($lang_value, $current) {
-            $attrs = $match[1];
-
-            if (preg_match('~\slang=("|\')[^"\']*\1~i', $attrs)) {
-                $attrs = preg_replace('~\slang=("|\')[^"\']*\1~i', ' lang="' . h($lang_value) . '"', $attrs, 1);
-            } else {
-                $attrs .= ' lang="' . h($lang_value) . '"';
-            }
-
-            if (!preg_match('~\sdata-pg-lang=~i', $attrs)) {
-                $attrs .= ' data-pg-lang="' . h($current) . '"';
-            }
-
-            return '<html' . $attrs . pg_tr_dir_attr($current, $attrs) . '>';
-        }, $content, 1);
-
         // A protected mail link is a script by now and tears its paragraph
         // apart: these passes read the page with the links in place
         // (mail_links.php).
@@ -1320,6 +1313,37 @@ function pg_tr_render_finalize($content)
 
             return pg_picture_tr_page_pass($content, $current);
         });
+
+        // The language of the document. Unreviewed Google output is marked the
+        // way the Cloud terms ask, with the source it was translated from. Asked
+        // here, after the database texts: an article's or a product's page may
+        // hold no other text from Google.
+        $mt_google = pg_tr_render_google_drawn();
+        $lang_value = $current . ($mt_google ? '-x-mtfrom-' . $source : '');
+
+        $content = preg_replace_callback('~<html\b([^>]*)>~i', function ($match) use ($lang_value, $current) {
+            $attrs = $match[1];
+
+            if (preg_match('~\slang=("|\')[^"\']*\1~i', $attrs)) {
+                $attrs = preg_replace('~\slang=("|\')[^"\']*\1~i', ' lang="' . h($lang_value) . '"', $attrs, 1);
+            } else {
+                $attrs .= ' lang="' . h($lang_value) . '"';
+            }
+
+            if (!preg_match('~\sdata-pg-lang=~i', $attrs)) {
+                $attrs .= ' data-pg-lang="' . h($current) . '"';
+            }
+
+            return '<html' . $attrs . pg_tr_dir_attr($current, $attrs) . '>';
+        }, $content, 1);
+
+        // The line those terms ask for beside it. The file is read only for a
+        // page that draws the line.
+        if ($mt_google && defined('TRANSLATION_ATTRIBUTION') && ((int) TRANSLATION_ATTRIBUTION === 1)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/translate/attribution.php');
+
+            $content = pg_tr_attribution_add($content);
+        }
 
         // A form that posts carries the language, so the script that handles
         // it answers in it (init.php reads pg_lang): its messages, its
@@ -1363,7 +1387,7 @@ function pg_tr_render_finalize($content)
         // page's own words weigh: the database texts swapped in above, a
         // list's records and the catalog are drawn in the source language
         // until translated and never keep the page out.
-        $noindex = pg_tr_render_noindex((string) $row['index_policy'], $flags['reviewed'], pg_tr_render_counter('get'));
+        $noindex = pg_tr_render_noindex((string) $row['index_policy'], pg_tr_render_body_flags()['reviewed'], pg_tr_render_counter('get'));
 
         if ($noindex) {
             if (preg_match('~<meta\s+name="robots"\s+content="([^"]*)"~i', $content, $rm)) {
