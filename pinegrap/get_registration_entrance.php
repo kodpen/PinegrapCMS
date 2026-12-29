@@ -657,5 +657,7 @@ function get_registration_entrance($properties = array()) {
     $register_form->remove();
 
     // Says whether the layout drew the e-mail box, for the handler.
-    return pg_layout_opt_in_marker($output);
+    require_once(PG_FUNCTIONS_DIR . '/includes/sign_in_fragment.php');
+
+    return pg_layout_opt_in_marker($output) . pg_sign_in_fragment_script();
 }

@@ -5902,6 +5902,13 @@ function _pg_member_form_wrap($rendered, $action, $hidden, $class)
         $open .= '<input type="hidden" name="' . h($k) . '" value="' . h((string)$v) . '">';
     }
     $script = function_exists('pg_cf_validation_script') ? pg_cf_validation_script() : '';
+
+    // Opened from a link with "#...": a sign-in form keeps that part too.
+    if (isset($hidden['send_to'], $_GET['send_to'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/sign_in_fragment.php');
+        $script .= pg_sign_in_fragment_script();
+    }
+
     return $open . $rendered . $script . '</form>';
 }
 
