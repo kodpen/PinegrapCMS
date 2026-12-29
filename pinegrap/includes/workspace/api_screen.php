@@ -81,8 +81,14 @@ function ws_api_screen_schema()
         'text'      => 'string',
         'fields'    => 'string',
         'note'      => 'string',
-        'last_fill' => array('look' => 'string', 'state' => 'string', 'fields' => 'integer', 'not_written' => array(array('key' => 'string', 'why' => 'string'))),
+        'last_fill' => 'WorkspaceScreenLastFill?',
     );
+}
+
+// What became of the caller's last filling (ws_ai_outside_last()).
+function ws_api_screen_last_fill_schema()
+{
+    return array('look' => 'string', 'state' => 'string', 'fields' => 'integer', 'not_written' => array(array('key' => 'string', 'why' => 'string')));
 }
 
 // What POST /workspace/screen/fill returns.

@@ -97,7 +97,7 @@ function pg_dashboard_widget_25($request, $user)
         ' . $cm_more . '
     </div>
     <div class="card-footer border-0 bg-reset py-1 text-center">
-        <a href="view_comments.php" class="text-decoration-none" style="font-size:.6875rem">'
+        <a href="view_comments.php?verified=&amp;questions=" class="text-decoration-none" style="font-size:.6875rem">'
         . lang('Comments') . ' <i class="bi bi-arrow-right-short"></i></a>
     </div>';
 

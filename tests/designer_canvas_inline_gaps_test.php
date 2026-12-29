@@ -39,6 +39,7 @@ function canvas_inline_gaps_cases()
 {
 	$s = function ($t) { return canvas_inline_gaps_sem('span', $t); };
 	$c = function ($t) { return array('type' => 'content', 'props' => array('contentType' => 'span', 'text' => $t, 'cssClass' => ''), 'children' => array()); };
+	$shared = function ($id) { return array('type' => 'shared_ref', 'props' => array('sharedId' => $id), 'children' => array()); };
 	return array(
 		'words and a bracket keep their space, a label its own' => array(
 			array($s('a word before a bracket'), $s('(kept)'), $s('Label: '), $s('value')),
@@ -73,6 +74,14 @@ function canvas_inline_gaps_cases()
 			array($s('before'), canvas_inline_gaps_sem('div', 'Block'), $s('after')),
 			array(false, false, false),
 		),
+		'a shared component of an inline element stands in the line' => array(
+			array($s('One'), $shared(1), $s('Three')),
+			array(false, true, true),
+		),
+		'one that keeps a block, or is not loaded, ends the run' => array(
+			array($s('One'), $shared(2), $s('Three'), $shared(9), $s('Five')),
+			array(false, false, false, false, false),
+		),
 	);
 }
 
@@ -86,7 +95,7 @@ function test_designer_canvas_inline_gaps()
 
 	$source = (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$cut = '';
-	foreach (array('_sdEmitNode', '_sdIsPhrasing', '_sdInlineJoins', '_sdEmitKidsRuns', '_sdEmitPlaceKids', '_sdCanvasRunGaps', '_sdOwnTextFirst') as $name) {
+	foreach (array('_sdEmitNode', '_sdIsPhrasing', '_sdInlineJoins', '_sdEmitKidsRuns', '_sdEmitPlaceKids', '_sdInlineTagged', '_sdSharedRunsInline', '_sdCanvasRunGaps', '_sdOwnTextFirst') as $name) {
 		$from = strpos($source, "\n    function " . $name . '(');
 		pg_assert_true($from !== false, $name . '() is in the editor');
 		if ($from === false) return;
@@ -108,6 +117,7 @@ function test_designer_canvas_inline_gaps()
 		. "function _sdNodeExtraAttrs() { return ''; } function _sdNodeStyle() { return ''; } function _sdMailInline() { return ''; }\n"
 		. "function _sdIsSentence() { return false; } function _sdCodeBoundProps(n) { return n.props; }\n"
 		. "function _sdContentProps(n, P) { return P; } function addGlobalAttrs(h) { return h; }\n"
+		. "var _sharedCache = { 1: { tree: { type: 'root', props: {}, children: [{ type: 'semantic', props: { tag: 'a', text: 'Two' }, children: [] }] } }, 2: { tree: { type: 'semantic', props: { tag: 'div', text: 'Two' }, children: [] } } };\n"
 		. "var _sdPicMarkers = false, _sdRecEdit = { emit: false }, COMPONENTS = {};\n"
 		. "var CONTENT = { span: { toHTML: function (p, pad) { return pad + '<span>' + (p.text || '') + '</span>\\n'; } } };\n"
 		. $cut
@@ -152,7 +162,7 @@ function test_designer_canvas_gap_redraw_and_inline_edit()
 
 	$source = (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$cut = canvas_inline_gaps_cut($source, array('_sdEmitNode', '_sdIsPhrasing', '_sdInlineJoins', '_sdEmitKidsRuns',
-		'_sdEmitPlaceKids', '_sdCanvasRunGaps', '_sdCanvasGapText', '_sdCanvasIsGap', '_sdCanvasDrawsGaps',
+		'_sdEmitPlaceKids', '_sdInlineTagged', '_sdSharedRunsInline', '_sdCanvasRunGaps', '_sdCanvasGapText', '_sdCanvasIsGap', '_sdCanvasDrawsGaps',
 		'_sdOwnTextFirst', '_sdCanvasNodeGaps', '_sdCanvasGapSync', '_sdCanvasGapSet', '_sdInlineOwnRun', '_sdInlineEditValue', '_sdInlinePlainText'));
 	if ($cut === '') return;
 	foreach (array('_sdPhrasingTags', '_SD_INLINE_WRAP_TAGS', '_SD_RUN_GAP_TYPES') as $name) {

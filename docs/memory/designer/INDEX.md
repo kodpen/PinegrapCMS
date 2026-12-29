@@ -1683,6 +1683,7 @@
 - seo-score-live-check-parity.md: pg_seo_compose() must get all four groups wherever the same SEO score is computed (designer seo_check vs pg_seo_recalculate); which inputs come from where.
 - setup-missing-widget-badge.md: The designer badges the Language Switcher, Booking, Google Reviews and Order Form while what they need from elsewhere is missing, with one amber panel line linking to where it is set up
 - shared-component-alone-blocks.md: A block placed while a shared component is open on its own goes into the component, whichever way it came (palette, drag, paste, the Assistant); what cannot go in is refused with a message
+- shared-component-canvas-boxless.md: How the canvas lets a shared component's element stand in a row, flex box, grid, list or table as on the page, and how frames, tag and drop marks follow it
 - shared-component-content-editing.md: Shared components opened to content editors (the designer's common region): content_editable flag, users_shared_components_xref grants, the rule, content_update under the page merge, schema 11.0.8 [decision: here]
 - shared-component-edit-warning.md: The toast a selection inside a shared component or system widget shows: once per component a session, the widget wording, none for a widget placed only on this page (#17230) [decision: here]
 - shared-component-editor-cache.md: The editor's shared component cache: prefetch keeps a changed entry, the snapshot every drawn tree gets, what marks a component dirty, the flush at Save, a template placeholder.

@@ -106,3 +106,43 @@ function pg_form_visitor_list_url($start, $now, $day = false)
         'sender'           => 'visitors',
     ), (int) $start, (int) $now);
 }
+
+/**
+ * Submitted Forms opened on every submission of the given form pages, whoever
+ * sent it and whatever the list was left on. By the last change: a submission
+ * saved for later has no sending date. Pure.
+ *
+ * @param array $page_ids form page ids; none opens every form
+ * @param int   $start
+ * @param int   $now
+ * @return string a URL relative to the panel's directory
+ */
+function pg_form_pages_list_url(array $page_ids, $start, $now)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets.php');
+
+    $ids = array_values(array_unique(array_filter(array_map('intval', $page_ids), function ($id) {
+        return $id > 0;
+    })));
+    sort($ids, SORT_NUMERIC);
+
+    return pg_dashboard_list_url('view_submitted_forms.php', array(
+        'advanced_filters' => 'false',
+        'custom_form'      => $ids ? implode(',', $ids) : '[All]',
+        'query'            => '',
+        'date_type'        => 'last modified',
+        'unread'           => '0',
+        'payment'          => 'any',
+        'answered'         => 'any',
+        'recent'           => '0',
+        'sender'           => 'any',
+    ), (int) $start, (int) $now);
+}
+
+/** The oldest change of any submission, now when there is none: a list's start. */
+function pg_form_oldest_change($now)
+{
+    $oldest = (int) db_value('SELECT MIN(last_modified_timestamp) FROM forms WHERE last_modified_timestamp > 0');
+
+    return ($oldest > 0) ? min($oldest, (int) $now) : (int) $now;
+}

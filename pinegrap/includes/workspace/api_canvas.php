@@ -82,6 +82,7 @@ function ws_canvas_api_routes()
             'id'          => 'workspace.messages.canvas.get',
             'method'      => 'GET',
             'path'        => '/workspace/messages/{id}/canvas',
+            'also_answers' => array('409' => 'talk: a canvas of the talk is read with the request it was asked in; the message names the route.'),
             'scope'       => 'workspace:read',
             'handler'     => 'ws_api_canvas_get',
             'returns'     => ws_api_canvas_returns(),

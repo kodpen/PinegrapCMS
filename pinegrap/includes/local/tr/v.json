@@ -254,6 +254,7 @@
     "Version {n} restored.": "Sürüm {n} geri yüklendi.",
     "Version {var:1}": "Sürüm {var:1}",
     "Version {var:1} failed": "Sürüm {var:1} başarısız",
+    "Version {var:1} is being applied": "{var:1} sürümü uygulanıyor",
     "Version {var:1} is not tagged on GitHub, so its files cannot be verified until it is released.": "{var:1} sürümü GitHub'da etiketlenmemiş; yayımlanana kadar dosyaları doğrulanamaz.",
     "Version {var:1} is ready to run and this site is still on {var:2}.": "{var:1} sürümü çalıştırılmayı bekliyor, site hâlâ {var:2} kullanıyor.",
     "Version {var:1} is sitting in the files unrun, so the release notes are the place to start.": "{var:1} sürümü dosyalarda çalıştırılmayı bekliyor; sürüm notlarından başlamak iyi olur.",

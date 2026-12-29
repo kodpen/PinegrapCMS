@@ -527,6 +527,7 @@
 - privacy-inventory.md: Personal data inventory (privacy_inventory.php): the catalogue beside the erase table list, live counts, transfers from the registry rows' country and data, the tests
 - privacy-log-retention.md: How long audit_log and consent_log keep lines: config.audit_log_retention_years (11.0.47), the Audit Trail settings card, the daily job pass, why the answer in force stays [decision: decisions-made-product-350.md]
 - privacy-order-places.md: Personal data erasure and export: places of other people's orders (product form answers) that carry the person's e-mail address; how they are found, ticked, emptied and exported, and what stays [decision: here]
+- privacy-person-accounts.md: Which ERP accounts the personal data export and the erasure take as the person's own (pg_privacy_person_accounts()), what is left out and counted, and the sentence staff read [decision: here]
 - privacy-request-answer.md: "Prepare the answer", the Answer tab of a privacy request's drawer (KV4b, #10894): four numbered steps, the gather (export counts or erase dry run), the kind's text, Send / Erase and send [decision: decisions-made-product-143.md]
 - privacy-request-erase-and-send.md: The order of "Erase and send" on an erasure request: erase, one mail when whole, then the request's own row; "Send again", "Finish without the answer", who reads the kept address
 - privacy-request-export-link.md: The signed download link of an information answer (KV4c, #10944): the file in data/privacy_exports, HMAC, 7 days, privacy_download.php 410, Send a new link, Withdraw the link [decision: decisions-made-product-165.md, decisions-made-product-95.md]
@@ -576,6 +577,7 @@
 - rights-changed-while-signed-in-hunt.md: A person's rights, role or account changed while signed in: what ends a Login as User session and a waiting sign-in, what a deleted account closes, who gets the mail
 - rights-new-screens-hunt.md: Bug hunt of rights by role on the 2026.11.0 screens (volunteers, queue, pick and pack, Hot Contacts, launch journey, share links, prototype settings): two faults fixed in #11374
 - role-gates-hunt.md: Bug hunt of the panel's role gates and permission columns (2026-12-17, #15950): the product form upload viewer's commerce right; what read clean in the gates, helpers and root endpoints
+- same-record-each-door-hunt-2.md: Tasks, pages, bookings, files, users, stock moves, ERP expenses, folders, menus and links made through each door: what differed, what reads clean, what differs on purpose
 - same-record-each-door-hunt.md: Bug hunt (#23446) of one record made, changed and deleted through each of its doors and compared column by column: what differed and was mended, what reads clean, what was left
 - school-term-hunt.md: Bug hunt of one term of a small school (2026-12-23), from the application form to the copied next term: what was fixed between the modules, what read clean, what was left
 - script-dates-site-format.md: How any script writes a date - PGWsDates.text() in digits, .words() in letters; window.pgSiteDates (the site's order, clock, zone); who uses it, what stays with the browser, the guard test
@@ -628,6 +630,7 @@
 - staff-name-country.md: A staff member's name on the panel, the Workspace and the chat follows the person's own country (Nagy János), not the site's: the five functions, the column every SELECT reads, what is left
 - staff-who-is-customer-hunt.md: Bug hunt of a member of staff who also buys from the shop (2026-12-23): counter sales read as the cashier's own purchases, the readers fixed and what reads clean
 - start-page-passed-over.md: A start page the person cannot open now (private access or membership ended, binned, deleted) is passed over at every sign-in and link: pg_user_start_page_name(), who is asked
+- stored-names-language.md: The language of a name or a text a visitor's request stores for the shop's people (an automatic send's name, a flow box's result, the log's "this address"), and how to find one that takes the page's
 - street-market-stalls-hunt.md: Bug hunt of a street market's office over one season (2026-12-28, #22983): applications, places, the public list by day, the weekly programme's calendar file; fixed, clean, left, what was not walked
 - stripe-classic-embedding.md: The classic Stripe library (1.17.2, includes/stripe) behind the 'Stripe' gateway, and the local patch that keeps it quiet on PHP 8.1 to 8.5
 - style-tag-css.md: CSS printed inside a <style> element goes through pg_style_tag_css(), never h(); the theme designer preview in get_page.php (edit_theme) and its theme_id key

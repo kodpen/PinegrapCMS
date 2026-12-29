@@ -19,7 +19,7 @@ description: "Try the form" on the canvas (board C3, FS4): the switch on a Custo
 - The part writes no node: values live in its `memory[sid]` only, so a redraw while trying keeps them; `drop(sid)` forgets them when the switch goes off (the redraw shows the design again). The test reads that no `.props` write, `saveState` or `_sharedDirty` is in the part.
 
 ## What shows while off?
-- A field's row, a group or a step with a "Shown when" rule is drawn at 55 % (`sd-cf-rule-fade`, marked by the part's `fade()`, called on each draw of a form holding such a rule; first draw loads the part). Its chip "Shown when <field>" (core, any node with `_cf.rules.shown_when`, groups and steps included) keeps full colour in the row or one box down.
+- A field's row, a group or a step with a "Shown when" rule is drawn at 55 % (`sd-cf-rule-fade`, a filter: `opacity` would count in the contrast check; marked by the part's `fade()`, called on each draw of a form holding such a rule; first draw loads the part). Its chip "Shown when <field>" (core, any node with `_cf.rules.shown_when`, groups and steps included) keeps full colour in the row or one box down.
 
 ## What else was fixed on that screen?
 - A radio or check box group's first answer floated right of the legend on the canvas: the legend's wrapper stood between it and Bootstrap's `legend + * { clear:left }`. Canvas rule `fieldset > .sd-wrap:has(> legend) + * { clear:left; }`.

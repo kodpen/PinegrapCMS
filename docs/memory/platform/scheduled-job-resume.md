@@ -17,7 +17,7 @@ module: cron
 
 ## Whose lock does `pg_cron_release()` clear?
 - Only the one this request's `pg_cron_claim()` took: the claim keeps the `locked_until` it wrote (`pg_cron_lock_stamp()`) and the release clears the row only while it still carries that stamp (`pg_cron_release_query()`, pure). No owner column: a later claim can only take an expired lock and writes a stamp at least a minute ahead, so stamps never repeat.
-- Why (bug hunt): a run that outlasted its lock cleared the lock of the second run that had claimed it after expiry, letting a third start beside it. A release without a claim in the same request now does nothing.
+- Why: a run that outlasted its lock cleared the lock of the second run that had claimed it after expiry, letting a third start beside it. A release without a claim in the same request now does nothing.
 
 ## How do the health screens tell a finished run from a stamped tick?
 - The dispatcher stamps the job's row after every tick, finished, crashed or declined (`pg_cron_stamp()`), so the rotation moves. Only `pg_cron_ran()`, called by the job at its real end, also writes `<job>_done` (dispatched, not inline jobs: `pg_cron_done_marker()`).
@@ -25,7 +25,6 @@ module: cron
 - A job that has not finished since the update has no marker yet and still reads its plain row. `health.php` reads only the dispatcher's own row, which has no marker.
 
 ## Where does the accessibility pass keep its place?
-- `data/temp/seo_a11y.json` written after every page, not only when the budget runs out: a killed process carries on after the last page checked.
-- The structure and accessibility passes have no skip rule for a page that itself ends the run (alone longer than the runner's limit, or a fatal error PHP cannot catch): left out as rare. The search index has one (`designer/search-index-resumable-pass.md`).
+- `data/temp/seo_a11y.json`, written before each page (the page named in `page`, counted as failed) and after it. A page whose own code ends the process (`exit`, the memory limit) is left out of the pass and the next run names it in the site log (#23474: it stopped every page behind it). The search index has its own rule (`designer/search-index-resumable-pass.md`).
 
 Tests: `tests/cron_resume_test.php`, `tests/cron_test.php`.

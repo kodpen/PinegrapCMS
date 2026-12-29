@@ -199,7 +199,16 @@ function ws_api_personal_plan_schema()
         // One plan only: its roadmap, objects of id, title, day, done, follows,
         // task_id, task_status, task_number.
         'steps'        => 'array',
+        // The mail it was made from; null without one, or for a reader who
+        // may not read it.
+        'mail'         => 'WorkspacePersonalPlanMail?',
     );
+}
+
+// The mail a plan was made from (ws_personal_plan_mail_line()).
+function ws_api_personal_plan_mail_schema()
+{
+    return array('conversation_id' => 'integer', 'subject' => 'string');
 }
 
 /** The fields a write may send. */

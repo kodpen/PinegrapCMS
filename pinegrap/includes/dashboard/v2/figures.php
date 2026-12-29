@@ -174,7 +174,8 @@ function pg_dashboard_v2_tile_value($value)
 /**
  * A figure's list address: the Orders today tile opens the orders of today
  * (pg_dashboard_v2_counted_list_url()), the Pending forms tile what visitors
- * sent in the last 24 hours (pg_form_visitor_list_url()); the other figures
+ * sent in the last 24 hours (pg_form_visitor_list_url()), New subscribers the
+ * week it counts; the other figures
  * keep the address of their list. Pure.
  *
  * @param string $key
@@ -194,6 +195,12 @@ function pg_dashboard_v2_figure_url($key, $url, $midnight, $now)
         return pg_form_visitor_list_url((int) $now - 86400, $now, true);
     }
 
+    // The week the figure counts: today and the six days before it.
+    if ((string) $key === 'subscribers') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets.php');
+        return pg_dashboard_v2_counted_list_url($url, pg_dashboard_days_back($midnight, 6), $now);
+    }
+
     return (string) $url;
 }
 
@@ -204,9 +211,10 @@ function pg_dashboard_v2_figure_url($key, $url, $midnight, $now)
  * an earlier visit (the Next up card's Ship or Reply row, a form or type
  * chosen by hand) would hide counted rows. Orders: every type and the
  * list's default statuses. Forms: what visitors sent on every form
- * (pg_form_visitor_list_url()). Other lists are returned as they are. Pure.
+ * (pg_form_visitor_list_url()). Contacts: the subscribers of every group,
+ * with no search. Other lists are returned as they are. Pure.
  *
- * @param string $url   view_orders.php, view_submitted_forms.php or another
+ * @param string $url   view_orders.php, view_submitted_forms.php, the subscribers or another
  * @param int    $start unix time the count starts at
  * @param int    $now
  * @return string
@@ -219,11 +227,16 @@ function pg_dashboard_v2_counted_list_url($url, $start, $now)
         return pg_form_visitor_list_url($start, $now);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets.php');
+
+    if ($url === 'view_contacts.php?filter=my_subscribers') {
+        // An empty group is every group (pg_contact_list_clean_groups()).
+        return pg_dashboard_list_url('view_contacts.php', array('filter' => 'my_subscribers', 'advanced_filters' => 'false', 'contact_group' => '', 'query' => ''), (int) $start, (int) $now);
+    }
+
     if ($url !== 'view_orders.php') {
         return (string) $url;
     }
-
-    require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets.php');
 
     return pg_dashboard_list_url($url, array('reset' => 'true', 'type' => 'any'), (int) $start, (int) $now);
 }
@@ -506,7 +519,7 @@ function pg_dashboard_v2_chip_list()
         'visits'      => array('gate' => 'visitors', 'tone' => 'good', 'url' => pg_ready_report_url('visitors_over_time')),
         'orders'      => array('gate' => 'shop', 'tone' => 'good', 'url' => 'view_orders.php'),
         'forms'       => array('gate' => 'forms', 'tone' => 'warn', 'url' => 'view_submitted_forms.php'),
-        'comments'    => array('gate' => 'staff', 'tone' => 'plain', 'url' => 'view_comments.php'),
+        'comments'    => array('gate' => 'staff', 'tone' => 'plain', 'url' => 'view_comments.php?verified=&questions='),
         'subscribers' => array('gate' => 'staff', 'tone' => 'good', 'url' => 'view_contacts.php?filter=my_subscribers'),
         'files'       => array('gate' => 'files', 'tone' => 'plain', 'url' => 'view_folders.php?view=files'),
         'blocks'      => array('gate' => 'waf', 'tone' => 'plain', 'url' => 'view_waf_log.php'),
@@ -736,7 +749,7 @@ function pg_dashboard_v2_shortcuts()
         'team_task'       => $s(lang('Task for the team'), 'bi-person-check', 'workspace_tasks.php', 'workspace'),
         'announcement'    => $s(lang('Publish announcement'), 'bi-megaphone', 'workspace.php', 'workspace'),
         'write_post'      => $s(lang('Write a post'), 'bi-pencil', 'add_submitted_form.php?page_id=' . $blog_form_page_id, 'blog_form'),
-        'comments'        => $s(lang('Comments'), 'bi-chat-square-quote', 'view_comments.php', 'staff', 'comments'),
+        'comments'        => $s(lang('Comments'), 'bi-chat-square-quote', 'view_comments.php?verified=&questions=', 'staff', 'comments'),
         'newsletter'      => $s(lang('Send newsletter'), 'bi-envelope-paper', 'add_email_campaign.php', 'staff'),
         'products'        => $s(lang('Products'), 'bi-box-seam', 'view_products.php', 'shop'),
         'campaign'        => $s(lang('Campaign'), 'bi-tag', 'view_offers.php', 'shop'),

@@ -547,6 +547,7 @@ function api_storefront_routes() {
 			'id'      => 'storefront.cart.shipping_methods',
 			'method'  => 'GET',
 			'path'    => '/storefront/cart/shipping-methods',
+			'also_answers' => array('409' => 'nothing_to_ship: the cart holds nothing that is shipped, or the site does not ship. address_undeliverable: an item of the cart cannot be shipped to this address. arrival_date_unavailable: not by the arrival day asked for.'),
 			'scope'   => 'storefront:read',
 			'handler' => 'api_storefront_cart_shipping_methods',
 			'cart_token' => true,
@@ -666,6 +667,7 @@ function api_storefront_routes() {
 			'id'      => 'storefront.checkout.documents',
 			'method'  => 'GET',
 			'path'    => '/storefront/checkout/documents',
+			'also_answers' => array('409' => 'checkout_incomplete: the checkout is not filled in yet; field names what is left.'),
 			'scope'   => 'storefront:checkout',
 			'handler' => 'api_storefront_checkout_documents',
 			'cart_token' => true,
@@ -725,7 +727,7 @@ function api_storefront_checkout_params() {
 		'zip'        => array(50, 'Asked for where the country has one.'),
 		'phone'      => array(50, '4 to 15 digits with spaces, + - . / ( ) between them.'),
 		'po_number'  => array(50, 'The buyer\'s own purchase order number.'),
-		'tax_number' => array(50, 'For the invoice: VKN or TCKN in Turkey, the VAT number in the EU, where a confirmed one of another member state than the shop\'s means no VAT on what is delivered there.'),
+		'tax_number' => array(20, 'For the invoice: VKN or TCKN in Turkey, the VAT number in the EU, where a confirmed one of another member state than the shop\'s means no VAT on what is delivered there.'),
 		'tax_office' => array(100, 'Sent with tax_number: a new number clears the office.'),
 		'note'       => array(1000, 'The buyer\'s note to the shop, plain text.')
 	) as $name => $rule) {

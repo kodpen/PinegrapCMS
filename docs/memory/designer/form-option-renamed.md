@@ -8,7 +8,7 @@ module: form_option_names
 - They stay the option's (#19863). A submission stores the option's value of its day, so the save keeps the values an option had in `form_fields.rules.earlier` = `[{"is": today, "was": [latest, …]}]`, at most 20 an option (`pg_cf_earlier_max()`, "Other" too), all of them within 40,000 bytes, the oldest leaving first. No column, no stored answer rewritten.
 
 ## Who writes them?
-- `pg_cf_save_option_names()` (`includes/fn/form_option_names.php`), called before the stored options are deleted by the two writers: `pg_cf_write_field_options()` (the designer, a new page, a release bundle, an experiment, a restored page) and `pg_field_form_save_options()` (Create Field, Edit Field).
+- `pg_cf_save_option_names()` (`includes/fn/form_option_names.php`), called before the choices are written anew by the two writers: `pg_cf_write_field_options()` (the designer, a new page, a release bundle, an experiment, a restored page) and `pg_field_form_save_options()` (Create Field, Edit Field).
 - The API and MCP write no options of their own: they change the design, and its save is the writer.
 - `tests/form_option_names_test.php` lists the files that write `form_field_options`; a new one fails it.
 

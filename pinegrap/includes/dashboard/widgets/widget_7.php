@@ -213,7 +213,7 @@ function pg_dashboard_activity_kinds($user, $limit)
         $kinds['comment'] = $kind(lang('Comments'), 'bi-chat-square-quote', '#f59e0b',
             pg_dashboard_activity_comments($comment_where, $limit),
             pg_activity_daily('comments LEFT JOIN page ON comments.page_id = page.page_id', 'comments.created_timestamp', $comment_where),
-            'view_comments.php', lang('All comments'));
+            'view_comments.php?verified=&questions=', lang('All comments'));
     }
 
     if ($user['role'] < 3) {
@@ -572,7 +572,7 @@ function pg_dashboard_activity_update_row($item)
             break;
         case 'calendar':
             $type_name = lang('Calendar');
-            $href = 'calendars.php?id=' . $id;
+            $href = 'edit_calendar.php?id=' . $id;
             $icon = 'bi-calendar3';
             break;
         case 'calendar_event':

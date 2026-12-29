@@ -1461,6 +1461,8 @@ function api_openapi_components()
             'message'    => 'string',
             'field'      => 'string?',
             'request_id' => 'string',
+            'id'         => 'integer?',
+            'docs'       => 'string?',
             // Every field the router refused, the first one also above
             // (api_validate_collect()); absent on any other error.
             'errors'     => array(array(
@@ -1580,6 +1582,11 @@ function api_openapi_responses($route) {
 					'message'    => array('type' => 'string'),
 					'field'      => array('type' => 'string'),
 					'request_id' => array('type' => 'string'),
+					// Without a description: this object stands under every refusal
+					// of every route. id: on some conflicts the record already
+					// there; docs: the address of the documentation.
+					'id'         => array('type' => 'integer'),
+					'docs'       => array('type' => 'string'),
 					'limit'      => array('type' => 'integer', 'description' => 'On some quota_exceeded: the day\'s number.'),
 					'resets_at'  => array('type' => 'string', 'format' => 'date-time', 'description' => 'On some quota_exceeded: when the number starts again, in UTC.'),
 					'hint'       => array('type' => 'string', 'description' => 'On some codes: what to do next, one sentence in English.'),

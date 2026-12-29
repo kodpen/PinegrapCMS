@@ -412,17 +412,69 @@ function pg_products_mass_edit_problem($post)
     return '';
 }
 
+// Whether a bulk change of the count leaves a product alone because it does
+// not track stock: a location's count is kept for tracked products only
+// (pg_stock_change()). $inventory is the tracking as stored, $choice what the
+// same edit sets it to ('' = as it is). Pure.
+function pg_products_bulk_count_untracked($by_location, $inventory, $choice)
+{
+    return $by_location && ((string) (((string) $choice !== '') ? $choice : $inventory) !== '1');
+}
+
+// What the location writer's answer means for one product of a bulk change:
+// '' written, 'too_large' past what a count holds, 'failed' any other
+// refusal. Pure.
+function pg_products_bulk_location_left($result)
+{
+    if (!empty($result['ok'])) {
+        return '';
+    }
+
+    return ((string) ($result['error'] ?? '') === 'too_many') ? 'too_large' : 'failed';
+}
+
+// The sentences, plain text, about the products a bulk edit left as they
+// were: $left is array('bundle_price' => names, 'bundle_stock' => names,
+// 'untracked' => names, 'failed' => names), each may be missing.
+function pg_products_bulk_left_sentences(array $left)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/bulk_result.php');
+
+    $sentences = array();
+
+    foreach (array('bundle_price', 'bundle_stock', 'untracked', 'failed') as $reason) {
+        if (empty($left[$reason])) {
+            continue;
+        }
+
+        $vars = array(pg_bulk_result_names($left[$reason]));
+
+        if ($reason === 'bundle_price') {
+            $sentences[] = lang(array('string' => 'The price was left alone on these bundles, because it is the sum of their products: {var:1}.', 'vars' => $vars));
+        } elseif ($reason === 'bundle_stock') {
+            $sentences[] = lang(array('string' => 'The stock quantity was left alone on these bundles, because it follows their products: {var:1}.', 'vars' => $vars));
+        } elseif ($reason === 'untracked') {
+            $sentences[] = lang(array('string' => 'The stock quantity was left alone on these products, because they do not track stock: {var:1}.', 'vars' => $vars));
+        } else {
+            $sentences[] = lang(array('string' => 'The stock quantity could not be changed on these products: {var:1}.', 'vars' => $vars));
+        }
+    }
+
+    return $sentences;
+}
+
 // The status of the Catalog Manager's bulk edit answer: 'error' when no
 // product was written (every change was refused), so the panel stays open on
-// the values; 'partial' when some product kept its price or its count, or
-// was not added to a variant set it does not fit; 'success' otherwise. Pure.
-function pg_explorer_bulk_edit_status($updated, $price_skipped, $price_too_large, $quantity_too_large, $set_refused = 0)
+// the values; 'partial' when some product kept its price or its count
+// ($left counts those left for another reason than the figure), or was not
+// added to a variant set it does not fit; 'success' otherwise. Pure.
+function pg_explorer_bulk_edit_status($updated, $price_skipped, $price_too_large, $quantity_too_large, $set_refused = 0, $left = 0)
 {
     if ((int) $updated <= 0) {
         return 'error';
     }
 
-    return (($price_skipped > 0) || ($price_too_large > 0) || ($quantity_too_large > 0) || ($set_refused > 0)) ? 'partial' : 'success';
+    return (($price_skipped > 0) || ($price_too_large > 0) || ($quantity_too_large > 0) || ($set_refused > 0) || ($left > 0)) ? 'partial' : 'success';
 }
 
 // ── Bulk product edit: the choices the panel can offer ──────────
@@ -499,7 +551,10 @@ function pg_explorer_handle_products_bulk_edit($type, $request, $user)
         respond(array('status' => 'error', 'message' => lang('Invalid request.')));
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/bulk_result.php');
+
     $product_ids = array();
+    $gone = 0;
 
     foreach ($items as $item) {
 
@@ -518,11 +573,13 @@ function pg_explorer_handle_products_bulk_edit($type, $request, $user)
 
         if ($product_row) {
             $product_ids[$item_id] = $product_row;
+        } else {
+            $gone++;
         }
     }
 
     if (count($product_ids) == 0) {
-        respond(array('status' => 'error', 'message' => lang('Sorry, we could not accept your request.')));
+        respond(array('status' => 'error', 'message' => ($gone > 0) ? pg_bulk_result_gone_sentence($gone) : lang('Sorry, we could not accept your request.')));
     }
 
     // What the panel asked for, read once.
@@ -675,6 +732,8 @@ function pg_explorer_handle_products_bulk_edit($type, $request, $user)
     $price_skipped = 0;
     $price_too_large = 0;
     $quantity_too_large = 0;
+    // The names of the products that kept a price or a count, by reason.
+    $left = array();
     $barcodes_assigned = 0;
     $notes = array();
 
@@ -705,7 +764,16 @@ function pg_explorer_handle_products_bulk_edit($type, $request, $user)
         // only change is refused is skipped before anything is written.
         $price_written = false;
 
-        if ($bulk_price_method !== '') {
+        // A bundle's stock follows its products and a summed price is
+        // theirs: the refresh below would put either back.
+        $bundle_skips = pg_products_mass_bundle_skips(
+            pg_bundles_ready() ? db_item("SELECT bundle, bundle_pricing FROM products WHERE id = '" . e($product_id) . "'") : null,
+            $bulk_price_method !== '',
+            $bulk_quantity_mode !== '');
+
+        if ($bundle_skips['price']) {
+            $left['bundle_price'][] = $product_row['name'];
+        } elseif ($bulk_price_method !== '') {
 
             $new_price = pg_explorer_bulk_product_new_price($product_row['price'], $bulk_price_method, $bulk_price_value, pg_shop_money_step());
 
@@ -728,7 +796,11 @@ function pg_explorer_handle_products_bulk_edit($type, $request, $user)
             $stock_stored = db_item("SELECT inventory, inventory_quantity, out_of_stock FROM products WHERE id = '" . e($product_id) . "'");
         }
 
-        if ($bulk_quantity_mode !== '') {
+        if ($bundle_skips['quantity']) {
+            $left['bundle_stock'][] = $product_row['name'];
+        } elseif (($bulk_quantity_mode !== '') && pg_products_bulk_count_untracked($bulk_by_location, $stock_stored['inventory'] ?? '', $bulk_inventory)) {
+            $left['untracked'][] = $product_row['name'];
+        } elseif ($bulk_quantity_mode !== '') {
 
             $current_quantity = (int) ($stock_stored['inventory_quantity'] ?? 0);
 
@@ -886,6 +958,7 @@ function pg_explorer_handle_products_bulk_edit($type, $request, $user)
 
         // Not for a count already found too large above: it is counted once.
         $location_write = $bulk_by_location && $quantity_written;
+        $location_left_only = false;
 
         if ((count($sql_parts) > 0) || ($bulk_tax_sql !== '') || $location_write) {
 
@@ -916,14 +989,22 @@ function pg_explorer_handle_products_bulk_edit($type, $request, $user)
             }
 
             // The quantity at the chosen location, once tracking is written.
-            // A product that does not track stock has no rows and is left
-            // alone, a bundle follows its components; one the change would
-            // take past the top is counted.
-            if ($location_write && !pg_bundle_ids_among(array((int) $product_id))) {
+            // One the writer refuses kept its count: it is told, and not
+            // counted as updated when the count was all that was asked.
+            if ($location_write) {
                 $location_result = pg_stock_bulk_write($product_id, $bulk_quantity_location, $bulk_quantity_mode, $bulk_quantity_value, 'bulk_edit');
 
-                if ($location_result['error'] === 'too_many') {
-                    $quantity_too_large++;
+                $location_left = pg_products_bulk_location_left($location_result);
+
+                if ($location_left !== '') {
+                    $quantity_changed--;
+                    $location_left_only = !$price_written && ($set_refused ? !$bulk_asks_besides_group : !$bulk_asks_besides_figures);
+
+                    if ($location_left === 'too_large') {
+                        $quantity_too_large++;
+                    } else {
+                        $left['failed'][] = $product_row['name'];
+                    }
                 }
 
                 pg_stock_refresh_out_of_stock($product_id);
@@ -967,7 +1048,9 @@ function pg_explorer_handle_products_bulk_edit($type, $request, $user)
             pg_marketplace_product_changed($product_id);
         }
 
-        $updated++;
+        if (!$location_left_only) {
+            $updated++;
+        }
     }
 
     // A product skipped because its price would have gone to zero or
@@ -1064,6 +1147,14 @@ function pg_explorer_handle_products_bulk_edit($type, $request, $user)
             'vars' => $quantity_too_large));
     }
 
+    foreach (pg_products_bulk_left_sentences($left) as $sentence) {
+        $message .= ' ' . $sentence;
+    }
+
+    if ($gone > 0) {
+        $message .= ' ' . pg_bulk_result_gone_sentence($gone);
+    }
+
     $stock_forgotten = pg_stock_closed_forgotten_text();
 
     if ($stock_forgotten !== '') {
@@ -1095,7 +1186,7 @@ function pg_explorer_handle_products_bulk_edit($type, $request, $user)
     }
 
     respond(array(
-        'status' => pg_explorer_bulk_edit_status($updated, $price_skipped, $price_too_large, $quantity_too_large, count($set_refusals)),
+        'status' => pg_explorer_bulk_edit_status($updated, $price_skipped, $price_too_large, $quantity_too_large, count($set_refusals), count($left) + $gone),
         'request' => $type,
         'updated' => $updated,
         'price_skipped' => $price_skipped,

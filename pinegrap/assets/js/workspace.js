@@ -11382,6 +11382,7 @@
             self.task = task;
             self.refsChanged = null;
             self.notesDrawn = null;
+            self.figuresChanged = null;
             // New task's part "Fields" (workspace_task_read.js) sets these.
             self.newFieldValues = null;
             self.fieldRefused = null;
@@ -11688,19 +11689,31 @@
                 body.appendChild(self.delegatePart.node);
             }
 
+            // A part that saved something draws itself again; the figure
+            // beside its heading is the read page's.
+            var figuresDrawn = function () {
+                if (self.figuresChanged) {
+                    self.figuresChanged();
+                }
+            };
+            var partChanged = function () {
+                figuresDrawn();
+                self.changed();
+            };
+
             // The time spent and the tasks it waits for: their own rights,
             // their own requests (workspace_task_time.js, workspace_task_links.js).
             if (task && task.time && window.PGWsTaskTime) {
-                body.appendChild(window.PGWsTaskTime.drawer(task, partHelpers(), function () { self.changed(); }));
+                body.appendChild(window.PGWsTaskTime.drawer(task, partHelpers(), partChanged));
             }
 
             if (task && task.links && window.PGWsTaskLinks) {
-                body.appendChild(window.PGWsTaskLinks.drawer(task, partHelpers(), function () { self.changed(); }));
+                body.appendChild(window.PGWsTaskLinks.drawer(task, partHelpers(), partChanged));
             }
 
             // The customer asked to approve the task (workspace_task_approval.js).
             if (task && task.approvals && window.PGWsTaskApproval) {
-                body.appendChild(window.PGWsTaskApproval.drawer(task, partHelpers()));
+                body.appendChild(window.PGWsTaskApproval.drawer(task, partHelpers(), figuresDrawn));
             }
 
             // The survey answer a low score's follow-up is about.
@@ -35025,69 +35038,209 @@
     // Scheduled actions (includes/workspace/scheduled.php): staff only
     // ═══════════════════════════════════════════════════════════════════
 
+    // The one record whose whole name is the typed text, null for none or for
+    // two. The name as it is typed comes first, then upper and lower case and
+    // the Turkish dotted and dotless i read as one.
+    function recordNamed(items, typed) {
+        var plain = function (text) { return String(text || '').trim().replace(/\s+/g, ' '); };
+        var fold = function (text) { return plain(text).replace(/[\u0130I\u0131]/g, 'i').toLowerCase(); };
+        var same = items.filter(function (item) { return plain(item.label) === plain(typed); });
+
+        if (!same.length) {
+            same = items.filter(function (item) { return fold(item.label) === fold(typed); });
+        }
+
+        return (same.length === 1) ? same[0] : null;
+    }
+
     // A search box for one record of one kind (#-tags' search): the id and
-    // the name it is shown with.
+    // the name it is shown with. Arrow keys move, Enter or a click takes the
+    // marked record, Escape closes the list alone. The form asks settle()
+    // before it reads value(): a name typed and not chosen is taken when it
+    // is one record's whole name, or it is not a record.
     function saRecordPicker(tag, id, label) {
         var box = el('div', 'ws-sa-picker');
         var input = el('input', 'pg-input pg-input-sm');
         var list = el('div', 'ws-sa-picker-list');
+        var why = el('div', 'pg-field-help pg-field-error d-none', t('sa_record_choose'));
         var chosen = { id: id || 0, label: label || '' };
+        var items = [];
+        var index = -1;
+        var asked = 0;
 
         input.type = 'search';
+        input.autocomplete = 'off';
         input.placeholder = t('sa_record_search');
         input.value = chosen.label;
+        input.setAttribute('role', 'combobox');
+        input.setAttribute('aria-autocomplete', 'list');
+        list.id = nextId('ws-sa-picker-');
         list.hidden = true;
+        list.setAttribute('role', 'listbox');
+        list.setAttribute('aria-label', t('sa_record_search'));
+        input.setAttribute('aria-controls', list.id);
+        input.setAttribute('aria-expanded', 'false');
+        why.id = nextId('ws-sa-picker-why-');
+        why.setAttribute('role', 'alert');
         box.appendChild(input);
         box.appendChild(list);
         // A press anywhere in the list (its scrollbar, its padding) keeps the
-        // focus in the input, or the input's blur hides the list.
+        // focus in the input, or the input's blur closes the list.
         list.addEventListener('mousedown', function (event) {
             event.preventDefault();
         });
 
+        function close() {
+            // An answer on its way opens nothing either.
+            asked += 1;
+            list.hidden = true;
+            index = -1;
+            input.setAttribute('aria-expanded', 'false');
+            input.removeAttribute('aria-activedescendant');
+        }
+
+        function mark(next) {
+            index = next;
+            input.removeAttribute('aria-activedescendant');
+            Array.prototype.forEach.call(list.children, function (row, at) {
+                row.classList.toggle('active', at === index);
+                row.setAttribute('aria-selected', at === index ? 'true' : 'false');
+
+                if (at === index) {
+                    input.setAttribute('aria-activedescendant', row.id);
+                    row.scrollIntoView({ block: 'nearest' });
+                }
+            });
+        }
+
+        function take(item) {
+            chosen = { id: item.id, label: item.label };
+            input.value = item.label;
+            refused(false);
+            close();
+            box.dispatchEvent(new Event('change'));
+        }
+
+        function refused(on) {
+            why.classList.toggle('d-none', !on);
+
+            if (on) {
+                input.setAttribute('aria-invalid', 'true');
+                input.setAttribute('aria-describedby', why.id);
+            } else {
+                input.removeAttribute('aria-invalid');
+                input.removeAttribute('aria-describedby');
+            }
+        }
+
+        function draw(found) {
+            clear(list);
+            items = found;
+
+            if (!items.length) {
+                close();
+                return;
+            }
+
+            items.forEach(function (item, at) {
+                var row = el('div', 'ws-sa-picker-item');
+
+                row.id = list.id + '-' + at;
+                row.setAttribute('role', 'option');
+                row.appendChild(icon(item.icon || 'bi-dot'));
+                row.appendChild(el('span', '', item.label));
+
+                if (item.meta) {
+                    row.appendChild(el('small', 'fg-secondary ms-auto', item.meta));
+                }
+
+                row.addEventListener('mousedown', function (event) {
+                    event.preventDefault();
+                    take(item);
+                });
+                list.appendChild(row);
+            });
+
+            list.hidden = false;
+            input.setAttribute('aria-expanded', 'true');
+
+            // The record chosen, else the first match of what is typed.
+            var own = items.map(function (item) { return item.id; }).indexOf(chosen.id);
+
+            mark((own === -1 && input.value.trim() !== '' && !chosen.id) ? 0 : own);
+        }
+
         var search = debounce(function () {
+            var mine = ++asked;
             var query = input.value.trim();
 
-            api('ws_ref_search', { type: box.tag, q: query }).then(function (data) {
-                clear(list);
-                list.hidden = !(data.items || []).length;
-
-                (data.items || []).forEach(function (item) {
-                    var row = button('ws-sa-picker-item', item.label, item.icon || 'bi-dot');
-
-                    if (item.meta) {
-                        row.appendChild(el('small', 'fg-secondary ms-auto', item.meta));
-                    }
-
-                    row.addEventListener('mousedown', function (event) {
-                        event.preventDefault();
-                        chosen = { id: item.id, label: item.label };
-                        input.value = item.label;
-                        list.hidden = true;
-                        box.dispatchEvent(new Event('change'));
-                    });
-                    list.appendChild(row);
-                });
+            api('ws_ref_search', { type: tag, q: query }).then(function (data) {
+                // Only the answer to the latest text, while the field is in use.
+                if (mine === asked && document.activeElement === input) {
+                    draw(data.items || []);
+                }
             }).catch(function () {});
         }, 250);
 
-        box.tag = tag;
         input.addEventListener('input', function () {
             chosen = { id: 0, label: '' };
+            refused(false);
+            // The rows are of the text before this letter until its answer.
+            asked += 1;
+            mark(-1);
             search();
         });
         input.addEventListener('focus', search);
-        input.addEventListener('blur', function () {
-            setTimeout(function () { list.hidden = true; }, 150);
+        input.addEventListener('blur', close);
+        input.addEventListener('keydown', function (event) {
+            if (event.isComposing) {
+                return;
+            }
+
+            if (list.hidden) {
+                if (event.key === 'ArrowDown') {
+                    event.preventDefault();
+                    search();
+                }
+
+                return;
+            }
+
+            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                event.preventDefault();
+                mark((event.key === 'ArrowDown') ? (index + 1) % items.length : ((index < 1) ? items.length : index) - 1);
+            } else if (event.key === 'Enter' && index > -1) {
+                event.preventDefault();
+                take(items[index]);
+            } else if (event.key === 'Escape') {
+                event.preventDefault();
+                event.stopPropagation();
+                close();
+            }
         });
 
+        box.why = why;
         box.value = function () { return chosen.id; };
-        box.setTag = function (next) {
-            if (next !== box.tag) {
-                box.tag = next;
-                chosen = { id: 0, label: '' };
-                input.value = '';
+        box.settle = function () {
+            var typed = input.value.trim();
+
+            if (chosen.id || typed === '') {
+                return Promise.resolve(true);
             }
+
+            return api('ws_ref_search', { type: tag, q: typed }).then(function (data) {
+                var item = (input.value.trim() === typed) ? recordNamed(data.items || [], typed) : null;
+
+                if (item && !chosen.id) {
+                    take(item);
+                }
+
+                return !!chosen.id || input.value.trim() === '';
+            });
+        };
+        box.refuse = function () {
+            refused(true);
+            input.focus();
         };
 
         return box;
@@ -39467,8 +39620,10 @@
         var required = data.required || [];
         var inputs = {};
         var metas = {};
+        var pickers = [];
         var shortBox = el('div');
         var moreBox = el('div', 'd-none');
+        var showMore = null;
         var inShort = function (name) { return short.indexOf(name) !== -1; };
         var ordered = data.fields.filter(function (meta) { return inShort(meta.name); }).sort(function (a, b) { return short.indexOf(a.name) - short.indexOf(b.name); })
             .concat(data.fields.filter(function (meta) { return !inShort(meta.name); }));
@@ -39532,6 +39687,8 @@
                 };
                 input = picker;
                 row = saLabelled(label, picker, '');
+                row.appendChild(picker.why);
+                pickers.push(picker);
             } else {
                 input = saValueInput(meta, given);
                 row = saLabelled(label, input, help(meta.name));
@@ -39548,12 +39705,14 @@
         if (moreBox.childNodes.length) {
             var more = button('pg-button pg-button-ghost pg-button-sm mb-4', t('qe_more'), 'bi-chevron-down');
 
-            more.addEventListener('click', function () {
-                var showing = moreBox.classList.contains('d-none');
+            showMore = function (showing) {
                 moreBox.classList.toggle('d-none', !showing);
                 more.textContent = '';
                 more.appendChild(icon(showing ? 'bi-chevron-up' : 'bi-chevron-down'));
                 more.appendChild(document.createTextNode(showing ? t('qe_fewer') : t('qe_more')));
+            };
+            more.addEventListener('click', function () {
+                showMore(moreBox.classList.contains('d-none'));
             });
 
             section.appendChild(more);
@@ -39587,10 +39746,41 @@
         section.appendChild(bar);
 
         save.addEventListener('click', function () {
+            save.disabled = true;
+            status.textContent = '';
+
+            // A record's name typed and not chosen is read before the rest.
+            Promise.all(pickers.map(function (picker) { return picker.settle(); })).then(function (settled) {
+                var picker = pickers[settled.indexOf(false)];
+
+                if (picker) {
+                    if (moreBox.contains(picker) && moreBox.classList.contains('d-none')) {
+                        showMore(true);
+                    }
+
+                    pickers.forEach(function (one, at) {
+                        if (!settled[at] && one !== picker) {
+                            one.refuse();
+                        }
+                    });
+                    picker.refuse();
+                    save.disabled = false;
+                    return;
+                }
+
+                create();
+            }).catch(function (error) {
+                save.disabled = false;
+                status.textContent = (error && error.message) ? error.message : t('error_generic');
+            });
+        });
+
+        function create() {
             var fields = {};
             var unread = unreadField(inputs, metas, null);
 
             if (unread) {
+                save.disabled = false;
                 status.textContent = unread;
                 return;
             }
@@ -39609,9 +39799,6 @@
                 }
             });
 
-            save.disabled = true;
-            status.textContent = '';
-
             api('ws_record_create', {
                 type: type, fields: fields,
                 channel_id: channelId, decision: !!(decision && decision.checked)
@@ -39623,7 +39810,7 @@
                 save.disabled = false;
                 status.textContent = (error && error.message) ? error.message : t('error_generic');
             });
-        });
+        }
 
         return section;
     }

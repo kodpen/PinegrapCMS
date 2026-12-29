@@ -74,7 +74,7 @@ function test_ops_alert_status_row_href_by_role()
 	pg_assert_same('software_repair.php', pg_ops_alert_row_href('integrity', 0, true, false));
 	pg_assert_same('welcome.php', pg_ops_alert_row_href('integrity', 1, true, false), 'Repair Software refuses a designer');
 	pg_assert_same('welcome.php', pg_ops_alert_row_href('integrity', 0, true, true), 'and everyone on a hosted site');
-	pg_assert_same('view_returns.php', pg_ops_alert_row_href('return_spike', 2, true, false));
+	pg_assert_same('view_returns.php?status=all', pg_ops_alert_row_href('return_spike', 2, true, false));
 	pg_assert_same('', pg_ops_alert_row_href('return_spike', 0, false, false), 'a shop alert while commerce is off');
 	pg_assert_same('', pg_ops_alert_row_href('backup_stale', 3, true, false), 'a reader below manager');
 }

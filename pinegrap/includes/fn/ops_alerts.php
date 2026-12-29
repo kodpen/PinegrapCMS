@@ -282,7 +282,7 @@ function pg_ops_alert_codes()
         'return_spike' => array(
             'label' => lang('Returns of a product rose'),
             'type'  => 'warning',
-            'url'   => 'view_returns.php',
+            'url'   => 'view_returns.php?status=all',
             'group' => 'sales',
         ),
         // The marketplace repricer (includes/fn/marketplace_repricer.php),
@@ -302,7 +302,7 @@ function pg_ops_alert_codes()
         'contacts_hot' => array(
             'label' => lang('Contacts became hot'),
             'type'  => 'warning',
-            'url'   => 'view_contacts.php?filter=hot_contacts',
+            'url'   => 'view_contacts.php?filter=hot_contacts&advanced_filters=false&contact_group=&query=',
         ),
         // New delivery problems found by the hourly pass, one row a walk
         // (pg_delivery_tower_alerts_send()).

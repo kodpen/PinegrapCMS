@@ -149,7 +149,7 @@ function pg_dashboard_v2_queue_rows($counts, $limit = PG_DASHBOARD_V2_QUEUE_ROWS
         $rows[] = $row('content',
             lang(array('string' => '{var:1} comment{suffix:1} waiting for moderation', 'vars' => $number($count), 'suffix' => $suffix($count))),
             lang('Not shown on the site until approved'),
-            'warn', lang('Moderate'), 'view_comments.php');
+            'warn', lang('Moderate'), 'view_comments.php?verified=&questions=');
     }
 
     if ($n('a11y', 'issues') > 0) {

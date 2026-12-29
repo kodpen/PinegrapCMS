@@ -69,7 +69,8 @@ function pg_booking_flow_wait_read_row($steps, $node_id, $pass)
  * Moves one waiting Wait box to the moment its settings give for the
  * booking's new time: one that has passed ends the wait at the next look, or
  * the run where the box says so. A moment further away than a box may wait
- * leaves it as it is.
+ * leaves it as it is. What the box says of it is staff's to read, so it is
+ * in the panel's language, whoever moved the booking.
  *
  * @param array  $step   ws_flow_run_steps row, waiting
  * @param array  $config the box's settings
@@ -87,7 +88,9 @@ function pg_booking_flow_wait_move($step, $config, $moment, $now)
     }
 
     if ($date['passed'] && ($config['passed'] === 'end')) {
-        ws_flow_step_settle($step, 'waiting', 'done', '', lang('The moment has passed, so the run ends here.'), array('waited_until' => ws_flow_time($date['until'])));
+        ws_flow_step_settle($step, 'waiting', 'done', '', pg_staff_lang(function () {
+            return lang('The moment has passed, so the run ends here.');
+        }), array('waited_until' => ws_flow_time($date['until'])));
 
         return false;
     }
@@ -99,7 +102,9 @@ function pg_booking_flow_wait_move($step, $config, $moment, $now)
         return true;
     }
 
-    $text = lang(array('string' => 'Waits until {var:1}.', 'vars' => pg_short_time_text($date['until'])));
+    $text = pg_staff_lang(function () use ($date) {
+        return lang(array('string' => 'Waits until {var:1}.', 'vars' => pg_short_time_text($date['until'])));
+    });
 
     // One whose wait ended since it was read has gone on.
     $written = db_q(

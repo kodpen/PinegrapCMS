@@ -54,6 +54,8 @@ function mp_sync_run($seconds = 25) {
 
 	mp_sync_revive();
 
+	mp_import_settle_left();
+
 	// Two rounds: the accounts whose marketplace answered the last time, then
 	// the ones it did not. One call that is not answered can use up the whole
 	// run, and asked first on every run it would keep the others on old stock
@@ -433,13 +435,49 @@ function mp_sync_send_batch($account, &$summary, $falling = false) {
 	$deferred = (isset($result['data']['deferred']) && is_array($result['data']['deferred']))
 		? array_map('intval', $result['data']['deferred']) : array();
 
-	mp_sync_record_channel_prices($account, $payload, $refused, $deferred);
+	// data['failed'] names the products whose own call got no answer or an
+	// error of the marketplace, product id => error, while others were sent:
+	// each counts its attempt and waits longer, as a failed batch does.
+	$failed = (isset($result['data']['failed']) && is_array($result['data']['failed']))
+		? $result['data']['failed'] : array();
+
+	mp_sync_record_channel_prices($account, $payload, $refused, array_merge($deferred, array_keys($failed)));
 
 	// A connector that sends product by product (Merchant Center) answers at
 	// once instead of with a task: data['deferred'] names the products it did
 	// not get to (a rate limit, its time budget), which wait again without an
 	// attempt counted; data['pushed'] the ones that went through, whose
 	// mapping records the push.
+
+	$answered = (!$failed || $refused || !empty($result['data']['pushed']));
+
+	$last_failure = $failed ? (string) end($failed) : '';
+
+	if ($failed) {
+
+		foreach ($rows as $row) {
+
+			if (isset($failed[(int)$row['product_id']])) {
+
+				mp_sync_batch_failed(array((int)$row['id']), mp_error((string)$failed[(int)$row['product_id']], true), $summary);
+
+				$ids = array_values(array_diff($ids, array((int)$row['id'])));
+
+			}
+
+		}
+
+		mp_log($account_id, 'stock_price', false, $last_failure, count($failed));
+
+		if (!$ids) {
+
+			mp_account_outcome($account_id, $answered, $last_failure);
+
+			return true;
+
+		}
+
+	}
 
 	if ($deferred) {
 
@@ -459,7 +497,7 @@ function mp_sync_send_batch($account, &$summary, $falling = false) {
 
 		if (!$ids) {
 
-			mp_account_outcome($account_id, true);
+			mp_account_outcome($account_id, $answered, $last_failure);
 
 			return true;
 
@@ -498,7 +536,7 @@ function mp_sync_send_batch($account, &$summary, $falling = false) {
 
 		$summary['done'] += $done;
 
-		mp_account_outcome($account_id, true);
+		mp_account_outcome($account_id, $answered, $last_failure);
 
 		return true;
 
@@ -1870,9 +1908,11 @@ function mp_sync_orders_account($account, &$summary) {
 	// marketplace. Null (gone, not active, not accepting) accepts nothing.
 	$accepting = $packages ? mp_sync_approve_account(mp_account($account_id)) : null;
 
+	$stopped = array();
+
 	foreach (mp_order_cancellations_first($account, $packages) as $package) {
 
-		$outcome = mp_import_order($account, $package);
+		$outcome = mp_import_order_caught($account, $package);
 
 		if (!empty($outcome['skipped'])) {
 
@@ -1896,6 +1936,13 @@ function mp_sync_orders_account($account, &$summary) {
 
 		$summary['order_errors']++;
 
+		// A half-written order is not taken again, so waiting helps it nothing.
+		if (!empty($outcome['thrown']) && !(int)$outcome['order_id']) {
+
+			$stopped[] = array($package, $outcome['error']);
+
+		}
+
 	}
 
 	if (!$result['ok']) {
@@ -1906,7 +1953,25 @@ function mp_sync_orders_account($account, &$summary) {
 
 	}
 
-	if ($complete) {
+	// An error may have been a lock somebody held: the cursor waits a while, so
+	// the next runs are handed the same packages again. Not for ever: a feed
+	// read from an old cursor would end before the newest orders one day.
+	$held = $complete && mp_sync_orders_held($stopped, $since, time());
+
+	if ($stopped && !$held) {
+
+		foreach ($stopped as $entry) {
+
+			log_activity(lang(array(
+				'string' => 'Marketplace order {var:1} could not be read: {var:2}',
+				'vars'   => array((string)$entry[0]['remote_order_id'], (string)$entry[1])
+			)), 'system');
+
+		}
+
+	}
+
+	if ($complete && !$held) {
 
 		// Only as far as the feed was actually read. Using "now" would skip
 		// anything written while the pages were being walked.
@@ -1929,6 +1994,14 @@ function mp_sync_orders_account($account, &$summary) {
 	mp_sync_ship_pending($account);
 
 	mp_account_outcome($account_id, true);
+
+}
+
+// Whether the orders cursor stays where it is because packages were stopped by
+// an error: for half an hour after the last pull that was read to its end.
+function mp_sync_orders_held($stopped, $since, $now) {
+
+	return $stopped && ((int)$since > 0) && ((int)$now - (int)$since < 1800);
 
 }
 

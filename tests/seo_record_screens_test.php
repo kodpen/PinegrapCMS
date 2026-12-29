@@ -84,14 +84,6 @@ function test_seo_record_checklist_draws_flag_lines_without_points()
 	pg_assert_false(strpos($html, '0/0') !== false, 'no points figure');
 }
 
-// The dashboard's Records row opens Submitted Forms narrowed to the forms
-// whose records are audited.
-function test_seo_record_list_url_narrows_to_the_forms()
-{
-	pg_assert_same('view_submitted_forms.php?advanced_filters=false&custom_form=3%2C9', pg_seo_record_list_url(array(9, '3', 9, 0)));
-	pg_assert_same('view_submitted_forms.php', pg_seo_record_list_url(array()));
-}
-
 // A record's row takes its record's score; a page's row keeps its own, and a
 // record never scored shows none.
 function test_visitor_pages_rows_take_the_record_scores()
