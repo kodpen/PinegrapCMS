@@ -49,7 +49,7 @@ function workspace_channel_added_run($scenario, $agent = 'ai')
 
 	foreach (array('ws_talk_work_file', 'ws_talk_work_file_change', 'ws_message_asked_none', 'ws_message_ask_assistants', 'ws_message_ask_added', 'ws_message_ask_skip', 'ws_message_by_person',
 		'ws_message_everyone', 'ws_ai_made_window', 'ws_agent_request_value', 'ws_thread_agents_named', 'ws_talk_open_requests', 'ws_talk_model_id', 'ws_claude_added_settle',
-		'ws_api_agent_added', 'ws_api_added_answer', 'ws_api_claude_added_take', 'ws_api_claude_added_told', 'ws_talk_cut', 'pg_ai_data_block', 'pg_ai_prompt_rules', 'pg_ignore_user_abort') as $name) {
+		'ws_api_agent_added', 'ws_api_added_answer', 'ws_api_claude_added_take', 'ws_api_claude_added_told', 'ws_talk_cut', 'pg_ai_data_block', 'pg_ai_data_unframed', 'pg_ai_prompt_rules', 'pg_ignore_user_abort') as $name) {
 		$sources .= pg_test_function_source($name) . "\n";
 	}
 
