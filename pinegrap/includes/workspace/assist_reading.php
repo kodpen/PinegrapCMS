@@ -60,7 +60,7 @@ function ws_assist_reading_rows()
             'workspace'      => array('calendars', 'calendar_events', 'calendar_locations', 'plan_items', 'task_parts', 'task_bin', 'board_parts', 'board_file', 'memory',
                 'my_day', 'time_entries', 'decisions', 'plan_board', 'departments', 'commands', 'meeting_link'),
             'own:accounting' => array('accounts', 'account_transactions', 'invoices', 'invoice_recurrences', 'waybills', 'quotes', 'purchase_orders', 'expenses', 'expense_categories',
-                'stock_levels', 'stock_moves', 'stock_plan', 'stock_counts', 'order_profit', 'quote_templates', 'profitability', 'receipts', 'cash_accounts', 'cheques'),
+                'stock_levels', 'stock_moves', 'stock_plan', 'makes', 'stock_counts', 'order_profit', 'quote_templates', 'profitability', 'receipts', 'cash_accounts', 'cheques'),
             'own:bookings'   => array('event_reservations', 'bookings', 'booking_times', 'booking_rooms', 'booking_room_day', 'booking_services'),
             'own:volunteers' => array('volunteer_programmes', 'volunteer_shifts', 'volunteer_hours'),
             'own:campaigns'  => array('campaigns', 'campaign_recipients', 'sms_campaigns', 'campaign_profiles'),

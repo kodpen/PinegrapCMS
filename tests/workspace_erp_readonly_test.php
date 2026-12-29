@@ -144,7 +144,8 @@ function test_workspace_erp_readonly_kinds_are_the_erp_right_kinds()
 {
 	$erp = array();
 
-	foreach (pg_test_ws_change_types() as $kind => $type) {
+	// A make is kept beside the catalogue's literal (change_erp_make.php).
+	foreach (pg_test_ws_change_types() + array('erp_make' => array('right' => 'erp')) as $kind => $type) {
 		if (in_array((string) $type['right'], array('erp', 'erp_cash'), true)) {
 			$erp[] = $kind;
 		}

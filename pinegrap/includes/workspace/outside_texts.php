@@ -81,7 +81,7 @@ function ws_outside_texts_kinds()
             'booking_needs', 'group_members', 'translation_update', 'page_restore', 'page_times', 'bundle_publish', 'flow_state', 'keeper_rhythm', 'mail_state',
             'message_mark', 'message_task', 'maintenance_page', 'note_keep', 'note_copy', 'task_item', 'task_repeat', 'task_restore', 'task_timer', 'own_quiet_hours',
         )) + $why('only the team reads it', array(
-            'contact', 'erp_account', 'user', 'channel', 'folder', 'ad_region', 'shipping_zone', 'glossary_term', 'memory', 'memory_record',
+            'contact', 'erp_account', 'erp_make', 'user', 'channel', 'folder', 'ad_region', 'shipping_zone', 'glossary_term', 'memory', 'memory_record',
             'plan_item', 'own_plan', 'own_status', 'note_group', 'task_note', 'task_note_edit',
             'task_handover', 'task_time', 'board_field',
         )),
