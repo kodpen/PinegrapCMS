@@ -468,7 +468,11 @@ function pg_shipment_lookup_date_text($timestamp, $locale = null)
         return '';
     }
 
-    $format = ($locale === null) ? pg_tr_locale('date') : (string) $locale;
+    if ($locale === null) {
+        $locale = function_exists('pg_tr_locale') ? pg_tr_locale('date') : '';
+    }
+
+    $format = (string) $locale;
 
     if ($format === '') {
         $format = (defined('DATE_FORMAT') && (DATE_FORMAT == 'month_day')) ? 'n/j/Y' : 'j/n/Y';
