@@ -1717,6 +1717,7 @@ function erp_accountant_build($from, $to, $options = array())
     $added = 0;
 
     if (!array_key_exists('pdfs', $options) || !empty($options['pdfs'])) {
+        $documents_folder = erp_accountant_file_part(lang('Documents'));
         $folders = array(
             'sales' => erp_accountant_file_part(lang('Sales invoices')),
             'sales_return' => erp_accountant_file_part(lang('Sales returns')),
@@ -1754,7 +1755,7 @@ function erp_accountant_build($from, $to, $options = array())
             }
 
             $names[$name] = true;
-            $zip->addFile($file['path'], 'belgeler/' . $name);
+            $zip->addFile($file['path'], $documents_folder . '/' . $name);
             $added++;
         }
 
@@ -1787,7 +1788,7 @@ function erp_accountant_build($from, $to, $options = array())
             }
 
             $names[$name] = true;
-            $zip->addFile($file['path'], 'belgeler/' . $name);
+            $zip->addFile($file['path'], $documents_folder . '/' . $name);
             $added++;
         }
     }
