@@ -2212,7 +2212,7 @@
     "Buy one, get one free": "Un acheté, un gratuit",
     "Buy online": "Acheter en ligne",
     "Buy price": "Prix d’achat",
-    "Buy price x (1 + margin) + fixed amount, plus the tax; never under buy price plus the minimum margin and the tax.": "Prix d’achat x (1 + marge) + montant fixe, plus la taxe ; jamais moins que le prix d’achat plus la marge minimale et la taxe.",
+    "Buy price x (1 + margin) + fixed amount, plus the tax; never under buy price plus the minimum margin and the tax.": "Prix d’achat x (1 + marge) + montant fixe, plus la taxe ; jamais moins que le prix d’achat plus la marge minimale et la taxe.",
     "Buy price x (1 + margin) + fixed amount; never under buy price plus the minimum margin.": "Prix d’achat x (1 + marge) + montant fixe ; jamais moins que le prix d’achat plus la marge minimale.",
     "Buy price {var:1} → {var:2}": "Prix d’achat {var:1} → {var:2}",
     "Buy prices that are not taken": "Prix d’achat non repris",
