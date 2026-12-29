@@ -389,7 +389,7 @@ function pg_kb_vote_count_cell($counts, $key)
 {
     $count = (is_array($counts) && isset($counts[$key])) ? (int) $counts[$key] : 0;
 
-    return ($count > 0) ? h(number_format($count)) : '';
+    return ($count > 0) ? h(pg_format_number($count, 0)) : '';
 }
 
 // The "Was this helpful?" buttons, bound rather than hand-wired:

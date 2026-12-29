@@ -672,3 +672,26 @@ function test_form_summary_reworded_other_keeps_its_answers()
 	pg_assert_same(array('Something else: %', 'Other: %', 'Other: which: %'), array_slice($asked['params'], -3));
 	pg_assert_same(substr_count($asked['sql'], '?'), count($asked['params']));
 }
+
+/**
+ * Every count of the tab is written with the language's thousands mark, as
+ * the totals and averages beside them are.
+ */
+function test_form_summary_counts_carry_the_thousands_mark()
+{
+	pg_assert_same('1,200 · 83%', pg_form_summary_count_text(1200, 0.8276));
+
+	$html = pg_form_summary_card_body(array('id' => 1, 'shape' => 'number', 'kind' => 'scale', 'scale' => 2, 'answers' => 1500, 'average' => 1.8,
+		'values' => array(array('value' => '1', 'count' => 300), array('value' => '2', 'count' => 1200))), '');
+	pg_assert_contains('1,200', $html, 'a value\'s count');
+
+	$html = pg_form_summary_card_body(array('id' => 1, 'shape' => 'total', 'places' => 0, 'answers' => 9, 'total' => 5, 'average' => 5, 'smallest' => 5,
+		'largest' => 5, 'empty' => 0, 'unread' => 1100, 'points' => 1300, 'point' => '1.000'), '');
+	pg_assert_contains('1,100 answers left out', $html);
+	pg_assert_contains('1,300 answers written like', $html);
+
+	$html = pg_form_summary_cards_html(array('submissions' => 1500, 'fields' => array(array('id' => 1, 'shape' => 'number', 'label' => 'How was it?',
+		'kind' => 'scale', 'scale' => 1, 'answers' => 1450, 'average' => 1, 'values' => array()))), 'Last 30 days', '');
+	pg_assert_contains('1,500 submissions', $html);
+	pg_assert_contains('1,450 answers', $html);
+}

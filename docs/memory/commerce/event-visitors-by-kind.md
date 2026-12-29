@@ -26,6 +26,9 @@ module: event_visitors
 ## How are two events of one name told apart?
 - In the event picker and the CSV by the hour, the first date and the number (`calendar-event-names.md`); the API keeps `event_name` plain beside `event_id`. Before (#22781) a film shown twice a day stood in two equal rows.
 
+## How is a product deleted since named?
+- As its last order line for these events has it (`pg_order_line_name_sql()`), so two deleted products do not read as two equal rows (#23529). "A product that was deleted" stays for one without any name.
+
 Tests: `tests/event_visitors_test.php`.
 
 Related: docs/memory/commerce/calendar-event-names.md, docs/memory/commerce/event-ticket-kinds.md, docs/memory/commerce/event-refunded-places-read.md, docs/memory/commerce/event-tickets-api.md

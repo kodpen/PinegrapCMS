@@ -478,7 +478,7 @@ if (!$_POST) {
             $message_detail .= ', ';
         }
 
-        $message_detail .= lang(array('string'=>'{var:1} Page Style{suffix:1}','vars'=>number_format($number_of_styles),'suffix'=>$plural_suffix));
+        $message_detail .= lang(array('string'=>'{var:1} Page Style{suffix:1}','vars'=>pg_format_number($number_of_styles, 0),'suffix'=>$plural_suffix));
     }
 
     // If common regions were selected to be migrated and there is at least one common regions, then create them.
@@ -521,7 +521,7 @@ if (!$_POST) {
         if ($message_detail != '') {
             $message_detail .= ', ';
         }
-        $message_detail .= lang(array('string'=>'{var:1} Common Region{suffix:1}','vars'=>number_format($number_of_common_regions),'suffix'=>$plural_suffix));
+        $message_detail .= lang(array('string'=>'{var:1} Common Region{suffix:1}','vars'=>pg_format_number($number_of_common_regions, 0),'suffix'=>$plural_suffix));
 
     }
 
@@ -565,7 +565,7 @@ if (!$_POST) {
         if ($message_detail != '') {
             $message_detail .= ', ';
         }
-        $message_detail .= lang(array('string'=>'{var:1} Designer Region{suffix:1}','vars'=>number_format($number_of_designer_regions),'suffix'=>$plural_suffix));
+        $message_detail .= lang(array('string'=>'{var:1} Designer Region{suffix:1}','vars'=>pg_format_number($number_of_designer_regions, 0),'suffix'=>$plural_suffix));
 
     }
 
@@ -670,7 +670,7 @@ if (!$_POST) {
         if ($message_detail != '') {
             $message_detail .= ', ';
         }
-        $message_detail .= lang(array('string'=>'{var:1} Folder{suffix:1}','vars'=>number_format($number_of_folders),'suffix'=>$plural_suffix));
+        $message_detail .= lang(array('string'=>'{var:1} Folder{suffix:1}','vars'=>pg_format_number($number_of_folders, 0),'suffix'=>$plural_suffix));
 
         // Create array that will be responsible for mainting a relationship
         // between old ids (at the source site) and new ids (at this site) for pages.
@@ -850,7 +850,7 @@ if (!$_POST) {
         if ($message_detail != '') {
             $message_detail .= ', ';
         }
-        $message_detail .= lang(array('string'=>'{var:1} Page{suffix:1}','vars'=>number_format($number_of_pages),'suffix'=>$plural_suffix));
+        $message_detail .= lang(array('string'=>'{var:1} Page{suffix:1}','vars'=>pg_format_number($number_of_pages, 0),'suffix'=>$plural_suffix));
     }
 
     // The visual designs, each installed the way a template is, with this
@@ -888,12 +888,12 @@ if (!$_POST) {
                 $message_detail .= ', ';
             }
 
-            $message_detail .= lang(array('string' => '{var:1} Design{suffix:1}', 'vars' => number_format($design_count), 'suffix' => ($design_count > 1) ? 's' : ''));
+            $message_detail .= lang(array('string' => '{var:1} Design{suffix:1}', 'vars' => pg_format_number($design_count, 0), 'suffix' => ($design_count > 1) ? 's' : ''));
         }
     }
 
     if (!$carry_designs && ($left_out_styles > 0 || $left_out_pages > 0)) {
-        $liveform->add_notice(h(lang(array('string' => '{var:1} design styles and {var:2} design pages were not copied. Tick Designs to carry them.', 'vars' => array(number_format($left_out_styles), number_format($left_out_pages))))));
+        $liveform->add_notice(h(lang(array('string' => '{var:1} design styles and {var:2} design pages were not copied. Tick Designs to carry them.', 'vars' => array(pg_format_number($left_out_styles, 0), pg_format_number($left_out_pages, 0))))));
     }
 
     if ($message_detail !== '') {
