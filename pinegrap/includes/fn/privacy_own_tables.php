@@ -67,19 +67,17 @@ function pg_privacy_own_tables_where(array $user_ids, array $home_kinds, array $
 }
 
 /**
- * Counts the tables that go with the accounts, and deletes them when the
- * erasure runs.
+ * The same condition for this site; '' when it has no Data tables.
  *
  * @param array $user_ids
- * @param bool  $apply
- * @return int how many tables
+ * @return string
  */
-function pg_privacy_own_tables_erase(array $user_ids, $apply)
+function _pg_privacy_own_tables_here(array $user_ids)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_write.php');
 
     if (!pg_user_ws_load() || !ws_wtables_ready()) {
-        return 0;
+        return '';
     }
 
     $site = array();
@@ -90,7 +88,20 @@ function pg_privacy_own_tables_erase(array $user_ids, $apply)
         }
     }
 
-    $where = pg_privacy_own_tables_where($user_ids, ws_wtable_home_ready() ? ws_wtable_home_kinds() : array(), $site);
+    return pg_privacy_own_tables_where($user_ids, ws_wtable_home_ready() ? ws_wtable_home_kinds() : array(), $site);
+}
+
+/**
+ * Counts the tables that go with the accounts, and deletes them when the
+ * erasure runs.
+ *
+ * @param array $user_ids
+ * @param bool  $apply
+ * @return int how many tables
+ */
+function pg_privacy_own_tables_erase(array $user_ids, $apply)
+{
+    $where = _pg_privacy_own_tables_here($user_ids);
 
     if ($where === '') {
         return 0;

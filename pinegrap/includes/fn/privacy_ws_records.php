@@ -758,6 +758,10 @@ function pg_privacy_ws_left(array $scope)
         $left[] = 'notes';
     }
 
+    if (_pg_privacy_ws_typed_rows((array) ($scope['user_ids'] ?? array()))) {
+        $left[] = 'tables';
+    }
+
     $left[] = 'mail';
 
     return $left;
@@ -784,6 +788,36 @@ function _pg_privacy_ws_notes_or_board(array $user_ids)
     $own = _pg_privacy_own_notes_here($user_ids);
 
     return (bool) db_value("SELECT id FROM ws_notes" . (($own === '') ? '' : " WHERE NOT (" . $own . ")") . " LIMIT 1");
+}
+
+/**
+ * Whether the site has a row, one in the bin too, of a Data table that
+ * stays, which is any but the tables the erasure deletes with the person's
+ * accounts. What was typed into a cell names the person to nobody but a
+ * reader (pg_privacy_wtable_cell_hits() goes by links).
+ *
+ * @param int[] $user_ids  the erased accounts
+ * @return bool
+ */
+function _pg_privacy_ws_typed_rows(array $user_ids)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_own_tables.php');
+    $own = null;
+
+    foreach (array('ws_wtable_rows', 'ws_wtable_row_bin') as $rows) {
+        if (!pg_schema_has($rows)) {
+            continue;
+        }
+
+        $own = ($own === null) ? _pg_privacy_own_tables_here($user_ids) : $own;
+
+        if (db_value("SELECT " . $rows . ".id FROM " . $rows . " INNER JOIN ws_wtables ON ws_wtables.id = " . $rows . ".table_id"
+            . (($own === '') ? '' : " WHERE NOT (" . $own . ")") . " LIMIT 1")) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 /**
@@ -840,6 +874,7 @@ function pg_privacy_ws_left_texts()
         'jobs' => lang('The notes assistants kept while they worked may still hold the name.'),
         'talks' => lang('E-mail, SMS and WhatsApp conversations stay in the Workspace as they are, with the name, the address or number and what was written.'),
         'notes' => lang('Customer notes and other notes staff keep in the Workspace, and the cards on the boards of its channels, stay as they are, imported ones too. They are not searched for the name or the address: look through My Notes and the boards by hand.'),
+        'tables' => lang('Data tables keep what staff typed or imported into them: only the cells that link to the person are emptied. They are not searched for the name or the address: look through Data by hand.'),
         'mail' => lang('E-mails that were already sent stay with their recipients.'),
     );
 }
