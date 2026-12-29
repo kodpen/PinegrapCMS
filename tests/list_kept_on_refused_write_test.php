@@ -276,3 +276,38 @@ PHP
 	pg_assert_same(array('198.51.100.9 block auto', '203.0.113.9 block manual', '203.0.113.7 block manual', '2001:DB8::1 allow manual'), $answer['saved'] ?? null, 'the lists as typed, a ban of its own left alone');
 	pg_assert_same(array(array(), 'Query failed.'), array($answer['lost'] ?? null, $answer['said'] ?? ''), 'a refused address leaves every address there was');
 }
+
+function test_list_kept_answers_to_a_product_form_in_the_cart()
+{
+	$answers = _test_list_kept_run(<<<'PHP'
+$block = test_block('cart_action.php', '        $store_type = in_array($f_type,', '    // Check boxes and a list with every choice taken off post nothing.');
+function prepare_form_data_for_input($value, $type) { return $value; }
+function pg_product_form_answer_row($field, $order, $item, $piece, $data, $type) { return array('form_id' => 0, 'form_field_id' => $field['id'], 'data' => $data, 'file_id' => 0, 'order_id' => $order, 'order_item_id' => $item, 'quantity_number' => $piece, 'name' => $field['name'], 'type' => $type, 'ship_to_id' => 0); }
+function pg_pfu_remove_files_where($where) { $GLOBALS['files'] = db_values("SELECT data FROM form_data WHERE $where ORDER BY id"); }
+class test_form { public $errors = array(); function mark_error($key, $text) { $this->errors[$key] = $text; } }
+$pdo->exec('CREATE TABLE form_data (id INTEGER PRIMARY KEY AUTOINCREMENT, form_id INT, form_field_id INT, data TEXT, file_id INT, order_id INT, order_item_id INT, quantity_number INT, name TEXT, type TEXT, ship_to_id INT, part_product_id INT DEFAULT 0)');
+$start = function () { $GLOBALS['files'] = array(); db('DELETE FROM form_data'); db("INSERT INTO form_data (form_field_id, data, order_item_id, quantity_number) VALUES (4, 'Old 1', 5, 1), (4, 'Old 2', 5, 1), (4, 'Piece 2', 5, 2)"); };
+$save = function ($f_part) use ($block) { return function () use ($block, $f_part) {
+	$lf = new test_form(); $_pg_form_saved = 0; $key = 'k'; $oid = 1; $iid = 5; $qn = 1; $fid = 4; $f_part_id = $f_part ? 9 : 0;
+	$f_type = 'check box'; $f_meta = array('id' => 4, 'name' => 'colour'); $raw = array("Bl'ue", 'Red');
+	eval('foreach (array(1) as $once) {' . $block);
+	return json_encode(array($_pg_form_saved, array_keys($lf->errors), $GLOBALS['files']));
+}; };
+$read = function () { return db_values("SELECT data || ' ' || quantity_number || ' ' || part_product_id FROM form_data ORDER BY id"); };
+$out = array(test_kept('form_data', 1, $start, $save(null), $read), test_kept('form_data', 1, $start, $save(array('x' => 1)), $read));
+$start(); $out[] = $save(null)();
+echo json_encode($out);
+PHP
+	);
+
+	if ($answers === null) {
+		return;
+	}
+
+	pg_assert_true(!isset($answers['error']), json_encode($answers));
+	pg_assert_same(array('Piece 2 2 0', "Bl'ue 1 0", 'Red 1 0'), $answers[0]['saved'] ?? null, 'one row a choice, the other piece left alone');
+	pg_assert_same(array('Piece 2 2 0', "Bl'ue 1 9", 'Red 1 9'), $answers[1]['saved'] ?? null, 'the answer of a part of a set');
+	pg_assert_same($answers[0]['start'] ?? null, $answers[0]['refused'] ?? null, 'a refused answer leaves the one there was');
+	pg_assert_same("'[0,[\"k\"],[]]'", $answers[0]['said'] ?? null, 'it is not counted as saved, the field says it and no file goes');
+	pg_assert_same('[1,[],["Old 1","Old 2"]]', $answers[2] ?? null, 'the files of the old answers alone go with them');
+}
