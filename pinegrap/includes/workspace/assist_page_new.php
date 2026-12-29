@@ -702,6 +702,7 @@ function ws_change_write_page_new($viewer, $action, $record, $values)
     }
 
     $page_id = (int) $saved['page_id'];
+    pg_announce('page.created', array('id' => $page_id, 'name' => $address));
     ws_change_log(lang(array('string' => 'Page ({var:1}) was made as a draft in the Workspace, on an assistant\'s proposal.', 'vars' => $address)));
 
     if (!empty($values['publish'])) {

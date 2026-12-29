@@ -400,6 +400,12 @@ if ($seo_page_markup_changed) {
 // log activity
 log_activity(lang(array('string' => '{var:1} ({var:2}) was modified', 'vars' => array(lang('page'), $page_name))), $_SESSION['sessionusername']);
 
+// The page's own words changed: told as the designer's save tells it. A
+// shared region is no one page's, so its save names none.
+if ($seo_page_markup_changed) {
+    pg_announce('page.updated', array('id' => (int) $page_id, 'name' => (string) $page_name));
+}
+
 if ($liveform->get_field_value('inline') != 'true') {
     // forward user to the last page they were on
     header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path($liveform->get_field_value('send_to')));

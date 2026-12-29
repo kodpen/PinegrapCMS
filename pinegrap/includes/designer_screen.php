@@ -4422,6 +4422,7 @@ function pg_designer_screen_post($ctx)
             'string' => 'The page name "{var:1}" was taken in the meantime, so the page was saved as "{var:2}".',
             'vars'   => array($tpl_old, $tpl_new)));
     }
+    $page_events = array();   // page_id => event, name: told once every page and its form are stored
     $cf_jobs = array();   // page_id => form settings, reconciled once every page has its id
     // Only this save may be held for a designer's approval
     // (includes/fn/content_proposals.php); the API and the assistant are not.
@@ -4459,6 +4460,9 @@ function pg_designer_screen_post($ctx)
             }
             $id_map[] = $id_entry;
             $written[] = (int)$r['page_id'];
+            if ($r['changed']) {
+                $page_events[(int)$r['page_id']] = array('created' => $r['created'], 'name' => (string)$r['page_name']);
+            }
             // A renamed page's old address, sent on or not.
             if (!empty($r['renamed'])) {
                 $renamed_said = pg_short_link_page_renamed_messages($r['renamed'], PATH);
@@ -4646,6 +4650,18 @@ function pg_designer_screen_post($ctx)
     // content-level operator did not write.
     if ($can_write_design) {
         pg_designer_sync_asset_files($style_data['style_custom_css'], $style_data['style_custom_js'], $user['id']);
+    }
+
+    // Every page and its form are stored: whoever waits for a page made or
+    // changed (webhooks, flows, the site's followers) reads the finished
+    // page. The feature pages and a converted style's folder pages come many
+    // at once and are not announced, as duplicated or imported pages.
+    foreach ($page_events as $event_page_id => $page_event) {
+        if ($page_event['created']) {
+            pg_announce('page.created', array('id' => (int)$event_page_id, 'name' => $page_event['name']));
+        } else {
+            pg_announce('page.updated', array('id' => (int)$event_page_id, 'name' => $page_event['name']));
+        }
     }
 
     // Score what was just saved. Both halves changed hands in this request
