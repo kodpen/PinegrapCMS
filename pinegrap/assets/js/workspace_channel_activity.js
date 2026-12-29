@@ -159,7 +159,7 @@
         (read || []).forEach(function (agent) {
             if (agent && agent.id && !known[agent.id]) {
                 known[agent.id] = true;
-                list.push({ key: 'agent-' + agent.id, id: agent.id, tone: agent.id, name: agent.name || ('@' + (agent.handle || '')) });
+                list.push({ key: 'agent-' + agent.id, id: agent.id, tone: agent.id, name: agent.name || ('@' + (agent.handle || '')), face: agent.face });
             }
         });
 
@@ -510,7 +510,7 @@
         head.setAttribute('aria-controls', factsId);
         head.setAttribute('data-info-key', 'agents-row-' + agent.key);
 
-        face.appendChild(h.agentFace({ tone: agent.tone, assistant: agent.assistant, key: agent.key, app_id: agent.app_id }));
+        face.appendChild(h.agentFace(agent));
 
         // The agents' one state mark (.ws-agent-dot); ready draws none.
         if (!agent.assistant && ['working', 'waiting', 'late', 'paused'].indexOf(agent.state) !== -1) {

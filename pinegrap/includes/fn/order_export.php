@@ -605,6 +605,7 @@ function pg_order_export_line_taxes(array $ids)
     }
 
     $taxes = array();
+    $held = pg_order_line_discounts(array_keys($lines));
 
     foreach ($lines as $order_id => $order_lines) {
         $order = $orders[$order_id];
@@ -616,6 +617,7 @@ function pg_order_export_line_taxes(array $ids)
             }
         }
 
+        $order_lines = pg_order_discount_own_lines($order_lines, $held[$order_id] ?? array());
         $taxes += pg_order_line_charged_taxes($order_lines, (int) $order['discount'], (int) $order['tax'], pg_currency_minor_step(pg_order_amount_currency($order, defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '')), $order['prices_include_tax'] ?? 0);
     }
 

@@ -18,6 +18,7 @@
  * - bind(), bindAll(): read the stored addresses onto the elements, before
  *   the first change and again after a save.
  * - send(): a page's form settings as a save sends them.
+ * - any(): whether a choice has an address.
  * - partHtml(), foreignHtml(), wire(): the part of the panel, the same for
  *   another page's form to read, and its boxes' handlers.
  *
@@ -183,6 +184,17 @@ window.PGChoiceMail = function (K) {
         return rows;
     }
 
+    // Whether a choice of page `p`'s form has an address: that form tells
+    // somebody without a notification address.
+    function any(p) {
+        var rows = p ? rowsOf(p) : [];
+        if (rows.length) return rows.some(function (r) { return r.choices.some(function (c) { return c.mail !== ''; }); });
+        // The widget's tree is still on its way: what is stored.
+        return ((p && p.formSettings && p.formSettings.choice_mail) || []).some(function (f) {
+            return (f.options || []).some(function (o) { return String(o.mail || '') !== ''; });
+        });
+    }
+
     // The settings of page `p` as a save sends them: what every choice was
     // and is in place of the editor's own books. Without them (the widget's
     // tree never arrived) the server keeps what is stored.
@@ -292,6 +304,8 @@ window.PGChoiceMail = function (K) {
                 if (got.error) el.setAttribute('aria-invalid', 'true'); else el.removeAttribute('aria-invalid');
                 var says = document.getElementById(el.id + '-e');
                 if (says) says.textContent = got.error;
+                var silent = document.getElementById('sd-cf-silent-warn');
+                if (silent) silent.style.display = K.silent() ? '' : 'none';
                 var box = el.closest('.sd-cf-mail'), count = box ? box.querySelector('.sd-cf-mail-n') : null;
                 if (count) {
                     rowsOf(p).forEach(function (r) {
@@ -304,7 +318,7 @@ window.PGChoiceMail = function (K) {
     }
 
     return {
-        same: same, bind: bind, bindAll: bindAll, rowsOf: rowsOf, send: send, read: read,
+        same: same, bind: bind, bindAll: bindAll, rowsOf: rowsOf, any: any, send: send, read: read,
         partHtml: partHtml, foreignHtml: foreignHtml, wire: wire
     };
 };

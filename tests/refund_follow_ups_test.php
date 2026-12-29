@@ -61,6 +61,8 @@ function pg_order_refund_cards_stopped($order, $cards, $user = '') { $GLOBALS['f
 function pg_order_refund_cards_marker($cards) { return 'gift-cards:31'; }
 function pg_referral_order_refunded($id) { $GLOBALS['followed']['referral'] = $id; }
 function pg_delivery_told_order($id) {}
+function pg_order_refund_cancels(array $order, $refunded) { return $refunded >= $order['total']; }
+function pg_order_refund_stock_back(array $order, array $units, $user = '') { $GLOBALS['followed']['stock'] = $units; return 2; }
 function pg_order_auto_receipt_back($id) { $GLOBALS['followed']['receipt'] = $id; }
 function pg_review_order_refunded($id) { $GLOBALS['followed']['reviews'] = $id; }
 function process_order_cancellation($id) { $GLOBALS['followed']['cancelled'] = $id; return array('status' => 'success'); }
@@ -77,7 +79,7 @@ class db { public static $con = null; }
 eval(preg_replace(array('/^<\?php/', '/^\s*require_once\(.*$/m'), '', file_get_contents($pg_dir . '/includes/fn/order_refund.php')));
 function pg_refund_elsewhere_log($number, $elsewhere, $user) {}
 $plan = array('ok' => true, 'code' => '', 'field' => '', 'error' => '', 'order' => array('id' => 5, 'order_number' => '1042', 'status' => 'complete', 'total' => 5000), 'cents' => $cents, 'remaining' => 5000,
-	'driver' => 'bank', 'elsewhere' => array('amount' => 0), 'by_lines' => array('quantities' => array(1 => 2)), 'cards' => array(array('id' => 31, 'expiration_date' => '')), 'units' => pg_credit_points_erp_quantities(5, array(), array(1 => 2)), 'attempt' => null, 'source' => array('source' => 'invoice', 'invoice_id' => 21, 'lines' => array()));
+	'driver' => 'bank', 'elsewhere' => array('amount' => 0), 'by_lines' => array('quantities' => array(1 => 2)), 'cards' => array(array('id' => 31, 'expiration_date' => '')), 'units' => pg_credit_points_erp_quantities(5, array(), array(1 => 2)), 'put_stock_back' => null, 'attempt' => null, 'source' => array('source' => 'invoice', 'invoice_id' => 21, 'lines' => array()));
 $done = pg_order_refund_send_locked($plan, array(), '');
 pg_order_refund_follow($done, array('send' => true, 'message' => ''), 3, array());
 echo json_encode($followed);
@@ -111,13 +113,14 @@ function test_refund_follow_ups_of_a_refund_by_lines()
 		return;
 	}
 
-	pg_assert_same(array('points' => array(11 => 2), 'reviews' => 5, 'tickets' => array(11 => 2), 'noted_first' => true, 'rights' => array(11 => 2), 'cards' => array(31), 'referral' => 5, 'receipt' => 5, 'mail' => array(1 => 2)), $part);
+	pg_assert_same(array('points' => array(11 => 2), 'reviews' => 5, 'tickets' => array(11 => 2), 'noted_first' => true, 'rights' => array(11 => 2), 'cards' => array(31), 'stock' => array(11 => 2), 'referral' => 5, 'receipt' => 5, 'mail' => array(1 => 2)), $part);
 
 	// All of it cancels the order, whose cancellation voids the commissions
 	// and writes to the customer.
 	$whole = refund_follow_ups_test_by_lines(5000);
 	pg_assert_same(5, $whole['cancelled'] ?? 0);
 	pg_assert_false(isset($whole['mail']), 'one mail a refund');
+	pg_assert_false(isset($whole['stock']), 'the cancel puts the stock back');
 }
 
 // What the units had given, folder access and membership days, is left the

@@ -3471,7 +3471,8 @@ function waf_scan_value($name, $value, array &$result)
  * number spam and number link guessing, and the guessing of an application
  * programme's juror and correction links, of a Workspace share or approval
  * link, of an accounting pack's download link and of the signed links that
- * confirm an address, renew a subscription's card, open an order's proof or its withdrawal.
+ * confirm an address, renew a subscription's card, open an order's proof or its
+ * withdrawal, or bring a shopper back from a payment.
  */
 function waf_sensitive_scripts()
 {
@@ -3490,7 +3491,7 @@ function waf_sensitive_scripts()
         'workspace_approval.php', 'erp_accountant_download.php',
         'subscription_card.php', 'confirm_subscription.php', 'confirm_email_address.php', 'confirm_membership.php',
         'confirm_sign_up.php', 'confirm_account_address.php',
-        'proof.php', 'withdraw.php',
+        'proof.php', 'withdraw.php', 'payment_return.php',
         'open_paid_form.php',
     );
 }

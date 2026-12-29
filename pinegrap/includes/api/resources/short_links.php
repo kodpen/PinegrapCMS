@@ -716,7 +716,7 @@ function api_short_links_update($params) {
 
 	}
 
-	if (empty($set)) {
+	if (empty($set) && !isset($params['name'])) {
 
 		api_fail_validation(lang('No writable field was sent.'));
 
@@ -726,6 +726,16 @@ function api_short_links_update($params) {
 		'id'      => $id,
 		'changes' => array_keys($set)
 	));
+
+	// The name the link already has, sent back: nothing to write, and the
+	// answer is the link, not a refusal.
+	if (empty($set)) {
+
+		api_ok(api_short_link_present($row));
+
+		return;
+
+	}
 
 	$columns = array();
 

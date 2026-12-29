@@ -44,6 +44,8 @@ function test_workspace_reminder_reasons_say_the_one_that_holds()
 {
 	$until = date('Y-m-d', time() + 864000);
 	$paid = '$GLOBALS["orders"] = array(9 => array("id" => 9, "order_number" => "1005", "paid_at" => 1700000000)); ';
+	$cancelled = '$GLOBALS["orders"] = array(8 => array("id" => 8, "order_number" => "1004", "status" => "cancelled", "paid_at" => 0)); ';
+	$called_off = ' was cancelled, so the customer is not reminded of it. Cancel or return the invoice.';
 	$later = '"phase" => "snoozed", "snoozed_until" => time() + 864000';
 	$record = ' is already paid, but the payment is not recorded on the invoice. Record the payment on the invoice.';
 	$covers = 'Money on the account or what you owe it covers what is overdue.';
@@ -58,6 +60,8 @@ function test_workspace_reminder_reasons_say_the_one_that_holds()
 			'Invoice INV-1 (order 1005): its order' . $record, 'Invoice INV-1: its order' . $record, $of_paid),
 		'a paid counter sale, which the run leaves out first' => array($paid . '$GLOBALS["documents"] = array(); $GLOBALS["counter"] = array(document(1, 500, array("order_id" => 9)));',
 			'Invoice INV-1 (order 1005): its order' . $record, 'Invoice INV-1: its order' . $record, $of_paid),
+		'a cancelled order' => array($cancelled . '$GLOBALS["documents"] = array(document(1, 500, array("order_id" => 8)));',
+			'Invoice INV-1 (order 1004): its order' . $called_off, 'Invoice INV-1: its order' . $called_off, 'What is overdue belongs to a cancelled order, and its invoice is still open.'),
 		'put off' => array('$GLOBALS["documents"] = array(document(1, 500, array(' . $later . ')), document(2, 700, array(' . $later . ')));',
 			'Invoice INV-1, INV-2: the reminder is put off until ' . $until . '.', null, 'The reminder is put off to a later day.'),
 		'our debt' => array('$GLOBALS["documents"] = array(document(1, 500, array("phase" => "covered", "money_left" => 0, "money_used" => 0, "covered_by" => array(array("id" => 4)), "own_debt" => 90000)));',

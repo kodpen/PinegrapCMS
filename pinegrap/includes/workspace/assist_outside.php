@@ -1096,6 +1096,12 @@ function ws_assist_outside_mcp_run($job, $servers, $args, $item)
         return array('error' => 'The arguments are too long. Send only what the job needs.');
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_services.php');
+
+    if (ws_keeper_job_is($job) && !ws_keeper_services_asks($job)) {
+        return array('error' => 'The service could not be asked now. Go on without it.');
+    }
+
     $conn = ws_mcp_connection($server['server'], (PHP_SAPI === 'cli') ? WS_MCP_ASK_TIMEOUT_JOB : WS_MCP_ASK_TIMEOUT, (int) $job['actor_id']);
     $out = pg_mcp_client_call_tool($conn, (string) $tool['name'], json_decode($arguments));
 

@@ -50,7 +50,7 @@ function test_install_country_field_names_in_every_language()
 	foreach (array('en', 'tr', 'de', 'es', 'fr') as $language) {
 		$names = pg_install_country_names($language);
 
-		pg_assert_same(240, count($names), $language . ': every country');
+		pg_assert_same(243, count($names), $language . ': every country');
 		pg_assert_same(array(), array_filter($names, function ($name) { return trim($name) === ''; }), $language . ': each with a name');
 	}
 
@@ -147,7 +147,7 @@ function test_install_country_field_line_follows_the_region_files()
 {
 	$starts = pg_install_country_starts();
 
-	pg_assert_same(240, count($starts['countries']));
+	pg_assert_same(243, count($starts['countries']));
 
 	foreach (glob(PG_FUNCTIONS_DIR . '/includes/install/regions/*.php') as $file) {
 		$region = pg_install_region_data(basename($file, '.php'));
@@ -227,7 +227,7 @@ function test_install_country_field_markup()
 	pg_assert_contains('aria-describedby="install_country_help install_country_error"', $field, 'its line and its fault belong to it');
 	pg_assert_contains('<option value="CH" selected>Schweiz</option>', $field);
 	pg_assert_same(1, substr_count($field, ' selected>'));
-	pg_assert_same(240, substr_count($field, '<option '));
+	pg_assert_same(243, substr_count($field, '<option '));
 	pg_assert_contains(h(pg_install_country_line($page, $page['places'], 'CH')), $field, 'the line without a script');
 	pg_assert_contains('<noscript>Schweiz: </noscript>', $field, 'which cannot follow the select, so it says whose it is');
 	pg_assert_contains('<input type="hidden" name="install_timezone"', $field);

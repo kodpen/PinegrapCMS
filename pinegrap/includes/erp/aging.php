@@ -549,10 +549,82 @@ function erp_aging_report($direction, $as_of, $account_id = 0)
 
     $folded = erp_aging_by_account($rows, erp_aging_unallocated($all, $direction, $as_of),
         erp_held_deposit_sums(erp_held_deposit_rows(array_column($rows, 'account_id'), $direction, erp_aging_as_of($as_of))),
-        ((string) $direction === 'sales') ? erp_own_debt($all, $as_of) : array());
+        ((string) $direction === 'sales') ? erp_own_debt($all, $as_of) : array(),
+        ((string) $direction === 'sales') ? erp_aging_unexplained($all, $as_of) : array());
     $folded['accounts'] = erp_aging_labelled($folded['accounts']);
 
     return $folded;
+}
+
+/**
+ * What customers with an open invoice owe beyond their invoices: money given
+ * back to one whose own payment was taken back later. It is no document and
+ * has no due date, so it is named beside the account and never aged.
+ *
+ * @param array  $all    erp_aging_invoices() of the day, both directions, with
+ *                       the open lines of opening balances
+ * @param string $as_of  Y-m-d
+ * @return array  account id => kurus in the base currency
+ */
+function erp_aging_unexplained($all, $as_of)
+{
+    $sales = array_values(array_filter($all, function ($row) {
+        return ((string) $row['direction'] === 'sales') && ((int) $row['account_id'] > 0);
+    }));
+
+    if (!$sales) {
+        return array();
+    }
+
+    $ids = array_values(array_unique(array_map('intval', array_column($sales, 'account_id'))));
+
+    // The money given out is on the side a purchase's money comes from. What
+    // the firm owes the account on purchases is left out of the rows, so the
+    // figure is what the balance has beyond the sales invoices alone.
+    $beyond = erp_aging_unallocated_fold($sales, 'purchase',
+        (array) db_items(erp_aging_unallocated_sql($ids, 'purchase', erp_aging_as_of($as_of))),
+        erp_base_currency(), erp_fx_enabled());
+
+    if (!$beyond) {
+        return array();
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_openings.php');
+
+    return erp_aging_unexplained_fold($beyond, erp_openings_left('sales', $as_of, (count($ids) === 1) ? $ids[0] : 0, $all)['accounts']);
+}
+
+/**
+ * erp_aging_unexplained() without the database: an opening balance in one
+ * amount explains its own part, which the report names in a note. Pure.
+ *
+ * @param array $beyond    account id => currency => amount, amount_base
+ * @param array $openings  erp_openings_left()['accounts']
+ * @return array  account id => kurus in the base currency, above zero
+ */
+function erp_aging_unexplained_fold($beyond, $openings)
+{
+    $result = array();
+
+    foreach ($beyond as $account_id => $currencies) {
+        $sum = 0;
+
+        foreach ($currencies as $code => $money) {
+            $opening = $openings[$account_id] ?? array();
+            $explained = ((string) ($opening['currency'] ?? '') === (string) $code) ? (int) $opening['left'] : 0;
+
+            // The whole of it explained leaves nothing, whatever the rates.
+            if ((int) $money['amount'] > $explained) {
+                $sum += ($explained > 0) ? max(0, (int) $money['amount_base'] - (int) $opening['amount']) : (int) $money['amount_base'];
+            }
+        }
+
+        if ($sum > 0) {
+            $result[(int) $account_id] = $sum;
+        }
+    }
+
+    return $result;
 }
 
 /**
@@ -603,20 +675,22 @@ function erp_aging_labelled($accounts)
  *                            back, which covers nothing
  * @param array $own          From erp_own_debt(): what the firm owes them on due
  *                            invoices
+ * @param array $unexplained  From erp_aging_unexplained()
  * @return array  ['accounts' => [account_id => [id, title, count, lines (how
  *                many of them are lines of its opening balance), oldest_days,
  *                buckets => [key => kurus], total, unallocated (base currency),
  *                unallocated_in (currency => kurus), held_deposit (base
  *                currency), held_deposit_in (currency => kurus), own_debt (base
- *                currency), own_debt_in (currency => erp_own_debt()'s)]],
- *                'totals' => [buckets, total, count, unallocated, held_deposit, own_debt, on_road (how many are
+ *                currency), own_debt_in (currency => erp_own_debt()'s),
+ *                unexplained (base currency: owed beyond the invoices)]],
+ *                'totals' => [buckets, total, count, unallocated, held_deposit, own_debt, unexplained, on_road (how many are
  *                kept from overdue)]]
  */
-function erp_aging_by_account($rows, $unallocated = array(), $deposits = array(), $own = array())
+function erp_aging_by_account($rows, $unallocated = array(), $deposits = array(), $own = array(), $unexplained = array())
 {
     $empty = array_fill_keys(array_keys(erp_aging_buckets()), 0);
     $accounts = array();
-    $totals = array('buckets' => $empty, 'total' => 0, 'count' => 0, 'unallocated' => 0, 'held_deposit' => 0, 'own_debt' => 0, 'on_road' => 0);
+    $totals = array('buckets' => $empty, 'total' => 0, 'count' => 0, 'unallocated' => 0, 'held_deposit' => 0, 'own_debt' => 0, 'unexplained' => 0, 'on_road' => 0);
 
     foreach ($rows as $row) {
         $account_id = (int) $row['account_id'];
@@ -636,7 +710,9 @@ function erp_aging_by_account($rows, $unallocated = array(), $deposits = array()
                 'held_deposit_in' => array(),
                 'own_debt' => 0,
                 'own_debt_in' => $own[$account_id] ?? array(),
+                'unexplained' => (int) ($unexplained[$account_id] ?? 0),
             );
+            $totals['unexplained'] += $accounts[$account_id]['unexplained'];
 
             foreach (($own[$account_id] ?? array()) as $debt) {
                 $accounts[$account_id]['own_debt'] += (int) $debt['amount_base'];
@@ -855,7 +931,7 @@ function erp_aging_csv($folded)
     $profile = erp_export_profile('csv_invoices');
     $buckets = erp_aging_buckets();
 
-    $columns = array_merge(array(lang('Account'), lang('Documents')), array_values($buckets), array(lang('Total'), lang('Unallocated'), lang('Deposits held'), lang('We owe, due')));
+    $columns = array_merge(array(lang('Account'), lang('Documents')), array_values($buckets), array(lang('Total'), lang('Unallocated'), lang('Deposits held'), lang('We owe, due'), lang('Owed beyond invoices')));
     $rows = array();
 
     foreach ($folded['accounts'] as $account) {
@@ -869,6 +945,7 @@ function erp_aging_csv($folded)
         $row[] = erp_export_amount($account['unallocated'], $profile);
         $row[] = erp_export_amount($account['held_deposit'], $profile);
         $row[] = erp_export_amount($account['own_debt'], $profile);
+        $row[] = erp_export_amount($account['unexplained'], $profile);
         $rows[] = $row;
     }
 
@@ -880,6 +957,7 @@ function erp_aging_csv($folded)
     $row[] = erp_export_amount($folded['totals']['unallocated'], $profile);
     $row[] = erp_export_amount($folded['totals']['held_deposit'], $profile);
     $row[] = erp_export_amount($folded['totals']['own_debt'], $profile);
+    $row[] = erp_export_amount($folded['totals']['unexplained'], $profile);
     $rows[] = $row;
 
     return array('columns' => $columns, 'rows' => $rows);

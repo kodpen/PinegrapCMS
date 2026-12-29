@@ -513,7 +513,8 @@ function pg_preorder_days_of(array $products, $today)
 
 /**
  * pg_preorder_days_of() for an address of a cart, or of an order being placed
- * (its lines have not taken stock yet).
+ * whose lines have not taken stock yet: it goes by the stock that is left, so
+ * after them the buyer of the last piece would wait for the pre-order's day.
  *
  * @param  int $ship_to_id
  * @return array first, last: YYYY-MM-DD or ''
@@ -822,17 +823,27 @@ function pg_preorder_line_waits_sql($today, $parts = null, $taken = null)
     $part_taken = ($taken === null) ? pg_schema_has('order_item_components', 'stock_taken') : $taken;
     $parts = ($parts === null) ? pg_schema_has('order_item_components') : $parts;
 
+    // Units a refund put back are not waited for; a cancel's put-back leaves
+    // nothing taken, and its lines wait again once the order is restored.
+    $has_all = function ($table, $asked) use ($taken) {
+        $has = "IFNULL(" . $table . ".stock_taken, 0)";
+
+        return (($taken === null) && pg_schema_has($table, 'stock_returned'))
+            ? "(" . $has . " >= " . $asked . " OR (" . $has . " > 0 AND " . $has . " + IFNULL(" . $table . ".stock_returned, 0) >= " . $asked . "))"
+            : $has . " >= " . $asked;
+    };
+
     return "(order_items.preorder_date IS NOT NULL
                 AND ((IFNULL(products.preorder, 0) = 1
                     AND IFNULL(products.preorder_date, '1970-01-01') > '" . e($today) . "'
                     AND NOT (IFNULL(products.inventory, 0) = 1 AND IFNULL(" . pg_stock_web_sql('products', 'public') . ", 0) > 0)" . ($line_taken ? "
-                    AND NOT (IFNULL(products.inventory, 0) = 1 AND IFNULL(order_items.stock_taken, 0) >= order_items.quantity)" : '') . ")" . ($parts ? "
+                    AND NOT (IFNULL(products.inventory, 0) = 1 AND " . $has_all('order_items', 'order_items.quantity') . ")" : '') . ")" . ($parts ? "
                     OR EXISTS (SELECT 1 FROM order_item_components
                         INNER JOIN products AS sold_part ON sold_part.id = order_item_components.product_id
                         WHERE order_item_components.order_item_id = order_items.id
                             AND sold_part.preorder = 1 AND sold_part.preorder_date > '" . e($today) . "'
                             AND NOT (sold_part.inventory = 1 AND " . pg_stock_web_sql('sold_part', 'public') . " > 0)" . ($part_taken ? "
-                            AND NOT (sold_part.inventory = 1 AND IFNULL(order_item_components.stock_taken, 0) >= order_item_components.quantity * order_items.quantity)" : '') . ")" : '') . "))";
+                            AND NOT (sold_part.inventory = 1 AND " . $has_all('order_item_components', 'order_item_components.quantity * order_items.quantity') . ")" : '') . ")" : '') . "))";
 }
 
 /**
@@ -1193,21 +1204,6 @@ function pg_preorder_days_text($product_ids)
 }
 
 /**
- * Why a product cannot be sold at the counter for its pre-order, or '' when
- * it can: the sale hands the goods over, and those of a running pre-order are
- * not here before its day. Plain text.
- *
- * @param  int $product_id
- * @return string
- */
-function pg_preorder_counter_refusal($product_id)
-{
-    $day = pg_preorder_days_text(array($product_id))[(int) $product_id] ?? '';
-
-    return ($day === '') ? '' : (string) lang(array('string' => 'This is a pre-order that ships from {var:1}: it cannot be sold at the counter until that day. It can be ordered on the site.', 'vars' => array($day)));
-}
-
-/**
  * The query of pg_preorder_labels(): the products that can be a pre-order.
  *
  * @param  array $ids     Whole numbers above 0.
@@ -1366,15 +1362,18 @@ function pg_preorder_rows_labelled($rows, $id_key, $labels)
  * for a query on order_items once access_from is there. A line that waits for
  * its order's payment holds a mark in that column, not a day. A line to be
  * sent to an address whose product gives no access takes the day too when
- * the product is out (pg_preorder_access_none_close()): its parcel decides.
+ * the product is out (pg_preorder_access_none_close()): its parcel decides,
+ * as the hand-over does for goods sold at the counter.
  *
  * @return string
  */
 function pg_preorder_line_opened_sql()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/counter_handover.php');
+
     return "(order_items.access_from IS NOT NULL
                     AND NOT " . pg_order_paid_access_waits_sql() . "
-                    AND (order_items.ship_to_id = 0
+                    AND ((order_items.ship_to_id = 0 AND NOT " . pg_counter_line_waits_sql('order_items', 'orders', true) . ")
                         OR EXISTS (SELECT 1 FROM products AS opened
                             WHERE opened.id = order_items.product_id
                                 AND opened.grant_private_access = 1

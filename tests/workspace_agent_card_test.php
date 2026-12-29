@@ -17,6 +17,10 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+if (!defined('SOFTWARE_DIRECTORY')) {
+	define('SOFTWARE_DIRECTORY', 'pinegrap');
+}
+
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agents_settings.php');

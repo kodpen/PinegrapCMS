@@ -248,7 +248,7 @@ function pg_tr_inline_tags()
 function pg_tr_inline_attrs()
 {
     static $attrs = array('class' => 1, 'title' => 1, 'href' => 1, 'target' => 1, 'rel' => 1, 'aria-label' => 1,
-                          'aria-hidden' => 1, 'lang' => 1, 'dir' => 1, 'datetime' => 1, 'style' => 1);
+                          'aria-hidden' => 1, 'lang' => 1, 'dir' => 1, 'datetime' => 1, 'style' => 1, 'data-pg-year' => 1);
 
     return $attrs;
 }

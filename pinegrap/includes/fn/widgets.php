@@ -10553,6 +10553,8 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         );
     }
     $st_addresses = array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_line_state.php');
+    $st_back_orders = pg_pack_back_order_addresses(array_column(is_array($st_dates) ? $st_dates : array(), 'id'));
     foreach ((is_array($st_dates) ? $st_dates : array()) as $_d) {
         $_st_id = (int)$_d['id'];
         $st_addresses[$_st_id] = array(
@@ -10560,6 +10562,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
             'ship_date'        => (string)$_d['ship_date'],
             'delivery_date'    => (string)$_d['delivery_date'],
             'told'             => pg_delivery_told($_d),
+            'back_order'       => isset($st_back_orders[$_st_id]),
             'shipped_quantity' => isset($st_lines[$_st_id]) ? array_sum(array_column($st_lines[$_st_id], 'shipped_quantity')) : 0,
             'parcels'          => isset($st_parcels[$_st_id]) ? $st_parcels[$_st_id] : array(),
             'lines'            => isset($st_lines[$_st_id]) ? $st_lines[$_st_id] : array(),
@@ -10623,6 +10626,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
             'estimate' => $shipment_steps['shipped']['estimate'],
         );
     }
+    $timeline_events = array_merge($timeline_events, pg_sw_order_back_order_steps($st_addresses));
     $_ov_arrivals = array();
     if ($shipment_steps['delivered']['ts'] > 0) {
         $_ov_arrivals[] = array(
@@ -11820,12 +11824,18 @@ function _pg_sw_time($timestamp)
 }
 
 // "10:00 – 12:00", or "All day". The legacy time_range always prints a
-// 12-hour clock; this one follows the site's setting like the rest.
-function _pg_sw_time_range($all_day, $start_ts, $end_ts)
+// 12-hour clock; this one follows the site's setting like the rest. A time
+// the event hides ($start_shown and $end_shown: its Show Start Time and Show
+// End Time) is left out, as pg_calendar_event_date_range() leaves it out.
+function _pg_sw_time_range($all_day, $start_ts, $end_ts, $start_shown = true, $end_shown = true)
 {
     if ($all_day) return lang('All day');
+    if (!$start_shown) {
+        return ($end_shown && $end_ts && date('Y-m-d', $end_ts) === date('Y-m-d', $start_ts))
+            ? lang(array('string' => 'Ends at {var:1}', 'vars' => _pg_sw_time($end_ts))) : '';
+    }
     $range = _pg_sw_time($start_ts);
-    if ($end_ts && date('Y-m-d', $end_ts) === date('Y-m-d', $start_ts) && $end_ts > $start_ts) {
+    if ($end_shown && $end_ts && date('Y-m-d', $end_ts) === date('Y-m-d', $start_ts) && $end_ts > $start_ts) {
         $range .= ' – ' . _pg_sw_time($end_ts);
     }
     return $range;
@@ -11835,14 +11845,18 @@ function _pg_sw_time_range($all_day, $start_ts, $end_ts)
 // or two dates for one that runs over several days. Read from the start and
 // end timestamps: get_calendar_event() moves those to the requested
 // recurrence, but its start_date / end_date stay the first occurrence's.
-function _pg_sw_date_range($all_day, $start_ts, $end_ts)
+function _pg_sw_date_range($all_day, $start_ts, $end_ts, $start_shown = true, $end_shown = true)
 {
     $range = _pg_sw_long_date($start_ts);
+    if ($all_day) $start_shown = $end_shown = false;
     if ($end_ts && date('Y-m-d', $end_ts) !== date('Y-m-d', $start_ts)) {
+        if ($start_shown && !$end_shown) $range .= ', ' . _pg_sw_time($start_ts);
         $range .= ' – ' . _pg_sw_long_date($end_ts);
-        if (!$all_day) $range .= ', ' . _pg_sw_time($start_ts) . ' – ' . _pg_sw_time($end_ts);
-    } elseif (!$all_day) {
-        $range .= ', ' . _pg_sw_time_range(false, $start_ts, $end_ts);
+        if ($end_shown) $range .= ', ' . ($start_shown ? _pg_sw_time($start_ts) . ' – ' : '') . _pg_sw_time($end_ts);
+    } elseif ($start_shown) {
+        $range .= ', ' . _pg_sw_time_range(false, $start_ts, $end_ts, true, $end_shown);
+    } elseif ($end_shown && $end_ts) {
+        $range .= ' (' . lang(array('string' => 'ends at {var:1}', 'vars' => _pg_sw_time($end_ts))) . ')';
     }
     return $range;
 }
@@ -11958,13 +11972,15 @@ function _pg_sw_calendar_event_values($event, $detail, $link_base, $date_format,
     foreach ((isset($event['calendars']) ? (array)$event['calendars'] : array()) as $cid) {
         if (isset($calendar_names[(int)$cid])) $names[] = $calendar_names[(int)$cid];
     }
-    $end_time = ''; $range = ''; $location = ''; $time_range = $all_day ? lang('All day') : _pg_sw_time($start_ts);
+    $start_shown = !isset($event['show_start_time']) || (int)$event['show_start_time'] === 1;
+    $end_time = ''; $range = ''; $location = ''; $time_range = _pg_sw_time_range($all_day, $start_ts, null, $start_shown);
     if (is_array($detail)) {
         $end_ts   = strtotime($detail['end_date_and_time']);
         $location = (string)$detail['location'];
-        if (!$all_day && $end_ts) $end_time = _pg_sw_time($end_ts);
-        $time_range = _pg_sw_time_range($all_day, $start_ts, $end_ts);
-        $range = _pg_sw_date_range($all_day, $start_ts, $end_ts);
+        $end_shown = !isset($detail['show_end_time']) || (int)$detail['show_end_time'] === 1;
+        if (!$all_day && $end_ts && $end_shown) $end_time = _pg_sw_time($end_ts);
+        $time_range = _pg_sw_time_range($all_day, $start_ts, $end_ts, $start_shown, $end_shown);
+        $range = _pg_sw_date_range($all_day, $start_ts, $end_ts, $start_shown, $end_shown);
     }
     return array(
         '__event_title'          => (string)$event['name'],
@@ -11974,7 +11990,7 @@ function _pg_sw_calendar_event_values($event, $detail, $link_base, $date_format,
         '__event_day'            => date('j', $start_ts),
         '__event_month'          => pg_widget_month_name((int)date('n', $start_ts)),
         '__event_weekday'        => lang(date('l', $start_ts)),
-        '__event_time'           => $all_day ? '' : _pg_sw_time($start_ts),
+        '__event_time'           => ($all_day || !$start_shown) ? '' : _pg_sw_time($start_ts),
         '__event_end_time'       => $end_time,
         '__event_time_range'     => $time_range,
         '__event_date_range'     => $range,
@@ -12499,15 +12515,17 @@ function _render_system_widget_calendar_event_view($tree_json, $widget_id, $cfg 
         $end_ts   = strtotime($event['end_date_and_time']);
         $all_day  = ((int)$event['all_day'] === 1);
         $times    = _pg_sw_calendar_event_times($start_ts, $end_ts, $all_day);
+        $start_shown = ((int)$event['show_start_time'] === 1);
+        $end_shown   = ((int)$event['show_end_time'] === 1);
 
         $values = array_merge($values, array(
             '__event_title'       => (string)$event['name'],
-            '__event_date_range'  => _pg_sw_date_range($all_day, $start_ts, $end_ts),
+            '__event_date_range'  => _pg_sw_date_range($all_day, $start_ts, $end_ts, $start_shown, $end_shown),
             '__event_start_date'  => _pg_sw_long_date($start_ts),
-            '__event_start_time'  => $all_day ? '' : _pg_sw_time($start_ts),
+            '__event_start_time'  => ($all_day || !$start_shown) ? '' : _pg_sw_time($start_ts),
             '__event_end_date'    => _pg_sw_long_date($end_ts),
-            '__event_end_time'    => $all_day ? '' : _pg_sw_time($end_ts),
-            '__event_time_range'  => _pg_sw_time_range($all_day, $start_ts, $end_ts),
+            '__event_end_time'    => ($all_day || !$end_shown) ? '' : _pg_sw_time($end_ts),
+            '__event_time_range'  => _pg_sw_time_range($all_day, $start_ts, $end_ts, $start_shown, $end_shown),
             '__event_location'    => (string)$event['location'],
             '__event_excerpt'     => (string)$event['short_description'],
             '__event_description' => (string)$event['full_description'],

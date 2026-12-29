@@ -2,8 +2,10 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Places the order of a storefront API checkout when no payment service is
- * asked: offline payment, or nothing due. The checkout is read as
+ * Places the order of a storefront API checkout: offline payment, nothing
+ * due, a card typed into a payment service's own fields
+ * (storefront_pay_fields.php), or a payment on the service's own page
+ * (storefront_confirm_page.php). The checkout is read as
  * storefront_checkout.php answers it, the total is the one the caller showed
  * its shopper, and the order is refused by what refuses it on the website
  * (order_checks.php). A checkout page's own code does not run: the order has
@@ -20,6 +22,7 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 }
 
 require_once(dirname(__FILE__) . '/storefront_checkout_pay.php');
+require_once(dirname(__FILE__) . '/storefront_pay_fields.php');
 require_once(dirname(__FILE__) . '/storefront_confirm_page.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_in_flight.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_checks.php');
@@ -49,8 +52,11 @@ function api_storefront_confirm_refuse($code, $message, $checkout, $field = null
 
 // What of the checkout stands in the way of the order, null for nothing:
 // code, message, field. A warning says that the cart is no longer the one the
-// shopper saw, as a notice does on the website. Pure.
-function api_storefront_confirm_obstacle($checkout, $total) {
+// shopper saw, as a notice does on the website. $charged is the total of the
+// way the order is paid. Pure.
+function api_storefront_confirm_obstacle($checkout, $total, $charged = null) {
+
+	$charged = (int)(($charged === null) ? $checkout['totals']['total'] : $charged);
 
 	if (!empty($checkout['missing'])) {
 
@@ -72,7 +78,7 @@ function api_storefront_confirm_obstacle($checkout, $total) {
 
 	}
 
-	$refusal = pg_order_total_refusal(array((int)($checkout['totals']['subtotal'] ?? 0), (int)$checkout['totals']['total']));
+	$refusal = pg_order_total_refusal(array((int)($checkout['totals']['subtotal'] ?? 0), $charged));
 
 	if ($refusal !== '') {
 
@@ -80,7 +86,7 @@ function api_storefront_confirm_obstacle($checkout, $total) {
 
 	}
 
-	if ((int)$checkout['totals']['total'] !== (int)$total) {
+	if ($charged !== (int)$total) {
 
 		return array('total_changed', lang('The total of the order has changed. Show the new one to the shopper and ask again.'), 'total');
 
@@ -94,6 +100,13 @@ function api_storefront_confirm_obstacle($checkout, $total) {
 function api_storefront_confirm_unaccepted($required, $accepted) {
 
 	return array_values(array_diff($required, array_map('strval', (array)$accepted)));
+
+}
+
+// Whether the order is paid with a card in a payment service's own fields.
+function api_storefront_confirm_by_card($params) {
+
+	return api_storefront_pay_takes_cards(api_storefront_payment_services()) && (($params['method'] ?? '') === 'Credit/Debit Card');
 
 }
 
@@ -118,7 +131,7 @@ function api_storefront_confirm_method($order_id, $checkout, $params) {
 
 		if ($row['method'] === $method) {
 
-			if (($row['kind'] === 'offline') || (($row['kind'] === 'redirect') && (api_storefront_confirm_page_driver($method) !== ''))) {
+			if (($row['kind'] === 'offline') || ($row['kind'] === 'card_fields') || (($row['kind'] === 'redirect') && (api_storefront_confirm_page_driver($method) !== ''))) {
 
 				return $method;
 
@@ -227,6 +240,7 @@ function api_storefront_confirm_place($shopper, $params) {
 	$order_id = (int)$shopper['order_id'];
 	$credit = !isset($params['use_store_credit']) || $params['use_store_credit'];
 	$address = api_storefront_stated_address(api_header('Pinegrap-Shopper-Address'));
+	$card = api_storefront_confirm_by_card($params) ? api_storefront_pay_asked($params) : null;
 
 	if (pg_base_move_sale_held()) {
 
@@ -260,7 +274,7 @@ function api_storefront_confirm_place($shopper, $params) {
 
 	}
 
-	$obstacle = api_storefront_confirm_obstacle($checkout, $params['total']);
+	$obstacle = api_storefront_confirm_obstacle($checkout, $params['total'], (($card !== null) && $checkout['payment_required']) ? $checkout['totals']['total_with_card'] : null);
 
 	if ($obstacle !== null) {
 
@@ -270,34 +284,38 @@ function api_storefront_confirm_place($shopper, $params) {
 
 	$method = api_storefront_confirm_method($order_id, $checkout, $params);
 	$accepted = api_storefront_confirm_documents($params);
-	$driver = api_storefront_confirm_page_driver($method);
-	$return = ($driver !== '') ? api_storefront_confirm_page_address($params) : '';
+	$card = ($method !== '') ? $card : null;
+	$page = api_storefront_confirm_page_driver($method);
+	$return = ($page !== '') ? api_storefront_pay_return_url($params) : '';
 
 	api_storefront_confirm_check($order_id, $credit, false);
-	api_dry_run_stop('placed', 'order', array('total' => $checkout['totals']['total'], 'payment_method' => ($method !== '') ? $method : null));
+	api_dry_run_stop('placed', 'order', array('total' => ($card !== null) ? $checkout['totals']['total_with_card'] : $checkout['totals']['total'], 'payment_method' => ($method !== '') ? $method : null));
 	api_storefront_confirm_check($order_id, $credit, true);
 
 	pg_order_placing_contact($order_id, $shopper['user_id'], $shopper['contact_id'], $params['opt_in'] ?? null);
 	pg_market_cart_seal($order_id);
 
+	if ($card !== null) {
+
+		api_storefront_pay_place($order_id, $shopper, $checkout, $card, pg_order_placing_acceptance($order_id, $accepted, $address), $address);
+
+	}
+
+	if ($page !== '') {
+
+		api_storefront_confirm_page_start($order_id, $shopper, $checkout, $method, $page, $return, pg_order_placing_acceptance($order_id, $accepted, $address), $address);
+
+	}
+
 	$totals = $checkout['totals'];
-	$figures = array(
+	$placed = pg_order_placing_complete($order_id, array(
 		'subtotal'           => $totals['subtotal'],
 		'discount'           => $totals['discount'],
 		'tax'                => $totals['tax'],
 		'shipping'           => $totals['shipping'],
 		'gift_card_discount' => $totals['gift_card'],
 		'total'              => $totals['total']
-	);
-	$acceptance = pg_order_placing_acceptance($order_id, $accepted, $address);
-
-	if ($driver !== '') {
-
-		api_storefront_confirm_page_start($shopper, $checkout, $method, $driver, $figures, $acceptance, $address, $return);
-
-	}
-
-	$placed = pg_order_placing_complete($order_id, $figures, $method, $acceptance, $address);
+	), $method, pg_order_placing_acceptance($order_id, $accepted, $address), $address);
 
 	if ($placed['status'] !== 'completed') {
 

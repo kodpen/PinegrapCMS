@@ -30,52 +30,17 @@ if (!defined('PG_SETTINGS_MENU')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/settings/fold.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/settings/search.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistants_fold.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistants_list.php');
 
 function settings_assistants_fold_test_source($file)
 {
 	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 }
 
-function test_settings_assistants_fold_claude_line()
+function test_settings_assistants_fold_voice_line()
 {
-	$now = mktime(15, 0, 0, 11, 20, 2026);
-
-	$ready = ws_assistants_fold_claude(array('enabled' => true, 'missing' => array(), 'last_run' => mktime(14, 5, 0, 11, 20, 2026)), $now);
-	pg_assert_same(lang('Ready') . ' · ' . lang(array('string' => 'last run {var:1}', 'vars' => '14:05')), $ready['line'], 'ready, run today: the hour');
-	pg_assert_same(array(lang('Ready'), 'pg-tone-teal'), $ready['pill'], 'a teal pill');
-	pg_assert_false($ready['attention'], 'nothing to look at');
-
-	$older = ws_assistants_fold_claude(array('enabled' => true, 'missing' => array(), 'last_run' => mktime(9, 30, 0, 11, 2, 2026)), $now);
-	pg_assert_contains('02.11.2026 09:30', $older['line'], 'a run on another day names the day');
-
-	$never = ws_assistants_fold_claude(array('enabled' => true, 'missing' => array(), 'last_run' => 0), $now);
-	pg_assert_same(lang('Ready') . ' · ' . lang('no run yet'), $never['line'], 'never run');
-
-	$short = ws_assistants_fold_claude(array('enabled' => true, 'missing' => array('No application is chosen for Claude.', 'x'), 'last_run' => 0), $now);
-	pg_assert_same('No application is chosen for Claude.', $short['line'], 'not ready: the first thing missing');
-	pg_assert_same(array(lang('Not ready'), 'pg-tone-amber'), $short['pill'], 'an amber pill');
-	pg_assert_true($short['attention'], 'switched on but not ready asks for attention');
-
-	$off = ws_assistants_fold_claude(array('enabled' => false, 'missing' => array('Claude is switched off.'), 'last_run' => 0), $now);
-	pg_assert_same(lang('Switched off'), $off['line'], 'off');
-	pg_assert_same(array(lang('Off'), 'pg-tone-gray'), $off['pill'], 'a gray pill');
-	pg_assert_false($off['attention'], 'off is a choice, not a fault');
-}
-
-function test_settings_assistants_fold_ai_and_voice_lines()
-{
-	$ai = ws_assistants_fold_ai(array('enabled' => true, 'missing' => array()));
-	pg_assert_same(lang('On · answers in the channels'), $ai['line'], 'Pinegrap AI ready');
-	pg_assert_same('pg-tone-teal', $ai['pill'][1], 'ready pill');
-
-	$ai = ws_assistants_fold_ai(array('enabled' => true, 'missing' => array('The licence is not valid.')));
-	pg_assert_same('The licence is not valid.', $ai['line'], 'not ready: what is missing');
-	pg_assert_true($ai['attention'], 'and it asks for attention');
-
-	$ai = ws_assistants_fold_ai(array('enabled' => false, 'missing' => array('x')));
-	pg_assert_same(lang('Switched off'), $ai['line'], 'off');
-
 	$voice = ws_assistants_fold_voice(array('enabled' => false, 'missing' => array('x')));
 	pg_assert_same(lang('Voice messages are not turned into text'), $voice['line'], 'voice off');
 	pg_assert_same(array(lang('Off'), 'pg-tone-gray'), $voice['pill'], 'off pill');
@@ -90,18 +55,6 @@ function test_settings_assistants_fold_ai_and_voice_lines()
 
 function test_settings_assistants_fold_count_lines()
 {
-	$agents = ws_assistants_fold_agents(array('total' => 3, 'not_seen' => 1, 'waiting' => 1));
-	pg_assert_same(lang(array('string' => '{var:1} agents', 'vars' => 3)) . ' · ' . lang(array('string' => '{var:1} not seen yet', 'vars' => 1)), $agents['line'], 'three agents, one not seen');
-	pg_assert_same(array(lang(array('string' => '{var:1} waiting', 'vars' => 1)), 'pg-tone-amber'), $agents['pill'], 'waiting requests in the pill');
-	pg_assert_false($agents['attention'], 'a waiting request is no fault of the settings');
-
-	$agents = ws_assistants_fold_agents(array('total' => 1, 'not_seen' => 0, 'waiting' => 0));
-	pg_assert_same(lang('1 agent'), $agents['line'], 'one agent');
-	pg_assert_same(null, $agents['pill'], 'no pill when nothing waits');
-
-	$agents = ws_assistants_fold_agents(array('total' => 0, 'not_seen' => 0, 'waiting' => 0));
-	pg_assert_same(lang('No agent yet'), $agents['line'], 'none');
-
 	$mcp = ws_assistants_fold_mcp(array('total' => 2, 'sign_in' => 1, 'unreachable' => 0, 'ready' => 1));
 	pg_assert_same(lang(array('string' => '{var:1} servers', 'vars' => 2)) . ' · ' . lang(array('string' => '{var:1} asks for a sign-in', 'vars' => 1)), $mcp['line'], 'two servers, one asks for a sign-in');
 	pg_assert_same(array(lang('Sign-in needed'), 'pg-tone-amber'), $mcp['pill'], 'sign-in pill');
@@ -263,12 +216,12 @@ function test_settings_assistants_fold_pane_order_and_names()
 {
 	$pane = settings_assistants_fold_test_source('includes/settings/workspace_assistants.php');
 
-	pg_assert_contains('pg_settings_fold(', $pane, 'the pane is drawn as folded rows');
-	pg_assert_same(array('ws-claude', 'ws-ai', 'ws-keeper', 'ws-digest', 'ws-content-rules', 'ws-agents', 'ws-use', 'ws-mcp', 'ws-voice', 'ws-canvas-templates', 'ws-standing', 'ws-assist'), ws_assistants_fold_order(), 'the rows in the drawing\'s order, the daily digest after the two assistants, Use by person after the agents');
+	pg_assert_contains('$ws_card = pg_settings_fold_groups(ws_assistants_fold_filled($ws_parts));', $pane, 'the pane is drawn as folded rows in groups');
+	pg_assert_same(array('ws-agents', 'ws-standing', 'ws-content-rules', 'ws-keeper', 'ws-digest', 'ws-assist', 'ws-mcp', 'ws-voice', 'ws-canvas-templates', 'ws-use'), ws_assistants_fold_order(), 'the rows group after group');
 
 	// The cards and drawers are still drawn by their own functions, so field
 	// names, button names, values and drawer ids do not change.
-	foreach (array('ws_claude_settings_card(', 'ws_agents_settings_card(', 'ws_ai_settings_card(', 'ws_voice_settings_card(', 'ws_mcp_settings_card(', 'ws_canvas_templates_settings_card(', 'ws_settings_agent_drawer(', 'ws_settings_mcp_drawer(') as $call) {
+	foreach (array('ws_settings_claude_drawer(', 'ws_assistants_list_card_html(', 'ws_settings_ai_drawer(', 'ws_voice_settings_card(', 'ws_mcp_settings_card(', 'ws_canvas_templates_settings_card(', 'ws_settings_agent_drawer(', 'ws_settings_mcp_drawer(') as $call) {
 		pg_assert_contains($call, $pane, $call . ' still draws its part');
 	}
 

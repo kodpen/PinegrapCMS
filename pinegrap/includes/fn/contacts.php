@@ -1931,7 +1931,9 @@ function pg_avatar_theme_class($tone)
  * letters (pg_initials_avatar_url()).
  *
  * @param array $person initials, tone, avatar (a picture address), avatar_kind
- *                      (photo | contact | user), presence (online | away |
+ *                      (photo | contact | user; an agent's own picture:
+ *                      agent, its mark: mark), ai (Pinegrap AI's picture),
+ *                      presence (online | away |
  *                      offline, empty for no dot), name (the label)
  * @param string $size  xs | sm | lg | xl, empty for the default 2.5rem
  * @param string $class more classes
@@ -1954,6 +1956,13 @@ function pg_avatar_markup($person, $size = '', $class = '')
 
     if (in_array($size, array('xs', 'sm', 'lg', 'xl'), true)) {
         $classes[] = 'avatar-' . $size;
+    }
+
+    // An agent is a hexagon, never a circle: a picture of its own is cut to
+    // it, a mark is one already; Pinegrap AI's is shown as it is.
+    if ($photo && (($kind === 'agent') || ($kind === 'mark') || !empty($person['ai']))) {
+        $classes[] = 'ws-agent-face';
+        $classes[] = 'ws-agent-face-' . (!empty($person['ai']) ? 'ai' : (($kind === 'agent') ? 'picture' : 'mark'));
     }
 
     if ($photo) {
@@ -2395,11 +2404,11 @@ function pg_contact_photo_store($user_id, $data)
  * them go. Any other country's is kept as it was written, for its separators
  * are part of how it is read: 12.345.678/0001-95 without its dots and dash was
  * 12345678/000195 on the invoice. Searches and the ERP compare two numbers by
- * their letters and digits. Pure.
+ * their letters and digits.
  *
  * @param string $number  Typed at checkout
  * @param string $country The billing country's two letters
- * @return string  At most 20 characters, the width of contacts.tax_number
+ * @return string  At most pg_tax_number_length() characters
  */
 function pg_checkout_tax_number(string $number, string $country): string
 {
@@ -2409,7 +2418,7 @@ function pg_checkout_tax_number(string $number, string $country): string
         $number = trim((string) preg_replace('/[\s\x{00A0}\p{Cf}]+/u', ' ', $number));
     }
 
-    return mb_substr($number, 0, 20);
+    return mb_substr($number, 0, pg_tax_number_length());
 }
 
 /**
@@ -2790,6 +2799,32 @@ function pg_contact_lead_source_check($value, array $sources, $current)
         'value' => $value,
         'error' => lang(array('string' => 'The lead source "{var:1}" is not one of the referral sources.', 'vars' => array($value))),
     );
+}
+
+/**
+ * Checks "How did you hear about us?" of a checkout page before it is written
+ * to the order and the contact: a referral source of the site stays, by its
+ * code, and any other answer is emptied and marked. A site with no referral
+ * source draws no such field, so an answer is only emptied there. A value the
+ * buyer did not send (filled in from the contact, on a page without the field)
+ * is left alone: nothing on that page could correct it.
+ *
+ * @param object $liveform
+ * @param array  $sources  rows of name and code (pg_referral_sources())
+ * @param bool   $posted   whether the request held the field
+ */
+function pg_referral_source_liveform_check($liveform, array $sources, $posted)
+{
+    if (!$posted) {
+        return;
+    }
+
+    $checked = pg_contact_lead_source_check($liveform->get_field_value('referral_source'), $sources, '');
+    $liveform->assign_field_value('referral_source', ($checked['error'] === '') ? $checked['value'] : '');
+
+    if ($sources && ($checked['error'] !== '')) {
+        $liveform->mark_error('referral_source', lang(array('string' => 'Sorry, the value you entered for {var:1} is not valid.', 'vars' => array(lang('How did you hear about us?')))));
+    }
 }
 
 /**

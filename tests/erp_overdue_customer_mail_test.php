@@ -96,7 +96,7 @@ function test_erp_overdue_customer_not_asked_for_a_paid_order()
 function test_erp_overdue_customer_paid_orders_left_out_first()
 {
 	$src = pg_test_function_source('erp_overdue_notify_customers');
-	$filter = strpos($src, 'erp_overdue_unpaid_documents(');
+	$filter = strpos($src, 'erp_overdue_asked_of_customer(');
 
 	pg_assert_true($filter !== false);
 	pg_assert_true($filter < strpos($src, 'erp_overdue_sms_queue('));

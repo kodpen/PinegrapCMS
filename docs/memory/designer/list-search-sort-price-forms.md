@@ -24,14 +24,15 @@ module: widgets
 - `_pg_sw_build_query()` and `_build_clear_filters_query()` (`includes/fn/designer.php`) start from `_pg_sw_link_params()`, i.e. `_pg_sw_query_params()`: pagination (`pg_sw_pagination_html()`, `pg_sw_list_paging()`, the paging list rows), the catalog's sort, stock, attribute and chip links. Before, every page link on a pretty address read `/blog?page=blog&page_number=2` while the page's canonical is `/blog?page_number=2`.
 
 ## And the catalog's bound search form (`search_form` / `search_query` bindings)?
-- Same rules since PR fixing #4538: `_render_system_widget_catalog_listing()` builds its hidden inputs with `_pg_sw_hidden_query_inputs(array($query_param, $page_param))` , and `_apply_catalog_listing_bindings()` adds `aria-label` "Search products" to a bound box with no `aria-label` / `aria-labelledby` of its own.
+- Same rules (#4538): `_render_system_widget_catalog_listing()` builds its hidden inputs with `_pg_sw_hidden_query_inputs(array($query_param, $page_param))` , and `_apply_catalog_listing_bindings()` adds `aria-label` "Search products" to a bound box with no `aria-label` / `aria-labelledby` of its own.
+- It replaces the ready-made box: no "Search box width" or "Search label" row (`_swOwnSearchForm()`, #23525).
 
 ## What keeps this from coming back?
 - `tests/list_search_controls_test.php` (forms, page links, `/index.php` and `/` keep `page`), `tests/catalog_search_form_binding_test.php`.
 
 ## How does the catalog listing match the search text?
 - The product search (name, descriptions, details, keywords, slug, attribute option labels) and the child group search (name, short description, slug) match through `pg_catalog_listing_search_sql()` (`pg_list_search_where()`'s LIKE on `pg_list_like_pattern()`, I/İ/ı/i folded, values written in with `e()`): a typed `%` or `_` is a plain character (#7607).
-- Before #5155 the pattern was a raw `'%term%'`, so a search for `_` or `%` listed every product (`tests/catalog_search_like_test.php`).
+- Test: `tests/catalog_search_like_test.php`.
 - The order of what it finds: [[shop-search-name-first]].
 
 ## How does the catalog listing read the search text?

@@ -383,7 +383,7 @@ function ws_agent_wake_problem($viewer, $channel, $agent)
     }
 
     if ((string) $agent['status'] !== 'active') {
-        return lang(array('string' => '@{var:1} is paused in Site Settings › Assistants and agents › Workspace agents.', 'vars' => (string) $agent['handle']));
+        return lang(array('string' => '@{var:1} is paused in Site Settings › Assistants and agents.', 'vars' => (string) $agent['handle']));
     }
 
     return '';

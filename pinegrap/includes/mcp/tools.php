@@ -209,6 +209,13 @@ function pg_mcp_param_schema($param) {
 
 	}
 
+	// The empty text the read answers is a value of the enum too.
+	if (!empty($param['blank']) && isset($schema['enum'])) {
+
+		$schema['enum'][] = '';
+
+	}
+
 	return $schema;
 
 }

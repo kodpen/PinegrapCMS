@@ -178,6 +178,14 @@ function api_campaign_profile_schema() {
 
 }
 
+// What a create and an update answer with: the profile, and what the write has
+// to say beside it (api_answer_warnings()), absent when that is nothing.
+function api_campaign_profile_written_schema() {
+
+	return api_campaign_profile_schema() + array('warnings' => 'string[]');
+
+}
+
 // A profile after a create or an update, as the columns the form saves: the
 // stored row (or a new profile's starting values) with the fields sent laid
 // over it, the item, period and base settled by the action as the form
@@ -422,6 +430,24 @@ function api_campaign_profiles_get_for($owner, $params) {
 
 }
 
+// Said when a page is sent for a profile that is not in HTML: it is stored and
+// the profile sends its body, so the answer gives page_id as null. '' when
+// there is nothing to say. Pure.
+function api_campaign_profile_unused_page_text($params, $values) {
+
+	if (!isset($params['page_id']) || ((int)$params['page_id'] <= 0) || ((string)$values['format'] === 'html')) {
+
+		return '';
+
+	}
+
+	return lang(array(
+		'string' => 'The page {var:1} is kept but not used, and page_id is null in the answer, until the format is html.',
+		'vars'   => array((int)$params['page_id'])
+	));
+
+}
+
 // The checked profile of a create or an update, before anything is written:
 // a stored profile no flow was made of (409 campaign_profile_became_flow),
 // the form's rules (pg_email_campaign_profile_values_problem()), the owner's
@@ -511,6 +537,14 @@ function api_campaign_profile_prepare($params, $row) {
 	if (pg_email_campaign_profile_name_taken($values['name'], $id)) {
 
 		api_fail(409, 'campaign_profile_name_taken', lang('The name that you entered is already in use, so please enter a different name.'), 'name');
+
+	}
+
+	$unused_page = api_campaign_profile_unused_page_text($params, $values);
+
+	if ($unused_page !== '') {
+
+		api_answer_warnings(array($unused_page));
 
 	}
 

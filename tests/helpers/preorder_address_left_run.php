@@ -40,8 +40,8 @@ foreach (array(
 	'CREATE TABLE products (id INT, bundle INT, inventory INT, inventory_quantity INT, preorder INT, preorder_date TEXT)',
 	'CREATE TABLE orders (id INT, status TEXT)',
 	'CREATE TABLE ship_tos (id INT)',
-	'CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, product_id INT, quantity INT, shipped_quantity INT, stock_taken INT, preorder_date TEXT)',
-	'CREATE TABLE order_item_components (order_item_id INT, product_id INT, quantity INT, stock_taken INT)',
+	'CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, product_id INT, quantity INT, shipped_quantity INT, stock_taken INT, stock_returned INT, preorder_date TEXT)',
+	'CREATE TABLE order_item_components (order_item_id INT, product_id INT, quantity INT, stock_taken INT, stock_returned INT)',
 	'CREATE TABLE order_refunds (order_id INT, refund_type TEXT, notes TEXT)',
 	'CREATE TABLE order_returns (id INTEGER PRIMARY KEY, refunded_at INT, received_at INT, status TEXT)',
 	'CREATE TABLE order_return_items (return_id INT, order_item_id INT, quantity INT)',
@@ -68,7 +68,7 @@ function left_order(array $lines)
 		$item = (int) $pdo->lastInsertId();
 
 		if ($product === 3) {
-			$pdo->exec("INSERT INTO order_item_components VALUES ($item, 1, 2, 0)");
+			$pdo->exec("INSERT INTO order_item_components VALUES ($item, 1, 2, 0, NULL)");
 		}
 
 		if ($refunded) {

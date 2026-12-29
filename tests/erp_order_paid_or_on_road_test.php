@@ -99,6 +99,9 @@ function test_erp_order_paid_late_fee_stops_with_the_payment()
 	pg_assert_same(array(20, '2026-01-31'), $fee(array(array('id' => 5, 'paid_at' => 0)), array(5 => '2026-02-10')), 'delivered, not paid: from the delivery');
 	pg_assert_same(array(), $fee(array(array('id' => 5, 'paid_at' => 0)), array(5 => '2026-04-30')), 'still on its way');
 	pg_assert_same(array(30, '2026-01-31'), $fee(array(array('id' => 5, 'paid_at' => 0)), array(5 => '2026-01-10')), 'a term longer than the way keeps its due date');
+	pg_assert_same(array(), $fee(array(array('id' => 5, 'status' => 'cancelled', 'paid_at' => 0)), array()), 'a cancelled order earns no fee');
+	pg_assert_same(array(), $fee(array(array('id' => 5, 'status' => 'cancelled', 'paid_at' => $noon)), array(5 => '2026-02-10')), 'nor one paid or delivered first');
+	pg_assert_same(array(30, '2026-01-31'), $fee(array(array('id' => 5, 'status' => 'complete', 'paid_at' => 0)), array()), 'an order that stands does');
 }
 
 function test_erp_order_on_road_money_is_owed_from_the_delivery()
@@ -243,5 +246,28 @@ function test_erp_order_counter_paid_is_not_announced()
 	pg_assert_same(array(), erp_counter_payments_to_record($rows, array()), 'a site without orders.paid_at');
 
 	$notify = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/notify.php');
-	pg_assert_contains('$rows = erp_overdue_without_counter_paid($rows, erp_overdue_orders($rows));', $notify, 'the candidates every channel reads');
+	pg_assert_contains('$rows = erp_overdue_without_counter_paid($rows, $orders);', $notify, 'the candidates every channel reads');
+}
+
+// The invoice of a cancelled order asks the customer for nothing: the money
+// on the account pays the others first, and the shop reads why.
+function test_erp_order_cancelled_invoice_is_not_asked_of_the_customer()
+{
+	$row = array('account_id' => 3, 'currency' => 'USD', 'exchange_rate' => 1, 'open' => 10000, 'phase' => 'new');
+	$rows = array(
+		array('id' => 1, 'order_id' => 11, 'order_cancelled' => true) + $row,
+		array('id' => 2, 'order_id' => 12, 'order_cancelled' => false) + $row,
+	);
+	$orders = array(array('id' => 11, 'status' => 'cancelled', 'paid_at' => 0), array('id' => 12, 'status' => 'complete', 'paid_at' => 0));
+	$asked = function ($held) use ($rows, $orders) {
+		$sorted = erp_overdue_notify_sort($rows, $held ? array(3 => array('USD' => array('amount' => $held))) : array());
+
+		return array(array_column($sorted['new'], 'id'), array_column(erp_overdue_asked_of_customer($sorted['new'], $orders), 'money_left', 'id'));
+	};
+
+	pg_assert_same(array(array(1, 2), array(2 => 10000)), $asked(0), 'the shop hears of both');
+	pg_assert_same(array(array(1, 2), array(2 => 6000)), $asked(4000), 'the money is set against the one asked for');
+	pg_assert_same(array(array(1, 2), array()), $asked(10000), 'which it pays');
+	pg_assert_same(array(array(), array()), $asked(20000), 'and both, with nothing to say');
+	pg_assert_same(array(1, 2), array_column(erp_overdue_unpaid_documents($rows, $orders), 'id'), 'My Invoices keeps it');
 }

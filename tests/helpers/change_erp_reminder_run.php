@@ -110,7 +110,7 @@ function erp_held_deposit_texts($deposits) { return array(); }
 // The ERP's own bootstrap reads the database; its reminder stands here.
 $file = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_reminder.php');
 $file = str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');", '', $file);
-pg_test_functions_define(array('includes/erp/notify.php' => array('erp_overdue_notify_customer', 'erp_overdue_money_owed', 'erp_overdue_unpaid_documents', 'erp_overdue_notify_enabled', 'erp_overdue_customer_address', 'erp_overdue_money_lines')));
+pg_test_functions_define(array('includes/erp/notify.php' => array('erp_overdue_notify_customer', 'erp_overdue_money_owed', 'erp_overdue_unpaid_documents', 'erp_overdue_cancelled_orders', 'erp_overdue_asked_of_customer', 'erp_overdue_notify_enabled', 'erp_overdue_customer_address', 'erp_overdue_money_lines')));
 eval(substr($file, strlen('<?php')));
 
 // Of a card of many: its rows' check, by the same reader.

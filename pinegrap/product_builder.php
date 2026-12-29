@@ -5356,7 +5356,7 @@ function pg_pb_variant_sets_screen()
                         pg_list_sort_menu('view_products.php', $sort_columns, $list_state['sorts'], $sort_default, array('mode' => 'variant_sets'), PG_VARIANT_SET_LIST),
                         '<form id="search_form" action="view_products.php?mode=variant_sets" method="get" class="pg-toolbar-filter disable_shortcut">
                         <div class="input-group input-group-sm w-auto flex-nowrap">
-                            <label class="input-group-text" for="status" title="' . h(lang('Enabled')) . '"><i class="bi bi-eye" aria-hidden="true"></i></label>
+                            <label class="input-group-text" for="status" title="' . h(lang('Enabled')) . '"><i class="bi bi-eye" aria-hidden="true"></i><span class="visually-hidden">' . h(lang('Enabled')) . '</span></label>
                             <select id="status" aria-label="' . h(lang('Enabled')) . '" name="status" class="form-control form-control-sm w-auto" onchange="this.form.submit()">' . $output_status_options . '</select>
                             <select id="parent" aria-label="' . h(lang('Parent Product Group')) . '" name="parent" class="form-control form-control-sm w-auto" onchange="this.form.submit()">' . $output_parent_options . '</select>
                             ' . ($filters_active
@@ -6042,6 +6042,8 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                     sku:              ' . json_encode($bc_label['sku'] ?? '', JSON_HEX_TAG) . ',
                     price:            ' . json_encode($bc_label['price'] ?? '', JSON_HEX_TAG) . ',
                     attributes:       ' . json_encode($bc_label['attributes'] ?? '', JSON_HEX_TAG) . ',
+                    unitPrice:        ' . json_encode($bc_label['unit_price'] ?? '', JSON_HEX_TAG) . ',
+                    content:          ' . json_encode($bc_label['content'] ?? '', JSON_HEX_TAG) . ',
                     labelTemplate:    ' . json_encode(BARCODE_LABEL_TEMPLATE, JSON_HEX_TAG) . ',
                     productImageSrc:  ' . json_encode($bc_label['productImageSrc'] ?? '', JSON_HEX_TAG) . ',
                     apiToken:         ' . json_encode($_SESSION['software']['token'] ?? '', JSON_HEX_TAG) . '

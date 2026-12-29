@@ -92,12 +92,17 @@ $costs = pg_order_shipping_costs(1);
 $lines = array();
 
 foreach ($shop['lines'] as $line) {
-	$lines[$line['id']] = array('rate' => $line['charged_rate']);
+	$lines[$line['id']] = array('id' => $line['id'], 'rate' => $line['charged_rate']);
 }
+
+$kept_texts += $shop['kept'] ?? array();
+$marked = pg_order_shipping_apart(1, $lines);
 
 echo json_encode(array(
 	'costs' => array_map(function ($cost) { return $cost['cost']; }, $costs),
 	'original' => array_map(function ($cost) { return $cost['original']; }, $costs),
 	'text' => pg_order_shipping_untaxed_text($costs),
-	'apart' => array_map(function ($line) { return $line['apart'] ?? null; }, pg_order_shipping_apart(1, $lines)),
+	'apart' => array_map(function ($line) { return $line['apart'] ?? null; }, $marked),
+	'unsent' => array_keys(array_filter(array_column($marked, 'unsent', 'id'))),
+	'sent_since' => (int) ($kept_texts['shipping_sent_since'] ?? 0),
 ));

@@ -23,6 +23,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_names.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_check_in.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_check_in_day.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
 
 /**
  * The month asked for. Pure.
@@ -262,9 +263,27 @@ function pg_event_visitors_read(array $month, array $user, $event_id = 0)
     $products = array_unique(array_column($lines, 'product_id'));
     $names = array();
 
+    $plain = function ($text) {
+        return trim(html_entity_decode(pg_text_without_tags((string) $text), ENT_QUOTES, 'UTF-8'));
+    };
+
     foreach ($products ? pg_check_in_rows("SELECT id, name, short_description FROM products WHERE id IN (" . implode(',', array_map('intval', $products)) . ")", array()) : array() as $row) {
-        $names[(int) $row['id']] = trim(html_entity_decode(pg_text_without_tags($row['short_description']), ENT_QUOTES, 'UTF-8'));
+        $names[(int) $row['id']] = $plain($row['short_description']);
         $names[(int) $row['id']] = ($names[(int) $row['id']] !== '') ? $names[(int) $row['id']] : (string) $row['name'];
+    }
+
+    $gone = array_diff($products, array_keys($names));
+
+    // A product deleted since is named as its last order line has it.
+    foreach ($gone ? pg_check_in_rows(
+        "SELECT order_items.product_id, " . pg_order_line_name_sql() . " AS name
+        FROM order_items
+        LEFT JOIN products ON products.id = order_items.product_id
+        WHERE order_items.id IN (
+            SELECT MAX(id) FROM order_items
+            WHERE (calendar_event_id IN (" . implode(',', array_map('intval', array_keys($asked))) . ")) AND (product_id IN (" . implode(',', array_map('intval', $gone)) . "))
+            GROUP BY product_id)", array()) : array() as $row) {
+        $names[(int) $row['product_id']] = $plain($row['name']);
     }
 
     $labels = pg_calendar_event_names_apart($events);

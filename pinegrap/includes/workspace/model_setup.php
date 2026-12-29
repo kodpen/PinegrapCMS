@@ -2,7 +2,7 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Workspace - setting up a model assistant (the Workspace agents card of
+ * Workspace - setting up a model assistant (the list Assistants and agents of
  * Site Settings): the names its form proposes for a provider, the
  * application made with it, and the models its provider lists, read by the
  * panel action ws_model_list when a button of the form is pressed.

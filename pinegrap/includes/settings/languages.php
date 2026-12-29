@@ -600,7 +600,8 @@ $output_translation_engines_card = '
                             <input value="1"' . (($translation_attribution === 1) ? ' checked="checked"' : '') . ' class="pg-switch" type="checkbox" id="translation_attribution" name="translation_attribution" aria-describedby="translation_attribution_help"/>
                             <label class="pg-text-2" for="translation_attribution">' . lang('Show the "powered by Google Translate" attribution on pages with unreviewed Google output') . '</label>
                         </div>
-                        <div class="form-text" id="translation_attribution_help">' . lang('The Google Cloud terms ask for it wherever unmodified Google output is published; a reviewed text no longer counts.') . '</div>
+                        <div class="form-text" id="translation_attribution_help">' . lang('The Google Cloud terms ask for it wherever unmodified Google output is published; a reviewed text no longer counts.') . ' ' . lang('Google also asks for its warranty disclaimer on your site: put it on your own terms page, the software does not print it.') . '
+                            <a href="https://docs.cloud.google.com/translate/attribution" target="_blank" rel="noopener noreferrer">' . h(lang('Open Google\'s page with the wording')) . ' <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a></div>
                     </div>
                     <div class="col-12">
                         <label for="translation_style_note" class="form-label">' . lang('Style note for the AI engines') . '</label>

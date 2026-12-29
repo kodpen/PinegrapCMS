@@ -189,3 +189,32 @@ function test_workspace_notes_import_stage_dir_refuses_other_tokens()
 		pg_assert_same('', ws_note_import_stage_dir($token), var_export($token, true));
 	}
 }
+
+// A .txt or .md kept with a note comes back from our own zip as its file;
+// a folder of another app that is only named alike keeps its notes.
+function test_workspace_notes_import_own_text_attachments_are_files()
+{
+	$texts = array(
+		"---\ntitle: \"Files\"\npinegrap_note: 154\n---\n\n[a.txt](attachments/154/a.txt)\n",
+		"just a text",
+		"# a page",
+		"# a note of a year",
+		'picture',
+		"no front matter\n",
+	);
+	$names = array('Vault/Files.md', 'Vault/attachments/154/a.txt', 'Vault/attachments/154/b.md', 'Vault/attachments/2024/c.md', 'Vault/attachments/154/p.png', 'Vault/Other.md');
+	$entries = array();
+
+	foreach ($names as $index => $name) {
+		$entries[] = array($name, strlen($texts[$index]), 0, $index);
+	}
+
+	$entries = ws_note_import_mark_files($entries, function ($entry) use ($texts) {
+		return $texts[$entry[3]];
+	});
+	$stage = array('entries' => $entries);
+	$index = ws_note_import_index($stage);
+
+	pg_assert_same(array(0, 3, 5), $index['notes'], 'the notes of the upload');
+	pg_assert_same(array('kind' => 'file', 'entry' => 1), ws_note_import_target($stage, $index, 0, array('kind' => 'link', 'path' => 'Vault/attachments/154/a.txt')), 'the link finds its file');
+}

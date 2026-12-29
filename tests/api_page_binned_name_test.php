@@ -132,6 +132,17 @@ function test_api_update_of_a_binned_page_tells_its_own_name()
 	pg_assert_same(array('id' => 12, 'name' => 'about'), \PgTestBinnedPage\Calls::$events['page.updated'], 'the event');
 }
 
+// The folder a page is already in, sent alone as GET answered it: the page is
+// answered and nothing is written.
+function test_api_update_with_the_folder_the_page_is_in_answers_the_page()
+{
+	$page = _api_binned_page_call('api_pages_update', array('id' => 12, 'folder_id' => 6), 'about', '6');
+
+	pg_assert_same('about', $page['name'] ?? '');
+	pg_assert_same(array(), \PgTestBinnedPage\Calls::$log, 'no line in the Site Log');
+	pg_assert_same(array(), \PgTestBinnedPage\Calls::$events, 'no event');
+}
+
 function test_api_permanent_delete_of_a_binned_page_tells_its_own_name()
 {
 	$params = array('id' => 12, 'permanent' => true);

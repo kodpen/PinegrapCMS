@@ -62,7 +62,7 @@ function test_connect_stopped_place_of_a_site_account()
 		pg_assert_same($page ? 'connections.php?service=' . $key : 'connections.php#connections-' . $key, pg_connect_stopped_place($key, array('account'), 0), $key);
 	}
 
-	pg_assert_same('settings_workspace_assistants.php#ws-mcp-7', pg_connect_stopped_place('mcp_7', array('mcp'), 0), 'an MCP server');
+	pg_assert_same('settings_workspace_assistants.php#pgset-ws-mcp-7', pg_connect_stopped_place('mcp_7', array('mcp'), 0), 'an MCP server');
 	pg_assert_same('connections.php', pg_connect_stopped_place('"><b>', array(), 0), 'no provider key');
 }
 

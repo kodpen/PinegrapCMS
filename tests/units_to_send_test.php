@@ -48,6 +48,10 @@ function test_units_to_send_nothing_recorded()
 function test_units_to_send_sent()
 {
 	pg_assert_same(array(array(0, 3, 0, true)), units_to_send_test_read(array(array()), 'local', 400), 'a counter sale was handed over');
+	pg_assert_same(array(array(0, 3, 0, true)), units_to_send_test_read(array(array('preorder_date' => '2030-01-01')), 'local'), 'a counter pre-order sold before its hand-over was kept: as it was');
+	pg_assert_same(array(array(0, 3, 0, true)), units_to_send_test_read(array(array('show_shipped_quantity' => '1')), 'local'), 'a counter line that is no pre-order');
+	pg_assert_same(array(array(0, 0, 3, true)), units_to_send_test_read(array(array('preorder_date' => '2030-01-01', 'show_shipped_quantity' => '1')), 'local', 400), 'a counter pre-order waits for its hand-over');
+	pg_assert_same(array(array(1, 1, 1, true)), units_to_send_test_read(array(array('preorder_date' => '2030-01-01', 'show_shipped_quantity' => '1', 'shipped_quantity' => '1', 'refunded' => 1)), 'local'), 'one handed over, one given back, one waits');
 	pg_assert_same(array(array(0, 3, 0, true)), units_to_send_test_read(array(array('tracked' => true))), 'a tracking number alone: the address left');
 	pg_assert_same(array(array(0, 3, 0, true)), units_to_send_test_read(array(array('shipped_quantity' => '3', 'show_shipped_quantity' => '1'))), 'marked shipped without a number');
 	pg_assert_same(array(array(0, 1, 2, true)), units_to_send_test_read(array(array('shipped_quantity' => '1', 'show_shipped_quantity' => '1')), 'online', 400), 'in part, also on an old order');

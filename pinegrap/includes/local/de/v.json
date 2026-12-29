@@ -457,6 +457,7 @@
     "Views the pages and files of the chosen private folders.": "Sieht die Seiten und Dateien der gewählten privaten Ordner.",
     "Views:": "Aufrufe:",
     "Views: {var:1}": "Aufrufe: {var:1}",
+    "Views: {var:1}, in the 30 days before: {var:2}": "Aufrufe: {var:1}, in den 30 Tagen davor: {var:2}",
     "Vignette": "Vignette",
     "Villa": "Villa",
     "Villa with a pool and a view of the bay": "Villa mit Pool und Blick auf die Bucht",

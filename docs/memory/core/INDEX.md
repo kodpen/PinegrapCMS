@@ -75,6 +75,7 @@
 - audit-cut-openings.md: How audit_log masks the secrets in a compacted value's opening (a cut JSON text): pg_audit_mask_starts(), JSON text past 64 KB, the 11.0.38 remask of lines written before #905 [decision: here]
 - audit-log-export-whole.md: Audit trail Export CSV and Export to Excel: the file is sent only once every line was read, a failed read gives an error page and no file, and the trail's export line is written after that
 - audit-log-screens-hunt.md: Bug hunt of the Audit trail screen (view_audit_log.php), its list, changes fold, CSV and view exports and GET /audit-log, 2026-12-17: faults fixed, what read clean, what was left
+- audit-trail-brought-in.md: The trail line of a text an import or a supplier feed brought in (brought_in), who writes it, how large it is, how the Site keeper reads it, which imports have none
 - audit-trail-catalogue.md: Which saves of product groups, product attributes, calendar events, folders, menus, menu items, short links and the design API's pages write audit_log lines, moves and bin, and which have none
 - audit-trail-contacts.md: Contacts in audit_log (#2170, #2246, #2620, #2643, #2768): which panel, API, import, İYS, Workspace, storefront, job, merge paths write a line, the label, erasure [decision: here]
 - audit-trail-diff.md: How pg_audit_diff() decides a field changed: values as strings, NULL and '' equal when both sides hold the field
@@ -159,6 +160,7 @@
 - contact-of-person-names.md: How pg_contact_of_person() reads a name when several contacts share an e-mail address: family name first, one name alone, a company, another script, accents left out; when it answers the oldest
 - contact-of-person.md: pg_contact_of_person(): which contact a person is when several share an e-mail address, by the name and account a booking or form holds; who goes along when one of them changes the address (#19070)
 - contact-one-name.md: How a contact is named on panel screens, searches and notices: full name, else company, else e-mail (pg_contact_heading_name()); who leaves the address out, who names somebody else
+- content-translation-attribution.md: The line "Powered by Google Translate" at the end of a translated page's content: when it is drawn, where it stands, the switch of Settings › Languages, off once on updated sites [decision: decisions-made-product-465.md]
 - content-translation-booking-texts.md: The site's own booking texts (message after booking, time just taken) in the site translation: listed under Bookable services, where they are translated, which save opens a job
 - content-translation-calendar-events.md: Calendar events in the site translation: the Calendar Events group, which events enter and when they leave, their texts, where they are drawn, which saves open a job [decision: decisions-made-product-284.md]
 - content-translation-fallback-engine.md: A language's fallback engine (site_languages.fallback_engine) takes the texts an update failed on when it ends: which engines, which texts, once only (TS6) [decision: decisions-made-product-204.md]
@@ -186,7 +188,7 @@
 - cross-site-json-requests.md: api.php and booking_slots.php refuse a browser's cross-site request (pg_request_cross_site()), because the session cookie can be SameSite=None after a checkout.
 - css-bundles.md: The panel stylesheet served minified from one or more sources (pg_css_bundles(), tools/build_css.php, tools/css_minify.php): what the minifier keeps, src mode, private label, how it was proved equal
 - csv-escape-argument.md: Every fgetcsv(), fputcsv() and str_getcsv() call passes enclosure '"' and escape '\\': PHP 8.4 deprecates leaving the escape out; why '\\' and not '', and the test that holds it
-- csv-export-trailing-backslash.md: My Campaign Profiles > Export and the Forms export write each row with pg_csv_export_line(), so a cell ending in a backslash re-imports without eating the next one (#14067, #20437)
+- csv-export-trailing-backslash.md: List exports write plain CSV with pg_csv_export_line(), list imports read it with pg_csv_row_read(), so a backslash at a cell's end or before a quote comes back (#14067, #20437, #23527)
 - csv-exports.md: Panel CSV exports start with pg_csv_download_start() (UTF-8 charset and byte order mark) and stamp times with pg_csv_export_time() (site clock); pg_csv_open() steps over the mark on import
 - csv-formula-guard-products.md: The products and campaign profiles CSV exports guard their text cells against formulas; Import Products and Import Campaign Profiles take the guard off
 - csv-formula-guard.md: A cell that a spreadsheet program could read as a formula is exported as text (pg_csv_formula_guard()); pg_csv_formula_unguard() undoes it on import; which cells
@@ -374,6 +376,7 @@
 - mail-failure-reason.md: Screens that send an e-mail at once show the mail server's reason on failure through pg_mail_failure_sentence(), not a pointer at the log
 - mail-header-addresses-whole.md: List-Unsubscribe, In-Reply-To and References leave as plain addresses, folded only between two of them and never as encoded words, by PHP mail() and by SMTP (#21040, #21052)
 - mail-merge-values-once.md: replace_variables() and a form's e-mails (get_variable_submitted_form_data_for_content()) fill every ^^field^^ in one pass; a filled-in value is never read again as a field.
+- mail-one-bad-recipient.md: One malformed or refused address among the recipients of a mail; who still gets it, what is tried again, no second copy to those who have it
 - mail-page-addresses.md: How the links and pictures of a page sent as a mail become whole addresses on a site in a subfolder, which addresses stay as written, and why a name in angle brackets stays in the plain text part
 - mail-queue-hourly-job.md: An e-mail waits in the queue only when a job is known to come again soon (its last four runs); the room of one request; 'queue' => 'wait'
 - mail-queue-list-hunt.md: First bug hunt of includes/fn/mail_queue_list.php (2026-12-19): the unknown-outcome delete question fixed, what read clean, which parts no screen draws any more [decision: here]
@@ -606,6 +609,8 @@
 - sign-up-link-page.md: The page behind a sign-up's e-mailed link (confirm_sign_up.php) - what it shows, what stands there at the button counts, which consent_log rows it writes (signup_link)
 - sign-up-text-lengths.md: The longest e-mail address, username and name the sign-up, membership, e-mail preferences and account-opening custom forms take, and who refuses a longer one
 - site-fetch-language.md: Site-side fetch()/XMLHttpRequest calls send the page language (pg_lang from <html data-pg-lang>) themselves: which scripts do it, how the server reads it, the scan test
+- site-forms-sent-hunt-2.md: Visitor forms sent by a program nine ways each, second half (PR #23540): referral source, volunteer hours and visitor chat mended; bookings, proofs, quotes, courses, support read clean
+- site-forms-sent-hunt.md: How a program sent every form a visitor or a customer meets on the site, nine ways each: what it mended (PR #23524), what read clean, what it did not reach
 - site-log-client-address.md: Which address a site log row, an order, a form submission, a payment call and the ERP audit log record: pg_auth_request_address(), the visitor behind a trusted proxy (#2044, PR #14549)
 - site-mails-as-read-hunt.md: The bug hunt of the site's e-mails as readers see them (2026-12-23): cookie notice in mails, phone width, empty form subject, missing sender name; what read clean
 - site-path-detection.md: How a request finds the site path (PATH) from SCRIPT_NAME and the software folder, in any case; when config.path is written and when it is not (cron reads it)

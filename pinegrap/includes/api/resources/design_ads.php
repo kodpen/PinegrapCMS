@@ -454,6 +454,13 @@ function api_design_ad_region_fields($row, $params) {
 
 	}
 
+	// The read answers a blank interval as 0, so 0 sent back is the blank.
+	if ($fields['slideshow_interval'] === '0') {
+
+		$fields['slideshow_interval'] = '';
+
+	}
+
 	foreach (array('autoplay' => 'slideshow', 'continuous' => 'slideshow_continuous') as $param => $field) {
 
 		if (array_key_exists($param, $params)) {

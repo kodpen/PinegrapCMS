@@ -397,6 +397,7 @@
     "Paid on {var:2}, waits for the sender's sign-in: the form was sent without signing in, and {var:1} already has an account. The link in the e-mail to that address gives what the form gives. You can also give it by hand once you know that the account is the sender's.": "Pagado el {var:2}, espera a que el remitente inicie sesión: el formulario se envió sin iniciar sesión y {var:1} ya tiene una cuenta. El enlace del correo electrónico a esa dirección da lo que ofrece el formulario. También puede darlo a mano cuando sepa que la cuenta es del remitente.",
     "Paid orders wait for their tickets": "Hay pedidos pagados que esperan sus entradas",
     "Paid orders wait for their tickets: the key they are made with cannot be read. Put the earlier ENCRYPTION_KEY back into config.php, or turn Tickets off and on in Site Settings › Features. They are then made and mailed.": "Hay pedidos pagados que esperan sus entradas: su clave no se puede leer. Vuelva a poner la ENCRYPTION_KEY anterior en config.php, o desactive y active Entradas en Configuración del sitio › Características. Después se crean y se envían.",
+    "Paid orders without a receipt yet": "Pedidos pagados con el cobro aún sin registrar",
     "Paid per delivery and charged again each time until you stop it under My Account; we agree the address and the day with you after the order.": "Se paga por entrega y se cobra de nuevo cada vez hasta que lo detenga en Mi cuenta; acordamos con usted la dirección y el día después del pedido.",
     "Paid tracking code mark": "Marca de código de seguimiento de pago",
     "Paid with": "Pagado con",
@@ -2349,7 +2350,6 @@
     "Please deliver the order to the door.": "Entregue el pedido en la puerta.",
     "Please do not close this window. Depending on the server this takes between ten seconds and a minute, and the steps are listed when it is done.": "No cierre esta ventana. Según el servidor, esto tarda entre diez segundos y un minuto, y los pasos se muestran al terminar.",
     "Please do not close this window. Each step is listed as it is done.": "No cierre esta ventana. Cada paso se muestra a medida que se completa.",
-    "Please do not pay again before the store has checked it.": "No vuelva a pagar antes de que la tienda lo haya comprobado.",
     "Please enter a VKN or TCKN.": "Introduzca un VKN o TCKN.",
     "Please enter a keyword or phrase to search.": "Introduzca una palabra clave o frase para buscar.",
     "Please enter a mobile number a text message can reach, or leave it empty.": "Introduzca un número de móvil que pueda recibir mensajes de texto, o déjelo vacío.",
@@ -4176,6 +4176,7 @@
     "Put aside": "Apartado",
     "Put aside. It is listed under \"Put aside\" and can be brought back.": "Apartado. Figura en \"Apartado\" y se puede recuperar.",
     "Put back": "Devuelto",
+    "Put back into stock": "Devolver a las existencias",
     "Put back on the list": "Volver a poner en la lista",
     "Put back the canvas as it was before this edit? The edit stays among the versions.": "¿Devolver el lienzo a como estaba antes de esta edición? La edición queda entre las versiones.",
     "Put back the page as it was before this edit? The edit stays among the versions.": "¿Devolver la página a como estaba antes de esta edición? La edición queda entre las versiones.",
@@ -4717,6 +4718,7 @@
     "purchase_order_line is only taken on a purchase invoice draft made from a purchase order.": "purchase_order_line solo se acepta en un borrador de factura de compra creado a partir de una orden de compra.",
     "purchase_order_replacement is only taken beside purchase_order_line.": "purchase_order_replacement solo se admite junto con purchase_order_line.",
     "put {var:1} on the site": "puso {var:1} en el sitio",
+    "put_stock_back goes only with lines.": "put_stock_back solo va con lines.",
     "puts the draft it made on the site; not after reading words from outside, nor for an outside assistant or web search": "pone en el sitio el borrador que creó; no después de leer palabras de fuera, ni para un asistente externo ni con búsqueda web",
     "puts the draft on the site": "pone el borrador en el sitio"
 }

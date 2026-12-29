@@ -246,6 +246,7 @@ function output_control_panel_header_includes($help_topic = '')
         'Barcode' => lang('Barcode'),
         'Rectangle' => lang('Rectangle'),
         'Price' => lang('Price'),
+        'Unit price (e.g. per kg)' => lang('Unit price (e.g. per kg)'),
         'Left' => lang('Left'),
         'Center' => lang('Center'),
         'Right' => lang('Right'),
@@ -1407,7 +1408,7 @@ function pg_filter_select($name, $options, $current, $opts = array())
 
     if ($icon !== '') {
         $select = '<div class="input-group input-group-sm w-auto flex-nowrap">'
-            . '<label class="input-group-text" for="' . h($id) . '" title="' . h($label) . '"><i class="bi bi-' . h($icon) . '" aria-hidden="true"></i></label>'
+            . '<label class="input-group-text" for="' . h($id) . '" title="' . h($label) . '"><i class="bi bi-' . h($icon) . '" aria-hidden="true"></i><span class="visually-hidden">' . h($label) . '</span></label>'
             . $select . '</div>';
     }
 
@@ -3289,7 +3290,7 @@ function output_header($properties = false)
         }
 
         $output_menu_nav = '
-            <nav id="menu" class="z-1  ' . $menu_expanded_class . '" style="position:sticky;left:0;top:0;bottom:0;">
+            <nav id="menu" class="z-1  ' . $menu_expanded_class . '" aria-label="' . h(lang('Main menu')) . '" style="position:sticky;left:0;top:0;bottom:0;">
 
                 <div class="menu-body">
                     ' . $output_menu . '
@@ -3568,7 +3569,7 @@ function output_header($properties = false)
 
         $output_navbar = '
         <div class="software-navbar fixed-top pg-print-none ">
-            <nav id="header" class="z-1 position-sticky h-100 p-0 top-0 start-100 navbar navbar-expand bg-software-navbar backdrop" >
+            <nav id="header" class="z-1 position-sticky h-100 p-0 top-0 start-100 navbar navbar-expand bg-software-navbar backdrop" aria-label="' . h(lang('Top Bar')) . '">
                 <ul class="navbar-nav">
                     ' . $output_menu_mode_button . '
 
@@ -3619,7 +3620,7 @@ function output_header($properties = false)
     <html lang="' . h(lang(array('info' => ''))) . '">
     <head>
         <meta charset="utf-8">
-        <meta name="viewport" content="width=device-width,minimum-scale=1,user-scalable=no">
+        <meta name="viewport" content="width=device-width,minimum-scale=1">
         <title>' . $software_page_title . $software_title . h($_SERVER['HTTP_HOST']) . ' </title>
         <meta name="application-name" content="' . $output_application . '">
         <meta name="color-scheme" content="light dark">
@@ -4402,8 +4403,12 @@ function output_footer($properties = false)
             ' - <i class="bi bi-c-circle" aria-hidden="true"></i> ' . date('Y', time()) . '</p>';
     }
 
+    // The foot stands outside <main>: a landmark names it. With a private
+    // label it prints no line, and an empty landmark is not listed.
+    $output_footer_role = ($output_software_labeling !== '') ? ' role="contentinfo"' : '';
+
     $output = '
-        <div id="footer" class="footer p-5 d-flex flex-wrap justify-content-center md:justify-content-between fg-secondary pg-print-none">
+        <div id="footer"' . $output_footer_role . ' class="footer p-5 d-flex flex-wrap justify-content-center md:justify-content-between fg-secondary pg-print-none">
             ' . $output_software_labeling . '
         </div>
         </div>
@@ -4768,22 +4773,14 @@ function output_menu($properties = false)
         $menu_items[6]['color_class'] = 'statistics-color';
         $menu_items[6]['title'] = 'Visitors';
         $menu_items[6]['context'] = true;
-        // VISITORS > Overview, then its sections as anchors. Site Search, Page
-        // Speed, AI Visibility and Recovered carts are listed only once their
-        // figures are ready (Recovered carts also needs commerce); the first
-        // three's old screens answer a redirect to the anchor. The anchors are
-        // jump points inside the overview, not screens: smaller, without an
-        // icon tile, under the Overview entry (.pg-menu-anchor).
+        // VISITORS > Overview, then the screen's other tabs: smaller, without
+        // an icon tile, under the Overview entry (.pg-menu-anchor). A tab
+        // whose every section waits for its figures or for commerce is not
+        // listed (pg_visitors_open_tabs()).
         $menu_items[6]['data-bs-content'] = '<a href=\'' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/visitors.php\'' . $output_parent_target . ' class=\'btn btn-link pg-link-body-emphasis text-start text-decoration-none text-truncate bi bi-speedometer bi-me-2\'>' . lang('Overview') . '</a>';
-        $visitor_ready = array(
-            'site_search' => pg_site_search_stats_ready(),
-            'speed'       => pg_vitals_ready(),
-            'ai'          => pg_ai_visibility_ready(),
-            'cart_recovery' => (ECOMMERCE === true) && pg_cart_recovery_ready(),
-        );
-        foreach (pg_visitors_sections() as $visitor_section => $visitor_section_label) {
-            if (pg_visitors_section_exists($visitor_section) && (!isset($visitor_ready[$visitor_section]) || $visitor_ready[$visitor_section])) {
-                $menu_items[6]['data-bs-content'] .= '<a href=\'' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/visitors.php#' . pg_visitors_anchor($visitor_section) . '\'' . $output_parent_target . ' class=\'btn btn-link pg-link-body-emphasis text-start text-decoration-none text-truncate pg-menu-anchor\'>' . h($visitor_section_label) . '</a>';
+        foreach (pg_visitors_open_tabs() as $visitor_tab => $visitor_tab_shown) {
+            if ($visitor_tab !== 'overview') {
+                $menu_items[6]['data-bs-content'] .= '<a href=\'' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . pg_visitors_tab_url($visitor_tab) . '\'' . $output_parent_target . ' class=\'btn btn-link pg-link-body-emphasis text-start text-decoration-none text-truncate pg-menu-anchor\'>' . h($visitor_tab_shown['label']) . '</a>';
             }
         }
 

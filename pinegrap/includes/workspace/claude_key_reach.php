@@ -109,7 +109,7 @@ function ws_claude_key_narrow_text()
 /**
  * The line of Claude's card while the key is as before, null else.
  *
- * @return array|null a notice of ws_claude_row_html()
+ * @return array|null a notice of ws_claude_drawer_html()
  */
 function ws_claude_key_notice()
 {

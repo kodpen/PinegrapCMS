@@ -79,6 +79,8 @@ function ws_message_system($channel, $line) { $GLOBALS['system'][] = $line; }
 function ws_message_touch($id) {}
 function ws_model_agent_row($id) { return db_item("SELECT * FROM ws_agents WHERE id = " . (int) $id . " AND kind = 'model'"); }
 function ws_model_agent_missing($agent) { return ''; }
+function ws_agent_face($agent) { return array('avatar' => '/mark.svg', 'avatar_kind' => 'mark'); }
+function ws_assistant_face($key) { return array('avatar' => '/mark.svg', 'avatar_kind' => 'mark'); }
 function ws_model_agent_lack($agent) { return ''; }
 $pdo->exec("CREATE TABLE user (user_id INT, user_role INT, manage_workspace INT, user_disabled_at INT DEFAULT 0, use_assistants INT DEFAULT 1);
 INSERT INTO user (user_id, user_role, manage_workspace) VALUES (1, 3, 1), (2, 3, 1), (9, 0, 1);
@@ -90,7 +92,7 @@ CREATE TABLE ws_channels (id INTEGER PRIMARY KEY, name TEXT, kind TEXT, topic TE
 CREATE TABLE ws_channel_members (channel_id INT, user_id INT, role TEXT, last_read_id INT, notify TEXT, joined_at INT);
 CREATE TABLE ws_ai_requests (id INTEGER PRIMARY KEY, channel_id INT, message_id INT, requested_by INT, status TEXT, agent TEXT, created_at INT);");
 foreach (array('access.php', 'assistant_talk.php', 'assistant_talk_ask.php', 'agent_shown.php', 'assistant_talk_side.php') as $file) {
-	eval('?>' . str_replace(array('$ready = ws_ready()', 'mysqli_insert_id(db::$con)', 'mysqli_affected_rows(db::$con)'), array('$ready = true', '$GLOBALS[\'pdo\']->lastInsertId()', '$GLOBALS[\'affected\']'), file_get_contents($pg_dir . '/includes/workspace/' . $file)));
+	eval('?>' . str_replace(array("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agent_faces.php');", '$ready = ws_ready()', 'mysqli_insert_id(db::$con)', 'mysqli_affected_rows(db::$con)'), array('', '$ready = true', '$GLOBALS[\'pdo\']->lastInsertId()', '$GLOBALS[\'affected\']'), file_get_contents($pg_dir . '/includes/workspace/' . $file)));
 }
 preg_match('/^function ws_model_channel_allowed\(.*?^\}/ms', file_get_contents($pg_dir . '/includes/workspace/model_agents.php'), $match);
 eval($match[0]);

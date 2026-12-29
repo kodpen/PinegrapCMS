@@ -522,7 +522,16 @@
                 });
             });
 
-            return { duties: off };
+            return { duties: off, emergency: emergency(false) };
+        }
+
+        // The emergency steps whose switch is on, or off.
+        function emergency(on) {
+            return Array.prototype.slice.call(plan.querySelectorAll('[data-ws-keeper-emergency]')).filter(function (box) {
+                return box.checked === on;
+            }).map(function (box) {
+                return box.getAttribute('data-ws-keeper-emergency');
+            });
         }
 
         // The page new pages are copies of and their folder, by duty.
@@ -541,7 +550,8 @@
         }
 
         // What only a person gives: a duty's own switch, and the lines of "Do
-        // not touch" they turned off, and the connected services they ticked, by its key.
+        // not touch" they turned off, and the connected services they ticked, by its
+        // key; and the emergency steps they turned on.
         function given(cards) {
             var on = { touch: {}, services: {} };
 
@@ -559,6 +569,10 @@
                 on.touch[key] = Array.prototype.map.call(card.querySelectorAll('[data-touch]:not(:checked)'), function (box) {
                     return box.getAttribute('data-touch');
                 });
+            });
+
+            emergency(true).forEach(function (code) {
+                on['emergency:' + code] = 'emergency:' + code;
             });
 
             return on;

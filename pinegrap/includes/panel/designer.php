@@ -1929,9 +1929,12 @@ function pg_panel_designer($request, $action)
             }
             if ($sub === 'library_export') {
                 $lib_items = pg_library_export_items(isset($request['ids']) && is_array($request['ids']) ? $request['ids'] : array());
+                $lib_text = $lib_items ? pg_library_export_text($lib_items, date('Y-m-d')) : '';
                 respond(array('status' => 'success', 'count' => count($lib_items),
                               'name' => pg_library_export_file_name(defined('ORGANIZATION_NAME') ? ORGANIZATION_NAME : ''),
-                              'text' => $lib_items ? pg_library_export_text($lib_items, date('Y-m-d')) : ''));
+                              'text' => $lib_text,
+                              // Said at once: Import would refuse the file.
+                              'too_large' => strlen($lib_text) > PG_LIBRARY_EXPORT_MAX));
             }
             $lib_file = isset($request['file']) ? basename((string)$request['file']) : '';
             $lib_read = pg_library_import_read(isset($request['text']) ? (string)$request['text'] : '');

@@ -62,11 +62,16 @@ function test_workspace_agent_door_double()
 
 function test_workspace_agent_door_double_drawn()
 {
-	$card = workspace_agent_door_double_test_function('ws_agents_settings_card');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistants_list.php');
+
+	$now = 1800000000;
+	$agent = ws_agent_shape(array('id' => 7, 'kind' => 'app', 'handle' => 'mira', 'name' => 'Mira', 'status' => 'active', 'app_id' => 4, 'door_kind' => 'push', 'door_url' => 'https://api.anthropic.com/v1/claude_code/routines/trig_1/fire', 'door_last_knock' => $now - 7200, 'seen_at' => $now - 60));
+	$row = ws_assistants_list_agent($agent, array(), $now);
 	$drawer = workspace_agent_door_double_test_function('ws_settings_agent_drawer');
 	$form = workspace_agent_door_double_test_function('ws_agents_settings_form');
 
-	pg_assert_contains('$error .= ws_agent_door_double($agent) ? \'<div class="small fg-danger" data-ws-agent-door-double>\' . h(ws_agent_door_double_words())', $card, 'the row on the card, where the door error stands');
+	pg_assert_same('failed', $row['state']['state'], 'the row says it failed');
+	pg_assert_same(ws_agent_door_double_words(), $row['warning'], 'and why, where a door error stands');
 	pg_assert_contains('$error .= ws_agent_door_double($agent) ? \'<div class="alert theme-danger small py-3" data-ws-agent-door-double>\' . h(ws_agent_door_double_words())', $drawer, 'the drawer, in the door error\'s style');
 	pg_assert_contains('data-ws-agent-routine-help', $form, 'the push address\'s help for a routine');
 	pg_assert_contains('[data-ws-agent-routine-help]', ws_agents_settings_script(), 'shown while a routine\'s address is typed');

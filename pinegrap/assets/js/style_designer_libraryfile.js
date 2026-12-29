@@ -69,6 +69,8 @@ StyleDesigner.definePart('libraryfile', function (K) {
             K.sdToast(esc(res.count === 1
                 ? _sdT('1 item exported to {var}.', res.name || 'library.json')
                 : _sdT('{var:1} items exported to {var:2}.', [res.count, res.name || 'library.json'])), 'success');
+            // Stays until closed: the file on disk is no copy to rely on.
+            if (res.too_large) K.sdToast(esc(_sdT('This file is larger than 1 MB, so Import does not take it. Export fewer items at a time.')), 'warning', 0);
             return true;
         }, function () {
             busy = false;

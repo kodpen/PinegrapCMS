@@ -22,6 +22,16 @@
  * PG_PAGE_CLICKS_ELEMENTS elements a page and day, one "other" row. No
  * cookie, no identifier, nothing about the visitor is kept.
  *
+ * A page that shows one record (a collection's record, a product, a product
+ * group: pg_track_content()) names it in the signed part of its beacon, and
+ * the same rows are raised once more for the record, item_type and item_id
+ * beside the page id. A page's own rows hold '' and 0 there; every figure of
+ * a page reads those alone (pg_page_clicks_own_sql()), so a page's total is
+ * never summed from its records.
+ *
+ * The rows are written by page_clicks_count.php, loaded for a beacon alone:
+ * this file is loaded with every request.
+ *
  * The general job removes days older than PG_PAGE_CLICKS_DAYS once a day.
  * The rollup is derived data: a wrong day is deleted, never repaired.
  *
@@ -79,6 +89,47 @@ define('PG_PAGE_CLICKS_SWEEP_STATE', 'page_clicks_sweep.json');
 function pg_page_clicks_ready()
 {
     return pg_schema_has('page_click_daily', 'elements');
+}
+
+/**
+ * True when page_click_daily keeps the rows of records too (11.0.458).
+ *
+ * @return bool
+ */
+function pg_page_clicks_records_ready()
+{
+    return pg_schema_has('page_click_daily', 'item_id');
+}
+
+/**
+ * The condition that leaves the rows of records out, for every read of a
+ * page's figures; '' before the step, when there are none.
+ *
+ * @param string $alias the table's alias with its dot, or ''
+ * @return string
+ */
+function pg_page_clicks_own_sql($alias = '')
+{
+    return pg_page_clicks_records_ready() ? ' AND ' . $alias . "item_type = '' AND " . $alias . 'item_id = 0' : '';
+}
+
+/**
+ * A record as the counter keeps it: one of the three types and a number;
+ * type '' and id 0 for anything else. Pure.
+ *
+ * @param array $item type and id, as pg_track_content() answers
+ * @return array type, id
+ */
+function pg_page_clicks_item(array $item)
+{
+    $type = isset($item['type']) ? (string) $item['type'] : '';
+    $id = isset($item['id']) ? (int) $item['id'] : 0;
+
+    if (!in_array($type, array('form', 'product', 'product_group'), true) || ($id <= 0)) {
+        return array('type' => '', 'id' => 0);
+    }
+
+    return array('type' => $type, 'id' => $id);
 }
 
 /**
@@ -445,111 +496,31 @@ function pg_page_clicks_parse($raw, $site_host = '')
 }
 
 /**
- * The row key: sha1 of its parts as they are kept, one per line (a folded
- * address or label holds no line break). Pure.
+ * What a beacon says it is of, the page's id and after it the record the
+ * page shows: "7", "7.product.55". Pure.
  *
- * @return string 40 hex characters
- */
-function pg_page_clicks_key($day, $page_id, $device, $kind, $depth, $area, $role, $url, $label)
-{
-    return sha1(implode("\n", array((string) $day, (int) $page_id, (string) $device, (string) $kind, (int) $depth,
-        (string) $area, (string) $role, (string) $url, (string) $label)));
-}
-
-/**
- * One row of the rollup with its key. Pure.
- *
- * @return array id, day, page_id, device, kind, depth, area, role, url, label
- */
-function pg_page_clicks_row($day, $page_id, $device, $kind, $depth = 0, $area = '', $role = '', $url = '', $label = '')
-{
-    return array(
-        'id' => pg_page_clicks_key($day, $page_id, $device, $kind, $depth, $area, $role, $url, $label),
-        'day' => (string) $day,
-        'page_id' => (int) $page_id,
-        'device' => (string) $device,
-        'kind' => (string) $kind,
-        'depth' => (int) $depth,
-        'area' => (string) $area,
-        'role' => (string) $role,
-        'url' => (string) $url,
-        'label' => (string) $label,
-    );
-}
-
-/**
- * The rows one beacon raises: its views row, its tenth's row when the depth
- * was measured, and a row per element. Pure.
- *
- * @param string $day
- * @param int    $page_id
- * @param array  $beacon pg_page_clicks_parse()
- * @return array of pg_page_clicks_row()
- */
-function pg_page_clicks_rows($day, $page_id, array $beacon)
-{
-    $device = $beacon['device'];
-    $rows = array(pg_page_clicks_row($day, $page_id, $device, 'view'));
-
-    if (isset($beacon['tenth']) && ($beacon['tenth'] !== null)) {
-        $rows[] = pg_page_clicks_row($day, $page_id, $device, 'depth', (int) $beacon['tenth']);
-    }
-
-    foreach ($beacon['elements'] as $element) {
-        $rows[] = pg_page_clicks_row($day, $page_id, $device, 'element', 0, $element[0], $element[1], $element[2], $element[3]);
-    }
-
-    return $rows;
-}
-
-/**
- * The "other" row of a page, day and device: the clicks on elements past the
- * bound. Pure.
- *
- * @return array pg_page_clicks_row()
- */
-function pg_page_clicks_other_row($day, $page_id, $device)
-{
-    return pg_page_clicks_row($day, $page_id, $device, 'other');
-}
-
-/**
- * Where an element's click goes: its own row when it already has one or the
- * page has fewer than PG_PAGE_CLICKS_ELEMENTS element rows that day, else the
- * "other" row. Pure.
- *
- * @param int  $counted the page's element rows of the day
- * @param bool $exists  the element already has its row
- * @return string 'element' or 'other'
- */
-function pg_page_clicks_route($counted, $exists)
-{
-    return ($exists || ((int) $counted < PG_PAGE_CLICKS_ELEMENTS)) ? 'element' : 'other';
-}
-
-/**
- * The upsert of one row; id, day, page_id, device, kind, depth, area, role,
- * url and label are bound in that order. Pure.
- *
+ * @param int   $page_id
+ * @param array $item
  * @return string
  */
-function pg_page_clicks_upsert_sql()
+function pg_page_clicks_subject($page_id, array $item = array())
 {
-    return 'INSERT INTO page_click_daily (id, day, page_id, device, kind, depth, area, role, url, label, hits, elements)'
-        . ' VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0)'
-        . ' ON DUPLICATE KEY UPDATE hits = hits + 1';
+    $item = pg_page_clicks_item($item);
+
+    return (int) $page_id . (($item['id'] > 0) ? '.' . $item['type'] . '.' . $item['id'] : '');
 }
 
 /**
- * The signature of a page's beacon for one day, with the site's key; '' without
- * a key or a page. Pure.
+ * The signature of a page's beacon for one day, with the site's key, over the
+ * record as well when the page shows one; '' without a key or a page. Pure.
  *
  * @param int    $page_id
  * @param string $key ENCRYPTION_KEY
  * @param string $day Y-m-d, the day the page was drawn
+ * @param array  $item
  * @return string
  */
-function pg_page_clicks_sign($page_id, $key, $day)
+function pg_page_clicks_sign($page_id, $key, $day, array $item = array())
 {
     $page_id = (int) $page_id;
     $key = (string) $key;
@@ -558,37 +529,50 @@ function pg_page_clicks_sign($page_id, $key, $day)
         return '';
     }
 
-    return hash_hmac('sha256', 'page-clicks:' . $page_id . '|' . $day, $key);
+    $item = pg_page_clicks_item($item);
+
+    return hash_hmac('sha256', 'page-clicks:' . $page_id . '|' . $day . (($item['id'] > 0) ? '|' . $item['type'] . ':' . $item['id'] : ''), $key);
 }
 
 /**
- * Whether a beacon's page id carries the signature this site gave it today or
- * yesterday (a page drawn before midnight or kept by the page cache); an
- * older one is refused. Pure.
+ * Whether what a beacon says it is of carries the signature this site gave it
+ * today or yesterday (a page drawn before midnight or kept by the page
+ * cache); an older one is refused, and so is a record added, changed or left
+ * out. Pure.
  *
- * @param mixed  $page_id
+ * @param mixed  $subject   pg_page_clicks_subject()
  * @param mixed  $signature
  * @param string $key
  * @param int    $now timestamp, 0 for now
- * @return int the page id, 0 when it does not
+ * @return array page_id (0 when refused) and item (type, id)
  */
-function pg_page_clicks_verify($page_id, $signature, $key, $now = 0)
+function pg_page_clicks_verify($subject, $signature, $key, $now = 0)
 {
-    if (!is_string($page_id) || !ctype_digit($page_id) || (strlen($page_id) > 10) || !is_string($signature) || ($signature === '')) {
-        return 0;
+    $refused = array('page_id' => 0, 'item' => array('type' => '', 'id' => 0));
+
+    if (!is_string($subject) || !is_string($signature) || ($signature === '')
+        || !preg_match('/^(\d{1,10})(?:\.([a-z_]{1,20})\.(\d{1,10}))?$/D', $subject, $parts)) {
+        return $refused;
+    }
+
+    $item = array('type' => $parts[2] ?? '', 'id' => (int) ($parts[3] ?? 0));
+
+    // A record the counter does not know is no page without one.
+    if (isset($parts[2]) && (pg_page_clicks_item($item) !== $item)) {
+        return $refused;
     }
 
     $now = ((int) $now > 0) ? (int) $now : time();
 
     foreach (array(date('Y-m-d', $now), date('Y-m-d', strtotime('-1 day', $now))) as $day) {
-        $expected = pg_page_clicks_sign((int) $page_id, $key, $day);
+        $expected = pg_page_clicks_sign((int) $parts[1], $key, $day, $item);
 
         if (($expected !== '') && hash_equals($expected, $signature)) {
-            return (int) $page_id;
+            return array('page_id' => (int) $parts[1], 'item' => $item);
         }
     }
 
-    return 0;
+    return $refused;
 }
 
 /**
@@ -649,79 +633,10 @@ function pg_page_clicks_allowed()
 }
 
 /**
- * Counts one beacon into the site day: the views row, the tenth's row and a
- * row per element, past the bound the "other" row. Nothing before the step
- * has run.
- *
- * @param int   $page_id a page this site signed
- * @param array $beacon  pg_page_clicks_parse()
- * @return bool true when the views row was raised
- */
-function pg_page_clicks_record($page_id, array $beacon)
-{
-    $page_id = (int) $page_id;
-
-    if (($page_id <= 0) || !pg_page_clicks_ready()) {
-        return false;
-    }
-
-    $day = date('Y-m-d');
-    $rows = pg_page_clicks_rows($day, $page_id, $beacon);
-    $sql = pg_page_clicks_upsert_sql();
-    $counted = null;
-
-    foreach ($rows as $row) {
-        if ($row['kind'] === 'element') {
-            if ($counted === null) {
-                $views = array();
-
-                foreach (array('desktop', 'mobile', 'tablet') as $device) {
-                    $views[] = pg_page_clicks_key($day, $page_id, $device, 'view', 0, '', '', '', '');
-                }
-
-                $result = db_q('SELECT COALESCE(SUM(elements), 0) FROM page_click_daily WHERE id IN (?, ?, ?)', $views);
-                $sum = ($result instanceof mysqli_result) ? mysqli_fetch_row($result) : null;
-                $counted = $sum ? (int) $sum[0] : 0;
-            }
-
-            if (pg_page_clicks_route($counted, false) === 'other') {
-                // Past the bound, an element with its row keeps counting;
-                // a new one raises the "other" row.
-                if ((db_q('UPDATE page_click_daily SET hits = hits + 1 WHERE id = ?', array($row['id'])) !== false)
-                    && (mysqli_affected_rows(db::$con) > 0)) {
-                    continue;
-                }
-
-                $row = pg_page_clicks_other_row($day, $page_id, $row['device']);
-            }
-        }
-
-        $result = db_q($sql, array($row['id'], $row['day'], $row['page_id'], $row['device'], $row['kind'],
-            $row['depth'], $row['area'], $row['role'], $row['url'], $row['label']));
-
-        if ($result === false) {
-            if ($row['kind'] === 'view') {
-                return false;
-            }
-
-            continue;
-        }
-
-        // One affected row is a new row: the page's element count grows.
-        if (($row['kind'] === 'element') && (mysqli_affected_rows(db::$con) === 1)) {
-            db_q('UPDATE page_click_daily SET elements = elements + 1 WHERE id = ?', array($rows[0]['id']));
-            $counted++;
-        }
-    }
-
-    return true;
-}
-
-/**
  * page_view.php's clicks part: the rate limit, who may count, the day
  * signature and the shape; then the beacon is counted. Silent either way.
  *
- * @param array $post cp (page id), cs (signature), c (the JSON part), ct
+ * @param array $post cp (pg_page_clicks_subject()), cs (signature), c (the JSON part), ct
  *                    (where the visitor got stuck, page_trouble.php)
  * @return bool true when counted
  */
@@ -731,19 +646,22 @@ function pg_page_clicks_beacon(array $post)
         return false;
     }
 
-    $page_id = pg_page_clicks_verify($post['cp'] ?? '', $post['cs'] ?? '', defined('ENCRYPTION_KEY') ? (string) ENCRYPTION_KEY : '');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_clicks_count.php');
+
+    $of = pg_page_clicks_verify($post['cp'] ?? '', $post['cs'] ?? '', defined('ENCRYPTION_KEY') ? (string) ENCRYPTION_KEY : '');
+    $page_id = $of['page_id'];
     $host = strtolower(preg_replace('/:\d+$/', '', (string) ($_SERVER['HTTP_HOST'] ?? '')));
 
     // Where the visitor got stuck, a part of its own: the clicks count
     // whatever its shape.
     if (($page_id > 0) && isset($post['ct'])) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_trouble.php');
-        pg_page_trouble_record($page_id, $post['ct'], $host);
+        pg_page_trouble_record($page_id, $post['ct'], $host, $of['item']);
     }
 
     $beacon = pg_page_clicks_parse($post['c'] ?? '', $host);
 
-    return ($page_id > 0) && ($beacon !== null) && pg_page_clicks_record($page_id, $beacon);
+    return ($page_id > 0) && ($beacon !== null) && pg_page_clicks_record($page_id, $beacon, $of['item']);
 }
 
 // ── The script on the page ─────────────────────────────────────────────────
@@ -775,24 +693,25 @@ function pg_page_clicks_beacon_wanted(array $draw, $switch_on)
 
 /**
  * The script tag: pg_clicks.min.js deferred, with the endpoint, the page id
- * and its day signature as data attributes, and data-w where the words of a
- * heading or a text may be sent. '' without a signature or a script address.
+ * (with the record the page shows) and the day signature over both as data
+ * attributes, and data-w where the words of a heading or a text may be sent. '' without a signature or a script address.
  * Pure.
  *
  * @param string $script_url
  * @param string $endpoint   page_view.php
  * @param int    $page_id
- * @param string $signature  pg_page_clicks_sign()
+ * @param string $signature  pg_page_clicks_sign(), over the same record
  * @param bool   $words      pg_page_trouble_words()
+ * @param array  $item       the record the page shows
  * @return string
  */
-function pg_page_clicks_beacon_tag($script_url, $endpoint, $page_id, $signature, $words = false)
+function pg_page_clicks_beacon_tag($script_url, $endpoint, $page_id, $signature, $words = false, array $item = array())
 {
     if (((string) $script_url === '') || ((string) $signature === '') || ((int) $page_id <= 0)) {
         return '';
     }
 
-    return '<script src="' . h($script_url) . '" defer data-u="' . h($endpoint) . '" data-p="' . (int) $page_id . '" data-s="' . h($signature) . '"' . ($words ? ' data-w="1"' : '') . '></script>';
+    return '<script src="' . h($script_url) . '" defer data-u="' . h($endpoint) . '" data-p="' . pg_page_clicks_subject($page_id, $item) . '" data-s="' . h($signature) . '"' . ($words ? ' data-w="1"' : '') . '></script>';
 }
 
 /**
@@ -819,12 +738,16 @@ function pg_clicks_beacon_inject($content, $page_id, array $draw)
 
     $urls = pg_js_bundle_urls('assets/js/pg_clicks.min.js');
 
+    // A page that answered that its record is not there says no record.
+    $item = pg_page_clicks_item((function_exists('pg_sw_item_missing') && pg_sw_item_missing()) ? array() : pg_track_content());
+
     $tag = pg_page_clicks_beacon_tag(
         $urls ? $urls[0] : '',
         (defined('PATH') ? PATH : '/') . (defined('SOFTWARE_DIRECTORY') ? SOFTWARE_DIRECTORY : 'pinegrap') . '/page_view.php',
         $page_id,
-        pg_page_clicks_sign($page_id, defined('ENCRYPTION_KEY') ? (string) ENCRYPTION_KEY : '', date('Y-m-d')),
-        pg_page_trouble_words($draw['page_type'] ?? '', pg_page_cache_personal_reasons()));
+        pg_page_clicks_sign($page_id, defined('ENCRYPTION_KEY') ? (string) ENCRYPTION_KEY : '', date('Y-m-d'), $item),
+        pg_page_trouble_words($draw['page_type'] ?? '', pg_page_cache_personal_reasons()),
+        $item);
 
     if ($tag === '') {
         return $content;
@@ -1029,7 +952,7 @@ function pg_page_clicks_pages($from, $to, $device = '', $limit = 50)
         return array();
     }
 
-    $where = str_replace(array('day ', 'device '), array('c.day ', 'c.device '), $where);
+    $where = str_replace(array('day ', 'device '), array('c.day ', 'c.device '), $where) . pg_page_clicks_own_sql('c.');
 
     $rows = db_items("SELECT c.page_id, MAX(p.page_name) AS page_name, SUM(c.hits) AS views"
         . " FROM page_click_daily AS c INNER JOIN page AS p ON p.page_id = c.page_id"
@@ -1088,7 +1011,7 @@ function pg_page_clicks_page($page_id, $from, $to, $device = '', $limit = PG_PAG
         return $out;
     }
 
-    $where = 'page_id = ' . (int) $page_id . ' AND ' . $where;
+    $where = 'page_id = ' . (int) $page_id . ' AND ' . $where . pg_page_clicks_own_sql();
     $totals = db_items("SELECT kind, depth, SUM(hits) AS hits FROM page_click_daily"
         . " WHERE kind IN ('view', 'depth', 'other') AND " . $where . " GROUP BY kind, depth");
     $depths = array();

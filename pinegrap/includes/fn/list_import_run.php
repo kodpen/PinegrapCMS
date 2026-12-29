@@ -41,6 +41,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/csv_row_read.php');
+
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/session_release.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/import_erased_marks.php');
 
@@ -402,13 +404,14 @@ function pg_list_run_erased_mark()
  *
  * @param resource $handle    past its headings
  * @param string   $separator
- * @param string   $escape
+ * @param string   $escape    the backslash for a file whose rows are written in
+ *                            either of the two ways (pg_csv_row_read())
  * @param int      $line      the line of the first row
  * @return Generator line => cells
  */
 function pg_list_run_csv_rows($handle, $separator, $escape, $line)
 {
-    while ($row = fgetcsv($handle, 100000, $separator, '"', $escape)) {
+    while ($row = ($escape === '\\') ? pg_csv_row_read($handle, $separator) : fgetcsv($handle, 0, $separator, '"', $escape)) {
         $next = $line + pg_csv_row_lines($row);
 
         if (!pg_csv_row_blank($row)) {

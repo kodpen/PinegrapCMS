@@ -5,7 +5,8 @@ module: order_placing
 ---
 
 ## Which orders does it place? (`includes/api/resources/storefront_confirm.php`)
-- Offline payment, or nothing due. A method that goes through a payment service is 409 `payment_method_unavailable`. A service with a page of its own has its code, not offered: [[api-storefront-payment-page]].
+- Offline payment, or nothing due. A method that goes through a payment service is 409 `payment_method_unavailable`. A card in Stripe's own fields is written, but not offered ([[api-storefront-card-fields]]).
+- PayPal's and iyzico's own page is written too, and not offered either: the confirm answers 202 and the order is placed when the shopper is back ([[api-storefront-payment-page]]).
 - Architect (2026-12-27): the order has no checkout page. Its Pre-Save and Post-Save Hook Code does not run (the API text and the scope's description say so), its custom fields are not asked, the receipt is the plain one, and an account is opened only where a line grants a folder.
 
 ## What does it ask, in which order?
@@ -18,7 +19,7 @@ module: order_placing
 ## What does it write? (`includes/fn/order_placing.php`)
 - `pg_order_placing_contact()`: the contact by the checkout's own functions ([[submit-order-checks-split]]). A customer's card is filled only where it names nobody.
 - `orders.opt_in` is 1 by default: it is written as answered, 0 when nobody was asked.
-- `pg_order_placing_complete()`: the figures shown, no page, no payment id, then `pg_order_complete_from_payment()` with driver `''`.
+- `pg_order_placing_complete()`: the figures shown, no page, no payment id, then `pg_order_complete_from_payment()` with driver `''`. The figures alone are `pg_order_placing_figures()`, which an order paid at a service writes before it asks the service.
 - `Pinegrap-Shopper-Address` is kept with the accepted documents and as the order's address.
 
 ## What if two calls come at once?

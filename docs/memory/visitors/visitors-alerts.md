@@ -4,11 +4,11 @@ description: The alerts section of the Visitors overview (includes/visitors/aler
 ---
 
 ## What does the section show?
-- One line per alert, drawn first on `visitors.php`: an icon, the figures (now against the period before) and a link to the section that shows them, the period kept in the link. A framed row, its kind told by the icon's colour, no coloured left bar (`workflow/decisions-made-product-197.md`).
-- The section is always drawn (`pg_visitors_alerts_section()`): with no rule firing it holds one `pg_visitors_empty()` line, "No alerts for this period." (PR #14763, issue #14749). It returned `''` before, so the Visitors menu's "Alerts" entry (`visitors.php#alerts`, `output_menu()`) jumped nowhere on a quiet period such as the default Last 7 Days. `tests/visitors_alerts_test.php` checks `id="alerts"` with and without a firing rule.
+- The Overview tab's card "What needs attention" (`pg_visitors_overview_attention()`): one line per alert with its pill, the figures (now against the period before) and a link to the section that shows them, in its tab, the period kept. No coloured left bar (`workflow/decisions-made-product-197.md`).
+- The card is always drawn, so `visitors.php#alerts` lands on it: with no rule firing it says "No alerts for this period." (`tests/visitors_tabs_test.php`).
 - Rules, each a pure function over figure arrays (`tests/visitors_alerts_test.php`):
   - visits down by more than 30 % (`PG_VISITORS_ALERTS_DROP`), at least 50 visits before → `#traffic`;
-  - a landing page that lost more than half its visits, at least 50 before; names folded by case, `''` and `/` one home page; the three largest losses → `#content`;
+  - a landing page that lost more than half its visits, at least 50 before; names folded by case, `''` and `/` one home page; the three largest losses → `#content_section`;
   - with `ECOMMERCE`, the conversion rate (completed orders over visits) under half of before, at least 5 orders and 50 visits before → `#conversions`;
   - Google clicks down by more than 30 %, at least 50 before → `#google`;
   - a page that lost more than half its Google clicks, at least 20 before; three at most → `#pages` when that section exists, else `#google`;

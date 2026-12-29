@@ -43,6 +43,7 @@ function db_items($sql) { global $pg_shop; return $pg_shop->query($sql)->fetchAl
 function db_value($sql) { return preg_match('/GET_LOCK|RELEASE_LOCK/', $sql) ? 1 : (current(db_items($sql)[0] ?? array('')) ?? ''); }
 function db($sql) { global $pg_shop; return preg_match('/RELEASE_LOCK/', $sql) ? 1 : $pg_shop->exec($sql); }
 function db_q($sql, $values = array()) { global $pg_shop; return $pg_shop->prepare($sql)->execute($values); }
+function pg_import_product_option_told($attribute_id, $label, $made) {}
 function pg_shop_insert_id() { global $pg_shop; return $pg_shop->lastInsertId(); }
 
 foreach (array('text_direction', 'order_currency', 'collections', 'import_cell', 'list_paging', 'product_attributes', 'product_attribute_several', 'product_attribute_kinds_write', 'product_attribute_meanings') as $file) {

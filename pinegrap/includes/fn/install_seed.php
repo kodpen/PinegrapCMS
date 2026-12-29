@@ -6,7 +6,7 @@
  * (includes/install/baseline.sql) holds its language-bound values blank: the
  * texts of the config row, the names of the arrival dates, referral sources,
  * contact groups, root and customer folders, the root product group and the
- * 240 countries. These functions write them again in the language chosen on
+ * 243 countries. These functions write them again in the language chosen on
  * the installer's Language step, each through lang(), so a language with a
  * wording file gets its own words and any other language gets English.
  *
@@ -110,7 +110,7 @@ function pg_install_seed_texts()
     return $texts;
 }
 
-// The 240 countries of the baseline, code => lang() entry of the English name.
+// The 243 countries of the baseline, code => lang() entry of the English name.
 function pg_install_seed_country_names()
 {
     return array(
@@ -191,6 +191,7 @@ function pg_install_seed_country_names()
         'GD' => array('string' => 'Grenada'),
         'GE' => array('string' => 'Georgia'),
         'GF' => array('string' => 'French Guiana'),
+        'GG' => array('string' => 'Guernsey'),
         'GH' => array('string' => 'Ghana'),
         'GI' => array('string' => 'Gibraltar'),
         'GL' => array('string' => 'Greenland'),
@@ -213,12 +214,14 @@ function pg_install_seed_country_names()
         'ID' => array('string' => 'Indonesia'),
         'IE' => array('string' => 'Ireland'),
         'IL' => array('string' => 'Israel'),
+        'IM' => array('string' => 'Isle of Man'),
         'IN' => array('string' => 'India'),
         'IO' => array('string' => 'British Territory (IO)'),
         'IQ' => array('string' => 'Iraq'),
         'IR' => array('string' => 'Iran'),
         'IS' => array('string' => 'Iceland'),
         'IT' => array('string' => 'Italy'),
+        'JE' => array('string' => 'Jersey'),
         'JM' => array('string' => 'Jamaica'),
         'JO' => array('string' => 'Jordan'),
         'JP' => array('string' => 'Japan'),

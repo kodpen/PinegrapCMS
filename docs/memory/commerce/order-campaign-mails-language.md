@@ -1,15 +1,14 @@
 ---
 name: order-campaign-mails-language
-description: The language of the automatic campaign e-mails about one order (shipped, delivered, review request, abandoned cart) or a subscription, caller by caller; how they write dates and amounts
+description: The language of the automatic campaign e-mails about one order (shipped, delivered, review request, abandoned cart) or a subscription; how they write dates and amounts
 module: mail, subscription_renewal
 ---
 
 ## Which language does an automatic campaign e-mail about an order speak?
 - The language the customer ordered in (`orders.legal_acceptance`), else the visitor's own page, else the site's source language; never that of the staff, the API call or the job that caused it.
 - `create_auto_email_campaigns()` holds it itself (`pg_auto_campaign_lang()`), so a caller cannot forget it. It covers the page, its links (`/de/`), the footer and, in the refresh of a waiting mail, the present text.
-- The "Update email preferences or unsubscribe" line the send adds to plain text follows the order too (`pg_auto_campaign_preferences_label()`).
+- The footer ("View this email at our site", "Update email preferences or unsubscribe") follows the order too; with no order and no page held it is in the site's source language, never the panel's: `pg_site_lang(…, true)` in the functions that write it (#23522).
 - The Site Log lines stay in the panel's language.
-- The symptom (#19948, #19942): a German order's "Order Shipped" mail came as an English page with a Spanish footer from a Spanish panel.
 
 ## How does a caller word its fields?
 - Pass `fields` (and `data`) as a closure that returns the array: it runs inside the order's language. An array still works, but its words are in the language of the caller.
@@ -33,7 +32,7 @@ module: mail, subscription_renewal
 ## Which callers name no order and keep the request's language?
 - `custom_form.php` and the contact group's form mail in `mail.php`: the visitor's own page.
 - `booking_messages.php`: holds the booking's language itself.
-- `store_credit_mails.php`: fields in the site's language, footer in the request's.
+- `store_credit_mails.php`: fields and footer in the site's language.
 - `email_campaign_send.php` (campaign sent), contact group joined: no order.
 
 ## What can a shop with customers in several languages do today?

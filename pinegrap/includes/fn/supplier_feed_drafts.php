@@ -555,6 +555,8 @@ function pg_supplier_feed_draft_make($feed, &$state, $context, $mapping, $group,
             continue;
         }
 
+        pg_audit_brought('products', array($id));
+
         if ($value['barcode'] !== '') {
             pg_assign_product_barcode($id, $value['barcode']);
         }
@@ -616,6 +618,8 @@ function pg_supplier_feed_draft_set($feed, $mapping, $model, $drafts, $user_id)
     }
 
     $made = pg_catalog_variant_set_create($set, $user_id, array('submit_form' => array(), 'barcode_auto' => false, 'price_source' => 'supplier'));
+    pg_audit_brought('product_groups', array($made['group_id'] ?? 0));
+    pg_audit_brought('products', (array) ($made['product_ids'] ?? array()));
 
     return pg_supplier_feed_draft_set_ids($made, count($drafts));
 }
@@ -670,7 +674,8 @@ function pg_supplier_feed_draft_item($feed, &$state, $draft, $product_id)
 
 /**
  * A draft's buy price net of VAT when the feed's prices include it (the
- * record's VAT; a draft has no rate of its own yet). Null when not read.
+ * record's VAT, else the rate the shop's price holds: a draft has no rate of
+ * its own yet). Null when not read.
  *
  * @param array $value
  * @param array $context
@@ -680,8 +685,8 @@ function pg_supplier_feed_draft_buy($value, $context)
 {
     $buy = isset($value['buy']) ? $value['buy'] : null;
 
-    if (($buy !== null) && !empty($context['vat_included']) && (($value['vat'] ?? null) !== null)) {
-        $buy = pg_supplier_feed_net_of_vat($buy, $value['vat']);
+    if (($buy !== null) && !empty($context['vat_included'])) {
+        $buy = pg_supplier_feed_net_of_vat($buy, $value['vat'] ?? pg_supplier_feed_tax_percent($context['tax'] ?? null, null));
     }
 
     return ($buy === null) ? null : (int) $buy;
@@ -704,7 +709,8 @@ function pg_supplier_feed_draft_price($buy, $value, $context)
 
     $rule = pg_supplier_feed_rule_pick($context['rules'], $value['category'], $value['brand']);
 
-    return is_array($rule) ? max(0, (int) pg_supplier_feed_price($buy, $rule, $context['rate'], $context['step'])) : 0;
+    return is_array($rule) ? max(0, (int) pg_supplier_feed_price($buy, $rule, $context['rate'], $context['step'],
+        pg_supplier_feed_tax_percent($context['tax'] ?? null, null))) : 0;
 }
 
 /**
@@ -824,12 +830,14 @@ function pg_supplier_feed_picture_fetch($feed, $url)
         return array('ok' => false, 'name' => '', 'reason' => $refusal);
     }
 
+    $was = pg_audit_as_brought(true);
     $stored = pg_file_store_upload($temp, $name, (int) $answer['received'], array(
         'folder'         => (int) db_value("SELECT folder_id FROM folder WHERE folder_parent = '0' ORDER BY folder_id LIMIT 1"),
         'description'    => '',
         'image_settings' => function_exists('pg_image_settings') ? pg_image_settings() : array(),
         'file_max'       => $max,
     ));
+    pg_audit_as_brought($was);
 
     @unlink($temp);
 

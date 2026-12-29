@@ -298,6 +298,7 @@ function workspace_channel_export_test_collect($floor, $from = '', $to = '')
 define("PG_FUNCTIONS_DIR", $pg_dir);
 $floor = ' . (int) $floor . ';
 function lang($text) { if (!is_array($text)) { return $text; } foreach ((array) $text["vars"] as $i => $var) { $text["string"] = str_replace("{var:" . ($i + 1) . "}", $var, $text["string"]); } return $text["string"]; }
+function pg_format_number($number, $decimals) { return number_format($number, $decimals); }
 function h($text) { return $text; }
 function e($text) { return $text; }
 function ws_channel_floor($id) { global $floor; return $floor; }

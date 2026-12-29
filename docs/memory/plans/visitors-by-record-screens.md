@@ -13,12 +13,12 @@ description: Plan visitors-by-record, its screens in words: the one row of contr
 - The tabs: Overview; Visitors (Traffic, Sources, Places and Devices); Content (Pages, Articles, Products, Landing pages); Search (Google Search, Pages and Google, Site Search, AI Visibility); Conversions (Conversions, Recovered carts); Experience (Clicks and scroll, Page Speed). All thirteen sections of today keep a place.
 - A tab has its own address and loads its own sections alone; the period is kept from tab to tab.
 - Targets of at least 24 px, AA contrast, a control's name holds its visible text.
-- The menu's flyout for Visitors (`ui/visitors-screen-look/menu.webp`) lists the tabs in place of the sections. It gets its own sheet, put to the owner as an agent question before CI2 starts. Owner (2026-12-29): a left menu that is redrawn is shown to him so.
+- The menu's flyout for Visitors (`ui/visitors-modern-drawing/menu.html`, board A): the line "Overview" and the five other tabs on the rail under it, the open tab's line marked; the rest of the list stays. Owner (2026-12-29): "A · Bugünkü biçim".
 
 ## What does Overview show?
 - "Needs attention": today's alerts as short rows in one card, a status pill first, a link to the record or the tab last; more than three stand behind "Show all". Rules and thresholds do not change.
 - Four figures in one row (Visitors, Page views, Conversion rate, Google clicks), each with its change.
-- The traffic chart, its measure chosen in its own head.
+- The traffic chart, its measure chosen in its own head: Visitors or Page views. The sheet's third measure, "New sessions", is not built (architect, 2026-12-29): `visitor_stats_hourly.new_visitors` is the Visitors figure itself, and a first visit would need a counter of its own.
 - Two cards with a link to their tab: Sources (the first five as bars) and Content moves (two rising, two falling).
 
 ## What does the Content tab show? (CI3)

@@ -233,8 +233,8 @@ function ws_ai_setting_kinds()
             'names'    => array('company', 'address_1'),
             'fields'   => array(
                 'company'   => $text(lang('Company'), 'company'),
-                'address_1' => $text(lang('Address 1'), 'address_1'),
-                'address_2' => $text(lang('Address 2'), 'address_2'),
+                'address_1' => $text(lang('Address 1'), 'address_1', pg_verified_address_line_length()),
+                'address_2' => $text(lang('Address 2'), 'address_2', pg_verified_address_line_length()),
                 'city'      => $text(lang('City'), 'city'),
                 'state_id'  => $id(lang('State'), 'state_id'),
                 'zip_code'  => $text(lang('Zip Code'), 'zip_code'),

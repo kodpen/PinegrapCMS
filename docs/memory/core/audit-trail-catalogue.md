@@ -20,8 +20,8 @@ description: Which saves of product groups, product attributes, calendar events,
 
 ## Which writes leave no line on purpose?
 - The calendars an event stands in, changed alone through the API.
-- Short links the software writes itself (address changes, site import, booking, meeting and guest links), and one that goes together with its page, product or group.
-- Folders, groups and attributes made by a list or design import, an installer sample, or as a system folder. The bin's own renaming of a folder, and `folder_level` of the folders under a moved one.
+- Short links the software writes itself (address changes, booking, meeting and guest links), and one that goes together with its page, product or group.
+- Folders Import My Site makes, folders, groups and attributes of an installer sample, or as a system folder. The bin's own renaming of a folder, and `folder_level` of the folders under a moved one.
 
 ## What does a new kind need?
 - An entry in `pg_audit_tables()`, its name in `pg_audit_view_labels()`, a line at every writer (panel, file manager, API), and its target in `ws_change_audit_target()`.

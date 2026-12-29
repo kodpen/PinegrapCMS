@@ -44,11 +44,11 @@ class PgTestOrderLinesRead
 			CREATE TABLE order_items (id INTEGER, order_id INTEGER);
 			CREATE TABLE order_item_gift_cards (order_item_id INTEGER, quantity_number INTEGER);
 			CREATE TABLE products (id INTEGER, name TEXT, short_description TEXT, image_name TEXT, inventory INTEGER, shippable INTEGER);
-			CREATE TABLE order_item_components (id INTEGER, order_item_id INTEGER, product_id INTEGER, quantity INTEGER, stock_taken INTEGER);
+			CREATE TABLE order_item_components (id INTEGER, order_item_id INTEGER, product_id INTEGER, quantity INTEGER, stock_taken INTEGER, stock_returned INTEGER);
 			INSERT INTO order_items VALUES (1, 9), (2, 9), (3, 9), (4, 9), (5, 8);
 			INSERT INTO order_item_gift_cards VALUES (2, 1), (2, 2), (5, 6);
 			INSERT INTO products VALUES (70, 'CUP', 'Cup', '', 1, 1), (71, 'BOX', 'Box', '', 1, 1);
-			INSERT INTO order_item_components VALUES (3, 3, 71, 2, 1), (1, 3, 70, 1, 2), (2, 4, 72, 1, 0), (4, 5, 70, 5, 5);");
+			INSERT INTO order_item_components VALUES (3, 3, 71, 2, 1, NULL), (1, 3, 70, 1, 2, NULL), (2, 4, 72, 1, 0, NULL), (4, 5, 70, 5, 5, NULL);");
 		$code = 'namespace PgTestOrderLinesRun;
 			function db_items($sql) { return \PgTestOrderLinesRead::rows($sql); }
 			function db_values($sql) { return array_column(\PgTestOrderLinesRead::rows($sql), "id"); }

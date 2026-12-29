@@ -7,8 +7,9 @@
  * The limit is the most a customer may owe the store (erp_accounts.credit_limit,
  * 4.98), in the base currency and in kurus like erp_accounts.balance, with 0
  * for none. It is weighed against what the account owes (erp_credit_owed()) -
- * the ledger's balance without the deposits that are to be given back - plus
- * the invoice about to be issued.
+ * the ledger's balance without the deposits that are to be given back and the
+ * invoices of paid orders whose receipt is not written yet - plus the invoice
+ * about to be issued.
  *
  * What a sale past the limit does is the store's choice, one for the invoices
  * typed in the ERP (config.erp_credit_limit_mode, erp_invoice_issue()):
@@ -29,25 +30,30 @@ if (!defined('PG_ERP_ENTRY')) {
 }
 
 require_once(__DIR__ . '/held_deposit.php');
+require_once(__DIR__ . '/credit_paid_orders.php');
 
 /**
  * What an account owes as its limit weighs it: the ledger's balance without
  * the deposits that are to be given back (held_deposit.php), which pay
- * nothing. Every place that asks about the limit takes this figure; a list
- * takes its SQL twin, erp_credit_owed_sql(), over the same fragment.
+ * nothing, and without the invoices of paid orders whose receipt is not
+ * written yet (credit_paid_orders.php), which the customer has paid. Every
+ * place that asks about the limit takes this figure; a list takes its SQL
+ * twin, erp_credit_owed_sql(), over the same fragments.
  *
- * @param array $account  erp_accounts row: id, balance; held_position when the
- *                        caller has read it, under a lock or with a list
- *                        (erp_credit_held_select())
+ * @param array $account  erp_accounts row: id, balance; held_position and
+ *                        paid_position when the caller has read them, under a
+ *                        lock or with a list (erp_credit_held_select())
  * @return array  owed (kurus, base currency), deposit: the account's own money
- *                held apart (kurus, never negative)
+ *                held apart, paid: the paid orders' part left out (kurus,
+ *                never negative)
  */
 function erp_credit_owed($account)
 {
     $id = (int) ($account['id'] ?? 0);
     $held = isset($account['held_position']) ? (int) $account['held_position'] : (($id > 0) ? erp_held_deposit_position($id) : 0);
+    $paid = isset($account['paid_position']) ? (int) $account['paid_position'] : (($id > 0) ? (erp_credit_paid_positions(array($id))[$id] ?? 0) : 0);
 
-    return array('owed' => (int) ($account['balance'] ?? 0) - $held, 'deposit' => max(0, -$held));
+    return array('owed' => (int) ($account['balance'] ?? 0) - $held - $paid, 'deposit' => max(0, -$held), 'paid' => $paid);
 }
 
 /**
@@ -57,19 +63,19 @@ function erp_credit_owed($account)
  */
 function erp_credit_owed_sql()
 {
-    return '(erp_accounts.balance - ' . erp_held_deposit_position_sql('erp_accounts.id') . ')';
+    return '(erp_accounts.balance - ' . erp_held_deposit_position_sql('erp_accounts.id') . ' - ' . erp_credit_paid_position_sql('erp_accounts.id') . ')';
 }
 
 /**
- * The column a list reads with its accounts for erp_credit_owed(), so that no
- * row asks a query of its own: ', … AS held_position'.
+ * The columns a list reads with its accounts for erp_credit_owed(), so that no
+ * row asks a query of its own: ', … AS held_position, … AS paid_position'.
  *
  * @param string $alias  the alias of erp_accounts
  * @return string
  */
 function erp_credit_held_select($alias = 'erp_accounts')
 {
-    return ', ' . erp_held_deposit_position_sql($alias . '.id') . ' AS held_position';
+    return ', ' . erp_held_deposit_position_sql($alias . '.id') . ' AS held_position, ' . erp_credit_paid_position_sql($alias . '.id') . ' AS paid_position';
 }
 
 /**
@@ -179,7 +185,7 @@ function erp_credit_counter_mode()
  *
  * @param array $account   erp_accounts row (id, credit_limit, balance)
  * @param int   $adding    Kurus in the base currency, 0 for today's standing
- * @return array|null  ['limit', 'owed' and 'deposit' (erp_credit_owed()), 'after', 'available', 'over', 'over_after'], null without a limit
+ * @return array|null  ['limit', 'owed', 'deposit' and 'paid' (erp_credit_owed()), 'after', 'available', 'over', 'over_after'], null without a limit
  */
 function erp_credit_state($account, $adding = 0)
 {
@@ -197,6 +203,7 @@ function erp_credit_state($account, $adding = 0)
         'limit' => $limit,
         'owed' => $owed,
         'deposit' => $weighed['deposit'],
+        'paid' => $weighed['paid'],
         'after' => $after,
         'available' => $limit - $owed,
         'over' => ($owed > $limit),
@@ -248,7 +255,9 @@ function erp_credit_refusal($account, $adding)
  * invoices that each fit alone would both be issued. The row stays locked
  * until the transaction ends, so the next issue waits and reads this one's
  * balance. The deposits are read the same way: one taken meanwhile is in that
- * balance. Only in block mode; in warn mode nothing is refused or locked.
+ * balance. The paid orders are plain reads, so nothing is left out for them
+ * when the balance moved meanwhile: the receipt of one may be what moved it.
+ * Only in block mode; in warn mode nothing is refused or locked.
  *
  * @param int $account_id
  * @param int $adding      The invoice total in the base currency
@@ -264,6 +273,15 @@ function erp_credit_refusal_locked($account_id, $adding)
 
     if (is_array($account) && erp_held_deposit_ready()) {
         $account['held_position'] = erp_held_deposit_position((int) $account_id, '', '', true);
+    }
+
+    if (is_array($account)) {
+        $account['paid_position'] = erp_credit_paid_positions(array((int) $account_id))[(int) $account_id] ?? 0;
+
+        if (($account['paid_position'] > 0)
+            && ((int) db_value("SELECT balance FROM erp_accounts WHERE id = '" . (int) $account_id . "' LIMIT 1") !== (int) $account['balance'])) {
+            $account['paid_position'] = 0;
+        }
     }
 
     return is_array($account) ? erp_credit_refusal($account, $adding) : '';
@@ -529,5 +547,9 @@ function erp_credit_draft_warning($draft)
         : false;
     $adding = erp_credit_draft_adding($draft, $base, $recorded);
 
-    return ($adding === null) ? '' : erp_credit_invoice_warning($account, $adding, (int) ($draft['order_id'] ?? 0));
+    if ($adding === null) {
+        return '';
+    }
+
+    return erp_credit_invoice_warning($account, erp_credit_adding($draft, $draft['grand_total'] ?? 0, $adding), (int) ($draft['order_id'] ?? 0));
 }

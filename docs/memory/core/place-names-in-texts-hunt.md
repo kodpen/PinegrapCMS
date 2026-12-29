@@ -11,7 +11,7 @@ description: Bug hunt of texts that send the reader to a screen, tab, button or 
 - Accounts of carriers, WhatsApp and Paraşüt: they are set up in Connections, not in "Settings" or a card of the Communication settings.
 - ERP settings: Site Settings › Accounting › Documents, Foreign currency and so on. The *right* "Change ERP settings" and the title of `erp_settings.php` keep their words; the PDF templates are on the Document Templates screen.
 - Commerce settings: Site Settings › Ecommerce › Store or Payment methods; currencies are under Shipping.
-- The agents and Claude cards: Site Settings › Assistants and agents › Workspace agents, › Claude. Labels of tasks: Site Settings › Team and working hours.
+- The agents: Site Settings › Assistants and agents; Claude: … › Assistants and agents › Claude. Labels of tasks: Site Settings › Team and working hours.
 
 ## Which translations named a label by another word?
 - German: Katalog-Manager, Arbeitsbereich (not Workspace), Verborgen, Bundles, Redaktion, „Meine Registrierungen“. French: Fonctions, Espace de travail, Révision, Mes articles. Spanish: Page Design Studio (the label stays English there), Gestor del catálogo, Características. Turkish: Çalışma Alanı, İzinler, Yedeklemeler, Girdi.

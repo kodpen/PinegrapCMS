@@ -702,7 +702,7 @@ function pg_content_review_list_menu($id, $kind, $managers, array $values = arra
 
         if ($kind === 'page') {
             $items .= '<li><hr class="menu-divider"></li>'
-                . '<li><a class="menu-item" href="visitors.php#speed"><i class="bi bi-speedometer2 me-3" aria-hidden="true"></i>' . h(lang('Page Speed')) . '</a></li>'
+                . '<li><a class="menu-item" href="visitors.php?tab=experience#speed"><i class="bi bi-speedometer2 me-3" aria-hidden="true"></i>' . h(lang('Page Speed')) . '</a></li>'
                 . '<li><a class="menu-item" href="search_audits.php"><i class="bi bi-activity me-3" aria-hidden="true"></i>' . h(lang('Search and audits')) . '</a></li>';
         }
     }

@@ -397,6 +397,7 @@
     "Paid on {var:2}, waits for the sender's sign-in: the form was sent without signing in, and {var:1} already has an account. The link in the e-mail to that address gives what the form gives. You can also give it by hand once you know that the account is the sender's.": "Payé le {var:2}, en attente de la connexion de l’expéditeur : le formulaire a été envoyé sans connexion et {var:1} a déjà un compte. Le lien de l’e-mail à cette adresse donne ce que le formulaire donne. Vous pouvez aussi le donner à la main une fois que vous savez que le compte est celui de l’expéditeur.",
     "Paid orders wait for their tickets": "Des commandes payées attendent leurs billets",
     "Paid orders wait for their tickets: the key they are made with cannot be read. Put the earlier ENCRYPTION_KEY back into config.php, or turn Tickets off and on in Site Settings › Features. They are then made and mailed.": "Des commandes payées attendent leurs billets : leur clé est illisible. Remettez l’ancienne ENCRYPTION_KEY dans config.php, ou désactivez puis réactivez Billets sous Paramètres du site › Fonctions. Ils sont alors créés et envoyés.",
+    "Paid orders without a receipt yet": "Commandes payées dont l’encaissement n’est pas encore saisi",
     "Paid per delivery and charged again each time until you stop it under My Account; we agree the address and the day with you after the order.": "Payé par livraison et facturé de nouveau à chaque fois jusqu’à ce que vous l’arrêtiez dans Mon compte ; nous convenons de l’adresse et du jour avec vous après la commande.",
     "Paid tracking code mark": "Marque du code de suivi payant",
     "Paid with": "Payé avec",
@@ -2349,7 +2350,6 @@
     "Please deliver the order to the door.": "Livrez la commande à la porte.",
     "Please do not close this window. Depending on the server this takes between ten seconds and a minute, and the steps are listed when it is done.": "Ne fermez pas cette fenêtre. Selon le serveur, cela prend de dix secondes à une minute, et les étapes sont listées à la fin.",
     "Please do not close this window. Each step is listed as it is done.": "Ne fermez pas cette fenêtre. Chaque étape est listée dès qu’elle est faite.",
-    "Please do not pay again before the store has checked it.": "Merci de ne pas payer à nouveau avant que la boutique l’ait vérifié.",
     "Please enter a VKN or TCKN.": "Saisissez un VKN ou un TCKN.",
     "Please enter a keyword or phrase to search.": "Saisissez un mot-clé ou une expression à rechercher.",
     "Please enter a mobile number a text message can reach, or leave it empty.": "Saisissez un numéro de mobile qui reçoit les SMS, ou laissez-le vide.",
@@ -4176,6 +4176,7 @@
     "Put aside": "Mis de côté",
     "Put aside. It is listed under \"Put aside\" and can be brought back.": "Mis de côté. Il figure sous « Mis de côté » et peut être rétabli.",
     "Put back": "Rétabli",
+    "Put back into stock": "Remettre en stock",
     "Put back on the list": "Remettre dans la liste",
     "Put back the canvas as it was before this edit? The edit stays among the versions.": "Rétablir le canevas tel qu’il était avant cette modification ? La modification reste parmi les versions.",
     "Put back the page as it was before this edit? The edit stays among the versions.": "Rétablir la page telle qu’elle était avant cette modification ? La modification reste parmi les versions.",
@@ -4717,6 +4718,7 @@
     "purchase_order_line is only taken on a purchase invoice draft made from a purchase order.": "purchase_order_line n’est accepté que sur un brouillon de facture d’achat créé à partir d’un bon de commande.",
     "purchase_order_replacement is only taken beside purchase_order_line.": "purchase_order_replacement n’est accepté qu’avec purchase_order_line.",
     "put {var:1} on the site": "a mis {var:1} sur le site",
+    "put_stock_back goes only with lines.": "put_stock_back ne va qu’avec lines.",
     "puts the draft it made on the site; not after reading words from outside, nor for an outside assistant or web search": "met sur le site le brouillon qu’il a créé ; pas après avoir lu des mots venus de l’extérieur, ni pour un assistant externe ou la recherche web",
     "puts the draft on the site": "met le brouillon sur le site"
 }

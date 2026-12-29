@@ -164,11 +164,11 @@ function test_preorder_limit_sold_keeps_what_was_not_handed_over()
 {
 	$db = new PDO('sqlite::memory:');
 	$db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-	$db->exec('CREATE TABLE orders (id INT, status TEXT)');
+	$db->exec("CREATE TABLE orders (id INT, status TEXT, type TEXT DEFAULT '')");
 	$db->exec('CREATE TABLE products (id INT, bundle INT, grant_private_access INT, private_folder INT, send_to_page INT)');
-	$db->exec('CREATE TABLE order_items (id INT, order_id INT, product_id INT, quantity INT, shipped_quantity INT, preorder_date TEXT, access_from TEXT, ship_to_id INT DEFAULT 0)');
+	$db->exec('CREATE TABLE order_items (id INT, order_id INT, product_id INT, quantity INT, shipped_quantity INT, preorder_date TEXT, access_from TEXT, ship_to_id INT DEFAULT 0, show_shipped_quantity INT DEFAULT 0)');
 	$db->exec('CREATE TABLE order_item_components (order_item_id INT, product_id INT, quantity INT, stock_taken INT)');
-	$db->exec("INSERT INTO orders VALUES (1, 'complete'), (2, 'cancelled')");
+	$db->exec("INSERT INTO orders VALUES (1, 'complete', ''), (2, 'cancelled', ''), (3, 'complete', 'local')");
 	// An e-book, a printed book, a bundle that opens a folder, a gift card and
 	// a printed book that opens a file.
 	$db->exec('INSERT INTO products VALUES (12, 0, 1, 104, 0), (13, 0, 0, 0, 0), (14, 1, 1, 104, 0), (15, 0, NULL, NULL, NULL), (16, 0, 1, 0, 7)');
@@ -178,9 +178,9 @@ function test_preorder_limit_sold_keeps_what_was_not_handed_over()
 		$db->exec('DELETE FROM order_item_components');
 
 		foreach ($lines as $id => $line) {
-			$line += array('order' => 1, 'product' => $product, 'sent' => 0, 'day' => '2026-11-03', 'ship_to' => 0);
-			$db->prepare('INSERT INTO order_items VALUES (?, ?, ?, 1, ?, ?, ?, ?)')->execute(array(
-				$id + 1, $line['order'], $line['product'], $line['sent'], $line['day'], $line['access'], $line['ship_to']));
+			$line += array('order' => 1, 'product' => $product, 'sent' => 0, 'day' => '2026-11-03', 'ship_to' => 0, 'marked' => 0);
+			$db->prepare('INSERT INTO order_items VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?)')->execute(array(
+				$id + 1, $line['order'], $line['product'], $line['sent'], $line['day'], $line['access'], $line['ship_to'], $line['marked']));
 
 			if ($line['product'] === 14) {
 				$db->exec('INSERT INTO order_item_components VALUES (' . ($id + 1) . ', 12, 2, 0)');
@@ -202,6 +202,9 @@ function test_preorder_limit_sold_keeps_what_was_not_handed_over()
 
 	pg_assert_same(1, $sold(12, array($waits)), 'waits for its payment');
 	pg_assert_same(1, $sold(15, array($waits)), 'a gift card that waits');
+	pg_assert_same(1, $sold(13, array(array('order' => 3, 'marked' => 1) + $opened)), 'a book of the counter not handed over yet');
+	pg_assert_same(0, $sold(13, array(array('order' => 3, 'marked' => 1, 'sent' => 1) + $opened)), 'handed over');
+	pg_assert_same(0, $sold(13, array(array('order' => 3) + $opened)), 'handed over with its sale');
 	pg_assert_same(1, $sold(12, array($cards_sent)), 'its cards were sent, its access waits');
 	pg_assert_same(1, $sold(12, array(array('access' => null))), 'not opened yet');
 	pg_assert_same(0, $sold(12, array($opened)), 'opened: an earlier pre-order');

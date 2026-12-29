@@ -416,24 +416,25 @@ function pg_field_form_validate_choices($liveform, $post)
 
 /**
  * What is wrong with the first choice that does not fit its row, '' when all
- * do: form_field_options keeps 255 characters of a label and a value, and 100
- * of the e-mail addresses. Pure but for lang().
+ * do (pg_cf_choice_lengths()).
  *
  * @param array $options pg_field_form_option_lines()
  * @return string
  */
 function pg_field_form_long_choice($options)
 {
+    $lengths = pg_cf_choice_lengths();
+
     foreach ($options as $option) {
         $name = ($option['label'] !== '') ? $option['label'] : $option['value'];
         $name = pg_name_too_long($name, 60) ? mb_substr($name, 0, 60, 'UTF-8') . '…' : $name;
 
-        if (pg_name_too_long($option['label'], 255) || pg_name_too_long($option['value'], 255)) {
-            return lang(array('string' => 'The choice "{var:1}" is longer than {var:2} characters. Put the long text in a field of the type Information and keep the choice short.', 'vars' => array($name, 255)));
+        if (pg_name_too_long($option['label'], $lengths['text']) || pg_name_too_long($option['value'], $lengths['text'])) {
+            return lang(array('string' => 'The choice "{var:1}" is longer than {var:2} characters. Put the long text in a field of the type Information and keep the choice short.', 'vars' => array($name, $lengths['text'])));
         }
 
-        if (pg_name_too_long($option['email_address'], 100)) {
-            return lang(array('string' => 'The e-mail addresses of the choice "{var:1}" are longer than {var:2} characters together. Remove one, or use one address that reaches several people.', 'vars' => array($name, 100)));
+        if (pg_name_too_long($option['email_address'], $lengths['mail'])) {
+            return lang(array('string' => 'The e-mail addresses of the choice "{var:1}" are longer than {var:2} characters together. Remove one, or use one address that reaches several people.', 'vars' => array($name, $lengths['mail'])));
         }
     }
 

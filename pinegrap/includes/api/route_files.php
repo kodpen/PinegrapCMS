@@ -192,7 +192,8 @@ function api_route_file($id) {
 function api_route_load($route) {
 
 	// A module's route whose handler is not among the files its module loads
-	// for every call names its own file, under includes/.
+	// for every call names its own file, under includes/, and so does a route
+	// that is only at times in the table.
 	if (isset($route['file'])) {
 
 		require_once(PG_FUNCTIONS_DIR . '/includes/' . $route['file']);

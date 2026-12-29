@@ -26,7 +26,7 @@ module: booking_resources, booking_resource_take
 - A deposit paid after the hold ran out takes the same room again, else another of the group; none free is `lost`: a request without slot and without uses. Staff confirming it later takes a room again or is refused (1062). A live request made before its service needed a room is confirmed as it is.
 
 ## When are the uses deleted?
-- With their booking: a run-out hold and a released one in one statement (`pg_booking_delete_sql()`), the retention pass after its batches (`pg_booking_resource_uses_gone()`). A cancelled or no-show booking is free by its state and keeps its uses as the record.
+- With their booking: a run-out hold and a released one in one statement (`pg_booking_delete_sql()`), the retention pass after its batches (`pg_booking_resource_uses_gone()`). A cancelled or no-show booking, or a done one that freed its rest ([[booking-done-frees-time]]), is free by its state and keeps its uses as the record.
 - `tests/booking_resource_take_test.php` refuses another file that deletes `bookings`.
 - A person's export names what customers are told (`customer_sees`) in `resources`.
 

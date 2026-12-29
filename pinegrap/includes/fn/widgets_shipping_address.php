@@ -72,14 +72,14 @@ function pg_sa_district_node($id)
  * @param string $country the country the form holds now
  * @return void
  */
-function pg_sa_address_labels(&$tree, $prefix, $country)
+function pg_sa_address_labels(&$tree, $prefix, $country, $widths = array())
 {
     $named = function ($name) {
         return function ($node) use ($name) { return _pg_member_control_name($node) === $name; };
     };
     pg_address_labels_tree_stamp($tree, $named($prefix . 'city'), $named($prefix . 'state'), $prefix . 'country',
         (string)$country, pg_ship_to_district_tr_codes(), pg_address_label_words(), $named($prefix . 'zip_code'));
-    pg_address_lengths_tree_stamp($tree);
+    pg_address_lengths_tree_stamp($tree, $widths);
 }
 
 /**

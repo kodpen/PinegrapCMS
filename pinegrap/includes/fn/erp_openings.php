@@ -999,7 +999,8 @@ function erp_openings_left($direction, $as_of, $account_id = 0, $open_rows = nul
  * @param string $base       erp_base_currency()
  * @param bool   $fx_on      erp_fx_enabled()
  * @return array ['accounts' => id => ['id', 'title', 'amount' => kurus in the
- *               home currency at the opening's rate], 'amount' => their sum]
+ *               home currency at the opening's rate, 'currency', 'left' => minor
+ *               units in it], 'amount' => their sum]
  */
 function erp_openings_left_fold($openings, $moves, $open_rows, $direction, $base, $fx_on)
 {
@@ -1036,7 +1037,8 @@ function erp_openings_left_fold($openings, $moves, $open_rows, $direction, $base
         }
 
         $amount = erp_aging_open_base($left, (int) $opening['amount'], (int) $opening['amount_base'], $step);
-        $result['accounts'][$id] = array('id' => $id, 'title' => (string) $opening['title'], 'amount' => $amount);
+        $result['accounts'][$id] = array('id' => $id, 'title' => (string) $opening['title'], 'amount' => $amount,
+            'currency' => $currency_of($opening['currency'], ((int) $opening['at_par'] === 1) ? 1 : 0), 'left' => $left);
         $result['amount'] += $amount;
     }
 

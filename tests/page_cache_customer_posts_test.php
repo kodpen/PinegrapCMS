@@ -146,7 +146,6 @@ function page_cache_customer_posts_test_list()
 			'payment_callback.php'  => 'the order, as at the checkout: no session, so only the marks',
 			'router.php'            => 'hands on to get_page.php',
 			'shipworks.php'         => 'the shop\'s own shipping station',
-			'storefront_payment_return.php' => 'the order, as at the checkout: no session, so only the marks',
 			'update_search_index.php' => 'the search index',
 		),
 		'staff' => array(

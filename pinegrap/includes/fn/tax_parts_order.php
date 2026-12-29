@@ -28,7 +28,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * goods on their sum. Pure.
  *
  * @param array $lines    of ['amount' => int after the order discount and without tax, 'rate' => float,
- *                        'tax' => int after the discount, 'apart' => int (pg_order_shipping_apart())]
+ *                        'tax' => int after the discount, 'apart' => int, 'unsent' => true (pg_order_shipping_apart())]
  * @param array $charges  name => int minor units as charged, tax inside, in the order they are settled
  * @param int   $step     the order currency's smallest unit in hundredths
  * @return array  rate key => int minor units, the rates with tax alone
@@ -60,6 +60,7 @@ function pg_order_charge_taxes(array $lines, array $charges, $step = 1)
     $groups = array();
     $apart = 0;
     $apart_net = 0;
+    $unsent = array();
 
     foreach ($lines as $line) {
         $rate = max(0, (float) $line['rate']);
@@ -70,6 +71,10 @@ function pg_order_charge_taxes(array $lines, array $charges, $step = 1)
 
         if ($amount > 0) {
             $groups[$key] = array('rate' => $rate, 'net' => ($groups[$key]['net'] ?? 0) + $amount, 'total' => 0);
+
+            if (!empty($line['unsent'])) {
+                $unsent[$key] = ($unsent[$key] ?? 0) + $amount;
+            }
         }
 
         if (isset($line['apart'])) {
@@ -90,10 +95,11 @@ function pg_order_charge_taxes(array $lines, array $charges, $step = 1)
         $charge = max(0, (int) $charge);
         $shared = $groups;
 
-        // The shipping of a recipient who pays no tax holds none.
-        if (($name === 'shipping') && $apart_net) {
-            $charge -= min($charge, $apart);
-            $shared = pg_order_charge_groups_without($groups, $apart_net);
+        // The shipping of a recipient who pays no tax holds none, and no
+        // line sent to nobody has a share of it.
+        if (($name === 'shipping') && ($apart_net || $unsent)) {
+            $charge -= $apart_net ? min($charge, $apart) : 0;
+            $shared = pg_order_charge_shipping_groups($groups, $apart_net, $unsent);
         }
 
         if (($charge <= 0) || !$shared) {
@@ -257,6 +263,8 @@ function pg_orders_tax_parts_sales(array $order_ids, array $figures = array())
         }
     }
 
+    $discounts = pg_order_line_discounts(array_keys($sales));
+
     foreach ($sales as $order_id => $sale) {
         if (!isset($orders[$order_id])) {
             unset($sales[$order_id]);
@@ -270,7 +278,7 @@ function pg_orders_tax_parts_sales(array $order_ids, array $figures = array())
             : pg_currency_minor_step(pg_order_amount_currency($order, defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : ''));
         $held = pg_order_tax_lines_settled(
             array('discount' => $figure['discount'], 'tax' => $figure['tax']) + $order,
-            pg_order_discount_order_lines($lines[$order_id] ?? array(), $order_id),
+            pg_order_discount_order_lines($lines[$order_id] ?? array(), $order_id, $discounts[$order_id] ?? array()),
             $step
         );
 

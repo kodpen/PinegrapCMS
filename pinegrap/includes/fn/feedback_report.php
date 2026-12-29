@@ -283,6 +283,19 @@ function pg_feedback_report_score_text($kind, array $sum)
 }
 
 /**
+ * The same score as a workbook's cell has it: the number itself, so that the
+ * sheet reckons and sorts with it; null with no answers. Pure.
+ *
+ * @param int   $kind
+ * @param array $sum pg_feedback_sum()
+ * @return int|float|null
+ */
+function pg_feedback_report_score_number($kind, array $sum)
+{
+    return $sum[((int) $kind === PG_FEEDBACK_NPS) ? 'score' : 'average'] ?? null;
+}
+
+/**
  * Whether a row's figures are held back: a staff member with fewer than
  * PG_FEEDBACK_STAFF_MIN answers. Pure.
  *
@@ -598,7 +611,7 @@ function pg_feedback_report_sheet(array $head, array $lines)
         }
 
         if (is_int($value) || is_float($value)) {
-            return array('t' => 'n', 'v' => (string) $value);
+            return array('t' => 'n', 'v' => pg_xlsx_number_text($value));
         }
 
         // A date ('Y-m-d') or date and time ('Y-m-d H:i') as a date cell, so

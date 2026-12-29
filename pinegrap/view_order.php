@@ -915,6 +915,7 @@ if (!$_POST) {
     // What each line's sale took from the stock, for its "Taken from stock"
     // note; NULL before the column's step.
     $stock_taken_column = pg_stock_taken_ready('order_items') ? 'order_items.stock_taken,' : 'NULL AS stock_taken,';
+    $stock_taken_column .= pg_stock_returned_ready('order_items') ? ' order_items.stock_returned,' : ' NULL AS stock_returned,';
 
     // assume that there are no real ship tos until we find out that there is one
     $ship_to_exists = false;
@@ -1848,7 +1849,7 @@ if (!$_POST) {
                     'image_html' => $output_image,
                     'meta' => array_merge($output_line_meta, array(
                         pg_order_view_contents_fact($lines_read['components'][(int) $order_item_id] ?? array(), $quantity, $status != 'cancelled'),
-                        ($status == 'cancelled') ? '' : pg_order_view_stock_taken_fact($order_item['stock_taken'], $quantity, $order_item['stock_tracked']),
+                        ($status == 'cancelled') ? '' : pg_order_view_stock_taken_fact($order_item['stock_taken'], $quantity, $order_item['stock_tracked'], $order_item['stock_returned']),
                         pg_order_view_line_places($id, $order_item_id),
                         pg_order_made_forms_line($id, $order_item_id, $user),
                         isset($access_waiting[(int) $order_item_id]) ? pg_order_view_line_meta_part(h(lang('Access')), h(lang('When the payment arrives'))) : '',
@@ -1955,6 +1956,7 @@ if (!$_POST) {
         // A line with no address is in no pack: a pre-order sold at the counter.
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_line_state.php');
         $counter_preorders = pg_order_view_preorders($id, true);
+        $counter_waiting = ($order_type === 'local') ? pg_counter_handover_lines($id) : array();
 
         foreach ($order_items as $order_item) {
             $order_item_id = $order_item['id'];
@@ -2153,11 +2155,11 @@ if (!$_POST) {
             // A line of an order with no address (a download, a
             // membership, a gift card): no shipped quantity.
             $unshipped_lines .= pg_order_view_line(array(
-                'name_html' => $output_product_name . pg_pack_text_pills(array_filter(array('waits' => $counter_preorders[(int) $order_item_id] ?? ''))),
+                'name_html' => $output_product_name . ($counter_waiting[(int) $order_item_id]['pills'] ?? pg_pack_text_pills(array_filter(array('waits' => $counter_preorders[(int) $order_item_id] ?? '')))),
                 'image_html' => $output_image,
                 'meta' => array_merge($output_line_meta, array(
                     pg_order_view_contents_fact($lines_read['components'][(int) $order_item_id] ?? array(), $quantity, $status != 'cancelled'),
-                    ($status == 'cancelled') ? '' : pg_order_view_stock_taken_fact($order_item['stock_taken'], $quantity, $order_item['stock_tracked']),
+                    ($status == 'cancelled') ? '' : pg_order_view_stock_taken_fact($order_item['stock_taken'], $quantity, $order_item['stock_tracked'], $order_item['stock_returned']),
                     pg_order_view_line_places($id, $order_item_id),
                     pg_order_made_forms_line($id, $order_item_id, $user),
                     isset($access_waiting[(int) $order_item_id]) ? pg_order_view_line_meta_part(h(lang('Access')), h(lang('When the payment arrives'))) : '',
@@ -2171,7 +2173,7 @@ if (!$_POST) {
                 )),
                 'amount_html' => (int) $quantity . ' × ' . $order_amount($product_price),
                 'total_html' => $order_amount($product_total),
-                'parts_html' => $output_gift_cards . $output_forms . pg_event_ticket_move_button($order_item_id, $calendar_event_id, $status, $user, pg_order_proof_line_name($order_item)) . pg_event_ticket_fewer_button($order_item_id, $calendar_event_id, $quantity, $order_awaiting_payment, pg_order_proof_line_name($order_item)) . pg_order_proof_block($id, $order_item_id, pg_order_proof_line_name($order_item)),
+                'parts_html' => $output_gift_cards . $output_forms . pg_counter_handover_button($counter_waiting[(int) $order_item_id] ?? null) . pg_event_ticket_move_button($order_item_id, $calendar_event_id, $status, $user, pg_order_proof_line_name($order_item)) . pg_event_ticket_fewer_button($order_item_id, $calendar_event_id, $quantity, $order_awaiting_payment, pg_order_proof_line_name($order_item)) . pg_order_proof_block($id, $order_item_id, pg_order_proof_line_name($order_item)),
             ));
         }
     }
@@ -2191,7 +2193,7 @@ if (!$_POST) {
     // Its place in a pre-order's limit may have been sold since.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/preorder_restore.php');
     $order_preorder_over = (($status === 'cancelled') && !$order_restore_refused) ? pg_preorder_restore_over_text($id) : '';
-    $output_restore_button = pg_order_view_restore_button($status, $order_stock_returned, $order_restore_refused ? pg_order_restore_refused_text($id) : false, $order_subscriptions_stopped, $order_preorder_over);
+    $output_restore_button = pg_order_view_restore_button($status, $order_stock_returned ? pg_order_stock_again_units($id) : 0, $order_restore_refused ? pg_order_restore_refused_text($id) : false, $order_subscriptions_stopped, $order_preorder_over);
 
     // if multi currency is enabled, output miscellaneous fieldset with currency information
     if ((ECOMMERCE_MULTICURRENCY === true) || ($charged_code !== '')) {
@@ -3627,6 +3629,8 @@ if (!$_POST) {
             // and "Also cancel the booking" of the refund window.
             'mail'            => $refund_mail,
             'cancel_booking'  => pg_order_cancel_stock_asked($liveform->get_field_value('cancel_booking_shown'), $liveform->get_field_value('cancel_booking')),
+            // "Put back into stock", drawn for lines that have not left.
+            'put_stock_back'  => pg_order_cancel_stock_asked($_POST['put_stock_back_shown'] ?? '', $_POST['put_stock_back'] ?? ''),
         );
         $refund_done = pg_order_refund_send($order_id, $refund_ask);
 
@@ -3660,7 +3664,7 @@ if (!$_POST) {
 
         // The return invoice opens next instead of this order, whose screen
         // says where units went back to a closed location.
-        if (((int) ($response['stock_put_back'] ?? 0) > 0) && $refund_to_return) {
+        if (((int) ($response['stock_put_back'] ?? 0) + $refund_done['stock_put_back'] > 0) && $refund_to_return) {
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_put_back_note.php');
             $liveform_put_back = new liveform('add_erp_return');
             foreach (pg_stock_put_back_notices(array($order_id)) as $put_back_notice) {

@@ -5,7 +5,7 @@ module: shipping
 ---
 
 ## What do the labels say?
-- `pg_address_labels($country)` (pure, `includes/fn/shipping.php`): `District` / `Province` for Turkey (by code or name, `pg_ship_to_district_country_is_tr()`), `City` / `County` / `Postcode` for the United Kingdom (`pg_address_country_is_gb()`, #23193), `City` / `State / Province` / `Zip Code` elsewhere.
+- `pg_address_labels($country)` (pure, `includes/fn/shipping.php`): `District` / `Province` for Turkey (by code or name, `pg_ship_to_district_country_is_tr()`), `City` / `County` / `Postcode` for the United Kingdom, Jersey, Guernsey and the Isle of Man (`pg_address_country_is_gb()`, #23193, #23552), `City` / `State / Province` / `Zip Code` elsewhere.
 - Owner decision 2026-11-01 (`workflow/decisions-made-product-16.md`): a Turkish address is asked as İl (state box) and İlçe (city box) in every form; the city box is what the account card, e-invoice, e-waybill, imports and carriers read as the district.
 - `pg_address_label_words()`: per slot (`city`, `state`, `zip`) the Turkish, British and other words in the page's language and the default words (English and translated; `State` too).
 

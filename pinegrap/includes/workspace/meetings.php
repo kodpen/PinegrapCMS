@@ -693,6 +693,7 @@ function ws_meetings_js_strings()
         'meeting_note_help'       => lang('Opens the meeting note: attendees, agenda, decisions and action items.'),
         'meeting_transfer'        => lang('Bring to a channel'),
         'meeting_transfer_title'  => lang('Decisions and action items'),
+        'meeting_transfer_again'  => lang('Try again'),
         'meeting_transfer_help'   => lang('Decisions are written in the channel and kept on its Decisions tab. Action items become tasks: people with @, a day such as friday or 26.10, ~2h, !urgent.'),
         'meeting_transfer_none'   => lang('There is nothing under Decisions or Action items yet.'),
         'meeting_transfer_done'   => lang('Already in the channel'),

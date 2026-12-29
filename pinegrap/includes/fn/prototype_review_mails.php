@@ -121,6 +121,8 @@ function pg_proto_reminder_mail_words($name, $design, $answer_by, $undecided, $u
 {
     return pg_site_lang(function () use ($name, $design, $answer_by, $undecided, $url) {
         $undecided = max(1, (int) $undecided);
+        // As the site writes a date, not as the column keeps it.
+        $answer_by = (string) prepare_form_data_for_output((string) $answer_by, 'date', false);
         $lines = array(
             lang(array('string' => 'Hello {var:1},', 'vars' => array((string) $name))),
             '',

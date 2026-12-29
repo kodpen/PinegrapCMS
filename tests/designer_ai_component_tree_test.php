@@ -103,6 +103,7 @@ function db($sql)
 	if (strpos($sql, "SET status = 'reverted'") !== false) $GLOBALS['proposal']['status'] = 'reverted';
 	return true;
 }
+require $pg_dir . '/includes/fn/page_facts.php';
 require $pg_dir . '/includes/fn/tree_search.php';
 require $pg_dir . '/includes/fn/designer.php';
 require $pg_dir . '/includes/designer_ai.php';

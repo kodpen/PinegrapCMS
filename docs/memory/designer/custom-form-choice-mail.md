@@ -7,6 +7,7 @@ module: custom_form
 ## What is it?
 - A part of Custom Form Settings under "Notification email" (`partHtml()` of `assets/js/pg_choice_mail.js`, `window.PGChoiceMail`, in the designer's bundle before the core), drawn while the page's own form has a field with choices. Each field folds its choices; each choice has a box for one address or several with commas. The decision: `workflow/decisions-made-product-329.md`.
 - Whoever picks a choice, the answer goes to its addresses too, each address once; the notification address goes on as before (`custom_form.php`, `mail.php`).
+- Without a notification address they are written to as well: a save keeps `administrator_email` on while a choice of the form has an address (`pg_cf_write_form_settings()`; they got nothing), and "This form notifies nobody" is not said (`any()`).
 - A widget showing another page's form lists that form's addresses to read, with the page's name. Edit Field shows the address of each choice and changes nothing.
 
 ## Where are the addresses kept?
@@ -23,11 +24,11 @@ module: custom_form
 - What is typed or renamed while a save runs belongs to the next save (`p.choiceMail.sent`).
 
 ## Which addresses are refused?
-- The field screen's check (`validate_email_address()`), and more than 100 characters for one choice, the column's length. The box says so and the stored list stays; the server refuses the same with a warning. The classic field screen refuses the save (`pg_field_form_long_choice()`: 100 for the addresses, 255 for the label and the value); it stored the list cut in the middle of an address.
+- The field screen's check (`validate_email_address()`), and more characters for one choice than the column holds (`pg_cf_choice_lengths()`: 255). The box says so and the stored list stays; the server refuses the same with a warning. The classic field screen refuses the save (`pg_field_form_long_choice()`: 255 for the addresses, 1,000 for the label and the value); it stored the list cut in the middle of an address.
 
 ## Left out
 - A choice's upload folder and pick list target: kept (`custom-form-choice-settings.md`), not settable in the designer.
 
-Tests: `tests/designer_choice_mail_test.php`, `tests/custom_form_choice_settings_test.php`.
+Tests: `tests/designer_choice_mail_test.php`, `tests/custom_form_choice_settings_test.php`, `tests/form_widget_mail_settings_test.php`.
 
 Related: docs/memory/designer/custom-form-settings-shortcut.md, docs/memory/designer/custom-form-choice-settings.md

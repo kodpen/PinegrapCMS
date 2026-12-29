@@ -1266,7 +1266,7 @@ if (!$_POST) {
                     }
 
                     pg_price_history_queue($product_id, 'import');
-                    pg_audit_record('update', 'products', $product_id, $audit_before);
+                    pg_audit_brought_record('update', 'products', $product_id, $audit_before);
 
                     // Queued even when the row changes nothing: a run that was
                     // stopped half way wrote its products and queued none.
@@ -1596,7 +1596,7 @@ if (!$_POST) {
 
                 pg_price_history_queue($product_id, 'import');
                 
-                pg_audit_record('create', 'products', $product_id);
+                pg_audit_brought_record('create', 'products', $product_id);
 
                 pg_products_import_submit_form_write($product_id, $submit_form_fields, $row);
 

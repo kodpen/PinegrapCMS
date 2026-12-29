@@ -92,7 +92,13 @@ define('WS_MODEL_ANTHROPIC_CACHE_CHARS', 4);
  * The names people type for it (names), a sentence for a name that is no
  * provider of its own (name_notes), the name of its assistant where people
  * know that one better (known), and terms (what the provider does with
- * what is sent) with terms_url. Pure.
+ * what is sent) with terms_url.
+ *
+ * Its picture, read by pg_agent_mark_file() (agent_marks.php): mark (the file
+ * of its drawn mark; other, the dashed hexagon, where no shape is drawn for
+ * it) and models (the beginnings of its models' names, in small letters and
+ * up to a hyphen; none where the models are other makers' or have no mark).
+ * Pure.
  *
  * @return array[] by provider id
  */
@@ -107,6 +113,7 @@ function ws_model_providers()
             'tools' => true, 'pictures' => array('url', 'data'), 'files' => '', 'forced' => false, 'parallel' => true,
             'think' => array('enable_thinking' => true),
             'names' => array('Qwen', 'Alibaba', 'Alibaba Cloud', 'Model Studio'),
+            'mark' => 'other', 'models' => array(),
             'terms' => 'Alibaba Cloud does not train on what is sent, and stores what the model calls produce; it is processed in the region of the address you give.',
             'terms_url' => 'https://www.alibabacloud.com/help/en/model-studio/privacy-notice',
         ),
@@ -119,6 +126,7 @@ function ws_model_providers()
             'tools' => true, 'pictures' => array('url', 'data'), 'files' => 'document', 'forced' => false, 'parallel' => true,
             'think' => array('output_config' => array('effort' => 'high')),
             'names' => array('Anthropic'),
+            'mark' => 'claude', 'models' => array('claude-'),
             'terms' => 'Anthropic does not train on what is sent through its API unless you allow it, and deletes it within 30 days, keeping it longer only to enforce its usage policy or where the law requires it.',
             'terms_url' => 'https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data',
         ),
@@ -128,6 +136,7 @@ function ws_model_providers()
             'tools' => true, 'pictures' => array('url', 'data'), 'files' => 'file', 'forced' => true, 'parallel' => true,
             'names' => array('Azure', 'Azure OpenAI', 'Copilot', 'Microsoft Copilot', 'Microsoft 365 Copilot'),
             'name_notes' => array('copilot' => 'Microsoft Copilot has no model API of its own: its models are reached through Azure OpenAI.'),
+            'mark' => 'other', 'models' => array(),
             'terms' => 'Azure OpenAI does not use what is sent to train models; it is processed in the region of your resource.',
             'terms_url' => 'https://learn.microsoft.com/legal/cognitive-services/openai/data-privacy',
         ),
@@ -139,6 +148,7 @@ function ws_model_providers()
             'tools' => true, 'pictures' => array('url', 'data'), 'files' => '', 'forced' => false, 'parallel' => false,
             'think' => array('reasoning_effort' => 'high'), 'echo' => array('message' => 'reasoning_content'),
             'names' => array('DeepSeek'),
+            'mark' => 'deepseek', 'models' => array('deepseek-'),
             'terms' => 'DeepSeek keeps and processes what is sent on servers in the People\'s Republic of China and may use it to improve its services.',
             'terms_url' => 'https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html',
         ),
@@ -148,6 +158,7 @@ function ws_model_providers()
             'tools' => true, 'pictures' => array('data'), 'files' => '', 'forced' => true, 'parallel' => false,
             'think' => array('reasoning_effort' => 'high'), 'echo' => array('call' => 'extra_content'),
             'names' => array('Gemini', 'Google Gemini', 'Google AI'),
+            'mark' => 'gemini', 'models' => array('gemini-'),
             'terms' => 'On the free tier Google may use what is sent to improve its products and people may read it; with billing turned on it does not.',
             'terms_url' => 'https://aistudio.google.com/docs/terms',
         ),
@@ -157,6 +168,7 @@ function ws_model_providers()
             'tools' => true, 'pictures' => array('url', 'data'), 'files' => 'document_url', 'forced' => true, 'parallel' => true,
             'think' => array('reasoning_effort' => 'high'),
             'names' => array('Mistral', 'Mistral AI', 'Le Chat', 'Mistral Vibe'), 'known' => 'Le Chat',
+            'mark' => 'mistral', 'models' => array('mistral-', 'ministral-', 'magistral-', 'mixtral-', 'codestral-', 'devstral-', 'pixtral-', 'voxtral-', 'open-mistral-', 'open-mixtral-'),
             'terms' => 'In its free mode Mistral may use what is sent to train its models; you can opt out there and on pay-as-you-go.',
             'terms_url' => 'https://help.mistral.ai/en/articles/347617-do-you-use-my-user-data-to-train-your-artificial-intelligence-models',
         ),
@@ -166,6 +178,7 @@ function ws_model_providers()
             'tools' => true, 'pictures' => array('url', 'data'), 'files' => 'file', 'tools_api' => 'responses', 'forced' => true, 'parallel' => true,
             'think' => array('reasoning' => array('effort' => 'high')),
             'names' => array('OpenAI', 'ChatGPT', 'GPT'), 'known' => 'ChatGPT',
+            'mark' => 'chatgpt', 'models' => array('gpt-', 'chatgpt-', 'o1-', 'o3-', 'o4-', 'codex-'),
             'terms' => 'OpenAI does not train on what is sent through its API unless you opt in, and keeps it up to 30 days for abuse monitoring.',
             'terms_url' => 'https://openai.com/enterprise-privacy/',
         ),
@@ -175,6 +188,7 @@ function ws_model_providers()
             'tools' => true, 'pictures' => array('url', 'data'), 'files' => 'file', 'forced' => true, 'parallel' => true,
             'think' => array('reasoning' => array('effort' => 'high')), 'echo' => array('message' => 'reasoning_details'),
             'names' => array('OpenRouter'),
+            'mark' => 'other', 'models' => array(),
             'terms' => 'OpenRouter keeps no prompts unless you opt in, but passes them to the model\'s provider, whose own policy applies; its privacy settings can leave out providers that train on them.',
             'terms_url' => 'https://openrouter.ai/docs/features/privacy-and-logging',
         ),
@@ -184,6 +198,7 @@ function ws_model_providers()
             'tools' => true, 'pictures' => array('url', 'data'), 'files' => 'file', 'forced' => true, 'parallel' => true,
             'think' => array('reasoning_effort' => 'high'),
             'names' => array('Perplexity', 'Sonar'),
+            'mark' => 'other', 'models' => array(),
             'terms' => 'Perplexity does not train on what is sent through its API, but passes it to the model\'s provider, whose own terms apply too; both may keep it for a while.',
             'terms_url' => 'https://docs.perplexity.ai/docs/resources/privacy-security',
         ),
@@ -193,6 +208,7 @@ function ws_model_providers()
             'tools' => true, 'pictures' => array('url', 'data'), 'files' => '', 'tools_api' => 'responses', 'forced' => true, 'parallel' => true,
             'think' => array('reasoning' => array('effort' => 'high')),
             'names' => array('Grok', 'xAI'),
+            'mark' => 'grok', 'models' => array('grok-'),
             'terms' => 'xAI does not train on what is sent through its API unless you allow it, and deletes it after 30 days; it does not promise the region it is processed in.',
             'terms_url' => 'https://docs.grok.com/developers/faq/security',
         ),
@@ -203,6 +219,7 @@ function ws_model_providers()
             // and gets a picture in the one form a local server takes.
             'tools' => true, 'pictures' => array('data'), 'files' => 'file', 'forced' => true, 'parallel' => false,
             'names' => array('Ollama', 'LM Studio', 'vLLM'), 'known' => 'Ollama, LM Studio',
+            'mark' => 'local', 'models' => array(),
             'terms' => 'What is sent goes to the address given here: its own terms apply, the site knows nothing more of them.',
             'terms_url' => '',
         ),

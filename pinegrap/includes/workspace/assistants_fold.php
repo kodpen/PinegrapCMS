@@ -19,15 +19,57 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
- * The rows' keys in reading order: Claude, Pinegrap AI, Site keeper, Daily digest,
- * Content rules, Agents, Use by person, MCP servers, Voice, Canvas templates, Changes
- * without asking, Assistant jobs in flows. A key is its card's id without pgset-.
+ * The pane's groups in reading order, each with its label and its rows' keys
+ * in theirs. A row's key is its card's id without pgset-.
+ *
+ * @return array[] key, label, rows (string[])
+ */
+function ws_assistants_fold_groups()
+{
+    return array(
+        array('key' => 'ws-who', 'label' => lang('Who works'), 'rows' => array('ws-agents')),
+        array('key' => 'ws-may', 'label' => lang('What they are allowed to do'), 'rows' => array('ws-standing', 'ws-content-rules')),
+        array('key' => 'ws-runs', 'label' => lang('Runs by itself'), 'rows' => array('ws-keeper', 'ws-digest', 'ws-assist')),
+        array('key' => 'ws-tools', 'label' => lang('Tools and output'), 'rows' => array('ws-mcp', 'ws-voice', 'ws-canvas-templates')),
+        array('key' => 'ws-using', 'label' => lang('Usage'), 'rows' => array('ws-use')),
+    );
+}
+
+/**
+ * Every row's key in reading order, the groups one after another.
  *
  * @return string[]
  */
 function ws_assistants_fold_order()
 {
-    return array('ws-claude', 'ws-ai', 'ws-keeper', 'ws-digest', 'ws-content-rules', 'ws-agents', 'ws-use', 'ws-mcp', 'ws-voice', 'ws-canvas-templates', 'ws-standing', 'ws-assist');
+    return array_merge(...array_column(ws_assistants_fold_groups(), 'rows'));
+}
+
+/**
+ * The groups with the rows drawn for this reader in place of their keys, as
+ * pg_settings_fold_groups() takes them. A part that is not there (the Site
+ * keeper where it is not offered) leaves its place empty.
+ *
+ * @param array $parts row key => html, line, pill, attention
+ * @return array[] key, label, rows
+ */
+function ws_assistants_fold_filled($parts)
+{
+    $groups = ws_assistants_fold_groups();
+
+    foreach ($groups as $at => $group) {
+        $rows = array();
+
+        foreach ($group['rows'] as $key) {
+            if (isset($parts[$key])) {
+                $rows[] = array('key' => $key) + ws_assistants_fold_face($key) + $parts[$key];
+            }
+        }
+
+        $groups[$at]['rows'] = $rows;
+    }
+
+    return $groups;
 }
 
 /**
@@ -39,10 +81,6 @@ function ws_assistants_fold_order()
 function ws_assistants_fold_face($key)
 {
     switch ($key) {
-        case 'ws-claude':
-            return array('name' => lang('Claude'), 'icon' => 'bi-stars', 'tone' => 'pg-tone-violet');
-        case 'ws-ai':
-            return array('name' => lang('Pinegrap AI'), 'icon' => 'bi-cpu', 'tone' => 'pg-tone-blue');
         case 'ws-keeper':
             return array('name' => lang('Site keeper'), 'icon' => 'bi-house-check', 'tone' => 'pg-tone-teal');
         case 'ws-digest':
@@ -50,8 +88,7 @@ function ws_assistants_fold_face($key)
         case 'ws-content-rules':
             return array('name' => lang('Content rules'), 'icon' => 'bi-card-checklist', 'tone' => 'pg-tone-amber');
         case 'ws-agents':
-            // "Agents" alone is the real-estate template's estate agents.
-            return array('name' => lang('Workspace agents'), 'icon' => 'bi-robot', 'tone' => 'pg-tone-teal');
+            return array('name' => lang('Assistants and agents'), 'icon' => 'bi-robot', 'tone' => 'pg-tone-teal');
         case 'ws-mcp':
             return array('name' => lang('MCP servers'), 'icon' => 'bi-hdd-network', 'tone' => 'pg-tone-amber');
         case 'ws-voice':
@@ -93,48 +130,6 @@ function ws_assistants_fold_switched($enabled, $missing, $ready_line, $off_line)
 }
 
 /**
- * Claude's line: "Ready · last run 14:05" (the day too when it was not
- * today), the first thing missing, or switched off.
- *
- * @param array $facts enabled, missing (sentences), last_run (a time, 0 for none),
- *                     pages_lacking (its application lacks Page design)
- * @param int   $now
- * @return array line, pill, attention
- */
-function ws_assistants_fold_claude($facts, $now)
-{
-    $last = (int) ($facts['last_run'] ?? 0);
-
-    if ($last > 0) {
-        $when = pg_short_time_text($last, (date('Y-m-d', $last) === date('Y-m-d', (int) $now)) ? 'time' : 'date_and_time');
-        $run = lang(array('string' => 'last run {var:1}', 'vars' => $when));
-    } else {
-        $run = lang('no run yet');
-    }
-
-    // Ready for the channels, but its application cannot change pages:
-    // the Studio's Assistant does not offer it (designer_ai_permission.php).
-    if (!empty($facts['pages_lacking'])) {
-        $run = lang('cannot change pages yet');
-    }
-
-    return ws_assistants_fold_switched(!empty($facts['enabled']), $facts['missing'] ?? array(), lang('Ready') . ' · ' . $run, lang('Switched off'));
-}
-
-/**
- * Pinegrap AI's line.
- *
- * @param array $facts enabled, missing, pages_lacking
- * @return array line, pill, attention
- */
-function ws_assistants_fold_ai($facts)
-{
-    $ready = !empty($facts['pages_lacking']) ? lang('Ready') . ' · ' . lang('cannot change pages yet') : lang('On · answers in the channels');
-
-    return ws_assistants_fold_switched(!empty($facts['enabled']), $facts['missing'] ?? array(), $ready, lang('Switched off'));
-}
-
-/**
  * The voice transcripts' line.
  *
  * @param array $facts enabled, missing
@@ -143,37 +138,6 @@ function ws_assistants_fold_ai($facts)
 function ws_assistants_fold_voice($facts)
 {
     return ws_assistants_fold_switched(!empty($facts['enabled']), $facts['missing'] ?? array(), lang('Voice messages are turned into text'), lang('Voice messages are not turned into text'));
-}
-
-/**
- * The agents' line: how many, how many not seen yet; the pill counts the
- * requests waiting. A waiting request is work for the agent, not a fault of
- * the settings, so it asks for no attention.
- *
- * @param array $facts total, not_seen, waiting
- * @return array line, pill, attention
- */
-function ws_assistants_fold_agents($facts)
-{
-    $total = (int) ($facts['total'] ?? 0);
-    $not_seen = (int) ($facts['not_seen'] ?? 0);
-    $waiting = (int) ($facts['waiting'] ?? 0);
-
-    if ($total === 0) {
-        $line = lang('No agent yet');
-    } else {
-        $line = ($total === 1) ? lang('1 agent') : lang(array('string' => '{var:1} agents', 'vars' => $total));
-
-        if ($not_seen > 0) {
-            $line .= ' · ' . lang(array('string' => '{var:1} not seen yet', 'vars' => $not_seen));
-        }
-    }
-
-    return array(
-        'line'      => $line,
-        'pill'      => ($waiting > 0) ? array(lang(array('string' => '{var:1} waiting', 'vars' => $waiting)), 'pg-tone-amber') : null,
-        'attention' => false,
-    );
 }
 
 /**
@@ -264,26 +228,33 @@ function ws_assistants_fold_bulk_line($link)
    --------------------------------------------------------------------------- */
 
 /**
- * @return array enabled, missing, last_run
+ * What Claude's row says (ws_assistants_list_claude()).
+ *
+ * @return array enabled, missing, last_run, pages_lacking, error, note
  */
 function ws_assistants_fold_facts_claude()
 {
     $config = ws_claude_config();
+    $note = ws_claude_note_parse($config['error']);
 
     return array(
         'enabled'  => $config['enabled'],
         'missing'  => ws_claude_missing(),
         'last_run' => (int) db_value("SELECT MAX(answered_at) FROM ws_ai_requests WHERE 1 = 1" . ws_claude_only()),
         'pages_lacking' => ws_assistants_fold_pages_lacking(ws_claude_app()),
+        'error'    => ($note === null) ? $config['error'] : '',
+        'note'     => ($note === null) ? '' : lang('The routine\'s prompt needs to be pasted again.'),
     );
 }
 
 /**
- * @return array enabled, missing
+ * What Pinegrap AI's row says (ws_assistants_list_ai()).
+ *
+ * @return array enabled, missing, pages_lacking, error
  */
 function ws_assistants_fold_facts_ai()
 {
-    return array('enabled' => ws_ai_config()['enabled'], 'missing' => ws_ai_missing(), 'pages_lacking' => ws_assistants_fold_pages_lacking(ws_ai_app()));
+    return array('enabled' => ws_ai_config()['enabled'], 'missing' => ws_ai_missing(), 'pages_lacking' => ws_assistants_fold_pages_lacking(ws_ai_app()), 'error' => ws_ai_config()['error']);
 }
 
 /**
@@ -309,32 +280,6 @@ function ws_assistants_fold_pages_lacking($app)
 function ws_assistants_fold_facts_voice()
 {
     return array('enabled' => ws_voice_config()['enabled'], 'missing' => ws_voice_missing());
-}
-
-/**
- * @param array $agents   ws_agents_list()
- * @param array $requests ws_agent_request_counts() of them
- * @param int   $now
- * @return array total, not_seen, waiting
- */
-function ws_assistants_fold_facts_agents($agents, $requests, $now)
-{
-    $facts = array('total' => count($agents), 'not_seen' => 0, 'waiting' => 0);
-
-    foreach ($agents as $agent) {
-        if ((string) $agent['status'] === 'off') {
-            continue;
-        }
-
-        if (ws_agent_seen_words($agent, $now)['not_seen']) {
-            $facts['not_seen']++;
-        }
-
-        $mine = ((array) $requests)[ws_agent_request_value($agent)] ?? array();
-        $facts['waiting'] += (int) ($mine['queued'] ?? 0);
-    }
-
-    return $facts;
 }
 
 /**
@@ -367,7 +312,7 @@ function ws_assistants_fold_facts_mcp($servers)
    --------------------------------------------------------------------------- */
 
 /**
- * The rows a part's list shows in its pane (MCP servers, Workspace agents,
+ * The rows a part's list shows in its pane (MCP servers, Assistants and agents,
  * Canvas templates). With five or fewer every row stands, in the list's
  * order; with more, the rows that need something come first, then the
  * others, five in all, and the rest wait in the part's drawer. Pure.

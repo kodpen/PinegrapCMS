@@ -11,7 +11,7 @@ description: A named assistant that is not set up: its "Not set up" row in every
 ## What does the card say, and to whom?
 - What is missing by kind alone (`ws_setup_missing_words()`: the key, the model, the test, the application …), never a value or who typed it.
 - `ws_setup_payload()` puts `href` only into an administrator's answer (role 0); anybody else reads "An administrator can set this up." The script does not decide it.
-- "Set it up" opens Site Settings, Assistants and agents: `pgset-ws-agent-5`, or `pgset-ws-agent-0-openai` for "Add an agent" with the provider chosen (`jumpDrawer()` in `backend.src.js`).
+- "Set it up" opens Site Settings, Assistants and agents: `pgset-ws-agent-5`, or `pgset-ws-agent-0-openai` for a new agent's drawer with the provider chosen (`jumpDrawer()` in `backend.src.js`).
 - `jumpDrawer()` also writes the chosen values into the dialog's `held` list: its guard against a password manager's fill put the kind back otherwise.
 - When the settings dialog closes the standing cards ask again and go, or say what is missing now.
 

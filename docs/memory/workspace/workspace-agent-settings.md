@@ -1,19 +1,19 @@
 ---
 name: workspace-agent-settings
-description: Workspace agents card in Site Settings (Assistants and agents): rows, drawers, field and button names, form by kind, what a save keeps, check and write
+description: The agents in Site Settings › Assistants and agents: rows, drawers, field and button names, form by kind, what a save keeps, check and write
 ---
 
-## Where is the Agents card?
-- Site Settings › Assistants and agents, section `pgset-ws-agents`, the third folded row (`ui/settings-fold-rows.md`): `ws_agents_settings_card()`, one help line (`ui/settings-assistants-help-lines.md`); empty: "No agent yet".
-- Drawers: `pgset-ws-agent-<id>`, "Add an assistant" and "Add an agent", both `pgset-ws-agent-0` with the kind chosen by the button (role 0 only; `model-assistant-add.md`) (`ws_settings_agent_drawer()`).
+## Where are the agents?
+- Site Settings › Assistants and agents, rows of the one list `pgset-ws-agents` (`ui/settings-assistants-list.md`).
+- Drawers (`ws_settings_agent_drawer()`): `pgset-ws-agent-<id>`; a new one `pgset-ws-agent-0`, its kind chosen in the "+ Add" menu (role 0 only; `model-assistant-add.md`).
 - Over five agents: five rows, those needing something first, then "Show all N" (`pgset-ws-agents-all`, `ui/settings-assistants-long-lists.md`).
 
 ## How is an agent's row drawn?
-- `ws_agents_settings_row_html()`, recipe of "Agents in this channel": picture, name, `@handle`, role pill, one summary line (`ws_agents_settings_summary()`: "Push door"/"Poll door" and the last knock, or a model's provider and model; the wake interval), the door's warnings under it, the state pill (`ws_agents_settings_state()`: the channel rows' words and tones; Off when turned off), "Edit" last, so it never wraps.
+- `ws_assistants_list_agent()`: picture, name, `@handle`, one line (its kind, its role, "Push door"/"Poll door" and the last knock, or a model's provider and model), the door's warnings under it, the state pill, one action last, so it never wraps.
 - Warnings: the door error as `ws_agent_door_error_shown()` allows ([[agent-door-words]]); the double door ([[agent-door-routine-double]]).
 
 ## What does the drawer hold?
-- "Add an agent" opens with "Start from an application" (Application Access, #10864).
+- A new agent's drawer opens with "Start from an application" (Application Access, #10864).
 - Head, "Now" (`ws_agents_settings_facts_html()`: state, waiting requests, last seen, today, reported model and usage windows in the agent card's boxes), the door's state sentence ([[agent-door-words]]), "Security test" ([[agent-security-test-card]]), "Requests", start text, then the form in sections.
 - "Save", "Try" and "Delete" (`ws_agents_settings_buttons()`) stand in the drawer's fixed foot (`pg_settings_drawer()`'s `$foot`).
 

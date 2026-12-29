@@ -665,8 +665,9 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     // page's record stand between
     // markers in the stored body and in shared components; decided here, once
     // every shared component and widget is drawn, and the record's values
-    // printed outside the widget filled in (page_facts.php).
-    if (strpos($content, '<!--pg-pf:') !== false || strpos($content, '{pg-r') !== false) {
+    // printed outside the widget filled in; a copyright line's year too
+    // (page_facts.php).
+    if (strpos($content, '<!--pg-pf:') !== false || strpos($content, '{pg-r') !== false || strpos($content, 'data-pg-year') !== false) {
         $content = pg_page_facts_apply($content, $email);
     }
     // Where content is shown to returning visitors, a page drawn for a visit
@@ -779,6 +780,15 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         // show it from that width up. Not in an e-mail.
         if (!$email && strpos($content, 'offcanvas-') !== false && function_exists('pg_offcanvas_responsive_inject')) {
             $content = pg_offcanvas_responsive_inject($content);
+        }
+
+        // ── Overlined text ──────────────────────────────────────────────────────────
+        // Bootstrap has no rule for the class the editor's Overline choice writes:
+        // the page brings it (pg_overline_text_inject()). The module loads only
+        // for such a page. Not in an e-mail.
+        if (!$email && strpos($content, 'text-decoration-overline') !== false) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/overline_text.php');
+            $content = pg_overline_text_inject($content);
         }
 
         // ── Sliders that play by themselves ─────────────────────────────────────────

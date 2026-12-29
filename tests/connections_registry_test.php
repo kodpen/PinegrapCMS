@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/settings/registry.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 if (!defined('PG_INIT_LOADED')) {
@@ -135,7 +136,7 @@ function test_connections_registry_every_place_is_a_card_or_a_tool()
 
 	foreach (pg_connections_registry() as $id => $row) {
 		if (preg_match('~^#settings/([a-z_]+)/(pgset-[a-z0-9-]+)$~', $row['place'], $match)) {
-			pg_assert_true(isset($cards[$match[1]]) && in_array($match[2], $cards[$match[1]], true), $id . ': ' . $row['place'] . ' is a card of its category');
+			pg_assert_true((isset($cards[$match[1]]) && in_array($match[2], $cards[$match[1]], true)) || ((pg_settings_legacy_anchors()[$match[2]] ?? null) === array($match[1], $match[2])), $id . ': ' . $row['place'] . ' is a card of its category');
 		} elseif (in_array($row['place'], pg_connections_other_screens(), true)) {
 			pg_assert_true(is_file(PG_FUNCTIONS_DIR . '/' . $row['place']), $id . ': ' . $row['place'] . ' is a screen of the panel');
 		} else {

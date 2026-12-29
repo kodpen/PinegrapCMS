@@ -22,6 +22,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agent_faces.php');
+
 /**
  * The registry agent a ws_ai_requests.agent value names. Pure.
  *
@@ -90,25 +92,12 @@ function ws_agents_shown()
 }
 
 /**
- * The picture an agent is drawn with: its own, or the assistants' one.
- *
- * @param array $agent
- * @return string
- */
-function ws_agent_avatar_url($agent)
-{
-    $avatar = trim((string) ($agent['avatar'] ?? ''));
-
-    return ($avatar !== '') ? $avatar : PATH . SOFTWARE_DIRECTORY . '/assets/images/ws-ai.svg';
-}
-
-/**
  * The agents' entries of ws_assistants(): name and picture for their
  * requests and runs. delegate false keeps them out of the task drawer;
  * ws_task_delegate() takes one for a task of a channel it is allowed in
  * (ws_agent_task_problem()).
  *
- * @return array key => key, name, handle, icon, avatar, app_id, agent_id, delegate
+ * @return array key => key, name, handle, icon, avatar, avatar_kind, app_id, agent_id, delegate
  */
 function ws_agent_assistants()
 {
@@ -126,11 +115,10 @@ function ws_agent_assistants()
             'name'     => ((string) $row['name'] !== '') ? (string) $row['name'] : '@' . $row['handle'],
             'handle'   => '@' . $row['handle'],
             'icon'     => 'bi-robot',
-            'avatar'   => ws_agent_avatar_url($row),
             'app_id'   => (int) $row['app_id'],
             'agent_id' => (int) $row['id'],
             'delegate' => false,
-        );
+        ) + ws_agent_face($row);
     }
 
     return $list;
@@ -140,7 +128,7 @@ function ws_agent_assistants()
  * The agents' tags by their application: an agent's application reads as
  * the agent's @handle with its name beside it (ws_app_tag()).
  *
- * @return array app_id => handle, name
+ * @return array app_id => handle, name, face
  */
 function ws_agent_tags()
 {
@@ -153,8 +141,8 @@ function ws_agent_tags()
  * agent in id order, ws_agent_apps_taken()); a model agent only when no app
  * agent is on it, the first in id order too. Pure.
  *
- * @param array[] $rows ws_agents rows: id, kind, app_id, handle, name
- * @return array app_id => handle, name
+ * @param array[] $rows ws_agents rows: id, kind, app_id, handle, name, provider, avatar
+ * @return array app_id => handle, name, face (ws_agent_face())
  */
 function ws_agent_tags_of($rows)
 {
@@ -172,7 +160,7 @@ function ws_agent_tags_of($rows)
         $app_id = (int) ($row['app_id'] ?? 0);
 
         if (($app_id > 0) && !isset($tags[$app_id])) {
-            $tags[$app_id] = array('handle' => (string) $row['handle'], 'name' => (string) $row['name']);
+            $tags[$app_id] = array('handle' => (string) $row['handle'], 'name' => (string) $row['name'], 'face' => ws_agent_face($row));
         }
     }
 
@@ -536,9 +524,9 @@ function ws_api_agent_own_app()
  * (ws_agent_picker_briefs()) the entry also carries its role after the
  * name (role) and the state and usage mark the menu draws. Pure.
  *
- * @param array[] $rows   ws_agent_channel_rows(): handle, name, app_id
+ * @param array[] $rows   ws_agent_channel_rows(): handle, name, app_id, kind, provider, avatar
  * @param array[] $briefs by app_id: role (its label), state, state_words, usage_high
- * @return array[] label, meta, icon, token, shown, and with a brief role, state, state_words, usage_high (usage_words, usage_title when set); by handle
+ * @return array[] label, meta, icon, face (ws_agent_face()), token, shown, and with a brief role, state, state_words, usage_high (usage_words, usage_title when set); by handle
  */
 function ws_agent_picker_entries($rows, $briefs = array())
 {
@@ -556,6 +544,7 @@ function ws_agent_picker_entries($rows, $briefs = array())
             'label' => '@' . $handle,
             'meta'  => ((string) ($row['name'] ?? '') !== '') ? (string) $row['name'] : lang('The agent'),
             'icon'  => 'bi-robot',
+            'face'  => ws_agent_face($row),
             'token' => '<@app:' . $app_id . '>',
             'shown' => '@' . $handle,
         );

@@ -101,7 +101,7 @@ function pg_visitors_clicks_url(array $period, $page_id, $device)
         $query .= (($query !== '') ? '&' : '') . http_build_query($more, '', '&');
     }
 
-    return 'visitors.php' . (($query !== '') ? '?' . $query : '') . '#' . pg_visitors_anchor('clicks');
+    return pg_visitors_section_url('clicks', $query);
 }
 
 /**
@@ -524,7 +524,7 @@ function pg_visitors_section_clicks(array $period, array $user)
     }
 
     $asked = pg_visitors_clicks_request($_GET);
-    $keep = array('p', 'from', 'to', 'compare', 'clicks_device', 'clicks_page');
+    $keep = array('tab', 'p', 'from', 'to', 'compare', 'clicks_device', 'clicks_page');
     $aside = pg_filter_select('clicks_device', pg_visitors_clicks_devices(), $asked['device'], array(
         'label'  => lang('Device'),
         'icon'   => 'phone',

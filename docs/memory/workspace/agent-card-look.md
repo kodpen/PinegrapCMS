@@ -12,7 +12,7 @@ description: The agent card's look in a channel (PF3, owner 2026-11-15): the bar
 
 ## Which picture does an agent have?
 - Owner (2026-11-15), on the draft's robot face: "ajanın ikonu bu kadar oyun karakteri gibi olmasın, bu özen gösterilsin".
-- Its own picture when it has one (`ws_agent_card_avatar()`), else the panel's robot icon in a quiet tile of its colour, as Channel info draws it. Never an emoji or a cartoon face. The same on the message, the card and "Agents in this channel".
+- Its own picture cut to the hexagon, else its mark (`workspace/agent-faces.md`), at 56 px. Never an emoji or a cartoon face. The same on the message, the card and "Agents in this channel".
 
 ## Which further facts did he choose?
 - Owner (2026-11-15, channel decision 3796): all four offered for the agent card: the channels it is in, its last answer in this channel with its time, today's counts, what wakes it and what it may do. Not offered, so not built: who added it.

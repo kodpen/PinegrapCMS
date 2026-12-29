@@ -41,6 +41,11 @@ function test_label_customs_needed()
 	pg_assert_true(pg_label_customs_needed('FR', 'US'), 'to the US');
 	pg_assert_true(pg_label_customs_needed('TR', 'DE'), 'Turkey to the EU');
 	pg_assert_true(pg_label_customs_needed('CH', 'DE'), 'Switzerland to the EU');
+	pg_assert_false(pg_label_customs_needed('GB', 'IM'), 'one customs area with the Isle of Man');
+	pg_assert_false(pg_label_customs_needed('IM', 'GB'), 'and back');
+	pg_assert_true(pg_label_customs_needed('GB', 'JE'), 'Great Britain to Jersey');
+	pg_assert_true(pg_label_customs_needed('GB', 'GG'), 'Great Britain to Guernsey');
+	pg_assert_true(pg_label_customs_needed('DE', 'IM'), 'EU to the Isle of Man');
 	pg_assert_false(pg_label_customs_needed('', 'DE'), 'no country: the driver refuses it itself');
 }
 
