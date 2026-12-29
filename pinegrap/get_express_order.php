@@ -3070,11 +3070,11 @@ function get_express_order_content($properties) {
             $output_applied_gift_cards = '';
             
             // If gift cards are enabled and there is at least one applied gift card, then output them.
-            if ((ECOMMERCE_GIFT_CARD == true) && (count($applied_gift_cards) > 0)) {
+            if ((ECOMMERCE_GIFT_CARD == true) && (count($applied_gift_cards) > 0) && !empty($gift_card_discount)) {
                 require_once(PG_FUNCTIONS_DIR . '/includes/fn/credit_in_totals.php');
                 $output_applied_gift_cards =
                     '<div class="applied_gift_cards" style="margin-bottom: 1em">
-                        <div class="heading">' . h(pg_credit_applied_heading(pg_credit_applied_cards((int) ($_SESSION['ecommerce']['order_id'] ?? 0)))) . '</div>
+                        <div class="heading">' . h(pg_credit_applied_heading(pg_credit_applied_cards((int) ($_SESSION['ecommerce']['order_id'] ?? 0)), (int) round($gift_card_discount * 100))) . '</div>
                         <div class="data">
                         <ul style="margin-top: 0em">';
                 
@@ -3097,6 +3097,11 @@ function get_express_order_content($properties) {
                         $amount = $remaining_redemption_amount;
                     }
                     
+                    // The order takes nothing from this card: it is not listed.
+                    if (round($amount) <= 0) {
+                        continue;
+                    }
+
                     $remaining_balance = $applied_gift_card['old_balance'] - $amount;
 
                     $protected_gift_card_code = pg_credit_applied_name($applied_gift_card, $store_credit_ids);
@@ -5247,6 +5252,10 @@ function get_express_order_content($properties) {
                     }
                     
                 }
+
+                // Only the cards the order takes an amount from are listed.
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/credit_in_totals.php');
+                $applied_gift_cards = pg_credit_rows_taken($applied_gift_cards);
 
             }
 
