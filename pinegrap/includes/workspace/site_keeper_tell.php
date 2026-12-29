@@ -94,10 +94,9 @@ function ws_keeper_tell_lines($saw, $alerts)
 
 /**
  * What became of a run's changes, as lines of a mail: written, published, or
- * waiting for a person. An article the site has not looked at yet is told by
- * its look (ws_keeper_look_after()), as it may still be taken back; the run's
- * yes is then about it. So is a page changed by itself, which the end of the
- * run tells whatever the run says (ws_keeper_pages_told()).
+ * waiting for a person. What it changed by itself is no line here: the end of
+ * the run tells that whatever the run says (ws_keeper_run_told()), and until
+ * it has, the run's yes is about it.
  *
  * @param int $job_id
  * @return array did, waits, run, tell false where something is told after this
@@ -106,32 +105,28 @@ function ws_keeper_tell_changes($job_id)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_held.php');
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_look_after.php');
-    $owed = array();
-
-    foreach (ws_keeper_look_owed(array('id' => (int) $job_id)) as $change) {
-        $owed[(((string) $change['record_type'] === 'form') ? 'form' : 'page') . ':' . (int) $change['record_id']] = true;
-    }
-
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_pages_changed.php');
+    $rows = (array) db_items("SELECT id, record_type, record_id, action, fields, status, applied_by_kind FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job_id . "' AND status IN ('applied', 'pending') ORDER BY id");
+    $alone = array_filter($rows, function ($change) {
+        return ((string) $change['status'] === 'applied') && ((string) $change['applied_by_kind'] === 'assist');
+    });
+    // A mended design is among the pages alone.
+    $owed = array_merge(array_column($alone, 'id'), array_column(ws_keeper_pages_changed((int) $job_id), 'id'));
 
-    foreach (ws_keeper_pages_changed((int) $job_id) as $change) {
-        $owed['page:' . $change['page_id']] = true;
+    if ($owed) {
+        $config = json_decode((string) db_value("SELECT config FROM ws_assist_jobs WHERE id = '" . (int) $job_id . "'"), true);
+        $owed = array_diff(array_map('intval', $owed), array_map('intval', (array) ($config['keeper_told'] ?? array())));
     }
 
     $out = array('did' => array(), 'waits' => array(), 'run' => (int) $job_id) + ($owed ? array('tell' => false) : array());
 
-    foreach ((array) db_items("SELECT id, record_type, record_id, action, fields, status FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job_id . "' AND status IN ('applied', 'pending') ORDER BY id") as $change) {
+    foreach (array_diff_key($rows, $alone) as $change) {
         // A page's publication, a new product and a new record are told as
         // the page, the product and the record.
         $type = preg_replace('/_(publish|new)$/', '', ws_assist_item_type((string) $change['record_type']));
         $line = array('type' => ($type === 'record') ? 'form' : $type, 'id' => (int) $change['record_id']);
 
         if ((string) $change['status'] === 'applied') {
-            if (isset($owed[$line['type'] . ':' . $line['id']])) {
-                continue;
-            }
-
             $act = ws_keeper_held_act($change);
             $out['did'][] = array('code' => ($act === 'publish') ? 'published' : (($act === 'customer_mail') ? 'mailed' : 'changed')) + $line;
         } else {
@@ -139,14 +134,55 @@ function ws_keeper_tell_changes($job_id)
         }
     }
 
-    // A person's statement it completed a record without, by the run's record.
-    foreach (ws_assist_log_lines($out['did'] ? db_value("SELECT log FROM ws_assist_jobs WHERE id = '" . (int) $job_id . "'") : '') as $line) {
-        if ($line['kind'] === 'box_left') {
-            $out['did'][] = array('code' => 'box_left', 'type' => 'form', 'id' => (int) ($line['values']['record_id'] ?? 0));
+    $out['did'] = array_merge($out['did'], ws_keeper_boxes_left($job_id, array_column($out['did'], 'id')));
+
+    return $out;
+}
+
+/**
+ * A person's statement a record was completed without, by the run's record,
+ * as lines of a mail.
+ *
+ * @param int   $job_id
+ * @param int[] $records the records the mail tells of
+ * @return array[]
+ */
+function ws_keeper_boxes_left($job_id, $records)
+{
+    $out = array();
+
+    foreach (ws_assist_log_lines($records ? db_value("SELECT log FROM ws_assist_jobs WHERE id = '" . (int) $job_id . "'") : '') as $line) {
+        $id = (int) ($line['values']['record_id'] ?? 0);
+
+        if (($line['kind'] === 'box_left') && in_array($id, array_map('intval', $records), true)) {
+            $out[$id] = array('code' => 'box_left', 'type' => 'form', 'id' => $id);
         }
     }
 
-    return $out;
+    return array_values($out);
+}
+
+/**
+ * Mails what a run asked to be told. Where nothing is left of it but what the
+ * end of the run tells, no mail goes now, and what waits for a person goes
+ * with that one.
+ *
+ * @param int   $job_id
+ * @param array $told   duty, saw
+ * @param int   $now
+ * @return array ws_keeper_tell_now()
+ */
+function ws_keeper_yes_told($job_id, $told, $now)
+{
+    $matter = ws_keeper_tell_changes($job_id) + array('tell' => true, 'saw' => (array) $told['saw']);
+
+    if (!$matter['tell'] && !$matter['saw'] && $matter['waits']) {
+        ws_assist_config_change((int) $job_id, function ($config) {
+            return array('keeper_tell_waits' => 1) + $config;
+        });
+    }
+
+    return ws_keeper_tell_duty((string) $told['duty'], $matter, $now);
 }
 
 /**
@@ -188,7 +224,7 @@ function ws_keeper_answer_told($row, $state, $now)
         return null;
     }
 
-    return ws_keeper_tell_duty($told['duty'], ws_keeper_tell_changes((int) $job['id']) + array('tell' => true, 'saw' => $told['saw']), $now);
+    return ws_keeper_yes_told((int) $job['id'], $told, $now);
 }
 
 /**
@@ -213,7 +249,7 @@ function ws_keeper_checked_told($job, $now)
         return $config;
     });
 
-    return ws_keeper_tell_duty((string) $told['duty'], ws_keeper_tell_changes((int) $job['id']) + array('tell' => true, 'saw' => (array) $told['saw']), $now);
+    return ws_keeper_yes_told((int) $job['id'], $told, $now);
 }
 
 /**

@@ -809,28 +809,6 @@ function ws_keeper_look_back($job, $change, $kind)
 }
 
 /**
- * The one place that tells people at once of a publication: that it stands,
- * was taken back or stands broken (ws_keeper_publication_told()); the run's
- * report says it in any case.
- *
- * @param array  $job
- * @param array  $change
- * @param string $state  live | unseen (nobody could look at it) | back | left
- * @param array  $faults
- */
-function ws_keeper_look_tell($job, $change, $state, $faults)
-{
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_publish.php');
-
-    // The run ends whether or not somebody can be told.
-    try {
-        ws_keeper_publication_told($job, $change, $state, time());
-    } catch (\Throwable $e) {
-        error_log('Pinegrap: a publication of the Site keeper was not told: ' . $e->getMessage());
-    }
-}
-
-/**
  * Ends the mending of what is no longer the run's: taken back by a person
  * while the run mended it.
  *
@@ -899,7 +877,6 @@ function ws_keeper_look_after($job, $mend = true)
             }
 
             ws_keeper_look_keep($job, $change, $entry, $look['state'], $look, $look['why']);
-            ws_keeper_look_tell($job, $change, ($look['state'] === 'unseen') ? 'unseen' : 'live', array());
             continue;
         }
 
@@ -908,17 +885,12 @@ function ws_keeper_look_after($job, $mend = true)
 
         if ($hand !== '') {
             ws_keeper_look_keep($job, $change, $entry, 'left', $look, $hand);
-
-            if ($hand !== 'gone') {
-                ws_keeper_look_tell($job, $change, 'left', $look['faults']);
-            }
         } elseif ($mend && ((int) $entry['round'] === 0) && ws_keeper_look_mends($job)) {
             ws_keeper_look_keep($job, $change, $entry, 'mend', $look);
             $broken[] = $change;
         } else {
             $error = ws_keeper_look_back($job, $change, $kind);
             ws_keeper_look_keep($job, $change, $entry, ($error === '') ? 'back' : 'left', $look, ($error === '') ? '' : 'refused');
-            ws_keeper_look_tell($job, $change, ($error === '') ? 'back' : 'left', $look['faults']);
         }
     }
 
@@ -932,8 +904,8 @@ function ws_keeper_look_after($job, $mend = true)
     ws_assist_words_renew((int) $job['id']);
 
     if (!$goes_on && !$broken) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_pages_changed.php');
-        ws_keeper_pages_told($job, time());
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_changed_told.php');
+        ws_keeper_run_told($job, time());
     }
 
     return $goes_on || $broken;
@@ -967,8 +939,8 @@ function ws_keeper_look_sweep($now)
         }
     }
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_pages_changed.php');
-    ws_keeper_pages_sweep($now);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_changed_told.php');
+    ws_keeper_run_sweep($now);
 
     return $looked;
 }

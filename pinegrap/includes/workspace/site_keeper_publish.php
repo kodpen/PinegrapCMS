@@ -322,24 +322,6 @@ function ws_keeper_publication_entry($row, $entry)
 }
 
 /**
- * Tells of a publication by mail once it was looked at as a visitor: of a run
- * that knew words from outside always, whatever its duty's report says, as
- * nobody read them before; of any other where its duty tells at once.
- *
- * @param array  $job    ws_assist_jobs row
- * @param array  $change ws_ai_changes row
- * @param string $state  live | back (taken back, it was broken) | left (broken, and it stays)
- * @param int    $now
- * @return array ws_keeper_tell_now(); why "summary" where the duty's summary tells it
- */
-function ws_keeper_publication_told($job, $change, $state, $now)
-{
-    $type = ((string) $change['record_type'] === 'page_publish') ? 'page' : 'post';
-
-    return ws_keeper_own_told($job, array('saw' => array(array('code' => 'article_' . $state, 'type' => $type, 'id' => (int) $change['record_id']))), $now);
-}
-
-/**
  * Is what a run did by itself told at once? After words from outside always.
  *
  * @param array $job ws_assist_jobs row
@@ -355,9 +337,8 @@ function ws_keeper_own_at_once($job)
 }
 
 /**
- * Mails what the keeper put on the site by itself, by the rule of
- * ws_keeper_publication_told(): the one place that decides whether it goes at
- * once or with the summary.
+ * Mails what the keeper did by itself (ws_keeper_run_told()): the one place
+ * that decides whether it goes at once or with the summary.
  *
  * @param array $job    ws_assist_jobs row
  * @param array $matter ws_keeper_tell_now()

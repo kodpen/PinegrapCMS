@@ -652,13 +652,15 @@ function ws_keeper_matter_mail($lines, $duty, $trial, $seen = '', $keeper = null
     }
 
     $called = $pages ? ws_keeper_pages_called($pages) : array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_changed_told.php');
+    $changed = ws_keeper_changes_lines((array) ($lines['changes'] ?? array()));
 
-    return function () use ($lines, $numbers, $duty, $trial, $seen, $made, $run, $pages, $called) {
+    return function () use ($lines, $numbers, $duty, $trial, $seen, $made, $run, $pages, $called, $changed) {
         $codes = ws_keeper_report_codes();
         // Nothing a mail may say: what it saw stands in the panel alone.
-        $more = !$lines['saw'] && !$made && !$pages;
+        $more = !$lines['saw'] && !$made && !$pages && !$changed;
         $saw = $more ? array(lang('More is in the panel')) : ws_keeper_report_sentences($lines['saw'], $codes['saw'], $numbers);
-        $parts = array_merge($saw ? array(array('title' => lang('What it saw'), 'lines' => $saw)) : array(), ws_keeper_made_parts($made), $pages ? ws_keeper_pages_parts($pages, $run, $called) : array());
+        $parts = array_merge($saw ? array(array('title' => lang('What it saw'), 'lines' => $saw)) : array(), ws_keeper_made_parts($made), ws_keeper_changes_parts($changed, $run, $pages ? ws_keeper_pages_parts($pages, $run, $called) : array()));
 
         foreach (array('did' => lang('What it did'), 'waits' => lang('What waits for you')) as $part => $name) {
             $said = ws_keeper_report_sentences($lines[$part], $codes[$part], $numbers);
@@ -677,8 +679,8 @@ function ws_keeper_matter_mail($lines, $duty, $trial, $seen = '', $keeper = null
         }
 
         return array(
-            lang(array('string' => '{var:1}: {var:2}', 'vars' => array(ws_keeper_report_site(), $saw ? (($more && ($duty !== '')) ? $duty : reset($saw)) : (($pages && !$made) ? ws_keeper_pages_subject($pages, $called) : ws_keeper_made_subject($made))))),
-            ws_keeper_report_html($saw ? lang('The Site keeper saw something unusual') : (($pages && !$made) ? lang('The Site keeper changed the site by itself') : (in_array(false, array_column($made, 'alone'), true) ? lang('The Site keeper published something new') : lang('The Site keeper published by itself'))), $parts, $trial, $seen),
+            lang(array('string' => '{var:1}: {var:2}', 'vars' => array(ws_keeper_report_site(), $saw ? (($more && ($duty !== '')) ? $duty : reset($saw)) : ($made ? ws_keeper_made_subject($made) : ($changed ? ws_keeper_changes_subject($changed, count($pages)) : ws_keeper_pages_subject($pages, $called)))))),
+            ws_keeper_report_html($saw ? lang('The Site keeper saw something unusual') : (!$made ? lang('The Site keeper changed the site by itself') : (in_array(false, array_column($made, 'alone'), true) ? lang('The Site keeper published something new') : lang('The Site keeper published by itself'))), $parts, $trial, $seen),
         );
     };
 }
@@ -719,8 +721,9 @@ function ws_keeper_tell_now($keeper, $matter, $trial_until, $now, $only = '')
     list($made, $lines['did'], $lines['saw']) = ws_keeper_made_split($lines['did'], $lines['saw']);
 
     $pages = array_values(array_filter(array_map('intval', (array) ($matter['pages'] ?? array()))));
+    $changes = array_values(array_filter(array_map('intval', (array) ($matter['changes'] ?? array()))));
 
-    if (!$lines['saw'] && !$made && !$pages && empty($matter['tell'])) {
+    if (!$lines['saw'] && !$made && !$pages && !$changes && empty($matter['tell'])) {
         return array('sent' => false, 'why' => 'empty');
     }
 
@@ -776,7 +779,7 @@ function ws_keeper_tell_now($keeper, $matter, $trial_until, $now, $only = '')
         }
     }
 
-    if (!$claimed && !$pages) {
+    if (!$claimed && !$pages && !$changes) {
         return array('sent' => false, 'why' => 'told');
     }
 
@@ -795,8 +798,9 @@ function ws_keeper_tell_now($keeper, $matter, $trial_until, $now, $only = '')
     $lines['made'] = array_values($made);
     $lines['from'] = array('duty' => (string) ($matter['duty'] ?? ''), 'run' => (int) ($matter['run'] ?? 0));
     $lines['pages'] = $pages;
-    // Nobody tells of a publication or a changed page twice: a refused mail is kept.
-    $keep = ($made || $pages) && !$lines['saw'];
+    $lines['changes'] = $changes;
+    // Nobody tells of what the keeper did by itself twice: a refused mail is kept.
+    $keep = ($made || $pages || $changes) && !$lines['saw'];
 
     // To the first of the list alone, and to the next one where nobody has
     // seen it (ws_keeper_seen_look()).

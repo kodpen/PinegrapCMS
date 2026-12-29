@@ -399,10 +399,8 @@ function ws_keeper_report_said($duty)
         return lang('By e-mail at once');
     }
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_pages_changed.php');
-
-    return lang('In the summary by e-mail') . (in_array('apply', array_intersect_key($duty['areas'], array_flip(ws_keeper_page_areas())), true)
-        ? ' · ' . lang('the pages I change by myself are told there too, and at once only after I read words from outside the site') : '');
+    return lang('In the summary by e-mail') . (in_array('apply', $duty['areas'], true)
+        ? ' · ' . lang('what I change by myself is told there too, and at once only after I read words from outside the site') : '');
 }
 
 /**

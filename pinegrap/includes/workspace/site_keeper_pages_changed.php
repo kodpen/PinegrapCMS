@@ -3,7 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Workspace - the pages a run of the Site keeper changed by itself: found from
- * the site's own rows, never from what the run says, and told by mail once.
+ * the site's own rows, never from what the run says, and told with everything
+ * else it changed (site_keeper_changed_told.php).
  * A page the same run made or published is told as that
  * (site_keeper_report_made.php). A page is named by its number alone.
  *
@@ -28,14 +29,6 @@ function ws_keeper_page_kinds()
     return array('page', 'page_text', 'page_publish', 'page_restore', 'page_times');
 }
 
-/** The areas of a permission a page is changed under; one is published under another. */
-function ws_keeper_page_areas()
-{
-    return array_values(array_unique(array_filter(array_merge(array('page_design'), array_map(function ($kind) {
-        return (string) ws_assist_area_of($kind, 'update');
-    }, array_diff(ws_keeper_page_kinds(), array('page_publish')))))));
-}
-
 /**
  * The changes of pages among a run's changes, without the pages the run made
  * or put on the site. Pure.
@@ -56,7 +49,7 @@ function ws_keeper_pages_of($changes)
 
     return array_values(array_filter($changes, function ($change) use ($told) {
         return ((string) $change['status'] === 'applied') && ((string) $change['applied_by_kind'] === 'assist') && ((int) $change['record_id'] > 0)
-            && in_array((string) $change['record_type'], ws_keeper_page_kinds(), true) && !isset($told[$change['job_id'] . ':' . $change['record_id']]);
+            && in_array((string) $change['record_type'], ws_keeper_page_kinds(), true) && ((string) $change['action'] !== 'delete') && !isset($told[$change['job_id'] . ':' . $change['record_id']]);
     }));
 }
 
@@ -115,64 +108,6 @@ function ws_keeper_pages_changed($job_id, $from = 0, $to = 0)
 function ws_keeper_pages_standing($pages, $run)
 {
     return ((int) $run > 0) ? array_values(array_intersect(array_map('intval', $pages), array_column(ws_keeper_pages_changed((int) $run), 'page_id'))) : array_values($pages);
-}
-
-/**
- * A run has come to rest: the pages it changed by itself are told in one mail,
- * by the rule of a publication. Each change is told once, by mail or with the
- * summary; one that is written later, as the quiet hours held it, is told
- * after it was.
- *
- * @param array $job ws_assist_jobs row
- * @param int   $now
- * @return array|null ws_keeper_tell_now(); null where nothing is to be told
- */
-function ws_keeper_pages_told($job, $now)
-{
-    // The run ends whether or not somebody can be told.
-    try {
-        $changes = array_column(ws_keeper_pages_changed((int) $job['id']), 'page_id', 'id');
-
-        if (!$changes) {
-            return null;
-        }
-
-        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_publish.php');
-        $news = array();
-        // Written down first: of two workers one tells it.
-        $kept = ws_assist_config_change((int) $job['id'], function ($config) use ($changes, &$news) {
-            $told = array_map('intval', (array) ($config['keeper_pages_told'] ?? array()));
-            $news = array_diff_key($changes, array_flip($told));
-
-            return $news ? array('keeper_pages_told' => array_merge($told, array_keys($news))) + $config : $config;
-        });
-
-        return ($kept && $news) ? ws_keeper_own_told($job, array('pages' => array_values(array_unique($news)), 'run' => (int) $job['id']), $now) : null;
-    } catch (\Throwable $e) {
-        error_log('Pinegrap: the pages the Site keeper changed were not told: ' . $e->getMessage());
-
-        return null;
-    }
-}
-
-/**
- * The changed pages of runs that never came to rest: cancelled, stopped with
- * everything else, or cut off with their worker (from ws_keeper_look_sweep()).
- *
- * @param int $now
- */
-function ws_keeper_pages_sweep($now)
-{
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_look_after.php');
-
-    foreach ((array) db_values("SELECT j.id FROM ws_assist_jobs j WHERE j.status IN ('failed', 'stopped') AND j.updated_at >= '" . ((int) $now - WS_KEEPER_LOOK_DAYS * 86400) . "'
-        AND j.actor_id = '" . PG_SITE_KEEPER_ID . "' AND j.trial = 0 ORDER BY j.id LIMIT 100") as $id) {
-        $job = ws_assist_job((int) $id);
-
-        if ($job) {
-            ws_keeper_pages_told($job, $now);
-        }
-    }
 }
 
 /**

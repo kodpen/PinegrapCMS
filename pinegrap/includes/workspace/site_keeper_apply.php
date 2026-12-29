@@ -347,6 +347,12 @@ function ws_keeper_made_already($job, $change)
 function ws_keeper_held_more($job, $change, $duty, $now, $last)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_guards.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_changed_told.php');
+
+    // The mail about it could not say what it was.
+    if (!ws_keeper_can_tell($change['record_type'], $change['action'])) {
+        return 'untold';
+    }
 
     // Made or sent by this duty before: it waits for a person.
     if (ws_keeper_did_before($job, $change, $now)) {
@@ -527,6 +533,7 @@ function ws_keeper_why_said($why)
         'yes'        => lang('The Site keeper was allowed when it only proposed. It writes this by itself once a person says yes on its page.'),
         'permission' => lang('The Site keeper\'s permission does not hold this change any more.'),
         'address'    => lang('The Site keeper has no report address, so nobody would hear of this. It waits for a person.'),
+        'untold'     => lang('The site has no words to tell you of this kind of change by e-mail, so a person applies it.'),
         'words'      => lang('The job read words from outside, and visitors or customers meet this change, so a person applies it.'),
         'unread'     => lang('The job did not open this record before it proposed the change.'),
         'changed'    => lang('Somebody changed the record after the job read it.'),

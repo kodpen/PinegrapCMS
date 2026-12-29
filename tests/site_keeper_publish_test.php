@@ -193,11 +193,14 @@ function test_site_keeper_publish_one_press_takes_it_back()
 	pg_assert_true((strpos($said, 'ws_keeper_lesson(') !== false) && (strpos($said, 'ws_keeper_publication_undone($change, time())') !== false), 'the press leaves its lesson and pauses the duty');
 }
 
-/** ws_keeper_publication_told() with the run and the duty answered. */
-function site_keeper_publish_test_told($outside, $report, $change = array(), $state = 'live')
+/** ws_keeper_own_told() of a publication, with the run and the duty answered. */
+function site_keeper_publish_test_told($outside, $report, $change = array(), $state = 'fine')
 {
-	if (!function_exists('PgKeeperPublishTold\ws_keeper_publication_told')) {
-		eval('namespace PgKeeperPublishTold; class S { public static $outside; public static $report; } ' . implode('', array_map('pg_test_function_source', array('ws_keeper_publication_told', 'ws_keeper_own_told', 'ws_keeper_own_at_once'))) . '
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_look_after.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_changed_told.php');
+
+	if (!function_exists('PgKeeperPublishTold\ws_keeper_own_told')) {
+		eval('namespace PgKeeperPublishTold; class S { public static $outside; public static $report; } ' . implode('', array_map('pg_test_function_source', array('ws_keeper_own_told', 'ws_keeper_own_at_once'))) . '
 			function ws_outside_words_read($job) { return S::$outside; }
 			function ws_keeper_job_duty($job) { return array("report" => S::$report); }
 			function ws_keeper_tell_duty($key, $matter, $now) { return array($key, $matter); }');
@@ -206,7 +209,7 @@ function site_keeper_publish_test_told($outside, $report, $change = array(), $st
 	\PgKeeperPublishTold\S::$outside = $outside;
 	\PgKeeperPublishTold\S::$report = $report;
 
-	return \PgKeeperPublishTold\ws_keeper_publication_told(array('node_id' => 'd_blog'), $change + array('record_type' => 'form', 'record_id' => '9'), $state, 1000);
+	return \PgKeeperPublishTold\ws_keeper_own_told(array('node_id' => 'd_blog'), array('saw' => array_values(ws_keeper_looks_told(array(1 => $change + array('state' => $state, 'type' => 'form', 'record' => '9'))))), 1000);
 }
 
 // An article written from the web is told at once whatever the summary says.
@@ -220,7 +223,7 @@ function test_site_keeper_publish_told_at_once_after_the_web()
 
 	pg_assert_same($mail, site_keeper_publish_test_told(false, 'at_once'));
 	pg_assert_same(array('sent' => false, 'why' => 'summary'), site_keeper_publish_test_told(false, 'summary'));
-	pg_assert_same(array('code' => 'article_back', 'type' => 'page', 'id' => 4), site_keeper_publish_test_told(true, 'summary', array('record_type' => 'page_publish', 'record_id' => '4'), 'back')[1]['saw'][0]);
+	pg_assert_same(array('code' => 'article_back', 'type' => 'page', 'id' => 4), site_keeper_publish_test_told(true, 'summary', array('type' => 'page_publish', 'record' => '4'), 'back')[1]['saw'][0]);
 
 	$codes = ws_keeper_report_codes()['saw'];
 

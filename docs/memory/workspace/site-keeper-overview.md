@@ -4,7 +4,7 @@ description: Start file of the site-keeper-* cluster: an assistant that keeps th
 ---
 
 ## What is it?
-- The Site keeper: one assistant a site, asked by its administrator to do named duties by itself, at a time or at an event. It writes its plan, an administrator allows it, and what was allowed is all it can read and do.
+- The Site keeper: one assistant a site, asked by its administrator to do named duties by itself, at a time or at an event. An administrator allows its plan, and that is all it can read and do.
 - It is offered (`WS_SITE_KEEPER_OPEN`) and writes by itself what its permission allows (`WS_SITE_KEEPER_ALONE`); set to false, each change waits on a card. What is left: `plans/site-keeper-steps.md`.
 
 ## What binds every part?
@@ -31,10 +31,10 @@ description: Start file of the site-keeper-* cluster: an assistant that keeps th
 - The second check, quiet hours: `site-keeper-second.md`; a faulty model version: `site-keeper-licence-answer.md`.
 - Asked by a person: `site-keeper-person.md`; "Seen": `site-keeper-seen.md`.
 - What it may spend, what cuts a run or pauses a duty: `site-keeper-allowance.md`.
-- The mail at once: `site-keeper-report.md`; the summary: `site-keeper-summary.md`.
+- Mail at once: `site-keeper-report.md`; its changes: `site-keeper-changed-told.md`; the summary: `site-keeper-summary.md`.
 - The duty "Daily digest": `keeper-digest-duty.md`; "Watch security": `keeper-security-duty.md`.
 - What a run reads: `site-keeper-reads.md`; its ceilings, a cut run: `site-keeper-ceilings.md`.
-- What a run may claim, and what not: `site-keeper-checks.md`; how it writes: `site-keeper-articles.md`, `site-keeper-posts.md`, `site-keeper-languages.md`; whose words a post is: `site-keeper-site-text.md`.
+- What a run may claim: `site-keeper-checks.md`; how it writes: `site-keeper-articles.md`, `site-keeper-posts.md`, `site-keeper-languages.md`; whose words a post is: `site-keeper-site-text.md`.
 - Wakes a run sets: `site-keeper-single-wakes.md`; tried with nobody signed in: `site-keeper-proofs.md`.
 
 ## How is a new part added?
