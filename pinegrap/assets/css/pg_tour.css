@@ -310,4 +310,14 @@ body.pg-tour-open { overflow: hidden; }
     .pg-tour-art { max-height: 30vh; }
 }
 
+/* A tour open while the page is printed is no part of the paper. */
+@media print {
+
+    .pg-tour-veil,
+    .pg-tour-hole,
+    .pg-tour-bubble { display: none !important; }
+
+    body.pg-tour-open { overflow: visible; }
+}
+
 }
