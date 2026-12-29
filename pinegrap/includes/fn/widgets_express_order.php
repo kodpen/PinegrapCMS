@@ -5779,6 +5779,8 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
         var hTws = form.querySelector('input[name="total_with_surcharge"]');
         if (hTotal) hTotal.value = (json.total / 100).toFixed(2);
         if (hTws) hTws.value = (json.total_with_surcharge / 100).toFixed(2);
+        var hGift = form.querySelector('input[name="gift_card_discount_shown"]');
+        if (hGift) hGift.value = (json.gift_card_discount / 100).toFixed(2);
         // The renewals' amounts hold the tax too.
         if (json.card_saved) form.querySelectorAll('[data-pg-eo-card-saved]').forEach(function (el) { el.textContent = json.card_saved; });
         if (json.renewals) form.querySelectorAll('[data-pg-renewal]').forEach(function (el) { el.innerHTML = json.renewals; });
@@ -6187,6 +6189,8 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
         var hTws = form.querySelector('input[name="total_with_surcharge"]');
         if (hTotal) hTotal.value = (base / 100).toFixed(2);
         if (hTws) hTws.value = (cents / 100).toFixed(2);
+        var hGift = form.querySelector('input[name="gift_card_discount_shown"]');
+        if (hGift) hGift.value = (gift / 100).toFixed(2);
         TOTAL_BASE = base;
         TOTAL_CARD = cents;
         showTotalForMethod();

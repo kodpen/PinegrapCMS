@@ -29,5 +29,5 @@ description: Order totals (a coupon's 1 kurus gap) across checkout, order pages 
 - Issued ERP documents keep their figures; the Paraşüt driver's per-rate shift stays for them (`erp/erp-parasut-invoice-lines.md`).
 
 ## What is checked before a total is accepted?
-- `submit_order()` refuses a total higher than the one the page posted ("the total has changed"), so any page that shows a total must follow its arithmetic.
+- `submit_order()` refuses a total higher than the one the page posted ("the total has changed"), so any page that shows a total must follow its arithmetic. The same for what the gift cards give, posted as `gift_card_discount_shown`: [[price-changed-while-checkout-open]].
 - Tests: `order_charges_test.php`, `express_order_totals_test.php`, `order_page_figures_test.php`, `offer_percent_test.php`, `surcharge_percent_test.php`, `tax_apply_rate_test.php`, `erp_order_lines_test.php`.

@@ -1045,7 +1045,9 @@ function get_order_preview_content($properties) {
         }
         
         $output_gift_card_discount = '';
-        
+        $gift_card_discount = 0;
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_checks.php');
+
         // if gift cards are enabled then get applied gift cards and prepare to output gift card discount
         if (ECOMMERCE_GIFT_CARD == TRUE) {
             // get applied gift cards in order to output them
@@ -1863,6 +1865,7 @@ function get_order_preview_content($properties) {
                 ' . $output_purchase_now_button . '
                 ' . $system . '
                 <input type="hidden" name="total" value="' . h($grand_total) . '">
+                ' . pg_checkout_cards_shown_field((int) $order_id, $gift_card_discount * 100, $form) . '
             </form>
             ' . get_update_currency_form();
 
@@ -3142,6 +3145,8 @@ function get_order_preview_content($properties) {
             // forward the user back to review the new total.
             $form->set('total', $total);
             $system .= '<input type="hidden" name="total">';
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_checks.php');
+            $system .= pg_checkout_cards_shown_field((int) $order_id, $gift_card_discount * 100, $form);
         }
 
         $currency = false;
