@@ -97,7 +97,7 @@ function test_catalog_filter_group_cards_one_condition()
 	$body = substr($source, $start, strpos($source, "\nfunction ", $start + 10) - $start);
 
 	pg_assert_contains('$search_where = $_pg_search_where . $extra_conditions;', $body, 'the list: the text searched and the filters');
-	pg_assert_same(1, substr_count($body, 'pg_catalog_card_products_sql($_pg_subtree, $extra_conditions)'), 'the cards: the same filters, in one query');
+	pg_assert_same(1, substr_count($body, 'pg_catalog_card_products_sql($_pg_subtree, $extra_conditions, $_pg_sets_only)'), 'the cards: the same filters, in one query');
 	pg_assert_same(1, substr_count($body, 'pg_catalog_groups_with_match('), 'and the cards without a match go');
 
 	$filters = substr($body, strpos($body, '$_pg_search_where = '));
