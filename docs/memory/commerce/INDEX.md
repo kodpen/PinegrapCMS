@@ -307,7 +307,7 @@
 - classic-product-page-no-shop-page.md: Classic product page (Catalog Detail page type) that no Catalog page names, or whose group's own attribute list leaves out an attribute: allowed, no warning in the error log, no search box (#22810)
 - classic-product-page-set.md: Classic product page of a group, products told apart by SKU; a variant set with every variant off sale answers 410 and is in no shop list, Catalog widget, search or sitemap [decision: decisions-made-product-438.md]
 - classic-screens-fixes-2026-11.md: Classic (system-layout) storefront screen fixes: shipping method warnings, cart edit buttons and payments asterisk, catalog RSS top group, comments switch links, receipt labels and currency
-- classic-store-pages-language.md: Classic store pages and checkout steps (cart, express order, receipt, order preview, shipping, billing) print every visitor text through lang(); {var:n} keys (PR #4472, #4795)
+- classic-store-pages-language.md: Classic store pages and checkout steps print every visitor text through lang(); {var:n} keys; "(1 of 2)" and the star of a required choice in the starter content's own layouts
 - climbing-hall-hunt.md: Bug hunt of an indoor climbing hall's two winter weeks (2026-12-29): passes, cards, a gift, the waiver, a course moved by a week, rented shoes, a party, a closed day and the evening's till together
 - clothing-shop-exchanges-hunt.md: Bug hunt of a clothing shop's exchanges (2026-12-24): returns in several parcels that add up to the cent, names on a translated page, how long an exchange takes today, what was left
 - club-kit-order-hunt.md: Bug hunt of a club's shared kit order (2026-12-25, PR #20745): personalised shirts ordered one by one in a three-week window, made in one run and sent to one place; what was fixed, read clean, left
@@ -1324,6 +1324,7 @@
 - shipment-mail-recipient-names.md: The mail-merge field recipient_names of the "Order Shipped" and "Order Delivered" e-mails: whose parcel an e-mail speaks of, when it is empty, which addresses count, which name is written
 - shipment-mail-still-to-come.md: The mail-merge field still_to_come of the "Order Shipped" and "Order Delivered" e-mails: what of the order has not left yet, how pieces, days and several addresses are written, when it is empty
 - shipment-method-carrier.md: One reader (pg_shipment_methods) names the carrier of an address's shipping method for every place that shows a parcel; why the marketplace link differs
+- shipment-old-ship-day.md: The ship day the update gives an old parcel (shipping_tracking_numbers.shipped_at) is counted in the site's time zone, not the server's; why View Order offered to fix right shipment dates
 - shipment-row-schema.md: The shipment row since 2026.11.0 (11.0.20): carrier, status, date, source and warning columns on shipping_tracking_numbers, the unique parcel key, shipping_methods.carrier, the order_delivered action
 - shipment-tracking-hunt.md: Bug hunt of the parcel status tracking (agent channel message 10333): files read, marketplace delivered notice fixed (#10661), fresh label "no status yet" stop fixed in the drivers (#10660) [decision: here]
 - shipment-tracking.md: Carrier status polling (2026.11.0, PR #3157): shipment_tracking_job hourly in the light lane, which parcels are open, track() answers written back through the shipment write path, budgets, places
