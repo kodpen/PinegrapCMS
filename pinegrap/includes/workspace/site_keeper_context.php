@@ -396,14 +396,15 @@ function ws_keeper_context_full($job)
 /**
  * Did a run that was cut move on? Yes when it opened a record the run before
  * it had not opened, by the numbers the site kept of both. A run after one
- * that was not cut has nothing to be compared with and counts as moving on.
+ * that was not cut has nothing to be compared with and counts as moving on;
+ * one told other words of the duty began its list anew.
  *
  * @param array $job ws_assist_jobs row
  * @return bool
  */
 function ws_keeper_moved_on($job)
 {
-    $before = db_item("SELECT id, log FROM ws_assist_jobs
+    $before = db_item("SELECT id, log, config FROM ws_assist_jobs
         WHERE flow_id = '" . (int) $job['flow_id'] . "' AND node_id = '" . e((string) $job['node_id']) . "' AND actor_id = '" . (int) $job['actor_id'] . "' AND id < '" . (int) $job['id'] . "'
         ORDER BY id DESC LIMIT 1");
 
@@ -411,7 +412,9 @@ function ws_keeper_moved_on($job)
         return true;
     }
 
-    $was = ws_keeper_run_kept($before['id']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_run.php');
+    $told = (string) (json_decode((string) ($job['config'] ?? ''), true)['keeper_run']['words'] ?? '');
+    $was = ws_keeper_same_words($before, $told) ? ws_keeper_run_kept($before['id']) : array('opened' => array());
 
     // What the one before could only look at is new to the run that may act on it.
     return (bool) array_diff(ws_keeper_run_kept($job['id'])['opened'], array_diff($was['opened'], $was['shut'] ?? array()));

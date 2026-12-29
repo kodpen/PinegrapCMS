@@ -1,6 +1,6 @@
 ---
 name: site-keeper-carry-refused
-description: When the site does not go on with a Site keeper's run a ceiling cut (ws_keeper_carry_may()): "Stop all", an undone run, the day's changes used up, other words of the duty; and records it could only look at
+description: When the site does not go on with a Site keeper's run a ceiling cut (ws_keeper_carry_may()): "Stop all", an undone run, no change left today, other words of the duty
 ---
 
 ## When is a cut run not gone on with?
@@ -17,6 +17,7 @@ description: When the site does not go on with a Site keeper's run a ceiling cut
 
 ## What do other words of a duty do to its list?
 - They begin it anew at the duty's own next time: `ws_keeper_pass()` ends at a run told other words, so nothing done under the old ones counts as done.
+- The runs before are no measure for the first one either: it moved on when it opened any record (`ws_keeper_moved_on()`), and is not "cut at the same place" (`ws_keeper_cut_twice()`). Else it opened the same first records as the old one and was not gone on with (sandbox, 2026-12-29).
 
 ## Is a record done that was opened with no change left?
 - No. `config.keeper.shut` holds what was first opened while the run could propose nothing, until it is opened again with a change left. `ws_keeper_run_done()` leaves it open for the next run, and `ws_keeper_moved_on()` does not hold it against that run.

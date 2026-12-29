@@ -401,7 +401,8 @@ function ws_keeper_list_read_on($args, &$state, $done, $read)
 
 /**
  * The duties whose last two runs were cut at the same place, the same record
- * the last one opened or none in both: such a duty does not move on.
+ * the last one opened or none in both, under the same words of the duty: such
+ * a duty does not move on.
  *
  * @param int $actor the keeper's number
  * @param int $now
@@ -421,12 +422,14 @@ function ws_keeper_cut_twice($actor, $now)
         }
 
         $cut = ws_keeper_cut_of(ws_assist_log_lines((string) $row['log']));
-        $opened = (array) (json_decode((string) $row['config'], true)['keeper']['opened'] ?? array());
-        // A pause or the day's end is no place its work got stuck at.
-        $own = in_array((string) ($cut['why'] ?? ''), array('ceiling', 'steps', 'time'), true);
-        $seen[$key][] = array('at' => $own ? 'at ' . (string) end($opened) : '', 'cut' => $cut);
+        $config = (array) json_decode((string) $row['config'], true);
+        $opened = (array) ($config['keeper']['opened'] ?? array());
+        // A pause or the day's end is no place its work got stuck at, nor is
+        // a record it could only look at.
+        $own = in_array((string) ($cut['why'] ?? ''), array('ceiling', 'steps', 'time'), true) && !in_array(end($opened), (array) ($config['keeper']['shut'] ?? array()), true);
+        $seen[$key][] = array('at' => $own ? 'at ' . (string) end($opened) : '', 'words' => (string) ($config['keeper_run']['words'] ?? ''), 'cut' => $cut);
 
-        if ((count($seen[$key]) === 2) && ($seen[$key][0]['at'] !== '') && ($seen[$key][0]['at'] === $seen[$key][1]['at'])) {
+        if ((count($seen[$key]) === 2) && ($seen[$key][0]['at'] !== '') && ($seen[$key][0]['at'] === $seen[$key][1]['at']) && ($seen[$key][0]['words'] === $seen[$key][1]['words'])) {
             $out[$key] = $seen[$key][0]['cut'];
         }
     }

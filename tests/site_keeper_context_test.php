@@ -223,6 +223,13 @@ $out[] = ws_keeper_moved_on($cut(4, array('order:3'), array('node_id' => 'd_b'))
 $out[] = ws_keeper_moved_on($cut(5, array()));
 $out[] = ws_keeper_moved_on($cut(6, array('order:3'), array('log' => null)));
 $out[] = ws_keeper_moved_on($cut(7, array('order:3')));
+$told = function ($id, $words, $opened, $shut = array()) { return job($id, array('log' => '{"kind":"stopped"}', 'config' => json_encode(array('keeper_run' => array('words' => $words), 'keeper' => array('opened' => $opened, 'shut' => $shut))))); };
+$out[] = ws_keeper_moved_on($told(8, 'one', array('order:3')));
+$out[] = ws_keeper_moved_on($told(9, 'two', array('order:3')));
+$out[] = ws_keeper_moved_on($told(10, 'three', array()));
+$out[] = ws_keeper_moved_on($told(11, 'three', array('order:3'), array('order:3')));
+$out[] = ws_keeper_moved_on($told(12, 'three', array('order:3')));
+$out[] = ws_keeper_moved_on($told(13, 'three', array('order:3')));
 PHP
 	);
 
@@ -230,7 +237,8 @@ PHP
 		return;
 	}
 
-	pg_assert_same(array(true, true, false, true, false, true, true), $out, 'the first cut one, a new record, the same ones, another duty, none, and after a run that was not cut');
+	pg_assert_same(array(true, true, false, true, false, true, true), array_slice($out, 0, 7), 'the first cut one, a new record, the same ones, another duty, none, and after a run that was not cut');
+	pg_assert_same(array(false, true, false, true, true, false), array_slice($out, 7), 'a run without a mark before it, other words begin the list anew, but opening none is no move; what was only looked at is new, and the same again is not');
 }
 
 // A record opened while no change is left was only looked at: the run that goes
