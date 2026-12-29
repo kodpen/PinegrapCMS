@@ -51624,13 +51624,22 @@ main#content.pg-install {
   padding: 24px 16px;
   text-align: center;
 }
+/* The large tables' value names several tables: it wraps in its half of the
+   row and leaves the name and the line under it theirs. */
+#pg_upgrade_panel .pg-install-check > .pg-text-meta {
+  max-width: 50%;
+  text-align: end;
+  overflow-wrap: anywhere;
+}
 @media (max-width: 575.98px) {
   #pg_upgrade_panel .pg-install-check {
     flex-wrap: wrap;
   }
   #pg_upgrade_panel .pg-install-check > .pg-text-meta {
     flex-basis: 100%;
+    max-width: none;
     padding-left: 26px;
+    text-align: start;
   }
 }
 }
