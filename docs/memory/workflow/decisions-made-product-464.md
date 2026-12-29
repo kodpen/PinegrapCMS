@@ -22,6 +22,7 @@ description: Decisions made, product part 464 (2026-12-29, owner): Visitors coun
 ## When do the plan's steps start?
 - Owner (2026-12-29): now. "planlara başlansın 2026.11.0 sonrasına sarkıtma kararını neden aldın bilmiyorum" (let the plans start; he does not know why they were put after 2026.11.0).
 - The architect had written "after 2026.11.0" into the plan by its own call, for the cut a day away. His word stands: nothing is put after a release unless he says so.
+- Owner (2026-12-29, poll 646), asked about the three works his own earlier decisions held: "dosya değişti uyarısındaki bakım sayfası hemen diğer 2 si lansman sonrası". The add-on hooks (AH4 to AH8, `decisions-made-product-133.md`) and the automation apps, the price sites and Craftgate stay after the launch; the maintenance page is built now (`decisions-made-product-437.md`).
 
 ## May filters stand in rows one under another?
 - Owner (2026-12-29): no, "böyle yığılan filtreleri sevmem". How a screen is put together by it: `ui/controls-one-row.md`.
