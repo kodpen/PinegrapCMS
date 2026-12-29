@@ -40,6 +40,13 @@ function test_site_keeper_last_hand_decides()
 	pg_assert_same(array('full_description'), $marks(array($wrote(false, array('*'), 5), $wrote(true, array('short_description'), 6))), 'the product\'s code goes with the text beside it');
 	pg_assert_same(array('full_description', 'name', 'short_description'), $marks(array($wrote(true, array('full_description', 'short_description'), 5), $wrote(false, array('*'), 5, 2))), 'within one second the other hand counts as the later');
 	pg_assert_same(array(), ws_keeper_words_marked('page', array($wrote(false, array('page_text'), 5), $wrote(true, array('page_text'), 6, 0)), array('page_text' => 'a text')));
+	$left = function ($kind, $columns, $edit) use ($wrote) {
+		return ws_keeper_words_marked($kind, array($wrote(false, array('*'), 5), $wrote(true, $edit, 6)), array_fill_keys($columns, 'Red'));
+	};
+	pg_assert_same(array('out_of_stock_message', 'custom_field_1', 'keywords'), $left('product', array('title', 'out_of_stock_message', 'custom_field_1', 'keywords', 'address_name', 'form_quantity_type'), array('title')), 'a free text waits for its own edit; an address and a setting do not');
+	pg_assert_same(array('page_search_keywords', 'page_text'), $left('page', array('page_name', 'page_title', 'page_search_keywords', 'page_text'), array('page_title')));
+	pg_assert_same(array('content'), $left('file', array('name', 'description', 'content', 'storage_key'), array('name', 'description')), 'what stands in a file');
+	pg_assert_same(array('location', 'notes'), $left('calendar_event', array('name', 'location', 'notes'), array('name')));
 	pg_assert_same(array('options'), ws_keeper_words_marked('product_attribute', array($wrote(false, array('options'), 5)), array('name' => 'Colour', 'options' => array('Red'))));
 }
 
@@ -58,9 +65,42 @@ function test_site_keeper_last_hand_of_a_line()
 	pg_assert_same(array(), ws_keeper_words_marked('menu', array(ws_keeper_words_line('menu', array('id' => 1, 'created_at' => 5, 'action' => 'update', 'after_json' => '{"order":["4 Home"]}'), false)), array('name' => 'Top menu')), 'nor another order of a menu');
 	pg_assert_same(array('full_description'), $line(array('truncated' => true, 'fields' => array('full_description')), false));
 	pg_assert_same(array(), $line(array('truncated' => true, 'fields' => array('full_description')), true), 'which of them staff wrote is not told');
+	$page = function ($after, $own, $action = 'create', $kind = 'page') {
+		return ws_keeper_words_line($kind, array('id' => 1, 'created_at' => 5, 'action' => $action, 'after_json' => json_encode($after)), $own)['fields'];
+	};
+	pg_assert_same(array('page_title', 'page_text'), $page(array('page_title' => 'About us', 'page_home' => '0'), false), 'who makes a page writes its text');
+	pg_assert_same(array('page_text'), $page(array('page_tree_json' => '{"type":"root"}'), false, 'update'));
+	pg_assert_same(array('page_title', 'page_text'), $page(array('truncated' => true, 'fields' => array('page_title', 'page_tree_json')), false));
+	pg_assert_same(array('page_title'), $page(array('page_title' => 'About us'), false, 'update'));
+	pg_assert_same(array('page_title'), $page(array('page_title' => 'About us', 'page_tree_json' => '{}'), true, 'update'), 'a layout alone is no proof that staff wrote the text');
+	pg_assert_same(array('name', 'content'), $page(array('name' => 'A list.txt'), false, 'create', 'file'));
+	pg_assert_same(array('content'), $page(array('content_sha1' => sha1('a')), true, 'update', 'file'));
+	pg_assert_same(array('content'), $page(array('content_sha1' => sha1('a')), false, 'update', 'file'));
 	pg_assert_same(array('page_text'), ws_keeper_words_unasked_columns(array('record_type' => 'page_text', 'action' => 'update', 'fields' => '[]')));
 	pg_assert_same(array('*'), ws_keeper_words_unasked_columns(array('record_type' => 'product', 'action' => 'create', 'fields' => '[]')));
 	pg_assert_same(array('short_description', '*'), ws_keeper_words_unasked_columns(array('record_type' => 'product', 'action' => 'update', 'fields' => json_encode(array(array('name' => 'short_description'), array('name' => 'no_such_field'))))));
+	pg_assert_same(array('gift_card_email_body', 'order_receipt_message'), ws_keeper_words_unasked_columns(array('record_type' => 'product', 'action' => 'update', 'fields' => json_encode(array(array('name' => 'gift_card_email_body'), array('name' => 'order_receipt_message'))))), 'a sale setting under its own column');
+	pg_assert_same(array('content'), ws_keeper_words_unasked_columns(array('record_type' => 'file', 'action' => 'update', 'fields' => json_encode(array(array('name' => 'content'))))));
+}
+
+// Which versions of a page say that somebody wrote its text anew.
+function test_site_keeper_last_hand_reads_a_pages_versions()
+{
+	$wrote = function ($versions) {
+		return array_column(ws_keeper_words_saves(array_map(function ($version, $at) {
+			return array('no' => $at + 1, 'tree_hash' => $version[0], 'source' => $version[1], 'created_at' => $version[2] ?? 100 * $at);
+		}, $versions, array_keys($versions))), 'no');
+	};
+
+	pg_assert_same(array(), $wrote(array(array('a', 'publish'))), 'the oldest is the page as a save met it');
+	pg_assert_same(array(2, 4), $wrote(array(array('a', 'publish'), array('b', 'publish'), array('b', 'publish'), array('c', 'publish'))), 'a version of settings alone');
+	pg_assert_same(array(2), $wrote(array(array('a', 'publish'), array('b', 'publish'), array('c', 'ai'))));
+	pg_assert_same(array(2), $wrote(array(array('a', 'publish'), array('b', 'publish'), array('c', 'replace'))), 'a word replaced in many pages at once');
+	pg_assert_same(array(), $wrote(array(array('a', 'publish'), array('b', 'replace'))));
+	pg_assert_same(array(), $wrote(array(array('a', 'publish'), array('b', 'publish', 900), array('c', 'bundle', 901))), 'kept just before a replacement');
+	pg_assert_same(array(), $wrote(array(array('a', 'publish'), array('b', 'publish'), array('a', 'restore'))), 'an older version put back takes back what came after it');
+	pg_assert_same(array(2), $wrote(array(array('a', 'publish'), array('b', 'publish'), array('c', 'publish'), array('b', 'restore'))));
+	pg_assert_same(array(4), $wrote(array(array('a', 'publish'), array('b', 'publish'), array('c', 'import'), array('d', 'publish'))));
 }
 
 // The whole walk on a database: who wrote, copies, an import, a feed, a
@@ -81,7 +121,7 @@ $pdo->exec("INSERT INTO user VALUES (1, 0, \'\', \'\'), (8, 3, \'\', \'\'), (9, 
 $pdo->exec("CREATE TABLE audit_log (id INTEGER PRIMARY KEY, created_at INT, source TEXT, user_id INT, action TEXT, entity_type TEXT, entity_id INT, before_json TEXT, after_json TEXT)");
 $pdo->exec("CREATE TABLE ws_ai_changes (id INTEGER PRIMARY KEY, record_type TEXT, record_id INT, action TEXT, fields TEXT, status TEXT, decided_at INT, applied_by_kind TEXT, assist_job_id INT)");
 $pdo->exec("CREATE TABLE import_items (import_id INT, kind TEXT, item_id INT)"); $pdo->exec("CREATE TABLE imports (id INT, finished_at INT)");
-$pdo->exec("CREATE TABLE supplier_feed_items (product_id INT, dismissed INT)"); $pdo->exec("CREATE TABLE page_revisions (page_id INT, source TEXT, user_id INT, created_at INT)");
+$pdo->exec("CREATE TABLE supplier_feed_items (product_id INT, dismissed INT)"); $pdo->exec("CREATE TABLE page_revisions (page_id INT, revision_no INT, tree_hash TEXT, source TEXT, user_id INT, created_at INT)");
 function db_items($sql) { return $GLOBALS["pdo"]->query($sql)->fetchAll(PDO::FETCH_ASSOC); }
 function db_values($sql) { return $GLOBALS["pdo"]->query($sql)->fetchAll(PDO::FETCH_COLUMN); }
 function db_item($sql) { return db_items($sql)[0] ?? null; }
@@ -93,6 +133,7 @@ function pg_folder_edit_right($folder, $user, $role) { return ($folder === 5) &&
 function get_items_user_can_edit($what, $user) { return array(); }
 function ws_assist_job($id) { return array("id" => $id); }
 function ws_outside_words_read($job) { return $job["id"] === 2; }
+function ws_file_is_text($name) { return false; }
 function ws_change_types() { return array("product" => array("fields" => array("description" => array("", "", "", "short_description")))); }
 define("WS_KEEPER_WORDS_NONE", ' . var_export(WS_KEEPER_WORDS_NONE, true) . ');
 eval(preg_replace("~require_once\\([^;]*\\);~", "", substr(file_get_contents(PG_FUNCTIONS_DIR . "/includes/workspace/site_keeper_last_hand.php"), 5)));
@@ -118,7 +159,7 @@ $journal->execute(array(16, "assist", 2)); $journal->execute(array(17, "assist",
 $journal->execute(array(19, "assist", 2)); $at = 200; $line(19, "panel", 1, $words);
 $pdo->exec("INSERT INTO page VALUES (1, 5, \'About\'), (2, 5, \'About\'), (3, 6, \'About\')");
 $line(1, "api", 1, array("page_text" => "changed"), "update", "page"); $line(2, "api", 1, array("page_text" => "changed"), "update", "page"); $line(3, "panel", 9, array("page_title" => "About"), "update", "page");
-$pdo->exec("INSERT INTO page_revisions VALUES (2, \'publish\', 1, 900), (1, \'ai\', 1, 900)");
+$pdo->exec("INSERT INTO page_revisions VALUES (2, 1, \'a\', \'publish\', 1, 90), (2, 2, \'b\', \'publish\', 1, 900), (1, 1, \'a\', \'publish\', 1, 900), (1, 2, \'c\', \'ai\', 1, 900)");
 $pdo->exec("INSERT INTO files VALUES (1, \'a.pdf\', 5, 0, 1), (2, \'b.pdf\', 5, 1, 0), (3, \'c.pdf\', 5, 0, 8), (4, \'d.pdf\', 5, 0, 9), (5, \'e.pdf\', 5, 0, 66)");
 $sorted = function ($ids) { sort($ids); return $ids; };
 $out = array("product" => $sorted(ws_keeper_words_foreign("product", array_merge(range(1, 20), array(99)))), "page" => $sorted(ws_keeper_words_foreign("page", array(1, 2, 3))), "file" => $sorted(ws_keeper_words_foreign("file", array(1, 2, 3, 4, 5))), "none" => ws_keeper_words_foreign("elsewhere", array(1)));

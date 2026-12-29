@@ -7264,7 +7264,7 @@ function api_schema() {
 			'handler' => 'api_design_revisions_list',
 			'returns' => array('list' => 'DesignRevision'),
 			'summary' => 'Published revisions of a page',
-			'description' => 'One revision per publish of the page, newest first, with source publish, restore, import or ai, and the name and title at that publish. A save that changed nothing recorded writes none; a change of the times writes one only when it moves the page on or off the site. The layout is not returned; restore with POST /design/pages/{id}/revisions/{no}/restore. Old numbers disappear as the site trims revisions. Cursor paged.',
+			'description' => 'One revision per publish of the page, newest first, with source publish, restore, import, ai, bundle or replace (Find and Replace), and the name and title at that publish. A save that changed nothing recorded writes none; a change of the times writes one only when it moves the page on or off the site. The layout is not returned; restore with POST /design/pages/{id}/revisions/{no}/restore. Old numbers disappear as the site trims revisions. Cursor paged.',
 			'details' => 'Publishes come from the editor\'s saves, the external API, the importers and the AI editor. A revision records the page\'s folder, so a move on or off the site writes one. The site keeps the last revisions of each page and the recent ones (Site Settings, Features, Page Revisions).',
 			'params'  => array(
 				array('name' => 'id',     'in' => 'path',  'type' => 'int', 'min' => 1, 'required' => true),

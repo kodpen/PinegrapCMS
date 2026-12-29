@@ -23,23 +23,24 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 /**
  * The kinds of record looked up: their table, its number, the column their
  * right stands on (a folder, a menu), the types of a proposed change that
- * writes them, and the texts of each that have a hand of their own. Any other
- * text of a record goes with these. Pure.
+ * writes them, and the free texts of each, which have a hand of their own. A
+ * name, an address, a code or a setting beside them goes with these. Pure.
  *
  * @return array kind => table, id, place, types, texts
  */
 function ws_keeper_words_kinds()
 {
-    $shop = array('short_description', 'full_description', 'details', 'title', 'meta_description');
+    $shop = array('short_description', 'full_description', 'details', 'title', 'meta_description', 'meta_keywords', 'keywords', 'notes', 'brand', 'image_alt', 'out_of_stock_message', 'order_receipt_message',
+        'custom_field_1', 'custom_field_2', 'custom_field_3', 'custom_field_4', 'gift_card_email_subject', 'gift_card_email_body', 'add_comment_name', 'add_comment_message', 'form_name');
 
     return array(
-        'page'              => array('page', 'page_id', 'page_folder', array('page', 'page_new', 'page_text', 'page_publish'), array('page_title', 'page_meta_description', 'page_text')),
+        'page'              => array('page', 'page_id', 'page_folder', array('page', 'page_new', 'page_text', 'page_publish'), array('page_title', 'page_meta_description', 'page_meta_keywords', 'page_search_keywords', 'page_text')),
         'product'           => array('products', 'id', '', array('product', 'stock'), $shop),
         'product_group'     => array('product_groups', 'id', '', array('product_group', 'variant_set'), $shop),
-        'product_attribute' => array('product_attributes', 'id', '', array('product_attribute'), array('name', 'label', 'options')),
-        'file'              => array('files', 'id', 'folder', array('file'), array('name', 'description')),
-        'offer'             => array('offers', 'id', '', array('offer'), array('code', 'description')),
-        'calendar_event'    => array('calendar_events', 'id', '', array('calendar_event'), array('name', 'short_description', 'full_description')),
+        'product_attribute' => array('product_attributes', 'id', '', array('product_attribute'), array('name', 'label', 'options', 'meaning', 'unit')),
+        'file'              => array('files', 'id', 'folder', array('file'), array('name', 'description', 'content')),
+        'offer'             => array('offers', 'id', '', array('offer'), array('code', 'description', 'upsell_message', 'upsell_action_button_label')),
+        'calendar_event'    => array('calendar_events', 'id', '', array('calendar_event'), array('name', 'short_description', 'full_description', 'location', 'notes', 'reserve_button_label', 'no_remaining_spots_message')),
         'folder'            => array('folder', 'folder_id', 'folder_id', array('folder'), array('folder_name')),
         'menu'              => array('menus', 'id', 'id', array('menu'), array('name')),
         'menu_item'         => array('menu_items', 'id', 'menu_id', array('menu_item'), array('name', 'link_url')),
@@ -234,6 +235,19 @@ function ws_keeper_words_line($kind, $line, $own)
         $fields = array('*');
     }
 
+    // The words of a page and of a file, which their rows do not hold. A page's
+    // layout is no proof that the site's hand wrote its text.
+    $elsewhere = array('page' => array('page_text', 'page_tree_json'), 'file' => array('content', 'content_sha1'))[$kind] ?? null;
+
+    if ($elsewhere && ($fields !== array('*'))) {
+        $told = in_array($elsewhere[1], $fields, true) && (!$own || ($kind === 'file'));
+        $fields = array_diff($fields, array($elsewhere[1]));
+
+        if ($told || (!$own && ((string) $line['action'] === 'create'))) {
+            $fields[] = $elsewhere[0];
+        }
+    }
+
     return array('at' => (int) $line['created_at'], 'rank' => 1, 'id' => (int) $line['id'], 'own' => $own, 'fields' => array_values($fields));
 }
 
@@ -274,10 +288,43 @@ function ws_keeper_words_unasked_columns($entry)
     $known = ws_change_types()[(string) $entry['record_type']]['fields'] ?? array();
 
     return ((string) $entry['action'] === 'update') ? array_map(function ($field) use ($known) {
-        $column = (string) ($known[(string) ($field['name'] ?? '')][3] ?? '');
+        $column = preg_replace('/^__sale_/', '', (string) ($known[(string) ($field['name'] ?? '')][3] ?? ''));
 
-        return ($column !== '') ? $column : '*';
+        // Kept elsewhere than in the record's row: which text it is, is not told.
+        return (($column !== '') && (strpos($column, '__') !== 0)) ? $column : '*';
     }, (array) json_decode((string) $entry['fields'], true)) : array('*');
+}
+
+/**
+ * Of a page's versions, those that say somebody wrote its text in the
+ * designer. The oldest kept one is the page as a save met it, one with the
+ * layout of the one before holds settings, and one kept just before a
+ * replacement is the page as that met it. Find and Replace reads no page. An
+ * older version put back takes back what was written after it. Pure.
+ *
+ * @param array[] $versions tree_hash, source, created_at; oldest first
+ * @return array[]
+ */
+function ws_keeper_words_saves($versions)
+{
+    $versions = array_values($versions);
+    $wrote = array();
+
+    foreach ($versions as $at => $version) {
+        $next = $versions[$at + 1] ?? null;
+
+        if ((string) $version['source'] === 'publish') {
+            if (($at > 0) && ($version['tree_hash'] !== $versions[$at - 1]['tree_hash'])
+                && !($next && in_array($next['source'], array('restore', 'bundle'), true) && (($next['created_at'] - $version['created_at']) <= 60))) {
+                $wrote[$at] = $version;
+            }
+        } elseif (!in_array((string) $version['source'], array('ai', 'replace'), true)) {
+            $back = array_search($version['tree_hash'], array_column(array_slice($versions, 0, $at), 'tree_hash'), true);
+            $wrote = ($back === false) ? array() : array_intersect_key($wrote, array_flip(range(0, $back)));
+        }
+    }
+
+    return array_values($wrote);
 }
 
 /**
@@ -318,7 +365,8 @@ function ws_keeper_words_events($kind, $id, $place, $row, $until = null)
     }
 
     // A save in the designer writes the text of a page anew, and no line of its own.
-    foreach ((($kind === 'page') && pg_schema_has('page_revisions', 'source')) ? (array) db_items("SELECT user_id, created_at FROM page_revisions WHERE page_id = '" . $id . "' AND source = 'publish'") : array() as $save) {
+    foreach ((($kind === 'page') && pg_schema_has('page_revisions', 'source')) ? ws_keeper_words_saves((array) db_items("SELECT user_id, tree_hash, source, created_at FROM page_revisions
+        WHERE page_id = '" . $id . "'" . ($until ? " AND created_at <= '" . (int) $until['at'] . "'" : '') . " ORDER BY revision_no")) : array() as $save) {
         if (ws_keeper_words_hand($kind, $place, array('source' => 'panel', 'user_id' => $save['user_id']))) {
             $events[] = array('own' => true, 'rank' => 0, 'fields' => array('page_text')) + $all($save['created_at']);
         }
@@ -470,7 +518,15 @@ function ws_keeper_words_row($kind, $id)
         $row['options'] = (array) db_values("SELECT label FROM product_attribute_options WHERE product_attribute_id = '" . (int) $id . "'");
     }
 
-    return pg_audit_volatile($table, $row) + (($kind === 'page') ? array('page_text' => 'a text') : array());
+    // The words of a page and of a text file stand elsewhere.
+    unset($row['page_tree_json'], $row['page_tree_code']);
+    $more = ($kind === 'page') ? array('page_text' => 'a text') : array();
+
+    if ($kind === 'file') {
+        $more = ws_file_is_text($row['name']) ? array('content' => 'a text') : array();
+    }
+
+    return pg_audit_volatile($table, $row) + $more;
 }
 
 /**

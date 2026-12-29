@@ -100380,7 +100380,7 @@ const StyleDesigner = (function () {
     var _sdRevisionSourceLabels = null;
     function _sdRevisionSourceLabel(source) {
         if (!_sdRevisionSourceLabels) {
-            _sdRevisionSourceLabels = { publish: _sdT('Published'), restore: _sdT('Restored'), 'import': _sdT('Imported'), ai: _sdT('AI'), bundle: _sdT('Release bundle') };
+            _sdRevisionSourceLabels = { publish: _sdT('Published'), restore: _sdT('Restored'), 'import': _sdT('Imported'), ai: _sdT('AI'), bundle: _sdT('Release bundle'), replace: _sdT('Find and Replace') };
         }
         return _sdRevisionSourceLabels[source] || source;
     }

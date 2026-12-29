@@ -9,7 +9,7 @@ module: designer_activity
 - Panel action `designer` / `activity_list` (`style_id`, `before`, and the tab's choosers `person`, `page`, `kind`, `designer-activity-tab.md`): answers `events`, `more`, `next`. Open to the content roles too (allow-list in `includes/panel/designer.php`), clean for the page cache.
 
 ## Which rows become events?
-- `revision`: `page_revisions` of the design's pages (and `style_id` the design), kind `version`, action the source (`publish`, `restore`, `import`, `ai`, `bundle`; an unknown label reads `publish`). A version written by applying a content change is `applied`, with `editor` named by `pg_page_revisions_editor()`. Carries `page_id` and `revision_no` for Compare.
+- `revision`: `page_revisions` of the design's pages (and `style_id` the design), kind `version`, action the source (`publish`, `restore`, `import`, `ai`, `bundle`, `replace`; an unknown label reads `publish`). A version written by applying a content change is `applied`, with `editor` named by `pg_page_revisions_editor()`. Carries `page_id` and `revision_no` for Compare.
 - `audit`: `audit_log` type `page` `recycle`, `restore` (by the ids of the design's pages, live or deleted for good) and `delete` (by `"page_style":"<id>"` in `before_json`); kind `page`, actions `page_<action>`.
 - Type `file` of a design file (`files.design = 1`, or a delete line whose row had it): kind `file`, `file_create`, `_update`, `_delete`, `_recycle`, `_restore`; in every design's list. Name: the line's `label`.
 - Query rules and parked page names: `designer-activity-hunt.md`.
@@ -33,4 +33,4 @@ module: designer_activity
 ## Tests?
 - `tests/designer_activity_test.php`: cursor, SQL bound, merge and a walk over every page, sentences, the person, each store's event, rights. SQL only on a database.
 
-Related: docs/memory/designer/designer-activity-writers.md, docs/memory/designer/designer-activity-audit-trail.md, docs/memory/designer/page-revisions-history-panel.md
+Related: designer-activity-writers.md, designer-activity-audit-trail.md, page-revisions-history-panel.md

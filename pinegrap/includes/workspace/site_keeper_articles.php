@@ -180,6 +180,11 @@ function ws_keeper_twin_named($job, $url)
     $form = (int) ($row['form'] ?? 0);
     $page = (int) ($row['page'] ?? 0);
 
+    // One found nowhere is not named: whose it is cannot be told.
+    if (($form <= 0) && ($page <= 0)) {
+        return 'one whose address was left out';
+    }
+
     if (($form > 0) ? ws_keeper_texts_foreign(array($form)) : ws_keeper_words_foreign('page', array($page))) {
         return ($form > 0) ? '<#form:' . $form . '>' : '<#page:' . $page . '>';
     }

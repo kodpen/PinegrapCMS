@@ -149,5 +149,5 @@ $clean = false;
 $out[] = ws_keeper_twin_named(array(), $site . "blog/lamps");
 echo json_encode($out);
 ');
-	pg_assert_same(array('<#form:7>', 'at https://example.com/shop/blog/ours', '<#page:9>', 'at https://example.com/shop/gone', 'at https://example.com/shop/blog/lamps'), $named);
+	pg_assert_same(array('<#form:7>', 'at https://example.com/shop/blog/ours', '<#page:9>', 'one whose address was left out', 'at https://example.com/shop/blog/lamps'), $named);
 }

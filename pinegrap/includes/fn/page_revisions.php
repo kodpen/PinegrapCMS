@@ -51,9 +51,10 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  *
  * publish: a save from the editor or the external API; restore: a revision
  * loaded back into the editor and published again; import: the HTML, ZIP
- * or site importer, or a design template; ai: the AI editor's change.
+ * or site importer, or a design template; ai: the AI editor's change;
+ * bundle: a release bundle; replace: Find and Replace, over many pages.
  */
-define('PG_PAGE_REVISION_SOURCES', 'publish,restore,import,ai,bundle');
+define('PG_PAGE_REVISION_SOURCES', 'publish,restore,import,ai,bundle,replace');
 
 /**
  * The retention settings' bounds: a count between 1 and 500 revisions, a
