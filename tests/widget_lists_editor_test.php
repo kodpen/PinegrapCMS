@@ -857,3 +857,68 @@ JS;
 	pg_assert_same(2, substr_count($home, 'remove_item_from_cart.php'), 'the first recipient\'s two products');
 	pg_assert_same(0, substr_count(substr($out, strpos($out, '>Office<')), 'remove_item_from_cart.php'), 'none for the second');
 }
+
+// Every list of the palette's "Lists in a record" lands as itself: what
+// _sdListStarter() gives for a source holds a list of that source, never
+// only another one's. The functions it calls are cut out with it.
+function test_widget_lists_editor_palette_lists_land_as_themselves()
+{
+	if (!function_exists('exec')) {
+		return;
+	}
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+	if ($code !== 0) {
+		return;
+	}
+
+	$js = _widget_lists_editor_js();
+	preg_match_all("/type: 'loop_area'[^\n]*extra: \{ listSource: '([a-z_.]+)'/", $js, $m);
+	$sources = array_values(array_unique($m[1]));
+	pg_assert_true(count($sources) > 40, 'the palette lists are found');
+
+	$stubbed = array('_sdT', 'createNode', '_sdUsesBootstrap');
+	$cut = array();
+	$wanted = array('_sdListStarter');
+	while ($wanted) {
+		$name = array_pop($wanted);
+		if (isset($cut[$name]) || in_array($name, $stubbed, true)) {
+			continue;
+		}
+		$from = strpos($js, "\n    function " . $name . '(');
+		if ($from === false) {
+			continue;
+		}
+		$line = substr($js, $from, strpos($js, "\n", $from + 1) - $from);
+		$cut[$name] = (substr(rtrim($line), -1) === '}') ? $line : _widget_lists_editor_js_function($js, $name);
+		preg_match_all('/\b(\w+)\(/', $cut[$name], $calls);
+		$wanted = array_merge($wanted, array_unique($calls[1]));
+	}
+
+	$script = "function _sdT(s, v, plain) { return plain || s; }\n"
+		. "function createNode(type, props, children) { return { type: type, props: props || {}, children: children || [] }; }\n"
+		. "function _sdUsesBootstrap() { return true; }\n"
+		. implode("\n", $cut) . "\n"
+		. "function lists(n, out) { if (n.type === 'loop_area') out.push(n.props.source); (n.children || []).forEach(function (c) { lists(c, out); }); return out; }\n"
+		. 'var got = {}; ' . json_encode($sources) . ".forEach(function (s) { var n = _sdListStarter(s); got[s] = n ? lists(n, []) : null; });\n"
+		. 'console.log(JSON.stringify(got));';
+	$file = tempnam(sys_get_temp_dir(), 'pglist');
+	file_put_contents($file, $script);
+	$out = array();
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	@unlink($file);
+	pg_assert_same(0, $code, implode("\n", array_slice($out, 0, 8)));
+	$got = json_decode(implode("\n", $out), true);
+
+	$wrong = array();
+	foreach ($sources as $source) {
+		if (!in_array($source, (array) $got[$source], true)) {
+			$wrong[$source] = $got[$source];
+		}
+	}
+	pg_assert_same(array(), $wrong, 'each palette list brings its own rows');
+	// The lists of a row start as that list alone, not as the row around it.
+	pg_assert_same(array('account.store_credit_uses'), $got['account.store_credit_uses'], 'the orders that spent the card');
+	pg_assert_same(array('checkout.line_gift_cards'), $got['checkout.line_gift_cards'], 'the gift cards of the item');
+}
