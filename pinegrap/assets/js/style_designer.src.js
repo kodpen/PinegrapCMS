@@ -383,7 +383,7 @@ const StyleDesigner = (function () {
     // comment for the SQL rationale). The "0" key holds the full unfiltered
     // list for backwards compat.
     var _formItemViewPagesByForm = {}; // form_id → [{page_id, page_name, page_title}, …]
-    var _feeProductsCache         = null; // [{id, name, title, price, deleted}, …] — a form fee's product list
+    var _feeProductFields         = {};   // product id (0 = none) → {html, price}, null while asked — a form fee's product field
     var _productGroupsCache       = null; // [{id, name, parent_id, sort_order}, …] — catalog group list
     var _catalogDetailPagesCache  = null; // [{page_id, page_name, page_title}, …] — catalog detail-page candidates
     // [{id, name, parent_id, archived}, …] — the Photo Gallery widget's Folder
@@ -3194,10 +3194,14 @@ const StyleDesigner = (function () {
         return (_design && _design.formMeta) ? _design.formMeta : { rss: {}, contact: {}, folders: [] };
     }
 
-    // The products a form's fee may name, fetched once when the Payment rows
-    // are first drawn; [] when the list could not be read.
-    function _fetchFeeProducts(cb) {
-        if (_feeProductsCache !== null) { if (cb) cb(_feeProductsCache); return; }
+    // The product field of a form's fee with the product it names (0 = none),
+    // asked once for each product: { html, price }, html '' when it could not
+    // be read.
+    function _fetchFeeProductField(id, cb) {
+        // Never within the change of the field that is to be drawn again.
+        if (_feeProductFields[id]) { setTimeout(cb, 0); return; }
+        if (_feeProductFields[id] === null) return;
+        _feeProductFields[id] = null;
         var apiBase = (typeof path !== 'undefined' ? path : '') +
                       (typeof software_directory !== 'undefined' ? software_directory + '/' : '') + 'api.php';
         var token   = (typeof software_token !== 'undefined') ? software_token : '';
@@ -3206,14 +3210,13 @@ const StyleDesigner = (function () {
         xhr.setRequestHeader('Content-Type', 'application/json');
         xhr.onreadystatechange = function () {
             if (xhr.readyState !== 4) return;
-            try {
-                var resp = JSON.parse(xhr.responseText);
-                _feeProductsCache = (resp && resp.status === 'success' && Array.isArray(resp.products)) ? resp.products : [];
-            } catch (e) { _feeProductsCache = []; }
-            if (cb) cb(_feeProductsCache);
+            var resp = null;
+            try { resp = JSON.parse(xhr.responseText); } catch (e) {}
+            var ok = !!(resp && resp.status === 'success' && resp.html);
+            _feeProductFields[id] = { html: ok ? String(resp.html) : '', price: ok && resp.price !== null ? parseInt(resp.price, 10) : null };
+            cb();
         };
-        xhr.onerror = function () { _feeProductsCache = []; if (cb) cb(_feeProductsCache); };
-        xhr.send(JSON.stringify({ action: 'shared_component', sub_action: 'list_fee_products', token: token }));
+        xhr.send(JSON.stringify({ action: 'shared_component', sub_action: 'fee_product_field', product_id: id, token: token }));
     }
 
     // A form's payment setting in the shape the server keeps
@@ -3252,26 +3255,16 @@ const StyleDesigner = (function () {
         if (!meta.payment) return '';
         var pay = _cfPaymentOf(fs);
         var sym = String(meta.currencySymbol || '');
-        var products = _feeProductsCache;
-        if (products === null) _fetchFeeProducts(function () { renderProperties(); });
+        var field = _feeProductFields[pay.product_id];
+        if (!field) _fetchFeeProductField(pay.product_id, renderProperties);
         var opt = function (value, label, on) {
             return '<option value="' + esc(String(value)) + '"' + (on ? ' selected' : '') + '>' + esc(label) + '</option>';
         };
-        var productSel = '<select class="form-control form-control-sm sd-cf-pay" data-k="product_id">' +
-            opt(0, _sdT('— No fee —'), pay.product_id === 0) +
-            (products || []).map(function (pr) {
-                // A deleted product stays only where the form already names
-                // it; the mark comes first, as the narrow select cuts the end.
-                if (pr.deleted && pr.id !== pay.product_id) return '';
-                var label = (pr.title ? pr.title + ' (' + pr.name + ')' : pr.name) + ' · ' + (pr.price > 0 ? _sdMoney(pr.price / 100, sym) : sym);
-                if (pr.deleted) label = _sdT('(deleted)') + ' ' + label;
-                return opt(pr.id, label, pr.id === pay.product_id);
-            }).join('') +
-            ((products && pay.product_id > 0 && !products.some(function (pr) { return pr.id === pay.product_id; }))
-                ? opt(pay.product_id, '#' + pay.product_id, true) : '') +
-            '</select>';
+        var note = function (text) { return '<div style="font-size:.7rem;color:#888;margin-top:3px">' + esc(text) + '</div>'; };
         var html = row(_sdT('Payment'),
-            (products === null ? '<div style="font-size:.7rem;color:#888">' + esc(_sdT('Loading…')) + '</div>' : productSel) +
+            (!field ? note(_sdT('Loading…'))
+                : (field.html ? '<div data-bs-theme="dark">' + field.html + '</div>' : note(_sdT('The list could not be loaded.'))) +
+                  (field.price !== null ? note(_sdT('Price') + ': ' + _sdMoney(field.price / 100, sym)) : '')) +
             '<div style="font-size:.66rem;color:#888;margin-top:3px;line-height:1.45">' +
                 esc(_sdT('A product whose order the visitor pays when sending the form. The record is kept as unpaid until the payment arrives.')) +
             '</div>');
@@ -52895,7 +52888,17 @@ const StyleDesigner = (function () {
                 else if (k === 'amount_source') pay.amount_source = el.value === 'field' ? 'field' : 'product';
                 else if (k === 'amount_field') pay.amount_field = String(el.value || '').slice(0, 100);
                 fs.payment = pay;
-                if ((k === 'product_id' || k === 'amount_source') && typeof renderProperties === 'function') renderProperties();
+                if (typeof renderProperties !== 'function') return;
+                // The field stays on show until the picked product's own
+                // comes; the focus goes back to its box.
+                if (k === 'product_id') {
+                    _fetchFeeProductField(pay.product_id, function () {
+                        var held = document.activeElement && document.activeElement.id === 'sd_cf_pay_product';
+                        renderProperties();
+                        var box = held ? document.getElementById('sd_cf_pay_product') : null;
+                        if (box) box.focus();
+                    });
+                } else if (k === 'amount_source') renderProperties();
             });
         });
 
