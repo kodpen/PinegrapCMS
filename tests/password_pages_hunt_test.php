@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/php_run.php');
 
 // The forgot password form's send_to (the widget's redirect page, or the
 // ?send_to= of the page that linked to it) reaches the set password page,
@@ -112,6 +113,43 @@ function test_password_reset_link_opens_the_page_in_the_language_of_the_mail()
 	pg_assert_contains('pg_confirm_address_path($set_password_url)', $built, 'a page in its language\'s directory');
 	pg_assert_contains("pg_tr_redirect_script_url(\$reset_link, pg_tr_active() ? pg_tr_language() : '')", $built, 'the built-in screen with pg_lang');
 	pg_assert_true(in_array('set_password.php', pg_tr_visitor_scripts(), true));
+}
+
+// The subject typed in the Forgot Password widget's settings, whose page box
+// says "Built-in text e-mail": the text went out as "Reset Password".
+function test_password_reset_built_in_text_takes_the_widget_subject()
+{
+	$got = pg_test_php_run('
+		define("PG_FUNCTIONS_DIR", $pg_dir); define("URL_SCHEME", "https://"); define("HOSTNAME_SETTING", "example.test");
+		define("ORGANIZATION_NAME", "Shop"); define("EMAIL_ADDRESS", "shop@example.test");
+		$sent = array();
+		function pg_widget_load($name) { require_once(PG_FUNCTIONS_DIR . "/includes/fn/widgets_account.php"); }
+		function e($v) { return addslashes((string) $v); }
+		function db($sql) { return strpos($sql, "SELECT") === false; }
+		function db_value($sql) { return ""; }
+		function db_item($sql) { return array("id" => 5, "username" => "jane", "email" => "jane@example.test", "role" => 3); }
+		function pg_email_address_sql($c, $v) { return "1=1"; }
+		function pg_user_enabled_sql() { return ""; }
+		function pg_email_address_matches($a, $b) { return $a === $b; }
+		function get_random_string($o) { return "abcdefgh12345678"; }
+		function lang($t) { return is_array($t) ? $t["string"] : $t; }
+		function pg_password_reset_link($u, $k, $to) { return $u . "?k=" . $k; }
+		function pg_tr_text($t) { return "[" . $t . "]"; }
+		function pg_tr_active() { return false; }
+		function pg_site_lang($build) { return $build(); }
+		function pg_tr_redirect_script_url($u, $l) { return $u; }
+		function pg_log_lang($t) { return ""; }
+		function log_activity() {}
+		function email($m) { global $sent; $sent[] = $m["subject"]; return true; }
+		require($pg_dir . "/includes/fn/outside_mail_language.php");
+		require($pg_dir . "/includes/fn/password_reset_request.php");
+		foreach (array("Own words", "") as $subject) {
+			pg_password_reset_request("jane@example.test", "", "/set-password", array("widget_id" => 1, "page_id" => 0, "subject" => $subject, "chosen" => 0));
+		}
+		pg_password_reset_request("jane@example.test", "", "/set-password", null, true);
+		echo json_encode($sent);');
+
+	pg_assert_same(array('[Own words]', 'Reset Password', 'Reset Password'), $got, 'typed; empty; the panel\'s own screen');
 }
 
 // The colon of "Your password must contain at least:" is the screen's own: a
