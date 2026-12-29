@@ -212,7 +212,7 @@ description: Generated from the module field of the memory files: each includes/
 - `checkout_on_account`: [[checkout-on-account-custom-layout]]
 - `checkout_opt_in`: [[checkout-consent-always-kept]], [[checkout-marketing-boxes]]
 - `checkout_page_methods`: [[pay-with-iyzico-pages]]
-- `checkout_reserved_events`: [[museum-hunt]]
+- `checkout_reserved_events`: [[museum-hunt]], [[order-event-names-day]]
 - `classic_catalog`: [[cart-default-quantity]], [[catalog-pages-query-count]], [[classic-catalog-search-limit]], [[classic-product-page-no-shop-page]], [[classic-product-page-set]], [[designed-options-posted]], [[item-gone-page-head]], [[tyre-shop-season-hunt]], [[unit-price-shop-window]], [[visitor-without-scripts-hunt]]
 - `classic_catalog_pages`: [[classic-catalog-pages]], [[comments-block-pages]]
 - `classic_record_shown`: [[classic-record-shown]]
