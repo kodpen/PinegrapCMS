@@ -402,8 +402,9 @@ function get_membership_entrance($properties = array()) {
 
     $form->remove_form();
 
-    // Says whether the layout drew the e-mail box, for the handler.
     require_once(PG_FUNCTIONS_DIR . '/includes/sign_in_fragment.php');
+    $output .= pg_sign_in_fragment_script();
 
-    return pg_layout_opt_in_marker($output) . pg_sign_in_fragment_script();
+    // Says whether the layout drew the e-mail box, for the handler.
+    return pg_layout_opt_in_marker($output);
 }
