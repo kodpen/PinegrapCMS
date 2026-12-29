@@ -94,3 +94,13 @@ function test_mail_page_failure_leaves_out_one_member_of_the_warnings()
 	pg_assert_true(($drawn !== false) && ($drawn < strpos($source, 'get_page_content(MEMBERSHIP_EXPIRATION_WARNING_EMAIL_PAGE_ID')), 'the warning draws its page this way');
 	pg_assert_same(1, preg_match('/if \(\$body === null\) \{\s*continue;/', substr($source, (int) $drawn, $send - (int) $drawn)), 'the job goes on with the next member');
 }
+
+function test_mail_page_failure_leaves_out_one_ended_profile()
+{
+	$source = _mail_page_failed_source('recurring_payment_job.php');
+	$drawn = strpos($source, "pg_mail_page_body((string) \$recurring_profile['recurring_profile_disabled_email_subject']");
+	$send = strpos($source, '$sent = email(array(');
+
+	pg_assert_true(($drawn !== false) && ($drawn < strpos($source, "get_page_content(\$recurring_profile['recurring_profile_disabled_email_page_id']")), 'the e-mail draws its page this way');
+	pg_assert_same(1, preg_match('/if \(\$body === null\) \{\s*continue;/', substr($source, (int) $drawn, $send - (int) $drawn)), 'the job goes on with the next profile');
+}
