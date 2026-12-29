@@ -91,7 +91,7 @@ if ($_POST) {
     if ($saved['short']) {
         $place = pg_stock_has_locations() ? (string) pg_stock_location_name(pg_stock_default_location()) : '';
 
-        foreach (erp_stock_shortage_texts($saved['short'], $place, 'erp_stock_counts.php') as $stock_warning) {
+        foreach (erp_stock_shortage_texts($saved['short'], $place, 'erp_stock_counts.php', 'make_saved') as $stock_warning) {
             $liveform_make->add_warning($stock_warning);
         }
     }
