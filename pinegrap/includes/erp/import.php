@@ -855,9 +855,10 @@ function erp_import_restore_numbers($account, $stored, $fields = array('tax_numb
  * else.
  *
  * @param array $account
+ * @param bool  $shared   Whether the file names another account on the row's e-mail (erp_import_shared_emails())
  * @return array  ['id' => int, 'by' => 'tax_number'|'email'|'title'|'titles' (several of the name)|'phone' (one, with another phone)|'']
  */
-function erp_import_find_existing($account)
+function erp_import_find_existing($account, $shared = false)
 {
     if ($account['tax_number'] !== '') {
         $found = erp_account_by_tax_number($account['tax_number']);
@@ -867,11 +868,10 @@ function erp_import_find_existing($account)
     }
 
     if ($account['email'] !== '') {
-        $rows = db_items("SELECT id, tax_number FROM erp_accounts WHERE " . pg_email_address_sql('email', $account['email']) . " ORDER BY id ASC");
-        foreach ((array) $rows as $row) {
-            if (erp_import_email_match_usable($account['tax_number'], (string) $row['tax_number'])) {
-                return array('id' => (int) $row['id'], 'by' => 'email');
-            }
+        $rows = db_items("SELECT id, title, tax_number FROM erp_accounts WHERE " . pg_email_address_sql('email', $account['email']) . " ORDER BY id ASC");
+        $id = erp_import_email_pick((array) $rows, $account['tax_number'], $account['title'], $shared);
+        if ($id > 0) {
+            return array('id' => $id, 'by' => 'email');
         }
     }
 
@@ -883,6 +883,68 @@ function erp_import_find_existing($account)
     }
 
     return array('id' => 0, 'by' => '');
+}
+
+/**
+ * A name as the import compares it. Pure.
+ *
+ * @param string $title
+ * @return string
+ */
+function erp_import_title_key($title)
+{
+    return mb_strtolower(trim((string) $title), 'UTF-8');
+}
+
+/**
+ * The account a row's e-mail stands for: of the usable ones the one with the
+ * row's name, else the only one. An owner of two flats has one address on two
+ * accounts, so with several, or with another account of the address in the
+ * file, a row of another name is none of them. Pure.
+ *
+ * @param array  $rows        The accounts of the address: id, title, tax_number
+ * @param string $tax_number  The row's tax number
+ * @param string $title       The row's name
+ * @param bool   $shared      Whether the file names another account on the address
+ * @return int  0 for none
+ */
+function erp_import_email_pick(array $rows, $tax_number, $title, $shared)
+{
+    $usable = array_values(array_filter($rows, function ($row) use ($tax_number) {
+        return erp_import_email_match_usable($tax_number, (string) $row['tax_number']);
+    }));
+
+    foreach ($usable as $row) {
+        if (erp_import_title_key($row['title']) === erp_import_title_key($title)) {
+            return (int) $row['id'];
+        }
+    }
+
+    return ((count($usable) === 1) && !$shared) ? (int) $usable[0]['id'] : 0;
+}
+
+/**
+ * The e-mail addresses that rows without a tax number give to accounts of
+ * different names. Pure.
+ *
+ * @param array $accounts  From erp_import_normalize_row()
+ * @return array  address => true
+ */
+function erp_import_shared_emails(array $accounts)
+{
+    $names = array();
+
+    foreach ($accounts as $account) {
+        if (($account['email'] !== '') && ($account['tax_number'] === '') && ($account['title'] !== '')) {
+            $names[$account['email']][erp_import_title_key($account['title'])] = true;
+        }
+    }
+
+    return array_map(function () {
+        return true;
+    }, array_filter($names, function ($titles) {
+        return count($titles) > 1;
+    }));
 }
 
 /**
@@ -968,8 +1030,9 @@ function erp_import_email_match_usable($row_number, $found_number)
 /**
  * The earlier row of the file that already stands for this one, by the
  * rules of erp_import_find_existing(): the same tax number, the same e-mail
- * unless the two rows carry different tax numbers, or, for rows with
- * neither, the same name unless their phones differ. Keyed by one key only, a row with a number and an
+ * unless the two rows carry different tax numbers, or no number and
+ * different names, or, for rows with neither, the same name unless their
+ * phones differ. Keyed by one key only, a row with a number and an
  * e-mail and a later row with only that e-mail each opened an account.
  *
  * @param array $account  ['tax_number', 'email', 'title', 'phone']
@@ -981,6 +1044,7 @@ function erp_import_file_duplicate($account, $line, &$seen)
 {
     $tax = strtoupper((string) preg_replace('/[^A-Za-z0-9]/', '', (string) $account['tax_number']));
     $email = (string) $account['email'];
+    $name = erp_import_title_key($account['title']);
     $tax_key = 't:' . $tax;
     $email_key = 'e:' . $email;
 
@@ -990,13 +1054,15 @@ function erp_import_file_duplicate($account, $line, &$seen)
 
     if ($email !== '') {
         foreach ((isset($seen[$email_key]) ? $seen[$email_key] : array()) as $earlier) {
-            if (erp_import_email_match_usable($tax, $earlier['tax'])) {
+            $other_name = ($tax === '') && ($earlier['tax'] === '') && ($name !== '') && ($earlier['name'] !== '') && ($name !== $earlier['name']);
+
+            if (!$other_name && erp_import_email_match_usable($tax, $earlier['tax'])) {
                 return $earlier['line'];
             }
         }
     }
 
-    $name_key = 'n:' . mb_strtolower(trim((string) $account['title']), 'UTF-8');
+    $name_key = 'n:' . $name;
 
     $phone = (string) ($account['phone'] ?? '');
 
@@ -1013,7 +1079,7 @@ function erp_import_file_duplicate($account, $line, &$seen)
     }
 
     if ($email !== '') {
-        $seen[$email_key][] = array('tax' => $tax, 'line' => (int) $line);
+        $seen[$email_key][] = array('tax' => $tax, 'name' => $name, 'line' => (int) $line);
     }
 
     if (($tax === '') && ($email === '')) {
@@ -1074,17 +1140,29 @@ function erp_import_plan($rows, $mapping, $defaults, $marks = array())
     $plan = array();
     $seen = array();
     $claimed = array();
+    $accounts = array();
+    $all_digests = array();
 
-    foreach ($rows as $row) {
-        $digests = pg_import_mark_digests($row['cells']);
+    // An erased person's row takes no part: no other row repeats it.
+    foreach ($rows as $key => $row) {
+        $all_digests[$key] = pg_import_mark_digests($row['cells']);
 
-        // An erased person's row takes no part: no other row repeats it.
-        if (array_intersect($digests, $marks)) {
+        if (!array_intersect($all_digests[$key], $marks)) {
+            $accounts[$key] = erp_import_normalize_row($row['cells'], $mapping, $defaults);
+        }
+    }
+
+    $shared = erp_import_shared_emails($accounts);
+
+    foreach ($rows as $key => $row) {
+        $digests = $all_digests[$key];
+
+        if (!isset($accounts[$key])) {
             $plan[] = array('line' => (int) $row['line'], 'account' => array(), 'errors' => array(), 'existing_id' => 0, 'match_by' => '', 'duplicate_of' => 0, 'digests' => $digests, 'erased' => true);
             continue;
         }
 
-        $account = erp_import_normalize_row($row['cells'], $mapping, $defaults);
+        $account = $accounts[$key];
         $named = ($account['account_id'] > 0) ? erp_account($account['account_id']) : null;
         $by_id = is_array($named) && erp_import_id_match_usable($account, $named);
 
@@ -1096,7 +1174,7 @@ function erp_import_plan($rows, $mapping, $defaults, $marks = array())
         $existing = array('id' => 0, 'by' => '');
 
         if (empty($errors)) {
-            $existing = erp_import_find_existing($account);
+            $existing = erp_import_find_existing($account, isset($shared[$account['email']]));
 
             // A tax number is the stronger key: a row carrying another
             // account's number is that account, whatever its Account ID.
