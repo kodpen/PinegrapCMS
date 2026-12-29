@@ -39,6 +39,7 @@ class db
 	public static $locks = array();
 	public static $busy = false;
 	public static $on_lock = null;
+	public static $audit = array();
 }
 
 function db_q($sql, array $params = array())
@@ -72,6 +73,7 @@ function db_value($sql)
 }
 function mysqli_fetch_assoc($result) { return $result->fetch(\PDO::FETCH_ASSOC) ?: null; }
 function log_activity($text, $user = '') { }
+function pg_audit($action, $type, $id, array $before, array $after, $label) { db::$audit[] = array($action, (int) $id, $after['places'], (string) $after['order_number']); return true; }
 function pg_schema_has($table, $column = '') { return true; }
 function pg_returns_ready() { return true; }
 function pg_event_tickets_ready() { return true; }
@@ -131,7 +133,7 @@ function shop()
 		'calendar_event_locations (id INT, name TEXT)',
 		'products (id INT, enabled INT, recycled INT, inventory INT DEFAULT 0, backorder INT DEFAULT 0, out_of_stock_message TEXT)',
 		'remaining_reservation_spots (calendar_event_id INT, recurrence_number INT, number_of_remaining_spots INT)',
-		'orders (id INT, order_number INT, status TEXT, contact_id INT)',
+		'orders (id INT, order_number INT, status TEXT, contact_id INT, order_date INT DEFAULT 0)',
 		'order_items (id INT, order_id INT, product_id INT, product_name TEXT, quantity INT, price INT, tax_total INT, calendar_event_id INT, recurrence_number INT, places_taken INT, saved_for_later INT DEFAULT 0)',
 		'event_tickets (id INTEGER PRIMARY KEY, order_item_id INT, unit INT, calendar_event_id INT, recurrence_number INT, state TEXT, code_hash TEXT)',
 		'event_ticket_checkins (ticket_id INT, recurrence_number INT)',

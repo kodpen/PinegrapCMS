@@ -222,7 +222,8 @@ function test_ws_ai_change_kinds_by_area()
 		pg_assert_true(strlen($entry['hint'] ?? '') <= 40, $kind . ': a word or two');
 
 		// The memory has tools of its own.
-		if ($kind !== 'memory_record') {
+		// Two are a flow's job's.
+		if (($kind !== 'memory_record') && !isset(ws_ai_change_kinds_job()[$kind])) {
 			$named[$entry['area']][] = $kind . (isset($entry['hint']) ? ' (' . $entry['hint'] . ')' : '');
 		}
 	}
@@ -298,18 +299,24 @@ function test_ws_ai_change_kinds_rules_name_the_actions()
 	}
 }
 
-// An action a kind does not have: the kind not told yet is answered with its
-// rules and the actions it takes, a told one with its actions.
-function test_ws_ai_change_kinds_an_action_it_does_not_have()
+// propose_change over the gate above; the record itself is not looked up.
+function ws_ai_change_kinds_test_propose($row, &$state, $args)
 {
-	if (!function_exists('ws_ai_change_kinds_test_propose')) {
+	if (!function_exists('ws_ai_change_kinds_test_propose_run')) {
 		eval(str_replace(
 			array('function ws_ai_propose_change(', 'ws_ai_asker($row)', 'ws_ai_change_kinds_gate('),
-			array('function ws_ai_change_kinds_test_propose(', "array('id' => 3)", 'ws_ai_change_kinds_test_gate('),
+			array('function ws_ai_change_kinds_test_propose_run(', "array('id' => 3)", 'ws_ai_change_kinds_test_gate('),
 			pg_test_function_source('ws_ai_propose_change')
 		));
 	}
 
+	return ws_ai_change_kinds_test_propose_run($row, $state, $args);
+}
+
+// An action a kind does not have: the kind not told yet is answered with its
+// rules and the actions it takes, a told one with its actions.
+function test_ws_ai_change_kinds_an_action_it_does_not_have()
+{
 	$state = array('change_kinds' => array());
 	$call = array('type' => 'stock', 'action' => 'delete', 'id' => 5);
 	$first = ws_ai_change_kinds_test_propose(array('id' => 1, 'ai_steps' => 1), $state, $call);
@@ -330,5 +337,71 @@ function test_ws_ai_change_kinds_are_asked_before_a_card()
 	foreach (array('ws_ai_propose_change', 'ws_ai_propose_bulk', 'ws_ai_propose_chain') as $function) {
 		$source = pg_test_function_source($function);
 		pg_assert_true((strpos($source, 'ws_ai_change_kinds_gate(') > 0) && (strpos($source, 'ws_ai_change_kinds_gate(') < strpos($source, "['proposals']['changes'][")), $function);
+	}
+}
+
+// The kinds a person's request may be told, on a site with every kind: none
+// that only a flow's job writes, each of which has a twin that is there.
+function test_ws_ai_change_kinds_of_a_job_are_not_told_in_a_talk()
+{
+	$guides = ws_ai_change_kinds_test_guides();
+	$job = ws_ai_change_kinds_job();
+
+	foreach ($guides['kinds'] as $kind => $entry) {
+		pg_assert_same(isset($job[$kind]), ($entry['hint'] ?? '') === 'in a job', $kind . ': the hint and the list say the same');
+	}
+
+	foreach ($job as $kind => $twin) {
+		pg_assert_true(isset($guides['kinds'][$twin]), $kind . ' has a twin');
+		pg_assert_same(array(), array_diff($guides['kinds'][$kind]['actions'], $guides['kinds'][$twin]['actions']), $kind . ': its actions are the twin\'s too');
+		pg_assert_false(in_array($kind, $guides['allowed'], true), $kind . ' is not a kind of a talk');
+		pg_assert_true(in_array($twin, $guides['allowed'], true), $twin . ' is');
+		pg_assert_same(0, preg_match('/\b' . $kind . '\b/', $guides['short']), $kind . ' is not named to it');
+		pg_assert_contains("\n- " . $kind . ' (', $guides['whole'], $kind . ' is told to a job');
+	}
+}
+
+// What a request begins with, in a channel and in the person's own talk.
+function test_ws_ai_change_kinds_a_new_product_starts_with_the_product()
+{
+	$starts = ws_ai_change_kinds_test_guides()['starts'];
+
+	foreach (array('channel', 'talk') as $where) {
+		pg_assert_same(array('product'), $starts[$where]['Yeni ürün ekle: PG-TEST-CAY, barkodu 8690000000012, içeriği 250 g'], $where);
+		pg_assert_same(array('product'), $starts[$where]['Şu ürünü ekle: PG-TEST-CAY, barkodu 8690000000012, içeriği 250 g'], $where);
+		pg_assert_same(array('product'), $starts[$where]['Add a new product: PG-TEST-TEA, barcode 8690000000012, content 250 g'], $where);
+		pg_assert_same(array('form'), $starts[$where]['Yeni kayıt ekle'], $where);
+		pg_assert_same(array(), $starts[$where]['Onu cumaya al'], $where . ': a request that names no kind starts with none');
+	}
+}
+
+// A call that names a job's kind outside a job is read as the person's twin.
+function test_ws_ai_change_kinds_a_jobs_kind_becomes_the_persons()
+{
+	$talk = array('id' => 1, 'ai_steps' => 1);
+	$job = array('assist_job_id' => 7) + $talk;
+	$fields = array('name' => 'PG-TEST-CAY');
+
+	pg_assert_same(array('product', $fields), ws_ai_change_kind_mapped($talk, 'product_new', 'create', $fields));
+	pg_assert_same(array('product_new', $fields), ws_ai_change_kind_mapped($job, 'product_new', 'create', $fields), 'a job\'s stays');
+	pg_assert_same(array('stock', $fields), ws_ai_change_kind_mapped($talk, 'stock', 'update', $fields), 'any other stays');
+	pg_assert_same(array('form', array('answers' => array('Title' => 'A'), 'form_id' => 12, 'complete' => false)), ws_ai_change_kind_mapped($talk, 'record_new', 'create', array('form' => 12, 'answers' => array('Title' => 'A'))), 'a record saved for later');
+	pg_assert_same(array('form', array('form_id' => 12, 'complete' => true)), ws_ai_change_kind_mapped($talk, 'record_new', 'create', array('form_id' => 12, 'complete' => true)), 'unless it is said');
+	pg_assert_same(array('form', array()), ws_ai_change_kind_mapped($talk, 'record_new', 'delete', array()));
+	pg_assert_same(array('record_new', array('form' => 12)), ws_ai_change_kind_mapped($job, 'record_new', 'create', array('form' => 12)));
+
+	$call = array('type' => 'product_new', 'action' => 'create', 'id' => 0, 'fields' => $fields);
+	$state = array('change_kinds' => array());
+	pg_assert_same('RULES OF product', ws_ai_change_kinds_test_propose($talk, $state, $call)['rules'] ?? '', 'the rules of the product');
+
+	$state = array('change_kinds' => array('product'));
+	pg_assert_contains('A product takes these actions: ', ws_ai_change_kinds_test_propose($talk, $state, array('action' => 'ship') + $call)['error'], 'its own checks');
+
+	$state = array();
+	pg_assert_contains('A product_new takes these actions: ', ws_ai_change_kinds_test_propose($job, $state, array('action' => 'ship') + $call)['error'], 'and a job\'s');
+
+	foreach (array('ws_ai_propose_change', 'ws_ai_propose_bulk', 'ws_ai_propose_chain') as $function) {
+		$source = pg_test_function_source($function);
+		pg_assert_true((strpos($source, 'ws_ai_change_kind_mapped(') > 0) && (strpos($source, 'ws_ai_change_kind_mapped(') < strpos($source, 'ws_ai_change_kinds_gate(')), $function . ' reads the kind before the gate');
 	}
 }

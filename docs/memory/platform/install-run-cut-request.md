@@ -8,6 +8,11 @@ module: install_owed
 - PHP usually goes on with it (`ignore_user_abort()` in the runner): the web server only cut the answer to the browser. Checked on a dev MariaDB (bug hunt, #13137): a request cut at 2, 6 and 15 s still finished the whole installation.
 - With file sessions the screen's continuation waits at `session_start()` until the cut request ends (it holds the session again after `session_write_close()` + `session_start()`).
 
+## How does the screen learn that a request was cut or killed?
+- The browser fires no `load` for a frame whose answer breaks off, so the screen used to stand still for good. The running request holds a lock beside its progress file (`<progress>.json.lock`, `pg_install_run_hold()`); it goes with the process, a killed one too.
+- The progress poll answers `run` (a word for that request) and `gone`; after three `gone` in a row for the same word the screen treats it as an ended frame and continues by itself (`pg_install_watch_gone()`, #23086). One word is judged once, so nothing is posted twice.
+- Tried by killing the PHP workers while files were copied, tables loaded and tables swapped: each went on to the end in about 10 s.
+
 ## What does the continuation do when the request before is still at work?
 - Sessions without a lock (Redis by default) let it through: it waits for the restore lock up to `pg_restore_continuation_wait()` (20 s), then answers with a continue so the screen posts again (`pg_restore_continuation_step()`: `again`). Before #13137 it showed "The installation was stopped" with the backup lock's text.
 - Under the lock it reads the state again; when the request before ended the installation meanwhile (`ended`) it never starts a new one over it, and the frame says so with Control Panel and Installation.

@@ -715,12 +715,16 @@ function pg_privacy_request_send(array $request, $text, array $operator, $refuse
             return 'choose';
         }
 
-        if (!in_array($dry['status'], array('ok', 'not_found', 'empty'), true)) {
+        if (!in_array($dry['status'], array('ok', 'unticked', 'not_found', 'empty'), true)) {
             return ($dry['status'] === 'address') ? 'unfinished' : 'refused';
         }
 
         if (!empty($dry['gifts']['refused'])) {
             return 'gifts';
+        }
+
+        if (!empty($dry['places']['refused'])) {
+            return 'places';
         }
     }
 
@@ -731,7 +735,7 @@ function pg_privacy_request_send(array $request, $text, array $operator, $refuse
     if (!$refuse && ($request['kind'] === 'information')) {
         $link = pg_privacy_link_prepare($request, $operator, $choice);
 
-        if (in_array($link['status'], array('refused', 'choose', 'file'), true)) {
+        if (in_array($link['status'], array('refused', 'choose', 'places', 'file'), true)) {
             return $link['status'];
         }
 
@@ -798,6 +802,10 @@ function pg_privacy_request_send(array $request, $text, array $operator, $refuse
 
         if (!empty($done['gifts']['refused'])) {
             return 'gifts';
+        }
+
+        if (!empty($done['places']['refused'])) {
+            return 'places';
         }
 
         if ($done['status'] !== 'ok') {
@@ -1052,6 +1060,10 @@ function pg_privacy_request_gather_lists($mode, array $raw, $own = 0)
             }
         }
 
+        if (!empty($raw['order_places'])) {
+            $add($lists['shared'], lang('Places in other people\'s orders'), $raw['order_places']);
+        }
+
         return $lists;
     }
 
@@ -1078,7 +1090,7 @@ function pg_privacy_request_input(array $request, array $choice = array())
 {
     return array('email' => (string) $request['email'], 'contact_id' => (int) $request['contact_id'], 'user_id' => (int) $request['user_id'],
         'people' => $choice['people'] ?? null, 'address_only' => !empty($choice['address_only']), 'number_only' => !empty($choice['number_only']),
-        'gift_recipients' => $choice['gift_recipients'] ?? array());
+        'gift_recipients' => $choice['gift_recipients'] ?? array(), 'order_places' => $choice['order_places'] ?? array());
 }
 
 /**
@@ -1097,7 +1109,8 @@ function pg_privacy_request_input(array $request, array $choice = array())
  *                them again in the person's language),
  *                unsure_forms (pg_privacy_unsure_forms()), names_left (for
  *                an erasure, pg_privacy_names_left_html()), gifts (for an
- *                erasure, pg_privacy_gift_html()),
+ *                erasure, pg_privacy_gift_html()), places
+ *                (pg_privacy_places_field()),
  *                requests (the other open requests, for an erasure), links
  *                (the requests whose live link holds it), to_invoice (the
  *                orders that hold it), work (for an
@@ -1123,11 +1136,15 @@ function pg_privacy_request_gather(array $request, array $operator, array $choic
 
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_names_left.php');
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_gift_recipients.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_order_places.php');
+        $dry['order_places'] = pg_privacy_places_count($dry);
+        $dry['status'] = ($dry['status'] === 'unticked') ? 'not_found' : $dry['status'];
 
-        return array('work' => $dry['work'], 'people' => $dry['found']['people'] ?? array(), 'choice' => $choice, 'left' => (int) ($dry['left'] ?? 0), 'mode' => $mode, 'status' => $dry['status'], 'lists' => pg_privacy_request_gather_lists($mode, $dry, 1), 'raw' => array('tables' => $dry['tables'] ?? array()), 'own' => 1, 'requests' => isset($dry['requests']) ? $dry['requests'] : array(), 'links' => isset($dry['links']) ? $dry['links'] : array(),
+        return array('work' => $dry['work'], 'people' => $dry['found']['people'] ?? array(), 'choice' => $choice, 'left' => (int) ($dry['left'] ?? 0), 'mode' => $mode, 'status' => $dry['status'], 'lists' => pg_privacy_request_gather_lists($mode, $dry, 1), 'raw' => array('tables' => $dry['tables'] ?? array(), 'order_places' => $dry['order_places']), 'own' => 1, 'requests' => isset($dry['requests']) ? $dry['requests'] : array(), 'links' => isset($dry['links']) ? $dry['links'] : array(),
             'to_invoice' => $dry['to_invoice'] ?? array(),
             'threads' => $dry['threads'], 'bookings' => $dry['bookings'], 'coming' => $dry['coming'], 'unsure_forms' => $dry['unsure_forms'],
             'gifts' => !empty($dry['gifts']) ? pg_privacy_gift_html($dry['gifts'], 'tick') : '',
+            'places' => !empty($dry['places']) ? pg_privacy_places_field($dry['places'], 'erase') : '',
             'names_left' => (!empty($dry['names_left']) || !empty($dry['scope']['vat_unshown']) || !empty($dry['scope']['to_invoice']) || !empty($dry['scope']['held_deposits']) || !empty($dry['scope']['open_balances']) || !empty($dry['scope']['ws_conversations'])) ? pg_privacy_names_left_html($dry['names_left'], $dry['scope'], (int) ($operator['role'] ?? 3), array(), false) : '',
             'ws_places' => isset($dry['ws_places']) ? pg_privacy_ws_places_html($dry['ws_places']) : '');
     }
@@ -1142,6 +1159,13 @@ function pg_privacy_request_gather(array $request, array $operator, array $choic
     } elseif (!empty($found['choose'])) {
         $out['status'] = 'choose';
     } else {
+        // Only this kind's answer carries the file the ticks are for.
+        if ($request['kind'] === 'information') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_order_places.php');
+            list('found' => $found, 'places' => $places) = pg_privacy_places_found($found, (array) $input['order_places']);
+            $out['places'] = pg_privacy_places_field($places, 'export');
+        }
+
         $document = pg_privacy_export_document($found['person'], pg_privacy_export_collect($found, (int) ($operator['id'] ?? 0)), array());
         $out['unsure_forms'] = $document['unsure_forms'] ?? array();
         $out['raw'] = array('counts' => pg_privacy_export_counts($document));
@@ -1647,6 +1671,9 @@ function pg_privacy_request_answer_pane(array $request, $gathered, $draft = '')
         $left .= '<div class="card overflow-hidden mb-5"><div class="card-header bg-reset border-0 pg-title-section">' . h(lang('Other people\'s orders sent to this person')) . '</div>' . $gathered['gifts'] . '</div>';
     }
 
+    // So are the places that carry the address.
+    $left .= is_array($gathered) ? (string) ($gathered['places'] ?? '') : '';
+
     if (!is_array($gathered)) {
         $gather = '<p class="pg-text-2 mb-0">' . h($first) . '</p>';
     } elseif ($gathered['status'] === 'choose') {
@@ -2096,9 +2123,11 @@ function pg_privacy_request_drawer(array $request, array $labels, $now, $tab = '
             . '<div class="pg-list-row-text">' . h((string) $line['username']) . '</div></div></div>';
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_order_places.php');
+    $linked = (!$open && pg_privacy_link_applies($request)) ? pg_privacy_export_find(pg_privacy_request_input($request)) : array();
     $panes = array(
         'request' => array(lang('The request'), $facts),
-        'answer'  => array(lang('Answer'), pg_privacy_request_answer_pane($request, $gathered, (string) $draft['answer']) . ($open ? '' : pg_privacy_link_card($request, $lines, $now, pg_privacy_link_applies($request) ? (pg_privacy_export_find(pg_privacy_request_input($request))['people'] ?? array()) : array()))),
+        'answer'  => array(lang('Answer'), pg_privacy_request_answer_pane($request, $gathered, (string) $draft['answer']) . ($open ? '' : pg_privacy_link_card($request, $lines, $now, $linked['people'] ?? array(), $linked ? pg_privacy_places_linked($linked) : ''))),
         'history' => array(lang('History'), ($history !== '') ? '<div class="pg-look-rows">' . $history . '</div>' : '<p class="pg-text-2">' . h(lang('No step yet.')) . '</p>'),
     );
     $tab = isset($panes[$tab]) ? $tab : 'request';

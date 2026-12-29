@@ -28,7 +28,7 @@ function test_site_keeper_run_card_is_late_for_its_own_runs_alone()
 	pg_assert_true(ws_keeper_card_late(site_keeper_run_card_test_job()));
 	pg_assert_true(ws_keeper_card_late(site_keeper_run_card_test_job(array('assistant' => 'model:4'))));
 
-	foreach (array('a person\'s flow' => array('actor_id' => 7), 'a trial' => array('trial' => 1), 'Claude' => array('assistant' => 'claude'), 'an agent' => array('assistant' => 'mcp:3')) as $who => $set) {
+	foreach (array('a person\'s flow' => array('actor_id' => 7), 'a trial' => array('trial' => 1), 'Claude' => array('assistant' => 'claude'), 'an agent' => array('assistant' => 'mcp:3'), 'a run a person asked for' => array('config' => '{"asked_by":7}')) as $who => $set) {
 		pg_assert_false(ws_keeper_card_late(site_keeper_run_card_test_job($set)), $who);
 	}
 }

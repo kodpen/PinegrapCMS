@@ -2268,6 +2268,12 @@ function ws_ai_step($row)
 
             $said = ws_ai_clean((string) ($call['args']['text'] ?? ''));
 
+            // The Site keeper's second check answers in fields, not in words.
+            if (isset($call['args']['items']) && ((int) ($row['assist_job_id'] ?? 0) > 0) && ws_assist_second_is($row)) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second.php');
+                $said = ws_keeper_second_said($call['args']['items']);
+            }
+
             // A model assistant's emoji for the asking message; with no words
             // and nothing proposed it closes the request alone.
             $emoji = function_exists('ws_model_answer_emoji') ? ws_model_answer_emoji($row, (string) ($call['args']['emoji'] ?? '')) : '';
@@ -4448,6 +4454,8 @@ function ws_ai_propose_change($row, &$state, $args)
         return array('error' => 'fields is a JSON object of field => value.');
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_change_kinds.php');
+    list($type, $given) = ws_ai_change_kind_mapped($row, $type, $action, $given);
     $errors = array();
 
     if (!in_array($action, array('update', 'create', 'delete', 'add', 'remove', 'invoice', 'ship', 'reply', 'contact', 'edocument', 'waybill', 'unbill', 'return_inv', 'label', 'issue', 'accept', 'reject', 'reopen', 'email', 'payment', 'paid', 'credit', 'refund', 'remind'), true)) {
@@ -4496,7 +4504,6 @@ function ws_ai_propose_change($row, &$state, $args)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_change_kinds.php');
     // Asked before the action is refused: the tool names a kind not told by
     // its key alone, so its actions come with its rules, in one answer.
     $rules = ws_ai_change_kinds_gate($row, $state, array($type), $given);
@@ -4507,6 +4514,11 @@ function ws_ai_propose_change($row, &$state, $args)
 
     if ($refused !== '') {
         return array('error' => $refused);
+    }
+
+    // Its duties are in no list another tool reads.
+    if (($type === 'keeper_rhythm') && ($id <= 0)) {
+        return ws_keeper_rhythm_allowed(ws_ai_viewer((int) $row['requested_by'])) ? ws_keeper_rhythm_listed($state) : array('error' => 'Only an administrator changes the Site keeper, where it runs. Propose nothing of this kind.');
     }
 
     $values = array();
@@ -4841,11 +4853,10 @@ function ws_ai_propose_bulk($row, &$state, $args)
         $bulk['rows'] = json_decode($bulk['rows'], true);
     }
 
-    $bulk['type'] = strtolower(trim((string) ($bulk['type'] ?? '')));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_change_kinds.php');
+    $bulk['type'] = ws_ai_change_kind_mapped($row, strtolower(trim((string) ($bulk['type'] ?? ''))), '', array())[0];
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
     $misread = ws_change_fields_misread(array(array('type' => $bulk['type'], 'action' => $bulk['action'] ?? '', 'bulk' => $bulk)));
-
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_change_kinds.php');
     $rules = ws_ai_change_kinds_gate($row, $state, array($bulk['type']), array_fill_keys((array) ($bulk['field'] ?? array()), 1) + (array) ($bulk['rows'][0] ?? array()), true);
 
     if ($rules !== null) {
@@ -5649,6 +5660,8 @@ function ws_ai_changes_guide($asker, $channel_id, $told = null, $alone = false, 
                 return ' (a JSON object of stock location id => shelf address, or one address for the default location; "" takes it off)';
             case 'bundle_items':
                 return ' (a JSON list of {product_id, quantity}: the whole list, at most ' . (int) $field[1] . ')';
+            case 'keeper_rhythm':
+                return ' (an object: repeat minutes|hourly|daily|workdays|weekly|monthly, every, time HH:MM, days for weekly (1 Monday to 7), day for monthly)';
             case 'email':
                 return ' (an e-mail address, or "" for none)';
             case 'sale_values':
@@ -5678,6 +5691,7 @@ function ws_ai_changes_guide($asker, $channel_id, $told = null, $alone = false, 
     $lines = array();
     $areas = array();
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_change_kinds.php');
 
     foreach (ws_change_types() as $key => $type) {
         if (!ws_change_allowed($asker, $key, ($key === 'channel') ? $channel_id : 0)) {
@@ -5695,7 +5709,7 @@ function ws_ai_changes_guide($asker, $channel_id, $told = null, $alone = false, 
         }
 
         if (($told !== null) && !in_array($key, $told, true)) {
-            if (!$alone) {
+            if (!$alone && !isset(ws_ai_change_kinds_job()[$key])) {
                 $areas[(string) ($type['area'] ?? '')][] = $key . (!empty($type['hint']) ? ' (' . $type['hint'] . ')' : '');
             }
 
@@ -5707,7 +5721,6 @@ function ws_ai_changes_guide($asker, $channel_id, $told = null, $alone = false, 
         $later = array();
 
         if ($brief && !empty($type['later'])) {
-            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_change_kinds.php');
             $later = ws_ai_change_later($type);
             unset($type['guide']);
         }
@@ -5755,7 +5768,7 @@ function ws_ai_changes_guide($asker, $channel_id, $told = null, $alone = false, 
         if (($key === 'order') && !empty($type['ship'])) {
             $line .= '. ship marks one shipping address as shipped, every line of it in full, as the order screen\'s Mark as shipped does: address_id (the order\'s only one when left out), parcels (a JSON list of {number, carrier}; carrier a key such as aras, yurtici, ups, or a name, or left out), ship_date (YYYY-MM-DD, not after today; today when left out). Only for an order not cancelled or incomplete, with no tracking number yet; the customer gets the shipping e-mail where the shop sends one'
                 . '. Its documents, with the ERP on, each an action without a field: invoice issues its invoice, edocument sends the invoice to the e-document provider, waybill issues a paper delivery note (address_id where it ships to several, one each), unbill cancels the invoice of a cancelled order, return_inv returns all that is left of the invoice of a cancelled or fully refunded one. can_now.documents of the order says which to propose, can_now.after_cancelled what to put after its cancellation'
-                . '. label buys the shipping label of one address, which the service may charge for: with several addresses and none named, ask the person which with address_id; never choose it yourself. paid records the payment the order waits for, credit gives what a cancelled order owes as store credit; both without a field (the site puts the amount on the card). For a part of the payment paid takes amount, and cash_account_id once the person named the till. refund sends money back through the payment service, of an order not cancelled: amount for a part, no field for all that is left, which cancels the order too. All three mail by themselves. With status cancelled, restock (true when left out) and restock_sent (false when left out) put the units not sent and the sent ones back to stock';
+                . '. label buys the shipping label of one address, which the service may charge for: with several addresses and none named, ask the person which with address_id; never choose it yourself. paid records the payment the order waits for, credit gives what a cancelled order owes as store credit; both without a field (the site puts the amount on the card). For a part of the payment, the rest after one or a till the person named, paid takes amount and cash_account_id (the till, once it is named). refund sends money back through the payment service, of an order not cancelled: amount for a part, no field for all that is left, which cancels the order too. All three mail by themselves. With status cancelled, restock (true when left out) and restock_sent (false when left out) put the units not sent and the sent ones back to stock';
         }
 
         // Added whole: the rows are one field, given at once.
@@ -5797,7 +5810,6 @@ function ws_ai_changes_guide($asker, $channel_id, $told = null, $alone = false, 
 
     // The kinds told on demand: the keys of an area in one line.
     if ($areas) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_change_kinds.php');
         $lines = array_merge($lines, ws_ai_change_areas_lines($areas));
     }
 

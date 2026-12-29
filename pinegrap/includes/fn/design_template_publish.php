@@ -203,7 +203,16 @@ function pg_design_template_feature_switch_on($name)
     $column = _pg_design_template_feature_column($name);
 
     if ($column !== '') {
-        return db("UPDATE config SET `" . $column . "` = '1', last_modified_timestamp = UNIX_TIMESTAMP()") !== false;
+        $was_on = pg_design_template_feature_on($name);
+        $done = db("UPDATE config SET `" . $column . "` = '1', last_modified_timestamp = UNIX_TIMESTAMP()") !== false;
+
+        // The Workspace brings its scheduled job.
+        if ($done && ($name === 'workspace')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/workspace_job.php');
+            pg_workspace_job_switch_on($was_on);
+        }
+
+        return $done;
     }
 
     switch ($name) {

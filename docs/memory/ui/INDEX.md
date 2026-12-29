@@ -772,6 +772,7 @@
 - invoice-order-form-hunt.md: The bug hunt of the Invoice an Order screen (add_erp_invoice.php, invoice_order_form.php) and the order-to-invoice writer it calls (2026-12-10): three faults fixed, what was read clean, what was left
 - invoice-order-shared-form.md: add_erp_invoice.php (Invoice an Order) draws its Order card, Summary and save bar through includes/forms/invoice_order_form.php (wide layout, step B11); what the screen keeps
 - key-code-shared-form.md: The key code create and edit screens share includes/forms/key_code_form.php: the checks, the offer-code clash, the values, the generator, what stays in the screens
+- large-site-before-release-hunt.md: Bug hunt of a large site before the release (PR #23194): the code of 24 December beside today's on one database; what was slow and fixed, what reads clean, what was left
 - launch-journey-catalogue.md: The launch journey's pure catalogue (SJ1a, PR #11160): purposes, steps per purpose, each step's rule over a facts array, blocker or warning, payment live per driver, the first week
 - launch-journey-describe-line.md: The set-up card's line "Make your site from a description" (SB6): when it is shown, where "Start" leads, why it is not a step, how the brief gets the purpose
 - launch-journey-first-week-path.md: After the set-up (SJ4): the First week card, a new team member's Start here card, the hint lines under catalogue screens and their hint:<screen> keys in user.tours_seen
@@ -818,6 +819,7 @@
 - list-table-driver-sort.md: List table driver sorting and filters in the browser: heading clicks and Shift levels, level marks on the headings, the sort menu the driver redraws, browser-mode sort, filter buttons
 - list-table-driver.md: List table driver server core (includes/fn/list_table.php): source and column model, first rows printed, keyset batches, the list_table_rows action, the selection resolver
 - list-table-erp-lists.md: ERP accounts, invoices, delivery notes, tills, incoming e-invoices and account sync on the list table driver (TD13a): the drawer's Quick look button, bulk ids, the aging report a plain table
+- list-table-first-batch.md: A list's first batch is read before it is counted, and counted only when there is a next one; a search with no result reads the list once
 - list-table-frame-height.md: How tall a list table driver's frame is from 768 px: measured from where the list starts, or from the sticky top bar when the list sits below other content (fitTop(), #14214)
 - list-table-layout.md: How a list on the table driver looks from 768 px (backend.src.css): the frame, one-line rows, sticky name and actions columns, the selection bar, the details panel's layout rule, the SEO score column [decision: here]
 - list-table-lazy-columns.md: A lazy column of the list table driver: hidden at first, its cells read only while it is shown, one read a batch; the source's lazy callable, the rows request's shown and ids, the waiting cell
@@ -907,6 +909,7 @@
 - look-edit-screens.md: Add and edit screens in look A (DL5c, #8934): the edit width on every add/edit screen, columns 1300 and 376 from the shared classes, look cards and titles, the floating save bar; what is not done yet
 - look-embedded-table.md: Look A's list table inside an edit screen (SH8): .pg-embedded-table and its parts; the products table of Add and Edit Product Group on it, one row helper
 - look-erp-lists.md: SH3: ERP lists in the look's list recipe: the plain list tables' heading and rows (erp-list-table), status badges as .pg-pill through pg_pill(), the Expenses filter card's labels
+- look-field-row-width.md: Add and edit screens (look A, ERP included): how many fields share a row follows the row's own width by min-width steps, so the open Assistant column cuts no date, amount or count
 - look-field-widths.md: Field widths of the add and edit screens in look A (DL5c, #9658): the 16 px field grid, the span per field kind from md up, pg-field-span-N for a field alone in its row, who sets which screen's spans [decision: here]
 - look-figure-cards.md: Look A's figure cards (SH4, #9725): .pg-figures, .pg-figure, -label, -value, -note, the strip .pg-figure-strip; Orders, Commissions, Edit Invoice Settlement, Receipt, Marketplace Products hero
 - look-forms-files-screens.md: Form fields, the form list view, file, calendar event and booking screens in look A (S3, #10314): titles, group labels, field spans per field, what stayed and what waited for other PRs
@@ -1219,7 +1222,7 @@
 - product-ease-round.md: Ease round ER1 of the Product screen (Create/Edit Product, product_builder.php): what stopped the T-shirt job, the card order now, the barcode pointers, the field-name pin, what is left
 - product-ease-second-round.md: Product screen, second ease round ES6 (#15211): Barcode panel title, Details folded, quantity choices apart, send_to_page kept, what was not verified [decision: decisions-made-product-217.md]
 - product-edit-vs-set-edit.md: Why product editing (edit_product.php) and variant set editing (edit_product_group.php) are separate screens, and why the product screen has no variant matrix.
-- product-field-row-width.md: Create/Edit Product: how many fields share a row follows the width of the row by min-width steps, not only the window, so the open Assistant column cuts no chosen value
+- product-field-row-width.md: Create/Edit Product: the fields share a row by the shared width rule of every add and edit screen (pg-measure-edit); its own styles add only the phone step for col-6 halves
 - product-group-cards-ease-round.md: Second ease round (ES8) of Create and Edit Product Group: the name, catalog display and address cards named by content, Browse/Select explained, Details and web browser keywords folded
 - product-group-ease-round.md: Ease round ER6 of Create and Edit Product Group: "Products to Include" searched by name, All / Chosen, the chosen products as tags; what stopped the job, what was left
 - product-group-screen-hunt.md: Bug hunt of the Product group screen (#17257): a long ID widening the products table, Edit's refused name not marked, Create's notice running markup; what read clean, what was left
@@ -1580,7 +1583,7 @@
 - verified-shipping-address-shared-form.md: The verified shipping address create and edit screens share includes/forms/verified_shipping_address_form.php: what it holds, what stays in the screens
 - view-windows-head.md: Quick Look (drawQuickLookHead()) and a channel's Preview (drawPreviewHead()) under the document head since #12338: what each holds, Save and Undo there, Close asking
 - visitor-enquiry-hunt.md: Bug hunt of a visitor's enquiry from the site form to the answer (#18663): two repliers, search, old dates, contact, a flow's answers; what read clean and was left
-- visitor-phone-hunt.md: Bug hunt of a visitor on a phone (2026-12-22, #18228): date box and keyboard, cookie button; how to look, what read clean, what was left
+- visitor-phone-hunt.md: Bug hunt of a visitor on a phone (2026-12-22, #18228): how to look, why the starter site reports 433 px on a 390 px phone and does not scroll, what was fixed, what was left
 - visitor-push-panel.md: Visitor notifications in the panel: the Notifications card on Channels, the screen Send a notification, Pick a page or record, the test to this device, the sent list
 - visitor-screen-title.md: Tab title and application name of the visitor-facing secure screens (sign-in, password, MFA, OAuth consent, kiosk): the site's name, never "Pinegrap <version>" [decision: here]
 - visitors-ai-section.md: AI Visibility section of the Visitors overview (ai.php, #6475): bots and firewall, fetches by day, pages per bot, assistant visits, unfetched pages, old-screen redirect

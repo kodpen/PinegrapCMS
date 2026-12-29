@@ -23,7 +23,7 @@ module: subscription_customer_price
 - A told decrease is charged on its date (`subscriptions-renewal-keeps.md`): after 4.99 for 49.90 every subscriber told of it pays 4.99 once, and the right price from the payment after. The notice is 14 days ahead; staff change no amount by hand; no shipping is charged on a renewal.
 
 ## What was left?
-- The quick price edit, the bulk price change and the import say nothing of subscriptions: issue #20702.
+- The quick price edit, the bulk price change and the import say it since #20817: `price-change-names-subscriptions.md`.
 - A told increase taken back is mailed with the same amount twice: the text is the shop's own campaign profile.
 
 Tests: `tests/subscription_price_rise_test.php`.

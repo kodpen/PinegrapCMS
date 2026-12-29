@@ -69,6 +69,8 @@ function pg_schema_has($table, $column = '')
 }
 
 function pg_product_stock_changed($product_id) {}
+// No other order waits here (tests/stock_waiting_test.php).
+function pg_stock_give_waiting($product_id, $before) { return 0; }
 
 // function_exists() asks for the global name.
 eval('function pg_schema_has($table, $column = "") { return PgOrderCancelStock\\pg_schema_has($table, $column); }');
@@ -92,7 +94,7 @@ function pg_credit_points_orders_counted(array $order_ids) { return array(); }
 
 $pdo->exec("CREATE TABLE products (id INTEGER PRIMARY KEY, name TEXT, short_description TEXT DEFAULT '', inventory INTEGER, bundle INTEGER DEFAULT 0, inventory_quantity INTEGER,
 	out_of_stock INTEGER DEFAULT 0, out_of_stock_timestamp INTEGER DEFAULT 0, timestamp INTEGER DEFAULT 0)");
-$pdo->exec("CREATE TABLE orders (id INTEGER PRIMARY KEY, order_number INTEGER, type TEXT, order_date INTEGER, stock_location_id INTEGER DEFAULT 0)");
+$pdo->exec("CREATE TABLE orders (id INTEGER PRIMARY KEY, order_number INTEGER, type TEXT, order_date INTEGER, status TEXT DEFAULT 'cancelled', stock_location_id INTEGER DEFAULT 0)");
 $pdo->exec("CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INTEGER, ship_to_id INTEGER, product_id INTEGER, quantity INTEGER, shipped_quantity INTEGER, show_shipped_quantity INTEGER,
 	stock_taken INTEGER, stock_returned INTEGER)");
 $pdo->exec("CREATE TABLE order_item_components (id INTEGER PRIMARY KEY, order_id INTEGER, order_item_id INTEGER, product_id INTEGER, quantity INTEGER, stock_taken INTEGER, stock_returned INTEGER)");

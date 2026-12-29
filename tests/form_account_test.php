@@ -95,6 +95,27 @@ function test_form_account_another_address_is_another_sender()
 	pg_assert_false(pg_form_account_other_sender(array('sessionuserid' => 5, 'software' => array()), 'b@example.com', 'a@example.com'), 'a session with a password');
 }
 
+// The question the form printed is answered in the request that ends the
+// session: without it a right answer read as a wrong one.
+function test_form_account_new_session_keeps_the_question_of_the_form()
+{
+	$key = str_repeat('a', 32);
+	$entry = array('answer' => 7, 'issued' => 100, 'form' => '5/0');
+	$session = array('sessionuserid' => 5, 'software' => array(
+		'token' => 't1',
+		'form_account_user' => 5,
+		'form_captcha' => array($key => $entry, str_repeat('b', 32) => $entry),
+		'cart' => array(1),
+	));
+
+	pg_assert_same(array('token' => 't1', 'form_captcha' => array($key => $entry)), pg_form_account_carried($session, array('captcha_validation' => $key)), 'the posted question alone');
+	pg_assert_same(array('token' => 't1'), pg_form_account_carried($session, array('captcha_validation' => str_repeat('c', 32))), 'a question the session does not hold');
+	pg_assert_same(array('token' => 't1'), pg_form_account_carried($session, array('captcha_validation' => array($key))), 'a field posted as a list');
+
+	$session['software']['kiosk'] = array('enabled' => 1);
+	pg_assert_same(array('token' => 't1', 'kiosk' => array('enabled' => 1)), pg_form_account_carried($session, array()), 'a kiosk keeps its settings');
+}
+
 // The session is settled before the user of the request is read.
 function test_form_account_is_asked_before_the_user_is_read()
 {

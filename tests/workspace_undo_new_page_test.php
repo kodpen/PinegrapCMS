@@ -36,6 +36,7 @@ function workspace_undo_new_page_test_run($scenario)
 	$code = '';
 
 	foreach (array(
+		'change_made_undo.php' => array('ws_made_undo_is'),
 		'agent_tiers.php'     => array('ws_agent_undo_reverse', 'ws_agent_undo_compares_nothing', 'ws_agent_undo_kinds', 'ws_agent_undo_stamps', 'ws_agent_undo_touched', 'ws_agent_undo_filled', 'ws_agent_undo_open', 'ws_agent_change_undo_check', 'ws_agent_change_undo'),
 		'assist_page_new.php' => array('ws_assist_pn_check', 'ws_assist_pn_own_publishing', 'ws_assist_pn_undo_held', 'ws_assist_pn_record_of', 'ws_assist_pn_undo_publishing', 'ws_change_write_page_new', 'ws_change_write_page_publish'),
 		'assist_card.php'     => array('ws_assist_undo_run', 'ws_assist_undo_run_offered', 'ws_assist_undo_run_text', 'ws_assist_card_plural'),
@@ -106,7 +107,10 @@ function ws_task_whole_kept($row) { return null; }
 function ws_change_row_tier($row, $types) { return 2; }
 function ws_change_undo_name() { return 'x'; }
 function ws_change_maker($change) { return 'Someone'; }
-function ws_assist_job($id) { return array('id' => $id, 'channel_id' => 4); }
+function ws_assist_job($id) { return array('id' => $id, 'channel_id' => 4, 'actor_id' => $GLOBALS['actor'] ?? 0); }
+function ws_assist_config_change($id, $change) { $GLOBALS['steps'][] = json_encode($change(array('keeper' => array('opened' => array('order:1')), 'v' => 1))); return true; }
+function ws_keeper_chain_waiting($job) { return array($job); }
+function ws_site_keeper_waiting_remove($ids, $by, $now) { $GLOBALS['steps'][] = 'no wake for ' . implode(',', $ids) . ' by ' . $by; return 1; }
 function ws_channel($id) { return array('id' => $id); }
 foreach (array('ws_changes_ready', 'ws_agent_undo_ready', 'ws_change_place_open', 'ws_change_allowed', 'ws_enabled', 'ws_can_read_channel', 'ws_can_post_channel') as $yes) { eval('function ' . $yes . '() { return true; }'); }
 foreach (array('ws_bulk_work_row_is', 'ws_change_erased', 'ws_agent_undo_asked', 'ws_agent_undo_texts', 'ws_change_decision_named') as $no) { eval('function ' . $no . '() { return false; }'); }
@@ -177,6 +181,9 @@ function test_workspace_undo_new_page_with_the_run()
 	}
 
 	pg_assert_same(array('ok' => true, 'error' => '', 'done' => 3, 'failed' => 0, 'steps' => array('off the site', 'binned'), 'folder' => 3, 'states' => array(1 => 'undone', 2 => 'undone', 3 => 'undone')), $run);
+
+	$keeper = workspace_undo_new_page_test_run('$actor = 99; $done = ws_assist_undo_run($viewer, 9);');
+	pg_assert_same(array('off the site', 'binned', '{"keeper":{"undone":true,"opened":["order:1"]},"v":1}', 'no wake for 9 by 5'), $keeper['steps'], 'a run of the Site keeper that was cut is not gone on with');
 }
 
 // Its own Undo takes the publishing back with it, and touches nothing else.

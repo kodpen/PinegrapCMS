@@ -31,11 +31,13 @@ define('BASE_CURRENCY_SYMBOL', '$');
 
 require __DIR__ . '/sqlite.php';
 
-// An up-to-date database but for what these orders have none of.
+// An up-to-date database but for what these orders have none of. Refunds by
+// lines are among it: read inside the pre-orders' condition they are deeper
+// than SQLite's parser goes, so preorder_address_left_test.php reads them alone.
 function pg_schema_has($table, $column = null)
 {
 	return !in_array($table, array('order_item_proofs', 'order_gift_cards', 'contact_tax_exemptions'), true)
-		&& !in_array($column, array('gift_card_short', 'refund_status', 'erp_on_account', 'charged_currency', 'saved_for_later', 'card_data_kept'), true);
+		&& !in_array($column, array('notes', 'gift_card_short', 'refund_status', 'erp_on_account', 'charged_currency', 'saved_for_later', 'card_data_kept'), true);
 }
 
 function e($text) { return str_replace("'", "''", (string) $text); }

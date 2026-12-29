@@ -296,6 +296,9 @@ foreach (ws_team_fold_order(ws_workdays_ready(), ws_labels_ready()) as $ws_key) 
 
 $ws_card = pg_settings_fold($ws_rows);
 
+// The repeating tasks and the calendar addresses wait for a scheduled job.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/workspace_job.php');
+
 if ($ws_card !== '') {
-    $pg_settings_cards[] = $ws_card;
+    $pg_settings_cards[] = pg_workspace_job_line($user, true) . $ws_card;
 }

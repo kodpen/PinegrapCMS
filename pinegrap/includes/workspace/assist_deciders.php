@@ -316,8 +316,11 @@ function ws_assist_decide_check($viewer, $change, $decision)
         return $fail(lang('The person the flow runs for is gone.'));
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_words.php');
     ws_assist_deciding(true);
-    $check = ws_change_apply_check($actor, (int) $change['id']);
+    $check = ws_keeper_words_within($context['job'], ws_keeper_words_pages(array($change)), function () use ($actor, $change) {
+        return ws_change_apply_check($actor, (int) $change['id']);
+    }, true);
     ws_assist_deciding(false);
 
     return $check;
@@ -468,8 +471,12 @@ function ws_assist_decide_apply($job, $ids, $by_app, $by)
         return $out;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_words.php');
     ws_assist_deciding(((int) $by > 0) ? 'person' : true);
     ws_assist_applying(true);
+    // A duty's rhythm is set by who pressed, not by who the job runs for.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_rhythm.php');
+    ws_keeper_rhythm_pressed((int) $by);
 
     foreach ((array) $ids as $id) {
         // A page's design is written with the page's own right of who pressed.
@@ -480,7 +487,10 @@ function ws_assist_decide_apply($job, $ids, $by_app, $by)
             continue;
         }
 
-        $out[(int) $id] = ws_change_apply($actor, (int) $id, $by_app);
+        $words = db_item("SELECT record_type, record_id FROM ws_ai_changes WHERE id = '" . (int) $id . "'");
+        $out[(int) $id] = ws_keeper_words_within($job, ws_keeper_words_pages(array($words)), function () use ($actor, $id, $by_app) {
+            return ws_change_apply($actor, (int) $id, $by_app);
+        }, (int) $by > 0);
 
         // The row names who approved it, not the person it was written for.
         if ($out[(int) $id]['ok'] && ((int) $by > 0)) {
@@ -488,6 +498,7 @@ function ws_assist_decide_apply($job, $ids, $by_app, $by)
         }
     }
 
+    ws_keeper_rhythm_pressed(0);
     ws_assist_applying(false);
     ws_assist_deciding(false);
     ws_message_touch((int) $job['message_id']);

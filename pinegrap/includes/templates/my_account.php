@@ -126,7 +126,7 @@ if (!defined('PG_INIT_LOADED')) {
 			</dd>
 			<?php endif ?>
 			<?php if ($business_phone): ?>
-			<dt><?=h(lang('Main'))?></dt>
+			<dt><?=h(lang('Main Phone'))?></dt>
 			<dd><?=h($business_phone)?></dd>
 			<?php endif ?>
 			<?php if ($mobile_phone): ?>

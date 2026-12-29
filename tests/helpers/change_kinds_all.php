@@ -100,7 +100,8 @@ while ($waiting) {
 // With the argument "guides": what propose_change says to a person who may
 // change every kind. "plain" is the whole guide of the same kinds without
 // their area and hint, "short" the tool's text with no kind told, "every" the
-// same for a request that names each kind, "told" the rules of each kind.
+// same for a request that names each kind, "told" the rules of each kind,
+// "allowed" the kinds of a person's request, "starts" what a line starts with.
 if (($argv[1] ?? '') === 'guides') {
 	$code = str_replace('function ws_change_types(', 'function ws_change_types_whole(', $code)
 		. "function ws_change_types(\$plain = null) {
@@ -119,6 +120,16 @@ if (($argv[1] ?? '') === 'guides') {
 
 	$words = str_replace('_', ' ', implode(' ', array_keys(PgTestEveryKind\ws_ai_change_kinds_allowed($asker, 5))));
 	$out['every'] = PgTestEveryKind\ws_ai_change_tool_guide($asker, 5, false, PgTestEveryKind\ws_ai_change_kinds_start(array('channel_id' => 5), $asker, $words, '', ''));
+
+	$out['allowed'] = array_keys(PgTestEveryKind\ws_ai_change_kinds_allowed($asker, 5));
+
+	// What a request starts with, in a channel and in the person's own talk.
+	foreach (array('channel' => 5, 'talk' => 0) as $where => $channel_id) {
+		foreach (array('Yeni ürün ekle: PG-TEST-CAY, barkodu 8690000000012, içeriği 250 g', 'Şu ürünü ekle: PG-TEST-CAY, barkodu 8690000000012, içeriği 250 g',
+			'Add a new product: PG-TEST-TEA, barcode 8690000000012, content 250 g', 'Yeni kayıt ekle', 'Onu cumaya al') as $line) {
+			$out['starts'][$where][$line] = PgTestEveryKind\ws_ai_change_kinds_start(array('channel_id' => $channel_id), $asker, $line, $line, '');
+		}
+	}
 
 	foreach (PgTestEveryKind\ws_change_types() as $kind => $entry) {
 		$out['kinds'][$kind] = array_intersect_key($entry, array('label' => 1, 'actions' => 1, 'area' => 1, 'hint' => 1, 'required' => 1, 'words' => 1));

@@ -1438,8 +1438,10 @@ function pg_event_tickets_return_places($order_id, array $quantities, array $bef
     $lines = pg_reservation_lines_with_places((array) $lines);
     $freed = pg_event_kind_dates_freed($lines);
 
-    foreach (pg_order_event_places(pg_event_tickets_return_place_lines($lines, $quantities, $before), true) as $place) {
-        if (pg_reservation_spots_write($place[0], $place[1], 'give', $place[2]) && !in_array(array($place[0], $place[1]), $freed, true)) {
+    $opened = pg_event_tickets_return_place_lines($lines, $quantities, $before);
+
+    foreach (pg_order_event_places($opened, true) as $place) {
+        if (pg_reservation_spots_write($place[0], $place[1], 'give', $place[2], 0, $had, pg_reservation_giving_line($opened, $place)) && !in_array(array($place[0], $place[1]), $freed, true)) {
             $freed[] = array($place[0], $place[1]);
         }
     }

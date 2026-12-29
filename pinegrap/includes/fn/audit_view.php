@@ -722,6 +722,9 @@ function pg_audit_view_labels($kind)
             // A release bundle (includes/fn/page_bundles_again.php).
             'carried_over'    => lang('Changes carried over'),
             'try_again'       => lang('Tried again'),
+            // An event place that came back (includes/fn/reservation_spots.php).
+            'place_covered'   => lang('Event place received'),
+            'place_passed'    => lang('Event place passed on'),
         ),
         'source' => array(
             'panel' => lang('Panel'),

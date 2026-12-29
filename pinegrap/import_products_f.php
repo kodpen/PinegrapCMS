@@ -489,6 +489,29 @@ function pg_products_import_side_state($product_id)
     return serialize($state);
 }
 
+// A row whose cells that differ from the stored text in line ends alone hold
+// the stored text (pg_import_line_ends_kept()), so they change nothing.
+// $positions are the file's columns by name; $read is given the names of those
+// whose cell has a line break and returns what is stored in them by name.
+function pg_products_import_line_ends_row($row, $positions, $read)
+{
+    $positions = array_filter($positions, function ($position) use ($row) {
+        return strpbrk((string) ($row[$position] ?? ''), "\r\n") !== false;
+    });
+
+    if (!$positions) {
+        return $row;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/import_cell.php');
+
+    foreach ((array) $read(array_keys($positions)) as $column => $stored) {
+        $row[$positions[$column]] = pg_import_line_ends_kept($row[$positions[$column]], $stored);
+    }
+
+    return $row;
+}
+
 // Writes the submit form values of a row (the sfc_ and sfu_ columns, $fields
 // as pg_products_import_headings() lists them). Only a field whose cell holds a
 // value is written; a field without a column and an empty cell, one emptied
@@ -532,6 +555,18 @@ function pg_products_import_submit_form_write($product_id, $fields, $row)
 
         if (!$field_id) {
             continue;
+        }
+
+        if (strpbrk($value, "\r\n") !== false) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/import_cell.php');
+
+            $value = pg_import_line_ends_kept($value, db_value(
+                "SELECT value
+                FROM product_submit_form_fields
+                WHERE
+                    (product_id = '" . $product_id . "')
+                    AND (action = '" . e($field['action']) . "')
+                    AND (form_field_id = '" . $field_id . "')"));
         }
 
         db(

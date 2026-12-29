@@ -16,6 +16,7 @@ module: privacy_people, privacy_own_forms
 - The form's own field for the sender's address holds it, by the rule of `get_submitter_email_address()` (`pg_privacy_form_sender()`): the field filed with the contact's address, else the form's only e-mail field. No contact and no account that still exists is behind the record.
 - Ticked: whole, with uploads, signature and revisions. Not ticked: nothing of it is touched and it is counted. With one name at the address it is taken, as every record of the address.
 - Any other e-mail field (a second parent, a referee) loses its value, and the export gives that field alone, with the form, the day and a `note` (`pg_privacy_export_named_in()`).
+- An answer given for a place of somebody else's order is ticked place by place: `privacy-order-places.md`.
 - One that answers a first or last name goes by the name. A record entered by staff for somebody counts; one under the person's own staff account is for staff to look at (`submission-sent-over-ipv6.md`). A row another record lists is that record's.
 - Both read `form_ids` of `pg_privacy_erase_scope()` (`pg_privacy_address_only_forms()`), found by the index on `form_data.data`.
 
@@ -25,7 +26,7 @@ module: privacy_people, privacy_own_forms
 
 ## How does the code keep to it?
 - `includes/fn/privacy_people.php`. `pg_privacy_export_find()` answers `people`, `choose` and `meant`; the pack and the erasure stop at status `choose`.
-- Every lookup by an address, a number or a key of them goes through `pg_privacy_address_where()` with the table's name: a record's own contact or account decides, then the name it carries.
+- Every lookup by an address, a number or a key of them goes through `pg_privacy_address_where()` with the table's name: a record's own contact or account decides, then the name it carries; for a booking and a request the name comes first (`name_first`).
 - A new table found by an address gets its line in `pg_privacy_address_owners()`, saying which columns name the person; without one its rows count as carrying only the address. A new erase entry needs nothing else.
 - A caller that cannot ask gets only the contact or account it started from.
 - A new request is tied to the contact with the name given (`pg_privacy_request_person()`).

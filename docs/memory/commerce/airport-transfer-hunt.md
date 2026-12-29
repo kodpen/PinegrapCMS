@@ -10,6 +10,7 @@ module: bookings
 ## What was fixed (#22980)?
 - The booking text messages (confirmed, reminder, rescheduled, cancelled) gave a time without its zone, while the e-mail of the same booking named it. The built-in texts now write "09:00 – 10:00 (Europe/Istanbul)"; a text the site wrote may use `^^zone^^` and is not touched.
 - The booking widget named the zone only over the free times. "We are keeping …", the closing words and the line over an open payment name it now (`whenText()` in `pg_booking.js`).
+- My Account's list of bookings and the designer's samples of it and of the kept time name the zone too (#23001).
 - "We no longer keep …" over a deposit whose hold ran out names it (`pg_booking_pay_line()`).
 - Why: a visitor in New York reads "Sunday, March 14, 2027 09:00" as their own nine o'clock.
 
@@ -22,7 +23,6 @@ module: bookings
 - The reminder goes once, by e-mail and by text message.
 
 ## What was left?
-- My Account's list of bookings names no zone, nor does the designer's sample of the kept time: #23001, as open PRs held both files.
 - Decided, no fault: a ride that has started is not moved, so a late flight is moved before its start; two rides are two bookings, a return trip links nothing; the flight number is a line of the notes, not on the agenda.
 - A mobile number typed without its country code is read by the site's country (`platform/sms-number-country.md`), so a foreign customer has to type `+`.
 

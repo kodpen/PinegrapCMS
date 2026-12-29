@@ -145,6 +145,24 @@ function workspace_ai_everyday_words_lines()
 		'Add a new address for Zeynep' => '!ad',
 		'Son yoruma teşekkür yaz' => 'comment !form +site',
 		'Üst menüye Hakkımızda ekle' => 'menu_item',
+
+		// A new product and a new record, however the line begins: the kinds
+		// only a flow's job writes are not a person's.
+		'Yeni ürün ekle: kodu PG-TEST-CAY, adı "pg-test Çay", fiyatı 5 dolar, barkodu 8690000000012, içeriği 250 g. Satışa açma.' => 'product !product_new',
+		'Şu ürünü ekle: kodu PG-TEST-CAY, adı "pg-test Çay", fiyatı 5 dolar, barkodu 8690000000012, içeriği 250 g. Satışa açma.' => 'product !product_new',
+		'Yeni ürün ekle: kodu PG-TEST-YAG, adı "pg-test Zeytinyağı", fiyatı 12 dolar, içeriği 0,75 lt. Satışa açma.' => 'product !product_new',
+		'YENİ ÜRÜN EKLE: PG-TEST-CAY' => 'product !product_new',
+		'yeni urun ekle: PG-TEST-CAY' => 'product !product_new',
+		'Yeni ürün ekle: PG-TEST-CAY, stoğu 20' => 'product stock !product_new',
+		'Yeni bir ürün ekle: PG-TEST-CAY, 20 adet' => 'product stock !product_new',
+		'Add a new product: code PG-TEST-TEA, name "pg-test Tea", price 5 dollars, barcode 8690000000012, content 250 g. Do not put it on sale.' => 'product !product_new',
+		'Add this product: code PG-TEST-TEA, name "pg-test Tea", price 5 dollars, barcode 8690000000012, content 250 g. Do not put it on sale.' => 'product !product_new',
+		'Add a new product: code PG-TEST-OIL, name "pg-test Olive oil", price 12 dollars, content 0.75 l. Do not put it on sale.' => 'product !product_new',
+		'Add a new product: PG-TEST-TEA, stock 20' => 'product stock !product_new',
+		'Yeni ürün ekle ve yeni ürün kategorisi oluştur' => 'product product_group !product_new',
+		'Add a new product and a new product group' => 'product product_group !product_new',
+		'Haberler sayfasına yeni kayıt ekle' => 'form page !record_new',
+		'Add a new record to the team list' => 'form !record_new',
 	);
 }
 
@@ -178,7 +196,7 @@ function workspace_ai_everyday_words_start($line, $language)
 	$start = array();
 	$length = 0;
 
-	foreach (ws_ai_change_kinds_named($line, $kinds[$language]) as $kind) {
+	foreach (ws_ai_change_kinds_named($line, array_diff_key($kinds[$language], ws_ai_change_kinds_job())) as $kind) {
 		$more = mb_strlen($kinds['start'][$kind]);
 
 		if ($length + $more <= WS_AI_CHANGE_KINDS_ROOM) {

@@ -13,7 +13,7 @@ module: counter_sale_list
 - A code that is one product's code and another's barcode is refused and names both, as a scan is (`barcode-product-code-overlap.md`). A part of a name, which the product box takes with Enter, is not read here.
 
 ## What decides whether a product may go in?
-- The till: `local_sale_product_refusal()` and `local_sale_add_quantity_error()` when it is read back, with what the cart holds already, and `local_sale_add_item()` as it goes in. No rule of its own, so it is neither looser nor stricter than one product added by hand: minimum and maximum are not asked at the till, a closed group is no matter for staff.
+- The till: `local_sale_product_refusal()` and `local_sale_add_quantity_error()` when it is read back, with what the cart holds already, and `local_sale_add_item()` as it goes in. No rule of its own, so it is neither looser nor stricter than one product added by hand: minimum and maximum are not asked at the till, a closed group is no matter for staff, a pre-order whose day is to come is refused (`counter-sale-preorder.md`).
 - A product with a product form is added, and the reading says that the form is not filled in here.
 
 ## In which order do they go in?

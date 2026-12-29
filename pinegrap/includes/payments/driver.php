@@ -105,6 +105,13 @@
  *                                               subscription) on a failure keeps the
  *                                               row waiting instead of failing it, so
  *                                               only for an answer that is certain.
+ *                                               raw.account 'other' says that the
+ *                                               site's account at the service does not
+ *                                               have the customer the card is kept for
+ *                                               (it is an earlier account's): with
+ *                                               charge unsent the row waits for a new
+ *                                               card (new_card() below); on an unclear
+ *                                               answer it tells why nobody knows.
  *                                               A failure says with 'charge' what
  *                                               became of the charge (below).
  *                                               renewal_reference is the charge's own
@@ -121,7 +128,10 @@
  *                                               Asks only, never charges. Answers as
  *                                               charge_renewal(), or none when the
  *                                               service has no such charge or it can
- *                                               no longer be taken
+ *                                               no longer be taken; never none while
+ *                                               the site's account does not have the
+ *                                               customer (raw.account): the charge may
+ *                                               stand in the account it was sent to
  *   pg_payment_<key>_renewal_payment($subscription, $number)
  *                                               the payment with that number at the
  *                                               service, when it paid a renewal of
@@ -135,7 +145,11 @@
  *                                               misfit; without raw.misfit the
  *                                               service did not answer
  *   pg_payment_<key>_update_card($subscription) the service's hosted page where the
- *                                               customer replaces the stored card
+ *                                               customer replaces the stored card;
+ *                                               raw.account 'other' on a failure when
+ *                                               the site's account does not have the
+ *                                               customer: the card is then taken with
+ *                                               new_card()
  *   pg_payment_<key>_subscription_cancel($subscription)
  *                                               forget the stored card at the
  *                                               service; the subscription itself

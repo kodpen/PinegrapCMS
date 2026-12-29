@@ -19,7 +19,7 @@ module: file_open
 
 ## Where does the page's rule come from?
 - `includes/record_files.php`, as `get_file.php` never loads `functions.php`: `pg_record_file_page_view()` finds the widget, `pg_record_file_page_view_passes()` asks its filters for one reader. They stand for `pg_sw_record_comment_context()`.
-- `pg_record_file_filter_sql()` with its fourth argument builds every filter a record view takes (standard fields, the viewer, dates in the site's order, reference fields). Without it (a form field's own upload) those still keep the file closed.
+- `pg_record_file_filter_sql()` with its fourth argument builds every filter a record view takes (standard fields, the viewer, dates in the site's order, reference fields). A form field's own upload gives it no `viewer`: a filter on the person reading, or on a standard field of another table, keeps that file closed (`designer/designer-form-uploads-for-readers.md`).
 - Change an original and its copy together: the tests compare them.
 
 ## What else hands such a file on?

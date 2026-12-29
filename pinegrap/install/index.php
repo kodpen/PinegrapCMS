@@ -261,7 +261,11 @@ if ((isset($_REQUEST['install_action'])) && ($_REQUEST['install_action'] == 'pro
 
 	}
 
-	print $progress_contents;
+	// Whether the run is still at work is said too: the browser itself never learns that the
+	// answer it is reading was cut off.
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_cut_run.php');
+
+	print pg_install_progress_answer($progress_contents, pg_install_run_state($progress_file));
 
 	exit();
 
@@ -361,6 +365,9 @@ require_once(dirname(__FILE__) . '/../includes/fn/install_language.php');
 // What a copy of a site sends out, and what waits on it.
 require_once(dirname(__FILE__) . '/../includes/fn/site_outside.php');
 require_once(dirname(__FILE__) . '/../includes/fn/site_copy.php');
+
+// The campaigns of a restored backup that may be sent again.
+require_once(dirname(__FILE__) . '/../includes/fn/restore_campaigns.php');
 
 // A backup restored on another address.
 require_once(dirname(__FILE__) . '/../includes/fn/site_address_move.php');
@@ -1025,7 +1032,7 @@ function start_install_log() {
 // the name, so nobody can read the progress of somebody else without knowing it.
 function start_install_progress_file() {
 
-	global $install_progress_file;
+	global $install_progress_file, $install_run_lock;
 
 	$progress_id = '';
 
@@ -1055,6 +1062,7 @@ function start_install_progress_file() {
 	// clears out the old location, for a site that was installed before they moved.
 	$old_files = array_merge(
 		(array) @glob($directory_path . '/install_progress_*.json'),
+		(array) @glob($directory_path . '/install_progress_*.json.lock'),
 		(array) @glob(dirname(__FILE__) . '/../data/install_progress_*.json'));
 
 	foreach ($old_files as $old_file) {
@@ -1070,6 +1078,9 @@ function start_install_progress_file() {
 	$install_progress_file = $directory_path . '/install_progress_' . $progress_id . '.json';
 
 	@file_put_contents($install_progress_file, '{"steps":[],"done":false}', LOCK_EX);
+
+	// held until this request ends, however it ends
+	$install_run_lock = pg_install_run_hold($install_progress_file);
 
 }
 
@@ -3259,6 +3270,9 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			panel.addClass("pg-install-running");
 			// what the try before this one answered must not stand above the answer of this one
 			$("#content > .pg-install-column > [role=alert]").remove();
+			// The question it asks is answered: over a run it would offer a way back that no longer
+			// keeps the site, and over the result it would speak of the site just put in place.
+			$("#pg_existing_site_warning").addClass("d-none");
 			$(".pg-install-top-language").addClass("d-none");
 			panel.find(".pg-install-lead").removeClass("d-none");
 			panel.find(".pg-install-heading").text("' . escape_javascript(lang('The installation is running')) . '");
@@ -3404,6 +3418,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			}, null, "json").done(function(answer) {
 				if ((!answer) || (!answer.steps)) { if (after) { after(null); } return; }
 				if (answer.restore) { $("#restore_id").val(answer.restore); }
+				if (answer.run) { pg_install_run_seen = answer.run; }
 				$.each(answer.steps, function(index, step) {
 					pg_install_stream_step(step.i, step.s, step.l, step.d, step.t, step.p);
 				});
@@ -3417,10 +3432,42 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 					pg_install_stream_done(answer.undone ? "' . escape_javascript(lang('The update is not finished')) . '" : "' . escape_javascript(lang('The installation is complete')) . '");
 					if (pg_install_poll_timer) { clearInterval(pg_install_poll_timer); }
 				}
-				if (after) { after(answer); }
+				if (after) { after(answer); } else { pg_install_watch_gone(answer); }
 			}).fail(function() {
 				if (after) { after(null); }
 			});
+		}
+
+		// A request cut in the middle of its answer: the frame gets no load event and stays at
+		// "loading", so the end is read from the progress, which says when the run is gone. Three
+		// answers in a row, so that a run that ended by itself is left to the load event; a run
+		// whose end was seen to is not looked at again while the next one starts.
+		var pg_install_run_seen = "";
+		var pg_install_run_judged = "";
+		var pg_install_gone_answers = 0;
+
+		function pg_install_watch_gone(answer) {
+			if ((!answer.gone) || (answer.run === pg_install_run_judged) || (pg_install_started !== true) || (pg_install_finished !== false)) {
+				pg_install_gone_answers = 0;
+				return;
+			}
+			pg_install_gone_answers++;
+			if (pg_install_gone_answers >= 3) { pg_install_frame_ended(); }
+		}
+
+		// The request in the frame ended without the end of the installation: the next step of
+		// a restore is posted, or the cut is looked into.
+		function pg_install_frame_ended() {
+			if ((pg_install_started !== true) || (pg_install_finished !== false)) { return; }
+			pg_install_gone_answers = 0;
+			pg_install_run_judged = pg_install_run_seen;
+			if (pg_install_continue_id !== "") {
+				pg_install_continue_id = "";
+				pg_install_resuming = true;
+				$("#submit").trigger("click");
+				return;
+			}
+			pg_install_poll_after_cut(5);
 		}
 
 		var pg_install_notes = {};
@@ -4489,17 +4536,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			// server.  The progress file is read one last time first: a step that failed, or a
 			// fatal error the runner caught on shutdown, is written there with its message, and
 			// that is far more useful than a pointer to the error log.
-			$("#pg_install_frame").on("load", function() {
-				if ((pg_install_continue_id !== "") && (pg_install_started === true) && (pg_install_finished === false)) {
-					pg_install_continue_id = "";
-					pg_install_resuming = true;
-					$("#submit").trigger("click");
-					return;
-				}
-				if ((pg_install_started === true) && (pg_install_finished === false)) {
-					pg_install_poll_after_cut(5);
-				}
-			});
+			$("#pg_install_frame").on("load", pg_install_frame_ended);
 
 			// hide the question again as soon as it is answered
 			$("#reinstall_software").on("change", function() {
@@ -4559,6 +4596,8 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 				// the next step of a restore: same form, same console, same progress file
 				if (pg_install_resuming === true) {
 					pg_install_resuming = false;
+					pg_install_gone_answers = 0;
+					pg_install_run_judged = pg_install_run_seen;
 					return true;
 				}
 
@@ -6537,6 +6576,9 @@ else {
 
 		}, $install_encryption_key);
 
+		// A restore over the site's own file keeps its other settings.
+		$config_data = pg_install_config_content($install_new_site_language, (string) @file_get_contents(CONFIG_FILE_PATH), $config_data, get_defined_constants(true)['user']);
+
 		// A host whose own certificate store cannot verify HTTPS gets the
 		// bundled root list (data/cacert.pem) as the CURL_CA_BUNDLE override,
 		// so updates, Pinegrap AI and payment calls work from the first
@@ -6544,7 +6586,7 @@ else {
 		// has run. One HEAD request with a five-second limit; a probe that
 		// reaches nothing at all says nothing about the store and leaves
 		// the setting out: the site then chooses on its own.
-		if (function_exists('curl_init') && is_file(dirname(CONFIG_FILE_PATH) . '/cacert.pem')) {
+		if (function_exists('curl_init') && (strpos($config_data, 'CURL_CA_BUNDLE') === false) && is_file(dirname(CONFIG_FILE_PATH) . '/cacert.pem')) {
 			$ca_probe = curl_init('https://curl.se/ca/cacert.pem');
 			curl_setopt_array($ca_probe, array(
 				CURLOPT_NOBODY         => true,
@@ -6869,6 +6911,22 @@ else {
 
 		}
 
+		// The campaigns of a backup that may be sent again: a line here, which a run cut off
+		// for the browser shows too, and the lists under the result.
+		$install_campaign_rows = array();
+
+		if ($install_new_site_language === '') {
+
+			$install_campaign_rows = pg_restore_campaigns_rows(pg_restore_campaigns_counts(time()), pg_restore_campaigns_job_on((string) @file_get_contents(CONFIG_FILE_PATH)));
+
+			if (count($install_campaign_rows) > 0) {
+
+				add_install_step(lang('Some campaigns may be sent again'), pg_restore_campaigns_line($install_campaign_rows), 'warning');
+
+			}
+
+		}
+
 		// Steps of the versions that could not do their work, also those a request before this
 		// one left (install_undone()).
 		$install_undone = install_undone_texts();
@@ -7031,6 +7089,12 @@ http://' . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/';
 
 		$install_result_email = lang('No mail server was entered, so no confirmation e-mail was sent. Features that rely on e-mail (password resets, form notifications and user invitations) work once you set up e-mail under the settings.');
 
+		if ((pg_install_writes_new_site_state($install_new_site_language) == false) && defined('SYSTEM_SMTP_HOSTNAME') && (SYSTEM_SMTP_HOSTNAME != '')) {
+
+			$install_result_email = lang('The site goes on sending e-mail with the mail server it had. No confirmation e-mail was sent.');
+
+		}
+
 		if ($install_email_sent == true) {
 
 			$install_result_email = lang('A confirmation e-mail has been sent to your e-mail address.  If you do not receive the confirmation e-mail, then e-mail is probably not configured correctly for your website.  There are features that rely on e-mail (i.e. e-mailing pages, creating users, and etc.), so it is important that you configure e-mail to work.');
@@ -7102,6 +7166,8 @@ http://' . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/';
 			$install_result_copy = pg_install_ui_restore_damage($install_restore['damage_told']) . $install_result_copy;
 
 		}
+
+		$install_result_copy .= pg_restore_campaigns_html($install_campaign_rows, PATH . SOFTWARE_DIRECTORY . '/');
 
 		// One success block on both copies: the figures, the administrator, "Set up your site"
 		// first, then the notes on e-mail and on the stored database login.

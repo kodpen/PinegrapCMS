@@ -32,6 +32,7 @@ function workspace_note_lock_readers()
 		'workspace_notes_export.php'                => 'ws_note_lock_closed(',
 		'includes/workspace/actions.php'            => 'ws_action_note_locked(',
 		'includes/workspace/ai_note_kinds.php'      => 'ws_note_behind_lock(',
+		'includes/workspace/change_made_undo.php'   => 'ws_note_delete_check(',
 		'includes/workspace/change_names.php'       => 'ws_note_lock_name(',
 		'includes/workspace/request_place.php'      => 'ws_note_locked_by_owner(',
 		'includes/workspace/api_resources.php'      => 'ws_api_note_locked_stop(',

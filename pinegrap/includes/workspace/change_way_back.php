@@ -158,7 +158,7 @@ function ws_change_no_way_back($row, $types, $bin_of = null)
     }
 
     // A part of an order's payment is a receipt, taken back on its own screen
-    // as an invoice's payment is.
+    // as an invoice's payment is. The one that ends the wait tells the buyer.
     if (($type === 'order') && ($action === 'paid') && ((string) ($values['part'] ?? '') === 'receipt')) {
         return false;
     }

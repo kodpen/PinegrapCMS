@@ -117,6 +117,7 @@ function pg_product_form_lines_over_limit($id) { return said('pieces', array());
 function pg_bundle_part_answers_gone_drop($id) { said('answers gone', null); }
 function pg_product_form_missing_told($id) { return said('answers missing', array()); }
 function pg_order_item_active_sql() { return ''; }
+function pg_required_products_held($id) { return array_fill_keys(array_column(run('SELECT product_id FROM order_items WHERE order_id = ' . (int) $id)->rows, 'product_id'), true); }
 function pg_required_product_add($product, $line) { return said('adds ' . $product, true); }
 function pg_required_product_error($name) { return $name; }
 function pg_required_product_notice($product, $required) { return 'added'; }

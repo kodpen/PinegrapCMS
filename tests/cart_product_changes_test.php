@@ -112,6 +112,7 @@ function test_cart_product_changes_required_product_callers()
 	foreach (array('submit_order.php', 'shopping_cart.php') as $file) {
 		$source = pg_test_checkout_source($file);
 		pg_assert_contains('if (!pg_required_product_add(', $source, $file . ' asks whether it went in');
+		pg_assert_contains('if (!isset(pg_required_products_held(', $source, $file . ' looks inside the sets too');
 		pg_assert_same(false, strpos($source, "['required_product'], 1, 0, '', '')") !== false, $file . ' does not add it unasked');
 	}
 

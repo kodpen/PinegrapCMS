@@ -134,3 +134,23 @@ function test_erp_profit_report_counts_uncosted_lines_from_its_products()
 	pg_assert_contains("'uncosted_lines' => array_sum(array_column(\$products, 'uncosted')) + \$goods_lost['uncosted'] + \$sent_again['uncosted'],", $body);
 	pg_assert_true(strpos($body, '$uncosted_lines') === false, 'no second count beside the products');
 }
+
+// Hours are sold and given back in uneven parts, and the parts of a decimal
+// quantity leave a remainder when they are added up.
+function test_erp_profit_product_quantity_has_the_places_of_a_line()
+{
+	$sold = 0.1 + 0.2;
+	$given_back = 0.0;
+
+	foreach (array(0.3, -0.1, -0.2) as $part) {
+		$given_back += $part;
+	}
+
+	pg_assert_true(($sold !== 0.3) && ($given_back !== 0.0), 'the sums carry a remainder');
+
+	$row = erp_profit_product_figures(array('quantity' => $sold, 'revenue' => 115000, 'cost' => 1000), 1);
+
+	pg_assert_same(0.3, $row['quantity']);
+	pg_assert_same(114000, (int) $row['profit']);
+	pg_assert_same(0.0, erp_profit_product_figures(array('quantity' => $given_back, 'revenue' => 0, 'cost' => 0), 1)['quantity'], 'nothing is left of what was given back whole');
+}

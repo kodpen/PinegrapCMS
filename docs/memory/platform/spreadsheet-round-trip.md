@@ -8,6 +8,7 @@ module: sheet_import
 - Turkish Excel: semicolons, Windows-1254, 06100 becomes 6100, +905… loses its plus, twelve digits or more become 1,23457E+15, dates become 31.12.2026, TRUE becomes DOĞRU, an emptied row becomes `;;;;`. The guard apostrophe before = + - @ stays in the cell.
 - That is a file split into columns. A comma export opened by double click there stands in one cell a row: [[csv-rows-in-one-cell]].
 - LibreOffice also turns a code like 1E5 into 100000.
+- Line ends inside a cell change (CRLF to LF): `commerce/product-import-line-ends.md`.
 
 ## Which helpers tell the damage?
 - `pg_sheet_shortened_number($cell)`: a number written as 1,23457E+15.

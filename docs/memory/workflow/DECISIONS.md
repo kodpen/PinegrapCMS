@@ -1260,6 +1260,9 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-462.md: Which picture has an assistant or an agent? (owner, 2026-12-29)
 - decisions-made-product-462.md: Who gets a place that comes back on an oversold event date? (architect, 2026-12-28, issue 23055)
 - decisions-made-product-462.md: What becomes of the stock of pieces refunded before they were sent? (architect, 2026-12-28, issue 23075)
+- decisions-made-product-463.md: Does Pinegrap AI reach the internet? (owner, 2026-12-29)
+- decisions-made-product-463.md: Is an advisor counted with Pinegrap AI? (owner, 2026-12-29)
+- decisions-made-product-463.md: Is the keeper a coordinator of agents? (owner, 2026-12-28)
 - decisions-made-product-47.md: Does WhatsApp become a message channel, and how far at first? (owner, 2026-11-12, #8950)
 - decisions-made-product-47.md: Are WhatsApp templates designed in the panel, and can a message carry an offer code? (owner, 2026-11-12, #8950)
 - decisions-made-product-47.md: Is the campaigns area made anew as one messages area? (owner, 2026-11-12, #8961)
@@ -2052,6 +2055,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 
 - api/accounting-sync-exchange.md: What a return paid of an exchange order in Xero and QuickBooks with the ERP off: one refund from the exchange order's row, its tax, the clearing account, a cancelled exchange, a retry
 - api/accounting-sync-on-behalf.md: Accounting sync: the account for lines marked "Paid on the customer's behalf" (fifth role, on_behalf), which documents wait for it, returns and refunds, Xero and QuickBooks (#22491)
+- api/accounting-sync-refund-payout.md: Accounting sync, ERP on: the payout of an order's refund goes as the payment of its credit note, found through the order the payout names; what is not guessed, what the past does (#23141)
 - api/accounting-sync-rules.md: Accounting sync rules: out only, the site's own app, one service at a time, the source record, one record per order, customers, items, currency, tax, refunds, only the job sends
 - api/ad-conversions-click-ids.md: Ad click ids of the landing address (fbclid, gclid, ttclid, #10781): read list, value bound, held in the session only, into a purchase row's ids with consent, cleared on refusal, page cache
 - api/ad-conversions-counter-sales.md: The choices block of the Meta, GA4 and TikTok pages (event switches, Lead forms, counter sales) and "Send counter sales": a local order's purchase without any personal data
@@ -2132,7 +2136,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/address-autocomplete-mahalle.md: Address autocomplete: a Turkish pick writes the neighbourhood (mahalle) as "<name> Mah." before the street in Address 1, or into Address 2 when Address 1 is full; each provider's field
 - commerce/address-book-save.md: When a shipping step copies an address into the customer's address book, why a present to somebody else leaves their own ("myself") entry, and how an edit reaches an open order
 - commerce/address-in-country-order.md: An address and a full name in the order of their country (2000 Sydney NSW, a Japanese order small to large before): the shipped data, the two functions, who asks them, what is left
-- commerce/address-labels-by-country.md: City and state labels that follow the country (İlçe and İl for Turkey): pg_address_labels(), the render stamp in designer widgets, init_country() on classic pages, default words only
+- commerce/address-labels-by-country.md: Address labels that follow the country (İlçe and İl for Turkey, County and Postcode for the UK): pg_address_labels(), the render stamp in widgets, init_country() on classic pages
 - commerce/affiliate-switched-off.md: An affiliate whose Approved switch is off: what My Account still shows of the money owed, how their key codes close and open with the switch, which paths move them, what goes on (#18839)
 - commerce/amazon-connection.md: Amazon marketplace accounts: the amazon connect provider connected from a pasted refresh token, one connection a region, the seller id and the marketplace remote select, the connector test
 - commerce/amazon-order-pull-resume.md: Amazon order pull keeps its unfinished window and page token in the account's credentials (order_pull_resume) and resumes it on the next pass; stale or refused state halves the window
@@ -2181,6 +2185,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/counter-sale-buyer-phone.md: Create Order keeps the picked customer's phone on the counter sale's order (Orders list finds it by number); which senders (SMS surveys, flow SMS boxes, ad platforms) leave a counter sale out
 - commerce/counter-sale-cash-rounding.md: A cash payment is rounded to the smallest coin of the currency it is paid in: which payments and refunds, the one list of rules with its sources, what the ERP writes, the switch
 - commerce/counter-sale-pasted-list.md: Create Order takes a pasted list of codes and quantities (#19418): the window behind "Paste a list", which codes it reads, what a line answers, the order the products go in
+- commerce/counter-sale-preorder.md: Create Order and POST /orders refuse a product whose pre-order day is still to come (2026.11.0 only): why, who asks, what stays sold, what replaces it (#23006)
 - commerce/counter-sale-required-product.md: Create Order adds the product another product requires (a bottle or keg deposit) as its own line, says which product asks for it, and the order's history says who took it off (#20629)
 - commerce/counter-sale-tax-exempt.md: The "Tax-Exempt" switch of the counter sale and tax_exempt of POST /orders: when it is offered, whose exemption it is, the one function that answers whether a contact is exempt (#19880)
 - commerce/counter-sale-whole-units.md: Create Order, the counter sale and POST /orders in a shop whose currency has no decimals (JPY, KRW, CLP, ISK, VND): prices, tax, total and payment parts in whole units (#19751)
@@ -2318,6 +2323,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/orders-bulk-payment-fee.md: Fee kept from the payment in the Orders list's Payment Received dialog: a carrier or payment service that pays out less than the orders cost, the expense it becomes, tax rate, supplier, refusals
 - commerce/orders-cart-screens-hunt.md: Bug hunt of the order and cart screens (visitor cart and checkout, panel order list and view): five faults fixed in #12685, what was read clean and left
 - commerce/orders-list-hidden-by-filters.md: Orders list (view_orders.php): opens on every type; the line and links naming what the Type and Status filters hide; the empty screen with Add order (OL1)
+- commerce/oversold-place-covers-order.md: An event place that comes back first goes to the orders of that date sold without one, oldest first; only the rest goes on sale and mails the waiting list; how both orders say so
 - commerce/papers-follow-the-tax-reason.md: "What an order's papers read from order_items.tax_reason: India's Bill of Supply and Invoice-cum-Bill of Supply, where the title stands, and the line 'No tax: delivered to' (#21465)"
 - commerce/parcel-carries-what-is-here.md: A line of 60 with 36 in the shop: its label declares 36, and every door that calls the order shipped writes 36, so the 24 go on waiting; the doors, when it is written, what is left alone
 - commerce/pasted-order-list.md: An order pasted as a list of codes and quantities (#19418): the one function that reads it, how a line is parted, the box of the Order Form widget, its switch, limit and answers
@@ -2561,6 +2567,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - core/privacy-erase-after-information-answer.md: A live download link not yet used holds a person's erasure (owner, poll 48, #13111): status link of pg_privacy_erase(), what frees it, the two screens' warning, the passive contacts skip
 - core/privacy-erasure-requests-answered-together.md: A person's open erasure requests do not hold each other (architect, #13566): "Erase and send" on one erases once and closes the others as erased with the same answer
 - core/privacy-gift-recipients.md: Personal data erasure and export: other people's orders whose recipient has the person's name with their phone number or full address; how they are matched, ticked and what an erasure replaces on them
+- core/privacy-order-places.md: Personal data erasure and export: places of other people's orders (product form answers) that carry the person's e-mail address; how they are found, ticked, emptied and exported, and what stays
 - core/privacy-request-export-link.md: The signed download link of an information answer (KV4c, #10944): the file in data/privacy_exports, HMAC, 7 days, privacy_download.php 410, Send a new link, Withdraw the link
 - core/privacy-request-holds-erasure.md: An open privacy request holds a person's erasure (owner, poll 28): status request of pg_privacy_erase(), the erase screen's links, Erase and send, the passive contacts skip; unproven requests deleted
 - core/privacy-requests.md: The Privacy centre's request box (P11, KV4): the privacy_requests table, the 30 days from received_at, the 7-day sweep, the reminders, the Requests view, its drawer
@@ -3101,6 +3108,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - platform/request-memory-ceilings.md: The ceilings of the five measured loads: never raised for new code, where a new file is loaded, how a cut is proved, the Site API's 136 until 2026.11.0 is cut, a train red on a ceiling
 - platform/restore-files-placement.md: How a restore brings files/ and layouts/: copied beside the site's before the load, moved right after the swap while the site answers 503, counted, and only then the old side goes
 - platform/return-address-send-to.md: send_to of the Sign in, Forgot password, Sign up and Log out links: one return address, never a nested one (pg_visitor_return_url()); the 301 of old nested addresses of membership pages
+- platform/scheduled-job-order-assistant-first.md: The order inside a tick of job.php while work of an assistant waits: the requests, then a job that sends mail or notices, then the job due longest; the limits against starving, measured times
 - platform/secure-mode-lockout-way-out.md: The loop guard's 500 page of a site locked out by Secure Mode behind an untrusted proxy points at test_secure_mode.php as the way out and never names a file constant
 - platform/secure-mode-proxy-offer.md: Turning Secure Mode on through a proxy not yet trusted: the Add this proxy to Trusted Proxies box, what the save lists and checks, the log line, what test_secure_mode.php reports.
 - platform/secure-mode-test-hunt.md: Bug hunt of test_secure_mode.php and the HTTPS decision (2026-12-18): joined headers, the header named, its language, the lockout release over plain HTTP; the loop guard page links the test page.
@@ -3140,8 +3148,11 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - platform/visitor-push-watch.md: Visitor notifications to one device (11.0.229, VP6): the site_push_watch table a browser waits for one record in, its moments sent once, who deletes its rows, the helpers VP5 and VP6 share
 - platform/visitor-push.md: Visitor notifications start file: the "Notify me" block, the Features switch, Send a notification; its decisions, which file holds each part, the known gap
 - platform/whatsapp-template-designer.md: WhatsApp template designer, first half (WA8, #9350): whatsapp_template.php, drafts in whatsapp_templates, the draft check, samples column, phone preview and its JS twin, Send myself a test
+- platform/workspace-job-joins.md: Switching the Workspace on puts "Repeating tasks" into the general job's list; where the Workspace is on and nothing runs that job, two settings screens say so with one button
 - platform/x-rewrite-url-iis-only.md: X-Rewrite-URL chooses the request's address only on IIS when REQUEST_URI is the running script (the ISAPI_Rewrite shape); else a client header could replace it
-- release/columns-ahead-of-their-readers.md: Columns and one index that 2026.11.0 adds before the code that reads them: each one's poll and reader, and what a dropped job takes out before the release
+- release/columns-ahead-of-their-readers.md: What 2026.11.0 added before the code that reads it (one index is left, the others have landed), why columns came in one PR, and what a dropped job takes out before a release
+- release/columns-ahead-schema-batch.md: Tables and columns 2026.11.0 added in one PR (#21213, steps 11.0.394 to 11.0.416, 11.0.425) before the jobs that read them: every job has landed; what is written and read by nothing
+- release/last-step-of-the-version.md: The last migration step of 2026.11.0 (11.0.457): notes of features that landed after their columns, one new search index and page cache; no step stands behind it; where a note is read
 - release/open-version-creates-last-shape.md: What the open version adds is written in its last shape in the step that creates it; a change edits that step and adds a catch-up step for databases that ran the earlier shape
 - release/released-vs-open-version.md: Released versions are closed, the unreleased one open: where the status is, how the upgrade loop compares, no new number while one is open, schema the open version gave up is taken out
 - release/rerun-upgrade-steps.md: How to re-run an open version's upgrade steps on a dev DB (config.version rollback by SQL, the Repair Software card, from a browser tab or a script) and what the package repair card does.
@@ -3631,7 +3642,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/assistant-background-pieces.md: A talk's pieces drawn in the background (AC6): make_video, the server's frame runs and ffmpeg, else the asker's open panel tab; the progress lines, the day a piece waits
 - workspace/assistant-canvas-picture.md: Both assistants see the open Artifact Canvas as a picture: the rules that bind it, Claude's canvas-picture route, and the words on laying a design over a photo
 - workspace/assistant-card-record-binned.md: Apply while the product, stock, product group, page or file is in the Recycle Bin: nothing is written, the card waits and says so, and after a restore Apply works
-- workspace/assistant-chain-order-part-paid.md: A part payment on an order that waits for its payment, proposed by an assistant (order, action paid, with an amount): which function writes it, what is asked, what is refused, what the card says
+- workspace/assistant-chain-order-part-paid.md: A payment with an amount or a till on an order that waits for it, proposed by an assistant (order, action paid): the part, the exact rest, what is asked and refused
 - workspace/assistant-chains-rules.md: The rules of an assistant's chain of changes: what the owner asked, what a chain is, what every new action of a chain keeps, what a chain may do with money, what stays out
 - workspace/assistant-channel-made-cards.md: A picture, video or document an assistant makes in a channel: the folder it is saved in, whose rights each button follows, who may draw again, what a waiting video says
 - workspace/assistant-claude-asker-right.md: A write of Claude's, and a read of the site's records for a request, need the application owner's right and the asker's; how each is asked, what is refused and in which words
@@ -3654,7 +3665,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/assistant-prompt-cache-overview.md: Start file of the assistant prompt cache (Context caching): why, what was found, which PR built what, the rules a change keeps, the share read from the cache on the test site
 - workspace/assistant-question-stack.md: The questions an assistant asks before a job, as a stack of cards above the field of a talk (AS3): the code shared with the channel, the one Send, answers kept over a reload, the answered line
 - workspace/assistant-reach-census.md: Start file of census AR2: what the product, page, order, contact and file edit screens change beyond their ws_change_types() kinds, and how each screen saves
-- workspace/assistant-requests-carried-on.md: Who goes on with a job's request nobody's screen carries: job.php at the end of every tick; its budget, waiting is no failure, time at work, one carrier, measured times
+- workspace/assistant-requests-carried-on.md: Who goes on with a job's request nobody's screen carries: job.php in every tick, before the job it hands out; its budget, waiting is no failure, time at work, one carrier, measured times
 - workspace/assistant-screen-block.md: What an assistant is told of the screen a talk line was asked on (the brief's screen block), one page's figures (page report, GET /reports/pages page_id) and its "Open visitors" button
 - workspace/assistant-screen-list-order.md: A list screen's Sort: and Rows shown: in a talk's screen block, read from the list when the line goes; the answer names the order it read when its tool cannot sort so
 - workspace/assistant-screen-long-table.md: "Watch my screen" and a long table: 50 rows in full, the later rows by id and name while the text has room, what is not read is counted; how a row's name is found
@@ -3839,8 +3850,10 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/site-keeper-article-wake.md: The one wake the site sets for an article the Site keeper wrote and may publish by itself (site_keeper_article_wake.php), so that an article of a weekly duty is not a week late
 - workspace/site-keeper-articles.md: What the Site keeper keeps to when it writes (site_keeper_articles.php): the Content rules as its voice, links in the article's language, no second article on a subject
 - workspace/site-keeper-asked.md: An assistant is asked for a Site keeper (site_keeper_asked.php): which words name it, the site's own text above the answer in each state, what the assistant is told, where it does not stand
+- workspace/site-keeper-carried-on.md: The site carries on a Site keeper's run that a ceiling cut (site_keeper_carry_on.php): one single wake of its duty, when none is set, ten in a row, what each turn is told it has left
 - workspace/site-keeper-ceilings.md: How far a run of the Site keeper goes: 50 records opened, 80 tool calls, when a run cut by a ceiling counts as failed, the plan's guess of tokens over a list, what was measured
 - workspace/site-keeper-checks.md: What a run of the Site keeper may claim (site_keeper_proof.php): an unopened record, a made-up number, link or amount, a web text without "Sources" are refused; "Not verified" in its report
+- workspace/site-keeper-day-changes.md: What a run says and does when the site's "Changes a day" (Site Settings, Assistant jobs in flows) is used up: the one sentence for the Site keeper and a flow, a new record, "This week", the next day
 - workspace/site-keeper-dismissed.md: What a person's "Dismiss" of a proposal means to the Site keeper (site_keeper_dismissed.php): a lesson line, the field only proposed, the value and an article's subject not proposed again
 - workspace/site-keeper-duties.md: The Site keeper's duties as flows: how the stored permission makes them, which wake is the start box, the channel they report to, why nobody else lists, opens, saves, copies or runs one
 - workspace/site-keeper-gate.md: The Site keeper's permission at the gate of its jobs (site_keeper_gate.php): what is read and done, what the job's log says was not done, which tools a keeper is not given, who decides on a proposal
@@ -3857,6 +3870,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/site-keeper-page-design.md: Page design in the Site keeper's permission: held by the ready duty "Mend the pages" alone, given by a person who may design pages; what "Applies" and "Proposes" do with it
 - workspace/site-keeper-page-mending-rules.md: The duty "Mend the pages" (SK18b): which element stands out in a week, which pages are never touched, the causes it may name, the look back on day 5; the site judges, not the assistant
 - workspace/site-keeper-page-template.md: The Site keeper makes a new page as a copy of one template page a person names (site_keeper_page.php): which page may be one, one a run, the save, Undo
+- workspace/site-keeper-page-text.md: Page text in the Site keeper's permission: who may give it, what of a page it may change and what not, the pages left alone, where it reads the words, and the sentence of every "Not done" line
+- workspace/site-keeper-pages-changed.md: A page the Site keeper changed by itself (site_keeper_pages_changed.php): which changes count, the one mail a run at once or in the summary, what an Undo of it does
 - workspace/site-keeper-permission-kept.md: How the Site keeper's permission is stored (site_keeper_permission.php): the proposal and its mark, Allow, taking away, a second administrator, the history, the trial week
 - workspace/site-keeper-person.md: What a person asks of the Site keeper (site_keeper_person.php): "Run now" on a duty and "Tell the keeper", whom the tokens count on, what refuses it
 - workspace/site-keeper-photo.md: "A free photo in a run of the Site keeper: what the run is told of it (number, size, licence), why it no longer makes the article wait for a person, its credit, the mail, when none is taken"
@@ -3866,7 +3881,9 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/site-keeper-readers.md: Which report addresses get the Site keeper's mails (site_keeper_readers.php): an open account's that may see its screen, an outsider's, a gone account's after a yes
 - workspace/site-keeper-reads-posts.md: read_posts in a Site keeper's job is no reading from outside when only staff or the keeper wrote every post it gave; how it is judged, what stays outside
 - workspace/site-keeper-report-made.md: The Site keeper's words for an article or page it published (site_keeper_report_made.php) in the mail, the summary and on the card: its title, link, sources, Undo, one nobody could check
+- workspace/site-keeper-rhythm-proposal.md: The Site keeper proposes another rhythm for a duty of its own (site_keeper_rhythm.php, kind keeper_rhythm, tool propose_rhythm); a card with both costs, set by an administrator's press alone
 - workspace/site-keeper-row.md: The Site keeper's own row (ws_site_keepers): one a site, its states set up, paused and ended, who reads and changes it, the one function that says whether it is offered, GET /workspace/site-keeper
+- workspace/site-keeper-second-control.md: The Site keeper's second check is asked and answered item by item, with one text made by code that it must refuse (site_keeper_second_control.php), and is given the names a run was shown
 - workspace/site-keeper-second-facts.md: The Site keeper's second check reads the quotes of the sources an article was written from (site_keeper_second_facts.php), and which publication waits for want of them
 - workspace/site-keeper-second.md: The Site keeper's second check before a write (site_keeper_second.php), one mail a matter to a customer, and what the quiet hours hold and a tick writes (site_keeper_held.php)
 - workspace/site-keeper-seen.md: "Seen" on the Site keeper's urgent mails (site_keeper_seen.php), the next address, the administrators, "Away until"; and the heartbeat to the licence service (site_keeper_heartbeat.php)
@@ -3878,6 +3895,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/site-keeper-upkeep.md: How the Site keeper's notebook is kept clean (site_keeper_upkeep.php) and what it learns from an Undo (site_keeper_lesson.php): which lines go, removed lines, the kind of change paused after two Undos
 - workspace/site-keeper-waiting.md: The Site keeper's proposals that wait for a person (site_keeper_waiting.php): they hold no run up, one card a record and field, at most 20 a duty, what a run that read from outside does not propose
 - workspace/site-keeper-wakes.md: The Site keeper's wakes (site_keeper_wakes.php): a duty's second and third wake as hidden scheduled actions, the one start by event kept, the alert when it falls silent, when its mails go
+- workspace/site-keeper-whose-words.md: Which titles and names a Site keeper's run is given (site_keeper_whose_words.php): a record known to be another hand's by number and figures in lists, and a run that opens it waits
 - workspace/source-picture.md: "A job takes a picture from a page it read: the tick at a listed source, the guards, the source line written by code, what Undo takes"
 - workspace/support-request-page.md: A customer's own support requests (HC4): My Account section requests, support_request.php by a signed link in the automatic answer, the mails shown, the Reply box
 - workspace/support-requests.md: Support requests (help centre) as a whole: a support-box mail conversation, its doors, what the customer sees, privacy, what was left out, which file holds each part
@@ -3888,6 +3906,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/task-run-read-scope.md: What a request on a task gives the assistant it is addressed to: the task block and the brief by one function, ws_task_run_given(), without tasks:read, while the request is open (#12500)
 - workspace/task-timer-forgotten.md: A task timer left running (#19143, PR #19552): when it counts as forgotten, the question Stop asks, the entry kept not billable (billable = 2), who is told, the correction, what is left out
 - workspace/tasks-merge-census-2.md: MC6 census, second part: what the task rows, bars and reads build twice, what differs for no reason, the other places that draw a task, the proposal with sizes and what needs the owner's word
+- workspace/undo-new-task-note-event.md: Undo of a new task, note or calendar event an assistant or the Site keeper made at once (change_made_undo.php), who worked on it since; the keeper's events on a calendar visitors see
 - workspace/watch-reads.md: read_watch, what a flow's assistant job reads of the site's own watchers (alerts, firewall, backups, jobs, sign-ins, integrity, update): who gets it, what it tells, what is not counted
 - workspace/workflow-table-channel.md: A workflow table of a channel (ws_wtables.channel_id, 11.0.191): rights from the channel, made in or moved to a channel, lists, bin, screen card, API, webhooks
 - workspace/workflow-table-key-column.md: The key column of a workflow table (wtable_keys.php, PR #8509): text or number, filled in and unique, refusals, the lock, by: key, the API ?key=, the import matching by key

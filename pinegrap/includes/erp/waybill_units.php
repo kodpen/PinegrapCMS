@@ -30,7 +30,7 @@ if (!defined('PG_ERP_ENTRY')) {
  */
 function erp_waybill_measure_units()
 {
-    return array('KGM', 'GRM', 'MGM', 'TNE', 'LBR', 'ONZ', 'LTR', 'MLT', 'CLT', 'DLT', 'HLT', 'MTQ', 'GLL', 'MTR', 'CMT', 'MMT', 'KMT', 'FOT', 'INH', 'YRD', 'MTK', 'CMK', 'FTK', 'HUR', 'MIN', 'DAY', 'WEE', 'MON', 'ANN');
+    return array('KGM', 'GRM', 'MGM', 'TNE', 'LBR', 'ONZ', 'LTR', 'MLT', 'CLT', 'DLT', 'HLT', 'MTQ', 'YDQ', 'GLL', 'MTR', 'CMT', 'MMT', 'KMT', 'FOT', 'INH', 'YRD', 'MTK', 'CMK', 'FTK', 'HUR', 'MIN', 'DAY', 'WEE', 'MON', 'ANN');
 }
 
 /**

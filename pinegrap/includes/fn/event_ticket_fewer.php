@@ -419,7 +419,7 @@ function pg_event_ticket_fewer_stored(array $seen, $was, $total, $keep)
     $freed = array();
 
     if (((int) ($event['reservations'] ?? 0) === 1) && ((int) ($event['limit_reservations'] ?? 0) === 1) && ($open > 0)
-        && pg_reservation_spots_write($date[0], $number, 'give', $open)) {
+        && pg_reservation_spots_write($date[0], $number, 'give', $open, 0, $had, $id)) {
         $freed[] = array($date[0], $number);
     }
 
@@ -495,8 +495,9 @@ function pg_event_ticket_fewer($order_item_id, $was, $total, $keep, $tell, $log_
         },
         function () use ($line, $order, $was, $keep, $done) {
             $side = pg_calendar_event_notice_side((int) $line['calendar_event_id'], (int) $line['recurrence_number']);
-            pg_announce('calendar_event.reservation_reduced', array('quantity' => (int) $keep)
-                + pg_event_ticket_line_event($line, (int) $line['calendar_event_id'], (int) $line['recurrence_number'], $side)
+            $line['pieces'] = (int) $keep;
+            $line['piece_places'] = pg_event_ticket_piece_places((int) $line['calendar_event_id'], $line['product_id']);
+            pg_announce('calendar_event.reservation_reduced', pg_event_ticket_line_event($line, (int) $line['calendar_event_id'], (int) $line['recurrence_number'], $side)
                 + array('quantity_was' => (int) $was, 'total' => $done['amounts']['total'], 'total_was' => (int) $order['total']));
         },
         function () use ($line, $order, $was, $keep) {

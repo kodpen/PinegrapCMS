@@ -2176,7 +2176,7 @@ function get_express_order_content($properties) {
                                                 </td>
                                             </tr>
                                             <tr>
-                                                <td>' . h(lang('Address Type')) . '</td>
+                                                <td>' . h(lang('Address Type')) . '*</td>
                                                 <td style="padding-top: 0.5em; padding-bottom: 0.5em">' . $form->output_field(array('type'=>'radio', 'name'=>$prefix . 'address_type', 'id'=>$prefix . 'address_type_residential', 'value'=>'residential', 'class'=>'software_input_radio', 'required' => 'true')) . '<label for="' . $prefix . 'address_type_residential"> ' . h(lang('Residential')) . '</label>&nbsp;&nbsp;&nbsp;&nbsp;' . $form->output_field(array('type'=>'radio', 'name'=>$prefix . 'address_type', 'id'=>$prefix . 'address_type_business', 'value'=>'business', 'class'=>'software_input_radio')) . '<label for="' . $prefix . 'address_type_business"> ' . h(lang('Business')) . '</label>
                                                 </td>
                                             </tr>

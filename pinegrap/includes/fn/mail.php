@@ -608,6 +608,8 @@ function send_comment_email_to_administrators($comment_id)
                 'label' => pg_product_question_mail_label($comment['kind'], $page['comments_label'])
             ));
             $comment_label_lowercase = mb_strtolower($comment_label);
+            // What the comment is written on: its name and a record's code.
+            $thread = pg_comment_admin_mail_thread($page['id'], $comment['item_type'], $comment['item_id']);
             // A product question has a subject of its own.
             $question_subject = pg_product_question_mail_subject($comment['kind'], ($comment['kind'] === 'question') ? pg_comment_item_name($comment['item_type'], $comment['item_id']) : '');
             if ($question_subject !== '') {
@@ -626,9 +628,9 @@ function send_comment_email_to_administrators($comment_id)
                 }
                 // Otherwise, use the default subject.
             } else {
-                $subject = lang(array('string' => 'A {var:1} has been added and published.', 'vars' => $comment_label_lowercase));
+                $subject = pg_comment_admin_mail_subject(lang(array('string' => 'A {var:1} has been added and published.', 'vars' => $comment_label_lowercase)), $thread);
             }
-            $body = lang(array('string' => 'The following {var:1} has been added and published', 'vars' => $comment_label_lowercase)) . ':' . "\n" . "\n" . lang('Display Name') . ': ' . $comment['name'] . "\n" . "\n" . pg_comment_parent_mail_line(pg_comment_parent_told($parent, $comment['page_id'])) . pg_comment_label_line_start($comment_label, lang(array('info' => ''))) . ': ' . $comment['message'] . "\n";
+            $body = lang(array('string' => 'The following {var:1} has been added and published', 'vars' => $comment_label_lowercase)) . ':' . "\n" . "\n" . pg_comment_admin_mail_about($thread) . lang('Display Name') . ': ' . $comment['name'] . "\n" . "\n" . pg_comment_parent_mail_line(pg_comment_parent_told($parent, $comment['page_id'])) . pg_comment_label_line_start($comment_label, lang(array('info' => ''))) . ': ' . $comment['message'] . "\n";
             // A record's comment on a designed page links with the record's ?r=,
             // as add_comment.php's own mail does; every comment shows and a
             // comments widget opens the page of the thread that holds this one.
@@ -3154,6 +3156,12 @@ function email($properties)
         if ($smtp_route !== '') {
             $mail->Port = pg_smtp_tls_moved_port($mail->Host, $mail->Port);
             pg_smtp_tls_prepare($mail, $smtp_cafile);
+
+            // A run that has to end within its own time waits less for each
+            // answer of the server.
+            if (!empty($properties['answer_wait'])) {
+                $mail->getSMTPInstance()->Timelimit = min((int) $mail->getSMTPInstance()->Timelimit, max(1, (int) $properties['answer_wait']));
+            }
         }
 
         $mail_hostname = pg_mail_hostname();

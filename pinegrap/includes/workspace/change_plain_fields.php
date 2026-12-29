@@ -493,7 +493,7 @@ function ws_plain_fields_told($type, $record)
                 return 'the name or the code of one record it points at';
             }
 
-            return ws_answer_date_form($kind['type'] ?? '') ?: (!empty($kind['options']) ? 'one of: ' . ws_answer_options_said($kind['options']) : (empty($kind['rich']) ? $text : $html));
+            return ws_answer_date_form($kind['type'] ?? '') ?: (!empty($kind['options']) ? (empty($kind['several']) ? 'one of: ' : 'any of these, one a line: ') . ws_answer_options_said($kind['options']) : (empty($kind['rich']) ? $text : $html));
         }, $record['__answer_kinds']));
     }
 

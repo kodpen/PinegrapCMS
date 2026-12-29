@@ -160,7 +160,7 @@ function erp_webhook_events()
         'erp.quote_template.deleted' => 'An ERP sales quote template was deleted. Carries id, name and scope (personal or site)',
         'erp.stock_count.applied' => 'An ERP stock count was applied: the store\'s stock of the products on it was set to what was counted, keeping what orders hold and what was sold or received after each product was counted. Carries line_count and changed (the products whose stock moved)',
         'erp.purchase_order.created' => 'An ERP purchase order to a supplier was written and took its number',
-        'erp.purchase_order.changed' => 'An open or sent ERP purchase order was changed: its supplier, dates, lines, prices or total',
+        'erp.purchase_order.changed' => 'An ERP purchase order was changed: its supplier, dates, lines, prices or total, or the expected day alone once part of the goods has come in',
         'erp.purchase_order.sent' => 'An ERP purchase order went to the supplier (e-mailed, or marked sent by hand); only the first time',
         'erp.purchase_order.received' => 'Everything on an ERP purchase order came in: the purchase invoices made from it carry every line in full',
         'erp.purchase_order.cancelled' => 'An ERP purchase order was cancelled',
@@ -1755,7 +1755,7 @@ function erp_api_routes()
             'dry_run' => true,
             'returns' => 'ErpPurchaseOrder',
             'summary' => 'Change a purchase order',
-            'description' => 'Changes only the fields sent; lines, when sent, replace every line: send each line that stays with its key. The number stays. Only an open or sent order can be changed; one whose goods have started to come in, one received in full and a cancelled one answer 409 purchase_order_not_editable. PATCH is accepted beside POST. Announced as erp.purchase_order.changed.',
+            'description' => 'Changes only the fields sent; lines, when sent, replace every line: send each line that stays with its key. The number stays. An open or sent order takes every change. Once part of the goods has come in, only expected_date can be changed, sent on its own; any other field then, and any change of an order received in full or cancelled, answers 409 purchase_order_not_editable. PATCH is accepted beside POST. Announced as erp.purchase_order.changed.',
             'details' => $line_prices,
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
@@ -1933,7 +1933,7 @@ function erp_api_routes()
             'returns' => array('list' => 'ErpStockPlanRow'),
             'summary' => 'Stock plan: when each product runs out and what to order',
             'description' => 'The plan worked out every night for each product that tracks stock (not bundles): units_per_day, season, supplier and lead_days; days_left, runout_date and order_by_date from the night\'s stock; quantity to order to cover lead, safety and cover days less stock and open purchase orders. state: runs_out, order_now, soon (order within 14 days), fine or no_history. dead marks unsold stock, dead_value its worth at the exact average cost, in minor units. Read only. Cursor paged by product id.',
-            'details' => 'units_per_day is what it sold a day over its last 56 days in stock; season last year\'s change for the coming weeks (1 when too little was sold); supplier the account of its latest purchase invoice or order; lead_days the days that supplier takes (lead_source: measured from its last orders, typed on its account card, or none). order_by_date is the run-out day less the lead time and the safety days. runs_out: it runs out before goods can come; no_history: too little sold to plan, the minimum stock applies. dead is true when it is in stock and has not sold for the dead-stock days; dead_value is null when no cost is known. closed_quantity is the units at stock locations closed to sale, which the plan leaves out. Nothing is ordered from here.',
+            'details' => 'units_per_day is what it sold a day over its last 56 days in stock, goods used in makes included; season last year\'s change for the coming weeks (1 when too little was sold); supplier the account of its latest purchase invoice or order; lead_days the days that supplier takes (lead_source: measured from its last orders, typed on its account card, or none). order_by_date is the run-out day less the lead time and the safety days. runs_out: it runs out before goods can come; no_history: too little sold to plan, the minimum stock applies. dead is true when it is in stock and was neither sold nor used in a make for the dead-stock days (last_sale_date is the later of the two); dead_value is null when no cost is known. closed_quantity is the units at stock locations closed to sale, which the plan leaves out. Nothing is ordered from here.',
             'params' => array_merge(array(
                 array('name' => 'state', 'in' => 'query', 'type' => 'enum', 'values' => array('runs_out', 'order_now', 'soon', 'fine', 'no_history')),
                 array('name' => 'supplier_id', 'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'Only the products this account supplies.'),

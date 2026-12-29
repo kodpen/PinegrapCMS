@@ -295,3 +295,28 @@ function test_workspace_wtable_import_values_every_type_round_trip()
 	ws_calc_decimal_comma($comma_before);
 	unlink($path);
 }
+
+// A laboratory's limits below 0,0001: Excel saves 0,00004 to a CSV as 4E-05,
+// and to a workbook as 4.0000000000000003E-5. Both were refused, or made the
+// whole column text.
+function test_workspace_wtable_import_values_small_figures()
+{
+	$own = ws_calc_decimal_comma();
+
+	foreach (array(true, false) as $comma) {
+		ws_calc_decimal_comma($comma);
+		$mark = $comma ? ',' : '.';
+
+		pg_assert_same('0.00004', ws_wtable_import_number('4E-05'), 'a small figure');
+		pg_assert_same('0.0000412', ws_wtable_import_number('4' . $mark . '12E-05'), 'with decimals');
+		pg_assert_same('-0.0015', ws_wtable_import_number('-1' . $mark . '5E-03'), 'below nought');
+		pg_assert_same(null, ws_wtable_import_number('12E-05'), 'a code is no figure');
+		pg_assert_same(null, ws_wtable_import_number('4E+05'), 'a shortened long number is no figure');
+
+		$guess = ws_wtable_import_guess(array('4E-05', '0' . $mark . '01'));
+		pg_assert_same('number', $guess['type'], 'the column stays a number');
+		pg_assert_same(5, $guess['options']['decimals'], 'with its decimals');
+	}
+
+	ws_calc_decimal_comma($own);
+}

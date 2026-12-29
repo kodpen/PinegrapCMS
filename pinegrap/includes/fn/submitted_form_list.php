@@ -1632,12 +1632,18 @@ function pg_submitted_form_list_reference_titles_sql($field = '')
  * into a read of every answer of the site, also for a page of the list that
  * is full after a few rows.
  *
+ * A phone number is found however it was typed into the form. Only a short
+ * answer is read by its digits: without its spaces a message would run
+ * numbers together that have nothing to do with each other.
+ *
  * @param bool $references a form of the site points at a collection's
  *                         records: their titles are searched too
  * @return array array('columns', 'labels') for pg_list_search_where()
  */
 function pg_submitted_form_list_search($references = false)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/sms.php');
+
     return array(
         'columns' => array_merge(array(
             'custom_form_pages.form_name',
@@ -1645,6 +1651,7 @@ function pg_submitted_form_list_search($references = false)
             "TRIM(CONCAT_WS(' ', contacts.first_name, contacts.last_name))",
             'submitted_user.user_username',
             'last_modified_user.user_username',
+            array('expr' => pg_phone_search_column('form_data.data'), 'in' => 'EXISTS (SELECT 1 FROM form_data WHERE (form_data.form_id <=> forms.id) AND (CHAR_LENGTH(form_data.data) <= 40)'),
             array('expr' => 'form_data.data', 'in' => 'EXISTS (SELECT 1 FROM form_data WHERE (form_data.form_id <=> forms.id)'),
         ), $references ? array(array('expr' => 'title_data.data', 'in' => pg_submitted_form_list_reference_titles_sql())) : array()),
         'labels' => array(array('expr' => 'forms.complete', 'labels' => array(1 => lang('Complete'), 0 => lang('Incomplete')))),

@@ -2333,7 +2333,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             $_pg_sw_page_full  = isset($_GET['page']) ? (string)$_GET['page'] : '';
             $_pg_sw_slash      = mb_strpos($_pg_sw_page_full, '/');
             $_pg_sw_sub_path   = ($_pg_sw_slash !== false) ? mb_substr($_pg_sw_page_full, $_pg_sw_slash + 1) : '';
-            $_pg_sw_title      = ($page_title != '') ? h(HOSTNAME) . ' - ' . h(trim($page_title)) : h(HOSTNAME) . ' - ' . h($page_name);
+            $_pg_sw_title      = ($page_title != '') ? h(HOSTNAME_SETTING) . ' - ' . h(trim($page_title)) : h(HOSTNAME_SETTING) . ' - ' . h($page_name);
             $_pg_sw_structured_data_enabled = ((defined('STRUTURED_DATA') == FALSE) || (STRUTURED_DATA == TRUE));
 
             // The product whose Product block the page writes, the widget that
@@ -2376,7 +2376,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                     // That page's feed of these records: ?rss=true, or
                     // ?list=<widget id>&rss=true for a further list.
                     $_pg_sw_feed_query = $_pg_sw_feed_list['query'];
-                    $_pg_sw_title = h(HOSTNAME) . ' - ' . h(trim($_pg_sw_feed_list['page_title']) !== '' ? trim($_pg_sw_feed_list['page_title']) : $_pg_sw_feed_page_name);
+                    $_pg_sw_title = h(HOSTNAME_SETTING) . ' - ' . h(trim($_pg_sw_feed_list['page_title']) !== '' ? trim($_pg_sw_feed_list['page_title']) : $_pg_sw_feed_page_name);
                 }
                 $rss_feeds[] = array(
                     'sort'         => 0,
@@ -2477,7 +2477,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 }
                 $rss_feeds = pg_sw_list_feed_links($_pg_sw_lists, $_pg_sw_no_page_feed
                     ? array('id' => 0, 'sort' => 0, 'output_title' => $_pg_sw_title, 'output_url' => '')
-                    : array('id' => $_pg_sw_first_list_id) + $rss_feeds[0], h(HOSTNAME));
+                    : array('id' => $_pg_sw_first_list_id) + $rss_feeds[0], h(HOSTNAME_SETTING));
             }
 
             if (is_array($_pg_sw_product) && $_pg_sw_product_widget) {
@@ -2930,7 +2930,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                                 // The display name lives in short_description; the
                                 // name column is the operator's stock code, which
                                 // is what sku is for.
-                                'name'     => ($item['short_description'] != '') ? $item['short_description'] : $item['name'],
+                                'name'     => ($item['short_description'] != '') ? pg_jsonld_page_text($item['short_description']) : $item['name'],
                             );
 
                             // The meta description, else the full one as
@@ -3078,7 +3078,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                     // The page's browser title, else its name, as the feed's
                     // channel names itself (pg_feed_channel_names()).
                     $_pg_feed_names = pg_feed_channel_names($system_region_properties['page_title'], '', $system_region_properties['page_name']);
-                    $output_rss_title = h(HOSTNAME) . ' - ' . $_pg_feed_names['title'];
+                    $output_rss_title = h(HOSTNAME_SETTING) . ' - ' . $_pg_feed_names['title'];
                     
                     // If this is a primary system region, then set the sort to 0,
                     // so that its link tag will be ouputted first.
@@ -4880,24 +4880,9 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                     
                     // if the user is not logged in and a login is required to comment, then output the login message
                     if (!pg_comment_form_signed_in(isset($_SESSION['sessionusername']), $user) && (($system_region_properties['comments_require_login_to_comment'] == 1) || ($review_refusal === 'sign_in'))) {
-                        $link_url = '';
-                        
-                        // find if there is a registration entrance page outside the Recycle Bin
-                        $entrance_row = pg_page_type_live_row('registration entrance');
-                        
-                        // if there is a registration entrance page
-                        if ($entrance_row !== null) {
-                            // set the link url
-                            $link_url = OUTPUT_PATH . h(get_page_name($entrance_row['page_id'])) . '?send_to=' . h(urlencode(pg_url_without_send_to(get_request_uri()) . '#software_add_comment'));
-                            
-                        // else there is not a registration entrance page, so use the
-                        // designed sign-in page when the site has one, else the default screen
-                        } else {
-                            $link_url = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/registration_entrance.php?send_to=' . h(urlencode(pg_url_without_send_to(get_request_uri()) . '#software_add_comment'));
-                            if (function_exists('pg_sw_sign_in_url')) {
-                                $link_url = h(pg_sw_sign_in_url(pg_url_without_send_to(get_request_uri()) . '#software_add_comment', html_entity_decode($link_url, ENT_QUOTES, 'UTF-8'), 'registration entrance', $cm_bs, (int)$system_region_properties['page_id']));
-                            }
-                        }
+                        // On a designed page the designed sign-in page, on a
+                        // classic one the live registration entrance page.
+                        $link_url = h(pg_comments_widget_login_url($system_region_properties['page_id'], pg_visitor_return_url('#software_add_comment')));
                         
                         $output_link = '';
                         
@@ -5624,7 +5609,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                                 // Same trap as the add-comment link above: the
                                 // current page travels in send_to, so this is a
                                 // distinct URL on every article.
-                                $output_watcher_action = '<div class="watcher_action">' . lang(array('string'=>'Please {var:1} first.','vars'=>array('<a rel="nofollow" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/registration_entrance.php?send_to=' . urlencode(pg_url_without_send_to(get_request_uri()) . '#software_watcher') . '">' . lang('login or register') . '</a>') )) . '</div>';
+                                $output_watcher_action = '<div class="watcher_action">' . lang(array('string'=>'Please {var:1} first.','vars'=>array('<a rel="nofollow" href="' . h(pg_comments_widget_login_url($system_region_properties['page_id'], pg_visitor_return_url('#software_watcher'))) . '">' . lang('login or register') . '</a>') )) . '</div>';
 							}
                         }
                         

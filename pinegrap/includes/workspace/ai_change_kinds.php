@@ -91,6 +91,52 @@ function ws_ai_change_areas_lines($areas)
 }
 
 /**
+ * The kinds only a flow's job writes, each with the kind a person's request
+ * is told and proposed as in its place. A person's kind has every field of
+ * the record, and both together would not fit a request. Pure.
+ *
+ * @return array a job's kind => the person's
+ */
+function ws_ai_change_kinds_job()
+{
+    return array(
+        'product_new' => 'product',
+        'record_new'  => 'form',
+    );
+}
+
+/**
+ * The kind and the fields a call is read with: outside a job, a job's kind is
+ * the person's one. A new record stays saved for later unless the call says
+ * otherwise, as a job's always is. Pure.
+ *
+ * @param array  $row    ws_ai_requests
+ * @param string $type
+ * @param string $action
+ * @param array  $fields name => value
+ * @return array type, fields
+ */
+function ws_ai_change_kind_mapped($row, $type, $action, $fields)
+{
+    $twin = ((int) ($row['assist_job_id'] ?? 0) > 0) ? '' : (ws_ai_change_kinds_job()[(string) $type] ?? '');
+
+    if ($twin === '') {
+        return array($type, $fields);
+    }
+
+    if ($type === 'record_new') {
+        if (array_key_exists('form', $fields)) {
+            $fields += array('form_id' => $fields['form']);
+            unset($fields['form']);
+        }
+
+        $fields += ($action === 'create') ? array('complete' => false) : array();
+    }
+
+    return array($twin, $fields);
+}
+
+/**
  * The everyday names of the kinds most asked for, as word beginnings; several
  * words are all to be there. Pure.
  *
@@ -108,7 +154,7 @@ function ws_ai_change_kinds_words()
         'erp_invoice'     => array('fatura', 'invoice'),
         'order'           => array('sipariş', 'order', 'kargola', 'irsaliye', 'waybill', 'gönderim tarih', 'ship date', 'fatura kes'),
         'contact'         => array('müşteri', 'kişi', 'customer', 'contact'),
-        'form'            => array('form', 'gönderi', 'başvuru', 'submission', 'blog', 'yazı', 'article', 'post'),
+        'form'            => array('form', 'gönderi', 'başvuru', 'submission', 'blog', 'yazı', 'article', 'post', 'yeni kayıt', 'new record'),
         'calendar_event'  => array('etkinli', 'event'),
         'task'            => array('görev', 'task'),
         'page'            => array('sayfa', 'page'),
@@ -155,7 +201,7 @@ function ws_ai_change_kinds_reminds($words)
  * every word of a name is the beginning of a word of the request, or the whole
  * of it when it has one or two letters ("ad" is not in "adres"), and a word
  * typed without its marks counts as with them. A product said only for its
- * stock is the kind stock alone. Pure.
+ * stock is the kind stock alone, but a new one is a product too. Pure.
  *
  * @param string $words
  * @param array  $types kind => label, words (rows of ws_change_types())
@@ -217,8 +263,9 @@ function ws_ai_change_kinds_named($words, $types)
 
     if (isset($score['stock'], $score['product'])) {
         $more = array_diff($everyday['product'], array('ürün'));
+        $made = preg_match('/\b(?:yeni|new) (?:bir )?(?:urun|product)/', strtr(implode(' ', $request), $marks));
 
-        if (!array_filter($more, function ($name) use ($words) {
+        if (!$made && !array_filter($more, function ($name) use ($words) {
             return mb_stripos((string) $words, $name) !== false;
         })) {
             unset($score['product']);
@@ -240,7 +287,8 @@ function ws_ai_change_kinds_named($words, $types)
 }
 
 /**
- * The kinds the person may change, as ws_ai_changes_guide() lists them.
+ * The kinds the person may change, as ws_ai_changes_guide() lists them to a
+ * person's request.
  *
  * @param array $asker
  * @param int   $channel_id
@@ -250,7 +298,7 @@ function ws_ai_change_kinds_allowed($asker, $channel_id)
 {
     return array_filter(ws_change_types(), function ($type, $kind) use ($asker, $channel_id) {
         // The memory has tools of its own (assistant_memory_write.php).
-        return ($kind !== 'memory_record') && ws_change_allowed($asker, $kind, ($kind === 'channel') ? (int) $channel_id : 0)
+        return ($kind !== 'memory_record') && !isset(ws_ai_change_kinds_job()[$kind]) && ws_change_allowed($asker, $kind, ($kind === 'channel') ? (int) $channel_id : 0)
             // The person's own plans are not a model assistant's (ws_ai_own_plans_rule()).
             && (($kind !== 'own_plan') || !function_exists('ws_model_running') || !ws_model_running());
     }, ARRAY_FILTER_USE_BOTH);

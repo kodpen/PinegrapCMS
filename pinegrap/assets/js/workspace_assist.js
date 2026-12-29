@@ -427,8 +427,13 @@
                 // A scheduled action opens as a flow of the one it waits for.
                 send([button], view, h, 'ws_flow_from_draft', { change_id: changeId }, function (answer) { h.flowOpened(answer); });
             } else if (what === 'undo') {
-                send([button], view, h, 'ws_agent_change_undo', { change_id: changeId }, function () {
-                    h.toast(h.t('assist_undone'), 'success');
+                // A record with no Recycle Bin asks first.
+                asksFirst(h, button, button).then(function (yes) {
+                    if (yes) {
+                        send([button], view, h, 'ws_agent_change_undo', { change_id: changeId }, function () {
+                            h.toast(h.t('assist_undone'), 'success');
+                        });
+                    }
                 });
             } else if (what === 'undo-run') {
                 h.ask(h.t('assist_undo_ask', button.getAttribute('data-count')), h.t('assist_undo_run'), true).then(function (yes) {

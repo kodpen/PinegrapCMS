@@ -135,7 +135,7 @@ function account_blocks_test_bookings_as_development_printed($rows, $now)
 				. '<span class="fw-semibold">' . h((string) $row['service_name']) . '</span>'
 				. '<span class="badge ' . (isset($badges[$status]) ? $badges[$status] : 'text-bg-secondary') . '">' . h(pg_booking_customer_status_label($status)) . '</span>'
 				. '</div>'
-				. '<div class="small text-body-secondary">' . h($times['date'] . ' ' . $times['time'])
+				. '<div class="small text-body-secondary">' . h($times['date'] . ' ' . $times['time'] . ' (' . $times['zone'] . ')')
 				. (((string) $row['staff_name'] !== '') ? ' · ' . h((string) $row['staff_name']) : '')
 				. (($deposit !== '') ? ' · ' . h($deposit) : '') . '</div>';
 
@@ -951,6 +951,12 @@ function test_account_blocks_booking_rows()
 	pg_assert_same(array(2, 1), array_column($view['upcoming'], 'id'), 'soonest first');
 	pg_assert_same(array(4, 3), array_column($view['past'], 'id'), 'cancelled ones are past, latest first');
 	pg_assert_same(array('warning', 'success'), array_column($view['upcoming'], 'tone'), 'the badge tone by status');
+	$zone = pg_booking_message_context(array('id' => 0, 'end_at' => 0, 'status' => 'cancelled'))['zone'];
+	pg_assert_true($zone !== '', 'the site has a time zone');
+	foreach (array_merge($view['upcoming'], $view['past']) as $row) {
+		pg_assert_true((bool) preg_match('/^\S+ [^·]*\d \(' . preg_quote($zone, '/') . '\)( · |$)/u', $row['details']),
+			'the zone stands beside the time, before the staff: ' . $row['details']);
+	}
 	$rows = pg_sw_list_account_booking_rows(7, $view);
 	pg_assert_same(array('account.upcoming_bookings', 'account.past_bookings'), array_keys($rows));
 	pg_assert_same(array(7), array_keys($rows['account.upcoming_bookings']));

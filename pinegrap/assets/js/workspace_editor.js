@@ -2612,8 +2612,8 @@
         return state;
     }
 
-    // Code holds its words as they are: the selection's text in one <code>,
-    // or the code the selection is in back to plain text.
+    // Code holds its words as they are: the selection's text in one <code>
+    // a line, or the code the selection is in back to plain text.
     function toggleCode(surface, range, backward) {
         var code = insideCode(range);
 
@@ -2631,11 +2631,68 @@
             return false;
         }
 
+        var lines = [range];
+
+        if (/\n/.test(range.toString()) || range.cloneContents().querySelector('br, div, p')) {
+            ownLines(surface);
+            range = selectionRange();
+            lines = lineRanges(surface, range);
+
+            // Every line's words in code already: all of them plain again.
+            if (marksAt(surface, range).code) {
+                var texts = textsIn(surface, range);
+
+                texts.forEach(function (node) { liftOut(node, markOf(node, surface, 'code')); });
+                select(texts[0], 0, texts[texts.length - 1], texts[texts.length - 1].nodeValue.length, backward);
+
+                return true;
+            }
+        }
+
+        var made = lines.map(codeIn).filter(Boolean);
+
+        if (!made.length) {
+            return false;
+        }
+
+        // Still selected, so the bar can take it off again.
+        var last = made[made.length - 1].firstChild;
+
+        select(made[0].firstChild, 0, last, last.nodeValue.length, backward);
+
+        return true;
+    }
+
+    // The part of a selection in each line of the box's own words: items,
+    // cards and headings between them are left out.
+    function lineRanges(surface, range) {
+        return boxLines(surface).filter(function (line) {
+            return line.nodes && line.nodes.length && !line.fixed && line.nodes.some(function (node) { return range.intersectsNode(node); });
+        }).map(function (line) {
+            var part = document.createRange();
+
+            part.setStartBefore(line.nodes[0]);
+            part.setEndAfter(line.nodes[line.nodes.length - 1]);
+
+            if (part.compareBoundaryPoints(Range.START_TO_START, range) < 0) {
+                part.setStart(range.startContainer, range.startOffset);
+            }
+
+            if (part.compareBoundaryPoints(Range.END_TO_END, range) > 0) {
+                part.setEnd(range.endContainer, range.endOffset);
+            }
+
+            return part;
+        });
+    }
+
+    // The words of a range on one line put in one <code>; null without words.
+    function codeIn(range) {
         var text = range.toString().replace(/\n/g, ' ');
         var core = text.trim();
 
         if (core === '') {
-            return false;
+            return null;
         }
 
         // A double-click takes the space after the word too; it stays outside.
@@ -2658,10 +2715,7 @@
         working.deleteContents();
         working.insertNode(piece);
 
-        // Still selected, so the bar can take it off again.
-        select(fresh.firstChild, 0, fresh.firstChild, fresh.firstChild.nodeValue.length, backward);
-
-        return true;
+        return fresh;
     }
 
     // A mark on the selection, or off it when all its words have it already.
@@ -2818,7 +2872,9 @@
 
     // ── Lists and quotes in the box ────────────────────────────────────
     //
-    // A line of the box is an item, or the box's own children up to a <br>.
+    // A line of the box is an item, or the box's own children up to a <br>;
+    // ownLines() makes a <br> of a pressed Enter, which the browser types as
+    // "\n" into the text, before the lines are asked for.
     // Lists are made and taken apart on the nodes, never with execCommand():
     // the browsers' list commands nest, restyle and keep undo steps of their
     // own.
@@ -2894,7 +2950,199 @@
         return plainOf(head.cloneContents()).replace(/​/g, '') === '';
     }
 
-    // The lines of the box in order: { item }, or { nodes, br } for a line
+    // A break taken out of the marks around it, up to a child of top: each
+    // mark is cut in two where it stands. A half without words goes, unless
+    // the caret stands in it.
+    function raiseBreak(line, top, held) {
+        var keeps = function (half) {
+            return filled(half) || [held.start, held.end].some(function (one) { return !!one.node && half.contains(one.node); });
+        };
+
+        while (line.parentNode !== top) {
+            var mark = line.parentNode;
+            var rest = mark.cloneNode(false);
+
+            while (line.nextSibling) {
+                rest.appendChild(line.nextSibling);
+            }
+
+            mark.parentNode.insertBefore(line, mark.nextSibling);
+
+            if (keeps(rest)) {
+                line.parentNode.insertBefore(rest, line.nextSibling);
+            }
+
+            if (!keeps(mark)) {
+                mark.remove();
+            }
+        }
+    }
+
+    // A paragraph of the browser's own (a <div> or a <p> straight in the box:
+    // Enter while a phone's keyboard composes a word) as a line of the box.
+    // Answers whether there was one.
+    function unwrapLines(surface, ends) {
+        var plain = function (node) {
+            return (node.nodeType === 1) && /^(DIV|P)$/.test(node.tagName) && !node.classList.contains('ws-rich-block') && !node.hasAttribute('data-ws-skip');
+        };
+        var done = false;
+        var block;
+
+        while ((block = Array.prototype.filter.call(surface.childNodes, plain)[0])) {
+            var before = block.previousSibling;
+
+            if (before && !isBreak(before) && !listKind(before)) {
+                surface.insertBefore(el('br'), block);
+            }
+
+            if (!block.lastChild || (block.nextSibling && !isBreak(block.lastChild))) {
+                block.appendChild(el('br'));
+            }
+
+            var first = block.firstChild;
+            var last = block.lastChild;
+
+            while (block.firstChild) {
+                surface.insertBefore(block.firstChild, block);
+            }
+
+            ends.forEach(function (one) {
+                if ((one.node === block) || (!one.node && (one.parent === block))) {
+                    one.node = one.node ? first : last;
+                    one.offset = 0;
+                }
+            });
+
+            block.remove();
+            done = true;
+        }
+
+        return done;
+    }
+
+    // Every line of the box ended by a <br> of its own, as a stored text is
+    // opened, so that boxLines() tells them apart: the browser types Enter
+    // and a pasted line break as "\n" into the text, inside a mark too. An
+    // item holding several lines becomes as many items. Cards, chips and
+    // headings stay as they are, and so does the selection.
+    function ownLines(surface) {
+        var held = holdSelection() || { start: {}, end: {} };
+        var ends = [held.start, held.end];
+        var moved = false;
+
+        // The end of a mark as the end of its text: the mark may be cut.
+        ends.forEach(function (one) {
+            while (one.parent && !one.node && (one.parent !== surface) && one.parent.lastChild && !isBreak(one.parent.lastChild)) {
+                if (one.parent.lastChild.nodeType === 3) {
+                    one.node = one.parent.lastChild;
+                    one.offset = one.node.nodeValue.length;
+                } else {
+                    one.parent = one.parent.lastChild;
+                }
+            }
+        });
+
+        var cut = function (text) {
+            var at;
+
+            while ((at = text.nodeValue.indexOf('\n')) !== -1) {
+                var rest = document.createTextNode(text.nodeValue.slice(at + 1));
+                var line = el('br');
+
+                text.parentNode.insertBefore(line, text.nextSibling);
+                text.parentNode.insertBefore(rest, line.nextSibling);
+                text.nodeValue = text.nodeValue.slice(0, at);
+
+                ends.forEach(function (one) {
+                    if ((one.node === text) && (one.offset > at)) {
+                        one.node = rest;
+                        one.offset -= at + 1;
+                    }
+                });
+
+                [text, rest].forEach(function (piece) {
+                    if ((piece.nodeValue === '') && !ends.some(function (one) { return one.node === piece; })) {
+                        piece.remove();
+                    }
+                });
+
+                moved = true;
+                text = rest;
+            }
+        };
+
+        // The breaks under a node, those in its marks too.
+        var breaksIn = function (parent, found) {
+            Array.prototype.slice.call(parent.childNodes).forEach(function (child) {
+                if (child.nodeType === 3) {
+                    cut(child);
+                }
+            });
+
+            Array.prototype.forEach.call(parent.childNodes, function (child) {
+                if (isBreak(child)) {
+                    found.push(child);
+                } else if ((child.nodeType === 1) && !listKind(child) && !BLOCKS.test(child.tagName) && !child.classList.contains('ws-rich-block')
+                    && !child.hasAttribute('data-token') && !child.hasAttribute('data-ws-skip')) {
+                    breaksIn(child, found);
+                }
+            });
+
+            return found;
+        };
+
+        var raise = function (top) {
+            var found = breaksIn(top, []);
+
+            found.forEach(function (line) {
+                if (line.parentNode !== top) {
+                    raiseBreak(line, top, held);
+                    moved = true;
+                }
+            });
+
+            return found;
+        };
+
+        moved = unwrapLines(surface, ends);
+        raise(surface);
+
+        Array.prototype.slice.call(surface.childNodes).filter(listKind).forEach(function (list) {
+            Array.prototype.slice.call(list.children).forEach(function (item) {
+                raise(item).forEach(function (line) {
+                    // The break an item ends with is no line of its own.
+                    if (!line.nextSibling) {
+                        return;
+                    }
+
+                    var next = item.cloneNode(false);
+
+                    while (line.nextSibling) {
+                        next.appendChild(line.nextSibling);
+                    }
+
+                    ends.forEach(function (one) {
+                        if (one.node === line) {
+                            one.node = null;
+                            one.parent = item;
+                        }
+                    });
+
+                    line.remove();
+                    list.insertBefore(next, item.nextSibling);
+                    fillEmpty(item);
+                    item = fillEmpty(next);
+                    moved = true;
+                });
+            });
+        });
+
+        if (moved) {
+            putSelection(surface, held, null);
+        }
+    }
+
+    // The lines of the box in order (after ownLines()): { item }, or { nodes, br } for a line
     // of its own children (fixed when it holds a card or a block of the
     // browser's, which no list takes); after a final break an empty line.
     function boxLines(surface) {
@@ -3092,6 +3340,9 @@
             return false;
         }
 
+        ownLines(surface);
+        range = selectionRange();
+
         var all = boxLines(surface);
         var from = lineIndex(surface, all, range.startContainer, range.startOffset);
         var to = range.collapsed ? from : lineIndex(surface, all, range.endContainer, range.endOffset);
@@ -3152,6 +3403,9 @@
         if (!range || !surface.contains(range.startContainer) || !surface.contains(range.endContainer)) {
             return false;
         }
+
+        ownLines(surface);
+        range = selectionRange();
 
         var all = boxLines(surface);
         var from = lineIndex(surface, all, range.startContainer, range.startOffset);
@@ -3266,6 +3520,9 @@
             return false;
         }
 
+        ownLines(surface);
+        range = selectionRange();
+
         var all = boxLines(surface);
         var line = all[lineIndex(surface, all, range.startContainer, range.startOffset)];
         var rule = el('hr', 'ws-rule');
@@ -3308,6 +3565,8 @@
     // the same mark; an empty item ends the list there. A selection goes
     // first: over two items it leaves both, the caret at the later one.
     function itemEnter(surface) {
+        ownLines(surface);
+
         var range = selectionRange();
         var item = range ? boundaryItem(surface, range.startContainer, range.startOffset) : null;
 
@@ -4767,7 +5026,8 @@
         }
     }
 
-    // Plain text at the caret, line by line.
+    // Plain text at the caret, line by line: given a line break, insertText
+    // makes a <div> of each line, which is no line of the box.
     function pastePlain(text, singleLine) {
         if (singleLine) {
             command('insertText', text.replace(/\s*\n\s*/g, ' '));
@@ -4913,7 +5173,7 @@
                 }
 
                 dropCaret(surface, event);
-                command('insertText', String(data.getData('text/plain')).replace(/\s*\n\s*/g, singleLine ? ' ' : '\n'));
+                pastePlain(String(data.getData('text/plain')).replace(/\s*\n\s*/g, '\n'), singleLine);
             }
         });
 
@@ -5581,6 +5841,11 @@
             var item = boundaryItem(self.node, range.startContainer, range.startOffset);
 
             if ((event.key === 'Tab') && !event.shiftKey) {
+                if (!item && self.node.querySelector('ul, ol, blockquote')) {
+                    ownLines(self.node);
+                    range = selectionRange();
+                }
+
                 var all = boxLines(self.node);
                 var line = item ? null : all[lineIndex(self.node, all, range.startContainer, range.startOffset)];
                 var first = line ? (line.nodes[0] || line.br) : null;
@@ -5607,6 +5872,8 @@
 
             event.preventDefault();
             self.change(function () {
+                ownLines(self.node);
+
                 var held = holdSelection();
 
                 putSelection(self.node, held, lineStart(self.node, liftItem(self.node, item)));
@@ -5880,7 +6147,7 @@
 
         insertText: function (text) {
             this.restore();
-            command('insertText', text);
+            pastePlain(String(text), false);
             this.tidy();
             this.node.dispatchEvent(new Event('input', { bubbles: true }));
         },

@@ -5,9 +5,13 @@ module: course_certificate
 ---
 
 ## What does certificate.php show?
-- `?course=<id>`: the signed-in member's certificate of a completed course with "Certificate" on: the site's logo (`ORGANIZATION_LOGO`), the firm's name of the completion day (`platform/company-name-applied-told.md`), the member (contact name, else username), the course, the day of the completion row, the code and a QR of the check's address (`pg_qr_svg_data_uri()`). "Print or save as PDF" prints it; `assets/css/certificate.css` makes it one A4 landscape page. No PDF is made on the server.
+- `?course=<id>`: the signed-in member's certificate of a completed course with "Certificate" on: the site's logo (`ORGANIZATION_LOGO`), the firm's name of the completion day (`platform/company-name-applied-told.md`), the member (contact name, else username), the course, the day of the completion row, the code and a QR of the check's address (`pg_qr_svg_data_uri()`).
+- "Print or save as PDF" prints it; `assets/css/certificate.css` makes it one landscape page, A4 or Letter by the country (`pg_paper_size()`). No PDF is made on the server.
 - The member reaches it from the "Course progress" block: `pg_course_member_view()` gives `certificate` (the address, '' before the completion row or without "Certificate") and `pg_course.js` adds the "Certificate" link after the progress line. A classroom without a course block shows that block by itself (`designer/course-plain-pages.md`).
 - `?code=<code>` (or the form): the public check, showing name, course, day and code for a code that matches; else "No certificate has this code."
+
+## Why was the print button white on a pale page?
+- The sheet read `--bs-primary` and `--bs-font-monospace`, names of Bootstrap 5, and the page loads Bootstrap 6 alone (`--bs-primary-bg`, `--bs-font-mono`), so the fill fell away (#23244, #23190). `tests/standalone_css_tokens_test.php` holds every `--bs-*` name of the sheet against the Bootstrap 6 file.
 
 ## In which order is a certificate refused?
 - `pg_course_certificate_refusal()`, pure: switch off or tables missing 404 `off`; a visitor 401 `sign_in` (sent to `registration_entrance.php` and back); no course 404 `course`; "Certificate" off 404 `certificate`; no completion row 403 `not_complete`.

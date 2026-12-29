@@ -3711,7 +3711,7 @@
     function csvCell(value) {
         var text = (value === null || value === undefined) ? '' : String(value);
 
-        if (/^'*[=+\-@\t\r\uFF1D\uFF0B\uFF0D\uFF20]/.test(text)) {
+        if (/^'*[=+\-@\t\r\n\uFF1D\uFF0B\uFF0D\uFF20]/.test(text)) {
             text = "'" + text;
         }
 

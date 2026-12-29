@@ -548,7 +548,7 @@ function pg_event_ticket_move_stored($order_item_id, array $from, array $to, arr
     $old_date = pg_stock_notify_event_date($old, $was[1]);
 
     if (((int) ($old['reservations'] ?? 0) === 1) && ((int) ($old['limit_reservations'] ?? 0) === 1) && ($open > 0)
-        && pg_reservation_spots_write($was[0], $old_date, 'give', $open)) {
+        && pg_reservation_spots_write($was[0], $old_date, 'give', $open, 0, $had, $id)) {
         $out['freed'][] = array($was[0], $old_date);
     }
 
@@ -599,6 +599,7 @@ function pg_event_ticket_move($order_item_id, array $from, array $to, $tell, arr
 
     $steps = array(
         function () use ($line, $from, $to, $after) {
+            $line['piece_places'] = pg_event_ticket_piece_places($to[0], $line['product_id']);
             pg_announce('calendar_event.reservation_moved', pg_event_ticket_line_event($line, $to[0], $to[1], $after) + array('from_id' => $from[0], 'from_recurrence_number' => $from[1]));
         },
         function () use ($line, $from, $to) {
@@ -634,7 +635,8 @@ function pg_event_ticket_move($order_item_id, array $from, array $to, $tell, arr
  * What an event about a changed reservation line carries of it, as
  * calendar_event.reserved does (pg_order_reservation_event()). Pure.
  *
- * @param array $line   pg_event_ticket_move_line()
+ * @param array $line   pg_event_ticket_move_line(), with piece_places (1 when
+ *                      left out)
  * @param int   $event_id the event it is on now
  * @param int   $number
  * @param array $side   pg_calendar_event_notice_side() of that event
@@ -651,6 +653,7 @@ function pg_event_ticket_line_event(array $line, $event_id, $number, array $side
         'id'                => (int) $event_id,
         'recurrence_number' => (int) $number,
         'quantity'          => (int) $line['pieces'],
+        'places'            => (int) $line['pieces'] * max(0, (int) ($line['piece_places'] ?? 1)),
         'order_item_id'     => (int) $line['order_item_id'],
         'order_id'          => (int) $line['order_id'],
         'order_number'      => pg_event_number($line['order_number']),

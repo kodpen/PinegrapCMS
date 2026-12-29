@@ -55,7 +55,7 @@ function test_change_currency_every_kind()
 	// ws_change_currency_sorts() with its walk.
 	$none = array('text', 'long', 'bool', 'int', 'decimal', 'enum', 'role', 'ids', 'date', 'datetime', 'email', 'code', 'country', 'keywords', 'words', 'texts', 'content',
 		'images', 'image_alts', 'options', 'address', 'page_address', 'zones', 'stock_places', 'shelves', 'bundle_items', 'sale_values', 'axes', 'parcels',
-		'record_files', 'page_picture', 'page_pictures', 'file_picture', 'form_fields', 'task_items', 'task_ticks', 'task_refs');
+		'record_files', 'page_picture', 'page_pictures', 'file_picture', 'form_fields', 'task_items', 'task_ticks', 'task_refs', 'keeper_rhythm', 'keeper_cost');
 	$with = array();
 
 	foreach ($kinds as $type => $kind) {

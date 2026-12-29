@@ -353,6 +353,14 @@ function ws_keeper_held_more($job, $change, $duty, $now, $last)
         return 'repeated';
     }
 
+    // The Site keeper has no right to put an event before visitors by itself.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_room.php');
+    $shown = ws_keeper_event_held($change);
+
+    if ($shown !== '') {
+        return $shown;
+    }
+
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_restore.php');
 
     if (ws_keeper_restore_waits($job, $change)) {
@@ -525,6 +533,7 @@ function ws_keeper_why_said($why)
         'twin'       => lang('The site has another article on this subject by now.'),
         'links'      => lang('A link in this article leads to nothing a visitor finds any more.'),
         'day'        => lang('This duty has published as many today as it may by itself.'),
+        'calendar'   => lang('Visitors see this calendar, so a person puts the event on it.'),
         'large'      => lang('This run has changed many records already, and this change could not be taken back with them, so a person applies it.'),
         'mailed'     => lang('The Site keeper wrote to this customer about the same thing before.'),
         'second'     => lang('Held by the second check.'),
@@ -594,14 +603,29 @@ function ws_keeper_write_refused($change)
 function ws_keeper_apply($job, $actor, $change, $item)
 {
     $why = ws_keeper_apply_why($job, $change, time());
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_words.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
+
+    // The words of a page somebody has open, or that the Content rules leave
+    // to a person, are not done, as its design is. The mark of words from
+    // outside is no such rule: that change waits.
+    if (((string) $change['record_type'] === 'page_text') && (($why === 'open')
+        || (($why === '') && ws_content_rules_marked($change) && (ws_content_rules_outside_says($change, (string) $job['assistant']) === '')))) {
+        ws_keeper_words_not($job, $change, $why ?: 'rules');
+
+        return false;
+    }
+
     $error = ws_keeper_why_said($why);
 
     if ($why === '') {
         ws_assist_applying(true);
 
         try {
-            $done = ws_keeper_as_run($job, function () use ($actor, $change) {
-                return ws_change_apply($actor, (int) $change['id'], 'assist');
+            $done = ws_keeper_as_run($job, function () use ($job, $actor, $change) {
+                return ws_keeper_words_within($job, ws_keeper_words_pages(array($change)), function () use ($actor, $change) {
+                    return ws_change_apply($actor, (int) $change['id'], 'assist');
+                });
             });
         } finally {
             ws_assist_applying(false);

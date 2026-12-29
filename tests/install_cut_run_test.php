@@ -129,3 +129,46 @@ function test_install_cut_run_installer_wiring()
 	pg_assert_true(($cut_at !== false) && ($cut_at < $unlock_at), 'without an administrator the lock answers before it reads a password');
 	pg_assert_contains('if (($software_installed == true) && ($install_own_site == false)) {', $source, 'only the run\'s own site is replaced without a question');
 }
+
+function test_install_cut_run_says_when_the_run_is_gone()
+{
+	$file = sys_get_temp_dir() . '/pg_run_gone_' . getmypid() . '.json';
+
+	pg_assert_same(array('run' => '', 'gone' => false), pg_install_run_state($file), 'nothing is known of a run that left no lock');
+
+	$held = pg_install_run_hold($file);
+	$first = pg_install_run_state($file);
+
+	pg_assert_same(12, strlen($first['run']), 'a run at work is named');
+	pg_assert_false($first['gone'], 'and is not gone');
+
+	// what the system does when the process ends or is killed
+	fclose($held);
+	pg_assert_same(array('run' => $first['run'], 'gone' => true), pg_install_run_state($file), 'the lock went with it');
+
+	$held = pg_install_run_hold($file);
+	$second = pg_install_run_state($file);
+	pg_assert_true(($second['run'] !== $first['run']) && ($second['gone'] === false), 'the run that goes on has a word of its own');
+	pg_assert_same(null, pg_install_run_hold($file), 'one run holds the file at a time');
+	pg_assert_true(is_file($file . '.lock'), 'and its lock is left alone');
+
+	fclose($held);
+	@unlink($file . '.lock');
+}
+
+function test_install_cut_run_progress_answer_keeps_what_was_written()
+{
+	$answer = json_decode(pg_install_progress_answer('{"steps":[],"done":false,"restore":"a4"}', array('run' => 'abcdefabcdef', 'gone' => true)), true);
+
+	pg_assert_same(array('steps' => array(), 'done' => false, 'restore' => 'a4', 'run' => 'abcdefabcdef', 'gone' => true), $answer, 'the run is added to the progress');
+	pg_assert_same('{"steps":[', pg_install_progress_answer('{"steps":[', array('run' => '', 'gone' => false)), 'a file read half written goes out as it is');
+}
+
+function test_install_cut_run_screen_looks_for_a_run_that_is_gone()
+{
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/install/index.php');
+
+	pg_assert_contains('$install_run_lock = pg_install_run_hold($install_progress_file);', $source, 'the run holds its lock until the request ends');
+	pg_assert_contains('else { pg_install_watch_gone(answer); }', $source, 'every answer of the progress is looked at');
+	pg_assert_contains('$("#pg_install_frame").on("load", pg_install_frame_ended);', $source, 'the load event and the lock lead to one place');
+}

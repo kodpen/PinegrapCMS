@@ -42,10 +42,10 @@ define('BASE_CURRENCY_CODE', 'EUR');
 
 $pdo = new PDO('sqlite::memory:');
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-$pdo->exec("CREATE TABLE orders (id INTEGER, order_number INTEGER, total INTEGER, status TEXT, erp_on_account INTEGER, erp_account_id INTEGER, erp_invoice_id INTEGER, charged_currency TEXT, charged_rate REAL, erp_invoiced_outside INTEGER)");
+$pdo->exec("CREATE TABLE orders (id INTEGER, order_number INTEGER, total INTEGER, status TEXT, erp_on_account INTEGER, erp_account_id INTEGER, erp_invoice_id INTEGER, charged_currency TEXT, charged_rate REAL, erp_invoiced_outside INTEGER, paid_at INTEGER DEFAULT 0)");
 $pdo->exec("CREATE TABLE erp_invoices (id INTEGER, direction TEXT, account_id INTEGER, order_id INTEGER)");
 $pdo->exec("INSERT INTO erp_invoices VALUES (50, 'sales', 7, 0)");
-$pdo->exec("INSERT INTO orders VALUES
+$pdo->exec("INSERT INTO orders (id, order_number, total, status, erp_on_account, erp_account_id, erp_invoice_id, charged_currency, charged_rate, erp_invoiced_outside) VALUES
 	(1, 1001, 30000, 'complete', 1, 7, 0, '', 0, 0),
 	(2, 1002, 10000, 'exported', 1, 7, 0, 'USD', 0.5, 0),
 	(3, 1003, 99900, 'complete', 1, 7, 41, '', 0, 0),
@@ -64,6 +64,7 @@ function pg_schema_has($table, $column = '') { return $table !== 'config_text'; 
 function pg_config_text($name) { return ''; }
 function waf_table_has_column($table, $column) { return true; }
 function db_item($sql) { $row = $GLOBALS['pdo']->query($sql)->fetch(PDO::FETCH_ASSOC); return $row ? $row : null; }
+function db_items($sql) { return $GLOBALS['pdo']->query($sql)->fetchAll(PDO::FETCH_ASSOC); }
 function db_values($sql) { return $GLOBALS['pdo']->query($sql)->fetchAll(PDO::FETCH_COLUMN); }
 
 function db_value($sql)
@@ -106,10 +107,10 @@ function test_erp_credit_waiting_orders_are_the_checkouts()
 		return;
 	}
 
-	pg_assert_same(array('count' => 2, 'total' => 35000), $run[0], 'the orders with no invoice yet, in the home currency');
+	pg_assert_same(array('count' => 2, 'total' => 35000, 'paid' => 0), $run[0], 'the orders with no invoice yet, in the home currency');
 	pg_assert_same(35000, $run[1] ?? null, 'the figure the checkout weighs is the same');
-	pg_assert_same(array('count' => 1, 'total' => 5000), $run[2] ?? null, 'without the order the invoice is made from');
-	pg_assert_same(array('count' => 0, 'total' => 0), $run[3] ?? null, 'an account without any');
+	pg_assert_same(array('count' => 1, 'total' => 5000, 'paid' => 0), $run[2] ?? null, 'without the order the invoice is made from');
+	pg_assert_same(array('count' => 0, 'total' => 0, 'paid' => 0), $run[3] ?? null, 'an account without any');
 }
 
 // Limit 1,000.00, nothing owed, 350.00 waiting.

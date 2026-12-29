@@ -456,10 +456,11 @@ function pg_event_workspace_events()
 // is laid out flat, a bounce's yes/no becomes 0/1 and a bounce names the
 // contact of its address ($contact_of: address => contact id, 0 for none).
 // A shipment names whose parcel it is, as the shipping e-mail does
-// ($names_of: ship_tos ids => names, '' for an order with one address).
+// ($names_of: ship_tos ids => names, '' for an order with one address), and
+// what of the order is still to come ($waits_of: ship_tos ids => text).
 // The webhook's own body is left as it is: it names no person of a shipment.
-// Pure but for $contact_of and $names_of.
-function pg_event_workspace_payload($event, $payload, $contact_of = 'pg_contact_of_address', $names_of = 'pg_shipment_recipient_names')
+// Pure but for $contact_of, $names_of and $waits_of.
+function pg_event_workspace_payload($event, $payload, $contact_of = 'pg_contact_of_address', $names_of = 'pg_shipment_recipient_names', $waits_of = 'pg_shipment_still_to_come')
 {
     $payload = (array) $payload;
 
@@ -483,6 +484,7 @@ function pg_event_workspace_payload($event, $payload, $contact_of = 'pg_contact_
 
     if (in_array((string) $event, array('order.shipped', 'order.delivered'), true)) {
         $payload['recipient_names'] = (string) call_user_func($names_of, array((int) ($payload['ship_to_id'] ?? 0)));
+        $payload['still_to_come'] = (string) call_user_func($waits_of, array((int) ($payload['ship_to_id'] ?? 0)));
     }
 
     return $payload;

@@ -132,7 +132,7 @@ function ws_ai_propose_refusal($row, $state, $type, $action, $id, $field, $value
 function ws_change_measures_unsaid($kind, $fields) { return ""; }
 function ws_ai_viewer($id) { return array("id" => (int) $id, "role" => 0); }
 take("ai", array("ws_ai_changes_count", "ws_ai_change_out")); take("ai_standing", array("ws_ai_standing_id"));
-take("ai_change_kinds", array("ws_ai_change_kinds_gate")); take("ai_chain", array("ws_ai_chain_steps", "ws_ai_propose_chain"));
+take("ai_change_kinds", array("ws_ai_change_kinds_gate", "ws_ai_change_kinds_job", "ws_ai_change_kind_mapped")); take("ai_chain", array("ws_ai_chain_steps", "ws_ai_propose_chain"));
 $say = function ($chain) { $state = array(); return ws_ai_propose_chain(array("requested_by" => 1, "channel_id" => 3), $state, array("chain" => $chain))["error"] ?? ""; };
 $guess = array("type" => "order", "action" => "refund", "id" => 0);
 $out = array($say(array(array("id" => 22) + $cancel, $guess)), $say(array($cancel, $guess)), $say(array($guess, $cancel)));

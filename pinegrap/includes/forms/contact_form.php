@@ -1172,14 +1172,14 @@ function pg_contact_form_detail_cards($values, $work_extra, $groups_html, $sourc
                             <div class="card pg-card mb-7">
                                 <h2 class="card-header bg-reset border-0 pg-title-section">' . lang('Home and work') . '</h2>
                                 <div class="card-body">
-                                    <div class="row gx-7">
+                                    <div class="row g-7">
                                         <section class="col-12 xl:col-6" aria-labelledby="contact_home_label">
                                             <h3 class="pg-group-label" id="contact_home_label">' . lang('Home') . '</h3>
                                             <div class="row">' . $output_home . '
                                             </div>' .
                                             pg_contact_form_fold('home-fax', lang('Fax'), 'bi-printer', pg_contact_form_fold_line($values, array('home_fax'), lang('No fax number')), pg_contact_form_any_filled($values, array('home_fax')), pg_contact_form_text_field($values, 'home_fax', lang('Fax'), 50, 'tel', 'col-12 pg-field-span-6')) . '
                                         </section>
-                                        <section class="col-12 xl:col-6 mt-7 xl:mt-0" aria-labelledby="contact_work_label">
+                                        <section class="col-12 xl:col-6" aria-labelledby="contact_work_label">
                                             <h3 class="pg-group-label" id="contact_work_label">' . lang('Work') . '</h3>
                                             <div class="row">' . $output_work . '
                                             </div>' .

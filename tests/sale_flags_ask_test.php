@@ -224,6 +224,15 @@ function test_sale_flags_ask_a_job()
 	pg_assert_contains('2 to be answered on their own row.', ws_assist_decide_all_text(true, 1, 0, 0, 0, 2));
 }
 
+// A kind that only a person presses: "Approve all" leaves it on its row.
+function test_sale_flags_ask_approve_all_leaves_what_only_a_person_presses()
+{
+	$types = array('keeper_rhythm' => array('person_only' => true, 'fields' => array()), 'task' => array('fields' => array()));
+	$rows = array(array('record_type' => 'keeper_rhythm', 'action' => 'update', 'fields' => '[]'), array('record_type' => 'task', 'action' => 'update', 'fields' => '[]'));
+
+	pg_assert_same(array($rows[1]), ws_assist_decide_all_takes($rows, $types));
+}
+
 // Where a change is written: nothing without a press, whatever led there,
 // a row that waited since before and a job already running among them.
 function test_sale_flags_ask_where_a_change_is_applied()

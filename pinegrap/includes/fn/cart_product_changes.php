@@ -140,8 +140,44 @@ function pg_required_product_sold($product)
 }
 
 /**
+ * The products an order holds, those inside its sets too: a buyer of a set
+ * with the game in it has the game, and an add-on asks them for no second.
+ * Lines saved for later are left out.
+ *
+ * @param int $order_id
+ * @return array product id => true
+ */
+function pg_required_products_held($order_id)
+{
+    $lines = "FROM order_items
+        WHERE order_items.order_id = '" . (int) $order_id . "'" . pg_order_item_active_sql('order_items');
+    $held = array_fill_keys(array_map('intval', array_column((array) db_items("SELECT DISTINCT order_items.product_id " . $lines), 'product_id')), true);
+
+    return $held + pg_required_products_in_sets(array_keys($held));
+}
+
+/**
+ * The products inside the sets among some products.
+ *
+ * @param array $product_ids
+ * @return array product id => true
+ */
+function pg_required_products_in_sets(array $product_ids)
+{
+    if (!$product_ids || !pg_bundles_ready()) {
+        return array();
+    }
+
+    return array_fill_keys(array_map('intval', array_column((array) db_items("SELECT DISTINCT product_bundle_items.product_id
+        FROM product_bundle_items
+        INNER JOIN products AS bundle ON bundle.id = product_bundle_items.bundle_id AND bundle.bundle = 1
+        WHERE product_bundle_items.bundle_id IN (" . implode(', ', array_map('intval', $product_ids)) . ")"), 'product_id')), true);
+}
+
+/**
  * Puts the product another one requires in the cart. False when it cannot be
- * bought now; the caller then shows pg_required_product_error(). It goes to
+ * bought now, a full pre-order included: the cart's check would take it out
+ * again and the shopper would go round. The caller then shows pg_required_product_error(). It goes to
  * the recipient of the line that requires it, so a gift sent to one address
  * opens no second parcel; a line that goes to nobody leaves it to
  * add_order_item().
@@ -158,7 +194,7 @@ function pg_required_product_add($product_id, $order_item_id)
 
     $product = db_item("SELECT enabled, selection_type, inventory, " . pg_stock_web_sql('products') . " AS inventory_quantity, backorder FROM products WHERE id = '" . (int) $product_id . "'");
 
-    if (!pg_required_product_sold($product ? $product : null)) {
+    if (!pg_required_product_sold($product ? $product : null) || (pg_preorder_add_refusal($product_id, 1) !== '')) {
         return false;
     }
 

@@ -595,14 +595,21 @@ function pg_order_page_list_amount_term($term, array $separators, $symbol)
  *                           while the payment of counter sales is not recorded
  * @param string $exchange   the condition of an exchange order, whose unpaid
  *                           part is its difference; '' where none is known
+ * @param string $returned   pg_order_erp_returned_amount_sql(), what a counter
+ *                           sale that took money is not asked for; '' where
+ *                           no return invoice is known
  * @return string a CASE; '' for no pill
  */
-function pg_order_page_list_payment_word_sql($paid_known, $on_account, $refund, $short, $awaiting, $cod = '', $part = '', $received = '', $cards = '0', $cancelled_received = '', $exchange = '')
+function pg_order_page_list_payment_word_sql($paid_known, $on_account, $refund, $short, $awaiting, $cod = '', $part = '', $received = '', $cards = '0', $cancelled_received = '', $exchange = '', $returned = '')
 {
     $unknown = $paid_known ? pg_transfer_payment_unknown_sql() : '';
+    // As pg_order_view_counter_payment(): a sale that took nothing is asked
+    // for its whole total.
+    $credited = (($received !== '') && ($returned !== ''))
+        ? ' AND ((' . $received . ' <= 0' . ($paid_known ? ' AND orders.paid_at = 0' : '') . ') OR ' . $received . ' + ' . $returned . ' < orders.total)' : '';
 
     return 'CASE'
-        . (($received !== '') ? " WHEN orders.type = 'local' AND orders.status NOT IN ('incomplete', 'cancelled') AND orders.total > 0 AND " . $received . " < orders.total THEN CASE" . ($paid_known ? " WHEN orders.paid_at > 0 THEN 'to_record'" : '') . " WHEN " . $received . " > 0 THEN 'part' ELSE 'unpaid' END" : '')
+        . (($received !== '') ? " WHEN orders.type = 'local' AND orders.status NOT IN ('incomplete', 'cancelled') AND orders.total > 0 AND " . $received . " < orders.total" . $credited . " THEN CASE" . ($paid_known ? " WHEN orders.paid_at > 0 THEN 'to_record'" : '') . " WHEN " . $received . " > 0 THEN 'part' ELSE 'unpaid' END" : '')
         . ' WHEN ' . $short . (($exchange !== '') ? " THEN CASE WHEN " . $exchange . " THEN 'difference' ELSE 'short' END" : " THEN 'short'")
         . (($part !== '') ? ' WHEN ' . $on_account . ' = 0 AND ' . $part . " THEN CASE WHEN orders.status = 'cancelled' THEN '' ELSE 'part' END" : '')
         . " WHEN orders.status = 'incomplete' OR (orders.total <= 0 AND " . $cards . " <= 0) THEN ''"
@@ -650,7 +657,8 @@ function pg_order_page_list_pill_search(array $filter)
         ($filter['paid_known'] && pg_order_erp_received_ready()) ? pg_order_part_payment_unmarked_sql(pg_schema_has('erp_invoices', 'parent_invoice_id'), pg_order_cancel_received_ready()) : '',
         pg_counter_sale_payment_recorded() ? pg_counter_sale_received_sql(pg_order_cancel_received_ready()) : '', pg_order_gift_card_redeemed_sql(),
         pg_counter_sale_payment_recorded() ? pg_counter_sale_cancel_received_sql(pg_order_cancel_received_ready()) : '',
-        pg_schema_has('orders', 'follows_kind') ? "orders.follows_kind = 'exchange'" : '');
+        pg_schema_has('orders', 'follows_kind') ? "orders.follows_kind = 'exchange'" : '',
+        (pg_counter_sale_payment_recorded() && pg_schema_has('erp_invoices', 'parent_invoice_id')) ? pg_order_erp_returned_amount_sql() : '');
 
     // An address counts as begun with a parcel that left the shop or a counted
     // line partly sent.
@@ -933,6 +941,22 @@ function pg_order_page_list_select($paid_known)
 }
 
 /**
+ * The query that gives 1 while an order of the list was charged in another
+ * currency than the base one. The currency is asked before the list's own
+ * condition: a shipping filter reads every line of an order, and an order of
+ * the base currency has no need of it. Pure.
+ *
+ * @param string $from  the list's tables
+ * @param string $where the list's condition
+ * @param string $base  base currency code
+ * @return string
+ */
+function pg_order_page_list_other_currency_sql($from, $where, $base)
+{
+    return 'SELECT 1 FROM ' . $from . " WHERE (UPPER(TRIM(orders.charged_currency)) NOT IN ('', '" . escape($base) . "')) AND (" . $where . ') LIMIT 1';
+}
+
+/**
  * The list's source, null for a user who may not read it. $params are the
  * screen's filters (pg_order_page_list_state()).
  */
@@ -955,7 +979,7 @@ function pg_order_page_list_source($user, $params)
         if ($answer === null) {
             $base = pg_order_currency_code(defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '');
             $answer = !pg_order_charged_ready()
-                || !db_value('SELECT 1 FROM ' . $from . ' WHERE ' . $where . " AND (UPPER(TRIM(orders.charged_currency)) NOT IN ('', '" . escape($base) . "')) LIMIT 1");
+                || !db_value(pg_order_page_list_other_currency_sql($from, $where, $base));
         }
 
         return $answer;

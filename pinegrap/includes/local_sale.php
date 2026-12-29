@@ -669,7 +669,8 @@ function local_sale_stock_error($product, $wanted, $completing = false)
  * unit, order_item_gift_cards), which the counter does not have: the scan,
  * the search, the cart and the external API's POST /orders refuse it before
  * any money is taken. A donation without a price has its amount typed by the
- * giver, and the counter has no box for it: it was sold for 0.
+ * giver, and the counter has no box for it: it was sold for 0. A pre-order
+ * whose day is still to come has nothing to hand over yet.
  *
  * @param array $product  keys: gift_card, selection_type, price (the
  *                        product's, or the line's own for a cart line)
@@ -685,15 +686,23 @@ function local_sale_product_refusal($product)
         return lang('A donation without a price cannot be sold at the counter: its amount is entered on the site.');
     }
 
-    // A ticket of an event needs its date (a cart line's id is not the
-    // product's); a line that has one is checked by pg_counter_event_errors().
+    // A cart line's id is not the product's.
+    $product_id = (int) ($product['product_id'] ?? $product['id'] ?? 0);
+    $preorder = pg_preorder_counter_refusal($product_id);
+
+    if ($preorder !== '') {
+        return $preorder;
+    }
+
+    // A ticket of an event needs its date; a line that has one is checked by
+    // pg_counter_event_errors().
     if ((int) ($product['calendar_event_id'] ?? 0) > 0) {
         return '';
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_only.php');
 
-    return pg_event_ticket_only_reason($product['product_id'] ?? $product['id'] ?? 0);
+    return pg_event_ticket_only_reason($product_id);
 }
 
 /**
@@ -1042,7 +1051,11 @@ function local_sale_set_qty($item_id, $quantity)
     // is above (pg_local_order_line_errors()).
     if ($quantity > (int) $item['quantity']) {
         $others = local_sale_cart_qty($order_id, $item['product_id'], $item['id']);
-        $stock_error = local_sale_stock_error($item, $others + $quantity);
+        $stock_error = pg_preorder_counter_refusal($item['product_id']);
+
+        if ($stock_error === '') {
+            $stock_error = local_sale_stock_error($item, $others + $quantity);
+        }
 
         if ($stock_error === '') {
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/counter_sale_event.php');
@@ -1754,7 +1767,25 @@ function local_sale_cash_short($method, $received, $total)
 }
 
 /**
- * Tills and bank accounts money can go to.
+ * Why a till cannot take the money of a counter sale, which is always in the
+ * store's base currency, or '' when it can: the refusal its receipt would
+ * meet once the sale is complete.
+ *
+ * @param array     $till  erp_cash_accounts row: id, currency
+ * @param bool|null $fx_on null asks erp_fx_enabled()
+ * @return string
+ */
+function local_sale_till_refusal($till, $fx_on = null)
+{
+    $fx_on = ($fx_on === null) ? erp_fx_enabled() : $fx_on;
+    $base = erp_base_currency();
+
+    return erp_receipt_till_currency_refusal(erp_till_money_currency($till, $fx_on), $base, $base, $fx_on);
+}
+
+/**
+ * Tills and bank accounts the money of a sale can go to; one kept in a
+ * foreign currency takes none of it.
  *
  * @return array
  */
@@ -1764,7 +1795,11 @@ function local_sale_tills()
         return array();
     }
 
-    return (array) db_items("SELECT id, name, kind FROM erp_cash_accounts WHERE is_active = 1 ORDER BY sort_order ASC, id ASC");
+    $tills = (array) db_items("SELECT id, name, kind, currency FROM erp_cash_accounts WHERE is_active = 1 ORDER BY sort_order ASC, id ASC");
+
+    return array_values(array_filter($tills, function ($till) {
+        return local_sale_till_refusal($till) === '';
+    }));
 }
 
 /**
@@ -2522,7 +2557,10 @@ function local_sale_render_pay($user)
             . '<button type="button" class="pg-sale-link no-submit align-self-start" data-sale-method="cash">' . lang('One way of paying') . '</button>'
             . '</div></div>';
     } elseif ($erp && $can_cash) {
-        $output .= '<div class="pg-sale-note" data-sale-when="cash"' . (($method === 'cash') ? '' : ' hidden') . '><i class="bi bi-info-circle" aria-hidden="true"></i><span>' . lang('No till or bank account is set up, so the money is not recorded; the invoice stays open.') . '</span></div>';
+        $no_till = ((int) db_value("SELECT COUNT(*) FROM erp_cash_accounts WHERE is_active = 1") === 0)
+            ? lang('No till or bank account is set up, so the money is not recorded; the invoice stays open.')
+            : lang(array('string' => 'No till or bank account is kept in {var:1}, so the money is not recorded; the invoice stays open.', 'vars' => erp_base_currency()));
+        $output .= '<div class="pg-sale-note" data-sale-when="cash"' . (($method === 'cash') ? '' : ' hidden') . '><i class="bi bi-info-circle" aria-hidden="true"></i><span>' . h($no_till) . '</span></div>';
     } elseif ($erp) {
         // What stays owed is said by the invoice's own note
         // (local_sale_render_invoice_note()).

@@ -1314,7 +1314,8 @@ function pg_privacy_export_collect(array $found, $operator_id = 0, $sent_to = ''
         }
     }
 
-    $sections['form_submissions'] = pg_privacy_export_join(array($sections['form_submissions'], pg_privacy_export_named_in($erase_scope['cell_ids'])));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_order_places.php');
+    $sections['form_submissions'] = pg_privacy_export_join(array($sections['form_submissions'], pg_privacy_export_named_in($erase_scope['cell_ids']), pg_privacy_places_pack($found['order_places'] ?? array())));
 
     // Signatures given in a form, each with how it was given
     // (pg_privacy_export_signature_row()).
@@ -2318,15 +2319,18 @@ function pg_privacy_export_check_users(array $found)
  * Find a person and read their pack, unless the operator may not export
  * them.
  *
- * @param array $input     any of email, user_id, contact_id
+ * @param array $input     any of email, user_id, contact_id; order_places
+ *                         (pg_privacy_place_ticked())
  * @param array $operator  role, id
  * @param array $meta      site, prepared_by (time is now), sent_to (the
  *                         address the person gets the file at, for one no
  *                         staff reads)
- * @return array  status (empty | refused | choose | not_found | ok), found,
- *                document, left (records left out as they name nobody);
+ * @return array  status (empty | refused | choose | places | not_found |
+ *                unticked | ok), found, document, left (records left out as
+ *                they name nobody), places (pg_privacy_places());
  *                choose: several people share the address and nobody is
- *                ticked
+ *                ticked; places: a tick is none of these; unticked:
+ *                nothing but places, none of them ticked
  */
 function pg_privacy_export_build(array $input, array $operator, array $meta)
 {
@@ -2344,14 +2348,22 @@ function pg_privacy_export_build(array $input, array $operator, array $meta)
         return array('status' => 'choose', 'found' => $found, 'document' => null);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_order_places.php');
+    list('found' => $found, 'places' => $places) = pg_privacy_places_found($found, (array) ($input['order_places'] ?? array()));
+
+    if ($places['refused']) {
+        return array('status' => 'places', 'found' => $found, 'document' => null, 'places' => $places);
+    }
+
     $meta['time'] = time();
     $document = pg_privacy_export_document($found['person'], pg_privacy_export_collect($found, (int) ($operator['id'] ?? 0), (string) ($meta['sent_to'] ?? '')), $meta);
 
     return array(
-        'status'   => array_sum(pg_privacy_export_counts($document)) ? 'ok' : 'not_found',
+        'status'   => array_sum(pg_privacy_export_counts($document)) ? 'ok' : ($places['rows'] ? 'unticked' : 'not_found'),
         'found'    => $found,
         'document' => $document,
         'left'     => pg_privacy_address_left(),
+        'places'   => $places,
     );
 }
 

@@ -365,7 +365,7 @@ function test_site_keeper_gate_every_tool_is_held_or_not_given()
 
 	// Each asks the gate itself, or ends in a tool that does; the last is
 	// held to the duty's own addresses and tools.
-	$held = array('draw_3d', 'draw_canvas', 'draw_picture', 'edit_canvas', 'find_photos', 'find_post_homes', 'mark_checks', 'propose_change', 'propose_form', 'propose_page', 'propose_page_text', 'propose_record',
+	$held = array('draw_3d', 'draw_canvas', 'draw_picture', 'edit_canvas', 'find_photos', 'find_post_homes', 'mark_checks', 'propose_change', 'propose_form', 'propose_page', 'propose_page_text', 'propose_record', 'propose_rhythm',
 		'read_3d_guide', 'read_canvas', 'read_file', 'read_flow', 'read_flow_runs', 'read_module', 'read_outside_source', 'read_page_as_visitor', 'read_posts', 'read_record', 'read_report', 'read_site', 'read_stuck_pages', 'read_watch', 'search_records', 'view_image', 'write_translation', 'write_document');
 	// A page's design asks the gate by its own area (ws_assist_design_run()).
 	$held = array_merge($held, array('read_page', 'find_components', 'find_collections', 'read_recipe', 'check_design', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css',

@@ -981,6 +981,7 @@ function ws_talk_change_card($change, $icon)
         'can_apply'   => $here && !empty($change['can_apply']),
         'can_dismiss' => ($here || $draft) && !empty($change['can_dismiss']),
         'can_undo'    => $here && !empty($change['can_undo']) && ($status === 'applied'),
+        'undo_asks'   => (string) ($change['undo_asks'] ?? ''),
         'can_open'    => $can_open,
         'open_flow'   => $can_open ? lang('Open as a flow') : '',
         // A flow of its own: the Flows screen shows it on its canvas without

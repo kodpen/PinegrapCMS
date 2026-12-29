@@ -25,6 +25,7 @@ function test_flow_box_tells_places()
 	$graph = array('nodes' => array(
 		array('id' => 'plain', 'config' => array('subject' => 'Tomorrow: {{record_title}}', 'body' => 'Start: {{trigger.start_at}}')),
 		array('id' => 'counted', 'config' => array('body' => 'Places: {{trigger.quantity}}')),
+		array('id' => 'places', 'config' => array('body' => 'Places: {{trigger.places}}')),
 		array('id' => 'default', 'config' => array('body' => 'Places: {{trigger.quantity|1}}')),
 		array('id' => 'campaign', 'config' => array('body' => 'Places: ^^quantity^^')),
 		array('id' => 'template', 'config' => array('params' => array('1' => '{{trigger.quantity}}'))),
@@ -32,7 +33,7 @@ function test_flow_box_tells_places()
 		array('id' => 'circle', 'config' => array('body' => '{{node.circle.text}} {{node.gone.text}}')),
 	));
 
-	foreach (array('plain' => false, 'counted' => true, 'default' => true, 'campaign' => true, 'template' => true, 'through' => true, 'circle' => false, 'gone' => false) as $id => $expected) {
+	foreach (array('plain' => false, 'counted' => true, 'places' => true, 'default' => true, 'campaign' => true, 'template' => true, 'through' => true, 'circle' => false, 'gone' => false) as $id => $expected) {
 		pg_assert_same($expected, ws_flow_box_tells_places($graph, $id), $id);
 	}
 }

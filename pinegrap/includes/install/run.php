@@ -366,7 +366,7 @@ function pg_install_ui_backup_drop($limit, $limit_label)
     return '<div class="pg-drop pg-install-drop" id="pg_zip_area">'
         . '<i class="bi bi-file-earmark-zip" aria-hidden="true"></i>'
         . '<label class="pg-list-row-title" for="backup_zip">' . h(lang('Upload a backup archive')) . '</label>'
-        . '<span class="pg-field-help" id="backup_zip_help">' . h(lang(array('string' => 'Only .zip files, and the server accepts at most {var:1}.', 'vars' => $limit_label))) . '</span>'
+        . '<span class="pg-field-help" id="backup_zip_help">' . h(lang(array('string' => 'Only .zip files, and the server accepts at most {var:1}.', 'vars' => $limit_label))) . ' ' . h(lang('Copy a larger one with FTP into the data/backups folder, as the .zip file or as the backup folder: it is listed here when this page is opened again.')) . '</span>'
         . '<input type="file" name="backup_zip" id="backup_zip" accept=".zip,application/zip" class="pg-install-drop-file" aria-describedby="backup_zip_help" data-limit="' . (int) $limit . '">'
         . '<div class="pg-field-help pg-field-error d-none" id="pg_zip_too_large" role="alert"></div>'
         . '<button type="submit" class="pg-button pg-button-quiet pg-button-sm" name="submit_backup_zip" value="1" formnovalidate><i class="bi bi-upload" aria-hidden="true"></i>' . h(lang('Upload and Extract')) . '</button>'

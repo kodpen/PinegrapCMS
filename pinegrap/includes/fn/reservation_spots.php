@@ -5,7 +5,8 @@
  * The one write path of a calendar event date's remaining places
  * (remaining_reservation_spots): an order taking them, a cancel or a
  * refunded return giving them back, a restore taking them again and Edit
- * Event setting them. Every write runs under a named lock for the date, so
+ * Event setting them. A place that comes back goes first to the date's orders
+ * that were sold without one (pg_reservation_cover_plan()). Every write runs under a named lock for the date, so
  * two first reservations at once cannot leave two rows; a date that already
  * has several rows is reduced to one. get_calendar_event() reads the rows.
  *
@@ -311,15 +312,15 @@ function pg_order_places_taken_recorded($order_item_id)
  *
  * @param int $order_item_id
  * @param int $taken 0 when it got none
- * @return void
+ * @return bool whether it was written
  */
 function pg_order_places_taken_record($order_item_id, $taken)
 {
     if (((int) $order_item_id <= 0) || !pg_schema_has('order_items', 'places_taken')) {
-        return;
+        return false;
     }
 
-    db_q("UPDATE order_items SET places_taken = ? WHERE id = ?", array((string) max(0, (int) $taken), (string) (int) $order_item_id));
+    return (bool) db_q("UPDATE order_items SET places_taken = ? WHERE id = ?", array((string) max(0, (int) $taken), (string) (int) $order_item_id));
 }
 
 /**
@@ -521,9 +522,224 @@ function pg_reservation_spots_recount_sides($recount, $mode, $quantity, $left_ou
 }
 
 /**
+ * Shares places that come back out to the lines of their date that were sold
+ * without one: in the order given, each up to what its units no refund took
+ * ask; the rest is what goes on sale. A line whose places are not recorded
+ * gets none. A piece's places are read as pg_reservation_piece_places() reads
+ * them. Pure.
+ *
+ * @param array $lines  the date's standing lines, the oldest order first: rows
+ *                      with order_item_id, order_id, order_number, quantity,
+ *                      places_taken, refunded (units) and piece_places
+ * @param int   $places the places that come back
+ * @return array covers: list of order_item_id, order_id, order_number, places
+ *               (given now) and taken (the line's places_taken after); rest:
+ *               the places left to sell
+ */
+function pg_reservation_cover_plan(array $lines, $places)
+{
+    $rest = max(0, (int) $places);
+    $covers = array();
+
+    foreach ($lines as $line) {
+        if ($rest === 0) {
+            break;
+        }
+
+        if (($line['places_taken'] === null) || ($line['places_taken'] === '')) {
+            continue;
+        }
+
+        $asked = max(0, (int) $line['quantity']);
+        $refunded = min($asked, max(0, (int) $line['refunded']));
+        $piece = pg_reservation_piece_places($line['places_taken'], $asked, $line['piece_places']);
+        $held = pg_reservation_places_to_open($line['places_taken'], $asked, $refunded, $asked - $refunded, $piece);
+        $given = min($rest, (($asked - $refunded) * $piece) - $held);
+
+        if ($given <= 0) {
+            continue;
+        }
+
+        $rest -= $given;
+        $covers[] = array(
+            'order_item_id' => (int) $line['order_item_id'],
+            'order_id'      => (int) $line['order_id'],
+            'order_number'  => (string) $line['order_number'],
+            'places'        => $given,
+            // The places of the refunded units count as got, so that a later
+            // cancel opens every place the line holds.
+            'taken'         => ($refunded * $piece) + $held + $given,
+        );
+    }
+
+    return array('covers' => $covers, 'rest' => $rest);
+}
+
+/**
+ * The standing lines of a date whose places are recorded, for
+ * pg_reservation_cover_plan(): placed orders that are not cancelled, the
+ * oldest first.
+ *
+ * @param int $event_id
+ * @param int $date
+ * @param int $except   an order left out (one about to be cancelled), 0 for none
+ * @return array
+ */
+function pg_reservation_cover_lines($event_id, $date, $except = 0)
+{
+    if (!pg_schema_has('order_items', 'places_taken')) {
+        return array();
+    }
+
+    $of = "(order_items.calendar_event_id = '" . (int) $event_id . "') AND (order_items.recurrence_number = '" . max(0, (int) $date) . "')";
+    $result = db_q(
+        "SELECT order_items.id AS order_item_id, order_items.order_id, orders.order_number, order_items.calendar_event_id, order_items.product_id,
+            order_items.quantity, order_items.places_taken, " . pg_calendar_event_returned_sql($of) . " AS refunded
+        FROM order_items
+        INNER JOIN orders ON orders.id = order_items.order_id
+        WHERE " . $of . "
+            AND (order_items.places_taken IS NOT NULL)
+            AND (order_items.order_id <> ?)
+            AND (orders.status NOT IN ('incomplete', 'cancelled'))" . pg_order_item_active_sql() . "
+        ORDER BY orders.order_date, orders.id, order_items.id",
+        array((string) (int) $except));
+    $lines = array();
+
+    while ($result && ($row = mysqli_fetch_assoc($result))) {
+        $lines[] = $row;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
+
+    return pg_reservation_lines_with_places($lines);
+}
+
+/**
+ * The order of an order line.
+ *
+ * @param int $order_item_id
+ * @return array|null order_id, order_number
+ */
+function pg_reservation_line_order($order_item_id)
+{
+    if ((int) $order_item_id <= 0) {
+        return null;
+    }
+
+    $order = db_item("SELECT orders.id AS order_id, orders.order_number
+        FROM order_items
+        INNER JOIN orders ON orders.id = order_items.order_id
+        WHERE order_items.id = '" . (int) $order_item_id . "'");
+
+    return $order ? $order : null;
+}
+
+/**
+ * Gives places that come back to the date's orders sold without one. Called
+ * by pg_reservation_spots_write() alone, under the date's lock. View Order
+ * reads where a place went from the audit trail
+ * (pg_order_view_place_notes()); a line that keeps a place of its own order
+ * writes nothing there.
+ *
+ * @param int $event_id
+ * @param int $date
+ * @param int $places        the places that come back
+ * @param int $order_item_id the line they come from, 0 for none
+ * @return int the places left to sell
+ */
+function pg_reservation_cover_write($event_id, $date, $places, $order_item_id)
+{
+    $plan = pg_reservation_cover_plan(pg_reservation_cover_lines($event_id, $date), $places);
+
+    if (!$plan['covers']) {
+        return $plan['rest'];
+    }
+
+    $from = pg_reservation_line_order($order_item_id);
+
+    foreach ($plan['covers'] as $cover) {
+        // Places that could not be written to the order stay for sale.
+        if (!pg_order_places_taken_record($cover['order_item_id'], $cover['taken'])) {
+            $plan['rest'] += $cover['places'];
+            continue;
+        }
+
+        if ($from && ((int) $from['order_id'] === $cover['order_id'])) {
+            continue;
+        }
+
+        pg_audit('place_covered', 'order', $cover['order_id'], array(), array(
+            'order_item' => $cover['order_item_id'], 'places' => $cover['places'],
+            'order' => $from ? (int) $from['order_id'] : 0, 'order_number' => $from ? (string) $from['order_number'] : ''), $cover['order_number']);
+
+        if ($from) {
+            pg_audit('place_passed', 'order', (int) $from['order_id'], array(), array(
+                'order_item' => (int) $order_item_id, 'places' => $cover['places'],
+                'order' => $cover['order_id'], 'order_number' => $cover['order_number']), (string) $from['order_number']);
+        }
+    }
+
+    return $plan['rest'];
+}
+
+/**
+ * The line of an order that gives places back on a date: the first one that
+ * opens any there. Pure.
+ *
+ * @param array $lines the order's lines, each quantity the places it opens
+ *                     (pg_reservation_lines_to_open())
+ * @param array $place an entry of pg_order_event_places()
+ * @return int 0 when none does
+ */
+function pg_reservation_giving_line(array $lines, array $place)
+{
+    foreach ($lines as $line) {
+        foreach (pg_order_event_places(array($line), true) as $own) {
+            if (($own[0] === (int) $place[0]) && ($own[1] === (int) $place[1])) {
+                return (int) $line['order_item_id'];
+            }
+        }
+    }
+
+    return 0;
+}
+
+/**
+ * Where a cancel of an order would take its event places, for the cancel box.
+ *
+ * @param int $order_id
+ * @return array orders: list of order_number and places, the oldest first;
+ *               rest: the places that would go on sale
+ */
+function pg_order_event_places_cover_preview($order_id)
+{
+    $order_id = (int) $order_id;
+    $lines = pg_reservation_lines_to_open(pg_order_event_places_lines($order_id), pg_event_tickets_refunded_units($order_id));
+    $orders = array();
+    $rest = 0;
+
+    foreach (pg_order_event_places($lines, pg_event_tickets_on()) as $place) {
+        $plan = pg_reservation_cover_plan(pg_reservation_cover_lines($place[0], $place[1], $order_id), $place[2]);
+        $rest += $plan['rest'];
+
+        foreach ($plan['covers'] as $cover) {
+            if (!isset($orders[$cover['order_id']])) {
+                $orders[$cover['order_id']] = array('order_number' => $cover['order_number'], 'places' => 0);
+            }
+
+            $orders[$cover['order_id']]['places'] += $cover['places'];
+        }
+    }
+
+    return array('orders' => array_values($orders), 'rest' => $rest);
+}
+
+/**
  * Writes a date's places under its lock (pg_reservation_spots_plan()). A
  * lock not had within PG_RESERVATION_SPOTS_LOCK_WAIT seconds stops nothing:
- * the write goes on and one Site Log line says so.
+ * the write goes on and one Site Log line says so. Places given back go
+ * first to the date's orders sold without one (pg_reservation_cover_write());
+ * only the rest is on sale again.
  *
  * @param int    $event_id
  * @param int    $date     the recurrence number the places are counted on
@@ -537,10 +753,13 @@ function pg_reservation_spots_recount_sides($recount, $mode, $quantity, $left_ou
  * @param int    $order_item_id the order line that takes (take, retake): it
  *                         keeps the places it got (places_taken). A take of
  *                         a line that has them already takes none again; a
- *                         retake writes them anew
+ *                         retake writes them anew. For a give, the line
+ *                         the places come from, so that both orders can say
+ *                         where they went; 0 for none (an event that grew)
  * @param int    $refunded a retake: the places of the line's units refunded
  *                         before, which came back with the refund
- * @return bool whether the places moved; false also when a query failed
+ * @return bool whether the date's places moved; false for places given back
+ *              that all went to orders, and when a query failed
  */
 function pg_reservation_spots_write($event_id, $date, $mode, $quantity, $initial = 0, &$had = null, $order_item_id = 0, $refunded = 0)
 {
@@ -576,6 +795,14 @@ function pg_reservation_spots_write($event_id, $date, $mode, $quantity, $initial
 
     $before = null;
     $after = null;
+    $sold = true;
+
+    // Before the recount, which reads what the orders hold after it. A date
+    // with no row has sold nothing.
+    if (($mode === 'give') && $rows && ((int) $quantity > 0)) {
+        $quantity = pg_reservation_cover_write($event_id, $date, $quantity, $order_item_id);
+        $sold = ($quantity > 0);
+    }
 
     if (count($rows) > 1) {
         // Not every caller knows the initial places. An event that is gone
@@ -617,5 +844,5 @@ function pg_reservation_spots_write($event_id, $date, $mode, $quantity, $initial
         db_value("SELECT RELEASE_LOCK('" . $lock . "')");
     }
 
-    return $ok && $plan['changed'];
+    return $ok && $sold && $plan['changed'];
 }

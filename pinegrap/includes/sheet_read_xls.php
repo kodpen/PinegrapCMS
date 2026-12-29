@@ -930,7 +930,7 @@ class Pg_Sheet_Xls_Reader extends Spreadsheet_Excel_Reader
             // writes a float otherwise ((string) keeps only 14, which cut a
             // 15-digit whole number to 1.2345678901234E+14); a whole number
             // under a format of zeros as the sheet shows it.
-            $cell = array('t' => 'n', 'v' => sprintf('%.15G', $number));
+            $cell = array('t' => 'n', 'v' => pg_sheet_small_number_text(sprintf('%.15G', $number)));
             $digits = ($xf >= 0) ? $this->pg_xf_zero_digits($xf) : 0;
 
             if ($digits > 0) {

@@ -90,8 +90,9 @@ function db_items($sql)
 
 function pg_schema_has($table, $column = '') { return true; }
 function pg_privacy_order_erased($order) { return !empty($order['erased']); }
+function pg_address_postcode_tidy($postcode, $country) { return ($country === 'GB') ? strtoupper($postcode) : $postcode; }
 function pg_address_labels($country) { return ($country === 'TR') ? array('city' => 'District', 'state' => 'Province') : array('city' => 'City', 'state' => 'State / Province'); }
-function pg_address_required_error($slot, $country) { return pg_address_labels($country)[$slot] . ' is required.'; }
+function pg_address_required_error($slot, $country) { return ($slot === 'zip') ? 'Zip/Postal Code is required.' : pg_address_labels($country)[$slot] . ' is required.'; }
 function pg_address_labels_html($current, $slot, $country_field, $country) { return array('text' => pg_address_labels($country)[$slot], 'attrs' => ' data-pg-addr-label="' . $country_field . '"'); }
 function pg_address_text_fields($country = '')
 {

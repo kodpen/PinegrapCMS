@@ -316,7 +316,7 @@ if (!$_POST || $drawn_again) {
     // if e-mail campaign job is off and e-mail campaign status is ready, then prepare to output button bar with send campaign button
     if ((email_campaign_job_enabled() == false) && ($status == 'ready')) {
         $output_button_bar = pg_screen_toolbar(array(
-            'secondary' => '<a class="btn btn-sm btn-text theme-secondary" href="send_email_campaign.php?id=' . $id . get_token_query_string_field() . '" onclick="window.open(\'send_email_campaign.php?id=' . $id . get_token_query_string_field() . '\', \'\', \'width=450, height=350, resizable=1, scrollbars=0\'); return false;"><i class="bi bi-send me-1" aria-hidden="true"></i>' . lang('Send Campaign') . '</a>',
+            'secondary' => '<a class="btn btn-sm btn-text theme-secondary" href="send_email_campaign.php?id=' . $id . get_token_query_string_field() . '" onclick="window.open(\'send_email_campaign.php?id=' . $id . get_token_query_string_field() . '\', \'\', \'width=560, height=640, resizable=1, scrollbars=1\'); return false;"><i class="bi bi-send me-1" aria-hidden="true"></i>' . lang('Send Campaign') . '</a>',
         ));
     }
     

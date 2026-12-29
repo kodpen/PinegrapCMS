@@ -266,7 +266,7 @@ pg_page_shell([
                             <dd class="col-4 text-end mb-2">' . h(erp_money_out(pg_round_to_step($dead_value, erp_home_unit()))) . '</dd>
                         </dl>
                         ' . ($dead_unknown ? '<div class="form-text">' . h(lang(array('string' => '{var:1} dead products have no cost yet and are not in the value.', 'vars' => $dead_unknown))) . '</div>' : '') . '
-                        <div class="form-text mt-5">' . h(lang(array('string' => 'Safety {var:1} days, cover {var:2} days; dead stock after {var:3} days without a sale.', 'vars' => array($settings['safety'], $settings['cover'], $settings['dead'])))) . '</div>
+                        <div class="form-text mt-5">' . h(lang(array('string' => 'Safety {var:1} days, cover {var:2} days; dead stock after {var:3} days without a sale or a use in a make.', 'vars' => array($settings['safety'], $settings['cover'], $settings['dead'])))) . '</div>
                         ' . (($settings_url !== '') ? '<a class="pg-button pg-button-ghost mt-3" href="' . h($settings_url) . '"><i class="bi bi-gear" aria-hidden="true"></i>' . h(lang('Stock Planning settings')) . '</a>' : '') . '
                     </div>
                 </div>

@@ -197,13 +197,14 @@ function pg_cart_quote_lines_clean($given)
  * a donation (its amount is the visitor's to give) and a product out of
  * stock without backorder are left out; a quantity is brought within the
  * product's minimum and maximum, a gift card's within the cards one line
- * issues (pg_order_gift_card_count()) and, without backorder, within the
- * stock. Pure.
+ * issues (pg_order_gift_card_count()), a limited pre-order's within what is
+ * left of it and, without backorder, within the stock. Pure.
  *
  * @param array $lines    list of product_id, quantity (cart_quote_items)
  * @param array $products product id => products row (enabled, selection_type,
  *                        gift_card, inventory, inventory_quantity, backorder,
- *                        minimum_quantity, maximum_quantity, set_most)
+ *                        minimum_quantity, maximum_quantity, set_most,
+ *                        preorder_most)
  * @return array add (list of product_id, quantity), skipped (list of
  *               product_id, reason: missing | unavailable | date | stock),
  *               cut (product id => the quantity asked for, of a line added
@@ -278,6 +279,18 @@ function pg_cart_quote_plan(array $lines, array $products)
             }
 
             $quantity = min($quantity, $stock);
+        }
+
+        // The cart cuts a limited pre-order to the pieces left of it.
+        if (isset($product['preorder_most'])) {
+            $left = (int) $product['preorder_most'];
+
+            if (($left <= 0) || ($left < $minimum)) {
+                $skipped[] = array('product_id' => $id, 'reason' => 'stock');
+                continue;
+            }
+
+            $quantity = min($quantity, $left);
         }
 
         $add[] = array('product_id' => $id, 'quantity' => $quantity);
@@ -777,6 +790,13 @@ function pg_cart_quote_products(array $lines)
 
     foreach (pg_bundle_piece_limits(array_keys($products)) as $id => $limit) {
         $products[$id]['set_most'] = pg_bundle_piece_most($limit);
+    }
+
+    $draws = pg_preorder_draws(array_keys($products));
+    $left = pg_preorder_draws_left($draws, 0);
+
+    foreach ($draws as $id => $units) {
+        $products[$id]['preorder_most'] = pg_preorder_most($units, $left);
     }
 
     return $products;
