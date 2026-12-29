@@ -374,7 +374,7 @@ function pg_explorer_handle_zip_extract($type, $request, $user)
 
         $lost = pg_explorer_zip_entry_write($zip, $index, $new_path);
 
-        // Named in the answer; the rest of the archive goes on.
+        // The rest of the archive goes on.
         if ($lost !== '') {
             $not_recorded[] = $lost;
             continue;
