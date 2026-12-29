@@ -503,7 +503,9 @@ function api_product_attributes_update($params) {
 
 	}
 
-	if (empty($set) && empty($sent) && empty($remove) && empty($settings)) {
+	// An empty list was sent too: it is what the read answers for an attribute
+	// without options.
+	if (empty($set) && empty($settings) && !array_key_exists('options', $params) && !array_key_exists('remove_option_ids', $params)) {
 
 		api_fail_validation(lang('No writable field was sent.'));
 

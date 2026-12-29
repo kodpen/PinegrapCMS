@@ -603,7 +603,7 @@ function api_pages_update($params) {
 
 	}
 
-	if (empty($set)) {
+	if (empty($set) && !array_key_exists('folder_id', $params)) {
 
 		api_fail_validation(lang('No writable field was sent.'));
 
@@ -621,6 +621,16 @@ function api_pages_update($params) {
 	}
 
 	api_dry_run_stop('updated', 'page', array('id' => $id, 'fields' => count($set)));
+
+	// The folder the page is already in, sent back: nothing to write, and the
+	// answer is the page, not a refusal.
+	if (empty($set)) {
+
+		api_ok(api_page_present(api_row(api_page_select() . " WHERE page.page_id = '" . $id . "' LIMIT 1"), true));
+
+		return;
+
+	}
 
 	$audit_before = pg_audit_fetch('page', $id);
 
