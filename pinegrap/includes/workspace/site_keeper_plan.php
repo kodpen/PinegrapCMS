@@ -102,6 +102,7 @@ function ws_keeper_never_topics()
         'sites'    => lang('Another site'),
         'deletion' => lang('A deletion for good, and any deletion by an outside agent'),
         'payments' => lang('Buying or paying outside the site'),
+        'mails'    => lang('Whom a product\'s mails are copied to, and the page such a mail carries'),
     );
 }
 
@@ -283,9 +284,10 @@ function ws_keeper_key($key)
 
 /**
  * Whether a duty may hold an area at all. A page's design is held by the
- * ready duty "Mend the pages" alone, whatever another duty's words ask. Every
- * plan, a stored one too, is read through ws_keeper_duty(), which asks here.
- * Pure.
+ * ready duty "Mend the pages" alone, whatever another duty's words ask, and a
+ * new form by none, as only a person with the right to design pages makes one
+ * and nothing lets the keeper through. Every plan, a stored one too, is read
+ * through ws_keeper_duty(), which asks here. Pure.
  *
  * @param string $area
  * @param string $ready the ready duty it was made from, '' for a written one
@@ -293,7 +295,7 @@ function ws_keeper_key($key)
  */
 function ws_keeper_area_open($area, $ready)
 {
-    return ((string) $area !== 'page_design') || ((string) $ready === 'mend_pages');
+    return ((string) $area !== 'form_new') && (((string) $area !== 'page_design') || ((string) $ready === 'mend_pages'));
 }
 
 /**
@@ -397,6 +399,13 @@ function ws_keeper_duty($duty)
         if (is_array($note) && is_string($note['code'] ?? null) && (count($out['notes']) < WS_KEEPER_NOTES_MAX)) {
             $out['notes'][] = array('code' => substr($note['code'], 0, 20), 'about' => ws_scheduled_draft_line($note['about'] ?? '', 120));
         }
+    }
+
+    // A plan allowed while a new form was still offered says that it went.
+    $gone = array('code' => 'hand', 'about' => 'form_new');
+
+    if (in_array($duty['areas']['form_new'] ?? 'off', array('read', 'propose', 'apply'), true) && !in_array($gone, $out['notes'], true) && (count($out['notes']) < WS_KEEPER_NOTES_MAX)) {
+        $out['notes'][] = $gone;
     }
 
     foreach (is_array($duty['mcp'] ?? null) ? $duty['mcp'] : array() as $server) {
@@ -838,7 +847,7 @@ function ws_keeper_duty_check($entry, $text, $lists, $ready = '')
         }
 
         if (!ws_keeper_area_open($area, $ready)) {
-            $note('duty', $area);
+            $note(($area === 'form_new') ? 'hand' : 'duty', $area);
             continue;
         }
 

@@ -37,7 +37,8 @@ define('WS_KEEPER_RUNS_SHOWN', 20);
 function ws_keeper_runs($keeper, $duty, $before)
 {
     return (array) db_items("SELECT id, node_id, status, outcome, proposed, applied, error, tokens_in, tokens_out, created_at, started_at, finished_at,
-            (SELECT COUNT(*) FROM ws_ai_changes c WHERE c.assist_job_id = ws_assist_jobs.id AND c.status = 'undone') AS undone FROM ws_assist_jobs
+            (SELECT COUNT(*) FROM ws_ai_changes c WHERE c.assist_job_id = ws_assist_jobs.id AND c.status = 'undone') AS undone,
+            IF(outcome IN ('nothing', 'rejected'), log, '') AS log FROM ws_assist_jobs
         WHERE flow_id IN (SELECT id FROM ws_flows WHERE owner_id = '" . PG_SITE_KEEPER_ID . "') AND actor_id = '" . PG_SITE_KEEPER_ID . "' AND trial = 0
             AND created_at >= '" . (int) $keeper['created_at'] . "'"
         . (($duty !== '') ? " AND node_id = '" . e('d_' . $duty) . "'" : '') . (($before > 0) ? " AND id < '" . (int) $before . "'" : '')
@@ -108,7 +109,7 @@ function ws_keeper_run_stands($run)
  */
 function ws_keeper_run_pill($run)
 {
-    return ws_assist_card_pill(ws_assist_card_state($run, 1), (string) $run['outcome'], array('pending' => max(1, (int) $run['proposed'] - (int) $run['applied']), 'questions' => 0) + ws_keeper_run_stands($run));
+    return ws_assist_job_pill($run, ws_assist_card_state($run, 1), array('pending' => max(1, (int) $run['proposed'] - (int) $run['applied']), 'questions' => 0) + ws_keeper_run_stands($run));
 }
 
 /**

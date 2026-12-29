@@ -98,7 +98,7 @@ function ws_site_keeper_offered() { return true; }
 function ws_assist_job($id) { $of = array(1 => array(77, 0, 900), 2 => array(5, 0, 900), 3 => array(77, 1, 900), 4 => array(77, 0, 400)); return isset($of[$id]) ? array('id' => $id, 'actor_id' => $of[$id][0], 'trial' => $of[$id][1], 'created_at' => $of[$id][2], 'status' => 'done', 'outcome' => 'changed', 'proposed' => 2, 'applied' => 2) : null; }
 function db_value($sql) { return 2; }
 function ws_assist_card_state($run) { return $run['status']; }
-function ws_assist_card_pill($state, $outcome, $counts) { return $counts['applied'] . '/' . $counts['undone']; }
+function ws_assist_job_pill($job, $state, $counts) { return $counts['applied'] . '/' . $counts['undone']; }
 function ws_assist_undo_run($viewer, $id) { $GLOBALS['calls'][] = array('undo', $id); return array('ok' => $GLOBALS['works'], 'error' => 'Nothing', 'text' => '2 undone.'); }
 function ws_keeper_lesson_why($viewer, $id, $why) { $GLOBALS['calls'][] = array('why', $id, $why); return array('ok' => true, 'error' => ''); }
 function ws_keeper_lines($keeper) { return array(array('kind' => 'lesson', 'job' => 1, 'about' => 'page.update'), array('kind' => 'lesson', 'job' => 6, 'about' => 'page.delete')); }

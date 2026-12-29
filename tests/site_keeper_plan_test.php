@@ -440,6 +440,11 @@ function test_site_keeper_plan_cut_each_right()
 	$areas = site_keeper_plan_test_lists()['areas'];
 
 	foreach (array_keys(ws_assist_area_rows()) as $area) {
+		// No duty holds it (ws_keeper_area_open()).
+		if ($area === 'form_new') {
+			continue;
+		}
+
 		$offered = ws_assist_area_levels($area);
 		$most = end($offered);
 

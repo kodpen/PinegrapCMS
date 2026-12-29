@@ -3366,7 +3366,7 @@ function ws_change_allowed($viewer, $type, $record_id = 0)
     }
 
     // A page's words: a full designer's; a review date: roles 0 to 2.
-    $assist = function_exists('ws_assist_pt_allowed') ? ws_assist_pt_allowed($viewer, $type) : null;
+    $assist = function_exists('ws_assist_pt_allowed') ? ws_assist_pt_allowed($viewer, $type, $record_id) : null;
 
     if ($assist !== null) {
         return $assist;
@@ -3589,7 +3589,7 @@ function ws_change_check($viewer, $type, $action, $record, $values)
 
         // A design page, its texts still there, only words changed.
         case 'page_text':
-            return is_array($record) ? ws_assist_pt_check($record, (array) $values) : '';
+            return is_array($record) ? ws_assist_pt_check($record, (array) $values, $viewer) : '';
 
         // An item Content review keeps a date for.
         case 'review_date':

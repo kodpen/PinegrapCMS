@@ -66,6 +66,41 @@ function ws_assist_card_state($job, $items)
 }
 
 /**
+ * Did a job end with nothing changed because something it wanted to do was not
+ * done? "Nothing to do" would say that it found no work, and "Rejected" that a
+ * person refused what the site itself set aside. Pure.
+ *
+ * @param array $job ws_assist_jobs (status, outcome, log)
+ * @return bool
+ */
+function ws_assist_nothing_held($job)
+{
+    if (((string) ($job['status'] ?? '') !== 'done') || !in_array((string) ($job['outcome'] ?? ''), array('nothing', 'rejected'), true)) {
+        return false;
+    }
+
+    $kinds = array_column(ws_assist_log_lines((string) ($job['log'] ?? '')), 'kind');
+
+    return in_array('not_done', $kinds, true) && !in_array('decided', $kinds, true);
+}
+
+/**
+ * ws_assist_card_pill() of a job, one that was held said as such. Pure but
+ * for lang().
+ *
+ * @param array  $job    ws_assist_jobs (status, outcome, log)
+ * @param string $state  ws_assist_card_state()
+ * @param array  $counts ws_assist_counts()
+ * @param bool   $made   the job proposed nothing: what it did is what it made
+ * @return array label, tone
+ */
+function ws_assist_job_pill($job, $state, $counts, $made = false)
+{
+    return ws_assist_nothing_held($job) ? array('label' => lang('Nothing was changed'), 'tone' => 'gray')
+        : ws_assist_card_pill($state, (string) ($job['outcome'] ?? ''), $counts, $made);
+}
+
+/**
  * The pill at the right of the card's head: its words and tone. Pure but
  * for lang().
  *
@@ -355,7 +390,7 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
         'job_id'    => (int) $job['id'],
         'state'     => $state,
         'title'     => ($title !== '') ? $title : lang('Complete with an assistant'),
-        'pill'      => ws_assist_card_pill($state, (string) ($job['outcome'] ?? ''), $counts, (int) ($job['proposed'] ?? 1) === 0),
+        'pill'      => ws_assist_job_pill($job, $state, $counts, (int) ($job['proposed'] ?? 1) === 0),
         'progress'  => null,
         'line'      => '',
         'rows'      => array(),

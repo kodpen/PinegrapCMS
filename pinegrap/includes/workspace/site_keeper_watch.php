@@ -38,7 +38,7 @@ function ws_keeper_watch_givers($given, $duty)
 {
     $parts = array();
 
-    foreach (array('page_design', 'page_new') as $area) {
+    foreach (array('page_design', 'page_new', 'page_text') as $area) {
         if (!empty($duty['can']) && in_array($duty['areas'][$area] ?? 'off', array('propose', 'apply'), true)) {
             $parts[] = $duty['key'] . '|level|' . $area;
         }
@@ -107,7 +107,7 @@ function ws_keeper_watch_found($keeper)
 function ws_keeper_watch_said($matter)
 {
     if ($matter['code'] === 'giver') {
-        return lang('The person who allowed it to work on the design of pages may not design pages any more, or their account is closed. It goes on as it was allowed.');
+        return lang('The person who allowed it to work on pages may not design pages any more, or their account is closed. It goes on as it was allowed.');
     }
 
     return lang(array('string' => 'The duty “{var:1}” makes no new pages now: {var:2}', 'vars' => array($matter['duty'],

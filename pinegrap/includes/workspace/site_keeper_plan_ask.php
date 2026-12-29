@@ -172,7 +172,8 @@ function ws_keeper_lists_for($lists, $duties)
 
 /**
  * The level of an area a person can give. A page's design holds no kind whose
- * right could be asked, so it takes the right to design pages. Pure.
+ * right could be asked, and the words of a page are the keeper's by this giving
+ * alone, so both take the right to design pages. Pure.
  *
  * @param string $area
  * @param string $level   by the area's kinds
@@ -181,7 +182,7 @@ function ws_keeper_lists_for($lists, $duties)
  */
 function ws_keeper_holder_area($area, $level, $designs)
 {
-    return (((string) $area === 'page_design') && !$designs) ? 'off' : $level;
+    return (in_array((string) $area, array('page_design', 'page_text'), true) && !$designs) ? 'off' : $level;
 }
 
 /**

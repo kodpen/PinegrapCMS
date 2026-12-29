@@ -3908,6 +3908,7 @@
     "{var:1}: kept by the buyer, of {var:2}": "{var:1}: alıcıda kalan, {var:2} adetten",
     "{var:1}: left on MyISAM: {var:2}": "{var:1}: MyISAM'da bırakılanlar: {var:2}",
     "{var:1}: left out, as nothing is changed there.": "{var:1}: plana alınmadı, çünkü orada bir şey değiştirilmiyor.",
+    "{var:1}: left out, as only a person does it.": "{var:1}: dışarıda bırakıldı, bunu yalnızca bir kişi yapar.",
     "{var:1}: left out, as only a person turns it on.": "{var:1}: dışarıda bırakıldı, çünkü bunu yalnızca bir kişi açar.",
     "{var:1}: left out, as only the ready duty “Mend the pages” holds it.": "{var:1}: dışarıda bırakıldı; yalnızca hazır görev “Sayfaları onar” bunu taşır.",
     "{var:1}: left out, as the Site keeper cannot do this yet.": "{var:1}: Site bekçisi bunu henüz yapamadığı için dışarıda bırakıldı.",
