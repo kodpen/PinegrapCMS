@@ -6,7 +6,7 @@ module: application_jurors
 
 ## How is it sent?
 - The submitted form's "Application" card (`pg_application_entry_card()`), on a not eligible entry while the programme is open (status 1): "Send a correction link", then "Send the correction link again". A press, never automatic.
-- `pg_application_fix_send()`: fields = those the eligibility reasons name, each once (`pg_application_fix_fields()`); a random 64-hex token, its sha256 in `application_entries.fix_token_hash`, the names in `fix_fields`. A new link replaces the old. Mailed to `get_submitter_email_address()`, with the field labels and the closing time; `audit_log` line `fix_link` on the entry.
+- `pg_application_fix_send()`: fields = those the eligibility reasons name, each once (`pg_application_fix_fields()`); a random 64-hex token, its sha256 in `application_entries.fix_token_hash`, the names in `fix_fields`. A new link replaces the old. Mailed to `get_submitter_email_address()`, with the field labels and the closing time on the site's clock (a member of staff in Tokyo once mailed an applicant a last day one day late, in JST; #23279); `audit_log` line `fix_link` on the entry.
 
 ## What does the page show?
 - `application_fix.php?t=<token>`, in `waf_sensitive_scripts()`, no sign-in, a secure card titled with the form's name: the reasons, then only the named fields open (text; a single pick list or radio as a select; a pick list with `form_fields.multiple` as a multiple select with the stored answers chosen; a check box group as ticks; a file upload). "Only these answers can be changed".
