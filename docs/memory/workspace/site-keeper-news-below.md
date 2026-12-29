@@ -7,7 +7,7 @@ description: Site keeper, new entries of a followed feed that stand below the fi
 - A look reads the first 100 entries of a feed (`WS_KEEPER_FEED_ENTRIES`). Of the 300 below them (`WS_KEEPER_NEWS_BELOW`) the new ones are counted as fallen at once (`ws_keeper_news_below()`); no run is given them.
 - New is what is new above: by address and time, not older than the limit of two days; one without a date when its address is unknown.
 - Their marks are kept with those of the first 100, 400 together, so none is counted twice. One that waited and slid down there is counted once, as one that left.
-- Symptom before (#PRNO): of 125 entries after an outage of five days 17 were neither waiting nor counted.
+- Symptom before (#23374): of 125 entries after an outage of five days 17 were neither waiting nor counted.
 
 ## When is "more than" said?
 - Where the entry after the last one looked at is new too (`more` of the duty's row). It goes with the count once a run's record names it.
