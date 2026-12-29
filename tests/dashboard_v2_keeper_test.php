@@ -51,7 +51,7 @@ function dashboard_v2_keeper_test_run($case)
 define('PG_SITE_KEEPER_ID', 99); define('REAL_DIR', $pg_dir);
 $dir = sys_get_temp_dir() . '/pgstrip' . getmypid(); mkdir($dir . '/includes/workspace', 0700, true); define('PG_FUNCTIONS_DIR', $dir);
 $files = array('bootstrap', 'site_keeper', 'site_keeper_running', 'site_keeper_summary', 'site_keeper_wakes_card', 'site_keeper_card');
-foreach ($files as $file) { file_put_contents($dir . '/includes/workspace/' . $file . '.php', '<?php'); }
+foreach ($files as $file) { file_put_contents($dir . '/includes/workspace/' . $file . '.php', "<?php\n"); }
 register_shutdown_function(function () use ($dir, $files) {
 	foreach ($files as $file) { unlink($dir . '/includes/workspace/' . $file . '.php'); }
 	rmdir($dir . '/includes/workspace'); rmdir($dir . '/includes'); rmdir($dir);
