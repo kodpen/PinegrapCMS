@@ -8009,7 +8009,9 @@ function pg_offer_current_customer_orders_sql()
     return pg_offer_customer_orders_sql(0, (string) db_value("SELECT billing_email_address FROM orders WHERE id = '" . e($order_id) . "'"));
 }
 
-function pg_offer_customer_conditions_met($offer_id)
+// $anew asks again: another order may have used the offer since the answer
+// this request keeps.
+function pg_offer_customer_conditions_met($offer_id, $anew = false)
 {
     static $answers = array();
     $offer_id = (int) $offer_id;
@@ -8022,7 +8024,7 @@ function pg_offer_customer_conditions_met($offer_id)
     // visitor in front of it, before and after the cart has an address.
     $customer_orders = pg_offer_current_customer_orders_sql();
     $key = $offer_id . ':' . $customer_orders;
-    if (isset($answers[$key])) {
+    if (!$anew && isset($answers[$key])) {
         return $answers[$key];
     }
     $user_id = pg_offer_guest_view() ? 0 : pg_buyer()['id'];
@@ -8064,7 +8066,7 @@ function pg_offer_customer_conditions_met($offer_id)
                 $total_limit = (int) $condition['int_value'];
                 $customer_limit = (int) $condition['text_value'];
                 if (($total_limit > 0) || ($customer_limit > 0)) {
-                    $counts = pg_offer_usage_counts($offer_id);
+                    $counts = pg_offer_usage_counts($offer_id, $anew);
                     if (($total_limit > 0) && ($counts['total'] >= $total_limit)) {
                         $met = false;
                     } elseif (($customer_limit > 0) && ($counts['customer'] >= $customer_limit)) {
@@ -8107,7 +8109,8 @@ function pg_offer_customer_conditions_met($offer_id)
 // who is neither signed in nor has given an address yet cannot be recognised,
 // and the per-customer limit does not hold them back.
 // Finished orders do not change while a request runs, so this is read once;
-// $anew counts again, for the request that finished one itself.
+// $anew counts again, for the request that finished one itself or that waited
+// for another checkout's lock.
 function pg_offer_usage_counts($offer_id, $anew = false)
 {
     static $answers = array();
@@ -8268,7 +8271,9 @@ function pg_order_offer_use_check($order_id)
         }
     }
     foreach ($offers as $key => $offer) {
-        $offers[$key]['conditions_met'] = pg_offer_customer_conditions_met($offer['id']);
+        // Asked anew: the shipping cost of this request may have read the limit
+        // before the lock, while another checkout was using its last use.
+        $offers[$key]['conditions_met'] = pg_offer_customer_conditions_met($offer['id'], true);
     }
     $offer_code = ($special_offer_code !== '') ? get_offer_code_for_special_offer_code($special_offer_code) : '';
     if (pg_offer_use_refused($offers, (string) db_value("SELECT CURRENT_DATE()"), $offer_code)) {

@@ -26,7 +26,7 @@ module: ecommerce
 ## What is the lock?
 - `pg_offer_use_lock_names()` (pure): `pg_offer_use_<id>` for each offer with a usage limit, `pg_key_code_use_<id>` for a single-use key code, sorted. `GET_LOCK(name, 10)`, held until the request ends, so through the payment and `pg_order_complete()`.
 - A lock not got in ten seconds: the notice "Another order is using the same offer right now…" and nothing is charged.
-- After the lock the conditions are asked anew (`pg_offer_customer_conditions_met($id, true)`): the shipping cost, worked out earlier in the request, reads the limit before the lock, and that kept answer let a code for 2 orders be used 4 times at the same moment (#PRNO).
+- After the lock the conditions are asked anew (`pg_offer_customer_conditions_met($id, true)`): the shipping cost, worked out earlier in the request, reads the limit before the lock, and that kept answer let a code for 2 orders be used 4 times at the same moment (#23420).
 - Not covered: a payment that completes on a later request (3-D Secure, a bank's page, a payment callback). The lock ends with the first request; the order is checked there, but two such checkouts can still both complete.
 - On MySQL older than 5.7 a connection holds one named lock, so with two limited offers only the last one is held.
 
