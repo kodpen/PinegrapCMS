@@ -35,7 +35,7 @@ function site_keeper_carry_on_test_run($script)
 date_default_timezone_set('Europe/Berlin');
 define('PG_SITE_KEEPER_ID', 900);
 define('WS_SITE_KEEPER_SPENT_LOOK', 3600);
-$now = mktime(12, 0, 0, 3, 11, 2026); $config = array(); $logged = array(); $held = 0; $moved = true; $cut = ''; $outside = false; $order = ''; $text = 'Look at the orders'; $areas = array(); $left = 200;
+$now = mktime(12, 0, 0, 3, 11, 2026); $config = array(); $logged = array(); $held = 0; $moved = true; $cut = ''; $outside = false; $order = ''; $text = 'Look at the orders'; $areas = array(); $left = 200; $wakes = array(array('type' => 'at'), array('type' => 'event'));
 $pdo = pg_test_sqlite(array('CONCAT' => function () { return implode('', func_get_args()); }));
 $pdo->exec("CREATE TABLE ws_site_keeper_wakes (id INTEGER PRIMARY KEY AUTOINCREMENT, keeper_id INTEGER, duty TEXT, matter TEXT, living INTEGER DEFAULT 1, note TEXT, outside INTEGER DEFAULT 0, chain INTEGER DEFAULT 0, due_at INTEGER, status TEXT, job_id INTEGER DEFAULT 0, run_id INTEGER DEFAULT 0, created_at INTEGER DEFAULT 0, taken_at INTEGER DEFAULT 0, ended_at INTEGER DEFAULT 0, ended_by INTEGER DEFAULT 0, UNIQUE (keeper_id, matter, living))");
 $pdo->exec("CREATE TABLE ws_flow_runs (id INTEGER PRIMARY KEY AUTOINCREMENT, flow_id INTEGER, start_key TEXT, status TEXT, context TEXT DEFAULT '', UNIQUE (flow_id, start_key))");
@@ -56,7 +56,7 @@ function ws_flow_run_open($status) { return in_array($status, array('running', '
 function ws_flow_anchor($id) { return array('id' => 1); }
 function ws_site_keeper_start_until($flow, $now) { return $GLOBALS['held'] ? $now + $GLOBALS['held'] : 0; }
 function ws_scheduled_execute($id, $by_hand, $context) { db_q("INSERT INTO ws_flow_runs (flow_id, start_key, status) VALUES (8, ?, 'running')", array($context['start_key'])); }
-function ws_keeper_job_duty($job) { return array('key' => 'a', 'text' => $GLOBALS['text'], 'areas' => $GLOBALS['areas'], 'tier3' => array(), 'wakes' => array(array('type' => 'at'), array('type' => 'event'))); }
+function ws_keeper_job_duty($job) { return array('key' => 'a', 'text' => $GLOBALS['text'], 'areas' => $GLOBALS['areas'], 'tier3' => array(), 'wakes' => $GLOBALS['wakes']); }
 function ws_keeper_job_cut($id) { return $GLOBALS['cut'] ? array('why' => $GLOBALS['cut']) : array(); }
 function ws_keeper_moved_on($job) { return $GLOBALS['moved']; }
 function ws_outside_words_read($job) { return $GLOBALS['outside']; }
@@ -395,6 +395,12 @@ $run = ws_assist_job($id); $run['id'] = ++$jobs; $config = json_decode($run['con
 db_q('INSERT INTO ws_assist_jobs (id, flow_id, node_id, actor_id, run_id, status, config) VALUES (?, 8, ?, 900, ?, ?, ?)', array($run['id'], $run['node_id'], $run['run_id'], $run['status'], $run['config']));
 ws_site_keeper_wake_set($keeper, 'a', $run, array('at' => date('Y-m-d H:i', $now + 360), 'matter' => 'the rest', 'note' => 'x'), false, $now); $cut = '';
 $out['its own at work'] = array(count(array_keys(rows(), 'waiting')), ws_keeper_carry_on($run, true, $now), count(array_keys(rows(), 'waiting')));
+// The run of an event is for one matter, but where the duty has no time of its
+// own it goes through the list, and its own near wake goes with it.
+foreach (array('no time' => array(array('type' => 'event')), 'a time too' => $wakes) as $kind => $set) {
+	$wakes = $set; db("UPDATE ws_flow_runs SET status = 'done'"); fresh(); db('DELETE FROM ws_assist_jobs');
+	works('event:' . count($set), 25, 'own'); $undo($last()); $out[$kind] = rows();
+}
 // The wakes the runs set themselves: one to go on goes, one for a matter stays.
 foreach (array('near' => 360, 'later' => 7200) as $kind => $after) {
 	db("UPDATE ws_flow_runs SET status = 'done'"); fresh(); db('DELETE FROM ws_assist_jobs'); works('at:1:2' . $after, 25, 'cut'); $first = $last(); $now += 400; ws_site_keeper_wakes_run($actor, $now);
@@ -416,6 +422,7 @@ PHP
 	pg_assert_same(array('order:1', 1), array($out['its own time'], $out['anew']), 'the undone run\'s records are open again, and the duty\'s own run is carried on');
 	pg_assert_same(array(false, 0), $out['at work']);
 	pg_assert_same(array(1, false, 0), $out['its own at work']);
+	pg_assert_same(array(array('removed'), array('waiting')), array($out['no time'], $out['a time too']), 'the run of an event');
 	pg_assert_same(array(array('taken', 'removed'), array('taken', 'waiting')), array($out['near'], $out['later']));
 	pg_assert_same(false, $out['its one matter'], 'it does not go on with the list');
 }

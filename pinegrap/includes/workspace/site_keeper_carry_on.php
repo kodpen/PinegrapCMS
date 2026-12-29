@@ -170,9 +170,11 @@ function ws_keeper_wake_goes_on($wake, $job)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_person.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_article_wake.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
+    $timed = in_array('at', array_column(ws_keeper_job_duty($job)['wakes'] ?? array(), 'type'), true);
 
     return ((int) $wake['due_at'] <= (int) $wake['created_at'] + WS_KEEPER_CARRY_NEAR) && (ws_keeper_article_of($wake) === 0)
-        && ws_keeper_goes_through($job, true) && (ws_keeper_order_of($job) === '');
+        && ws_keeper_goes_through($job, $timed) && (ws_keeper_order_of($job) === '');
 }
 
 /**
