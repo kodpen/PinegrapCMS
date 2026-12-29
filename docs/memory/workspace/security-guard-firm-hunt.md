@@ -15,7 +15,7 @@ description: Bug hunt of a security firm (2026-12-29): forty guards on twelve si
 - Incident: form with two photos and a signature; the client's copy leaves out the guard's private phone; after a correction the signature line says "Document changed since it was signed".
 - Client: a guest with a read-only link sees their own channel's messages alone.
 - Month: a night over the month's end is two entries; two months give two drafts with the right sums; correcting or deleting an invoiced entry is refused in words; one receipt on the open account proposes both invoices, oldest first (the split was not saved).
-- Concert: quote, signature on the guest link, accepted, turned into an invoice draft; the quote then says where its changes are made.
+- Concert: quote, signature on the guest link, accepted, turned into an invoice draft; the quote then says where its changes are made. Called off: the draft deleted, the quote says it can be invoiced again, and it is then cancelled and stays on the list.
 
 ## What is so by design?
 - The later day of a night shift names no hour, its end neither (`planning-board-later-days.md`); only the week of My calendar tells the end, in the block's tooltip.
@@ -29,6 +29,6 @@ description: Bug hunt of a security firm (2026-12-29): forty guards on twelve si
 - The Work Calendar on paper names three items a day, then "+N more"; Edit Submitted Form on paper prints the photos' names (the form item view page prints the pictures).
 
 ## What was not walked?
-- Uniforms handed out and given back; a guard who leaves (read in `employee-leaves-hunt.md`); cancelling the concert's draft the day before; the receipt's split saved.
+- Uniforms handed out and given back; a guard who leaves (read in `employee-leaves-hunt.md`); what the guest link says of a cancelled quote; the receipt's split saved.
 
 Related: docs/memory/workspace/workspace-plan-day-state.md, docs/memory/workspace/planning-board-calendar-hunt.md
