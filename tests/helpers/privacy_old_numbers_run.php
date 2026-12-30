@@ -24,6 +24,7 @@ if (PHP_SAPI !== 'cli') {
 $root = dirname(dirname(__DIR__)) . '/pinegrap';
 define('PG_FUNCTIONS_DIR', $root);
 define('ENCRYPTION_KEY', 'a key for the test');
+define('PG_VAT_ID_ERASED', '***');
 
 class state { public static $pdo; }
 
@@ -36,6 +37,7 @@ function pg_email_spellings(array $addresses) { return array_map('mb_strtolower'
 function pg_email_addresses_sql($column, array $addresses) { return $column . " IN ('" . implode("', '", array_map(__NAMESPACE__ . '\\e', $addresses)) . "')"; }
 function pg_schema_has($table, $column = null) { return in_array($table, array('orders', 'contacts', 'user', 'forms', 'email_recipients', 'audit_log'), true) && ($column !== 'type'); }
 function pg_audit_ready() { return true; }
+function lang($text) { return is_array($text) ? $text['string'] : $text; }
 function pg_email_one_spelling($address) { return (string) $address; }
 function pg_mail_bounce_spellings_of($addresses) { return $addresses; }
 function pg_feedback_person_hashes(array $people) { return array_map('md5', $people); }
@@ -46,9 +48,10 @@ function pg_privacy_people_with_numbers(array $found, array $input) { return $fo
 // --- the product's functions -------------------------------------------------
 
 $wanted = array(
-	'privacy.php' => array('pg_privacy_normalize_email', 'pg_privacy_person_token', 'pg_privacy_is_person_token', 'pg_privacy_erase_where'),
+	'privacy.php' => array('pg_privacy_normalize_email', 'pg_privacy_person_token', 'pg_privacy_is_person_token', 'pg_privacy_erase_where', 'pg_privacy_erase_tables'),
 	'privacy_export.php' => array('pg_privacy_export_seed', 'pg_privacy_export_merge', 'pg_privacy_export_is_empty', 'pg_privacy_export_find', '_pg_privacy_export_users',
 		'_pg_privacy_export_in', '_pg_privacy_export_any', '_pg_privacy_export_ids', '_pg_privacy_export_column', 'pg_privacy_export_orders_where', 'pg_privacy_export_forms_where'),
+	'privacy_requests.php' => array('pg_privacy_request_input'),
 	'privacy_own_forms.php' => null,
 	'privacy_people.php' => null,
 	'privacy_old_numbers.php' => null,
@@ -130,6 +133,8 @@ function ask(array $input)
 	$old = $found['old']['rows'] ?? array();
 	$has = function_exists(__NAMESPACE__ . '\\pg_privacy_old_scope');
 	$scope = ($has ? pg_privacy_old_scope($found) : array()) + $person + array('meant' => $meant);
+	// The contacts whose number finds a record without asking for its day.
+	$plain = function_exists(__NAMESPACE__ . '\\pg_privacy_scope_plain_contacts') ? pg_privacy_scope_plain_contacts($scope) : $person['contact_ids'];
 	$read = function ($table, $where) {
 		return ($where !== '') ? array_map('intval', db_values('SELECT id FROM ' . $table . ' WHERE ' . $where . ' ORDER BY id')) : array();
 	};
@@ -141,9 +146,12 @@ function ask(array $input)
 		'mails'  => $read('email_recipients', pg_privacy_erase_where(array('contact_id' => 'contact_ids'), $scope, 'email_recipients')),
 	);
 	$out['export'] = array(
-		'orders' => $read('orders', _pg_privacy_export_any(array(pg_privacy_export_orders_where($person['user_ids'], $person['contact_ids'], $person['emails'], false, $meant), _pg_privacy_export_in('id', $old['orders'] ?? array())))),
-		'forms'  => $read('forms', $has ? pg_privacy_contact_rows_where('forms', $person['contact_ids'], $old) : ''),
+		'orders' => $read('orders', _pg_privacy_export_any(array(pg_privacy_export_orders_where($person['user_ids'], $plain, $person['emails'], false, $meant), _pg_privacy_export_in('id', $old['orders'] ?? array())))),
+		'forms'  => $read('forms', $has ? pg_privacy_contact_rows_where('forms', $plain, $old) : ''),
 	);
+	$out['lines'] = function_exists(__NAMESPACE__ . '\\pg_privacy_contact_lines_where') ? $read('audit_log', pg_privacy_contact_lines_where($found)) : null;
+	$out['old'] = isset($found['old']);
+	$out['texts'] = $has ? pg_privacy_scope_contact_numbers($scope) : $person['contact_ids'];
 	$out['contacts'] = $person['contact_ids'];
 	$out['numbers'] = $found['old']['numbers'] ?? array();
 	$out['old_left'] = (int) ($found['old']['left'] ?? 0);
@@ -209,5 +217,51 @@ $out['again_holder'] = ask(array('email' => 'bora@example.com'));
 site($records + array('audit_log' => array($gone, line('delete', 7, 2000, 'bora@example.com', 'Bora', 'Su'))));
 $out['again_gone'] = ask($ada);
 $out['again_gone_holder'] = ask(array('email' => 'bora@example.com'));
+
+// A request is about whoever was tied to it when it came in.
+$request = array('id' => 1, 'email' => 'ada@example.com', 'contact_id' => 7, 'user_id' => 0, 'received_at' => 900);
+site($records + array('contacts' => array($bora), 'audit_log' => array($gone)));
+$out['request'] = ask(pg_privacy_request_input($request));
+$out['request_since'] = ask(pg_privacy_request_input(array('email' => 'bora@example.com', 'received_at' => 1600) + $request));
+site($records + array('audit_log' => array($gone)));
+$out['request_gone'] = ask(pg_privacy_request_input($request));
+site($records + array('contacts' => array(array('email_address' => 'ada@example.com') + $bora)));
+$out['request_never'] = ask(pg_privacy_request_input($request));
+
+// Nobody had the number before: every record of it is theirs, with a day or not.
+site($records + array('contacts' => array($bora), 'audit_log' => array(line('create', 7, 100, 'bora@example.com'), line('update', 7, 900, 'bora@example.com'), line('delete', 8, 1000, 'cem@example.com', 'Cem', 'Ak'))));
+$out['never'] = ask(array('email' => 'bora@example.com'));
+$out['never_by_id'] = ask(array('contact_id' => 7));
+
+// The same person had it both times.
+site($records + array('contacts' => array(array('id' => 7) + $back), 'audit_log' => array($gone)));
+$out['same_person'] = ask($ada);
+
+// Somebody else of the same address had it.
+site($records + array('contacts' => array(array('id' => 7) + $back), 'audit_log' => array(line('delete', 7, 1000, 'ada@example.com', 'Cem', 'Ak'))));
+$out['same_address'] = ask($ada);
+$out['same_address_cannot_ask'] = ask(array('contact_id' => 7));
+$out['same_address_name'] = ask($ada + array('people' => tick('Ada Ak')));
+$named = $records;
+$named['orders'][] = array('billing_first_name' => 'Cem', 'billing_last_name' => 'Ak') + order(80, 7, 700, 'ada@example.com');
+site($named + array('contacts' => array(array('id' => 7) + $back), 'audit_log' => array(line('delete', 7, 1000, 'ada@example.com', 'Cem', 'Ak'))));
+$out['same_address_named'] = ask($ada + array('people' => tick('Ada Ak')));
+
+// A contact merged into it later brought its older records along.
+site($records + array('contacts' => array($bora), 'audit_log' => array($gone, line('merge', 7, 1600, 'bora@example.com'))));
+$out['joined'] = ask(array('email' => 'bora@example.com'));
+$out['joined_before'] = ask($ada);
+
+// A record without a day that carries their own address is found by it.
+$mailed = array('email_recipients' => array(array('id' => 270, 'contact_id' => 7, 'email_address' => 'bora@example.com'))) + $records;
+site($mailed + array('contacts' => array($bora), 'audit_log' => array($gone)));
+$out['addressed'] = ask(array('email' => 'bora@example.com'));
+
+// Two had it, neither has a contact now, and it is asked for by its number.
+site($records + array('audit_log' => array($gone, line('delete', 7, 2000, 'bora@example.com', 'Bora', 'Su'))));
+$out['by_number_gone'] = ask(array('contact_id' => 7));
+if (function_exists(__NAMESPACE__ . '\\pg_privacy_number_then')) {
+	$out['then'] = array(pg_privacy_number_then(7, 500), pg_privacy_number_then(7, 1500), pg_privacy_number_then(7, 2500), pg_privacy_number_then(8, 500), pg_privacy_number_then(0, 500));
+}
 
 echo json_encode($out);

@@ -889,8 +889,10 @@ function pg_privacy_request_language(array $request)
         : '';
     $first = is_string($json) ? json_decode($json, true) : null;
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_old_numbers.php');
+
     return pg_outside_mail_language(array(
-        'contact_id' => $request['contact_id'] ?? 0,
+        'contact_id' => pg_privacy_request_contact($request),
         'user_id'    => $request['user_id'] ?? 0,
         'email'      => $request['email'] ?? '',
         'language'   => (is_array($first) && is_string($first['language'] ?? null)) ? $first['language'] : '',
@@ -1080,7 +1082,7 @@ function pg_privacy_request_gather_lists($mode, array $raw, $own = 0)
 }
 
 /**
- * What a request looks its person up by, with who staff ticked. Pure.
+ * What a request looks its person up by, with who staff ticked.
  *
  * @param array $request
  * @param array $choice   people, address_only
@@ -1088,7 +1090,9 @@ function pg_privacy_request_gather_lists($mode, array $raw, $own = 0)
  */
 function pg_privacy_request_input(array $request, array $choice = array())
 {
-    return array('email' => (string) $request['email'], 'contact_id' => (int) $request['contact_id'], 'user_id' => (int) $request['user_id'],
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_old_numbers.php');
+
+    return array('email' => (string) $request['email'], 'contact_id' => pg_privacy_request_contact($request), 'user_id' => (int) $request['user_id'],
         'people' => $choice['people'] ?? null, 'address_only' => !empty($choice['address_only']), 'number_only' => !empty($choice['number_only']),
         'gift_recipients' => $choice['gift_recipients'] ?? array(), 'order_places' => $choice['order_places'] ?? array());
 }
@@ -1763,7 +1767,9 @@ function pg_privacy_request_answer_pane(array $request, $gathered, $draft = '')
             . _pg_privacy_request_gather_notes($gathered)
             . ((empty($lists['deleted']) && empty($lists['kept']) && empty($lists['shared']) && empty($lists['answered'])) ? (($cannot !== '') ? $cannot : '<p class="pg-text-2 mb-0">' . h($nothing) . '</p>') : '');
     } else {
-        $ids = ((int) $request['contact_id'] > 0) ? 'contact_id=' . (int) $request['contact_id'] : (((int) $request['user_id'] > 0) ? 'user_id=' . (int) $request['user_id'] : '');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_old_numbers.php');
+        $contact_id = pg_privacy_request_contact($request);
+        $ids = ($contact_id > 0) ? 'contact_id=' . $contact_id : (((int) $request['user_id'] > 0) ? 'user_id=' . (int) $request['user_id'] : '');
         $gather = (!empty($lists['found']) ? _pg_privacy_request_gather_kv($lists['found']) : '<p class="pg-text-2">' . h($nothing) . '</p>')
             . (($ids !== '') ? '<a class="pg-button pg-button-quiet pg-button-sm" href="privacy_export.php?' . $ids . '"><i class="bi bi-download" aria-hidden="true"></i>' . h(lang('Personal data export')) . '</a>' : '');
     }
