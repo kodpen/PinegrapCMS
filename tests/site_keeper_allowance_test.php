@@ -184,8 +184,23 @@ function test_site_keeper_allowance_ceiling_is_tied_to_the_duty()
 	pg_assert_same(100000, ws_keeper_run_ceiling(0, 100000), 'no estimate');
 	pg_assert_same(array(135000, 135000), array(ws_keeper_run_ceiling(2000, 400000), ws_keeper_run_ceiling(20000, 400000)), 'a duty allowed with a low figure gets through as well');
 	pg_assert_same(60000, ws_keeper_run_ceiling(2000, 60000), 'and keeps to the setting');
-	pg_assert_same(array('day_tokens' => 1000000, 'run_tokens' => 100000), ws_keeper_allowance_settings(null));
+	pg_assert_same(array('day_tokens' => 1000000, 'run_tokens' => 300000), ws_keeper_allowance_settings(null));
+	pg_assert_same(array('day_tokens' => 1000000, 'run_tokens' => 100000), ws_keeper_allowance_settings(array('run_tokens' => 100000)), 'a site\'s own figure stands');
 	pg_assert_same(array('day_tokens' => 10000, 'run_tokens' => 10000000), ws_keeper_allowance_settings(array('day_tokens' => 1, 'run_tokens' => '99999999999')));
+}
+
+// An article read, written and looked at a second time takes more than its
+// estimate: with the settings as they come, the write after it still goes.
+function test_site_keeper_allowance_an_article_past_its_estimate_is_written()
+{
+	$out = site_keeper_allowance_test_run('
+		$stop = function ($tokens) { return ws_keeper_job_stop(ws_assist_job(job(time(), $tokens, array("config" => json_encode(array("token_budget" => 112000))))), 1, time()); };
+		foreach (array(114054, 203183, 299999, 300000) as $tokens) { $pdo->exec("DELETE FROM ws_ai_requests"); quota(0, 0, time() + 90000); $out[] = $stop($tokens); }
+		$pdo->exec("DELETE FROM ws_ai_requests"); $config[WS_KEEPER_ALLOWANCE_ROW] = json_encode(array("run_tokens" => 100000)); $out[] = $stop(114054);');
+
+	if ($out !== null) {
+		pg_assert_same(array('', '', '', 'ceiling', 'ceiling'), $out, 'the last one is a site that set its own 100,000');
+	}
 }
 
 function test_site_keeper_allowance_says_its_day_and_what_is_left_for_people()
@@ -354,12 +369,12 @@ function test_site_keeper_allowance_with_the_licences_extra()
 function test_site_keeper_allowance_run_ends_at_its_ceiling()
 {
 	$out = site_keeper_allowance_test_run('
-		quota(1000000, 0, time() + 90000);
+		quota(1500000, 0, time() + 90000);
 		$state = array("proposals" => array("changes" => array(1, 2)));
 		$ends = function ($id, $steps = 2) use ($state) { return ws_assist_turn_ends(array("assist_job_id" => $id, "message_id" => 0), $state, $steps, 12); };
 		$set = array("config" => json_encode(array("token_budget" => 20000)));
-		$out["under"] = $ends(job(time(), 99999, $set));
-		$id = job(time(), 100000, $set + array("finished_at" => 5));
+		$out["under"] = $ends(job(time(), 134999, $set));
+		$id = job(time(), 135000, $set + array("finished_at" => 5));
 		foreach (array(array("page", 4, "Home"), array("page", 9, "About")) as $n => $item) { db_q("INSERT INTO ws_assist_items (job_id, record_type, record_id, title, position) VALUES (?, ?, ?, ?, ?)", array_merge(array($id), $item, array($n))); }
 		$out["over"] = $ends($id); $out["said"] = $delivered; $out["stood"] = array("ended_at" => (int) ws_assist_job($id)["finished_at"]) + ws_keeper_job_cut($id);
 		$out["person"] = array($ends(job(time(), 60000, array("actor_id" => 7) + $set)), $ends(job(time(), 900000, array("actor_id" => 7))));
@@ -374,8 +389,8 @@ function test_site_keeper_allowance_run_ends_at_its_ceiling()
 	}
 
 	pg_assert_same(array(false, true), array($out['under'], $out['over']));
-	pg_assert_same(array(array('It stopped at its ceiling of 100.000 tokens; it had spent 100.000. Records it had opened: 2, the last one “About”. Changes it proposed: 2.', 2)), $out['said']);
-	pg_assert_same(array('ended_at' => 5, 'why' => 'ceiling', 'ceiling' => 100000, 'spent' => 100000, 'looked' => 2, 'changes' => 2, 'at' => 'page:9', 'title' => 'About'), $out['stood']);
+	pg_assert_same(array(array('It stopped at its ceiling of 135.000 tokens; it had spent 135.000. Records it had opened: 2, the last one “About”. Changes it proposed: 2.', 2)), $out['said']);
+	pg_assert_same(array('ended_at' => 5, 'why' => 'ceiling', 'ceiling' => 135000, 'spent' => 135000, 'looked' => 2, 'changes' => 2, 'at' => 'page:9', 'title' => 'About'), $out['stood']);
 	pg_assert_same(array(true, false), $out['person'], 'a person\'s box keeps its own budget, and none is none');
 	pg_assert_same(array(true, array(array('The Site keeper used its share of the day\'s tokens. It had opened no record yet.', 2)), 'share'), $out['share']);
 	$stood = array('why' => 'steps', 'ceiling' => 12, 'looked' => 0, 'changes' => 2, 'at' => '', 'title' => '');
@@ -573,7 +588,7 @@ function test_site_keeper_allowance_stop_is_read_before_each_call_and_write()
 			foreach (array("page" => 5, "post" => 6) as $type => $id) { ws_assist_apply_at_once($job, array("id" => 1), array("id" => $id, "status" => "pending", "record_type" => $type, "record_id" => 4, "action" => "update"), 0); }
 			$held = array(); foreach (ws_assist_log_lines(ws_assist_job($job["id"])["log"]) as $line) { $held[] = $line["kind"] . " " . ($line["values"]["change"] ?? "") . " " . $line["values"]["why"]; }
 			return array($told["error"], $GLOBALS["changed"], $held); };
-		$out["ceiling"] = $ask(ws_assist_job(job(time(), 100000)));
+		$out["ceiling"] = $ask(ws_assist_job(job(time(), 300000)));
 		$job = ws_assist_job(job(time(), 10)); $person = ws_assist_job(job(time(), 900000, array("actor_id" => 7)));
 		$out["goes"] = array(ws_keeper_job_stop($job, 0, time()), ws_keeper_job_stop($person, 0, time()));
 		keeper(array("state" => "paused"));
@@ -634,9 +649,9 @@ function site_keeper_allowance_test_writes($script)
 function test_site_keeper_allowance_what_the_second_check_passed_is_written_over_the_ceiling()
 {
 	$out = site_keeper_allowance_test_writes('
-		$out["under"] = $write(10, true); $out["over"] = $write(100000, true);
-		$out["refused"] = $write(100000, false);
-		$night = time() + 9000; $out["quiet"] = $write(100000, true); $night = 0;
+		$out["under"] = $write(10, true); $out["over"] = $write(300000, true);
+		$out["refused"] = $write(300000, false);
+		$night = time() + 9000; $out["quiet"] = $write(300000, true); $night = 0;
 		quota(1000, 0, time() + 90000); $out["share"] = $write(50000, true);');
 
 	if ($out === null) {
@@ -655,12 +670,12 @@ function test_site_keeper_allowance_what_the_second_check_passed_is_written_over
 function test_site_keeper_allowance_what_the_second_check_did_not_read_waits_over_the_ceiling()
 {
 	$out = site_keeper_allowance_test_writes('
-		$out["under"] = $write(10, null); $out["over"] = $write(100000, null); $out["at work"] = $write(100000, null, array(), "running");
-		$checks = ""; $out["nobody"] = $write(100000, null); $checks = "ai";
+		$out["under"] = $write(10, null); $out["over"] = $write(300000, null); $out["at work"] = $write(300000, null, array(), "running");
+		$checks = ""; $out["nobody"] = $write(300000, null); $checks = "ai";
 		$calls = array("keeper" => array("calls" => 81, "over" => "calls"));
-		$out["calls"] = $write(10, true, $calls); $out["both"] = $write(100000, true, $calls);
+		$out["calls"] = $write(10, true, $calls); $out["both"] = $write(300000, true, $calls);
 		quota(1000, 0, time() + 90000); $out["share"] = $write(50000, null); quota(10000000, 0, time() + 90000);
-		keeper(array("state" => "paused")); $out["paused"] = $write(100000, true);');
+		keeper(array("state" => "paused")); $out["paused"] = $write(300000, true);');
 
 	if ($out === null) {
 		return;
@@ -734,13 +749,13 @@ function test_site_keeper_allowance_is_saved_by_an_administrator()
 	$out = site_keeper_allowance_test_run('
 		$out[] = ws_keeper_allowance_save(array("role" => 1) + $admin, array("share" => 50), $noon)["ok"];
 		$out[] = ws_keeper_allowance_save($admin, array("share" => "1.5"), $noon)["ok"];
-		$out[] = ws_keeper_allowance_save($admin, array("share" => "50", "run_tokens" => 200000), $noon)["ok"];
+		$out[] = ws_keeper_allowance_save($admin, array("share" => "50", "run_tokens" => 250000), $noon)["ok"];
 		$now = ws_keeper_allowance(ws_site_keeper(), $noon); quota(0, 0, $noon + 90000); $now = ws_keeper_allowance(ws_site_keeper(), $noon); $out[] = array($now["share"], $now["day_tokens"], $now["run_tokens"], $now["day"]);
 		$out[] = ws_keeper_allowance_save($admin, array("share" => 0), $noon)["ok"]; $out[] = ws_site_keeper()["share"];
 		keeper(array("living" => 0)); $out[] = ws_keeper_allowance_save($admin, array("share" => 10), $noon)["ok"];');
 
 	if ($out !== null) {
-		pg_assert_same(array(false, false, true, array(50, 1000000, 200000, 500000), true, 1, false), $out);
+		pg_assert_same(array(false, false, true, array(50, 1000000, 250000, 500000), true, 1, false), $out);
 	}
 }
 

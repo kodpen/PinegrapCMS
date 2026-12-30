@@ -35,8 +35,13 @@ define('WS_KEEPER_DAY_TOKENS', 1000000);
 define('WS_KEEPER_DAY_TOKENS_MIN', 10000);
 define('WS_KEEPER_DAY_TOKENS_MAX', 1000000000);
 
-/** The most one run spends, by default, and how far over its estimate it may go. */
-define('WS_KEEPER_RUN_TOKENS', 100000);
+/**
+ * The most one run spends, by default, and how far over its estimate it may
+ * go. The first stands well over the estimate of a duty that writes: an
+ * article read, written and checked takes about 122,000, and at most 203,000
+ * were seen.
+ */
+define('WS_KEEPER_RUN_TOKENS', 300000);
 define('WS_KEEPER_RUN_TIMES', 3);
 
 /** Failed runs in a row that pause a duty. */
