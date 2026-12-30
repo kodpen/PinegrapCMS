@@ -18,6 +18,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_reading.php');
+
 /**
  * What in a text runs, asks a visitor for something or brings another page in:
  * a script, a form or a field of one, an embedded page or player, a style, a
@@ -37,12 +39,8 @@ function ws_keeper_embeds_in($text, &$read = true)
     $spans = array_merge(ws_keeper_embed_tags($text, $read), ws_keeper_embed_bodies($text));
 
     // The addresses of Markdown: a link, a named address, one between brackets.
-    if (preg_match_all('~(?:\]\(\s*+<?|^ {0,3}\[[^\]\r\n]++\]:\s*+<?|<)' . ws_keeper_script_address() . '\S*+~im', $text, $found, PREG_OFFSET_CAPTURE) === false) {
-        $read = false;
-    }
-
-    foreach ($found[0] ?? array() as list($one, $at)) {
-        $spans[] = array($at, $at + strlen($one));
+    foreach (ws_keeper_reading('all', '~(?:\]\(\s*+<?|^ {0,3}\[[^\]\r\n]++\]:\s*+<?|<)' . ws_keeper_script_address() . '\S*+~im', $text, $read, PREG_OFFSET_CAPTURE) as $one) {
+        $spans[] = array($one[0][1], $one[0][1] + strlen($one[0][0]));
     }
 
     sort($spans);
@@ -114,10 +112,7 @@ function ws_keeper_embed_tags($text, &$read)
     $signs = array(' ' => 0, "\t" => 0, "\n" => 0, "\f" => 0, "\r" => 0, '/' => 1, '>' => 2, '=' => 3, '"' => 4, "'" => 5);
     $names = '~\G<(?:script|style|iframe|frame|frameset|object|embed|applet|portal|form|input|select|textarea|base|meta|link|animate|animatemotion|animatetransform|set|foreignobject)(?=[\s/>]|\z)~i';
     $is = function ($pattern, $subject, $at = 0) use (&$read) {
-        $found = preg_match($pattern, $subject, $match, 0, $at);
-        $read = $read && ($found !== false);
-
-        return $found === 1;
+        return (bool) ws_keeper_reading('match', $pattern, $subject, $read, 0, $at);
     };
 
     // Does the attribute that begins here run something?

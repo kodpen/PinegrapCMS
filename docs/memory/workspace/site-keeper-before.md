@@ -21,5 +21,9 @@ description: What the site looks at by code before an article of the Site keeper
 - Whether the text keeps the Content rules, and whether it is true: that is the second check's.
 - Whether an address elsewhere still answers.
 
-Tests: `tests/site_keeper_before_test.php`.
+## By which function does a check of the keeper read a text by a pattern?
+- `ws_keeper_reading($how, $pattern, $text, $read, …)` (`site_keeper_reading.php`): `match`, `all`, `replace` or `split`. Where the pattern gave up or the text is broken, `$read` is false and stays false, the answer is empty, and the check says "wait". Architect (2026-12-30): what a check could not read is never clean; every reading whose answer decides goes this way, one that only formats a text does not.
+- `tests/site_keeper_reading_test.php` holds the list of the files brought over (`_site_keeper_reading_files()`): no pattern of their own in them, but the ones named there with their reason. A change that brings a file over adds it to the list.
+
+Tests: `tests/site_keeper_before_test.php`, `tests/site_keeper_reading_test.php`.
 Related: docs/memory/workspace/site-keeper-own-draft.md, docs/memory/workspace/site-keeper-articles.md

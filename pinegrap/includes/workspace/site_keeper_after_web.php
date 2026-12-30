@@ -27,6 +27,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_reading.php');
+
 /** Whether the right can be given and used at all; one line, held by a test. */
 if (!defined('WS_KEEPER_AFTER_WEB_OPEN')) {
     define('WS_KEEPER_AFTER_WEB_OPEN', true);
@@ -538,7 +540,7 @@ function ws_keeper_after_web_files($value)
 
         $one = is_array($one) ? ($one['file'] ?? ($one['id'] ?? null)) : $one;
 
-        if (is_string($one) && preg_match('/^[mp][1-9]\d*$/D', $one)) {
+        if (is_string($one) && ws_keeper_reading('match', '/^[mp][1-9]\d*$/D', $one, $read)) {
             continue;
         }
 
@@ -593,7 +595,7 @@ function ws_keeper_page_rows($id)
     $row = (array) db_item("SELECT * FROM page WHERE page_id = '" . (int) $id . "'");
 
     foreach (array_keys($row) as $name) {
-        if (preg_match('/^(?:seo_|page_(?:timestamp|user|folder|notes_at)$)/', (string) $name)) {
+        if ((strpos((string) $name, 'seo_') === 0) || in_array($name, array('page_timestamp', 'page_user', 'page_folder', 'page_notes_at'), true)) {
             unset($row[$name]);
         }
     }
