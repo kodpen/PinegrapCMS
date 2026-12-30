@@ -891,6 +891,7 @@
     "Left out of the task, as it was deleted: {var:1}": "Se dejó fuera de la tarea, porque se eliminó: {var:1}",
     "Left out of the widget, still drawn by the region: {var}": "Se omite del widget, la región lo sigue dibujando: {var}",
     "Left out of the widget: {var}": "Se omite del widget: {var}",
+    "Left out of this report, as it was not read in this run:": "Omitido en este informe, porque no se leyó en esta ejecución:",
     "Left out of what it reads": "Excluido de lo que lee",
     "Left out unless it is ticked under Gather.": "Se omite salvo que se marque en Reunir.",
     "Left out, a new message came in: {var:1}": "Se dejaron fuera, llegó un mensaje nuevo: {var:1}",

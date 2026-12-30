@@ -141,7 +141,12 @@ function ws_assist_card_pill($state, $outcome, $counts, $made = false)
     }
 
     if ($outcome === 'changed') {
-        return array('label' => lang(array('string' => '{var:1} change{suffix:1} applied', 'vars' => (int) $counts['applied'], 'suffix' => ws_assist_card_plural((int) $counts['applied']))), 'tone' => 'teal');
+        $label = lang(array('string' => '{var:1} change{suffix:1} applied', 'vars' => (int) $counts['applied'], 'suffix' => ws_assist_card_plural((int) $counts['applied'])));
+        $undone = (int) ($counts['undone'] ?? 0);
+
+        // A part of it was taken back: the pill says so beside what stands.
+        return ($undone === 0) ? array('label' => $label, 'tone' => 'teal')
+            : array('label' => $label . ' · ' . lang(array('string' => '{var:1} undone', 'vars' => $undone)), 'tone' => 'gray');
     }
 
     if ($outcome === 'question') {
@@ -2046,7 +2051,7 @@ function ws_assist_undo_run_offered($viewer, $job)
     foreach ((array) db_items("SELECT * FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND status = 'applied' AND applied_by_kind = 'assist'") as $change) {
         $count += (ws_agent_undo_open($change, $now) && (ws_agent_undo_reverse($change) !== null)
             && ws_change_allowed($viewer, (string) $change['record_type'], (int) $change['record_id'])
-            && (ws_assist_pn_undo_held($change) === '')) ? 1 : 0;
+            && (ws_assist_pn_undo_held($change) === '') && (ws_agent_undo_draft_stays($viewer, $change) === '')) ? 1 : 0;
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');

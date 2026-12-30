@@ -49358,8 +49358,12 @@ body.workspace.workspace_site_keeper .ws-shell-main {
   [data-ws-keeper-run] .pg-sub-fold-name {
     flex: 1 1 100%;
   }
+  /* The time stays whole; a long result takes the next line. */
   [data-ws-keeper-run] .pg-sub-fold-state {
-    white-space: normal;
+    flex: 1 0 auto;
+  }
+  [data-ws-keeper-run] .pg-sub-fold-chevron {
+    margin-inline-start: auto;
   }
 }
 /* The line a rehearsal speaks in: always there for a screen reader, no room

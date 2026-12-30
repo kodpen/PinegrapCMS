@@ -3484,6 +3484,7 @@
     "{var:1} turned the agent channel off: its decisions are listed with the other channels' decisions again.": "{var:1} ajan kanalını kapattı: kararları yeniden diğer kanalların kararlarıyla birlikte listelenir.",
     "{var:1} undated": "{var:1} tarihsiz",
     "{var:1} undelivered": "{var:1} iletilemedi",
+    "{var:1} undone": "{var:1} geri alındı",
     "{var:1} unit": "{var:1} adet",
     "{var:1} unit checked into the box": "{var:1} adet kutuya denetlenerek kondu",
     "{var:1} unit is not in the shop yet. Pack the rest, then close the pack with \"Short…\".": "{var:1} adet henüz dükkânda değil. Kalanını paketleyin, sonra paketi \"Eksik…\" ile kapatın.",

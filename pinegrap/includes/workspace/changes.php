@@ -6559,9 +6559,10 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
             && (ws_agent_undo_reverse($row, $types) !== null) && ws_change_allowed($viewer, $type, (int) $row['record_id']);
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_made_undo.php');
 
-        // The undo of a new page would be refused: the reason stands under
-        // the change in place of the button.
+        // The undo of a new page or of a draft would be refused: the reason
+        // stands under the change in place of the button.
         $undo_held = $can_undo ? ws_assist_pn_undo_held($row) : '';
+        $undo_held = ($can_undo && ($undo_held === '')) ? ws_agent_undo_draft_stays($viewer, $row) : $undo_held;
 
         if ($undo_held !== '') {
             $can_undo = false;
