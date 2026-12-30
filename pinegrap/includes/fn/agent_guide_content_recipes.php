@@ -74,6 +74,7 @@ function pg_agent_guide_recipe_translated_picture() {
 				'The ground picture: one {tool:files.list} gives, or {tool:files.create}.',
 				'Words and file in one call: {tool:files.drawings.create} with file (the ground picture), layers of type text, name and description (the alternative text). In the answer texts counts the layers, texts_left names words that stayed pixels, and layers_kept must be true. pending true: a panel page somebody has open still has to draw it.',
 				'In an article: its url in an <img> of a rich text value, with {tool:forms.submission_create} or {tool:forms.submission_update}. A record with complete false counts once it is saved complete.',
+				array('module' => 'workspace', 'text' => 'As an article\'s cover: {tool:workspace.changes.propose} in a channel they name; a person presses "Apply". For a stored one type form with its id and fields {files: {<cover field>: <id of the drawn file>}}; for a new one type record_new, action create, fields form, answers and files. The new one is saved for later: complete it with {tool:forms.submission_update}.'),
 				'On a page: {tool:design.proposals.create}. No tool puts a picture on a page at once: a designer applies the proposal, and that save lists the words.',
 				'The words: {tool:translations.strings.list} with language, group pictures and status pending. None there: the page or article is not saved yet, the article\'s contents are not in the translation (above; after the switch {tool:translations.refresh} scans too), or nothing is left.',
 				'Translate all of them, for each language: {tool:translations.write} with the hash and text of each, status machine unless a person checked them; or {tool:translations.updates.start} with group pictures, where the language has an engine.',
@@ -85,7 +86,7 @@ function pg_agent_guide_recipe_translated_picture() {
 			'id'      => 'limits',
 			'heading' => 'Limits',
 			'lines'   => array(
-				'Until every word of a language is translated, visitors see the source picture; a brand name is translated by writing it again. Never translated: letters that are pixels, a cover sent as file_id (it takes no drawn picture), pictures in e-mails, right-to-left languages.'
+				'Until every word of a language is translated, visitors see the source picture; a brand name is translated by writing it again. Never translated: letters that are pixels, a cover uploaded with form_id and field (only who may see the record opens it), pictures in e-mails, right-to-left languages.'
 			)
 		)
 

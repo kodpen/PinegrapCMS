@@ -35,6 +35,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/api/openapi.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/scopes.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/schema.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/translate/api.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/mcp/protocol.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/mcp/tools.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/mcp/resources.php');
@@ -42,7 +43,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/mcp/skills.php');
 
 function agent_guide_content_recipes_test_routes()
 {
-	return array_column(array_merge(api_schema(), translate_api_routes()), null, 'id');
+	return array_column(array_merge(api_schema(), translate_api_routes(), ws_api_routes()), null, 'id');
 }
 
 function agent_guide_content_recipes_test_text($id)
@@ -126,6 +127,23 @@ function test_agent_guide_content_recipes_name_the_records_switch()
 	pg_assert_contains('"Include the contents in translation"', $text);
 	pg_assert_contains('"Scan for new texts"', $text);
 	pg_assert_contains('translations_refresh', $text);
+}
+
+// A cover with words is set by a proposed change, by the kinds that take a
+// file of the site in an upload field; without the Workspace the line goes.
+function test_agent_guide_content_recipes_set_a_cover_by_a_proposal()
+{
+	$without = (string) pg_agent_guide_topic_text(pg_agent_guide_registry(), 'content/translated-picture', array('store'));
+
+	pg_assert_contains('workspace_changes_propose', agent_guide_content_recipes_test_text('content/translated-picture'));
+	pg_assert_same(false, strpos($without, 'workspace_changes_propose'));
+
+	foreach (array('form' => 'update', 'record_new' => 'create') as $type => $action) {
+		$kind = ws_change_types()[$type];
+
+		pg_assert_true(in_array($action, $kind['actions'], true), $type . ' takes ' . $action);
+		pg_assert_same('record_files', $kind['fields']['files'][0]);
+	}
 }
 
 // The fields and answers it tells of are the routes' own; a group the
