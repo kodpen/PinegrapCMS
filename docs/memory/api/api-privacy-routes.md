@@ -22,12 +22,12 @@ description: The privacy API: GET /privacy/inventory, /privacy/requests, /privac
 - Architect (2026-11-21, agent channel message 11219): a group Privacy, `privacy:read`, in `api_scope_groups()`, ceiling roles 0-2 in `api_owner_scopes()`. Not `customers:read`: a role-3 owner with the contacts right must not read requests (403 `insufficient_scope`).
 - Architect (2026-12-30): `privacy:write` is the group's write, the same ceiling; in no OAuth preset and not in `api_plugin_writes()`, so a key holds it only when an administrator ticks it.
 - `privacy:read`: off in the five OAuth presets, on in All; in `api_assistant_scopes_left_out()`, so neither an assistant's key nor the plugin reads hold it.
-- MCP tools by the route rule: `privacy_inventory`, `privacy_requests`, `privacy_request`, each saying read only; the POST's says it opens a request and erases nothing. Long text sits in the routes' `details` key (the 600-character tool budget).
+- MCP tools by the route rule: `privacy_inventory`, `privacy_requests`, `privacy_request`, each saying read only; the POST's says it opens a request and erases nothing.
 
 ## Why do the steps have their own query?
-- When KV6 was written it selected `actor_name`, which `audit_log` lacks; #10894 fixed it (`user_id, username`). The API keeps its own `api_privacy_request_steps_sql()`, which also adds each line's kind, status and result.
+- When KV6 was written it selected `actor_name`, which `audit_log` lacks; #10894 fixed it (`user_id, username`). The API keeps its own `api_privacy_request_steps_sql()`.
 
 ## Tested?
-- `tests/api_privacy_test.php`: labels, null counts, the views' SQL and cursor, the list without text, the steps without address, the 503s, the role-3 403, the assistant lists. `tests/api_privacy_request_open_test.php` runs the POST's handler over SQLite; the POST was also called on a sandbox.
+- `tests/api_privacy_test.php`: labels, null counts, the views' SQL and cursor, the list without text, the steps without address, the 503s, the role-3 403, the assistant lists. `tests/api_privacy_request_open_test.php` runs the POST over SQLite; it was also called on a sandbox.
 
 Related: [[privacy-requests]], [[privacy-inventory]], [[api-endpoint-rules]]
