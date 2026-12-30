@@ -15,4 +15,8 @@ description: The list of a form's text fields under "Include the contents in tra
 ## What does the mark on a row mean?
 - A guess from the widget's own layout: no element of it seems to print the field. It switches nothing off by itself.
 
+## Does a switched-off field keep a record's page out of the search engines?
+- No. A field whose switch is off leaves the store at its save, so the record page's verdict counts the other fields only: noindex ends without clearing the page cache. A list never turns a page noindex. Pinned by `tests/widget_translated_fields_test.php`.
+- Uses removed by hand while the switch is still on do keep the item page noindex: the field is due and untranslated.
+
 Related: docs/memory/designer/custom-form-translate-switch.md, docs/memory/core/translation-record-texts.md

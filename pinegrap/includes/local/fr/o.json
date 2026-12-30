@@ -1393,6 +1393,7 @@
     "Only a person signed in on a device can set an agent's wakes; an application key cannot.": "Seule une personne connectée sur un appareil peut définir les réveils d’un agent ; une clé d’application ne le peut pas.",
     "Only a person turns this flow on.": "Seule une personne active ce scénario.",
     "Only a person who may approve this proposal can edit it.": "Seule une personne qui peut approuver cette proposition peut la modifier.",
+    "Only a person who may edit the form can change these switches.": "Seule une personne autorisée à modifier le formulaire peut changer ces interrupteurs.",
     "Only a picture has a smaller copy.": "Seule une image a une copie plus petite.",
     "Only a picture of this task can be its cover.": "Seule une image de cette tâche peut être sa couverture.",
     "Only a product question can be answered here.": "Seule une question sur un produit peut recevoir une réponse ici.",

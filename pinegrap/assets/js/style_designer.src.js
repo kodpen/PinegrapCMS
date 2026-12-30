@@ -2122,6 +2122,65 @@ const StyleDesigner = (function () {
     }
     // ── end of searchable names ──────────────────────────────────────────
 
+    // ── Fields a record widget seems to print ────────────────────────────
+    // The names a form's field answers to in a widget's layout, as
+    // pg_sw_index_form_data() indexes a record: its name, the name without
+    // the signs a token once lost, its label and the label's slug.
+    function _swPrintKeys(ff) {
+        var name  = String((ff && ff.name) || '').trim().toLowerCase();
+        var label = String((ff && ff.label) || '').trim().toLowerCase();
+        var plain = label.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i').replace(/ß/g, 'ss');
+        return [name, name.replace(/[^a-z0-9_]/g, ''), label,
+                plain.replace(/[^a-z0-9_]+/g, '_').replace(/^_+|_+$/g, '')]
+            .filter(function (k, i, all) { return k !== '' && all.indexOf(k) === i; });
+    }
+
+    // Every name the trees print: what an element is bound to, the field a
+    // list of the record's values repeats, and the tokens written in any
+    // text, attribute or code. A condition only tests a field, so its name
+    // does not count.
+    function _swPrintedNames(trees) {
+        var out = {};
+        var add = function (raw) {
+            var name = String(raw).split('%%')[0].replace(/\^\^/g, '').trim().toLowerCase();
+            if (name === '') return;
+            out[name] = true;
+            // The field's other forms (its player); its label is not its value.
+            var at = name.indexOf('__');
+            if (at > 0 && !/__label$/.test(name)) out[name.slice(0, at)] = true;
+        };
+        var read = function (v) {
+            if (typeof v === 'string') {
+                (v.match(/\^\^[^^]+\^\^/g) || []).forEach(add);
+                (v.match(/\{\{[^{}]+\}\}/g) || []).forEach(function (t) { add(t.slice(2, -2)); });
+            } else if (v && typeof v === 'object') {
+                Object.keys(v).forEach(function (k) { read(v[k]); });
+            }
+        };
+        (function walk(n) {
+            if (!n || typeof n !== 'object') return;
+            var p = n.props || {}, b = p._bindings || {};
+            Object.keys(p).forEach(function (k) { if (k !== '_bindings' && k !== '_bindParams') read(p[k]); });
+            Object.keys(b).forEach(function (k) {
+                if (typeof b[k] === 'string' && !/^(show_if|eo_visible_if|section|action)/.test(k)) add(b[k]);
+            });
+            if (/^form_record\./.test(String(p.source || '')) && p.sourceArg) add(p.sourceArg);
+            (n.children || []).forEach(walk);
+        })({ children: trees });
+        return out;
+    }
+
+    // Whether the widget seems to print the field: a guess from its layout.
+    // A record view also gives the page its title and description.
+    function _swFieldPrinted(ff, names, cfg, isRecordView) {
+        var keys = _swPrintKeys(ff);
+        if (keys.some(function (k) { return names[k] === true; })) return true;
+        if (!isRecordView) return false;
+        return keys.indexOf(String((cfg && cfg.title_field) || '').trim().toLowerCase()) !== -1
+            || ff.rss_field === 'title' || ff.rss_field === 'description';
+    }
+    // ── end of fields a record widget seems to print ─────────────────────
+
     // Fetch the form_fields rows for a given custom form page_id. Caches per page_id.
     // Calls cb(items) on completion. Idempotent unless `force` is true.
     function _fetchFormFields(formPageId, cb, force) {
@@ -5832,6 +5891,51 @@ const StyleDesigner = (function () {
         // Pickers that offer collections only (a rows field) see it at once.
         var f = _swFormCollRow(formId);
         if (f) f.collection = on ? 1 : 0;
+    }
+
+    // Under "Include the contents in translation" of a Form List View or Form
+    // Item View widget: the form's text fields, each with its own "Include in
+    // translation" switch (form_fields.translate_values), and a mark on one
+    // the widget seems not to print.
+    function _swTrFieldsHtml(sid, formId, cfg, isRecordView) {
+        var note = function (text) { return '<div style="font-size:.66rem;color:#888;margin-top:3px;line-height:1.4">' + esc(text) + '</div>'; };
+        var rows = _formFieldsCache[formId];
+        if (!rows) {
+            return row(_sdT('Translated fields'), '<div style="font-size:.7rem;color:#888;padding:4px"><span class="bi bi-hourglass-split me-1"></span>' + esc(_sdT('Loading the fields...')) + '</div>');
+        }
+        var texts = rows.filter(function (ff) { return ff.type === 'text box' || ff.type === 'text area'; });
+        if (!texts.length) return row(_sdT('Translated fields'), note(_sdT('This form has no text fields, so there is nothing to translate.')));
+
+        var layout = _sharedCache[sid] && _sharedCache[sid].tree;
+        // A part of the widget placed on the page prints fields too.
+        var names  = layout ? _swPrintedNames([layout, tree]) : null;
+        var form   = _swFormCollRow(formId);
+        var may    = !!form && parseInt(form.may_fields || 0, 10) === 1;
+        var html   = '';
+        texts.forEach(function (ff) {
+            var label = ff.label || ff.name || ('#' + ff.id);
+            html += '<label class="sd-prop-switch sd-sw-tr-field-row">' +
+                        '<span class="sd-sw-tr-field-text">' +
+                            '<span class="sd-sw-tr-field-label" title="' + esc(label) + '">' + esc(label) + '</span>' +
+                            (names && !_swFieldPrinted(ff, names, cfg, isRecordView)
+                                ? '<span class="sd-sw-tr-field-mark"><span class="bi bi-question-circle" aria-hidden="true"></span> ' + esc(_sdT('Seems not to be shown by this widget')) + '</span>' : '') +
+                        '</span>' +
+                        '<input type="checkbox" class="sd-sw-inp sd-sw-tr-field" data-form="' + formId + '" data-field="' + parseInt(ff.id, 10) + '"' +
+                            (_swTrFieldOn(formId, ff) ? ' checked' : '') + ' disabled>' +
+                        '<span class="sd-sw-track"><span class="sd-sw-thumb"></span></span>' +
+                    '</label>';
+        });
+        var auto = _sdTrConfig() && _sdTrConfig().auto;
+        return row(_sdT('Translated fields'),
+            '<div class="sd-sw-tr-fields" role="group" aria-label="' + esc(_sdT('Translated fields')) + '">' + html + '</div>' +
+            note(_sdT('Each switch belongs to the form: it holds for every widget that shows this form.')) +
+            (may ? '' : note(_sdT('Only a person who may edit the form can change these switches.'))) +
+            (auto ? note(_sdT('Translate on save is on: the texts of these fields are sent to the translation service.')) : ''));
+    }
+
+    // Whether the answers of a form's field are translated, as its row says.
+    function _swTrFieldOn(formId, ff) {
+        return ff.translate_values === undefined || ff.translate_values === null || _cfFlagOn(ff.translate_values);
     }
 
     function _cfEnsureForeign(formPageId, cb) {
@@ -49526,7 +49630,8 @@ const StyleDesigner = (function () {
                             '<span class="sd-sw-track"><span class="sd-sw-thumb"></span></span>' +
                         '</label>' +
                         '<div style="font-size:.66rem;color:#888;margin-top:3px">' + esc(_sdT('While on, the texts of the form\'s records (a blog post\'s title, summary and body) join the Translations screen under Forms and are shown translated on the language pages. Off: they stay in the language they were written in.')) + '</div>'
-                    )
+                    ) +
+                    (_cfg.translate_records ? _swTrFieldsHtml(sid, _curFormId, _cfg, _isFormItemView) : '')
                 );
             }
 
@@ -52386,7 +52491,7 @@ const StyleDesigner = (function () {
                 var sid = parseInt(this.dataset.swId, 10);
                 if (!sid) return;
                 var on = !!this.checked;
-                _patchSysCfg(sid, function (cfg) { cfg.translate_records = on; });
+                _patchSysCfg(sid, function (cfg) { cfg.translate_records = on; }, { afterSave: function () { renderProperties(); } });
             });
         }
 

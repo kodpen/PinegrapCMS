@@ -885,6 +885,32 @@ function pg_tr_auto_languages()
 }
 
 /**
+ * Whether a save sends texts to a translation service by itself: a target
+ * language is set to translate on save and its engine is ready, as
+ * pg_tr_auto_update() asks before it opens a job.
+ *
+ * @return bool
+ */
+function pg_tr_auto_sends()
+{
+    $auto = pg_tr_auto_languages();
+
+    if (!$auto) {
+        return false;
+    }
+
+    pg_tr_load();
+
+    foreach ($auto as $row) {
+        if (!empty(pg_tr_engine((string) $row['engine'])['ready'])) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
  * After a record of a custom form was created or changed: when a translated
  * page draws the form's records (a list or record view widget that includes
  * them in the translation), each language set to translate on save whose
@@ -1096,6 +1122,8 @@ function pg_tr_editor_config($user)
     return array(
         'source'    => $source,
         'languages' => $languages,
+        // Whether a save sends its texts to a translation service by itself.
+        'auto'      => pg_tr_auto_sends(),
         'actionUrl' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/translations_action.php',
         'screenUrl' => ((int) $user['role'] <= 2) ? OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/translations.php' : '',
     );
