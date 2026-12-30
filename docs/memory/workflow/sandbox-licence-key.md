@@ -11,7 +11,7 @@ description: A sandbox asks no outside server (own network, a stand-in beside it
 - No, by default: trials had asked the real licence service unnoticed. `tools/setup_sandbox.sh` starts the site in a network of its own (`ip netns`, loopback only), gives `PG_VENDOR_API_URL`, `WS_AI_ENDPOINT` and cURL's proxy a dead local address in `data/config.php` after the installation, and tries cURL, a PHP stream and a bare address once.
 - The lines alone do not hold: a PHP stream and `CURLOPT_NOPROXY` pass by a proxy, and an assistant with its own provider key asks the provider. After "NOT CLOSED" try nothing that may ask outside.
 - `job.php`, a script that loads the site, a stand-in and a server started again run with the printed `ip netns exec pinegrap-<port>` in front; a browser needs nothing. A stand-in's address replaces the dead one.
-- Made another way: `unshare -n`, `ip link set lo up`, then site, stand-in, browser and scripts in that shell.
+- Made another way: `unshare -n`, `ip link set lo up`, then all in that shell: installer, site, stand-in, browser, scripts. Before the first run of the site both addresses in `data/config.php` point to a local stand-in (the installer writes that file anew).
 
 ## Which hosts need the secret?
 - `ai.pinegrap.com`: Pinegrap AI (`WS_AI_ENDPOINT`).
@@ -26,11 +26,11 @@ description: A sandbox asks no outside server (own network, a stand-in beside it
 
 ## In what order is a real answer tried?
 - The owner sets the secret when he wants; the architect says so in the agent channel; the first assistant worker that starts a sandbox afterwards (with `PINEGRAP_SANDBOX_OPEN=1`, which closes nothing) makes ONE request and writes the kind of answer into its own PR: "tried with a real answer on a sandbox", nothing of the key.
-- A worker who gets no real answer knows the secret may simply not be set: it looks for no key and asks nobody for one.
+- No real answer: the secret may not be set. A worker looks for no key and asks nobody for one.
 
 ## What does the script do?
 - `tools/setup_sandbox.sh` saves the variable as Site Settings › General does (`config.subscription_key`), after the schema is built, through `tools/sandbox_license_key.php`. It says "licence key set", "no licence key in the environment", or that the value has not the shape of a licence key and was not saved.
-- It never prints the value and keeps the variable from everything else it starts, in case a real key is put there by mistake. A server started again by hand: `env -u PINEGRAP_LICENSE_KEY php -S …`.
+- It never prints the value and keeps the variable from everything else it starts, in case a real key is put there by mistake. By hand: `env -u PINEGRAP_LICENSE_KEY php -S …`.
 
 ## What does a worker never do?
 - Print, copy or log the variable or `config.subscription_key`; take a picture of Site Settings › General while a key is saved; put a dump of that sandbox's database anywhere.
