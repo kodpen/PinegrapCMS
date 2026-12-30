@@ -253,7 +253,8 @@ function pg_tax_report_line_rate(array $line, $include, $day)
  * @param array  $sale     pg_tax_report_sale()
  * @param array  $refunds  all the order's refunds, oldest first: amount (base, minor units), created_at,
  *                         lines (order_items id => quantity; empty when it names none), group (rows with
- *                         one group are one refund paid in parts)
+ *                         one group are one refund paid in parts), parts (order_items id => what kept parts
+ *                         of its returned sets, back later, are worth)
  * @param string $from     Y-m-d H:i:s; what an earlier refund gave back is taken off but not returned
  * @return array  entry key => int
  */
@@ -271,13 +272,14 @@ function pg_tax_report_back(array $sale, array $refunds, $from)
     foreach ($refunds as $number => $refund) {
         $amount = max(0, (int) $refund['amount']);
         $pieces = array_intersect_key($refund['lines'], $sale['lines']);
+        $parts = array_intersect_key($refund['parts'] ?? array(), $pieces);
         $take = array_fill_keys(array_keys($entries), 0);
 
         if ($pieces) {
             $group = (string) ($refund['group'] ?? '') . (isset($refund['group']) ? '' : '#' . $number);
 
             if (!isset($groups[$group])) {
-                $groups[$group] = pg_tax_report_pieces($sale, $pieces, $given) + array('money' => 0, 'taken' => $take);
+                $groups[$group] = pg_tax_report_parts($sale, $parts, pg_tax_report_pieces($sale, $pieces, $given)) + array('money' => 0, 'taken' => $take);
 
                 foreach ($pieces as $id => $quantity) {
                     $given[$id][] = (int) $quantity;
@@ -358,6 +360,32 @@ function pg_tax_report_pieces(array $sale, array $pieces, array $given)
     }
 
     return array('price' => $price, 'tax' => $taxes);
+}
+
+/**
+ * pg_tax_report_pieces() with the kept parts of returned sets that come back
+ * with them: each holds its line's taxes by its share of the line. Pure.
+ *
+ * @param array $sale   pg_tax_report_sale()
+ * @param array $parts  order_items id => what its parts are worth
+ * @param array $pieces price, tax
+ * @return array  price, tax
+ */
+function pg_tax_report_parts(array $sale, array $parts, array $pieces)
+{
+    foreach ($parts as $id => $worth) {
+        $line = $sale['lines'][$id];
+        $gross = $line['taxable'] + $line['tax'];
+        $pieces['price'] += (int) $worth;
+
+        foreach (($gross > 0) ? $sale['entries'] : array() as $key => $entry) {
+            if ($entry['line'] === $id) {
+                $pieces['tax'][$key] = ($pieces['tax'][$key] ?? 0) + $entry['tax'] * min(1, (int) $worth / $gross);
+            }
+        }
+    }
+
+    return $pieces;
 }
 
 /**
@@ -730,6 +758,14 @@ function pg_tax_report_refunds(array $ids)
         foreach ((array) db_items("SELECT return_id, order_item_id, quantity FROM order_return_items WHERE return_id IN (" . implode(',', array_keys($returns)) . ")") as $row) {
             foreach ($returns[(int) $row['return_id']] as $place) {
                 $refunds[$place[0]]['rows'][$place[1]]['lines'][(int) $row['order_item_id']] = (int) $row['quantity'];
+            }
+        }
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_kept_later.php');
+
+        foreach (pg_return_later_amounts(array_keys($returns)) as $return_id => $parts) {
+            foreach ($returns[$return_id] as $place) {
+                $refunds[$place[0]]['rows'][$place[1]]['parts'] = $parts;
             }
         }
     }

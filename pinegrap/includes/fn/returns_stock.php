@@ -243,6 +243,8 @@ function pg_return_stock_lines(array $return)
  *
  * A set with rows of its own is read from them, contents included: the
  * order's copy of them may be gone (a marketplace that dropped the line).
+ * Kept parts of a set that come back later (returns_kept_later.php) are asked
+ * like one set made of them alone, and are said once their line has a figure.
  *
  * @param array $items      order_item_id, quantity, name, fit_quantity,
  *                          fit_location_id, unsent_quantity
@@ -260,7 +262,7 @@ function pg_return_stock_lines(array $return)
  *                          one return; null before the table exists
  * @return array order line id => order_item_id, name, quantity, fit_quantity
  *               (null: nobody has said, or no part of the set moves stock),
- *               said, fit_location_id, bundle, state, unfit_location_id,
+ *               said, fit_location_id, bundle, later, state, unfit_location_id,
  *               reason, parts (product id => product_id, name, each, units,
  *               asks, why ('' | 'gone' | 'untracked' | 'recycled'), fit and
  *               unfit (location id => units), kept and fit_said (its row's
@@ -277,6 +279,11 @@ function pg_return_stock_lines_of(array $items, array $orders, array $contents, 
         $said = isset($item['fit_quantity']) ? (int) $item['fit_quantity'] : null;
         $own = isset($rows[$id]) ? $rows[$id] : array();
         $set = $own || isset($contents[$id]);
+        $later = $own && ($quantity <= 0);
+        $quantity = $later ? 1 : $quantity;
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_kept_later.php');
+
         $titles = array_column(array_reverse($contents[$id] ?? array()), 'product_title', 'product_id');
 
         if ($own) {
@@ -329,12 +336,13 @@ function pg_return_stock_lines_of(array $items, array $orders, array $contents, 
 
         $line = array(
             'order_item_id'     => $id,
-            'name'              => (string) $item['name'],
+            'name'              => (string) pg_return_later_shown($item)['name'],
             'quantity'          => $quantity,
             'fit_quantity'      => $said,
-            'said'              => ($said !== null) || $own,
+            'said'              => ($said !== null) || ($own && !$later),
             'fit_location_id'   => isset($item['fit_location_id']) ? (int) $item['fit_location_id'] : 0,
             'bundle'            => $set,
+            'later'             => $later,
             'state'             => ($asks || ($set && ($rows !== null))) ? 'ask' : 'none',
             'unfit_location_id' => 0,
             'reason'            => '',
@@ -1002,6 +1010,12 @@ function pg_return_stock_prepare(array $return, array $said)
     }
 
     $checked = pg_return_stock_check($lines, $said, pg_stock_has_locations() ? pg_stock_locations() : array());
+
+    if ($checked['ok']) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_kept_later.php');
+        $checked = pg_return_later_stock_check($checked, $lines, $checked['targets'] ? pg_return_later_of_order((int) ($return['order_id'] ?? 0)) : array());
+    }
+
     $reasons = pg_return_reasons();
     $reason = isset($return['reason'], $reasons[$return['reason']]) ? $reasons[$return['reason']] : '';
 
@@ -1056,6 +1070,11 @@ function pg_return_stock_write($return_id, array $plan, $user_id, $what_is_there
     }
 
     foreach ($plan['targets'] as $id => $target) {
+        // No set comes back with kept parts: a figure says they were asked.
+        if (!empty($plan['lines'][$id]['later']) && empty($target['taken_out'])) {
+            $target['fit_quantity'] = 0;
+        }
+
         db("UPDATE order_return_items
             SET fit_quantity = " . (($target['fit_quantity'] === null) ? 'NULL' : "'" . (int) $target['fit_quantity'] . "'") . ", fit_location_id = '" . (int) $target['location'] . "'
             WHERE (return_id = '" . (int) $return_id . "') AND (order_item_id = '" . (int) $id . "')");
@@ -1100,7 +1119,8 @@ function pg_return_stock_part_values(array $line, array $target)
 /**
  * Write a returned set's parts, each with what its kept units take off the
  * refund (pg_return_kept_amounts()), or take their rows away when its goods went
- * back to the customer. Inside pg_return_stock_write()'s transaction.
+ * back to the customer; kept parts that came back later keep theirs, which
+ * say what the return is of, and take nothing off. Inside pg_return_stock_write()'s transaction.
  *
  * @param int   $return_id
  * @param array $line
@@ -1122,13 +1142,13 @@ function pg_return_stock_parts_write($return_id, array $line, array $target)
     }
 
     if (!empty($target['taken_out'])) {
-        return db("DELETE FROM order_return_item_parts WHERE return_item_id = '" . $item_id . "'") !== false;
+        return db((!empty($line['later']) ? "UPDATE order_return_item_parts SET fit_quantity = NULL" : "DELETE FROM order_return_item_parts") . " WHERE return_item_id = '" . $item_id . "'") !== false;
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_kept.php');
 
     $values = pg_return_stock_part_values($line, $target);
-    $amounts = pg_return_kept_of_values($return_id, (int) $line['order_item_id'], $values);
+    $amounts = !empty($line['later']) ? array_fill_keys(array_keys($values), 0) : pg_return_kept_of_values($return_id, (int) $line['order_item_id'], $values);
 
     foreach ($values as $product_id => $value) {
         if (db("INSERT INTO order_return_item_parts (return_item_id, product_id, quantity, kept_quantity, kept_amount, fit_quantity)
@@ -1309,7 +1329,7 @@ function pg_return_stock_texts(array $done, $written = true)
  */
 function pg_return_stock_contents_text(array $line, $told = false)
 {
-    if (!$line['bundle']) {
+    if (!$line['bundle'] || (!empty($line['later']) && !$told)) {
         return '';
     }
 

@@ -455,7 +455,7 @@ $tickets_alone = pg_return_tickets_alone($state, $return_lines);
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_stock.php');
 $stock_read = pg_return_stock_lines($return);
 
-foreach ($return_lines as $item) {
+foreach (array_map('pg_return_later_shown', $return_lines) as $item) {
     $output_pieces = '';
     $contents_text = isset($stock_read[(int) $item['order_item_id']]) ? pg_return_stock_contents_text($stock_read[(int) $item['order_item_id']], true) : '';
 
@@ -1081,7 +1081,8 @@ if (((int) $return['refunded_at'] > 0) && array_key_exists('refund_method', $ret
 
     if (($refund_method === 'manual') && ((int) $return['refund_amount'] === 0)) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_kept.php');
-        $all_kept = !array_diff_key(pg_return_refund_quantities($return), pg_return_kept_of_return((int) $return['order_id'], (int) $return['id'])['whole']);
+        $quantities = pg_return_refund_quantities($return);
+        $all_kept = $quantities && !array_diff_key($quantities, pg_return_kept_of_return((int) $return['order_id'], (int) $return['id'])['whole']);
         $output_refund = '
                         <div class="mt-5 small">
                             <p class="mb-1">' . h(((int) ($return['exchange_order_id'] ?? 0) > 0)

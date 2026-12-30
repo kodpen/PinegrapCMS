@@ -407,7 +407,7 @@ function test_api_order_returns_create_route()
 	$items = api_order_returns_test_param($route, 'items');
 
 	pg_assert_same('list', $items['type']);
-	pg_assert_same(array('order_item_id' => 'integer', 'quantity' => 'integer', 'pieces' => 'integer[]?', 'exchange_product_id' => 'integer?'), $items['of']);
+	pg_assert_same(array('order_item_id' => 'integer', 'quantity' => 'integer', 'pieces' => 'integer[]?', 'exchange_product_id' => 'integer?', 'parts' => 'object[]?'), $items['of']);
 	pg_assert_same(PG_RETURN_MAX_LINES, $items['max_items'], 'as many lines as one return may list');
 	pg_assert_true(!empty($items['required']));
 

@@ -38,6 +38,7 @@ class db
 	public static $con = null;
 	public static $asked = array();
 	public static $meanwhile = null;
+	public static $open = true;
 }
 
 function e($value) { return str_replace("'", "''", (string) $value); }
@@ -54,7 +55,7 @@ function lang($text)
 }
 
 function mysqli_insert_id($con) { return (int) $con->lastInsertId(); }
-function pg_schema_has($table, $column = '') { return ($table !== 'order_withdrawals') && !in_array($column, array('gives_tickets', 'fit_quantity', 'unsent_quantity'), true); }
+function pg_schema_has($table, $column = '') { return ($table !== 'order_withdrawals') && !in_array($column, array('gives_tickets', 'unsent_quantity'), true); }
 function pg_event_tickets_ready() { return false; }
 function pg_order_item_preorder_ready() { return true; }
 function pg_order_item_active_sql() { return ' AND (order_items.saved_for_later = 0)'; }
@@ -68,7 +69,7 @@ function pg_return_received_at_once($state) { return false; }
 function pg_return_announce($event, $return, $extra = array()) {}
 function pg_return_delivery_state($order_id, $ship_to_id, $today = '')
 {
-	return array('ship_to' => array('id' => $ship_to_id), 'parcels' => array(), 'goods_left' => true, 'window' => array('open' => true));
+	return array('ship_to' => array('id' => $ship_to_id), 'parcels' => array(), 'goods_left' => true, 'window' => array('open' => db::$open, 'last_day' => '2026-12-01'));
 }
 
 function db_q($sql)
@@ -103,7 +104,7 @@ function db_item($sql) { $rows = db_items($sql); return $rows ? $rows[0] : null;
 function db_value($sql) { $row = db_item($sql); return $row ? reset($row) : ''; }
 function db_values($sql) { return array_map('current', db_items($sql)); }
 
-$modules = array('order_follow_counts', 'order_line_title', 'order_line_apart', 'withdrawals', 'returns', 'return_exempt', 'return_pieces', 'units_to_send', 'store_credit_points', 'return_sent', 'return_exchange', 'counter_handover');
+$modules = array('order_follow_counts', 'order_line_title', 'order_line_apart', 'withdrawals', 'returns', 'return_exempt', 'return_pieces', 'units_to_send', 'store_credit_points', 'returns_stock', 'returns_kept', 'returns_kept_later', 'return_sent', 'return_exchange', 'counter_handover');
 
 foreach ($modules as $module) {
 	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php'));
@@ -122,20 +123,22 @@ function shop(array $sent = array(), array $parcels = array(), $days = 3, $refun
 	db::$con = new \PDO('sqlite::memory:');
 	db::$con->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
 	db::$meanwhile = null;
+	db::$open = true;
 
 	foreach (array(
 		"CREATE TABLE orders (id INT, status TEXT, type TEXT, order_date INT)",
-		"CREATE TABLE products (id INT, short_description TEXT, gift_card INT DEFAULT 0, shippable INT DEFAULT 1, selection_type TEXT DEFAULT '', membership_renewal INT DEFAULT 0, grant_private_access INT DEFAULT 0, recurring INT DEFAULT 0, withdrawal_exempt TEXT DEFAULT '')",
+		"CREATE TABLE order_item_components (order_item_id INT, product_id INT, product_title TEXT)",
+		"CREATE TABLE products (id INT, name TEXT, short_description TEXT, gift_card INT DEFAULT 0, shippable INT DEFAULT 1, selection_type TEXT DEFAULT '', membership_renewal INT DEFAULT 0, grant_private_access INT DEFAULT 0, recurring INT DEFAULT 0, withdrawal_exempt TEXT DEFAULT '')",
 		"CREATE TABLE gift_cards (id INT, order_item_id INT)",
 		"CREATE TABLE calendar_events (id INT, reservations INT)",
 		"CREATE TABLE order_items (id INT, order_id INT, ship_to_id INT, product_id INT, product_name TEXT, product_title TEXT DEFAULT '', quantity INT, price INT DEFAULT 100, shipped_quantity INT DEFAULT 0, show_shipped_quantity INT DEFAULT 0, saved_for_later INT DEFAULT 0, calendar_event_id INT DEFAULT 0, preorder_date TEXT)",
 		"CREATE TABLE shipping_tracking_numbers (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, number TEXT, source TEXT, status TEXT, created_at INT DEFAULT 0, shipped_at INT DEFAULT 0, delivered_at INT DEFAULT 0)",
 		"CREATE TABLE order_refunds (id INTEGER PRIMARY KEY, order_id INT, refund_type TEXT, notes TEXT, created_at INT)",
-		"CREATE TABLE order_return_items (id INTEGER PRIMARY KEY, return_id INT, order_item_id INT, quantity INT, unsent_quantity INT, pieces TEXT, exchange_product_id INT NOT NULL DEFAULT 0)",
+		"CREATE TABLE order_return_items (id INTEGER PRIMARY KEY, return_id INT, order_item_id INT, quantity INT, unsent_quantity INT, fit_quantity INT, fit_location_id INT DEFAULT 0, pieces TEXT, exchange_product_id INT NOT NULL DEFAULT 0)",
 		"CREATE TABLE order_returns (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, status TEXT, reason TEXT, customer_note TEXT, decision_note TEXT, source TEXT, requested_by INT, requested_at INT, updated_at INT, shipped_at INT DEFAULT 0, received_at INT DEFAULT 0, refunded_at INT DEFAULT 0, refund_amount INT DEFAULT 0, exchange_order_id INT DEFAULT 0)",
-		"CREATE TABLE order_return_item_parts (id INTEGER PRIMARY KEY, return_item_id INT, product_id INT, quantity INT, kept_quantity INT)",
+		"CREATE TABLE order_return_item_parts (id INTEGER PRIMARY KEY, return_item_id INT, product_id INT, quantity INT, kept_quantity INT, fit_quantity INT, kept_amount INT DEFAULT 0)",
 		"INSERT INTO orders VALUES (5, 'complete', 'online', " . (time() - $days * 86400) . ")",
-		"INSERT INTO products (id, short_description) VALUES (1, 'Box'), (2, 'Lid'), (3, 'Ribbon')",
+		"INSERT INTO products (id, short_description) VALUES (1, 'Box'), (2, 'Lid'), (3, 'Ribbon'), (90, 'Knob'), (91, 'Screw')",
 		"INSERT INTO order_items (id, order_id, ship_to_id, product_id, product_name, quantity) VALUES (11, 5, 9, 1, 'box', 60), (12, 5, 9, 2, 'lid', 4), (13, 5, 10, 3, 'ribbon', 2)",
 	) as $sql) {
 		db::$con->exec($sql);
@@ -274,36 +277,61 @@ db::$asked = array();
 left();
 $out['queries'] = count(db::$asked);
 
-// The four lids are sets that came back, and the buyer kept $units of a part;
-// $row: the return's own columns.
+// The four lids are sets that came back, and the buyer kept $units of the
+// knobs; $row: the return's own columns.
 $kept = function ($units, array $row = array(), $line = 12, $quantity = 4) {
-	held($line, $quantity, $row);
-	db::$con->exec('INSERT INTO order_return_item_parts (return_item_id, product_id, quantity, kept_quantity) VALUES (' . db::$con->lastInsertId() . ', 90, 4, ' . $units . '), (' . db::$con->lastInsertId() . ', 91, 4, 0)');
+	held($line, $quantity, $row + array('status' => 'received'));
+	db::$con->exec('INSERT INTO order_return_item_parts (return_item_id, product_id, quantity, kept_quantity, kept_amount) VALUES (' . db::$con->lastInsertId() . ', 90, 4, ' . $units . ', ' . $units * 100 . '), (' . db::$con->lastInsertId() . ', 91, 4, 0, 0)');
 };
-$again = function ($line = 12, array $options = array('source' => 'panel', 'user_id' => 1)) {
-	return array_merge(ask(array($line => 2), $options), array(pg_return_create(5, 9, array($line => 2), 'changed_mind', '', $options)['code']));
+$later = function ($parts, array $quantities = array(), array $options = array('source' => 'customer', 'user_id' => 7)) {
+	$done = pg_return_create(5, 9, $quantities, 'changed_mind', '', array('parts' => $parts) + $options);
+
+	return array($done['ok'], $done['error'], $done['code'], array_map(function ($row) { return array_map('intval', $row); }, db_items(
+		'SELECT i.order_item_id AS line, i.quantity AS sets, p.product_id AS part, p.quantity AS units FROM order_return_items i INNER JOIN order_return_item_parts p ON p.return_item_id = i.id WHERE i.quantity = 0 ORDER BY p.id')));
 };
+$open = function () { return array_map(function ($line) { return array_column($line['kept_parts'], 'open', 'product_id'); }, pg_return_order_lines(5)); };
+
+foreach (array('customer' => $customer, 'staff' => array('source' => 'panel', 'user_id' => 1), 'app' => array('source' => 'api', 'user_id' => 1, 'customer_rules' => true)) as $who => $options) {
+	shop();
+	$kept(3);
+	$out['later_' . $who] = array($open(), $later(array(12 => array(90 => 2)), array(), $options), $open(), $later(array(12 => array(90 => '1')), array(), $options), $open());
+}
+
+$out['later_again'] = $later(array(12 => array(90 => 1)));
+db::$con->exec("UPDATE order_returns SET status = 'rejected' WHERE id = 3");
+$out['later_rejected'] = array($open(), $later(array(12 => array(90 => 1)))[0]);
+
 shop();
-$kept(1, array('status' => 'received'));
-$out['kept_staff'] = $again();
-$out['kept_api'] = $again(12, array('source' => 'api', 'user_id' => 1));
-$out['kept_buyer'] = $again(12, $customer);
-$out['kept_app'] = $again(12, array('source' => 'api', 'user_id' => 1, 'customer_rules' => true));
-shop(array(12 => 3));
-$kept(1, array('status' => 'received'), 12, 2);
-$out['kept_limited'] = $again(12, $customer);
+$kept(3);
+$out['later_more'] = $later(array(12 => array(90 => 4)));
+$out['later_text'] = array_slice($later(array(12 => array(90 => 'a few'))), 0, 3);
+$out['later_not_kept'] = $later(array(12 => array(91 => 1)));
+$out['later_other_line'] = $later(array(11 => array(90 => 1)));
+$out['later_other_address'] = $later(array(13 => array(90 => 1)));
+$out['later_nothing'] = $later(array(12 => array(90 => '0')));
+$out['later_beside'] = $later(array(12 => array(90 => 1)), array(11 => 2));
+db::$open = false;
+$out['later_late'] = $later(array(12 => array(90 => 1)));
+
+// Sent twice: the second press finds the first one's return.
 shop();
-$kept(0, array('status' => 'received'));
-$out['kept_none'] = $again();
+$kept(3);
+$out['later_twice'] = array($later(array(12 => array(90 => 1))), $later(array(12 => array(90 => 1))), $open()[12]);
+
+// Another request comes before Send is pressed.
 shop();
-held(12, 4);
-$out['kept_no_set'] = $again();
+$kept(3);
+db::$meanwhile = function () use ($later) { $later(array(12 => array(90 => 2)), array(), array('source' => 'panel', 'user_id' => 1)); };
+$out['later_meanwhile'] = array_slice($later(array(12 => array(90 => 2))), 0, 3);
+
+// Two sets came back, two are still with the buyer.
+shop();
+$kept(1, array(), 12, 2);
+$out['later_with_the_set'] = $later(array(12 => array(90 => 1)), array(12 => 1));
+
+shop();
 $kept(1, array('status' => 'rejected'));
-$out['kept_given_back'] = array_replace($again(), array(2 => 4));
-shop();
-$kept(1, array('status' => 'received'));
-held(11, 60);
-$out['kept_other_line'] = $again(11);
+$out['later_given_back'] = $open()[12];
 
 $reads = function () {
 	db::$asked = array();
@@ -311,9 +339,9 @@ $reads = function () {
 
 	return count(preg_grep('/order_return_item_parts/', db::$asked));
 };
-$out['kept_reads'] = array((function () use ($reads) { shop(); return $reads(); })());
-$kept(1, array('status' => 'received'));
+$out['later_reads'] = array((function () use ($reads) { shop(); return $reads(); })());
+$kept(1);
 held(11, 60);
-$out['kept_reads'][] = $reads();
+$out['later_reads'][] = $reads();
 
 echo '@@RESULT@@' . json_encode($out);

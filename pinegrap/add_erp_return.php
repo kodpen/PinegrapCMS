@@ -67,8 +67,13 @@ if (!$_POST) {
     // only, an array (?back_order[]=x) cast to 1.
     $back_order_id = is_scalar($_GET['back_order'] ?? null) ? (int) $_GET['back_order'] : 0;
     $lines = erp_returnable_lines($invoice_id);
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/return_kept.php');
 
-    if (!erp_return_lines_left($lines)) {
+    // Kept parts of a set that came back later: the set's own line may have
+    // nothing left to return.
+    $later = erp_return_later_parts($invoice, $lines, (int) erp_return_hand_off_return($invoice_id, $refund_key));
+
+    if (!$later && !erp_return_lines_left($lines)) {
         output_error(lang('Everything on this invoice has already been returned.')
             . ' <a href="' . h($invoice_url) . '">' . lang('Invoice') . '</a>');
         exit();
@@ -129,8 +134,6 @@ if (!$_POST) {
         }
     }
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/erp/return_kept.php');
-
     $chosen = array();
 
     foreach ($lines as $line) {
@@ -140,7 +143,8 @@ if (!$_POST) {
     // The parts of returned sets the buyer kept come off the document: said
     // beside the line, by the quantities the form opens with.
     $kept = erp_return_kept_lines($invoice, $lines, $chosen, erp_return_hand_off_return($invoice_id, $refund_key));
-    $kept_names = $kept ? pg_return_kept_names(array_merge(...array_map('array_keys', array_column($kept, 'parts'))), $invoice['order_id']) : array();
+    $part_ids = array_map('array_keys', array_merge(array_column($kept, 'parts'), array_values($later)));
+    $kept_names = $part_ids ? pg_return_kept_names(array_merge(...$part_ids), $invoice['order_id']) : array();
     $output_lines = '';
 
     // Sizes of one product share their name: the code tells which line comes back.
@@ -158,6 +162,11 @@ if (!$_POST) {
         foreach ($kept[(int) $line['id']]['parts'] ?? array() as $product_id => $part) {
             $output_kept .= '<div class="small fg-secondary">' . h(lang(array('string' => 'less {var:1} × {var:2} kept: {var:3}',
                 'vars' => array($part['units'], $kept_names[$product_id], erp_money_out_currency($part['amount'], (string) $invoice['currency']))))) . '</div>';
+        }
+
+        foreach ($later[(int) $line['id']] ?? array() as $product_id => $part) {
+            $output_kept .= '<div class="small">' . h(lang(array('string' => 'Parts that come back: {var:1}',
+                'vars' => array($part['units'] . ' × ' . $kept_names[$product_id] . ' (' . erp_money_out_currency($part['amount'], (string) $invoice['currency']) . ')')))) . '</div>';
         }
 
         $output_lines .= '

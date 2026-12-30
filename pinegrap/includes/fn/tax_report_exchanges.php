@@ -81,6 +81,8 @@ function pg_tax_report_exchanges_add(array $refunds)
         $lines[(int) $line['return_id']][(int) $line['order_item_id']] = (int) $line['quantity'];
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_kept_later.php');
+    $parts = pg_return_later_amounts($returns);
     $added = array();
 
     foreach ($rows as $row) {
@@ -96,7 +98,8 @@ function pg_tax_report_exchanges_add(array $refunds)
         }
 
         $return_id = (int) $row['return_id'];
-        $added[(int) $row['follows_order_id']][] = array('amount' => (int) $row['paid'], 'created_at' => $day, 'lines' => $lines[$return_id] ?? array())
+        $added[(int) $row['follows_order_id']][] = array('amount' => (int) $row['paid'], 'created_at' => $day, 'lines' => $lines[$return_id] ?? array(),
+            'parts' => $parts[$return_id] ?? array())
             + (($return_id > 0) ? array('group' => 'return ' . $return_id) : array());
     }
 
