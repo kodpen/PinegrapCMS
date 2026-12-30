@@ -164,9 +164,11 @@ function pg_privacy_number_holders(array $numbers)
  */
 function pg_privacy_person_numbers(array $found)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_old_numbers.php');
+
     $meant = $found['meant'] ?? null;
     $scope = array('meant' => $meant, 'contact_ids' => $found['person']['contact_ids'], 'user_ids' => $found['person']['user_ids'], 'emails' => $found['person']['emails'])
-        + (is_array($meant) ? array('own' => array('emails' => $meant['own'])) : array());
+        + pg_privacy_old_scope($found) + (is_array($meant) ? array('own' => array('emails' => $meant['own'])) : array());
     $where = _pg_privacy_export_in('id', pg_privacy_erase_order_ids($scope));
 
     return pg_privacy_export_phones(array_merge(
@@ -234,6 +236,12 @@ function pg_privacy_people_with_numbers(array $found, array $input)
     $meant = $found['meant'] ?? null;
     $names = array_values(array_filter(array_map('pg_privacy_name_fold', array_map('pg_privacy_contact_name', $found['contacts'])), 'strlen'));
     $mine = is_array($meant) ? $meant : array('contact_ids' => $found['person']['contact_ids'], 'user_ids' => $found['person']['user_ids'], 'names' => $names);
+
+    // What an earlier holder of a number of theirs left is not theirs by it.
+    foreach ($rows as $index => $row) {
+        $rows[$index]['contact_id'] = pg_privacy_held_contact($row['table'], $row, pg_privacy_held_meant(array(), $found));
+    }
+
     $live = array(
         'contacts' => _pg_privacy_people_live('contacts', 'id', array_column($rows, 'contact_id')),
         'users'    => _pg_privacy_people_live('user', 'user_id', array_column($rows, 'user_id')),
@@ -293,8 +301,10 @@ function pg_privacy_number_meant(array $found, array $phones)
     $own = pg_privacy_people_own($phones, array_merge($number['shared'], $meant['others_phones'] ?? array()));
     $names = array_values(array_filter(array_map('pg_privacy_name_fold', array_map('pg_privacy_contact_name', $found['contacts'])), 'strlen'));
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_old_numbers.php');
+
     return array('own' => $own, 'address_only' => $number['ticked'], 'by_number' => true)
-        + (is_array($meant) ? $meant : array('contact_ids' => $found['person']['contact_ids'], 'user_ids' => $found['person']['user_ids'], 'names' => $names));
+        + pg_privacy_held_meant(array(), $found) + (is_array($meant) ? $meant : array('contact_ids' => $found['person']['contact_ids'], 'user_ids' => $found['person']['user_ids'], 'names' => $names));
 }
 
 /**

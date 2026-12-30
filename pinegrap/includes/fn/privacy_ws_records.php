@@ -168,7 +168,7 @@ function _pg_privacy_ws_new_ids(array $scope)
         return array();
     }
 
-    $contacts = pg_privacy_ws_records($scope)['contact'] ?? array();
+    $contacts = _pg_privacy_export_ids(array_merge(pg_privacy_ws_records($scope)['contact'] ?? array(), (array) ($scope['contact_ids'] ?? array())));
 
     foreach ($contacts ? (array) db_items("SELECT first_name, last_name FROM contacts WHERE id IN (" . implode(', ', $contacts) . ")") : array() as $contact) {
         $own['names'][] = pg_privacy_name_fold(pg_privacy_contact_name($contact));

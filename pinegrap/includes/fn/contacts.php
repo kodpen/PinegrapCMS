@@ -1283,11 +1283,12 @@ function pg_contact_delete_refusal_list(array $ids, array $user_rows, array $erp
  * an order has no buyer and nobody can invoice it. None while accounting is
  * off.
  *
- * @param array $ids contact ids
+ * @param array  $ids contact ids
+ * @param string $and one more condition on orders, '' for none
  * @return array contact id => array('orders' => the first three order
  *               numbers, 'count' => how many wait)
  */
-function pg_contact_orders_to_invoice(array $ids)
+function pg_contact_orders_to_invoice(array $ids, $and = '')
 {
     $ids = array_values(array_unique(array_filter(array_map('intval', $ids), function ($id) {
         return $id > 0;
@@ -1302,7 +1303,7 @@ function pg_contact_orders_to_invoice(array $ids)
     $rows = db_items("SELECT orders.contact_id, COUNT(*) AS waiting,
             SUBSTRING_INDEX(GROUP_CONCAT(COALESCE(NULLIF(orders.order_number, 0), orders.id) ORDER BY orders.id SEPARATOR ','), ',', 3) AS numbers
         FROM orders
-        WHERE orders.contact_id IN (" . implode(',', $ids) . ") AND " . erp_order_to_invoice_sql('waiting') . "
+        WHERE orders.contact_id IN (" . implode(',', $ids) . ") AND " . erp_order_to_invoice_sql('waiting') . (($and !== '') ? " AND " . $and : '') . "
         GROUP BY orders.contact_id");
     $waiting = array();
 

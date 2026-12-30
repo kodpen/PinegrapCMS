@@ -806,7 +806,13 @@ function pg_privacy_erase_left_match(array $works, array $found, array $tokens, 
             continue;
         }
 
-        $shared = array_intersect($work->contact_ids, array_map('intval', $found['person']['contact_ids']))
+        // A number given to somebody else since is not the same contact.
+        $contact_ids = array_filter(array_map('intval', $found['person']['contact_ids']), function ($id) use ($found, $work) {
+            $held = $found['old']['held'][$id] ?? null;
+
+            return ($held === null) || !$held['live'] || ($held['at'] < $work->at);
+        });
+        $shared = array_intersect($work->contact_ids, $contact_ids)
             || array_intersect($work->user_ids, array_map('intval', $found['person']['user_ids']));
         $by_address = empty($found['meant']) && empty($work->choice['people']) && empty($work->choice['address_only']) && array_intersect($work->tokens, $tokens);
 
@@ -1357,7 +1363,7 @@ function pg_privacy_erase(array $input, array $operator, $apply = false, $let_th
 
     // A finished order without its invoice needs the contact as its buyer.
     // An erasure that has begun is finished all the same.
-    $result['to_invoice'] = ($work->id === '') ? pg_contact_orders_to_invoice($scope['contact_ids']) : array();
+    $result['to_invoice'] = ($work->id === '') ? pg_contact_orders_to_invoice($scope['contact_ids'], pg_privacy_scope_held_except('orders', $scope, 'orders.')) : array();
 
     if ($result['to_invoice']) {
         $result['status'] = 'invoice';
