@@ -1,0 +1,26 @@
+{
+"slug": "commerce",
+"meta": "",
+"ops": [
+{
+"op": "text",
+"old": "to let it run until the paid period ends. Cancelling e-mails the customer and cannot be undone.",
+"new": "to let it run until the paid period ends. Cancelling cannot be undone."
+},
+{
+"op": "text",
+"old": "When a bank asks for 3-D Secure, the customer gets a link to confirm.",
+"new": "When a bank asks for 3-D Secure, the payment waits until the customer confirms it."
+},
+{
+"op": "part-after",
+"arg": [
+"subscriptions-change"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"subscriptions-emails\">The e-mails subscribers get</h3><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> That version is not released yet.</p></div><p>Pinegrap knows when a renewal went through, failed or changed its price, but the words are yours. Each of those moments has its own action among the <a href=\"/campaigns#create-edit-campaign-profile-actions-new\">campaign profiles</a>: <strong>Subscription Renewed</strong>, <strong>Subscription Payment Failed</strong>, <strong>Subscription Cancelled</strong>, <strong>Subscription Price Changed</strong> and <strong>Subscription Changed</strong>. While an action has no profile, the customer gets no e-mail and sees the change only in My Account.</p><p>If you write just one of them, write the failed payment. It can carry a link for saving another card and, when the bank asks for it, one for confirming the payment. There is a <a href=\"/campaigns#create-edit-campaign-profile-payment-failed\">ready text</a> to start from.</p>",
+"ids": [
+"subscriptions-emails"
+]
+}
+]
+}
