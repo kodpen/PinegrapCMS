@@ -447,6 +447,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_translation_attribution(); // 11.0.459
 	upgrade_2026_11_0_waited_columns();         // 11.0.460
 	upgrade_2026_11_0_order_amounts();          // 11.0.461
+	upgrade_2026_11_0_subscription_link_room(); // 11.0.462
 	upgrade_2026_11_0_version_end();            // 11.0.457
 
 }
@@ -4281,7 +4282,7 @@ function upgrade_2026_11_0_subscriptions() {
 		order_id         INT UNSIGNED NOT NULL DEFAULT 0,
 		amount           BIGINT UNSIGNED NOT NULL DEFAULT 0,
 		remote_event_id  VARCHAR(100) NULL DEFAULT NULL,
-		detail           VARCHAR(255) NOT NULL DEFAULT '',
+		detail           VARCHAR(2048) NOT NULL DEFAULT '',
 		created_at       INT UNSIGNED NOT NULL DEFAULT 0,
 		PRIMARY KEY (id),
 		UNIQUE KEY uk_subscription_event_remote (remote_event_id),
@@ -16696,6 +16697,34 @@ function upgrade_2026_11_0_order_amounts() {
 	}
 
 	install_note(lang('Every amount of an order has room for more than 21,474,836.47: its lines, tax, shipping, discounts, refunds, returns, gift cards and commissions. The company on an order holds up to 255 characters. No record is changed.'));
+
+}
+
+// 11.0.462 - subscription_events.detail: room for the whole address on which a
+// buyer confirms the payment of a renewal, which a payment service may make
+// longer than 255 characters (pg_subscription_confirm_link_limit(),
+// includes/fn/subscriptions.php). The table's own step (11.0.128) creates it so;
+// a database that ran that step while the column held 255 gets it here. No row
+// is changed and the column is in no index.
+function upgrade_2026_11_0_subscription_link_room() {
+
+	$detail = install_column_info('subscription_events', 'detail');
+
+	if (!is_array($detail)) {
+
+		install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => 'subscription_events.detail')));
+
+	} elseif (strtolower((string) $detail['Type']) === 'varchar(2048)') {
+
+		install_skipped(lang(array('string' => '{var:1} already exists', 'vars' => 'subscription_events.detail (varchar(2048))')));
+
+	} else {
+
+		install_modify_column('subscription_events', 'detail', "VARCHAR(2048) NOT NULL DEFAULT ''");
+
+	}
+
+	install_note(lang('Subscriptions: the link on which a buyer confirms the payment of a renewal is kept whole, up to 2,048 characters. No record is changed.'));
 
 }
 

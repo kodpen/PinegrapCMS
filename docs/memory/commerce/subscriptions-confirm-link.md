@@ -9,7 +9,7 @@ module: subscriptions, subscription_renewal
 - `subscription_events.detail` of the `confirm_needed` event keeps it for My Account ("Confirm the payment"), the subscriptions widget (`__subscription_confirm_url`) and the history on the Subscription screen, which shows it as text. Webhooks and the API do not answer it.
 
 ## How long may it be?
-- At most 2,048 characters are kept (`pg_subscription_confirm_link_limit()`), and never more than the column holds: `pg_subscription_event_write()` reads the column's length when the link is longer than 255. The column is VARCHAR(255), so today that is the bound.
+- At most 2,048 characters are kept (`pg_subscription_confirm_link_limit()`), and never more than the column holds: `pg_subscription_event_write()` reads the column's length when the link is longer than 255. The column is VARCHAR(2048) (step 11.0.462, #23723); before that step it held 255, which stays the bound on a database that has not run it.
 - A longer one is stored empty, never cut: `INSERT IGNORE` cuts without a word and a cut link leads nowhere. The event is written and the renewal held all the same.
 - Any other event's text is cut to 255.
 
