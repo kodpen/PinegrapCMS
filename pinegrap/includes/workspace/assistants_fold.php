@@ -28,7 +28,7 @@ function ws_assistants_fold_groups()
 {
     return array(
         array('key' => 'ws-who', 'label' => lang('Who works'), 'rows' => array('ws-agents')),
-        array('key' => 'ws-may', 'label' => lang('What they are allowed to do'), 'rows' => array('ws-standing', 'ws-content-rules')),
+        array('key' => 'ws-may', 'label' => lang('What they are allowed to do'), 'rows' => array('ws-permissions', 'ws-standing', 'ws-content-rules')),
         array('key' => 'ws-runs', 'label' => lang('Runs by itself'), 'rows' => array('ws-keeper', 'ws-digest', 'ws-assist')),
         array('key' => 'ws-tools', 'label' => lang('Tools and output'), 'rows' => array('ws-mcp', 'ws-voice', 'ws-canvas-templates')),
         array('key' => 'ws-using', 'label' => lang('Usage'), 'rows' => array('ws-use')),
@@ -97,6 +97,8 @@ function ws_assistants_fold_face($key)
             return array('name' => lang('Canvas templates'), 'icon' => 'bi-easel', 'tone' => '');
         case 'ws-assist':
             return array('name' => lang('Assistant jobs in flows'), 'icon' => 'bi-stars', 'tone' => 'pg-tone-violet');
+        case 'ws-permissions':
+            return array('name' => lang('Permissions'), 'icon' => 'bi-shield-check', 'tone' => 'pg-tone-blue');
         case 'ws-standing':
             return array('name' => lang('Changes without asking'), 'icon' => 'bi-check2-circle', 'tone' => 'pg-tone-teal');
         default:
@@ -206,7 +208,7 @@ function ws_assistants_fold_templates($count)
 }
 
 /**
- * The line under the rows saying where bulk deletes by the assistants are
+ * The line of the row "Permissions" saying where bulk deletes by the assistants are
  * allowed. A holder of the Workspace settings right who is no manager may not
  * open that category: the place is named without a link.
  *
@@ -218,7 +220,7 @@ function ws_assistants_fold_bulk_line($link)
     $place = h(lang('Accounts and sign-in') . ' › ' . lang('Deleting many at once'));
 
     return '
-    <p class="pg-field-help pg-text-meta fg-secondary mt-5 mb-0">' . lang(array('string' => 'Whether the assistants may propose deleting records in bulk is set in {var:1}.', 'vars' => array(
+    <p class="pg-field-help pg-text-meta fg-secondary mt-3 mb-0">' . lang(array('string' => 'Whether the assistants may propose deleting records in bulk is set in {var:1}.', 'vars' => array(
         $link ? '<a class="pg-link-secondary" href="#settings/security/pgset-deletion">' . $place . '</a>' : $place,
     ))) . '</p>';
 }

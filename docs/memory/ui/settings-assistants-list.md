@@ -25,8 +25,8 @@ description: Site Settings › Assistants and agents, the one list "Assistants a
 - A drawer drawn through `$pg_settings_modals` gets no `data-pgdrawer="open"` from `pg_settings_fragment()`: `ws_settings_assistant_own_drawer()` writes it itself in the settings window.
 
 ## How much does the pane read?
-- The number of queries does not grow with the agents, their open requests or the servers: 123 with none, 145 with 5, 12 or 40 agents and 5 or 40 servers. What held it down: `ws_mcp_app_ahead()` (the servers' applications) and `ws_agent_door_asks_ahead()` (the agents' door requests), each one query.
-- The first request still holds every drawer (0.37 MB with none, 1.3 MB with 40 agents); reading a drawer when it is opened is open work of the plan: `ui/settings-late-fields-save-path.md`.
+- The number of queries does not grow with the agents, their open requests or the servers: 113 with none, 153 with 6 or 40 agents (measured with the row "Permissions"). What held it down: `ws_mcp_app_ahead()` (the servers' applications) and `ws_agent_door_asks_ahead()` (the agents' door requests), each one query.
+- The first request still holds every drawer (0.39 MB with none, 1.5 MB with 40 agents); reading a drawer when it is opened is open work of the plan: `ui/settings-late-fields-save-path.md`.
 
 Tests: `tests/settings_assistants_list_test.php`, `tests/settings_claude_row_test.php`, `tests/settings_ai_voice_rows_test.php`.
 

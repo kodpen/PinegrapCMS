@@ -2606,6 +2606,7 @@
     "From Site Settings › E-mail: each tab says its state in its pill; under 576 px the pill is its dot and the word its title. The tab is kept in the address.": "Site Ayarları › E-posta'dan: her sekme durumunu kendi etiketinde söyler; 576 px altında etiket yalnız noktasıdır, sözcük başlığında kalır. Sekme adreste tutulur.",
     "From Site Settings › Features: a module a row with its switch at the end; Settings opens its folded row, on or off; a module with its own category shows its state and Open.": "Site Ayarları › Özellikler'den: her modül sonunda anahtarıyla tek satır; Ayarlar, açık ya da kapalı, katlanan satırını açar; kendi kategorisi olan modül durumunu ve Aç'ı gösterir.",
     "From Site Settings › SEO › Search engines: what is rarely changed inside an opened row stays folded, its state said beside its name.": "Site Ayarları › SEO › Arama motorları'ndan: açılan bir satırın içinde nadiren değişen kısım katlı durur, durumu adının yanında yazar.",
+    "From Site Settings, Assistants and agents, Permissions: an outline where the assistant reads, filled where it proposes, a dot where it does something without asking.": "Site Ayarları, Asistanlar ve ajanlar, İzinler'den: asistanın okuduğu alan çerçeveli, önerdiği alan dolu, sormadan bir iş yaptığı alan noktalı.",
     "From TestFlight or Google Play, with the next beta.": "TestFlight'tan ya da Google Play'den, bir sonraki betayla.",
     "From Training Notes": "Antrenman Notlarından",
     "From Unsplash": "Unsplash'tan",

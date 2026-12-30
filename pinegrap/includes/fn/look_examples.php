@@ -2023,6 +2023,7 @@ function pg_look_examples_reach_pattern($p)
  */
 function pg_look_examples_area_tiles_pattern()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistants_permissions.php');
     $levels = array(
         'store' => array('write', true, 5, 11), 'storefront' => array('read', false, 1, 4), 'content' => array('read', false, 3, 11),
         'design' => array('', false, 0, 2), 'workspace' => array('write', false, 2, 6), 'accounting' => array('read', false, 1, 2),
@@ -2040,11 +2041,14 @@ function pg_look_examples_area_tiles_pattern()
     return array(
         'id'      => 'pattern-area-tiles',
         'title'   => lang('Area tiles'),
-        'classes' => array('.pg-areas', '.pg-area-tiles', '.pg-area-tile', '.is-read', '.is-write', '.has-money', '.pg-area-sum', '.pg-area-popover', '.pg-area-details-title', '.pg-area-details', '.is-none', '.pg-area-level', '.pg-area-count', '.pg-area-legend', 'api_app_reach_html()'),
+        'classes' => array('.pg-areas', '.pg-area-tiles', '.pg-area-tile', '.is-read', '.is-outline', '.is-write', '.has-money', '.pg-area-sum', '.pg-area-popover', '.pg-area-details-title', '.pg-area-details', '.is-none', '.pg-area-level', '.pg-area-count', '.pg-area-legend', 'api_app_reach_html()'),
         'html'    => '<div class="d-flex flex-column gap-3">' . api_app_reach_html($reach) . api_app_reach_html($nothing)
             . '<div class="popover show position-static pg-area-popover"><div class="popover-body">' . api_app_reach_details_html($reach) . '</div></div>'
             . api_app_reach_legend_html() . '</div>'
-            . '<p class="pg-text-meta"><code>api_app_reach_html()</code> ' . h(lang('From the Application Access list: a tile an area, grey for nothing, tinted where it reads, filled where it writes, a dot where a granted permission moves money. The tiles are one button; the details open over them on hover, focus and touch and close with Escape.')) . '</p>',
+            . '<div class="d-flex flex-column gap-3">' . ws_assistants_permissions_tiles_html(array('store' => 'alone', 'content' => 'propose', 'workspace' => 'propose', 'accounting' => 'read', 'site' => 'read'),
+                ws_assistants_permissions_count_text(array('permissions' => 31, 'alone' => 2))) . ws_assistants_permissions_legend_html() . '</div>'
+            . '<p class="pg-text-meta"><code>api_app_reach_html()</code> ' . h(lang('From the Application Access list: a tile an area, grey for nothing, tinted where it reads, filled where it writes, a dot where a granted permission moves money. The tiles are one button; the details open over them on hover, focus and touch and close with Escape.')) . '</p>'
+            . '<p class="pg-text-meta"><code>ws_assistants_permissions_tiles_html()</code> ' . h(lang('From Site Settings, Assistants and agents, Permissions: an outline where the assistant reads, filled where it proposes, a dot where it does something without asking.')) . '</p>',
     );
 }
 
