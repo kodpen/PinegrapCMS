@@ -1,6 +1,6 @@
 ---
 name: picture-text-translation-hand
-description: A picture's texts written by hand: pg_tr_hand_save(), the one hand save the Translations screen and the Artifact Canvas share, and the editor action picture_language_texts, who may write, what it answers
+description: A picture's texts typed by hand: pg_tr_hand_save(), the save the Translations screen and the Artifact Canvas share; the action picture_language_texts, who may write, its answer
 module: picture_translation
 ---
 
