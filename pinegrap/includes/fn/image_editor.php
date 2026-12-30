@@ -1259,8 +1259,8 @@ function pg_image_editor_record($mode, $name, $folder, $type, $replaced, $user)
         $id = (int) $replaced['id'];
         $before = pg_audit_fetch('files', $id);
         $saved = $dimensions
-            ? db_q("UPDATE files SET size = ?, image_width = ?, image_height = ?, optimized = 0, user = ?, timestamp = UNIX_TIMESTAMP() WHERE id = ?", array($bytes, $width, $height, (int) $user['id'], $id))
-            : db_q("UPDATE files SET size = ?, optimized = 0, user = ?, timestamp = UNIX_TIMESTAMP() WHERE id = ?", array($bytes, (int) $user['id'], $id));
+            ? db_q("UPDATE files SET size = ?, image_width = ?, image_height = ?, optimized = 0, user = ?, timestamp = " . pg_file_next_stamp_sql() . " WHERE id = ?", array($bytes, $width, $height, (int) $user['id'], $id))
+            : db_q("UPDATE files SET size = ?, optimized = 0, user = ?, timestamp = " . pg_file_next_stamp_sql() . " WHERE id = ?", array($bytes, (int) $user['id'], $id));
 
         if (!$saved) {
             return pg_image_editor_refusal(lang('Sorry, the file could not be saved.'));

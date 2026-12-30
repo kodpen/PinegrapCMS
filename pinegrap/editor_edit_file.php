@@ -278,7 +278,7 @@ if (!$_POST) {
 
         $query = "UPDATE files 
             SET size = ?,
-                timestamp = UNIX_TIMESTAMP(),
+                timestamp = " . pg_file_next_stamp_sql() . ",
                 user = ? 
             WHERE id = ?";
         $result = db_q($query, array(
