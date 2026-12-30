@@ -117,6 +117,17 @@ function test_agent_guide_content_recipes_name_real_buttons()
 	}
 }
 
+// An article's words are listed only while a widget includes the form's
+// records: the recipe says so, by the label the designer draws.
+function test_agent_guide_content_recipes_name_the_records_switch()
+{
+	$text = agent_guide_content_recipes_test_text('content/translated-picture');
+
+	pg_assert_contains('"Include the contents in translation"', $text);
+	pg_assert_contains('"Scan for new texts"', $text);
+	pg_assert_contains('translations_refresh', $text);
+}
+
 // The fields and answers it tells of are the routes' own; a group the
 // recipe sends is one the route takes.
 function test_agent_guide_content_recipes_name_real_fields()
