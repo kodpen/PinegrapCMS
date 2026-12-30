@@ -18,7 +18,7 @@ module: return_period
 
 ## Who reads it?
 - `pg_return_period_kept($order_id)`, called by `pg_return_delivery_state()`, which hands the days to `pg_return_window()` and that to `pg_return_period_days_of($delivered, null, $kept)`. My Account, the staff screens, the API and the mails read the window, so all show one day.
-- On a database without the column nothing is written, every order reads as not kept, and the settings screen keeps its old sentence, that a shorter period also applies to orders already placed (`pg_return_period_shorter_text()`).
+- The column comes with step 11.0.463 (#23721), which fills no row. On a database that has not run it nothing is written, every order reads as not kept, and the settings screen keeps its old sentence, that a shorter period also applies to orders already placed (`pg_return_period_shorter_text()`).
 
 Tests: `tests/order_return_period_kept_test.php`.
 
