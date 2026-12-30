@@ -10,7 +10,8 @@ module: output
 - The symptom it fixed (#18233): twelve hours into a session, with api.kodpen.com closed, a valid licence turned to "Unavailable" with "License verification failed due to technical reason…".
 
 ## What counts as no answer?
-- Status '' of `pg_license_map_v1()`: a timeout, a 5xx, a proxy's HTML page, a call refused before it left (`license-check.md`).
+- Status '' of `pg_license_map_v1()`: a timeout, a 5xx, a 400, 413 or 422, a proxy's HTML page, a call refused before it left (`license-check.md`).
+- Asked with the Site keeper's field `keeper` and answered 400, 413 or 422, the check is asked once more without it (`pg_license_verify_ask()`).
 
 ## What is not kept?
 - A refusal (`error`: unknown key, suspended, seats full, closed access) replaces the state at once.
