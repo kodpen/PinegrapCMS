@@ -78,3 +78,52 @@ function test_counter_handover_words()
 	pg_assert_same(array('waits' => $texts['waits']), pg_counter_handover_texts(array('ready' => 0, 'waits' => 1), $texts));
 	pg_assert_same(array('ready' => 'To hand over: 1', 'waits' => $texts['waits']), pg_counter_handover_texts(array('ready' => 1, 'waits' => 1), $texts));
 }
+
+// All Orders' filter keeps the sales View Order offers "Hand over the goods"
+// on, over named sales and several hundred drawn ones.
+function test_counter_order_ready_is_what_view_order_says()
+{
+	if (!function_exists('exec') || !in_array('sqlite', PDO::getAvailableDrivers(), true)) {
+		return;
+	}
+
+	$out = array();
+	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/counter_order_ready_run.php') . ' 2>&1', $out);
+	$run = json_decode(implode("\n", $out), true);
+
+	pg_assert_true(is_array($run), 'the run answers: ' . substr(implode(' ', $out), 0, 300));
+	pg_assert_same(
+		array('all came in', 'one of three came in', 'one of two lines came in', 'no stock kept, out', 'set, every component here for one'),
+		array_values(array_filter($run['listed'], function ($name) {
+			return strpos($name, 'drawn') !== 0;
+		})),
+		'the named sales'
+	);
+	pg_assert_same($run['shown'], $run['listed'], 'every sale is told the same');
+	pg_assert_true(count($run['listed']) > 100 && count($run['listed']) < $run['asked'] - 100, 'both answers come up often');
+}
+
+function test_counter_order_ready_before_the_upgrade()
+{
+	pg_assert_same('(1 = 0)', pg_counter_order_ready_sql('2026-12-30', 'orders', false));
+}
+
+function test_counter_order_ready_quick_filter()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_list_figures.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_list_late_counts.php');
+
+	pg_assert_contains('quick=hand_over">' . lang('To hand over') . ' <span class="pg-seg-count pg-tabular">2<', pg_order_list_quick_html('', array('n_hand_over' => 2)));
+	pg_assert_contains('is-active" aria-current="true" href="view_orders.php?quick=hand_over"', pg_order_list_quick_html('hand_over', array('n_hand_over' => 0)), 'while it is on');
+	pg_assert_false(strpos(pg_order_list_quick_html('', array('n_hand_over' => 0)), 'hand_over') !== false, 'not offered to a shop without such a sale');
+
+	$cell = function ($held, $n) {
+		return array('bucket' => 'a', 'in_status' => '1', 'in_type' => '1', 'awaiting' => '0', 'proof' => '0', 'no_certificate' => '0', 'hand_over' => $held, 'stage' => '0', 'n' => $n, 'total' => $n * 100, 'refunded' => 0, 'other_currency' => 0);
+	};
+	$on = pg_order_list_figures(array($cell('1', '2'), $cell('0', '5')), 'hand_over');
+	pg_assert_same(array(2, 200, 2, 7), array($on['n'], $on['total'], $on['quick']['n_hand_over'], $on['quick']['n_all']), 'the list while the filter is on');
+
+	$late = 'hidden href="view_orders.php?quick=hand_over';
+	pg_assert_contains($late, pg_order_list_quick_late_html('', array('n_all' => 9), 'abc', true), 'hidden until one is counted');
+	pg_assert_false(strpos(pg_order_list_quick_late_html('hand_over', array('n_all' => 9), 'abc', true), $late) !== false, 'shown while it is on');
+}

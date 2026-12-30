@@ -1383,6 +1383,7 @@ function pg_order_list_quick_filters()
         'delivered' => lang('Delivered'),
         'proof' => lang('Waiting for proof approval'),
         'no_certificate' => lang('No certificate on file'),
+        'hand_over' => lang('To hand over'),
     );
 }
 
@@ -1542,6 +1543,11 @@ function pg_order_list_quick_sql($quick, $today, $paid_known, $status_ready, $sh
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_exemption_order.php');
 
             return pg_order_no_certificate_sql();
+
+        case 'hand_over':
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/counter_handover.php');
+
+            return pg_counter_order_ready_sql($today);
 
         case 'awaiting_payment':
             return $awaiting_sql(pg_order_payment_waits_sql(false, false));
@@ -1780,6 +1786,7 @@ function pg_order_list_quick_counts_sql($base_sql, $today, $paid_known, $status_
         SUM(quick.awaiting) AS n_awaiting_payment,
         SUM(quick.proof) AS n_proof,
         SUM(quick.no_certificate) AS n_no_certificate,
+        SUM(quick.hand_over) AS n_hand_over,
         SUM(CASE WHEN quick.state = 3 AND EXISTS (SELECT 1 FROM orders WHERE orders.id = quick.id AND " . $filter('to_ship') . ") THEN 1 ELSE 0 END) AS n_to_ship,
         SUM(CASE WHEN quick.state = 2 THEN 1 ELSE 0 END) AS n_shipped,
         SUM(CASE WHEN quick.state = 1 THEN 1 ELSE 0 END) AS n_delivered
@@ -1787,6 +1794,7 @@ function pg_order_list_quick_counts_sql($base_sql, $today, $paid_known, $status_
             MAX(CASE WHEN " . $filter('awaiting_payment') . " THEN 1 ELSE 0 END) AS awaiting,
             MAX(CASE WHEN " . $filter('proof') . " THEN 1 ELSE 0 END) AS proof,
             MAX(CASE WHEN " . $filter('no_certificate') . " THEN 1 ELSE 0 END) AS no_certificate,
+            MAX(CASE WHEN " . $filter('hand_over') . " THEN 1 ELSE 0 END) AS hand_over,
             " . $filter('state') . " AS state
             FROM orders
             WHERE orders.id IN (SELECT quick_base.id FROM (" . $base_sql . ") AS quick_base)
@@ -1941,8 +1949,8 @@ function pg_order_list_tab_query($list_tab)
 
 /**
  * The quick filters as a segmented control of links, each with its count;
- * the ones of the proofs and of the exempt orders without a certificate
- * only while an order is on them, or while they are on.
+ * the ones of the proofs, of the exempt orders without a certificate and of
+ * the counter's goods to hand over only while an order is on them, or while they are on.
  *
  * @param string $current a code of pg_order_list_quick_filters()
  * @param array  $counts  the row of pg_order_list_quick_counts_sql(); a
@@ -1958,9 +1966,9 @@ function pg_order_list_quick_html($current, array $counts, $list_tab = '')
     foreach (pg_order_list_quick_filters() as $code => $label) {
         $key = 'n_' . (($code === '') ? 'all' : $code);
 
-        // A shop that sends no proofs, or sells nothing tax-exempt, is not
-        // offered their filter.
-        if (in_array($code, array('proof', 'no_certificate'), true) && ($code !== $current) && ((int) ($counts[$key] ?? 0) === 0)) {
+        // A shop that sends no proofs, sells nothing tax-exempt, or no
+        // pre-order at the counter, is not offered their filter.
+        if (in_array($code, array('proof', 'no_certificate', 'hand_over'), true) && ($code !== $current) && ((int) ($counts[$key] ?? 0) === 0)) {
             continue;
         }
 

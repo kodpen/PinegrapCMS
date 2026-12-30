@@ -47,6 +47,80 @@ function pg_counter_line_waits_sql($line = 'order_items', $order = 'orders', $re
 }
 
 /**
+ * A condition on an order: a counter sale with a unit in the shop that
+ * "Hand over the goods" offers now. pg_counter_handover_lines() with a line
+ * ready above 0, in SQL: pg_pack_line_state() and pg_pack_lines_waiting() say
+ * the same of one line, and a change of either is made in both.
+ *
+ * The orders are found from their pre-order lines, by the index on
+ * order_items.preorder_date: a shop without any pays nothing, whatever the
+ * number of its orders. Never NULL. For MySQL and SQLite both.
+ *
+ * @param string    $today YYYY-MM-DD in the site's time zone
+ * @param string    $order the orders row's name in the query, trusted SQL
+ * @param bool|null $ready null reads pg_order_item_preorder_ready()
+ * @return string
+ */
+function pg_counter_order_ready_sql($today, $order = 'orders', $ready = null)
+{
+    $waits = pg_counter_line_waits_sql('order_items', 'held_sale', $ready);
+
+    if ($waits === '(1 = 0)') {
+        return $waits;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_list.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_sales.php');
+
+    $advance = pg_preorder_address_ready();
+    $taken = pg_stock_taken_ready('order_items');
+    $parts = pg_schema_has('order_item_components');
+    $parts_taken = $parts && pg_stock_taken_ready('order_item_components');
+
+    // A line whose sale fell short has a unit here once it took more than was
+    // handed over; any other is whole here unless its pre-order is not out.
+    $line_out = $advance ? pg_preorder_line_waits_sql($today, false, $taken) : '(1 = 0)';
+    $here = "NOT " . $line_out;
+
+    if ($taken) {
+        $here = "CASE WHEN products.inventory <> 0 AND order_items.stock_taken < order_items.quantity"
+            . " THEN order_items.stock_taken > order_items.shipped_quantity ELSE " . $here . " END";
+    }
+
+    if ($parts) {
+        // A set has a unit here once every component has enough for one more.
+        // In the inner query products is the component's own product. A set
+        // that is a pre-order itself holds back each component that did not
+        // fall short.
+        $from = "SELECT 1 FROM order_item_components AS part LEFT JOIN products ON products.id = part.product_id"
+            . " WHERE part.order_item_id = order_items.id AND (products.shippable IS NULL OR products.shippable <> 0 OR products.inventory <> 0)";
+        $part_out = $advance ? pg_preorder_line_waits_sql($today, false, false) : '(1 = 0)';
+        $short = "(1 = 0)";
+        $holds = $part_out;
+
+        if ($parts_taken) {
+            $tracked = "products.inventory <> 0 AND part.stock_taken IS NOT NULL";
+            $short = "(" . $tracked . " AND part.stock_taken < part.quantity * order_items.quantity)";
+            $holds = "CASE WHEN " . $tracked . " THEN part.stock_taken < part.quantity * (order_items.shipped_quantity + 1) ELSE " . $part_out . " END";
+        }
+
+        $here = "CASE WHEN EXISTS (" . $from . ")"
+            . " THEN NOT EXISTS (" . $from . " AND " . $holds . ")"
+            . " AND NOT (" . $line_out . " AND EXISTS (" . $from . " AND CASE WHEN " . $short . " THEN 0 ELSE 1 END = 1))"
+            . " ELSE " . $here . " END";
+    }
+
+    return "(" . $order . ".id IN (SELECT order_items.order_id FROM order_items"
+        . " INNER JOIN orders AS held_sale ON held_sale.id = order_items.order_id"
+        . " LEFT JOIN products ON products.id = order_items.product_id"
+        . " WHERE held_sale.status IN ('complete', 'exported') AND " . $waits . pg_order_item_active_sql()
+        . " AND CASE WHEN " . $here . " THEN 1 ELSE 0 END = 1"
+        . " AND " . pg_order_line_units_left_sql('order_items')
+        . " AND NOT " . pg_order_proof_line_waits_sql('order_items', 'held_sale') . "))";
+}
+
+/**
  * Marks a counter sale's line that was just stored as a pre-order
  * (pg_preorder_line_store()) as not handed over. Only goods wait: a download,
  * a membership or an event ticket is given by its own rules
