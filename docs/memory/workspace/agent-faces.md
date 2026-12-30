@@ -5,7 +5,7 @@ description: How the Workspace draws an agent's face: a hexagon, its uploaded pi
 
 ## Who decides which picture stands for an agent in the Workspace?
 - The server: `ws_agent_face($agent, $size)` in `includes/workspace/agent_faces.php`. Its uploaded picture, else for a model assistant its provider's mark, else the chip (`pg_agent_mark_file()`, `ui/agent-marks-files.md`). JavaScript draws the address it is given and holds no rule.
-- By a delegation key (`ai`, `claude`, `agent:<id>`): `ws_agent_face_of_key()`; by an application's registry rows: `ws_agent_face_of_app()`; a task's or a proposal's assistant: `ws_assistant_face()` (delegation.php).
+- By a delegation key (`ai`, `claude`, `agent:<id>`): `ws_agent_face_of_key()`; by an application's registry rows: `ws_agent_face_of_app()`; a task's or a proposal's assistant: `ws_assistant_face()` (delegation.php); drawn by PHP in Site Settings: `ws_agent_face_html()` (`ui/agent-marks-drawn.md`).
 
 ## What does an answer carry for it?
 - `avatar` + `avatar_kind`: `agent` = its own picture, cut to the hexagon by a CSS mask; `mark` = a hexagon file, shown as it is; `ai: true` and no kind = Pinegrap AI's own picture, whole.

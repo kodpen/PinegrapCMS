@@ -19,6 +19,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agent_faces.php');
+
 /* ---------------------------------------------------------------------------
    A row's state
    --------------------------------------------------------------------------- */
@@ -106,7 +108,7 @@ function ws_assistants_list_claude($facts, $now)
     return array(
         'key'     => 'claude',
         'anchor'  => '',
-        'face'    => '<span class="pg-icon-tile ws-agset-face pg-tone-violet" aria-hidden="true"><i class="bi bi-stars"></i></span>',
+        'face'    => ws_agent_face_html(array('kind' => 'claude')),
         'name'    => (string) ($facts['name'] ?? lang('Claude')),
         'handle'  => (string) ($facts['handle'] ?? 'claude'),
         'line'    => $line,
@@ -130,7 +132,7 @@ function ws_assistants_list_ai($facts)
     return array(
         'key'     => 'ai',
         'anchor'  => '',
-        'face'    => '<span class="pg-icon-tile ws-agset-face pg-tone-blue" aria-hidden="true"><i class="bi bi-cpu"></i></span>',
+        'face'    => ws_agent_face_html(array('kind' => 'ai')),
         'name'    => lang('Pinegrap AI'),
         'handle'  => 'ai',
         'line'    => lang('Built in') . ((($state === 'ready') && !empty($facts['pages_lacking'])) ? ' · ' . lang('cannot change pages yet') : ''),
@@ -209,7 +211,7 @@ function ws_assistants_list_agent($agent, $counts, $now, $lack = '')
     return array(
         'key'     => 'agent-' . $id,
         'anchor'  => 'pgset-ws-agent-row-' . $id,
-        'face'    => ws_agents_settings_face_html($agent),
+        'face'    => ws_agent_face_html($agent),
         'name'    => ((string) $agent['name'] !== '') ? (string) $agent['name'] : '@' . $agent['handle'],
         'handle'  => (string) $agent['handle'],
         'line'    => implode(' · ', array_filter($line, 'strlen')),
@@ -277,7 +279,7 @@ function ws_assistants_list_server($server, $state, $reason)
     return array(
         'key'     => 'mcp-' . $id,
         'anchor'  => '',
-        'face'    => '<span class="pg-icon-tile ws-agset-face pg-tone-amber" aria-hidden="true"><i class="bi bi-plug"></i></span>',
+        'face'    => ws_agent_face_html(array()),
         'name'    => ((string) $server['name'] !== '') ? (string) $server['name'] : '@' . $server['alias'],
         'handle'  => (string) $server['alias'],
         'line'    => lang('MCP server') . ' · ' . ws_mcp_host($server['url']),
@@ -599,7 +601,7 @@ function ws_settings_assistant_own_drawer($key, $who, $body, $foot, $in_dialog)
 
     return pg_settings_drawer('pgset-' . $key, h($claude ? lang('Claude') : lang('Pinegrap AI')), $body, $in_dialog, $foot,
         h($claude ? lang('Your routine on claude.ai') : lang('Built in')), '',
-        '<span class="pg-icon-tile pg-icon-tile-lg ' . ($claude ? 'pg-tone-violet' : 'pg-tone-blue') . '" aria-hidden="true"><i class="bi ' . ($claude ? 'bi-stars' : 'bi-cpu') . '"></i></span>');
+        ws_agent_face_html(array('kind' => $claude ? 'claude' : 'ai'), WS_AGENT_FACE_HEAD));
 }
 
 /**

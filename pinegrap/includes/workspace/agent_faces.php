@@ -20,9 +20,16 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/agent_marks.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agent_card.php');
 
 /** The size of the agent card's face, in CSS px: a mark with its facet. */
 define('WS_AGENT_FACE_CARD', 56);
+
+/** The size of the face on a row of Site Settings' list, in CSS px. */
+define('WS_AGENT_FACE_ROW', 40);
+
+/** The size of the face at a drawer's or a starting card's head, in CSS px. */
+define('WS_AGENT_FACE_HEAD', 34);
 
 /** The size of the mark before the model's name on a message, in CSS px. */
 define('WS_MODEL_MARK_SIZE', 18);
@@ -75,6 +82,18 @@ function ws_agent_face($agent, $size = PG_AGENT_MARK_PLAIN_MAX)
     }
 
     return array('avatar' => $base . $file, 'avatar_kind' => 'mark');
+}
+
+/**
+ * An agent's face as markup, for a place whose name stands beside it. Pure.
+ *
+ * @param array $agent ws_agent_face()'s
+ * @param int   $size  WS_AGENT_FACE_ROW or WS_AGENT_FACE_HEAD
+ * @return string HTML
+ */
+function ws_agent_face_html($agent, $size = WS_AGENT_FACE_ROW)
+{
+    return pg_avatar_markup(ws_agent_face($agent, $size), '', 'ws-agset-face' . (($size === WS_AGENT_FACE_HEAD) ? ' ws-agset-face-head' : ''));
 }
 
 /**

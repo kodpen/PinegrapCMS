@@ -25,6 +25,14 @@ if (!defined('PG_SETTINGS_MENU')) {
 	define('PG_SETTINGS_MENU', true);
 }
 
+if (!defined('PATH')) {
+	define('PATH', '/');
+}
+
+if (!defined('SOFTWARE_DIRECTORY')) {
+	define('SOFTWARE_DIRECTORY', 'pinegrap');
+}
+
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/settings/registry.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/settings/drawer.php');
@@ -47,6 +55,20 @@ function test_settings_assistants_add_four_cards()
 	pg_assert_same(array('', 'pgset-ws-claude-setup', '', 'pgset-ws-mcp-add'), array_values(array_column($cards, 'drawer')), 'Claude and a server go on in their own drawer');
 	pg_assert_same(array('mcp'), array_keys(ws_assistants_add_cards(array('server' => true))), 'only what the site has');
 	pg_assert_same(array(), ws_assistants_add_cards(array()), 'nothing to add');
+}
+
+function test_settings_assistants_add_cards_show_who_is_added()
+{
+	$cards = ws_assistants_add_cards(settings_assistants_add_test_offer());
+	$html = function ($key) use ($cards) {
+		return ws_assistants_add_cards_html(array($key => $cards[$key]), true);
+	};
+
+	pg_assert_contains('agent-marks/claude-plain.svg" alt=""', $html('claude'), 'Claude\'s mark');
+	pg_assert_contains('agent-marks/agent-plain.svg" alt=""', $html('app'), 'an outside agent\'s, the chip');
+	pg_assert_contains('<i class="bi bi-key">', $html('model'), 'a key names no assistant yet');
+	pg_assert_contains('<i class="bi bi-plug">', $html('mcp'), 'a server that gives tools is no agent');
+	pg_assert_same(2, substr_count(ws_assistants_add_cards_html($cards, true), 'pg-icon-tile-lg'), 'no tile behind a mark');
 }
 
 function test_settings_assistants_add_claude_once_added_opens_its_own_drawer()

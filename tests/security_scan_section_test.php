@@ -171,7 +171,7 @@ function test_security_rule_link_retired_to_clean_up()
 {
 	$link = pg_security_rule_link('file_php_retired');
 
-	pg_assert_true(is_array($link) && (substr($link['url'], -42) === 'settings_maintenance_scan.php#pgset-tools'), 'Clean Up in the Tools row');
+	pg_assert_true(is_array($link) && (preg_match('~(^|/)settings_maintenance_scan\.php#pgset-tools$~D', $link['url']) === 1), 'Clean Up in the Tools row');
 	pg_assert_true(strpos(pg_security_file_advice('file_php_retired'), 'Clean Up') !== false, 'the advice names it');
 	pg_assert_same(null, pg_security_rule_link('file_php_unknown'));
 }

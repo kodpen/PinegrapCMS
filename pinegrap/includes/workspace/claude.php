@@ -3648,9 +3648,9 @@ function ws_settings_claude_setup_drawer($in_dialog, $admin, $form)
     // While the set-up waits, Claude's row opens these steps, and its settings
     // are one press further.
     $settings = '<button type="button" class="pg-button pg-button-ghost pg-button-sm" ' . ($in_dialog ? 'data-pgdrawer="open"' : 'data-bs-toggle="drawer"') . ' data-bs-target="#pgset-ws-claude" aria-controls="pgset-ws-claude"><i class="bi bi-sliders" aria-hidden="true"></i>' . h(lang('Claude\'s settings')) . '</button>';
-    $tile = '<span class="pg-icon-tile pg-icon-tile-lg pg-tone-violet" aria-hidden="true"><i class="bi bi-stars"></i></span>';
+    $face = ws_agent_face_html(array('kind' => 'claude'), WS_AGENT_FACE_HEAD);
 
-    return pg_settings_drawer('pgset-ws-claude-setup', h(lang('Set up on claude.ai')), $body, $in_dialog, ws_assistants_add_foot_html($at, 'who', $last, $in_dialog, $settings), h(lang('Every value has Copy beside it.')), '', $tile);
+    return pg_settings_drawer('pgset-ws-claude-setup', h(lang('Set up on claude.ai')), $body, $in_dialog, ws_assistants_add_foot_html($at, 'who', $last, $in_dialog, $settings), h(lang('Every value has Copy beside it.')), '', $face);
 }
 
 /**

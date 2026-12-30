@@ -100,7 +100,7 @@ function test_settings_claude_setup_drawer_steps()
 	$drawer = settings_claude_setup_drawer_test_function('includes/workspace/claude.php', 'ws_settings_claude_setup_drawer');
 	pg_assert_contains("pg_settings_drawer('pgset-ws-claude-setup', h(lang('Set up on claude.ai'))", $drawer, 'the drawer and its title');
 	pg_assert_contains("h(lang('Every value has Copy beside it.'))", $drawer, 'the line under the title');
-	pg_assert_contains('pg-icon-tile pg-icon-tile-lg pg-tone-violet', $drawer, 'Claude\'s tile');
+	pg_assert_contains("ws_agent_face_html(array('kind' => 'claude'), WS_AGENT_FACE_HEAD)", $drawer, 'Claude\'s mark');
 	pg_assert_contains("ws_assistants_add_foot_html(\$at, 'who', \$last,", $drawer, 'the foot of the Add window\'s steps');
 	pg_assert_same(4, substr_count(ws_claude_setup_guide('example.com', 'p', '', 'connection'), 'ws-claude-step-title'), 'Connection holds four of them');
 	pg_assert_contains(h(lang('Try')), ws_claude_setup_guide('example.com', 'p', '', 'try'), 'Try holds the last');

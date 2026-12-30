@@ -6157,30 +6157,17 @@
     text-decoration: none;
   }
 
-  /* The daily digest as its writer's message: Claude's round gradient
-     avatar or Pinegrap AI's picture beside a bubble whose first corner is
-     tight, its lines ruled apart. */
+  /* The daily digest as its writer's message: its writer's
+     picture beside a bubble whose first corner is tight, its lines ruled
+     apart. */
   :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-chat {
     display: flex;
     align-items: flex-start;
     gap: .625rem;
   }
 
-  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-avatar {
-    display: inline-flex;
-    flex: 0 0 2rem;
-    align-items: center;
-    justify-content: center;
-    width: 2rem;
-    height: 2rem;
-    border-radius: 50%;
-    background: linear-gradient(135deg, #0e7490, #4f46e5, #a21caf);
-    color: #fff;
-    font-size: .9375rem;
-  }
-
-  /* Pinegrap AI's picture, shown as it is: its own rounded square, no
-     tile or circle behind it. */
+  /* The picture is shown as it is, with no tile or circle behind it:
+     Pinegrap AI's own rounded square, or an assistant's hexagon. */
   :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-picture {
     display: block;
     flex: 0 0 2rem;

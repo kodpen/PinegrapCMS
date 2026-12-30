@@ -412,6 +412,24 @@ function pg_dashboard_v2_ai_digest_rows($viewer, $body, $url)
 }
 
 /**
+ * The picture of the digest's writer: Pinegrap AI's moving one, as it stands
+ * once on the card, else the assistant's face (ws_agent_face_of_key()).
+ *
+ * @param string $writer ai | claude | model:<id>
+ * @return array avatar, avatar_kind (agent | mark, '' for a picture shown as it is)
+ */
+function pg_dashboard_v2_ai_digest_face($writer)
+{
+    if ($writer === 'ai') {
+        return array('avatar' => PATH . SOFTWARE_DIRECTORY . '/assets/images/pinegrap-ai.svg', 'avatar_kind' => '');
+    }
+
+    $face = ws_agent_face_of_key($writer);
+
+    return array('avatar' => $face['avatar'], 'avatar_kind' => (string) ($face['avatar_kind'] ?? ''));
+}
+
+/**
  * The Assistant card's first part, the daily digest, from what was read.
  * Pure but for lang().
  *
@@ -463,7 +481,9 @@ function pg_dashboard_v2_ai_digest_data($facts)
     $data = array(
         'state'   => 'waiting',
         'writer'  => $writer,
-        'avatar'  => ($keeper || ($writer === 'ai')) ? (string) ($keeper['avatar'] ?? $facts['avatar'] ?? '') : '',
+        'avatar'  => (string) ($keeper['avatar'] ?? $facts['avatar'] ?? ''),
+        // 'agent': a picture of its own, cut to the hexagon.
+        'avatar_kind' => $keeper ? '' : (string) ($facts['avatar_kind'] ?? ''),
         'title'   => lang('Today\'s digest'),
         // The hour and the writer's name, as written: never in capitals.
         'meta'    => implode(' · ', array_filter(array($hour, $name), 'strlen')),
@@ -602,7 +622,7 @@ function pg_dashboard_v2_ai_digest($viewer, $talk)
             $writer = $digest['writer'];
             $facts['writer'] = ws_digest_writer_name($writer);
             $facts['ready'] = ws_digest_writer_ready($writer);
-            $facts['avatar'] = PATH . SOFTWARE_DIRECTORY . '/assets/images/pinegrap-ai.svg';
+            $facts = pg_dashboard_v2_ai_digest_face($writer) + $facts;
             $facts['now_hour'] = (int) date('G', $now);
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/digest_sheet.php');
             $facts['quiet'] = function_exists('ws_digest_sheet_quiet') && ws_digest_sheet_quiet($digest, $now);

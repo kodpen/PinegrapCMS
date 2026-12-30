@@ -4,7 +4,7 @@ description: Site Settings › Assistants and agents, the Add window: four start
 ---
 
 ## What does "+ Add" open?
-- Owner (2026-12-28): one window with four starting cards; an agent's application and key are made in it. `ws_settings_assistants_add_drawer()` (`includes/workspace/assistants_add.php`), id `pgset-ws-agent-0`: a model on your own key, Claude (not once added), an agent that connects from outside, an MCP server.
+- Owner (2026-12-28): one window with four starting cards; an agent's application and key are made in it. `ws_settings_assistants_add_drawer()` (`includes/workspace/assistants_add.php`), id `pgset-ws-agent-0`: a model on your own key, Claude (not once added), an agent that connects from outside, an MCP server. Claude's and the outside agent's card have their mark, the other two an icon (`ui/agent-marks-drawn.md`).
 - After a card the steps Who, Connection, Try, under those names everywhere. A model and an outside agent go on in the window; Claude's card opens `pgset-ws-claude-setup`, the server's `pgset-ws-mcp-add`, which show the same line of steps.
 
 ## How do the steps work?

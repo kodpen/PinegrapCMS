@@ -171,18 +171,13 @@
         }
 
         var wrap = el("div", "pg-dash-ai-chat");
-        var avatar;
+        // The server names the picture; an agent's own is cut to the hexagon.
+        var avatar = el("img", "pg-dash-ai-picture" + (part.avatar_kind === "agent" ? " ws-hexagon-cut" : ""));
 
-        if (part.avatar) {
-            avatar = el("img", "pg-dash-ai-picture");
-            avatar.src = part.avatar;
-            avatar.alt = "";
-            avatar.width = 32;
-            avatar.height = 32;
-        } else {
-            avatar = el("span", "pg-dash-ai-avatar");
-            avatar.appendChild(el("i", "bi bi-stars"));
-        }
+        avatar.src = part.avatar;
+        avatar.alt = "";
+        avatar.width = 32;
+        avatar.height = 32;
         avatar.setAttribute("aria-hidden", "true");
         wrap.appendChild(avatar);
 

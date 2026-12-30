@@ -20,6 +20,14 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+if (!defined('PATH')) {
+	define('PATH', '/');
+}
+
+if (!defined('SOFTWARE_DIRECTORY')) {
+	define('SOFTWARE_DIRECTORY', 'pinegrap');
+}
+
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/look_examples.php');
 require_once(dirname(__DIR__) . '/tools/look_rules.php');
@@ -209,7 +217,7 @@ function test_look_examples_numbered_steps_drawer()
 	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 	pg_assert_contains('.pg-stepper-cards > .stepper-item > * { grid-column: 2; }', $css, 'a step with several children keeps them in the content column');
 	pg_assert_true((bool) preg_match('/class="drawer-header border-bottom[^"]*\bp-5"/', $html), 'the standing frame has the real drawer\'s 16 px');
-	pg_assert_contains('pg-icon-tile pg-icon-tile-lg pg-tone-violet', $html, 'Claude\'s tile in the head, as the real drawer');
+	pg_assert_contains('agent-marks/claude-plain.svg', $html, 'Claude\'s mark in the head, as the real drawer');
 	pg_assert_contains('class="drawer-footer', $html, 'Close in the foot');
 }
 

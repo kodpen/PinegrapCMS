@@ -280,28 +280,31 @@ function test_mcp_compact_address_is_the_mcp_resource()
 	pg_assert_contains("define('PG_MCP_COMPACT', true);", $entry);
 	pg_assert_contains("require(dirname(__FILE__) . '/mcp.php');", $entry, 'the same server');
 
-	if (!defined('SOFTWARE_DIRECTORY') || !defined('PATH')) {
-		return;
+	// The addresses are built from the site's constants: a process of its own
+	// sets them, so no other test of the run sees them.
+	$code = 'define("PG_FUNCTIONS_DIR", ' . var_export(PG_FUNCTIONS_DIR, true) . ');'
+		. ' define("PG_INIT_LOADED", true); define("HOSTNAME_SETTING", "shop.example"); define("URL_SCHEME", "https://");'
+		. ' define("PATH", "/"); define("SOFTWARE_DIRECTORY", "pinegrap");'
+		. ' require PG_FUNCTIONS_DIR . "/includes/oauth/server.php";'
+		. ' $compact = array();'
+		. ' foreach (pg_oauth_mcp_compact_addresses() as $url) {'
+		. ' $compact[$url] = array(pg_oauth_resource_key($url), pg_oauth_resource_is_compact($url), pg_oauth_resource_for_suffix((string) parse_url($url, PHP_URL_PATH)));'
+		. ' }'
+		. ' $addresses = pg_oauth_resource_addresses(); $resources = pg_oauth_resources();'
+		. ' echo json_encode(array("compact" => $compact, "mcp" => $addresses["mcp"], "full" => pg_oauth_resource_is_compact($addresses["mcp"][0]), "given" => $resources["mcp"]));';
+	$out = (string)shell_exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($code));
+	$answer = json_decode($out, true);
+
+	pg_assert_true(is_array($answer), 'the addresses are read: ' . $out);
+	pg_assert_same(4, count($answer['mcp']));
+	pg_assert_same(array('https://shop.example/mcp_compact.php', 'https://shop.example/pinegrap/mcp_compact.php'), array_keys($answer['compact']));
+
+	foreach ($answer['compact'] as $url => $found) {
+		pg_assert_same(array('mcp', true, $url), $found, 'the MCP resource, compact, its own document: ' . $url);
 	}
 
-	$addresses = pg_oauth_resource_addresses();
-
-	pg_assert_same(4, count($addresses['mcp']));
-
-	foreach (pg_oauth_mcp_compact_addresses() as $url) {
-		pg_assert_same('mcp', pg_oauth_resource_key($url), $url);
-		pg_assert_true(pg_oauth_resource_is_compact($url), $url);
-
-		$path = (string)parse_url($url, PHP_URL_PATH);
-
-		pg_assert_same($url, pg_oauth_resource_for_suffix($path), 'its own document: ' . $path);
-	}
-
-	pg_assert_false(pg_oauth_resource_is_compact($addresses['mcp'][0]), 'mcp.php is the full list');
-
-	$resources = pg_oauth_resources();
-
-	pg_assert_same($addresses['mcp'][0], $resources['mcp'], 'the address given out stays mcp.php');
+	pg_assert_same(false, $answer['full'], 'mcp.php is the full list');
+	pg_assert_same($answer['mcp'][0], $answer['given'], 'the address given out stays mcp.php');
 }
 
 // The opening instructions on the compact address say how the tools are
