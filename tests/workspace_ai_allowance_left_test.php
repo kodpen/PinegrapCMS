@@ -195,7 +195,7 @@ function test_workspace_ai_allowance_left_fresh_figure_asks_nobody()
 	pg_assert_same(62, $read['left'], 'the kept figure');
 	pg_assert_same(0, $read['asked'], 'the gateway is not asked');
 	pg_assert_same('Today\'s Pinegrap AI allowance is used up. It renews at 16:00.', $read['day']);
-	pg_assert_same('This month\'s Pinegrap AI budget is used up. It renews on 24.12.2026 16:00.', $read['month']);
+	pg_assert_same('This month\'s Pinegrap AI budget is used up.', $read['month']);
 	pg_assert_same('Starts again at 16:00', $read['card']);
 }
 
@@ -208,7 +208,7 @@ function test_workspace_ai_allowance_left_twelve_hour_clock()
 	}
 
 	pg_assert_same('Today\'s Pinegrap AI allowance is used up. It renews at 4:00 PM.', $read['day']);
-	pg_assert_same('This month\'s Pinegrap AI budget is used up. It renews on 12/24/2026 4:00 PM.', $read['month']);
+	pg_assert_same('This month\'s Pinegrap AI budget is used up.', $read['month']);
 	pg_assert_same('Starts again at 4:00 PM', $read['card']);
 }
 

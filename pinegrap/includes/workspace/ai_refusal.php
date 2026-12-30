@@ -214,7 +214,8 @@ function ws_ai_refusal_shorter_state($row, $state)
 /**
  * A conversation with its tool answers cut, those of the newest round less.
  * Every message stays, so each answer still follows its call, and a data
- * block stays closed. Pure.
+ * block stays closed. What the Site keeper was given at its start
+ * (site_keeper_brief_apart.php) stays whole: it is judged by it. Pure.
  *
  * @param array[] $messages
  * @param int     $newest characters kept of an answer of the newest round
@@ -233,7 +234,7 @@ function ws_ai_refusal_shorter($messages, $newest = 4000, $older = 600)
         $text = $message['content'] ?? null;
         $most = ($index > $round) ? $newest : $older;
 
-        if ((($message['role'] ?? '') !== 'tool') || !is_string($text) || (mb_strlen($text) <= $most + 100)) {
+        if ((($message['role'] ?? '') !== 'tool') || (($message['tool_call_id'] ?? '') === 'read_given') || !is_string($text) || (mb_strlen($text) <= $most + 100)) {
             continue;
         }
 

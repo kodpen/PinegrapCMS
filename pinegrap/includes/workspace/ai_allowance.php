@@ -230,7 +230,9 @@ function ws_ai_allowance_room($quota, $now)
  * @param string $text
  * @return array until (config.ws_ai_hold_until as the refusal wrote it, 0 for
  *               none), room (the tokens left at the refusal), asked (when the
- *               licence was last asked)
+ *               licence was last asked), extra (left of the Site keeper's extra
+ *               allowance when a call of its own was refused), wait (until when
+ *               the keeper waits after a failed call of its own)
  */
 function ws_ai_allowance_hold_read($text)
 {
@@ -241,7 +243,25 @@ function ws_ai_allowance_hold_read($text)
         'until' => max(0, (int) ($data['until'] ?? 0)),
         'room'  => max(0, (int) ($data['room'] ?? 0)),
         'asked' => max(0, (int) ($data['asked'] ?? 0)),
+        'extra' => max(0, (int) ($data['extra'] ?? 0)),
+        'wait'  => max(0, (int) ($data['wait'] ?? 0)),
     );
+}
+
+/**
+ * The row of the day's hold as it stands now: pg_config_text() reads a row
+ * once a request, and a refusal in this request may have written it since.
+ *
+ * @return string
+ */
+function ws_ai_allowance_hold_text()
+{
+    if (function_exists('pg_config_texts_kept')) {
+        $kept = &pg_config_texts_kept();
+        unset($kept['ws_ai_allowance_hold']);
+    }
+
+    return pg_config_text('ws_ai_allowance_hold');
 }
 
 /**
@@ -251,8 +271,9 @@ function ws_ai_allowance_hold_read($text)
  *
  * @param int $until config.ws_ai_hold_until
  * @param int $now
+ * @param int $extra left of the Site keeper's extra allowance when the call was its own
  */
-function ws_ai_allowance_hold_keep($until, $now)
+function ws_ai_allowance_hold_keep($until, $now, $extra = 0)
 {
     $room = (int) ws_ai_allowance_room(pg_ai_quota(), $now);
 
@@ -261,7 +282,7 @@ function ws_ai_allowance_hold_keep($until, $now)
         // "No limit" is an old count: the refusal says there is one.
         'room'  => ($room === PHP_INT_MAX) ? 0 : $room,
         'asked' => (int) $now,
-    )));
+    ) + (((int) $extra > 0) ? array('extra' => (int) $extra) : array())));
 }
 
 /**
@@ -304,7 +325,7 @@ function ws_ai_allowance_hold_ends($kept, $hold, $quota, $now)
 function ws_ai_allowance_ask()
 {
     $now = time();
-    $text = pg_config_text('ws_ai_allowance_hold');
+    $text = ws_ai_allowance_hold_text();
     $kept = ws_ai_allowance_hold_read($text);
 
     if (!ws_ai_allowance_ask_due($kept, $now)
@@ -339,5 +360,5 @@ function ws_ai_allowance_ask()
  */
 function ws_ai_allowance_holds($hold)
 {
-    return ((int) $hold > 0) && (ws_ai_allowance_hold_read(pg_config_text('ws_ai_allowance_hold'))['until'] === (int) $hold);
+    return ((int) $hold > 0) && (ws_ai_allowance_hold_read(ws_ai_allowance_hold_text())['until'] === (int) $hold);
 }

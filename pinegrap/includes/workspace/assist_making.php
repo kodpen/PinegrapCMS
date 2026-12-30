@@ -354,12 +354,21 @@ function ws_assist_made_brief($config)
  *
  * @param string $assistant ai | model:N | app:N
  * @param bool   $keeper    a job of the Site keeper, which the flows' share does not hold
+ *                          and which goes on with its extra allowance
  * @return bool
  */
 function ws_assist_made_day_spent($assistant, $keeper = false)
 {
     if ((string) $assistant === 'ai') {
-        return ws_assist_tokens_spent('', function_exists('pg_ai_quota') ? pg_ai_quota() : null) || (!$keeper && ws_assist_site_ai_spent());
+        $spent = ws_assist_tokens_spent('', function_exists('pg_ai_quota') ? pg_ai_quota() : null);
+
+        if ($keeper && $spent) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gateway.php');
+
+            return !ws_keeper_extra_lasts();
+        }
+
+        return $spent || (!$keeper && ws_assist_site_ai_spent());
     }
 
     $model = (strpos((string) $assistant, 'model:') === 0) ? ws_model_agent_row(ws_model_agent_id_of((string) $assistant)) : null;

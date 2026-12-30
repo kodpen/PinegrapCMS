@@ -5,12 +5,12 @@ description: The Site keeper's allowance (site_keeper_allowance.php): its share 
 
 ## What may it spend a day?
 - `ws_keeper_allowance($keeper, $now)` is the one reading: share, base, day, used, left. The share is `ws_site_keepers.share` (30 %); "tokens a day" (1,000,000) and "tokens a run" (100,000) are the `config_text` row `ws_site_keeper_allowance`.
-- Architect (2026-12-27): the share is always taken from a number: Pinegrap AI's daily limit; a connected assistant's monthly limit / 30, or what its month has left when that is less; else the setting. An allowance that cannot be read is no run, not one without a limit.
+- Architect (2026-12-27): the share is always taken from a number: Pinegrap AI's daily limit; a connected assistant's monthly limit / 30, or what its month has left when that is less; else the setting. With Pinegrap AI the licence's extra allowance for the keeper is added to the share, and a spent shared day does not stop it while that lasts (`site-keeper-gateway-mark.md`). An allowance that cannot be read is no run, not one without a limit.
 - Architect (2026-12-27): the day turns where the flows' share turns, at the site's midnight. The licence's figure is read anew at each start.
 - Architect (2026-12-27): two shares beside each other, 30 % and the flows' 50 % (`ai_share`): the keeper is neither counted in that one nor stopped by it.
 
 ## On whom does it count?
-- On nobody: its requests carry `requested_by = PG_SITE_KEEPER_ID` and a job. What a person asks on its card is left out of its share too; the step that brings "Tell the keeper" (SK17) puts that on the person, as "Use by person" leaves every job's request out today.
+- On nobody: its requests carry `requested_by = PG_SITE_KEEPER_ID` and a job. What a person asks on its card is left out of its share too.
 
 ## When does a duty wait?
 - `ws_keeper_start_waits()` in `ws_flow_anchor_start()`: its assistant unfit (`site-keeper-alone.md`), licence not valid, allowance unread or used up, or less left of the day than the duty's own figure (`tokens_run`). The start reads "skipped", no run is written, nothing failed.
@@ -28,7 +28,6 @@ description: The Site keeper's allowance (site_keeper_allowance.php): its share 
 
 ## What is left for later steps?
 - SK4: the daily count of tier 3 changes. SK5: a job that only waits for a person no longer holds its duty (until then the next runs are skipped), a failed security test, a changed model with no passed test, the count of mails to customers. SK6: a start by an event while the share is used up is lost; its wake has to be kept.
-- SK14 draws `ws_keeper_day_said()`, `ws_keeper_people_left()` (warning tint at zero) and the paused duties.
 
 ## What was tried?
 - Sandbox, `ws_scheduled_run()` with a stand-in provider (confirmed 1, 2026-12-27): a run cut at its ceiling, a used-up share with one mail, the next day, a pause in mid-run, three cut runs.

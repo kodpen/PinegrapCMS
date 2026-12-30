@@ -438,7 +438,7 @@ function ws_keeper_source_chat($job)
     return ws_keeper_agent_is($job['assistant']) ? function () {
         return array('ok' => false);
     } : function ($messages) {
-        return pg_ai_chat($messages, array('temperature' => 0.1, 'max_tokens' => 4000, 'timeout' => WS_KEEPER_SOURCE_TIME));
+        return pg_ai_chat($messages, array('temperature' => 0.1, 'max_tokens' => 4000, 'timeout' => WS_KEEPER_SOURCE_TIME, 'own_run' => true));
     };
 }
 

@@ -198,7 +198,8 @@ function ws_keeper_spent($assistant, $from)
 /**
  * What the keeper may spend today and what it spent: the one reading for its
  * runs, its plan's estimate and its screen. The day is the one the flows'
- * share is counted in, the site's.
+ * share is counted in, the site's. With Pinegrap AI the keeper's extra
+ * allowance, while the licence gives one, is added to its share.
  *
  * @param array $keeper ws_site_keeper()
  * @param int   $now
@@ -218,7 +219,8 @@ function ws_keeper_allowance($keeper, $now)
     $base = ws_keeper_day_base($assistant, $quota, $limit, ($limit > 0) ? ws_agent_month_tokens($model) : 0, $settings['day_tokens']);
     $starts_at = (int) strtotime('today', (int) $now);
     $share = max(1, min(100, (int) $keeper['share']));
-    $day = (int) floor($base['tokens'] * $share / 100);
+    $extra = ($base['from'] !== 'unread') ? (int) ($quota['site_keeper']['extra_tokens'] ?? 0) : 0;
+    $day = (int) floor($base['tokens'] * $share / 100) + $extra;
     $used = ws_keeper_spent($assistant, $starts_at);
 
     return array('share' => $share, 'base' => $base['tokens'], 'from' => $base['from'], 'day' => $day, 'used' => $used, 'left' => max(0, $day - $used),
@@ -300,7 +302,13 @@ function ws_keeper_start_code($keeper, $allowance, $estimate, $now)
 
     $model = (strpos($assistant, 'model:') === 0) ? ws_model_agent_row((int) substr($assistant, 6)) : null;
 
-    if (ws_assist_tokens_spent($model ? ws_agent_token_refusal($model) : '', $quota)) {
+    // The licence's day may be spent while the keeper's extra allowance still
+    // holds this duty.
+    if (isset($quota['site_keeper'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gateway.php');
+    }
+
+    if (isset($quota['site_keeper']) ? ws_keeper_day_spent($quota, $estimate, $now) : ws_assist_tokens_spent($model ? ws_agent_token_refusal($model) : '', $quota)) {
         return 'allowance_spent';
     }
 
