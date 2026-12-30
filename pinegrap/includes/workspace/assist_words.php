@@ -66,8 +66,9 @@ function ws_assist_words_note($row, $type, $action, $id, $fields)
  * others were written before that was known, whether a person or the job
  * applied the changes, and may say that they wait: they stand apart under
  * the count, whatever they say. A run of the Site keeper that applied every
- * change by itself has the count alone, as nothing of it ever waited; in
- * any other job the boxes after it read the words. Pure but for lang().
+ * change by itself has the count alone, also once one was undone, as nothing
+ * of it ever waited; in any other job the boxes after it read the words.
+ * Pure but for lang().
  *
  * @param array $said   text, total, applied (the changes as the words were
  *                      written), claims (the words say it is done), told
@@ -108,8 +109,9 @@ function ws_assist_words_now($said, $counts, $keeper = false)
     }
 
     // Words that say it is done are not repeated where it is not, nor those
-    // of a keeper's run that was not told where it applied all by itself.
-    $alone = $keeper && ($applied === $total) && ((int) ($counts['by_job'] ?? 0) === $total) && empty($said['told']);
+    // of a keeper's run that was not told where it applied all by itself,
+    // whether they stand or were undone since.
+    $alone = $keeper && ($applied + (int) $counts['undone'] === $total) && ((int) ($counts['by_job'] ?? 0) === $total) && empty($said['told']);
     $kept = (($claims && ($applied < $total)) || $alone || ($text === '')) ? '' : "\n\n" . lang('Written when it was proposed:') . "\n" . $text;
 
     return array('text' => $short . $kept, 'short' => $short);
@@ -117,9 +119,10 @@ function ws_assist_words_now($said, $counts, $keeper = false)
 
 /**
  * How the changes of a job stand, its page designs among them; one a newer
- * proposal took the place of is not counted. by_job are those that stand
- * applied by the job's own permission, no person asked: a record's change by
- * its journal, a page design by its note (ws_assist_design_write()).
+ * proposal took the place of is not counted. by_job are those the job's own
+ * permission applied, no person asked, and that stand or were undone since:
+ * a record's change by its journal, a page design by its note
+ * (ws_assist_design_write()); an undo leaves both as they are.
  *
  * @param array $job     ws_assist_jobs
  * @param int   $request 0 for the whole job, else one request's changes
@@ -141,7 +144,7 @@ function ws_assist_words_counts($job, $request = 0)
         . (((int) $request > 0) ? " AND request_id = '" . (int) $request . "'" : '')) as $row) {
         if (!isset($replaced[(int) $row['id']])) {
             $rows[] = $row;
-            $by_job += (((string) $row['status'] === 'applied') && ((string) $row['applied_by_kind'] === 'assist')) ? 1 : 0;
+            $by_job += (in_array((string) $row['status'], array('applied', 'undone'), true) && ((string) $row['applied_by_kind'] === 'assist')) ? 1 : 0;
         }
     }
 
@@ -157,7 +160,7 @@ function ws_assist_words_counts($job, $request = 0)
 
             $newer[(int) $row['page_id']] = true;
             $rows[] = array('status' => ((string) $row['status'] === 'reverted') ? 'undone' : (string) $row['status']);
-            $by_job += (((string) $row['status'] === 'applied') && (strpos((string) $row['steps'], '{"by_job":1') === 0)) ? 1 : 0;
+            $by_job += (in_array((string) $row['status'], array('applied', 'reverted'), true) && (strpos((string) $row['steps'], '{"by_job":1') === 0)) ? 1 : 0;
         }
     }
 
