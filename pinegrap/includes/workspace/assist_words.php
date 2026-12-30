@@ -65,16 +65,19 @@ function ws_assist_words_note($row, $type, $action, $id, $fields)
  * was told of every change that it is applied stay beside the count. Any
  * others were written before that was known, whether a person or the job
  * applied the changes, and may say that they wait: they stand apart under
- * the count, whatever they say. Pure but for lang().
+ * the count, whatever they say. A run of the Site keeper that applied every
+ * change by itself has the count alone, as nothing of it ever waited; in
+ * any other job the boxes after it read the words. Pure but for lang().
  *
  * @param array $said   text, total, applied (the changes as the words were
  *                      written), claims (the words say it is done), told
  *                      (the assistant knew what became of its changes)
- * @param array $counts ws_assist_counts() of the changes now
+ * @param array $counts ws_assist_words_counts() of the changes now
+ * @param bool  $keeper a run of the Site keeper
  * @return array text (the whole), short (the sentence alone, '' where the
  *               text's own first sentences serve)
  */
-function ws_assist_words_now($said, $counts)
+function ws_assist_words_now($said, $counts, $keeper = false)
 {
     $text = (string) $said['text'];
     $total = (int) $counts['proposed'];
@@ -104,23 +107,28 @@ function ws_assist_words_now($said, $counts)
         $short = lang('None of the proposed changes was applied.');
     }
 
-    // Words that say it is done are not repeated where it is not.
-    $kept = (($claims && ($applied < $total)) || ($text === '')) ? '' : "\n\n" . lang('Written when it was proposed:') . "\n" . $text;
+    // Words that say it is done are not repeated where it is not, nor those
+    // of a keeper's run that was not told where it applied all by itself.
+    $alone = $keeper && ($applied === $total) && ((int) ($counts['by_job'] ?? 0) === $total) && empty($said['told']);
+    $kept = (($claims && ($applied < $total)) || $alone || ($text === '')) ? '' : "\n\n" . lang('Written when it was proposed:') . "\n" . $text;
 
     return array('text' => $short . $kept, 'short' => $short);
 }
 
 /**
  * How the changes of a job stand, its page designs among them; one a newer
- * proposal took the place of is not counted.
+ * proposal took the place of is not counted. by_job are those that stand
+ * applied by the job's own permission, no person asked: a record's change by
+ * its journal, a page design by its note (ws_assist_design_write()).
  *
  * @param array $job     ws_assist_jobs
  * @param int   $request 0 for the whole job, else one request's changes
- * @return array ws_assist_counts()
+ * @return array ws_assist_counts() and by_job
  */
 function ws_assist_words_counts($job, $request = 0)
 {
     $rows = array();
+    $by_job = 0;
     $replaced = array();
 
     foreach (ws_assist_log_lines((string) ($job['log'] ?? '')) as $line) {
@@ -129,17 +137,18 @@ function ws_assist_words_counts($job, $request = 0)
         }
     }
 
-    foreach ((array) db_items("SELECT id, status FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "'"
+    foreach ((array) db_items("SELECT id, status, applied_by_kind FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "'"
         . (((int) $request > 0) ? " AND request_id = '" . (int) $request . "'" : '')) as $row) {
         if (!isset($replaced[(int) $row['id']])) {
             $rows[] = $row;
+            $by_job += (((string) $row['status'] === 'applied') && ((string) $row['applied_by_kind'] === 'assist')) ? 1 : 0;
         }
     }
 
     if (pg_schema_has('design_proposals', 'request_id')) {
         $newer = array();
 
-        foreach ((array) db_items("SELECT p.id, p.page_id, p.status, p.decided_by FROM ws_ai_requests r JOIN design_proposals p ON p.request_id = r.id
+        foreach ((array) db_items("SELECT p.id, p.page_id, p.status, p.decided_by, p.steps FROM ws_ai_requests r JOIN design_proposals p ON p.request_id = r.id
             WHERE r.assist_job_id = '" . (int) $job['id'] . "'" . (((int) $request > 0) ? " AND r.id = '" . (int) $request . "'" : '') . " ORDER BY p.id DESC") as $row) {
             // Dismissed by nobody with a newer one of its page: replaced.
             if (((string) $row['status'] === 'dismissed') && ((int) $row['decided_by'] === 0) && isset($newer[(int) $row['page_id']])) {
@@ -148,10 +157,11 @@ function ws_assist_words_counts($job, $request = 0)
 
             $newer[(int) $row['page_id']] = true;
             $rows[] = array('status' => ((string) $row['status'] === 'reverted') ? 'undone' : (string) $row['status']);
+            $by_job += (((string) $row['status'] === 'applied') && (strpos((string) $row['steps'], '{"by_job":1') === 0)) ? 1 : 0;
         }
     }
 
-    return ws_assist_counts(array(), ws_assist_changes_weighed($rows));
+    return array('by_job' => $by_job) + ws_assist_counts(array(), ws_assist_changes_weighed($rows));
 }
 
 /**
@@ -246,7 +256,9 @@ function ws_assist_words_renew($job_id)
         return;
     }
 
-    $now = ws_assist_words_now($said, ws_assist_words_counts($job, (int) $said['request']));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
+    // Words left out stay in the job's config.said.
+    $now = ws_assist_words_now($said, ws_assist_words_counts($job, (int) $said['request']), pg_user_id_is_keeper($job['actor_id'] ?? 0));
     // First, as the assistant's own words may say that the record or its
     // picture is there.
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_record_new.php');
