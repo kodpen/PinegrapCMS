@@ -155,6 +155,7 @@
 - assist-new-hunt.md: Bug hunt of the assistant job's New page, new record and new form areas (assist_page_new, assist_record_new, assist_form_new): what was read, fixed in #14327 and left
 - assist-notes-answers-hunt.md: Bug hunt of the assistant box's working notes and of the answers on its work card (2026-12-08): the rule offered in a non-Latin script was lost; what read clean, what is left
 - assist-outside-sources-hunt.md: Bug hunt of the assistant box's outside sources (includes/workspace/assist_outside.php, workspace_flow_assist_outside.js, 2026-12-19): the faults fixed, what was read clean
+- assist-picture-file-gone.md: A picture of a flow's assistant job whose file is gone from the disk or the storage: why the job stopped with a ValueError on PHP 8, what it answers now, how a picture's size is read safely
 - assist-translations-hunt.md: Bug hunt of the translations an assistant's job writes (2026-12-19): a translation that shows nothing is refused; Undo puts an engine's text back with its engine; the 300-text cap left [decision: here]
 - assist-trial-second-hunt.md: Bug hunt of the assistant box trial and second assistants (2026-12-08, #14440): three fixes, what read clean, issues #14442 and #14443
 - assist-upkeep-hunt.md: Bug hunt of the assistant's site upkeep (assist-upkeep, comment and redirect kinds): five faults fixed, one issue opened, what read clean, what was left
