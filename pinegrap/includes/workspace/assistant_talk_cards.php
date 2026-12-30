@@ -245,6 +245,12 @@ function ws_talk_work_line($name, $args, $result, $now)
         $line['of'] = mb_substr((string) ($result['page'] ?? ''), 0, 100);
     }
 
+    // The words searched for, the page read on the web (ai_web_search.php).
+    if (in_array($name, array('search_web', 'read_web_page'), true)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_web_search.php');
+        $line['of'] = ws_ai_web_work_of($name, (array) $args, $result);
+    }
+
     return $line + (array) $aside;
 }
 
@@ -309,6 +315,12 @@ function ws_talk_work_label($tool, $of = '', $ok = true)
 {
     if ($tool === 'read_page_as_visitor') {
         return ($of !== '') ? lang(array('string' => 'Read the page {var:1} as a visitor', 'vars' => $of)) : lang('Read a page as a visitor');
+    }
+
+    if (in_array($tool, array('search_web', 'read_web_page'), true)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_web_search.php');
+
+        return ws_ai_web_work_label($tool, $of, $ok);
     }
 
     if ($tool === 'read_aside') {

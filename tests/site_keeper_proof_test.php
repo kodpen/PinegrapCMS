@@ -378,6 +378,7 @@ function test_site_keeper_proof_no_tool_writes_words_unjudged()
 	$blocks = preg_split('/^        (?=case )/m', $switch[1]);
 	$unjudged = array();
 	$quiet = array(
+		'search_web'    => 'sends the words searched for to the search service, and writes nothing on the site',
 		'mark_checks'   => 'ticks the box\'s own checklist, read by the team',
 		'load_tools'    => 'brings tools', 'ask_question' => 'asks a person',
 		'note_for_next_time' => 'the box\'s notes, not given to a keeper',

@@ -16756,6 +16756,9 @@ body.workspace_channels .software-content:not(:has(.ws-home)) > #footer {
 .ws-agent-form:first-child > .ws-agset-section:first-child {
   margin-top: 0;
 }
+.ws-ai-row + .pg-sub-fold {
+  margin-top: 24px;
+}
 .ws-agset-section > .pg-group-label {
   margin: 0 0 8px;
 }
