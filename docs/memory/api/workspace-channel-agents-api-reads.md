@@ -12,7 +12,7 @@ description: GET /workspace/channels/{id}/agents (a discussion's rows with reach
 
 ## What does addable on GET /workspace/channels/{id}/agents give? (PR #9766)
 - Beside `data` (the channel's agents), `addable` lists the registered agents the channel does not have yet: `id`, `handle`, `name`, `status` (`active`, `paused`, `off`), never a door or a key. An `id` there is the `agent_id` `POST /workspace/channels/{id}/agents` takes; before it a client had no way to learn one.
-- It is the panel's "Add an agent" list of Channel settings: `ws_channel_agents_addable(ws_agents_list(), $in)`, shown by `ws_api_addable_agents_present()`. Claude is left out there (`claude-not-channel-agent.md`).
+- It is the panel's "Add to the channel" list of Channel settings: `ws_channel_agents_addable(ws_agents_list(), $in)`, shown by `ws_api_addable_agents_present()`. Claude is left out there (`claude-not-channel-agent.md`).
 - Every reader of the channel gets it, as the panel's list action gives it to every reader; adding stays the set route's check. The registry not updated yet leaves it empty, the list still answers.
 - `can_add` beside it is the panel's (`ws_channel_agents_can_add()`): the owner may post there and, in a private channel or a discussion of one, manages it. A client offers Add only where it is true (#15273). In a discussion an agent reached from the channel stays in `addable`, as in the panel.
 

@@ -46,7 +46,7 @@ function ws_agent_api_routes()
             'returns'     => array('list' => 'WorkspaceChannelAgent', 'addable' => 'WorkspaceAddableAgent[]', 'can_add' => 'boolean'),
             'summary'     => 'The agents in a channel',
             'description' => 'The agents of a channel the owner of the application may read, as its panel lists them, each with what wakes it, its tier, loop guard, state, waiting (requests queued), seen_at and its last self-report of model and usage (unchecked; usage_high: a window at 90% or more). Claude is not listed. Beside data, addable lists the registered agents the channel does not have yet (an id there is the agent_id POST /workspace/channels/{id}/agents takes) and can_add says whether the owner may add one. A discussion also lists its channel\'s agents (reach_from).',
-            'details'     => 'In a discussion the list also holds the channel\'s agents that answer there when named, as the panel and agent_count count them. As the channel\'s agent card shows it: state is paused, working, late for not seen, waiting or idle; seen_at is its last call with its key; reported_at dates the report, and usage_high counts only a report younger than a day. Claude answers where the channel\'s claude_access allows. addable is listed as the Add an agent list of Channel settings shows it (id, handle, name, status: active, paused or off), never a door or a key. reach_from is 0 for the channel\'s or discussion\'s own agent; a row from the discussion\'s channel reads as it applies there (wake_rule mention, tier 1, loop guard on) and only the discussion\'s own agents can be changed or taken out. following is true for the agent a discussion follows. can_add is false where the owner may not post, and in a private channel or a discussion of one for anybody but its manager. The database not updated yet leaves addable empty and can_add false.',
+            'details'     => 'In a discussion the list also holds the channel\'s agents that answer there when named, as the panel and agent_count count them. As the channel\'s agent card shows it: state is paused, working, late for not seen, waiting or idle; seen_at is its last call with its key; reported_at dates the report, and usage_high counts only a report younger than a day. Claude answers where the channel\'s claude_access allows. addable is listed as Channel settings offers it beside Add to the channel (id, handle, name, status: active, paused or off), never a door or a key. reach_from is 0 for the channel\'s or discussion\'s own agent; a row from the discussion\'s channel reads as it applies there (wake_rule mention, tier 1, loop guard on) and only the discussion\'s own agents can be changed or taken out. following is true for the agent a discussion follows. can_add is false where the owner may not post, and in a private channel or a discussion of one for anybody but its manager. The database not updated yet leaves addable empty and can_add false.',
             'params'      => array($id),
         ),
 
@@ -225,7 +225,7 @@ function ws_api_agent_card_message_schema()
 }
 
 /**
- * The Add an agent list of Channel settings (ws_channel_agents_addable()) as
+ * The Add to the channel list of Channel settings (ws_channel_agents_addable()) as
  * the API gives it: id, handle, name and status only. Pure.
  *
  * @param array[] $addable ws_channel_agents_addable()

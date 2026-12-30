@@ -50,7 +50,7 @@ function pg_base_move_settings_tables()
         'erp_accounts' => array('amounts' => array('credit_limit'), 'max' => 9007199254740991),
         'erp_cost_rates' => array('amounts' => array('fixed'), 'max' => 9007199254740991),
         // Copying a form deletes the target's row and writes a new one.
-        'custom_form_pages' => array('key' => 'page_id', 'text' => array('payment' => 'fee'), 'max' => 2147483647),
+        'custom_form_pages' => array('key' => 'page_id', 'text' => array('payment' => 'fee'), 'max' => pg_order_amount_max()),
         'contact_groups' => array('text' => array('rules' => 'group'), 'where' => "contact_groups.rules LIKE '%order\\_total%'"),
         'ws_scheduled_actions' => array('text' => array('rules' => 'action'),
             'where' => "(ws_scheduled_actions.rules LIKE '%\"metric\"%' OR ws_scheduled_actions.rules LIKE '%\"record\"%')"),

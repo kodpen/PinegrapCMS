@@ -418,8 +418,8 @@ function pg_subscription_change_quote_of($changed, $item)
 
     $amount = pg_subscription_price_amount($item, $item['today']['price'] ?? 0);
 
-    // The column holds an unsigned int.
-    if (($amount <= 0) || ($amount > 4294967295)) {
+    // Each period's charge is an order of this amount.
+    if (($amount <= 0) || ($amount > pg_order_amount_max())) {
         return null;
     }
 

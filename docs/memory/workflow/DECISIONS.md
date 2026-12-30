@@ -1304,6 +1304,10 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-471.md: Does the Update screen refuse when the space is short?
 - decisions-made-product-471.md: How is a table left on MyISAM told after the update?
 - decisions-made-product-471.md: What else did the trial meet?
+- decisions-made-product-472.md: Is paying by card over the storefront API offered in 2026.11.0? (owner, 2026-12-29, poll 656)
+- decisions-made-product-472.md: How is the round made? (architect, 2026-12-29)
+- decisions-made-product-472.md: What is owed before PayPal or iyzico is offered? (architect, 2026-12-29)
+- decisions-made-product-472.md: Where do product groups stand in Visitors' Content tab? (architect, 2026-12-29)
 - decisions-made-product-48.md: What does the Legacy to Bootstrap helper do on a design that is not Bootstrap 3? (owner, 2026-11-12, #8967)
 - decisions-made-product-48.md: What does the picker open on? (owner, 2026-11-12, #9070)
 - decisions-made-product-48.md: What does the designer canvas draw for a bound value, and what of closed blocks? (owner, 2026-11-13, #9076)
@@ -2970,6 +2974,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - erp/erp-credit-paid-orders.md: A paid order and the ERP credit limit: its open invoice without a receipt does not weigh (#23287), nor a paid order without an invoice (#23047); how money on the account is not counted twice
 - erp/erp-document-language.md: The language an ERP document and its e-mail are written in: the account's "Document language", else the site's; an order's invoice keeps the order's; which readers and holder to ask
 - erp/erp-efatura-threshold.md: The e-Fatura threshold warning (includes/erp/efatura_threshold.php): sales without VAT, last year weighed until 1 July, the daily cache, the System Status tile.
+- erp/erp-exchange-receipt-follows.md: An exchange order follows the buyer's receipts on its ERP invoice: a part lowers what is asked, the difference paid is recorded, a cancelled receipt asks again; bank line match
 - erp/erp-expense-recurring-source-cancelled.md: Cancelling the expense a repeat was started from stops that repeat in the cancel itself, with the reason kept and said in the cancel's message; an expense the repeat wrote does not stop it
 - erp/erp-expense-tax-only.md: An expense that is all tax, paid at customs (import VAT, GST): the switch on New Expense, net 0, what refuses it, its line in the tax report and workbook, tax_only in the API
 - erp/erp-fine-account-price.md: An account's own price finer than a hundredth (0.085 a word): how the Account prices screen reads, stores and writes it, which readers get the exact price, what the shop does with it
@@ -3259,7 +3264,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/connections-screen-layout.md: Connections screen (connections.php, CN3): registry services in groups with their state, the attention block, search and filter, rows under their place's gate
 - ui/connections-service-page-layout.md: How a service's page on Connections is laid out: a page not the 480 px drawer, the cards Status, Connection details, Where it is used and one named card, the filled Save button, who sees a card
 - ui/connections-sms-providers-page.md: Netgsm's, İleti Merkezi's and Twilio's pages on Connections (CX11d2): each account typed there under the Communication gate; the SMS card keeps the switch, the Provider select and the connection
-- ui/connections-stripe-page.md: Stripe's page on Connections (#13058): fields in the Dashboard's order, Stripe's own labels, the four webhook events, API keys and Webhooks links for the keys' mode
+- ui/connections-stripe-page.md: Stripe's page on Connections (#13058): fields in the Dashboard's order, Stripe's own labels, the six webhook events, API keys and Webhooks links for the keys' mode
 - ui/contact-duplicates-by-phone.md: Contacts, All Duplicate Contacts lists contacts with the same phone number too: how two numbers compare across countries, what is no number, that only a person merges them
 - ui/contact-ease-round.md: The Contact screen's ease rounds (ER3 #15037, ES2 second round, Create and Edit Contact): what stopped adding a customer, how the form is laid out now, the posted names pinned, what is left
 - ui/controls-one-row.md: A screen carries one row of controls under its title, never rows of filters one under another: a card's own choice sits in the card's head and the period is one field with a menu (owner 2026-12-29)
@@ -3455,8 +3460,9 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/seo-panel-run-buttons.md: SEO detail panel and SEO card: Refresh score / Analyze HTML run the link step, work on every edit screen, update every score shown; counter measures like the score; missing page is not found
 - ui/settings-accounting-ease-round.md: Ease round ER8 of Site Settings › Accounting: one line of help a field, the rest in each row's "How does this work?" drawer, Web orders' line and pill, the page filter that showed hidden cards
 - ui/settings-accounts.md: Site Settings › Accounts and sign-in as folded rows: order, who changes which row, each row's line, Sign-in attempts and Deleting many at once, connect rows, anchors
+- ui/settings-assistants-add-window.md: Site Settings › Assistants and agents, the Add window: four starting cards, the steps Who, Connection, Try, deep links, the application and key made in it, the key shown once
 - ui/settings-assistants-groups.md: Site Settings › Assistants and agents in five groups (Who works, What they may do, Runs by itself, Tools and output, Use): which row stands where, one row open over all groups, old anchors
-- ui/settings-assistants-help-lines.md: Site Settings › Assistants and agents, the help (AT3): one line per part with "How does this work?" opening a drawer of numbered steps; the new agent drawer's "Start from an application"
+- ui/settings-assistants-help-lines.md: Site Settings › Assistants and agents, the help (AT3): one line per part with "How does this work?" opening a drawer of numbered steps
 - ui/settings-assistants-list.md: Site Settings › Assistants and agents, the one list "Assistants and agents" (Pinegrap AI, Claude, agents, named MCP servers): rows, state pills, "+ Add", "Try", old anchors, reads
 - ui/settings-assistants-long-lists.md: Site Settings › Assistants and agents, the long lists (AT6): MCP servers, Assistants and agents and Canvas templates show at most five rows, then "Show all N" and the part's drawer
 - ui/settings-card-shared-style.md: What every Site Settings card shares since the scan of 2026-11-21: text sizes, one 32px field height, the select column and chevron, tag fields, swatch edge, quiet head buttons

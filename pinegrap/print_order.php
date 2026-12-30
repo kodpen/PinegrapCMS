@@ -206,7 +206,8 @@ $order_cancellation_reason = isset($row['cancellation_reason']) ? trim((string) 
 $output_status_note = '';
 if ($order_awaiting_payment) {
     if (pg_order_gift_card_short_waits($row)) {
-        $output_status_note = ' (' . h(lang('Awaiting payment') . ': ' . pg_order_money($row, (int) $row['gift_card_short'])) . ')';
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+        $output_status_note = ' (' . h(lang('Awaiting payment') . ': ' . pg_order_money($row, pg_order_short_asked(array('id' => $id) + $row))) . ')';
     } elseif ($order_on_account) {
         $output_status_note = ' (' . lang('On account') . ')';
     } elseif ($order_payment_pending) {

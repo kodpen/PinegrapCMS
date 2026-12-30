@@ -119,6 +119,7 @@ foreach (array(10000, 25000, 30000, 33000, 40000, 50000, 41000, 60000, 61000, -1
 		$lines[] = array('id' => count($lines) + 1, 'cash_account_id' => $till, 'status' => 'new', 'doc_date' => '2026-12-01', 'description' => $words, 'amount' => $amount);
 	}
 }
+if (!function_exists('pg_schema_has')) { function pg_schema_has($table, $column = '') { return false; } }
 require $pg_dir . '/includes/erp/bank_import.php';
 $open = function () { return ''; };
 $none = function () { return array(); };

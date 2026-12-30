@@ -72,7 +72,7 @@ $known = true;
 function db_items($sql) { return array_map(function ($row) { return array_map('strval', $row); }, $GLOBALS['pdo']->query(str_replace(array(' AS SIGNED)', ' AS UNSIGNED)'), ' AS INTEGER)', $sql))->fetchAll(PDO::FETCH_ASSOC)); }
 function db_item($sql) { $rows = db_items($sql); return $rows ? $rows[0] : null; }
 function db_value($sql) { $rows = db_items($sql); return $rows ? reset($rows[0]) : ''; }
-function pg_schema_has($table, $column = '') { return $GLOBALS['known'] || !in_array($table, array('order_refunds', 'order_returns'), true); }
+function pg_schema_has($table, $column = '') { return (strncmp($table, 'erp_', 4) !== 0) && ($GLOBALS['known'] || !in_array($table, array('order_refunds', 'order_returns'), true)); }
 function pg_returns_ready() { return $GLOBALS['known']; }
 $out = array();
 PHP

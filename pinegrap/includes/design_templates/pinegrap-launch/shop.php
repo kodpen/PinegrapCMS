@@ -356,7 +356,7 @@ $shop_listing = function ($group, $empty, $more = array()) {
     return array_merge(array(
         'regionType'               => 'catalog_listing',
         'product_group_id'         => '{{product_group:' . $group . '}}',
-        'group_navigation'         => 'none',
+        'group_navigation'         => 'variant_sets',
         'items_per_page'           => 24,
         'order_by_field'           => 'sort_order',
         'order_by_direction'       => 'ASC',
@@ -402,7 +402,7 @@ foreach ($models as $key => $m) {
         'page'     => 'buy',
         'requires' => 'ecommerce',
         'slug'     => lang('catalog'),
-        'config'   => $shop_listing('phone_' . $key, ' ', array('items_per_page' => 1, 'max_results' => 1, 'order_by_field' => 'price')),
+        'config'   => $shop_listing('phone_' . $key, ' ', array('group_navigation' => 'none', 'items_per_page' => 1, 'max_results' => 1, 'order_by_field' => 'price')),
         'tree'     => $widget_root(array(
             $el('div', 'pg-hide-if-empty', lang('Price'), array(
                 $loop(array($shop_price($money($phone_prices[$key][$m['storage'][0]]), '', $from[0], $from[1]))),

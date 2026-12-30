@@ -78,7 +78,7 @@ function _crp_test_row($orders, $stored, $store = null, $lines = array())
 // One order as the walk keeps it.
 function _crp_test_packed_order($time, $amount, $id, $contact, $market)
 {
-	return pack('VVVVC', (int) $time, $amount, $id, $contact, $market);
+	return pack('VeVVC', (int) $time, $amount, $id, $contact, $market);
 }
 
 // One line as the walk keeps it.

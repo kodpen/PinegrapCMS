@@ -25,6 +25,6 @@ module: address_lengths
 - `tests/waited_columns_limits_test.php`, `tests/waited_columns_step_test.php`.
 
 ## May an order now be above 21,474,836.47?
-- Every column an order's amounts are written to holds it (`order-amounts-bigint-step.md`); the ERP's totals were bigint already. The checkout, the storefront API and the counter still refuse one: `pg_order_total_refusal()` is raised in a change of its own.
+- Every column an order's amounts are written to holds it (`order-amounts-bigint-step.md`); the ERP's totals were bigint already. The checkout, the storefront API and the counter take one up to 10,000,000,000.00 once every column is wide (`commerce/order-largest-total.md`).
 
 Related: docs/memory/release/order-amounts-bigint-step.md, docs/memory/workflow/decisions-made-schema-142.md, docs/memory/release/release-notes-lines-update.md, docs/memory/commerce/address-text-lengths.md

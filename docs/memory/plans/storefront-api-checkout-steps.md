@@ -6,9 +6,10 @@ description: Step SF5 of the storefront API plan cut in four (SF5a-SF5d): what e
 ## How is SF5 cut?
 - SF5a (M, about 900 lines, mostly moved): the input split of `submit_order()`. It changes nothing a buyer meets; measured against recorded purchases and refusals, row by row.
 - SF5b (M, about 750) after it: confirm, for an offline payment and for nothing due.
-- SF5c in three (Architect, 2026-12-27): the allowed return addresses in the application's settings with their refusals, now; Stripe's own fields; PayTR. The two services land after 2026.11.0 is cut, each not offered to an application (the list leaves it out, confirm refuses it, the switch stands in the code). A small PR offers it after one round on the trial site in the service's test mode, paid by a person.
+- SF5c in three (Architect, 2026-12-27): the allowed return addresses in the application's settings with their refusals; Stripe's own fields (landed 2026-12-29); PayTR (not begun). A service lands not offered to an application: the list leaves it out, confirm refuses it, the switch stands in the code. A small PR offers it, and no version goes out with it offered before one round on the trial site in the service's test mode, paid by a person.
+- Owner (2026-12-29, `workflow/decisions-made-product-472.md`): Stripe is tried before 2026.11.0 is cut and goes out offered if the round is clean; PayPal, iyzico and PayTR stay not offered in that version.
 - The trial site needs Stripe's test keys and a PayTR test merchant with its message address set there; who enters them, and when, is the owner's. A service that limits the host stays not offered.
-- SF5d (S, about 450): PayPal and iyzico's own page. No table: the service's order or page token stands in `orders.transaction_id`, the sum in `orders.total`, and the site asks the service from the order's row alone. Tried against iyzico's test mode before it is labelled.
+- SF5d (S, about 450): PayPal and iyzico's own page. No table: the service's order or page token stands in `orders.transaction_id`, the sum in `orders.total`, and the site asks the service from the order's row alone. Landed 2026-12-29, neither offered and neither tried against the real service; what is owed before each is offered: `workflow/decisions-made-product-472.md`.
 
 ## What is the gate?
 - SF5a lands at the head of a train. SF5b is given out only after the test expert walked the website's checkout on the trial site again; a difference takes SF5a back out.

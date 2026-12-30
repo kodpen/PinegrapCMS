@@ -41,9 +41,10 @@ function landlord_flats_notes($search, $written = '')
 var box = { value: WRITTEN, defaultValue: '' };
 var parts = { form: { elements: { namedItem: function (n) { return n === 'notes' ? box : null; } } } };
 var root = { getAttribute: function () { return JSON.stringify({ url: '/slots', staff: {}, words: {} }); }, setAttribute: function () {}, hasAttribute: function () { return false; },
-    addEventListener: function () {}, contains: function () { return true; }, querySelectorAll: function () { return []; },
+    addEventListener: function () {}, contains: function () { return true; }, querySelectorAll: function () { return []; }, appendChild: function () {},
     querySelector: function (s) { var m = /part="(\w+)"/.exec(s); return m ? (parts[m[1]] || null) : null; } };
-var document = { readyState: 'complete', documentElement: { lang: 'en' }, querySelector: function () { return null; }, querySelectorAll: function () { return [root]; }, addEventListener: function () {}, activeElement: null };
+var document = { readyState: 'complete', documentElement: { lang: 'en' }, querySelector: function () { return null; }, querySelectorAll: function () { return [root]; }, addEventListener: function () {}, activeElement: null,
+    createElement: function () { return { style: {}, setAttribute: function () {} }; } };
 var window = { location: { pathname: '/book', search: SEARCH, hash: '' }, URLSearchParams: URLSearchParams, fetch: function () { return new Promise(function () {}); } };
 JS;
 	$page = str_replace(array('WRITTEN', 'SEARCH'), array(json_encode($written), json_encode($search)), $page);

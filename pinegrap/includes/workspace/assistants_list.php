@@ -365,31 +365,22 @@ function ws_assistants_list_fold($rows, $waiting = 0)
 }
 
 /**
- * "+ Add": the one button that adds, a menu of what can be added. Each opens
- * the drawer it is set up in.
+ * The list's one "+ Add": it opens the Add window, whose four cards hold a
+ * model, Claude, an agent from outside and an MCP server
+ * (ws_settings_assistants_add_drawer()).
  *
- * @param bool $claude Claude can be added: the site has it and it is not added
- * @param bool $agents the agents' table is there
- * @param bool $server an MCP server can be added
- * @param bool $reopen a server's form a check refused waits in its drawer
- * @return string HTML, '' when nothing can be added
+ * @param bool $any    something can be added here
+ * @param bool $reopen a server's form came back: its drawer opens again
+ * @return string HTML, '' for none
  */
-function ws_assistants_list_add_html($claude, $agents, $server, $reopen = false)
+function ws_assistants_list_add_html($any, $reopen = false)
 {
-    $item = function ($drawer, $icon, $label, $attrs = '') {
-        return '<li><button type="button" class="menu-item" data-bs-toggle="drawer" data-bs-target="#' . $drawer . '" aria-controls="' . $drawer . '"' . $attrs . '><i class="bi ' . $icon . ' me-3" aria-hidden="true"></i>' . h($label) . '</button></li>';
-    };
-    $items = ($agents ? $item('pgset-ws-agent-0', 'bi-key', lang('A model on your own key'), ' data-ws-agent-add="model"') : '')
-        . ($claude ? $item('pgset-ws-claude-setup', 'bi-stars', lang('Claude')) : '')
-        . ($agents ? $item('pgset-ws-agent-0', 'bi-robot', lang('An agent that connects from outside'), ' data-ws-agent-add="app"') : '')
-        . ($server ? $item('pgset-ws-mcp-add', 'bi-plug', lang('An MCP server'), $reopen ? ' data-ws-mcp-reopen' : '') : '');
-
-    if ($items === '') {
+    if (!$any) {
         return '';
     }
 
-    return '<span class="pg-menu-wrap flex-shrink-0"><button type="button" class="pg-button pg-button-quiet pg-button-sm" data-bs-toggle="menu" aria-expanded="false" data-ws-assistants-add><i class="bi bi-plus-lg" aria-hidden="true"></i>' . h(lang('Add')) . '</button>'
-        . '<ul class="menu pg-menu-end">' . $items . '</ul></span>';
+    return '<button type="button" class="pg-button pg-button-quiet pg-button-sm" data-bs-toggle="drawer" data-bs-target="#pgset-ws-agent-0" aria-controls="pgset-ws-agent-0" data-ws-assistants-add><i class="bi bi-plus-lg" aria-hidden="true"></i>' . h(lang('Add')) . '</button>'
+        . ($reopen ? '<button type="button" class="d-none" tabindex="-1" aria-hidden="true" data-bs-toggle="drawer" data-bs-target="#pgset-ws-mcp-add" data-ws-mcp-reopen></button>' : '');
 }
 
 /**

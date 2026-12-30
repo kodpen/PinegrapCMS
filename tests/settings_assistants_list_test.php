@@ -209,10 +209,10 @@ function test_settings_assistants_list_one_button_that_adds()
 	pg_assert_same(1, substr_count($html, 'bi-plus-lg'), 'one plus');
 	pg_assert_same(1, substr_count($html, 'class="ws-assistants-help"'), 'one line of help');
 
-	preg_match_all('/class="menu-item"[^>]*data-bs-target="#([^"]+)"/', $html, $found);
-	pg_assert_same(array('pgset-ws-agent-0', 'pgset-ws-claude-setup', 'pgset-ws-agent-0', 'pgset-ws-mcp-add'), $found[1], 'each kind opens where it is set up');
-	pg_assert_false(strpos(ws_assistants_list_add_html(false, true, true), 'pgset-ws-claude-setup') !== false, 'an added Claude is not added again');
-	pg_assert_same('', ws_assistants_list_add_html(false, false, false), 'nothing to add, no button');
+	pg_assert_contains('data-bs-target="#pgset-ws-agent-0"', ws_assistants_list_add_html(true), 'it opens the Add window');
+	pg_assert_false(strpos(ws_assistants_list_add_html(true), 'menu') !== false, 'no menu of its own');
+	pg_assert_contains('data-bs-target="#pgset-ws-mcp-add" data-ws-mcp-reopen', ws_assistants_list_add_html(true, true), 'a refused server\'s drawer opens again');
+	pg_assert_same('', ws_assistants_list_add_html(false), 'nothing to add, no button');
 
 	// No other part of the pane has an add button.
 	$mcp = settings_assistants_list_test_function('includes/workspace/mcp.php', 'ws_mcp_settings_card');

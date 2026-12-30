@@ -57,7 +57,7 @@ function pg_visitors_section_traffic(array $period, array $user, $later = '')
         'no_page'         => pg_visitor_no_page_visits((int) $period['from_ts'], (int) $period['to_ts'] - 1),
         'series'          => $series,
         'previous_series' => $previous_series,
-        'notes'           => ($later === '') ? pg_visitors_traffic_notes($period, array_keys($series)) : array(),
+        'notes'           => ($later === '') ? pg_visitors_traffic_notes($period, array_keys($series), $user) : array(),
         'notes_later'     => (count($series) <= PG_VISITORS_TRAFFIC_NOTE_BUCKETS) ? $later : '',
         'backfill'        => (is_array($state) && empty($state['done']) && ($state['max_id'] > 0)),
     ));
@@ -327,14 +327,17 @@ function pg_visitors_traffic_note($name, $views)
  *
  * @param array $period pg_visitor_period()
  * @param array $keys   keys of the period's pg_visitor_series()
+ * @param array $user   validate_user(): a line names content they are told by
+ *                      name (pg_visitor_records_told_sql())
  * @return array list of text
  */
-function pg_visitors_traffic_notes(array $period, array $keys)
+function pg_visitors_traffic_notes(array $period, array $keys, array $user)
 {
     if ($period['grain'] === 'hour') {
         $notes = array();
+        $told = pg_visitor_records_told_sql($period['from'], $period['from'], $user);
 
-        foreach (pg_visitor_top_content_by_hour($period['from']) as $top) {
+        foreach (pg_visitor_top_content_by_hour($period['from'], $told) as $top) {
             $notes[] = is_array($top) ? pg_visitors_traffic_note($top['name'], $top['cnt']) : '';
         }
 
@@ -346,9 +349,11 @@ function pg_visitors_traffic_notes(array $period, array $keys)
     }
 
     $buckets = array();
+    $ranges = pg_visitors_traffic_ranges($period, $keys);
+    $told = $ranges ? pg_visitor_records_told_sql(min(array_column($ranges, 0)), max(array_column($ranges, 1)), $user) : '';
 
-    foreach (pg_visitors_traffic_ranges($period, $keys) as $range) {
-        $buckets[] = pg_visitor_top_content($range[0], $range[1], 1 + PG_VISITOR_RECORDS_SPARE);
+    foreach ($ranges as $range) {
+        $buckets[] = pg_visitor_top_content($range[0], $range[1], 1 + PG_VISITOR_RECORDS_SPARE, $told);
     }
 
     return pg_visitors_traffic_top_notes($buckets, pg_visitor_records_home_ids(), 'pg_visitor_records_read');

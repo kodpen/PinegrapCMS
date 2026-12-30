@@ -357,6 +357,28 @@ function ws_erp_payment_rate($invoice, $currency, $day, $given)
 }
 
 /**
+ * What the buyer still owes of an invoice's open amount: for an exchange
+ * order the unpaid difference, while it waits. The return pays the rest.
+ *
+ * @param array $invoice erp_invoices row
+ * @param int   $open    ws_erp_payment_open()
+ * @return int minor units
+ */
+function ws_erp_payment_asked($invoice, $open)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+
+    if (((int) ($invoice['order_id'] ?? 0) <= 0) || !pg_order_return_paid_ready()) {
+        return (int) $open;
+    }
+
+    $order = db_item("SELECT id, follows_kind, gift_card_short FROM orders WHERE id = '" . (int) $invoice['order_id'] . "' AND follows_kind = 'exchange'");
+    $asked = is_array($order) ? pg_order_short_asked($order) : 0;
+
+    return ($asked > 0) ? min((int) $open, $asked) : (int) $open;
+}
+
+/**
  * A payment as it would be stored: its values with what was not given filled
  * in, or the question to ask the person.
  *
@@ -383,7 +405,7 @@ function ws_erp_payment_laid($invoice, $values)
     }
 
     if ($amount <= 0) {
-        return array('error' => lang(array('string' => 'Ask the person how much came in: {var:1} is open on this invoice.', 'vars' => $money($open)))) + $out;
+        return array('error' => lang(array('string' => 'Ask the person how much came in: {var:1} is open on this invoice.', 'vars' => $money(ws_erp_payment_asked($invoice, $open))))) + $out;
     }
 
     $tills = ws_erp_payment_tills($currency);

@@ -132,18 +132,21 @@ function pg_dashboard_widget_5($request, $user)
             return array('name' => (string) $row['name'], 'cnt' => (int) $row['cnt']);
         };
 
-        $h_today_pages = array_map($vs5_hour_label, pg_visitor_top_content_by_hour($today_date));
-        $h_yest_pages  = array_map($vs5_hour_label, pg_visitor_top_content_by_hour($yesterday_date));
+        // Asked once for every list below, over the days of all of them.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/visitor_records.php');
+
+        $vs5_told = pg_visitor_records_told_sql(min(date('Y-m-d', $month_start), date('Y-m-d', strtotime('-6 days', $week_ago))), $today_date, $user);
+
+        $h_today_pages = array_map($vs5_hour_label, pg_visitor_top_content_by_hour($today_date, $vs5_told));
+        $h_yest_pages  = array_map($vs5_hour_label, pg_visitor_top_content_by_hour($yesterday_date, $vs5_told));
 
         // Slice today pages to match current hour
         $h_today_pages = array_slice($h_today_pages, 0, $current_hour + 1);
 
         // Top content rows under each chart. Records rank among the pages
         // by their titles; the page drawing them is left out.
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/visitor_records.php');
-
-        $vs5_top = function ($from, $to) {
-            $rows = pg_visitor_record_top_content($from, $to, 1);
+        $vs5_top = function ($from, $to) use ($vs5_told) {
+            $rows = pg_visitor_record_top_content($from, $to, 1, $vs5_told);
             if (empty($rows)) return null;
             return array('name' => h($rows[0]['label']), 'cnt' => (int) $rows[0]['views']);
         };
@@ -379,8 +382,8 @@ function pg_dashboard_widget_5($request, $user)
         // It opens in place of the chart from the strip's last cell, so the
         // card keeps its size and the chart keeps its width.
         $vs5_week_from = date('Y-m-d', strtotime('-6 days', $now));
-        $vs5_top_pages = pg_visitor_record_top_content($vs5_week_from, $today_date, 8);
-        $vs5_trend = pg_visitor_record_top_content($today_date, $today_date, 1);
+        $vs5_top_pages = pg_visitor_record_top_content($vs5_week_from, $today_date, 8, $vs5_told);
+        $vs5_trend = pg_visitor_record_top_content($today_date, $today_date, 1, $vs5_told);
         $vs5_trend_label = !empty($vs5_trend) ? (string) $vs5_trend[0]['label'] : '';
         $vs5_trend_found = false;
 

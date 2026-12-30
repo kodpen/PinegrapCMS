@@ -70,7 +70,7 @@ $reads = 0;
 function db_items($sql) { $GLOBALS['reads']++; return array_map(function ($row) { return array_map('strval', $row); }, $GLOBALS['pdo']->query($sql)->fetchAll(PDO::FETCH_ASSOC)); }
 function db_item($sql) { $rows = db_items($sql); return $rows ? $rows[0] : null; }
 function db_value($sql) { $rows = db_items($sql); return $rows ? reset($rows[0]) : ''; }
-function pg_schema_has($table, $column = '') { return true; }
+function pg_schema_has($table, $column = '') { return strncmp($table, 'erp_', 4) !== 0; }
 function h($text) { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8'); }
 function lang($text) { if (!is_array($text)) { return $text; } foreach ($text['vars'] as $i => $var) { $text['string'] = str_replace('{var:' . ($i + 1) . '}', $var, $text['string']); } return $text['string']; }
 function get_page_type_url($type) { return $GLOBALS['page']; }

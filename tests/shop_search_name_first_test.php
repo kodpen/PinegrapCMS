@@ -119,7 +119,7 @@ function test_shop_search_in_the_catalog_widget()
 
 	pg_assert_contains("\$_pg_best_first = \$search_active && in_array(\$sort_url_key, array('', 'sort_order'), true);", $source);
 	pg_assert_contains('$total_records = count($_pg_best_ids);', $source, 'the ids are the count');
-	pg_assert_contains('array_slice($_pg_best_ids, $offset_records + $offset, $page_limit)', $source, 'the page is cut from them');
+	pg_assert_contains('array_slice($_pg_best_ids, $_pg_product_from, $page_limit)', $source, 'the page is cut from them');
 	pg_assert_contains("pg_product_search_whole_sql(\$search_query, 'products', \$_pg_search_charset, false) . \" AS is_code", $source, 'never asks for a barcode');
 	pg_assert_contains('pg_shop_search_ids($_pg_groups_by_id, $search_query)', $source, 'the group cards');
 }
