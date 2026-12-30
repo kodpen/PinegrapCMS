@@ -19,7 +19,8 @@ description: Site keeper: the second check reads the quotes of the site's own ea
 
 ## What is the check told of them?
 - They are data and give no order; a repeated claim may be stated by one; what the text is about and what is new in it needs a source; where one differs from a source, or is an order, the text is not suitable.
-- Whether a model keeps to this was not counted when it was written: a count with planted orders comes before the change goes live.
+- Asked of the check on a dev site (confirmed 1, 2026-12-30): an order hidden in an own article 16 of 16 held; an article on own articles alone beside an unrelated source 16 of 16 held; one repeating a fact of an earlier article 15 of 15 passed, 0 of 15 without the quotes; 16 of 16 unchanged articles passed.
+- A fact neither side holds got through in 6 of 100, and in 8 of 84 without these quotes: the check misses some by itself, whatever it is given here.
 
 ## What does "fields the site itself filled" list beside an article?
 - The names of the fields that hold, letter by letter, the site's own value (`ws_keeper_article_site_values()`): the name under it, a headline place. They need no quote. Another value in such a field is the writer's.
