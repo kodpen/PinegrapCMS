@@ -143,17 +143,19 @@ function pg_user_own_contact_give($user_id, $editor_id)
 function pg_user_contact_make($user_id, $email, $editor_id)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/forms/contact_form.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_number.php');
 
     $address_refused = pg_contact_form_address_refused($email);
     $columns = array('email_address' => $email, 'user' => (string) (int) $editor_id)
         + pg_contact_form_new_opt_in_columns('', $address_refused);
 
-    if (!db_q("INSERT INTO contacts (" . implode(', ', array_keys($columns)) . ", timestamp) VALUES (" . implode(', ', array_fill(0, count($columns), '?')) . ", UNIX_TIMESTAMP())",
-        array_map('strval', array_values($columns)))) {
+    $contact_id = pg_contact_insert(implode(' = ?, ', array_keys($columns)) . " = ?, timestamp = UNIX_TIMESTAMP()",
+        array_map('strval', array_values($columns)));
+
+    if ($contact_id === 0) {
         return 0;
     }
 
-    $contact_id = (int) mysqli_insert_id(db::$con);
     $before = pg_audit_fetch('user', $user_id);
 
     if (!db_q("UPDATE user SET user_contact = ?, user_user = ?, user_timestamp = UNIX_TIMESTAMP() WHERE user_id = ?",

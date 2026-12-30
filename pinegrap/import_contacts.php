@@ -31,6 +31,7 @@ validate_contacts_access($user);
 
 include_once('liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_import.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_number.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_import_run_screen.php');
 
 $liveform = new liveform('import_contacts');
@@ -381,10 +382,10 @@ if (!$_POST) {
         $note('>', 'problems', $skipped ? array($line, $reason, true) : array($line, $reason));
     };
 
-    // The insert's values for one row, its problems named, with
+    // The SET list of the insert for one row, its problems named, with
     // the opt-in columns of pg_contact_import_row_opt_in() last.
     $contact_values = function ($row, $line, $opt_in_columns) use ($column_names, $columns, $column_lengths, $name_row) {
-        $data_list = '';
+        $set = '';
 
         foreach ($column_names as $key => $column) {
             $read = pg_contact_import_value($column, $row[$key] ?? '', $column_lengths[$column] ?? 0, trim((string) $columns[$key]));
@@ -406,10 +407,15 @@ if (!$_POST) {
                 }
             }
 
-            $data_list .= "'" . escape($read['value']) . "', ";
+            $set .= $column . " = '" . escape($read['value']) . "', ";
         }
 
-        return $data_list . "'" . implode("', '", $opt_in_columns) . "', ";
+        // Always named, so the database column's default never counts.
+        foreach ($opt_in_columns as $column => $value) {
+            $set .= $column . " = '" . $value . "', ";
+        }
+
+        return $set;
     };
 
     // Without one known column every row would become an empty contact.
@@ -417,17 +423,6 @@ if (!$_POST) {
         output_error(h(lang(array('string' => 'None of the columns in the file could be used, so nothing was imported. Headings found: {var:1}', 'vars' => array(pg_csv_headings_text($columns))))) . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
     }
 
-    // build list of column names for database query
-    $column_list = '';
-    foreach ($column_names as $key => $value) {
-        if ($value !== 'opt_in') {
-            $column_list .= "$value, ";
-        }
-    }
-    // Always named, so the database column's default never counts.
-    $column_list .= implode(', ', array_keys(pg_contact_import_row_opt_in(array(), '')['values'])) . ', ';
-    $column_list .= 'user, timestamp';
-    
     // get all contact groups
     // a group filled by rules is not offered and never imported into
     $query = "SELECT id FROM contact_groups WHERE " . pg_audience_hand_sql();
@@ -496,16 +491,15 @@ if (!$_POST) {
 
     // The new contact of a row; one that an earlier try of the row wrote is
     // not written again.
-    $add_contact = function ($row, $line, $row_opt_in) use (&$run, $contact_values, $column_list, $user) {
+    $add_contact = function ($row, $line, $row_opt_in) use (&$run, $contact_values, $user) {
         if ($run['made']) {
             return $run['made'];
         }
 
-        $data_list = $contact_values($row, $line, $row_opt_in['values']) . "'$user[id]', UNIX_TIMESTAMP()";
-        mysqli_query(db::$con, "INSERT INTO contacts ($column_list) VALUES ($data_list)") or output_error('Query failed.');
+        $contact_id = pg_contact_insert($contact_values($row, $line, $row_opt_in['values']) . "user = '$user[id]', timestamp = UNIX_TIMESTAMP()");
         $run['past_contacts'] = true;
 
-        return mysqli_insert_id(db::$con);
+        return $contact_id;
     };
 
     // Contacts corrected by the file are asked about once, after it.

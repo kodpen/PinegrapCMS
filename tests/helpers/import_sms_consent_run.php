@@ -111,6 +111,8 @@ function pg_privacy_is_person_token($token) { return strpos((string) $token, 'to
 function pg_privacy_person_token($email) { return ((string) $email === '') ? '' : 'token:' . $email; }
 function pg_privacy_normalize_email($email) { return strtolower(trim((string) $email)); }
 
+require_once(__DIR__ . '/contact_insert_stand_in.php');
+
 // The functions of modules that need the whole site, taken out of them.
 foreach (array(
 	'includes/fn/consent.php' => array('pg_consent_category_letters'),
@@ -122,7 +124,7 @@ foreach (array(
 
 	foreach ($names as $name) {
 		preg_match('/^function ' . $name . '\(.*?^}/ms', $source, $found);
-		eval(str_replace('mysqli_insert_id(db::$con)', 'insert_id()', $found[0]));
+		eval(str_replace(array('mysqli_insert_id(db::$con)', PG_TEST_CONTACT_NUMBER_LOAD), array('insert_id()', ''), $found[0]));
 	}
 }
 
@@ -137,7 +139,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/import/wix.php');
 
 // The writer takes the new row's id from SQLite, so it is loaded here, and
 // the framework's own loading of it is left out.
-eval('?>' . str_replace('mysqli_insert_id(db::$con)', 'insert_id()', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/import/write_contact.php')));
+eval('?>' . str_replace(array('mysqli_insert_id(db::$con)', PG_TEST_CONTACT_NUMBER_LOAD), array('insert_id()', ''), (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/import/write_contact.php')));
 foreach (array('privacy_imports', 'import_check', 'importers') as $module) {
 	eval('?>' . preg_replace('/^\s*require_once\((?:\$file|PG_FUNCTIONS_DIR \. \'\/includes\/(?:fn\/(?:importers|import_check|privacy_imports)|import\/write_contact)\.php\')\);$/m', '', str_replace("\r", '', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php'))));
 }

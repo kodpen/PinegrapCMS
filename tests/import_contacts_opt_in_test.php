@@ -160,7 +160,7 @@ function test_import_contacts_writes_the_answer()
 {
 	$source = import_contacts_opt_in_source();
 
-	pg_assert_contains("\$column_list .= implode(', ', array_keys(pg_contact_import_row_opt_in(array(), '')['values'])) . ', ';", $source, 'the insert names the column, so its default never counts');
+	pg_assert_contains('$contact_values($row, $line, $row_opt_in[\'values\'])', $source, 'the insert names the column, so its default never counts');
 	pg_assert_contains('pg_contact_import_consent(', $source, 'the switch writes a consent record');
 	pg_assert_contains('pg_list_run_refuse(', $source, 'a no reaches the other contacts of the address');
 

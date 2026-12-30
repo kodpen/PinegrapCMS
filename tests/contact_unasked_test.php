@@ -112,7 +112,7 @@ function test_contact_unasked_new_contact_that_keeps_an_opt_out()
 	}
 
 	$affiliate = (string) file_get_contents(PG_FUNCTIONS_DIR . '/affiliate_sign_up_form.php');
-	pg_assert_contains('$opt_in_columns = pg_contact_opt_in_columns(false, true, 0);', $affiliate);
+	pg_assert_contains('$set = pg_contact_opt_in_sql(false, true, 0) . ",', $affiliate);
 	pg_assert_contains("\$liveform->get_field_value('email_address'), true, false);", $affiliate, 'its own 0 is no opt-out');
 }
 
@@ -390,12 +390,13 @@ function test_contact_unasked_every_write_minds_the_mark()
 	pg_assert_true($writers >= 12, 'the writers are found: ' . $writers);
 }
 
-// contacts.opt_in defaults to 1: every INSERT of a contact names the column,
+// contacts.opt_in defaults to 1: every pg_contact_insert() names the column,
 // or stands here with the reason it does not.
 function test_contact_unasked_every_new_contact_names_its_opt_in()
 {
 	$left = array(
-		'import_contacts.php', // the file's column or the switch's answer, put into the column list
+		'import_contacts.php', // the file's column or the switch's answer, put into the SET list
+		'includes/fn/contact_number.php', // the function itself
 	);
 	$inserts = 0;
 
@@ -408,7 +409,7 @@ function test_contact_unasked_every_new_contact_names_its_opt_in()
 
 		$source = (string) file_get_contents($file->getPathname());
 
-		if (!preg_match_all('/INSERT INTO contacts[\s(]/', $source, $found, PREG_OFFSET_CAPTURE) || in_array($name, $left, true)) {
+		if (!preg_match_all('/\bpg_contact_insert\(/', $source, $found, PREG_OFFSET_CAPTURE) || in_array($name, $left, true)) {
 			continue;
 		}
 

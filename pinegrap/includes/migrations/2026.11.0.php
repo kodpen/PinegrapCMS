@@ -447,6 +447,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_translation_attribution(); // 11.0.459
 	upgrade_2026_11_0_waited_columns();         // 11.0.460
 	upgrade_2026_11_0_order_amounts();          // 11.0.461
+	upgrade_2026_11_0_contact_number();         // 11.0.464
 	upgrade_2026_11_0_version_end();            // 11.0.457
 
 }
@@ -16696,6 +16697,37 @@ function upgrade_2026_11_0_order_amounts() {
 	}
 
 	install_note(lang('Every amount of an order has room for more than 21,474,836.47: its lines, tax, shipping, discounts, refunds, returns, gift cards and commissions. The company on an order holds up to 255 characters. No record is changed.'));
+
+}
+
+// 11.0.464 - The highest contact number ever given, kept in config_text
+// (contact_number_highest), so that a new contact never takes the number of a
+// deleted one (includes/fn/contact_number.php). It is found once: the highest
+// of the contacts table, its counter, the audit trail and the tables that keep
+// a deleted contact's number. No contact is touched; a value already kept
+// stays, for pg_contact_insert() raises it from then on.
+function upgrade_2026_11_0_contact_number() {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_number.php');
+
+	if (pg_contact_number_kept() > 0) {
+
+		install_skipped(lang(array('string' => '{var:1} already exists', 'vars' => 'config_text ' . PG_CONTACT_NUMBER_ROW)));
+
+		return;
+
+	}
+
+	// The tables are read whole on a large site, so in a pass of its own.
+	if (install_pass_spent()) {
+		install_pause(lang('The highest contact number is read in the next pass'));
+	}
+
+	$found = pg_contact_number_found();
+
+	if (($found > 0) && pg_config_text_save(PG_CONTACT_NUMBER_ROW, (string) $found)) {
+		install_ran(lang('A new contact never takes a number used before. No contact is changed.'));
+	}
 
 }
 

@@ -2441,6 +2441,7 @@
     "A new consultation request": "Yeni bir danışmanlık talebi",
     "A new contact": "Yeni bir kişi",
     "A new contact is added": "Yeni kişi eklendi",
+    "A new contact never takes a number used before. No contact is changed.": "Yeni bir kişi, daha önce kullanılmış bir numarayı hiçbir zaman almaz. Hiçbir kişi değiştirilmez.",
     "A new contact who has not been asked about campaign e-mail no longer counts as a refusal of its address. The contacts already there are not changed.": "Kampanya e-postası sorulmamış yeni bir kişi artık adresi için ret sayılmaz. Kayıtlı kişiler değişmez.",
     "A new conversation in a support box is checked against its rules in order; the first that fits gives it to a person or closes it.": "Bir destek kutusundaki yeni konuşma kurallarına sırayla bakılarak denetlenir; uyan ilk kural onu bir kişiye verir ya da kapatır.",
     "A new conversation was started here since. Open Conversations again to find this one.": "Burada bu arada yeni bir konuşma başlatıldı. Bunu bulmak için Konuşmalar'ı yeniden açın.",

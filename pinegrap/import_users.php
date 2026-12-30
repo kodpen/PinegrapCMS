@@ -28,6 +28,7 @@ include_once('liveform.class.php');
 include_once('includes/user_permissions.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/user_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_import.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_number.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_import_run_screen.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_number.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_write.php');
@@ -1140,31 +1141,24 @@ if (!$_POST) {
             $note('+', 'kept_opted_out');
         }
 
-        $contact_column_list = '';
-        $contact_data_list = '';
+        $contact_set = '';
 
         foreach ($contact_opt_in['values'] as $column => $value) {
-            $contact_column_list .= $column . ', ';
-            $contact_data_list .= "'" . escape($value) . "', ";
+            $contact_set .= $column . " = '" . escape($value) . "', ";
         }
 
         foreach (array_merge($contact_row['problems'], pg_contact_import_consent_problems($user_to_be_imported, $consent_columns, $columns)) as $problem) {
             $note('>', 'problems', array($line, $problem));
         }
 
-        $contact_column_list .= 'user, timestamp';
-        $contact_data_list .= "'$user[id]', UNIX_TIMESTAMP()";
+        $contact_set .= "user = '$user[id]', timestamp = UNIX_TIMESTAMP()";
 
         // The contact an earlier try of the row wrote, or a new one.
         $made_contact = $made_user
             ? ((int) $made_user['user_contact'] ?: pg_list_run_contact_made($run, pg_list_run_contact_texts($user_to_be_imported, array_diff($column_names, array('username')), $columns, $contact_column_lengths), $user['id']))
             : 0;
 
-        if (!$made_contact) {
-            db("INSERT INTO contacts ($contact_column_list) VALUES ($contact_data_list)");
-        }
-
-        $contact_id = $made_contact ?: (int) mysqli_insert_id(db::$con);
+        $contact_id = $made_contact ?: pg_contact_insert($contact_set);
         $note('=', 'contacts', $contact_id, 1);
         $opted_in = ($contact_opt_in['values']['opt_in'] === '1');
 

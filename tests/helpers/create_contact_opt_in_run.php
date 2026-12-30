@@ -52,6 +52,8 @@ function pg_audit_fetch_by($table, $column, $value) { return array(); }
 function pg_audit_record_many($action, $table, $rows) { }
 function pg_announce_consent_changed($id, $row) { $GLOBALS['steps'][] = 'consent ' . $row['status']; }
 
+require_once(__DIR__ . '/contact_insert_stand_in.php');
+
 // Functions of modules that need the whole site, taken out of them.
 foreach (array(
 	'includes/fn/consent.php' => array('pg_consent_category_letters'),
@@ -61,7 +63,7 @@ foreach (array(
 
 	foreach ($names as $name) {
 		if (preg_match('/^function ' . $name . '\(.*?^}/ms', $source, $found)) {
-			eval(str_replace('mysqli_insert_id(db::$con)', 'insert_id()', $found[0]));
+			eval(str_replace(array('mysqli_insert_id(db::$con)', PG_TEST_CONTACT_NUMBER_LOAD), array('insert_id()', ''), $found[0]));
 		}
 	}
 }
