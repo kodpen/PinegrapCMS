@@ -282,8 +282,41 @@ function pg_subscription_change_products($row, $only = 0)
         $products[$now] = $own;
     }
 
-    if (((int) $only === $now) || !pg_subscription_price_comparable($row)) {
+    $others = ((int) $only === $now) ? array() : pg_subscription_change_products_on_sale($row, $only);
+
+    if (!$others) {
         return $products;
+    }
+
+    $first = ((int) $row['change_ship_to_id'] > 0) ? pg_subscription_address_first_recipient((int) $row['id']) : null;
+    $address = is_array($first) ? pg_subscription_address((int) $row['id'])['address'] : null;
+
+    $delivered = is_array($address) ? pg_subscription_change_delivered(array_column($others, 'id'), $address, (int) ($first['shipping_method_id'] ?? 0)) : array();
+
+    foreach ($others as $product) {
+        if ((pg_cart_add_stock_refusal($product, 1) === '')
+            && (((int) $row['change_ship_to_id'] <= 0) || isset($delivered[(int) $product['id']]))) {
+            $products[(int) $product['id']] = $product;
+        }
+    }
+
+    return $products;
+}
+
+/**
+ * The other products of a subscription's product groups that renew as it
+ * does, before its address and the stock are looked at.
+ *
+ * @param array $row  the subscriptions row with pg_subscription_change_facts_sql()
+ * @param int   $only one product asked for, 0 for all
+ * @return array[] pg_subscription_change_product_columns(), by name
+ */
+function pg_subscription_change_products_on_sale($row, $only = 0)
+{
+    $now = (int) $row['change_product_id'];
+
+    if (!pg_subscription_price_comparable($row)) {
+        return array();
     }
 
     // The product's own name of the period, which the row keeps as a key.
@@ -292,10 +325,10 @@ function pg_subscription_change_products($row, $only = 0)
     }));
 
     if (!$periods) {
-        return $products;
+        return array();
     }
 
-    $others = (array) db_items("SELECT " . pg_subscription_change_product_columns() . "
+    return (array) db_items("SELECT " . pg_subscription_change_product_columns() . "
         FROM products AS p
         WHERE (p.id <> '" . $now . "')" . (((int) $only > 0) ? " AND (p.id = '" . (int) $only . "')" : '') . "
             AND (p.enabled = 1)" . pg_catalog_bin_live_sql('p') . "
@@ -311,20 +344,6 @@ function pg_subscription_change_products($row, $only = 0)
                 INNER JOIN product_groups AS g ON (g.id = mine.product_group) AND (g.enabled = 1)
                 WHERE (mine.product = '" . $now . "') AND (theirs.product = p.id))
         ORDER BY COALESCE(NULLIF(p.short_description, ''), p.name), p.id LIMIT 200");
-
-    $first = ((int) $row['change_ship_to_id'] > 0) ? pg_subscription_address_first_recipient((int) $row['id']) : null;
-    $address = is_array($first) ? pg_subscription_address((int) $row['id'])['address'] : null;
-
-    $delivered = is_array($address) ? pg_subscription_change_delivered(array_column($others, 'id'), $address, (int) ($first['shipping_method_id'] ?? 0)) : array();
-
-    foreach ($others as $product) {
-        if ((pg_cart_add_stock_refusal($product, 1) === '')
-            && (((int) $row['change_ship_to_id'] <= 0) || isset($delivered[(int) $product['id']]))) {
-            $products[(int) $product['id']] = $product;
-        }
-    }
-
-    return $products;
 }
 
 /**
@@ -499,7 +518,7 @@ function pg_subscription_change_io()
         },
         'mail' => 'pg_subscription_mail_send',
         'mails' => 'pg_subscription_change_mails',
-    ) + array_intersect_key(pg_subscription_customer_io(), array('lock' => 1, 'unlock' => 1));
+    ) + array_intersect_key(pg_subscription_customer_io(), array('lock' => 1, 'unlock' => 1, 'together' => 1));
 }
 
 /**
@@ -604,26 +623,36 @@ function pg_subscription_change_set($id, $user_id, array $asked, array $shown, $
             $fields += array('product_id' => $product_id, 'quantity' => $quantity, 'amount' => $effect['charged']);
         }
 
-        if (!call_user_func($io['write'], $row, $fields, $now)) {
+        $written = pg_subscription_together($io, function () use ($io, $id, $row, $fields, $now, $same, $effect, $quote, $who, $quantity, $product_id) {
+            if (!call_user_func($io['write'], $row, $fields, $now)) {
+                return null;
+            }
+
+            $event_id = (int) call_user_func($io['event'], $id, $same ? 0 : $effect['charged'], pg_subscription_change_detail(date('Y-m-d', $now), $quote['today'] ?? null, $who,
+                $same ? '' : (int) $row['change_quantity'] . ' × #' . (int) $row['change_product_id'] . ' → ' . $quantity . ' × #' . $product_id, $same ? '' : $effect['holds']));
+
+            $notice_id = 0;
+
+            // The change's own event has settled every notice before it: what the
+            // customer was told and keeps is written again behind it, then the
+            // new amount, told as every price rise is. Each stands on its day
+            // whatever the price does after it.
+            foreach ($same ? array() : $effect['steps'] as $step) {
+                call_user_func($io['notice'], $id, $step['amount'], pg_subscription_notice_detail($step['date'], $step['reason'] ?? '', $quote['today'] ?? null) . '; stands');
+            }
+
+            if (!$same && ($effect['from'] > 0)) {
+                $notice_id = (int) call_user_func($io['notice'], $id, $effect['amount'], pg_subscription_notice_detail(date('Y-m-d', $effect['from']), $effect['reason'], $quote['today'] ?? null) . '; stands');
+            }
+
+            return array($event_id, $notice_id);
+        });
+
+        if ($written === null) {
             return $refused('busy');
         }
 
-        $event_id = (int) call_user_func($io['event'], $id, $same ? 0 : $effect['charged'], pg_subscription_change_detail(date('Y-m-d', $now), $quote['today'] ?? null, $who,
-            $same ? '' : (int) $row['change_quantity'] . ' × #' . (int) $row['change_product_id'] . ' → ' . $quantity . ' × #' . $product_id, $same ? '' : $effect['holds']));
-
-        $notice_id = 0;
-
-        // The change's own event has settled every notice before it: what the
-        // customer was told and keeps is written again behind it, then the
-        // new amount, told as every price rise is. Each stands on its day
-        // whatever the price does after it.
-        foreach ($same ? array() : $effect['steps'] as $step) {
-            call_user_func($io['notice'], $id, $step['amount'], pg_subscription_notice_detail($step['date'], $step['reason'] ?? '', $quote['today'] ?? null) . '; stands');
-        }
-
-        if (!$same && ($effect['from'] > 0)) {
-            $notice_id = (int) call_user_func($io['notice'], $id, $effect['amount'], pg_subscription_notice_detail(date('Y-m-d', $effect['from']), $effect['reason'], $quote['today'] ?? null) . '; stands');
-        }
+        list($event_id, $notice_id) = $written;
     } finally {
         call_user_func($io['unlock'], $id);
     }
