@@ -85,6 +85,22 @@ function test_connections_gateway_keys_decide()
 	pg_assert_true(isset($too_long['marks']['ecommerce_authorizenet_transaction_key']), 'a secret that would not fit sealed is marked');
 }
 
+// The browser cuts a paste at the box's maxlength without a word, so the
+// width must hold every key Stripe gives.
+function test_connections_stripe_classic_takes_a_long_key()
+{
+	$definition = pg_payment_gateway_connections()['stripe_classic'];
+	$width = $definition['fields']['ecommerce_stripe_api_key']['width'];
+	$key = 'rk_live_' . str_repeat('x', $width - 8);
+
+	pg_assert_same(255, $width, 'as long as the Secret Key of the newer Stripe page');
+	pg_assert_same(array('values' => array('ecommerce_stripe_api_key' => $key), 'marks' => array()), pg_payment_gateway_keys_decide($definition, array('ecommerce_stripe_api_key' => $key), array(), ''), 'written whole');
+
+	$long = pg_payment_gateway_keys_decide($definition, array('ecommerce_stripe_api_key' => $key . 'x'), array(), '');
+	pg_assert_true(isset($long['marks']['ecommerce_stripe_api_key']), 'one more is marked');
+	pg_assert_same(array(), $long['values'], 'and nothing is cut to fit');
+}
+
 function test_connections_gateway_connected_and_choice()
 {
 	$definitions = pg_payment_gateway_connections();

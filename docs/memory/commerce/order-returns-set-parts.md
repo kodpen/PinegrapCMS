@@ -16,6 +16,7 @@ module: returns_stock, returns_stock_form, bundles
 - A set with tracked parts: once its fit units are said, an empty "Kept by the buyer" box is 0. A set with no tracked part is asked the kept units alone; all boxes empty is "not said". Its `order_return_items.fit_quantity` stays NULL, the rows say it.
 - A return received before the table has no rows and is read from its stock moves ([[product-set-shown-whole]]); nothing is filled in for it.
 - The customer's own return form does not ask which parts are kept: staff say it when the goods are back.
+- A line with quantity 0: [[order-returns-set-kept-part-later]].
 
 ## What of a site without stock locations?
 - A set can be put right there once it has rows (state `final` stays for one without). When a first location is added later, its fit units count as standing in the default location, as a plain line's do.
@@ -35,4 +36,4 @@ module: returns_stock, returns_stock_form, bundles
 
 Tests: `tests/returns_stock_part_rows_test.php`, `tests/returns_stock_kept_parts_test.php`, `tests/returns_stock_boxes_test.php`, `tests/bundles_test.php`.
 
-Related: [[order-returns-set-kept-part-refused]], [[product-set-shown-whole]], [[order-returns-goods-into-stock]], [[returns-goods-report]], [[decisions-made-schema-125]]
+Related: [[product-set-shown-whole]], [[order-returns-goods-into-stock]], [[returns-goods-report]], [[decisions-made-schema-125]]

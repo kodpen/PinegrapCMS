@@ -62,6 +62,8 @@
     var SVGNS = 'http://www.w3.org/2000/svg';
     var PAD = 32;
     var ZOOM_STEP = 1.25;
+    // The pause before a picture that did not arrive is asked for again.
+    var RETRY_MS = 800;
     // Cmd, not Ctrl, makes a press Select's on a Mac (M.pressSelects()).
     var MAC = (typeof navigator !== 'undefined') && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || '');
 
@@ -1258,41 +1260,82 @@
         }
 
         if (((this.saveMode === 'replace') || (this.saveMode === 'copy')) && (this.opts.fileId || this.opts.fileName)) {
-            // The server names the file, its address and whether a save may
-            // write over it; a file asked for by name gets its id here.
-            this.request(this.opts.fileId ? { action: 'open', file_id: this.opts.fileId } : { action: 'open', file_name: this.opts.fileName }).then(function (r) {
-                if (!r || (r.status !== 'success')) {
-                    self.fail((r && r.message) || t('loadError'));
-                    return;
-                }
-
-                self.file = r.file;
-                // The version opened: a canvas's Save sends it (after).
-                self.fileVersion = Number(r.version) || 0;
-                self.opts.fileId = r.file.id;
-                self.doc.source.fileId = r.file.id;
-
-                if (!r.file.replace && (self.saveMode === 'replace')) {
-                    self.saveMode = 'copy';
-                    self.renderSave();
-                }
-
-                self.head.setName(r.file.name);
-                self.dialog.setAttribute('aria-label', t('dialog') + ': ' + r.file.name);
-
-                if (r.file.notice) {
-                    self.showMessage(r.file.notice);
-                }
-
-                self.openFile(r);
-            }, function () {
-                self.fail(t('loadError'));
-            });
+            this.openRequest(0);
 
             return;
         }
 
         this.loadImage(this.opts.src || '');
+    };
+
+    // The server names the file, its address and whether a save may write over
+    // it; a file asked for by name gets its id here. A request that never came
+    // back, or came back as no JSON (a gateway's error page), is lost: made
+    // once more by itself, then once a press of "Try again". The server's own
+    // refusal is final. Only the newest request counts, as in loadImage().
+    Editor.prototype.openRequest = function (tries) {
+        var self = this, turn = this.loadTurn = (this.loadTurn || 0) + 1;
+
+        function current() {
+            return (self.loadTurn === turn) && !self.finished;
+        }
+
+        function again() {
+            self.openRequest(tries + 1);
+        }
+
+        function lost() {
+            if (!current()) {
+                return;
+            }
+
+            if (tries) {
+                self.fail(t('loadError'), again);
+                return;
+            }
+
+            setTimeout(function () {
+                if (current()) {
+                    again();
+                }
+            }, RETRY_MS);
+        }
+
+        this.request(this.opts.fileId ? { action: 'open', file_id: this.opts.fileId } : { action: 'open', file_name: this.opts.fileName }).then(function (r) {
+            if (!r) {
+                lost();
+                return;
+            }
+
+            if (!current()) {
+                return;
+            }
+
+            if (r.status !== 'success') {
+                self.fail(r.message || t('loadError'));
+                return;
+            }
+
+            self.file = r.file;
+            // The version opened: a canvas's Save sends it (after).
+            self.fileVersion = Number(r.version) || 0;
+            self.opts.fileId = r.file.id;
+            self.doc.source.fileId = r.file.id;
+
+            if (!r.file.replace && (self.saveMode === 'replace')) {
+                self.saveMode = 'copy';
+                self.renderSave();
+            }
+
+            self.head.setName(r.file.name);
+            self.dialog.setAttribute('aria-label', t('dialog') + ': ' + r.file.name);
+
+            if (r.file.notice) {
+                self.showMessage(r.file.notice);
+            }
+
+            self.openFile(r);
+        }, lost);
     };
 
     // The open answer's picture into the stage; the versions part loads the
@@ -1303,9 +1346,11 @@
 
     // A file that could not be opened: the message stays on the stage and
     // only Close (Back on a phone) is left working; every tool, the panel
-    // and Save are switched off, as there is nothing to edit or save.
-    Editor.prototype.fail = function (message) {
-        var keep = this.closeBtn, back = this.backBtn;
+    // and Save are switched off, as there is nothing to edit or save. again,
+    // where asking once more can help, is the work of a "Try again" button
+    // under the message.
+    Editor.prototype.fail = function (message, again) {
+        var self = this, keep = this.closeBtn, back = this.backBtn, off = this.failOff = [], retry;
 
         this.notice.textContent = message;
         this.notice.classList.add('pgie-error');
@@ -1313,24 +1358,76 @@
         this.root.classList.add('pgie-failed');
 
         Array.prototype.forEach.call(this.root.querySelectorAll('button, input, select, textarea'), function (c) {
-            if ((c !== keep) && (c !== back)) {
+            if ((c !== keep) && (c !== back) && !c.disabled) {
                 c.disabled = true;
+                off.push(c);
             }
         });
 
-        if (keep) {
-            keep.focus({ preventScroll: true });
+        if (again) {
+            retry = el('button', { type: 'button', class: 'pgie-btn', text: t('tryAgain'), onclick: function () {
+                self.unfail();
+                again();
+            } });
+            this.notice.appendChild(retry);
+        }
+
+        if (retry || keep) {
+            (retry || keep).focus({ preventScroll: true });
         }
     };
 
-    Editor.prototype.loadImage = function (src) {
-        var self = this;
+    // Back to the state of opening: what fail() switched off works again,
+    // what was off before it stays off.
+    Editor.prototype.unfail = function () {
+        this.failed = false;
+        this.root.classList.remove('pgie-failed');
+        this.notice.classList.remove('pgie-error');
+        this.notice.textContent = t('loading');
+        this.failOff.forEach(function (c) { c.disabled = false; });
+        this.failOff = [];
+        // The pressed button is gone with the message.
+        this.stage.focus({ preventScroll: true });
+    };
+
+    // The address of a picture's request number tries: from the second on
+    // one of its own, so that a kept failure is not the answer. Another
+    // site's address stays as it is: a signed one refuses an added word.
+    function againSrc(src, tries) {
+        var cut = src.indexOf('#'), path = (cut < 0) ? src : src.slice(0, cut), own;
+
+        try {
+            own = new URL(src, document.baseURI).origin === window.location.origin;
+        } catch (err) {
+            own = false;
+        }
+
+        return (tries && own) ? path + ((path.indexOf('?') < 0) ? '?' : '&') + 'retry=' + Date.now() + '-' + tries + ((cut < 0) ? '' : src.slice(cut)) : src;
+    }
+
+    // The picture into the stage. A request that fails is made once more by
+    // itself, then "Try again" makes one a press. Only the newest request
+    // counts: one that answers after it, or after the end, draws nothing.
+    Editor.prototype.loadImage = function (src, tries) {
+        var self = this, n = tries || 0, turn = this.loadTurn = (this.loadTurn || 0) + 1;
         var img = new Image();
+
+        function current() {
+            return (self.loadTurn === turn) && !self.finished;
+        }
+
+        function again() {
+            self.loadImage(src, n + 1);
+        }
 
         img.className = 'pgie-img';
         img.alt = '';
         img.draggable = false;
         img.onload = function () {
+            if (!current()) {
+                return;
+            }
+
             self.doc.source.width = img.naturalWidth;
             self.doc.source.height = img.naturalHeight;
             img.style.width = img.naturalWidth + 'px';
@@ -1340,9 +1437,25 @@
             self.setReady();
         };
         img.onerror = function () {
-            self.fail(t('loadError'));
+            if (!current()) {
+                return;
+            }
+
+            // No address, or bytes that are already here (a version's
+            // picture): the same answer every time.
+            if (!src || /^(blob|data):/i.test(src)) {
+                self.fail(t('loadError'));
+            } else if (n) {
+                self.fail(t('loadError'), again);
+            } else {
+                setTimeout(function () {
+                    if (current()) {
+                        again();
+                    }
+                }, RETRY_MS);
+            }
         };
-        img.src = src;
+        img.src = againSrc(src, n);
     };
 
     Editor.prototype.setReady = function () {

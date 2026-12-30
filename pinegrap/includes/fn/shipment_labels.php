@@ -1863,7 +1863,8 @@ function pg_shipment_label_return_open($return, $user_id, $confirm_unclear = fal
         LEFT JOIN order_items ON order_items.id = order_return_items.order_item_id
         LEFT JOIN products ON products.id = order_items.product_id
         WHERE order_return_items.return_id = '" . (int) $return['id'] . "'");
-    $items = pg_shipment_label_items_as_paid($items, (int) $order['id']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_kept_later.php');
+    $items = pg_return_later_label_items(pg_shipment_label_items_as_paid($items, (int) $order['id']), (int) $order['id'], (int) $return['id']);
 
     $ship_to['total'] = 0;
 

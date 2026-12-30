@@ -689,6 +689,7 @@
 - image-editor-modern-looks.md: The Artifact Canvas's modern looks as a whole (gradient, blend, texture, shadow, duotone, text effects, layouts, devices, glass, looks): each look's file, the rules every look keeps, what was left out [decision: decisions-made-product-251.md]
 - image-editor-motion.md: The Artifact Canvas's Animate tool: anim and doc.motion, M.motionAt() and its spans, the play bar, the playhead and previews, the Motion popover, the empty panel [decision: decisions-made-product-67.md]
 - image-editor-new-presentation.md: The "Presentation (16:9)" size and the "New presentation" doors (CP2): the open option presentation, the dialog's title, size and name, the strip open [decision: here]
+- image-editor-open-again.md: The Artifact Canvas when the "open" request or the picture's own request is lost at opening: made again once by itself, then the message with "Try again" beside Close; what stays closed for good
 - image-editor-openverse.md: Free photos in the Artifact Canvas's Photos mode: the browser asks the site, copied and linked photos, a picture layer with its credit, a photo dragged onto a frame [decision: decisions-made-product-254.md]
 - image-editor-outline.md: The Artifact Canvas's text to outlines: the model's own OpenType reader, where the font file comes from (action font, data/fonts), the path it makes, what is refused
 - image-editor-overview.md: The Artifact Canvas (code name image editor) as a whole: what it is, the decisions that bind it, browser or server, the document in rotated space, which file holds each part [decision: decisions-made-product-14.md, decisions-made-product-27.md, decisions-made-product-29.md, decisions-made-product-80.md, decisions-made-schema-106.md]
@@ -1073,7 +1074,7 @@
 - open-screen-site-records.md: Users, contact groups, campaigns, submitted forms, comments, short links, menu items, common regions: how their open screens show what an assistant changed
 - order-filter-names.md: Advanced Filters panel: printed after the toolbar on every list; on Orders, filter_ ids named by labels, Date Type name, no address autofill, phone and e-mail keyboards
 - order-report-rows-in-parts.md: Order Report with its orders listed: every group and sum at once, 100 orders first, the others by a button of their group (ids in the button), "List every order" for a print, times
-- order-report-totals.md: Order Report figures: gift card, card surcharge and installment charge columns so every row adds up to Total; carts read from their active lines in every summarize-by
+- order-report-totals.md: Order Report figures: gift card, card surcharge and installment charge columns so every row adds up to Total; carts read from their active lines in every summarize-by [decision: here]
 - order-screen-destinations.md: Where View Order's Save, Delete and back arrow go (send_to, else All Orders), and how its Paraşüt and label reloads keep send_to
 - order-screen-wide-layout.md: View Order's layout after the redraw (OS1-OS4): the head, the form column's order (shipments, Payment across, ERP documents, later cards two across), the side panel that does not stick, the save bar
 - order-view-picker-links.md: Order view product name and image are real links to edit_product.php, reached from the keyboard
@@ -1356,6 +1357,7 @@
 - settings-dashboard-card.md: Dashboard row of Site Settings > Appearance (pgset-dashboard): Card style, Panel backdrop, Reset widgets, Refresh every per sign-in; role < 2 gate; a save shown on the dashboard [decision: decisions-made-access.md]
 - settings-deletion-gates.md: Site Settings › Accounts and sign-in › Deleting many at once: its two switches ("Delete everything a filter matches", the assistants' bulk deletes), what each opens, the old place [decision: here]
 - settings-drawer-card-form.md: A settings drawer that edits a record (a department): fields and a named button joined to the settings form by its id, saved by the pane's Save
+- settings-drawer-refused-save.md: A refused save from a Site Settings drawer keeps the drawer and what was chosen, and says why inside the drawer, in the dialog and on a settings page alike (#23722)
 - settings-ecommerce-giftcards-rewards.md: Site Settings › Ecommerce, the Gift cards, Rewards and Reference price rows opened (EC4): groups, the radio rows helper, the labels and help lines
 - settings-ecommerce-hunt.md: Bug hunt of Site Settings › Ecommerce folded rows (2026-12-18): Address autocomplete and Product feeds rows now say a broken state; what read clean, what was left
 - settings-ecommerce-lines-to-homes.md: Site Settings › Ecommerce, the lines that lead to what the shop sets on another screen (Closed periods, Rhythm and Delivery problem settings) and the barcode label template's drawer [decision: here]
@@ -1582,6 +1584,7 @@
 - translations-screen-noindex-reason.md: Translations screen: a page's search verdict in the page list, its own-noindex state, the "Why?" list of texts keeping it out (blocking filter) and "Keep as in the source and approve" [decision: decisions-made-product-38.md]
 - translations-screen-not-served.md: Translations screen (TS6): a target language with "Served" off is listed with a "Not served" pill and a notice, so it is translated before it goes live; what the store and jobs ask of it
 - translations-screen-overview.md: The Translations screen (translations.php) as a whole: what it is, the rules of its 2026-11 redraw, its parts by label and which memory file holds each [decision: here]
+- translations-screen-records-left-out.md: Translations screen: the note naming the collections whose contents no list or page includes in the translation, where it stands, and the one finder it shares with the Site keeper [decision: here]
 - translations-screen-reload-messages.md: Translations screen (translations.php): which messages survive the reload after an update, a scan, a bulk action or the automation dialog, and what the Site Log says for a language translated by hand
 - translations-screen-row.md: Translations screen row (TS2): the grid, the box, the state column with "Suspicious" on its own line, "Details" read on opening, the refusal under the box, Ctrl+Enter and Alt+Up/Down
 - translations-screen-scope-count.md: Translations screen (translations.php, translations.js): which rail counts a row's save moves on the screen, and why a page's count moves only for its own texts

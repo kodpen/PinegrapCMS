@@ -389,18 +389,21 @@ function ws_personal_plan_export_row($plan, $owner, $steps)
  *
  * @param int[] $contact_ids
  * @param int   $limit       pg_privacy_export_row_limit()
+ * @param array $old         the rows of their contacts deleted before, by
+ *                           table (pg_privacy_old_records())
  * @return array rows, truncated
  */
-function ws_personal_plans_export($contact_ids, $limit)
+function ws_personal_plans_export($contact_ids, $limit, $old = array())
 {
     $contact_ids = array_values(array_filter(array_map('intval', (array) $contact_ids)));
+    $old_ids = array_values(array_filter(array_map('intval', (array) ($old['ws_personal_plans'] ?? array()))));
 
-    if (empty($contact_ids) || !ws_personal_plans_ready()) {
+    if ((empty($contact_ids) && empty($old_ids)) || !ws_personal_plans_ready()) {
         return array('rows' => array(), 'truncated' => false);
     }
 
     $plans = (array) db_items("SELECT * FROM ws_personal_plans
-        WHERE contact_id IN (" . implode(',', $contact_ids) . ") AND visibility = 'team'
+        WHERE (contact_id IN (" . implode(',', $contact_ids ?: array(0)) . ") OR id IN (" . implode(',', $old_ids ?: array(0)) . ")) AND (contact_id > 0) AND visibility = 'team'
         ORDER BY starts_at, id
         LIMIT " . ((int) $limit + 1));
     $truncated = count($plans) > (int) $limit;

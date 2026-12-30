@@ -35,9 +35,9 @@ class db
 require_once(__DIR__ . '/sqlite.php');
 db::$pdo = pg_test_sqlite();
 db::$pdo->exec("CREATE TABLE ws_assist_jobs (id INT, mode TEXT, summary TEXT DEFAULT '', config TEXT, log TEXT DEFAULT '', actor_id INT DEFAULT 7)");
-db::$pdo->exec('CREATE TABLE ws_ai_changes (id INTEGER PRIMARY KEY, assist_job_id INT, request_id INT, status TEXT, action TEXT, snapshot TEXT)');
+db::$pdo->exec("CREATE TABLE ws_ai_changes (id INTEGER PRIMARY KEY, assist_job_id INT, request_id INT, status TEXT, action TEXT, snapshot TEXT, applied_by_kind TEXT DEFAULT 'user')");
 db::$pdo->exec('CREATE TABLE ws_ai_requests (id INT, assist_job_id INT)');
-db::$pdo->exec('CREATE TABLE design_proposals (id INTEGER PRIMARY KEY, request_id INT, page_id INT, status TEXT, decided_by INT DEFAULT 0)');
+db::$pdo->exec("CREATE TABLE design_proposals (id INTEGER PRIMARY KEY, request_id INT, page_id INT, status TEXT, decided_by INT DEFAULT 0, steps TEXT DEFAULT '[]')");
 
 function db_items($sql)
 {
@@ -177,7 +177,7 @@ $look('told_then_applied');
 
 // A page design a person applies, then takes back.
 $job();
-db::$pdo->exec("INSERT INTO ws_ai_requests VALUES (4, 1); INSERT INTO design_proposals VALUES (1, 4, 9, 'pending', 0)");
+db::$pdo->exec("INSERT INTO ws_ai_requests VALUES (4, 1); INSERT INTO design_proposals VALUES (1, 4, 9, 'pending', 0, '[]')");
 ws_assist_words_kept($ask(4, ''), 'The design is ready as a proposal. A person must approve it. Three blocks.');
 $look('design');
 db::$pdo->exec("UPDATE design_proposals SET status = 'applied'");
@@ -212,7 +212,7 @@ $look('replaced');
 // of one a person dismissed.
 $job();
 db::$pdo->exec("INSERT INTO ws_ai_requests VALUES (4, 1), (5, 1);
-	INSERT INTO design_proposals VALUES (1, 4, 9, 'dismissed', 0), (2, 5, 9, 'applied', 0)");
+	INSERT INTO design_proposals VALUES (1, 4, 9, 'dismissed', 0, '[]'), (2, 5, 9, 'applied', 0, '[]')");
 ws_assist_words_kept($ask(5, 'answer'), 'I changed the page.');
 $look('design_replaced');
 db::$pdo->exec('UPDATE design_proposals SET decided_by = 74 WHERE id = 1');
@@ -225,6 +225,104 @@ $change(1, 1, 'dismissed');
 $change(2, 2, 'applied');
 ws_assist_words_kept($ask(2, ''), 'I changed the second.');
 $look('list');
+
+// A run of the Site keeper, its words written before what they propose was
+// applied: by the run itself, by a person, and by both.
+$waits = 'The article was not published, it waits for approval.';
+$by_job = function ($id) use ($status) {
+	db_q("UPDATE ws_ai_changes SET applied_by_kind = 'assist' WHERE id = ?", array($id));
+	$status($id, 'applied');
+};
+$keeper = function () {
+	db_q('UPDATE ws_assist_jobs SET actor_id = ? WHERE id = 1', array(PG_SITE_KEEPER_ID));
+};
+$begin = function ($by_keeper = true) use ($job, $keeper, $change, $ask, $waits) {
+	$job();
+	$change(1, 1, 'pending');
+	$change(2, 1, 'pending');
+	ws_assist_words_kept($ask(1, ''), $waits);
+
+	if ($by_keeper) {
+		$keeper();
+	}
+};
+$begin();
+$look('alone_waiting');
+$by_job(1);
+$look('alone_one_of_two');
+$by_job(2);
+$look('alone_applied');
+$out['alone_kept'] = json_decode(ws_assist_job(1)['config'], true)['said']['text'];
+$status(2, 'undone');
+$look('alone_one_undone');
+$status(1, 'undone');
+$look('alone_undone');
+$begin();
+$by_job(1);
+$status(2, 'dismissed');
+$look('alone_one_dismissed');
+$status(1, 'undone');
+$look('alone_undone_and_dismissed');
+$begin();
+$by_job(1);
+$status(1, 'undone');
+$look('alone_undone_and_waiting');
+$begin();
+$status(1, 'applied');
+$status(2, 'applied');
+$look('person_applied');
+$status(2, 'undone');
+$look('person_one_undone');
+$status(1, 'undone');
+$look('person_undone');
+$begin();
+$by_job(1);
+$status(2, 'applied');
+$look('both_applied');
+$status(1, 'undone');
+$look('both_job_undone');
+$status(1, 'applied');
+$status(2, 'undone');
+$look('both_person_undone');
+
+// Any other flow's job that applied all by itself.
+$begin(false);
+$by_job(1);
+$by_job(2);
+$look('flow_applied');
+$out['flow_job'] = ws_assist_job(1);
+$status(2, 'undone');
+$look('flow_one_undone');
+$status(1, 'undone');
+$look('flow_undone');
+
+// One that was told of its changes.
+$job();
+$change(1, 1, 'pending');
+ws_assist_words_kept($ask(1, ''), 'It waits.', true);
+$keeper();
+$by_job(1);
+$look('alone_told');
+$status(1, 'undone');
+$look('alone_told_undone');
+
+// A page design the job applied by itself, alone and beside a change.
+$job();
+$change(1, 4, 'pending');
+db::$pdo->exec("INSERT INTO ws_ai_requests VALUES (4, 1); INSERT INTO design_proposals VALUES (1, 4, 9, 'applied', 7, '{\"by_job\":1,\"0\":\"Moved\"}')");
+ws_assist_words_kept($ask(4, ''), $waits);
+$keeper();
+$by_job(1);
+$look('alone_design');
+db::$pdo->exec("UPDATE design_proposals SET status = 'reverted'");
+ws_assist_words_renew(1);
+$look('alone_design_undone');
+db::$pdo->exec("UPDATE design_proposals SET steps = '[\"Moved\"]'");
+ws_assist_words_renew(1);
+$look('person_design_undone');
+db::$pdo->exec("UPDATE design_proposals SET status = 'applied'");
+ws_assist_words_renew(1);
+$look('person_design');
 
 // A job whose words were not kept.
 $job();

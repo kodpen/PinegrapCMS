@@ -98,6 +98,8 @@
 - database-answer-time.md: Plan (2026-12-21): the site says when its database server answers slowly; steps DA1 the Database Engine figure and findings, DA2 the hourly record, DA3 the Performance Log
 - design-template-own-looks-order.md: The polishing round after Launch, finished 2026-12-08: how a template's family and pages steps went, their order, the PR of every shipped template; no step is left
 - design-template-own-looks.md: Plan (owner 2026-11-07): block families in their own source files (B0), Launch as an Apple-like product page (L1-L3), then a polishing round for every template
+- easy-to-miss-lines-screens.md: Plan easy-to-miss-lines, the screens in words: the panel foot's line, the register and its first row, its two places of upload, the guide's topic, the button box's icon
+- easy-to-miss-lines.md: Plan (owner 2026-12-30): a browser agent meets the site's guide and the features easy to miss on the screen itself, as lines that say what a thing gives; rules, count, steps ETM1-ETM4
 - erp-edocument-leftovers.md: Open ERP work (e-document phase 3): Paraşüt send path, queue worker, İşbaşı live key, code lists, e-waybill, accountant sign-off; owner works on it locally
 - erp-fiscal-year-start.md: Plan (owner 2026-12-24, poll 445): the ERP's fiscal year starts on a day and month the firm sets, 1 January by default; reports, letters and yearly numbers follow it; steps FY1-FY4
 - erp-make-entry.md: Plan (owner 2026-12-28, polls 614 and 617, #20547): a "Make" entry in the ERP without a recipe: goods used leave at their average cost, goods made enter with that sum shared; steps MK1-MK6
@@ -141,6 +143,9 @@
 - named-tax-parts.md: Plan (owner 2026-12-24, poll 477): a tax zone holds any number of named taxes (GST + QST, CGST + SGST), an order keeps each one's amount, every paper and report names them; steps NT1-NT8
 - open-version-schema-census.md: Plan (owner 2026-12-15): before the launch, every table, column, index and row that only 2026.11.0's migration adds and nothing uses any more leaves the step that adds it
 - panel-fluent-drawing.md: Plan (2026-12-21): the panel stays fluent in a browser without graphics acceleration; steps FL1 a covered page stands still, FL2 the light drawing, FL3 the census and its test
+- picture-texts-in-place-screen.md: Plan picture-texts-in-place, PLT2: the Languages list's "Texts" button and the open row in words: buttons, source beside translation, "Same", the save, keys, a phone
+- picture-texts-in-place-server.md: Plan picture-texts-in-place, PLT1: the one function of a translation's hand save, the fields the Languages list gets, the editor action picture_language_texts and its tests
+- picture-texts-in-place.md: Plan (owner 2026-12-30): a picture's texts are translated in the Artifact Canvas's Languages list, a language's row opened with source and translation side by side; steps PLT1-PLT4
 - pinegrap-ai-campaigns.md: Plan pinegrap-ai-campaigns (PC1, PC2): the Site keeper's gateway calls are marked and its day counts the extra allowance; the licence card shows a campaign apart from the licence's own allowance
 - pinegrap-ai-claude-parity-census.md: Plan pinegrap-ai-claude-parity: each family of what Claude and an app agent reach (API route groups, inputs, channel tools) against Pinegrap AI today, and its step or reason
 - pinegrap-ai-claude-parity-steps-2.md: Steps PP4-PP8 of plans/pinegrap-ai-claude-parity.md: writing in the store and content, writing in the Workspace, channel tools, model and gateway, the parity trial

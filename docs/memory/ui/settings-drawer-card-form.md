@@ -14,10 +14,10 @@ description: A settings drawer that edits a record (a department): fields and a 
 - `hold()` and `review()` walk `form.elements` (`controls()`), and `change input` is heard on `#pg_settings_modal_drawers` too, so typing in a drawer enables Save. Before #12376 they read the pane only: a target language's edits in the dialog left Save disabled.
 
 ## What does the dialog do after a refused save?
-- `refused()` opens the drawer the save module named (`pg_settings_drawer_refused()`), else the drawer holding the first refused field (`refusedDrawer()`); a module like `languages.save.php` names none. A shut `<details>` round the field in the drawer opens (`pgSettingsUnfold()`), then the field takes the focus (#12376).
+- `refused()` opens the drawer the save module named (`pg_settings_drawer_refused()`), else the drawer holding the first refused field (`refusedDrawer()`); a module like `languages.save.php` names none. A shut `<details>` round the field in the drawer opens (`pgSettingsUnfold()`), then the field takes the focus (#12376). What no field there says stands at the top of the drawer (`settings-drawer-refused-save.md`).
 
 ## What does the page path do after a refused save?
-- `settings_<key>.php` posts natively and draws every drawer shut. `pgSettingsRestore()` (backend.src.js) puts the typed values back and marks the refused fields through `form.elements`, which holds a drawer's `form=` fields.
+- A save made with a drawer open is not posted natively: the drawer stays (`settings-drawer-refused-save.md`). Any other save of `settings_<key>.php` is, and the page is drawn again with every drawer shut. `pgSettingsRestore()` (backend.src.js) puts the typed values back and marks the refused fields through `form.elements`, which holds a drawer's `form=` fields.
 - It opens the shut `dialog.drawer` holding the first marked field (`pgUI.drawer.show()`), opens a shut `<details>` round it in the drawer (`pgSettingsUnfold()`), then focuses it; a first field in the pane opens its folded row. The mark goes once the field is edited (listened for on the document).
 - A shut Bootstrap drawer keeps its fields' boxes off screen, so `getClientRects()` cannot tell whether a drawer field is seen: the shut drawer is asked.
 - The browser's own check (a `pattern`, as og:locale has) never reached the server: with the field in a shut drawer Save did nothing at all. A capture `invalid` listener on `#pg_settings_page_form` opens the drawer or folded row and calls `reportValidity()` there (#12376).

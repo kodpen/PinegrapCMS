@@ -117,10 +117,12 @@ function erp_receipt_open_invoices_sql()
  */
 function erp_returnable_lines($invoice_id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/return_kept_later.php');
+
     $invoice_id = (int) $invoice_id;
 
     // What earlier returns already gave back of each line, matched the way
-    // the quantities are.
+    // the quantities are. A kept part that came back later is no unit of it.
     $given_back = function ($column) use ($invoice_id) {
         return "(SELECT COALESCE(SUM(r." . $column . "), 0)
                 FROM erp_invoice_items r
@@ -128,7 +130,7 @@ function erp_returnable_lines($invoice_id)
                 WHERE d.parent_invoice_id = '" . $invoice_id . "'
                   AND d.doc_type = 'return'
                   AND d.status <> 'cancelled'
-                  AND (r.parent_line_id = i.id
+                  AND ((r.parent_line_id = i.id AND NOT " . erp_return_part_sql('r', 'i') . ")
                        OR (r.parent_line_id = 0 AND r.product_id = i.product_id)))";
     };
 
@@ -1055,10 +1057,11 @@ function erp_invoice_return($data)
             $named_back[(int) $line['parent_line_id']] ?? array(), (int) $line['tax_total'], pg_currency_minor_step($currency));
 
         // The parent remembers what has come back, so the same goods cannot be
-        // returned twice across two documents.
+        // returned twice across two documents. A kept part of a set returned
+        // before is another product, and no unit of the line.
         $ok = erp_query("UPDATE erp_invoice_items
             SET returned_qty = returned_qty + " . number_format($line['quantity'], 4, '.', '') . "
-            WHERE id = '" . (int) $line['parent_line_id'] . "'");
+            WHERE id = '" . (int) $line['parent_line_id'] . "' AND product_id = '" . (int) $line['product_id'] . "'");
 
         if ($ok === false) {
             $error = erp_db_error();
@@ -1300,6 +1303,7 @@ function erp_invoice_cancel($invoice_id, $created_by = 0)
                 $ok = erp_query("UPDATE erp_invoice_items
                     SET returned_qty = GREATEST(0, returned_qty - " . $quantity . ")
                     WHERE id = '" . (int) $line['parent_line_id'] . "'
+                      AND product_id = '" . (int) $line['product_id'] . "'
                       AND invoice_id = '" . (int) $invoice['parent_invoice_id'] . "'");
             } else {
                 $ok = erp_query("UPDATE erp_invoice_items

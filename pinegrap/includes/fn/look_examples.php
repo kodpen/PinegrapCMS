@@ -110,7 +110,7 @@ function pg_look_examples($prefix = 'light')
         'id'      => 'choice',
         'title'   => lang('Segmented control and status'),
         'classes' => array('.pg-seg', '.pg-seg-item', '.pg-seg-count', '.pg-seg-count-late', 'spinner-border', 'aria-pressed', '.pg-pill', '.pg-tone-teal', '.pg-tone-amber', '.pg-tone-blue', '.pg-tone-rose', '.pg-tone-gray', '.pg-code-chip'),
-        'html'    => '<div class="pg-look-line"><span class="pg-seg" role="group" aria-label="' . h(lang('Filter')) . '">'
+        'html'    => '<div class="pg-look-line"><span class="pg-seg pg-list-seg" role="group" aria-label="' . h(lang('Filter')) . '">'
             . '<button type="button" class="pg-seg-item" aria-pressed="true">' . h(lang('All')) . '</button>'
             . '<button type="button" class="pg-seg-item" aria-pressed="false">' . h(lang('Waiting')) . ' <span class="pg-seg-count">6</span></button>'
             . '<button type="button" class="pg-seg-item" aria-pressed="false">' . h(lang('On the way')) . ' <span class="pg-seg-count">12</span></button>'
@@ -947,7 +947,7 @@ function pg_look_examples_talk_samples($now)
     // of them decided.
     require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
     $asked = $line(8, false, lang('The home page, one setting, the reminder and the task are ready for your yes.'), 20);
-    $page = array('id' => 1, 'page_name' => lang('Home'), 'summary' => lang('A calmer top: one picture, one sentence and one button.'), 'ops_count' => 3, 'details' => array());
+    $page = array('id' => 1, 'page_name' => lang('Home page'), 'summary' => lang('A calmer top: one picture, one sentence and one button.'), 'ops_count' => 3, 'details' => array());
     $task = array('id' => 1, 'title' => lang('Photograph the winter mugs'), 'description' => '', 'people' => array(), 'due' => '', 'priority' => 'high', 'status' => 'pending', 'can_decide' => true, 'decided_by' => '', 'task_id' => 0, 'task_number' => '');
     $asked['cards'] = array(
         pg_design_ai_talk_card($page, false, '', $base . 'design_examples.php') + array('asks' => ''),

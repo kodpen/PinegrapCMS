@@ -2024,6 +2024,9 @@ function _pg_coll_rows_code_ids($codes, $page_id)
 function pg_coll_rows_delete_rows($row_ids, $delete)
 {
     $files = array();
+    // Where the translation store uses their texts, read once for all.
+    require_once(PG_FUNCTIONS_DIR . '/includes/translate/record_texts.php');
+    pg_tr_records_ahead((array)$row_ids);
     foreach ((array)$row_ids as $id) {
         $result = call_user_func($delete, (int)$id);
         if (is_array($result)) $files = array_merge($files, $result);

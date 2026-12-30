@@ -1341,6 +1341,31 @@ function pg_tr_translated_ids($string_ids)
 }
 
 /**
+ * Puts rows of translation_uses in place of the ones $where names. The
+ * stored rows go after the new ones are in; a refused write takes the new
+ * ones back and ends with the error page.
+ *
+ * @param string   $where  SQL
+ * @param string[] $values one "(…)" a row: string_id, owner_type, owner_id,
+ *                         node_id, field, position, prev_string_id, seen_at
+ * @return void
+ */
+function pg_tr_uses_replace($where, $values)
+{
+    $last = (int) db_value("SELECT MAX(id) FROM translation_uses WHERE " . $where);
+
+    foreach (array_chunk($values, 200) as $chunk) {
+        if (!db_q("INSERT INTO translation_uses (string_id, owner_type, owner_id, node_id, field, position, prev_string_id, seen_at)
+            VALUES " . implode(',', $chunk))) {
+            db_q("DELETE FROM translation_uses WHERE " . $where . " AND id > " . $last);
+            output_error('Query failed.');
+        }
+    }
+
+    db("DELETE FROM translation_uses WHERE " . $where . " AND id <= " . $last);
+}
+
+/**
  * Rewrites where an owner's texts are. The previous rows of the owner are
  * read first so a text that changed in place (same node, same field, a new
  * hash) remembers the string it replaced: the review screen shows the old
@@ -1368,8 +1393,6 @@ function pg_tr_uses_rewrite($owner_type, $owner_id, $segments, $part = '')
         }
     }
 
-    db("DELETE FROM translation_uses WHERE " . $where);
-
     // Only a changed text that had an earlier wording needs the question.
     $asked = array();
 
@@ -1396,10 +1419,7 @@ function pg_tr_uses_rewrite($owner_type, $owner_id, $segments, $part = '')
         $values[] = "('$string_id', '" . e($owner_type) . "', '$owner_id', '" . e($node_id) . "', '" . e($field) . "', '$position', '$prev', '$now')";
     }
 
-    foreach (array_chunk($values, 200) as $chunk) {
-        db("INSERT INTO translation_uses (string_id, owner_type, owner_id, node_id, field, position, prev_string_id, seen_at)
-            VALUES " . implode(',', $chunk));
-    }
+    pg_tr_uses_replace($where, $values);
 }
 
 /**

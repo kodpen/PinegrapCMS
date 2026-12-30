@@ -298,6 +298,50 @@ function pg_ai_quota_view($quota, $now)
 }
 
 /**
+ * The campaigns in force as the licence's gem tells them: the first one's
+ * name, how many others there are and the ids, by which a browser knows what
+ * it has shown (pg_licence_campaign_init(), backend.src.js). Pure.
+ *
+ * @param array|null $view     pg_ai_quota_view()
+ * @param string     $language the panel's language
+ * @return array|null name, more, label (the name with "+N"), ids (strings);
+ *                    plain text of the gateway, to be escaped. null when the
+ *                    view holds no campaign
+ */
+function pg_ai_quota_campaign($view, $language)
+{
+    if (!is_array($view) || empty($view['campaigns'])) {
+        return null;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_quota_card.php');
+
+    $campaigns = array_values($view['campaigns']);
+    $name = pg_ai_campaign_said($campaigns[0]['title'], $language);
+    $more = count($campaigns) - 1;
+
+    return array(
+        'name'  => $name,
+        'more'  => $more,
+        'label' => $name . (($more > 0) ? ' +' . $more : ''),
+        'ids'   => array_map('strval', array_column($campaigns, 'id')),
+    );
+}
+
+/**
+ * The campaign's name on the licence row, a pill of the first one and "+N"
+ * for the others. Pure.
+ *
+ * @param array $campaign pg_ai_quota_campaign()
+ * @return string HTML
+ */
+function pg_ai_quota_campaign_pill_html($campaign)
+{
+    return '<span class="pg-lic-gift"><span class="pg-pill pg-tone-teal"><span class="text-truncate">' . h($campaign['name']) . '</span></span>'
+        . (($campaign['more'] > 0) ? '<span class="pg-lic-more">+' . (int) $campaign['more'] . '</span>' : '') . '</span>';
+}
+
+/**
  * A token count with the site's number separators.
  *
  * @param int $n

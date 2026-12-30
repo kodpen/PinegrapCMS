@@ -18,7 +18,7 @@ description: The Site keeper's second check before a write (site_keeper_second.p
 - After a reading from the web the facts of the run with their quotes: `site-keeper-second-facts.md`.
 
 ## What if it says no, or nothing?
-- `ws_keeper_words_said()` leaves its answer as it is: it names the items by a code, which the run never read, so "Not verified" stood there and every change was held.
+- `ws_keeper_words_said()` leaves its answer as it is: it names the items by a code, which the run never read, so its lines were taken out and every change was held.
 - The change waits for a person with "Held by the second check." and the reason in its row. A failure, no answer and an unclear answer are a no.
 
 ## Who checks, and who pays?

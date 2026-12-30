@@ -56,6 +56,31 @@ function db_value($sql)
 	return '';
 }
 
+// A row's id is its place in the array.
+function test_insert_id()
+{
+	return run_last_key($GLOBALS['run_values']) + 1;
+}
+
+function run_last_key($values)
+{
+	end($values);
+
+	return key($values);
+}
+
+function output_error($text)
+{
+	throw new Exception($text);
+}
+
+function db_q($sql, $values = array())
+{
+	return db(preg_replace_callback('/\?/', function () use (&$values) {
+		return "'" . e(array_shift($values)) . "'";
+	}, $sql));
+}
+
 function db($sql)
 {
 	$values = &$GLOBALS['run_values'];
@@ -70,19 +95,19 @@ function db($sql)
 	}
 
 	if (preg_match("/^\(form_field_id NOT IN \(SELECT id FROM form_fields WHERE page_id = '(\d+)'\)\)$/", $match[1], $page)) {
-		$drop = function ($value) use ($page) {
+		$drop = function ($value, $key) use ($page) {
 			return $GLOBALS['run_fields'][$value[1]][0] !== (int) $page[1];
 		};
-	} elseif (preg_match("/^\(action = '(\w+)'\)\s+AND \(form_field_id = '(\d+)'\)$/", $match[1], $one)) {
-		$drop = function ($value) use ($one) {
-			return ($value[0] === $one[1]) && ($value[1] === (int) $one[2]);
+	} elseif (preg_match("/^\(action = '(\w+)'\)\s+AND \(form_field_id = '(\d+)'\) AND \(id < (\d+)\)$/", $match[1], $one)) {
+		$drop = function ($value, $key) use ($one) {
+			return ($value[0] === $one[1]) && ($value[1] === (int) $one[2]) && ($key + 1 < (int) $one[3]);
 		};
 	} else {
 		throw new Exception('Unexpected query: ' . $sql);
 	}
 
 	foreach ($values as $key => $value) {
-		if ($drop($value)) {
+		if ($drop($value, $key)) {
 			unset($values[$key]);
 		}
 	}
@@ -91,7 +116,8 @@ function db($sql)
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
-require_once(PG_FUNCTIONS_DIR . '/import_products_f.php');
+require_once(__DIR__ . '/list_rows_load.php');
+eval('?>' . test_list_rows_source('import_products_f.php'));
 
 $columns = array(
 	array('column' => 1, 'action' => 'create', 'name' => 'subject'),

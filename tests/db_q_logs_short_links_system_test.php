@@ -31,7 +31,8 @@ function db_q_logs_short_links_system_test_files()
 		'includes/forms/short_link_form.php' => 4,
 		'view_short_links.php' => 0,
 		'includes/fn/short_link_redirects.php' => 3,
-		'allow_or_disallow_new_comments.php' => 4,
+		// An item's own switch is written by pg_list_row_replace().
+		'allow_or_disallow_new_comments.php' => 2,
 		'view_comments.php' => 0,
 		'clean_up.php' => 0,
 		'software_update_check.php' => 0,

@@ -791,16 +791,18 @@ function ws_assist_outside_servers_offered()
 }
 
 /**
- * The assistants that offer a web search of their own, by key: none of
- * the assistants a box may choose today (Pinegrap AI and model assistants
- * call no search). The switch "Web search" is drawn only for one of these.
- * Pure.
+ * The assistants a box may let search the web, by key: Pinegrap AI, where
+ * the licence and the site give it a search (ai_web_search.php). The site
+ * adds no search for a model assistant. The switch "Web search" is drawn
+ * only for one of these.
  *
  * @return string[]
  */
 function ws_assist_outside_search_assistants()
 {
-    return array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
+
+    return ws_ai_web_offered() ? array('ai') : array();
 }
 
 /**

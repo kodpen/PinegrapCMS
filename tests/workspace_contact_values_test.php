@@ -375,6 +375,33 @@ function test_contact_values_of_a_module_are_not_read_to_a_guest()
 	pg_assert_same(array('notes' => '…', 'number' => '05320000001'), ws_contact_values_row(array('notes' => '05320000001', 'number' => '05320000001')), 'one word');
 }
 
+// Form records' answers stand in the translation store as well.
+function test_contact_values_of_the_translation_store_are_not_read_to_a_guest()
+{
+	$out = _test_contact_values('
+		require_once(PG_FUNCTIONS_DIR . "/includes/workspace/contact_values.php");
+		$text = array("id" => 3, "hash" => str_repeat("4", 40), "format" => "plain", "source_text" => "0532 000 00 01", "text" => "Mail c@example.com", "status" => "machine",
+			"where" => array("owner" => "Form A", "owner_type" => "form_records", "field" => "r1:2", "before" => "05320000001", "after" => "c@example.com"), "previous" => array("text" => "05320000001", "translation" => "05320000002"));
+		$strings = array("kind" => "translation_strings", "read" => array("data" => array($text)));
+		$update = array("kind" => "translation_updates", "read" => array("id" => 8, "total" => 2, "failed_texts" => array(array("hash" => str_repeat("4", 40), "source" => "05320000001", "error" => "no"))));
+		foreach (array("team" => 3, "guest" => 6) as $who => $channel) {
+			$row = array("id" => 1, "requested_by" => 1, "channel_id" => $channel, "task_id" => 0, "assist_job_id" => 0);
+			$out[$who] = array(ws_contact_values_read($row, "read_module", $strings), ws_contact_values_read($row, "read_module", $update));
+		}
+		$out["same"] = array($strings, $update);
+		return $out;');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same($out['same'], $out['team'], 'the team is read as before');
+	$text = $out['same'][0]['read']['data'][0];
+	pg_assert_same(array_replace($text, array('source_text' => '…', 'text' => 'Mail …', 'where' => array_replace($text['where'], array('before' => '…', 'after' => '…')), 'previous' => array('text' => '…', 'translation' => '…'))),
+		$out['guest'][0]['read']['data'][0]);
+	pg_assert_same(array('id' => 8, 'total' => 2, 'failed_texts' => array(array('hash' => str_repeat('4', 40), 'source' => '…', 'error' => 'no'))), $out['guest'][1]['read']);
+}
+
 function test_contact_values_of_a_page_stay_where_a_visitor_opens_it()
 {
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values_reads.php');

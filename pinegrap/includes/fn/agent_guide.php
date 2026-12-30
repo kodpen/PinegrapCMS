@@ -57,13 +57,13 @@ function pg_agent_guide_registry() {
 	$topics = array(
 		'start' => array(
 			'title'  => 'Start here',
-			'when'   => 'First: the site\'s parts, which tools do which job, the rules of every call.',
+			'when'   => 'First: the site\'s parts, its tools, the rules of every call.',
 			'module' => '',
 			'tools'  => array()
 		),
 		'designer' => array(
 			'title'  => 'Visual Page Editor',
-			'when'   => 'Before reading or changing a page\'s layout, look or text in a design.',
+			'when'   => 'Before reading or changing a page\'s layout, look or text.',
 			'module' => '',
 			'tools'  => array('design.')
 		),
@@ -82,7 +82,7 @@ function pg_agent_guide_registry() {
 		),
 		'forms' => array(
 			'title'  => 'Forms and collections',
-			'when'   => 'Before writing a form submission or a collection record.',
+			'when'   => 'Before writing a submission or a record.',
 			'module' => '',
 			'tools'  => array('forms.')
 		),
@@ -100,7 +100,7 @@ function pg_agent_guide_registry() {
 		),
 		'erp' => array(
 			'title'  => 'Accounting',
-			'when'   => 'Before work on accounts, invoices, stock or other accounting records.',
+			'when'   => 'Before work on accounts, invoices or stock.',
 			'module' => 'erp',
 			'tools'  => array('erp.')
 		),

@@ -694,8 +694,9 @@ function erp_profit_return_rest($document, $ids, $lines)
 
             if ($index === 0) {
                 $products[(int) $line['id']] = $product_id;
-            } elseif ($product_id === 0) {
-                $product_id = $products[(int) $line['parent_line_id']] ?? 0;
+            } elseif (($products[(int) $line['parent_line_id']] ?? 0) > 0) {
+                // Also of a kept part of a set, which was sold as the set.
+                $product_id = $products[(int) $line['parent_line_id']];
             }
 
             $own[$product_id] = ($own[$product_id] ?? 0) + $sign * erp_profit_line_net($line);
@@ -1095,10 +1096,17 @@ function erp_profit_report($from, $to, $options = array())
         $estimated = false;
         $costed = true;
 
+        // A kept part of a set that came back later counts by itself, never as
+        // a share of the set's contents.
+        $part = false;
+
         if ($return && ((int) $line['parent_line_id'] > 0) && isset($parents[(int) $line['parent_line_id']])) {
             $parent = $parents[(int) $line['parent_line_id']];
+            $part = erp_profit_line_is_part($line, $parent);
             $product_id = ($product_id > 0) ? $product_id : (int) $parent['product_id'];
         }
+
+        $holds = $contents[(int) $line['id']] ?? ($part ? array() : ($contents[(int) $line['parent_line_id']] ?? array()));
 
         // A gift card is no sale: its money counts in the order it pays.
         if (isset($cards[$product_id])) {
@@ -1113,17 +1121,23 @@ function erp_profit_report($from, $to, $options = array())
             // (erp_profit_move_costs()): its cost was unknown, not nothing.
             if (isset($moves[$key])) {
                 $cost = $moves[$key];
-            } elseif ($return && isset($parent) && isset($moves['sale:' . (int) $parent['id']]) && ((float) $parent['quantity'] > 0)) {
+            } elseif ($return && !$part && isset($parent) && isset($moves['sale:' . (int) $parent['id']]) && ((float) $parent['quantity'] > 0)) {
                 $cost = (int) round($moves['sale:' . (int) $parent['id']] * $quantity / (float) $parent['quantity']);
-            } elseif (($unit = erp_profit_line_unit($product_id, $contents[(int) $line['id']] ?? $contents[(int) $line['parent_line_id']] ?? array(), $average)) !== null) {
+            } elseif (($unit = erp_profit_line_unit($product_id, $holds, $average)) !== null) {
                 $cost = $return ? -$estimate($product_id, $unit, -$quantity) : $estimate($product_id, $unit, $quantity);
                 $estimated = ($unit > 0);
             } else {
                 $costed = false;
             }
 
-            $parts = array_column($contents[(int) $line['id']] ?? $contents[(int) $line['parent_line_id']] ?? array(), 'product_id');
+            $parts = array_column($holds, 'product_id');
             $zero_cost_lines += array_intersect_key($services, array_flip($parts ?: array($product_id))) ? 1 : 0;
+        }
+
+        // The money was the set's, and the units are none of it.
+        if ($part && ((int) $parent['product_id'] > 0)) {
+            $product_id = (int) $parent['product_id'];
+            $quantity = 0.0;
         }
 
         unset($parent);

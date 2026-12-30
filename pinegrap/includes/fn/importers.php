@@ -1707,6 +1707,12 @@ function pg_import_undo($import_id, $budget = 10)
             break;
         }
 
+        // Where the translation store uses the records' texts, read once for all.
+        require_once(PG_FUNCTIONS_DIR . '/includes/translate/record_texts.php');
+        pg_tr_records_ahead(array_column(array_filter($rows, function ($row) {
+            return $row['kind'] === 'record';
+        }), 'item_id'));
+
         foreach ($rows as $row) {
 
             $kind = (string) $row['kind'];

@@ -479,8 +479,9 @@ function pg_return_exchange_order_read($return, $now)
     foreach ((array) $return['items'] as $item) {
         $id = (int) $item['order_item_id'];
 
-        // A set whose every part the buyer kept did not come back.
-        if (!isset($first['lines'][$id]) || isset($plan['kept']['whole'][$id])) {
+        // A set whose every part the buyer kept did not come back, and one of
+        // which kept parts come later is back already.
+        if (!isset($first['lines'][$id]) || isset($plan['kept']['whole'][$id]) || ((int) $item['quantity'] <= 0)) {
             continue;
         }
 
