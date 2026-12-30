@@ -244,6 +244,41 @@ function pg_tr_context($string_ids, $language)
         }
     }
 
+    // A text told by a picture is a form record's where any of its uses is: a
+    // record itself, or a picture a record holds.
+    $of_record = array();
+    $files = array();
+
+    foreach (is_array($uses) ? $uses : array() as $use) {
+        $sid = (int) $use['string_id'];
+
+        if ($first[$sid]['owner_type'] !== 'file') {
+            continue;
+        }
+
+        $of_record[$sid] = !empty($of_record[$sid]) || ($use['owner_type'] === 'form_records');
+
+        if ($use['owner_type'] === 'file') {
+            $files[(int) $use['owner_id']][] = $sid;
+        }
+    }
+
+    if ($files) {
+        $rows = db_items("SELECT DISTINCT file_id FROM form_data WHERE file_id IN (" . implode(',', array_keys($files)) . ")");
+
+        // The read failed: whose the pictures are is not known.
+        if (!is_array($rows)) {
+            $of_record = array();
+            $rows = array();
+        }
+
+        foreach ($rows as $row) {
+            foreach ($files[(int) $row['file_id']] as $sid) {
+                $of_record[$sid] = true;
+            }
+        }
+    }
+
     // The software's wording: one owner for all of it, so no neighbours.
     $names['ui'] = array(0 => lang('Cookie window of the website (the cookie notice and its settings)'));
 
@@ -304,7 +339,7 @@ function pg_tr_context($string_ids, $language)
 
     foreach ($string_ids as $sid) {
         if (!isset($first[$sid])) {
-            $out[$sid] = array('owner' => '', 'owner_type' => '', 'field' => '', 'before' => '', 'after' => '', 'previous' => null, 'beside' => array());
+            $out[$sid] = array('owner' => '', 'owner_type' => '', 'from_record' => null, 'field' => '', 'before' => '', 'after' => '', 'previous' => null, 'beside' => array());
             continue;
         }
 
@@ -324,6 +359,8 @@ function pg_tr_context($string_ids, $language)
         $out[$sid] = array(
             'owner'      => isset($names[$type][(int) $use['owner_id']]) ? $names[$type][(int) $use['owner_id']] : '',
             'owner_type' => (string) $use['owner_type'],
+            // A form record's text; null where a picture's record cannot be told.
+            'from_record' => ($use['owner_type'] === 'file') ? ($of_record[$sid] ?? null) : ($use['owner_type'] === 'form_records'),
             'field'      => (string) $use['field'],
             'before'     => isset($beside['before']) ? $beside['before']['text'] : '',
             'after'      => isset($beside['after']) ? $beside['after']['text'] : '',

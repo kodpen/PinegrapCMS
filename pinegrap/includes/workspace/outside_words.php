@@ -82,7 +82,8 @@ function ws_outside_words_tool($name, $args)
 /**
  * The owners of a text of the translation store (translation_uses.owner_type)
  * whose texts the team writes. A form record's (form_records) are not, nor is
- * an owner not named here. Pure.
+ * an owner not named here; a picture's (file) are unless a form record holds
+ * it (ws_outside_words_given()). Pure.
  *
  * @return string[]
  */
@@ -97,7 +98,8 @@ function ws_outside_words_team_texts()
  * ws_outside_words_tool(), and for the texts of the translation store whose
  * they are. A row names the owner its neighbours and its earlier wording are
  * read from too (pg_tr_context()), so that owner says it for the whole row; a
- * text the team also uses is told by the team's owner. Asked before the
+ * text the team also uses is told by the team's owner. A picture's row is the
+ * team's only where it says no form record holds the picture. Asked before the
  * answer is handed over. Pure.
  *
  * @param string $name
@@ -122,7 +124,9 @@ function ws_outside_words_given($name, $args, $result)
     $rows = is_array($result) ? ($result['read']['data'] ?? null) : null;
 
     foreach (is_array($rows) ? $rows : array(null) as $row) {
-        if (!in_array($row['where']['owner_type'] ?? '', ws_outside_words_team_texts(), true)) {
+        $owner = $row['where']['owner_type'] ?? '';
+
+        if (!in_array($owner, ws_outside_words_team_texts(), true) || (($owner === 'file') && (($row['where']['from_record'] ?? null) !== false))) {
             return true;
         }
     }

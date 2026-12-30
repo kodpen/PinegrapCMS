@@ -574,6 +574,7 @@ function translate_api_string_present($row, $context = null)
         'where'       => array(
             'owner'      => isset($context['owner']) ? (string) $context['owner'] : '',
             'owner_type' => isset($context['owner_type']) ? (string) $context['owner_type'] : '',
+            'from_record' => $context['from_record'] ?? null,
             'field'      => isset($context['field']) ? (string) $context['field'] : '',
             'before'     => isset($context['before']) ? (string) $context['before'] : '',
             'after'      => isset($context['after']) ? (string) $context['after'] : '',
@@ -599,7 +600,7 @@ function translate_api_string_schema()
         'engine'      => 'string',
         'suspicious'  => 'boolean',
         'updated_at'  => 'datetime?',
-        'where'       => array('owner' => 'string', 'owner_type' => 'string', 'field' => 'string', 'before' => 'string', 'after' => 'string'),
+        'where'       => array('owner' => 'string', 'owner_type' => 'string', 'from_record' => 'boolean?', 'field' => 'string', 'before' => 'string', 'after' => 'string'),
         'previous'    => array('text' => 'string', 'translation' => 'string'),
     );
 }

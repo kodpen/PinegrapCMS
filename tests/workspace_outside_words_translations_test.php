@@ -84,7 +84,7 @@ function workspace_outside_words_translations_call($name, $args, $answer = array
 function workspace_outside_words_translations_answer($types)
 {
 	return array('kind' => 'translation_strings', 'read' => array('has_more' => false, 'data' => array_map(function ($type) {
-		return array('id' => 1, 'source_text' => 'Hello', 'text' => null, 'where' => array('owner' => 'x', 'owner_type' => $type, 'field' => 'text', 'before' => '', 'after' => ''), 'previous' => array('text' => '', 'translation' => ''));
+		return array('id' => 1, 'source_text' => 'Hello', 'text' => null, 'where' => array('owner' => 'x', 'owner_type' => $type, 'from_record' => ($type === 'form_records'), 'field' => 'text', 'before' => '', 'after' => ''), 'previous' => array('text' => '', 'translation' => ''));
 	}, $types)));
 }
 
@@ -133,6 +133,13 @@ function test_workspace_outside_words_translations_what_an_answer_holds()
 	pg_assert_true(ws_outside_words_given('read_module', array('kind' => 'translation_strings'), array('read' => array('data' => array(array('source_text' => 'x'))))));
 	pg_assert_true(ws_outside_words_given('read_module', array('kind' => 'translation_strings'), array('read' => array('source_text' => 'x'))));
 	pg_assert_false($given(ws_outside_words_team_texts()));
+
+	// A picture's text is the team's only where the row says no record holds it.
+	foreach (array(true, null) as $held) {
+		$picture = workspace_outside_words_translations_answer(array('page', 'file'));
+		$picture['read']['data'][1]['where']['from_record'] = $held;
+		pg_assert_true(ws_outside_words_given('read_module', array('kind' => 'translation_strings'), $picture));
+	}
 
 	// By the call alone, whatever it answered.
 	pg_assert_true($given(array(), 'translation_updates'));
