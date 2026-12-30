@@ -9,7 +9,7 @@ module: payments, connections_screen
 - The order is `pg_payment_stripe_fields()` (`includes/payments/stripe.php`); the Webhook Address is drawn above the form by `connections_driver_page()` (`connections.php`). Saving and `pg_payment_driver_keys_complete()` read fields by name, not position.
 
 ## What does the help beside a field say?
-- Stripe's label and page first: "In Stripe: Signing secret, on the webhook destination's page.", "In Stripe: API keys › Publishable key.", "In Stripe: API keys › Secret key.", then the prefix line. Stripe's labels stay in English in Turkish too (the Dashboard shows them so).
+- Stripe's label and page first: "In Stripe: Signing secret, on the webhook destination's page.", "In Stripe: API keys › Publishable key.", "In Stripe: API keys › Secret key.", then the prefix line. Secret Key adds what an `rk_` key needs (`payment-stripe-restricted-key.md`). Stripe's labels stay in English in Turkish too (the Dashboard shows them so).
 
 ## What does the webhook help list?
 - "In Stripe: Developers › Workbench › Webhooks › Add destination…", "Events to tick:" the six events, and "Open the form with the events ticked": `https://dashboard.stripe.com[/test]/workbench/webhooks/create?events=<the six, comma-separated>`.

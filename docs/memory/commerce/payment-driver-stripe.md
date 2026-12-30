@@ -5,7 +5,7 @@ description: Stripe on PaymentIntents (gateway 'Stripe PaymentIntents', 11.0.24,
 
 ## What is it?
 - `includes/payments/stripe.php`, key `stripe`, card driver for the gateway value `Stripe PaymentIntents` (`config.ecommerce_payment_gateway` ENUM, 11.0.24). `Stripe` stays the classic Charges code ("Stripe (classic)").
-- `connect_apps` `payment_stripe`: `publishable_key`, `secret_key` and `webhook_secret` (sealed), `link`. Mode from the keys; Transaction Type Authorize → `capture_method=manual`.
+- `connect_apps` `payment_stripe`: `publishable_key`, `secret_key` and `webhook_secret` (sealed), `link`. Mode from the keys (`rk_`: `payment-stripe-restricted-key.md`); Transaction Type Authorize → `capture_method=manual`.
 - No SDK: `pg_curl_run()`, `Stripe-Version: 2024-06-20`; each operation has a `*_with(…, $settings, $http)` twin for tests.
 
 ## How does a card payment go?
@@ -22,7 +22,7 @@ description: Stripe on PaymentIntents (gateway 'Stripe PaymentIntents', 11.0.24,
 - The visitor reads the site's words; Stripe's go to the log.
 
 ## Security policy?
-- A definition may list `csp` hosts (script-src, frame-src, connect-src; https origins, `https://*.` allowed). `waf_csp_add_payment_sources()` adds the card gateway's to the built-in policy. Stripe's: script `js.stripe.com`, `*.js.stripe.com`; frame those, `hooks.stripe.com`, `link.com`, `*.link.com`; connect `api.stripe.com`, `link.com`, `*.link.com` (Link hosts always listed). A custom policy adds them itself.
+- A definition may list `csp` hosts (script-src, frame-src, connect-src; https origins, `https://*.` allowed). `waf_csp_add_payment_sources()` adds the card gateway's to the built-in policy. Stripe's: script `js.stripe.com`, `*.js.stripe.com`; frame those, `hooks.stripe.com`, `link.com`, `*.link.com`; connect `api.stripe.com`, `link.com`, `*.link.com`. A custom policy adds its own.
 
 ## Webhook?
 - `notify()` (PR #2143): `Stripe-Signature` checked (HMAC-SHA256 of `t.body`, any `v1`, 300 s; no secret = refused). `payment_intent.succeeded` (metadata `order_id`) → `paid` (card: `card-kept-by-order.md`); `payment_intent.payment_failed` → `cancelled` (pending orders: `payment-stripe-later-result.md`); `charge.refunded` → `refunded`; `charge.dispute.created` → `pending`; `setup_intent.succeeded`: `subscriptions-save-card-stripe.md`; else `raw.ignored`. Outcome: `payment-callback.md`.
@@ -30,7 +30,7 @@ description: Stripe on PaymentIntents (gateway 'Stripe PaymentIntents', 11.0.24,
 ## What else?
 - Completing from it: `order-completion-from-payment.md`. Apple Pay: domain in the Dashboard.
 
-## How was it verified?
-- `tests/payment_stripe*_test.php`, `payment_hosted_classic_test.php`; no account.
+## Tests?
+- `tests/payment_stripe*_test.php`, `payment_hosted_classic_test.php`; no account
 
 Related: commerce/payment-drivers.md, payment-stripe-local-methods.md, payment-driver-layer-decisions.md, subscriptions-stripe.md
