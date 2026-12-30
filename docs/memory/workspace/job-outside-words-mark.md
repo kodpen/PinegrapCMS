@@ -21,6 +21,7 @@ description: The mark of an assistant's job that knows words from outside the te
 - What `ws_outside_words_inside()` names: kinds of record, starts, boxes, tools, kinds of the reading tools. Anything not listed is outside, a new tool or kind too, until it is placed there and in `tests/workspace_outside_words_test.php`.
 - For the Site keeper alone also its own draft (`site-keeper-own-draft.md`) and a post only staff or it wrote (`site-keeper-site-text.md`, `site-keeper-reads-posts.md`).
 - `read_watch` is inside as counts, outside with an id (`watch-reads.md`).
+- Architect (2026-12-30): a form record's text is words from outside, whichever tool gives it. An answer of the translation store is judged by whose texts it carries, before the job has it; one that cannot be told is outside. A job that reads the team's own texts alone stays without the mark.
 
 ## Who asks it?
 - `ws_assist_gate()` for `page_publish` alone: with it the publication is a card, whatever "May publish" says. The page is still made as a draft.
