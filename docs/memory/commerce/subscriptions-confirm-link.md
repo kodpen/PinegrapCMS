@@ -15,6 +15,6 @@ module: subscriptions, subscription_renewal
 
 ## The customer sees no "Confirm the payment" in My Account: why?
 - The link was too long to keep. The Site Log names the subscription, the link's length and the bound, never the link: whoever has it can open the payment. Before #23723 a link over 255 was dropped without a word, from the e-mail too, and the row ended after 7 days.
-- Stripe's documentation gives no length for the address (read 2026-12-30); it has not been measured.
+- Stripe's documentation gives no length for the address (read 2026-12-30). One in test mode was 295 characters long (2026-12-30), more than the column's earlier 255.
 
 Related: docs/memory/commerce/subscriptions-renewal.md, docs/memory/commerce/subscriptions-mails.md, docs/memory/commerce/payment-driver-stripe.md
