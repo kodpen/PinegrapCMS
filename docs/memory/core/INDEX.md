@@ -659,6 +659,7 @@
 - translation-attribute-texts.md: Translating worded attributes (alt, title, placeholder, aria-label, aria-description, tooltips): one list, every path that extracts them, the pass that draws them
 - translation-automatic-mails.md: The subject and plain-text body of an automatic e-mail (an enabled campaign profile) in the site translation: which are offered, when they are read, where they are drawn
 - translation-plain-text-mails.md: Plain-text e-mails in the site translation (#19172): a form sender's copy, an order receipt's subject, header, footer; how field names and lines survive; mails left in the site's language
+- translation-record-earlier-wordings.md: What the translation store keeps of a form record's answer that is edited several times or emptied: the present wording and the one before it; which function drops the rest, and what it costs [decision: here]
 - translation-record-texts.md: When a form record's texts and their translations leave the translation store (record delete, field or widget switched out, field delete, privacy erase), the one function that does it, and what stays [decision: here]
 - translation-rules.md: Every visible string uses lang() (designer: _sdT()), English source as the key; keys added only with tools/tr_add.php; exact keys, placeholders, duplicates, misleading keys, check_lang [decision: decisions-made-product-92.md]
 - translation-sign-in-redirects.md: Sign-in redirects and Log Out keep the language of a page in /en/: pg_tr_script_url() adds pg_lang, _pg_sw_page_base() gives LANGUAGE_PATH (#9052)

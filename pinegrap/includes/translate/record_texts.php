@@ -8,6 +8,9 @@
  * go, and with them the source texts, and the translations of these, that
  * nothing else uses.
  *
+ * An answer that is edited or emptied leaves the wordings no use names any
+ * more (pg_tr_records_reworded()).
+ *
  * What goes is read first (pg_tr_records_texts(), pg_tr_field_texts()),
  * while the records still hold their answers, and dropped once the records
  * are gone (pg_tr_texts_drop()).
@@ -242,6 +245,60 @@ function pg_tr_widget_records_saved($before)
     }
 
     pg_tr_texts_drop(pg_tr_texts_add_uses(array('uses' => array(), 'strings' => array()), $form_page_id, '1 = 1'));
+}
+
+/**
+ * After the uses of records were written again: the wordings they had that no
+ * use names any more, neither as its text nor as its earlier one, leave the
+ * store. A record that is not complete has no uses but keeps its answers:
+ * their present texts wait for it, and its delete finds them.
+ *
+ * @param array $rows the uses that changed or are gone, as they were
+ *                    (pg_tr_uses_rewrite())
+ */
+function pg_tr_records_reworded(array $rows)
+{
+    $strings = array();
+    $records = array();
+
+    foreach ($rows as $row) {
+        $strings += array((int) $row['string_id'] => true, (int) $row['prev_string_id'] => true);
+        $records[(int) substr($row['field'], 1)] = true;
+    }
+
+    // Uses are read through idx_string.
+    $free = array();
+
+    foreach (array_chunk(array_keys($strings), 500) as $ids) {
+        foreach ((array) db_values("SELECT id FROM translation_strings WHERE id IN (" . implode(',', $ids) . ") AND kind = 'content'
+                                    AND NOT EXISTS (SELECT 1 FROM translation_uses WHERE translation_uses.string_id = translation_strings.id)") as $id) {
+            $free[(int) $id] = true;
+        }
+    }
+
+    if (!$free) {
+        return;
+    }
+
+    $waiting = array();
+
+    foreach (array_chunk(array_keys($records), 500) as $ids) {
+        $waiting = array_merge($waiting, (array) db_values("SELECT id FROM forms WHERE id IN (" . implode(',', $ids) . ") AND complete <> '1'"));
+    }
+
+    if ($waiting) {
+        $free = array_diff_key($free, pg_tr_texts_add_answers(array('strings' => array()), 'form_id', $waiting)['strings']);
+    }
+
+    // prev_string_id has no index, so this reads every use: once for up to
+    // 20,000 wordings, a statement well inside max_allowed_packet.
+    foreach (array_chunk(array_keys($free), 20000) as $ids) {
+        foreach ((array) db_values("SELECT DISTINCT prev_string_id FROM translation_uses WHERE prev_string_id IN (" . implode(',', $ids) . ")") as $id) {
+            unset($free[(int) $id]);
+        }
+    }
+
+    pg_tr_texts_drop(array('uses' => array(), 'strings' => $free));
 }
 
 /**
