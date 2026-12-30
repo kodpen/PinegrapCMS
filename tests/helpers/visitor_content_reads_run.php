@@ -36,19 +36,21 @@ $pdo = pg_test_sqlite(array(
 	'WEIGHT_STRING' => $fold,
 	'CRC32' => function ($text) { return crc32((string) $text); },
 	'CONCAT' => function (...$parts) { return implode('', $parts); },
+	'FIELD' => function ($value, ...$list) { $at = array_search((string) $value, $list, true); return ($at === false) ? 0 : $at + 1; },
+	'GREATEST' => function (...$values) { return max($values); },
 	'REVERSE' => function ($text) { return strrev((string) $text); },
 ));
 $pdo->exec('CREATE TABLE visitor_content_hourly (id INTEGER PRIMARY KEY, stat_date TEXT, stat_hour INTEGER, page_id INTEGER, page_name TEXT COLLATE NOCASE, item_type TEXT, item_id INTEGER, views INTEGER)');
 
 $rows = array();
 
-// Forty pages over three days; page 7 was renamed, page 8's name changed its
+// Forty pages over four days; page 7 was renamed, page 8's name changed its
 // case, names of deleted pages, records drawn by two pages, products, and
 // pages with equal views.
-foreach (array('2026-12-19', '2026-12-20', '2026-12-21') as $day => $date) {
+foreach (array('2026-12-18', '2026-12-19', '2026-12-20', '2026-12-21') as $day => $date) {
 	for ($page = 1; $page <= 40; $page++) {
 		$name = 'page-' . $page;
-		$name = (($page === 7) && ($day < 2)) ? 'old-page' : ((($page === 8) && ($day === 1)) ? 'Page-8' : $name);
+		$name = (($page === 7) && ($day < 3)) ? 'old-page' : ((($page === 8) && ($day === 2)) ? 'Page-8' : $name);
 		$rows[] = array($date, 3 + $page % 20, $page, $name, '', 0, 1 + ($page * 7) % 11);
 	}
 
@@ -98,7 +100,7 @@ function db_items($sql) { return db_q($sql)->fetchAll(PDO::FETCH_ASSOC); }
 foreach (array(
 	'includes/fn/seo.php' => array('pg_visitor_name_group_sql', 'pg_visitor_content_parts_sql', 'pg_visitor_top_content'),
 	'includes/fn/visitor_pages.php' => array('pg_visitor_pages_views'),
-	'includes/visitors/content.php' => array('pg_visitors_content_dates', 'pg_visitors_content_read', 'pg_visitors_content_lists', 'pg_visitors_content_sums', 'pg_visitors_content_rank', 'pg_visitors_content_in_order', 'pg_visitors_content_names'),
+	'includes/visitors/content.php' => array('pg_visitors_content_window', 'pg_visitors_content_read'),
 ) as $file => $functions) {
 	$code = str_replace('@mysqli_fetch_assoc($result)', '$result->fetch(PDO::FETCH_ASSOC)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file));
 
@@ -109,6 +111,8 @@ foreach (array(
 }
 
 define('PG_VISITOR_PAGES_DEPTH', 1000);
+define('PG_VISITORS_CONTENT_READ', 5000);
+define('PG_VISITORS_CONTENT_DEPTH', 200);
 
 // The same figures without SQL: key => views.
 $sum = function ($key, $keep) use ($rows) {
@@ -126,34 +130,24 @@ $sum = function ($key, $keep) use ($rows) {
 	return $out;
 };
 
-$window = array('first' => '2026-12-20', 'last' => '2026-12-21', 'last_hour' => 12);
-$inside = function ($row) { return ($row[0] === '2026-12-20') || (($row[0] === '2026-12-21') && ($row[1] <= 12)); };
+$period = array('from_ts' => strtotime('2026-12-20'), 'to_ts' => strtotime('2026-12-21 12:40:00'), 'previous_from_ts' => strtotime('2026-12-18'), 'previous_to_ts' => strtotime('2026-12-19 12:40:00'));
+$reached = function ($first, $last) { return function ($row) use ($first, $last) { return ($row[0] === $first) || (($row[0] === $last) && ($row[1] <= 12)); }; };
 $two_days = function ($row) { return $row[0] >= '2026-12-20'; };
 
-$answer = array('pages' => pg_visitors_content_read('page', $window, 500));
-$answer['pages_queries'] = $queries;
+$answer = array('rows' => pg_visitors_content_read($period, true));
+$answer['content_queries'] = $queries;
+$answer['no_shop'] = array_values(array_unique(array_column(pg_visitors_content_read($period, false), 'item_type')));
 $queries = array();
-$answer['top'] = pg_visitors_content_read('page', $window, 10);
-$answer['bare'] = pg_visitors_content_read('page', $window, 500, false);
-$answer['together'] = pg_visitors_content_lists(array('page' => 500, 'product' => 500), $window);
-$answer['products'] = pg_visitors_content_read('product', $window, 500);
 $answer['names'] = pg_visitor_pages_views('2026-12-20', '2026-12-21');
 $answer['content'] = pg_visitor_top_content('2026-12-20', '2026-12-21', 500);
 $answer['queries'] = $queries;
 
-// The same lists with the buckets far apart: each type by its own index.
-$pdo->exec('UPDATE visitor_content_hourly SET id = -id');
-$pdo->exec('UPDATE visitor_content_hourly SET id = -id * 1000');
-$queries = array();
-$answer['apart'] = pg_visitors_content_lists(array('page' => 500, 'product' => 500), $window);
-$answer['apart_queries'] = $queries;
-
-$answer['in_order'] = array(pg_visitors_content_in_order(1, 20, 1), pg_visitors_content_in_order(1, 21, 1), pg_visitors_content_in_order(5000001, 5010000, 1000));
+$key = function ($row) use ($fold) { return ($row[4] !== '') ? $row[4] . ':' . $row[5] : (($row[2] > 0) ? 'page:' . $row[2] : 'name:' . $fold($row[3])); };
+$told = function ($inside) { return function ($row) use ($inside) { return $inside($row) && (($row[4] === '') || ($row[5] > 0)); }; };
 
 $answer['expected'] = array(
-	'pages' => $sum(function ($row) use ($fold) { return ($row[4] === 'form') ? 'form:' . $row[5] : (($row[2] > 0) ? 'page:' . $row[2] : 'name:' . $fold($row[3])); },
-		function ($row) use ($inside) { return $inside($row) && (($row[4] === '') || (($row[4] === 'form') && ($row[5] > 0))); }),
-	'products' => $sum(function ($row) { return 'product:' . $row[5]; }, function ($row) use ($inside) { return $inside($row) && ($row[4] === 'product'); }),
+	'now' => $sum($key, $told($reached('2026-12-20', '2026-12-21'))),
+	'before' => $sum($key, $told($reached('2026-12-18', '2026-12-19'))),
 	'names' => $sum(function ($row) use ($fold) { return $fold($row[3]) . '|' . $row[4] . '|' . $row[5]; }, $two_days),
 	'content' => $sum(function ($row) use ($fold) { return $row[2] . '|' . $fold($row[3]) . '|' . $row[4] . '|' . $row[5]; }, $two_days),
 );

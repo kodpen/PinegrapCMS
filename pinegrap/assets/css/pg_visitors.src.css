@@ -7,8 +7,9 @@
  * block per section. Built to pg_visitors.min.css by tools/build_css.php.
  * Colours come from the panel's --pg-* tokens, light and dark alike.
  *
- * One frame a section, nothing framed inside it: blocks are a small heading
- * over their table or list; numbers are tabular and right-aligned; a change
+ * The Overview, Visitors and Conversions tabs stand as cards. On the other
+ * tabs a section is one frame with nothing framed inside it: blocks are a
+ * small heading over their table or list; numbers are tabular and right-aligned; a change
  * is a small tinted pill, and the lack of one a quiet dash.
  *
  * @author      Erdal Güral (Kodpen)
@@ -34,6 +35,16 @@
   .pg-visitors-tabs {
     min-width: 0;
     max-width: 100%;
+  }
+
+  .pg-visitors-records-head .pg-seg {
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .pg-visitors-records-head .pg-seg-item {
+    flex: 0 0 auto;
   }
 
   .pg-visitors-tabs .pg-seg.has-more {
@@ -302,7 +313,8 @@
     min-width: 0;
   }
 
-  .pg-visitors-move-name > * {
+  .pg-visitors-move-name > *,
+  .pg-visitors-move-name > a > * {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -312,7 +324,7 @@
     font-weight: 500;
   }
 
-  .pg-visitors-move-name > small {
+  .pg-visitors-move-name small {
     font-size: var(--pg-text-meta);
     color: var(--pg-fg-2);
   }
@@ -702,154 +714,166 @@
     min-height: 10rem;
   }
 
-  /* ── Section: traffic ───────────────────────────────────────────────── */
+  /* ── Section: content ───────────────────────────────────────────────── */
 
-  .pg-visitors-traffic-tiles {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+  /* The tab's cards stand on the page, not in a frame of the section. */
+  .pg-visitors-section.is-bare {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
   }
 
-  .pg-visitors-traffic-line {
-    margin-top: 1.25rem;
+  .pg-visitors-move-name > a {
+    display: grid;
+    align-items: center;
+    min-height: 24px;
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .pg-visitors-move-name > a:hover {
+    text-decoration: underline;
+  }
+
+  .pg-visitors-move-name > a > b {
+    font-weight: 500;
+  }
+
+  .pg-visitors-move-change > .pg-pill {
+    vertical-align: middle;
+  }
+
+  /* A card without rows is as tall as the one beside it. */
+  .pg-visitors-content .pg-visitors-pair {
+    align-items: stretch;
+  }
+
+  .pg-visitors-rule {
+    display: flex;
+    gap: 8px;
+    margin: 0 0 16px;
+    font-size: var(--pg-text-2);
+    line-height: 1.45;
+    color: var(--pg-fg-2);
+  }
+
+  .pg-visitors-records {
+    margin-bottom: 0;
+    scroll-margin-top: calc(var(--pg-navbar-h, 3.5rem) + 1rem);
+  }
+
+  /* The words for screen readers in the cells scroll with the table. */
+  .pg-visitors-records .pg-report-frame-body {
+    position: relative;
+  }
+
+  .pg-visitors-collection {
+    max-width: 14rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .pg-visitors-collections {
+    max-height: 20rem;
+    overflow-y: auto;
+  }
+
+  .pg-visitors-records-search {
+    flex: 0 1 220px;
+    min-width: 0;
+    margin: 0;
+    margin-inline-start: auto;
+  }
+
+  .pg-visitors-records .pg-report-table tbody > tr > * {
+    height: 44px;
+  }
+
+  .pg-visitors-records .pg-report-table th[scope="row"] {
+    max-width: 0;
+    font-weight: 500;
+  }
+
+  .pg-visitors-records .pg-report-table th[scope="row"] > a {
+    display: grid;
+    align-content: center;
+    min-height: 24px;
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .pg-visitors-records .pg-report-table th[scope="row"] > a:hover {
+    text-decoration: underline;
+  }
+
+  .pg-visitors-record-name,
+  .pg-visitors-records .pg-report-table th[scope="row"] small {
+    display: block;
+    overflow: hidden;
+    line-height: 1.3;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .pg-visitors-records .pg-report-table th[scope="row"] small {
+    font-size: var(--pg-text-meta);
+    font-weight: 400;
+    color: var(--pg-fg-2);
+  }
+
+  .pg-visitors-records .pg-report-table thead a {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 24px;
+  }
+
+  .pg-visitors-records .pg-report-table th[aria-sort] {
+    color: var(--pg-fg-body);
+  }
+
+  .pg-visitors-records .pg-report-table tbody > tr:last-child > * {
+    border-bottom: 0;
+  }
+
+  .pg-visitors-quiet {
+    color: var(--pg-fg-2);
+  }
+
+  .pg-visitors-trend {
+    display: block;
+  }
+
+  .pg-visitors-trend > polyline {
+    fill: none;
+    stroke: var(--pg-primary-ink);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .pg-visitors-records > .pg-visitors-empty {
+    padding: 16px 18px;
+  }
+
+  .pg-visitors-records-pages {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 8px 10px 8px 18px;
+    border-top: 1px solid var(--pg-border-color-translucent);
   }
 
   @media (max-width: 575.98px) {
-    .pg-visitors-traffic-tiles {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+    .pg-visitors-records-search {
+      flex: 1 1 0;
     }
-  }
 
-  /* ── Section: conversions ───────────────────────────────────────────── */
-
-  .pg-visitors-conversions-detail {
-    display: grid;
-    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-    gap: 1.5rem 2rem;
-    margin-top: 1.5rem;
-  }
-
-  .pg-visitors-conversions-detail.is-single {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  @media (max-width: 767.98px) {
-    .pg-visitors-conversions-detail {
-      grid-template-columns: minmax(0, 1fr);
+    .pg-visitors-records .pg-report-table th[scope="row"] {
+      min-width: 50vw;
     }
-  }
-
-  /* ── Section: sources ───────────────────────────────────────────────── */
-
-  .pg-visitors-sources-stack {
-    display: flex;
-    height: .625rem;
-    margin-bottom: 1rem;
-    border-radius: var(--pg-radius-pill);
-    background: color-mix(in srgb, var(--pg-fg-2) 15%, transparent);
-    overflow: hidden;
-  }
-
-  .pg-visitors-sources-segment {
-    display: block;
-    height: 100%;
-    min-width: 2px;
-  }
-
-  .pg-visitors-sources-segment + .pg-visitors-sources-segment {
-    border-inline-start: 2px solid var(--pg-bg-body);
-  }
-
-  .pg-visitors-sources-swatch {
-    display: inline-block;
-    width: .625rem;
-    height: .625rem;
-    margin-inline-end: .5rem;
-    border-radius: 50%;
-    vertical-align: .0625rem;
-    background: var(--pg-fg-2);
-  }
-
-  .pg-visitors-sources .is-paid { background: var(--pg-warning-ink); }
-  .pg-visitors-sources .is-email { background: var(--pg-info-ink); }
-  .pg-visitors-sources .is-ai { background: var(--pg-danger-ink); }
-  .pg-visitors-sources .is-organic { background: var(--pg-success-ink); }
-  .pg-visitors-sources .is-social { background: var(--pg-primary-ink); }
-  .pg-visitors-sources .is-referral { background: var(--pg-secondary-ink); }
-  .pg-visitors-sources .is-direct { background: color-mix(in srgb, var(--pg-primary-ink) 45%, transparent); }
-
-  /* auto-fit: a list alone, or two, take the width there is. */
-  .pg-visitors-sources-lists {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
-    gap: 1.5rem 2rem;
-    margin-top: 1.75rem;
-  }
-
-  .pg-visitors-sources-lists:empty {
-    display: none;
-  }
-
-  .pg-visitors-sources-lists > .pg-visitors-group {
-    grid-column: 1 / -1;
-  }
-
-  .pg-visitors-group {
-    padding-top: 1rem;
-    border-top: var(--pg-border-width) solid var(--pg-border-color-translucent);
-  }
-
-  .pg-visitors-group > summary {
-    display: inline-flex;
-    align-items: center;
-    gap: .5rem;
-    font-size: .875rem;
-    font-weight: 600;
-    color: var(--pg-fg-emphasis);
-    cursor: pointer;
-    list-style: none;
-  }
-
-  .pg-visitors-group > summary::-webkit-details-marker {
-    display: none;
-  }
-
-  .pg-visitors-group-chevron {
-    font-size: .75rem;
-    color: var(--pg-fg-2);
-  }
-
-  .pg-visitors-group[open] .pg-visitors-group-chevron {
-    transform: rotate(90deg);
-  }
-
-  .pg-visitors-group-count {
-    padding: 0 .4375rem;
-    border-radius: var(--pg-radius-pill);
-    font-size: .75rem;
-    font-weight: 500;
-    color: var(--pg-fg-2);
-    background: var(--pg-bg-2);
-  }
-
-  .pg-visitors-group > .pg-visitors-sources-lists {
-    margin-top: 1.25rem;
-  }
-
-  @media (prefers-reduced-motion: no-preference) {
-    .pg-visitors-group-chevron {
-      transition: transform .15s ease;
-    }
-  }
-
-  /* ── Section: content ───────────────────────────────────────────────── */
-
-  .pg-visitors-content-lists {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
-    gap: 1.75rem 2rem;
-  }
-
-  .pg-visitors-content-lists + .pg-visitors-content-landing {
-    margin-top: 1.75rem;
   }
 
   /* ── Section: site_search ───────────────────────────────────────────── */
@@ -983,78 +1007,163 @@
     color: var(--pg-fg-2);
   }
 
-  /* ── Section: places ────────────────────────────────────────────────── */
+  /* ── The Visitors and Conversions tabs: sections of cards (cards.php) ── */
 
-  .pg-visitors-places-lists,
-  .pg-visitors-places-splits {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
-    gap: 1rem 2rem;
+  .pg-visitors-cards {
+    scroll-margin-top: calc(var(--pg-navbar-h, 3.5rem) + 1rem);
   }
 
-  .pg-visitors-places-note {
-    margin: .75rem 0 1.5rem;
-    font-size: .8125rem;
+  .pg-visitors-cards .pg-report-frame {
+    min-width: 0;
+    margin-bottom: 16px;
+  }
+
+  .pg-visitors-cards-note,
+  .pg-visitors-cards .pg-visitors-note {
+    font-size: var(--pg-text-2);
     color: var(--pg-fg-2);
   }
 
-  /* The line under an empty Cities list: the visits note below keeps the gap. */
-  .pg-visitors-places-hint {
-    margin-bottom: 0;
+  .pg-visitors-cards-note {
+    margin: 0 4px 16px;
   }
 
-  .pg-visitors-split {
-    display: flex;
-    height: .625rem;
+  .pg-visitors-cards .pg-visitors-card > .pg-visitors-note {
+    margin: 10px 0 0;
+  }
+
+  .pg-visitors-cards .pg-visitors-chart {
+    min-height: 0;
+  }
+
+  @media (min-width: 992px) {
+    .pg-visitors-pair.is-wide {
+      grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    }
+
+    .pg-visitors-figs.is-5 {
+      --pg-report-figs: 5;
+    }
+
+    .pg-visitors-figs.is-6 {
+      --pg-report-figs: 3;
+    }
+  }
+
+  /* The names' column is as wide as its longest name. */
+  @media (min-width: 576px) {
+    .pg-visitors-cards .pg-report-bars.has-share {
+      grid-template-columns: fit-content(200px) minmax(40px, 1fr) auto minmax(56px, auto);
+    }
+  }
+
+  @media (max-width: 991.98px) {
+    .pg-visitors-cards .pg-report-fig:last-child:nth-child(odd) {
+      grid-column: 1 / -1;
+    }
+  }
+
+  .pg-visitors-cards .pg-report-bar.is-unknown .pg-report-bar-track > b {
+    background: var(--pg-fg-3);
+  }
+
+  /* The share of a row, drawn beside its figure. */
+  .pg-visitors-meter {
+    display: inline-block;
+    width: 96px;
+    height: 6px;
+    margin-inline-end: 12px;
     border-radius: var(--pg-radius-pill);
-    background: color-mix(in srgb, var(--pg-secondary) 15%, transparent);
+    background: color-mix(in srgb, var(--pg-fg-2) 14%, transparent);
+    vertical-align: middle;
     overflow: hidden;
   }
 
-  .pg-visitors-split > span {
+  .pg-visitors-meter > b {
     display: block;
     height: 100%;
+    border-radius: inherit;
+    background: var(--pg-primary-ink);
   }
 
-  .pg-visitors-split > span + span {
-    border-left: 2px solid var(--pg-bg-body);
+  .pg-visitors-meter-figure {
+    display: inline-block;
+    min-width: 48px;
   }
 
-  .pg-visitors-split-legend {
-    display: flex;
-    flex-wrap: wrap;
-    gap: .375rem 1.25rem;
-    margin-top: .625rem;
-    font-size: .875rem;
+  .pg-visitors-report-table.is-collapsed .pg-visitors-extra {
+    display: none;
   }
 
-  .pg-visitors-split-legend li {
+  .pg-visitors-report-table th[scope="row"] {
+    max-width: 260px;
+    padding-block: 6px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  /* A list alone, or two, take the width there is. */
+  .pg-visitors-lists {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+    align-items: start;
+    gap: 0 16px;
+  }
+
+  .pg-visitors-fold {
+    margin-bottom: 16px;
+  }
+
+  .pg-visitors-fold > summary {
     display: inline-flex;
     align-items: center;
-    gap: .375rem;
+    gap: 8px;
+    min-height: 32px;
+    padding: 0 4px;
+    font-size: var(--pg-text-base);
+    font-weight: 600;
+    color: var(--pg-fg-emphasis);
+    cursor: pointer;
+    list-style: none;
   }
 
-  .pg-visitors-split-swatch {
-    width: .625rem;
-    height: .625rem;
-    border-radius: 50%;
+  .pg-visitors-fold > summary::-webkit-details-marker {
+    display: none;
   }
 
-  .pg-visitors-split-value {
-    font-variant-numeric: tabular-nums;
+  .pg-visitors-fold > summary > .bi {
+    font-size: 11px;
     color: var(--pg-fg-2);
   }
 
-  .pg-visitors-split-0 { background: var(--pg-primary-ink); }
-  .pg-visitors-split-1 { background: var(--pg-info-ink); }
-  .pg-visitors-split-2 { background: var(--pg-warning-ink); }
-  .pg-visitors-split-3 { background: var(--pg-success-ink); }
-  .pg-visitors-split-4 { background: var(--pg-danger-ink); }
-  .pg-visitors-split-5 { background: var(--pg-secondary-ink); }
+  .pg-visitors-fold[open] > summary > .bi {
+    transform: rotate(90deg);
+  }
 
-  .pg-visitors-split .is-unknown,
-  .pg-visitors-split-swatch.is-unknown {
-    background: color-mix(in srgb, var(--pg-secondary-ink) 45%, transparent);
+  .pg-visitors-fold > .pg-visitors-lists {
+    margin-top: 8px;
+  }
+
+  .pg-visitors-fold-count {
+    font-size: var(--pg-text-2);
+    font-weight: 500;
+    color: var(--pg-fg-2);
+  }
+
+  @media (max-width: 575.98px) {
+    .pg-visitors-meter {
+      display: none;
+    }
+
+    .pg-visitors-cards .pg-report-bar {
+      height: auto;
+      min-height: 34px;
+    }
+
+    .pg-visitors-cards .pg-report-bar-name {
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
   }
 
 }

@@ -1304,6 +1304,13 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-471.md: Does the Update screen refuse when the space is short?
 - decisions-made-product-471.md: How is a table left on MyISAM told after the update?
 - decisions-made-product-471.md: What else did the trial meet?
+- decisions-made-product-472.md: Is paying by card over the storefront API offered in 2026.11.0? (owner, 2026-12-29, poll 656)
+- decisions-made-product-472.md: How is the round made? (architect, 2026-12-29)
+- decisions-made-product-472.md: What is owed before PayPal or iyzico is offered? (architect, 2026-12-29)
+- decisions-made-product-472.md: Where do product groups stand in Visitors' Content tab? (architect, 2026-12-29)
+- decisions-made-product-473.md: Which pages does the gateway's own reading tool open? (owner, 2026-12-30, poll 657)
+- decisions-made-product-473.md: How many articles may the Site keeper publish by itself in a day? (owner, 2026-12-30, poll 660)
+- decisions-made-product-473.md: Is the licence service's mail for a silent site tried live before it ships? (owner, 2026-12-30)
 - decisions-made-product-48.md: What does the Legacy to Bootstrap helper do on a design that is not Bootstrap 3? (owner, 2026-11-12, #8967)
 - decisions-made-product-48.md: What does the picker open on? (owner, 2026-11-12, #9070)
 - decisions-made-product-48.md: What does the designer canvas draw for a bound value, and what of closed blocks? (owner, 2026-11-13, #9076)
@@ -2131,10 +2138,10 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - api/api-shipping-state.md: shipping_state on GET /orders, GET /orders/{id} and each shipment: the panel's Shipping pill as a fixed value, its values, null, and what it costs on a page of 250 orders
 - api/api-sign-in-app-makes-no-gift-card.md: An app connected by sign-in cannot make a gift card by any road that marks an order paid: the one gate its API routes ask, what a call that asked none leaves waiting, whose move makes the cards
 - api/api-store-markets.md: GET /store/markets names the ids the product field market_prices is keyed by: each market's name, currency, rounding, status and countries; why Markets has no write route
-- api/api-storefront-confirm.md: POST /storefront/checkout/confirm: places an order paid offline or with nothing due; what it asks in which order, what refuses it, what differs from the website's page, two calls at once
+- api/api-storefront-confirm.md: POST /storefront/checkout/confirm: places an order paid offline, by a card at Stripe or with nothing due; what it asks and in which order, what refuses it, two calls at once
 - api/api-storefront-coupon-limit.md: How often codes that open nothing may be tried at a storefront API cart's coupon: by application and address, and a ceiling of the application alone; what counts, how the ceiling was measured
 - api/api-storefront-idempotency-key.md: Whose Idempotency-Key it is on a storefront route: the customer's session, the guest's cart or the stated address; tokens are asked before a recorded answer; how a retried confirm is answered
-- api/api-storefront-payment-services.md: Paying at Stripe (built, not offered) or PayTR (not built) over the storefront API: when a service may be turned on, what the drivers give, what a round in test mode has to show
+- api/api-storefront-payment-services.md: Paying at a service over the storefront API: Stripe is offered, PayPal, iyzico and PayTR are not; when a service may be turned on, what the drivers give, what a round in test mode has to show
 - api/api-storefront-return-hosts.md: Return addresses after a payment on Application Access: the hosts an application may send a shopper back to, where the list is kept, how an address is compared, what a test key may do
 - api/api-submission-for-the-customer.md: contact_id of POST /forms/{id}/submissions and of an assistant's new submission: the customer it is made for, as the box "For the customer"; refusals, scope, what follows, a merged contact
 - api/api-team-devices-switch.md: The Team devices switch in Settings › API (includes/api/device_switch.php): which device application a save starts, widens, makes or disables, the ceiling, expiry, why off keeps the rows
@@ -2970,6 +2977,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - erp/erp-credit-paid-orders.md: A paid order and the ERP credit limit: its open invoice without a receipt does not weigh (#23287), nor a paid order without an invoice (#23047); how money on the account is not counted twice
 - erp/erp-document-language.md: The language an ERP document and its e-mail are written in: the account's "Document language", else the site's; an order's invoice keeps the order's; which readers and holder to ask
 - erp/erp-efatura-threshold.md: The e-Fatura threshold warning (includes/erp/efatura_threshold.php): sales without VAT, last year weighed until 1 July, the daily cache, the System Status tile.
+- erp/erp-exchange-receipt-follows.md: An exchange order follows the buyer's receipts on its ERP invoice: a part lowers what is asked, the difference paid is recorded, a cancelled receipt asks again; bank line match
 - erp/erp-expense-recurring-source-cancelled.md: Cancelling the expense a repeat was started from stops that repeat in the cancel itself, with the reason kept and said in the cancel's message; an expense the repeat wrote does not stop it
 - erp/erp-expense-tax-only.md: An expense that is all tax, paid at customs (import VAT, GST): the switch on New Expense, net 0, what refuses it, its line in the tax report and workbook, tax_only in the API
 - erp/erp-fine-account-price.md: An account's own price finer than a hundredth (0.085 a word): how the Account prices screen reads, stores and writes it, which readers get the exact price, what the shop does with it
@@ -3259,7 +3267,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/connections-screen-layout.md: Connections screen (connections.php, CN3): registry services in groups with their state, the attention block, search and filter, rows under their place's gate
 - ui/connections-service-page-layout.md: How a service's page on Connections is laid out: a page not the 480 px drawer, the cards Status, Connection details, Where it is used and one named card, the filled Save button, who sees a card
 - ui/connections-sms-providers-page.md: Netgsm's, İleti Merkezi's and Twilio's pages on Connections (CX11d2): each account typed there under the Communication gate; the SMS card keeps the switch, the Provider select and the connection
-- ui/connections-stripe-page.md: Stripe's page on Connections (#13058): fields in the Dashboard's order, Stripe's own labels, the four webhook events, API keys and Webhooks links for the keys' mode
+- ui/connections-stripe-page.md: Stripe's page on Connections (#13058): fields in the Dashboard's order, Stripe's own labels, the six webhook events, API keys and Webhooks links for the keys' mode
 - ui/contact-duplicates-by-phone.md: Contacts, All Duplicate Contacts lists contacts with the same phone number too: how two numbers compare across countries, what is no number, that only a person merges them
 - ui/contact-ease-round.md: The Contact screen's ease rounds (ER3 #15037, ES2 second round, Create and Edit Contact): what stopped adding a customer, how the form is laid out now, the posted names pinned, what is left
 - ui/controls-one-row.md: A screen carries one row of controls under its title, never rows of filters one under another: a card's own choice sits in the card's head and the period is one field with a menu (owner 2026-12-29)
@@ -3455,8 +3463,9 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/seo-panel-run-buttons.md: SEO detail panel and SEO card: Refresh score / Analyze HTML run the link step, work on every edit screen, update every score shown; counter measures like the score; missing page is not found
 - ui/settings-accounting-ease-round.md: Ease round ER8 of Site Settings › Accounting: one line of help a field, the rest in each row's "How does this work?" drawer, Web orders' line and pill, the page filter that showed hidden cards
 - ui/settings-accounts.md: Site Settings › Accounts and sign-in as folded rows: order, who changes which row, each row's line, Sign-in attempts and Deleting many at once, connect rows, anchors
+- ui/settings-assistants-add-window.md: Site Settings › Assistants and agents, the Add window: four starting cards, the steps Who, Connection, Try, deep links, the application and key made in it, the key shown once
 - ui/settings-assistants-groups.md: Site Settings › Assistants and agents in five groups (Who works, What they may do, Runs by itself, Tools and output, Use): which row stands where, one row open over all groups, old anchors
-- ui/settings-assistants-help-lines.md: Site Settings › Assistants and agents, the help (AT3): one line per part with "How does this work?" opening a drawer of numbered steps; the new agent drawer's "Start from an application"
+- ui/settings-assistants-help-lines.md: Site Settings › Assistants and agents, the help (AT3): one line per part with "How does this work?" opening a drawer of numbered steps
 - ui/settings-assistants-list.md: Site Settings › Assistants and agents, the one list "Assistants and agents" (Pinegrap AI, Claude, agents, named MCP servers): rows, state pills, "+ Add", "Try", old anchors, reads
 - ui/settings-assistants-long-lists.md: Site Settings › Assistants and agents, the long lists (AT6): MCP servers, Assistants and agents and Canvas templates show at most five rows, then "Show all N" and the part's drawer
 - ui/settings-card-shared-style.md: What every Site Settings card shares since the scan of 2026-11-21: text sizes, one 32px field height, the select column and chevron, tag fields, swatch edge, quiet head buttons
@@ -3883,9 +3892,10 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/personal-calendar-census-privacy.md: PC1 census (2026-11-14): export, erasure, account deletion and leaving the team today, and what each does with private plans (architect's answer)
 - workspace/personal-calendar-census-tables.md: PC1 proposal (2026-11-14), shaped by the architect and approved by the owner (decisions-made-schema-18): the tables and columns a person's private plans need, each with its reason and step
 - workspace/personal-calendar-census-words.md: PC1 census (2026-11-14): words taken beside "plan" (Plan item, Planning Board, /workspace/plan, "#plan") and the names proposed for a private plan
-- workspace/personal-plan-month-end-cut.md: My calendar, "This and the following" on 28 February or 30 April of a plan on the 31st (#22494): why the later times go to the 28th, and why repeat_of cannot say the day
 - workspace/personal-plan-repeat-hunt.md: Bug hunt of repeating plans on My calendar (2026-12-19): skipped times came back after a series moved; what read clean
 - workspace/pinegrap-ai-design-writes.md: PP4f design writes: change kinds page_restore, bundle_publish and page_times a person presses every time (person_only), and ad, ad_region, auto_dialog, common_region; rights, holds, card, ids
+- workspace/pinegrap-ai-gateway-licence-fields.md: The ai block of the gateway's licence answer (told 2026-12-30): daily tokens, campaigns, the Site keeper's extra allowance, search and advisor figures, the month's budget
+- workspace/pinegrap-ai-gateway-search.md: The gateway's web search as a site calls it: POST /v1/search, its body, the answer, every refusal, how searches are counted, and what a site keeps to (told by the platform's side 2026-12-30)
 - workspace/pinegrap-ai-store-writes.md: Change kinds return (moved, refunded) and gift_card (issued, deleted) of ai_store_kinds.php (PP4a): the app's write permission, Claude's route, always asked
 - workspace/pinegrap-ai-workspace-writes-more.md: Pinegrap AI proposes a table row, a flow switched or run, a plan item, a memory entry, an e-mail answer (a send always asks); permissions; Claude's routes
 - workspace/plan-board-grid.md: Planning Board (workspace_board.php) Turkish name, grid columns, why .ws-board's min-width equals the grid minimum (#3815), its toolbar wrapping on a phone
@@ -3905,6 +3915,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/share-links.md: Share by link (SL1-SL6, BD12): an agent channel's file, note, table or checklist, or a channel's board, by an unguessable address with an end; who makes one, when it closes
 - workspace/shift-hand-over-decisions.md: Shift hand-over in the Workspace: who is told a task was taken over (bell only), a plan from 22:00 to 06:00 ends the next day, what the overview counts of a cleared channel
 - workspace/site-keeper-actor.md: Who acts in the Site keeper's runs: a number no account can have (PG_SITE_KEEPER_ID), what loads it, where it is nobody, whom a failure is told to, the closed list of a job's tools outside the gate
+- workspace/site-keeper-after-web-count.md: The planted-orders count of 2026-12-30 before the Site keeper's right to publish after reading the web opened: its figures, what it did not try, and when a held article may be tried again
 - workspace/site-keeper-after-web-reads.md: Which reads leave the Site keeper's right "Publishes after reading the web" open in a run and which close it (site_keeper_after_web.php): who wrote the words decides, not the tool that brought them
 - workspace/site-keeper-after-web.md: The Site keeper's right "Publishes after reading the web" (site_keeper_after_web.php): one new article or page a run, what else waits, how the draft is published in the same run, the quiet hours
 - workspace/site-keeper-allowance.md: The Site keeper's allowance (site_keeper_allowance.php): its share of the day, a run's token ceiling, when a duty waits, what counts as a failed run and pauses a duty, which mail tells it
@@ -3914,14 +3925,18 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/site-keeper-article-wake.md: The one wake the site sets for an article the Site keeper wrote and may publish by itself (site_keeper_article_wake.php), so that an article of a weekly duty is not a week late
 - workspace/site-keeper-articles.md: What the Site keeper keeps to when it writes (site_keeper_articles.php): the Content rules as its voice, links in the article's language, no second article on a subject
 - workspace/site-keeper-asked.md: An assistant is asked for a Site keeper (site_keeper_asked.php): which words name it, the site's own text above the answer in each state, what the assistant is told, where it does not stand
+- workspace/site-keeper-brief-apart.md: A text a stranger wrote is never put into the user message of a Site keeper call that carries tools; how the start of its conversation, a PDF and a picture's name keep to it (#23668)
 - workspace/site-keeper-carried-on.md: The site carries on a Site keeper's run that a ceiling cut (site_keeper_carry_on.php): one single wake of its duty, when none is set, ten in a row, what each turn is told it has left
 - workspace/site-keeper-ceilings.md: How far a run of the Site keeper goes: 50 records opened, 80 tool calls, when a run cut by a ceiling counts as failed, the plan's guess of tokens over a list, what was measured
+- workspace/site-keeper-changed-told.md: Every change the Site keeper applied by itself is told by the site (site_keeper_changed_told.php): one mail a run, at once or in the summary, what a line says, what cannot be told waits
 - workspace/site-keeper-checks.md: What a run of the Site keeper may claim (site_keeper_proof.php): an unopened record, a made-up number, link or amount, a web text without "Sources" are refused; "Not verified" in its report
 - workspace/site-keeper-day-changes.md: What a run says and does when the site's "Changes a day" (Site Settings, Assistant jobs in flows) is used up: the one sentence for the Site keeper and a flow, a new record, "This week", the next day
 - workspace/site-keeper-dismissed.md: What a person's "Dismiss" of a proposal means to the Site keeper (site_keeper_dismissed.php): a lesson line, the field only proposed, the value and an article's subject not proposed again
 - workspace/site-keeper-duties.md: The Site keeper's duties as flows: how the stored permission makes them, which wake is the start box, the channel they report to, why nobody else lists, opens, saves, copies or runs one
 - workspace/site-keeper-gate.md: The Site keeper's permission at the gate of its jobs (site_keeper_gate.php): what is read and done, what the job's log says was not done, which tools a keeper is not given, who decides on a proposal
 - workspace/site-keeper-goes-on.md: A Site keeper's run has 40 turns of the model, a cut run says which ceiling cut it, the next run goes on in the list where it stopped, and a duty cut twice at the same place is named
+- workspace/site-keeper-heartbeat-service.md: What the licence service does with the field keeper of POST /licenses/verify and the mail it sends for a silent site, as its side told on 2026-12-30; what the site sends for it
+- workspace/site-keeper-heartbeat.md: What the site tells the licence service in the field keeper (site_keeper_heartbeat.php): when, which addresses are sent, and that no answer other than a refusal touches the licence
 - workspace/site-keeper-languages.md: How a post of the Site keeper gets into the site's other languages (site_keeper_languages.php): its texts are read in when it is published, the next run writes them
 - workspace/site-keeper-licence-answer.md: What the licence's daily answer may carry for the Site keeper: ai.unattended_stop, the model versions that must not run unattended, and how the site compares them (site_keeper_model.php)
 - workspace/site-keeper-look-after.md: After a run of the Site keeper published a post or a page, the site opens it as a signed-out visitor; the run mends once, else the publication is taken back by its own Undo
@@ -3935,7 +3950,6 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/site-keeper-page-mending-rules.md: The duty "Mend the pages" (SK18b): which element stands out in a week, which pages are never touched, the causes it may name, the look back on day 5; the site judges, not the assistant
 - workspace/site-keeper-page-template.md: The Site keeper makes a new page as a copy of one template page a person names (site_keeper_page.php): which page may be one, one a run, the save, Undo
 - workspace/site-keeper-page-text.md: Page text in the Site keeper's permission: who may give it, what of a page it may change and what not, the pages left alone, where it reads the words, and the sentence of every "Not done" line
-- workspace/site-keeper-pages-changed.md: A page the Site keeper changed by itself (site_keeper_pages_changed.php): which changes count, the one mail a run at once or in the summary, what an Undo of it does
 - workspace/site-keeper-permission-kept.md: How the Site keeper's permission is stored (site_keeper_permission.php): the proposal and its mark, Allow, taking away, a second administrator, the history, the trial week
 - workspace/site-keeper-person.md: What a person asks of the Site keeper (site_keeper_person.php): "Run now" on a duty and "Tell the keeper", whom the tokens count on, what refuses it
 - workspace/site-keeper-photo.md: "A free photo in a run of the Site keeper: what the run is told of it (number, size, licence), why it no longer makes the article wait for a person, its credit, the mail, when none is taken"
@@ -3950,7 +3964,6 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/site-keeper-second-facts.md: The Site keeper's second check reads the quotes of the sources an article was written from (site_keeper_second_facts.php), and which publication waits for want of them
 - workspace/site-keeper-second-pictures.md: What the Site keeper's second check is given of a change's pictures (site_keeper_pictures.php), and which pictures wait for a person because their words cannot be read
 - workspace/site-keeper-second.md: The Site keeper's second check before a write (site_keeper_second.php), one mail a matter to a customer, and what the quiet hours hold and a tick writes (site_keeper_held.php)
-- workspace/site-keeper-seen.md: "Seen" on the Site keeper's urgent mails (site_keeper_seen.php), the next address, the administrators, "Away until"; and the heartbeat to the licence service (site_keeper_heartbeat.php)
 - workspace/site-keeper-services.md: The connected services (MCP servers) of a Site keeper's duty: a person's tick for each on the step "Permission", what a duty does without it, what a tick covers, where it is kept
 - workspace/site-keeper-silent.md: The Site keeper while its assistant does not answer (site_keeper_silent.php): no failure of the duty, one mail after a day, how an outage is told from an answer with an error
 - workspace/site-keeper-single-wakes.md: The Site keeper's single wakes (site_keeper_single_wakes.php, ws_site_keeper_wakes): the tool set_wake and its limits, one for a matter, taken once, a note's outside-words mark, pause and end

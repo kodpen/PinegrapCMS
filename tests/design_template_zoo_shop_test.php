@@ -127,7 +127,7 @@ function test_zoo_shop_widgets_point_at_each_other()
 {
 	$d = _test_zoos_load();
 	$w = $d['shop']['widgets'];
-	pg_assert_same(array('day_tickets', 'year_memberships', 'ticket_catalog', 'membership_catalog', 'adoption_catalog', 'gift_catalog', 'product_reviews', 'cart_link', 'product_detail', 'cart', 'checkout', 'order_view', 'email_order'), array_keys($w));
+	pg_assert_same(array('day_tickets', 'year_memberships', 'ticket_catalog', 'membership_catalog', 'adoption_catalog', 'gift_catalog', 'product_reviews', 'cart_link', 'product_detail', 'cart', 'checkout', 'order_view', 'email_order', 'adopt_price_friend', 'adopt_price_keeper', 'adopt_price_guardian'), array_keys($w));
 	// Two listings stand on the public pages about the tickets and the memberships.
 	$placed = array('day_tickets' => 'tickets', 'year_memberships' => 'memberships');
 	foreach ($d['pages'] as $p) {

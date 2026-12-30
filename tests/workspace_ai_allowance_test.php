@@ -76,8 +76,8 @@ function test_workspace_ai_allowance_sentence_is_pinegraps_own()
 	pg_assert_false(strpos($daily, 'Istanbul') !== false, 'not the gateway\'s words');
 
 	pg_assert_same(lang('Today\'s Pinegrap AI allowance is used up.'), ws_ai_quota_sentence('daily_tokens_used', 0, $now), 'the day, no Retry-After');
-	pg_assert_same(lang(array('string' => 'This month\'s Pinegrap AI budget is used up. It renews on {var:1}.', 'vars' => pg_short_time_text($now + 11 * 86400 + 3 * 3600))),
-		ws_ai_quota_sentence('month_budget', 11 * 86400 + 3 * 3600, $now), 'the month');
+	pg_assert_same(lang('This month\'s Pinegrap AI budget is used up.'), ws_ai_quota_sentence('month_budget', 3 * 3600, $now), 'the month: its Retry-After is not when it renews');
+	pg_assert_same(lang('This month\'s Pinegrap AI budget is used up.'), ws_ai_quota_sentence('month_budget', 0, $now), 'the month, no Retry-After');
 	pg_assert_true(ws_ai_quota_sentence('call_too_large', 0, $now) !== '', 'a call too large');
 	pg_assert_true(ws_ai_quota_sentence('calls_running', 10, $now) !== '', 'calls running');
 	pg_assert_same('', ws_ai_quota_sentence('', 0, $now), 'no refusal');

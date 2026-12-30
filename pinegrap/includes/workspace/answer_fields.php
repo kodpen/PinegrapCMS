@@ -733,7 +733,7 @@ function ws_publish_lay($fields, $stored, $asks, $now, $zone)
     if ($at === false) {
         $fields[] = array('name' => 'answers', 'from' => $stored, 'to' => array_replace($stored, $set), 'filled' => array_keys($set));
     } else {
-        // What it writes stands in "from" too, for an Undo.
+        // What it writes stands in "from" too, so the change tells what became of it.
         $fields[$at]['from'] = (array) $fields[$at]['from'] + array_intersect_key($stored, $set);
         $fields[$at]['to'] = array_replace($to, $set);
         $fields[$at]['filled'] = array_keys($set);

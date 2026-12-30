@@ -180,12 +180,14 @@ function ws_keeper_seen_look($keeper, $now)
             continue;
         }
 
-        if (!empty($mail['lines']['pages'])) {
+        if (!empty($mail['lines']['pages']) || !empty($mail['lines']['changes'])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_changed_told.php');
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_pages_changed.php');
-            $mail['lines']['pages'] = ws_keeper_pages_standing($mail['lines']['pages'], (int) ($mail['lines']['from']['run'] ?? 0));
+            $mail['lines']['pages'] = ws_keeper_pages_standing((array) ($mail['lines']['pages'] ?? array()), (int) ($mail['lines']['from']['run'] ?? 0));
+            $mail['lines']['changes'] = ws_keeper_changes_standing((array) ($mail['lines']['changes'] ?? array()));
 
             // Whoever took the changes back has seen them: nothing is left to tell.
-            if (!$mail['lines']['pages'] && empty($mail['lines']['saw']) && empty($mail['lines']['made'])) {
+            if (!$mail['lines']['pages'] && !$mail['lines']['changes'] && empty($mail['lines']['saw']) && empty($mail['lines']['made'])) {
                 $keep(null);
                 continue;
             }

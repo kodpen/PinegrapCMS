@@ -231,6 +231,7 @@ function pg_panel_designer($request, $action)
         // The "Clicks" layer's figures: the sub action asks the Visitors
         // right itself.
         $content_ok[] = 'page_clicks';
+        $content_ok[] = 'page_clicks_records';
         // The Prototype view's Visitors lens: the same right, asked by the
         // sub action; pages hidden from the operator are left out.
         $content_ok[] = 'prototype_visitors';
@@ -2006,12 +2007,16 @@ function pg_panel_designer($request, $action)
             break;
 
         // The figures of the "Clicks" layer (assets/js/style_designer_clicks.js):
-        // one page over the last 30 days, all devices or one, in the shape
-        // GET /reports/page-clicks gives a page. Read-only, for whoever may
-        // open Visitors, the right sdDesign.clicks is handed by
+        // one page over the last 30 or 7 days, all devices or one, in the
+        // shape GET /reports/page-clicks gives a page; with a record, its
+        // rows on the page, and all records' when it is not told to the
+        // person. page_clicks_records names the page's counted records for
+        // the layer's choice. Read-only, for whoever may open Visitors, the
+        // right sdDesign.clicks is handed by
         // (pg_page_clicks_designer_config()). Labels and addresses were sent
         // by visitors' browsers: the part draws them as text.
         case 'page_clicks':
+        case 'page_clicks_records':
             if (!pg_page_clicks_may_view($user)) {
                 respond(array('status' => 'error', 'message' => lang('Permission denied.')));
             }
@@ -2025,10 +2030,21 @@ function pg_panel_designer($request, $action)
                 respond(array('status' => 'error', 'message' => lang('Invalid ID.')));
             }
             $pc_device = (isset($request['device']) && is_string($request['device'])) ? $request['device'] : '';
-            $pc_window = pg_page_clicks_designer_window(time());
-            $pc_figures = pg_page_clicks_page($pc_page, $pc_window[0], $pc_window[1], $pc_device);
+            $pc_window = pg_page_clicks_designer_window(time(), isset($request['days']) ? $request['days'] : 30);
+            require_once(PG_FUNCTIONS_DIR . '/includes/panel/designer_clicks.php');
+            if ($sub === 'page_clicks_records') {
+                respond(array('status' => 'success') + pg_designer_clicks_records($user, $pc_page, $pc_window[1], 30, isset($request['q']) ? $request['q'] : ''));
+            }
+            $pc_asked = (isset($request['record']) && is_string($request['record'])) ? $request['record'] : '';
+            $pc_record = ($pc_asked !== '') ? pg_designer_clicks_one($user, $pc_asked) : null;
+            $pc_item = $pc_record ? array('type' => $pc_record['type'], 'id' => $pc_record['id']) : array();
+            $pc_figures = pg_page_clicks_page($pc_page, $pc_window[0], $pc_window[1], $pc_device, PG_PAGE_CLICKS_ELEMENTS, $pc_item);
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_trouble.php');
-            $pc_figures['trouble'] = pg_page_trouble_page($pc_page, $pc_window[0], $pc_window[1], $pc_device, $pc_figures['views']);
+            $pc_figures['trouble'] = pg_page_trouble_page($pc_page, $pc_window[0], $pc_window[1], $pc_device, $pc_figures['views'], PG_PAGE_TROUBLE_ELEMENTS, $pc_item);
+            $pc_since = '';
+            if ($pc_record && !$pc_figures['elements'] && !$pc_figures['other']) {
+                $pc_since = pg_designer_clicks_since($pc_page, $pc_window[1], 400);
+            }
             if (!defined('PG_API_PANEL')) {
                 define('PG_API_PANEL', true);
             }
@@ -2039,6 +2055,14 @@ function pg_panel_designer($request, $action)
                 'status' => 'success',
                 'on'     => pg_page_clicks_switch_on(),
                 'page'   => api_page_clicks_page_present($pc_page, (string)$pc_name, $pc_figures),
+                // Whether the page has counted records at all; the record
+                // the figures are of, null for all; asked for one that could
+                // not be shown; the first day a record was counted here,
+                // told when the asked one has no clicks.
+                'records' => (pg_designer_clicks_since($pc_page, date('Y-m-d'), 30) !== ''),
+                'record'  => $pc_record ? array('key' => $pc_record['key'], 'name' => $pc_record['name']) : null,
+                'record_missing' => ($pc_asked !== '') && !$pc_record,
+                'since'   => ($pc_since !== '') ? prepare_form_data_for_output($pc_since, 'date', false) : '',
             ));
             break;
 

@@ -20,11 +20,11 @@ module: visitor_periods
 - At 390 px the tabs scroll sideways, the open one brought into view, and the field takes the full width.
 
 ## The Overview?
-- `includes/visitors/overview.php`: What needs attention (`pg_visitors_alerts_read()`, three rows, the rest behind "Show all"), four figures with their change (conversion rate only with commerce, Google clicks only when linked), Traffic with its measure in its own head, Sources, Content moves.
+- `includes/visitors/overview.php`: What needs attention (`pg_visitors_alerts_read()`, three rows, the rest behind "Show all"), four figures with their change (conversion rate with commerce, else forms submitted, Google clicks only when linked), Traffic with its measure in its own head, Sources, Content moves.
 - Content moves asks `pg_content_moves()` of the dashboard's card (30 days against the 30 before, whatever the period): no second rule.
 - The chart has two measures, Visitors and Page views. The drawing's third, new sessions, is the same count as Visitors.
 - Two chart measures in one canvas: a series carries `group`, the switch `data-pg-chart-switch="<canvas id>"` draws one.
 - Keys chosen for their Turkish: "What needs attention" and "In search" (the tab is a noun; "Search" is the button's verb).
 
 ## How fast is a tab?
-- Sandbox, 300,000 visits, 30 days (PHP 8.6): one screen before 606 ms / 370 queries; Overview 104 / 86, Visitors 270 / 217, Content 159 / 63, Search 188 / 95, Conversions 40 / 83, Experience 56 / 45. Peak memory 2.1 MB against 2.3 (90 days: 2.5 both).
+- Sandbox, 300,000 visits, 30 days (PHP 8.6): one screen before 606 ms / 370 queries; Overview 104 / 86, Visitors 270 / 217, Content 159 / 63 (its later figures: `visitors-content-tab.md`), Search 188 / 95, Conversions 40 / 83, Experience 56 / 45. Peak memory 2.1 MB against 2.3 (90 days: 2.5 both).

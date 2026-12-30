@@ -140,6 +140,7 @@ function pg_refund_attempts_ready() { return true; }
 function pg_refund_attempt_start($order, $driver, $cents) { return array('id' => 1, 'amount' => $cents); }
 function pg_refund_attempt_order($order, $attempt) { return $order; }
 function pg_order_money_asked($order) { return (int) $order['total']; }
+function pg_order_short_asked($order) { return (int) ($order['gift_card_short'] ?? 0); }
 function pg_order_exchanged_away($order) { return 0; }
 function pg_order_refund_source($id, $user) { return null; }
 function pg_order_refund_mail_asked($send, $message) { return array('send' => true, 'message' => ''); }

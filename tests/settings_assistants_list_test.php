@@ -26,6 +26,14 @@ if (!defined('PG_SETTINGS_MENU')) {
 	define('PG_SETTINGS_MENU', true);
 }
 
+if (!defined('PATH')) {
+	define('PATH', '/');
+}
+
+if (!defined('SOFTWARE_DIRECTORY')) {
+	define('SOFTWARE_DIRECTORY', 'pinegrap');
+}
+
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/settings/registry.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/settings/drawer.php');
@@ -138,6 +146,38 @@ function test_settings_assistants_list_agent_and_server_states()
 	}
 }
 
+function test_settings_assistants_list_each_row_has_its_own_face()
+{
+	$marks = 'assets/images/agent-marks/';
+	$server = ws_assistants_list_server(array('id' => 5, 'name' => 'Docs', 'alias' => 'docs', 'url' => 'https://docs.example.com/mcp'), 'ready', '');
+
+	foreach (array(
+		'Pinegrap AI, its own picture, whole' => array(ws_assistants_list_ai(array('enabled' => true, 'missing' => array())), 'ai', 'assets/images/pinegrap-ai-static.svg'),
+		'Claude'                              => array(ws_assistants_list_claude(array('enabled' => true, 'missing' => array()), SETTINGS_ASSISTANTS_LIST_NOW), 'mark', $marks . 'claude.svg'),
+		'a model has its provider\'s mark'    => array(settings_assistants_list_test_row(1, array('kind' => 'model', 'provider' => 'gemini')), 'mark', $marks . 'gemini.svg'),
+		'an unknown provider the dashed one'  => array(settings_assistants_list_test_row(1, array('kind' => 'model', 'provider' => 'nobody')), 'mark', $marks . 'other.svg'),
+		'an agent without a picture the chip' => array(settings_assistants_list_test_row(1), 'mark', $marks . 'agent.svg'),
+		'its own picture is cut'              => array(settings_assistants_list_test_row(1, array('avatar' => '/files/a.png')), 'picture', '/files/a.png'),
+		'a server that is an agent the chip'  => array($server, 'mark', $marks . 'agent.svg'),
+	) as $who => $case) {
+		list($row, $class, $file) = $case;
+		pg_assert_contains('ws-agent-face-' . $class . ' ', $row['face'], $who);
+		pg_assert_contains($file . '" alt=""', $row['face'], $who . ': the file, silent beside the name');
+		pg_assert_contains('aria-hidden="true"', $row['face'], $who);
+		pg_assert_false((bool) preg_match('/pg-icon-tile|class="bi /', $row['face']), $who . ': no icon');
+	}
+}
+
+function test_settings_assistants_list_drawer_heads_have_the_same_faces()
+{
+	foreach (array('claude' => array('mark', 'agent-marks/claude-plain.svg'), 'ai' => array('ai', 'pinegrap-ai-static.svg')) as $who => $face) {
+		$html = ws_settings_assistant_own_drawer('ws-' . $who, $who, 'B', 'F', true);
+		pg_assert_contains('ws-agent-face-' . $face[0] . ' ', $html, $who);
+		pg_assert_contains($face[1], $html, $who . ': the plain cut at a line\'s head');
+		pg_assert_false(strpos($html, 'pg-icon-tile') !== false, $who . ': no tile');
+	}
+}
+
 function test_settings_assistants_list_row_has_one_pill_and_one_action()
 {
 	$rows = array(
@@ -209,10 +249,10 @@ function test_settings_assistants_list_one_button_that_adds()
 	pg_assert_same(1, substr_count($html, 'bi-plus-lg'), 'one plus');
 	pg_assert_same(1, substr_count($html, 'class="ws-assistants-help"'), 'one line of help');
 
-	preg_match_all('/class="menu-item"[^>]*data-bs-target="#([^"]+)"/', $html, $found);
-	pg_assert_same(array('pgset-ws-agent-0', 'pgset-ws-claude-setup', 'pgset-ws-agent-0', 'pgset-ws-mcp-add'), $found[1], 'each kind opens where it is set up');
-	pg_assert_false(strpos(ws_assistants_list_add_html(false, true, true), 'pgset-ws-claude-setup') !== false, 'an added Claude is not added again');
-	pg_assert_same('', ws_assistants_list_add_html(false, false, false), 'nothing to add, no button');
+	pg_assert_contains('data-bs-target="#pgset-ws-agent-0"', ws_assistants_list_add_html(true), 'it opens the Add window');
+	pg_assert_false(strpos(ws_assistants_list_add_html(true), 'menu') !== false, 'no menu of its own');
+	pg_assert_contains('data-bs-target="#pgset-ws-mcp-add" data-ws-mcp-reopen', ws_assistants_list_add_html(true, true), 'a refused server\'s drawer opens again');
+	pg_assert_same('', ws_assistants_list_add_html(false), 'nothing to add, no button');
 
 	// No other part of the pane has an add button.
 	$mcp = settings_assistants_list_test_function('includes/workspace/mcp.php', 'ws_mcp_settings_card');
@@ -331,4 +371,15 @@ function test_settings_assistants_list_drawer_fields_belong_to_the_form()
 
 		pg_assert_same(2, $fields, $who . ': the switch and the application');
 	}
+}
+
+function test_settings_assistants_list_loads_its_faces_itself()
+{
+	// Design examples loads the list without the Workspace's bootstrap, so
+	// the file is loaded alone, in a process of its own.
+	$code = 'define("PG_FUNCTIONS_DIR", ' . var_export(PG_FUNCTIONS_DIR, true) . ');'
+		. ' require PG_FUNCTIONS_DIR . "/includes/workspace/assistants_list.php";'
+		. ' echo implode(",", array_map("intval", array_map("function_exists", array("ws_agent_face_html", "ws_agent_card_avatar", "pg_agent_mark_file"))));';
+
+	pg_assert_same('1,1,1', trim((string) shell_exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($code))), 'the faces come with the list');
 }

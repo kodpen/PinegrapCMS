@@ -227,6 +227,31 @@ function pg_shipping_method_form_now(array $values, array $zone_ids, array $driv
     return array_diff_key($values, array('label_driver' => true, 'label_service' => true));
 }
 
+/**
+ * The form values of a refused save: what was posted, for the form drawn
+ * again. The label's one list and its code box are read back as its carrier
+ * and service.
+ *
+ * @param array $post   The posted form
+ * @param array $values pg_shipping_method_form_new_values() or
+ *                      pg_shipping_method_form_row_values(); a key the form
+ *                      has no field for is kept
+ * @param array $link   pg_shipping_method_label_link_decide()
+ * @return array  See pg_shipping_method_form_cards()
+ */
+function pg_shipping_method_form_post_values(array $post, array $values, array $link)
+{
+    foreach ($values as $name => $value) {
+        $posted = $post[$name] ?? '';
+        $posted = is_scalar($posted) ? (string) $posted : '';
+
+        // An unticked box is not posted at all.
+        $values[$name] = is_bool($value) ? ($posted === '1') : $posted;
+    }
+
+    return array_merge($values, $link);
+}
+
 /** The money boxes of the form, as pg_form_opened_field_kinds() takes them. */
 function pg_shipping_method_form_money()
 {
@@ -268,15 +293,17 @@ function pg_shipping_method_zone_options($zones, $allowed_ids)
 /**
  * The zones picker of a shipping method, read from the database.
  *
- * @param int $shipping_method_id  0 for a new method
+ * @param int        $shipping_method_id  0 for a new method
+ * @param array|null $chosen              the zones a refused save posted;
+ *                                        null for the stored ones
  * @return string  HTML
  */
-function pg_shipping_method_zone_options_for($shipping_method_id)
+function pg_shipping_method_zone_options_for($shipping_method_id, $chosen = null)
 {
     $zones = db_items("SELECT id, name FROM zones ORDER BY name");
-    $allowed_ids = array();
+    $allowed_ids = array_filter((array) $chosen, 'is_scalar');
 
-    if ($shipping_method_id) {
+    if (($chosen === null) && $shipping_method_id) {
         $result = db_q("SELECT zone_id FROM shipping_methods_zones_xref WHERE shipping_method_id = ?", array((int) $shipping_method_id)) or output_error('Query failed.');
 
         while ($row = mysqli_fetch_assoc($result)) {
@@ -343,11 +370,13 @@ function pg_shipping_method_zone_warning($zone_options)
  * from the stored one. Without scripts the form says so to the save, which
  * leaves the same words on the list (pg_shipping_method_rename_unsaid()).
  *
+ * @param string $stored the name the method has now; the field may be drawn
+ *                       with another one after a refused save
  * @return string
  */
-function pg_shipping_method_rename_note()
+function pg_shipping_method_rename_note($stored)
 {
-    return '<div id="name_note" class="form-text" role="status" aria-live="polite"><div id="name_note_text" hidden>'
+    return '<div id="name_note" class="form-text" role="status" aria-live="polite" data-stored="' . h($stored) . '"><div id="name_note_text" hidden>'
         . h(pg_shipping_method_rename_text())
         . ' <a href="add_shipping_method.php">' . h(lang('Create Shipping Method')) . '</a></div></div>
                                             <noscript><input type="hidden" name="rename_unsaid" value="1"></noscript>
@@ -356,7 +385,7 @@ function pg_shipping_method_rename_note()
                                                 (function () {
                                                     var name = document.getElementById(\'name\');
                                                     var follow = function () {
-                                                        document.getElementById(\'name_note_text\').hidden = (name.value === name.defaultValue);
+                                                        document.getElementById(\'name_note_text\').hidden = (name.value === document.getElementById(\'name_note\').dataset.stored);
                                                     };
                                                     name.addEventListener(\'input\', follow);
                                                     // A browser may put a typed name back when the page is opened again.
@@ -404,7 +433,8 @@ function pg_shipping_method_fee_help()
 
 /**
  * An amount as typed (either decimal separator, spaces allowed) in minor
- * units; a blank or zero box is 0.
+ * units; a blank or zero box is 0. One no integer holds stays above every
+ * column's top, so it is refused as too large instead of wrapping around.
  *
  * @param mixed $value
  * @return int
@@ -415,7 +445,7 @@ function pg_shipping_method_amount_cents($value)
         return 0;
     }
 
-    return (int) round((float) str_replace(' ', '', pg_normalize_amount($value)) * 100);
+    return (int) min(1.0e15, round((float) str_replace(' ', '', pg_normalize_amount($value)) * 100));
 }
 
 /**
@@ -856,8 +886,8 @@ function pg_shipping_method_form_days_valid($value, $max)
 }
 
 /**
- * What keeps a post from being saved: field name => message for the error
- * screen. The name is required: a method without one is an empty row in
+ * What keeps a post from being saved: field name => message (HTML) for
+ * under the field. The name is required: a method without one is an empty row in
  * the list and in the arrival date and ship date adjustment pickers. The
  * start and end times must be a date and time in the site's order
  * (pg_shipping_method_form_date_time_column()); a blank one is no DATETIME
@@ -967,8 +997,9 @@ function pg_shipping_method_form_errors($post, $stored = array())
 
 /**
  * The column values a post is saved with, in table order (the user and the
- * timestamp aside). A post that cannot be saved ends on the error screen
- * here, before the screen's query.
+ * timestamp aside). The screens draw the form again with the messages of
+ * pg_shipping_method_form_errors(); a post that cannot be saved and still
+ * comes here ends on the error screen, before the screen's query.
  *
  * @param array $post    The posted form
  * @param array $stored  The method's row as it is, empty for a new one
@@ -1083,10 +1114,29 @@ function pg_shipping_method_form_time_help($time_format)
  * @param string $zone_options  pg_shipping_method_zone_options()
  * @param string $calendar_line pg_settings_calendar_line(), under the
  *                              excluded dates
+ * @param array  $errors        pg_shipping_method_form_errors(): each message
+ *                              is printed under its field
  * @return string  HTML
  */
-function pg_shipping_method_form_cards($values, $zone_options, $calendar_line = '')
+function pg_shipping_method_form_cards($values, $zone_options, $calendar_line = '', $errors = array())
 {
+    // The class of a refused field, what ties it to its message ($help is
+    // the id of its help text), and the message under it.
+    $bad = function ($name) use ($errors) {
+        return isset($errors[$name]) ? ' is-invalid' : '';
+    };
+
+    $aria = function ($name, $help = '') use ($errors) {
+        $ids = trim((isset($errors[$name]) ? $name . '-error ' : '') . $help);
+
+        return (isset($errors[$name]) ? ' aria-invalid="true"' : '') . (($ids !== '') ? ' aria-describedby="' . $ids . '"' : '');
+    };
+
+    $message = function ($name) use ($errors) {
+        return isset($errors[$name]) ? '
+                                            <div id="' . $name . '-error" class="invalid-feedback d-block">' . $errors[$name] . '</div>' : '';
+    };
+
     $checked = function ($name) use ($values) {
         return !empty($values[$name]) ? ' checked="checked"' : '';
     };
@@ -1126,7 +1176,7 @@ function pg_shipping_method_form_cards($values, $zone_options, $calendar_line = 
         $output_pickup = '
                                         <div class="col-12 md:col-6 my-3">
                                             <label for="stock_location_id" class="form-label">' . lang('Pickup at a location') . '</label>
-                                            <select name="stock_location_id" id="stock_location_id" class="form-control">' . pg_stock_pickup_location_options($pickup_locations, (int) ($values['stock_location_id'] ?? 0)) . '</select>' . (($pickup_closed !== '') ? '
+                                            <select name="stock_location_id" id="stock_location_id" class="form-control' . $bad('stock_location_id') . '"' . $aria('stock_location_id') . '>' . pg_stock_pickup_location_options($pickup_locations, (int) ($values['stock_location_id'] ?? 0)) . '</select>' . $message('stock_location_id') . ((($pickup_closed !== '') && !isset($errors['stock_location_id'])) ? '
                                             <div class="alert theme-warning small mt-3 mb-0" role="note">' . h($pickup_closed) . '</div>' : '') . '
                                             <div class="form-text">' . lang('The customer collects the order at this location: no rate is charged, the order takes its units from there, and the checkout offers the method only while the location holds every item of the cart.') . '</div>
                                         </div>';
@@ -1140,15 +1190,15 @@ function pg_shipping_method_form_cards($values, $zone_options, $calendar_line = 
                                                             <label class="form-label" for="base_rate_' . $number . '">' . lang('or') . '</label>
                                                             <div class="d-flex flex-wrap gap-1">
                                                                 <div class="input-group w-auto flex-grow-1">
-                                                                    <input value="' . $value('base_rate_' . $number) . '" style="min-width: 90px;" type="text" name="base_rate_' . $number . '" id="base_rate_' . $number . '" class="form-control text-end" maxlength="12" inputmode="decimal"' . pg_money_box_mask_html(pg_shop_currency_code()) . ' data-inputmask-allowMinus="false" data-inputmask-max="' . h(PG_SHIPPING_METHOD_AMOUNT_MAX / 100) . '" />
+                                                                    <input value="' . $value('base_rate_' . $number) . '" style="min-width: 90px;" type="text" name="base_rate_' . $number . '" id="base_rate_' . $number . '" class="form-control text-end' . $bad('base_rate_' . $number) . '" inputmode="decimal"' . pg_money_box_mask_html(pg_shop_currency_code()) . ' data-inputmask-allowMinus="false"' . $aria('base_rate_' . $number) . ' />
                                                                     <label class="input-group-text" for="base_rate_' . $number . '">' . BASE_CURRENCY_SYMBOL . '</label>
                                                                 </div>
                                                                 <div class="input-group w-auto flex-grow-1">
                                                                     <label class="input-group-text text-wrap" for="base_rate_' . $number . '_subtotal">' . lang('if recipient subtotal is at least') . '</label>
-                                                                    <input value="' . $value('base_rate_' . $number . '_subtotal') . '" style="min-width: 90px;" type="text" name="base_rate_' . $number . '_subtotal" id="base_rate_' . $number . '_subtotal" class="form-control text-end" maxlength="12" inputmode="decimal"' . pg_money_box_mask_html(pg_shop_currency_code()) . ' data-inputmask-allowMinus="false" data-inputmask-max="' . h(PG_SHIPPING_METHOD_AMOUNT_MAX / 100) . '" />
+                                                                    <input value="' . $value('base_rate_' . $number . '_subtotal') . '" style="min-width: 90px;" type="text" name="base_rate_' . $number . '_subtotal" id="base_rate_' . $number . '_subtotal" class="form-control text-end' . $bad('base_rate_' . $number . '_subtotal') . '" inputmode="decimal"' . pg_money_box_mask_html(pg_shop_currency_code()) . ' data-inputmask-allowMinus="false"' . $aria('base_rate_' . $number . '_subtotal') . ' />
                                                                     <label class="input-group-text" for="base_rate_' . $number . '_subtotal">' . BASE_CURRENCY_SYMBOL . '</label>
                                                                 </div>
-                                                            </div>
+                                                            </div>' . $message('base_rate_' . $number) . $message('base_rate_' . $number . '_subtotal') . '
                                                         </div>';
     }
 
@@ -1165,10 +1215,10 @@ function pg_shipping_method_form_cards($values, $zone_options, $calendar_line = 
                                         <div class="col-12 md:col-6 xl:col-4 my-3">
                                             <div class="border-1 border rounded-4 p-3 m-1" role="group" aria-labelledby="' . $rate . '_label">
                                                 <label class="form-label" id="' . $rate . '_label" for="' . $rate . '">' . $label . '</label>
-                                                <label class="form-control form-adorn form-adorn-end">
+                                                <label class="form-control form-adorn form-adorn-end' . $bad($rate) . '">
                                                     <span class="form-adorn-text" aria-hidden="true">' . BASE_CURRENCY_SYMBOL . '</span>
-                                                    <input value="' . $value($rate) . '" type="text" name="' . $rate . '" id="' . $rate . '" class="form-ghost text-end" maxlength="12" inputmode="decimal"' . pg_money_box_mask_html(pg_shop_currency_code()) . ' data-inputmask-allowMinus="false" data-inputmask-max="' . h(PG_SHIPPING_METHOD_AMOUNT_MAX / 100) . '" aria-describedby="' . $rate . '_help" />
-                                                </label>
+                                                    <input value="' . $value($rate) . '" type="text" name="' . $rate . '" id="' . $rate . '" class="form-ghost text-end" inputmode="decimal"' . pg_money_box_mask_html(pg_shop_currency_code()) . ' data-inputmask-allowMinus="false"' . $aria($rate, $rate . '_help') . ' />
+                                                </label>' . $message($rate) . '
                                                 <div class="form-text" id="' . $rate . '_help">' . h($fee_help[$rate]) . '</div>
                                                 <div class="form-field mt-3">
                                                     <div class="switch"><input class="" type="checkbox" id="' . $rate . '_first_item_excluded" name="' . $rate . '_first_item_excluded" value="1"' . $checked($rate . '_first_item_excluded') . ' aria-describedby="' . $rate . '_first_item_help" /></div>
@@ -1216,7 +1266,7 @@ function pg_shipping_method_form_cards($values, $zone_options, $calendar_line = 
         $output_cutoff_times .= '
                                                 <div class="col my-2">
                                                     <label for="' . $field . '_cutoff_time" class="form-label">' . $day_labels[$short] . '</label>
-                                                    <input type="text" name="' . $field . '_cutoff_time" id="' . $field . '_cutoff_time" size="8" maxlength="8" value="' . $value($field . '_cutoff_time') . '" class="form-control" data-pg-time/>
+                                                    <input type="text" name="' . $field . '_cutoff_time" id="' . $field . '_cutoff_time" size="8" maxlength="8" value="' . $value($field . '_cutoff_time') . '" class="form-control' . $bad($field . '_cutoff_time') . '" data-pg-time' . $aria($field . '_cutoff_time') . '/>' . $message($field . '_cutoff_time') . '
                                                 </div>';
     }
 
@@ -1232,6 +1282,9 @@ function pg_shipping_method_form_cards($values, $zone_options, $calendar_line = 
 
     $carrier_state = ((string) $values['carrier_title'] !== '') ? (string) $values['carrier_title'] : (((string) $values['code'] !== '') ? (string) $values['code'] : lang('Not set'));
     $dates_state = pg_shipping_method_form_dates_state((string) $values['start_time'], (string) $values['end_time'], date('Y-m-d H:i:s'));
+
+    // The fold of the dates and times is open when one of them is refused.
+    $dates_refused = (bool) preg_grep('/^(start_time|end_time|end_of_day|excluded_transit_dates|available_on_.+_cutoff_time)$/', array_keys($errors));
 
     // The form column and the status column of the edit screen layout
     // (product_builder.php). The cards follow the job of adding a method:
@@ -1249,8 +1302,8 @@ function pg_shipping_method_form_cards($values, $zone_options, $calendar_line = 
                                     <div class="row">
                                         <div class="col-12 my-3">
                                             <label for="name" class="form-label">' . lang('Display Name') . '</label>
-                                            <input value="' . $value('name') . '" type="text" name="name" placeholder="' . lang('Shipping Method Name') . '" id="name" maxlength="50" class="form-control" required' . (!empty($values['has_orders']) ? ' aria-describedby="name_note"' : '') . ' />
-                                            ' . (!empty($values['has_orders']) ? pg_shipping_method_rename_note() : '') . '
+                                            <input value="' . $value('name') . '" type="text" name="name" placeholder="' . lang('Shipping Method Name') . '" id="name" maxlength="50" class="form-control' . $bad('name') . '" required' . $aria('name', !empty($values['has_orders']) ? 'name_note' : '') . ' />' . $message('name') . '
+                                            ' . (!empty($values['has_orders']) ? pg_shipping_method_rename_note((string) ($values['stored_name'] ?? $values['name'])) : '') . '
                                         </div>
                                         <div class="col-12 my-3">
                                             <label for="description" class="form-label">' . lang('Display Message') . '</label>
@@ -1262,10 +1315,10 @@ function pg_shipping_method_form_cards($values, $zone_options, $calendar_line = 
                                                 <div class="col-12 md:col-6 xl:col-4">
                                                     <div class="border-1 border rounded-4 p-3 m-1">
                                                         <label class="form-label" for="base_rate">' . lang('Base Rate') . '</label>
-                                                        <label class="form-control form-adorn form-adorn-end">
+                                                        <label class="form-control form-adorn form-adorn-end' . $bad('base_rate') . '">
                                                             <span class="form-adorn-text" aria-hidden="true">' . BASE_CURRENCY_SYMBOL . '</span>
-                                                            <input value="' . $value('base_rate') . '" type="text" name="base_rate" id="base_rate" class="form-ghost text-end" maxlength="12" inputmode="decimal"' . pg_money_box_mask_html(pg_shop_currency_code()) . ' data-inputmask-allowMinus="false" data-inputmask-max="' . h(PG_SHIPPING_METHOD_AMOUNT_MAX / 100) . '" aria-describedby="base_rate_help" />
-                                                        </label>
+                                                            <input value="' . $value('base_rate') . '" type="text" name="base_rate" id="base_rate" class="form-ghost text-end" inputmode="decimal"' . pg_money_box_mask_html(pg_shop_currency_code()) . ' data-inputmask-allowMinus="false"' . $aria('base_rate', 'base_rate_help') . ' />
+                                                        </label>' . $message('base_rate') . '
                                                         <div class="form-text" id="base_rate_help">' . h($fee_help['base_rate']) . '</div>
                                                         <div class="form-field mt-3">
                                                             <div class="switch"><input class="collapse-switcher" type="checkbox" id="variable_base_rate" name="variable_base_rate" value="1"' . $checked('variable_base_rate') . ' data-bs-target="#base_rate_rows" aria-describedby="variable_base_rate_help"/></div>
@@ -1290,7 +1343,7 @@ function pg_shipping_method_form_cards($values, $zone_options, $calendar_line = 
                                                 <div class="col-12 my-3">
                                                     <p class="form-text mb-0">' . h($fee_help['sum']) . '</p>
                                                 </div>
-                                            </div>', 'shipping_method_rates_fold', $rates_used) . '
+                                            </div>', 'shipping_method_rates_fold', $rates_used || array_intersect_key($errors, $rate_labels)) . '
                                         </div>
                                     </div>
                                 </div>
@@ -1322,16 +1375,16 @@ function pg_shipping_method_form_cards($values, $zone_options, $calendar_line = 
                                         <div class="col-12 md:col-3 my-3">
                                             <label for="handle_days" class="form-label">' . lang('Handling Time') . '</label>
                                             <div class="input-group">
-                                                <input value="' . $value('handle_days') . '" type="text" name="handle_days" id="handle_days" class="form-control text-end" size="7" maxlength="7" inputmode="numeric" data-inputmask-alias="integer" data-inputmask-allowMinus="false" />
+                                                <input value="' . $value('handle_days') . '" type="text" name="handle_days" id="handle_days" class="form-control text-end' . $bad('handle_days') . '" size="7" maxlength="7" inputmode="numeric" data-inputmask-alias="integer" data-inputmask-allowMinus="false"' . $aria('handle_days') . ' />
                                                 <span class="input-group-text" title="' . lang('day(s) from order date') . '">' . lang('day(s)') . '</span>
-                                            </div>
+                                            </div>' . $message('handle_days') . '
                                         </div>
                                         <div class="col-12 pg-field-span-3 my-3">
                                             <label for="base_transit_days" class="form-label">' . lang('Base Transit Time') . '</label>
                                             <div class="input-group">
-                                                <input value="' . $value('base_transit_days') . '" type="text" name="base_transit_days" id="base_transit_days" class="form-control text-end" size="7" maxlength="7" inputmode="numeric" data-inputmask-alias="integer" data-inputmask-allowMinus="false" />
+                                                <input value="' . $value('base_transit_days') . '" type="text" name="base_transit_days" id="base_transit_days" class="form-control text-end' . $bad('base_transit_days') . '" size="7" maxlength="7" inputmode="numeric" data-inputmask-alias="integer" data-inputmask-allowMinus="false"' . $aria('base_transit_days') . ' />
                                                 <span class="input-group-text" title="' . lang('day(s) from order date') . '">' . lang('day(s)') . '</span>
-                                            </div>
+                                            </div>' . $message('base_transit_days') . '
                                             ' . ((($values['transit_check'] ?? '') !== '') ? '<div class="form-text">' . h($values['transit_check']) . '</div>' : '') . '
                                         </div>
                                         <div class="col-12 my-1">
@@ -1422,21 +1475,21 @@ function pg_shipping_method_form_cards($values, $zone_options, $calendar_line = 
                                     <div class="row">
                                         <div class="col-12 md:col-4 my-3">
                                             <label for="start_time" class="form-label">' . lang('Start Time') . '</label>
-                                            <input value="' . $value('start_time') . '" type="text" name="start_time" id="start_time" class="form-control" autocomplete="off" data-pg-datetime/>
+                                            <input value="' . $value('start_time') . '" type="text" name="start_time" id="start_time" class="form-control' . $bad('start_time') . '" autocomplete="off" data-pg-datetime' . $aria('start_time') . '/>' . $message('start_time') . '
                                         </div>
                                         <div class="col-12 md:col-4 my-3">
                                             <label for="end_time" class="form-label">' . lang('End Time') . '</label>
-                                            <input value="' . $value('end_time') . '" type="text" name="end_time" id="end_time" class="form-control" autocomplete="off" data-pg-datetime/>
+                                            <input value="' . $value('end_time') . '" type="text" name="end_time" id="end_time" class="form-control' . $bad('end_time') . '" autocomplete="off" data-pg-datetime' . $aria('end_time') . '/>' . $message('end_time') . '
                                         </div>
                                         <div class="col-12 my-3">
                                             <label for="excluded_transit_dates" class="form-label">' . lang('Excluded Dates') . '</label>
-                                            <input value="' . $value('excluded_transit_dates') . '" type="text" name="excluded_transit_dates" id="excluded_transit_dates" class="form-control tagin min-height-tagin" data-pg-chips maxlength="255"/>
+                                            <input value="' . $value('excluded_transit_dates') . '" type="text" name="excluded_transit_dates" id="excluded_transit_dates" class="form-control tagin min-height-tagin' . $bad('excluded_transit_dates') . '" data-pg-chips maxlength="255"' . $aria('excluded_transit_dates') . '/>' . $message('excluded_transit_dates') . '
                                             <input type="text" id="excluded_transit_date_pick" class="form-control mt-2" data-pg-date data-pg-add-to-chips="excluded_transit_dates" autocomplete="off" placeholder="' . h(lang('Add Date')) . '" aria-label="' . h(lang('Add Date')) . '"/>
                                             <div class="form-text">' . lang('Excluded Dates for Shipping & Handling (e.g. Holidays). Split dates with enter key or \',\' key') . ' (' . get_date_format_help() . ')</div>' . $calendar_line . '
                                         </div>
                                         <div class="col-12 md:col-4 my-3">
                                             <label for="end_of_day" class="form-label">' . lang('End of Day Time') . '</label>
-                                            <input value="' . $value('end_of_day') . '" type="text" name="end_of_day" id="end_of_day" class="form-control" maxlength="8" data-pg-time/>
+                                            <input value="' . $value('end_of_day') . '" type="text" name="end_of_day" id="end_of_day" class="form-control' . $bad('end_of_day') . '" maxlength="8" data-pg-time' . $aria('end_of_day') . '/>' . $message('end_of_day') . '
                                             <div class="form-text">' . $time_help . '</div>
                                         </div>
                                         <div class="col-12 my-3">
@@ -1452,7 +1505,7 @@ function pg_shipping_method_form_cards($values, $zone_options, $calendar_line = 
                                                 <label class="" for="adjust_transit">' . lang('Adjust Transit for Country') . '</label>
                                             </div>
                                         </div>
-                                    </div>', 'shipping_method_dates_fold') . '
+                                    </div>', 'shipping_method_dates_fold', $dates_refused) . '
                                 </div>
                             </div>
                         </div>

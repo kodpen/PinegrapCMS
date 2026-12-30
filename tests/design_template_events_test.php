@@ -430,11 +430,13 @@ function test_events_tickets_catalog_and_shop_pages()
 		$amount = isset($prices[$currency]) ? $prices[$currency] : $prices['USD'];
 		pg_assert_same(pg_money_text($amount, $symbol), $pass['price'], "pass $key: card price is the product's");
 	}
-	// The sample events' prices are free or in the same currency.
-	foreach ($d['samples'] as $e) {
+	// The sample events' prices are free or in the same currency; the
+	// conference's words name the passes, whose price is the shop's.
+	$samples = $d['samples'];
+	pg_assert_same(lang('With a conference pass'), array_pop($samples)['price'], 'the conference says no figure');
+	foreach ($samples as $e) {
 		pg_assert_true($e['price'] === lang('Free') || strpos($e['price'], html_entity_decode($symbol, ENT_QUOTES | ENT_HTML5, 'UTF-8')) !== false, $e['title'] . ': price in the base currency');
 	}
-	pg_assert_contains($d['passes']['day']['price'], end($d['samples'])['price'], 'the conference starts at the day pass');
 
 	// The tickets page is there without the shop; every other page and
 	// widget of the shop needs it, and the tickets page places the listing.

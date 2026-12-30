@@ -177,7 +177,7 @@ if (ws_claude_schema_ready()) {
     $pg_settings_modals[] = ws_settings_claude_drawer($ws_viewer, $ws_credentials, $ws_form, $ws_dialog, ws_assistants_list_claude_agent($ws_agents));
     // The set-up on claude.ai, as numbered steps, and the newest requests
     // with the instructions' version, opened from its row and its drawer.
-    $pg_settings_modals[] = ws_settings_claude_setup_drawer($ws_dialog, $ws_admin);
+    $pg_settings_modals[] = ws_settings_claude_setup_drawer($ws_dialog, $ws_admin, $ws_form);
     $pg_settings_modals[] = ws_settings_claude_requests_drawer($ws_viewer, $ws_dialog);
 }
 
@@ -187,7 +187,15 @@ if (ws_ai_schema_ready()) {
 }
 
 if (ws_agents_ready()) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistants_add.php');
     $ws_apps = ws_agents_settings_apps();
+    // The key and secret of the application the save before this draw made.
+    $ws_agent_secret = ws_assistants_add_take($ws_viewer, isset($_GET['search']));
+
+    if ($ws_agent_secret !== null) {
+        $pg_settings_modals[] = ws_settings_agent_secret_drawer($ws_agent_secret, $ws_dialog);
+    }
+
     // The model assistants' limits and tokens of the month, read once too.
     $ws_months = array();
 
@@ -207,6 +215,7 @@ if (ws_agents_ready()) {
     // requests, read a row at a time) come when the drawer first opens; so
     // does an application agent's Security test.
     foreach ($ws_agents as $ws_agent) {
+        $ws_agent['fresh_secret'] = ($ws_agent_secret !== null) && ((int) $ws_agent_secret['id'] === (int) $ws_agent['id']);
         $ws_agent['reach_wide'] = isset($ws_wide[(int) $ws_agent['id']]);
 
         if (isset($ws_months[(int) $ws_agent['id']])) {
@@ -218,9 +227,20 @@ if (ws_agents_ready()) {
             pg_settings_later_url('workspace_assistants', 'agent-test-' . (int) $ws_agent['id'], $ws_dialog));
     }
 
-    if ($ws_admin) {
-        $pg_settings_modals[] = ws_settings_agent_drawer(null, $ws_viewer, $ws_apps, array(), $ws_form, $ws_dialog);
-    }
+}
+
+// The Add window: what can be added here, a card each.
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistants_add.php');
+$ws_offer = $ws_admin ? array(
+    'agents'       => ws_agents_ready(),
+    'claude'       => ws_claude_schema_ready(),
+    'claude_added' => ws_claude_schema_ready() && ws_assistants_list_claude_added(ws_claude_config()),
+    'server'       => ws_mcp_ready(),
+) : array();
+$ws_adds = !empty(ws_assistants_add_cards($ws_offer));
+
+if ($ws_adds) {
+    $pg_settings_modals[] = ws_settings_assistants_add_drawer($ws_offer, $ws_viewer, ws_agents_ready() ? $ws_apps : array(), $ws_form, $ws_dialog);
 }
 
 if (!empty($ws_rows) || ws_agents_ready() || ws_mcp_ready() || ws_claude_schema_ready()) {
@@ -228,7 +248,7 @@ if (!empty($ws_rows) || ws_agents_ready() || ws_mcp_ready() || ws_claude_schema_
     $ws_all = '';
     $ws_card = ws_assistants_list_card_html($ws_rows, array(
         'admin'  => $ws_admin,
-        'add'    => $ws_admin ? ws_assistants_list_add_html(ws_claude_schema_ready() && !ws_assistants_list_claude_added(ws_claude_config()), ws_agents_ready(), ws_mcp_ready(),
+        'add'    => $ws_admin ? ws_assistants_list_add_html($ws_adds,
             ws_mcp_ready() && in_array(ws_mcp_settings_kept($ws_mcp_relay)['for'], array('new', 'probe'), true)) : '',
         'people' => (ws_ai_schema_ready() && ws_assistant_use_may($ws_viewer)) ? ws_assistants_list_people_html() : '',
         'added'  => 'agent-' . $ws_added,
@@ -237,7 +257,7 @@ if (!empty($ws_rows) || ws_agents_ready() || ws_mcp_ready() || ws_claude_schema_
     // The drawer of the assistant just added opens from its row.
     if ($ws_added_row) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_setup.php');
-        $ws_card .= ws_model_setup_open_script($ws_added);
+        $ws_card .= ws_model_setup_open_script($ws_added) . ws_assistants_add_after_script($ws_added);
     }
 
     $ws_waiting = array_sum(array_map('intval', array_column($ws_requests, 'queued')));

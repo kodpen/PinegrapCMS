@@ -19,6 +19,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agent_faces.php');
+
 /* ---------------------------------------------------------------------------
    A row's state
    --------------------------------------------------------------------------- */
@@ -106,7 +108,7 @@ function ws_assistants_list_claude($facts, $now)
     return array(
         'key'     => 'claude',
         'anchor'  => '',
-        'face'    => '<span class="pg-icon-tile ws-agset-face pg-tone-violet" aria-hidden="true"><i class="bi bi-stars"></i></span>',
+        'face'    => ws_agent_face_html(array('kind' => 'claude')),
         'name'    => (string) ($facts['name'] ?? lang('Claude')),
         'handle'  => (string) ($facts['handle'] ?? 'claude'),
         'line'    => $line,
@@ -130,7 +132,7 @@ function ws_assistants_list_ai($facts)
     return array(
         'key'     => 'ai',
         'anchor'  => '',
-        'face'    => '<span class="pg-icon-tile ws-agset-face pg-tone-blue" aria-hidden="true"><i class="bi bi-cpu"></i></span>',
+        'face'    => ws_agent_face_html(array('kind' => 'ai')),
         'name'    => lang('Pinegrap AI'),
         'handle'  => 'ai',
         'line'    => lang('Built in') . ((($state === 'ready') && !empty($facts['pages_lacking'])) ? ' · ' . lang('cannot change pages yet') : ''),
@@ -209,7 +211,7 @@ function ws_assistants_list_agent($agent, $counts, $now, $lack = '')
     return array(
         'key'     => 'agent-' . $id,
         'anchor'  => 'pgset-ws-agent-row-' . $id,
-        'face'    => ws_agents_settings_face_html($agent),
+        'face'    => ws_agent_face_html($agent),
         'name'    => ((string) $agent['name'] !== '') ? (string) $agent['name'] : '@' . $agent['handle'],
         'handle'  => (string) $agent['handle'],
         'line'    => implode(' · ', array_filter($line, 'strlen')),
@@ -277,7 +279,7 @@ function ws_assistants_list_server($server, $state, $reason)
     return array(
         'key'     => 'mcp-' . $id,
         'anchor'  => '',
-        'face'    => '<span class="pg-icon-tile ws-agset-face pg-tone-amber" aria-hidden="true"><i class="bi bi-plug"></i></span>',
+        'face'    => ws_agent_face_html(array()),
         'name'    => ((string) $server['name'] !== '') ? (string) $server['name'] : '@' . $server['alias'],
         'handle'  => (string) $server['alias'],
         'line'    => lang('MCP server') . ' · ' . ws_mcp_host($server['url']),
@@ -365,31 +367,22 @@ function ws_assistants_list_fold($rows, $waiting = 0)
 }
 
 /**
- * "+ Add": the one button that adds, a menu of what can be added. Each opens
- * the drawer it is set up in.
+ * The list's one "+ Add": it opens the Add window, whose four cards hold a
+ * model, Claude, an agent from outside and an MCP server
+ * (ws_settings_assistants_add_drawer()).
  *
- * @param bool $claude Claude can be added: the site has it and it is not added
- * @param bool $agents the agents' table is there
- * @param bool $server an MCP server can be added
- * @param bool $reopen a server's form a check refused waits in its drawer
- * @return string HTML, '' when nothing can be added
+ * @param bool $any    something can be added here
+ * @param bool $reopen a server's form came back: its drawer opens again
+ * @return string HTML, '' for none
  */
-function ws_assistants_list_add_html($claude, $agents, $server, $reopen = false)
+function ws_assistants_list_add_html($any, $reopen = false)
 {
-    $item = function ($drawer, $icon, $label, $attrs = '') {
-        return '<li><button type="button" class="menu-item" data-bs-toggle="drawer" data-bs-target="#' . $drawer . '" aria-controls="' . $drawer . '"' . $attrs . '><i class="bi ' . $icon . ' me-3" aria-hidden="true"></i>' . h($label) . '</button></li>';
-    };
-    $items = ($agents ? $item('pgset-ws-agent-0', 'bi-key', lang('A model on your own key'), ' data-ws-agent-add="model"') : '')
-        . ($claude ? $item('pgset-ws-claude-setup', 'bi-stars', lang('Claude')) : '')
-        . ($agents ? $item('pgset-ws-agent-0', 'bi-robot', lang('An agent that connects from outside'), ' data-ws-agent-add="app"') : '')
-        . ($server ? $item('pgset-ws-mcp-add', 'bi-plug', lang('An MCP server'), $reopen ? ' data-ws-mcp-reopen' : '') : '');
-
-    if ($items === '') {
+    if (!$any) {
         return '';
     }
 
-    return '<span class="pg-menu-wrap flex-shrink-0"><button type="button" class="pg-button pg-button-quiet pg-button-sm" data-bs-toggle="menu" aria-expanded="false" data-ws-assistants-add><i class="bi bi-plus-lg" aria-hidden="true"></i>' . h(lang('Add')) . '</button>'
-        . '<ul class="menu pg-menu-end">' . $items . '</ul></span>';
+    return '<button type="button" class="pg-button pg-button-quiet pg-button-sm" data-bs-toggle="drawer" data-bs-target="#pgset-ws-agent-0" aria-controls="pgset-ws-agent-0" data-ws-assistants-add><i class="bi bi-plus-lg" aria-hidden="true"></i>' . h(lang('Add')) . '</button>'
+        . ($reopen ? '<button type="button" class="d-none" tabindex="-1" aria-hidden="true" data-bs-toggle="drawer" data-bs-target="#pgset-ws-mcp-add" data-ws-mcp-reopen></button>' : '');
 }
 
 /**
@@ -608,7 +601,7 @@ function ws_settings_assistant_own_drawer($key, $who, $body, $foot, $in_dialog)
 
     return pg_settings_drawer('pgset-' . $key, h($claude ? lang('Claude') : lang('Pinegrap AI')), $body, $in_dialog, $foot,
         h($claude ? lang('Your routine on claude.ai') : lang('Built in')), '',
-        '<span class="pg-icon-tile pg-icon-tile-lg ' . ($claude ? 'pg-tone-violet' : 'pg-tone-blue') . '" aria-hidden="true"><i class="bi ' . ($claude ? 'bi-stars' : 'bi-cpu') . '"></i></span>');
+        ws_agent_face_html(array('kind' => $claude ? 'claude' : 'ai'), WS_AGENT_FACE_HEAD));
 }
 
 /**

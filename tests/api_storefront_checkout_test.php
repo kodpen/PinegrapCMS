@@ -168,13 +168,14 @@ function test_storefront_checkout_routes_say_what_they_take()
 	$routes = _storefront_checkout_routes();
 	$sent = array_merge(array_column($routes['create']['params'], 'name'), array('shipping_method_id', 'arrival_date_id', 'lines'));
 
-	pg_assert_same(array('create', 'get', 'update', 'documents', 'confirm'), array_keys($routes));
+	pg_assert_same(array('create', 'get', 'update', 'documents', 'payment_intent', 'confirm'), array_keys($routes));
 
 	foreach ($routes as $key => $route) {
 		pg_assert_same(array(true, false, 'storefront:checkout'), array($route['cart_token'], $route['mcp'], $route['scope']), $key);
-		pg_assert_same($route['method'] === 'POST', !empty($route['dry_run']), $key . ' rehearses a change');
+		// The card fields' call changes nothing, so it has nothing to rehearse.
+		pg_assert_same(($route['method'] === 'POST') && ($key !== 'payment_intent'), !empty($route['dry_run']), $key . ' rehearses a change');
 		pg_assert_true(function_exists($route['handler']), $route['handler']);
-		pg_assert_same(array('documents' => 'storefront_checkout_pay', 'confirm' => 'storefront_confirm')[$key] ?? 'storefront_checkout', api_route_file($route['id']));
+		pg_assert_same(array('documents' => 'storefront_checkout_pay', 'payment_intent' => 'storefront_pay_fields', 'confirm' => 'storefront_confirm')[$key] ?? 'storefront_checkout', isset($route['file']) ? basename($route['file'], '.php') : api_route_file($route['id']));
 		pg_assert_same(array(), array_values(array_intersect(array('user_id', 'customer_id', 'contact_id', 'order_id', 'cart_id', 'vat_id', 'card_number'), array_column($route['params'], 'name'))), $key . ' names no person or cart');
 		pg_assert_same($key === 'confirm', in_array('total', array_column($route['params'], 'name'), true), $key . ': an amount is only held against the one of the server');
 	}

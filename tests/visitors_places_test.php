@@ -37,7 +37,8 @@ function test_visitors_places_top_skips_empty_values_and_keeps_the_limit()
 	pg_assert_same(2, count($top));
 	pg_assert_same('Istanbul', $top[0]['label']);
 	pg_assert_same(300, $top[0]['value']);
-	pg_assert_same(pg_format_number(300, 0) . ' · ' . pg_visitors_percent(30, 0), $top[0]['text'], 'share of all visits, not of the known ones');
+	pg_assert_same(pg_format_number(300, 0), $top[0]['figure']);
+	pg_assert_same(pg_visitors_percent(30, 0), $top[0]['share'], 'share of all visits, not of the known ones');
 	pg_assert_same('Ankara', $top[1]['label']);
 
 	pg_assert_same(array(), pg_visitors_places_top(array(array('value' => '', 'visits' => 9)), 9, 10), 'only the empty value: no row');
@@ -119,9 +120,40 @@ function test_visitors_places_share_text_rounds_by_size()
 	pg_assert_same(pg_visitors_percent(0, 1), pg_visitors_places_share_text(0, 0));
 }
 
-function test_visitors_places_split_bar_draws_segments_and_escapes_labels()
+function test_visitors_cards_bars_measure_against_the_largest()
 {
-	$html = pg_visitors_places_split_bar(array(
+	require_once(PG_FUNCTIONS_DIR . '/includes/visitors/cards.php');
+
+	$rows = pg_visitors_card_bar_rows(array(
+		array('label' => 'A', 'value' => 200, 'figure' => '200', 'share' => ''),
+		array('label' => 'B', 'value' => 25, 'figure' => '25', 'share' => '12%'),
+		array('label' => 'C', 'value' => 0, 'figure' => '0', 'share' => ''),
+	));
+
+	pg_assert_same(array(100, 12.5, 0), array_map(function ($row) { return $row['width'] + 0; }, $rows));
+	pg_assert_same(array(), pg_visitors_card_bar_rows(array()));
+	pg_assert_same('12.5', pg_visitors_card_width(12.5));
+	pg_assert_same(2, substr_count(pg_visitors_card_bars($rows, 'List'), 'style="width:'), 'no bar for a zero');
+
+	$zero = pg_visitors_card_bar_rows(array(array('label' => 'A', 'value' => 0, 'figure' => '0', 'share' => '')));
+	pg_assert_same(0, $zero[0]['width'], 'no division by zero');
+}
+
+function test_visitors_cards_table_names_rows_and_folds()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/visitors/cards.php');
+
+	$html = pg_visitors_card_table('<Title>', array('Name', 'Count'), array(array('<a>', 3), array('b', 2)), array('limit' => 1));
+
+	pg_assert_contains('<h3 class="pg-report-frame-title">&lt;Title&gt;</h3>', $html);
+	pg_assert_contains('<th scope="row">&lt;a&gt;</th>', $html);
+	pg_assert_contains('is-collapsed', $html);
+	pg_assert_contains('data-pg-more=', $html);
+}
+
+function test_visitors_places_split_bars_draw_a_row_a_part_and_escapes_labels()
+{
+	$html = pg_visitors_places_split_bars(array(
 		array('key' => 'desktop', 'label' => '<b>Desk</b>', 'visits' => 3, 'share' => 75.0),
 		array('key' => 'tablet', 'label' => 'Tablet', 'visits' => 0, 'share' => 0.0),
 		array('key' => 'unknown', 'label' => 'Unknown', 'visits' => 1, 'share' => 25.0),
@@ -131,11 +163,11 @@ function test_visitors_places_split_bar_draws_segments_and_escapes_labels()
 	pg_assert_true(strpos($html, '<b>Desk') === false, 'label escaped');
 	pg_assert_contains('style="width:75%"', $html);
 	pg_assert_contains('style="width:25%"', $html);
-	pg_assert_same(2, substr_count($html, 'style="width:'), 'no segment for a part without visits');
+	pg_assert_same(2, substr_count($html, 'style="width:'), 'no bar for a part without visits');
 	pg_assert_contains('is-unknown', $html);
 	pg_assert_contains('aria-label="Devices"', $html);
 
-	pg_assert_contains('pg-visitors-empty', pg_visitors_places_split_bar(array(), 'Devices'));
+	pg_assert_contains('pg-visitors-empty', pg_visitors_places_split_bars(array(), 'Devices'));
 }
 
 function test_visitors_places_country_label_names_codes_and_keeps_names()

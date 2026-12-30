@@ -19,6 +19,10 @@ module: drawing_3d
 ## Where does an example's picture come from?
 - `_thing()` makes a thing's address from its name; an example's comes from the catalogue's `picture`, taken only as `<base path>/3d/examples/<name>.webp` (`pg_drawing_3d_example_file()`): never another host, a query or `..`. No redirect is followed.
 
+## What did the platform's side confirm on 2026-12-30?
+- No site mark: 422 with `code` `validation_failed` and `errors[0]` = {`field`: `X-Pinegrap-Install`, `code`: `required`}; a malformed mark gives `invalid` there.
+- `POST /3d/drawings/{id}/delete` answers in `state`: a queued drawing 200 `stopped`, one being drawn 202 `stopping`, an ended or stopped one 200 `gone`. An unknown id: 404 `drawing_not_found`.
+
 Tests: `tests/drawing_3d_test.php`, `tests/drawing_3d_page_test.php`.
 
 Related: docs/memory/platform/drawing-3d-client.md, docs/memory/ui/connections-drawing-3d-page.md

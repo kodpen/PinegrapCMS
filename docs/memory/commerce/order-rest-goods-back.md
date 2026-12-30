@@ -7,6 +7,7 @@ module: order_return_paid, ecommerce, cash_on_delivery
 ## Does an order still ask for its unpaid rest once the goods are back?
 - No (architect, 2026-12-28, #22457): neither an exchange's difference nor what a gift card left short. Before, a buyer who gave an exchange order's goods back still read "Still to pay: 12.00", View Order "Awaiting 12.00 (exchange difference)", and revenue counted the 12.00.
 - `pg_order_short_asked($order)` and `pg_order_short_asked_sql($table)` say what is asked for: 0 once every active line's units were given back (`pg_order_line_given_back_sql()`: returns refunded or exchanged, and refunds of lines). Both read `pg_order_goods_back_sql()`; `tests/order_short_asked_test.php` holds them together.
+- Of an exchange they are lower by what the buyer already paid on its invoice (`erp/erp-exchange-receipt-follows.md`); `pg_order_short_waited()` is the goods rule alone.
 - The lines are read for an order with a rest above 0 alone. A row without its `id` is taken as not given back: a new reader selects `id`.
 
 ## Why is the column not set to 0?
@@ -21,7 +22,7 @@ module: order_return_paid, ecommerce, cash_on_delivery
 - Whoever asks whether the money came in: `pg_order_gift_card_short_none_sql()` (picking, access, reviews), the automatic invoice, `pg_return_payment_state()`, the order page's "Payment Received" step, for an exchange too (`order-exchange-rest-told.md`), `pg_order_money_asked()`.
 
 ## What does revenue count?
-- `pg_order_revenue()` and its SQL take the rest off an exchange order's total once it is asked for no more. A gift card's rest stands beside the total, so nothing is taken off there.
+- `pg_order_revenue()` and its SQL take the rest off an exchange order's total once its goods are back (`pg_order_short_waited()`). A gift card's rest stands beside the total, so nothing is taken off there.
 - The Order Report's and the sales API's other columns do not hold it: for such an order they add up to the rest more than its Total.
 
 - The orders list names an exchange's rest "exchange difference", in the pill and in the search; it said "gift cards" while its rows lacked `follows_kind`.

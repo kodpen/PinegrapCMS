@@ -76,7 +76,7 @@ function test_designer_read_doors_one_answer()
 {
 	$got = designer_read_doors_test_answers();
 
-	foreach (array('page_load', 'page_clicks', 'presence', 'ghost_page', 'preview_page') as $door) {
+	foreach (array('page_load', 'page_clicks', 'page_clicks_records', 'presence', 'ghost_page', 'preview_page') as $door) {
 		pg_assert_same($got['one'][$door][98], $got['one'][$door][2], $door);
 		pg_assert_same($got['one'][$door][98], $got['one'][$door][3], $door . ', Recycle Bin');
 		pg_assert_true($got['one'][$door][1] !== $got['one'][$door][98], $door . ' answers for their own page');

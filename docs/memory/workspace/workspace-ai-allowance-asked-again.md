@@ -10,11 +10,12 @@ description: The hold of a spent daily Pinegrap AI allowance is asked again befo
 - `ws_ai_allowance_ask()` (`includes/workspace/ai_allowance.php`), one `GET /license` through `ws_ai_quota_refresh(true)`, so the settings row and the licence card show the fresh figure too.
 - `ws_ai_kick()`, while a question waits under the day's hold: every screen that waits calls it, and the hourly job.
 - `ws_talk_ai_spent()`, when a new line of a talk would be refused because the kept figure is at its limit. Without it a raised allowance was never learned there: no request is made, so nothing kicks.
+- The Site keeper does not wait under the day's hold while it has an extra allowance.
 - Never on the way to a screen that only opens.
 
 ## How often?
 - At most once in `WS_AI_ALLOWANCE_ASK_EVERY` (300 s) for the site, counted from the refusal or the last asking: 12 calls an hour at most, however many questions wait.
-- `config_text` row `ws_ai_allowance_hold` (JSON: `until`, `room`, `asked`). `pg_config_text_claim()` takes the turn, so two screens at once make one call. The turn is spent also when the server does not answer.
+- `config_text` row `ws_ai_allowance_hold` (JSON: `until`, `room`, `asked`, and the Site keeper's `extra` and `wait`: `site-keeper-gateway-mark.md`). `pg_config_text_claim()` takes the turn, so two screens at once make one call. The turn is spent also when the server does not answer.
 
 ## When is the hold lifted?
 - Only the day's hold: `until` equals `ws_ai_hold_until`. The month's budget, a passing fault and any hold written later keep their own end.

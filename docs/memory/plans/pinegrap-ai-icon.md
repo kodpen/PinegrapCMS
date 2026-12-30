@@ -24,13 +24,12 @@ priority: 6
 ## PA1: what does it do?
 - Copies the two SVG files to `assets/images/pinegrap-ai.svg` and `assets/images/pinegrap-ai-static.svg`.
 - Pinegrap AI's own avatar URL becomes the static file: the `ai` entry of the assistants list (`includes/workspace/delegation.php`, `'avatar' => …ws-ai.svg`), the mention data in `includes/workspace/ai.php`, and the app row `includes/workspace/messages.php` builds when `ws_ai_is_app()`.
-- `ws-ai.svg` stays the fallback here (`agent_shown.php`, `proposals.php`, `mcp_catalogue.php`, `ws_assistant_avatar()`), Claude `ws-assistant.svg`; `agent-marks.md` replaces both.
-- `agentFace()` in `assets/js/workspace.js` (and its use in `workspace_channel_activity.js`): for Pinegrap AI (key `ai`, or the app id of `ws_ai_config()`) it returns an `img` of the picture at the face's size with `alt=""` (the name is beside it), the animated file in the members row and the agent card, the static one elsewhere. Other agents keep the tone square with `bi-stars` / `bi-robot`.
+- `agentFace()` in `assets/js/workspace.js` (and its use in `workspace_channel_activity.js`): for Pinegrap AI (key `ai`, or the app id of `ws_ai_config()`) it returns an `img` of the picture at the face's size with `alt=""` (the name is beside it), the animated file in the members row and the agent card, the static one elsewhere. Other agents: `workspace/agent-faces.md`.
 - Sandbox: the channel, light and dark, 1,440 and 390 px; "Screen check" shows the members row and a Pinegrap AI message.
 
 ## PA2: what does it do?
-- The Assistant card's avatar (`pg-dash-ai-avatar`, a gradient circle with `bi-stars`): when the card speaks as Pinegrap AI it shows `pinegrap-ai.svg` (animated) at 2rem, rounded square, no gradient behind it. When it speaks as Claude it keeps what it has now.
-- The gradient rule in `assets/css/pg_dash.src.css` goes when no speaker uses it any more.
+- The Assistant card's avatar (`pg-dash-ai-avatar`, a gradient circle with `bi-stars`): when the card speaks as Pinegrap AI it shows `pinegrap-ai.svg` (animated) at 2rem, rounded square, no gradient behind it. When it speaks as Claude it shows Claude's mark (`ui/agent-marks-drawn.md`).
+- The gradient circle's rule in `assets/css/pg_dash.src.css` is gone: no speaker uses it.
 - Opens the dashboard on a sandbox, light and dark, and fills "Screen check".
 
 ## What does not change?

@@ -39,8 +39,20 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
-// The highest amount the converted columns hold (INT UNSIGNED).
+// The highest amount a gift card holds (INT UNSIGNED), and a commission until
+// its column is widened.
 define('PG_BASE_MOVE_BALANCE_MAX', 4294967295);
+
+/**
+ * The highest amount a table's converted columns hold.
+ *
+ * @param string $table
+ * @return int
+ */
+function pg_base_move_balances_max($table)
+{
+    return (($table === 'gift_cards') || (pg_order_amount_max() <= PG_PRODUCT_PRICE_MAX)) ? PG_BASE_MOVE_BALANCE_MAX : 9007199254740991;
+}
 
 /**
  * The tables, in the order they are converted, each with its amount columns.
@@ -99,7 +111,7 @@ function pg_base_move_balances_start(array $move)
         $row = array_map('intval', mysqli_fetch_row($result));
         $tops[$table] = $row[0] + 1;
 
-        if (max(array_slice($row, 1)) * (float) $move['rate'] > PG_BASE_MOVE_BALANCE_MAX) {
+        if (max(array_slice($row, 1)) * (float) $move['rate'] > pg_base_move_balances_max($table)) {
             return lang(array(
                 'string' => 'The shop cannot move to {var:1}: at this rate a gift card, store credit or commission would be higher than the highest amount that can be stored.',
                 'vars' => array($move['new']),

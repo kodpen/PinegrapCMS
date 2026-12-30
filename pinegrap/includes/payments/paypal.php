@@ -440,6 +440,21 @@ function pg_payment_paypal_refused($order, $error, $message, $code, $state = arr
 }
 
 /**
+ * A refusal PayPal took no money with: the order was not approved, or its
+ * capture was refused. raw.untaken says it to a caller who may let go of the
+ * payment. Pure.
+ *
+ * @param array $answer pg_payment_paypal_refused()
+ * @return array
+ */
+function pg_payment_paypal_untaken($answer)
+{
+    $answer['raw']['untaken'] = true;
+
+    return $answer;
+}
+
+/**
  * The sentence the visitor reads for a refusal.
  *
  * @param string $code
@@ -860,7 +875,7 @@ function pg_payment_paypal_complete_with($order, $amount, $return, $state, $sett
                     return $unanswered($capture);
                 }
 
-                return pg_payment_paypal_refused($order, pg_payment_paypal_visitor_error($capture['code']), $capture['message'], $capture['code']);
+                return pg_payment_paypal_untaken(pg_payment_paypal_refused($order, pg_payment_paypal_visitor_error($capture['code']), $capture['message'], $capture['code']));
             }
 
             return pg_payment_paypal_capture_answer($order, $amount, $started, $capture['body'], $settings, $http, $token['token'], $state);
@@ -873,7 +888,7 @@ function pg_payment_paypal_complete_with($order, $amount, $return, $state, $sett
         case 'CREATED':
         case 'PAYER_ACTION_REQUIRED':
         case 'VOIDED':
-            return pg_payment_paypal_refused($order, lang('The payment was cancelled.'), 'PayPal order ' . $paypal_id . ' is ' . $status, '');
+            return pg_payment_paypal_untaken(pg_payment_paypal_refused($order, lang('The payment was cancelled.'), 'PayPal order ' . $paypal_id . ' is ' . $status, ''));
     }
 
     return pg_payment_paypal_refused($order, lang('The payment was not accepted.'), 'PayPal order ' . $paypal_id . ' is ' . ($status !== '' ? $status : '(no status)'), '');

@@ -24,7 +24,7 @@ require_once(__DIR__ . '/helpers/php_run.php');
 // The templates whose price lists were translated texts once.
 function _test_site_prices_templates()
 {
-	return array('clinic', 'salon', 'cafe', 'law', 'realestate', 'portfolio', 'appstudio');
+	return array('clinic', 'salon', 'cafe', 'law', 'realestate', 'portfolio', 'appstudio', 'courses');
 }
 
 // A price inside a lang() text follows the language: a Turkish site selling

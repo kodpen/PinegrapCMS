@@ -61,7 +61,7 @@ function test_settings_workspace_agents_section_list_and_anchor()
 	$card = settings_workspace_agents_test_source('includes/settings/workspace_assistants.php');
 	pg_assert_false(strpos($card, "array('ws-agents'") !== false, 'no link to the old card');
 	pg_assert_contains('ws_settings_agent_drawer($ws_agent,', $card, 'each agent\'s drawer');
-	pg_assert_contains('ws_settings_agent_drawer(null,', $card, 'Add an agent\'s drawer');
+	pg_assert_contains('ws_settings_assistants_add_drawer($ws_offer,', $card, 'the Add window');
 }
 
 function test_settings_workspace_agents_names_read_alike()
@@ -70,7 +70,7 @@ function test_settings_workspace_agents_names_read_alike()
 		'kind' => 'model', 'handle' => 'koordinator', 'name' => 'Koordinatör', 'role' => 'coordinator', 'duty' => "Keep the board.\nAnswer in Turkish.", 'app_id' => '4', 'provider' => 'azure', 'model' => 'gpt-x',
 		'status' => 'paused', 'door_kind' => 'poll', 'door_url' => '', 'base' => 'https://x.openai.azure.com/openai/v1', 'wake_every' => '30',
 		'wake_note' => 'Look at the board', 'key' => 'sk-1', 'key_clear' => '', 'door_secret' => '', 'door_secret_clear' => '1', 'token_limit' => '5000',
-		'context_size' => '250000', 'hourly_max' => '45',
+		'context_size' => '250000', 'app_make' => '', 'hourly_max' => '45',
 	);
 	pg_assert_same($fields, ws_agents_settings_input($fields), 'the dialog\'s fields');
 
@@ -89,9 +89,9 @@ function test_settings_workspace_agents_form_shows_the_kind_fields()
 	$form = settings_workspace_agents_test_function('includes/workspace/agents_settings.php', 'ws_agents_settings_form');
 
 	// The kind first; an application's and a model's fields hang on it.
-	pg_assert_true(strpos($form, "\$field('kind', lang('Kind')") < strpos($form, "\$field('handle',"), 'Kind first');
+	pg_assert_true(strpos($form, "\$select('kind',") < strpos($form, "\$field('handle',"), 'Kind first');
 	pg_assert_true(strpos($form, "\$field('provider',") < strpos($form, "\$field('model',"), 'the provider before its model');
-	pg_assert_contains('$agent ? $sections : array_reverse($sections)', $form, 'a new one starts from how it is reached');
+	pg_assert_contains("ws_assistants_add_step_html('who', 'start',", $form, 'a new one\'s fields stand in the Add window\'s steps');
 	pg_assert_contains("\$when_kind('app')", $form, 'an application\'s fields');
 	pg_assert_contains("\$when_kind('model')", $form, 'a model\'s fields');
 	pg_assert_contains("'door_kind=push', \$push)", $form, 'the push address and token only for a push door');

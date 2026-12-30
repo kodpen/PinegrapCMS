@@ -35,7 +35,7 @@ module: update
 ## What was looked at and not taken?
 - A warning in the `version` field of the update server's answer: the old update screen prints it, but a comparison reads it, and the server is not ours.
 - `download_assistant.php` standing alone: it would need its own administrator check.
-- For the next version: a plain page from `functions.php` when a module is missing (a handler for fatal errors, no file checks). It helps after a kill, not surely after a full disk, where `init.php` itself was cut.
+- A module that is missing or cut answers with a plain page from `functions.php` (`platform/files-incomplete-page.md`). It helps after a kill, not surely after a full disk, where `init.php` itself was cut.
 
 ## Does the new updater have it?
 - No (tried with the updater of the beta of 2026-12-27, confirmed 1, 2026-12-29): after a kill at four moments a second Update finished. With 40 and 150 MB free it stopped before any live file was written and said that the disk is full; the site stayed as it was. How: `update-replace-window.md`.

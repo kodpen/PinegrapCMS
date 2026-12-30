@@ -106,7 +106,7 @@ $track_pill = function ($key, $tag = 'span') use ($el, $icon, $span, $tracks) {
 // The opening hero: where and when, the line, the way to register and the
 // passes, the figures counting up, and an attendee's badge hanging on its
 // lanyard from the band's top edge.
-$conference_hero = function () use ($el, $heading, $para, $link, $span, $icon, $container, $row, $col, $attr, $fx, $detail, $second_button, $figures, $venue, $passes) {
+$conference_hero = function () use ($el, $heading, $para, $link, $span, $icon, $container, $row, $col, $attr, $fx, $detail, $second_button, $figures, $venue, $passes, $widget) {
     $figure_cols = array();
     foreach ($figures as $f) {
         $figure_cols[] = $col(array(
@@ -127,8 +127,9 @@ $conference_hero = function () use ($el, $heading, $para, $link, $span, $icon, $
         )),
         $el('a', 'd-inline-flex align-items-center gap-2 small fw-semibold link-body-emphasis link-underline-opacity-25', lang('Passes'), array(
             $icon('bi-ticket-perforated'),
-            $span(sprintf(lang('Passes from %s'), $passes['day']['price']), '', lang('Text')),
+            $span(lang('See the passes'), '', lang('Text')),
         ), array('href' => '{{page:tickets}}')),
+        $widget('passes_from'),
     )), array('effect' => 'slide-up', 'trigger' => 'load', 'duration' => 800));
     $chip = function ($text) use ($el, $span) {
         return $el('li', 'badge border text-body-emphasis fw-semibold text-wrap', $text, array($span($text, '', lang('Text'))));

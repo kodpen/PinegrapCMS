@@ -100,13 +100,11 @@ function test_visitors_sources_markup_escapes_values_and_draws_the_bar()
 		array('value' => 'direct', 'visits' => 1),
 	), array(array('value' => 'organic', 'visits' => 1)), array('organic', 'direct'));
 
-	$stack = pg_visitors_sources_stack($rows, $labels);
-	pg_assert_contains('is-organic', $stack);
-	pg_assert_contains('width:75.0%', $stack);
-	pg_assert_contains('width:25.0%', $stack);
-
 	$table = pg_visitors_sources_channel_table($rows, $labels, true);
 	pg_assert_contains(h($labels['organic']), $table);
+	pg_assert_contains('<b style="width:75%"></b>', $table, 'the share as a meter');
+	pg_assert_contains('<b style="width:25%"></b>', $table);
+	pg_assert_contains('<th scope="row"', $table, 'the channel names its row');
 	pg_assert_contains('is-good', $table, 'the change against the earlier period');
 
 	$plain = pg_visitors_sources_channel_table($rows, $labels, false);

@@ -5,7 +5,7 @@ description: One avatar and icon per MCP server asked by its alias ('mcp:<id>'),
 
 ## What is an MCP agent drawn with?
 - `ws_mcp_agent_identity($server, $server_id = 0)` (mcp_catalogue.php): `avatar` = `pg_initials_avatar_url(pg_initials(alias), 'contact', 'mcp<id>')`, `icon` = the catalogue entry's Bootstrap icon when the server's address is a ready-made connector, else `bi-plug`; also `initials`, `seed` and `catalogue` (the entry key or ''), so a later avatar change needs no second lookup.
-- A server that is an agent itself (`ws_mcp_agent_mode()`) shows the dashed hexagon instead of its letters: `ws_mcp_agent_face($identity, true)`, `workspace/agent-faces.md`.
+- A server that is an agent itself (`ws_mcp_agent_mode()`) shows the chip's hexagon instead of its letters: `ws_mcp_agent_face($identity, true)`, `workspace/agent-faces.md`.
 - The initials come from the alias (what the agent is called in tags), never the server name.
 - An icon that is not a `bi-…` class falls back to `bi-plug` (it goes into a class attribute).
 - A deleted server (`null` row, its id given): the letters of "mcp", its id's colour, `bi-plug`. `ws_mcp_agent_identity_for_id()` reads the row and falls back the same way.

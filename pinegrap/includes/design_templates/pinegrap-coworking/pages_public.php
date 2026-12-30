@@ -145,11 +145,13 @@ $way_lines = array(
     'meeting' => lang('Booked by the hour, screen and coffee included'),
     'event'   => lang('Talks and launches for up to eighty'),
 );
-$cw_hero = function () use ($el, $heading, $para, $link, $image, $span, $icon, $container, $row, $col, $attr, $fx, $kinds, $kind_from, $unit_words, $way_lines, $query, $photo, $hub) {
+$cw_hero = function () use ($widget, $el, $heading, $para, $link, $image, $span, $icon, $container, $row, $col, $attr, $fx, $kinds, $kind_from, $unit_words, $way_lines, $query, $photo, $hub) {
     $ways = array();
     $n = 0;
     foreach ($kinds as $kkey => $k) {
         $n++;
+        // A desk is a plan of the shop: its price is the product's.
+        $plan_widget = array('hot' => 'day_pass_from', 'fixed' => 'resident_from');
         $ways[] = $el('li', '', sprintf(lang('Way %d'), $n), array(
             $el('a', 'pg-cw-way d-flex align-items-center gap-3 p-3 rounded-3 text-body text-decoration-none', $k['title'], array(
                 $el('div', 'd-inline-flex align-items-center justify-content-center rounded-3 bg-primary-subtle text-primary-emphasis p-2 lh-1', lang('Icon Box'), array(
@@ -159,7 +161,7 @@ $cw_hero = function () use ($el, $heading, $para, $link, $image, $span, $icon, $
                     $span($k['title'], 'd-block fw-bold', lang('Name')),
                     $span($way_lines[$kkey], 'd-block small text-body-secondary', lang('Text')),
                 )),
-                $el('div', 'text-end text-nowrap pg-cw-price', lang('Price'), array(
+                isset($plan_widget[$kkey]) ? $widget($plan_widget[$kkey]) : $el('div', 'text-end text-nowrap pg-cw-price', lang('Price'), array(
                     $span(lang('Starting at'), 'd-block small text-body-secondary', lang('Label')),
                     $span($kind_from($kkey), 'fw-bold', lang('Price')),
                     $span($unit_words[$k['unit']], 'small text-body-secondary', lang('Unit')),

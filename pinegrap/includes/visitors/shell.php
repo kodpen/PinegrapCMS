@@ -320,6 +320,8 @@ function pg_visitors_table_id($part = null)
  *               button (assets/js/pg_visitors.src.js), 0 for all
  *   hide_first  the first heading is read out but not shown, when the
  *               list's own title already names the column
+ *   report      drawn as the report screen's table, for a card of
+ *               pg_visitors_card_table(): the first column names the row
  *   groups      a heading row above the column headings: a list of
  *               array('label' => text, 'span' => columns); an empty
  *               label leaves its columns blank
@@ -339,6 +341,7 @@ function pg_visitors_table(array $headings, array $rows, array $opts = array())
     $ends = array();
     $head = '';
     $hide_first = !empty($opts['hide_first']);
+    $report = !empty($opts['report']);
 
     foreach (array_values($headings) as $index => $heading) {
         $label = is_array($heading) ? (string) $heading['label'] : (string) $heading;
@@ -378,12 +381,15 @@ function pg_visitors_table(array $headings, array $rows, array $opts = array())
 
         foreach (array_values($row) as $index => $cell) {
             $class = !empty($ends[$index]) ? ' class="text-end"' : '';
+            // The report table's first column names its row.
+            $open = ($report && ($index === 0)) ? 'th scope="row"' : 'td';
+            $close = ($report && ($index === 0)) ? 'th' : 'td';
 
             if (is_array($cell)) {
                 $sort = isset($cell['sort']) ? ' data-sort="' . h((string) $cell['sort']) . '"' : '';
-                $body .= '<td' . $class . $sort . '>' . (isset($cell['html']) ? $cell['html'] : '') . '</td>';
+                $body .= '<' . $open . $class . $sort . '>' . (isset($cell['html']) ? $cell['html'] : '') . '</' . $close . '>';
             } else {
-                $body .= '<td' . $class . '>' . h((string) $cell) . '</td>';
+                $body .= '<' . $open . $class . '>' . h((string) $cell) . '</' . $close . '>';
             }
         }
 
@@ -398,8 +404,18 @@ function pg_visitors_table(array $headings, array $rows, array $opts = array())
 
     if ($more) {
         $button = '
-            <button type="button" class="btn btn-sm btn-text theme-primary pg-visitors-more" data-pg-more="' . h($id) . '" aria-controls="' . h($id) . '" aria-expanded="false"'
+            <button type="button" class="' . ($report ? 'pg-button pg-button-quiet pg-button-sm' : 'btn btn-sm btn-text theme-primary pg-visitors-more') . '" data-pg-more="' . h($id) . '" aria-controls="' . h($id) . '" aria-expanded="false"'
             . ' data-pg-fewer="' . h(lang('Show fewer')) . '">' . h(lang(array('string' => 'Show all ({var:1})', 'vars' => array(pg_format_number(count($rows), 0))))) . '</button>';
+    }
+
+    if ($report) {
+        return '
+        <div class="pg-report-frame-body">
+            <table class="pg-report-table pg-visitors-report-table' . ($more ? ' is-collapsed' : '') . '"' . (($id !== '') ? ' id="' . h($id) . '"' : '') . $label . '>
+                <thead>' . $groups . '<tr>' . $head . '</tr></thead>
+                <tbody>' . $body . '</tbody>
+            </table>
+        </div>' . (($button !== '') ? '<div class="pg-report-frame-foot">' . $button . '</div>' : '');
     }
 
     return '
@@ -409,6 +425,71 @@ function pg_visitors_table(array $headings, array $rows, array $opts = array())
                 <tbody>' . $body . '</tbody>
             </table>
         </div>' . $button;
+}
+
+/**
+ * What a change is told against: the days of a ready period, the day before
+ * for a single day, the previous period for any other. Pure but for lang().
+ *
+ * @param array $period pg_visitor_period()
+ * @return string text
+ */
+function pg_visitors_against(array $period)
+{
+    if (in_array($period['key'], array('7d', '30d', '90d'), true)) {
+        return lang(array('string' => 'against the previous {var:1} days', 'vars' => array((int) $period['key'])));
+    }
+
+    return in_array($period['key'], array('today', 'yesterday'), true) ? lang('against the day before') : lang('against the previous period');
+}
+
+/**
+ * The head of a card: its title, a small note, and what stands at its end.
+ *
+ * @param string $id    the heading's id
+ * @param string $title text
+ * @param string $note  text
+ * @param string $end   HTML
+ * @param string $tile  HTML before the title, an icon tile
+ * @param int    $level of the heading: 3 for a card inside a section
+ * @return string HTML
+ */
+function pg_visitors_card_head($id, $title, $note, $end, $tile = '', $level = 2)
+{
+    $tag = 'h' . (int) $level;
+
+    return '<header class="pg-visitors-card-head">' . $tile . '<' . $tag . ' class="pg-visitors-card-title" id="' . $id . '">' . h($title) . '</' . $tag . '>'
+        . (($note !== '') ? '<small>' . h($note) . '</small>' : '') . (($end !== '') ? '<div class="pg-visitors-card-end">' . $end . '</div>' : '') . '</header>';
+}
+
+/**
+ * The rows of a card of moved records: the name over its kind, the views and
+ * the change, a new record under a pill. '' for no row.
+ *
+ * @param array $rows pg_dashboard_v2_moves_row(), with 'url' for a link
+ * @return string HTML
+ */
+function pg_visitors_moves_list(array $rows)
+{
+    $items = '';
+
+    foreach ($rows as $row) {
+        $falling = ($row['move'] === 'falling');
+        $name = '<b title="' . h($row['text']) . '">' . h($row['text']) . '</b>' . (($row['note'] !== '') ? '<small>' . h($row['note']) . '</small>' : '');
+
+        if (!empty($row['url'])) {
+            $name = '<a href="' . h($row['url']) . '" target="_blank" rel="noopener">' . $name . '</a>';
+        }
+
+        $change = ($row['move'] === 'new')
+            ? '<span class="pg-pill pg-tone-blue">' . h($row['change']) . '</span>'
+            : '<i class="bi bi-arrow-' . ($falling ? 'down' : 'up') . '-short" aria-hidden="true"></i><span class="visually-hidden">' . h($row['spoken']) . ' </span>' . h($row['change']);
+
+        $items .= '<li><span class="pg-visitors-move-name">' . $name . '</span>'
+            . '<span class="pg-visitors-move-views" title="' . h($row['label']) . '">' . h($row['value']) . '</span><span class="pg-visitors-move-change ' . ($falling ? 'is-bad' : 'is-good') . '">' . $change . '</span></li>';
+    }
+
+    return ($items !== '') ? '<ul class="pg-visitors-moves">' . $items . '</ul>' : '';
 }
 
 /**

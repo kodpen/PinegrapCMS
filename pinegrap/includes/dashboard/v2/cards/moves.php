@@ -175,23 +175,39 @@ function pg_content_moves($user, array $types = array('form', 'product'), $limit
     }
 
     $period = pg_visitor_period(array('p' => '30d'), ($now === null) ? time() : (int) $now);
-    $rows = array('form' => array(), 'product' => array());
+    $views = array();
 
     foreach ((array) db_items(pg_content_moves_views_sql($period, $types)) as $row) {
-        $views = array('type' => $row['is_product'] ? 'product' : 'form', 'id' => (int) $row['item_id'], 'now' => (int) $row['views_now'], 'before' => (int) $row['views_before']);
-
-        // One the rule leaves out whenever it was published is not looked up.
-        if (pg_content_move($views['now'], $views['before']) || pg_content_move($views['now'], $views['before'], true)) {
-            $rows[$views['type']][$views['id']] = $views;
-        }
+        $views[] = array('type' => $row['is_product'] ? 'product' : 'form', 'id' => (int) $row['item_id'], 'now' => (int) $row['views_now'], 'before' => (int) $row['views_before']);
     }
 
+    $rows = pg_content_moves_candidates($views);
     $named = pg_content_named($user, array('form' => array_keys($rows['form']), 'product' => array_keys($rows['product'])));
     $lists = pg_content_moves_pick(array_merge(
         pg_content_moves_articles($rows['form'], $named['form'], $period),
         pg_content_moves_products($rows['product'], $named['product'], $period)), $limit);
 
     return pg_content_moves_names($lists);
+}
+
+/**
+ * The rows that may be a move, by type and id: one the rule leaves out
+ * whenever it was published is not looked up. Pure.
+ *
+ * @param array[] $views each with type, id, now, before
+ * @return array form => id => row, product => id => row
+ */
+function pg_content_moves_candidates(array $views)
+{
+    $rows = array('form' => array(), 'product' => array());
+
+    foreach ($views as $row) {
+        if (pg_content_move($row['now'], $row['before']) || pg_content_move($row['now'], $row['before'], true)) {
+            $rows[$row['type']][$row['id']] = $row;
+        }
+    }
+
+    return $rows;
 }
 
 /**

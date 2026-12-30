@@ -307,7 +307,7 @@ Ein kurzer Überblick; die vollständige Liste steht auf [pinegrap.com/features]
 | **PHP** | 7.1 bis 8.6. Jede Änderung wird auf PHP 7.1 und 8.6 getestet. Für eine Live-Website eine PHP-Version verwenden, die noch Sicherheitsupdates erhält. |
 | **Datenbank** | MySQL 5.7 oder neuer oder MariaDB 10.2 oder neuer (der Installer lehnt MySQL 5.6 und MariaDB 10.1 ab) |
 | **Webserver** | Apache oder LiteSpeed mit `mod_rewrite`, Microsoft IIS mit URL Rewrite oder nginx |
-| **PHP-Erweiterungen** | `mysqli`, `mbstring`, `openssl`, `curl`; GD oder Imagick für Bilder; `zip` für Updates, Backups und Importe |
+| **PHP-Erweiterungen** | `mysqli`, `mbstring`, `openssl`, `curl` sowie `json`, `session` und `ctype`, die auf den meisten Servern schon aktiv sind (die Installation nennt eine fehlende); GD oder Imagick für Bilder; `zip` für Updates, Backups und Importe |
 | **Schreibzugriff** | `pinegrap/data/` für Konfiguration, Backups und temporäre Dateien; der ganze Ordner `pinegrap/` für Updates aus dem Control Panel |
 
 ---

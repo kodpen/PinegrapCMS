@@ -354,12 +354,21 @@ function ws_assist_made_brief($config)
  *
  * @param string $assistant ai | model:N | app:N
  * @param bool   $keeper    a job of the Site keeper, which the flows' share does not hold
+ *                          and which goes on with its extra allowance
  * @return bool
  */
 function ws_assist_made_day_spent($assistant, $keeper = false)
 {
     if ((string) $assistant === 'ai') {
-        return ws_assist_tokens_spent('', function_exists('pg_ai_quota') ? pg_ai_quota() : null) || (!$keeper && ws_assist_site_ai_spent());
+        $spent = ws_assist_tokens_spent('', function_exists('pg_ai_quota') ? pg_ai_quota() : null);
+
+        if ($keeper && $spent) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gateway.php');
+
+            return !ws_keeper_extra_lasts();
+        }
+
+        return $spent || (!$keeper && ws_assist_site_ai_spent());
     }
 
     $model = (strpos((string) $assistant, 'model:') === 0) ? ws_model_agent_row(ws_model_agent_id_of((string) $assistant)) : null;
@@ -542,8 +551,10 @@ function ws_assist_making_run($row, &$state, $job, $name, $args)
     // Drawing may be paused between two steps of a run; a document draws nothing.
     $closed = ($name === 'write_document') ? '' : ws_assist_making_closed();
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making_server.php');
+
     if ($closed !== '') {
-        return array('error' => $closed . ' Do not try again.');
+        return ws_assist_making_refused_keep($job, 'closed', array('error' => $closed . ' Do not try again.'));
     }
 
     $config = json_decode((string) $job['config'], true);
@@ -577,7 +588,7 @@ function ws_assist_making_run($row, &$state, $job, $name, $args)
     $refusal = ws_assist_made_spent($row, $state, $job, $config);
 
     if ($refusal !== null) {
-        return $refusal;
+        return ($name === 'write_document') ? $refusal : ws_assist_making_refused_keep($job, 'spent', $refusal);
     }
 
     if ($name === 'edit_canvas') {
@@ -598,7 +609,7 @@ function ws_assist_making_run($row, &$state, $job, $name, $args)
 
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_drawing.php');
 
-        return ws_assist_drawing_run($row, $state, $config, $actor, $name, $args);
+        return ws_assist_making_refused_keep($job, 'failed', ws_assist_drawing_run($row, $state, $config, $actor, $name, $args));
     }
 
     $token = bin2hex(random_bytes(8));
@@ -641,7 +652,7 @@ function ws_assist_making_run($row, &$state, $job, $name, $args)
             ws_assist_drawing_undo($row, $made);
         }
 
-        return array('error' => $kept['error']);
+        return ($name === 'write_document') ? array('error' => $kept['error']) : ws_assist_making_refused_keep($job, 'failed', array('error' => $kept['error']));
     }
 
     $state['made_n'] = (int) ($state['made_n'] ?? 0) + 1;
@@ -874,7 +885,9 @@ function ws_assist_making_files($job, $config, $actor)
     };
     $row = function ($id) {
         $name = (string) db_value("SELECT name FROM files WHERE id = '" . (int) $id . "'");
-        $size = ($name !== '') ? @getimagesize(pg_file_local_copy((int) $id)) : false;
+        $path = ($name !== '') ? pg_file_local_copy((int) $id) : '';
+        // getimagesize('') throws from PHP 8 on, which @ does not hold back.
+        $size = is_file($path) ? @getimagesize($path) : false;
 
         return $size ? array('id' => (int) $id, 'url' => PATH . encode_url_path($name), 'width' => (int) $size[0], 'height' => (int) $size[1]) : null;
     };

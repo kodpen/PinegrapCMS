@@ -378,7 +378,7 @@ $shop_listing = function ($page_key, $slug, $group, $empty, $card, $wrap = null)
         'config'   => array(
             'regionType'               => 'catalog_listing',
             'product_group_id'         => '{{product_group:' . $group . '}}',
-            'group_navigation'         => 'none',
+            'group_navigation'         => 'variant_sets',
             'items_per_page'           => 24,
             'order_by_field'           => 'sort_order',
             'order_by_direction'       => 'ASC',

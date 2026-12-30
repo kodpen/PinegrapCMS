@@ -7,7 +7,8 @@
  * time is kept in one row of config_text, and the first tick after it takes it
  * through the same door as any write of the keeper, so the permission, the
  * second check and a record changed meanwhile are asked again. One that may
- * not be written then stays a proposal with its reason.
+ * not be written then stays a proposal with its reason. The same tick takes up
+ * a run that was cut between its answer and the check of its changes.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -24,6 +25,12 @@ define('WS_KEEPER_HELD_ROW', 'ws_site_keeper_held');
 
 /** Changes one tick writes. */
 define('WS_KEEPER_HELD_BATCH', 20);
+
+/** Seconds without a sign of life after which an answered run counts as cut. */
+define('WS_KEEPER_CUT_AFTER', 600);
+
+/** Seconds after its answer in which a cut run is still taken up. */
+define('WS_KEEPER_CUT_FOR', 86400);
 
 /**
  * What the quiet hours see in a change: a publication, a customer's mail, or
@@ -186,4 +193,130 @@ function ws_keeper_held_apply($now)
     }
 
     return $written;
+}
+
+/**
+ * Whether a run was cut between its answer and the check of its changes: a
+ * change it never went over, words it never kept, or a check it never asked.
+ * One that went over them all and waits is no such run, whatever it left as a
+ * proposal. Pure.
+ *
+ * @param string $status  the job's
+ * @param array  $config  the job's
+ * @param array  $lines   ws_assist_log_lines()
+ * @param int[]  $changes all changes of the request
+ * @param int[]  $pending those of them nobody decided
+ * @return int the change to go on from, 0 where it was not cut
+ */
+function ws_keeper_cut_from($status, $config, $lines, $changes, $pending)
+{
+    $over = array();
+
+    foreach ($lines as $line) {
+        // The check was asked, so the run came to its end.
+        if (($line['kind'] === 'second_asked') && array_intersect(array_map('intval', (array) ($line['values']['changes'] ?? array())), $changes)) {
+            return 0;
+        }
+
+        if ($line['kind'] === 'proposed') {
+            $over[] = (int) ($line['values']['change'] ?? 0);
+        }
+    }
+
+    $over = array_intersect($changes, $over);
+    // The oldest line goes first where a log is too long: without it a line
+    // that is missing says nothing.
+    $left = in_array('started', array_column($lines, 'kind'), true) ? array_diff($pending, $over) : array();
+    $said = isset($config['said']);
+
+    if (!$pending || (!$left && $said && (($status !== 'running') || !empty($config['keeper_looks'])))) {
+        return 0;
+    }
+
+    // The last one it began with may have been cut before its write.
+    $last = $over ? max($over) : 0;
+    $from = array_merge($left, in_array($last, $pending, true) ? array($last) : array());
+
+    return (int) min($from ? $from : $pending);
+}
+
+/**
+ * Goes on with the runs that were cut between the model's answer and the
+ * check of their changes (ws_scheduled_run()). The answer is in the site's
+ * hands, so the model is not asked for it again; the changes nobody decided go
+ * through ws_assist_answered() as they would have, each guard asked anew. A
+ * request is taken up once, whatever comes of it.
+ *
+ * @param int $now
+ * @return int how many were taken up
+ */
+function ws_keeper_cut_take_up($now)
+{
+    $last = (int) $now - WS_KEEPER_CUT_AFTER;
+    $rows = (array) db_items("SELECT r.* FROM ws_ai_requests r INNER JOIN ws_assist_jobs j ON j.id = r.assist_job_id
+        WHERE j.actor_id = '" . PG_SITE_KEEPER_ID . "' AND j.trial = 0 AND j.status IN ('running', 'waiting') AND j.updated_at < '" . $last . "'
+        AND r.status = 'answered' AND r.message_id = 0 AND r.answered_at < '" . $last . "' AND r.answered_at > '" . ((int) $now - WS_KEEPER_CUT_FOR) . "'
+        AND EXISTS (SELECT 1 FROM ws_ai_changes c WHERE c.request_id = r.id AND c.assist_job_id = j.id AND c.status = 'pending')
+        AND NOT EXISTS (SELECT 1 FROM ws_ai_requests o WHERE o.assist_job_id = j.id AND o.status IN ('queued', 'sent', 'running'))
+        ORDER BY r.id LIMIT " . WS_KEEPER_HELD_BATCH);
+    $taken = 0;
+
+    foreach ($rows as $row) {
+        $job = ws_assist_job((int) $row['assist_job_id']);
+        $config = $job ? json_decode((string) $job['config'], true) : null;
+
+        if (!is_array($config) || in_array((int) $row['id'], (array) ($config['taken_up'] ?? array()), true)) {
+            continue;
+        }
+
+        $changes = (array) db_items("SELECT id, status FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND request_id = '" . (int) $row['id'] . "'");
+        $from = ws_keeper_cut_from((string) $job['status'], $config, ws_assist_log_lines((string) $job['log']), array_map('intval', array_column($changes, 'id')),
+            array_map('intval', array_column(array_filter($changes, function ($change) {
+                return (string) $change['status'] === 'pending';
+            }), 'id')));
+
+        if ($from < 1) {
+            continue;
+        }
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_guards.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_second.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_digest_job.php');
+
+        // Not while the software is replaced: a later tick takes it up.
+        if (ws_keeper_updating($now)) {
+            break;
+        }
+
+        $model_id = ws_model_agent_id_of((string) $job['assistant']);
+        $model = ($model_id > 0) ? ws_model_agent_row($model_id) : null;
+
+        // The digest is its words, which would be posted a second time.
+        if ((($model_id > 0) && !$model) || ws_assist_second_is($row) || ws_keeper_digest_duty($job)) {
+            continue;
+        }
+
+        $mine = false;
+        $kept = ws_assist_config_change((int) $job['id'], function ($config) use ($row, &$mine) {
+            $had = (array) ($config['taken_up'] ?? array());
+            $mine = !in_array((int) $row['id'], $had, true);
+            $config['taken_up'] = $mine ? array_merge($had, array((int) $row['id'])) : $had;
+
+            return $config;
+        });
+
+        // The door asks for a run that goes on; the end of the look settles it.
+        if (!$kept || !$mine || !db_q("UPDATE ws_assist_jobs SET status = 'running', updated_at = ? WHERE id = ? AND status IN ('waiting', 'running')", array((int) $now, (int) $job['id']))) {
+            continue;
+        }
+
+        $text = (string) ($config['said']['text'] ?? $job['summary']);
+        $text = ($text !== '') ? $text : lang('After its answer this run was cut, so its own words are missing. What it proposed was taken up again.');
+        ws_model_run_as($model, function () use ($row, $text, $from) {
+            ws_assist_answered($row, $text, $from - 1);
+        });
+        $taken++;
+    }
+
+    return $taken;
 }

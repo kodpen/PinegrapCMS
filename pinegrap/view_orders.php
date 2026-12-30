@@ -1421,6 +1421,22 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
         })();
         </script>
         <script>
+        // On a phone the quick filters are one line that scrolls sideways: the
+        // one in use is brought into view, in the middle where there is room.
+        (function () {
+            var chosen = document.querySelector(".pg-orders-quick > .is-active");
+            if (!chosen) return;
+
+            var strip = chosen.parentNode;
+            var frame = strip.getBoundingClientRect();
+            var place = chosen.getBoundingClientRect();
+
+            if (place.left < frame.left || place.right > frame.right) {
+                strip.scrollLeft += place.left - frame.left - (frame.width - place.width) / 2;
+            }
+        })();
+        </script>
+        <script>
         // Summary under the figure strip: closed until opened, its markup read
         // the first time it opens. Open or closed is kept per person in the
         // browser, as the list columns are (pg.list.<user id>.<list>).

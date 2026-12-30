@@ -10,7 +10,7 @@ description: The dashboard card "Content moves" (PR #23535): the one rule of wha
 
 ## Where is the rule?
 - `pg_content_move($now, $before, $is_new)`: a change of 25 % and 10 views at least; under 20 views before a record is left out, unless it was published in the period: then it is "New". The limits are the `PG_CONTENT_MOVE_*` constants.
-- It is the only copy. A screen of Visitors loads the card's file (its gate is `PG_FUNCTIONS_DIR` alone) and calls `pg_content_moves($user, $types, $limit)`: `array('form')` for articles, `array('product')` for products, limit 0 for all.
+- It is the only copy. A screen of Visitors loads the card's file (its gate is `PG_FUNCTIONS_DIR` alone): the Overview calls `pg_content_moves($user, $types, $limit)` for the 30 days; the Content tab gives the rows of its own period to `pg_content_moves_candidates()` and picks with the same functions.
 - The earlier period stops at the hour the period has reached, as the other earlier figures of Visitors.
 
 ## In which order do the records stand?
@@ -20,7 +20,7 @@ description: The dashboard card "Content moves" (PR #23535): the one rule of wha
 - The card asks the right to see Visitors. Articles are records of a collection's form, never of another form; products only where commerce is on.
 - A user (role 3) sees an article in a folder they may edit, or one the site shows them on its record page; and a product that is enabled, unless they manage commerce. Others see all.
 - What a person may not see is left out before the three are picked, so the lists stay full.
-- One function holds the rule, `pg_content_named($user, array('form' => $ids, 'product' => $ids))`: the ids named, by kind. The card and the Content section of Visitors call it; a new list that names records does too, never a copy.
+- One function holds the rule, `pg_content_named($user, array('form' => $ids, 'product' => $ids))`: the ids named, by kind. The card and the Content tab of Visitors call it; a new list that names records does too, never a copy.
 - For rows with `item_type` and `item_id` call `pg_content_named_lists(array('name' => $rows), $user)` once for all lists, before they are cut: it takes out what a user (role 3) is not told and leaves others' rows as they are.
 
 ## How is it read?

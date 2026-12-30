@@ -9,7 +9,7 @@ module: form_payments
 
 ## What was fixed?
 - A visitor-typed amount on a form with no maximum (or one set very high) was taken however large. Past 2147483647 minor units the order's insert failed on a strict MySQL server (the record saved, "The payment could not be started"), or the total was stored cut to the INT limit and charged as that.
-- A figure past the PHP integer range wrapped into an arbitrary amount on the cast. `pg_form_fee()` now rounds as a float first and refuses anything past `PG_FORM_FEE_MAX` as `above_max` (`test_form_fee_field_refuses_more_than_an_order_holds`).
+- A figure past the PHP integer range wrapped into an arbitrary amount on the cast. `pg_form_fee()` now rounds as a float first and refuses anything past `pg_order_amount_max()` as `above_max` (`test_form_fee_field_refuses_more_than_an_order_holds`).
 
 ## What was read and found clean?
 - Rounding: `round()` on the parsed figure, never an `(int)` cut; grouping read through `pg_parse_amount()`; negative, zero and unreadable figures are `no_amount`; a one-value list is its value.

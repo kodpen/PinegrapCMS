@@ -14,7 +14,7 @@ description: Zoo template 1.2.0: a map of the way here on the Park Map page, tic
 - The shop: `day_tickets` on `tickets` and `year_memberships` on `memberships` (`shop.php`), the same group and card as the buy tickets page, so the price is the product's own. Before, both pages drew cards from the price table and kept the sample price when the shop's changed.
 - The "Most chosen" mark on the family membership went: a listing has no featured flag to bind.
 - Without the shop the two listings are not made and the pages keep a sentence on whom a ticket or a membership is for. They say no price then.
-- The adopt page still writes its three levels' prices: a level is no product, an animal at a level is.
+- The adopt page's three levels show the price of one named adoption each, from the shop ([[design-template-prices-beside-text]]).
 
 ## What does a shop card print under its price?
 - The reference price line ([[design-template-shop-reference-track]]), in all four groups.

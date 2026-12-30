@@ -16,6 +16,23 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+// Asked before anything is loaded or written: the software cannot say what the server lacks once
+// one of its files calls what is not there. This file itself keeps to what an old PHP can read (no
+// "??", no types), so that such a PHP gets the page too. See includes/install/server_needs.php.
+if (!defined('PG_FUNCTIONS_DIR')) {
+	define('PG_FUNCTIONS_DIR', dirname(dirname(__FILE__)));
+}
+
+$install_lacking = array_diff(array('mysqli', 'mbstring', 'json', 'session', 'ctype', 'openssl', 'curl'), get_loaded_extensions());
+
+if ((version_compare(PHP_VERSION, '7.1.0', '<')) || (count($install_lacking) > 0)) {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/install/server_needs.php');
+
+	pg_install_needs_stop($install_lacking);
+
+}
+
 // The second request of an installation made with a design template. It runs as the site does
 // (init.php), which this screen never is, so it is handed over before anything of the installer
 // is defined. See includes/install_design_template.php.
@@ -54,10 +71,6 @@ if ((isset($_GET['install_action'])) && ($_GET['install_action'] === 'first_sign
 }
 
 // Settings are changed through pg_ini_set(): a host may have disabled ini_set().
-if (!defined('PG_FUNCTIONS_DIR')) {
-	define('PG_FUNCTIONS_DIR', dirname(dirname(__FILE__)));
-}
-
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/ini_set.php');
 
 // If an admin has not specifically requested that error reporting not be set by PineGrap, then
@@ -185,7 +198,7 @@ require_once(dirname(__FILE__) . '/../includes/fn/software_languages.php');
 
 // The browser's first offered language (pg_software_languages()), else English.
 function dedect_user_language(){
-	return pg_software_language_from_header($_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? '', dirname(__FILE__) . '/../includes/local');
+	return pg_software_language_from_header(isset($_SERVER['HTTP_ACCEPT_LANGUAGE']) ? $_SERVER['HTTP_ACCEPT_LANGUAGE'] : '', dirname(__FILE__) . '/../includes/local');
 }
 
 if(
@@ -277,7 +290,7 @@ if ((isset($_POST['install_action'])) && ($_POST['install_action'] === 'upgrade_
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/install/upgrade_watch.php');
 
-	pg_install_watch_answer($_POST['token'] ?? '');
+	pg_install_watch_answer(isset($_POST['token']) ? $_POST['token'] : '');
 
 	exit();
 
@@ -3112,7 +3125,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 								'name' => 'install_from_folder'
 							)),
 							'country' => pg_install_ui_country_field(
-								pg_install_country_page($install_languages, (string) $liveform->get_field_value('default_software_language'), $_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? '', $liveform->get_field_value('install_country')),
+								pg_install_country_page($install_languages, (string) $liveform->get_field_value('default_software_language'), isset($_SERVER['HTTP_ACCEPT_LANGUAGE']) ? $_SERVER['HTTP_ACCEPT_LANGUAGE'] : '', $liveform->get_field_value('install_country')),
 								(($install_source_type == 'starter') && ($install_new_site_folder !== '')),
 								($liveform->check_field_error('install_country') == true) ? pg_install_country_refusal('', true) : ''
 							),
@@ -4909,7 +4922,7 @@ else {
 		// the upgrade from a page on another site.
 		if ($automated_upgrade == false) {
 
-			$upgrade_session_token = (string) ($_SESSION['software']['token'] ?? '');
+			$upgrade_session_token = (string) (isset($_SESSION['software']['token']) ? $_SESSION['software']['token'] : '');
 
 			$upgrade_posted_token = (isset($_POST['token']) && is_string($_POST['token'])) ? $_POST['token'] : '';
 
@@ -5321,7 +5334,7 @@ else {
 		// The country a new site from the baseline starts in: one that is not in the list is
 		// refused here, before anything is written. A backup and the classic sample site bring
 		// their own, and a request without the field takes the language's home country.
-		$install_country_refusal = pg_install_country_refusal($_POST['install_country'] ?? null, $install_baseline);
+		$install_country_refusal = pg_install_country_refusal(isset($_POST['install_country']) ? $_POST['install_country'] : null, $install_baseline);
 
 		if ($install_country_refusal !== '') {
 
@@ -5329,9 +5342,9 @@ else {
 
 		}
 
-		$install_country = is_string($_POST['install_country'] ?? null) ? $_POST['install_country'] : '';
+		$install_country = (isset($_POST['install_country']) && is_string($_POST['install_country'])) ? $_POST['install_country'] : '';
 
-		$install_timezone = is_string($_POST['install_timezone'] ?? null) ? $_POST['install_timezone'] : '';
+		$install_timezone = (isset($_POST['install_timezone']) && is_string($_POST['install_timezone'])) ? $_POST['install_timezone'] : '';
 
 		// if an error does not exist for the database fields
 		if (($liveform->check_field_error('db_host') == false) && ($liveform->check_field_error('db_username') == false) && ($liveform->check_field_error('db_password') == false) && ($liveform->check_field_error('db_database') == false)) {
@@ -6268,7 +6281,7 @@ else {
 		$install_plain = ($install_cli == false)
 			&& (pg_install_writes_new_site_state($install_new_site_language) == false)
 			&& pg_install_restore_plain(
-				check_if_request_is_secure() || (pg_forwarded_https($_SERVER) && pg_https_peer_trusted((string) ($_SERVER['REMOTE_ADDR'] ?? ''), (string) db_value("SELECT waf_trusted_proxies FROM config"))),
+				check_if_request_is_secure() || (pg_forwarded_https($_SERVER) && pg_https_peer_trusted((string) (isset($_SERVER['REMOTE_ADDR']) ? $_SERVER['REMOTE_ADDR'] : ''), (string) db_value("SELECT waf_trusted_proxies FROM config"))),
 				$install_address_moved,
 				!empty($install_restore['new_server'])
 			);
@@ -7691,7 +7704,7 @@ function output_install_language_switch($liveform) {
 
 	}
 
-	$_SESSION['software']['install']['language_step'] = pg_install_language_step($_POST['install_step'] ?? 1, $_POST['typed_passwords'] ?? '');
+	$_SESSION['software']['install']['language_step'] = pg_install_language_step(isset($_POST['install_step']) ? $_POST['install_step'] : 1, isset($_POST['typed_passwords']) ? $_POST['typed_passwords'] : '');
 
 	$_REQUEST = pg_install_language_fields($_POST, $language);
 
@@ -8013,8 +8026,8 @@ function output_install_upgrade_step($versions) {
 		'next' => $result['next'],
 		'last' => $result['last'],
 		'paused' => !empty($result['paused']),
-		'wait' => (int) ($result['wait'] ?? 0),
-		'paused_note' => (string) ($result['paused_note'] ?? ''),
+		'wait' => (int) (isset($result['wait']) ? $result['wait'] : 0),
+		'paused_note' => (string) (isset($result['paused_note']) ? $result['paused_note'] : ''),
 		'notes' => install_notes(),
 		'from' => $database_version,
 		'version' => $version_now,

@@ -22,6 +22,14 @@ if (!defined('PG_DASHBOARD_V2')) {
 	define('PG_DASHBOARD_V2', true);
 }
 
+if (!defined('PATH')) {
+	define('PATH', '/');
+}
+
+if (!defined('SOFTWARE_DIRECTORY')) {
+	define('SOFTWARE_DIRECTORY', 'pinegrap');
+}
+
 require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/ai.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
@@ -501,8 +509,17 @@ function test_dashboard_v2_ai_digest_states()
 	pg_assert_same('Nothing needs you today.', pg_dashboard_v2_ai_digest_data(dashboard_v2_ai_digest_facts(array('quiet' => true, 'today' => array('status' => 'failed', 'error' => 'Nothing needs you today.', 'rows' => array(), 'message_id' => 0, 'message_url' => ''))))['text'], 'a request that found nothing as it started reads quiet, not failed');
 	pg_assert_same('today', pg_dashboard_v2_ai_digest_data(dashboard_v2_ai_digest_facts(array('quiet' => true, 'today' => dashboard_v2_ai_digest_written(30))))['state'], 'written lines win');
 
-	$claude = pg_dashboard_v2_ai_digest_data(dashboard_v2_ai_digest_facts(array('digest' => array('on' => true, 'writer' => 'claude', 'hour' => 9, 'channel_id' => 4), 'writer' => 'Claude')));
-	pg_assert_same('', $claude['avatar'], 'Claude keeps its avatar');
+	$claude = pg_dashboard_v2_ai_digest_data(dashboard_v2_ai_digest_facts(array('digest' => array('on' => true, 'writer' => 'claude', 'hour' => 9, 'channel_id' => 4), 'writer' => 'Claude', 'avatar' => '/pg/claude.svg', 'avatar_kind' => 'mark')));
+	pg_assert_same(array('/pg/claude.svg', 'mark'), array($claude['avatar'], $claude['avatar_kind']), 'Claude\'s mark');
+
+	$keeper = pg_dashboard_v2_ai_digest_data(dashboard_v2_ai_digest_facts(array('avatar' => '/files/a.png', 'avatar_kind' => 'agent', 'keeper' => array('when' => '07:00', 'before' => false, 'avatar' => 'data:k'))));
+	pg_assert_same(array('data:k', ''), array($keeper['avatar'], $keeper['avatar_kind']), 'the Site keeper\'s own, never cut');
+}
+
+function test_dashboard_v2_ai_digest_face()
+{
+	pg_assert_same(array('avatar' => PATH . SOFTWARE_DIRECTORY . '/assets/images/pinegrap-ai.svg', 'avatar_kind' => ''), pg_dashboard_v2_ai_digest_face('ai'), 'Pinegrap AI\'s moving picture, whole');
+	pg_assert_same(array('avatar' => PATH . SOFTWARE_DIRECTORY . '/assets/images/agent-marks/claude-plain.svg', 'avatar_kind' => 'mark'), pg_dashboard_v2_ai_digest_face('claude'), 'Claude\'s mark, the plain cut at 2rem');
 }
 
 function test_dashboard_v2_ai_digest_ask()
@@ -544,7 +561,14 @@ function test_dashboard_v2_ai_rendered_digest()
 	$classes = dashboard_v2_ai_classes($drawn);
 	pg_assert_same(array('pg-dash-ai-chat', 'pg-dash-ai-picture', 'pg-dash-ai-bubble', 'pg-dash-rows-title', 'pg-dash-ai-digest-meta', 'pg-dash-ai-digest-state', 'pg-dash-rows-title pg-dash-ai-digest-earlier', 'pg-dash-ai-summary'),
 		array_slice($classes, 0, 8), 'the digest first, Pinegrap AI\'s picture beside it');
-	pg_assert_true(!in_array('pg-dash-ai-avatar', $classes, true), 'no gradient circle for Pinegrap AI');
+
+	foreach (array('mark' => 'pg-dash-ai-picture', 'agent' => 'pg-dash-ai-picture ws-hexagon-cut') as $kind => $class) {
+		$other = array('avatar' => '/pg/x.svg', 'avatar_kind' => $kind) + $digest;
+		$drawn = dashboard_v2_ai_classes(dashboard_v2_ai_render_node(pg_dashboard_v2_ai_on_data(dashboard_v2_ai_parts(array('agent_active' => true, 'digest' => $other)))));
+		pg_assert_same($class, $drawn[1], $kind . ': a mark as it is, an agent\'s own picture cut');
+	}
+
+	pg_assert_same(0, substr_count(file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_dash_cards_assistant.js') . file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/pg_dash.src.css'), 'pg-dash-ai-avatar'), 'no gradient circle');
 	pg_assert_true(in_array('pg-dash-rows-title pg-dash-ai-digest-earlier', $classes, true), 'Yesterday');
 	pg_assert_same(2, count(array_keys($classes, 'pg-dash-btn-sm', true)), 'Ask about it and Open it, quiet');
 

@@ -21,7 +21,7 @@ description: The daily digest on the dashboard's Assistant card (DD3): its state
 - Offered when the card's field "Ask the assistant" asks the digest's writer (`dashboard-v2-ai-card.md`). It puts "About today's digest:" ("About yesterday's digest:" over yesterday's lines) in the field and focuses it; the person finishes the question, and Send writes it into their own talk, not under the digest in its channel (#15595; before, the card's channel chat answered in the digest's thread).
 
 ## Which picture speaks?
-- Pinegrap AI: `assets/images/pinegrap-ai.svg` (animated) as it is, 2rem, `.pg-dash-ai-picture`, no gradient or tile behind it (plan `pinegrap-ai-icon` PA2). Claude keeps the gradient circle `.pg-dash-ai-avatar` with `bi-stars`, so that rule stays.
+- Pinegrap AI: `assets/images/pinegrap-ai.svg` (animated) as it is, 2rem, `.pg-dash-ai-picture`, no gradient or tile behind it (plan `pinegrap-ai-icon` PA2). Claude its mark, a model assistant its own picture cut to the hexagon or its provider's mark; the server names the file (`ui/agent-marks-drawn.md`).
 
 ## What did the step change beside it?
 - Claude not connected with a written digest: the notice, not the pitch, and its text "No jobs for Claude until it is connected." The off line alone keeps the pitch.

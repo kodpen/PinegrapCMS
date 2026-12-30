@@ -1103,7 +1103,7 @@ function ws_assist_rn_tool_run($row, &$state, $name, $args)
     ws_assist_rn_refused_keep((int) $job['id'], '');
 
     if ($new) {
-        ws_assist_rn_left_keep((int) $job['id'], ws_assist_rn_left_key($ready['calls'][1]['value'] ?? array()), array_keys($ready['left']));
+        ws_assist_rn_left_keep((int) $job['id'], ws_assist_rn_left_key($ready['calls'][1]['value'] ?? array()), array_keys($ready['left']), ws_assist_rn_left_why($ready['left']));
     }
 
     if (!empty($state['site_fields'])) {
@@ -1445,6 +1445,24 @@ function ws_assist_rn_left_keep($job_id, $key, $names, $why = '')
 
         return $config;
     });
+}
+
+/**
+ * What people read of the pictures a new record is proposed without: the
+ * reasons written for the assistant are not theirs. Pure but for lang().
+ *
+ * @param string[] $left field => reason, ws_assist_rn_files_kept()
+ * @return string '' for none
+ */
+function ws_assist_rn_left_why($left)
+{
+    if (!$left) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
+
+    return (strpos((string) reset($left), ws_assist_picture_missing()) !== false) ? lang('No picture the run named was there.') : lang('No picture the run named could be used there.');
 }
 
 /**

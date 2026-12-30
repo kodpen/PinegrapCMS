@@ -128,6 +128,13 @@ function test_audit_view_changes()
 	pg_assert_same(array(), pg_audit_view_changes(null, ''), 'nothing stored');
 	pg_assert_same(array(), pg_audit_view_changes('not json', '[1'), 'unreadable');
 
+	// The same on a line brought in by a file: its mark stands beside the names
+	// and keeps its value.
+	$changes = pg_audit_view_changes('{"truncated":true,"fields":["title"]}', '{"brought_in":1,"truncated":true,"fields":["title"]}');
+	pg_assert_same(array('brought_in', 'title'), array_column($changes, 'field'), 'the mark and the names');
+	pg_assert_same(array(false, true), array_column($changes, 'names_only'), 'the mark is no cut value');
+	pg_assert_same('1', (string) $changes[0]['after']['text'], 'the mark keeps its value');
+
 	// A real field named "truncated" next to others is a field, not the cut form.
 	pg_assert_same(array('truncated', 'name'), array_column(pg_audit_view_changes(null, '{"truncated":"1","name":"x"}'), 'field'), 'field named truncated');
 }

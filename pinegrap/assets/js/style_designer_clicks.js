@@ -6,9 +6,11 @@
  * parts the visitors' script names a click by (assets/js/pg_clicks.src.js:
  * the part of the page, link or button, the address and the label, folded
  * as pg_page_clicks_fold_url() and pg_page_clicks_fold_label() fold them)
- * and matched to the elements counted for the page over the last 30 days:
+ * and matched to the elements counted for the page over the period:
  * a badge with its share of the page's views, lines at the tenths of the
- * page's height with the share of views reaching each, a device choice.
+ * page's height with the share of views reaching each, a device choice and
+ * the last 30 or 7 days. On a page that shows records (an article, a
+ * product) the person picks one and the figures are that record's alone.
  * The elements counted for the page that the canvas does not hold are
  * listed beside it, never dropped. Where visitors got stuck (rage clicks,
  * dead clicks, forms left; includes/fn/page_trouble.php) is listed too, and
@@ -363,16 +365,30 @@ StyleDesigner.definePart('clicks', function (K) {
         return (DEVICES.indexOf(String(value || '')) > 0) ? String(value) : '';
     }
 
-    // What the designer's read of the figures is asked for one page over
-    // the last 30 days, for one device or all; null for a page not saved.
-    function ask(pageId, device) {
+    // What the designer's read of the figures is asked for one page: over
+    // the last 30 days unless 7 are asked, for one device or all, for one
+    // record ("form.55") or all; null for a page not saved.
+    function ask(pageId, device, days, record) {
         if (!(pageId > 0)) {
             return null;
         }
 
+        var asked = { page_id: pageId };
         var d = deviceOf(device);
 
-        return d ? { page_id: pageId, device: d } : { page_id: pageId };
+        if (d) {
+            asked.device = d;
+        }
+
+        if (days === 7) {
+            asked.days = 7;
+        }
+
+        if (record) {
+            asked.record = String(record);
+        }
+
+        return asked;
     }
 
     var AREAS = null;
@@ -406,6 +422,7 @@ StyleDesigner.definePart('clicks', function (K) {
 
         if (missing && missing.length) {
             html += '<h6 class="small fw-semibold mt-5 mb-1">' + esc(_sdT('Counted, not on this canvas')) + '</h6>'
+                + '<p class="small sd-clicks-quiet mb-1">' + esc(_sdT('Visitors clicked these on the page. No part of the canvas has the same address and words now.')) + '</p>'
                 + '<ul class="list-unstyled small mb-0 sd-clicks-missing">';
 
             missing.forEach(function (entry) {
@@ -441,8 +458,10 @@ StyleDesigner.definePart('clicks', function (K) {
 
     // Where visitors got stuck, beside the canvas: the element, with what
     // happened, the part and what it is as a quiet line, its share of the
-    // views. HTML; visitors' words only through esc().
-    function stuckList(rows) {
+    // views. A row that would be marked on the canvas and is not among the
+    // placed ones says so; a text and a field are never marked. HTML;
+    // visitors' words only through esc().
+    function stuckList(rows, placed) {
         if (!rows || !rows.length) {
             return '';
         }
@@ -455,6 +474,10 @@ StyleDesigner.definePart('clicks', function (K) {
                 var second = [kindName(entry.kind), areaName(String(entry.area)), role, String(entry.url || '')].filter(function (part) {
                     return part && (part !== first);
                 }).join(' · ');
+
+                if (placed && (['link', 'button', 'image', 'title'].indexOf(String(entry.role)) >= 0) && (placed.indexOf(entry) < 0)) {
+                    second += ' · ' + _sdT('not on the canvas now');
+                }
 
                 return '<li class="d-flex justify-content-between gap-3 py-1 border-bottom">'
                     + '<span class="text-break"><span class="d-block">' + esc(first) + '</span>'
@@ -499,7 +522,15 @@ StyleDesigner.definePart('clicks', function (K) {
     }
 
     var H = null;
-    var state = { device: '', report: null, seq: 0 };
+    // page is the tab the record belongs to: another tab starts at all of
+    // its records. offered: the page has counted records. lost: the asked
+    // record could not be shown.
+    var state = { device: '', days: 30, report: null, seq: 0, page: null, record: '', name: '', offered: false, lost: false, since: '' };
+    // The record choice's list, asked when it opens and as the person types.
+    var menu = { open: false, q: '', rows: null, more: false, failed: false, at: 0, seq: 0, soon: 0 };
+    // True while the panel is drawn again: focus leaves the old markup then,
+    // which is not the person leaving the list.
+    var drawing = false;
 
     function clearCanvas() {
         var doc = K.canvasDoc;
@@ -519,7 +550,7 @@ StyleDesigner.definePart('clicks', function (K) {
         var page = state.report;
 
         if (!doc || !doc.body || !page) {
-            return { found: [], missing: page ? page.elements || [] : [] };
+            return { found: [], missing: page ? page.elements || [] : [], stuck: [] };
         }
 
         var nodes = Array.prototype.slice.call(doc.querySelectorAll(CLICKABLE));
@@ -548,12 +579,15 @@ StyleDesigner.definePart('clicks', function (K) {
         // A mark at the element's foot; a clicked one's share is at its head.
         var stands = {};
 
+        paired.stuck = [];
+
         stuckAt(nodes.concat(Array.prototype.slice.call(doc.querySelectorAll(STILL))), page.trouble, siteHost(), pageBase(activePage())).forEach(function (pair) {
             var rect = pair.el.getBoundingClientRect();
             var badge = doc.createElement('span');
             var spot = Math.round(rect.left + x) + ':' + Math.round(rect.bottom + y);
 
             stands[spot] = (stands[spot] || 0) + 1;
+            paired.stuck.push(pair.row);
             badge.className = 'sd-clicks-badge sd-clicks-stuck';
             badge.textContent = kindName(pair.row.kind) + ' ' + pct(pair.row.share);
             badge.style.cssText = 'position:absolute;left:' + Math.max(0, Math.round(rect.left + x)) + 'px;top:' + Math.max(0, Math.round(rect.bottom + y) - 10 + (stands[spot] - 1) * 20) + 'px;background:#a61e4d;';
@@ -574,16 +608,238 @@ StyleDesigner.definePart('clicks', function (K) {
         return paired;
     }
 
+    // Draws the panel again with the focus, and the caret of the search,
+    // where they stood.
     function drawPanel(html) {
-        if (H && H.panel) {
-            H.panel.innerHTML = html;
+        if (!H || !H.panel) {
+            return;
         }
+
+        var had = H.panel.contains ? document.activeElement : null;
+        var key = (had && H.panel.contains(had)) ? attr(had, 'data-sd-clicks-key') : '';
+        var caret = (key === 'find') ? [had.selectionStart, had.selectionEnd] : null;
+
+        drawing = true;
+        H.panel.innerHTML = html;
+        drawing = false;
+
+        if (key) {
+            focusOn(key, caret);
+        }
+    }
+
+    function focusOn(key, caret) {
+        var el = (H && H.panel && H.panel.querySelector) ? H.panel.querySelector('[data-sd-clicks-key="' + key + '"]') : null;
+
+        if (!el) {
+            return;
+        }
+
+        el.focus({ preventScroll: key !== 'find' });
+
+        if (caret && el.setSelectionRange) {
+            el.setSelectionRange(caret[0], caret[1]);
+        }
+    }
+
+    // ── One record of the page ──────────────────────────────────────────
+
+    // The rows of the choice: all records, then those found.
+    function choices() {
+        return [{ key: '', name: _sdT('All records'), detail: '' }].concat(menu.rows || []);
+    }
+
+    function optionsHtml() {
+        var rows = choices();
+        var html = rows.map(function (row, i) {
+            var on = (row.key === state.record);
+            var quiet = [row.detail, (row.views > 0) ? _sdT('{var:1} views', String(row.views)) : ''].filter(Boolean).join(' · ');
+
+            return '<li id="sd-clicks-opt-' + i + '" role="option" class="sd-clicks-opt' + ((i === menu.at) ? ' sd-clicks-act' : '') + '" aria-selected="' + (on ? 'true' : 'false') + '" data-sd-clicks-pick="' + i + '">'
+                + '<span class="sd-clicks-opt-text"><span class="sd-clicks-opt-name">' + esc(row.name) + '</span>'
+                + (quiet ? '<span class="sd-clicks-quiet">' + esc(quiet) + '</span>' : '') + '</span>'
+                + (on ? '<span class="bi bi-check2" aria-hidden="true"></span>' : '') + '</li>';
+        }).join('');
+
+        return html;
+    }
+
+    // What the list has to say under its rows.
+    function menuNote() {
+        if (menu.failed) {
+            return _sdT('The records could not be read. Try again in a moment.');
+        }
+
+        if (!menu.rows) {
+            return menu.q ? _sdT('Searching…') : _sdT('Loading...');
+        }
+
+        if (!menu.rows.length) {
+            return menu.q ? _sdT('No record matches “{var:1}”.', menu.q) : _sdT('No record was counted in the last 30 days.');
+        }
+
+        return _sdT('Most viewed in the last 30 days.') + (menu.more ? ' ' + _sdT('Type to find the others.') : '');
+    }
+
+    function recordChoice() {
+        if (!state.offered && !state.record && !state.lost) {
+            return '';
+        }
+
+        var name = state.record ? (state.name || _sdT('Loading...')) : _sdT('All records');
+        var html = '<div class="sd-clicks-row"><span class="sd-clicks-label" id="sd-clicks-rec-label">' + esc(_sdT('Record')) + '</span>'
+            + '<div class="sd-clicks-rec"><button type="button" class="form-control form-control-sm sd-clicks-trigger" data-sd-clicks-open data-sd-clicks-key="trigger" id="sd-clicks-rec-btn"'
+            + ' aria-haspopup="dialog" aria-expanded="' + (menu.open ? 'true' : 'false') + '" aria-labelledby="sd-clicks-rec-label sd-clicks-rec-name" title="' + esc(name) + '"><span id="sd-clicks-rec-name">' + esc(name) + '</span></button>';
+
+        if (menu.open) {
+            html += '<div class="sd-clicks-menu" role="dialog" aria-labelledby="sd-clicks-rec-label"><div class="sd-clicks-find"><span class="bi bi-search" aria-hidden="true"></span>'
+                + '<input type="text" role="combobox" data-sd-clicks-find data-sd-clicks-key="find" value="' + esc(menu.q) + '" placeholder="' + esc(_sdT('Search by name')) + '" aria-label="' + esc(_sdT('Search by name')) + '"'
+                + ' aria-autocomplete="list" aria-expanded="true" aria-controls="sd-clicks-opts" aria-activedescendant="sd-clicks-opt-' + menu.at + '" autocomplete="off" spellcheck="false" maxlength="60"></div>'
+                + '<ul class="sd-clicks-opts" id="sd-clicks-opts" role="listbox" aria-labelledby="sd-clicks-rec-label">' + optionsHtml() + '</ul>'
+                + '<p class="sd-clicks-note" role="status">' + esc(menuNote()) + '</p></div>';
+        }
+
+        return html + '</div></div>';
+    }
+
+    // The rows alone, so what is being typed stays as it stands.
+    function drawOptions() {
+        var panel = H && H.panel;
+        var box = (menu.open && panel && panel.querySelector) ? panel.querySelector('#sd-clicks-opts') : null;
+
+        if (!box) {
+            return;
+        }
+
+        box.innerHTML = optionsHtml();
+        panel.querySelector('.sd-clicks-note').textContent = menuNote();
+        panel.querySelector('[data-sd-clicks-find]').setAttribute('aria-activedescendant', 'sd-clicks-opt-' + menu.at);
+
+        var act = box.querySelector('.sd-clicks-act');
+
+        if (act && act.scrollIntoView) {
+            act.scrollIntoView({ block: 'nearest' });
+        }
+    }
+
+    function openMenu() {
+        menu.open = true;
+        menu.q = '';
+        menu.at = 0;
+        refresh();
+        focusOn('find');
+        find();
+    }
+
+    function closeMenu(back) {
+        if (!menu.open) {
+            return;
+        }
+
+        menu.open = false;
+        menu.seq++;
+        clearTimeout(menu.soon);
+        refresh();
+
+        if (back) {
+            focusOn('trigger');
+        }
+    }
+
+    // Asks the page's counted records, all or those the words find; an
+    // answer to an earlier ask is dropped.
+    function find() {
+        var page = activePage();
+        var asked = { page_id: page ? parseInt(page.page_id, 10) : 0 };
+        var seq = ++menu.seq;
+
+        if (menu.q) {
+            asked.q = menu.q;
+        }
+
+        menu.rows = null;
+        menu.failed = false;
+        menu.more = false;
+        menu.at = 0;
+        drawOptions();
+
+        return K._pgApiPost('page_clicks_records', asked).then(function (body) {
+            if (!body || body.status !== 'success') {
+                throw new Error('refused');
+            }
+
+            return body;
+        }).then(function (body) {
+            if (seq !== menu.seq) {
+                return;
+            }
+
+            menu.rows = Array.isArray(body.rows) ? body.rows : [];
+            menu.more = !!body.more;
+            // Enter takes the first one found; unsearched, the choice standing.
+            menu.at = (menu.q && menu.rows.length) ? 1 : Math.max(0, choices().findIndex(function (row) {
+                return row.key === state.record;
+            }));
+            drawOptions();
+        }, function () {
+            if (seq === menu.seq) {
+                menu.failed = true;
+                drawOptions();
+            }
+        });
+    }
+
+    function pick(at) {
+        var row = choices()[at];
+
+        if (!row) {
+            return;
+        }
+
+        var same = (row.key === state.record) && !state.lost;
+
+        closeMenu(true);
+
+        if (!same) {
+            state.record = row.key;
+            state.name = row.key ? row.name : '';
+            state.lost = false;
+            load();
+        }
+    }
+
+    // The last 30 days or the last 7.
+    function daysChoice() {
+        var names = { 30: _sdT('30 days'), 7: _sdT('7 days') };
+
+        return '<div class="sd-state-grp" role="group" aria-label="' + esc(_sdT('Period')) + '">' + [30, 7].map(function (days) {
+            var on = (days === state.days);
+
+            return '<button type="button" class="sd-state-seg' + (on ? ' sd-seg-on' : '') + '" data-sd-clicks-days="' + days + '" data-sd-clicks-key="days-' + days + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + esc(names[days]) + '</button>';
+        }).join('') + '</div>';
+    }
+
+    // The words over the figures: the period, and what became of the record
+    // the layer was asked for.
+    function headText() {
+        var text = (state.days === 7)
+            ? _sdT('Last 7 days. Every variant of an experiment on this page is counted together.')
+            : _sdT('Last 30 days. Every variant of an experiment on this page is counted together.');
+
+        return '<p class="small sd-clicks-quiet mb-3">' + esc(text) + '</p>'
+            + (state.lost ? '<p class="small mb-3" role="status">' + esc(_sdT('This record could not be shown. These are the clicks of all records.')) + '</p>' : '');
+    }
+
+    // A record nobody clicked on yet: it says so, and since when they count.
+    function unclicked() {
+        return '<p class="small mb-0">' + esc(_sdT('No clicks were counted on this record in this period.')) + '</p>'
+            + (state.since ? '<p class="small sd-clicks-quiet mt-1 mb-0">' + esc(_sdT('Records are counted on this page since {var:1}.', state.since)) + '</p>' : '');
     }
 
     function deviceChoice() {
         var names = { '': _sdT('All devices'), desktop: _sdT('Desktop'), mobile: _sdT('Mobile'), tablet: _sdT('Tablet') };
 
-        return '<select class="form-control form-control-sm mb-3" data-sd-clicks-device aria-label="' + esc(_sdT('Device')) + '">'
+        return '<select class="form-control form-control-sm" data-sd-clicks-device data-sd-clicks-key="device" aria-label="' + esc(_sdT('Device')) + '">'
             + DEVICES.map(function (d) {
                 return '<option value="' + esc(d) + '"' + ((d === state.device) ? ' selected' : '') + '>' + esc(names[d]) + '</option>';
             }).join('') + '</select>';
@@ -610,7 +866,7 @@ StyleDesigner.definePart('clicks', function (K) {
         }
 
         var page = state.report;
-        var head = deviceChoice() + '<p class="small sd-clicks-quiet mb-3">' + esc(_sdT('Last 30 days. Every variant of an experiment on this page is counted together.')) + '</p>';
+        var head = recordChoice() + '<div class="sd-clicks-row">' + deviceChoice() + daysChoice() + '</div>' + headText();
 
         if (!page) {
             clearCanvas();
@@ -620,22 +876,41 @@ StyleDesigner.definePart('clicks', function (K) {
 
         if (!(page.views > 0)) {
             clearCanvas();
-            drawPanel(head + '<p class="small mb-0">' + esc(_sdT('No page views were counted on this page in this period.')) + '</p>');
+            drawPanel(head + (state.record ? unclicked() : '<p class="small mb-0">' + esc(_sdT('No page views were counted on this page in this period.')) + '</p>'));
             return;
         }
 
         var paired = drawCanvas();
 
-        drawPanel(head + '<p class="small mb-0">' + esc(_sdT('{var:1} views', String(page.views))) + '</p>' + stuckList(page.trouble) + list(paired.missing, page.other));
+        drawPanel(head + '<p class="small mb-0">' + esc(_sdT('{var:1} views', String(page.views))) + '</p>'
+            + ((state.record && !(page.elements || []).length && !(page.other > 0)) ? unclicked() : '')
+            + stuckList(page.trouble, paired.stuck) + list(paired.missing, page.other));
     }
 
-    // Asks the report for the active page and device; an answer to an
-    // earlier ask is dropped.
+    // The layer on a page's record, or on all of them.
+    function turnTo(key, record) {
+        menu.open = false;
+        menu.seq++;
+        state.page = key;
+        state.record = record;
+        state.name = '';
+        state.offered = false;
+        state.lost = false;
+        state.since = '';
+    }
+
+    // Asks the report for the active page, device, period and record; an
+    // answer to an earlier ask is dropped.
     function load() {
         var s = settings();
         var page = activePage();
-        var asked = ask(page ? parseInt(page.page_id, 10) : 0, state.device);
         var seq = ++state.seq;
+
+        if (K.activeKey !== state.page) {
+            turnTo(K.activeKey, '');
+        }
+
+        var asked = ask(page ? parseInt(page.page_id, 10) : 0, state.device, state.days, state.record);
 
         state.report = null;
 
@@ -675,12 +950,24 @@ StyleDesigner.definePart('clicks', function (K) {
                 }
 
                 state.report = body.page ? body.page : { views: 0, reach: [], elements: [], other: 0, trouble: [] };
+                state.offered = !!body.records;
+                state.since = String(body.since || '');
+
+                if (body.record) {
+                    state.name = String(body.record.name || '');
+                } else {
+                    state.lost = state.lost || !!body.record_missing;
+                    state.record = '';
+                    state.name = '';
+                }
+
                 refresh();
 
                 return state.report;
             })
             .catch(function () {
                 if (seq === state.seq && H) {
+                    menu.open = false;
                     drawPanel('<p class="small mb-0">' + esc(_sdT('The figures could not be loaded. Check the connection and try again.')) + '</p>');
                 }
 
@@ -738,12 +1025,111 @@ StyleDesigner.definePart('clicks', function (K) {
     }
 
     function onPanelClick(e) {
-        var button = e.target && e.target.closest ? e.target.closest('[data-sd-clicks-on]') : null;
+        var at = function (name) {
+            return (e.target && e.target.closest) ? e.target.closest('[' + name + ']') : null;
+        };
+        var button = at('data-sd-clicks-on');
 
-        if (button && settings().features) {
-            turnOn(button);
+        if (button) {
+            if (settings().features) {
+                turnOn(button);
+            }
+
+            return;
+        }
+
+        if (at('data-sd-clicks-open')) {
+            if (menu.open) {
+                closeMenu(true);
+            } else {
+                openMenu();
+            }
+        } else if (at('data-sd-clicks-pick')) {
+            pick(parseInt(attr(at('data-sd-clicks-pick'), 'data-sd-clicks-pick'), 10));
+        } else if (at('data-sd-clicks-days')) {
+            var days = (attr(at('data-sd-clicks-days'), 'data-sd-clicks-days') === '7') ? 7 : 30;
+
+            if (days !== state.days) {
+                state.days = days;
+                load();
+            }
         }
     }
+
+    // A press on a row or the list's bar leaves the focus in the search.
+    function onPanelDown(e) {
+        if (e.target && e.target.closest && e.target.closest('.sd-clicks-menu, [data-sd-clicks-open]') && menu.open && !e.target.closest('[data-sd-clicks-find]')) {
+            e.preventDefault();
+        }
+    }
+
+    function onPanelInput(e) {
+        if (!e.target || !e.target.hasAttribute || !e.target.hasAttribute('data-sd-clicks-find')) {
+            return;
+        }
+
+        var q = String(e.target.value || '').trim();
+
+        if (q === menu.q) {
+            return;
+        }
+
+        menu.q = q;
+        menu.seq++;
+        menu.rows = null;
+        menu.failed = false;
+        menu.at = 0;
+        drawOptions();
+        clearTimeout(menu.soon);
+        menu.soon = setTimeout(find, 250);
+    }
+
+    // The search's keys: Up and Down over the rows, Enter picks, Escape
+    // closes the list alone.
+    function onPanelKey(e) {
+        if (!menu.open) {
+            if ((e.key === 'ArrowDown') && e.target && e.target.hasAttribute && e.target.hasAttribute('data-sd-clicks-open')) {
+                e.preventDefault();
+                e.stopPropagation();
+                openMenu();
+            }
+
+            return;
+        }
+
+        if (e.isComposing) {
+            return;
+        }
+
+        var count = choices().length;
+
+        if (e.key === 'Escape') {
+            closeMenu(true);
+        } else if ((e.key === 'ArrowDown') || (e.key === 'ArrowUp')) {
+            menu.at = (menu.at + ((e.key === 'ArrowDown') ? 1 : count - 1)) % count;
+            drawOptions();
+        } else if ((e.key === 'Enter') && e.target.hasAttribute('data-sd-clicks-find')) {
+            // Not while an answer is awaited: the row standing is not it.
+            if (!menu.q || menu.rows) {
+                pick(menu.at);
+            }
+        } else {
+            return;
+        }
+
+        e.preventDefault();
+        e.stopPropagation();
+    }
+
+    function onPanelOut(e) {
+        var to = e.relatedTarget;
+
+        if (!drawing && menu.open && !(to && to.closest && to.closest('.sd-clicks-rec'))) {
+            closeMenu(false);
+        }
+    }
+
+    var LISTENERS = { click: onPanelClick, change: onPanelChange, mousedown: onPanelDown, input: onPanelInput, keydown: onPanelKey, focusout: onPanelOut };
 
     function onPanelChange(e) {
         if (e.target && e.target.hasAttribute && e.target.hasAttribute('data-sd-clicks-device')) {
@@ -753,7 +1139,8 @@ StyleDesigner.definePart('clicks', function (K) {
     }
 
     // Opens the layer: host.panel is the element beside the canvas the
-    // panel is drawn in. Refused for whoever may not open Visitors.
+    // panel is drawn in; host.record ("form.55") the record it opens on.
+    // Refused for whoever may not open Visitors.
     function open(host) {
         if (!settings().visitors || !host || !host.panel) {
             return false;
@@ -761,8 +1148,14 @@ StyleDesigner.definePart('clicks', function (K) {
 
         close();
         H = host;
-        H.panel.addEventListener('click', onPanelClick);
-        H.panel.addEventListener('change', onPanelChange);
+        Object.keys(LISTENERS).forEach(function (type) {
+            H.panel.addEventListener(type, LISTENERS[type]);
+        });
+
+        if (host.record) {
+            turnTo(K.activeKey, String(host.record));
+        }
+
         load();
 
         return true;
@@ -772,13 +1165,17 @@ StyleDesigner.definePart('clicks', function (K) {
         clearCanvas();
 
         if (H && H.panel) {
-            H.panel.removeEventListener('click', onPanelClick);
-            H.panel.removeEventListener('change', onPanelChange);
+            Object.keys(LISTENERS).forEach(function (type) {
+                H.panel.removeEventListener(type, LISTENERS[type]);
+            });
             H.panel.innerHTML = '';
         }
 
         H = null;
         state.seq++;
+        menu.open = false;
+        menu.seq++;
+        clearTimeout(menu.soon);
     }
 
     return {

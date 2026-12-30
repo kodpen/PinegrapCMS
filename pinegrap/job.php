@@ -1800,6 +1800,41 @@ if (pg_schema_has('order_refund_attempts')) {
     pg_job_part_failed($pg_job_thrown);
 }
 
+pg_job_part('storefront_payments');
+try {
+// Orders of the storefront API whose shopper went to iyzico's own page and has
+// not come back: iyzico sends no message for such a payment, so it is asked.
+// Such an order has no checkout page. One query when none waits.
+if (pg_schema_has('iyzipay_3ds_state') && pg_schema_has('orders', 'checkout_page_id') && pg_schema_has('config_text')) {
+
+    $storefront_payments = db_items("SELECT iyzipay_3ds_state.id, iyzipay_3ds_state.order_id, iyzipay_3ds_state.conversation_id, orders.transaction_id,
+            TIMESTAMPDIFF(SECOND, iyzipay_3ds_state.created_at, NOW()) AS age
+        FROM iyzipay_3ds_state
+        JOIN orders ON orders.id = iyzipay_3ds_state.order_id
+        WHERE ((iyzipay_3ds_state.payment_id IS NULL) OR (iyzipay_3ds_state.payment_id = ''))
+            AND (orders.status = 'incomplete')
+            AND (orders.checkout_page_id = 0)
+            AND (orders.transaction_id LIKE 'iyzico-page-%')
+        ORDER BY iyzipay_3ds_state.id DESC LIMIT 1000");
+
+    if (is_array($storefront_payments) && $storefront_payments) {
+
+        require_once(dirname(__FILE__) . '/includes/fn/storefront_payment_unattended.php');
+
+        // The completion reads a visit's values where there is one.
+        $_SESSION = isset($_SESSION) ? $_SESSION : array();
+
+        pg_storefront_payments_run($storefront_payments);
+
+    }
+
+    unset($storefront_payments);
+
+}
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
+
 pg_job_part('ad_conversions');
 try {
 // The ad services' events (includes/fn/ad_conversions.php): the 30-day sweep

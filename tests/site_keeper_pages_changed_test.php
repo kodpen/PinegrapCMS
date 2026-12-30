@@ -3,8 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Tests for the pages the Site keeper changed by itself
- * (includes/workspace/site_keeper_pages_changed.php): which changes count, the
- * one mail of a run and the summary's line.
+ * (includes/workspace/site_keeper_pages_changed.php): which changes count
+ * and how a page is named.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -93,46 +93,6 @@ function test_site_keeper_pages_changed_counts_the_sites_own_rows()
 	pg_assert_same(array('a' => array(), 'b' => array(60)), $out['second'], 'a duty without an ended run too');
 }
 
-/** ws_keeper_pages_told() over one job kept in memory; what goes to the mail. */
-function site_keeper_pages_changed_test_told($changes, $outside, $report, $config = array())
-{
-	if (!function_exists('PgKeeperPagesTold\ws_keeper_pages_told')) {
-		eval('namespace PgKeeperPagesTold; class S { public static $w; public static $config; public static $mails; } '
-			. implode('', array_map('pg_test_function_source', array('ws_keeper_pages_told', 'ws_keeper_own_told', 'ws_keeper_own_at_once'))) . '
-			function ws_keeper_pages_changed($id) { return S::$w["changes"]; }
-			function ws_outside_words_read($job) { return S::$w["outside"]; }
-			function ws_keeper_job_duty($job) { return array("report" => S::$w["report"]); }
-			function ws_assist_config_change($id, $change) { S::$config = $change(S::$config); return true; }
-			function ws_keeper_tell_duty($key, $matter, $now) { S::$mails[] = array($key, $matter); return array("sent" => true, "why" => ""); }');
-	}
-
-	\PgKeeperPagesTold\S::$w = array('changes' => array_map(function ($change) { return array('id' => $change[0], 'page_id' => $change[1]); }, $changes), 'outside' => $outside, 'report' => $report);
-	\PgKeeperPagesTold\S::$config = $config;
-	\PgKeeperPagesTold\S::$mails = array();
-	$done = \PgKeeperPagesTold\ws_keeper_pages_told(array('id' => 41, 'node_id' => 'd_blog'), 1000);
-
-	return array('mails' => \PgKeeperPagesTold\S::$mails, 'why' => $done['why'] ?? null, 'config' => \PgKeeperPagesTold\S::$config);
-}
-
-function test_site_keeper_pages_changed_one_mail_a_run()
-{
-	$both = array(array(5, 12), array(6, 12), array(7, 14));
-	$mail = array(array('blog', array('pages' => array(12, 14), 'run' => 41)));
-
-	$told = site_keeper_pages_changed_test_told($both, false, 'at_once');
-	pg_assert_same($mail, $told['mails'], 'no word of the run is asked');
-	pg_assert_same($mail, site_keeper_pages_changed_test_told($both, true, 'summary')['mails'], 'after words from outside whatever was chosen');
-
-	$summary = site_keeper_pages_changed_test_told($both, false, 'summary');
-	pg_assert_same(array(array(), 'summary'), array($summary['mails'], $summary['why']));
-	pg_assert_same(array(), site_keeper_pages_changed_test_told($both, false, 'at_once', $summary['config'])['mails'], 'nor later, when the person chooses otherwise');
-
-	pg_assert_same(array(), site_keeper_pages_changed_test_told($both, false, 'at_once', $told['config'])['mails'], 'not a second time');
-	$more = site_keeper_pages_changed_test_told(array_merge($both, array(array(9, 12))), false, 'at_once', $told['config']);
-	pg_assert_same(array(array('blog', array('pages' => array(12), 'run' => 41))), $more['mails'], 'what the quiet hours held is told once it is written');
-	pg_assert_same(array(), site_keeper_pages_changed_test_told(array(), false, 'at_once')['mails']);
-}
-
 function test_site_keeper_pages_changed_are_named()
 {
 	$page = lang('Page');
@@ -172,26 +132,4 @@ function test_site_keeper_pages_changed_an_undo_is_no_publications()
 	pg_assert_same(false, ws_keeper_change_publishes(array('record_type' => 'page', 'action' => 'update', 'fields' => '[{"name":"meta_description","from":"a","to":"b"}]')));
 	pg_assert_same(false, ws_keeper_change_publishes(array('record_type' => 'page_text', 'action' => 'update', 'fields' => '[]')));
 	pg_assert_contains('take a change back or pause the duty', pg_test_function_source('ws_keeper_pages_parts'));
-}
-
-// A run cut off before its end tells them too.
-function test_site_keeper_pages_changed_no_end_is_silent()
-{
-	pg_assert_contains('ws_keeper_pages_told($job, time())', pg_test_function_source('ws_keeper_look_after'));
-	pg_assert_contains('ws_keeper_pages_sweep($now)', pg_test_function_source('ws_keeper_look_sweep'));
-	pg_assert_contains("'failed', 'stopped'", pg_test_function_source('ws_keeper_pages_sweep'));
-}
-
-function test_site_keeper_pages_changed_the_screen_says_so()
-{
-	$told = lang('the pages I change by myself are told there too, and at once only after I read words from outside the site');
-
-	foreach (array('page_info', 'page_text', 'page_design') as $area) {
-		pg_assert_contains($told, ws_keeper_report_said(array('report' => 'summary', 'areas' => array($area => 'apply'))), $area);
-	}
-
-	pg_assert_same(array(), array_diff(ws_keeper_page_areas(), array_keys(ws_assist_areas())), 'names the permission knows');
-	pg_assert_same(lang('In the summary by e-mail'), ws_keeper_report_said(array('report' => 'summary', 'areas' => array('records' => 'apply', 'page_new' => 'apply'))));
-	pg_assert_same(lang('In the summary by e-mail'), ws_keeper_report_said(array('report' => 'summary', 'areas' => array('page_info' => 'propose'))));
-	pg_assert_same(lang('By e-mail at once'), ws_keeper_report_said(array('report' => 'at_once', 'areas' => array('page_info' => 'apply'))));
 }

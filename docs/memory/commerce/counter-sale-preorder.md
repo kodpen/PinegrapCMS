@@ -16,12 +16,17 @@ module: counter_handover
 ## What happens when the goods come in?
 - They are set aside for the waiting orders, oldest first (`arrived-goods-waiting-orders.md`): `stock_taken` rises, the stock on sale does not. The notice and the log name the counter's orders too.
 - View Order says how many can be handed over and how many are still on pre-order. "Hand over the goods" (`hand_over_goods.php`) writes `shipped_quantity`, in parts too, never more than was set aside. A form opened before another hand-over changes nothing (its hidden `was`).
+- One recorded by mistake is taken back: `counter-sale-take-back.md`.
 - A line whose proof the buyer has not approved is not handed over: the approval or a refund frees it (`order-line-proofs-delivery-note.md`).
 
 ## What do the other screens say?
 - The receipt shows the pre-order while a unit waits. A return takes what was handed over ("1 of 3 sent"); a cancelled sale gives back what was set aside, nothing for units that never came.
 - Pick list and packing slip hold no counter sale: it has no recipient. Its one delivery note waits until all of it is in the shop (`erp/erp-waybill-goods-not-in-shop.md`).
-- The buyer gets no message when the goods come in: the core sends none for a counter sale. The order list has no filter for goods to hand over.
+- The buyer gets no message when the goods come in: the core sends none for a counter sale.
+
+## Which sales hold goods to hand over?
+- All Orders, quick filter "To hand over" (`?quick=hand_over`): a counter sale with a unit in the shop that View Order offers to hand over now. Drawn, with its count, only while an order is on it or it is on (`orders-list-quick-filters.md`).
+- `pg_counter_order_ready_sql()` (`counter_handover.php`) is `pg_counter_handover_lines()` with ready above 0, in SQL: a change of one is made in both. Units taken above units handed over; a set by every component; untracked goods once the pre-order is out; not refunded, no proof open.
 
 Tests: `tests/counter_handover_test.php`, `tests/counter_sale_preorder_test.php`.
 

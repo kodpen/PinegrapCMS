@@ -4024,6 +4024,7 @@ function ws_scheduled_run($limit = WS_SCHEDULED_BATCH, $flow_budget = 0)
     if ($workspace) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_held.php');
         ws_keeper_held_apply(time());
+        ws_keeper_cut_take_up(time());
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_actor.php');
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_rights_look.php');
         ws_keeper_rights_look_tell(time());

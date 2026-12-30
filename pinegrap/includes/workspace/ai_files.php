@@ -684,6 +684,12 @@ function ws_ai_file_tool_run($row, &$state, $asker, $args)
             return $answer + array('error' => 'Your service takes no PDF, so it cannot be shown to you. Say so in your answer and name the file.');
         }
 
+        // A PDF is shown on the person's side of the conversation, where the
+        // Site keeper is given no text of others (site_keeper_brief_apart.php).
+        if (pg_user_id_is_keeper($row['requested_by'] ?? 0)) {
+            return $answer + array('error' => 'A PDF cannot be shown to you. Say so in your answer, name the message and leave it to a person.');
+        }
+
         if ($size > WS_AI_FILE_PDF_MAX) {
             return $answer + array('error' => 'The PDF is larger than ' . round(WS_AI_FILE_PDF_MAX / 1048576) . ' MB and cannot be read here. Say so in your answer.');
         }

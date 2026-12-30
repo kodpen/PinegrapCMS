@@ -285,7 +285,6 @@ if (!$_POST) {
             (string) $user['id']))) or output_error('Query failed.');
     
     $calendar_event_id = mysqli_insert_id(db::$con);
-    pg_audit_record('create', 'calendar_events', (int) $calendar_event_id);
     pg_calendar_event_form_kinds_save($liveform, $calendar_event_id, array('kinds' => array(), 'minutes' => 0)) or output_error('Query failed.');
     
     // loop through all calendars, in order to create cross reference records
@@ -303,6 +302,9 @@ if (!$_POST) {
         }
     }
     
+    // Its line names the calendars it was put on.
+    pg_audit_record('create', 'calendar_events', (int) $calendar_event_id);
+
     // loop through all calendar event locations, in order to create cross reference records
     foreach ($calendar_event_locations as $calendar_event_location) {
         // if the calendar event location was selected, then create cross reference record

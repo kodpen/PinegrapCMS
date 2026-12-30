@@ -141,6 +141,7 @@
 - named-tax-parts.md: Plan (owner 2026-12-24, poll 477): a tax zone holds any number of named taxes (GST + QST, CGST + SGST), an order keeps each one's amount, every paper and report names them; steps NT1-NT8
 - open-version-schema-census.md: Plan (owner 2026-12-15): before the launch, every table, column, index and row that only 2026.11.0's migration adds and nothing uses any more leaves the step that adds it
 - panel-fluent-drawing.md: Plan (2026-12-21): the panel stays fluent in a browser without graphics acceleration; steps FL1 a covered page stands still, FL2 the light drawing, FL3 the census and its test
+- pinegrap-ai-campaigns.md: Plan pinegrap-ai-campaigns (PC1, PC2): the Site keeper's gateway calls are marked and its day counts the extra allowance; the licence card shows a campaign apart from the licence's own allowance
 - pinegrap-ai-claude-parity-census.md: Plan pinegrap-ai-claude-parity: each family of what Claude and an app agent reach (API route groups, inputs, channel tools) against Pinegrap AI today, and its step or reason
 - pinegrap-ai-claude-parity-steps-2.md: Steps PP4-PP8 of plans/pinegrap-ai-claude-parity.md: writing in the store and content, writing in the Workspace, channel tools, model and gateway, the parity trial
 - pinegrap-ai-claude-parity-steps-3.md: Steps PP9-PP12 of plans/pinegrap-ai-claude-parity.md: the census of what an answer leaves unfinished, "Watch my screen" as text, looking again while working, the screen as a picture
@@ -156,9 +157,9 @@
 - pinegrap-ai-icon.md: Plan (owner 2026-12-10): Pinegrap AI gets its own picture, the mascot's helmet crop, in the Workspace and on the dashboard's Assistant card instead of the sparkle; steps PA1-PA2
 - pinegrap-ai-mail-actions.md: Plan (owner 2026-12-23): Pinegrap AI closes, reopens and hands on e-mail conversations, many at once, and names an e-mail by its subject and sender, never by a number; steps MA1-MA3
 - pinegrap-ai-product-pictures.md: Plan (owner 2026-12-22): Pinegrap AI makes products with pictures: guide lines and name fields, pictures in bulk rows, a placeholder, a no-picture warning, pictures for many products; AP1-AP5
-- pinegrap-ai-research-writing-platform.md: RW0 of the plan pinegrap-ai-research-writing: what is asked of the gateway ai.pinegrap.com, the proposed search endpoint and how an advisor's tokens are counted apart; proposals, not fixed
+- pinegrap-ai-research-writing-platform.md: RW0 of the plan pinegrap-ai-research-writing: what the gateway ai.pinegrap.com answered on 2026-12-30 (search, the advisor's fields, the running code) and what is still open
 - pinegrap-ai-research-writing-steps.md: Steps RW2-RW4 of the plan pinegrap-ai-research-writing in words: the advisor's line on the licence card and the settings row, the writing duty's three passes and its source sheet, its ceiling
-- pinegrap-ai-research-writing.md: Plan pinegrap-ai-research-writing (RW0-RW4), shut: Pinegrap AI reaches the internet through the gateway, an advisor counted apart, an article written from a source sheet in three passes
+- pinegrap-ai-research-writing.md: Plan pinegrap-ai-research-writing (RW0-RW4), open: Pinegrap AI reaches the internet through the gateway, an advisor counted apart, an article written from a source sheet in three passes
 - product-attribute-kinds-rules.md: Rules every step of the plan product-attribute-kinds keeps: the columns of poll 519, what a kind, a use and a meaning may change, one reader, what is refused
 - product-attribute-kinds-screens.md: How the panel screens of the plan product-attribute-kinds are put together: the Product Attributes list, Create and Edit Product Attribute, the attribute and picture cards of Edit Product
 - product-attribute-kinds-shop.md: What the shop's pages do in the plan product-attribute-kinds: selectors by kind on the product page, dots on a list's cards and filter, the view switch, what leaves the shop

@@ -49036,7 +49036,7 @@ const StyleDesigner = (function () {
                     // renderer's default (functions.php, _render_system_widget_catalog_listing),
                     // otherwise the panel would claim "Yok" while the frontend
                     // actually renders sub-category cards.
-                    var _groupNav = (typeof _cfg.group_navigation === 'string' && ['none','drill_down','page'].indexOf(_cfg.group_navigation) !== -1)
+                    var _groupNav = (typeof _cfg.group_navigation === 'string' && ['none','variant_sets','drill_down','page'].indexOf(_cfg.group_navigation) !== -1)
                                         ? _cfg.group_navigation : 'drill_down';
                     var _groupNavPid = (_cfg.group_nav_page_id != null) ? parseInt(_cfg.group_nav_page_id, 10) : 0;
                     if (!(_groupNavPid > 0)) _groupNavPid = 0;
@@ -49055,6 +49055,7 @@ const StyleDesigner = (function () {
                         row(_sdT('Group navigation'),
                             '<select class="form-control form-control-sm" id="sd-sw-group-nav" data-sw-id="' + sid + '">' +
                                 '<option value="none"'       + (_groupNav === 'none'       ? ' selected' : '') + '>' + esc(_sdT('None (products only)')) + '</option>' +
+                                '<option value="variant_sets"' + (_groupNav === 'variant_sets' ? ' selected' : '') + '>' + esc(_sdT('None (products and variant sets)')) + '</option>' +
                                 '<option value="drill_down"' + (_groupNav === 'drill_down' ? ' selected' : '') + '>' + esc(_sdT('Drill-down (same page with ?cat)')) + '</option>' +
                                 '<option value="page"'       + (_groupNav === 'page'       ? ' selected' : '') + '>' + esc(_sdT('Target page (a separate catalog page)')) + '</option>' +
                             '</select>'
@@ -51988,14 +51989,14 @@ const StyleDesigner = (function () {
             });
         });
 
-        // ── Phase 2: Catalog group navigation (none / drill_down / page) ──
+        // ── Phase 2: Catalog group navigation (none / variant_sets / drill_down / page) ──
         var gnEl = document.getElementById('sd-sw-group-nav');
         if (gnEl) {
             gnEl.addEventListener('change', function () {
                 var sid = parseInt(this.dataset.swId, 10);
                 if (!sid) return;
                 var v = this.value;
-                if (['none','drill_down','page'].indexOf(v) === -1) v = 'none';
+                if (['none','variant_sets','drill_down','page'].indexOf(v) === -1) v = 'none';
                 _patchSysCfg(sid, function (cfg) { cfg.group_navigation = v; }, {
                     afterSave: function () { renderProperties(); }
                 });
@@ -57766,7 +57767,7 @@ const StyleDesigner = (function () {
                 c.attribute_filter_style === 'buttons' ? 'buttons' : 'checkboxes', _sdCatalogSampleQuery, 0, Object.assign({}, _sdVariantAttrLooks(), range.looks)) : '';
         };
         if (section === 'group_tree') {
-            return (c.group_navigation === 'none') ? '' : _sdCatalogGroupTreeHtml(SD_CATALOG_GROUPS_SAMPLE, SD_CATALOG_ACTIVE_GROUP, 0);
+            return (c.group_navigation === 'none' || c.group_navigation === 'variant_sets') ? '' : _sdCatalogGroupTreeHtml(SD_CATALOG_GROUPS_SAMPLE, SD_CATALOG_ACTIVE_GROUP, 0);
         }
         if (section === 'attribute_filters') return attrs();
         if (section === 'filters_offcanvas') {
@@ -58003,7 +58004,7 @@ const StyleDesigner = (function () {
         if (section === 'booking_times') return buttons(w.slots);
         if (section === 'booking_calendar') return _sdBookingCalendarHtml();
         if (section === 'booking_summary') return esc(_sdBookingFill(w.held, { time: day + ' ' + w.slots[2] + ' (' + w.zone + ')', minutes: w.hold }));
-        if (section === 'booking_done') return esc(w.done);
+        if (section === 'booking_done') return esc(w.done) + ' <span class="d-block mt-2">' + esc(day + ' ' + w.slots[2] + ' (' + w.zone + ')') + '</span>';
         if (section === 'booking_status') {
             return esc(_sdBookingFill(w.times, { day: day }) + '. ' + _sdBookingFill(w.zoneNote, { zone: w.zone }));
         }
@@ -109196,6 +109197,19 @@ const StyleDesigner = (function () {
                 if (lp && lp.page_id === design.openLayout) _sdLayoutCodeOpen(lp, false);
             }, 400);
         }
+        // A record's own view in Visitors (?clicks=form.55, or 1 for all
+        // records): the "Clicks" layer opens on it. The parameter leaves the
+        // address so a reload opens the canvas.
+        if (design && design.openClicks && _sdClicksReady()) {
+            setTimeout(function () {
+                try {
+                    var u = new URL(window.location.href);
+                    u.searchParams.delete('clicks');
+                    history.replaceState(null, '', u.toString());
+                } catch (e) {}
+                _sdClicksToggle(true, design.openClicks === '1' ? '' : design.openClicks);
+            }, 400);
+        }
         // A record page's "Edit record" on the site (?record=): a toast names
         // the record, and its button opens it as a row of the Pages window's
         // "Content" tab does. The Preview is a window of its own, which the
@@ -117474,7 +117488,8 @@ const StyleDesigner = (function () {
         return box;
     }
 
-    function _sdClicksToggle(on) {
+    // record: "form.55", the record the layer opens on; none for all.
+    function _sdClicksToggle(on, record) {
         var btn = document.getElementById('sd-clicks-btn');
         _sdClicks.on = !!on;
         if (btn) {
@@ -117492,7 +117507,7 @@ const StyleDesigner = (function () {
         box.hidden = false;
         _sdClicksCanvasStyle();
         _sdClicks.key = _activeKey;
-        _sdPartCall('clicks', 'open', [{ panel: box.querySelector('.sd-clicks-body') }]).then(function (opened) {
+        _sdPartCall('clicks', 'open', [{ panel: box.querySelector('.sd-clicks-body'), record: record || '' }]).then(function (opened) {
             if (opened === false) _sdClicksToggle(false);
         }, function () {
             _sdClicksToggle(false);

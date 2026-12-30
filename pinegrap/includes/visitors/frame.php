@@ -32,7 +32,7 @@ function pg_visitors_tab_asked(array $request, array $tabs)
         return $request['tab'];
     }
 
-    $choices = array('clicks_page' => 'clicks', 'clicks_device' => 'clicks', 'speed_device' => 'speed', 'speed_order' => 'speed', 'pages_sort' => 'pages');
+    $choices = array('clicks_page' => 'clicks', 'clicks_device' => 'clicks', 'speed_device' => 'speed', 'speed_order' => 'speed', 'pages_sort' => 'pages', 'content_kind' => 'content');
 
     foreach ($choices as $name => $section) {
         $tab = pg_visitors_section_tab($section);
@@ -132,7 +132,7 @@ function pg_visitors_period_field(array $period, $tab, array $request = array())
     $custom = ($period['key'] === 'custom');
     $kept = array();
 
-    foreach (array('speed_device', 'speed_order', 'pages_sort', 'clicks_device', 'clicks_page') as $name) {
+    foreach (array('speed_device', 'speed_order', 'pages_sort', 'clicks_device', 'clicks_page', 'content_kind', 'content_collection', 'content_search', 'content_sort') as $name) {
         if (isset($request[$name]) && is_string($request[$name]) && ($request[$name] !== '')) {
             $kept[$name] = $request[$name];
         }

@@ -420,7 +420,7 @@ $product_listing = function ($page_key, $group, $slug, $sample, $empty) use ($wi
         'config'   => array(
             'regionType'               => 'catalog_listing',
             'product_group_id'         => '{{product_group:' . $group . '}}',
-            'group_navigation'         => 'none',
+            'group_navigation'         => 'variant_sets',
             'items_per_page'           => 12,
             'order_by_field'           => 'sort_order',
             'order_by_direction'       => 'ASC',
@@ -446,7 +446,20 @@ $shop_total_row = function ($name, $label, $token, $flag = '', $class = '', $sty
 $plan_sample = function ($key) use ($product_card, $plans, $plan_price) {
     return $product_card($plans[$key], $plan_price($key));
 };
+// A plan's price in the home's ways to work, laid as the other ways' prices.
+$plan_from = function ($key) use ($el, $span, $bind, $plans, $money) {
+    $unit = array('day' => lang('/day'), 'month' => lang('/month'));
+    return $el('div', 'text-end text-nowrap pg-cw-price', lang('Price'), array(
+        $span(lang('Starting at'), 'd-block small text-body-secondary', lang('Label')),
+        $span($money($plans[$key]['price']), 'fw-bold', lang('Price'), $bind('__price_formatted')),
+        $span($unit[$plans[$key]['unit']], 'small text-body-secondary', lang('Unit')),
+    ));
+};
+
 $member_widgets = array(
+
+    'day_pass_from' => pg_design_template_price_widget(lang('day-pass-price'), 'day_passes', $plan_from('day'), $plans['day']['sku']),
+    'resident_from' => pg_design_template_price_widget(lang('resident-desk-price'), 'memberships', $plan_from('resident'), $plans['resident']['sku']),
 
     // The monthly plans and the day pass on sale, on the memberships page
     // and on the plans page, and the guest tickets on the events page.

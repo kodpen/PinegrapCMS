@@ -5,7 +5,7 @@ module: address_lengths
 ---
 
 ## What does the step do?
-- `upgrade_2026_11_0_waited_columns()`, label 11.0.460; the columns and why: `workflow/decisions-made-schema-142.md`. The new ones are filled with nothing. The ledger's four are the reminder stamps of an opening line (`erp/erp-opening-lines-reminders.md`); the others have no reader yet.
+- `upgrade_2026_11_0_waited_columns()`, label 11.0.460; the columns and why: `workflow/decisions-made-schema-142.md`. The new ones are filled with nothing. The ledger's four are the reminder stamps of an opening line (`erp/erp-opening-lines-reminders.md`), `ws_personal_plans.repeat_day` the day a plan goes back to (`workspace/personal-plan-month-end-cut.md`); the others have no reader yet.
 - `upgrade_2026_11_0_widen_columns()` widens a table's columns in one ALTER, reading collation, NULL, default and comment from the table; a column already wide, or of another type, is passed. The address lines' step uses it too.
 - None of the widened columns is in an index, so MySQL's old 767-byte limit does not come up.
 
@@ -25,6 +25,6 @@ module: address_lengths
 - `tests/waited_columns_limits_test.php`, `tests/waited_columns_step_test.php`.
 
 ## May an order now be above 21,474,836.47?
-- Every column an order's amounts are written to holds it (`order-amounts-bigint-step.md`); the ERP's totals were bigint already. The checkout, the storefront API and the counter still refuse one: `pg_order_total_refusal()` is raised in a change of its own.
+- Every column an order's amounts are written to holds it (`order-amounts-bigint-step.md`); the ERP's totals were bigint already. The checkout, the storefront API and the counter take one up to 10,000,000,000.00 once every column is wide (`commerce/order-largest-total.md`).
 
 Related: docs/memory/release/order-amounts-bigint-step.md, docs/memory/workflow/decisions-made-schema-142.md, docs/memory/release/release-notes-lines-update.md, docs/memory/commerce/address-text-lengths.md

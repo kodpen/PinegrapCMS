@@ -269,8 +269,8 @@ $sh_button = function ($text, $variant, $class = '', $extra = array()) {
 // the listing marks it with the card's product and draws it hidden, the
 // page's script shows it, filled for kit the visitor saved.
 $sh_heart = function () use ($el, $span, $attr, $sh_button) {
-    $node = $sh_button('', 'primary', 'position-absolute top-0 end-0 m-4 z-2',
-        array('btnType' => 'button', 'size' => 'sm', 'outline' => true, 'customName' => lang('Favourite'), '_bindings' => array('action' => 'catalog_wishlist')));
+    $node = $sh_button('', 'link', 'position-absolute top-0 end-0 m-4 z-2 bg-body text-body-emphasis border',
+        array('btnType' => 'button', 'size' => 'sm', 'customName' => lang('Favourite'), '_bindings' => array('action' => 'catalog_wishlist')));
     $node['children'] = array(
         $el('i', 'bi bi-heart', '', array(), array('_attrs' => array($attr('aria-hidden', 'true')))),
         $span(lang('Add to favourites'), 'visually-hidden', lang('Screen Reader Text')),
@@ -278,15 +278,22 @@ $sh_heart = function () use ($el, $span, $attr, $sh_button) {
     return $node;
 };
 
-// A product's card of a listing: its icon, its name (the link to its
-// page), its price, the reference price line a reduced price asks for, and
+// A product without a picture shows its icon in its place.
+$no_picture = array('_bindings' => array('show_if' => '__image_url'), '_bindParams' => array('show_if' => array('op' => 'empty')));
+
+// A product's card of a listing: its picture, or its icon without one, its
+// name (the link to its page), its price, the reference price line a reduced price asks for, and
 // Add to cart; $heart adds the favourite heart. $title and $price are the
 // sample.
-$sh_card = function ($icon_name, $title, $price, $heart = false) use ($el, $link, $span, $col, $bind, $icon_tile, $sh_button, $sh_heart) {
+$sh_card = function ($icon_name, $title, $price, $heart = false) use ($el, $link, $span, $col, $bind, $icon_tile, $sh_button, $sh_heart, $image, $photo, $attr, $show_when, $no_picture) {
     return $col(array(
-        $el('article', 'card h-100 shadow-sm psp-lift', lang('Product Card'), array_merge($heart ? array($sh_heart()) : array(), array(
+        $el('article', 'card h-100 shadow-sm overflow-hidden psp-lift', lang('Product Card'), array_merge($heart ? array($sh_heart()) : array(), array(
+            $el('div', 'ratio ratio-4x3 bg-body-tertiary', lang('Picture Frame'), array(
+                $image($photo('product', 800, 600), $title, 'w-100 h-100 object-fit-cover', array(
+                    '_attrs' => array($attr('loading', 'lazy')), '_bindings' => array('src' => '__image_url', 'alt' => '__short_description'))),
+            ), $show_when('catalog_item_has_image')),
             $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
-                $icon_tile($icon_name, 'align-self-start mb-3'),
+                $icon_tile($icon_name, 'align-self-start mb-3', $no_picture),
                 $el('h3', 'psp-display h5 mb-2 position-static', lang('Product Name'), array(
                     $link($title, '#', 'stretched-link link-body-emphasis text-decoration-none', array(),
                         array('_bindings' => array('text' => '__short_description', 'href' => '__detail_url'))),
@@ -318,7 +325,7 @@ $sh_listing = function ($page_key, $group, $empty, $card) use ($widget_root, $ro
         'config'   => array(
             'regionType'               => 'catalog_listing',
             'product_group_id'         => '{{product_group:' . $group . '}}',
-            'group_navigation'         => 'none',
+            'group_navigation'         => 'variant_sets',
             'items_per_page'           => 12,
             'order_by_field'           => 'sort_order',
             'order_by_direction'       => 'ASC',

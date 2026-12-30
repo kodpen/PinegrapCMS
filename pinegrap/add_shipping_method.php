@@ -22,7 +22,23 @@ validate_ecommerce_access($user);
 
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/shipping_method_form.php');
 
-if (!$_POST) {
+// A save that cannot be kept draws the form again with what was typed and
+// each message under its field; nothing is written.
+$values = pg_shipping_method_form_new_values();
+$zones = null;
+$errors = array();
+
+if ($_POST) {
+    validate_token_field();
+    $errors = pg_shipping_method_form_errors($_POST);
+
+    if ($errors) {
+        $values = pg_shipping_method_form_post_values($_POST, $values, pg_shipping_method_label_link_decide($_POST['label_link'] ?? '', $_POST['label_service_code'] ?? '', pg_shipping_method_label_drivers(), array_keys(pg_label_drivers())));
+        $zones = (array) ($_POST['allowed_zones'] ?? array());
+    }
+}
+
+if (!$_POST || $errors) {
 
     $output =
     pg_page_shell([
@@ -40,7 +56,7 @@ if (!$_POST) {
     <form name="form" action="add_shipping_method.php" method="post">
         ' . get_token_field() . '
         <div class="row">
-            ' . pg_shipping_method_form_cards(pg_shipping_method_form_new_values(), pg_shipping_method_zone_options_for(0), pg_settings_calendar_line($user)) . '
+            ' . pg_shipping_method_form_cards($values, pg_shipping_method_zone_options_for(0, $zones), pg_settings_calendar_line($user), $errors) . '
             <div class="col-12 order-3 position-sticky" style="bottom:0; z-index:3;">
                 <nav class="buttons navigation text-center mb-7" aria-label="' . h(lang('data edit buttons')) . '">
                     <div class="container">
@@ -58,8 +74,6 @@ if (!$_POST) {
     print $output;
 
 } else {
-
-    validate_token_field();
 
     $columns = pg_shipping_method_form_columns($_POST);
 

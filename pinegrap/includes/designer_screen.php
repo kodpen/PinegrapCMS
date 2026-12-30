@@ -303,6 +303,7 @@ function pg_designer_screen_render($ctx)
     $sd_ai = pg_design_ai_editor_config($user);
     // The "Clicks" layer's settings, null for whoever may not open Visitors.
     $sd_clicks = pg_page_clicks_designer_config($user, pg_page_clicks_switch_on(), pg_page_clicks_ready(), OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY);
+    require_once(PG_FUNCTIONS_DIR . '/includes/panel/designer_clicks.php');
     // The Prototype view's Visitors lens, null while it is not offered.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/prototype_visitors.php');
     $sd_proto_visitors = pg_proto_visitors_config($user, pg_visitor_rollup_ready(), OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY);
@@ -422,6 +423,9 @@ function pg_designer_screen_render($ctx)
         // pg_rec_site_designer_url()): the record the active page opens in
         // the Preview with "Edit content here" on, or null.
         'openRecord'    => $sd_component ? null : pg_rec_site_open_record_read($user, $active_page_id, isset($_GET['record']) ? $_GET['record'] : ''),
+        // ?clicks=form.55 (a record's own view in Visitors) opens the
+        // "Clicks" layer on that record, ?clicks=1 on all of them.
+        'openClicks'    => ($sd_component || ($sd_clicks === null)) ? '' : pg_designer_clicks_open(isset($_GET['clicks']) ? $_GET['clicks'] : ''),
         // A classic page's type fields: read and saved by edit_page.php in
         // JSON (?properties=1), with the rights of that screen.
         'pageTypeUrl'   => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_page.php',

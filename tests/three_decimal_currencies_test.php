@@ -48,6 +48,7 @@ function db_value($sql) { return ""; }
 function pg_config_text($name) { return ""; }
 function erp_account_opening_refusal($opening) { return ""; }
 function pg_schema_has($table, $column = null) { return true; }
+function pg_schema_column_type($table, $column) { return "bigint(20)"; }
 class three_decimals_form {
 	public $values; public $errors = array();
 	function __construct($values) { $this->values = $values; }

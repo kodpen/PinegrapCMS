@@ -29,7 +29,7 @@ function _crr_test_orders($orders)
 	$text = '';
 
 	foreach ($orders as $order) {
-		$text .= pack('VVVVC', _crr_test_now() + (int) round($order[1] * 86400), $order[2], $order[0], 0, empty($order[3]) ? 0 : 1);
+		$text .= pack('VeVVC', _crr_test_now() + (int) round($order[1] * 86400), $order[2], $order[0], 0, empty($order[3]) ? 0 : 1);
 	}
 
 	return pg_customer_rhythm_pass_orders($text);

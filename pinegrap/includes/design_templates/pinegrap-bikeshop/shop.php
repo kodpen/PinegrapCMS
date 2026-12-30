@@ -215,15 +215,23 @@ $shop_button = function ($text, $variant, $class = '', $extra = array()) {
         'variant' => $variant, 'text' => $text, 'cssClass' => $class), $extra), 'children' => array());
 };
 
-// A product's card of a listing: the group's steel tile, its name (the
+// A product without a picture shows its icon in its place.
+$no_picture = array('_bindings' => array('show_if' => '__image_url'), '_bindParams' => array('show_if' => array('op' => 'empty')));
+
+// A product's card of a listing: its picture, or the group's steel tile
+// without one, its name (the
 // link to its page), its own description (rich text, a raw token, cut to
 // three lines; the sample's words show only on the canvas), its price and
 // Add to cart, on a graphite edge like the workshop's job cards.
-$shop_card = function ($group_key, $title, $summary, $price, $lg) use ($el, $link, $span, $col, $bind, $icon_tile, $shop_button, $product_groups) {
+$shop_card = function ($group_key, $title, $summary, $price, $lg) use ($el, $link, $span, $col, $bind, $icon_tile, $shop_button, $product_groups, $image, $photo, $attr, $show_when, $no_picture) {
     return $col(array(
         $el('article', 'card h-100 rounded-0 border-0 border-top border-4 border-dark shadow-sm', lang('Product Card'), array(
+            $el('div', 'ratio ratio-4x3 bg-body-tertiary', lang('Picture Frame'), array(
+                $image($photo('product', 800, 600), $title, 'w-100 h-100 object-fit-cover', array(
+                    '_attrs' => array($attr('loading', 'lazy')), '_bindings' => array('src' => '__image_url', 'alt' => '__short_description'))),
+            ), $show_when('catalog_item_has_image')),
             $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
-                $icon_tile($product_groups[$group_key]['icon'], 'align-self-start mb-3'),
+                $icon_tile($product_groups[$group_key]['icon'], 'align-self-start mb-3', $no_picture),
                 $el('h3', 'pbs-display h5 text-uppercase mb-1 position-static', lang('Product Name'), array(
                     $link($title, '#', 'stretched-link link-body-emphasis text-decoration-none', array(),
                         array('_bindings' => array('text' => '__short_description', 'href' => '__detail_url'))),
@@ -262,7 +270,7 @@ $shop_listing = function ($slug, $group_key, $empty, $lg, $lead, $topics, $class
         'config'   => array(
             'regionType'               => 'catalog_listing',
             'product_group_id'         => '{{product_group:' . $group_key . '}}',
-            'group_navigation'         => 'none',
+            'group_navigation'         => 'variant_sets',
             'items_per_page'           => 24,
             'order_by_field'           => 'sort_order',
             'order_by_direction'       => 'ASC',
@@ -347,7 +355,7 @@ $shop_widgets = array(
 
     // The home's newest bikes: the workbench's shop column, its title, the
     // first three of the Bikes group (the featured ones lead it), each a row
-    // of the group's steel tile, name, its own description (cut to three
+    // of the bike's picture (the group's steel tile without one), name, its own description (cut to three
     // lines; a row never prints the template's sizes, which are not the
     // bike's) and price, and the way to the shop and the size chart. The whole column is the listing, so with the
     // shop switched off it draws nothing and the workshop's week takes the
@@ -359,7 +367,7 @@ $shop_widgets = array(
         'config'   => array(
             'regionType'         => 'catalog_listing',
             'product_group_id'   => '{{product_group:bikes}}',
-            'group_navigation'   => 'none',
+            'group_navigation'   => 'variant_sets',
             'items_per_page'     => 3,
             'max_results'        => 3,
             'order_by_field'     => 'sort_order',
@@ -374,7 +382,11 @@ $shop_widgets = array(
             )),
             $el('ul', 'list-unstyled mb-4', lang('Bikes'), array($loop(array(
                 $el('li', 'd-flex gap-3 py-3 border-bottom position-relative', lang('Bike'), array(
-                    $icon_tile($product_groups['bikes']['icon'], 'flex-shrink-0 align-self-start'),
+                    $el('div', 'pbs-row-picture ratio ratio-4x3 bg-body-tertiary flex-shrink-0 align-self-start', lang('Picture Frame'), array(
+                        $image($photo('product', 800, 600), $products['tarmac']['title'], 'w-100 h-100 object-fit-cover', array(
+                            '_attrs' => array($attr('loading', 'lazy')), '_bindings' => array('src' => '__image_url', 'alt' => '__short_description'))),
+                    ), $show_when('catalog_item_has_image')),
+                    $icon_tile($product_groups['bikes']['icon'], 'flex-shrink-0 align-self-start', $no_picture),
                     $el('div', 'flex-grow-1', lang('Bike Details'), array(
                         $el('h3', 'pbs-display h5 text-uppercase mb-1', lang('Product Name'), array(
                             $link($products['tarmac']['title'], '#', 'stretched-link link-body-emphasis text-decoration-none', array(),
@@ -407,7 +419,7 @@ $shop_widgets = array(
         'config'   => array(
             'regionType'         => 'catalog_listing',
             'product_group_id'   => '{{product_group:parts}}',
-            'group_navigation'   => 'none',
+            'group_navigation'   => 'variant_sets',
             'items_per_page'     => 12,
             'max_results'        => 12,
             'order_by_field'     => 'sort_order',

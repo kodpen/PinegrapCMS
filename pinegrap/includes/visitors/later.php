@@ -103,7 +103,7 @@ function pg_visitors_later_query(array $period, array $request)
 {
     $query = pg_visitor_period_query($period);
 
-    foreach (array('speed_device', 'speed_order', 'pages_sort') as $name) {
+    foreach (array('speed_device', 'speed_order', 'pages_sort', 'content_kind', 'content_collection', 'content_search', 'content_sort', 'content_page') as $name) {
         if (isset($request[$name]) && is_string($request[$name]) && ($request[$name] !== '')) {
             $query .= '&' . $name . '=' . rawurlencode($request[$name]);
         }
@@ -222,7 +222,7 @@ function pg_visitors_later_reply($part, array $period, array $user)
             return array(
                 'status'  => 'success',
                 'heading' => lang('Notes'),
-                'notes'   => pg_visitors_traffic_notes($period, pg_visitors_later_points($period)),
+                'notes'   => pg_visitors_traffic_notes($period, pg_visitors_later_points($period), $user),
             );
         }
 

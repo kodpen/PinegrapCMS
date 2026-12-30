@@ -15,6 +15,8 @@
  * the time of an unpaid deposit is held.
  * A field a design adds to the details form (ownAnswers()) goes with them and
  * is kept in the booking's notes.
+ * The held time and the closing words are seen once, in the part that shows
+ * them (sayIn()); the status line says the rest.
  * The widget's parts are found by the attributes their
  * bindings gave them (data-pg-booking-part, data-pg-booking-action), never
  * by a class, so a designer may style and move them freely.
@@ -30,6 +32,11 @@
     var STEPS = ['step_service', 'step_staff', 'step_when', 'step_details', 'step_done'];
     var FIELDS = ['name', 'email', 'phone', 'notes', 'consent'];
     var WAITING = 'pg_booking_payment';
+    // The rules of Bootstrap's visually-hidden, for a site without its CSS.
+    var UNSEEN = 'position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0';
+    // How long the hidden words stay, in milliseconds: read out by then, and
+    // gone for a reader who walks the page.
+    var HEARD = 6000;
 
     function pad(n) {
         return (n < 10 ? '0' : '') + n;
@@ -176,6 +183,8 @@
         this.monthRequest = 0;
         this.holdRequest = 0;
         this.holding = null;
+        this.voice = null;
+        this.voiced = 0;
     }
 
     Widget.prototype.part = function (name) {
@@ -186,6 +195,53 @@
         var status = this.part('status');
         if (status) {
             status.textContent = text || '';
+        }
+        this.whisper('');
+    };
+
+    // Words for a screen reader alone, in a live region that must stand on
+    // the page before they come.
+    Widget.prototype.whisper = function (text) {
+        var voice = this.voice;
+        if (!voice) {
+            return;
+        }
+        window.clearTimeout(this.voiced);
+        voice.textContent = text;
+        if (text) {
+            this.voiced = window.setTimeout(function () {
+                voice.textContent = '';
+            }, HEARD);
+        }
+    };
+
+    // Says what a part of the step shown has just been filled with: seen in
+    // the part, so only read out here. The status line shows it when a design
+    // left the part out or put it where this step does not show it. A widget
+    // that is itself out of sight (a closed tab) tells nothing of its parts.
+    Widget.prototype.sayIn = function (part, text) {
+        if (part && (part.getClientRects().length || !this.root.getClientRects().length)) {
+            this.say('');
+            this.whisper(text);
+        } else {
+            this.say(text);
+        }
+    };
+
+    // Empties the parts of a time or a booking that is over: a design may
+    // show them outside their steps.
+    Widget.prototype.forget = function () {
+        var summary = this.part('summary'), done = this.part('done'), link = this.root.querySelector('[data-pg-booking-manage]');
+        if (summary) {
+            summary.textContent = '';
+            summary.hidden = true;
+        }
+        // Ahead of the words: emptying them takes the link out of its place.
+        if (link) {
+            link.parentNode.removeChild(link);
+        }
+        if (done) {
+            done.textContent = '';
         }
     };
 
@@ -240,6 +296,7 @@
             this.unpay();
             this.release(this.state.held);
             this.state.held = null;
+            this.forget();
         }
         this.say('');
         this.show(path[path.length - 1]);
@@ -291,6 +348,7 @@
         if (!staff.length) {
             return;
         }
+        this.forget();
         if (staff.length === 1 || !this.part('step_staff')) {
             this.state.staff = staff.length === 1 ? staff[0].id : 0;
             this.openWhen();
@@ -503,7 +561,7 @@
                     summary.hidden = false;
                 }
                 self.go('step_details');
-                self.say(text);
+                self.sayIn(summary, text);
                 return;
             }
             if (answer && answer.error === 'taken') {
@@ -584,23 +642,34 @@
         }
         this.state.held = null;
         this.unpay();
+        this.forget();
         this.show('step_when', true, true);
         this.loadMonth(this.state.month, true);
         this.pickDay(this.state.day, message);
     };
 
-    // The closing words and, under them, the link that changes the booking:
-    // only the answer that made it carries one, so nothing here keeps it.
-    Widget.prototype.close = function (answer) {
-        var done = this.part('done'), manage = answer.manage;
+    // The closing words, the booking's day and hour (when, '' without one)
+    // and, under them, the link that changes the booking: only the answer that
+    // made it carries one, so nothing here keeps it.
+    Widget.prototype.close = function (answer, when) {
+        var done = this.part('done'), manage = answer.manage, text = answer.message || '';
+        this.forget();
         if (done) {
-            done.textContent = answer.message || '';
+            done.textContent = text + (when ? ' ' : '');
+            if (when) {
+                var time = document.createElement('span');
+                time.className = 'd-block mt-2';
+                time.textContent = when;
+                done.appendChild(time);
+            }
         }
+        this.sayIn(done, text + (when ? ' ' + when : ''));
         // A design may have left the closing words out.
         var place = done || this.part('step_done') || this.part('status');
         if (place && manage && manage.url) {
             var link = document.createElement('a');
             link.className = 'alert-link d-block mt-2';
+            link.setAttribute('data-pg-booking-manage', '');
             link.href = manage.url;
             link.textContent = manage.label;
             place.appendChild(link);
@@ -660,17 +729,12 @@
             }
             if (answer.ok) {
                 self.mark({});
-                var summary = self.part('summary');
                 var when = self.state.held ? self.state.held.when : '';
                 form.reset();
                 self.state.path = ['step_done'];
                 self.state.held = null;
                 self.show('step_done');
-                self.say((answer.message || '') + (when ? ' ' + when : ''));
-                self.close(answer);
-                if (summary) {
-                    summary.textContent = '';
-                }
+                self.close(answer, when);
                 return;
             }
             if (answer.error === 'invalid') {
@@ -807,8 +871,7 @@
             } else if (answer.state === 'done') {
                 self.state.path = ['step_done'];
                 self.show('step_done', !plain);
-                self.say((answer.message || '') + (answer.when ? ' ' + self.whenText(answer.when.day, answer.when.label) : ''));
-                self.close(answer);
+                self.close(answer, answer.when ? self.whenText(answer.when.day, answer.when.label) : '');
             } else if (answer.state === 'expired' || answer.state === 'other_window') {
                 self[plain ? 'say' : 'tell'](answer.message || self.w.taken);
             }
@@ -825,6 +888,13 @@
             status.setAttribute('role', 'status');
             status.setAttribute('aria-live', 'polite');
         }
+        this.voice = document.createElement('div');
+        this.voice.className = 'visually-hidden';
+        this.voice.style.cssText = UNSEEN;
+        this.voice.setAttribute('role', 'status');
+        this.voice.setAttribute('aria-live', 'polite');
+        this.voice.setAttribute('data-pg-booking-voice', '');
+        this.root.appendChild(this.voice);
         this.show('step_service', false);
         this.about();
         var back = window.location.hash === '#pg-booking-payment', mark = back ? null : waiting();

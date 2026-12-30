@@ -139,3 +139,63 @@ function test_license_kept_card_drops_what_is_not_confirmed()
 	pg_assert_contains(lang('Invalid'), $refused['bar'], 'the refusal is shown');
 	pg_assert_true(empty($refused['state']['kept']), 'and is not marked as kept');
 }
+
+// The licence check with the Site keeper's field: a body the server cannot
+// take is asked again without the field and is never a refused licence.
+function test_license_kept_field_the_server_cannot_take()
+{
+	$problem = function ($status, $code) {
+		return array('status' => $status, 'errno' => 0, 'content_type' => 'application/problem+json', 'body' => json_encode(array('code' => $code)));
+	};
+	$good = array('status' => 200, 'errno' => 0, 'content_type' => 'application/json', 'body' => json_encode(array('license' => array('status' => 'active',
+		'valid_until' => '2027-03-10', 'type' => 'premium', 'sites' => array('used' => 1, 'total' => 5)))));
+	$run = function ($answers, $keeper) {
+		$sent = array();
+		$asked = pg_license_verify_ask(function ($field) use (&$sent, &$answers) {
+			$sent[] = $field;
+
+			return array_shift($answers);
+		}, $keeper);
+		$map = pg_license_map_v1($asked['answer']);
+
+		return array($sent, $asked['taken'], $map['status'], $map['error_code']);
+	};
+	$field = array('active' => true, 'runs' => 1, 'notify' => array('a@shop.example'));
+
+	pg_assert_same(array(array($field), true, 'success', ''), $run(array($good), $field), 'taken');
+
+	foreach (array(400 => 'invalid_request', 413 => 'invalid_license', 422 => 'access_blocked') as $status => $code) {
+		pg_assert_same(array(array($field, null), false, 'success', ''), $run(array($problem($status, $code), $good), $field), $status . ': asked without the field');
+		pg_assert_same(array(array($field, null), false, '', ''), $run(array($problem($status, $code), $problem($status, $code)), $field), $status . ' twice: no answer, no refusal');
+		pg_assert_same(array(array(null), false, '', ''), $run(array($problem($status, $code)), null), $status . ' without the field: asked once');
+	}
+
+	foreach (array(429, 500, 503) as $status) {
+		pg_assert_same(array(array($field), false, '', ''), $run(array($problem($status, 'invalid_license')), $field), $status . ': asked later');
+	}
+
+	// A real refusal stays one, and is not asked twice.
+	pg_assert_same(array(array($field), false, 'error', 'no_match'), $run(array($problem(401, 'invalid_license')), $field));
+	pg_assert_same(array(array($field), false, 'error', 'seats_full'), $run(array($problem(403, 'seats_full')), $field));
+	pg_assert_same(array(array($field), false, 'error', 'access_blocked'), $run(array($problem(403, 'access_blocked')), $field));
+}
+
+// What a turned switch, a pause and a removal of the Site keeper leave: the
+// licence is asked again at once, and stays when no answer comes.
+function test_license_kept_when_the_keeper_asks_for_a_check()
+{
+	$run = license_kept_test_run(array('last_check' => 0, 'age' => time()));
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_true($run['asked'], 'asked at once');
+	pg_assert_same(array('success', true), array($run['state']['status'], $run['state']['kept']), 'the licence stays');
+
+	foreach (array('/includes/fn/site_keeper_heartbeat.php', '/includes/workspace/site_keeper.php') as $file) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . $file);
+		pg_assert_contains("\$_SESSION['software']['settings']['license']['last_check'] = 0;", $source, $file);
+		pg_assert_false(strpos($source, "unset(\$_SESSION['software']['settings']['license'])"), $file . ' keeps the licence');
+	}
+}

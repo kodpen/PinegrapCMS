@@ -143,7 +143,8 @@ function test_zone_form_rate_errors()
 
 	$form = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/zone_form.php');
 	pg_assert_same(false, strpos($form, 'maxlength="12"'), 'the rate boxes do not cut a grouped amount');
-	pg_assert_contains('data-inputmask-max=', $form, 'the rate mask has an upper bound');
+	pg_assert_same(false, strpos($form, 'data-inputmask-max='), 'nor does the mask drop the digits of one too large: the save refuses it in words');
+	pg_assert_same(array('base_rate'), array_keys(pg_zone_form_rate_errors(array('base_rate' => '184467440737095516160'))), 'an amount no integer holds is too large, not 0');
 
 	foreach (array('add_zone.php', 'edit_zone.php') as $file) {
 		pg_assert_contains('pg_zone_form_rate_errors($values', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file . ': a wrong rate is refused before the save');

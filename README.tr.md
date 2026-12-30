@@ -321,7 +321,7 @@ Zaten kullandığınız yapay zekâ uygulamalarına ve servislere açık.
 | **PHP** | 7.1'den 8.6'ya kadar. Her değişiklik PHP 7.1 ve 8.6'da test edilir. Canlı bir site için güvenlik güncellemesi almaya devam eden bir PHP sürümü kullanın. |
 | **Veritabanı** | MySQL 5.7 veya üstü ya da MariaDB 10.2 veya üstü (kurulum MySQL 5.6 ve MariaDB 10.1'i kabul etmez) |
 | **Web sunucusu** | `mod_rewrite` ile Apache ya da LiteSpeed, URL Rewrite ile Microsoft IIS ya da nginx |
-| **PHP eklentileri** | `mysqli`, `mbstring`, `openssl`, `curl`; görseller için GD ya da Imagick; güncelleme, yedek ve içe aktarma için `zip` |
+| **PHP eklentileri** | `mysqli`, `mbstring`, `openssl`, `curl` ile çoğu sunucuda zaten açık olan `json`, `session` ve `ctype` (kurulum eksik olanın adını söyler); görseller için GD ya da Imagick; güncelleme, yedek ve içe aktarma için `zip` |
 | **Yazma izni** | Yapılandırma, yedekler ve geçici dosyalar için `pinegrap/data/`; yönetim panelinden güncelleme için `pinegrap/` klasörünün tamamı |
 
 ---

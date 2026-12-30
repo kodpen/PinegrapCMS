@@ -110,6 +110,7 @@ foreach (array(1, 2, 3, 6) as $id) {
 $depth = 0; $kept = null; $audit = array(); $refuse = array(); $throw = 0; $smaller = 0;
 function lang($text) { return is_array($text) ? strtr($text['string'], array('{var:1}' => $text['vars'][0], '{var:2}' => $text['vars'][1] ?? '')) : $text; }
 function db_item($sql) { preg_match("/FROM orders WHERE id = '(\d+)'/", $sql, $m); return $GLOBALS['db']['orders'][(int) $m[1]] ?? null; }
+function pg_schema_has($table, $column = '') { return strncmp($table, 'erp_', 4) !== 0; }
 function pg_order_log_number(array $order) { return (string) ($order['order_number'] ?? $order['id']); }
 function pg_order_awaiting_payment(array $order) { return ($order['paid_at'] === 0) || ($order['gift_card_short'] > 0); }
 function pg_order_payment_pending(array $order) { return false; }

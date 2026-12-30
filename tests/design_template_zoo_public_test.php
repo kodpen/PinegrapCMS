@@ -35,7 +35,7 @@ function _test_zoop_load()
 	$public_part = include $dir . '/pages_public.php';
 	$out = array('part' => $public_part, 'animals' => $animals, 'habitats' => $habitats, 'schedule' => $schedule, 'conservation' => $conservation,
 		'ticket_prices' => $ticket_prices, 'tickets' => $tickets, 'memberships' => $memberships, 'adoption_levels' => $adoption_levels,
-		'money' => $money, 'adoption_price_text' => $adoption_price_text,
+		'money' => $money,
 		'visit_choices' => $visit_choices, 'group_kinds' => $group_kinds, 'age_titles' => $age_titles, 'habitat_titles' => $habitat_titles,
 		'class_titles' => $class_titles);
 	return $out;
@@ -147,6 +147,7 @@ function test_zoo_public_home_widgets()
 		'map'         => array('zoo_places'),
 		'tickets'     => array('day_tickets'),
 		'memberships' => array('year_memberships'),
+		'adopt'       => array('adopt_price_friend', 'adopt_price_keeper', 'adopt_price_guardian'),
 	), $widgets, 'the widgets of the public pages');
 }
 
@@ -246,7 +247,7 @@ function test_zoo_public_prices_from_the_table()
 	$json = function ($key) use ($pages) { return json_encode($pages[$key]['tree'], JSON_UNESCAPED_UNICODE); };
 	foreach ($d['ticket_prices'] as $key => $prices) pg_assert_false(strpos($json('tickets'), json_encode($d['money']($prices), JSON_UNESCAPED_UNICODE)) !== false, "ticket $key: no price written by hand");
 	foreach (array('tickets', 'memberships') as $key) pg_assert_same(array(), _test_zoop_labelled($pages[$key]['tree'], lang('Price')), "$key: no price line of its own");
-	foreach (array_keys($d['adoption_levels']) as $key) pg_assert_contains(json_encode($d['adoption_price_text']($key), JSON_UNESCAPED_UNICODE), $json('adopt'), "adoption $key");
+	foreach (array_keys($d['adoption_levels']) as $key) pg_assert_contains('"templateWidget":"adopt_price_' . $key . '"', $json('adopt'), "adoption $key: the shop's price");
 	$adopt = $json('adopt');
 	foreach ($d['animals'] as $key => $a) {
 		pg_assert_same($a['adopt'], strpos($adopt, json_encode($a['title'], JSON_UNESCAPED_UNICODE)) !== false, "$key: on the adopt page only when it can be adopted");
@@ -305,7 +306,7 @@ function test_zoo_public_ids_and_classes()
 		}
 	}
 	pg_assert_true(count($ids) > 20, 'search anchors found');
-	foreach (array('pzo-display', 'pzo-hero', 'pzo-price', 'pzo-zone') as $c) pg_assert_true(isset($own[$c]), "$c is used");
+	foreach (array('pzo-display', 'pzo-hero', 'pzo-zone') as $c) pg_assert_true(isset($own[$c]), "$c is used");
 }
 
 // Heading levels: one h1 per page, no level skipped.

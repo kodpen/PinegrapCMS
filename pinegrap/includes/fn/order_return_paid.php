@@ -126,17 +126,65 @@ function pg_order_goods_back_sql($order_id)
 }
 
 /**
+ * Whether the ERP's tables tell the buyer's money on an exchange order's
+ * invoice from the return's.
+ *
+ * @return bool
+ */
+function pg_order_exchange_received_ready()
+{
+    return pg_order_return_paid_ready() && pg_schema_has('orders', 'follows_order_id') && pg_schema_has('erp_settlements', 'account_txn_id')
+        && pg_schema_has('erp_account_transactions', 'doc_type') && pg_schema_has('erp_cash_transactions', 'order_id');
+}
+
+/**
+ * pg_erp_settled_exchange_sql() of one order.
+ *
+ * @param int $order_id
+ * @return int 0 for any other order, and on a site without the ERP's tables
+ */
+function pg_order_exchange_received($order_id)
+{
+    if (((int) $order_id <= 0) || !pg_order_exchange_received_ready()) {
+        return 0;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
+
+    return (int) db_value('SELECT ' . pg_erp_settled_exchange_sql() . " FROM orders WHERE orders.id = '" . (int) $order_id . "'");
+}
+
+/**
  * The unpaid rest (orders.gift_card_short) an order still asks its buyer
- * for: the difference of an exchange, or what gift cards left short. An
- * order whose every line was given back asks for none, while the column
- * keeps the rest: 0 there says that it was paid (pg_order_money_asked()).
- * With a part of the lines back the whole rest is asked for.
+ * for: the difference of an exchange, less what the buyer already paid of it
+ * on the order's ERP invoice, or what gift cards left short. An order whose
+ * goods all came back asks for none (pg_order_short_waited()).
  *
  * @param array $order orders row with its id and gift_card_short; one
- *                     without its id is taken as not given back
+ *                     without its id is taken as it is
  * @return int minor units, never below 0
  */
 function pg_order_short_asked(array $order)
+{
+    $short = pg_order_short_waited($order);
+
+    if (($short <= 0) || ((int) ($order['id'] ?? 0) <= 0) || (($order['follows_kind'] ?? 'exchange') !== 'exchange')) {
+        return $short;
+    }
+
+    return max(0, $short - pg_order_exchange_received((int) $order['id']));
+}
+
+/**
+ * The unpaid rest of an order that is not given back, whatever came in of it
+ * since. An order whose every line was given back waits for none, while the
+ * column keeps the rest: 0 there says that it was paid
+ * (pg_order_money_asked()). With a part of the lines back it waits for all.
+ *
+ * @param array $order as pg_order_short_asked()
+ * @return int minor units, never below 0
+ */
+function pg_order_short_waited(array $order)
 {
     $short = max(0, (int) ($order['gift_card_short'] ?? 0));
     $order_id = (int) ($order['id'] ?? 0);
@@ -151,13 +199,32 @@ function pg_order_short_asked(array $order)
 }
 
 /**
- * pg_order_short_asked() as SQL over an orders row. The lines are read for
- * an order with a rest alone.
+ * pg_order_short_asked() as SQL over an orders row. The invoice is read for
+ * an exchange order with a rest alone.
  *
  * @param string $table the table's name or alias in the query
  * @return string
  */
 function pg_order_short_asked_sql($table = 'orders')
+{
+    $waited = pg_order_short_waited_sql($table);
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
+
+    return !pg_order_exchange_received_ready() ? $waited
+        : "(CASE WHEN (" . $table . ".gift_card_short > 0) AND (" . $table . ".follows_kind = 'exchange')
+            THEN GREATEST(0, CAST(" . $waited . " AS SIGNED) - " . pg_erp_settled_exchange_sql($table) . ")
+            ELSE " . $waited . " END)";
+}
+
+/**
+ * pg_order_short_waited() as SQL over an orders row. The lines are read for
+ * an order with a rest alone.
+ *
+ * @param string $table the table's name or alias in the query
+ * @return string
+ */
+function pg_order_short_waited_sql($table = 'orders')
 {
     $back = pg_order_goods_back_sql($table . '.id');
 
@@ -169,8 +236,7 @@ function pg_order_short_asked_sql($table = 'orders')
  * What an order brought in, the amount every sum of revenue counts: its
  * total, less what a return paid of it, which the first order counted
  * already. What a buyer still owes of it counts, as an order to be paid by
- * transfer does, until the order asks for it no more
- * (pg_order_short_asked()); what gift cards left short was never in the
+ * transfer does, until the goods are back (pg_order_short_waited()); what gift cards left short was never in the
  * total. Refunds are not in it: a reader takes them off apart.
  *
  * A new sum of an order's total goes through these three
@@ -193,7 +259,7 @@ function pg_order_revenue(array $order)
 
     $rest = array_intersect_key(pg_order_return_paid_row($order), array('gift_card_short' => 0));
 
-    return $total - $paid - max(0, (int) $rest['gift_card_short']) + pg_order_short_asked($rest + $order);
+    return $total - $paid - max(0, (int) $rest['gift_card_short']) + pg_order_short_waited($rest + $order);
 }
 
 /**
@@ -210,7 +276,7 @@ function pg_order_revenue_sql($table = 'orders', $ready = null)
     }
 
     return "(CASE WHEN " . $table . ".follows_kind = 'exchange'
-        THEN CAST(" . $table . ".total AS SIGNED) - CAST(" . $table . ".return_paid AS SIGNED) - CAST(" . $table . ".gift_card_short AS SIGNED) + CAST(" . pg_order_short_asked_sql($table) . " AS SIGNED)
+        THEN CAST(" . $table . ".total AS SIGNED) - CAST(" . $table . ".return_paid AS SIGNED) - CAST(" . $table . ".gift_card_short AS SIGNED) + CAST(" . pg_order_short_waited_sql($table) . " AS SIGNED)
         ELSE " . $table . ".total END)";
 }
 
@@ -412,6 +478,114 @@ function pg_order_return_paid_write($order_id, $amount)
 }
 
 /**
+ * The difference the buyer of an exchange order was to pay beside the return.
+ * The column that waits for it is 0 once it is paid, so it is worked out from
+ * what does not change. Pure.
+ *
+ * @param array $order orders row with total, return_paid and follows_kind
+ * @return int minor units, 0 for any other order
+ */
+function pg_order_exchange_difference(array $order)
+{
+    if (((string) ($order['follows_kind'] ?? '') !== 'exchange') || ((int) ($order['return_paid'] ?? 0) <= 0)) {
+        return 0;
+    }
+
+    return max(0, (int) round((float) ($order['total'] ?? 0)) - (int) $order['return_paid']);
+}
+
+/**
+ * Lets an exchange order follow its ERP invoice: once the buyer's own money
+ * there covers the difference it is recorded as paid, as Payment Received
+ * does; once it covers it no more, the order asks for it again, also where
+ * Payment Received was pressed. Runs inside the caller's transaction.
+ *
+ * @param int      $order_id
+ * @param int|null $before pg_order_exchange_received() before the money on
+ *                         the invoice changed; null when it did not
+ * @return bool whether the order is one a return paid a part of: its paid_at
+ *              is the day it was made and follows no invoice
+ */
+function pg_order_exchange_follows_invoice($order_id, $before = null)
+{
+    $order_id = (int) $order_id;
+
+    if (($order_id <= 0) || !pg_order_exchange_received_ready()) {
+        return false;
+    }
+
+    $order = db_item("SELECT id, order_number, total, return_paid, follows_kind, gift_card_short" . (pg_order_charged_ready() ? ', charged_currency' : '') . "
+        FROM orders WHERE id = '" . $order_id . "'");
+
+    if (!is_array($order) || ((string) $order['follows_kind'] !== 'exchange') || ((int) $order['return_paid'] <= 0)) {
+        return false;
+    }
+
+    $difference = pg_order_exchange_difference($order);
+
+    if ($difference <= 0) {
+        return true;
+    }
+
+    $received = pg_order_exchange_received($order_id);
+
+    if ((int) $order['gift_card_short'] > 0) {
+        if ($received >= (int) $order['gift_card_short']) {
+            pg_order_gift_card_short_paid($order_id, 0);
+        }
+    } elseif (pg_order_exchange_stops_being_covered($before, $received, $difference)) {
+        pg_order_exchange_wait_again($order, $difference, $difference - $received);
+    }
+
+    return true;
+}
+
+/**
+ * Whether the buyer's money covered an exchange's difference and does not
+ * any more. Pure.
+ *
+ * @param int|null $before null when the money did not change
+ * @param int      $after
+ * @param int      $difference pg_order_exchange_difference()
+ * @return bool
+ */
+function pg_order_exchange_stops_being_covered($before, $after, $difference)
+{
+    return ($before !== null) && ((int) $difference > 0) && ((int) $before >= (int) $difference) && ((int) $after < (int) $difference);
+}
+
+/**
+ * Puts the difference of an exchange order back to waiting. What ran when it
+ * was recorded stays, as for a payment taken back (pg_order_unmark_paid()).
+ *
+ * @param array $order      orders row with id, order_number, charged_currency
+ * @param int   $difference pg_order_exchange_difference()
+ * @param int   $asked      what of it no receipt covers, for the log
+ * @return bool whether this call put it back
+ */
+function pg_order_exchange_wait_again(array $order, $difference, $asked)
+{
+    db("UPDATE orders SET gift_card_short = '" . (int) $difference . "', " . pg_order_touch_sql() . "
+        WHERE id = '" . (int) $order['id'] . "' AND gift_card_short = 0 AND " . pg_order_to_ship_sql());
+
+    if (mysqli_affected_rows(db::$con) <= 0) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_group_left.php');
+    pg_order_payment_taken_back_keep((int) $order['id']);
+
+    log_activity(pg_log_lang(array(
+        'string' => 'Order (#{var:1}) waits for the {var:2} the exchange left to pay again: the receipts on its invoice no longer cover it.',
+        'vars'   => array((string) $order['order_number'], pg_staff_lang(function () use ($order, $asked) {
+            return pg_order_money($order, (int) $asked);
+        })),
+    )));
+
+    return true;
+}
+
+/**
  * Why orders.gift_card_short is waited for: the difference of an exchange,
  * or what gift cards left unpaid. No reader words it itself. Pure.
  *
@@ -431,12 +605,12 @@ function pg_order_short_reason(array $order)
  * @param array  $order  orders row with follows_kind, gift_card_short,
  *                       charged_currency and, for the log, order_number
  * @param string $text   'label', 'question' or 'log'
- * @param int    $amount minor units; null for the row's own
+ * @param int    $amount minor units; null for what the order still asks for
  * @return string
  */
 function pg_order_short_text(array $order, $text, $amount = null)
 {
-    $money = pg_order_money($order, (int) (($amount === null) ? ($order['gift_card_short'] ?? 0) : $amount));
+    $money = pg_order_money($order, (int) (($amount === null) ? pg_order_short_asked($order) : $amount));
     $exchange = (pg_order_short_reason($order) === 'exchange');
 
     if ($text === 'question') {

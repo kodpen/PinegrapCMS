@@ -14,7 +14,7 @@ description: Photo and Wedding templates 2.2.0: the map on the contact page and 
 ## How are Photo's deposits shown?
 - By the shop: `deposit_list` (`catalog_listing` of the group `deposits`) under the price table on `packages`: name, price, link to the product. No Add to cart: a deposit is paid once the studio confirms the date.
 - The table's hand-typed deposit column is gone, and Photo left the widget map test's list ([[design-template-widget-map-test]]).
-- `deposits` is a group inside `sessions` holding the same products, found again by SKU; the vouchers page still lists `sessions`. Without the shop the page keeps the sentence about the deposit, and the FAQ its range.
+- `deposits` is a group inside `sessions` holding the same products, found again by SKU; the vouchers page still lists `sessions`. Without the shop the page keeps the sentence about the deposit. The FAQ shows the lowest one from the shop ([[design-template-prices-beside-text]]).
 
 ## What about the reference price and the parcel link?
 - Every product card of both templates has the reference price line under its price, left out when empty ([[design-template-shop-reference-track]]).

@@ -3300,6 +3300,12 @@ function ws_assist_request_failed($row, $reason)
     $spent = ws_assist_tokens_spent($refusal, $ai && function_exists('pg_ai_quota') ? pg_ai_quota() : null)
         || ($ai && !pg_user_id_is_keeper($job['actor_id']) && ws_assist_site_ai_spent());
 
+    if ($spent && $ai && pg_user_id_is_keeper($job['actor_id'])) {
+        // Its extra allowance goes on past the licence's day.
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gateway.php');
+        $spent = !ws_keeper_extra_lasts();
+    }
+
     // A run the keeper's pause or its ceiling ended did not fail: the stop is
     // its reason. The paused keeper is no asker any more, so the request says
     // that somebody left the workspace.

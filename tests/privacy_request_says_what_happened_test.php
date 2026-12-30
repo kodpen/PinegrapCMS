@@ -1,0 +1,108 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests that the page of a personal data request says what happened: "Nothing
+ * of this person was found." only where the search ran and found nothing.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_requests.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_accounts.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_request_link.php');
+
+function _privacy_request_said_pane($kind, array $gathered)
+{
+	$request = array('id' => 7, 'kind' => $kind, 'status' => 'open', 'source' => 'staff', 'verified_at' => 5, 'email' => 'a@example.test', 'name' => '', 'contact_id' => 0, 'user_id' => 0, 'answer' => '');
+
+	return pg_privacy_request_answer_pane($request, $gathered + array('status' => 'not_found', 'lists' => array()));
+}
+
+function test_privacy_request_gather_says_nothing_only_when_nothing()
+{
+	$none = h(lang('Nothing of this person was found.'));
+	$unsure = h(lang('Nothing was found that is surely this person\'s.'));
+	$left = array(
+		'accounts'         => array('accounts_left' => 2),
+		'the address only' => array('left' => 3),
+		'places'           => array('places' => '<div>places</div>'),
+		'gifts'            => array('gifts' => '<div>gifts</div>'),
+	);
+
+	foreach (array('information', 'erasure') as $kind) {
+		pg_assert_contains($none, _privacy_request_said_pane($kind, array()), $kind . ': nothing at all');
+
+		foreach ($left as $what => $gathered) {
+			$pane = _privacy_request_said_pane($kind, $gathered);
+			pg_assert_same(false, strpos($pane, $none), $kind . ', ' . $what . ': not "nothing"');
+			pg_assert_contains($unsure, $pane, $kind . ', ' . $what);
+			pg_assert_same(lang('Nothing was found that is surely this person\'s.'), pg_privacy_request_gather_line($gathered + array('status' => 'not_found', 'lists' => array())), $what . ': the folded line');
+		}
+	}
+
+	pg_assert_same(lang('No record of this person'), pg_privacy_request_gather_line(array('status' => 'not_found', 'lists' => array())), 'the folded line: nothing');
+}
+
+// An erasure that waits for the address did not search.
+function test_privacy_request_erasure_waiting_for_the_address()
+{
+	$pane = _privacy_request_said_pane('erasure', array('status' => 'address'));
+
+	pg_assert_same(false, strpos($pane, h(lang('Nothing of this person was found.'))), 'not "nothing"');
+	pg_assert_contains('privacy_erase.php', $pane, 'where it is finished');
+}
+
+function test_privacy_request_link_refusal_code()
+{
+	pg_assert_same('empty', pg_privacy_link_refusal(array('status' => 'not_found')), 'nothing found');
+	pg_assert_same('empty', pg_privacy_link_refusal(array('status' => 'empty')), 'nobody found');
+	pg_assert_same('accounts', pg_privacy_link_refusal(array('status' => 'not_found', 'accounts_left' => 1, 'left' => 2)), 'accounts left out');
+	pg_assert_same('address', pg_privacy_link_refusal(array('status' => 'not_found', 'left' => 2)), 'records with the address alone');
+	pg_assert_same('unticked', pg_privacy_link_refusal(array('status' => 'unticked')), 'nothing ticked');
+
+	foreach (array('refused', 'choose', 'places', 'file') as $status) {
+		pg_assert_same($status, pg_privacy_link_refusal(array('status' => $status, 'accounts_left' => 1)), $status);
+	}
+
+	// A request whose address an erasure took is not searched for.
+	foreach (array('', str_repeat('0a', 32)) as $email) {
+		pg_assert_same('erased', pg_privacy_link_resend(array('id' => 7, 'kind' => 'information', 'status' => 'answered', 'email' => $email), array('role' => 0, 'id' => 1)), 'no address kept');
+	}
+
+	// Each code has its sentence on the screen.
+	$centre = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/privacy_centre_requests.php');
+	$start = strpos($centre, "'link_new'");
+	$errors = substr($centre, $start, strpos($centre, "'link_withdraw'", $start) - $start);
+
+	foreach (array('erased', 'empty', 'accounts', 'address', 'unticked', 'refused', 'choose', 'places', 'file', 'closed', 'mail') as $code) {
+		pg_assert_same(1, preg_match("/'" . $code . "' +=>/", $errors), $code . ' has a sentence');
+	}
+}
+
+// Who reads the number of accounts left out reads how to go on.
+function test_privacy_accounts_left_says_how_to_go_on()
+{
+	foreach (array(1, 4) as $count) {
+		pg_assert_contains(lang('If a private person\'s account is theirs, link it to their contact and look again.'), pg_privacy_accounts_left_text($count), $count . ' left out');
+	}
+
+	pg_assert_same('', pg_privacy_accounts_left_text(0), 'none');
+}
+
+// The page behind the link tells no refusal apart.
+function test_privacy_download_page_has_one_refusal()
+{
+	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/privacy_download.php');
+
+	pg_assert_same(1, substr_count($page, '!pg_privacy_link_valid('), 'one check');
+	pg_assert_same(1, substr_count($page, 'pg_secure_card('), 'one card');
+}

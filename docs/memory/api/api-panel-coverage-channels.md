@@ -8,7 +8,7 @@ description: The API beside the panel for channels and the agent channel (compar
 - Not routes: `channel-api-not-built.md`. Routes that still differ from the panel: `channel-api-differences.md`.
 
 ## Which agent-channel parts are covered?
-- The "Add an agent" list and the agent card: `workspace-channel-agents-api-reads.md` (#9766).
+- The "Add to the channel" list and the agent card: `workspace-channel-agents-api-reads.md` (#9766).
 - The person card, `seen` for a manager: `workspace/workspace-api-person-card.md` (#9771).
 - A person sets an agent's wake (person only): `workspace-channel-agent-wake-api.md` (#9798).
 - `agent:<id>`, `model:<id>` on the assistant requests: `workspace-assistant-requests-agents.md` (#9770).

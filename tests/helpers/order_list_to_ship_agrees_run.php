@@ -68,7 +68,7 @@ S::$db = pg_test_sqlite(array(
 ));
 
 foreach (array(
-	'CREATE TABLE products (id INT, inventory INT, inventory_quantity INT DEFAULT 0, preorder INT DEFAULT 0, preorder_date TEXT)',
+	'CREATE TABLE products (id INT, inventory INT, inventory_quantity INT DEFAULT 0, preorder INT DEFAULT 0, preorder_date TEXT, shippable INT DEFAULT 1)',
 	'CREATE TABLE orders (id INTEGER PRIMARY KEY, status TEXT, type TEXT, order_date INT, payment_method TEXT, transaction_id TEXT, paid_at INT, total INT, refunded_amount INT DEFAULT 0, user_id INT DEFAULT 0, contact_id INT DEFAULT 0)',
 	'CREATE TABLE ship_tos (id INT, order_id INT, ship_date TEXT, delivery_date TEXT)',
 	'CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, product_id INT, quantity INT, shipped_quantity INT DEFAULT 0, show_shipped_quantity INT DEFAULT 0, stock_taken INT, stock_returned INT, preorder_date TEXT, proof_required INT DEFAULT 0)',
@@ -78,7 +78,7 @@ foreach (array(
 	'CREATE TABLE order_return_items (return_id INT, order_item_id INT, quantity INT)',
 	'CREATE TABLE shipping_tracking_numbers (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, number TEXT, source TEXT, status TEXT, shipped_at INT DEFAULT 0, delivered_at INT DEFAULT 0, status_at INT DEFAULT 0, created_at INT DEFAULT 0)',
 	// 1 tracks its stock, 2 is a pre-order that is not out, 3 one that is.
-	"INSERT INTO products VALUES (1, 1, 0, 0, NULL), (2, 1, 0, 1, '2999-01-01'), (3, 1, 0, 1, '2020-01-01')",
+	"INSERT INTO products (id, inventory, inventory_quantity, preorder, preorder_date) VALUES (1, 1, 0, 0, NULL), (2, 1, 0, 1, '2999-01-01'), (3, 1, 0, 1, '2020-01-01')",
 ) as $sql) {
 	S::$db->exec($sql);
 }

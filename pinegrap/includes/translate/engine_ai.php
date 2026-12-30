@@ -116,7 +116,9 @@ function pg_ai_state_read()
 
     $config = ws_ai_config(true);
 
-    if ($config['hold_until'] > time()) {
+    if (($config['hold_until'] > time())
+        // A call of the Site keeper's own run (site_keeper_gateway.php).
+        && !(function_exists('ws_keeper_gateway_mark') && ws_keeper_gateway_mark() && ws_keeper_goes_on($config['hold_until']))) {
         return array('ready' => false, 'reason' => (($config['error'] !== '') ? $config['error'] . ' ' : '') . lang(array('string' => 'Pinegrap AI is paused until {var:1}.', 'vars' => pg_short_time_text($config['hold_until'], 'time'))), 'retry' => true);
     }
 
@@ -133,7 +135,10 @@ function pg_ai_state_read()
  * JSON from them can say the answer was too long rather than unreadable.
  *
  * @param array $messages OpenAI-style messages (role, content)
- * @param array $options  temperature, max_tokens, timeout
+ * @param array $options  temperature, max_tokens, timeout; own_run, true from
+ *                        a caller whose call is the work of the run that
+ *                        makes it: any other call made within a step of the
+ *                        Site keeper is not the keeper's
  * refused is true when the request itself was refused (ai_refusal.php): asked
  * again unchanged, it can only be refused again.
  *
@@ -141,6 +146,12 @@ function pg_ai_state_read()
  */
 function pg_ai_chat($messages, $options = array())
 {
+    if (empty($options['own_run']) && function_exists('ws_keeper_gateway_mark') && ws_keeper_gateway_mark()) {
+        return ws_keeper_gateway_run(false, function () use ($messages, $options) {
+            return pg_ai_chat($messages, $options);
+        });
+    }
+
     $state = pg_ai_state();
 
     if (!$state['ready']) {

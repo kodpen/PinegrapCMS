@@ -9,12 +9,12 @@ description: Site Settings › Assistants and agents, the one list "Assistants a
 - An MCP server stands here and in the row "MCP servers", where its connection and tools are kept: both open `pgset-ws-mcp-<id>`.
 
 ## What does a row show?
-- Picture, name, `@handle`, one line of kind, the warning under it, one state pill, one action. At most five rows, a failed one first, then those that need something, then "Show all N" (`pgset-ws-agents-all`, `ui/settings-assistants-long-lists.md`).
+- Picture (`ui/agent-marks-drawn.md`), name, `@handle`, one line of kind, the warning under it, one state pill, one action. At most five rows, a failed one first, then those that need something, then "Show all N" (`pgset-ws-agents-all`, `ui/settings-assistants-long-lists.md`).
 - Pills (`ws_assistants_list_state()`): Ready, Set-up waits, Seen 2 h ago (late), Not seen yet, Failed, Paused, Off. Off wins over what is missing for Pinegrap AI; Claude half set up and switched off reads Set-up waits.
 - The action is "Edit"; "Finish the set-up" while the set-up waits (Claude: its steps `pgset-ws-claude-setup`; the others: their own drawer).
 
 ## How is one added?
-- One "+ Add" menu (`ws_assistants_list_add_html()`): a model (`pgset-ws-agent-0`, kind chosen), Claude (not once added), an agent (`pgset-ws-agent-0`), an MCP server (`pgset-ws-mcp-add`). No other add button stands in the pane.
+- One "+ Add" button (`ws_assistants_list_add_html()`) opens the Add window: `ui/settings-assistants-add-window.md`. No other add button stands in the pane.
 
 ## Where is an assistant tried?
 - One "Try" in the drawer's fixed foot, running the test of its kind: Claude `ws_claude_test`, Pinegrap AI `ws_ai_test` (with a licence key), a model the ability test, an agent the security test, an MCP server `ws_mcp_refresh`. The names posted did not change.

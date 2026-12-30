@@ -39,7 +39,7 @@ define('PG_CUSTOMER_RHYTHM_PAGE', 2000);
 define('PG_CUSTOMER_RHYTHM_WRITE_BATCH', 500);
 
 // The state file's format; a file of another one is dropped.
-define('PG_CUSTOMER_RHYTHM_STATE_VERSION', 2);
+define('PG_CUSTOMER_RHYTHM_STATE_VERSION', 3);
 
 // Bytes the product summary may take of its settings text.
 define('PG_CUSTOMER_RHYTHM_SUMMARY_BYTES', 60000);
@@ -192,7 +192,7 @@ function pg_customer_rhythm_pass_add_rows(&$state, $orders, $items, $base = null
             unset($state['c'][$waiting], $state['l'][$waiting]);
         }
 
-        $state['c'][$key] .= pack('VVVVC', $time, min(4294967295, pg_customer_value_order_base($order)), (int) $order['id'], max(0, (int) $order['contact_id']), $market | $nameless);
+        $state['c'][$key] .= pack('VeVVC', $time, min(9007199254740991, pg_customer_value_order_base($order)), (int) $order['id'], max(0, (int) $order['contact_id']), $market | $nameless);
 
         if (isset($items[(int) $order['id']])) {
             foreach ($items[(int) $order['id']] as $item) {
@@ -218,10 +218,10 @@ function pg_customer_rhythm_pass_orders($text)
     $orders = array();
     $text = (string) $text;
 
-    // Each record: time, amount, order id, contact (32-bit), marks (8-bit:
-    // 1 marketplace, 2 no address).
-    for ($at = 0, $length = strlen($text); ($at + 17) <= $length; $at += 17) {
-        $field = unpack('Vtime/Vamount/Vid/Vcontact/Cmarks', substr($text, $at, 17));
+    // Each record: time (32-bit), amount (a double, exact up to 2^53), order
+    // id, contact (32-bit), marks (8-bit: 1 marketplace, 2 no address).
+    for ($at = 0, $length = strlen($text); ($at + 21) <= $length; $at += 21) {
+        $field = unpack('Vtime/eamount/Vid/Vcontact/Cmarks', substr($text, $at, 21));
         $orders[] = array(
             'order_date' => (int) $field['time'],
             'total' => (int) $field['amount'],
@@ -251,9 +251,9 @@ function pg_customer_rhythm_pass_joined_contacts($text)
     $contacts = array();
     $text = (string) $text;
 
-    for ($at = 0, $length = strlen($text); ($at + 17) <= $length; $at += 17) {
-        if (ord($text[$at + 16]) & 2) {
-            $field = unpack('Vcontact', substr($text, $at + 12, 4));
+    for ($at = 0, $length = strlen($text); ($at + 21) <= $length; $at += 21) {
+        if (ord($text[$at + 20]) & 2) {
+            $field = unpack('Vcontact', substr($text, $at + 16, 4));
             $contacts[(int) $field['contact']] = true;
         }
     }
@@ -585,7 +585,7 @@ function pg_customer_rhythm_pass_row($key, $orders, $lines, $stored, $store, $av
         'stage_before' => $moved ? pg_customer_rhythm_stage_code($before['stage']) : ($stored ? (int) $stored['stage_before'] : 0),
         'stage_at' => ($moved || !$stored) ? $now : (int) $stored['stage_at'],
         'chance' => (int) max(0, min(100, round($chance * 100))),
-        'expected_value' => (int) min(4294967295, max(0, pg_customer_rhythm_expected($chance, $interval, $customer['average'], $customer['best_year'], isset($store['year']) ? $store['year'] : 365))),
+        'expected_value' => (int) min((pg_order_amount_max() > PG_PRODUCT_PRICE_MAX) ? 9007199254740991 : 4294967295, max(0, pg_customer_rhythm_expected($chance, $interval, $customer['average'], $customer['best_year'], isset($store['year']) ? $store['year'] : 365))),
         'next_due_at' => (int) max(0, $next),
         'updated_at' => $now,
     );

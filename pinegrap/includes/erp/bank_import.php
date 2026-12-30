@@ -1862,7 +1862,9 @@ function erp_bank_line_currency($till_currency)
  * what erp_invoice_open_amount() counts - the total less what was paid and
  * less the returns that are not cancelled (erp_invoice_returned_total()) - so
  * a partly returned invoice is matched by what it still asks for: open_amount
- * in each row.
+ * in each row. The invoice of an exchange order is matched by what its buyer
+ * still owes (pg_order_short_asked()): the return pays the rest, which no line
+ * brings.
  *
  * @param string $direction  sales | purchase
  * @param string $currency   The line's currency (erp_bank_line_currency())
@@ -1876,6 +1878,15 @@ function erp_bank_open_invoice_query($direction, $currency, $fx_on, $amounts)
     $currency_rule = "
           AND " . ($fx_on ? "i.currency = '" . $code . "'" : "(i.currency IN ('', '" . $code . "') OR i.exchange_rate = 1)");
     $open = '(i.grand_total - i.paid_total - COALESCE(ret.returned, 0))';
+    $order = '';
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+
+    if (((string) $direction !== 'purchase') && pg_order_return_paid_ready()) {
+        $order = "
+        LEFT JOIN orders o ON o.id = i.order_id AND o.follows_kind = 'exchange' AND o.return_paid > 0";
+        $open = "(CASE WHEN o.id IS NULL THEN " . $open . " ELSE LEAST(" . $open . ", " . pg_order_short_asked_sql('o') . ") END)";
+    }
 
     // The returns are summed once per query rather than once per open
     // invoice; idx_parent_invoice holds every column the sum needs.
@@ -1884,7 +1895,7 @@ function erp_bank_open_invoice_query($direction, $currency, $fx_on, $amounts)
             WHERE r.parent_invoice_id > 0
               AND r.doc_type = 'return'
               AND r.status <> 'cancelled'
-            GROUP BY r.parent_invoice_id) ret ON ret.parent_invoice_id = i.id
+            GROUP BY r.parent_invoice_id) ret ON ret.parent_invoice_id = i.id" . $order . "
         WHERE i.direction = '" . (((string) $direction === 'purchase') ? 'purchase' : 'sales') . "'
           AND i.doc_type = 'invoice'
           AND i.status IN ('issued', 'partially_paid')" . $currency_rule . "

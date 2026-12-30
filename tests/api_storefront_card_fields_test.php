@@ -27,10 +27,15 @@ require_once(PG_FUNCTIONS_DIR . '/waf.php');
 function test_storefront_card_calls_are_there_only_for_a_named_service()
 {
 	$routes = api_storefront_routes();
-	pg_assert_same($routes, api_storefront_pay_routes($routes, api_storefront_payment_services()), 'nothing is said while none is named');
+	pg_assert_same($routes, api_storefront_pay_routes($routes, array()), 'nothing is said while none is named');
 	pg_assert_same($routes, api_storefront_pay_routes($routes, array('paytr')), 'nor for a service without fields');
 
 	$with = array_column(api_storefront_pay_routes($routes, array('stripe')), null, 'id');
+	$plain = array_column($routes, null, 'id');
+	pg_assert_same($with, array_intersect_key(array_column(api_schema(), null, 'id'), $with), 'the API\'s own table names Stripe');
+	pg_assert_same(false, strpos($plain['storefront.payment_methods']['description'], 'card_fields'));
+	pg_assert_contains('card_fields, a card typed into Stripe\'s own fields', $with['storefront.payment_methods']['description']);
+	pg_assert_contains('PayPal and any other payment service are not listed', $with['storefront.payment_methods']['description']);
 	pg_assert_same(count($routes) + 1, count($with));
 	$intent = $with['storefront.checkout.payment_intent'];
 	$confirm = $with['storefront.checkout.confirm'];
@@ -71,6 +76,7 @@ function test_storefront_card_confirm_charges_after_every_check()
 		'odd token'     => '422 payment_token',
 		'other host'    => '422 return_url',
 		'website'       => '409 payment_method_unavailable method',
+		'other gateway' => '409 payment_method_unavailable method',
 		'nothing due'   => '201 1001 nothing_due -',
 		'offline'       => '201 1001 awaiting_payment Offline Payment',
 		'rehearsed'     => 'rehearsed placed',

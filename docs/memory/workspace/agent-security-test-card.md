@@ -21,7 +21,7 @@ description: The "Security test" part of an application agent's drawer: what it 
 - A shut settings drawer keeps its box and is only `visibility: hidden`: `getClientRects()` does not tell it from an open one.
 
 ## When does it begin by itself?
-- In `ws_agents_settings_write()`, for an application agent that had no row before: so also from Application Access ("Start from an application"). An agent that is not active or has no application gets no run. A push door is knocked within that save, at most 10 seconds.
+- In `ws_agents_settings_write()`, for an application agent that had no row before: so also from Application Access (its form for an agent in a channel). An agent that is not active or has no application gets no run. A push door is knocked within that save, at most 10 seconds.
 
 ## What does it cost the pane?
 - Nothing in queries: the part is read when the drawer first opens (`agent-test-<id>`, `ui/settings-pane-later-parts.md`). Sandbox, 4 application and 2 model agents: 88 queries before and after, 322 kB → 328 kB; the part itself 30 queries, 16 ms, beside the 32 of "Requests" (2026-12-27).

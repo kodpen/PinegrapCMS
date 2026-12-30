@@ -51,7 +51,7 @@ function test_wedding_shop_catalog_follows_the_data()
 	$d = _test_wds_load();
 	pg_assert_same($d['before'], array($d['packages'], $d['gift_cards'], $d['deposit']), 'shop.php leaves the data as it is');
 	$groups = $d['shop']['catalog']['groups'];
-	pg_assert_same(array('wedding_shop'), array_keys($groups), 'one group');
+	pg_assert_same(array('wedding_shop', 'deposits'), array_keys($groups), 'the shop, and the deposits among it');
 	pg_assert_same('root', $groups['wedding_shop']['parent'], 'under the site\'s top group');
 	$want = array();
 	foreach (array_keys($d['packages']) as $key) $want['WEDDING-DEPOSIT-' . strtoupper($key)] = $d['deposit'];

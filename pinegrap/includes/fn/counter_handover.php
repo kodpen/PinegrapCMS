@@ -47,6 +47,80 @@ function pg_counter_line_waits_sql($line = 'order_items', $order = 'orders', $re
 }
 
 /**
+ * A condition on an order: a counter sale with a unit in the shop that
+ * "Hand over the goods" offers now. pg_counter_handover_lines() with a line
+ * ready above 0, in SQL: pg_pack_line_state() and pg_pack_lines_waiting() say
+ * the same of one line, and a change of either is made in both.
+ *
+ * The orders are found from their pre-order lines, by the index on
+ * order_items.preorder_date: a shop without any pays nothing, whatever the
+ * number of its orders. Never NULL. For MySQL and SQLite both.
+ *
+ * @param string    $today YYYY-MM-DD in the site's time zone
+ * @param string    $order the orders row's name in the query, trusted SQL
+ * @param bool|null $ready null reads pg_order_item_preorder_ready()
+ * @return string
+ */
+function pg_counter_order_ready_sql($today, $order = 'orders', $ready = null)
+{
+    $waits = pg_counter_line_waits_sql('order_items', 'held_sale', $ready);
+
+    if ($waits === '(1 = 0)') {
+        return $waits;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_list.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_sales.php');
+
+    $advance = pg_preorder_address_ready();
+    $taken = pg_stock_taken_ready('order_items');
+    $parts = pg_schema_has('order_item_components');
+    $parts_taken = $parts && pg_stock_taken_ready('order_item_components');
+
+    // A line whose sale fell short has a unit here once it took more than was
+    // handed over; any other is whole here unless its pre-order is not out.
+    $line_out = $advance ? pg_preorder_line_waits_sql($today, false, $taken) : '(1 = 0)';
+    $here = "NOT " . $line_out;
+
+    if ($taken) {
+        $here = "CASE WHEN products.inventory <> 0 AND order_items.stock_taken < order_items.quantity"
+            . " THEN order_items.stock_taken > order_items.shipped_quantity ELSE " . $here . " END";
+    }
+
+    if ($parts) {
+        // A set has a unit here once every component has enough for one more.
+        // In the inner query products is the component's own product. A set
+        // that is a pre-order itself holds back each component that did not
+        // fall short.
+        $from = "SELECT 1 FROM order_item_components AS part LEFT JOIN products ON products.id = part.product_id"
+            . " WHERE part.order_item_id = order_items.id AND (products.shippable IS NULL OR products.shippable <> 0 OR products.inventory <> 0)";
+        $part_out = $advance ? pg_preorder_line_waits_sql($today, false, false) : '(1 = 0)';
+        $short = "(1 = 0)";
+        $holds = $part_out;
+
+        if ($parts_taken) {
+            $tracked = "products.inventory <> 0 AND part.stock_taken IS NOT NULL";
+            $short = "(" . $tracked . " AND part.stock_taken < part.quantity * order_items.quantity)";
+            $holds = "CASE WHEN " . $tracked . " THEN part.stock_taken < part.quantity * (order_items.shipped_quantity + 1) ELSE " . $part_out . " END";
+        }
+
+        $here = "CASE WHEN EXISTS (" . $from . ")"
+            . " THEN NOT EXISTS (" . $from . " AND " . $holds . ")"
+            . " AND NOT (" . $line_out . " AND EXISTS (" . $from . " AND CASE WHEN " . $short . " THEN 0 ELSE 1 END = 1))"
+            . " ELSE " . $here . " END";
+    }
+
+    return "(" . $order . ".id IN (SELECT order_items.order_id FROM order_items"
+        . " INNER JOIN orders AS held_sale ON held_sale.id = order_items.order_id"
+        . " LEFT JOIN products ON products.id = order_items.product_id"
+        . " WHERE held_sale.status IN ('complete', 'exported') AND " . $waits . pg_order_item_active_sql()
+        . " AND CASE WHEN " . $here . " THEN 1 ELSE 0 END = 1"
+        . " AND " . pg_order_line_units_left_sql('order_items')
+        . " AND NOT " . pg_order_proof_line_waits_sql('order_items', 'held_sale') . "))";
+}
+
+/**
  * Marks a counter sale's line that was just stored as a pre-order
  * (pg_preorder_line_store()) as not handed over. Only goods wait: a download,
  * a membership or an event ticket is given by its own rules
@@ -244,6 +318,208 @@ function pg_counter_hand_over($order_item_id, $units, $was, $log_user)
     $number = (string) $read['order']['order_number'];
     log_activity(lang(array('string' => 'Order #{var:1}: {var:2} of {var:3} handed over at the counter.', 'vars' => array($number, $units, $line['name']))), $log_user);
     pg_audit('update', 'order', (int) $read['order']['id'], array('shipped_quantity' => (int) $was), array('shipped_quantity' => (int) $was + $units), $number);
+
+    return '';
+}
+
+/**
+ * How many handed over units of a line can go back to waiting: each must be
+ * one that is to be handed over again, so not a unit a return holds and none
+ * that was refunded. Pure.
+ *
+ * @param array $line order_items row (id, quantity, shipped_quantity,
+ *                    show_shipped_quantity, preorder_date) with the refund
+ *                    figures of pg_orders_units_refunded()
+ * @param int   $held units the order's returns hold of the line
+ * @return int
+ */
+function pg_counter_take_back_most(array $line, $held)
+{
+    $now = time();
+    $to_send = function ($sent) use ($line, $now) {
+        return pg_units_to_send(array('type' => 'local', 'order_date' => $now), array(array('shipped_quantity' => $sent) + $line), $now, 1)[(int) $line['id']]['to_send'];
+    };
+    $sent = (int) $line['shipped_quantity'];
+    $left = $to_send($sent);
+
+    for ($units = $sent - max(0, (int) $held); $units > 0; $units--) {
+        if ($to_send($sent - $units) - $left === $units) {
+            return $units;
+        }
+    }
+
+    return 0;
+}
+
+/**
+ * The pre-orders of a counter sale with units that were handed over, a line
+ * handed over whole among them: pg_counter_line_waits_sql() knows it no more.
+ *
+ * @param int $order_id
+ * @return array line id => id, name, quantity, shipped_quantity, most (units
+ *               pg_counter_take_back_most() lets go back)
+ */
+function pg_counter_handed_lines($order_id)
+{
+    if (!pg_order_item_preorder_ready()) {
+        return array();
+    }
+
+    $order_id = (int) $order_id;
+    $lines = (array) db_items(
+        "SELECT order_items.id, order_items.quantity, order_items.shipped_quantity, order_items.show_shipped_quantity, order_items.preorder_date,
+            order_items.product_name, " . pg_order_line_title_sql() . " AS title
+        FROM order_items
+        INNER JOIN orders ON orders.id = order_items.order_id AND orders.status IN ('complete', 'exported')
+        LEFT JOIN products ON products.id = order_items.product_id
+        WHERE order_items.order_id = '" . $order_id . "' AND orders.type = 'local' AND order_items.preorder_date IS NOT NULL
+            AND order_items.show_shipped_quantity = 1 AND order_items.shipped_quantity > 0" . pg_order_item_active_sql() . "
+        ORDER BY order_items.id");
+
+    if (!$lines) {
+        return array();
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns.php');
+
+    $refunds = pg_orders_units_refunded(array($order_id))[$order_id] ?? array();
+    $held = pg_return_held($order_id);
+    $out = array();
+
+    foreach ($lines as $line) {
+        $id = (int) $line['id'];
+        $out[$id] = array(
+            'id'               => $id,
+            'name'             => (trim((string) $line['title']) !== '') ? trim((string) $line['title']) : (string) $line['product_name'],
+            'quantity'         => (int) $line['quantity'],
+            'shipped_quantity' => (int) $line['shipped_quantity'],
+            'most'             => pg_counter_take_back_most($line + ($refunds[$id] ?? array()), $held[$id] ?? 0),
+        );
+    }
+
+    return $out;
+}
+
+/**
+ * "Take the hand-over back" under a line of View Order.
+ *
+ * @param array|null $line a line of pg_counter_handed_lines()
+ * @return string HTML, '' for a line with no unit that can go back
+ */
+function pg_counter_take_back_button($line)
+{
+    if (empty($line['most'])) {
+        return '';
+    }
+
+    return '<a class="pg-button pg-button-quiet pg-button-sm pg-print-none mt-4 me-2" href="hand_over_goods.php?take_back=1&amp;order_item_id=' . (int) $line['id'] . '&amp;send_to=' . urlencode(pg_send_to_url('')) . '"'
+        . ' aria-label="' . h(lang('Take the hand-over back') . ': ' . $line['name']) . '"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>' . h(lang('Take the hand-over back')) . '</a>';
+}
+
+/**
+ * Why no unit of a line can go back to waiting.
+ *
+ * @param int        $order_id
+ * @param array|null $line a line of pg_counter_handed_lines()
+ * @return string plain text, '' when units can go back
+ */
+function pg_counter_take_back_refusal($order_id, $line)
+{
+    if (!$line) {
+        return lang('Nothing of this line was handed over at the counter.');
+    }
+
+    if ($line['most'] < 1) {
+        return lang('This hand-over cannot be taken back: a return or a refund already counts on the units that were handed over.');
+    }
+
+    // An electronic delivery note that went out says the goods left, and
+    // nothing here calls it back. One on paper is cancelled by the shop.
+    $order_id = (int) $order_id;
+    $sent = pg_schema_has('orders', 'parasut_shipment_id')
+        ? trim((string) db_value("SELECT parasut_shipment_id FROM orders WHERE id = '" . $order_id . "'")) : '';
+
+    if (($sent === '') && pg_schema_has('erp_waybills', 'edoc_external_id')) {
+        $sent = trim((string) db_value("SELECT edoc_external_id FROM erp_waybills WHERE order_id = '" . $order_id . "' AND edoc_external_id <> '' AND status <> 'cancelled' LIMIT 1"));
+    }
+
+    return ($sent !== '')
+        ? lang('This hand-over cannot be taken back: the electronic delivery note of this order was already sent to the provider, and it says that the goods left the shop.') : '';
+}
+
+/**
+ * Takes a hand-over that was recorded by mistake back: the units wait for the
+ * buyer again. They stay taken from the stock for this order, so the stock on
+ * sale does not change. The line must still stand where the screen read it.
+ *
+ * @param int    $order_item_id
+ * @param int    $units
+ * @param int    $was      the shipped quantity the screen read
+ * @param string $log_user
+ * @return string '' when it was done, else why not, plain text
+ */
+function pg_counter_take_back($order_item_id, $units, $was, $log_user)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns.php');
+
+    $order_item_id = (int) $order_item_id;
+    $order_id = (int) db_value("SELECT order_id FROM order_items WHERE id = '" . $order_item_id . "'");
+
+    // A return or a refund saved meanwhile would count on the same units.
+    $locks = array();
+
+    foreach (pg_return_refund_lock_names($order_id) as $lock) {
+        if ((int) db_value("SELECT GET_LOCK('" . e($lock) . "', 5)") !== 1) {
+            $refusal = lang('A return or a refund is being saved for this order. Try again in a moment.');
+            break;
+        }
+
+        $locks[] = $lock;
+    }
+
+    $refusal = $refusal ?? _pg_counter_take_back($order_id, $order_item_id, (int) $units, (int) $was, $log_user);
+
+    foreach (array_reverse($locks) as $lock) {
+        db_value("SELECT RELEASE_LOCK('" . e($lock) . "')");
+    }
+
+    return $refusal;
+}
+
+/** pg_counter_take_back() under the order's locks. */
+function _pg_counter_take_back($order_id, $order_item_id, $units, $was, $log_user)
+{
+    $changed = lang('The order changed since the page was opened. Nothing was taken back; look at the line again.');
+    $line = pg_counter_handed_lines($order_id)[$order_item_id] ?? null;
+
+    if (!$line || ($line['shipped_quantity'] !== $was)) {
+        return $changed;
+    }
+
+    $refusal = pg_counter_take_back_refusal($order_id, $line);
+
+    if ($refusal !== '') {
+        return $refusal;
+    }
+
+    if (($units < 1) || ($units > $line['most'])) {
+        return lang(array('string' => 'Only {var:1} can be taken back.', 'vars' => array($line['most'])));
+    }
+
+    db("UPDATE order_items
+        INNER JOIN orders ON orders.id = order_items.order_id
+        SET order_items.shipped_quantity = order_items.shipped_quantity - " . $units . "
+        WHERE order_items.id = '" . $order_item_id . "' AND orders.status IN ('complete', 'exported')
+            AND order_items.shipped_quantity = '" . $was . "' AND order_items.shipped_quantity >= " . $units);
+
+    if ((int) mysqli_affected_rows(db::$con) !== 1) {
+        return $changed;
+    }
+
+    $number = (string) db_value("SELECT order_number FROM orders WHERE id = '" . $order_id . "'");
+    log_activity(lang(array('string' => 'Order #{var:1}: the hand-over of {var:2} of {var:3} at the counter was taken back.', 'vars' => array($number, $units, $line['name']))), $log_user);
+    pg_audit('update', 'order', $order_id, array('shipped_quantity' => $was), array('shipped_quantity' => $was - $units), $number);
 
     return '';
 }

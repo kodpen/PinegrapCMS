@@ -202,7 +202,7 @@ function test_travel_tours_record_pages()
 	}
 	pg_assert_same(array(array('page_id' => '{{tab:book}}', 'params' => array(array('name' => 'tour', 'token' => 'name')))), $links['tour_detail'], 'the tour page books its tour');
 	pg_assert_same(array(array('page_id' => '{{tab:tours}}', 'params' => array(array('name' => 'destination', 'token' => 'name')))), $links['destination_detail'], 'the destination page opens its tours');
-	pg_assert_contains($d['deposit_text'], json_encode($d['widgets']['tour_detail']['tree'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 'the tour page names the deposit');
+	pg_assert_contains('"templateWidget":"deposit_from"', json_encode($d['widgets']['tour_detail']['tree']), 'the tour page draws the deposit from the shop');
 	foreach (array('tour_detail', 'destination_detail') as $key) {
 		$json = json_encode($d['widgets'][$key]['tree']);
 		pg_assert_contains('"eo_visible_if":"record_found"', $json, "$key: the record");

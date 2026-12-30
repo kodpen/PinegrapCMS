@@ -65,3 +65,58 @@ function pg_design_template_price_from(array $prices)
 {
     return sprintf(lang(array('string' => 'From %s (a price)', 'if_known' => true)) ?? lang('From %s'), pg_design_template_price_text($prices));
 }
+
+/**
+ * A widget that draws a price of the template's own shop where a page's text
+ * speaks of it: the figure is the product's, so it follows the shop's price,
+ * currency, tax and discount. The sentence beside it says no figure and
+ * stands without the widget: nothing is drawn when the shop is off or the
+ * product is gone.
+ *
+ * With a SKU it is that product's price, without one the lowest of the group
+ * and $row says "from". The widget belongs to no one page, so several may
+ * place it.
+ *
+ * @param string $slug  the widget's name in the editor, as every template widget has
+ * @param string $group key of the catalog group in the template
+ * @param array  $row   the node drawn for the product, a block with __price_formatted
+ *                      bound in it; the stock note and the reference price are added
+ * @param string $sku   the one product's
+ * @return array a widget of the template
+ */
+function pg_design_template_price_widget($slug, $group, array $row, $sku = '')
+{
+    $config = array(
+        'regionType'         => 'catalog_listing',
+        'product_group_id'   => '{{product_group:' . $group . '}}',
+        'group_navigation'   => 'none',
+        'items_per_page'     => 1,
+        'max_results'        => 1,
+        'order_by_field'     => 'price',
+        'order_by_direction' => 'ASC',
+        // An empty text would say "No products found.".
+        'empty_message'      => ' ',
+    );
+
+    if ($sku !== '') {
+        $config['items_per_page'] = $config['max_results'] = 100;
+        $config['order_by_field'] = 'sort_order';
+        $row['props']['_bindings']['show_if'] = '__name';
+        $row['props']['_bindParams']['show_if'] = array('op' => 'eq', 'value' => $sku);
+    }
+
+    // What the shop says beside every price: sold out or pre-order, and the
+    // reference price. Each line goes when it has nothing to say.
+    $row['children'][] = pg_sw_stock_note();
+    $row['children'][] = _pg_st_reference_line();
+
+    return array(
+        'page'     => '',
+        'requires' => 'ecommerce',
+        'slug'     => $slug,
+        'config'   => $config,
+        'tree'     => array('type' => 'root', 'props' => array(), 'children' => array(
+            array('type' => 'loop_area', 'props' => array(), 'children' => array($row)),
+        )),
+    );
+}

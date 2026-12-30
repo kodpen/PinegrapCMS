@@ -88,7 +88,7 @@ function test_visitors_traffic_visits_tile_says_how_many_saw_no_page()
 	$html = pg_visitors_traffic_render($period, visitor_no_page_test_figures(12));
 	$line = h(pg_visitor_no_page_line(12));
 
-	pg_assert_true(strpos($html, '<div class="pg-visitors-tile-note">' . $line . '</div>') !== false, 'the quiet line');
+	pg_assert_true(strpos($html, '<dd class="pg-report-fig-note">' . $line . '</dd>') !== false, 'the quiet line');
 
 	// The line belongs to the Visits tile: it comes before the Page views tile.
 	pg_assert_true(strpos($html, $line) < strpos($html, h(lang('Page views'))), 'under the Visits figure');

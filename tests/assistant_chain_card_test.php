@@ -116,6 +116,30 @@ return array($before, $press, $half, $talk());');
 	pg_assert_contains('To give back by hand: TRY 3000. NOT refunded.', $ran['told'][0], 'and in the line under the answer');
 }
 
+// A person presses each step, and what a person made goes back by no Undo: the
+// card says nothing of deleting a new note for good.
+function test_assistant_chain_card_says_nothing_of_deleting_what_it_made()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agent_tiers.php');
+
+	foreach (array('task', 'note', 'calendar_event') as $type) {
+		$row = array('record_type' => $type, 'action' => 'create', 'record_id' => 7, 'fields' => '[]', 'status' => 'applied', 'decided_at' => 1000);
+		pg_assert_same(array(false, true), array(ws_agent_undo_open($row + array('applied_by_kind' => 'user'), 1000), ws_agent_undo_open($row + array('applied_by_kind' => 'assist'), 1000)), $type);
+	}
+
+	$ran = assistant_chain_card_test_scene('
+propose($cancel);
+press(1, "step", 1); press(1, "step", 2);
+return $talk()[0]["chain"]["steps"][1];');
+
+	if ($ran !== null) {
+		pg_assert_same(array(true, false), array($ran['out']['can_undo'], array_key_exists('undo_asks', $ran['out'])));
+	}
+
+	pg_assert_same(false, strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_chain.js'), 'undo_asks'));
+}
+
 function test_assistant_chain_card_dismissed_whole()
 {
 	$ran = assistant_chain_card_test_scene('

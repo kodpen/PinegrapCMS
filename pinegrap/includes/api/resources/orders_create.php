@@ -44,7 +44,7 @@ function api_local_sale_parts($raw) {
 
 		$amount = (is_array($part) && isset($part['amount'])) ? $part['amount'] : null;
 
-		if (!is_int($amount) && !(is_string($amount) && preg_match('/^\d{1,10}$/', trim($amount)))) {
+		if (!is_int($amount) && !(is_string($amount) && preg_match('/^\d{1,15}$/', trim($amount)))) {
 
 			return array('parts' => array(), 'bad' => $index + 1);
 

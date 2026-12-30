@@ -300,6 +300,26 @@ function erp_auto_receipt_for_order($order_id)
 }
 
 /**
+ * What of an exchange order's difference no receipt brought yet, once money
+ * stands on its invoice.
+ *
+ * @param array $order  orders row
+ * @param int   $amount the difference, recorded as paid
+ * @return int|null null for any other order, and with no money on the invoice
+ */
+function erp_auto_receipt_exchange_rest(array $order, $amount)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+    $invoice_id = (pg_order_return_paid($order) > 0) ? erp_invoice_for_order((int) $order['id']) : 0;
+
+    if (($invoice_id <= 0) || ((int) db_value('SELECT ' . pg_erp_settled_sql("e.invoice_id = '" . $invoice_id . "'")) <= 0)) {
+        return null;
+    }
+
+    return max(0, (int) $amount - pg_order_exchange_received((int) $order['id']));
+}
+
+/**
  * erp_auto_receipt_for_order(), once the order's lock is held.
  *
  * @param int $order_id
@@ -319,12 +339,20 @@ function erp_auto_receipt_for_order_locked($order_id)
         return array('skipped' => $ask['skipped']);
     }
 
-    if (erp_order_payment_has_receipt($order_id)) {
+    // The receipts on an exchange order's invoice may pay the return's part,
+    // or only some of the difference: the rest of it has none yet.
+    $rest = erp_auto_receipt_exchange_rest($order, $ask['amount']);
+
+    if (($rest !== null) ? ($rest <= 0) : erp_order_payment_has_receipt($order_id)) {
         return array('skipped' => 'receipted');
     }
 
+    if ($rest !== null) {
+        $ask['amount'] = $rest;
+    }
+
     // Its payment had its receipt, and the money went back since.
-    if (!empty(erp_auto_receipts_of_order($order_id))) {
+    if (($rest === null) && !empty(erp_auto_receipts_of_order($order_id))) {
         return array('skipped' => 'given_back');
     }
 

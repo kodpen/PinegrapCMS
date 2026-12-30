@@ -13,10 +13,11 @@ module: install_first_day
 - The five steps, a backup skipping Design: `install-five-steps.md`.
 - Baseline: why `install-baseline-why.md`; loading `install-baseline-path.md`; file and builder `install-baseline-build.md`; words `install-seed-words.md`; region `install-region-files.md`, `install-region-shipping.md`; "Sample pictures" `install-sample-pictures.md`; `turkish_default` on the command line `install-starter-turkish-old-name.md`.
 - Frame, Language, Database, Administrator and Summary steps: `install-screen-frame.md`; the Site name field: `install-site-name.md`.
-- The Design step (purpose chips, search, tiles, "later", the classic sample site link): `install-design-step.md`; how a template is written in a second request: `design-template-install-at-setup.md`; what it takes of the starter: `install-starter-leftovers.md`, measured in `new-site-census-leftovers.md`.
+- The Design step (chips, search, tiles, "later", sample site link): `install-design-step.md`; how a template is written in a second request: `design-template-install-at-setup.md`; what it takes of the starter: `install-starter-leftovers.md`, measured in `new-site-census-leftovers.md`.
 - Design later (closed with a "being set up" page until the first design): `install-design-later.md`.
 - Run, result, restore way: `install-run-screen.md`; a run cut and continued: `install-owed-steps.md`, `install-cut-before-ready.md`, `install-design-request-cut.md`.
-- Lock screen, existing site, upgrade, roll-back, demo notice: `install-other-states.md`, `install-existing-site-warning.md`, `update-rollback-installer.md`.
+- Old PHP, missing extension: `install-server-needs.md`.
+- Lock, existing site, upgrade, roll-back, demo notice: `install-other-states.md`, `install-existing-site-warning.md`, `update-rollback-installer.md`.
 - The last steps owed after the site is in place: `install-owed-steps.md`, `install-owed-panel.md`, `install-owed-design-day.md`.
 - Without the screen: `install-command-line.md`.
 - Where a new site's sign-in, account, cart, search and e-mail pages come from per start: `new-site-census-starts.md`; the deletion refusals: `new-site-census-deletes.md`; pages a New design window start lacks: `designer/new-design-feature-pages.md`.

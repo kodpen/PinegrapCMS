@@ -38,15 +38,15 @@
         return true;
     }
 
-    // The open tab is brought into view where the strip scrolls sideways,
-    // and the strip's end fades while there is more after it.
-    function tabStrip() {
-        var strip = document.querySelector('.pg-visitors-tabs .pg-seg');
-        var open = strip ? strip.querySelector('.is-active') : null;
+    // The open tab, and the chosen kind of the records table, is brought into
+    // view where its strip scrolls sideways, and the strip's end fades while
+    // there is more after it.
+    function tabStrips(root) {
+        root.querySelectorAll('.pg-visitors-tabs .pg-seg').forEach(tabStrip);
+    }
 
-        if (!strip) {
-            return;
-        }
+    function tabStrip(strip) {
+        var open = strip.querySelector('.is-active');
 
         var fade = function () {
             strip.classList.toggle('has-more', strip.scrollLeft + strip.clientWidth < strip.scrollWidth - 2);
@@ -343,6 +343,7 @@
         }
 
         section.replaceWith(arrived);
+        tabStrips(arrived);
 
         if (window.pgInitInjected) {
             window.pgInitInjected(arrived);
@@ -350,6 +351,14 @@
 
         if (arrived.querySelector('canvas[data-pg-chart]')) {
             draw();
+        }
+
+        // An address that names a part inside the section: it was not there
+        // when the page went to it.
+        var named = (window.location.hash.length > 1) ? document.getElementById(window.location.hash.slice(1)) : null;
+
+        if (named && (named !== arrived) && arrived.contains(named)) {
+            named.scrollIntoView();
         }
     }
 
@@ -501,7 +510,7 @@
         }
 
         window.addEventListener('hashchange', followAnchor);
-        tabStrip();
+        tabStrips(document);
         periodField();
         measures();
         moreButtons();

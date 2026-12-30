@@ -154,7 +154,7 @@ function ws_keeper_beat_html($to, $on)
 {
     return '<div class="ws-keeper-part"><div class="ws-keeper-may-head"><h3 class="pg-group-label mb-0" id="ws-keeper-beat">' . h(lang('A mail when the site is silent')) . '</h3>'
         . '<input type="checkbox" class="pg-switch" aria-labelledby="ws-keeper-beat" aria-describedby="ws-keeper-beat-help" data-ws-keeper-do="ws_site_keeper_beat"' . ($on ? ' checked' : '') . '></div>'
-        . '<p class="pg-field-help mb-0" id="ws-keeper-beat-help">' . h(pg_keeper_beat_text($to)) . '</p></div>';
+        . '<p class="pg-field-help mb-0 text-break" id="ws-keeper-beat-help">' . h(pg_keeper_beat_text($to)) . '</p></div>';
 }
 
 /**

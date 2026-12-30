@@ -9,7 +9,7 @@ description: Undo of a new task, note or calendar event an assistant or the Site
 
 ## Where do they go?
 - A task to the Recycle Bin (`ws_task_delete()` with `$undo`, which leaves out the rule of the maker and the channel's manager; a restore still asks it). A note and an event have no bin and are deleted for good.
-- The Undo of a note or an event asks first and says so (`ws_made_undo_asks()`, `undo_asks` of the change): on the work card, the change card and in the Assistant column; under its step on a chain card. The question of "Undo this run" says it too.
+- The Undo of a note or an event asks first and says so (`ws_made_undo_asks()`, `undo_asks` of the change): on the work card, the change card and in the Assistant column. The question of "Undo this run" says it too.
 
 ## Who may press?
 - Whoever may undo the run's other changes (`ws_agent_change_undo_check()`: posts in the channel, may change the record), for 7 days. A person's own note stays theirs alone.
@@ -19,6 +19,9 @@ description: Undo of a new task, note or calendar event an assistant or the Site
 - The maker's own signs count only from 10 seconds after the run's last write on it (`WS_AGENT_UNDO_WRITE_SECONDS`); the Site keeper's never.
 - An event with a reserved place says that somebody has reserved one.
 - An edited field of a task (its title, date, channel) keeps no name, so "The record changed after this change, so it cannot be undone." is said.
+
+## Why does a step of a chain card offer none?
+- A person presses each step, and what a person applied has no Undo of this kind (`ws_agent_undo_open()`). The record is deleted on its own screen.
 
 ## Where does the Site keeper make them?
 - Its new note, and its new task that names no channel, stand in the channel it reports to (`ws_keeper_room()`). Before, the note belonged to the keeper alone: nobody could open it. The keeper still reads no channel.

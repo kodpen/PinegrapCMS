@@ -166,7 +166,7 @@ function ws_keeper_readers_html($readers)
     $html = '';
 
     foreach ($readers as $address => $state) {
-        $html .= '<div class="mb-2">' . h($address) . (isset($said[$state]) ? ' <span class="pg-text-2">· ' . h($said[$state]) . '</span>' : '')
+        $html .= '<div class="mb-2 text-break">' . h($address) . (isset($said[$state]) ? ' <span class="pg-text-2">· ' . h($said[$state]) . '</span>' : '')
             . (($state === 'gone') ? '<div class="mt-1"><button type="button" class="pg-button pg-button-quiet" data-ws-keeper-do="ws_site_keeper_report" data-key="' . h($address) . '" data-title="' . h(lang('Send the mails to this address?'))
                 . '" data-message="' . h(lang(array('string' => '{var:1} is no account of this site any more. It gets the duties\' names and figures by e-mail from now on.', 'vars' => $address))) . '" data-confirm="' . h(lang('Send')) . '" data-variant="primary">'
                 . h(lang('Send there all the same')) . '</button></div>' : '') . '</div>';

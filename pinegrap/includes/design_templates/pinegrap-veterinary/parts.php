@@ -287,10 +287,6 @@ $money = function (array $prices) use ($base_currency) {
     $amount = isset($prices[$base_currency]) ? $prices[$base_currency] : $prices['USD'];
     return pg_money_text($amount, defined('BASE_CURRENCY_SYMBOL') ? (string)BASE_CURRENCY_SYMBOL : '$');
 };
-// A plan's "… a month" words.
-$plan_price = function ($key) use ($plans, $money) {
-    return sprintf(lang('%s a month'), $money($plans[$key]['price']));
-};
 // A service's "From …" words.
 $service_price = function ($key) use ($services, $money) {
     return sprintf(lang('From %s'), $money($services[$key]['from']));

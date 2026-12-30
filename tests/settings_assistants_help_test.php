@@ -108,7 +108,7 @@ function test_settings_assistants_help_cards()
 	}
 
 	pg_assert_contains('ws_settings_assistants_guide_drawer(', settings_assistants_help_test_source('includes/settings/workspace_assistants.php'), 'the pane draws the guides');
-	pg_assert_contains("lang('Start from an application')", settings_assistants_help_test_source('includes/workspace/agents_settings.php'), 'Add an agent offers an application');
+	pg_assert_contains("lang('A new application and key')", settings_assistants_help_test_source('includes/workspace/assistants_add.php'), 'the Add window makes an application');
 }
 
 function test_settings_assistants_help_missing_once()
