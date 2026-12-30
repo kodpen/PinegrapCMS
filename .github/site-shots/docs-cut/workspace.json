@@ -1,0 +1,57 @@
+{
+"slug": "workspace",
+"meta": "",
+"ops": [
+{
+"op": "part-after",
+"arg": [
+"channels-board"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"channels-board-views\">Three views and columns of your own</h3><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> The release this site runs today does not have it yet.</p></div><p>From 2026.11.0 the board holds tasks only; decisions, files and the summary have their own tabs. Buttons at the top switch between three views, and your browser remembers the one you used last.</p><ul><li><span><strong>Board</strong> shows cards in columns, as before.</span></li><li><span><strong>List</strong> shows the same tasks in rows with <strong>Mark done</strong> at the end of each.</span></li><li><span><strong>Timeline</strong> draws every task as a bar from its start to its due date, by week, month or quarter. Drag a bar or one of its ends to change the dates. Tasks that wait for each other show it here.</span></li></ul><p>The five statuses stay fixed because reports and flows depend on them. The columns are yours. Somebody who manages the channel presses <strong>Add a column</strong>, names it, for example \"At the printer\", and says which status it belongs to. A channel can have up to 12. In the column's menu you can set how many cards it should hold at most; go over it and the column says so. The board can also be grouped by person, by date or by label.</p><h3 class=\"text-xl mt-9 mb-3\" id=\"channels-board-cards\">What a card carries</h3><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> The release this site runs today does not have it yet.</p></div><ul><li><span><strong>Labels</strong>: up to ten a task, each with one of eight colours. Team labels are offered on every task and are kept under <strong>Site Settings › Team and working hours</strong>; a channel can add its own. A new team is offered six to start with.</span></li><li><span><strong>Files and a cover</strong>: drop a file on a card to add it. The first picture becomes the cover unless you choose another.</span></li><li><span><strong>Task fields</strong>: details your channel needs that a task doesn't have, such as a budget or a stage. A field holds text, a number, money, a date, a person, a status or a tick, and shows on the card if you want it to.</span></li><li><span><strong>Sub-tasks</strong>: press <strong>Make a task</strong> on an item of a task's checklist and it becomes a task of its own, with its people and date. The item follows it and gets its tick when the sub-task is done.</span></li></ul><p><strong>Automations</strong> on the board's toolbar offers four ready rules: write in the channel when a task is done, remind people of an overdue one, ask for an approval when a card moves to Waiting, or open the next task when this one is finished. Each is an ordinary <a href=\"/flows\">flow</a> you can open and extend.</p><h3 class=\"text-xl mt-9 mb-3\" id=\"channels-board-share\">Showing the board to somebody outside</h3><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> The release this site runs today does not have it yet.</p></div><p>A client wants to see how far the work is. Choose <strong>Share the board…</strong> in the <strong>⋯</strong> menu of its toolbar, pick 1, 7 or 30 days and copy the address. It opens the board read-only, without signing in. People's names are hidden unless you turn on <strong>Show people's names</strong>. You can stop sharing at any time.</p>",
+"ids": [
+"channels-board-views",
+"channels-board-cards",
+"channels-board-share"
+]
+},
+{
+"op": "part-after",
+"arg": [
+"channels-members"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"channels-members-owner\">Handing a channel to a new owner</h3><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> The release this site runs today does not have it yet.</p></div><p>In <strong>Channel settings</strong>, on the people tab, open the <strong>⋯</strong> menu of a member and choose <strong>Make the owner</strong>. The present owner stays in the channel as a member, a line in the conversation records the change and the new owner is told. The owner and staff can do this.</p>",
+"ids": [
+"channels-members-owner"
+]
+},
+{
+"op": "part-after",
+"arg": [
+"messages-reactions"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"messages-highlights\">Highlights</h3><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> The release this site runs today does not have it yet.</p></div><p>In a long message, one sentence often matters most. Select it, press <strong>Highlight</strong> and choose <strong>For everyone</strong> or <strong>For me</strong>, with a note if you like. The message itself does not change and nobody gets a notification. All your highlights are collected under <strong>My highlights</strong> in <a href=\"/workspace-cont#notes\">My Notes</a>, each with a link back to its message.</p><h3 class=\"text-xl mt-9 mb-3\" id=\"messages-unread\">Mark as unread, and who is typing</h3><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> The release this site runs today does not have it yet.</p></div><p>You read a message on the train and can't answer until you're at your desk. <strong>Mark as unread</strong> in its menu puts the \"New\" line back above it, so the channel counts as unread again. Only your own view changes, and read receipts stay as they were.</p><p>While others write, a small line above the writing box says so.</p>",
+"ids": [
+"messages-highlights",
+"messages-unread"
+]
+},
+{
+"op": "part-after",
+"arg": [
+"messages-composer"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"messages-saved-replies\">Saved replies</h3><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> The release this site runs today does not have it yet.</p></div><p>If you type the same delivery answer five times a day, save it once. Give it a shortcut, say <code>delivery</code>, then type <code>;delivery</code> in a message and pick it from the list. <code>{customer}</code> and <code>{order}</code> in the text are filled with the channel's customer and their latest order.</p><p>Saved replies work in channels, discussions, and in e-mail, WhatsApp and SMS answers. Yours are private. People with the <strong>Manage team replies</strong> right also write replies the whole team can use.</p>",
+"ids": [
+"messages-saved-replies"
+]
+},
+{
+"op": "section-lead",
+"arg": [
+"workspace-settings"
+],
+"html": "<p>From 2026.11.0 these settings are part of <a href=\"/site-settings\">Site Settings</a>, in three categories: <strong>Team and working hours</strong> (departments, team members, labels, the working week and calendar), <strong>Channels</strong> (channel templates, GitHub repositories, link previews and calls) and <strong>Assistants and agents</strong> (<a href=\"/site-settings#assistants-and-agents\">described on its own</a>). The old address leads there. The cards below are the same ones.</p>",
+"ids": []
+}
+]
+}

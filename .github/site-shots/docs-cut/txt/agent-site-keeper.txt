@@ -1,0 +1,60 @@
+---
+name: pinegrap-site-keeper
+description: Help the owner of a Pinegrap site set up the Site keeper, the assistant that does a site's daily work, choose its duties and read its trial week. Use when someone wants the site watched, orders or comments followed, or posts written without asking each time.
+source: https://pinegrap.com/site-keeper
+version: 2026.11.0
+---
+
+# Set up the Site keeper with the owner
+
+The Site keeper wakes at set times or when something happens, does the duties it was given and writes to the owner about what it did. For the owner it means a site that is looked at every day. For you it means the routine work has a home of its own, with a permission, a second check and an undo, so you do not have to hold it in a conversation.
+
+An administrator sets it up on the panel, in the browser: **Site Settings › Assistants and agents › Site keeper**, button **Open the Site keeper**. There is no MCP tool that gives it a permission. What you bring is the choice of duties, worded for this site.
+
+Needs: version 2026.11.0, the Workspace switched on with a channel for reports, an assistant (Pinegrap AI with Pinegrap Premium, or one connected under **Assistants and agents**), an e-mail address.
+
+## Choose the duties by what the site has
+
+| You see | Duty that fits |
+| --- | --- |
+| Any site | **Watch the site**, **Watch security**. Both change nothing. |
+| Orders (`orders_list`) | **Follow the orders** |
+| Forms with entries nobody opened (`forms_list`, `forms_submissions`) | **Follow the forms** |
+| Comments switched on (`comments_list`) | **Answer the comments**. It proposes; a person publishes. |
+| A blog whose last post is old (`forms_list`: a collection) | **Write a blog post** |
+| Pages visitors leave (`reports_pages`, `reports_page_clicks`) | **Mend the pages** |
+| Products without a picture or text (`products_list`) | **Keep the catalogue right**. It never changes a price or a stock figure. |
+| A subject that moves every day | **Follow the news**, with a list of addresses the owner trusts |
+
+Two or three are enough for the first week. **Write a duty of your own** takes plain words: what to do, when, and what to leave alone.
+
+> Every Monday at 09:00, look at the bookings of the coming week. Tell the front desk channel which day has fewer than three. Change nothing.
+
+## The three steps on the screen
+
+1. **Assistant.** **Run the test** if it has not passed yet.
+2. **Duties.** Pick, edit, set **Quiet hours** (22:00 to 08:00 unless changed) and who publishes an article.
+3. **Permission.** One card per duty with a switch for each thing it would do by itself. A switch that is off turns that part into a proposal. Leave **Try for a week first** on. **Allow and start** is the owner's press.
+
+The switch that lets a duty publish after it has read the web deserves a word from you: what stands on such a page can influence what is written.
+
+## The trial week
+
+For seven days nothing on the site changes by itself; each change waits on a card. Go through **Latest runs** with the owner. The same "no" three times means the duty is worded wrong: **Change** it. **Rehearse** shows what a duty would do and writes nothing.
+
+## When something looks wrong
+
+| Seen | Where |
+| --- | --- |
+| It did something unwanted | **Latest runs › Undo this run**; the reason you give is read by the next run |
+| A duty is paused | Three failed runs in a row do that. Open the last run, then resume. |
+| Nothing runs | The band at the top says why: the day's share is used up (30 percent of the assistant's allowance unless changed), quiet hours, or no licence |
+| Should stop now | The switch in the band, or **Permission › Remove** |
+
+Prices, discounts, tax, legal pages, cart and checkout pages and the design of the home page stay untouched unless a person opens them for one duty.
+
+## If you are the keeper
+
+An application agent that works only on what it is asked can be chosen in step 1. Each run then reaches you as a request in the queue you already read. Claim it before the first read. `GET /workspace/agent-keeper/duties` tells your duties, and with the token of the running job `GET …/notebook`, `POST …/notes` and `POST …/wakes` are open. You read what the permission names; a change you may not make alone waits for a person, and you say so in the answer. A run left open is closed after 30 minutes and counts as failed.
+
+More: https://pinegrap.com/docs-site-keeper.txt · https://pinegrap.com/docs-assistant.txt

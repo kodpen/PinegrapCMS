@@ -1,0 +1,33 @@
+{
+"slug": "visitors",
+"meta": "",
+"ops": [
+{
+"op": "section-after",
+"arg": [
+"overview"
+],
+"id": "content",
+"title": "Content",
+"html": "<section id=\"content\" class=\"mb-12 nx-off\"><h2 class=\"text-3xl mb-5\">Content</h2><p class=\"d-flex flex-wrap align-items-center gap-2 text-sm fg-3 mb-6\">Access: <span class=\"chip theme-subtle\">Administrator</span><span class=\"chip theme-subtle\">Designer</span><span class=\"chip theme-subtle\">Manager</span><span class=\"chip theme-subtle\">User with Visitors rights</span></p><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> The release this site runs today does not have it yet.</p></div><p>The <strong>Content</strong> tab answers \"which of our articles still bring people in?\" Four cards name the articles and products that rose and fell most in the period. Under them one table lists pages, articles, products or landing pages with their trend, views, change, clicks and how many visitors scrolled to the end. Press a name to open the record's own view.</p><p>A dash means nothing was measured, which is not the same as zero. On the Dashboard, the card <strong>Content moves</strong> shows the same rises and falls for the last 30 days.</p></section>"
+},
+{
+"op": "section-after",
+"arg": [
+"page-speed"
+],
+"id": "clicks",
+"title": "Clicks and Scrolling",
+"html": "<section id=\"clicks\" class=\"mb-12 nx-off\"><h2 class=\"text-3xl mb-5\">Clicks and Scrolling</h2><p class=\"d-flex flex-wrap align-items-center gap-2 text-sm fg-3 mb-6\">Access: <span class=\"chip theme-subtle\">Administrator</span><span class=\"chip theme-subtle\">Designer</span><span class=\"chip theme-subtle\">Manager</span><span class=\"chip theme-subtle\">User with Visitors rights</span></p><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> The release this site runs today does not have it yet.</p></div><p>See which links and buttons of a page people press, how far down they scroll and where they get stuck. It is off until you turn it on, in this section or under <strong>Site Settings › Features</strong>.</p><p>The counts are anonymous totals. No cookie is set and no visitor is followed from page to page. The list shows up to 20 pages of the period, the most viewed first. Open one to see its most clicked elements and a curve of how deep visitors went, for all devices or only for phones. The <a href=\"/visual-page-editor\">Page Design Studio</a> can draw the same clicks on top of the page itself, which is the quickest way to notice a button nobody finds.</p></section>"
+},
+{
+"op": "section-after",
+"arg": [
+"lead-sources"
+],
+"id": "visitor-journeys",
+"title": "Visitor Journeys",
+"html": "<section id=\"visitor-journeys\" class=\"mb-12 nx-off\"><h2 class=\"text-3xl mb-5\">Visitor Journeys</h2><p class=\"d-flex flex-wrap align-items-center gap-2 text-sm fg-3 mb-6\">Access: <span class=\"chip theme-subtle\">Administrator</span><span class=\"chip theme-subtle\">Designer</span><span class=\"chip theme-subtle\">Manager</span><span class=\"chip theme-subtle\">User with Visitors rights; the contact's journey also needs the right to manage contacts</span></p><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> The release this site runs today does not have it yet.</p></div><p>A journey ties visits to a person you already know. It begins only when that person does something themselves: sends a form, confirms a newsletter, signs in, orders, books, or opens the web version of your campaign. And it needs their <strong>yes</strong> to marketing cookies in the <a href=\"/site-settings\">cookie notice</a>. Without that yes there is no key in their browser and no tie. Pinegrap never guesses a person from an address.</p><p>The contact's screen then shows visits, forms, orders and bookings in one line of time, and where they first came from. From this Pinegrap works out an <strong>interest score</strong> that rises with what they do and fades over the weeks. You choose the points and the level at which a contact counts as hot, and who is told when somebody gets there.</p><p>If a person takes their yes back, the key is deleted. Journeys are kept for 13 months unless you set another period, and they are part of a <a href=\"/contacts#privacy-centre\">personal data export or erasure</a>. Your own staff are never tied or scored.</p></section>"
+}
+]
+}

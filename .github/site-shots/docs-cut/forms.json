@@ -1,0 +1,24 @@
+{
+"slug": "forms",
+"meta": "",
+"ops": [
+{
+"op": "section-after",
+"arg": [
+"import-submitted-forms"
+],
+"id": "application-programmes",
+"title": "Application Programmes",
+"html": "<section id=\"application-programmes\" class=\"mb-12 nx-off\"><h2 class=\"text-3xl mb-5\">Application Programmes</h2><p class=\"d-flex flex-wrap align-items-center gap-2 text-sm fg-3 mb-6\">Access: <span class=\"chip theme-subtle\">Administrator</span><span class=\"chip theme-subtle\">Designer</span><span class=\"chip theme-subtle\">Manager</span><span class=\"chip theme-subtle\">User with edit rights to the form's folder</span></p><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> The release this site runs today does not have it yet.</p></div><p>A grant, a scholarship, an open call, a competition. People apply on a form, several people read each application, and in the end somebody has to be told yes or no. An application programme turns any of your custom forms into that process. The form itself stays as it is; its submissions become the applications.</p><p>Open <strong>Forms › Application programmes</strong> and press <strong>Add programme</strong>. It starts as a draft, so nothing is public until you open it.</p><h3 class=\"text-xl mt-9 mb-3\" id=\"application-programmes-set-up\">Setting a programme up</h3><ol><li><span><strong>Period</strong>: when applications open and close, and the text shown in place of the form outside those dates.</span></li><li><span><strong>Eligibility</strong>: rules on the answers, for example an age of <code>18-30</code>, or a city from a list. An application that breaks a rule is marked and set aside; you can still let it in with a note.</span></li><li><span><strong>Rounds and criteria</strong>: what the reviewers score and how much each criterion weighs. The weights of a round add up to 100. Keep a good set with <strong>Save as a template</strong>.</span></li><li><span><strong>Reviewers per application</strong>, and from which gap between the highest and lowest score an application needs a talk.</span></li><li><span><strong>Hide who applied from reviewers</strong>, if you want a blind review. Name, e-mail and contact details are always hidden then, and you can add other fields. Uploaded files are shown as they are, so ask applicants to leave their names out of them.</span></li><li><span><strong>Decision e-mails</strong> for accepted, rejected and waitlisted applicants.</span></li></ol><h3 class=\"text-xl mt-9 mb-3\" id=\"application-programmes-review\">Reviewing and deciding</h3><p>Add reviewers from your users, or invite an outside juror by e-mail. A juror gets a private link and needs no account. <strong>Give out applications</strong> shares them evenly, by category if you have categories.</p><p>Reviewers find their work under <strong>My reviews</strong> and score each application with a comment. The <strong>Applications</strong> tab ranks the results; the corrected mean evens out strict and generous reviewers once each has done five. Cut the list at a score or a number to make the shortlist, then move it to the next round or decide.</p><p>On <strong>Decisions</strong> you accept, reject or waitlist. The e-mails go out only when you send them, after a preview, so you can sleep on it. When an accepted applicant declines, the next on the waitlist can move up by itself. The <strong>Report</strong> tab has the numbers for your board and downloads as a workbook.</p></section>"
+},
+{
+"op": "section-after",
+"arg": [
+"application-programmes"
+],
+"id": "record-likes",
+"title": "Likes on Form Records",
+"html": "<section id=\"record-likes\" class=\"mb-12 nx-off\"><h2 class=\"text-3xl mb-5\">Likes on Form Records</h2><p class=\"d-flex flex-wrap align-items-center gap-2 text-sm fg-3 mb-6\">Access: <span class=\"chip theme-subtle\">Administrator</span><span class=\"chip theme-subtle\">Designer</span></p><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> The release this site runs today does not have it yet.</p></div><p>For a photo contest or a recipe site you want to know what visitors like. In the Page Design Studio, select the <a href=\"/visual-page-editor#widgets\">Form Item View widget</a> of the record's page and turn on <strong>Likes</strong>. Signed-in members can then like a record on its page and take the like back; visitors see the number and a link to sign in. Nobody can like their own record. Lists can show the number and be ordered by it.</p></section>"
+}
+]
+}

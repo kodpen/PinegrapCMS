@@ -1,0 +1,23 @@
+{
+"slug": "calendars",
+"meta": "",
+"ops": [
+{
+"op": "part-append",
+"arg": [
+"bookings-page"
+],
+"html": "<p>From 2026.11.0 a service can also be offered without a staff member. A meeting room, a tennis court or a self-service washer needs nobody at the desk: leave the staff empty and choose the room or device the service uses, and its times are offered whenever that is free.</p>",
+"ids": []
+},
+{
+"op": "section-after",
+"arg": [
+"bookings"
+],
+"id": "queue",
+"title": "Walk-in Queue",
+"html": "<section id=\"queue\" class=\"mb-12 nx-off\"><h2 class=\"text-3xl mb-5\">Walk-in Queue</h2><p class=\"d-flex flex-wrap align-items-center gap-2 text-sm fg-3 mb-6\">Access: <span class=\"chip theme-subtle\">Administrator</span><span class=\"chip theme-subtle\">Designer</span><span class=\"chip theme-subtle\">Manager; Users chosen for a place open their desk</span></p><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> The release this site runs today does not have it yet.</p></div><p>People walk in, take a number and wait to be called, at a clinic, a town office or a repair counter. The queue gives them that number on their phone, so they can wait in the café next door.</p><h3 class=\"text-xl mt-9 mb-3\" id=\"queue-set-up\">Setting up a place</h3><ol><li><span>Open <strong>Calendars › Queue</strong> and add a place with its first service, such as Payments. Each service has a letter, so its numbers run A-001, A-002.</span></li><li>Set the opening hours, the days off and, if you need it, the most numbers a day.</li><li><span>Under <strong>Taking a number</strong>, choose how people get one: from a QR poster you print, from the site's queue page, or on a tablet at the entrance.</span></li><li>Add the desks people are called to, and say which services each one takes.</li><li><span>Write the messages for <em>Number taken</em>, <em>Almost your turn</em> and <em>Called</em>. They go by SMS or WhatsApp where you have set those up, otherwise by e-mail.</span></li><li><span>Press <strong>Open the queue</strong>.</span></li></ol><h3 class=\"text-xl mt-9 mb-3\" id=\"queue-desk\">A day at the desk</h3><p>Staff open their desk and press <strong>Call next</strong>. The person's own page shows how many are ahead and an estimate of the wait, which starts from the minutes you typed and corrects itself after 20 people. Somebody at the counter without a phone can be added by hand. People in a priority group go first, and people with a booking today can be folded into the same queue at their booked time.</p><p><strong>Lobby screen</strong> is a link for the TV in the waiting room. It shows numbers and desks, never a name.</p><p>Closing the queue stops new numbers; those already waiting are still called. Names, phones and e-mails are cleared after the days you choose. The <strong>Report</strong> keeps the counts: how long people waited, how long each number took, and how many desks each hour of the week really needs.</p></section>"
+}
+]
+}

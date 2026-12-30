@@ -1,0 +1,43 @@
+{
+"slug": "artifact-canvas",
+"meta": "",
+"ops": [
+{
+"op": "part-after",
+"arg": [
+"photo-frame"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"photo-free\">Free photos</h3><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> The release this site runs today does not have it yet.</p></div><p>On a blank canvas the <strong>Photo</strong> button opens on <strong>Photos</strong>. Search <strong>Free photos</strong> or press a topic such as Nature or Food, then press a picture to place it. The photos come from Openverse, an index of openly licensed pictures. Where a photo needs a credit, the photographer's name stands under it, and the credit stays with the picture on your canvas. Check that line before you use one in an advert.</p><p><strong>Your pictures</strong>, below, brings in photos from your computer or the File Manager. If the site has an Unsplash key, that search is there too.</p><p>Placed photos can be cropped and adjusted one by one: select a picture and switch the <strong>Mode</strong> to <strong>Crop</strong> or <strong>Adjust</strong>.</p>",
+"ids": [
+"photo-free"
+]
+},
+{
+"op": "section-after",
+"arg": [
+"layers"
+],
+"id": "looks",
+"title": "Gradients, Textures and Other Looks",
+"html": "<section id=\"looks\" class=\"mb-12 nx-off\"><h2 class=\"text-3xl mb-5\">Gradients, Textures and Other Looks</h2><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> The release this site runs today does not have it yet.</p></div><p>Flat colours get you a long way. When a poster still looks empty, these are the tools to try. You find them in the panel of the selected layer.</p><ul><li><span><strong>Gradient</strong> as the fill of a shape, a text or the canvas itself, with ready soft blobs of colour for backgrounds.</span></li><li><span><strong>Texture</strong> adds grain, paper or dots over a layer or the whole ground. A little of it takes the plastic feel off a flat colour.</span></li><li><span><strong>Blend mode</strong> mixes a layer with what lies under it: Multiply, Screen, Overlay or Soft light.</span></li><li><span><strong>Shadow</strong>, <strong>Soft edge</strong> and <strong>Inner light</strong> work on any layer.</span></li><li><span><strong>Glass</strong>, as the fill of a rectangle or an ellipse, blurs whatever is behind it. Good for a caption over a busy photo.</span></li><li><span><strong>Duotone</strong>, on the <strong>Filters</strong> tab of Adjust, turns a photo into two colours. Six pairs are ready, or choose your own two.</span></li><li><span><strong>Text</strong> can be filled with a gradient or a picture, left hollow with only its outline, or bent along a curve up to a full circle. Twelve <strong>Font pairs</strong> place a heading and a line that suit each other.</span></li></ul><h3 class=\"text-xl mt-9 mb-3\" id=\"looks-frames\">Layouts and device frames</h3><p>Under the sticker tool's elements, <strong>Layouts</strong> lays twelve ready grids of empty photo frames over the canvas. Drop a picture into each, then change the gap, the corners and the margin for all of them together. <strong>Devices</strong> has a phone, a tablet, a laptop, a desktop screen and a browser window for showing a screenshot where people will see it.</p></section>"
+},
+{
+"op": "section-after",
+"arg": [
+"animate"
+],
+"id": "presentations",
+"title": "Presentations",
+"html": "<section id=\"presentations\" class=\"mb-12 nx-off\"><h2 class=\"text-3xl mb-5\">Presentations</h2><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> The release this site runs today does not have it yet.</p></div><p>A presentation is a canvas with several scenes, one for each slide. Choose <strong>New presentation</strong> in the File Manager's New menu, or in a channel's Insert menu. Give it a name and it opens at 1920 × 1080 with the scene strip unfolded. Everything from this page works on a slide, animations included.</p><h3 class=\"text-xl mt-9 mb-3\" id=\"presentations-present\">Giving the talk</h3><p>Press <strong>Present</strong> in the top bar. The slides fill the screen; Space, the arrow keys, a click or a swipe move on. A bar at the foot has the slide number, play and pause, and <strong>Options</strong> for how long a slide stays and whether the show starts again at the end. It hides when the mouse rests.</p><h3 class=\"text-xl mt-9 mb-3\" id=\"presentations-pptx\">Saving and opening .pptx files</h3><p><strong>Save</strong> writes a <code>.pptx</code> file you can open in PowerPoint, Keynote or Google Slides, up to 50 slides. A slide made only of text, pictures and plain shapes arrives as real text boxes you can type in. One with effects, turned layers or motion arrives as a picture of the slide, so keep the canvas as your original. The arrow beside Save also offers a PDF of every scene, a video and a GIF.</p><p>It works the other way too. In Canva, choose Share, Download and PPTX, put the file in the File Manager and open it with <strong>Edit in Artifact Canvas</strong>. Each page becomes a scene with its texts and pictures as layers. PDF downloads can't be opened this way, because they hold drawn letters and no text.</p></section>"
+},
+{
+"op": "section-after",
+"arg": [
+"ready-content"
+],
+"id": "drawings-3d",
+"title": "3D Drawings",
+"html": "<section id=\"drawings-3d\" class=\"mb-12 nx-off\"><h2 class=\"text-3xl mb-5\">3D Drawings</h2><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> The release this site runs today does not have it yet.</p></div><p>Sometimes you need a picture of a thing, a parcel on a desk or a coffee cup with your colours, and have no photo of it. A 3D drawing is a picture with the look of a 3D render, made from ready parts.</p><p>Press <strong>Photo</strong>, then <strong>3D</strong> in the <strong>Mode</strong> switch, search <strong>3D things</strong> and press one to place it. Its panel changes the colours, turns and tilts it, moves the light and writes on things that have room for words. <strong>Turning object</strong> lets it spin, and <strong>Movement</strong> makes a short loop. You see a quick draft while you work; the full size is drawn when you leave the drawing or save.</p><p>For a whole scene, ask the assistant: \"Draw a 3D scene of a bakery counter at sunrise.\" You can change what it made in the same panel.</p><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\">The tool shows only when your site's licence includes 3D drawings. They are drawn by Kodpen's service, which receives the description of the scene and nothing else. <strong>Connections › 3D drawings</strong> shows how many of today's drawings are left and has a switch to turn the feature off.</p></div></section>"
+}
+]
+}

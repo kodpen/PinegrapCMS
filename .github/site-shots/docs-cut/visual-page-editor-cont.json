@@ -1,0 +1,125 @@
+{
+"slug": "visual-page-editor-cont",
+"meta": "x",
+"ops": [
+{
+"op": "section-replace",
+"arg": [
+"about-this-page",
+"first"
+],
+"id": "about-this-page",
+"title": "About This Page",
+"html": "<section id=\"about-this-page\" class=\"mb-12\"><h2 class=\"text-3xl mb-5\">About This Page</h2><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> The release this site runs today does not have it yet.</p></div><p>This page continues <a href=\"/visual-page-editor\">Page Design Studio</a>. The first page covers the basics: designs and pages, the canvas, the palette, <a href=\"/visual-page-editor#widgets\">system widgets</a> and <a href=\"/visual-page-editor#data-binding\">data binding</a>. Here are the tools you reach for later, roughly in the order a page is made: ways to start, tools to shape it, ways to look at it before it goes out, and the special widgets, forms and classic styles.</p></section>"
+},
+{
+"op": "section-after",
+"arg": [
+"about-this-page"
+],
+"id": "start-from-files",
+"title": "Start from Something You Have",
+"html": "<section id=\"start-from-files\" class=\"mb-12 nx-off\"><h2 class=\"text-3xl mb-5\">Start from Something You Have</h2><p class=\"d-flex flex-wrap align-items-center gap-2 text-sm fg-3 mb-6\">Access: <span class=\"chip theme-subtle\">Administrator</span><span class=\"chip theme-subtle\">Designer</span></p><p>Three starts in the <a href=\"/visual-page-editor#create-design\">New design window</a> read work you already did somewhere else.</p><h3 class=\"text-xl mt-9 mb-3\" id=\"start-from-figma\">Figma</h3><p>This start needs a Figma connection, which an administrator sets up once under <a href=\"/site-settings#connected-accounts\">Connections</a>. Until then the row says so.</p><ol><li><span>Choose <strong>Figma</strong>, paste the link of the file and press <strong>Read the file</strong>.</span></li><li>Tick the frames you want, up to 12. Each one becomes a page.</li><li>Create the design. Pictures are fetched into your File Manager, up to 200 of them.</li></ol><p>A component the frames repeat becomes a <a href=\"/visual-page-editor#shared-components\">shared component</a>, and the file's colours and fonts become the design's <a href=\"#variables\">variables</a>. When it is done, a report lists what was taken over and what was not. Read it before you start changing things, since a Figma frame can hold effects a web page draws differently.</p><h3 class=\"text-xl mt-9 mb-3\" id=\"start-from-canva\">Canva</h3><p>Canva pages arrive as pictures, so this start gives you a model to build on and not finished layers. In Canva, download your pages as PNG or JPG. Drop them on the <strong>Canva</strong> start, up to 20. If Canva gave you a ZIP file, unzip it first; PDF files are not taken.</p><p>Pinegrap shows the main colours it measured, up to five, for you to keep or change. The design then opens in the <a href=\"#sketch\">sketch tool</a> with each picture under an empty page, ready for you to draw the sections over it.</p><p>Do you only want to edit the design as a picture? Open the PowerPoint file Canva exports in the <a href=\"/artifact-canvas#presentations\">Artifact Canvas</a> instead.</p><h3 class=\"text-xl mt-9 mb-3\" id=\"start-from-a-document\">A document</h3><p>Paste a text, or drop a Word, Markdown or plain text file, and Pinegrap reads it into sections. Your words stay exactly as written.</p><ol><li><span>Choose <strong>From a document</strong> in the New design window. In a design you already have, an empty page offers it too, and the command palette has <strong>Page from a document</strong>.</span></li><li>Check the rows. Each one says what a part was read as, for example an intro, a list of features or questions and answers. Change the ones that are wrong.</li><li><span>Press <strong>Build the page</strong>.</span></li></ol><p>The reading is done on your own site. With Pinegrap AI set up, <strong>Sort it for me</strong> can arrange the rows for you, which sends the text to it.</p></section>"
+},
+{
+"op": "section-after",
+"arg": [
+"start-from-files"
+],
+"id": "sketch",
+"title": "Sketch a Page",
+"html": "<section id=\"sketch\" class=\"mb-12 nx-off\"><h2 class=\"text-3xl mb-5\">Sketch a Page</h2><p class=\"d-flex flex-wrap align-items-center gap-2 text-sm fg-3 mb-6\">Access: <span class=\"chip theme-subtle\">Administrator</span><span class=\"chip theme-subtle\">Designer</span></p><p>Sometimes you know where things go before you know what they say. The sketch tool lets you draw the page as plain boxes and turns the drawing into a real draft page.</p><ol><li><span>Switch the bar above the canvas to <strong>Prototype</strong>, press <strong>New page</strong> and turn on <strong>Sketch</strong>.</span></li><li><span>Drag boxes where the parts of the page should be. The <code>B</code> key adds one too, the arrow keys move it, and holding <code>Alt</code> places it freely.</span></li><li>Each box carries a small label with what it was read as: Header, Intro, Features, Cards, Text, Picture, Gallery, Form, Call to action, Footer, or a catalog, blog or booking list. Click the label to change it. Type on a selected box to give it a heading.</li><li><span>Press <strong>Build the page</strong>. If a box could be two things, you are asked now.</span></li></ol><p>The page opens as an unsaved draft in your design's theme, with your header and footer if the design has them. <strong>Page details</strong> holds its name, address and description. After you change the sketch, <strong>Build again</strong> updates the sections you have not edited by hand and leaves the others alone.</p><p>You can put a picture under the frame and draw over it, a photo of a whiteboard for example. <strong>Read the picture</strong> proposes the boxes from it, and that happens in your browser. Two more actions appear when Pinegrap AI writes on your site: <strong>Describe the page</strong> draws the boxes from a sentence, and <strong>Write the texts</strong> replaces the sample texts of the built page.</p></section>"
+},
+{
+"op": "section-after",
+"arg": [
+"sketch"
+],
+"id": "variables",
+"title": "Variables",
+"html": "<section id=\"variables\" class=\"mb-12 nx-off\"><h2 class=\"text-3xl mb-5\">Variables</h2><p class=\"d-flex flex-wrap align-items-center gap-2 text-sm fg-3 mb-6\">Access: <span class=\"chip theme-subtle\">Administrator</span><span class=\"chip theme-subtle\">Designer</span></p><p>Variables are the values a whole design repeats: its colours, fonts, spacing and corners. Change one and every place that uses it follows, on every page of the design. They work in Bootstrap 5 designs.</p><p>Open <strong>Settings › Theme</strong> and the <strong>Variables</strong> tab. The groups are <strong>Colour</strong>, <strong>Typography</strong>, <strong>Spacing</strong>, <strong>Shape</strong> and <strong>Your own</strong>, which holds up to 24 variables you name yourself. A colour shows its contrast next to it, and each variable says in how many places it is used. <strong>Detach</strong> takes a variable off an element and leaves the value it had.</p><ul><li><span><strong>Ask me again</strong> brings back the five questions of a new design: brand colour, second colour, feel, fonts and space.</span></li><li><span><strong>Export</strong> and <strong>Import</strong> use the Design Tokens format (JSON, up to 256 KB), so you can bring in the tokens of another tool.</span></li><li><span><strong>Move to variables</strong>, in the design's <a href=\"/visual-page-editor#assistant\">assistant</a>, looks for colours, sizes and fonts the page repeats and proposes variables for them. You tick the lines you agree with.</span></li></ul><p>A duplicated design does not take its variables along. Export them and import them into the copy.</p></section>"
+},
+{
+"op": "section-after",
+"arg": [
+"variables"
+],
+"id": "my-library",
+"title": "My Library",
+"html": "<section id=\"my-library\" class=\"mb-12 nx-off\"><h2 class=\"text-3xl mb-5\">My Library</h2><p class=\"d-flex flex-wrap align-items-center gap-2 text-sm fg-3 mb-6\">Access: <span class=\"chip theme-subtle\">Administrator</span><span class=\"chip theme-subtle\">Designer</span><span class=\"chip theme-subtle\">Manager</span><span class=\"chip theme-subtle\">User</span></p><p>When you have built a section you will want again, keep it. Open the ⋮ menu of the element and choose <strong>Save to my library</strong>. It appears under <strong>My library</strong> at the top of <strong>Blocks</strong>, in every design of the site.</p><p>What you place from the library is a copy: changing it on one page changes nothing elsewhere. If the part should stay the same everywhere, make it a <a href=\"/visual-page-editor#shared-components\">shared component</a>.</p><p><strong>Manage library</strong> renames the entries, puts them into groups, orders and deletes them. <strong>Export</strong> saves entries as a file of up to 1 MB, and <strong>Import to my library</strong> brings such a file into another Pinegrap site. The file is checked on the way in. Everyone who may edit content can place library entries; only administrators and designers save and manage them.</p></section>"
+},
+{
+"op": "section-after",
+"arg": [
+"my-library"
+],
+"id": "component-fields",
+"title": "Fields and Variants of a Shared Component",
+"html": "<section id=\"component-fields\" class=\"mb-12 nx-off\"><h2 class=\"text-3xl mb-5\">Fields and Variants of a Shared Component</h2><p class=\"d-flex flex-wrap align-items-center gap-2 text-sm fg-3 mb-6\">Access: <span class=\"chip theme-subtle\">Administrator</span><span class=\"chip theme-subtle\">Designer</span></p><p>A shared component is the same everywhere. Sometimes it should be almost the same: the same card with another heading, the same call to action with another link. For that, a component can have fields that change per place.</p><p><strong>In the component</strong>, open the ⋮ menu of the text, picture, link or icon and choose <strong>Can change per place</strong>. Give the field a label.</p><p><strong>Where you placed it</strong>, the Options panel starts with <strong>This place</strong> and lists those fields. What you leave empty follows the component. A changed field shows a dot; <strong>Reset to the component</strong> undoes it. The rest of the component is read-only there, and <strong>Edit the component</strong> takes you to it.</p><p>Two more things belong to the component itself:</p><ul><li><span><strong>Variants</strong> are named looks, such as Dark or Compact. Each place chooses one.</span></li><li><span><strong>Options</strong> are switches or lists that set a class or an attribute on one of its elements, up to twelve. They appear under <strong>This place</strong> as well.</span></li></ul><p>Managers and users may fill in the open fields on pages they are allowed to edit.</p></section>"
+},
+{
+"op": "section-after",
+"arg": [
+"component-fields"
+],
+"id": "picture-focus",
+"title": "Pictures: Focus Point",
+"html": "<section id=\"picture-focus\" class=\"mb-12 nx-off\"><h2 class=\"text-3xl mb-5\">Pictures: Focus Point</h2><p>When a picture is cut to fit its frame, the middle stays. That is not always where the face is. Select the picture and open <strong>Focus</strong> under <strong>Content › Image</strong>, or press <strong>Set focus</strong> on the element's toolbar. Drag the point on the picture and watch the three frames beside it, for phone, tablet and desktop.</p><p>Each screen size can have its own point: the width above the canvas decides which one you are setting, and <strong>Same on every screen</strong> makes them equal again. For a background picture the option is under <strong>Style › Color and background</strong>. The file itself is not changed.</p></section>"
+},
+{
+"op": "section-after",
+"arg": [
+"picture-focus"
+],
+"id": "canvas-guides",
+"title": "Measure, Align and Select",
+"html": "<section id=\"canvas-guides\" class=\"mb-12 nx-off\"><h2 class=\"text-3xl mb-5\">Measure, Align and Select</h2><p><strong>Distances.</strong> Select an element, hold <code>Alt</code> and point at another one. The canvas writes the distance between them.</p><p><strong>Spacing.</strong> With <strong>Canvas guides</strong> on in the <strong>Canvas view</strong> menu, a selected element shows its padding and margin as bands you can drag, and equal gaps between neighbours are marked. In Bootstrap designs you can also drag the edge of a column. Every step keeps to the design's spacing scale, and the arrow keys work on a focused handle.</p><p><strong>Layout lines</strong> (<code>Shift</code> + <code>G</code>) draw the columns of the grid over the page.</p><h3 class=\"text-xl mt-9 mb-3\" id=\"select-similar\">Select similar</h3><p>You have eleven buttons and want them all smaller. Select one and press <code>S</code>, or choose <strong>Select similar</strong> in the right-click menu. Everything of the same kind with the same classes in that section is selected. Two small lists change what counts as similar and how far to look: this section, or the whole page. One change then goes to all of them, and one Undo takes it back.</p><p>Locked elements, shared components and the parts of system widgets are left out. The line at the top says how many.</p></section>"
+},
+{
+"op": "section-after",
+"arg": [
+"canvas-guides"
+],
+"id": "look-before-publishing",
+"title": "Look at It Before Others Do",
+"html": "<section id=\"look-before-publishing\" class=\"mb-12 nx-off\"><h2 class=\"text-3xl mb-5\">Look at It Before Others Do</h2><h3 class=\"text-xl mt-9 mb-3\" id=\"preview-on-a-phone\">On a phone</h3><p class=\"d-flex flex-wrap align-items-center gap-2 text-sm fg-3 mb-6\">Access: <span class=\"chip theme-subtle\">Administrator</span><span class=\"chip theme-subtle\">Designer</span></p><p>Choose <strong>Preview › Preview on a phone</strong> and scan the QR code. Your draft opens on the phone and draws itself again after every save. The link works for eight hours; <strong>End now</strong> closes it earlier. Unsaved changes are not on the phone yet, and the window offers <strong>Save</strong> when there are some. Pages that need a signed-in visitor use a team link, which asks for a sign-in.</p><p>If the design has no draft, the code opens the live page. To check changes to a page that is on the site, save it as a new version first.</p><h3 class=\"text-xl mt-9 mb-3\" id=\"side-by-side\">Side by side</h3><p>Turn on <strong>Side by side</strong> in <strong>Canvas view</strong> and a phone and a tablet copy of the page stand beside the canvas. They follow every change. You edit on the canvas only, but a click in a copy selects that element. The width above a copy can be changed, and the arrow button beside it swaps the copy with the canvas. The switch needs a wide window; it is dimmed when there is no room.</p><h3 class=\"text-xl mt-9 mb-3\" id=\"preview-as\">Preview as</h3><p>A product page looks fine with the product you had in mind. What does it do when the name is long, or stock is gone? In the preview window the <strong>Preview as</strong> bar chooses:</p><div class=\"table-responsive my-6\"><table class=\"table table-sm md:table-stacked align-middle\"><thead><tr><th scope=\"col\">Choice</th><th scope=\"col\">What it does</th></tr></thead><tbody><tr><td data-cell=\"Choice\"><span><strong>Record</strong></span></td><td data-cell=\"What it does\">Shows the page with another product, post or event.</td></tr><tr><td data-cell=\"Choice\"><span><strong>Visitor</strong></span></td><td data-cell=\"What it does\">Signed out, signed in, on a first visit or returning.</td></tr><tr><td data-cell=\"Choice\"><span><strong>Case</strong></span></td><td data-cell=\"What it does\">Typical, empty, long, sold out or error.</td></tr></tbody></table></div><p><strong>Check all cases</strong> shows them one after another. Nothing is written while you look around, and the details of real customers are masked. Previewing as a member of one particular group is not possible yet.</p><p><strong>Edit content here</strong>, in the same bar, lets you correct the words and pictures of a collection item directly on the page. <strong>Save to the record</strong> changes the record itself, so the change appears wherever it is shown. Products and events offer <strong>Open the record</strong> instead. The switch is hidden on a site where content changes wait for <a href=\"/site-settings#features-content-approval\">approval</a>.</p><h3 class=\"text-xl mt-9 mb-3\" id=\"compare-with-live\">Compare with the live page</h3><p><strong>Compare with the live page</strong>, in the tab menu and in the publish sheet, shows your draft and the page on the site under a slider or side by side. <strong>What changed</strong> lists the differences in plain words, and <strong>Code</strong> shows them line by line.</p><h3 class=\"text-xl mt-9 mb-3\" id=\"accessibility-view\">Accessibility view</h3><p>Switch on <strong>Accessibility view</strong> in <strong>Canvas view</strong> and choose what to see: the order the Tab key follows, the outline of the headings, or the names a screen reader reads out. Faults are marked in amber, and <strong>Show in the audit</strong> explains them. <strong>See as</strong> shows the canvas as people with weak red, green or blue sight, without colour, or with blurred sight see it.</p><h3 class=\"text-xl mt-9 mb-3\" id=\"style-guide\">Style guide</h3><p><strong>Preview › Style guide</strong> puts the design on one sheet: its colours with their contrast, text styles, spacing, corners, buttons, form fields and shared components. It is made from the design as it stands, so it is never out of date. You can print it. It is there for administrators and designers, in Bootstrap 5 designs.</p></section>"
+},
+{
+"op": "section-after",
+"arg": [
+"look-before-publishing"
+],
+"id": "clean-up",
+"title": "Clean Up a Design",
+"html": "<section id=\"clean-up\" class=\"mb-12 nx-off\"><h2 class=\"text-3xl mb-5\">Clean Up a Design</h2><p class=\"d-flex flex-wrap align-items-center gap-2 text-sm fg-3 mb-6\">Access: <span class=\"chip theme-subtle\">Administrator</span><span class=\"chip theme-subtle\">Designer</span></p><p>Designs collect leftovers: a rule for a section you deleted, a font nobody uses. Run <strong>Clean up</strong> from the command palette (<code>Ctrl</code> + <code>Shift</code> + <code>P</code>). It lists the style rules, files, shared components and variables nothing in the design uses, each with the reason it was listed. Nothing is ticked when the window opens. <strong>Show</strong> takes you to the item; tick what should go and press <strong>Remove</strong>.</p><p>A snapshot named <strong>Before clean-up</strong> is taken first. Where Pinegrap cannot be sure, for example with a class a script may add, it treats the item as used and leaves it out of the list.</p></section>"
+},
+{
+"op": "part-after",
+"arg": [
+"widgets-more-starters"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"widgets-more-data\">Data widget</h3><p>The <strong>Data</strong> widget shows one of your <a href=\"/data-tables\">Data tables</a> on a page: opening hours a colleague keeps, a price list, results, a list of branches. The table has to be opened to the site first, under its <strong>Site access</strong>. Columns you did not open never reach the page.</p><p>Choose the table in the widget's settings, then how it is shown:</p><ul><li><span><strong>As a chart</strong>: bars, lines or a pie from two of its columns. <strong>Convert to design elements</strong> lets you style the heading, legend and empty text on the canvas.</span></li><li><span><strong>As designed rows</strong>: you design one row on the canvas and the widget repeats it for every record. The <strong>Data cards</strong> and <strong>Data list</strong> starters give you a first layout.</span></li><li><span><strong>Only JSON</strong>: nothing is drawn. The rows are added to the page's source for other tools to read.</span></li></ul><p>The canvas shows the real rows, with a line underneath saying who can see them on the site. The widget only shows data. To let visitors add or change rows, a developer writes a page with the <code>data_rows.php</code> endpoint, see <a href=\"/data-tables#site-access\">Data on a site page</a>.</p>",
+"ids": [
+"widgets-more-data"
+]
+},
+{
+"op": "section-intro",
+"arg": [
+"classic-styles"
+],
+"html": "<p class=\"d-flex flex-wrap align-items-center gap-2 text-sm fg-3 mb-6\">Access: <span class=\"chip theme-subtle\">Administrator</span><span class=\"chip theme-subtle\">Designer</span></p><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> The release this site runs today does not have it yet.</p></div><p>Classic page styles, written as code with regions, can move into the Page Design Studio. On <strong>All Page Styles</strong>, <strong>Open in the Page Design Studio</strong> takes you to the move screen with that style ticked and a dry run already drawn. It writes nothing. The dry run says what <strong>becomes editable</strong> (page content, common and designer regions, menus and page types), what <strong>stays code</strong> and is drawn as on the site, and what is skipped with the reason.</p><p>When you agree, press <strong>Convert</strong>. The frame around the page content becomes shared parts, each page's own content goes into the page, and the style's stylesheet and script files become files of the design. Nothing classic is deleted: the style's code and its regions stay, and pages can be sent back. Older cell-based system styles and styles built on a PHP template file cannot be opened and stay classic.</p>",
+"ids": []
+},
+{
+"op": "text",
+"old": "Visual Page Editor",
+"new": "Page Design Studio"
+},
+{
+"op": "text",
+"old": "More of the Page Design Studio: new widgets, conditions, parts anywhere, address filters, form steps, classic styles and prototype comments.",
+"new": "The studio's newer tools: starting from Figma, Canva or a document, sketching, variables, previews on a phone and by case, more widgets, form steps and classic styles."
+}
+]
+}

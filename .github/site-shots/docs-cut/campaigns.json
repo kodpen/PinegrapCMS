@@ -1,0 +1,14 @@
+{
+"slug": "campaigns",
+"meta": "",
+"ops": [
+{
+"op": "part-append",
+"arg": [
+"create-edit-campaign-profile-actions"
+],
+"html": "<p>From 2026.11.0 the list also has <strong>Subscription Changed</strong>, sent after a <a href=\"/commerce#subscriptions-change\">subscription's</a> product, quantity or day was changed, and actions for the <a href=\"/store-automation#customer-rhythm\">customer's rhythm</a>, such as a customer who is late with their next order.</p>",
+"ids": []
+}
+]
+}

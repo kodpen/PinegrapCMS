@@ -1,0 +1,59 @@
+---
+name: pinegrap-move-site
+description: Move a site or shop from WordPress, WooCommerce, Shopify, Squarespace, Webflow or Wix to Pinegrap: exports, order of the imports, redirects, languages, checks before the domain moves. Use when someone wants to leave another platform.
+source: https://pinegrap.com/pages-cont#import
+version: 2026.11.0
+---
+
+# Move a site to Pinegrap
+
+The content comes over from the old platform's own export files: posts, pages, files, comments, products with variants and prices, customers, and the old addresses as redirects. The look does not. That split is worth telling the owner on the first day, because it decides how the time is spent.
+
+Needs: a Pinegrap site of version 2026.11.0 (https://pinegrap.com/agent-install.txt), an administrator, designer or manager in the panel, and a login on the old platform to make the exports.
+
+## Files to ask for
+
+| Old platform | Files |
+| --- | --- |
+| WordPress | Tools › Export, all content (XML) |
+| WooCommerce | The products CSV |
+| Shopify | Products CSV, customers CSV |
+| Squarespace | Site export (XML), products CSV, customers CSV |
+| Webflow | Products CSV, one CSV per collection, the 301 redirects CSV |
+| Wix | Products CSV, contacts CSV, one CSV per collection |
+
+These files hold customers' names and addresses. Keep them on the owner's machine and on the site, not in a chat.
+
+## Order that saves work
+
+1. **Prepare the site.** Language, currency and time zone first, then a collection form for the posts and a folder for the pages. A design template gives the look (https://pinegrap.com/docs-templates.txt).
+2. **One kind at a time**: products, customers, then posts and pages. One upload is one file, and each gets its own report and its own Undo.
+3. For each file, in the panel: **Pages › Import from another platform**, **Upload and check**. Nothing is written yet. **What the file holds** counts what is new, imported already and skipped.
+4. **Where it goes**: the collection form and its fields, the folder, the product group. **Start the import**. It runs on by itself if the screen is closed.
+5. Read the **Report**. Failed items are named with the reason; pictures that could not be fetched leave their text and a note.
+6. Wrong target? **Earlier imports › Undo**, within 30 days, takes back everything that import made.
+
+Importing the same file again is safe: an item imported before, a product with the same SKU and a contact with the same e-mail address are skipped.
+
+## Check through MCP or the API
+
+| Look at | Tool |
+| --- | --- |
+| Counts against the old site | `products_list`, `customers_list`, `pages_list`, `forms_submissions` |
+| Prices, stock and variants of five products | `products_get` |
+| What is missing before opening | `launch_read` |
+| Titles, descriptions, broken links | `seo_issues` |
+| Old addresses that lead nowhere, after the move | `seo_not_found` |
+
+## The day the domain moves
+
+- **Report › Redirects › Download the redirects (CSV)** is the list of old addresses that now lead somewhere. Compare it with the old sitemap; what is missing becomes a short link with a 301.
+- Test order, contact form, password reset mail.
+- Customers arrive as contacts, without an account or a password. Tell them to register on the new site with the e-mail address they had.
+- Lower the DNS time to live a day before. Keep the old site reachable for the owner for a month.
+
+## What does not come over
+
+The theme, menus, plugins and their settings, page builder layouts, past orders, passwords, and WordPress posts that were private or behind a password. Authors arrive as panel accounts that are switched off. For the look, **Import My Site** can take the pages of a live site as designs (https://pinegrap.com/docs-design.txt), and `design_proposals_create` lays out a page for the owner to accept (https://pinegrap.com/agent-site-work.txt).
+
+More: https://pinegrap.com/docs-pages-cont.txt · https://pinegrap.com/docs-multilingual.txt

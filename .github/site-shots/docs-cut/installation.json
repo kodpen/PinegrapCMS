@@ -1,0 +1,26 @@
+{
+"slug": "installation",
+"meta": "",
+"ops": [
+{
+"op": "part-after",
+"arg": [
+"install-existing"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"install-five-steps\">The wizard from 2026.11.0</h3><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> The release this site runs today does not have it yet.</p></div><p>The wizard is shorter now: five steps, and no folder names to choose from.</p><ol><li><span><strong>Language</strong>: the language of the panel and of the new site's own words, and the country. The country sets the currency, date format, tax and shipping regions you start with. <strong>Restore a backup instead</strong> is here too, with <strong>Upload a backup from my computer</strong>.</span></li><li><span><strong>Database</strong>: the same fields as before, with the connection tested before you go on.</span></li><li><span><strong>Administrator</strong>: the site's name and the first account.</span></li><li><span><strong>Design</strong>: say what the site is for and only the templates made for that are shown, each as a live picture of its real home page. You can also choose <strong>later</strong> and pick a design once you have looked around the panel.</span></li><li><span><strong>Summary</strong>: read it through and start.</span></li></ol><p>Below the choices the wizard asks whether the site may send Kodpen a daily <a href=\"/site-settings#updates-and-maintenance-problem-report\">problem report</a>. It is ticked and you can untick it. For servers without a browser there is a command line installer; the variables it reads are listed in the release's <code>docker/</code> folder.</p>",
+"ids": [
+"install-five-steps"
+]
+},
+{
+"op": "text",
+"old": "A site that moves from WordPress, WooCommerce or Shopify does not have to be typed in again.",
+"new": "A site that moves from WordPress, WooCommerce, Shopify, Squarespace, Webflow or Wix does not have to be typed in again."
+},
+{
+"op": "text",
+"old": "or the Shopify products or customers export.",
+"new": "the Shopify products or customers export, or one of the Squarespace, Webflow and Wix files listed on <a href=\"/pages-cont#import\">Pages (continued)</a>."
+}
+]
+}

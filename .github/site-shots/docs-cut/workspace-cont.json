@@ -1,0 +1,69 @@
+{
+"slug": "workspace-cont",
+"meta": "",
+"ops": [
+{
+"op": "part-after",
+"arg": [
+"e-mails-answering"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"e-mails-away\">Your signature, and being away</h3><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> The release this site runs today does not have it yet.</p></div><p><strong>My e-mail settings</strong> holds two things of your own. The signature goes under the mails you write. <strong>I am away</strong> takes a first and last day, the answer people should get and, if you like, a stand-in from the team. Whoever writes to you in a running conversation during those days gets your answer, and your stand-in is told what is waiting.</p><h3 class=\"text-xl mt-9 mb-3\" id=\"e-mails-assistant\">E-mail through an assistant</h3><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> The release this site runs today does not have it yet.</p></div><p>An assistant you connected yourself, over <a href=\"/api#mcp\">MCP</a> or the <a href=\"/api\">API</a>, can read the Workspace mail you can read, prepare drafts and sort conversations. It sends only when you say yes. <a href=\"/assistant\">Pinegrap AI</a> can close, reopen and hand on many conversations in one go, for example \"close everything from last month that is answered\", and <strong>Undo</strong> takes that back.</p>",
+"ids": [
+"e-mails-away",
+"e-mails-assistant"
+]
+},
+{
+"op": "section-lead",
+"arg": [
+"flows"
+],
+"html": "<p>Flows have a page of their own now, with a first flow built step by step, every box explained and tips from use: <a href=\"/flows\">Automation Flows</a>. What follows here is the short reference inside the Workspace.</p>",
+"ids": []
+},
+{
+"op": "section-lead",
+"arg": [
+"workflow-tables"
+],
+"html": "<p>These tables are called <strong>Data tables</strong> in the panel and have their own page: <a href=\"/data-tables\">Data Tables</a>. It also covers showing a table on your site and calling it from outside. The short version stays below.</p>",
+"ids": []
+},
+{
+"op": "section-lead",
+"arg": [
+"ai-assistant"
+],
+"html": "<p>From 2026.11.0 both are set up on one screen, <strong>Site Settings › <a href=\"/site-settings#assistants-and-agents\">Assistants and agents</a></strong>, together with your own models and agents. What the assistant does outside the Workspace, on every panel screen, is described on <a href=\"/assistant\">Ask the Assistant</a>. Work it does by itself on a schedule is the job of the <a href=\"/site-keeper\">Site Keeper</a>.</p>",
+"ids": []
+},
+{
+"op": "part-replace",
+"arg": [
+"ai-assistant-model-assistants"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"ai-assistant-model-assistants\">Add a Model Assistant</h3><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> The release this site runs today does not have it yet.</p></div><p>A model assistant answers in your channels with the AI model you choose, on your own account at its provider. Use one when the team prefers a certain model, or wants a separate assistant for a subject. An administrator adds it.</p><ol><li><span>Open <strong>Site Settings › Assistants and agents</strong> and press <strong>Add</strong>.</span></li><li>Choose the card for a model on your own key.</li><li><span><strong>Who</strong>: give it a name, a picture and a handle, which is what people type after <code>@</code>.</span></li><li><span><strong>Connection</strong>: choose the provider and the model. Read the provider's data terms shown there, since your channel's words go to that company. Paste the key, or use a provider you have already connected under Connections. A monthly token limit is worth setting on day one.</span></li><li><span><strong>Try</strong> sends one sentence and shows whether it answers.</span></li></ol><p>The list knows OpenAI, Anthropic, Google Gemini, Mistral, DeepSeek, OpenRouter, Azure, xAI, Perplexity and Alibaba Cloud. Any other service that speaks the OpenAI format can be added by its address.</p>",
+"ids": [
+"ai-assistant-model-assistants"
+]
+},
+{
+"op": "part-replace",
+"arg": [
+"ai-assistant-agents"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"ai-assistant-agents\">Add an Application Agent</h3><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> The release this site runs today does not have it yet.</p></div><p>An application agent is a program that runs outside the site, for example a coding agent on your computer, and works in Workspace channels like a member of the team. It reads requests addressed to it, answers, reports its progress, writes notes and can be handed tasks.</p><ol><li><span>Open <strong>Site Settings › Assistants and agents</strong>, press <strong>Add</strong> and choose the agent that connects from outside.</span></li><li><span><strong>Who</strong>: its name, handle, role and a sentence about its duty.</span></li><li><span><strong>Connection</strong>: the site makes a key for it and shows the key once. Choose whether the agent waits on its queue or the site knocks at an address of yours, and whether it should be woken on a schedule.</span></li><li><span><strong>Try</strong>: hand the agent the start text shown there. As soon as it answers, its row changes from <em>Not seen yet</em> to the time it was last seen.</span></li></ol><p>Then add it to a channel: open <strong>Channel settings</strong>, go to the agents and choose when it is woken, such as when its name is written or on every message.</p>",
+"ids": [
+"ai-assistant-agents"
+]
+},
+{
+"op": "part-append",
+"arg": [
+"ai-assistant-canvas"
+],
+"html": "<p>From 2026.11.0 the built-in assistants also look at the picture they drew before they answer, so a text that ran over the edge is usually mended before you see it. Look it over yourself all the same, names and prices first.</p>",
+"ids": []
+}
+]
+}

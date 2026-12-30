@@ -1,0 +1,31 @@
+{
+"slug": "introduction",
+"meta": "",
+"ops": [
+{
+"op": "part-after",
+"arg": [
+"introduction-modules"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"introduction-assistant\">Help that works for you</h3><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> The release this site runs today does not have it yet.</p></div><p>From 2026.11.0 you don't have to read these docs from front to back. On any panel screen, open the <a href=\"/assistant\">assistant</a> and ask: \"How do I add a tax zone?\", \"Which products didn't sell this month?\", \"Fill in the missing page descriptions.\" It answers from your own site and prepares changes for you to approve. For work that repeats, build a <a href=\"/flows\">flow</a> once, or hand it to the <a href=\"/site-keeper\">Site Keeper</a>, which works while you are away.</p>",
+"ids": [
+"introduction-assistant"
+]
+},
+{
+"op": "part-after",
+"arg": [
+"welcome-new-dashboard-share"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"welcome-set-up-path\">The set-up path and going live</h3><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> The release this site runs today does not have it yet.</p></div><p>On a new site the first card is <strong>Set up your site</strong>. Tell it what the site is for, a shop, a clinic, a blog, and it lists the steps that kind of site needs, in the order that saves you work. Each step reads its state from the real setting, so it ticks itself off when you are done and there is nothing to mark by hand. <strong>Do it</strong> opens the right screen. A step you don't need can be hidden with <strong>Not for this site</strong>.</p><p>When you think you're ready, press <strong>Ready to go live?</strong> The check sorts what it finds into <strong>Must be fixed</strong> and <strong>Worth a look</strong>, each with a <strong>Fix</strong> button. <strong>Go live</strong> then turns maintenance mode off and lets search engines in, after telling you so. It never touches your payment settings, so check for yourself that your shop is out of test mode.</p><p>After that a <strong>First week</strong> card takes over. New team members get a short path of their own.</p>",
+"ids": [
+"welcome-set-up-path"
+]
+},
+{
+"op": "text",
+"old": "Lists that export a CSV file have <strong>Export to Excel</strong> beside it, with the same rows and columns as an Excel workbook.",
+"new": "Every list has <strong>Export this view to Excel</strong> in its menu. The workbook holds what you see: your columns, filter, search and sorting, and the rows you ticked or the whole list. Where a CSV export exists it stays beside it. The CSV import screens read <code>.xlsx</code>, <code>.ods</code> and <code>.xls</code> files too and ask which sheet to use."
+}
+]
+}

@@ -1,0 +1,64 @@
+{
+"slug": "erp-cont",
+"meta": "",
+"ops": [
+{
+"op": "section-after",
+"arg": [
+"stock-count"
+],
+"id": "makes",
+"title": "Make Entries",
+"html": "<section id=\"makes\" class=\"mb-12 nx-off\"><h2 class=\"text-3xl mb-5\">Make Entries</h2><p class=\"d-flex flex-wrap align-items-center gap-2 text-sm fg-3 mb-6\">Access: <span class=\"chip theme-subtle\">Administrator</span><span class=\"chip theme-subtle\">Designer</span><span class=\"chip theme-subtle\">Manager</span><span class=\"chip theme-subtle\">User with the ERP right</span></p><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> The release this site runs today does not have it yet.</p></div><p>You buy flour and sell bread. A make entry records what happened in between: these goods went in, those came out. The stock of both follows, and the finished product gets a cost made of its ingredients.</p><p>Open <strong>Make entries</strong> from the toolbar of <strong>Stock and cost</strong> and press <strong>New make</strong>. Fill in <strong>What went in</strong> and <strong>What came out</strong>, up to 200 products on each side. When several products come out of one make, <strong>Advanced › Share the cost by</strong> decides how the cost is divided between them. <strong>Result</strong> shows the cost of a unit before you save. <strong>Enter it again</strong> fills a new make from an old one.</p><p><strong>Undo</strong> takes a make back and asks for a reason. If some of the finished goods were already sold, the screen says how many, because entering the make again would then leave you with too much stock. A make cannot be dated in the future or inside a <a href=\"#period-lock\">locked period</a>.</p></section>"
+},
+{
+"op": "section-after",
+"arg": [
+"makes"
+],
+"id": "stock-planning",
+"title": "Stock Planning",
+"html": "<section id=\"stock-planning\" class=\"mb-12 nx-off\"><h2 class=\"text-3xl mb-5\">Stock Planning</h2><p class=\"d-flex flex-wrap align-items-center gap-2 text-sm fg-3 mb-6\">Access: <span class=\"chip theme-subtle\">Administrator</span><span class=\"chip theme-subtle\">Designer</span><span class=\"chip theme-subtle\">Manager</span><span class=\"chip theme-subtle\">User with the ERP right</span></p><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> The release this site runs today does not have it yet.</p></div><p>Every night Pinegrap looks at how fast each stocked product sells, over every channel, and works out how long it will last. <strong>Accounting › Stock Planning</strong> lists the answer: units a day, days left, the day it runs out, the day to order by and how many to order. Days on which you were sold out don't count as slow days, and last year's sales of the same weeks shape the forecast for seasonal goods.</p><ul><li><span><strong>Lead time</strong> is measured from your own purchase orders. Until there is one, the figure on the supplier's account card is used. Without either there is no order-by day.</span></li><li><span><strong>To order</strong> covers the lead time, a safety margin of 7 days and 30 days of sales, less your stock and what open purchase orders still bring. All three figures can be changed in the settings.</span></li><li><span><strong>Dead stock</strong> is what has been in stock for more than 90 days without a sale, with its value at average cost. That number is often the most useful one on the page.</span></li></ul><p><strong>Order per supplier</strong> at the foot opens a purchase order filled with the listed products and quantities. Nothing is sent until you save it. The same plan rings the bell when something has to be ordered and is available at <code>GET /erp/stock-plan</code> in the <a href=\"/api\">REST API</a>.</p><p>The screen needs a few days of records before its figures mean anything. In the first week, read it as a rough guide.</p></section>"
+},
+{
+"op": "section-after",
+"arg": [
+"xero"
+],
+"id": "quickbooks",
+"title": "QuickBooks Online",
+"html": "<section id=\"quickbooks\" class=\"mb-12 nx-off\"><h2 class=\"text-3xl mb-5\">QuickBooks Online</h2><p class=\"d-flex flex-wrap align-items-center gap-2 text-sm fg-3 mb-6\">Access: <span class=\"chip theme-subtle\">Administrator</span><span class=\"chip theme-subtle\">Designer</span><span class=\"chip theme-subtle\">Manager</span></p><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> The release this site runs today does not have it yet.</p></div><p>Connected to QuickBooks Online, the site sends its paid orders to one company, or its invoices when the ERP is on, along with their payments and refunds.</p><h3 class=\"text-xl mt-9 mb-3\" id=\"quickbooks-connect\">Connecting QuickBooks</h3><ol><li><span>Create an app on Intuit's developer portal, with your site's <code>/pinegrap/connect.php</code> address as its redirect address.</span></li><li><span>Open <strong>Connections › QuickBooks</strong>. Under <strong>Connection details</strong> choose the <strong>Environment</strong> and enter the Client ID and Client secret. Development keys reach sandbox companies only. For production keys, Intuit first asks you to fill in its App Assessment Questionnaire.</span></li><li><span>Press <strong>Connect</strong> on the Status card, sign in to Intuit and pick the company. To use another company later, connect again.</span></li></ol><h3 class=\"text-xl mt-9 mb-3\" id=\"quickbooks-accounts\">Accounts and tax codes</h3><p>Choose the income account for sales, a clearing account where online payments wait for their payout, the bank account for transfers and cash, and an account for gift cards. Outside the United States, match each tax rate your site uses with a QuickBooks tax code; a sale with an unmatched rate waits. A US company has nothing to match, since the site sends its own tax total.</p><h3 class=\"text-xl mt-9 mb-3\" id=\"quickbooks-sent\">What is sent to QuickBooks</h3><p>With the ERP off, a paid order arrives as a sales receipt and a refund as a refund receipt. With it on, issued invoices go with their own number, currency and due date, a receipt that settles several invoices goes as one payment, and a return becomes a credit memo. Refunds to store credit or a gift card stay on the customer as credit.</p><p>Customers are found by e-mail address and products by their code, or made there. The general scheduled job sends whatever is waiting, and a retry never books the same record twice. Sales with withholding tax or a second tax are left out, so a shop with <a href=\"/commerce-cont#tax-zones-named\">two named taxes in a zone</a> should check those by hand.</p></section>"
+},
+{
+"op": "part-after",
+"arg": [
+"accountant-pack-settings"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"accountant-pack-invite\">Invite the accountant</h3><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> The release this site runs today does not have it yet.</p></div><p>The pack now sits on a screen of its own, <strong>Accounting › Accountant</strong>, with the period at the top and tabs for <strong>Summary</strong>, <strong>Sales</strong>, <strong>Purchases</strong>, <strong>Packs</strong> and <strong>Settings</strong>. Your accountant can open it too, which saves you both a monthly e-mail.</p><p>Under <strong>Settings › The accountant</strong>, enter their e-mail address and press <strong>Send the invitation</strong>. They get a link to set a password, and from then on they read every ERP screen and download the packs. They cannot issue, pay or change anything. <strong>Remove access</strong> ends it. Inviting needs the right to add users and to change ERP settings.</p>",
+"ids": [
+"accountant-pack-invite"
+]
+},
+{
+"op": "section-append",
+"arg": [
+"receipts"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"automatic-receipts\">Receipts that write themselves</h3><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> The release this site runs today does not have it yet.</p></div><p>When a card payment comes in online, somebody normally still has to enter it in a till. Turn on <strong>Automatic receipts</strong> in <strong>Site Settings › Accounting</strong> and name a till for each payment method and currency. From then on a paid order writes its own receipt, closes its invoice if there is one, and a refund or cancellation takes the receipt back.</p><p>Payment methods you leave without a till stay as they were. A payment is never held up by this: if the books are locked for that day, the order is paid all the same and the Site Log says why there is no receipt.</p><h3 class=\"text-xl mt-9 mb-3\" id=\"import-payments\">Payments from a carrier's list</h3><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> The release this site runs today does not have it yet.</p></div><p>Carriers that collect cash on delivery, and some payment services, send a spreadsheet of what they collected. Open <strong>Import Payments</strong> from the menu of the orders list and choose the file. The columns can be in any order and any language, as long as there is a tracking or order number and an amount. You see which orders were matched, which amounts differ and which lines cannot be used. Nothing is recorded until you press <strong>Record the Payments</strong>.</p>",
+"ids": [
+"automatic-receipts",
+"import-payments"
+]
+},
+{
+"op": "section-append",
+"arg": [
+"erp-settings"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"erp-settings-fiscal-year\">Fiscal year and small remainders</h3><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> The release this site runs today does not have it yet.</p></div><p>If your books don't start on 1 January, set the day under <strong>Fiscal year starts on</strong>. The year choices of profit and loss, profitability, expenses and cash flow then follow your year, and so do document numbers that carry one. The VAT report keeps to calendar periods, because the tax office does.</p><p><strong>Small remainders</strong> sets a limit. When a customer has paid all but a few cents and the rest is under it, the invoice shows a <strong>Close the remainder</strong> button that writes the difference off, so it leaves the balance and the reminders. Nothing is closed by itself.</p>",
+"ids": [
+"erp-settings-fiscal-year"
+]
+}
+]
+}

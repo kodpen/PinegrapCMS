@@ -1,0 +1,29 @@
+{
+"slug": "templates",
+"meta": "",
+"ops": [
+{
+"op": "text",
+"old": "Pinegrap 2026.11.0 comes with 56 templates",
+"new": "Pinegrap 2026.11.0 comes with 57 templates"
+},
+{
+"op": "part-after",
+"arg": [
+"choose-a-template-theme"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"choose-a-template-ready-themes\">Ready themes</h3><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> The release this site runs today does not have it yet.</p></div><p>Not everybody wants to match a look with a palette. A ready theme is both, chosen to go together. Pick one of the cards, or press <strong>All themes</strong> to see the rest, and every template picture on the screen is drawn in it. You meet the same picker in the installer, in the New design window and in the Page Design Studio, so a site can change its theme on any day without rebuilding a page.</p>",
+"ids": [
+"choose-a-template-ready-themes"
+]
+},
+{
+"op": "section-append",
+"arg": [
+"templates-store"
+],
+"html": "<ul><li><span><strong>Bike Shop</strong>: the workshop's week on the home page, service and bike fit requests followed from the account, a frame size guide, group rides by date, and bikes, parts and workshop vouchers in the shop.</span></li></ul>",
+"ids": []
+}
+]
+}

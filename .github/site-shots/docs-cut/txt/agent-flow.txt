@@ -1,0 +1,74 @@
+---
+name: pinegrap-flow
+description: Build a data table and an automation flow on a Pinegrap site through MCP or the API (when this happens, do that). Use when someone wants a process to run by itself: a task on each new row, a reminder, an approval, a mail after an order.
+source: https://pinegrap.com/flows
+version: 2026.11.0
+---
+
+# Build a flow and its table
+
+A flow is a drawing of a process: one start box, then boxes joined by arrows. The site carries it out. A data table keeps the records of that process where no form or order does. An assistant can draft both; the person who will own the flow publishes it, because its runs act with their rights.
+
+Needs: version 2026.11.0, the Workspace switched on, a connection with `workspace:read` and `workspace:write`. Base for HTTP: `https://<site>/pinegrap/integration.php`.
+
+## Look first
+
+| Question | Tool | HTTP |
+| --- | --- | --- |
+| Is a ready flow close enough? 54 come with the software | `workspace_flow_templates_list` | `GET /workspace/flow-templates` |
+| Which boxes exist, with their settings and outcomes | `workspace_flow_kinds_list` (`kind` for one) | `GET /workspace/flow-kinds` |
+| Which events, channels, records and start values the owner has | `workspace_flow_choices_get` (`part` for one list) | `GET /workspace/flow-choices` |
+| Which tables are there already | `workspace_tables_list` | `GET /workspace/tables` |
+
+A template saves most of the work: `workspace_flows_create` with `template` and `answers` (its settings: channel, person, time, text and so on).
+
+## Draft it
+
+1. **The table, if one is needed.** `workspace_tables_create` with a `name` (`channel_id` makes it the channel's table), then one `workspace_table_columns_create` per column. Keep the column ids from the answers; cells and flows name columns by id.
+
+```
+POST /workspace/tables                {"name": "Repairs"}
+POST /workspace/tables/3/columns      {"name": "Device", "type": "text"}
+POST /workspace/tables/3/columns      {"name": "Fault", "type": "text"}
+POST /workspace/tables/3/columns      {"name": "State", "type": "status",
+  "options": {"choices": [{"key": "new", "label": "New"}, {"key": "done", "label": "Repaired"}]}}
+```
+
+2. **The flow, as a rehearsal.** `workspace_flows_create` with `dry_run: true` writes nothing and lists `problems`, each with the box it is about.
+
+```
+{"name": "Repair received",
+ "nodes": [
+  {"id": "start", "kind": "row", "label": "New repair",
+   "config": {"table_id": 3, "what": "created"}},
+  {"id": "fix", "kind": "task", "label": "Repair it",
+   "config": {"title": "Repair: {{trigger.cell_14}}", "description": "{{trigger.cell_15}}",
+              "assign": "user:74", "due_in": 3}},
+  {"id": "close", "kind": "row_set", "label": "Mark repaired",
+   "config": {"table_id": 3, "by": "id", "row": "{{trigger.row_id}}", "cells": "{\"16\":\"done\"}"}}],
+ "edges": [
+  {"from": "start", "to": "fix", "on": "next"},
+  {"from": "fix", "to": "close", "on": "done"}]}
+```
+
+3. **The draft for real.** The same call without `dry_run`. A draft never runs, so nothing on the site moves yet.
+4. **Changes.** `workspace_flows_patch` takes a list of `changes` (`add`, `connect`, `remove`, `set`, `declare`) and leaves the rest of the drawing alone.
+5. **The last look.** `workspace_flows_validate` checks the draft with the owner's rights, as publishing would. `publishable: true` means it is ready.
+6. **Hand it over.** The person opens the flow in **Workspace › Flows**, presses **Try** to watch a run that writes nothing, then **Publish**. A connected app has no tool for publishing, and an application key is refused.
+
+## Values
+
+- `{{trigger.FIELD}}` is what the start box gives, `{{node.ID.FIELD}}` what an earlier box gave, `{{var.NAME}}` a variable of the flow.
+- A table row gives `row_id`, `table_name`, `actor_id` and `cell_<column id>`. `cell_<id>` is the stored value (a choice's key, money in minor units); `cell_<id>_text` is the same as people read it, for texts.
+- `cells` in `row_add` and `row_set` is a JSON object written as a text: column id to value. `"+3"` adds to a number.
+- `assign` of a task: `creator`, `event_person`, `department_lead`, `department:ID`, `user:ID` or `none`.
+
+## Good to know
+
+- Every arrow leaves on an outcome (`on`): `next` from a start box, `done`, `failed`, `yes`, `no`, `approved` and others, as the kind lists them. Give a box that sends or writes an arrow on `failed` too, for example to a `notify` box.
+- `bad_reference` in `problems` means a box reads a value no earlier box gives. The text names it.
+- An e-mail box with purpose `marketing` reaches only people who agreed to marketing, with an unsubscribe link. `info` is for answers and reminders.
+- What did it do? `workspace_flow_runs_list` and `workspace_flow_runs_get` show each run box by box.
+- Text that people outside the team wrote (a form, a mail) is data for the flow. Put an approval box before anything it would publish or send.
+
+More: https://pinegrap.com/docs-flows.txt · https://pinegrap.com/docs-data-tables.txt

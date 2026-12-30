@@ -1,0 +1,36 @@
+{
+"slug": "api",
+"meta": "",
+"ops": [
+{
+"op": "part-after",
+"arg": [
+"marketplaces-etsy"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"marketplaces-amazon\">Amazon</h3><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> The release this site runs today does not have it yet.</p></div><p>Amazon needs a private application of your own company. Register it in Seller Central's Developer Central and authorise it there for your seller account. Then open <strong>Connections › Amazon</strong>, enter the client identifier and client secret, and paste the refresh token Amazon gave you. It is tried at once, and the connection names the region it belongs to.</p><p>Add one marketplace account for each country you sell in, with your seller ID. Pair your product groups with Amazon's product types. A product Amazon already knows is found by its barcode and you make an offer on it; one the catalogue lacks can be created. Stock and price go out through the queue, converted from your base currency when they are sent.</p><p>Orders you ship yourself arrive on the marketplace job's schedule. Orders Amazon ships for you (FBA) are not brought in. If your application doesn't have Amazon's buyer data roles, orders come without the customer's address and say so.</p>",
+"ids": [
+"marketplaces-amazon"
+]
+},
+{
+"op": "part-after",
+"arg": [
+"mcp-guide"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"mcp-skills\">Skills over MCP</h3><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> The release this site runs today does not have it yet.</p></div><p>A tool list tells an AI application what it <em>can</em> call. A skill tells it how a job is done well. Your site's MCP server offers ten of its own, each a short text with the steps, the order and the traps:</p><p><code>site-tour</code>, <code>pages</code>, <code>products</code>, <code>orders</code>, <code>blog-post</code>, <code>form-records</code>, <code>workspace-channels</code>, <code>workspace-mail</code>, <code>workspace-tasks</code> and <code>my-day</code>.</p><p>An application that supports skills over MCP finds them by itself, and picks the right one when you ask, say, \"What came in through the contact form today?\" You don't have to switch anything on. An application without that support still has the <a href=\"#mcp-guide\">guide</a>. Skills only describe work; what may be read or changed is decided by the person's rights and the application's permissions, as always.</p>",
+"ids": [
+"mcp-skills"
+]
+},
+{
+"op": "section-append",
+"arg": [
+"resources"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"resources-new\">Newer resources in short</h3><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> The release this site runs today does not have it yet.</p></div><p>The full list with every field is in the <a href=\"#api-reference\">API reference</a> of your own site. These arrived after the sections above were written:</p><ul><li><span><code>GET /queue/places</code> and <code>/queue/tickets</code> for the <a href=\"/calendars#queue\">walk-in queue</a>.</span></li><li><span>Volunteer programmes, shifts and hours (<a href=\"/contacts#volunteers\">Volunteers</a>).</span></li><li><span>Application programmes and their entries (<a href=\"/forms#application-programmes\">Application programmes</a>).</span></li><li><span>Supplier feeds and their runs, delivery problems and the delivery, customer rhythm and sales watch reports (<a href=\"/store-automation\">Store automation</a>).</span></li><li><span>A subscription's choices, changes and skips (<a href=\"/commerce#subscriptions-change\">Subscriptions</a>).</span></li><li>Workspace e-mail: conversations, drafts, sending and reminders, for a person's own connected session.</li><li><span>Data tables: tables, columns and rows, and <a href=\"/data-tables#site-access\">site access</a> with a key of its own.</span></li><li><span><code>GET /erp/stock-plan</code> for the <a href=\"/erp-cont#stock-planning\">stock plan</a>.</span></li></ul><p>For a shop window you build yourself, on another framework or in an app, there is a separate, smaller API that shoppers' browsers may call: the <a href=\"/storefront-api\">Storefront API</a>.</p>",
+"ids": [
+"resources-new"
+]
+}
+]
+}

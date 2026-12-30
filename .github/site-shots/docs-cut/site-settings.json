@@ -1,0 +1,89 @@
+{
+"slug": "site-settings",
+"meta": "",
+"ops": [
+{
+"op": "text",
+"old": "<strong>English</strong>, <strong>Turkish</strong> and, from 2026.11.0, <strong>German</strong>.",
+"new": "<strong>English</strong>, <strong>Turkish</strong> and, from 2026.11.0, <strong>German</strong>, <strong>Spanish</strong> and <strong>French</strong>."
+},
+{
+"op": "part-after",
+"arg": [
+"features-visitor-notifications"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"features-content-approval\">Content approval</h3><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> The release this site runs today does not have it yet.</p></div><p>Turn on <strong>Content approval</strong> when people who write should not publish by themselves. A content editor's change to a live page then waits. A designer or an administrator sees the old and new version side by side and applies it, or sends it back with a note. Until then visitors see the page as it was. How it looks to the writer is described under <a href=\"/pages#editing-page-content-approval\">Editing page content</a>.</p><h3 class=\"text-xl mt-9 mb-3\" id=\"features-more\">Page revisions, maps and clicks</h3><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> The release this site runs today does not have it yet.</p></div><ul><li><span><strong>Page revisions</strong> decides how long the <a href=\"/visual-page-editor\">history of a published page</a> is kept. A revision goes only when it is beyond the last 30 <em>and</em> older than 90 days; both numbers can be changed.</span></li><li><span><strong>Maps</strong> draws the places of a map block on a real map. While the cookie notice is on, the map loads after the visitor allows marketing.</span></li><li><span><strong>Clicks and scrolling</strong> counts which links are pressed and how far down people read, as anonymous totals. See <a href=\"/visitors#clicks\">Clicks and scrolling</a>.</span></li><li><span><strong>Site search</strong> takes your own groups of words that mean the same, such as <em>shipping, delivery</em>, and addresses that should come first for a search.</span></li></ul>",
+"ids": [
+"features-content-approval",
+"features-more"
+]
+},
+{
+"op": "part-after",
+"arg": [
+"visitors-and-privacy-statement"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"visitors-and-privacy-interest-score\">Interest score and location database</h3><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> The release this site runs today does not have it yet.</p></div><p><strong>Interest score</strong> switches <a href=\"/visitors#visitor-journeys\">visitor journeys</a> on: the points for each kind of act, how fast they fade, the level at which a contact is hot and who hears about it. <strong>Location database</strong> shows the list Pinegrap uses to tell a visitor's country, its month and a button to download a fresh one. The list sits on your own server, so no address is sent out to look it up.</p>",
+"ids": [
+"visitors-and-privacy-interest-score"
+]
+},
+{
+"op": "section-append",
+"arg": [
+"security"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"security-deletion\">Deleting many at once</h3><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> The release this site runs today does not have it yet.</p></div><p>Two switches in one card, for deletions you can't easily take back.</p><ul><li><span><strong>Delete everything a filter matches</strong> gives Contacts and Submitted Forms a button that deletes the whole filtered list, and lets everybody who can open a log empty it. With it off, records are deleted one by one or by ticking them. The Performance, Firewall and 404 logs can then be emptied by administrators only, and the Site Log by nobody.</span></li><li><span><strong>The assistants may propose deleting records in bulk</strong> lets an assistant prepare one change that deletes many records. The person who asked still has to apply it, with their own rights. With it off, \"delete every file\" is refused.</span></li></ul>",
+"ids": [
+"security-deletion"
+]
+},
+{
+"op": "part-after",
+"arg": [
+"commerce-gift-cards"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"commerce-more\">More cards for the shop</h3><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> The release this site runs today does not have it yet.</p></div><div class=\"table-responsive my-6\"><table class=\"table table-sm md:table-stacked align-middle\"><thead><tr><th scope=\"col\">Card</th><th scope=\"col\">What it does</th></tr></thead><tbody><tr><td data-cell=\"Card\"><span><strong>Stock locations</strong></span></td><td data-cell=\"What it does\"><span>Lets you keep stock in more than one place and take a place out of selling for a while. See <a href=\"/store-automation#stock-holds\">Stock holds</a>.</span></td></tr><tr><td data-cell=\"Card\"><span><strong>Proofs</strong></span></td><td data-cell=\"What it does\">For goods made to order, such as engraving or print. You send a proof with the order line, the customer approves it or asks for a change, and production waits for the answer.</td></tr><tr><td data-cell=\"Card\"><span><strong>Withdrawal online</strong></span></td><td data-cell=\"What it does\">Adds the button EU consumer law asks for: a customer can declare a withdrawal on the site and gets a confirmation with its time.</td></tr><tr><td data-cell=\"Card\"><span><strong>Referral programme</strong></span></td><td data-cell=\"What it does\"><span>Rewards customers who bring friends. See <a href=\"/store-automation#referral-programme\">Referral programme</a>.</span></td></tr><tr><td data-cell=\"Card\"><span><strong>Reference price</strong></span></td><td data-cell=\"What it does\">Shows the lowest price of the last 30 days beside a reduced one.</td></tr></tbody></table></div>",
+"ids": [
+"commerce-more"
+]
+},
+{
+"op": "part-after",
+"arg": [
+"updates-and-maintenance-mode"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"updates-and-maintenance-problem-report\">Problem report and development mode</h3><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> The release this site runs today does not have it yet.</p></div><p><strong>Problem report</strong> sends Kodpen a daily count of the errors your site met, so they can be fixed in the next version. Choose <strong>Off</strong>, <strong>Anonymous</strong> or <strong>With domain</strong>. It holds error messages, slow screens and stopped jobs, and no content, customers or visitors. New sites are asked at installation.</p><p><strong>Development mode</strong> is for a copy of the site you build on: it loads the unpacked scripts and stops the security alerts about changed files. Leave it off on a live site.</p>",
+"ids": [
+"updates-and-maintenance-problem-report"
+]
+},
+{
+"op": "section-after",
+"arg": [
+"updates-and-maintenance"
+],
+"id": "maintenance-scan",
+"title": "Maintenance Scan",
+"html": "<section id=\"maintenance-scan\" class=\"mb-12 nx-off\"><h2 class=\"text-3xl mb-5\">Maintenance Scan</h2><p class=\"d-flex flex-wrap align-items-center gap-2 text-sm fg-3 mb-6\">Access: <span class=\"chip theme-subtle\">Administrator</span><span class=\"chip theme-subtle\">Designer</span><span class=\"chip theme-subtle\">Manager; some repairs need an Administrator</span></p><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> The release this site runs today does not have it yet.</p></div><p>One button that looks the whole site over. The scan runs the checks of <a href=\"/system#system-status\">System Status</a>, the maintenance tools and the <a href=\"/security#security-scan\">Security Scan</a> together, and lists only what is wrong. If the list is empty, you are done.</p><p>Open <strong>Site Settings › Maintenance scan</strong> and press <strong>Scan now</strong>. It takes a minute or so and you can close the window meanwhile.</p><ul><li><span><strong>Problems</strong>: each line says what is wrong and since when. Lines that can be repaired have a tick; choose them and press the repair button. A line that needs a decision, like a weak password rule, has a button to the setting instead.</span></li><li><span><strong>Tools</strong>: the repair tools one by one, for when you want only one of them. <strong>Clean Up</strong> lists files an old release left behind and deletes them after you have seen the list.</span></li><li><span><strong>Quarantine and ignored</strong>: files the scan set aside and findings you told it to skip. Both can be brought back.</span></li><li><span><strong>Schedule</strong>: daily, weekly, monthly or by hand only. A scheduled scan reports and repairs nothing by itself. Turn on <strong>Operations alerts</strong> as well, otherwise nobody is told.</span></li></ul><p>Look at a file before you delete it from quarantine. A plugin of your own can look unknown to the scan.</p></section>"
+},
+{
+"op": "section-after",
+"arg": [
+"accounting"
+],
+"id": "workspace-settings",
+"title": "Team, Channels and Working Hours",
+"html": "<section id=\"workspace-settings\" class=\"mb-12 nx-off\"><h2 class=\"text-3xl mb-5\">Team, Channels and Working Hours</h2><p class=\"d-flex flex-wrap align-items-center gap-2 text-sm fg-3 mb-6\">Access: <span class=\"chip theme-subtle\">Administrator</span><span class=\"chip theme-subtle\">Designer</span><span class=\"chip theme-subtle\">Manager</span><span class=\"chip theme-subtle\">User with Change workspace settings</span></p><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> The release this site runs today does not have it yet.</p></div><p>The settings of the <a href=\"/workspace\">Workspace</a> moved here from a screen of their own.</p><ul><li><span><strong>Team and working hours</strong>: departments and their leads, team members with their job titles and hours, the labels every task can use, the working week, and the calendar of days off.</span></li><li><span><strong>Channels</strong>: channel templates, the GitHub repositories tied to channels, link previews and <a href=\"/workspace-cont#calls\">calls</a>.</span></li><li><span>Mailboxes the team shares are under <strong>E-mail › Mailboxes</strong>.</span></li></ul></section>"
+},
+{
+"op": "section-after",
+"arg": [
+"workspace-settings"
+],
+"id": "assistants-and-agents",
+"title": "Assistants and Agents",
+"html": "<section id=\"assistants-and-agents\" class=\"mb-12 nx-off\"><h2 class=\"text-3xl mb-5\">Assistants and Agents</h2><p class=\"d-flex flex-wrap align-items-center gap-2 text-sm fg-3 mb-6\">Access: <span class=\"chip theme-subtle\">Administrator changes everything; others with Change workspace settings see the cards</span></p><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> The release this site runs today does not have it yet.</p></div><p>Who answers on your site, what they may change and what runs without anybody asking. The screen is one page in five parts, from the people to the bill.</p><h3 class=\"text-xl mt-9 mb-3\" id=\"assistants-and-agents-who\">Who works</h3><p>One list holds everybody who isn't human: <a href=\"/assistant\">Pinegrap AI</a>, Claude once you have set it up, assistants on your own model key, agents that connect from outside and MCP servers that answer by name. A coloured word tells you how each is doing: <em>Ready</em>, <em>Set-up waits</em>, <em>Seen 2 h ago</em>, <em>Not seen yet</em>, <em>Failed</em>, <em>Paused</em> or <em>Off</em>.</p><p>Press <strong>Add</strong> to bring in another. You choose one of four kinds and go through the same three steps, <strong>Who</strong>, <strong>Connection</strong> and <strong>Try</strong>. The last one sends a real question, so you know it works before anybody else does. Keys are shown once and stored encrypted. The steps for a model and for an agent are written out in <a href=\"/workspace-cont#ai-assistant-model-assistants\">AI assistants in the Workspace</a>.</p><h3 class=\"text-xl mt-9 mb-3\" id=\"assistants-and-agents-permissions\">What they are allowed to do</h3><p><strong>Permissions</strong> has a tile for each of seven areas of the site. For each area you choose one of four levels:</p><ul><li><span><strong>Off</strong>: the assistant doesn't see it.</span></li><li><span><strong>Reads</strong>: it can look and answer.</span></li><li><span><strong>Proposes</strong>: it prepares a change and a person approves. This is where most sites should start.</span></li><li><span><strong>Does without asking</strong>: it makes changes that can be undone.</span></li></ul><p>An assistant can never do more than the person who asks it. Deleting for good, moving money, sending to customers and changing users always wait for a person, whatever you choose here.</p><p><strong>Changes without asking</strong> lists two small permissions people gave for good while working, putting a product on sale and switching an offer, and lets you take them back.</p><p><strong>Content rules</strong> is a text of up to 4,000 characters every assistant reads before it writes something for your site: your tone, words you never use, how a price is written. Three example lines help you start. Only an administrator can change it.</p><h3 class=\"text-xl mt-9 mb-3\" id=\"assistants-and-agents-by-itself\">What runs by itself</h3><ul><li><span><strong><a href=\"/site-keeper\">Site keeper</a></strong> works through duties you give it while nobody is at the desk.</span></li><li><span><strong>Daily digest</strong> writes one message a day into a channel you choose, about what changed and what needs a look. Set who writes it, the hour and what it covers.</span></li><li><span><strong>Assistant jobs in flows</strong> sets how much of the day's tokens <a href=\"/flows#assistant-box\">flows</a> may use, and can stop all of them at once.</span></li></ul><h3 class=\"text-xl mt-9 mb-3\" id=\"assistants-and-agents-tools\">Tools and output</h3><p><a href=\"/workspace-cont#mcp-servers\">MCP servers</a> the assistants may use, the service that writes out and reads voice messages, and <strong>Canvas templates</strong>: designs of yours the assistants start from when somebody asks for a banner. To add one, open it in the <a href=\"/artifact-canvas\">Artifact Canvas</a> and choose <strong>Save as template</strong> in the save menu.</p><h3 class=\"text-xl mt-9 mb-3\" id=\"assistants-and-agents-usage\">Usage</h3><p><strong>Use by person</strong> shows who asked how much this month, in requests and tokens. You can take the assistants away from one person without touching anybody else.</p></section>"
+}
+]
+}

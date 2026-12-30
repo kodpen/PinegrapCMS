@@ -1,0 +1,74 @@
+{
+"slug": "commerce-cont",
+"meta": "",
+"ops": [
+{
+"op": "text",
+"old": "<strong>Prices are without tax.</strong> Product prices are entered and stored without tax; tax is added on top at checkout.",
+"new": "<strong>Prices are without tax, unless you say otherwise.</strong> Product prices are entered and stored without tax and tax is added on top at checkout. From 2026.11.0 a shop can turn this around with <a href=\"#tax-zones-included\">Prices include tax</a>."
+},
+{
+"op": "text",
+"old": "<strong>Shipping is not taxed</strong> at checkout;",
+"new": "<strong>Shipping gets no tax on top</strong> at checkout;"
+},
+{
+"op": "part-after",
+"arg": [
+"tax-zones-calculation"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"tax-zones-included\">Prices that include tax</h3><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> The release this site runs today does not have it yet.</p></div><p>In much of the world the price on the shelf is the price you pay. Turn on <strong>Prices include tax</strong> under <strong>Tax</strong> in <strong>Site Settings › Ecommerce › Store</strong> and Pinegrap works that way: you type 119.00, the customer pays 119.00, and the tax is worked out from inside that amount. The product page, lists and the cart say \"Tax included\" beside the price, and the order, its mails and the invoice use the same figures.</p><ul><li>New shops outside the United States and Canada start with it on. A shop that updates keeps its old way until you flip the switch.</li><li>No price is rewritten when you flip it. Pinegrap shows one of your products with what a buyer pays before and after, then asks you to confirm.</li><li>Orders and subscriptions already placed keep the rule they were made with. Open carts follow the new one and tell the customer that the total has changed.</li><li>A buyer who pays no tax, for example an export customer or a business with a confirmed VAT id, pays the price without your own rate.</li></ul><p>Check your prices right after turning it on. If you had typed them without tax, every one of them is now too low.</p><h3 class=\"text-xl mt-9 mb-3\" id=\"tax-zones-named\">Taxes with names</h3><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> The release this site runs today does not have it yet.</p></div><p>One rate is not always one tax. In Quebec a customer pays GST and QST and expects to see both. On the tax zone's <strong>Taxes</strong> card, press <strong>Add tax</strong> and give each its name and rate, such as GST 5 and QST 9.975. The zone's rate becomes their sum, and the cart, checkout, order, mails, invoice and exports print each tax with its own amount.</p><p>A zone with a single tax needs no name. Two or more need one each, none twice.</p>",
+"ids": [
+"tax-zones-included",
+"tax-zones-named"
+]
+},
+{
+"op": "section-after",
+"arg": [
+"oss-report"
+],
+"id": "tax-report",
+"title": "Tax Report",
+"html": "<section id=\"tax-report\" class=\"mb-12 nx-off\"><h2 class=\"text-3xl mb-5\">Tax Report</h2><p class=\"d-flex flex-wrap align-items-center gap-2 text-sm fg-3 mb-6\">Access: <span class=\"chip theme-subtle\">Administrator</span><span class=\"chip theme-subtle\">Designer</span><span class=\"chip theme-subtle\">Manager</span><span class=\"chip theme-subtle\">User with the Commerce right</span></p><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> The release this site runs today does not have it yet.</p></div><p>If you file sales tax or VAT yourself and don't use the ERP, this is the screen to open at the end of the period. Find <strong>Tax Report</strong> in the Shipping menu, under the tax zones. Pick a year, quarter or month and you get one row for each country, tax name and rate with four figures: the taxable amount, the tax charged, the tax refunded and what is left. <strong>CSV</strong> downloads the same rows.</p><p>How it counts:</p><ul><li>Completed orders by the day they were placed, after the order discount, in your base currency.</li><li>A refund stands on the day it was made, even when its order is older. A period you have already filed therefore does not change afterwards.</li><li>Goods exchanged for others count as refunded on the day the exchange order was made.</li><li>Orders from before you gave your taxes names appear under the general name of the tax. A line on the page tells you when there are any.</li></ul><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\">Money you put back on a gift card by hand carries no date, so the report does not take it off. Check the figures before you file; the report prepares your return and doesn't replace your accountant.</p></div></section>"
+},
+{
+"op": "section-after",
+"arg": [
+"tax-report"
+],
+"id": "customers-report",
+"title": "Customers Report",
+"html": "<section id=\"customers-report\" class=\"mb-12 nx-off\"><h2 class=\"text-3xl mb-5\">Customers Report</h2><p class=\"d-flex flex-wrap align-items-center gap-2 text-sm fg-3 mb-6\">Access: <span class=\"chip theme-subtle\">Administrator</span><span class=\"chip theme-subtle\">Designer</span><span class=\"chip theme-subtle\">Manager</span><span class=\"chip theme-subtle\">User with Manage commerce reports</span></p><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> The release this site runs today does not have it yet.</p></div><p><strong>Visitors › Customers Report</strong> answers three questions: how many customers come back, what a customer is worth, and whom you are about to lose. It shows first-time and returning orders by month, cohorts (the share of a month's new customers who ordered again in each of the next 12 months), customer groups by last order and number of orders, your top customers and their order rhythm. From a cell of the groups you can make a contact group that fills itself.</p><p>The figures are worked out once a day by the scheduled jobs and count each billing e-mail address as one customer. Rhythm, and the mails and flows you can hang on it, is explained under <a href=\"/store-automation#customer-rhythm\">Order rhythm</a>.</p></section>"
+},
+{
+"op": "section-after",
+"arg": [
+"customers-report"
+],
+"id": "referrals-report",
+"title": "Referrals Report",
+"html": "<section id=\"referrals-report\" class=\"mb-12 nx-off\"><h2 class=\"text-3xl mb-5\">Referrals Report</h2><p class=\"d-flex flex-wrap align-items-center gap-2 text-sm fg-3 mb-6\">Access: <span class=\"chip theme-subtle\">Administrator</span><span class=\"chip theme-subtle\">Designer</span><span class=\"chip theme-subtle\">Manager</span><span class=\"chip theme-subtle\">User with Manage commerce reports</span></p><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> The release this site runs today does not have it yet.</p></div><p><strong>Visitors › Referrals Report</strong> shows what your <a href=\"/store-automation#referral-programme\">referral programme</a> brought in: referred orders and their value, rewards kept and taken back, the store credit you gave, month by month, and the customers who refer the most. An order that was cancelled or refunded takes its reward back and drops out of the figures. Names are visible only to users who may manage contacts.</p></section>"
+},
+{
+"op": "part-after",
+"arg": [
+"create-edit-currency-base"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"currencies-base-move\">Moving to another base currency</h3><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> The release this site runs today does not have it yet.</p></div><p>A country changes its currency, or your company moves. When you mark another currency as the base in a shop that has already sold, Pinegrap stops and asks what happened:</p><ul><li><span><strong>From today we trade in …</strong> is a real move. Your prices, settings, open balances, gift cards, store credit and accounting figures are converted at the one rate you see on the screen. Past orders and documents keep the currency and amounts they were made with.</span></li><li><span><strong>The currency was wrong all along</strong> is a correction. The figures stay as they are and only their currency changes.</span></li></ul><p>A move needs a rate for the new currency, so add that currency and update the rates first. Large shops are converted in the background, sales first. Make a backup before you start. Then look at a few products, a gift card and an open account, since rounding can leave a price like 18.37 where you want 18.50.</p>",
+"ids": [
+"currencies-base-move"
+]
+},
+{
+"op": "text",
+"old": "Orders don't record which base currency was used. After a change, older orders show their old amounts with the new symbol, so avoid changing the base currency on a store that already has orders.",
+"new": "Until 2026.11.0, orders don't record which base currency was used: after a change, older orders show their old amounts with the new symbol. On those versions, avoid changing the base currency of a store that already has orders."
+},
+{
+"op": "text",
+"old": "After changing it, re-enter your prices and rates in the new currency and update the exchange rates of the other currencies.",
+"new": "On those versions, re-enter your prices and rates in the new currency after the change and update the exchange rates of the other currencies. From 2026.11.0 Pinegrap can do this for you, as described next."
+}
+]
+}

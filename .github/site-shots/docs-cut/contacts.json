@@ -1,0 +1,25 @@
+{
+"slug": "contacts",
+"meta": "",
+"ops": [
+{
+"op": "section-after",
+"arg": [
+"contact-groups"
+],
+"id": "volunteers",
+"title": "Volunteers",
+"html": "<section id=\"volunteers\" class=\"mb-12 nx-off\"><h2 class=\"text-3xl mb-5\">Volunteers</h2><p class=\"d-flex flex-wrap align-items-center gap-2 text-sm fg-3 mb-6\">Access: <span class=\"chip theme-subtle\">Administrator</span><span class=\"chip theme-subtle\">Designer</span><span class=\"chip theme-subtle\">Manager; Users named as coordinators of a programme</span></p><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> The release this site runs today does not have it yet.</p></div><p>For a food bank, a festival or an animal shelter that runs on volunteers. <strong>Contacts › Volunteers</strong> keeps who they are, when they can come and how many hours they gave.</p><h3 class=\"text-xl mt-9 mb-3\" id=\"volunteers-set-up\">Starting a programme</h3><p>Press <strong>Add programme</strong> and choose the <a href=\"/pages\">custom form</a> people apply on; it needs an e-mail field. Then set up the roles, such as Driver or Kitchen, any documents or trainings a role asks for, and the coordinators who run it. An application you approve becomes a volunteer profile linked to the contact.</p><h3 class=\"text-xl mt-9 mb-3\" id=\"volunteers-shifts\">The shift board</h3><p>The <strong>Shifts</strong> tab shows one week. Add a shift with its time, place and the number of people for each role, and repeat it weekly if you like; <strong>Copy last week</strong> saves typing. A role turns green when it is full and red when the shift is close and somebody is still missing.</p><p>Volunteers sign up themselves, in <strong>My Account</strong> or on a private page whose link you send them. When a role is full they join a waitlist, and they can offer a place they can't keep. For a shift that is still short, call for help and the people who fit get a message.</p><h3 class=\"text-xl mt-9 mb-3\" id=\"volunteers-hours\">Hours and certificates</h3><p>Print the QR poster of each place. Volunteers scan it when they arrive and leave, and the hours wait on the <strong>Hours</strong> tab for a coordinator to approve. <strong>Report</strong> adds them up. A volunteer can download a certificate of the hours you approved.</p></section>"
+},
+{
+"op": "part-after",
+"arg": [
+"create-edit-contact-notes"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"create-edit-contact-journey\">Visits and interest score</h3><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> The release this site runs today does not have it yet.</p></div><p>If a contact agreed to marketing cookies, their card can show what they did on the site: visits, forms, orders, bookings and the first place they came from. It also has an interest score that rises with activity and fades with time. How it works, and what it never does, is described under <a href=\"/visitors#visitor-journeys\">Visitor journeys</a>.</p>",
+"ids": [
+"create-edit-contact-journey"
+]
+}
+]
+}

@@ -1,0 +1,56 @@
+{
+"slug": "commerce",
+"meta": "",
+"ops": [
+{
+"op": "part-after",
+"arg": [
+"view-order-packing-slip"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"view-order-send-again\">Sending a parcel again</h3><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> The release this site runs today does not have it yet.</p></div><p>A parcel arrives broken, or never arrives. Open the order, choose <strong>Send again</strong> in its three-dots menu, set the quantities that need to go out once more and say why. Check the address in the same window; <strong>Change</strong> lets you correct it.</p><p>Pinegrap makes a new order at no price and opens it. It ships, takes stock and prints a packing slip like any other order, and it names the order it follows, so you can walk from one to the other. It asks for no payment and earns no points, commission or referral reward. You cannot send more pieces than were shipped in the first place, and a marketplace order has no such button because the marketplace handles its own replacements.</p>",
+"ids": [
+"view-order-send-again"
+]
+},
+{
+"op": "part-after",
+"arg": [
+"view-return"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"view-return-exchange\">Exchanging for another size or colour</h3><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> The release this site runs today does not have it yet.</p></div><p>On the return form a customer can answer <strong>Another size or colour</strong> for a line where they would otherwise ask for money back. They pick from the variants you can sell at that moment and see the difference in price. It is a wish and nothing more: no stock is held for it, and you can change it.</p><p>Once the return is approved, its page has an <strong>Exchange</strong> card.</p><ol><li>Check the products, or choose another variant.</li><li><span>Press <strong>Work out the sums</strong>. You see what the return is worth, what the new products cost and who still owes what.</span></li><li><span>Press <strong>Make the exchange order</strong>. The customer gets an e-mail, and the new order appears in their account.</span></li></ol><p>The return pays for the new order. If the new goods cost more, the customer pays the rest; if they cost less, what is left over goes back with the return's refund. Delivery of an exchange is free unless you change that in <strong>Site Settings › Ecommerce</strong>. Coupons, points and gift cards are not used on it by themselves.</p><p>One return makes one exchange order. Cancel that order and the return is free again, to be refunded or exchanged another way. The first order and its invoice are never touched.</p>",
+"ids": [
+"view-return-exchange"
+]
+},
+{
+"op": "part-after",
+"arg": [
+"subscriptions-manage"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"subscriptions-change\">Skipping a delivery or changing what is sent</h3><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> The release this site runs today does not have it yet.</p></div><p>Somebody going on holiday should not have to cancel. In <strong>My Account</strong> a customer can press <strong>Skip next delivery</strong>, and take the skip back until the day before. They can also change the product, the quantity and the answers they gave when they ordered, for example the grind of their coffee. Before anything is saved they see the new amount and the day it is charged.</p><p>A skip moves the next charge to the following date of the same series, so the billing day stays what it was. A subscription with a set number of payments still gets all of them, one period later.</p><p>Staff do the same from the subscription's page with <strong>Change product or quantity</strong>: choose, press <strong>Show the amount</strong>, then <strong>Save</strong>. One rule protects the customer here. When you move them to goods that cost more, the new goods go out at the next renewal at the <em>old</em> amount, and the higher one is charged only after an e-mail has announced it 14 days ahead. A lower amount counts from the next charge.</p><p>Changes and skips are also open to the <a href=\"/api#resources-catalog\">REST API</a> and to an assistant's proposal that a person approves. To tell customers about a change, make a <a href=\"/campaigns\">campaign profile</a> for the action <strong>Subscription Changed</strong>.</p>",
+"ids": [
+"subscriptions-change"
+]
+},
+{
+"op": "part-after",
+"arg": [
+"order-reports-dashboard"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"order-reports-excel\">Lists to Excel</h3><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> The release this site runs today does not have it yet.</p></div><p>You do not need a report for every question. Any list in the panel, orders and products included, has <strong>Export this view to Excel</strong> in its menu beside the CSV export. The file holds what you are looking at: the columns you show, your filter, search and sorting, and either the rows you ticked or the whole list.</p>",
+"ids": [
+"order-reports-excel"
+]
+},
+{
+"op": "section-append",
+"arg": [
+"variant-sets"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"variant-sets-assistant\">A whole set in one go</h3><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> The release this site runs today does not have it yet.</p></div><p>Setting up a shirt in five sizes and four colours by hand is dull work. Describe it to <a href=\"/assistant\">Pinegrap AI</a> instead (\"a linen shirt, S to XXL, in sand, navy, olive and white, 49.90, barcodes from this list\") and it prepares the entire set as one proposal: attributes, options, category, tax, weight, barcodes and pictures. You read it, change what is off and approve once. The <a href=\"/api#resources-catalog\">REST API</a> takes the same set in a single request.</p>",
+"ids": [
+"variant-sets-assistant"
+]
+}
+]
+}

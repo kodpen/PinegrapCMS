@@ -1,0 +1,21 @@
+{
+"slug": "pages-cont",
+"meta": "",
+"ops": [
+{
+"op": "text",
+"old": "moves a site from WordPress, WooCommerce or Shopify without typing it in again",
+"new": "moves a site from WordPress, WooCommerce, Shopify, Squarespace, Webflow or Wix without typing it in again"
+},
+{
+"op": "section-append",
+"arg": [
+"import"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"import-files\">Files it can read</h3><div class=\"table-responsive my-6\"><table class=\"table table-sm md:table-stacked align-middle\"><thead><tr><th scope=\"col\">Old platform</th><th scope=\"col\">Files</th></tr></thead><tbody><tr><td data-cell=\"Old platform\"><span><strong>WordPress</strong></span></td><td data-cell=\"Files\">The site export (XML) from Tools › Export</td></tr><tr><td data-cell=\"Old platform\"><span><strong>WooCommerce</strong></span></td><td data-cell=\"Files\">The products CSV</td></tr><tr><td data-cell=\"Old platform\"><span><strong>Shopify</strong></span></td><td data-cell=\"Files\">The products CSV and the customers CSV</td></tr><tr><td data-cell=\"Old platform\"><span><strong>Squarespace</strong></span></td><td data-cell=\"Files\">The site export (XML), the products CSV and the customers CSV</td></tr><tr><td data-cell=\"Old platform\"><span><strong>Webflow</strong></span></td><td data-cell=\"Files\">The products CSV, a collection's CSV and the 301 redirects CSV</td></tr><tr><td data-cell=\"Old platform\"><span><strong>Wix</strong></span></td><td data-cell=\"Files\">The products CSV, the contacts CSV and a collection's CSV</td></tr></tbody></table></div><p>One upload is one file, so a shop usually takes two or three rounds: products, then customers, then pages. Only the content comes over. For the look of the old site, start from a <a href=\"/templates\">design template</a> or use <a href=\"/design#import-my-site\">Import My Site</a>.</p>",
+"ids": [
+"import-files"
+]
+}
+]
+}

@@ -1,0 +1,16 @@
+{
+"slug": "erp",
+"meta": "",
+"ops": [
+{
+"op": "part-after",
+"arg": [
+"create-edit-account-opening"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"create-edit-account-opening-lines\">Opening balance in lines</h3><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> The release this site runs today does not have it yet.</p></div><p>One amount tells you how much a customer owed on the day you started, and nothing about when it was due. If you are moving from another program and want the old invoices aged and paid one by one, enter them as lines.</p><p>Go to <strong>Accounts › Opening balances</strong> and press <strong>In lines</strong> under an account that has no opening yet. Each line is one old document: its number, date, due date, amount and which side owes. The balance is the sum of the lines. From then on each line ages in the <a href=\"#aging-report\">aging report</a>, can be paid in full or in part, and takes part in reminders. You can add forgotten ones later. An account has either lines or a single amount, never both.</p>",
+"ids": [
+"create-edit-account-opening-lines"
+]
+}
+]
+}

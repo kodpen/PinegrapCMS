@@ -1,0 +1,85 @@
+---
+name: pinegrap-storefront
+description: Build a headless shop, a mobile shopping app or an agent that sells, on top of a Pinegrap store's storefront API: cart, shipping, checkout, payment, customer accounts. Use when the buying happens outside the site's own pages.
+source: https://pinegrap.com/storefront-api
+version: 2026.11.0
+---
+
+# Sell over the storefront API
+
+The store does the counting. Prices, offers, tax, shipping and stock come from the code that runs the site's own checkout, so your program draws the screens and never works out an amount.
+
+Needs: version 2026.11.0; a **server application** in **Application Access** with `storefront:read`, `storefront:cart`, `storefront:checkout`, `products:read`, and `storefront:customer` where shoppers sign in. The key and secret stay on your server. Nothing here is an MCP tool: a shopper's password or token has no place in a conversation with a model.
+
+Base: `https://<site>/pinegrap/integration.php`. Sign in with HTTP Basic, key as the user and secret as the password. Money is in minor units, `1800` is 18.00.
+
+## Headers
+
+| Header | When |
+| --- | --- |
+| `Pinegrap-Cart-Token` | Every cart and checkout call of a guest. The answer of `POST /storefront/cart` shows it once; it lasts 30 days. |
+| `Pinegrap-Customer-Token` | A signed-in customer. One hour, then `POST /storefront/customer/refresh`. |
+| `Pinegrap-Shopper-Address` | The shopper's own IP address. Asked for when a guest's cart is started with an `Idempotency-Key`; without it all shoppers share one allowance of tries. |
+| `Idempotency-Key` | Starting a cart, confirming, charging. The same key again gives the first answer, never a second order. |
+
+## From cart to order
+
+This is a run against a real store, shortened. It was paid offline.
+
+1. `POST /storefront/cart` with `{}`. Keep `cart_token`.
+2. `POST /storefront/cart/lines`
+
+```
+{"product_id": 90, "quantity": 2}
+```
+
+3. `GET /storefront/cart/shipping-methods?country=US&state=NY&zip=10001`. An address the goods cannot go to answers `address_undeliverable` and names the product.
+4. `POST /storefront/cart/shipping`. The address and the method go together, flat, every time you send them.
+
+```
+{"first_name": "Ada", "last_name": "Bell", "address_1": "1 Main St", "city": "New York",
+ "state": "NY", "zip": "10001", "country": "US", "shipping_method_id": 1}
+```
+
+5. `POST /storefront/checkout` with `email` and the billing address, the same flat fields. The answer lists what is still open:
+
+```
+"missing": [{"field": "phone", …}, {"field": "arrival_date_id", "recipient_id": 476, …}]
+```
+
+6. Send each missing field until the list is empty. Billing fields go to `POST /storefront/checkout/update`. `arrival_date_id` belongs to the delivery: pick one of the answer's `arrival_dates` and send it with step 4's body again. `totals` appears once nothing is missing.
+7. `GET /storefront/checkout/documents`. Show the texts; keep the `type` of each one the shopper accepts.
+8. `GET /storefront/checkout/payment-methods`, then
+
+```
+POST /storefront/checkout/confirm
+{"total": 1800, "method": "Offline Payment", "accepted_documents": ["preinfo", "contract"]}
+```
+
+`201` carries `order_number` and `payment_status`.
+
+## Answers worth a branch
+
+| Answer | Meaning |
+| --- | --- |
+| `409 total_changed` | The amount is no longer the one the shopper saw. The answer holds the new totals: show them, ask again. |
+| `422` with `field: accepted_documents` | A required document was not accepted. |
+| `checkout_incomplete` | Something in `missing` is still open; `field` names it. |
+| `202` with `next_action.url` | The bank asks the buyer. Send them there; they come back to your `return_url`. |
+| `402 payment_declined` | The cart is still there. Offer another card. |
+| `409 payment_unclear` | Nobody knows yet whether money moved. Do not charge again. |
+| `409 cart_busy`, `429` | Wait as long as `Retry-After` says. |
+
+## Cards
+
+Cards work where the store's gateway is Stripe. `POST /storefront/checkout/payment-intent` gives what Stripe's Payment Element needs, the page makes a confirmation token, and `confirm` takes it as `payment_token` with a `return_url`. The host of that address has to be on the application's list **Return addresses after a payment**. No call takes a card number.
+
+## Not over the API
+
+Gift cards, donations without an amount, event tickets and products that ask for a form are sold on the site. PayPal, iyzico and PayTR are too; a method of the kind `website` is one of those.
+
+## If an agent does the selling
+
+Let the person see the lines, the address, the total and the documents before `confirm`. Accepting a contract and spending money are theirs to say yes to, each time.
+
+More: https://pinegrap.com/docs-storefront-api.txt · on the site itself **Application Access › API Documentation** and `https://<site>/pinegrap/integration.php/openapi.json`
