@@ -1,0 +1,34 @@
+{
+"slug": "calendars",
+"meta": "",
+"ops": [
+{
+"op": "part-after",
+"arg": [
+"ticket-check-in-door"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"ticket-check-in-move\">Moving a ticket to another date</h3><p>The guest is ill and asks for next Saturday. Click <strong>Move to another date</strong> on the reservation's line in the order, or on the guest's row at the door. The window lists the dates that have enough places left, for the same event or for another one that sells the same product. Pick one and click <strong>Move</strong>.</p><p>The price stays what was paid and the tickets keep their codes, so the printed ticket works on the new day; scanned on the old one it answers <strong>Ticket for another event or date</strong>. <strong>Tell the buyer by e-mail</strong> is on by default. The whole reservation moves: one ticket out of three can't go alone. A ticket that was already checked in, or refunded, stays on its date.</p>",
+"ids": [
+"ticket-check-in-move"
+]
+},
+{
+"op": "part-after",
+"arg": [
+"calendars-menu"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"calendars-close-day\">Closing a day</h3><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> That version is not released yet.</p></div><p>A storm, a power cut, a guide with the flu. On the <strong>Calendars</strong> screen open the <strong>…</strong> menu of the day and choose <strong>Close this day</strong>. The window lists the dates that begin on that day, ticked, with their reserved places and the number of buyers who will hear from you. Edit the message, untick what still takes place, and click <strong>Close the day</strong>.</p><p>The ticked dates are taken off the calendar and every buyer gets one message, however many dates they had. Nothing is refunded. The orders are listed afterwards, together with the buyers who left neither an e-mail address nor a phone number, so you know whom to call. Bookings of services are not touched; the window counts the open ones and links to them.</p>",
+"ids": [
+"calendars-close-day"
+]
+},
+{
+"op": "part-append",
+"arg": [
+"bookings-page"
+],
+"html": "<p>A service can also need a room or a device. Then a time is offered only while one is free, and the booking shows which one it took. You set that up under <a href=\"/site-settings#bookings-rooms\">Rooms and equipment</a>.</p>",
+"ids": []
+}
+]
+}

@@ -1,0 +1,46 @@
+{
+"slug": "site-settings",
+"meta": "",
+"ops": [
+{
+"op": "text",
+"old": "The pane has five folded rows:",
+"new": "The pane has seven folded rows:"
+},
+{
+"op": "text",
+"old": "<strong>Staff</strong>, <strong>Booking rules</strong>, <strong>Messages</strong> and <strong>Booking widget texts</strong>.",
+"new": "<strong>Staff</strong>, <strong>Rooms and equipment</strong>, <strong>Booking rules</strong>, <strong>Messages</strong>, <strong>Contact for bookings</strong> and <strong>Booking widget texts</strong>."
+},
+{
+"op": "part-after",
+"arg": [
+"bookings-services-staff"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"bookings-rooms\">Rooms and equipment</h3><p>A massage needs the therapist and a free room. A driving lesson needs a car. <strong>Rooms and equipment</strong> is where you name such things: add a row for each room, chair, court or device, and set <strong>Can be booked</strong> and its <strong>Days out of use</strong>. To add forty desks at once, type one name and a number under <strong>How many</strong> (up to 100); they become Desk 1, Desk 2 and so on.</p><p>Then open the service and fill in <strong>Needs</strong>. Each need is a choice of one or more rooms or devices, and a booking takes the first free one of them, in the order of the list. With two needs, say a room and a laser, a time is offered only when both have one free. Two bookings never get the same room at the same time, and the break before and after counts too.</p><ul><li><span><strong>Name it to the customer</strong> puts the room's name on the booking page, in the mails and texts and in the calendar file. Off, only your staff see it.</span></li><li>A room is switched off, never deleted, so past bookings keep it. A service with a need nothing can meet shows a warning on its row.</li></ul>",
+"ids": [
+"bookings-rooms"
+]
+},
+{
+"op": "part-after",
+"arg": [
+"bookings-rules"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"bookings-contact\">Contact for bookings</h3><p>Once the cancellation window has passed, a customer can't change the booking online any more. The page, the mails and the texts then say whom to reach. Enter a phone number and an e-mail address under <strong>Contact for bookings</strong>; both are optional. With no address there, Pinegrap gives the reply address of the booking confirmation, and after that the site's own address. A staff member's personal number or address is never shown.</p>",
+"ids": [
+"bookings-contact"
+]
+},
+{
+"op": "part-after",
+"arg": [
+"cloudflare-settings"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"cloudflare-webp\">WebP pictures behind Cloudflare</h3><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> That version is not released yet.</p></div><p>Pinegrap can send a browser the smaller WebP copy of a JPEG or PNG at the picture's own address. Cloudflare's cache has to know that one address has two answers, otherwise a visitor could get the copy made for someone else.  In the <strong>Images</strong> part of Cloudflare Tools:</p><ol><li><span>Switch on <strong>Send WebP at the picture's own address</strong>.</span></li><li><span>Click <strong>Write the cache rule</strong>. It works on every Cloudflare plan; the API token needs the permission Zone › Cache Rules › Edit. <strong>Add the rule by hand</strong> shows the same rule for you to type in Cloudflare.</span></li><li><span>Wait a minute and click <strong>Check through Cloudflare</strong>.</span></li></ol><p>The check fetches a picture four times, as a browser that reads WebP and as one that doesn't. Until it answers <strong>Confirmed</strong>, pictures go out marked private, so Cloudflare keeps no copy of them.</p>",
+"ids": [
+"cloudflare-webp"
+]
+}
+]
+}

@@ -1,0 +1,16 @@
+{
+"slug": "workspace",
+"meta": "",
+"ops": [
+{
+"op": "part-after",
+"arg": [
+"work-calendar-subscription"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"work-calendar-own\">Your own calendar beside your work</h3><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> That version is not released yet.</p></div><p>It works the other way round too. Paste the secret iCal address of your Google, Outlook or Apple calendar under <strong>Your own calendar on the Work Calendar</strong>, on the Calendar subscription screen. The dentist and the school play then stand next to your tasks. Only you see them, and nothing can be changed from here.</p><p>You can add up to five calendars, hide one for a while, or remove it with its events. They are read again once a day, or when you click <strong>Read now</strong>, and never count as days off. The address is kept encrypted and is not shown again.</p>",
+"ids": [
+"work-calendar-own"
+]
+}
+]
+}

@@ -1,0 +1,16 @@
+{
+"slug": "forms",
+"meta": "",
+"ops": [
+{
+"op": "part-after",
+"arg": [
+"import-submitted-forms-limitations"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"import-submitted-forms-correct\">Correcting records you already have</h3><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> That version is not released yet.</p></div><p>An import can also change what is there. Say you exported your 600 members, fixed the phone numbers in a spreadsheet and want them back in place.</p><ol><li><span>On <strong>Import Submitted Forms</strong>, choose <strong>Correct existing records</strong> and pick the file and the form.</span></li><li><span>Under <strong>Which column names the record?</strong>, choose the column that tells one record from another, such as a member number.</span></li><li><span>Click <strong>Show the Changes</strong>. You see every change with its old and new value, the lines that match nothing and the ones left out. Nothing is written yet.</span></li><li><span>Click <strong>Confirm the Changes</strong>.</span></li></ol><p>Two switches, both off, widen what the file may do. <strong>An empty cell empties the field</strong> clears a value where the cell is empty. <strong>Add the lines that match no record</strong> turns unknown lines into new submissions.</p><p>Keep the file behind <strong>Download the Restore File</strong>. Import it the same way, and the records go back to what they were. If the page is closed halfway, the screen names the unfinished import at the top and <strong>Continue</strong> picks it up.</p>",
+"ids": [
+"import-submitted-forms-correct"
+]
+}
+]
+}

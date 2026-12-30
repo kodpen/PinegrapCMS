@@ -1,0 +1,16 @@
+{
+"slug": "users",
+"meta": "",
+"ops": [
+{
+"op": "part-after",
+"arg": [
+"create-edit-user-save"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"create-edit-user-hand-over\">Handing over a person's work</h3><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> That version is not released yet.</p></div><p>Before somebody leaves, click <strong>Hand over the work</strong> on their Edit User screen. Choose a colleague of the team, tick the open tasks and the customer visits that lie ahead, and pass them on in one go. The colleague is told once, not forty times. Pinegrap offers the same step when you are about to delete or disable the account.</p><p>Some things can't go in one press: bookings, flows, scheduled messages, campaigns, connected applications and the submitted forms they edit. These are listed under <strong>Not handed over here</strong> with a link to each. A task also stays when it sits in a channel the colleague can't read, or falls on their leave, and the result says so. Handing over needs the Workspace to be on.</p>",
+"ids": [
+"create-edit-user-hand-over"
+]
+}
+]
+}

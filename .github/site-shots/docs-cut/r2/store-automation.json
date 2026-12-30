@@ -1,0 +1,14 @@
+{
+"slug": "store-automation",
+"meta": "",
+"ops": [
+{
+"op": "section-append",
+"arg": [
+"customer-rhythm"
+],
+"html": "<p>A seasonal shop would find all its customers lost by spring. Under <strong>Rhythm settings</strong>, add the days you are shut to <strong>Closed periods</strong>, with a first and a last day and <strong>Every year</strong> if it comes back. Those days don't count as silence, and not between two orders either. Leave past periods in the list, because old orders are read again every night.</p>",
+"ids": []
+}
+]
+}

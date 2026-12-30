@@ -1,0 +1,16 @@
+{
+"slug": "contacts",
+"meta": "",
+"ops": [
+{
+"op": "part-after",
+"arg": [
+"create-edit-contact-group-rules-members"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"create-edit-contact-group-minimum\">Minimum order</h3><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> That version is not released yet.</p></div><p>Set <strong>Minimum order value</strong> on the <strong>Minimum Order</strong> card, in the shop's base currency, and the signed-in customers of this group can't place a smaller order. The cart tells them how much is missing: \"Orders from your account start at 200.00. Add 35.00 more to place your order.\" Goods count, after product discounts; tax, shipping and a discount on the whole order don't.</p><p>Someone in several such groups has to reach the highest of them. Guests have no minimum. Leave the box empty for none. The card is there once the group is saved, for people who may manage the shop.</p>",
+"ids": [
+"create-edit-contact-group-minimum"
+]
+}
+]
+}

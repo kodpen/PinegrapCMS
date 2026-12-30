@@ -1,0 +1,27 @@
+{
+"slug": "erp",
+"meta": "",
+"ops": [
+{
+"op": "part-after",
+"arg": [
+"erp-settings-card"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"erp-next-number\">Going on with your own numbers</h3><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> That version is not released yet.</p></div><p>A firm that moves in halfway through the year should not start again at 1. Under <strong>Site Settings › Accounting › Documents</strong>, type the number your next invoice takes into <strong>Next invoice number</strong>. If the last one written elsewhere was 147, that is 148, and the line below shows the whole number as it will be printed. <strong>Next numbers of the other documents</strong> does the same for returns, delivery notes, quotes, purchase orders, receipts and payments.</p><p>The box closes as soon as a document holds a number in that series: for the year with yearly numbers, for good with numbers that never restart. If you need another start after that, use a new invoice series.</p><h3 class=\"text-xl mt-9 mb-3\" id=\"erp-cash-rounding\">Cash rounding</h3><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> That version is not released yet.</p></div><p>Where the smallest coins are gone, a cash total can't be paid to the cent. The till rounds a payment in cash to the smallest coin of the currency it is paid in. Swiss francs go down to 5 centimes, so 257.84 is taken as 257.80. Canadian and Australian dollars go to the nearest 5 cents, Swedish and Norwegian kroner to the nearest whole one. The euro follows the shop's own country, since only some of them round: Belgium, Estonia, Finland, Ireland, Italy, Lithuania, the Netherlands and Slovakia. The US dollar, the Turkish lira and the Polish zloty are taken as they are.</p><p>Only the cash part is rounded; a card pays the exact amount. The order and its invoice keep their total, and the difference is written to the account as a small write-off, so the drawer adds up in the evening. <strong>Profit and loss</strong> shows the sum as <strong>Cash rounding</strong>. A shop that wants exact amounts switches off <strong>Round cash payments to the smallest coin</strong> under <strong>Site Settings › Accounting</strong>.</p>",
+"ids": [
+"erp-next-number",
+"erp-cash-rounding"
+]
+},
+{
+"op": "part-after",
+"arg": [
+"account-prices-store"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"account-prices-shared\">One price list for several accounts</h3><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> That version is not released yet.</p></div><p>Twenty dealers who buy at the same prices don't need twenty lists. Keep the prices on one account, then set <strong>Uses the prices of</strong> on the others. They buy at its prices and its discount on everything else, while payment terms and the credit limit stay their own. The <strong>Shared prices</strong> card on the prices screen shows who uses the list.</p><p>It goes one step only: an account that uses another's prices can't lend its own. Take the choice away and the account's own prices, which were kept all along, count again.</p>",
+"ids": [
+"account-prices-shared"
+]
+}
+]
+}

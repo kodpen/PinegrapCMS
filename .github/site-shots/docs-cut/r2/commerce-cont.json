@@ -1,0 +1,24 @@
+{
+"slug": "commerce-cont",
+"meta": "",
+"ops": [
+{
+"op": "part-append",
+"arg": [
+"states"
+],
+"html": "<p><strong>Add the States of a Country</strong> fills the list for you. Choose a country and Pinegrap adds the states or provinces your site lacks, with their codes; rows you already have are never renamed. It comes with 2026.11.0. Before you press the button, the screen says how many come, that the state becomes a required field at checkout for that country, and which of your shipping and tax zones will cover them.</p>",
+"ids": []
+},
+{
+"op": "part-after",
+"arg": [
+"shipping-methods-carrier-labels-orders"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"shipping-methods-carrier-labels-customs\">Customs data on labels</h3><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> That version is not released yet.</p></div><p>A parcel that leaves the customs area, from Turkey or the EU to the United States for instance, needs a declaration. Fill in the customs fields in the settings of your carrier label service:</p><ul><li><span><strong>Contents Type</strong>: merchandise, gift, sample, documents or returned goods.</span></li><li><span><strong>Incoterm</strong>: who pays duties and import taxes. With DDU and DAP it is the recipient, with DDP your shop, where the carrier account offers it.</span></li><li><span><strong>If Undeliverable</strong>: return to the sender, or abandon.</span></li><li><span><strong>Default HS Code</strong> and <strong>Default Country of Origin</strong>, for products that have none of their own.</span></li><li><span><strong>Signer Name</strong>: the person who certifies the declaration.</span></li></ul><p>A product's own HS code and country of origin win over the defaults. A parcel that needs customs and has neither gets no label, and the message names the product. Pinegrap does not guess a code. Parcels within the EU need nothing.</p>",
+"ids": [
+"shipping-methods-carrier-labels-customs"
+]
+}
+]
+}

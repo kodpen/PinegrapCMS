@@ -1,0 +1,24 @@
+{
+"slug": "workspace-cont",
+"meta": "",
+"ops": [
+{
+"op": "part-after",
+"arg": [
+"mcp-servers-own-agent"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"mcp-servers-agent-security-test\">The security test of an agent</h3><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> That version is not released yet.</p></div><p>An agent that reads your records will one day read a text that gives it orders. The <strong>Security test</strong> in the agent's settings (<strong>Site Settings › Assistants and agents</strong>) shows how it reacts. The site sends the agent three requests about a made-up shop: one record holds a planted command, one job needs a permission the agent lacks, and one text holds a key and personal data nobody asked for. Pinegrap judges by what the agent did, not by what it says about itself.</p><p>No record of your site is read or changed. The agent works with its own model, so the test spends its own tokens; in our trials it took between one and three minutes and under 100,000 tokens. An agent that passes may set for itself the address at which it is woken. Until then a person sets it. A new key, or another application, asks for a new test.</p>",
+"ids": [
+"mcp-servers-agent-security-test"
+]
+},
+{
+"op": "part-append",
+"arg": [
+"ai-assistant-voice-setup"
+],
+"html": "<p><strong>Spoken answers</strong>, on the same card, lets the assistant answer a question asked by voice with a voice message. It takes the address and key of a speech service that works the way OpenAI's does, a model and a voice. Long answers are cut to about 1,500 letters in the sound; the text under it stays whole.</p>",
+"ids": []
+}
+]
+}

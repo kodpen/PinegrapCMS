@@ -1,0 +1,36 @@
+{
+"slug": "commerce",
+"meta": "",
+"ops": [
+{
+"op": "part-after",
+"arg": [
+"view-order-cards"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"view-order-corrections\">Staff note, form answers and tax number</h3><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> That version is not released yet.</p></div><p>Three small things can be put right after an order is placed:</p><ul><li><span><strong>Staff note</strong> is for your own people: up to 2,000 letters, never shown to the customer. When two people write at once, the second is told and nothing is lost.</span></li><li><span><strong>Edit the answers</strong> stands under the product form of a line, for the name that should read Ayşe and not Ayse. Texts, dates and choices can be changed until that piece has left; files and signatures can't. The customer sees the corrected text on their order page and gets no e-mail about it.</span></li><li><span><strong>Correct the tax number</strong> is in the billing details. It works until an invoice or a delivery note was issued for the order.</span></li></ul><p>Each change is kept in the order's history with the old and the new value.</p>",
+"ids": [
+"view-order-corrections"
+]
+},
+{
+"op": "part-after",
+"arg": [
+"view-return-exchange"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"view-return-stock\">Goods back into stock</h3><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> That version is not released yet.</p></div><p>When you click <strong>Mark the Goods Received</strong>, the screen asks for each line how many are fit for sale and which location takes them. The rest go to a location closed to sale, or nowhere, with a reason. Skip the question and no stock moves; the <strong>Goods in Stock</strong> card on the return lets you answer later, or correct what was said, and only the difference is moved.</p><p>For a set you can say it part by part, down to what the buyer kept. Units that can't be sold again are counted as a loss in <strong>Profit and loss</strong>, in the month they came back.</p>",
+"ids": [
+"view-return-stock"
+]
+},
+{
+"op": "part-after",
+"arg": [
+"create-edit-product-price-rules"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"create-edit-product-wholesale\">Prices for wholesale customers</h3><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> That version is not released yet.</p></div><p>There is no wholesale switch. You build it from parts that each work alone:</p><ul><li><span>An <a href=\"/commerce-cont#create-edit-offer\">offer</a> with the condition <strong>The customer is in the contact group</strong> gives a group its own price or discount. Add a quantity to the condition and it becomes a price break, 10 or more for less.</span></li><li><span>The <strong>Quantity prices</strong> list, a part of the product page in the Page Design Studio, writes those breaks beside the price. A product without breaks shows nothing.</span></li><li><span>A <strong>Minimum Order</strong> on the <a href=\"/contacts#create-edit-contact-group\">contact group</a> keeps small orders out.</span></li><li><span>With the ERP on, an account can have prices of its own, or <a href=\"/erp#account-prices-shared\">use another account's</a>.</span></li></ul><p>A guest, or a customer outside the group, sees the ordinary prices.</p>",
+"ids": [
+"create-edit-product-wholesale"
+]
+}
+]
+}

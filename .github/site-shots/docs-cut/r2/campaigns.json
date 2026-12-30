@@ -1,0 +1,17 @@
+{
+"slug": "campaigns",
+"meta": "",
+"ops": [
+{
+"op": "part-after",
+"arg": [
+"create-edit-campaign-edit"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"create-edit-campaign-correction\">Sending a correction</h3><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> That version is not released yet.</p></div><p>The code in the mail was wrong and three hundred people have it. Open the campaign and click <strong>Send a correction</strong>: a new campaign opens with exactly the people who got the first one as its recipients. You can start from the other side as well, with the <strong>People who got a campaign</strong> picker beside the contact groups. Anyone who has unsubscribed or bounced since is left out, and the screen says how many remain. A campaign that is still going out can't be chosen; pause or cancel it first.</p><h3 class=\"text-xl mt-9 mb-3\" id=\"create-edit-campaign-ticked\">People who ticked and were never subscribed</h3><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> That version is not released yet.</p></div><p>In earlier versions, a single e-mail consent box on a designed form was stored with the form but did not subscribe the person. If that happened on your site, the Submitted Forms screen says so and links to <strong>Ticked, never subscribed</strong>. The list shows who ticked the box and when. You choose whom to subscribe; nobody is added by itself, and anyone who said no later is not on it.</p>",
+"ids": [
+"create-edit-campaign-correction",
+"create-edit-campaign-ticked"
+]
+}
+]
+}

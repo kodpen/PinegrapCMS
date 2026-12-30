@@ -1,0 +1,42 @@
+{
+"slug": "api",
+"meta": "",
+"ops": [
+{
+"op": "text",
+"old": "The API also sends no cross-origin (CORS) headers: an API key does not belong in a web page.",
+"new": "The API sends cross-origin (CORS) headers only to origins you list under <a href=\"/api#authentication-origins\">Allowed browser origins</a>, and lists none by default: an API key does not belong in a web page."
+},
+{
+"op": "part-after",
+"arg": [
+"authentication-checks"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"authentication-origins\">Allowed browser origins</h3><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> That version is not released yet.</p></div><p>A web app on another address, or a phone app built from web pages, can't call the API until you name its origin. The <strong>Allowed browser origins</strong> card on Application Access takes one origin per line, such as <code>https://app.example.com</code>. A page on a listed origin may then call the API with a bearer token. There is no wildcard. With the list empty no web page gets through, while servers and native apps call as they always did.</p><p>Shells such as Capacitor and Tauri load their pages from a fixed origin of their own: <code>capacitor://localhost</code>, <code>https://localhost</code>, <code>ionic://localhost</code>, <code>tauri://localhost</code> or <code>http://localhost</code>. Add the one your app uses. Administrators and designers can change the list.</p><h3 class=\"text-xl mt-9 mb-3\" id=\"authentication-refused-calls\">Refused calls</h3><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> That version is not released yet.</p></div><p>The <strong>Refused calls</strong> card on the same screen adds up what the API turned down in the last 30 days, by route, error code and application, the busiest first. It is the quickest way to see that an agent keeps asking for a permission it does not hold, or that an old script still calls with a revoked key. Each code links to the part of the agent guide that explains it. The figures come from the request log, so they go back only as far as the log is kept.</p>",
+"ids": [
+"authentication-origins",
+"authentication-refused-calls"
+]
+},
+{
+"op": "part-after",
+"arg": [
+"marketplaces-amazon"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"marketplaces-tiktok-shop\">TikTok Shop</h3><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> That version is not released yet.</p></div><p>TikTok Shop needs an app of your own company. You make a custom app in TikTok Shop Partner Center, in the region where your company's papers are, and TikTok reviews it before it works. That review can take three weeks or more, so start with it.</p><ol><li><span>In <strong>Connections › TikTok Shop</strong>, enter the app key as <strong>Client ID</strong>, the app secret and the <strong>Service ID</strong>. Set <strong>Partner Center</strong> to US for an app made in the American one.</span></li><li>Copy the redirect address shown there into the app. It has to be an https address.</li><li>Give the app these scopes: Shop Authorized Information, Product Basic, Order Information, Fulfillment Basic and Logistics Basic.</li><li>Connect, and sign in to TikTok as the seller of the shop.</li><li><span>Add one marketplace account for each shop. <strong>Test connection</strong> reads the shops and warehouses; choose one of each, save and test again.</span></li></ol><p>One connection serves all your shops. TikTok Shop sells in Brazil, France, Germany, Indonesia, Ireland, Italy, Japan, Malaysia, Mexico, the Philippines, Singapore, Spain, Thailand, the United Kingdom, the United States and Vietnam. Turkey is not among them.</p><p>A product can be listed once its group is paired with a TikTok category and it has a picture and a weight. Up to nine pictures go along. TikTok checks every new product: until it is approved only stock is sent, and the price follows after that. Prices are converted from your base currency when they are sent.</p><p>Orders arrive with the marketplace job. Unpaid orders and those TikTok holds back wait until they are released. When you ship a parcel yourself, its tracking number is reported to TikTok; parcels handed to TikTok's own carrier are already known there.</p><p>TikTok asks sellers not to keep buyers' details for long. The <strong>TikTok Shop orders</strong> rule in the <a href=\"/contacts#privacy-centre-retention-rules\">Privacy Centre</a>, off until you switch it on, removes the buyer's details from an order 30 days after delivery.</p>",
+"ids": [
+"marketplaces-tiktok-shop"
+]
+},
+{
+"op": "part-after",
+"arg": [
+"device-sessions-signin"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"device-sessions-pairing\">Pairing a phone with a QR code</h3><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> That version is not released yet.</p></div><p>Typing a long password on a phone is a chore, and an account that signs in with a passkey or with Google may have no password at all. Open <strong>Pair a device</strong> from your account menu in the panel and click <strong>Show a pairing code</strong>. In the team app choose <strong>Scan QR code</strong> and point the camera at the screen. The app is signed in as you, with at most the rights your account has.</p><p>A code works once and runs out after five minutes; <strong>New code</strong> makes another and ends the old one. Show it only to a phone you are holding. The session then stands in your list of devices, and changing your password or signing out everywhere ends it.</p>",
+"ids": [
+"device-sessions-pairing"
+]
+}
+]
+}

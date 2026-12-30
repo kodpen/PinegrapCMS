@@ -1,0 +1,15 @@
+{
+"slug": "visitors",
+"meta": "",
+"ops": [
+{
+"op": "section-after",
+"arg": [
+"google-search-console"
+],
+"id": "google-analytics-card",
+"title": "Google Analytics on the Dashboard",
+"html": "<section id=\"google-analytics-card\" class=\"mb-12 nx-off\"><h2 class=\"text-3xl mb-5\">Google Analytics on the Dashboard</h2><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> That version is not released yet.</p></div><p class=\"d-flex flex-wrap align-items-center gap-2 text-sm fg-3 mb-6\">Access: <span class=\"chip theme-subtle\">Administrator</span><span class=\"chip theme-subtle\">Designer</span><span class=\"chip theme-subtle\">Manager</span></p><p>If you use Google Analytics 4, its main figures can stand on the dashboard. Open <strong>Connections › Google Analytics</strong>, connect a Google account that may read the property and choose the property. Then add the <strong>Google Analytics</strong> card to your dashboard.</p><p>The card compares the last 28 days with the 28 before: active users, sessions, views, key events and engagement rate, with the busiest pages and sources. Figures are read again about every six hours; <strong>Read the figures now</strong> does it at once. The tag that collects the visits is a separate setting, on the same page.</p></section>"
+}
+]
+}
