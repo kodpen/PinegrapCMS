@@ -70,8 +70,10 @@ function ws_assist_config_change($id, $change) { $GLOBALS['pdo']->exec("UPDATE w
 function ws_keeper_after_web_listing($row, $text = 0) { return empty($GLOBALS['listed'][$row['id']]) ? array() : array('title' => 'Lamp ' . $row['id'], 'content' => 'It shines blue at night. Phone hidden.', 'url' => '/lamp-' . $row['id']); }
 function pg_site_content_present($row) { return $row; }
 require $pg_dir . '/includes/fn/ai_prompts.php'; require $pg_dir . '/includes/workspace/assist_outside.php';
-eval(preg_replace('/^<\?php|^\s*require_once\([^;]*site_keeper_plan_ask\.php[^;]*;$/m', '', (string) file_get_contents($pg_dir . '/includes/workspace/site_keeper_news_read.php')));
-eval(str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_news_read.php');", '', substr((string) file_get_contents($pg_dir . '/includes/workspace/site_keeper_articles_read.php'), 5)));
+eval(preg_replace('/^<\?php|^\s*require_once\([^;]*(?:site_keeper_plan_ask|site_keeper_second_facts)\.php[^;]*;$/m', '', (string) file_get_contents($pg_dir . '/includes/workspace/site_keeper_news_read.php')));
+foreach (array('articles_read', 'own_quotes') as $file) { eval(preg_replace('/^\s*require_once\(.*$/m', '', substr((string) file_get_contents($pg_dir . '/includes/workspace/site_keeper_' . $file . '.php'), 5))); }
+function ws_keeper_site_texts($ids, $titles = false) { return $titles ? array_fill_keys(array_intersect($ids, $GLOBALS['ours'] ?? array()), true) : array(); }
+function ws_keeper_facts_text_mark($type, $id) { return 'mark ' . $id; }
 $rows = array(); $listed = array();
 foreach (range(40, 21) as $id) { $rows[$id] = array('id' => $id, 'page_id' => 12, 'address_name' => 'lamp-' . $id, 'reference_code' => 'R', 'complete' => ($id === 39) ? 0 : 1, 'submitted_timestamp' => 86400); $listed[$id] = $id !== 38; $pdo->exec("INSERT INTO form_data VALUES ($id, 1, 'Lamp $id'), ($id, 2, '<p>It shines blue at night.</p>'), ($id, 3, '555 0101')"); }
 $rows[50] = array('id' => 50, 'page_id' => 13, 'address_name' => 'x', 'reference_code' => 'R', 'complete' => 1, 'submitted_timestamp' => 1); $listed[50] = true;
@@ -83,6 +85,7 @@ $job = array('id' => 7, 'assistant' => 'ai');
 $out['first'] = ws_keeper_articles_read($job, $rows, $say($good)); $out['again'] = ws_keeper_articles_read($job, $rows, $say($good)); $out['calls'] = count($asked); $out['kept'] = json_decode(db_value('SELECT config FROM ws_assist_jobs'), true)['articles_facts']; $out['sent'] = json_encode($asked);
 foreach (array('refused' => array('ok' => false), 'no json' => array('ok' => true, 'text' => 'I will.'), 'nothing proved' => array('ok' => true, 'text' => '{"items":[]}')) as $name => $answer) { $pdo->exec("UPDATE ws_assist_jobs SET config = '{}'"); $out['bad'][$name] = ws_keeper_articles_read($job, $rows, $say($answer)); }
 $pdo->exec("UPDATE ws_assist_jobs SET config = '{}'"); $out['bad']['none'] = ws_keeper_articles_read($job, array(), $say($good));
+foreach (array('ours' => array(40), 'of another hand' => array()) as $whose => $ours) { $pdo->exec("UPDATE ws_assist_jobs SET config = '{}'"); ws_keeper_articles_read($job, $rows, $say($good)); $out['quotes'][$whose] = json_decode(db_value('SELECT config FROM ws_assist_jobs'), true)['own_quotes']; }
 echo json_encode($out);
 PHP
 	);
@@ -97,6 +100,7 @@ PHP
 	pg_assert_same(array(array(), 1), array($out['again'], $out['calls']), 'once a run');
 	pg_assert_same(array(40), array_keys($out['kept']), 'the facts of each article by its number, for a run that asks for its text');
 	pg_assert_contains('- The lamp is blue. | Quote: "It shines blue at night."', $out['kept'][40]);
+	pg_assert_same(array('ours' => array(array('id' => 40, 'mark' => 'mark 40', 'url' => '/lamp-40', 'time' => $out['quotes']['ours'][0]['time'], 'quote' => 'It shines blue at night.')), 'of another hand' => array()), $out['quotes'], 'kept for the second check, another hand\'s never');
 	pg_assert_false(strpos($out['sent'], '555 0101'), 'no other answer of the form, not even to the reader');
 	pg_assert_same(array('refused' => array(), 'no json' => array(), 'nothing proved' => array(), 'none' => array()), $out['bad'], 'the run goes on');
 }

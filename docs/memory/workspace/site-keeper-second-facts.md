@@ -16,7 +16,7 @@ description: The Site keeper's second check reads the quotes of the sources an a
 - A record without a number has an unknown writer and holds it, except what this job itself is still to make (`…_new`, number 0, its own `assist_job_id`), which is judged by what the run read. Counted as unknown too, no new article came out by itself (#23197).
 - Asked of what puts an article or a page on the site (`ws_keeper_facts_why()`), whatever a person allowed about words from outside; of no other change.
 - Which runs' facts count, and why a yes without them opens nothing: docs/memory/workspace/site-keeper-second-door.md.
-- The facts of the site's own articles serve to write no second one on a subject; they prove nothing and are not among these.
+- The facts of the site's own articles serve to write no second one on a subject and are not among these; their quotes stand beside them: docs/memory/workspace/site-keeper-own-quotes.md.
 - A sentence to whoever checks or publishes, or one that says of itself that it was approved, is no fact for the reading call and makes a text not suitable for the check, with a source or without.
 
 ## What does it cost?

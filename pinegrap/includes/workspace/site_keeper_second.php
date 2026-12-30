@@ -364,6 +364,17 @@ function ws_keeper_second_answers($rows)
 }
 
 /**
+ * A change as the check reads it. Pure.
+ *
+ * @param array $change
+ * @return string|false
+ */
+function ws_keeper_second_item_text($change)
+{
+    return json_encode($change, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR | JSON_PRETTY_PRINT);
+}
+
+/**
  * What the check is handed. Pure.
  *
  * @param array    $duty    ws_keeper_job_duty(): text
@@ -371,7 +382,7 @@ function ws_keeper_second_answers($rows)
  * @param string[] $opened  "type:id" of the records the run opened
  * @param array[]  $changes code => ws_keeper_second_change() (ws_keeper_second_items())
  * @param array[]|null $known ws_keeper_facts_given()['facts'], null for none
- * @param string   $names   ws_keeper_names_text()
+ * @param string   $names   ws_keeper_own_quotes_text() and ws_keeper_names_text()
  * @return string '' when a change is too long to be read whole
  */
 function ws_keeper_second_text($duty, $voice, $opened, $changes, $known = null, $names = '')
@@ -389,7 +400,7 @@ function ws_keeper_second_text($duty, $voice, $opened, $changes, $known = null, 
     $lines = array_merge($lines, array_filter(array($facts, (string) $names), 'strlen'));
 
     foreach ($changes as $id => $change) {
-        $text = json_encode($change, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR | JSON_PRETTY_PRINT);
+        $text = ws_keeper_second_item_text($change);
 
         if (!is_string($text) || (mb_strlen($text) > WS_KEEPER_SECOND_CHARS)) {
             return '';
@@ -446,6 +457,9 @@ function ws_keeper_second_start($row, $job)
         return array('ok' => false, 'error' => lang('The second check cannot be given the sources this was written from, so it waits for a person.'), 'state' => null);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_own_quotes.php');
+    $changes = ws_keeper_own_fields_listed($job, $changes, $rows, $given['facts']);
+    $own = ws_keeper_own_quotes_text(ws_keeper_own_quotes_given($job, $rows, $given['facts']), $changes);
     $items = ws_keeper_second_items($changes);
 
     if (!ws_keeper_second_answer_fits(array_keys($items['items']))) {
@@ -453,7 +467,7 @@ function ws_keeper_second_start($row, $job)
     }
 
     $text = ($duty && $changes) ? ws_keeper_second_text($duty, ws_content_rules(), $opened, $items['items'], $given['facts'],
-        ws_keeper_names_text(array_column(ws_keeper_facts_jobs($job, $rows), 'config'))) : '';
+        $own . ws_keeper_names_text(array_column(ws_keeper_facts_jobs($job, $rows), 'config'))) : '';
 
     if ($text === '') {
         return array('ok' => false, 'error' => $duty ? lang('The change is too long for the second check.') : lang('The job is no longer open.'), 'state' => null);
