@@ -1,6 +1,6 @@
 ---
 name: connections-stripe-page
-description: Stripe's page on Connections (#13058): fields in the Dashboard's order, Stripe's own labels, the four webhook events, API keys and Webhooks links for the keys' mode
+description: Stripe's page on Connections (#13058): fields in the Dashboard's order, Stripe's own labels, the six webhook events, API keys and Webhooks links for the keys' mode
 module: payments, connections_screen
 ---
 
@@ -12,8 +12,8 @@ module: payments, connections_screen
 - Stripe's label and page first: "In Stripe: Signing secret, on the webhook destination's page.", "In Stripe: API keys › Publishable key.", "In Stripe: API keys › Secret key.", then the prefix line. Stripe's labels stay in English in Turkish too (the Dashboard shows them so).
 
 ## What does the webhook help list?
-- "In Stripe: Developers › Workbench › Webhooks › Add destination…", "Events to tick:" the four events, and "Open the form with the events ticked": `https://dashboard.stripe.com[/test]/workbench/webhooks/create?events=<the four, comma-separated>`.
-- One list: `pg_payment_stripe_webhook_events()` (`payment_intent.succeeded`, `payment_intent.payment_failed`, `charge.refunded`, `charge.dispute.created`). `notify()` returns ignored for any event not in it, and a test checks its `case` lines equal the list. Adding an event to `notify()` means adding it to the list.
+- "In Stripe: Developers › Workbench › Webhooks › Add destination…", "Events to tick:" the six events, and "Open the form with the events ticked": `https://dashboard.stripe.com[/test]/workbench/webhooks/create?events=<the six, comma-separated>`.
+- One list: `pg_payment_stripe_webhook_events()` (`payment_intent.succeeded`, `payment_intent.payment_failed`, `setup_intent.succeeded`, `charge.refunded`, `charge.dispute.created`, `refund.failed`). `notify()` returns ignored for any event not in it, and a test checks its `case` lines equal the list. Adding an event to `notify()` means adding it to the list.
 
 ## Which Dashboard links, in which mode?
 - "In your Stripe account: API keys · Webhooks." `/test` in the address when the saved keys are test keys (`pg_payment_stripe_key_mode()`: `pk_`/`sk_`/`rk_` + `test_`/`live_`, publishable key first), none for live keys.
