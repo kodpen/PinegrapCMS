@@ -413,10 +413,13 @@ function pg_return_later_form_html(array $line, array $typed, $panel = null)
         $box = pg_return_quantity_box(isset($typed[$product_id]) ? (string) $typed[$product_id] : null, (int) $part['open']);
         $wrong = $box['invalid'] || ($panel && $panel('kept_part_' . (int) $line['id'] . '_' . $product_id));
         $field = ($panel ? 'kept_part_' : 'pg-ov-return-kept-') . (int) $line['id'] . ($panel ? '_' : '-') . $product_id;
-        $html .= '<div class="d-flex align-items-center ' . ($panel ? 'gap-3 mt-3' : 'gap-2 mt-2') . '">'
-            . '<input type="text" inputmode="numeric" autocomplete="off" maxlength="20" class="form-control form-control-sm text-end flex-shrink-0' . ($wrong ? ' is-invalid" aria-invalid="true' : '') . '" style="width:4rem"'
-            . ' id="' . $field . '" name="' . ($panel ? $field : 'parts[' . (int) $line['id'] . '][' . $product_id . ']') . '" value="' . h($box['value']) . '">'
-            . '<label class="small text-break" style="white-space:normal" for="' . $field . '">' . h(lang(array('string' => '{var:1}, up to {var:2}', 'vars' => array($name, (int) $part['open'])))) . '</label></div>';
+        // The name stands above its box: beside it a phone's column breaks the
+        // name in mid-word, and a site theme that draws every box as a block
+        // puts the name under it.
+        $html .= '<div class="' . ($panel ? 'mt-3' : 'mt-2') . '">'
+            . '<label class="small text-break d-block mb-1" style="white-space:normal" for="' . $field . '">' . h(lang(array('string' => '{var:1}, up to {var:2}', 'vars' => array($name, (int) $part['open'])))) . '</label>'
+            . '<input type="text" inputmode="numeric" autocomplete="off" maxlength="20" class="form-control form-control-sm text-end' . ($wrong ? ' is-invalid" aria-invalid="true' : '') . '" style="width:4rem"'
+            . ' id="' . $field . '" name="' . ($panel ? $field : 'parts[' . (int) $line['id'] . '][' . $product_id . ']') . '" value="' . h($box['value']) . '"></div>';
     }
 
     return ($html === '') ? '' : '<div class="small mt-2 ' . ($panel ? 'fg-secondary' : 'text-muted') . '" style="white-space:normal">' . h(lang('Kept from a returned set. How many come back now?')) . '</div>' . $html;

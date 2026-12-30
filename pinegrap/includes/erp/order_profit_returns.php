@@ -699,8 +699,14 @@ function erp_order_profit_returned_units($returns, $unsent = array())
 {
     $out = array();
     $lines = array();
+    $read = (array) ($returns['lines'] ?? array());
 
-    foreach ((array) ($returns['lines'] ?? array()) as $line_id => $line) {
+    // The sets first: a part's return invoice may be the older one.
+    $parts = array_filter($read, function ($line) {
+        return isset($line['of']);
+    });
+
+    foreach (array_diff_key($read, $parts) + $parts as $line_id => $line) {
         if (isset($line['of'])) {
             $sold = $returns['sold'][$line['of']];
             $line_id = $line['of'];

@@ -309,3 +309,31 @@ function test_returns_kept_later_exchanged()
 	pg_assert_same(array('line' => 0, 'net' => 0), pg_order_exchange_line_amounts($row));
 	pg_assert_same(array('line' => 1000, 'net' => 900), pg_order_exchange_line_amounts(array('later' => 1062) + $row), 'a tenth of the line');
 }
+
+function test_returns_kept_later_told()
+{
+	$coming = array(array('name' => 'Cup', 'quantity' => 2));
+
+	pg_assert_same(array('Parts that come back: 2 × Cup'), pg_return_pieces_told(array('coming' => $coming, 'kept' => array())));
+	pg_assert_same(array('Parts that come back: 2 × Cup', 'Did not arrive: 1 × Cup'),
+		pg_return_pieces_told(array('coming' => $coming, 'kept' => array(array('units' => 1, 'name' => 'Cup')), 'kept_whole' => false)));
+}
+
+// The profit of an order: a set of 150.00 given back but for a cup of 27.00,
+// then the cup. Its price and its cost come off once.
+function test_returns_kept_later_order_profit()
+{
+	$sold = array(701 => array('units' => 1.0, 'gross' => 15000, 'item' => 12));
+	$set = array('units' => 1.0, 'net' => 12300, 'gross' => 12300, 'cost' => 6000, 'gift_card' => false);
+	$cup = array('of' => 701, 'product_id' => 90, 'units' => 1.0, 'net' => 2700, 'gross' => 2700, 'cost' => 1000, 'gift_card' => false);
+	$returned = function (array $lines) use ($sold) {
+		$back = erp_order_profit_returned_units(array('sold' => $sold, 'lines' => $lines))[12];
+
+		return array(round($back['units'], 2), $back['cost']);
+	};
+
+	pg_assert_same(array(0.82, 6000), $returned(array(701 => $set)));
+	pg_assert_same(array(1.0, 7000), $returned(array(701 => $set, '701:90' => $cup)), 'the whole set, once');
+	pg_assert_same(array(1.0, 7000), $returned(array('701:90' => $cup, 701 => $set)), 'whichever is read first');
+	pg_assert_same(array(0.18, 1000), $returned(array('701:90' => $cup)), 'the cup alone');
+}

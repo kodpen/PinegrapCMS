@@ -334,7 +334,14 @@ function test_api_order_returns_lines_of_a_request()
 	pg_assert_true($kept['ok'], 'the quantity is judged by the return model');
 	pg_assert_same(array(9009 => 2.5), $kept['quantities']);
 
+	$parts = api_order_returns_lines(array(array('order_item_id' => 9009, 'parts' => array(array('product_id' => 90, 'quantity' => 2)))));
+
+	pg_assert_same(array(true, array(9009 => 0), array(9009 => array(90 => 2))), array($parts['ok'], $parts['quantities'], $parts['parts']), 'kept parts of a set need no quantity of the line');
+
 	foreach (array(
+		'parts not a list'   => array(array('order_item_id' => 9009, 'parts' => 90)),
+		'a part twice'       => array(array('order_item_id' => 9009, 'parts' => array(array('product_id' => 90, 'quantity' => 1), array('product_id' => 90, 'quantity' => 1)))),
+		'a part unnamed'     => array(array('order_item_id' => 9009, 'parts' => array(array('quantity' => 1)))),
 		'not an object'      => array(9009),
 		'no quantity'        => array(array('order_item_id' => 9009)),
 		'no line'            => array(array('quantity' => 1)),
