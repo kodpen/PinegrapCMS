@@ -1,10 +1,11 @@
 ---
 name: api-storefront-payment-services
-description: Paying at Stripe (built, not offered) or PayTR (not built) over the storefront API: when a service may be turned on, what the drivers give, what a round in test mode has to show
+description: Paying at a service over the storefront API: Stripe is offered, PayPal, iyzico and PayTR are not; when a service may be turned on, what the drivers give, what a round in test mode has to show
 ---
 
 ## When may a service be paid over the API?
-- Architect (2026-12-27): neither lands before 2026.11.0 is cut. After the cut each lands not offered: the list of payment ways leaves it out and confirm refuses it, both held by a test, and the API's document says why. The switch stands in the code, never in a setting: `api_storefront_payment_services()` (`includes/api/storefront_pay.php`) names the services an application may start, none today. The list and the confirm both follow it.
+- Owner (2026-12-29): 2026.11.0 offers a card by Stripe, if a round paid by a person on the trial site passes; PayPal, iyzico and PayTR stay closed in it.
+- Architect (2026-12-27): a service lands not offered: the list of payment ways leaves it out and the confirm refuses it, both held by a test. The switch stands in the code, never in a setting: `api_storefront_payment_services()` (`includes/api/storefront_pay.php`) names the services an application may start, `stripe` alone. The list, the confirm and the API's document follow it, so emptying that line closes it again.
 - Each is turned on by a small PR of its own, after one round on the trial site in the service's test mode. A person pays in that round; no agent types a card number, a test card either.
 - If PayTR limits the host its page opens on, PayTR stays not offered and the architect is told.
 

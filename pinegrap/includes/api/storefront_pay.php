@@ -21,11 +21,12 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 
 // The payment services (driver keys) an application may start a payment at.
 // The list of methods leaves out every other, and the confirm takes only what
-// the list answers. A service is named here once a payment made from an
-// application's own page came back and completed its order.
+// the list answers. Stripe alone, for a card typed into its own fields; PayPal,
+// iyzico and PayTR are not started from an application. An empty array takes
+// payment services out of the API again, its document included.
 function api_storefront_payment_services() {
 
-	return array();
+	return array('stripe');
 
 }
 
@@ -60,6 +61,12 @@ function api_storefront_pay_routes($routes, $services) {
 	$out = array();
 
 	foreach ($routes as $route) {
+
+		if ($cards && ($route['id'] === 'storefront.payment_methods')) {
+
+			$route = api_storefront_pay_methods_route($route);
+
+		}
 
 		if ($route['id'] === 'storefront.checkout.confirm') {
 
@@ -116,6 +123,22 @@ function api_storefront_pay_away() {
 		'description' => 'The bank asks the shopper, or the payment is made on the service\'s own page: send the browser to next_action.url. The order is not placed yet. Once the shopper is back, GET /storefront/checkout says how it went: 410 cart_closed with order_number, the order is placed; 409 cart_being_paid, not settled yet, ask again; 200, nothing was paid and the checkout is open.',
 		'returns'     => array('id' => 'integer', 'payment_status' => 'string', 'next_action' => array('type' => 'string', 'url' => 'string'))
 	));
+
+}
+
+// The list of the ways to pay, with the card in it.
+function api_storefront_pay_methods_route($route) {
+
+	$route['description'] = str_replace(
+		array('kind: offline,', 'A card, PayPal and any other payment service are not listed: no payment made from an application\'s page has been tried with them yet.'),
+		array('kind: card_fields, a card typed into Stripe\'s own fields on your page (POST /storefront/checkout/payment-intent); offline,', 'A card is listed where the shop takes cards through Stripe. PayPal and any other payment service are not listed: this API does not start a payment at them yet.'),
+		$route['description']);
+	$route['details'] = str_replace(
+		array('A service that is offered later brings the kind card_fields (the card is typed into the service\'s own fields; no call of this API takes a card number) or redirect (the shopper goes on at the service\'s page): pass over a kind you do not know.', 'Such a service sends'),
+		array('No call of this API takes a card number. A service that is offered later may bring the kind redirect (the shopper goes on at the service\'s page): pass over a kind you do not know.', 'A service sends'),
+		$route['details']);
+
+	return $route;
 
 }
 

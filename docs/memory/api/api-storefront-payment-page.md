@@ -5,7 +5,7 @@ module: storefront_payment
 ---
 
 ## Is it offered to an application?
-- No. `api_storefront_payment_services()` (`api/storefront_pay.php`) names no service, so the list leaves both out and the confirm answers 409 `payment_method_unavailable` ([[api-storefront-payment-services]]). Nothing a buyer or an application meets has changed.
+- No. `api_storefront_payment_services()` (`api/storefront_pay.php`) names neither, so the list leaves both out and the confirm answers 409 `payment_method_unavailable` ([[api-storefront-payment-services]]).
 - The PR that offers one adds its key (`paypal`, `pay_with_iyzico`) there. `return_url`, the 202 and the 402 then stand in the schema by themselves (`api_storefront_pay_page_route()`).
 - Before that a person pays on the trial site in the service's test mode. iyzico's test mode has not been asked by anyone.
 
