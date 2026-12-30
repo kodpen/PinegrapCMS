@@ -525,7 +525,7 @@ function pg_pfu_unlink_files($names, $directory)
 /**
  * Deletes the uploaded files of the product form answers $where matches
  * (a form_data condition), before the caller deletes the answers: the
- * files on disk and their files rows.
+ * files on disk, their files rows and their texts in the translation store.
  *
  * @param string $where a form_data condition, values escaped
  * @param array  $keep  file ids not to delete
@@ -555,7 +555,11 @@ function pg_pfu_remove_files_where($where, $keep = array())
         return 0;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/translate/record_texts.php');
+    $texts = pg_tr_files_texts(array_keys($files));
+
     db("DELETE FROM files WHERE id IN (" . implode(', ', array_keys($files)) . ")");
+    pg_tr_texts_drop($texts);
 
     return defined('FILE_DIRECTORY_PATH') ? pg_pfu_unlink_files(array_values($files), FILE_DIRECTORY_PATH) : 0;
 }

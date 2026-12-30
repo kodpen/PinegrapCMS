@@ -1401,7 +1401,8 @@ function pg_privacy_rule_facts(array $found, array $scope, $now, $active = null)
     if ($active !== null) {
         $facts['request'] = count(pg_privacy_erase_open_requests($scope));
         $facts['link'] = count(pg_privacy_erase_live_links($scope));
-        $facts['invoice'] = count(pg_contact_orders_to_invoice($scope['contact_ids']));
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_old_numbers.php');
+        $facts['invoice'] = count(pg_contact_orders_to_invoice($scope['contact_ids'], pg_privacy_scope_held_except('orders', $scope, 'orders.')));
         $facts['active'] = _pg_privacy_rule_active($found, $scope, (int) $active);
     }
 
@@ -1648,14 +1649,17 @@ function pg_privacy_rule_one($key, $id, $cutoff, $now, $apply, $work = null)
         return array('skip' => '', 'tables' => pg_privacy_erase_run(_pg_privacy_rule_scope(array('order_ids' => array($id), 'return_ids' => $returns)) + array('work' => $work), $apply, pg_privacy_rule_entries($key)));
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_old_numbers.php');
+
     if ($key === 'contacts') {
         $input = array('contact_id' => $id);
     } elseif ($key === 'forms') {
-        $row = db_item("SELECT user_id, contact_id, ip_address FROM forms WHERE id = '" . $id . "'");
+        $row = db_item("SELECT user_id, contact_id, ip_address, submitted_timestamp FROM forms WHERE id = '" . $id . "'");
         $row = is_array($row) ? $row : array();
+        $contact_id = pg_privacy_number_then($row['contact_id'] ?? 0, $row['submitted_timestamp'] ?? 0);
 
-        if ((int) ($row['contact_id'] ?? 0) > 0) {
-            $input = array('contact_id' => (int) $row['contact_id']);
+        if ($contact_id > 0) {
+            $input = array('contact_id' => $contact_id);
         } elseif ($row) {
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_own_forms.php');
             $user_id = pg_privacy_own_form_user_id($row, pg_privacy_member_accounts(pg_privacy_own_forms_asked(array($row)), false));
@@ -1683,9 +1687,9 @@ function pg_privacy_rule_one($key, $id, $cutoff, $now, $apply, $work = null)
         unset($forms['threads']);
         $lists = $forms + array('application_entry_ids' => _pg_privacy_export_ids($entries), 'file_ids' => _pg_privacy_export_ids($files), 'revision_form_ids' => $revision_form_ids) + pg_privacy_wtable_form_scope($forms['form_ids']);
     } else {
-        $row = db_item("SELECT user_id, contact_id, billing_email_address" . (pg_schema_has('orders', 'type') ? ", type" : "") . " FROM orders WHERE id = '" . $id . "'");
+        $row = db_item("SELECT user_id, contact_id, order_date, billing_email_address" . (pg_schema_has('orders', 'type') ? ", type" : "") . " FROM orders WHERE id = '" . $id . "'");
         $row = is_array($row) ? $row : array();
-        $input = array('contact_id' => (int) ($row['contact_id'] ?? 0), 'email' => (string) ($row['billing_email_address'] ?? ''));
+        $input = array('contact_id' => pg_privacy_number_then($row['contact_id'] ?? 0, $row['order_date'] ?? 0), 'email' => (string) ($row['billing_email_address'] ?? ''));
 
         if (($row['type'] ?? '') !== 'local') {
             $input['user_id'] = (int) ($row['user_id'] ?? 0);

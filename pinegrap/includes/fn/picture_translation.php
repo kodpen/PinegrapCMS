@@ -554,8 +554,10 @@ function pg_picture_tr_uses_write($file_id, $words)
 /**
  * A file deleted for good, binned or flattened: its uses, its rows and the
  * languages' pictures go; an animation's languages' copies are files rows
- * of their own as a picture's are, deleted the same way. Strings and translations stay, as for a page. A
- * binned file keeps its uses: restored, its next visit in a language writes
+ * of their own as a picture's are, deleted the same way. Strings and
+ * translations stay, as for a page, but for a deleted file that came with a
+ * submission: what only it used goes with it. A binned file keeps its uses:
+ * restored, its next visit in a language writes
  * a waiting row again, which the page pass asks only of a file with texts.
  *
  * @param int  $file_id
@@ -570,7 +572,16 @@ function pg_picture_tr_forget($file_id, $keep_texts = false)
     }
 
     if (!$keep_texts && pg_picture_tr_store_ready()) {
-        db("DELETE FROM translation_uses WHERE owner_type = 'file' AND owner_id = '$file_id'");
+        require_once(PG_FUNCTIONS_DIR . '/includes/translate/record_texts.php');
+        $texts = pg_tr_files_texts(array($file_id));
+
+        // A flattened or rotated file is still there, and draws its texts yet.
+        if ($texts['uses'] && !db_value("SELECT id FROM files WHERE id = '$file_id'")
+            && db_value("SELECT id FROM form_data WHERE file_id = '$file_id' LIMIT 1")) {
+            pg_tr_texts_drop($texts);
+        } else {
+            db("DELETE FROM translation_uses WHERE owner_type = 'file' AND owner_id = '$file_id'");
+        }
     }
 
     if (!pg_picture_tr_ready()) {
@@ -2596,7 +2607,8 @@ function pg_picture_tr_languages_answer($request, $user)
     $words_url = $may_write ? OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/translations.php?group=pictures' : '';
 
     return array(array('status' => 'success', 'words' => $words, 'hash' => $canvas['hash'], 'kind' => $canvas['kind'], 'doc' => $canvas['doc'],
-        'base' => $canvas['base'] ? (int) $canvas['base']['version_id'] : 0, 'name' => (string) $file['row']['name'], 'languages' => $languages,
+        'base' => $canvas['base'] ? (int) $canvas['base']['version_id'] : 0, 'name' => (string) $file['row']['name'],
+        'source_name' => pg_tr_language_label(pg_tr_source_language()), 'languages' => $languages,
         'words_url' => $words_url, 'may_write' => $may_write, 'animation' => ($canvas['kind'] === 'animation') ? pg_picture_tr_animation_facts($canvas, $user) : null), 200);
 }
 

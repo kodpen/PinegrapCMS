@@ -39,7 +39,6 @@ function settings_ai_voice_rows_test_ai($over = array())
 		'missing'  => array(),
 		'apps'     => array(array('id' => 7, 'name' => 'Pinegrap AI', 'status' => 'active')),
 		'app'      => array('id' => 7, 'name' => 'Pinegrap AI', 'status' => 'active', 'scopes' => array('workspace:read', 'workspace:write', 'tasks:write', 'orders:read')),
-		'scopes'   => array('workspace:read', 'workspace:write', 'tasks:write'),
 		'notices'  => array(),
 		'license'  => array('label' => 'Valid until 01.01.2027', 'tone' => 'pg-tone-teal'),
 		'tokens'   => 'Tokens, last 7 days: 1,200; last 30 days: 4,800',
@@ -191,15 +190,12 @@ function test_settings_ai_voice_rows_ai_application()
 	pg_assert_contains('<strong>Pinegrap AI</strong> <span class="pg-text-meta">#7</span>', $html, 'its name and number');
 	pg_assert_contains(h(lang('It needs no secret: Pinegrap AI runs inside this site.')), $html, 'one line');
 	pg_assert_contains('<label class="pg-field-label" for="ws_ai_app_id">' . h(lang('Use another application')) . '</label>', $html, 'Use another application with its select');
-	pg_assert_false(strpos($html, h(lang('The application lacks:'))) !== false, 'it lacks nothing');
+	pg_assert_contains('data-bs-target="#pgset-ws-permission-ai"', $html, 'its permissions are a button that opens their window');
 
 	$none = ws_ai_drawer_html(settings_ai_voice_rows_test_ai(array('app' => null, 'config' => array('enabled' => true, 'app_id' => 0, 'model' => '', 'license_set' => true), 'missing' => array('x'))));
 	pg_assert_contains('name="ws_ai_key_create" value="1"', $none, 'Create Pinegrap AI\'s key');
 	pg_assert_contains(h(lang('Makes the application Pinegrap AI writes through; it writes only in the Workspace and the Tasks.')), $none, 'and one line');
-
-	$lacking = settings_ai_voice_rows_test_ai();
-	$lacking['app']['scopes'] = array('workspace:read');
-	pg_assert_contains(h(lang('The application lacks:')) . ' <span class="font-monospace">workspace:write, tasks:write</span>', ws_ai_drawer_html($lacking), 'what the application lacks is said');
+	pg_assert_false(strpos($none, 'pgset-ws-permission-ai') !== false, 'and no permissions to open without one');
 }
 
 function test_settings_ai_voice_rows_ai_posted_names_unchanged()

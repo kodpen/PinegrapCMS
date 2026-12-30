@@ -32,6 +32,7 @@
 - agent-guide-job-recipes.md: The recipes for an assistant's everyday jobs (variants, work given out, decisions, plans, an open screen filled) in the guide, the skills and Pinegrap AI's tool texts
 - agent-guide-overview.md: The AI agent guide as a whole (2026.11.0, #10709 to #11236): decisions, its parts, which file holds what, how a part is added, what was left out [decision: decisions-made-product-139.md, decisions-made-product-85.md]
 - agent-guide-panel-door.md: The guide for a browser agent through the panel session: agent_guide.php, llms.txt in the software folder, the rel="help" head link, "AI agent guide" in the account menu, the designer link
+- agent-guide-panel-foot.md: The panel's foot names the guide: "AI agent guide" and a sentence on every panel screen, the documentation's llms.txt without a private label, where it is not drawn, and the count behind it
 - agent-guide-panel.md: The guide's panel topic for a browser agent: screens from the Ctrl+K list under the viewer's gates, Save button, the Assistant column's lines, Visual Page Editor rules, whose gates, sizes
 - agent-guide-sizes.md: The MCP tool list measured before the AI agent guide (2026-11-20) and at its close-out (2026-11-24): bytes, tools, the largest areas, the compact list, the opening instructions
 - agent-guide-tools-by-scope.md: The guide's topic text per caller: lines naming only tools the caller's scopes do not cover left out, mixed lines marked "(not on this connection)", emptied sections dropped (#14492)
@@ -406,7 +407,7 @@
 - tiktok-events-hunt.md: The bug hunt in the TikTok Events API sender (2026-12-06): what was read, the two faults fixed, what was left and why
 - time-zone-window-last-second.md: getTransitions($from, $to) leaves out a clock change on $to itself; the sales report asks to $to + 1, quiet hours need no change; the symptom and the tests
 - translations-api-dry-run.md: The translation API writes take X-Dry-Run (PR #1911, TS7): where each stops, the batch counts, translate_api_write_check(), pg_tr_result_judge(), pg_tr_reviewed_kept()
-- translations-api-record-texts.md: A form record's texts in the translation store are read by whoever may read the record: forms:read and the form's own rules; counts, writes, updates and Claude's jobs without it
+- translations-api-record-texts.md: A form record's texts in the translation store are read by whoever may read the record: forms:read and the form's own rules; counts, writes, updates and Claude's jobs without it [decision: here]
 - translations-api-updates.md: Translation updates over the API (TS7): start, list, read with failed texts; the glossary delete; the Images and Cookie window groups; translation.update_finished
 - webhook-delivery-hunt.md: Bug hunt of outbound webhook delivery: expired application keys and scopes taken away after queueing are now refused at send time; what read clean (claim, retries, signature, SSRF guard, log address)
 - webhook-record-numbers.md: Every webhook event that names an order, invoice or quote by its id gives the number beside it (order_number, invoice_number, quote_number), null for none; where each is read, what a flow offers

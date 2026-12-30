@@ -110,6 +110,69 @@ function test_page_copy_form_fields_beside_the_page_own_form()
 	pg_assert_same(array('x' => 1), $out[0]['rules'], 'own rules kept');
 }
 
+// "Include in translation" of a field new on the live page: the draft's row
+// has the person's last word, the control only the first one.
+function test_page_copy_form_new_field_takes_the_switch_of_the_draft_row()
+{
+	$fields = array(
+		_test_page_copy_field('Icon ', array('translate' => true)),
+		_test_page_copy_field('note', array('translate' => false)),
+		_test_page_copy_field('unsaved', array('translate' => false)),
+		_test_page_copy_field('email', array('id' => 5, 'translate' => true)),
+	);
+	$rows = array(
+		_test_page_copy_field('icon', array('id' => 900, 'translate' => false)),
+		_test_page_copy_field('note', array('id' => 901, 'translate' => true)),
+		_test_page_copy_field('email', array('id' => 902, 'translate' => false)),
+	);
+	$out = pg_page_copy_form_switches($fields, $rows);
+
+	pg_assert_same(array(false, true, false, true), array_column($out, 'translate'), 'the row\'s, the row\'s, the control\'s, the live field\'s own');
+	pg_assert_same(array(0, 0, 0, 5), array_column($out, 'id'), 'nothing else is taken');
+	pg_assert_same($fields, pg_page_copy_form_switches($fields, array()), 'a draft with no rows');
+
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/page_copy_parts.php');
+	$taken = strpos($source, '$fields = pg_page_copy_form_switches($fields, pg_cf_load_page_fields($draft));');
+	pg_assert_true(($taken !== false) && ($taken < strpos($source, 'pg_cf_sync_page_form($live, $fields')), 'taken before the live form is written');
+}
+
+// A draft goes live over a page that has the field: closing the switch is
+// carried, opening it is not and is said, whoever publishes.
+function test_page_copy_form_carries_a_closed_switch_and_never_an_opened_one()
+{
+	$raw = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/form_draft_switch_run.php') . ' 2>&1');
+	$out = json_decode($raw, true);
+	pg_assert_true(is_array($out), 'the helper answers: ' . $raw);
+	if (!is_array($out)) {
+		return;
+	}
+
+	foreach (array('bundle' => 3, 'nobody' => 0, 'experiment' => 0, 'known' => 3) as $road => $user) {
+		$rows = $out[$road]['rows'];
+		pg_assert_same(array(0, $user), $rows['closed'], $road . ': closed in the draft');
+		pg_assert_same(array(0, 0), $rows['opened'], $road . ': an opened one stays closed');
+		pg_assert_same(array(1, 0), $rows['same'], $road . ': untouched');
+		pg_assert_same(1, count($out[$road]['log']), $road . ': one line, for the field not opened');
+		pg_assert_contains('Opened', $out[$road]['log'][0] ?? '', $road . ': by its name');
+		pg_assert_contains('contact', $out[$road]['log'][0] ?? '', $road . ': and its page');
+		pg_assert_same(1, $out[$road]['asked'], $road . ': the texts of the closed field are looked for');
+
+		if ($road !== 'known') {
+			pg_assert_same(0, $rows['fresh'][0], $road . ': a new field starts as the draft\'s row, closed');
+			pg_assert_same(1, $rows['late'][0], $road . ': or open');
+			pg_assert_same(array(0, 1, 1, 0, 1), $out[$road]['draft'], $road . ': the draft is left as it is');
+		}
+	}
+
+	foreach (array('nothing', 'type', 'taken_back') as $road) {
+		pg_assert_same(array(), $out[$road]['log'], $road . ': nothing to say');
+		pg_assert_same(0, $out[$road]['asked'], $road . ': nothing closed');
+	}
+
+	pg_assert_same(array(0, 0), $out['type']['rows']['opened']);
+	pg_assert_same(array(1, 0), $out['taken_back']['rows']['closed']);
+}
+
 // Every path that shows a draft's layout under a live page's address.
 function test_page_copy_onto_live_is_called_where_a_draft_goes_live()
 {

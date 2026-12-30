@@ -136,8 +136,8 @@ function test_ws_frame_foot_at_the_window_bottom()
 }
 
 // The channel view of workspace.php prints no foot and fills the window;
-// Today (.ws-home) keeps the foot. output_footer() itself prints the same on
-// every screen, as the script switches the two views in place.
+// Today (.ws-home) keeps the foot. output_footer() knows neither view, as the
+// script switches the two in place.
 function test_ws_frame_channel_view_has_no_foot()
 {
 	$source = ws_frame_css_source();
@@ -146,7 +146,7 @@ function test_ws_frame_channel_view_has_no_foot()
 	pg_assert_contains('height: calc(100vh - var(--pg-navbar-h));', ws_frame_css_rule($source, "\n.ws-app:not(:has(.ws-home))"));
 
 	$footer = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/includes/fn/output.php');
-	pg_assert_true(preg_match('/function output_footer\(\$properties = false\)\s*\{\s*\$output_software_labeling = \'\';\s*if \(PRIVATE_LABEL != true\)/', $footer) === 1, 'output_footer() decides its lines by private label alone');
+	pg_assert_true(preg_match('/function output_footer\(\$properties = false\)\s*\{\s*\$output_software_labeling = \'\';\s*if \(PRIVATE_LABEL != true\)/', $footer) === 1, 'output_footer() decides the software\'s lines by private label alone');
 }
 
 // The top bar's search field shows no Ctrl+K on a Workspace screen, and the

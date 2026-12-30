@@ -192,6 +192,7 @@ function test_staff_preview_headers()
 function test_staff_preview_strip()
 {
 	$html = pg_sw_record_staff_preview_strip_html('/software/edit_submitted_form.php?id=5&send_to=%2Fblog%2Fa"b');
+	pg_assert_contains('padding:.75rem 184px .75rem 1rem;', $html, 'room for the button box (175px) at any root font size');
 	pg_assert_contains('This record is not live. Only staff who may edit it see this page.', $html);
 	pg_assert_contains('Edit record', $html);
 	pg_assert_contains('href="/software/edit_submitted_form.php?id=5&amp;send_to=%2Fblog%2Fa&quot;b"', $html, 'the address is escaped');

@@ -945,11 +945,14 @@ function pg_privacy_export_find(array $input)
         $contacts[(int) $row['id']] = $row;
     }
 
-    $lines = pg_privacy_old_lines($found['person']['emails'], $found['person']['contact_ids']);
+    // A number they have now may have been somebody else's before.
+    $live = array_intersect($found['person']['contact_ids'], array_keys($contacts));
+    $held = pg_privacy_held_numbers($found['person']['contact_ids'], $live);
+    $lines = pg_privacy_old_lines($found['person']['emails'], array_diff($found['person']['contact_ids'], $live, array_keys($held)));
     $kept = pg_privacy_old_kept($lines, $contacts, pg_privacy_address_kept($found['person']['emails']));
 
     if (($kept === null) && !pg_privacy_people_shared($contacts)) {
-        return pg_privacy_people_with_numbers(pg_privacy_old_add($found, $lines), $input);
+        return pg_privacy_people_with_numbers(pg_privacy_old_add($found, $lines, $held), $input);
     }
 
     $users += _pg_privacy_export_users(_pg_privacy_export_any(array(
@@ -959,7 +962,7 @@ function pg_privacy_export_find(array $input)
 
     $found = pg_privacy_people_narrow(array('person' => $found['person'], 'users' => $users, 'contacts' => $contacts), pg_privacy_export_seed($input), $input, $kept);
 
-    return pg_privacy_people_with_numbers(pg_privacy_old_add($found, $lines), $input);
+    return pg_privacy_people_with_numbers(pg_privacy_old_add($found, $lines, $held), $input);
 }
 
 /**
@@ -994,14 +997,14 @@ function pg_privacy_export_collect(array $found, $operator_id = 0, $sent_to = ''
     $users = array_values($found['users']);
     $contacts = array_values($found['contacts']);
     $user_ids = $person['user_ids'];
-    $contact_ids = $person['contact_ids'];
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_old_numbers.php');
+    $contact_ids = pg_privacy_scope_plain_contacts(array('contact_ids' => $person['contact_ids']) + pg_privacy_old_scope($found));
     $emails = $person['emails'];
     $limit = pg_privacy_export_row_limit();
     // Who is meant when several people share the address, null otherwise: a
     // record found by an address, a number or a key of one goes through it.
     $meant = isset($found['meant']) ? $found['meant'] : null;
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_people.php');
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_old_numbers.php');
     // The rows tied to the person's contacts, or to the number of one that
     // was deleted before.
     $old = $found['old']['rows'] ?? array();
@@ -1066,9 +1069,9 @@ function pg_privacy_export_collect(array $found, $operator_id = 0, $sent_to = ''
         FROM contacts_contact_groups_xref AS x
         LEFT JOIN contact_groups AS g ON g.id = x.contact_group_id
         LEFT JOIN opt_in AS o ON (o.contact_id = x.contact_id) AND (o.contact_group_id = x.contact_group_id)
-        WHERE " . _pg_privacy_export_in('x.contact_id', $contact_ids) . "
+        WHERE " . _pg_privacy_export_in('x.contact_id', $person['contact_ids']) . "
         ORDER BY x.contact_id, x.contact_group_id",
-        $contact_ids
+        $person['contact_ids']
     );
 
     if (pg_schema_has('contact_tax_exemptions', 'contact_id')) {
@@ -1512,7 +1515,7 @@ function pg_privacy_export_collect(array $found, $operator_id = 0, $sent_to = ''
         // A rhythm is worked out over every order of an address: with a
         // shared one it is several people's.
         $rhythm_shared = is_array($meant) && !$meant['address_only'];
-        $rhythm_keys = pg_privacy_customer_keys($rhythm_shared ? $meant['own'] : $emails, $contact_ids);
+        $rhythm_keys = pg_privacy_customer_keys($rhythm_shared ? $meant['own'] : $emails, $person['contact_ids']);
         $rhythm_where = _pg_privacy_export_any(array(
             _pg_privacy_export_in('customer_key', $rhythm_keys),
             $rhythm_shared ? '' : $by_contact('customer_rhythm'),

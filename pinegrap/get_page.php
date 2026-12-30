@@ -2810,6 +2810,9 @@ else
 
 		$output_seo_toolbar = pg_seo_page_toolbar($page_id, STYLE_ID, $user);
 
+		// The link to the AI agent guide, drawn before the collapse arrow.
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_button_box.php');
+
 		// Set styling for grid mode and full screen buttons.
 		$output_css = '
         <style>
@@ -3051,6 +3054,7 @@ else
 			}
             ' . $output_mobile_border_constraint . '
             ' . $output_seo_toolbar['css'] . '
+            ' . pg_site_box_guide_css() . '
         </style>
                 ';
 		// We are using stristr instead of mb_stristr because mb_stristr requires PHP 5.2,
@@ -3183,6 +3187,7 @@ else
 				' . $output_seo_toolbar['button'] . '
 				' . $output_grid_button . '
 				<button type="button" class="' . $fullscreen_toggle . '" id="software_fullscreen_toggle" title="' . $fullscreen_toggle_title . '" ></button>
+				' . pg_site_box_guide_html(pg_agent_guide_url()) . '
                 
 				<button type="button" id="softwareminimizebuttons" title="' . lang('show or hide buttons') . '" >
 					<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-caret-right" viewBox="0 0 16 16">

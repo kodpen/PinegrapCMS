@@ -2506,6 +2506,7 @@
     "Returns when we are closed": "Kapalıyken iade",
     "Returns, delivery notes, quotes, purchase orders, receipts, payments": "İadeler, irsaliyeler, teklifler, satın alma siparişleri, tahsilatlar, ödemeler",
     "Returns: a buyer can ask for another size or colour instead of their money back. The returns already recorded stay money back.": "İadeler: alıcı parasını geri almak yerine başka beden veya renk isteyebilir. Kayıtlı iadeler para iadesi olarak kalır.",
+    "Returns: an order keeps the return period of the day it was placed, so a shorter period no longer applies to it. The orders already there follow the setting.": "İadeler: sipariş, verildiği günkü iade süresini korur; süre sonradan kısaltılırsa bu siparişe uygulanmaz. Mevcut siparişler ayardaki süreye uyar.",
     "Returns: whether customers can ask for a return or cancel an order is now set on Site Settings, E-Commerce, as it was until now. A return can name which personalised pieces come back.": "İadeler: müşterilerin iade talep edip edemeyeceği ve sipariş iptal edip edemeyeceği artık Site Ayarları, E-Ticaret'ten ayarlanır; bugüne kadarki durum korunur. Bir iade, kişiye özel parçalardan hangilerinin geldiğini belirtebilir.",
     "Reunion": "Réunion",
     "Reusable content blocks placed on pages": "Sayfalara yerleştirilen yeniden kullanılabilir içerik blokları",

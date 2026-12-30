@@ -547,8 +547,11 @@ function pg_panel_shared_component($request, $action)
                 if (!isset($sc_folder_edit[$sc_folder])) {
                     $sc_folder_edit[$sc_folder] = ((int)$user['role'] <= 3) && pg_folder_edit_access($sc_folder, (int)$user['id'], (int)$user['role']);
                 }
-                $sc_form_rows[$sc_i]['may_collection'] = (pg_coll_ready()
-                    && pg_coll_switch_allowed((int)$user['role'], $sc_folder_edit[$sc_folder], $sc_form_row['form_name'] !== null)) ? 1 : 0;
+                $sc_form_may = pg_coll_switch_allowed((int)$user['role'], $sc_folder_edit[$sc_folder], $sc_form_row['form_name'] !== null);
+                $sc_form_rows[$sc_i]['may_collection'] = (pg_coll_ready() && $sc_form_may) ? 1 : 0;
+                // Whether this person may change the form's fields, so also
+                // each field's "Include in translation" switch.
+                $sc_form_rows[$sc_i]['may_fields'] = $sc_form_may ? 1 : 0;
             }
             respond(array('status' => 'success', 'forms' => _sc_flag_binned_pages($sc_form_rows)));
             break;

@@ -18,11 +18,11 @@ description: Rules for a Visitors overview section (includes/visitors/<name>.php
 
 ## How is it printed?
 - Texts through `lang()`, added with `php tools/tr_add.php`; every value through `h()` (`pg_visitors_table()` escapes text cells); counts `pg_format_number()`, percents `pg_visitors_percent()` (the `'{var:1}%'` key, Turkish `%12`, a sign or arrow outside; never a `%` glued in code, `tests/visitors_shell_test.php` reads the files), money from minor units through `prepare_amount()` / `pg_money_text()`; dates in site time.
-- Markup in Bootstrap 6 (`php tools/check_bs6.php --strict`), wide tables in `.table-responsive`; CSS in `@layer custom` on `--pg-*` tokens so light and dark both hold (`panel-css-tokens.md`). Charts through `pg_visitors_chart()`: Chart.js with animation off, a hidden table of the figures for screen readers; a series' `unit` follows its figures, `notes` add tooltip lines (split on `\n`).
+- Markup in Bootstrap 6 (`php tools/check_bs6.php --strict`), wide tables scroll in their card; CSS in `@layer custom` on `--pg-*` tokens so light and dark both hold (`panel-css-tokens.md`). Charts through `pg_visitors_chart()`: Chart.js with animation off, a hidden table of the figures for screen readers; a series' `unit` follows its figures, `notes` add tooltip lines (split on `\n`).
 - No data: `pg_visitors_empty()` with one line saying why, or `''` when a section has nothing to say (alerts with nothing fallen; speed, ai and site search before their ready checks).
 - A link to a section is `pg_visitors_section_url($name, $query)`, the query from `pg_visitor_period_query()`; a section's own filter takes a prefixed name (`speed_device`) so another section's query value is never read.
 
 ## Who sees what?
 - `validate_visitors_access()`: role under 3 or `manage_visitors`. Order, revenue and conversion figures only with `ECOMMERCE`; with commerce off a section shows its other figures.
 - `manage_ecommerce_reports` alone never reaches the screen: the order and shipping reports stay in the Visitors flyout and are reached from the Ecommerce menu (owner decision 4).
-- The screen never changes `welcome.php`, `includes/dashboard/` or `search_console.php`; an unlinked Search Console is a small card linking to `search_console.php` (decisions 5 and 6, `workflow/decisions-made-product-24.md`).
+- The screen never changes `welcome.php`, `includes/dashboard/` or `search_console.php`; an unlinked Search Console is a card linking to `search_console.php` (decisions 5 and 6, `workflow/decisions-made-product-24.md`).

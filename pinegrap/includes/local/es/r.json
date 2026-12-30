@@ -2504,6 +2504,7 @@
     "Returns when we are closed": "Devoluciones cuando estamos cerrados",
     "Returns, delivery notes, quotes, purchase orders, receipts, payments": "Devoluciones, notas de entrega, cotizaciones, órdenes de compra, cobros, pagos",
     "Returns: a buyer can ask for another size or colour instead of their money back. The returns already recorded stay money back.": "Devoluciones: un comprador puede pedir otra talla u otro color en lugar de su dinero. Las devoluciones ya registradas siguen siendo devoluciones de dinero.",
+    "Returns: an order keeps the return period of the day it was placed, so a shorter period no longer applies to it. The orders already there follow the setting.": "Devoluciones: un pedido conserva el plazo de devolución del día en que se realizó, por lo que un plazo más corto ya no se le aplica. Los pedidos ya existentes siguen el ajuste.",
     "Returns: whether customers can ask for a return or cancel an order is now set on Site Settings, E-Commerce, as it was until now. A return can name which personalised pieces come back.": "Devoluciones: si los clientes pueden pedir una devolución o cancelar un pedido se fija ahora en Configuración del sitio, Comercio electrónico, y queda como estaba. Una devolución puede nombrar qué piezas personalizadas vuelven.",
     "Reunion": "Reunión",
     "Reusable content blocks placed on pages": "Bloques de contenido reutilizables colocados en páginas",

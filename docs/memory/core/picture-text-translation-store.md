@@ -24,7 +24,7 @@ module: picture_translation
 - `pg_picture_tr_translations_removed()` after an emptied box (`pg_tr_hand_save()`), the Workspace assistant's, back to pending over the API and Clear translations (`pg_tr_clear()`): a drawn row whose file uses a text with no translation goes to 2.
 
 ## When do a file's texts and rows go?
-- Deleted for good: `pg_file_versions_delete_file()` calls `pg_picture_tr_forget()` first (uses, rows and each language's picture file). Strings and translations stay.
+- Deleted for good: `pg_file_versions_delete_file()`: `pg_picture_tr_forget()` (uses, rows, pictures). Strings stay; a submission's file: `submission-file-translation-texts.md`.
 - A removed language: its rows and pictures go (`pg_picture_tr_language_forget()`, `picture-translation-hunt.md`).
 - Binned or changed outside the editor (rotate, Optimize, an upload over it): the daily `pg_file_versions_sweep()` ends with `pg_picture_tr_prune()` (`pg_picture_tr_prune_reason()`, order: `picture-text-translation-doors.md`). A binned source keeps its uses, so a restore is drawn again (#10569).
 - A source in the object store: the prune's `pg_picture_tr_live()` reads a cached copy, else the row's size; a draw reads the copy (#10569).

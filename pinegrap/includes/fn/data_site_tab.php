@@ -337,11 +337,13 @@ function pg_data_site_summary($levels, $named, $sees, $fills, $words, $stale = a
  * take as many quarters of the width, from the left.
  *
  * A null stop is an empty column: it keeps the stops after it under their
- * heads. A null $value is the mixed state: no stop chosen, the rail striped
+ * heads. A stop that cannot be chosen is array('lock' => true, 'label' => why):
+ * a faint lock in its column, no radio, so no click and no key reaches it.
+ * A null $value is the mixed state: no stop chosen, the rail striped
  * (pg_reach_style()); $describedby then names what is mixed.
  *
  * @param string          $name        the radios' field name
- * @param array           $stops       list of array('value' => int|string, 'label' => full name, 'icon' => bi-…, 'data' => array(attribute => value)), or null
+ * @param array           $stops       list of array('value' => int|string, 'label' => full name, 'icon' => bi-…, 'data' => array(attribute => value)), a lock, or null
  * @param int|string|null $value       the chosen value
  * @param string          $labelledby  id of the element that names the group
  * @param string          $describedby id of the element that describes it, or ''
@@ -353,7 +355,7 @@ function pg_reach_scale($name, $stops, $value, $labelledby, $describedby = '')
     $at = ($value === null) ? -1 : 0;
 
     foreach ($stops as $index => $stop) {
-        if (($stop !== null) && ($value !== null) && ((string) $stop['value'] === (string) $value)) {
+        if (($stop !== null) && empty($stop['lock']) && ($value !== null) && ((string) $stop['value'] === (string) $value)) {
             $at = $index;
         }
     }
@@ -365,6 +367,11 @@ function pg_reach_scale($name, $stops, $value, $labelledby, $describedby = '')
 
         if ($stop === null) {
             $html .= '<span class="pg-reach-gap' . $passed . '" aria-hidden="true"></span>';
+            continue;
+        }
+
+        if (!empty($stop['lock'])) {
+            $html .= '<span class="pg-reach-gap is-lock' . $passed . '" title="' . h($stop['label']) . '" aria-hidden="true"><i class="bi bi-lock"></i></span>';
             continue;
         }
 
@@ -387,8 +394,9 @@ function pg_reach_scale($name, $stops, $value, $labelledby, $describedby = '')
 }
 
 /**
- * The rules of the mixed state, for a page that draws one: the rail
- * striped, and a ring on the dot that holds the focus, since no knob shows.
+ * The rules of the mixed state and of a locked stop, for a page that draws
+ * one: the rail striped, and a ring on the dot that holds the focus, since no
+ * knob shows; the lock faint in the middle of its column.
  *
  * @return string HTML
  */
@@ -401,6 +409,8 @@ function pg_reach_style()
         background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--pg-accent) 26%, transparent) 0 5px, transparent 5px 10px);
         box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pg-accent) 34%, transparent); }
     .pg-reach-stop > input:focus-visible:not(:checked) ~ .pg-reach-dot { outline: 2px solid var(--pg-accent); outline-offset: 4px; }
+    .pg-reach-gap.is-lock { position: relative; display: grid; place-items: center; color: var(--pg-fg-3); font-size: 12px; line-height: 1; cursor: not-allowed; }
+    .pg-reach-stop:has(> input:disabled) { cursor: not-allowed; }
 }
 </style>';
 }

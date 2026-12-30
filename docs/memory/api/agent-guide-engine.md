@@ -33,4 +33,4 @@ module: agent_guide, agent_guide_start
 
 ## Which sizes hold?
 - `pg_agent_guide_sizes()`, held by the test: topic list 1,536 bytes, a topic 4,096, the opening instructions 3,072. A subject that needs more is a second topic.
-- Measured at AG1: start 2,448 bytes with every module on; the whole list 1,532 (2026-12-30): a further one needs shorter `when`s; the opening instructions 2,881 (the two guide lines 354).
+- Measured: start 3,812 bytes with every module on (2026-12-30); the whole list 1,532 (2026-12-30): a further one needs shorter `when`s; the opening instructions 2,881 (the two guide lines 354).

@@ -1525,6 +1525,8 @@ function mp_order_write($account, $package, $map_id) {
 
 	pg_order_tax_settle($order_id);
 
+	pg_return_period_keep($order_id);
+
 	// This order never passes the checkout's completion, so each line is
 	// inserted with the proof mark of its product, once: a known package comes
 	// back without this function. One that already left waits for nothing.

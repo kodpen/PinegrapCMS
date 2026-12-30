@@ -174,6 +174,11 @@ function test_seo_score_button_box_icons_read_in_both_sets()
 	$light_icons['collapse arrow'] = $arrow;
 	$dark_icons['collapse arrow'] = $arrow;
 
+	$guide = seo_score_contrast_icon_fill(seo_score_contrast_source('includes/fn/site_button_box.php'), '#software_agent_guide_link{');
+
+	$light_icons['agent guide'] = $guide;
+	$dark_icons['agent guide'] = $guide;
+
 	foreach (array('light' => array($light, $light_icons), 'dark' => array($dark, $dark_icons)) as $set => $pair) {
 		foreach ($pair[1] as $name => $fill) {
 			pg_assert_true($fill !== '', 'the ' . $name . ' colour is found (' . $set . ')');

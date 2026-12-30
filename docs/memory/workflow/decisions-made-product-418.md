@@ -23,4 +23,4 @@ description: Decisions made, product part 418 (2026-12-28): the unit price's rul
 ## Does a monthly plan keep its day after "This and the following"? (architect, 2026-12-28, #22494)
 - A plan on the 31st changed on a shorter month's last day stays on the 28th. If `ws_personal_plans.repeat_of` can give the day of the series it was cut from, it is mended now; if it needs a column, in the next version, asked of the owner then.
 
-Related: docs/memory/plans/product-unit-price.md, docs/memory/api/accounting-sync-gift-cards.md, docs/memory/workspace/workspace-personal-plan-repeat.md
+Related: docs/memory/commerce/product-content-unit-price.md, docs/memory/api/accounting-sync-gift-cards.md, docs/memory/workspace/workspace-personal-plan-repeat.md

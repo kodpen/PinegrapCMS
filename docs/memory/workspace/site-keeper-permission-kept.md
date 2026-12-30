@@ -35,4 +35,4 @@ description: How the Site keeper's permission is stored (site_keeper_permission.
 
 Tests: `tests/site_keeper_permission_test.php`.
 
-Related: docs/memory/workspace/site-keeper-plan.md, docs/memory/workspace/site-keeper-row.md, docs/memory/workspace/site-keeper-actor.md
+Related: docs/memory/workspace/site-keeper-plan-stands.md, docs/memory/workspace/site-keeper-plan.md, docs/memory/workspace/site-keeper-row.md, docs/memory/workspace/site-keeper-actor.md

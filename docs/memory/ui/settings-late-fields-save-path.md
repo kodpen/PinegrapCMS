@@ -19,6 +19,9 @@ description: Which functions of the Site Settings window compare with the fields
 - Add the arrived part to `arrived`, `opened` and `baseline` when it lands, and to the pane read again at the save.
 - Tests first: a late field untouched is not posted as a change; one changed elsewhere meanwhile is kept; a refused one opens its drawer.
 
-These are readings of the code, not tried in a browser: try each before the change rests on it.
+## What does a drawer read when it is opened do today?
+- Tried with the permission windows (#23708): saved from the settings window, a late part's fields are posted, one left as drawn changes nothing, and a refusal keeps what was chosen in the drawer.
+- The refusal's line stands on the pane, behind the drawer, for every drawer.
+- On the page without the settings window a refused save shows its line, with the drawer shut and what was chosen lost: the part is read anew.
 
 Related: docs/memory/ui/settings-assistants-list.md

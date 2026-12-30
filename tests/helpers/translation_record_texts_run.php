@@ -11,7 +11,7 @@
  * The data is made up: form page 7 with the fields 1 (text box) and 2 (rich
  * text area), in the translation, and 3 (text area), taken out earlier. The
  * records are 11, 12 and 13; the title of 11 is also on a page, and 12 and 13
- * share a title.
+ * share a title. The pictures are named at their rows below.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -88,7 +88,8 @@ function db_q($sql, $values = array())
 function pg_schema_has($table, $column = '') { return (strpos($table, 'translat') === 0) || ($column === 'translate_values'); }
 function pg_tr_load() { }
 function pg_coll_rows_held_ids($ids, $many = false) { return array(); }
-function pg_record_files_delete($files) { return array(); }
+function pg_picture_tr_store_ready() { return true; }
+function pg_picture_tr_ready() { return false; }
 
 /**
  * Loads functions of a product file, their calls to functions that are not
@@ -136,6 +137,7 @@ foreach (array(
 	'form_data (id INTEGER PRIMARY KEY, form_id INTEGER, form_field_id INTEGER, data, file_id INTEGER DEFAULT 0)',
 	'form_fields (id INTEGER PRIMARY KEY, page_id INTEGER, type, wysiwyg, sort_order, translate_values INTEGER)',
 	'shared_components (id INTEGER PRIMARY KEY, system_region_config)',
+	'files (id INTEGER PRIMARY KEY, name, attachment)',
 ) as $table) {
 	$pg_rt_db->exec('CREATE TABLE ' . $table);
 }
@@ -200,13 +202,35 @@ if ($argv[1] === 'binned_page_text') {
 $pg_rt_widget = json_encode(array('regionType' => 'form_list_view', 'custom_form_page_id' => 7, 'translate_records' => 1));
 $pg_rt_off = json_encode(array('regionType' => 'form_list_view', 'custom_form_page_id' => 7, 'translate_records' => 0));
 
+// file => the record that holds it (null: none, 0: an answer of a product's
+// form) and its texts. 21 has an earlier wording; "Red kite" is on a page and
+// "Same words" on two uploads and a picture of the site.
+foreach (array(
+	20 => array(null, array('Site picture words', 'Same words')),
+	21 => array(11, array('Upload of eleven', 'Red kite', 'Same words')),
+	22 => array(0, array('Upload of an order', 'Same words')),
+) as $pg_rt_file => $pg_rt_held) {
+	db("INSERT INTO files VALUES ($pg_rt_file, '', " . (($pg_rt_held[0] === null) ? 0 : 1) . ')');
+
+	if ($pg_rt_held[0] !== null) {
+		db("INSERT INTO form_data (form_id, form_field_id, data, file_id) VALUES ($pg_rt_held[0], 4, '', $pg_rt_file)");
+	}
+
+	foreach ($pg_rt_held[1] as $pg_rt_at => $pg_rt_text) {
+		db('INSERT INTO translation_uses (string_id, owner_type, owner_id, field) VALUES (' . pg_rt_string($pg_rt_text) . ", 'file', $pg_rt_file, 'f$pg_rt_file:$pg_rt_at')");
+	}
+}
+
+db('UPDATE translation_uses SET prev_string_id = ' . pg_rt_string('Old upload of eleven') . " WHERE field = 'f21:0'");
+
 function pg_rt_store()
 {
 	return array(
 		'uses'         => db_values("SELECT owner_type || ' ' || field FROM translation_uses ORDER BY id"),
 		'strings'      => db_values("SELECT source_text FROM translation_strings ORDER BY id"),
 		'translations' => (int) db_value("SELECT COUNT(*) FROM translations"),
-		'previous'     => (int) db_value("SELECT COUNT(*) FROM translation_uses WHERE prev_string_id > 0"),
+		'previous'     => (int) db_value("SELECT COUNT(*) FROM translation_uses WHERE prev_string_id > 0 AND owner_type <> 'file'"),
+		'of_files'     => (int) db_value("SELECT COUNT(*) FROM translation_uses WHERE prev_string_id > 0 AND owner_type = 'file'"),
 	);
 }
 
@@ -235,10 +259,52 @@ if (is_file(PG_FUNCTIONS_DIR . '/includes/translate/record_texts.php')) {
 	require_once PG_FUNCTIONS_DIR . '/includes/translate/record_texts.php';
 }
 
+pg_rt_load('includes/fn/record_files.php', array('pg_record_files_delete'));
 pg_rt_load('includes/fn/collection_rows.php', array('pg_coll_rows_delete_rows'));
 pg_rt_load('includes/fn/submitted_form_writes.php', array('pg_submitted_form_delete'));
 
+pg_rt_load('includes/fn/picture_translation.php', array('pg_picture_tr_forget'));
+pg_rt_load('includes/fn/product_form_uploads.php', array('pg_pfu_remove_files_where', 'pg_pfu_files_to_remove', 'pg_pfu_unlink_files'));
+pg_rt_load('includes/fn/privacy.php', array('_pg_privacy_erase_apply_files', '_pg_privacy_erase_write'));
+
 switch ($argv[1]) {
+	// As the File Manager and the Recycle Bin delete one: its row, then what
+	// was kept of it.
+	case 'file_alone':
+		db('DELETE FROM files WHERE id = 21');
+		pg_picture_tr_forget(21);
+		break;
+
+	case 'site_picture_alone':
+		db('DELETE FROM files WHERE id = 20');
+		pg_picture_tr_forget(20);
+		break;
+
+	// Rotated, or saved without its layers: the file is there.
+	case 'file_flattened':
+		pg_picture_tr_forget(21);
+		break;
+
+	case 'file_binned':
+		pg_picture_tr_forget(21, true);
+		break;
+
+	case 'files_of_record':
+		pg_record_files_delete(array(array('id' => 21, 'name' => ''), array('id' => 22, 'name' => '')));
+		break;
+
+	case 'product_form_files':
+		pg_pfu_remove_files_where('form_data.file_id = 22');
+		break;
+
+	case 'erase_files':
+		// The answers went first; a picture of the site was once worded so.
+		db('DELETE FROM form_data WHERE file_id = 21');
+		db('UPDATE translation_uses SET prev_string_id = ' . pg_rt_string('Upload of eleven') . " WHERE field = 'f20:0'");
+		$pg_rt_before = pg_rt_store();
+		_pg_privacy_erase_apply_files('`id` IN (21)', array(), array(), 'Erased');
+		break;
+
 	case 'other_kind':
 	case 'binned_page_text':
 	case 'delete_one':
@@ -395,6 +461,8 @@ echo json_encode(array(
 	'orphans'      => (int) db_value("SELECT COUNT(*) FROM translations WHERE string_id NOT IN (SELECT id FROM translation_strings)"),
 	'missing'      => count($pg_rt_after['strings']) - $pg_rt_after['translations'],
 	'previous'     => $pg_rt_after['previous'],
+	'of_files'     => $pg_rt_after['of_files'],
+	'files_left'   => array_map('intval', db_values('SELECT id FROM files ORDER BY id')),
 	'strings_left' => $pg_rt_after['strings'],
 	'store'        => $pg_rt_asked,
 ), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);

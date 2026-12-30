@@ -10,6 +10,9 @@
  * A number can be given out again after a server restart, so a record is
  * taken only while the deleted contact held it: not newer than the delete
  * line, and in a table without a date only when nobody had the number since.
+ * The same holds the other way round: whoever has such a number today has the
+ * records made since the last delete line of it. Such a number is called held:
+ * its records are found by their ids, never by the number.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -60,11 +63,83 @@ function pg_privacy_old_tables()
 }
 
 /**
- * The delete lines of the contacts that carried one of the addresses, whose
- * number is not one the person has now.
+ * Of a person's contact numbers, those another contact had before: one with
+ * a contact today that has a delete line, and one without that has several.
+ *
+ * @param int[] $contact_ids
+ * @param int[] $live         those of them a contact has now
+ * @return array  number => line (id of its last delete line), at, live
+ */
+function pg_privacy_held_numbers(array $contact_ids, array $live)
+{
+    $where = _pg_privacy_export_in('entity_id', _pg_privacy_export_ids($contact_ids));
+    $held = array();
+
+    if (($where === '') || !pg_audit_ready()) {
+        return $held;
+    }
+
+    foreach ((array) db_items("SELECT entity_id, COUNT(*) AS times, MAX(id) AS line, MAX(created_at) AS at FROM audit_log WHERE (entity_type = 'contact') AND (action = 'delete') AND " . $where . " GROUP BY entity_id") as $row) {
+        $is_live = in_array((int) $row['entity_id'], $live, true);
+
+        if ($is_live || ((int) $row['times'] > 1)) {
+            $held[(int) $row['entity_id']] = array('line' => (int) $row['line'], 'at' => (int) $row['at'], 'live' => $is_live);
+        }
+    }
+
+    return $held;
+}
+
+/**
+ * The contact a record names, by the day it was made: 0 when the number has
+ * gone to somebody else since, or its contact had gone before.
+ *
+ * @param int $contact_id
+ * @param int $at          when the record was made
+ * @return int
+ */
+function pg_privacy_number_then($contact_id, $at)
+{
+    $contact_id = (int) $contact_id;
+
+    if (($contact_id <= 0) || !pg_audit_ready()) {
+        return max(0, $contact_id);
+    }
+
+    $gone = array_map('intval', (array) db_values("SELECT created_at FROM audit_log WHERE (entity_type = 'contact') AND (action = 'delete') AND (entity_id = '" . $contact_id . "')"));
+
+    if (!$gone) {
+        return $contact_id;
+    }
+
+    $since = count(array_filter($gone, function ($day) use ($at) {
+        return $day >= (int) $at;
+    }));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_export.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_people.php');
+    $live = (bool) _pg_privacy_people_live('contacts', 'id', array($contact_id));
+
+    return ($live ? ($since === 0) : ($since === 1)) ? $contact_id : 0;
+}
+
+/**
+ * The contact a personal data request is tied to: whoever had the number
+ * when it was received.
+ *
+ * @param array $request  contact_id, received_at
+ * @return int
+ */
+function pg_privacy_request_contact(array $request)
+{
+    return pg_privacy_number_then($request['contact_id'] ?? 0, $request['received_at'] ?? 0);
+}
+
+/**
+ * The delete lines of the contacts that carried one of the addresses.
  *
  * @param string[] $emails
- * @param int[]    $contact_ids  the person's living contacts
+ * @param int[]    $contact_ids  numbers not to look for: every record of them
+ *                               is found by the number
  * @return array[]  id, contact_id, at, email, first_name, last_name, merged
  *                  (its records went to the contact it was merged into, by
  *                  staff's word the same person)
@@ -131,10 +206,13 @@ function pg_privacy_old_lines(array $emails, array $contact_ids)
  * @param array[] $all    every contact line of those numbers: id, entity_id,
  *                        created_at, action
  * @param int[]   $live   the numbers a contact has now
+ * @param array[] $held   pg_privacy_held_numbers(): the person has the living
+ *                        ones since the last delete line. One only they
+ *                        themselves had before is not in the answer
  * @return array  spans (number => list of (after, until)), again (the
  *                numbers somebody had since), alone (those nobody else had)
  */
-function pg_privacy_old_spans(array $lines, array $all, array $live)
+function pg_privacy_old_spans(array $lines, array $all, array $live, array $held = array())
 {
     $spans = array();
     $again = array_fill_keys(array_map('intval', $live), true);
@@ -160,6 +238,20 @@ function pg_privacy_old_spans(array $lines, array $all, array $live)
         $spans[$line['contact_id']][] = array($after, $line['at']);
     }
 
+    foreach ($held as $number => $since) {
+        $others = array_filter($all, function ($row) use ($number, $mine) {
+            return ((int) $row['entity_id'] === $number) && ($row['action'] === 'delete') && !isset($mine[(int) $row['id']]);
+        });
+
+        if (!$others) {
+            unset($spans[$number]);
+            continue;
+        }
+
+        $spans[$number] = array_merge($spans[$number] ?? array(), $since['live'] ? array(array($since['at'], PHP_INT_MAX)) : array());
+        $again[$number] = true;
+    }
+
     $again = array_intersect_key($again, $spans);
 
     return array(
@@ -170,13 +262,44 @@ function pg_privacy_old_spans(array $lines, array $all, array $live)
 }
 
 /**
- * Which rows of one table are the deleted contact's. Pure.
+ * When the holders of a number that a contact was merged into began to have
+ * it, those after a delete line only. Pure.
  *
- * @param array[] $rows   id, contact_id, made (0 when the row does not say)
- * @param array   $spans  pg_privacy_old_spans()
+ * @param array[] $all  see pg_privacy_old_spans()
+ * @return array  number => days
+ */
+function pg_privacy_old_joined(array $all)
+{
+    $joined = array();
+
+    foreach ($all as $merge) {
+        $began = 0;
+
+        foreach (($merge['action'] === 'merge') ? $all : array() as $row) {
+            if (($row['action'] === 'delete') && ((int) $row['entity_id'] === (int) $merge['entity_id']) && ((int) $row['id'] < (int) $merge['id'])) {
+                $began = max($began, (int) $row['created_at']);
+            }
+        }
+
+        if ($began > 0) {
+            $joined[(int) $merge['entity_id']][] = $began;
+        }
+    }
+
+    return $joined;
+}
+
+/**
+ * Which rows of one table are the person's. Pure.
+ *
+ * @param array[] $rows   id, contact_id, made (0 when the row does not say),
+ *                        known (it carries their address, which finds it)
+ * @param array   $spans  pg_privacy_old_spans(), and joined of
+ *                        pg_privacy_old_joined()
  * @return array  ids; left, how many cannot be told to be theirs: a row
- *                without a day under a number others had, or one written
- *                under the number after the contact was gone
+ *                without a day under a number others had, one written under
+ *                the number after the contact was gone, or one a merge may
+ *                have brought to it
  */
 function pg_privacy_old_sort(array $rows, array $spans)
 {
@@ -187,19 +310,35 @@ function pg_privacy_old_sort(array $rows, array $spans)
         $number = (int) $row['contact_id'];
         $made = (int) $row['made'];
         $mine = false;
+        $unsure = false;
 
         if ($made <= 0) {
             $mine = in_array($number, $spans['alone'], true);
-            $left += $mine ? 0 : 1;
+            $unsure = !$mine;
         } else {
-            foreach ($spans['spans'][$number] ?? array() as $span) {
+            $theirs = $spans['spans'][$number] ?? array();
+            $began = array_column($theirs, 0);
+            $joined = $spans['joined'][$number] ?? array();
+
+            foreach ($theirs as $span) {
                 $mine = $mine || (($made > $span[0]) && ($made <= $span[1]));
             }
 
             // One made since is the new holder's when there is one.
-            $last = max(array_column($spans['spans'][$number] ?? array(array(0, 0)), 1));
-            $left += (!$mine && ($made > $last) && !in_array($number, $spans['again'], true)) ? 1 : 0;
+            $unsure = !$mine && !in_array($number, $spans['again'], true) && ($made > max(array_column($theirs, 1) ?: array(0)));
+
+            // Of what was there before a merge it cannot be told what came
+            // with it: one of theirs may be the other's, and the reverse.
+            foreach ($joined as $day) {
+                if (($made <= $day) && ($mine !== in_array($day, $began, true))) {
+                    $mine = false;
+                    $unsure = true;
+                    break;
+                }
+            }
         }
+
+        $left += ($unsure && empty($row['known'])) ? 1 : 0;
 
         if ($mine) {
             $ids[] = (int) $row['id'];
@@ -210,27 +349,63 @@ function pg_privacy_old_sort(array $rows, array $spans)
 }
 
 /**
- * The records tied to the numbers of the deleted contacts.
+ * The column of each table that holds the address its rows are found by too.
+ * Pure but for lang().
  *
- * @param array[] $lines  pg_privacy_old_lines()
- * @return array  rows (table => ids), numbers (those nobody else had: what
- *                names a contact without a day is looked for by them), left
+ * @return array  table => column
  */
-function pg_privacy_old_records(array $lines)
+function pg_privacy_old_addresses()
 {
-    $old = array('rows' => array(), 'numbers' => array(), 'left' => 0);
-    $numbers = _pg_privacy_export_ids(array_column($lines, 'contact_id'));
+    $columns = array();
+
+    foreach (pg_privacy_erase_tables() as $entry => $spec) {
+        $column = array_search('emails', $spec['find'], true);
+
+        if ($column !== false) {
+            $columns[$spec['table'] ?? $entry] = $column;
+        }
+    }
+
+    // The erasure finds these by a list of their own.
+    return $columns + array('orders' => 'billing_email_address', 'ws_mail_conversations' => 'customer_email');
+}
+
+/**
+ * The records tied to the numbers of the deleted contacts, and to those of
+ * the living ones that somebody else had before.
+ *
+ * @param array[]  $lines   pg_privacy_old_lines()
+ * @param array[]  $held    pg_privacy_held_numbers()
+ * @param string[] $emails  the person's
+ * @return array  rows (table => ids), numbers (those nobody else had: what
+ *                names a contact without a day is looked for by them), held
+ *                (those of $held somebody else did have), left
+ */
+function pg_privacy_old_records(array $lines, array $held = array(), array $emails = array())
+{
+    $old = array('rows' => array(), 'numbers' => array(), 'held' => array(), 'left' => 0);
+    $numbers = _pg_privacy_export_ids(array_merge(array_column($lines, 'contact_id'), array_keys($held)));
 
     if (!$numbers) {
         return $old;
     }
 
-    $spans = pg_privacy_old_spans(
-        $lines,
-        (array) db_items("SELECT id, entity_id, created_at, action FROM audit_log WHERE (entity_type = 'contact') AND " . _pg_privacy_export_in('entity_id', $numbers)),
-        _pg_privacy_people_live('contacts', 'id', $numbers)
-    );
+    $all = (array) db_items("SELECT id, entity_id, created_at, action FROM audit_log WHERE (entity_type = 'contact') AND " . _pg_privacy_export_in('entity_id', $numbers));
+    $spans = pg_privacy_old_spans($lines, $all, _pg_privacy_people_live('contacts', 'id', $numbers), $held);
+    $spans['joined'] = pg_privacy_old_joined($all);
+    $numbers = array_keys($spans['spans']);
     $old['numbers'] = _pg_privacy_export_ids($spans['alone']);
+    $old['held'] = array_intersect_key($held, $spans['spans']);
+
+    if (!$numbers) {
+        return $old;
+    }
+
+    // What is worked out again every night is about whoever has the number.
+    $nightly = array('alone' => array_merge($spans['alone'], array_keys(array_filter($old['held'], function ($since) {
+        return $since['live'];
+    })))) + $spans;
+    $addresses = $emails ? pg_privacy_old_addresses() : array();
 
     foreach (pg_privacy_old_tables() as $table => $columns) {
         list($id, $day, $counted) = $columns;
@@ -240,7 +415,8 @@ function pg_privacy_old_records(array $lines)
         }
 
         $day = (($day !== '') && pg_schema_has($table, $day)) ? "`" . $day . "`" : '0';
-        $sorted = pg_privacy_old_sort((array) db_items("SELECT " . $id . " AS id, contact_id, " . $day . " AS made FROM `" . $table . "` WHERE " . _pg_privacy_export_in('contact_id', $numbers)), $spans);
+        $known = (isset($addresses[$table]) && pg_schema_has($table, $addresses[$table])) ? ", (" . _pg_privacy_export_in($addresses[$table], $emails) . ") AS known" : '';
+        $sorted = pg_privacy_old_sort((array) db_items("SELECT " . $id . " AS id, contact_id, " . $day . " AS made" . $known . " FROM `" . $table . "` WHERE " . _pg_privacy_export_in('contact_id', $numbers)), $counted ? $spans : $nightly);
 
         if ($sorted['ids']) {
             $old['rows'][$table] = $sorted['ids'];
@@ -279,39 +455,144 @@ function pg_privacy_old_kept(array $lines, array $contacts, $kept)
 }
 
 /**
- * The person found, with the records of their old numbers. Of a shared
- * address they go only with the tick for what carries the address alone;
- * without it they are counted as left out, and nothing is read for a caller
+ * The person found, with the records of their old numbers and those of a
+ * number they have now that somebody else had before. Of a shared address the
+ * old numbers' go only with the tick for what carries the address alone;
+ * without it they are counted as left out, and none is read for a caller
  * that has not said who is meant.
  *
  * @param array   $found  pg_privacy_export_find()
  * @param array[] $lines  pg_privacy_old_lines()
- * @return array
+ * @param array[] $held   pg_privacy_held_numbers()
+ * @return array  old: pg_privacy_old_records(), when there is any
  */
-function pg_privacy_old_add(array $found, array $lines)
+function pg_privacy_old_add(array $found, array $lines, array $held = array())
 {
-    if (!$lines || !empty($found['choose'])) {
+    $choose = !empty($found['choose']);
+    $held = array_intersect_key($held, array_flip($found['person']['contact_ids']));
+    $emails = $found['person']['emails'];
+    $lines = $choose ? array() : $lines;
+
+    if (!$lines && !$held) {
         return $found;
     }
 
-    $old = pg_privacy_old_records($lines);
+    $narrow = $lines && is_array($found['meant'] ?? null) && !$found['meant']['address_only'];
+    // Narrowed, a deleted contact of the address is somebody else: what it
+    // left under a number of theirs is counted, not taken.
+    $old = pg_privacy_old_records($lines, $narrow ? array_diff_key($held, array_flip(array_column($lines, 'contact_id'))) : $held, $emails);
 
-    if (is_array($found['meant'] ?? null) && !$found['meant']['address_only']) {
+    if ($narrow) {
         $tables = pg_privacy_old_tables();
+        $own = pg_privacy_old_records(array(), $held, $emails);
 
         foreach ($old['rows'] as $table => $ids) {
-            if ($tables[$table][2]) {
+            $ids = array_values(array_diff($ids, $own['rows'][$table] ?? array()));
+
+            if ($ids && $tables[$table][2]) {
                 pg_privacy_address_left($table, $ids);
                 pg_privacy_address_left_by(array_column($lines, 'email'));
             }
         }
 
-        $old['rows'] = $old['numbers'] = array();
+        $old = array('left' => $old['left']) + $own;
+    }
+
+    if (!$lines && !$old['held']) {
+        return $found;
     }
 
     $found['old'] = $old;
 
+    if (is_array($found['meant'] ?? null)) {
+        $found['meant'] = pg_privacy_held_meant($found['meant'], $found);
+    }
+
     return $found;
+}
+
+/**
+ * Who is meant, with the held numbers among theirs and the records under
+ * those that are theirs: the number says nothing of another record. Pure.
+ *
+ * @param array $meant  pg_privacy_people_choice()
+ * @param array $found  old: pg_privacy_old_add()
+ * @return array
+ */
+function pg_privacy_held_meant(array $meant, array $found)
+{
+    return empty($found['old']['held']) ? $meant
+        : array('held' => array_keys($found['old']['held']), 'held_rows' => $found['old']['rows']) + $meant;
+}
+
+/**
+ * The contact number a record says it is by: 0 for one an earlier holder of
+ * a held number may have left. Pure.
+ *
+ * @param string $table
+ * @param array  $row    id, contact_id
+ * @param array  $meant  pg_privacy_held_meant()
+ * @return int
+ */
+function pg_privacy_held_contact($table, array $row, array $meant)
+{
+    $contact_id = (int) $row['contact_id'];
+
+    return (in_array($contact_id, $meant['held'] ?? array(), true) && !in_array((int) $row['id'], $meant['held_rows'][$table] ?? array(), true)) ? 0 : $contact_id;
+}
+
+/**
+ * The person's contacts whose number alone finds a record. Pure.
+ *
+ * @param array $scope  contact_ids, held_contact_ids
+ * @return int[]
+ */
+function pg_privacy_scope_plain_contacts(array $scope)
+{
+    return _pg_privacy_export_ids(array_diff(array_map('intval', (array) ($scope['contact_ids'] ?? array())), array_map('intval', (array) ($scope['held_contact_ids'] ?? array()))));
+}
+
+/**
+ * The condition that keeps what an earlier holder of a held number left out
+ * of a statement that finds by the person's contacts. Pure.
+ *
+ * @param string $table
+ * @param array  $scope
+ * @param string $alias  with its dot, '' for none
+ * @return string  '' when nobody had a number of theirs before
+ */
+function pg_privacy_scope_held_except($table, array $scope, $alias = '')
+{
+    $held = _pg_privacy_export_in($alias . 'contact_id', _pg_privacy_export_ids((array) ($scope['held_contact_ids'] ?? array())));
+
+    if ($held === '') {
+        return '';
+    }
+
+    $theirs = _pg_privacy_export_in($alias . (pg_privacy_old_tables()[$table][0] ?? 'id'), (array) ($scope['old_' . $table . '_ids'] ?? array()));
+
+    return "NOT (" . $held . (($theirs !== '') ? " AND NOT (" . $theirs . ")" : '') . ")";
+}
+
+/**
+ * The lines of the audit trail about the person's contacts, by their number:
+ * of one somebody else had before, those written since. Pure.
+ *
+ * @param array $found  person, old
+ * @return string  '' for none
+ */
+function pg_privacy_contact_lines_where(array $found)
+{
+    $held = $found['old']['held'] ?? array();
+    $lines = array(_pg_privacy_export_in('entity_id', pg_privacy_scope_contact_numbers(array('contact_ids' => $found['person']['contact_ids']) + pg_privacy_old_scope($found))));
+
+    foreach ($held as $number => $since) {
+        $lines[] = $since['live'] ? "((entity_id = " . (int) $number . ") AND (id > " . (int) $since['line'] . "))" : '';
+    }
+
+    $where = _pg_privacy_export_any($lines);
+
+    return ($where === '') ? '' : "((entity_type = 'contact') AND " . $where . ")";
 }
 
 /**
@@ -319,7 +600,7 @@ function pg_privacy_old_add(array $found, array $lines)
  * of their old numbers included. Pure.
  *
  * @param string $table
- * @param int[]  $contact_ids
+ * @param int[]  $contact_ids  pg_privacy_scope_plain_contacts()
  * @param array  $old    rows of pg_privacy_old_records()
  * @param string $alias  the table's alias with its dot, '' for none
  * @return string  '' when there is nothing to look for
@@ -335,15 +616,16 @@ function pg_privacy_contact_rows_where($table, array $contact_ids, array $old, $
 }
 
 /**
- * The erasure's scope lists of these records: old_<table>_ids, and
- * old_contact_ids for the numbers nobody else had. Pure.
+ * The erasure's scope lists of these records: old_<table>_ids,
+ * old_contact_ids for the numbers nobody else had, and held_contact_ids for
+ * those of the person's contacts somebody else had before. Pure.
  *
  * @param array $found
  * @return array[]
  */
 function pg_privacy_old_scope(array $found)
 {
-    $scope = array('old_contact_ids' => $found['old']['numbers'] ?? array());
+    $scope = array('old_contact_ids' => $found['old']['numbers'] ?? array(), 'held_contact_ids' => array_keys($found['old']['held'] ?? array()));
 
     foreach (array_keys(pg_privacy_old_tables()) as $table) {
         $scope['old_' . $table . '_ids'] = $found['old']['rows'][$table] ?? array();
@@ -361,7 +643,7 @@ function pg_privacy_old_scope(array $found)
  */
 function pg_privacy_scope_contact_rows($table, array $scope)
 {
-    return pg_privacy_contact_rows_where($table, (array) ($scope['contact_ids'] ?? array()), array($table => (array) ($scope['old_' . $table . '_ids'] ?? array())));
+    return pg_privacy_contact_rows_where($table, pg_privacy_scope_plain_contacts($scope), array($table => (array) ($scope['old_' . $table . '_ids'] ?? array())));
 }
 
 /**
@@ -373,7 +655,7 @@ function pg_privacy_scope_contact_rows($table, array $scope)
  */
 function pg_privacy_scope_contact_numbers(array $scope)
 {
-    return _pg_privacy_export_ids(array_merge((array) ($scope['contact_ids'] ?? array()), (array) ($scope['old_contact_ids'] ?? array())));
+    return _pg_privacy_export_ids(array_merge(pg_privacy_scope_plain_contacts($scope), (array) ($scope['old_contact_ids'] ?? array())));
 }
 
 /**

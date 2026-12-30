@@ -148,7 +148,7 @@ function pg_privacy_ws_names_scope(array $scope)
         }
 
         // A tie to a record that goes; a current account stays, nameless.
-        if (in_array((int) $channel['contact_id'], array_map('intval', (array) $scope['contact_ids']), true) || in_array($id, (array) ($scope['old_ws_channels_ids'] ?? array()), true)) {
+        if (in_array((int) $channel['contact_id'], pg_privacy_scope_plain_contacts($scope), true) || in_array($id, (array) ($scope['old_ws_channels_ids'] ?? array()), true)) {
             $write['contact_id'] = 0;
         }
 

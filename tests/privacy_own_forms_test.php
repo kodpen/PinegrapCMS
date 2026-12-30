@@ -94,7 +94,7 @@ function test_privacy_own_forms_readers()
 {
 	$scope = pg_test_function_source('pg_privacy_erase_scope');
 	pg_assert_contains("'member_ids'       => pg_privacy_member_accounts(\$person['user_ids'])", $scope);
-	pg_assert_contains("pg_privacy_export_forms_where(\$scope['user_ids'], \$scope['contact_ids'], array(), '', \$scope['member_ids'])", $scope);
+	pg_assert_contains("pg_privacy_export_forms_where(\$scope['user_ids'], pg_privacy_scope_plain_contacts(\$scope), array(), '', \$scope['member_ids'])", $scope);
 
 	foreach (array('_pg_privacy_form_rows', 'pg_privacy_rule_one') as $reader) {
 		pg_assert_contains('pg_privacy_own_form_user_id(', pg_test_function_source($reader), $reader);

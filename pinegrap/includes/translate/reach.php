@@ -3,7 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Front-end translation - whose texts a reader of the translation store is
- * told: a text form records use is read by whoever may read those records.
+ * told: a text form records use is read by whoever may read those records, a
+ * text of a file that came with a submission by whoever may read the file.
  * Every function takes the condition of pg_tr_reach_where(); '' stands for a
  * reader who may read every record and leaves the answer as it is.
  *
@@ -19,7 +20,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 /**
  * The condition on translation_uses u that keeps a query to the uses whose
- * owner can be told: a use can outlive the page or the record it names.
+ * owner can be told: a use can outlive the page, the record or the file it
+ * names. Asked of pages and of owners a visitor can write; any other owner is
+ * the team's own.
  *
  * @return string SQL
  */
@@ -28,11 +31,13 @@ function pg_tr_reach_known()
     return "((u.owner_type NOT IN ('page', 'page_seo') OR EXISTS (SELECT 1 FROM page WHERE page.page_id = u.owner_id))"
         . " AND (u.owner_type <> 'form_records' OR EXISTS (SELECT 1 FROM forms"
         // A record's field reads "r<record>:<field>".
-        . " WHERE forms.id = CAST(SUBSTRING_INDEX(SUBSTRING(u.field, 2), ':', 1) AS UNSIGNED) AND forms.page_id = u.owner_id)))";
+        . " WHERE forms.id = CAST(SUBSTRING_INDEX(SUBSTRING(u.field, 2), ':', 1) AS UNSIGNED) AND forms.page_id = u.owner_id))"
+        . " AND (u.owner_type <> 'file' OR EXISTS (SELECT 1 FROM files WHERE files.id = u.owner_id)))";
 }
 
 /**
- * Whether a reach leaves out no form's records, so that counts and updates
+ * Whether a reach leaves out no form's records and no file, so that counts and
+ * updates
  * need no narrowing; the texts themselves still ask for a use.
  *
  * @param string $reach
@@ -45,8 +50,9 @@ function pg_tr_reach_every($reach)
 
 /**
  * The condition on translation_uses u that keeps a query to the uses a
- * reader may be told of. A text no such use holds is not given out. Which forms' records an account opens is
- * api_form_owner_filter()'s answer, the one the submissions are read by.
+ * reader may be told of. A text no such use holds is not given out. Which
+ * forms' records an account opens is api_form_owner_filter()'s answer, the one
+ * the submissions are read by; which files, pg_files_refusals()'s.
  *
  * @param bool       $may_read_forms whether submissions are open to the reader at all
  * @param array|null $owner          id and role of the account read for
@@ -54,8 +60,21 @@ function pg_tr_reach_every($reach)
  */
 function pg_tr_reach_where($may_read_forms, $owner)
 {
-    if (!$may_read_forms || !is_array($owner) || !isset($owner['id'], $owner['role'])) {
-        return "(u.owner_type <> 'form_records' AND " . pg_tr_reach_known() . ')';
+    $known = pg_tr_reach_known();
+
+    if (!is_array($owner) || !isset($owner['id'], $owner['role'])) {
+        $may_read_forms = false;
+        $owner = null;
+    }
+
+    $closed = pg_tr_reach_closed_files($may_read_forms, $owner);
+
+    if ($closed) {
+        $known = "((u.owner_type <> 'file' OR u.owner_id NOT IN (" . implode(',', $closed) . ')) AND ' . $known . ')';
+    }
+
+    if (!$may_read_forms) {
+        return "(u.owner_type <> 'form_records' AND " . $known . ')';
     }
 
     if (!function_exists('api_form_owner_filter')) {
@@ -65,7 +84,61 @@ function pg_tr_reach_where($may_read_forms, $owner)
 
     $forms = api_form_owner_filter($owner, 'u.owner_id');
 
-    return ($forms === '') ? pg_tr_reach_known() : "((u.owner_type <> 'form_records' OR (" . $forms . ')) AND ' . pg_tr_reach_known() . ')';
+    return ($forms === '') ? $known : "((u.owner_type <> 'form_records' OR (" . $forms . ')) AND ' . $known . ')';
+}
+
+/**
+ * The files with texts in the store that came with a submission or a comment
+ * and are closed to the reader. Asked once for a reach: a file an answer names,
+ * or an upload no answer names any more, by the files' own rule. A reader the
+ * submissions are not open to gets no upload but that of a page's comment.
+ *
+ * @param bool       $may_read_forms
+ * @param array|null $owner          null for a reader who is nobody
+ * @return int[] files.id, none for a site without such texts
+ */
+function pg_tr_reach_closed_files($may_read_forms, $owner)
+{
+    $files = array_map('intval', (array) db_values("SELECT DISTINCT owner_id FROM translation_uses WHERE owner_type = 'file'"));
+    $held = array();
+    $uploads = array();
+
+    foreach (array_chunk($files, 500) as $ids) {
+        $ids = implode(',', $ids);
+
+        foreach ((array) db_values("SELECT id FROM files WHERE id IN ($ids) AND attachment = 1") as $id) {
+            $held[(int) $id] = $uploads[(int) $id] = (int) $id;
+        }
+
+        foreach ((array) db_values("SELECT DISTINCT file_id FROM form_data WHERE file_id IN ($ids)") as $id) {
+            $held[(int) $id] = (int) $id;
+        }
+    }
+
+    $closed = array();
+
+    // Not asked about one by one: they are closed whatever the file's rule says.
+    if (!$may_read_forms) {
+        foreach (array_chunk($uploads, 500) as $ids) {
+            $commented = array_map('intval', (array) db_values('SELECT file_id FROM comments WHERE file_id IN (' . implode(',', $ids) . ") AND item_type <> 'submitted_form'"));
+            $closed += array_flip(array_diff($ids, $commented));
+        }
+    }
+
+    $held = array_values(array_diff_key($held, $closed));
+
+    if ($held) {
+        if (!function_exists('pg_files_refusals')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/file_open.php');
+        }
+
+        // One that is gone is left out by pg_tr_reach_known().
+        $closed += array_diff(pg_files_refusals($held, array('id' => (int) ($owner['id'] ?? 0))), array('missing'));
+    }
+
+    ksort($closed);
+
+    return array_keys($closed);
 }
 
 /**
@@ -135,7 +208,7 @@ function pg_tr_reach_strings($strings, $reach)
 }
 
 /**
- * Whether a text is known by records out of reach alone. A text nothing uses
+ * Whether a text is known by records or files out of reach alone. A text nothing uses
  * any more is not.
  *
  * @param int    $string_id
@@ -145,7 +218,7 @@ function pg_tr_reach_strings($strings, $reach)
 function pg_tr_reach_withheld($string_id, $reach)
 {
     return !pg_tr_reach_every($reach) && !pg_tr_reach_ids(array($string_id), $reach)
-        && ((int) db_value("SELECT COUNT(*) FROM translation_uses u WHERE u.owner_type = 'form_records' AND u.string_id = '" . (int) $string_id . "'") > 0);
+        && ((int) db_value("SELECT COUNT(*) FROM translation_uses u WHERE u.owner_type IN ('form_records', 'file') AND u.string_id = '" . (int) $string_id . "'") > 0);
 }
 
 /**
@@ -200,8 +273,23 @@ function pg_tr_reach_item_where($reach)
 }
 
 /**
+ * The condition on an update's scope for a narrowed reach: not opened for
+ * records, nor for a file whose texts are out of reach.
+ *
+ * @param string $reach
+ * @param string $table translation_jobs as the query names it
+ * @return string SQL
+ */
+function pg_tr_reach_scope_where($reach, $table = 'translation_jobs')
+{
+    return "($table.scope NOT LIKE 'record:%' AND $table.scope NOT LIKE 'records:%'
+        AND ($table.scope NOT LIKE 'file:%' OR EXISTS (SELECT 1 FROM translation_uses u
+            WHERE u.owner_type = 'file' AND u.owner_id = CAST(SUBSTRING($table.scope, 6) AS UNSIGNED) AND $reach)))";
+}
+
+/**
  * The condition on translation_jobs for the updates a reader is told of: the
- * ones that hold a text in reach and were not opened for records.
+ * ones that hold a text in reach and pass pg_tr_reach_scope_where().
  *
  * @param string $reach
  * @param string $status of an item the update has to have in reach, '' for any
@@ -213,7 +301,7 @@ function pg_tr_reach_job_where($reach, $status = '')
         return '1 = 1';
     }
 
-    return "(translation_jobs.scope NOT LIKE 'record:%' AND translation_jobs.scope NOT LIKE 'records:%'
+    return '(' . pg_tr_reach_scope_where($reach) . "
         AND EXISTS (SELECT 1 FROM translation_job_items i WHERE i.job_id = translation_jobs.id"
         . (($status !== '') ? " AND i.status = '" . e($status) . "'" : '') . ' AND ' . pg_tr_reach_item_where($reach) . '))';
 }
@@ -235,6 +323,8 @@ function pg_tr_reach_jobs($jobs, $reach)
     }
 
     $counts = array();
+    $ids = implode(',', array_map('intval', array_column($jobs, 'id')));
+    $open = array_flip(array_map('intval', (array) db_values("SELECT id FROM translation_jobs WHERE id IN ($ids) AND " . pg_tr_reach_scope_where($reach))));
 
     foreach ((array) db_items("SELECT i.job_id, COUNT(*) AS total,
             SUM(CASE WHEN i.status IN ('done', 'skipped') THEN 1 ELSE 0 END) AS done_count,
@@ -242,7 +332,7 @@ function pg_tr_reach_jobs($jobs, $reach)
             SUM(CASE WHEN i.status = 'waiting' THEN 1 ELSE 0 END) AS waiting,
             SUM(CASE WHEN i.status = 'skipped' THEN 1 ELSE 0 END) AS skipped
         FROM translation_job_items i
-        WHERE i.job_id IN (" . implode(',', array_map('intval', array_column($jobs, 'id'))) . ') AND ' . pg_tr_reach_item_where($reach) . '
+        WHERE i.job_id IN ($ids) AND " . pg_tr_reach_item_where($reach) . '
         GROUP BY i.job_id') as $row) {
         $counts[(int) $row['job_id']] = array_map('intval', array_diff_key($row, array('job_id' => 1)));
     }
@@ -250,7 +340,7 @@ function pg_tr_reach_jobs($jobs, $reach)
     $told = array();
 
     foreach ($jobs as $job) {
-        if (isset($counts[(int) $job['id']]) && !preg_match('/^records?:/', (string) $job['scope'])) {
+        if (isset($counts[(int) $job['id']], $open[(int) $job['id']])) {
             $told[] = $counts[(int) $job['id']] + $job;
         }
     }
@@ -261,8 +351,8 @@ function pg_tr_reach_jobs($jobs, $reach)
 /**
  * Closes as skipped what an open update of an engine holds out of the reach
  * of the application that works it, so the update ends without them; of one
- * opened for records, all of it. Skipped items count as done, as in
- * pg_tr_job_skip_translated().
+ * pg_tr_reach_scope_where() leaves out, all of it. Skipped items count as
+ * done, as in pg_tr_job_skip_translated().
  *
  * @param string $engine
  * @param string $reach
@@ -273,7 +363,7 @@ function pg_tr_reach_skip_waiting($engine, $reach)
         return;
     }
 
-    $where = "i.status = 'waiting' AND (" . (pg_tr_reach_every($reach) ? '' : "j.scope LIKE 'record:%' OR j.scope LIKE 'records:%' OR ")
+    $where = "i.status = 'waiting' AND (" . (pg_tr_reach_every($reach) ? '' : 'NOT ' . pg_tr_reach_scope_where($reach, 'j') . ' OR ')
         . 'NOT ' . pg_tr_reach_item_where($reach) . ')';
 
     foreach ((array) db_values("SELECT DISTINCT j.id FROM translation_jobs j

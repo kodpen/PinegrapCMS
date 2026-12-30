@@ -35,7 +35,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_things.php');
  */
 function pg_image_editor_parts()
 {
-    return array('core', 'crop', 'adjust', 'layers', 'draw', 'fill', 'text', 'sticker', 'redact', 'area', 'versions', 'artboard', 'texture', 'glass', 'langview', 'export', 'vector', 'svg', 'svgpictures', 'motion', 'tracks', 'sound', 'keyframes', 'render', 'scenes', 'present', 'access', 'record', 'follow', 'fonts', 'textstyles', 'glyph', 'elements', 'tabler', 'starts', 'resize', 'looks', 'frames', 'unsplash', 'openverse', 'layercrop', 'layeradjust', 'data', 'warp', 'puppet', 'outline', 'builder', 'video', 'clip', 'mix', 'upload', 'phone', 'colors', 'actions', 'assistant', 'notes', 'assistlive', 'shadow', 'drawing3d', 'drawing3dhand', 'drawing3dloop', 'drawing3dturning', 'light', 'style', 'menu', 'lock');
+    return array('core', 'crop', 'adjust', 'layers', 'draw', 'fill', 'text', 'sticker', 'redact', 'area', 'versions', 'artboard', 'texture', 'glass', 'langview', 'langtexts', 'export', 'vector', 'svg', 'svgpictures', 'motion', 'tracks', 'sound', 'keyframes', 'render', 'scenes', 'present', 'access', 'record', 'follow', 'fonts', 'textstyles', 'glyph', 'elements', 'tabler', 'starts', 'resize', 'looks', 'frames', 'unsplash', 'openverse', 'layercrop', 'layeradjust', 'data', 'warp', 'puppet', 'outline', 'builder', 'video', 'clip', 'mix', 'upload', 'phone', 'colors', 'actions', 'assistant', 'notes', 'assistlive', 'shadow', 'drawing3d', 'drawing3dhand', 'drawing3dloop', 'drawing3dturning', 'light', 'style', 'menu', 'lock');
 }
 
 /**
@@ -1282,8 +1282,8 @@ function pg_image_editor_record($mode, $name, $folder, $type, $replaced, $user)
         $id = (int) $replaced['id'];
         $before = pg_audit_fetch('files', $id);
         $saved = $dimensions
-            ? db_q("UPDATE files SET size = ?, image_width = ?, image_height = ?, optimized = 0, user = ?, timestamp = UNIX_TIMESTAMP() WHERE id = ?", array($bytes, $width, $height, (int) $user['id'], $id))
-            : db_q("UPDATE files SET size = ?, optimized = 0, user = ?, timestamp = UNIX_TIMESTAMP() WHERE id = ?", array($bytes, (int) $user['id'], $id));
+            ? db_q("UPDATE files SET size = ?, image_width = ?, image_height = ?, optimized = 0, user = ?, timestamp = " . pg_file_next_stamp_sql() . " WHERE id = ?", array($bytes, $width, $height, (int) $user['id'], $id))
+            : db_q("UPDATE files SET size = ?, optimized = 0, user = ?, timestamp = " . pg_file_next_stamp_sql() . " WHERE id = ?", array($bytes, (int) $user['id'], $id));
 
         if (!$saved) {
             return pg_image_editor_refusal(lang('Sorry, the file could not be saved.'));
@@ -3858,6 +3858,36 @@ function pg_image_editor_strings_langview()
         'langViewMenu'      => lang('More'),
         'langEditWords'     => lang('Edit the words in Translations'),
         'langViewError'     => lang('This language\'s picture could not be shown.'),
+    );
+}
+
+/**
+ * A language's texts in the Languages list (pg_image_editor_langtexts.js):
+ * labels.
+ *
+ * @return array key => translated text
+ */
+function pg_image_editor_strings_langtexts()
+{
+    return array(
+        'langTexts'           => lang('Texts'),
+        'langTextsSource'     => lang('{language} (source)'),
+        'langTextSame'        => lang('Same'),
+        'langTextSameTitle'   => lang('Keep the source word'),
+        'langTextsShared'     => lang('A text that also stands on a page is one text: its translation changes there too.'),
+        'langTextsRole'       => lang('Translations are written by a manager of the site.'),
+        'langTextsSave'       => lang('Save texts'),
+        'langTextsSaving'     => lang('Saving…'),
+        'langTextsLeave'      => lang('Leave the texts without saving?'),
+        'langTextsError'      => lang('The texts could not be saved. What you wrote is still in the boxes.'),
+        'langTextElsewhere'   => lang('This text was changed elsewhere meanwhile: these are the newer words.'),
+        'langTextsSaved'      => lang('{language}: {n} texts saved.'),
+        'langTextsSavedOne'   => lang('{language}: 1 text saved.'),
+        'langTextsDrawn'      => lang('{language}: {n} texts saved, picture drawn.'),
+        'langTextsDrawnOne'   => lang('{language}: 1 text saved, picture drawn.'),
+        'langTextsRemoved'    => lang('{language}: {n} translations removed.'),
+        'langTextsRemovedOne' => lang('{language}: 1 translation removed.'),
+        'langTextsKept'       => lang('{language}: these texts were saved already.'),
     );
 }
 

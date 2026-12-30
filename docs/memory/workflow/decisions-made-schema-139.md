@@ -13,4 +13,4 @@ description: Decisions made, schema part 139 (2026-12-28): a product's net conte
 - Shape: one migration step of the open version with `install_add_columns_instant()` and the `install_add_column()` fallback, `baseline.sql` the same, run twice. A running site shows nothing new until a content is typed.
 - Only these two are approved. The proposal's third column, `content_base` (a base of 100 g, 100 ml or 100 pieces), was left out by the architect: the base is always the whole unit. It is asked of the owner first, as is a stock unit with a conversion.
 
-Related: docs/memory/plans/product-unit-price.md, docs/memory/release/how-to-add-migration.md
+Related: docs/memory/commerce/product-content-unit-price.md, docs/memory/release/how-to-add-migration.md

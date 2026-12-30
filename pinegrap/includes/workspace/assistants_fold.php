@@ -28,7 +28,7 @@ function ws_assistants_fold_groups()
 {
     return array(
         array('key' => 'ws-who', 'label' => lang('Who works'), 'rows' => array('ws-agents')),
-        array('key' => 'ws-may', 'label' => lang('What they are allowed to do'), 'rows' => array('ws-permissions', 'ws-standing', 'ws-content-rules')),
+        array('key' => 'ws-may', 'label' => lang('What they are allowed to do'), 'rows' => array('ws-permissions', 'ws-content-rules')),
         array('key' => 'ws-runs', 'label' => lang('Runs by itself'), 'rows' => array('ws-keeper', 'ws-digest', 'ws-assist')),
         array('key' => 'ws-tools', 'label' => lang('Tools and output'), 'rows' => array('ws-mcp', 'ws-voice', 'ws-canvas-templates')),
         array('key' => 'ws-using', 'label' => lang('Usage'), 'rows' => array('ws-use')),
@@ -99,8 +99,6 @@ function ws_assistants_fold_face($key)
             return array('name' => lang('Assistant jobs in flows'), 'icon' => 'bi-stars', 'tone' => 'pg-tone-violet');
         case 'ws-permissions':
             return array('name' => lang('Permissions'), 'icon' => 'bi-shield-check', 'tone' => 'pg-tone-blue');
-        case 'ws-standing':
-            return array('name' => lang('Changes without asking'), 'icon' => 'bi-check2-circle', 'tone' => 'pg-tone-teal');
         default:
             return array('name' => lang('Use by person'), 'icon' => 'bi-people', 'tone' => 'pg-tone-blue');
     }

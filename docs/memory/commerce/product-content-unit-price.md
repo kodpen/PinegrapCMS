@@ -30,4 +30,9 @@ module: unit_price
 - `pg_product_copy_extra_sql()`: Duplicate on Edit Product, Duplicate Product Group and the bulk Duplicate Products.
 - A variant added to a set takes it when all members have the same (`pg_variant_change_columns()`); else the card says they differ in Content.
 
+## What is left out?
+- A base of 100 g, 100 ml or 100 pieces: a third column, asked of the owner when a shop wants it.
+- A stock unit with a conversion ("1 box = 2.22 m2", #20743).
+- The marketplaces and the OpenAI feed (`unit-price-feeds.md`).
+
 Related: docs/memory/commerce/product-content-doors.md, docs/memory/commerce/product-duplicate.md, docs/memory/commerce/variant-set-later-changes.md

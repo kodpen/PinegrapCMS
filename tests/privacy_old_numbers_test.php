@@ -110,6 +110,111 @@ function test_privacy_old_numbers_given_out_again()
 	_privacy_old_numbers_takes(array(array(90), array(190), array()), $got['again_gone_holder'], 'the later holder has their own alone');
 }
 
+// A search for whoever has the number today takes nothing an earlier holder
+// left under it.
+function test_privacy_old_numbers_of_the_holder_of_today()
+{
+	$got = _privacy_old_numbers_run();
+
+	if ($got === null) {
+		return;
+	}
+
+	_privacy_old_numbers_takes(array(array(90), array(190), array()), $got['again_holder'], 'the holder of today');
+	pg_assert_same(array(array(7), 1, array(), array()), array($got['again_holder']['contacts'], $got['again_holder']['old_left'], $got['again_holder']['texts'], $got['again_holder']['lines']), 'the contact is theirs, what has no day is counted, texts are not theirs by the number');
+
+	// What a merge brought along cannot be told from what was there.
+	_privacy_old_numbers_takes(array(array(90), array(190), array()), $got['joined'], 'with a contact merged in');
+	pg_assert_same(array(4, array(2)), array($got['joined']['old_left'], $got['joined']['lines']), 'counted: an order, two submissions, a mail');
+	_privacy_old_numbers_takes(array(array(71), array(), array()), $got['joined_before'], 'the earlier holder, after that merge');
+	pg_assert_same(4, $got['joined_before']['old_left']);
+
+	pg_assert_same(0, $got['addressed']['old_left'], 'a mail to their own address is found by it, not left out');
+	_privacy_old_numbers_takes(array(array(), array(), array()), $got['by_number_gone'], 'nobody has the number');
+	pg_assert_same(array(0, 7, 0, 8, 0), $got['then'] ?? null, 'whose a record of a day is');
+}
+
+// A request stays with the person it came from.
+function test_privacy_old_numbers_a_request_stays_with_its_person()
+{
+	$got = _privacy_old_numbers_run();
+
+	if ($got === null) {
+		return;
+	}
+
+	$prove = pg_test_function_source('pg_privacy_request_prove');
+	pg_assert_contains("['contact_id'] = pg_privacy_number_then(\$request['contact_id'], \$sent_at)", $prove, 'one proven later is of the day it was sent');
+
+	pg_assert_same($got['again'], $got['request'], 'the number has a new holder: as asked by the address');
+	_privacy_old_numbers_takes(array(array(70, 71), array(170, 171), array()), $got['request'], 'the request');
+	pg_assert_same(array(), $got['request']['contacts'], 'the new holder is not in it');
+	_privacy_old_numbers_takes(array(array(90), array(190), array()), $got['request_since'], 'the new holder\'s own request');
+	_privacy_old_numbers_takes(array(array(70, 71, 90), array(170, 171, 190), array(270)), $got['request_gone'], 'nobody has the number since: by the number, as before');
+	_privacy_old_numbers_takes(array(array(70, 71, 90), array(170, 171, 190), array(270)), $got['request_never'], 'the contact is there');
+}
+
+// A site where no number was given out again finds what it always found.
+function test_privacy_old_numbers_never_given_out_again()
+{
+	$got = _privacy_old_numbers_run();
+
+	if ($got === null) {
+		return;
+	}
+
+	foreach (array('never', 'never_by_id', 'same_person') as $how) {
+		$by_address = ($how === 'same_person') ? array(71) : array();
+		_privacy_old_numbers_takes(array(array_merge(array(70), $by_address, array(90)), array(170, 171, 190), array(270)), $got[$how], $how);
+		pg_assert_same(array(0, 0, array(7)), array($got[$how]['old_left'], $got[$how]['left'], $got[$how]['texts']), $how . ': no warning');
+	}
+
+	pg_assert_same(array(false, false), array($got['never']['old'], $got['request_never']['old']), 'nothing is said of old numbers');
+}
+
+// Two people of one address had the number one after the other.
+function test_privacy_old_numbers_given_out_again_within_an_address()
+{
+	$got = _privacy_old_numbers_run();
+
+	if ($got === null) {
+		return;
+	}
+
+	foreach (array('same_address', 'same_address_cannot_ask') as $how) {
+		pg_assert_same(true, $got[$how]['choose'], $how . ': who is meant is asked');
+		pg_assert_same(array(), array_values(array_intersect(array_merge($got[$how]['orders'], $got[$how]['forms'], $got[$how]['mails']), array(70, 170, 171, 270))), $how);
+	}
+
+	foreach (array('same_address_name', 'same_address_named') as $how) {
+		// Orders that carry the address go through who is meant elsewhere.
+		pg_assert_same(array(array(90), array(190), array()), array(array_values(array_diff($got[$how]['orders'], array(71, 80))), $got[$how]['forms'], $got[$how]['mails']), $how . ': only since they have it');
+		pg_assert_same(array(90), $got[$how]['export']['orders'], $how . ': the export too');
+		pg_assert_same(($how === 'same_address_named') ? 6 : 5, $got[$how]['old_left'] + $got[$how]['left'], $how . ': what the earlier one left and the order without a name are counted');
+	}
+}
+
+// A statement that finds by the contacts, kept off an earlier holder's rows.
+function test_privacy_old_numbers_condition_of_the_holder_of_today()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_export.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_old_numbers.php');
+	$scope = array('contact_ids' => array(3, 7), 'held_contact_ids' => array(7), 'old_orders_ids' => array(90));
+
+	pg_assert_same(array(3), pg_privacy_scope_plain_contacts($scope));
+	pg_assert_same('', pg_privacy_scope_held_except('orders', array('contact_ids' => array(3, 7))), 'nobody had one before');
+	pg_assert_contains(_pg_privacy_export_in('orders.id', array(90)), pg_privacy_scope_held_except('orders', $scope, 'orders.'));
+	pg_assert_same('NOT (' . _pg_privacy_export_in('contact_id', array(7)) . ')', pg_privacy_scope_held_except('forms', $scope), 'none of that number is theirs');
+
+	$meant = array('held' => array(7), 'held_rows' => array('orders' => array(90)));
+	pg_assert_same(array(7, 0, 3, 7), array(
+		pg_privacy_held_contact('orders', array('id' => 90, 'contact_id' => 7), $meant),
+		pg_privacy_held_contact('orders', array('id' => 70, 'contact_id' => 7), $meant),
+		pg_privacy_held_contact('orders', array('id' => 70, 'contact_id' => 3), $meant),
+		pg_privacy_held_contact('orders', array('id' => 70, 'contact_id' => 7), array()),
+	));
+}
+
 function test_privacy_old_numbers_spans()
 {
 	$line = array('id' => 5, 'contact_id' => 7, 'at' => 1000, 'email' => 'ada@example.com');

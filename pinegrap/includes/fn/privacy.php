@@ -1979,10 +1979,12 @@ function pg_privacy_erase_where(array $find, array $scope, $table = '')
 
         $condition = _pg_privacy_export_in($column, isset($scope[$key]) ? (array) $scope[$key] : array());
 
-        // The rows tied to the number of a contact deleted before.
-        if (($key === 'contact_ids') && !empty($scope['old_' . $table . '_ids'])) {
+        // The rows tied to the number of a contact deleted before, and only
+        // theirs of a number somebody else had. The groups and opt-ins went
+        // with that one's contact.
+        if (($key === 'contact_ids') && (!empty($scope['old_' . $table . '_ids']) || !empty($scope['held_contact_ids']))) {
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_old_numbers.php');
-            $condition = pg_privacy_scope_contact_rows($table, $scope);
+            $condition = isset(pg_privacy_old_tables()[$table]) ? pg_privacy_scope_contact_rows($table, $scope) : $condition;
         }
 
         // A booking the account made for somebody else is that one's.
@@ -2238,12 +2240,12 @@ function pg_privacy_erase_scope(array $found, $listed = false)
     // (pg_privacy_own_forms_sql()); one filled in for somebody else names
     // that person's contact. One that carries only the address is theirs too
     // (pg_privacy_address_only_forms()). The export takes this list.
-    $where = pg_privacy_export_forms_where($scope['user_ids'], $scope['contact_ids'], array(), '', $scope['member_ids']);
+    $where = pg_privacy_export_forms_where($scope['user_ids'], pg_privacy_scope_plain_contacts($scope), array(), '', $scope['member_ids']);
     $own = ($where !== '') ? db_values("SELECT id FROM forms WHERE " . $where) : array();
     $scope['form_ids'] = _pg_privacy_export_ids(array_merge((array) $own, $scope['old_forms_ids'], pg_privacy_address_only_forms($scope['emails'], $scope['user_ids'], $meant)));
 
     $scope = array_merge($scope, pg_privacy_erase_form_scope($scope['form_ids'], $scope['user_ids'], $scope['actors']));
-    $scope['linked_row_ids'] = pg_privacy_linked_row_ids($scope['shared_row_ids'], $scope['user_ids'], $scope['contact_ids'], $scope['old_forms_ids']);
+    $scope['linked_row_ids'] = pg_privacy_linked_row_ids($scope['shared_row_ids'], $scope['user_ids'], pg_privacy_scope_plain_contacts($scope), $scope['old_forms_ids']);
 
     // What the person's records list, for the export: nothing goes there.
     if ($listed) {
@@ -2383,13 +2385,9 @@ function pg_privacy_erase_scope(array $found, $listed = false)
     // line is also found by its label, the address, so the lines of a
     // contact deleted earlier are reached too.
     if (pg_audit_ready()) {
-        $conditions = array();
+        $conditions = array(pg_privacy_contact_lines_where($found));
 
-        if ($scope['old_contact_ids']) {
-            $conditions[] = "((entity_type = 'contact') AND " . _pg_privacy_export_in('entity_id', $scope['old_contact_ids']) . ")";
-        }
-
-        foreach (array('user' => 'user_ids', 'order' => 'order_ids', 'order_return' => 'return_ids', 'contact' => 'contact_ids', 'person' => 'plain_emails', 'application_entry' => 'application_entry_ids') as $type => $key) {
+        foreach (array('user' => 'user_ids', 'order' => 'order_ids', 'order_return' => 'return_ids', 'person' => 'plain_emails', 'application_entry' => 'application_entry_ids') as $type => $key) {
             if ($scope[$key]) {
                 $conditions[] = "((entity_type = '" . $type . "') AND " . _pg_privacy_export_in(($type === 'person') ? 'label' : 'entity_id', $scope[$key]) . ")";
             }
@@ -2401,7 +2399,7 @@ function pg_privacy_erase_scope(array $found, $listed = false)
             $conditions[] = "((entity_type = 'contact') AND " . _pg_privacy_export_in('label', $scope['plain_emails']) . $others . ")";
         }
 
-        if ($conditions) {
+        if (array_filter($conditions, 'strlen')) {
             $scope['audit_ids'] = _pg_privacy_export_ids(db_values("SELECT id FROM audit_log WHERE " . _pg_privacy_export_any($conditions)));
         }
     }
@@ -2718,12 +2716,9 @@ function pg_privacy_wtable_cell_hits(array $types, array $cells, array $scope)
         }
 
         foreach ($targets as $target) {
-            $list = _pg_privacy_export_ids((array) ($scope[$target[0]] ?? array()));
-
             // A cell has no day beside the number: only one nobody else had.
-            if (($target[0] === 'contact_ids') && !empty($scope['old_contact_ids'])) {
-                $list = array_merge($list, _pg_privacy_export_ids($scope['old_contact_ids']));
-            }
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_old_numbers.php');
+            $list = ($target[0] === 'contact_ids') ? pg_privacy_scope_contact_numbers($scope) : _pg_privacy_export_ids((array) ($scope[$target[0]] ?? array()));
 
             $wanted = (is_int($target[1]) || (is_string($target[1]) && ctype_digit($target[1]))) ? (int) $target[1] : 0;
 
@@ -3936,11 +3931,17 @@ function _pg_privacy_erase_apply_comment_likes($where, array $fields, array $sco
 
 /**
  * Uploaded files go from the disk with their smaller copies, as well as from
- * the files table, as the submitted forms and chat screens delete them.
+ * the files table, as the submitted forms and chat screens delete them, and
+ * their texts from the translation store.
  */
 function _pg_privacy_erase_apply_files($where, array $fields, array $scope, $name)
 {
-    foreach (db_items("SELECT id, name FROM files WHERE " . $where) as $file) {
+    $files = db_items("SELECT id, name FROM files WHERE " . $where);
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/translate/record_texts.php');
+    $texts = pg_tr_files_texts(array_column((array) $files, 'id'));
+
+    foreach ((array) $files as $file) {
         if (defined('FILE_DIRECTORY_PATH') && ((string) $file['name'] !== '')) {
             @unlink(FILE_DIRECTORY_PATH . '/' . basename((string) $file['name']));
         }
@@ -3949,6 +3950,7 @@ function _pg_privacy_erase_apply_files($where, array $fields, array $scope, $nam
     }
 
     _pg_privacy_erase_write('files', $where, array(), $name);
+    pg_tr_texts_drop($texts, true);
 }
 
 /**

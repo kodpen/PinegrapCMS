@@ -20,6 +20,8 @@ if (!defined('PG_VISITORS_SCREEN')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/visitors/cards.php');
+
 /**
  * The orders of the slowest pages list, key => label.
  *
@@ -74,12 +76,10 @@ function pg_visitors_section_speed(array $period, array $user)
 
     // The filters keep the period and each other, and come back to the section.
     $keep = array('tab', 'p', 'from', 'to', 'compare', 'speed_device', 'speed_order');
-    $aside = '<div class="pg-visitors-speed-filters">'
-        . pg_filter_select('speed_device', $devices, $device, array('label' => lang('Device'), 'icon' => 'phone', 'action' => 'visitors.php#speed', 'keep' => $keep, 'id' => 'pg_visitors_speed_device'))
-        . pg_filter_select('speed_order', $orders, $order, array('label' => lang('Sort by'), 'icon' => 'sort-down', 'action' => 'visitors.php#speed', 'keep' => $keep, 'id' => 'pg_visitors_speed_order'))
-        . '</div>';
+    $aside = pg_filter_select('speed_device', $devices, $device, array('label' => lang('Device'), 'icon' => 'phone', 'action' => 'visitors.php#speed', 'keep' => $keep, 'id' => 'pg_visitors_speed_device'))
+        . pg_filter_select('speed_order', $orders, $order, array('label' => lang('Sort by'), 'icon' => 'sort-down', 'action' => 'visitors.php#speed', 'keep' => $keep, 'id' => 'pg_visitors_speed_order'));
 
     $sections = pg_visitors_sections();
 
-    return pg_visitors_section('speed', $sections['speed'], pg_visitor_speed_section($period, $device, $order), $aside);
+    return pg_visitors_cards('speed', $sections['speed'], pg_visitor_speed_section($period, $device, $order), $aside);
 }

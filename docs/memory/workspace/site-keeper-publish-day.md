@@ -14,6 +14,10 @@ description: The number of articles a duty of the Site keeper publishes by itsel
 - A larger one is refused with "{var:1} is too large." and nothing is allowed (`ws_keeper_publish_day_large()`): never cut, never wrapped.
 - The screen sends the text as it was written: a JavaScript number is rounded over 2^53, and a JSON number over PHP's limit arrives as a float whose `(int)` is another number.
 
-Tests: `tests/site_keeper_publish_test.php`, `tests/site_keeper_allow_test.php`.
+## What if the duty's words name another number?
+- The box holds. The words never write it and are never compared with it: a fixed line under the box says "Whatever the duty's words say, this number holds."
+- The screen says the number once, in the box: the question tells the assistant not to write a daily number into "What I do" (`site_keeper_plan_ask.php`). A summary written before that keeps its number until the duty is read again; an assistant that writes one all the same is not corrected.
+
+Tests: `tests/site_keeper_plan_stands_test.php`, `tests/site_keeper_publish_test.php`, `tests/site_keeper_allow_test.php`.
 
 Related: docs/memory/workspace/site-keeper-publish.md, docs/memory/workspace/site-keeper-after-web-count.md

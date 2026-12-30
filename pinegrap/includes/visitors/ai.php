@@ -19,6 +19,8 @@ if (!defined('PG_VISITORS_SCREEN')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/visitors/cards.php');
+
 /**
  * The section.
  *
@@ -34,5 +36,5 @@ function pg_visitors_section_ai(array $period, array $user)
 
     $sections = pg_visitors_sections();
 
-    return pg_visitors_section('ai', $sections['ai'], pg_visitor_ai_section($period, $user));
+    return pg_visitors_cards('ai', $sections['ai'], pg_visitor_ai_section($period, $user), '');
 }

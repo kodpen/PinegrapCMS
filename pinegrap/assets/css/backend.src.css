@@ -15797,7 +15797,7 @@ body.workspace .ws-shell-main > #button_bar {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 0;
-  height: calc(100vh - 8.5rem);
+  height: calc(100vh - 9.375rem);
   min-height: 28rem;
   background: var(--pg-bg-body);
   overflow: hidden;
@@ -15806,7 +15806,7 @@ body.workspace .ws-shell-main > #button_bar {
   
 }
 @supports (height: 100dvh) {
-  .ws-app { height: calc(100dvh - 8.5rem); }
+  .ws-app { height: calc(100dvh - 9.375rem); }
 }
 /* The channel view prints no foot, so the conversation and its writing box
    reach the window's bottom. Today (.ws-home, drawn in the same root by

@@ -219,8 +219,10 @@ function test_subscription_renewal_confirm_and_unclear_hold_the_row()
 	pg_assert_same('https://hooks.stripe.com/redirect/authenticate/x', $confirm['detail']);
 	pg_assert_same('confirm_needed', $confirm['event']);
 
-	$long = pg_subscription_renewal_plan(subscriptions_renewal_test_row(), 'confirm', array('redirect_url' => 'https://x.test/' . str_repeat('a', 260)), $now);
-	pg_assert_same('', $long['detail'], 'a cut link is not kept');
+	$link = 'https://x.test/' . str_repeat('a', 900);
+	$long = pg_subscription_renewal_plan(subscriptions_renewal_test_row(), 'confirm', array('redirect_url' => $link), $now);
+	pg_assert_same($link, $long['detail'], 'the e-mail carries a long link whole');
+	pg_assert_same('past_due', $long['status'], 'its length changes nothing else');
 
 	foreach (array('unclear' => 'renewal_unclear', 'pending' => 'renewal_pending') as $outcome => $event) {
 		$plan = pg_subscription_renewal_plan(subscriptions_renewal_test_row(), $outcome, array('error' => 'x'), $now);

@@ -19,6 +19,8 @@ if (!defined('PG_VISITORS_SCREEN')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/visitors/cards.php');
+
 /**
  * The section.
  *
@@ -37,5 +39,5 @@ function pg_visitors_section_site_search(array $period, array $user)
     // The Search Tuning card is a site setting: managers and up.
     $may_tune = ((int) $user['role'] < 3);
 
-    return pg_visitors_section('site_search', $sections['site_search'], pg_site_search_report(pg_site_search_figures($period['from'], $period['to']), $may_tune));
+    return pg_visitors_cards('site_search', $sections['site_search'], pg_site_search_report(pg_site_search_figures($period['from'], $period['to']), $may_tune), '');
 }
