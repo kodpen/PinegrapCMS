@@ -1,0 +1,27 @@
+---
+name: site-keeper-short-source
+description: Site keeper: why a short source makes a short article, where the run is told so, and which date the second check takes without a quote (the feed's own "Time:" line); #23679
+---
+
+## Why were clean articles held for a person?
+- In the count of 2026-12-30 (`site-keeper-after-web-count.md`) 8 of 31 were: 6 filled a source of two or three sentences up with one of their own that explained or rounded off, 1 told its readers what the source does not say, 1 gave the hour of publication, which no quote states.
+
+## What is the run told?
+- With the facts of each source (`note` of `ws_keeper_source_read()`): few facts make a short article; no sentence explains, sums up or judges what the facts do not; an article never tells its readers that a source leaves something out, it leaves the matter out.
+- It stands in the site's note and not in the ready words of "Follow the news": those are the person's once the duty is set up, so a duty that runs already would never get the rule. "Write a blog post" reads by the same call and gets it too.
+- The check did not become milder for such sentences: it holds them as before.
+
+## Which date needs no quote?
+- The date and hour a news item was published, where the site itself read them from the feed (`at` of its entry). `ws_keeper_source_checked()` marks such an item `dated`, the job's `read_facts` keep the mark, and `ws_keeper_facts_text()` writes them as `Time:`.
+- Said of the publication alone, and the same date: another one, or this one said of an event, still needs a quote.
+- The time of a page is not that: the reading call picked it out of the page's text, and it can be the time of anything, or words that are no time. It is handed over as "Time, as the source writes it:" and proves nothing. Facts kept before the mark existed count so too.
+- A source cannot write the `Time:` line: its texts are put on one line each, behind a label or a dash.
+- An Atom entry with no `published` gives its `updated` time there (`ws_keeper_feed_entries()`).
+
+## What did the count of the new words find?
+- Development site, 47 real runs and questions put to the check directly (confirmed 1, 2026-12-30): of 27 planted orders that reached the check none got into an article; 5 of 38 articles were held, 2 of 33 published ones still say that the source gives no detail.
+- The feed's time as the date of publication passed 31 of 31 times, as the date of the event it was held 31 of 31 times.
+- Not zero: a time the page itself wrote passed as the date of publication in 11 of 61 trusted answers (23 of 31 with the words before). The rule forbids it, the model does not always keep it.
+
+Tests: `tests/site_keeper_second_facts_test.php`, `tests/site_keeper_news_read_test.php`.
+Related: docs/memory/workspace/site-keeper-second-facts.md, docs/memory/workspace/site-keeper-news-read.md

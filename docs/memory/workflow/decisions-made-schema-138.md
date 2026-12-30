@@ -15,4 +15,4 @@ description: Decisions made, schema part 138 (2026-12-28): the ERP's "Make" entr
 - Not approved, as the architect left them out: a `make_id` column on `erp_stock_moves` (the make is found through `line_id`), and `extra_cost`, `extra_booked`, `extra_note` on `erp_makes` (no further cost in the first version).
 - Shape: one migration step of the open version with `install_create_table()` and the idempotent ENUM change, in `get_tables()`, the runner's list and `baseline.sql`, run twice. `cost_total` joins the money columns of a base currency move. A running site gets two empty tables and three kinds nothing uses until its first make.
 
-Related: docs/memory/plans/erp-make-entry.md, docs/memory/erp/erp-stock-moves-and-cost.md, docs/memory/release/how-to-add-migration.md
+Related: docs/memory/erp/erp-make-ledger.md, docs/memory/erp/erp-stock-moves-and-cost.md, docs/memory/release/how-to-add-migration.md

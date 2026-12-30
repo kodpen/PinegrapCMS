@@ -778,7 +778,7 @@ function pg_picture_drawing_claim($newest, $name, $json, $data)
         return lang('The file could not be saved.');
     }
 
-    db_q("UPDATE files SET size = ?, timestamp = UNIX_TIMESTAMP() WHERE id = ?", array(strlen($data), (int) $newest['file_id']));
+    db_q("UPDATE files SET size = ?, timestamp = " . pg_file_next_stamp_sql() . " WHERE id = ?", array(strlen($data), (int) $newest['file_id']));
 
     if (function_exists('pg_file_cache_forget')) {
         pg_file_cache_forget((int) $newest['file_id']);

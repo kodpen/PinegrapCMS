@@ -5,7 +5,7 @@ description: Site Settings › Assistants and agents in five groups (Who works, 
 
 ## In which groups do the pane's rows stand?
 - Who works: Assistants and agents, the one list (`ui/settings-assistants-list.md`).
-- What they may do: Permissions (`ui/settings-assistants-permissions.md`), Changes without asking, Content rules.
+- What they may do: Permissions (`ui/settings-assistants-permissions.md`), Content rules.
 - Runs by itself: Site keeper, Daily digest, Assistant jobs in flows.
 - Tools and output: MCP servers, Voice, Canvas templates.
 - Use: Use by person.

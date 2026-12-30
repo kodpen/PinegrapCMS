@@ -119,6 +119,7 @@ function ws_keeper_permission_base($keeper)
 function ws_keeper_plan_over($allowed, $plan)
 {
     $duties = array();
+    $unticked = ws_keeper_plan_unticked($allowed, $plan)['duties'];
 
     foreach (array_merge($allowed ? $allowed['duties'] : array(), $plan['duties']) as $duty) {
         $was = ws_keeper_plan_duty($allowed, $duty['key']);
@@ -130,9 +131,10 @@ function ws_keeper_plan_over($allowed, $plan)
         }
 
         // Who gives the right to publish hears of it at once; the summary is
-        // theirs to choose afterwards.
+        // theirs to choose afterwards. One whose switch waits for them is not
+        // given yet (ws_keeper_permission_allow()).
         foreach (array('publish', 'after_web') as $key) {
-            $duty['report'] = ($duty[$key] && (!$was || !$was[$key])) ? 'at_once' : $duty['report'];
+            $duty['report'] = ($duty[$key] && (!$was || !$was[$key]) && empty($unticked[$duty['key']][$key])) ? 'at_once' : $duty['report'];
         }
 
         // A person's figure too, never the plan's.
@@ -383,6 +385,16 @@ function ws_keeper_permission_allow($keeper, $mark, $off, $holder, $by, $now, $o
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_emergency.php');
     $permission['allowed'] = ws_keeper_emergency_chosen(ws_keeper_plan_narrow($permission['allowed'], $off), $off, $on);
+
+    // A right to publish whose switch stood off and was turned on here.
+    foreach (ws_keeper_plan_unticked($before, $proposed['plan'])['duties'] as $key => $new) {
+        foreach ($permission['allowed']['duties'] as $at => $duty) {
+            if (((string) $duty['key'] === (string) $key) && ((!empty($new['publish']) && $duty['publish']) || (!empty($new['after_web']) && $duty['after_web']))) {
+                $permission['allowed']['duties'][$at]['report'] = 'at_once';
+            }
+        }
+    }
+
     $permission['proposed'] = null;
 
     return ws_keeper_permission_told($permission, $before, 'allowed', $by, $now);

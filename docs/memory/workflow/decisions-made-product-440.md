@@ -11,7 +11,7 @@ description: Decisions made, product part 440 (2026-12-28): a consent tick box a
 - A submission an assistant completes is completed with the box empty. The card and the run's record name the box by its label and say it was left empty; a Site keeper's run by itself says it in the run's record and in the report's line, by kind and number.
 - Whatever reads the box reads "not given". The forms the keeper publishes by itself get no second rule.
 
-## How does a vote of likes end? (architect, 2026-12-28, plan record-likes)
+## How does a vote of likes end? (architect, 2026-12-28, record likes, #19378)
 - By a day "Likes until" beside the switch, kept in the widget's settings, no schema. It is a day in the site's time zone and holds through its end; empty means no end, so running pages stay as they are.
 - After it the server refuses a like and a take-back at every door, the API too, and the page says the vote has ended. The number stays on the record page, in the list and in its sort. The switch keeps its two states.
 - 2026.11.0 if green by 2026-12-30, else the version after. A flow that knows the likes, the panel's view and the export are a step of the version after.

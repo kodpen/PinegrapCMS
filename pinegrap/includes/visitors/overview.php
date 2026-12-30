@@ -168,6 +168,7 @@ function pg_visitors_overview_attention(array $alerts, array $period)
  *
  *   label, icon, tone  the name and its tile
  *   value              formatted text
+ *   class              of the value, a text colour, optional
  *   now, before        numbers or null, for the change
  *   lower              true when a fall is the good news, optional
  *   note               HTML in the change's place, optional
@@ -190,7 +191,7 @@ function pg_visitors_overview_figures(array $figures, array $period)
         }
 
         $cards .= '<div class="pg-card pg-report-fig"><dt class="pg-report-fig-name"><span class="pg-icon-tile pg-tone-' . h($figure['tone']) . '" aria-hidden="true"><i class="bi ' . h($figure['icon']) . '"></i></span>' . h($figure['label']) . '</dt>'
-            . '<dd class="pg-report-fig-value">' . h($figure['value']) . '</dd>' . (($note !== '') ? '<dd class="pg-report-fig-note">' . $note . '</dd>' : '')
+            . '<dd class="pg-report-fig-value' . (!empty($figure['class']) ? ' ' . h($figure['class']) : '') . '">' . h($figure['value']) . '</dd>' . (($note !== '') ? '<dd class="pg-report-fig-note">' . $note . '</dd>' : '')
             . (!empty($figure['under']) ? '<dd class="pg-report-fig-note">' . h($figure['under']) . '</dd>' : '') . '</div>';
     }
 

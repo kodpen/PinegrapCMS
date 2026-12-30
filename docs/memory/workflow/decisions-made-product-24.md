@@ -17,7 +17,7 @@ description: Decisions list, product part 24 (2026-11-01 on): Visitors overview,
 
 ## Social Community template: likes, following members, member-to-member messages (#6296, owner, 2026-11-03)
 - Owner (2026-11-03, `designer/design-template-social.md`, PR #6297):
-- (1) Likes on a record: the template shipped 1.0.0 without them and they were put after 2026.11.0. Changed by the owner on 2026-12-28 (agent channel poll 615, `decisions-made-product-415.md`): they come in 2026.11.0 as a general feature, one table, off until a designer switches them on (`plans/record-likes.md`); ActivityPub likes stay a number of their own; template 1.1.0 then uses them.
+- (1) Likes on a record: the template shipped 1.0.0 without them and they were put after 2026.11.0. Changed by the owner on 2026-12-28 (agent channel poll 615, `decisions-made-product-415.md`): they come in 2026.11.0 as a general feature, one table, off until a designer switches them on (`designer/record-likes-rules.md`); ActivityPub likes stay a number of their own; template 1.1.0 then uses them.
 - (2) A member following another member: not now, a plan after 2026.11.0 (a follow table, a follow button on the profile, a viewer filter on lists); "Saved" stays the watcher filter.
 - (3) Private messages between members: not built; the conversation stays member to site.
 - Reason: all three are product behaviour and schema; the template ships without waiting; likes and follows are designed once as general features every template can use; private member messages bring a moderation load (blocking, reports, notifications). Step L of the plan waits for that plan; steps 1-8 go on.

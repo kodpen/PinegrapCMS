@@ -337,7 +337,7 @@ function pg_explorer_handle_rotate($type, $request, $user)
             image_width = '" . e((int) $report['width']) . "',
             image_height = '" . e((int) $report['height']) . "',
             optimized = '0',
-            timestamp = UNIX_TIMESTAMP(),
+            timestamp = " . pg_file_next_stamp_sql() . ",
             user = '" . e($user['id']) . "'
         WHERE id = '" . e($file_id) . "'");
     pg_audit_record('update', 'files', $file_id, $audit_before);

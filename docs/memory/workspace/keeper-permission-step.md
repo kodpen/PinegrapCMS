@@ -8,7 +8,7 @@ description: The step "Permission" of the Site keeper (site_keeper_allow.php): w
 - Whatever a plan can hold is drawn: a new right gets its place in `ws_keeper_allow_duty_html()` in the same PR, or a person allows it unseen (`tests/site_keeper_allow_test.php`).
 
 ## Which acts have a switch?
-- Everything it does by itself, on, with the person's own words that asked for it: an area it changes at once (off: it proposes), publishing (off: a draft), each change that stands by its name. A switch only takes.
+- Everything it does by itself, with the person's own words that asked for it, on (off where the same words stood without it, `site-keeper-plan-stands.md`): an area it changes at once (off: it proposes), publishing (off: a draft), each change that stands by its name. A switch only takes.
 - "May change the site, answer and publish after reading from outside" is last and off: only a person turns it on (`ws_keeper_person_switch()`), and its line says that such words can lead to a change, an answer or a published comment nobody has read; a new page waits for a person either way. Under it stands the list of single changes made after such words all the same, a switch each, on (`ws_keeper_allow_alone_html()`, `site-keeper-alone-list.md`).
 - Each connected service has a switch of its own, off (`site-keeper-services.md`).
 - Publishing, what weighs more, that switch and the list stand on the warning tint.
@@ -24,7 +24,7 @@ description: The step "Permission" of the Site keeper (site_keeper_allow.php): w
 - `ws_keeper_allow()` asks again who runs (`ws_site_keeper_assistant_refusal()`), where it reports, and whether the assistant is allowed in that channel (`ws_site_keeper_channel_assistant_refusal()`).
 
 ## What if a duty is allowed and does not start?
-- `ws_keeper_allow()` answers `stopped`, duty key => why, and the step shows it. Before, the reason was dropped: the screen said "set up" while every duty's flow stayed a draft, as the assistant was not in the channel (sandbox, 2026-12-27).
+- `ws_keeper_allow()` answers `stopped`, duty key => why, and the step shows it. Without it the screen says "set up" while the flows stay drafts.
 
 ## Where is "Do not touch"?
 - A fold a duty with the four lines of `ws_keeper_touch_lines()`, each on until a person turns it off for that duty (`on.touch`); one turned on again goes as `off.touch`. A line that holds back a change the duty has by its name (`product.update.price`) says so, and the fold stands open (`ws_keeper_allow_touch_held()`). "Permission" on the running screen names what is not touched.

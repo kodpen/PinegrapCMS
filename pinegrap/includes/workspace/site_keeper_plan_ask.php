@@ -465,7 +465,7 @@ function ws_keeper_ask_messages($duties, $lists, $language)
         '- can: false when the duty cannot be done with these lists; cannot: what of it cannot be done and why, a short sentence each. Never leave something out silently.',
         '- wants: the TOPICs the duty asks for that no permission ever holds.',
         '- tokens: your estimate of the tokens one run takes, reading and writing. events_day: about how often its events happen in a day.',
-        '- name: a few words. does: what is done at a wake, one or two sentences. Write name, does and cannot in ' . $language . '.',
+        '- name: a few words. does: what is done at a wake, one or two sentences. Do not write how many publications a day are made: a person sets that number. Write name, does and cannot in ' . $language . '.',
         '',
         'AREA: ' . $json($areas),
         'NAME: ' . $json(array_map(function ($row) {
@@ -587,7 +587,7 @@ function ws_keeper_ask($viewer, $assistant, $duties, $report_to, $share, $channe
         return $fail(lang(array('string' => 'The answer of {var:1} could not be read as a plan. Try again.', 'vars' => $name)));
     }
 
-    $plan = ws_keeper_plan_check($answer, $duties, $lists, (string) $assistant, $report_to, $channel);
+    $plan = ws_keeper_plan_stands($allowed, ws_keeper_plan_check($answer, $duties, $lists, (string) $assistant, $report_to, $channel), $lists);
 
     return array('ok' => true, 'error' => '', 'plan' => ws_keeper_plan_estimate(ws_keeper_plan_cut_new($allowed, $plan, ws_keeper_holder($viewer, $lists)), $share));
 }

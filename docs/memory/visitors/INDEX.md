@@ -124,7 +124,7 @@
 - visitors-alerts.md: The alerts section of the Visitors overview (includes/visitors/alerts.php): the six rules, their thresholds and minimums, the Google window, the quiet-day check, the empty-state line when none fires
 - visitors-content.md: Where the figures of the Content tab of visitors.php come from: views from the content rollup, landing pages with the home folded, who is told which record, the earlier figure
 - visitors-conversions.md: The conversions section of the Visitors overview (includes/visitors/conversions.php): which figures, the conversion rate, the funnel, the chart by grain, commerce off, the empty state
-- visitors-google.md: The Google search section of visitors.php: its window ending on the latest day with figures, tiles, top lists, the two opportunity rules, the unlinked card
+- visitors-google.md: The Google search section of visitors.php: its window ending on the latest day with figures, figure cards, top lists, the two opportunity rules, the unlinked card
 - visitors-large-site.md: Visitors and Content review on a site with 50,000 pages and 6.5 million hourly content rows: what took the time, how the views are read now, the figures on MariaDB and MySQL
 - visitors-late-sections.md: The costly sections of the Visitors overview fetch themselves after the page over a long period of a large site: which, when, the request, its rights, one at a time, no script, seconds
 - visitors-pages-window.md: The days the Visitors "Pages and Google" table counts: the Google window, its clip to the first downloaded day, the heading over the Google columns and the note [decision: here]
