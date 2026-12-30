@@ -213,7 +213,8 @@ function pg_audit_view_like($text)
 
 /**
  * A stored side, decoded: the changed fields with their values, and whether
- * the side was too large and kept only the names.
+ * the side was too large and kept only the names. The mark of a line brought in
+ * from outside (PG_AUDIT_BROUGHT) stands before the names and keeps its value.
  *
  * @param mixed $json  before_json or after_json as stored
  * @return array  fields (name => value), names_only (bool)
@@ -226,8 +227,10 @@ function pg_audit_view_side($json)
         return array('fields' => array(), 'names_only' => false);
     }
 
-    if ((count($values) === 2) && (($values['truncated'] ?? null) === true) && is_array($values['fields'] ?? null)) {
-        return array('fields' => array_fill_keys(array_map('strval', $values['fields']), null), 'names_only' => true);
+    $mark = array_intersect_key($values, array('brought_in' => true));
+
+    if ((count($values) === 2 + count($mark)) && (($values['truncated'] ?? null) === true) && is_array($values['fields'] ?? null)) {
+        return array('fields' => $mark + array_fill_keys(array_map('strval', $values['fields']), null), 'names_only' => true);
     }
 
     return array('fields' => $values, 'names_only' => false);
@@ -291,13 +294,17 @@ function pg_audit_view_changes($before_json, $after_json)
     $changes = array();
 
     foreach ($fields as $field) {
+        // The mark is no value that was cut, on either side.
+        $before_cut = $before['names_only'] && ($field !== 'brought_in');
+        $after_cut = $after['names_only'] && ($field !== 'brought_in');
+
         $changes[] = array(
             'field'      => (string) $field,
             'before'     => pg_audit_view_value(array_key_exists($field, $before['fields']) ? $before['fields'][$field] : null),
             'after'      => pg_audit_view_value(array_key_exists($field, $after['fields']) ? $after['fields'][$field] : null),
-            'before_names_only' => $before['names_only'],
-            'after_names_only'  => $after['names_only'],
-            'names_only' => $before['names_only'] || $after['names_only'],
+            'before_names_only' => $before_cut,
+            'after_names_only'  => $after_cut,
+            'names_only' => $before_cut || $after_cut,
         );
     }
 

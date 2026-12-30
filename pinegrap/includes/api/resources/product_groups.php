@@ -568,12 +568,12 @@ function api_product_groups_update($params) {
 
 	}
 
+	$audit_before = pg_audit_fetch('product_groups', $id);
+
 	if (!empty($set)) {
 
 		// Every field above feeds the meta half of the SEO score.
 		$set[] = "seo_analysis_current = '0'";
-
-		$audit_before = pg_audit_fetch('product_groups', $id);
 
 		api_exec("UPDATE product_groups SET " . implode(', ', $set) . ",
 				user = '" . (int)$app['owner']['id'] . "',
@@ -586,8 +586,6 @@ function api_product_groups_update($params) {
 			pg_product_group_pictures_more_save($id, $images, array('api' => true));
 
 		}
-
-		pg_audit_record('update', 'product_groups', $id, $audit_before);
 
 	}
 
@@ -605,7 +603,8 @@ function api_product_groups_update($params) {
 		$items = update_product_group_status(array(
 			'id'     => $id,
 			'status' => ($publish === 1) ? 'enabled' : 'disabled',
-			'user'   => (int)$app['owner']['id']));
+			'user'   => (int)$app['owner']['id'],
+			'audited' => true));
 
 		foreach ((array)$items as $item) {
 
@@ -622,6 +621,10 @@ function api_product_groups_update($params) {
 		}
 
 	}
+
+	// One line for the group, its switch with the fields; the groups and
+	// products under it have theirs.
+	pg_audit_record('update', 'product_groups', $id, $audit_before);
 
 	// A search results page that gathers this group builds its keyword cloud
 	// from the catalogue underneath it, and this group's keywords are part of
