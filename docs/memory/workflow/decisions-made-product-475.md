@@ -1,6 +1,6 @@
 ---
 name: decisions-made-product-475
-description: Decisions made, product part 475 (2026-12-30): a picture's texts are written in the Languages list; a fix is taken up at once; 2026.11.0 is cut on the owner's word, the migration tidied first
+description: Decisions made, product part 475 (2026-12-30): a picture's texts are written in the Languages list; a fix is taken up at once; 2026.11.0 is cut on the owner's word, once the fixes are finished
 ---
 
 ## Where are the rules and the earlier parts?
@@ -18,8 +18,8 @@ description: Decisions made, product part 475 (2026-12-30): a picture's texts ar
 
 ## When is 2026.11.0 cut? (owner, 2026-12-30, poll 13376)
 - Owner (2026-12-30): "kesim ben söyleyene kadar yok. o yüzden düzeltmeleri bitirelim ve migration daki dağınıklıkları toparlayalım sürümü dağıttıktan sonra zor olur."
-- The cut happens on his plain word alone; no session sets its hour. The fixes are finished first, and the open version's migration is tidied before the version is distributed, since a step cannot be changed once sites have run it.
-- The tidy-up is planned by the architect. Until its plan lands no PR moves, joins or deletes an existing step; adding one goes on by `release/open-version-creates-last-shape.md`.
+- The cut happens on his plain word alone; no session sets its hour. The fixes are finished first.
+- The migration was scanned the same evening and he was asked how far to tidy it: he left the file as it is (poll 13483, `decisions-made-product-479.md`). No PR moves, joins, deletes or renumbers an existing step; adding one goes on by `release/open-version-creates-last-shape.md`.
 - Asked with a list of drafts that would have missed a cut at 21:00 that day. Not read into it: that any plan step is in or out of the version; nothing is put after a release unless he says so (`decisions-made-product-464.md`).
 - Before a cut the language packs still show nothing missing (`release/version-cut-language-packs.md`).
 
