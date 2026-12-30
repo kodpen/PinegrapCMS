@@ -50,7 +50,7 @@
  *   pg_record_file_page_view_access(), pg_record_file_page_view_form()
  *                                     what pg_sw_record_comment_context()
  *                                     reads of that widget
- *   pg_record_file_page_view_passes() pg_sw_record_filter_state()
+ *   pg_record_file_page_view_records() pg_sw_record_filter_state()
  *   pg_record_file_page_standard()    pg_sw_standard_fields(), and
  *                                     pg_sw_form_yields() for the names a
  *                                     form's own field takes
@@ -441,7 +441,7 @@ function pg_record_file_sql_operation($operator, $operand_1, $operand_2)
  * With $page they are built too. Without its viewer (a form field's own
  * upload, pg_record_file_filter_verdict()) a filter that compares the person
  * reading still closes, and so does a standard field that needs the joins of
- * pg_record_file_page_view_passes()' query (pg_record_file_row_standard_names()).
+ * pg_record_file_page_view_records()' query (pg_record_file_row_standard_names()).
  *
  * @param mixed $filters the widget's `filters`
  * @param array $fields  the form's fields keyed by lower-case name (id, name,
