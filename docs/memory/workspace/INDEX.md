@@ -956,6 +956,7 @@
 - pinegrap-ai-store-writes-more.md: Change kinds commission (status) and cart_quote (made, cancelled) of ai_store_kinds.php, and the store kinds search_records reads (gift_card, commission, cart_quote): scopes, rights, always asked
 - pinegrap-ai-store-writes.md: Change kinds return (moved, refunded) and gift_card (issued, deleted) of ai_store_kinds.php (PP4a): the app's write permission, Claude's route, always asked [decision: here]
 - pinegrap-ai-translation-writes.md: PP4f writes: change kinds glossary_term, translation_update and group_members (ai_content_more_kinds.php); rights, ids, what is always asked, the functions shared with the Site API
+- pinegrap-ai-web-search.md: Pinegrap AI's tools search_web and read_web_page: the switch "Web search" and searches_daily, what leaves the site, which address is read, refusals, a flow job's search
 - pinegrap-ai-workspace-writes-more.md: Pinegrap AI proposes a table row, a flow switched or run, a plan item, a memory entry, an e-mail answer (a send always asks); permissions; Claude's routes [decision: here]
 - pinegrap-ai-workspace-writes.md: Pinegrap AI writing tasks and Workspace notes (PP5a): a task made, its status, assignees and closing; a note changed in place; the permission each asks; Claude's routes beside them
 - plain-field-markup.md: Plain text fields on an assistant's change card: HTML refused, a reference tag <#contact:5> turned into the name, text between < and > shown as stored; read_record names plain and rich fields
@@ -985,6 +986,7 @@
 - product-pictures-hunt.md: Bug hunt (2026-12-28) of the pictures an assistant gives to products and of products without one: placeholder tiles sent to feeds and marketplaces, letters' case, a tile left on, what read clean
 - product-placeholder-picture.md: A product's placeholder picture (AP3): placeholder: true in a bulk row, the tile with the product's name drawn by the server, the public folder "Product placeholders", what is refused
 - product-sale-settings-for-both.md: A product's sale settings (recurring payment, gift card, product form, Submit Form, order e-mails, contact group, required product, commission) for the Site API, Claude and Pinegrap AI
+- proposal-text-blocks-apart.md: How a proposed rich text is told without its markup on the card, in the drawer, a sentence or a mail: paragraphs, list items and table cells stay apart (ws_change_blocks_apart())
 - questions-one-after-another.md: The Workspace's ask() keeps one dialog: a question asked while another is open or closing waits its turn in askQueue and opens after it, in the order asked; what a caller may not do
 - quiet-hours-hunt.md: Bug hunt of quiet hours (2026-12-17): what was fixed (zone, send-time hold, a broken zone name), what read clean, what was left
 - quiet-hours-push-pending.md: Inside a person's quiet hours another push waking the device does not draw the held Workspace lines as banners (#13837): pg_panel_push_held() in the push pending list
