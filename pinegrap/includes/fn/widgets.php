@@ -3462,14 +3462,15 @@ function pg_sw_record_staff_preview_headers()
 // the design's tree: in the page flow (the editor toolbar, fixed above the
 // page, is never covered), its own colours in light and dark whatever the
 // design. The right padding keeps the text clear of the editor's button box
-// (#software_pinegrap_button_container, fixed top right on every width).
+// (#software_pinegrap_button_container, fixed top right on every width, at
+// most 175px wide): in pixels, since a theme may set a small root font.
 // $edit_url: the panel's edit screen, '' for no link. $designer_url: the
 // designer on this page and record (pg_rec_site_record_link()); with it,
 // "Edit record" opens the designer and "Open the record" the panel's
 // screen. Pure.
 function pg_sw_record_staff_preview_strip_html($edit_url, $designer_url = '')
 {
-    $css = '.pg-record-staff-preview{box-sizing:border-box;margin:0;padding:.75rem 9rem .75rem 1rem;background:#fff3cd;color:#523e02;border-bottom:1px solid #e9c46a;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:1rem;line-height:1.5;text-align:center}'
+    $css = '.pg-record-staff-preview{box-sizing:border-box;margin:0;padding:.75rem 184px .75rem 1rem;background:#fff3cd;color:#523e02;border-bottom:1px solid #e9c46a;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:1rem;line-height:1.5;text-align:center}'
         . '.pg-record-staff-preview a{color:inherit;font-weight:600;text-decoration:underline;margin-inline-start:.75rem;white-space:nowrap}'
         . '[data-bs-theme="dark"] .pg-record-staff-preview,.pg-record-staff-preview[data-bs-theme="dark"]{background:#332701;color:#ffe69c;border-bottom-color:#664d03}';
     $edit_url = (string)$edit_url;
