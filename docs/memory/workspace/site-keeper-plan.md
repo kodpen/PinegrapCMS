@@ -5,7 +5,7 @@ description: The Site keeper's plan (site_keeper_plan.php): what one duty's entr
 
 ## What is the plan?
 - One entry a duty, made of the assistant box's own parts (areas, levels, tier 3 changes, sources), worked out by the keeper's assistant from the duties' texts and checked by the site.
-- `includes/workspace/site_keeper_plan.php`, loaded by its caller. Tests: `tests/site_keeper_plan_test.php`.
+- Tests: `tests/site_keeper_plan_test.php`.
 
 ## What does an entry hold?
 - `ws_keeper_duty()` is the one reader of the shape: key, ready, text (the administrator's, never the answer's), name, does, can, cannot, notes, wakes, areas, scope, publish, tier3, reads, because, web, web_search, mcp, report, and the estimate's figures.
@@ -42,4 +42,4 @@ description: The Site keeper's plan (site_keeper_plan.php): what one duty's entr
 ## What can no duty do today?
 - No area changes an order. "Watch the site" reads alerts, firewall counts, backups, missing pages, jobs, under `reads` (`watch-reads.md`); "Watch security": `keeper-security-duty.md`.
 
-Related: docs/memory/workspace/workspace-flows-assist-areas.md
+Related: docs/memory/workspace/site-keeper-plan-stands.md, docs/memory/workspace/workspace-flows-assist-areas.md

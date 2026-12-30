@@ -587,7 +587,7 @@ function ws_keeper_ask($viewer, $assistant, $duties, $report_to, $share, $channe
         return $fail(lang(array('string' => 'The answer of {var:1} could not be read as a plan. Try again.', 'vars' => $name)));
     }
 
-    $plan = ws_keeper_plan_check($answer, $duties, $lists, (string) $assistant, $report_to, $channel);
+    $plan = ws_keeper_plan_stands($allowed, ws_keeper_plan_check($answer, $duties, $lists, (string) $assistant, $report_to, $channel), $lists);
 
     return array('ok' => true, 'error' => '', 'plan' => ws_keeper_plan_estimate(ws_keeper_plan_cut_new($allowed, $plan, ws_keeper_holder($viewer, $lists)), $share));
 }

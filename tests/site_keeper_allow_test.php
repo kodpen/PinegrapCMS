@@ -281,7 +281,7 @@ function test_site_keeper_allow_card_while_it_only_proposes()
 	pg_assert_same(4, substr_count($card, 'data-touch="'), 'what it leaves alone is still theirs to say');
 	pg_assert_same('propose', ws_keeper_duty_proposing($duty)['areas']['products']);
 	pg_assert_same('read', ws_keeper_duty_proposing($duty)['areas']['files']);
-	pg_assert_contains('$rehearsed[$duty[\'key\']] ?? null, !WS_SITE_KEEPER_ALONE)', pg_test_function_source('ws_keeper_allow_html'));
+	pg_assert_contains('$rehearsed[$duty[\'key\']] ?? null, !WS_SITE_KEEPER_ALONE, ', pg_test_function_source('ws_keeper_allow_html'));
 }
 
 function test_site_keeper_allow_new_rights_while_it_only_proposes()

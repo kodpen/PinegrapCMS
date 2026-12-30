@@ -306,6 +306,7 @@
     "Until it is set up, Google cannot be asked for the account.": "Hasta que se configure, no se puede pedir la cuenta a Google.",
     "Until last seen at work: {var:1}": "Hasta que se le vio trabajar por última vez: {var:1}",
     "Until morning": "Hasta la mañana",
+    "Until now it publishes by itself; once you allow this plan, it does not any more.": "Hasta ahora publica por sí mismo; en cuanto permita este plan, dejará de hacerlo.",
     "Until the app is published, Meta sends this site only the test webhooks of the Configure Webhooks page: delivery reports, template approvals and replies arrive once you press Publish in the app's left menu. Sending works before that. Meta may first ask for details such as a privacy policy address in App settings › Basic.": "Hasta que la aplicación se publique, Meta envía a este sitio solo los webhooks de prueba de la página Configurar webhooks: los informes de entrega, las aprobaciones de plantillas y las respuestas llegan cuando pulse Publicar en el menú izquierdo de la aplicación. El envío funciona antes. Es posible que Meta pida primero datos como una dirección de política de privacidad en Configuración de la aplicación › Básica.",
     "Until the end of spring": "Hasta el final de la primavera",
     "Until the end of the month": "Hasta el final del mes",
