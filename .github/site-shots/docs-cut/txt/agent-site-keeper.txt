@@ -11,7 +11,7 @@ The Site keeper wakes at set times or when something happens, does the duties it
 
 An administrator sets it up on the panel, in the browser: **Site Settings › Assistants and agents › Site keeper**, button **Open the Site keeper**. There is no MCP tool that gives it a permission. What you bring is the choice of duties, worded for this site.
 
-Needs: version 2026.11.0, the Workspace switched on with a channel for reports, an assistant (Pinegrap AI with Pinegrap Premium, or one connected under **Assistants and agents**), an e-mail address.
+Needs: version 2026.11.0, a Pinegrap Premium licence (without it the screen shows a contact link and nothing can be set up; `workspace_site_keeper_get` says `offered`), the Workspace switched on with a channel for reports, an assistant (Pinegrap AI, or one connected under **Assistants and agents**), an e-mail address.
 
 ## Choose the duties by what the site has
 
