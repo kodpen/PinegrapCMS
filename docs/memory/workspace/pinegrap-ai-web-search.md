@@ -26,7 +26,7 @@ description: Pinegrap AI's tools search_web and read_web_page: the switch "Web s
 
 ## Does a flow box search?
 - "Complete with an assistant" with Pinegrap AI shows "Web search" among "Sources it may look at"; with it on, `ws_ai_web_job_may()` gives the job both tools. The job reads only pages it found; the box's own addresses have `read_outside_source`.
-- The record's line is `source_read` with source `search` (the words) or `web` (the address).
+- The log's line is `source_read` with source `search` (the words) or `web` (the address). The job record draws a search as "Searched the web · <words>", "The web was not searched · <words>" when none was made: `workspace-flows-assist-outside-record.md`.
 - A Site keeper duty that reads apart (news, blog: `ws_keeper_duty_reads_apart()`) never gets them: it writes from checked facts, not from a stranger's text.
 
 ## How are the outside words marked?
