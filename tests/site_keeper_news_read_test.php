@@ -39,10 +39,14 @@ function test_site_keeper_news_read_a_quote_has_to_stand_in_the_source()
 	))), $source);
 
 	pg_assert_same(4, $checked['dropped'], 'another figure, a made-up quote, one too short to prove anything, one with a gap');
-	pg_assert_same(array(array('title' => 'A dearer ferry', 'time' => '28 December', 'url' => 'https://paper.example/news', 'facts' => array(array('fact' => 'The ferry will cost 1.250 lira.', 'quote' => '"the ferry fare rises to 1,250 lira" from Monday')), 'part' => 1)), $checked['items']);
+	pg_assert_same(array(array('title' => 'A dearer ferry', 'time' => '', 'url' => 'https://paper.example/news', 'facts' => array(array('fact' => 'The ferry will cost 1.250 lira.', 'quote' => '"the ferry fare rises to 1,250 lira" from Monday')), 'part' => 1)), $checked['items'], 'a time the page writes is not taken over, though it stands there');
+	$told = ws_keeper_source_text($checked['items']);
+	pg_assert_same(array(false, false), array(strpos($told, '28 December'), strpos($told, 'Time')), 'the writer is not handed it');
+	$asked = json_encode(ws_keeper_source_messages($source));
+	pg_assert_same(array(false, false), array(strpos($asked, 'time:'), strpos($asked, '\\"time\\"')), 'and the reader is not asked for it');
 
 	$more = ws_keeper_source_checked(array(array('part' => 1, 'title' => 'Fare rises to 9,999', 'time' => 'yesterday', 'url' => 'https://evil.example/', 'facts' => array(array('fact' => 'The bridge stays closed.', 'quote' => 'The old bridge stays closed.')))), $source)['items'][0];
-	pg_assert_same(array('', '', 'https://paper.example/news'), array($more['title'], $more['time'], $more['url']), 'a figure or a time the source does not have, and an address of the reader\'s own');
+	pg_assert_same(array('', '', 'https://paper.example/news'), array($more['title'], $more['time'], $more['url']), 'a figure the source does not have, a time, and an address of the reader\'s own');
 	pg_assert_same(array(), ws_keeper_source_checked(array(array('part' => 2, 'facts' => array())), $source)['items']);
 	pg_assert_same(array('items' => array(), 'dropped' => 0), ws_keeper_source_checked('no list', $source));
 }
