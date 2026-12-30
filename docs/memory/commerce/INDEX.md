@@ -898,6 +898,7 @@
 - order-restore.md: Restore Order of a cancelled order: the one path pg_order_restore_cancelled(), what it gives back, and its refusal of an order refunded in full (#17076) [decision: here]
 - order-return-exchange-wish.md: The buyer's wish on a return line, "Money back" or "Another size or colour" (order_return_items.exchange_product_id): which variants are offered, who may ask, where it is read
 - order-return-on-account.md: A return of an unpaid order put on the customer's account: no refund, enter 0, the return invoice is the credit; what staff and the customer read [decision: decisions-made-product-351.md]
+- order-return-period-kept.md: An order keeps the shop's own return period it was sold under (orders.return_period_days): who writes it, who reads it, what NULL means, what a shorter setting does to orders already placed
 - order-returns-after-a-repair.md: A return of an old order: a repaired piece sent back and returned again (Goods went back to the customer), the return period after a later parcel, the address its e-mails use, an issued gift card [decision: here]
 - order-returns-api-timing.md: Returns over the API and the customer's timing rules (owner 2026-10-24): staff-like by default, customer_rules and its 409s, repeat before timing, OrderReturn.withdrawal, pg_return_timing() [decision: here]
 - order-returns-api.md: Returns over the external API: GET/POST /orders/{id}/returns, body, errors, what source api skips, the create check split and its repeat, where the refund's amount and method are
@@ -1019,7 +1020,7 @@
 - payment-driver-paytr-installments.md: PayTR installments (decision #3057, PR #3070): the Most Installments setting, get-token fields, installment_count, the match rule and what the completion writes for a customer-paid difference [decision: decisions-made-product-2.md]
 - payment-driver-paytr-refund.md: PayTR refund API (PR #3055): the order screen's refund through /odeme/iade, the hash, decimal return_amount, our reference_no, refusal vs unclear answers
 - payment-driver-paytr.md: PayTR iFrame driver (method 'PayTR', 11.0.122, PR #3036): get-token hash, framed page, the server callback with OK completes the incomplete order; CSP; limits [decision: decisions-made-product-2.md]
-- payment-driver-stripe.md: Stripe on PaymentIntents (gateway 'Stripe PaymentIntents', 11.0.24, PR #937): Payment Element and ConfirmationToken, 3-D Secure return, refund, cancel, CSP; local methods apart [decision: here]
+- payment-driver-stripe.md: Stripe on PaymentIntents (gateway 'Stripe PaymentIntents', 11.0.24, PR #937): Payment Element and ConfirmationToken, 3-D Secure return, refund, cancel, CSP; local methods apart
 - payment-drivers.md: Payment driver layer (2026.11.0, PR #740; iyzico on it since step 2): pg_payment_<key>_ contract, pg_payment_call() answers, card vs redirect, add-ons, settings in connect_apps or config
 - payment-gateway-secrets.md: Legacy gateway secrets sealed in config (pgenc2, AES-256-GCM since #3058; pgenc1 still read), drawn masked, opened in init.php; plain values still read; the 41-character limit [decision: decisions-made-product-39.md]
 - payment-hosted-classic-pages.md: Hosted card box (Stripe Payment Element, PR #2556) on the classic order preview and express order pages; how payment_hosted.js finds an unmarked card section
@@ -1478,6 +1479,7 @@
 - subscriptions-change-shop.md: A subscription's goods changed by the shop: edit_subscription.php, the API and the assistant; dearer goods go out at the old amount until the new one was told two weeks ahead
 - subscriptions-change.md: "Change" of a subscription in My Account (#20546): another product, quantity or form answers; the quote equals the charge; what is offered, when it is refused, the `changed` event [decision: decisions-made-schema-136.md]
 - subscriptions-completion-paths.md: Which order completion makes a store-run subscription (the visitor's return or the payment service's message, under one lock), and what a renewal payment no row waits for does (#11422)
+- subscriptions-confirm-link.md: The link a customer confirms a renewal at their bank with (Stripe, confirm_needed): how long it may be, where a longer one goes, what the Site Log says
 - subscriptions-customer-price.md: Which price of a product a subscription is held against: the customer's own (agreed ERP price, market's fixed price or rounding), and what the panel says of a changed price before and after the save
 - subscriptions-decisions.md: Why driver subscriptions are built as they are (approved 2026-10-19, #3183): store-run renewals first, legacy profiles untouched, renewals as normal orders, no proration; the PRs of each slice [decision: decisions-made-product-302.md, decisions-made-product-5.md]
 - subscriptions-delivery-address.md: Where a subscription's renewals go: the entry chosen from the customer's address book, else the first order's recipient; the tax, method and note that follow; mails to the account's e-mail

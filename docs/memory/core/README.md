@@ -32,7 +32,7 @@ Code rules, file layout, translation, JavaScript twins and bundles, roles and ac
 - `mail-bounce-*`: 7 files; start at `mail-bounces.md`.
 - `mail-transport-*`: 6 files; start at `mail-transports.md`.
 - `personal-data-*`: 9 files.
-- `picture-text-*`: 33 files; start at `picture-text-overview.md`.
+- `picture-text-*`: 34 files; start at `picture-text-overview.md`.
 - `privacy-request-*`: 7 files; start at `privacy-requests.md`.
 - `social-sign-*`: 9 files.
 
