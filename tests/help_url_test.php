@@ -94,10 +94,75 @@ function test_help_url_help_argument_form_is_recognised()
 	pg_assert_false(help_url_test_has_help_argument("pg_page_shell(array('help' => 'Not A Topic'));"));
 }
 
-function test_help_url_new_workspace_rows()
+// Screens whose section was written after them: each opens the section
+// itself, not the top of the page that held its subject before.
+function test_help_url_rows_open_their_own_section()
 {
-	pg_assert_same('https://pinegrap.com/workspace-cont#flows', get_help_url(array('screen' => 'workspace_flows')));
-	pg_assert_same('https://pinegrap.com/tr/workspace-cont#workflow-tables', get_help_url(array('screen' => 'workspace_wtables', 'languageinfo' => 'tr')));
+	$rows = array(
+		'site_keeper'                   => 'site-keeper',
+		'settings_workspace_team'       => 'site-settings#workspace-settings',
+		'settings_workspace_channels'   => 'site-settings#workspace-settings',
+		'workspace_settings'            => 'site-settings#workspace-settings',
+		'settings_workspace_assistants' => 'site-settings#assistants-and-agents',
+		'workspace_flows'               => 'flows',
+		'workspace_wtables'             => 'data-tables',
+		'view_bookings'                 => 'calendars#bookings',
+		'edit_booking'                  => 'calendars#bookings',
+		'view_sms_campaigns'            => 'campaigns#create-edit-campaign-sms',
+		'edit_sms_campaign'             => 'campaigns#create-edit-campaign-sms',
+		'messages_automatic'            => 'campaigns#automatic-sends',
+		'messages_templates'            => 'campaigns#message-templates',
+		'messages_surveys'              => 'campaigns#surveys',
+		'edit_feedback_survey'          => 'campaigns#create-edit-survey',
+		'messages_survey_results'       => 'campaigns#survey-results',
+		'messages_channels'             => 'campaigns#communication-area-channels',
+		'view_supplier_feeds'           => 'store-automation#supplier-feeds',
+		'edit_supplier_feed'            => 'store-automation#supplier-feeds',
+		'view_delivery_problems'        => 'store-automation#delivery-problems',
+		'view_carrier_scorecard'        => 'store-automation#carrier-scorecard',
+		'import_payments'               => 'erp-cont#import-payments',
+		'erp_stock_plan'                => 'erp-cont#stock-planning',
+		'erp_makes'                     => 'erp-cont#makes',
+		'add_erp_make'                  => 'erp-cont#makes',
+		'erp_make'                      => 'erp-cont#makes',
+		'erp_accountant'                => 'erp-cont#accountant-pack-invite',
+		'edit_subscription'             => 'commerce#subscriptions-change',
+	);
+
+	foreach ($rows as $screen => $topic) {
+		pg_assert_same('https://pinegrap.com/' . $topic, get_help_url(array('screen' => $screen)), $screen);
+		pg_assert_same('https://pinegrap.com/tr/' . $topic, get_help_url(array('screen' => $screen, 'languageinfo' => 'tr')), $screen . ' in Turkish');
+	}
+}
+
+// The same for the screens that pass their own topic: every header the file
+// draws names it.
+function test_help_url_screens_name_their_own_section()
+{
+	$screens = array(
+		'view_application_programs' => 'forms#application-programmes',
+		'edit_application_program'  => 'forms#application-programmes',
+		'my_reviews'                => 'forms#application-programmes-review',
+		'view_queue_places'         => 'calendars#queue-set-up',
+		'edit_queue_place'          => 'calendars#queue-set-up',
+		'queue_desk'                => 'calendars#queue-desk',
+		'queue_report'              => 'calendars#queue',
+		'view_volunteer_programmes' => 'contacts#volunteers',
+		'edit_volunteer_programme'  => 'contacts#volunteers',
+		'tax_report'                => 'commerce-cont#tax-report',
+		'experiments'               => 'visual-page-editor#publish-experiments',
+		'page_experiments'          => 'visual-page-editor#publish-experiments',
+		'page_bundles'              => 'visual-page-editor#publish-bundles',
+		'content_changes'           => 'pages#editing-page-content-approval',
+		'whatsapp_template'         => 'campaigns#message-templates',
+	);
+
+	foreach ($screens as $screen => $topic) {
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $screen . '.php');
+		preg_match_all('/\'help\'\s*=>\s*\'([^\']*)\'/', $source, $found);
+
+		pg_assert_same(array($topic), array_values(array_unique($found[1])), $screen . '.php');
+	}
 }
 
 function test_help_url_settings_category_and_system_tools_rows()
@@ -142,6 +207,8 @@ function help_url_test_pages()
 		'visual-page-editor-cont', 'templates', 'multilingual', 'commerce',
 		'commerce-cont', 'erp', 'erp-cont', 'workspace', 'workspace-cont', 'api',
 		'security', 'artifact-canvas', 'claude',
+		'site-keeper', 'assistant', 'flows', 'data-tables', 'store-automation',
+		'storefront-api',
 	);
 }
 

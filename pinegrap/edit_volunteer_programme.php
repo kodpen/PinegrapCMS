@@ -583,7 +583,7 @@ echo pg_page_shell(array(
     'title' => $vp['name'],
     'extra classes' => 'contacts pg-measure-edit',
     'icon' => 'contacts',
-    'help' => 'contacts',
+    'help' => 'contacts#volunteers',
     // output_header() prints the heading as markup; the name is staff text.
     'heading' => h($vp['name']) . ' ' . pg_volunteer_programme_pill($vp['state']),
     'heading_description' => lang('Shifts, applications, volunteers and the programme\'s set-up.'),

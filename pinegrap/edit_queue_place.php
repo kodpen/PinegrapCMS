@@ -593,7 +593,7 @@ echo pg_page_shell(array(
     'title' => $qp_place['name'],
     'extra classes' => 'calendar pg-measure-edit',
     'icon' => 'calendar',
-    'help' => 'calendars',
+    'help' => 'calendars#queue-set-up',
     // output_header() prints the heading as markup; the name is staff text.
     'heading' => h($qp_place['name']) . ' ' . pg_waiting_place_pill($qp_place['status']),
     'heading_description' => ($qp_place['address'] !== '') ? $qp_place['address'] : lang('Where people take a number and wait to be called.'),

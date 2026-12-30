@@ -120,7 +120,7 @@ echo
         'extra classes' => 'calendar pg-measure-list',
         'icon' => 'calendar',
         'heading' => lang('Queue'),
-        'help' => 'calendars',
+        'help' => 'calendars#queue-set-up',
         'heading_description' => lang('Places where people take a number and wait to be called to a desk.'),
         'breadcrumb' => array(
             array('label' => lang('Calendars'), 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_calendars.php'),
