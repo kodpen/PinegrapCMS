@@ -557,39 +557,40 @@ function pg_connections_registry()
 
     $rows = array(
         // Payments. The card gateways keep their config columns, and are
-        // connected while one takes the cards with its keys stored; Stripe,
-        // PayPal, PayTR and Givex are connected while chosen or switched on
-        // with their keys stored.
+        // connected while one takes the cards with its keys stored (iyzico
+        // also while Pay with iyzico is on); Stripe, PayPal, PayTR and Givex
+        // are connected while chosen or switched on with their keys stored.
+        // Keys stored that take no payments are a state of their own.
         'iyzico' => array('name' => 'iyzico', 'group' => 'payments', 'place' => 'connections.php', 'found_at' => '#settings/commerce/pgset-payments', 'uses' => 'Card payments and Pay with iyzico at checkout',
-            'state' => array('kind' => 'reader', 'function' => 'pg_payment_gateway_ready', 'args' => array('iyzico')),
+            'state' => array('kind' => 'reader', 'function' => 'pg_payment_iyzico_connection_ready', 'args' => array(), 'unused' => array('pg_payment_connection_unused', 'iyzico')),
             'covers' => array('payment' => array('iyzico', 'pay_with_iyzico'))),
         'stripe' => array('name' => 'Stripe', 'group' => 'payments', 'place' => 'connections.php', 'found_at' => '#settings/commerce/pgset-payments', 'uses' => 'Card payments at checkout',
-            'state' => array('kind' => 'reader', 'function' => 'pg_payment_connection_ready', 'args' => array('stripe')),
+            'state' => array('kind' => 'reader', 'function' => 'pg_payment_connection_ready', 'args' => array('stripe'), 'unused' => array('pg_payment_connection_unused', 'stripe')),
             'covers' => array('payment' => array('stripe'))),
         'paypal' => array('name' => 'PayPal', 'group' => 'payments', 'place' => 'connections.php', 'found_at' => '#settings/commerce/pgset-payments', 'uses' => 'PayPal Checkout and PayPal Express Checkout',
-            'state' => array('kind' => 'reader', 'function' => 'pg_payment_connection_ready', 'args' => array('paypal')),
+            'state' => array('kind' => 'reader', 'function' => 'pg_payment_connection_ready', 'args' => array('paypal'), 'unused' => array('pg_payment_connection_unused', 'paypal')),
             'covers' => array('payment' => array('paypal'))),
         'paytr' => array('name' => 'PayTR', 'group' => 'payments', 'place' => 'connections.php', 'found_at' => '#settings/commerce/pgset-payments', 'uses' => 'Payments in PayTR\'s page at checkout',
-            'state' => array('kind' => 'reader', 'function' => 'pg_payment_connection_ready', 'args' => array('paytr')),
+            'state' => array('kind' => 'reader', 'function' => 'pg_payment_connection_ready', 'args' => array('paytr'), 'unused' => array('pg_payment_connection_unused', 'paytr')),
             'covers' => array('payment' => array('paytr'))),
         // The older PayPal and Stripe card gateways have keys of their own,
         // each typed on its own page.
         'payflow_pro' => array('name' => 'PayPal Payflow Pro', 'group' => 'payments', 'place' => 'connections.php', 'found_at' => '#settings/commerce/pgset-payments', 'uses' => 'Card payments at checkout',
-            'state' => array('kind' => 'reader', 'function' => 'pg_payment_gateway_ready', 'args' => array('payflow_pro'))),
+            'state' => array('kind' => 'reader', 'function' => 'pg_payment_gateway_ready', 'args' => array('payflow_pro'), 'unused' => array('pg_payment_connection_unused', 'payflow_pro'))),
         'payments_pro' => array('name' => 'PayPal Payments Pro', 'group' => 'payments', 'place' => 'connections.php', 'found_at' => '#settings/commerce/pgset-payments', 'uses' => 'Card payments at checkout',
-            'state' => array('kind' => 'reader', 'function' => 'pg_payment_gateway_ready', 'args' => array('payments_pro'))),
+            'state' => array('kind' => 'reader', 'function' => 'pg_payment_gateway_ready', 'args' => array('payments_pro'), 'unused' => array('pg_payment_connection_unused', 'payments_pro'))),
         'stripe_classic' => array('name' => 'Stripe (classic)', 'group' => 'payments', 'place' => 'connections.php', 'found_at' => '#settings/commerce/pgset-payments', 'uses' => 'Card payments at checkout',
-            'state' => array('kind' => 'reader', 'function' => 'pg_payment_gateway_ready', 'args' => array('stripe_classic'))),
+            'state' => array('kind' => 'reader', 'function' => 'pg_payment_gateway_ready', 'args' => array('stripe_classic'), 'unused' => array('pg_payment_connection_unused', 'stripe_classic'))),
         'authorize_net' => array('name' => 'Authorize.Net', 'group' => 'payments', 'place' => 'connections.php', 'found_at' => '#settings/commerce/pgset-payments', 'uses' => 'Card payments at checkout',
-            'state' => array('kind' => 'reader', 'function' => 'pg_payment_gateway_ready', 'args' => array('authorize_net'))),
+            'state' => array('kind' => 'reader', 'function' => 'pg_payment_gateway_ready', 'args' => array('authorize_net'), 'unused' => array('pg_payment_connection_unused', 'authorize_net'))),
         'clearcommerce' => array('name' => 'ClearCommerce', 'group' => 'payments', 'place' => 'connections.php', 'found_at' => '#settings/commerce/pgset-payments', 'uses' => 'Card payments at checkout',
-            'state' => array('kind' => 'reader', 'function' => 'pg_payment_gateway_ready', 'args' => array('clearcommerce'))),
+            'state' => array('kind' => 'reader', 'function' => 'pg_payment_gateway_ready', 'args' => array('clearcommerce'), 'unused' => array('pg_payment_connection_unused', 'clearcommerce'))),
         'first_data' => array('name' => 'First Data', 'group' => 'payments', 'place' => 'connections.php', 'found_at' => '#settings/commerce/pgset-payments', 'uses' => 'Card payments at checkout',
-            'state' => array('kind' => 'reader', 'function' => 'pg_payment_gateway_ready', 'args' => array('first_data'))),
+            'state' => array('kind' => 'reader', 'function' => 'pg_payment_gateway_ready', 'args' => array('first_data'), 'unused' => array('pg_payment_connection_unused', 'first_data'))),
         'sage' => array('name' => 'Sage', 'group' => 'payments', 'place' => 'connections.php', 'found_at' => '#settings/commerce/pgset-payments', 'uses' => 'Card payments at checkout',
-            'state' => array('kind' => 'reader', 'function' => 'pg_payment_gateway_ready', 'args' => array('sage'))),
+            'state' => array('kind' => 'reader', 'function' => 'pg_payment_gateway_ready', 'args' => array('sage'), 'unused' => array('pg_payment_connection_unused', 'sage'))),
         'givex' => array('name' => 'Givex', 'group' => 'payments', 'place' => 'connections.php', 'found_at' => '#settings/commerce/pgset-giftcards', 'uses' => 'Gift cards at checkout',
-            'state' => array('kind' => 'reader', 'function' => 'pg_payment_connection_ready', 'args' => array('givex'))),
+            'state' => array('kind' => 'reader', 'function' => 'pg_payment_connection_ready', 'args' => array('givex'), 'unused' => array('pg_payment_connection_unused', 'givex'))),
 
         // Shipping: label drivers, live rates, the order reader. The label
         // services' and the carriers' keys are typed on their own pages; a
