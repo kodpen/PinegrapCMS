@@ -333,7 +333,7 @@ function pg_privacy_link_prepare(array $request, array $operator, array $choice 
     if ($built['status'] !== 'ok') {
         $out['status'] = $built['status'];
 
-        return $out;
+        return $out + array('accounts_left' => (int) ($built['accounts_left'] ?? 0), 'left' => (int) ($built['left'] ?? 0));
     }
 
     $dir = pg_privacy_link_dir();
@@ -391,13 +391,35 @@ function pg_privacy_link_applies(array $request)
 }
 
 /**
+ * Why no new link was made: 'empty' only when nothing was found and nothing
+ * was left out. Pure.
+ *
+ * @param array $prepared  pg_privacy_link_prepare(), not 'ok'
+ * @return string  refused | choose | places | file | unticked | accounts
+ *                 (current accounts left out) | address (records that carry
+ *                 only the address left out) | empty
+ */
+function pg_privacy_link_refusal(array $prepared)
+{
+    if (in_array($prepared['status'], array('refused', 'choose', 'places', 'file', 'unticked'), true)) {
+        return $prepared['status'];
+    }
+
+    if (!empty($prepared['accounts_left'])) {
+        return 'accounts';
+    }
+
+    return !empty($prepared['left']) ? 'address' : 'empty';
+}
+
+/**
  * "Send a new link": a fresh export, a new 7 days, the old link ends, and
  * an e-mail with the new link.
  *
  * @param array $request
  * @param array $operator  role, id
  * @param array $choice    see pg_privacy_link_prepare()
- * @return string  ok | closed | refused | choose | empty | file | mail
+ * @return string  ok | closed | erased (no address is kept) | mail, or pg_privacy_link_refusal()
  */
 function pg_privacy_link_resend(array $request, array $operator, array $choice = array())
 {
@@ -407,10 +429,15 @@ function pg_privacy_link_resend(array $request, array $operator, array $choice =
         return 'closed';
     }
 
+    // An erasure took the address since: there is nobody to look for.
+    if (pg_privacy_normalize_email($request['email'] ?? '') === '') {
+        return 'erased';
+    }
+
     $prepared = pg_privacy_link_prepare($request, $operator, $choice);
 
     if ($prepared['status'] !== 'ok') {
-        return in_array($prepared['status'], array('refused', 'choose', 'places', 'file'), true) ? $prepared['status'] : 'empty';
+        return pg_privacy_link_refusal($prepared);
     }
 
     $site = pg_privacy_request_site();

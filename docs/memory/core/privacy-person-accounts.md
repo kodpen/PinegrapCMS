@@ -23,7 +23,7 @@ module: privacy_accounts
 - `pg_privacy_accounts_left_text()` gives the number its own sentence on Personal data export, Personal data erasure and the request's Answer tab. It is for staff: the person's file does not carry it.
 
 ## What is said when accounts left out are all that was found?
-- The page of a personal data request says what happened (`tests/privacy_request_says_what_happened_test.php`).
+- The page of a personal data request says what happened (`tests/privacy_request_says_what_happened_test.php`, #23644).
 - The prepared answer (`pg_privacy_request_answer_text()`) says that no record was found that can be told to be theirs, and asks for another name or a company name they used. Where records were found and accounts left out, only that last sentence is added.
 - The answer never carries the number or a detail of those accounts: they may be somebody else's.
 

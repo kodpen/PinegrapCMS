@@ -201,7 +201,8 @@ function pg_privacy_accounts_left_text($count)
         return '';
     }
 
-    return ((int) $count === 1)
+    return (((int) $count === 1)
         ? lang('1 current account found with this person is left out: it is a company\'s, somebody else\'s, or cannot be told to be theirs.')
-        : lang(array('string' => '{var:1} current accounts found with this person are left out: they are a company\'s, somebody else\'s, or cannot be told to be theirs.', 'vars' => array(pg_format_number((int) $count, 0))));
+        : lang(array('string' => '{var:1} current accounts found with this person are left out: they are a company\'s, somebody else\'s, or cannot be told to be theirs.', 'vars' => array(pg_format_number((int) $count, 0)))))
+        . ' ' . lang('If a private person\'s account is theirs, link it to their contact and look again.');
 }

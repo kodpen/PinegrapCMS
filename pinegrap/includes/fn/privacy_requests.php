@@ -1102,7 +1102,7 @@ function pg_privacy_request_input(array $request, array $choice = array())
  * @param array $choice    who is meant when several people share the
  *                         address: people, address_only
  * @return array  mode, status (ok | not_found | empty | refused | self |
- *                choose | request | link | invoice), people (pg_privacy_people(), none
+ *                choose | request | link | invoice | address), people (pg_privacy_people(), none
  *                when the address is not shared), choice, left (records left
  *                out as they name nobody), accounts_left (ERP
  *                accounts left out, pg_privacy_person_accounts()), lists (pg_privacy_request_gather_lists()),
@@ -1181,8 +1181,27 @@ function pg_privacy_request_gather(array $request, array $operator, array $choic
 }
 
 /**
+ * Whether the gather left out something that may be the person's: "nothing
+ * was found" is then not what happened. Pure.
+ *
+ * @param array|null $gathered  pg_privacy_request_gather()
+ * @return bool
+ */
+function pg_privacy_request_unsure($gathered)
+{
+    foreach (array('accounts_left', 'left', 'places', 'gifts', 'unsure_forms') as $key) {
+        if (!empty($gathered[$key])) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
  * The gather step's line once it is done and folded: what it found. A
- * gather that stopped, or did not run, keeps the step's own line ('').
+ * gather that stopped, did not run, or met sections that cannot run keeps
+ * the step's own line ('').
  * Pure but for lang().
  *
  * @param array|null $gathered  pg_privacy_request_gather()
@@ -1205,7 +1224,11 @@ function pg_privacy_request_gather_line($gathered)
     }
 
     if ($records === 0) {
-        return !empty($gathered['accounts_left']) ? lang('Nothing was found that is surely this person\'s.') : lang('No record of this person');
+        if (!empty($gathered['work']->cannot)) {
+            return '';
+        }
+
+        return pg_privacy_request_unsure($gathered) ? lang('Nothing was found that is surely this person\'s.') : lang('No record of this person');
     }
 
     if ($sections === 1) {
@@ -1624,7 +1647,7 @@ function pg_privacy_request_answer_pane(array $request, $gathered, $draft = '')
     $erase = (pg_privacy_request_gather_mode((string) $request['kind']) === 'erase');
     $lists = is_array($gathered) ? (array) $gathered['lists'] : array();
     $first = lang('Check who asks first.');
-    $nothing = (is_array($gathered) && !empty($gathered['accounts_left'])) ? lang('Nothing was found that is surely this person\'s.') : lang('Nothing of this person was found.');
+    $nothing = pg_privacy_request_unsure($gathered) ? lang('Nothing was found that is surely this person\'s.') : lang('Nothing of this person was found.');
     $work = pg_privacy_request_begun($gathered);
 
     // Whoever finishes the erasure sends what was written.
@@ -1720,13 +1743,18 @@ function pg_privacy_request_answer_pane(array $request, $gathered, $draft = '')
         $gather = '<div class="alert theme-warning small py-3 mb-0">' . h(pg_privacy_erase_invoice_text((array) ($gathered['to_invoice'] ?? array()))) . '</div>';
     } elseif (isset($problems[$gathered['status']])) {
         $gather = '<div class="alert theme-warning small py-3 mb-0">' . h($problems[$gathered['status']]) . '</div>';
+    } elseif ($gathered['status'] === 'address') {
+        // The erasure did not look: it needs the address to go on.
+        $gather = '<div class="alert theme-warning small py-3">' . h(lang('Type the person\'s e-mail address again to finish it: the address itself is not kept.')) . '</div>'
+            . '<a class="pg-button pg-button-quiet pg-button-sm" href="privacy_erase.php' . (($work !== null) ? '?unfinished=' . h(rawurlencode($work->id)) : '') . '"><i class="bi bi-person-x" aria-hidden="true"></i>' . h(lang('Personal data erasure')) . '</a>';
     } elseif ($erase) {
+        $cannot = pg_privacy_erase_cannot_html(isset($gathered['work']) ? $gathered['work']->cannot : array(), 'small py-3 mb-0');
         $gather = (!empty($lists['deleted']) ? '<h6 class="pg-title-status">' . h(lang('What is erased')) . '</h6>' . _pg_privacy_request_gather_kv($lists['deleted']) : '')
             . (!empty($lists['kept']) ? '<h6 class="pg-title-status">' . h(lang('What the law keeps, with the personal fields replaced')) . '</h6>' . _pg_privacy_request_gather_kv($lists['kept']) : '')
             . (!empty($lists['shared']) ? '<h6 class="pg-title-status">' . h(lang('What stays for other people, with the personal fields replaced')) . '</h6>' . _pg_privacy_request_gather_kv($lists['shared']) : '')
             . (!empty($lists['answered']) ? '<h6 class="pg-title-status">' . h(lang('What stays with other people\'s answers, without the person\'s name, texts and files')) . '</h6>' . _pg_privacy_request_gather_kv($lists['answered']) : '')
             . _pg_privacy_request_gather_notes($gathered)
-            . ((empty($lists['deleted']) && empty($lists['kept']) && empty($lists['shared']) && empty($lists['answered'])) ? '<p class="pg-text-2 mb-0">' . h($nothing) . '</p>' : '');
+            . ((empty($lists['deleted']) && empty($lists['kept']) && empty($lists['shared']) && empty($lists['answered'])) ? (($cannot !== '') ? $cannot : '<p class="pg-text-2 mb-0">' . h($nothing) . '</p>') : '');
     } else {
         $ids = ((int) $request['contact_id'] > 0) ? 'contact_id=' . (int) $request['contact_id'] : (((int) $request['user_id'] > 0) ? 'user_id=' . (int) $request['user_id'] : '');
         $gather = (!empty($lists['found']) ? _pg_privacy_request_gather_kv($lists['found']) : '<p class="pg-text-2">' . h($nothing) . '</p>')

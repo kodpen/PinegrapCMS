@@ -136,13 +136,17 @@ if ($requests_ready && ($_SERVER['REQUEST_METHOD'] === 'POST')) {
         } elseif ($requests_action === 'link_new') {
             $requests_sent = pg_privacy_link_resend($requests_request, $requests_operator, pg_privacy_people_input($_POST) + $requests_ticks);
             $requests_errors = array(
-                'closed'  => lang('This request has no download link.'),
-                'refused' => lang('Your role may not see this person\'s data: someone with a higher role answers this request.'),
-                'empty'   => lang('Nothing of this person was found.'),
-                'file'    => lang('The export file could not be written. Nothing was sent; try again.'),
-                'mail'    => lang('The e-mail could not be sent; try again.'),
-                'choose'  => pg_privacy_people_none_text(),
-                'places'  => pg_privacy_places_refused_text(false),
+                'closed'   => lang('This request has no download link.'),
+                'refused'  => lang('Your role may not see this person\'s data: someone with a higher role answers this request.'),
+                'erased'   => lang('This request no longer keeps the person\'s address, so no link can be sent.'),
+                'empty'    => lang('Nothing of this person was found.'),
+                'accounts' => lang('Nothing was found that is surely this person\'s. Some current accounts were not included because it is not sure they are this person\'s. If one is theirs, link it to their contact, then send the link again.'),
+                'address'  => lang('Nothing was found that is surely this person\'s. Some records carry only the address and were not included. If they are theirs, tick them under "Who is meant?", then send the link again.'),
+                'unticked' => lang('Nothing is ticked, so there is no file to make.'),
+                'file'     => lang('The export file could not be written. Nothing was sent; try again.'),
+                'mail'     => lang('The e-mail could not be sent; try again.'),
+                'choose'   => pg_privacy_people_none_text(),
+                'places'   => pg_privacy_places_refused_text(false),
             );
 
             if ($requests_sent === 'ok') {
