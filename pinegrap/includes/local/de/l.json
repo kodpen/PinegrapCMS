@@ -894,6 +894,8 @@
     "Left out of what it reads": "Beim Lesen ausgelassen",
     "Left out unless it is ticked under Gather.": "Wird weggelassen, wenn es nicht unter „Sammeln“ angehakt ist.",
     "Left out, a new message came in: {var:1}": "Ausgelassen, eine neue Nachricht ist eingegangen: {var:1}",
+    "Left out, as the list is longer than the service takes: {var:1}.": "Ausgelassen, da die Liste länger ist, als der Dienst annimmt: {var:1}.",
+    "Left out, as the service takes only addresses in plain Latin letters: {var:1}.": "Ausgelassen, da der Dienst nur Adressen mit einfachen lateinischen Buchstaben annimmt: {var:1}.",
     "Left out, dated before the last run:": "Ausgelassen, vor dem letzten Lauf datiert:",
     "Left out, dated before the last run: {var:1}.": "Ausgelassen, vor dem letzten Lauf datiert: {var:1}.",
     "Left out, over the limits of an e-mail: {var:1}": "Ausgelassen, über den Grenzen einer E-Mail: {var:1}",

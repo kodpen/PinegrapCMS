@@ -894,6 +894,8 @@
     "Left out of what it reads": "Excluido de lo que lee",
     "Left out unless it is ticked under Gather.": "Se omite salvo que se marque en Reunir.",
     "Left out, a new message came in: {var:1}": "Se dejaron fuera, llegó un mensaje nuevo: {var:1}",
+    "Left out, as the list is longer than the service takes: {var:1}.": "Quedan fuera, porque la lista es más larga de lo que el servicio acepta: {var:1}.",
+    "Left out, as the service takes only addresses in plain Latin letters: {var:1}.": "Quedan fuera, porque el servicio solo acepta direcciones con letras latinas simples: {var:1}.",
     "Left out, dated before the last run:": "Se omiten, con fecha anterior a la última ejecución:",
     "Left out, dated before the last run: {var:1}.": "Se omiten, con fecha anterior a la última ejecución: {var:1}.",
     "Left out, over the limits of an e-mail: {var:1}": "Se omiten por superar los límites de un correo: {var:1}",

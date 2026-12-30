@@ -6897,6 +6897,22 @@ function pg_license_v1_options($key, $version, $channel, $keeper = null)
     );
 }
 
+// The licence check's answer, asked by $ask with the field $keeper. A body
+// the server cannot take (400, 413, 422) says nothing about the licence: it
+// is asked once more without the field, which alone can be at fault. 'taken':
+// whether the server took the field. Pure but for $ask.
+function pg_license_verify_ask($ask, $keeper)
+{
+    $answer = $ask($keeper);
+    $taken = ((int) $answer['status'] === 200);
+
+    if (($keeper !== null) && in_array((int) $answer['status'], array(400, 413, 422), true)) {
+        $answer = $ask(null);
+    }
+
+    return array('answer' => $answer, 'taken' => $taken);
+}
+
 // What one answer of POST /licenses/verify tells the licence check
 // (tests/fixtures/vendor_api/licence_mapping.json): status, error_code and
 // P_end_d in the shape license_check() stored from the old server, plus the
@@ -7227,9 +7243,12 @@ function license_check($properties = false)
             if (pg_license_key_valid($license_key)) {
                 require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_heartbeat.php');
                 $keeper_beat = pg_keeper_beat_now(time());
-                $answer = pg_vendor_api_request('POST', pg_vendor_api_url('/licenses/verify'),
-                    pg_license_v1_options($license_key, pg_vendor_api_version(), function_exists('pg_update_channel') ? pg_update_channel() : 'stable', $keeper_beat));
-                pg_keeper_beat_done($keeper_beat, (int) $answer['status'] === 200, time());
+                $asked = pg_license_verify_ask(function ($keeper) use ($license_key) {
+                    return pg_vendor_api_request('POST', pg_vendor_api_url('/licenses/verify'),
+                        pg_license_v1_options($license_key, pg_vendor_api_version(), function_exists('pg_update_channel') ? pg_update_channel() : 'stable', $keeper));
+                }, $keeper_beat);
+                $answer = $asked['answer'];
+                pg_keeper_beat_done($keeper_beat, $asked['taken'], time());
                 $decoded = pg_license_map_v1($answer);
                 $response = $answer['body'];
                 $curl_errno = $answer['errno'];

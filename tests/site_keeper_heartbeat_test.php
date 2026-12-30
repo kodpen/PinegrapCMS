@@ -44,6 +44,64 @@ function test_site_keeper_heartbeat_says_no_more_than_it_may()
 	pg_assert_true((strpos($text, 'a@shop.example, b@shop.example') !== false) && (strpos($text, 'Kodpen') !== false) && (strpos($text, '6') !== false), 'which addresses, to whom, when');
 }
 
+// The service keeps 20 addresses, each plain ASCII, and refuses a body over 4 KB.
+function test_site_keeper_heartbeat_sends_only_what_the_service_keeps()
+{
+	$told = pg_keeper_beat_addresses(array('b@shop.example', 'yıldız@shop.example', 'a@例え.jp', 'b@shop.example', 'c@shop.example'), false);
+	pg_assert_same(array('sent' => array('b@shop.example', 'c@shop.example'), 'letters' => array('yıldız@shop.example', 'a@例え.jp'), 'more' => array()), $told, 'without intl');
+
+	if (pg_email_idn_ready()) {
+		$told = pg_keeper_beat_addresses(array('yıldız@shop.example', 'a@例え.jp', 'a@xn--r8jz45g.jp'));
+		pg_assert_same(array('sent' => array('a@xn--r8jz45g.jp'), 'letters' => array('yıldız@shop.example'), 'more' => array()), $told, 'the domain in its ASCII form, once');
+	}
+
+	$many = array();
+	$long = array();
+
+	for ($i = 10; $i < 35; $i++) {
+		$many[] = 'person' . $i . '@shop.example';
+		$long[] = str_repeat('/', 62) . $i . '@' . str_repeat(str_repeat('a', 61) . '.', 3) . 'com';
+	}
+
+	$told = pg_keeper_beat_addresses($many);
+	pg_assert_same(array(array_slice($many, 0, 20), array_slice($many, 20)), array($told['sent'], $told['more']), 'the first 20 in their order');
+
+	$state = array('on' => true, 'told' => false, 'last' => 0);
+	$part = pg_keeper_beat_part($state, true, 4, array_merge(array('yıldız@shop.example'), $many));
+	pg_assert_same(array_slice($many, 0, 20), $part['notify'], 'what goes out');
+	pg_assert_false(isset(pg_keeper_beat_part($state, true, 4, array('yıldız@shop.example'))['notify']), 'none that the service keeps');
+
+	$part = pg_keeper_beat_part($state, true, 1000000, array_slice($long, 0, 20));
+	$body = pg_license_v1_options('K', '2026.11.0', 'stable', $part)['body'];
+	pg_assert_true((strlen($body) < 3500) && (count($part['notify']) > 5), strlen($body) . ' bytes with ' . count($part['notify']) . ' of 20 long addresses');
+	pg_assert_same(array_slice($long, 0, count($part['notify'])), $part['notify'], 'cut at the end');
+	$more = pg_keeper_beat_addresses(array_merge($long, array('a@b.example')))['more'];
+	pg_assert_same(array_merge(array_slice($long, count($part['notify'])), array('a@b.example')), $more, 'a short one further down does not overtake');
+}
+
+function test_site_keeper_heartbeat_sentence_says_what_is_sent()
+{
+	$many = array();
+
+	for ($i = 10; $i < 32; $i++) {
+		$many[] = 'person' . $i . '@shop.example';
+	}
+
+	$plain = pg_keeper_beat_text(array('a@shop.example'));
+	pg_assert_contains(lang('A mail once sent stays in the service\'s mail log for 30 days, with its address.'), $plain, 'the mail log');
+	pg_assert_contains(': a@shop.example.', $plain);
+	$letters = function ($to) { return lang(array('string' => 'Left out, as the service takes only addresses in plain Latin letters: {var:1}.', 'vars' => $to)); };
+	$more = function ($to) { return lang(array('string' => 'Left out, as the list is longer than the service takes: {var:1}.', 'vars' => $to)); };
+	pg_assert_false(strpos($plain, substr($letters('#'), 0, 30)), 'nothing left out, nothing said');
+	pg_assert_false(strpos($plain, substr($more('#'), 0, 30)), 'nothing left out, nothing said');
+
+	$text = pg_keeper_beat_text(array_merge(array('yıldız@shop.example'), $many));
+	pg_assert_contains(implode(', ', array_slice($many, 0, 20)) . '.', $text, 'those that are sent');
+	pg_assert_contains($letters('yıldız@shop.example'), $text);
+	pg_assert_contains($more('person30@shop.example, person31@shop.example'), $text);
+	pg_assert_contains(lang('none yet'), pg_keeper_beat_text(array('yıldız@shop.example')), 'none is sent');
+}
+
 function test_site_keeper_heartbeat_beats_and_is_forgotten()
 {
 	if (!extension_loaded('pdo_sqlite')) {
@@ -64,6 +122,7 @@ function pg_config_text_claim($name, $was, $value) { if (pg_config_text($name) !
 function ws_site_keeper_may($viewer) { return $viewer['role'] === 0; }
 function ws_site_keeper() { return array('id' => 1); }
 function ws_keeper_report_to($keeper) { return $GLOBALS['to']; }
+function pg_email_one_spelling($address) { return $address; }
 function pg_license_key_normalize($key) { return $key; }
 function pg_license_key_valid($key) { return $key !== ''; }
 function pg_vendor_api_url($path) { return $path; }
@@ -76,8 +135,8 @@ eval(preg_replace('/require_once\(PG_FUNCTIONS_DIR \. .\/includes\/workspace\/\w
 $beat = function ($later) { $GLOBALS['sent'] = array(); $GLOBALS['now'] += $later; pg_keeper_beat($GLOBALS['now']); return $GLOBALS['sent']; };
 $on = function ($on, $role = 0) { return pg_keeper_beat_save(array('role' => $role), $on)['ok']; };
 $out['off'] = array($beat(0), $beat(7199), $beat(1));
-$out['a manager'] = $on(true, 1); $_SESSION['software']['settings']['license'] = array('status' => 'success');
-$out['on'] = array($on(true), isset($_SESSION['software']['settings']['license']), $beat(7200));
+$out['a manager'] = $on(true, 1); $_SESSION['software']['settings']['license'] = array('status' => 'success', 'last_check' => 5);
+$out['on'] = array($on(true), $_SESSION['software']['settings']['license'], $beat(7200));
 $status = 0; $out['no answer'] = array($beat(7200), $beat(1799), count($beat(1))); $status = 200; $beat(1800);
 $on(false); $out['off again'] = array($beat(7200), $beat(7200));
 $on(true); $beat(7200); $pdo->exec("UPDATE ws_site_keepers SET living = NULL, state = 'ended'");
@@ -92,7 +151,7 @@ PHP
 	pg_assert_same(array(
 		'off' => array(array(array('active' => true, 'runs' => 2)), array(), array(array('active' => true, 'runs' => 0))),
 		'a manager' => false,
-		'on' => array(true, false, array(array('active' => true, 'runs' => 0, 'notify' => array('a@shop')))),
+		'on' => array(true, array('status' => 'success', 'last_check' => 0), array(array('active' => true, 'runs' => 0, 'notify' => array('a@shop')))),
 		'no answer' => array(array(array('active' => true, 'runs' => 0, 'notify' => array('a@shop'))), array(), 1),
 		'off again' => array(array(array('active' => true, 'runs' => 0, 'notify' => array())), array(array('active' => true, 'runs' => 0))),
 		'removed, at the licence check' => $forget, 'said again until it is taken' => $forget, 'then nothing' => null,

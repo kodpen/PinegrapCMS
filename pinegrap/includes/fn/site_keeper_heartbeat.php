@@ -28,6 +28,13 @@ define('PG_KEEPER_BEAT_ROW', 'ws_site_keeper_heartbeat');
 define('PG_KEEPER_BEAT', 7200);
 define('PG_KEEPER_BEAT_AGAIN', 1800);
 
+/**
+ * What the service keeps: this many addresses, each plain ASCII. It refuses a
+ * body over 4 KB, so the list ends before it is this many bytes of JSON.
+ */
+define('PG_KEEPER_BEAT_ADDRESSES', 20);
+define('PG_KEEPER_BEAT_BYTES', 3000);
+
 // What the site keeps of it: whether a person asked for the mail, whether the
 // service holds addresses now, and when the last beat went. Pure.
 function pg_keeper_beat_state($text)
@@ -35,6 +42,34 @@ function pg_keeper_beat_state($text)
     $kept = json_decode((string) $text, true);
 
     return array('on' => !empty($kept['on']), 'told' => !empty($kept['told']), 'last' => (int) ($kept['last'] ?? 0));
+}
+
+// The report addresses as the service keeps them, in their order: those that
+// are sent, a domain with other letters in its xn-- form, and those left out,
+// for their letters or because the list is full. $idn: whether intl may be
+// used, null asks PHP. Pure.
+function pg_keeper_beat_addresses($addresses, $idn = null)
+{
+    $out = array('sent' => array(), 'letters' => array(), 'more' => array());
+
+    foreach ($addresses as $address) {
+        $sent = pg_email_one_spelling($address, $idn);
+
+        if (preg_match('/^[\x21-\x7E]+$/D', $sent) !== 1) {
+            $out['letters'][] = $address;
+        } elseif (!in_array($sent, $out['sent'], true)) {
+            // Once one is too many the rest is too: a shorter one further
+            // down is not told before it.
+            if ($out['more'] || (count($out['sent']) >= PG_KEEPER_BEAT_ADDRESSES)
+                || (strlen((string) json_encode(array_merge($out['sent'], array($sent)))) > PG_KEEPER_BEAT_BYTES)) {
+                $out['more'][] = $address;
+            } else {
+                $out['sent'][] = $sent;
+            }
+        }
+    }
+
+    return $out;
 }
 
 // The field `keeper` of the licence check: whether a keeper is at work, its
@@ -47,10 +82,11 @@ function pg_keeper_beat_part($state, $works, $runs, $addresses)
         return null;
     }
 
+    $addresses = pg_keeper_beat_addresses($addresses)['sent'];
     $part = array('active' => (bool) $works, 'runs' => $works ? max(0, (int) $runs) : 0);
 
     if ($works && $state['on'] && $addresses) {
-        $part['notify'] = array_values($addresses);
+        $part['notify'] = $addresses;
     } elseif ($state['told']) {
         $part['notify'] = array();
     }
@@ -124,17 +160,32 @@ function pg_keeper_beat($now)
     return (int) $answer['status'] === 200;
 }
 
-// The sentence beside the switch: what leaves the site, to whom, for what.
+// The sentences beside the switch: what leaves the site, to whom, for what,
+// and which addresses are left out.
 function pg_keeper_beat_text($addresses)
 {
-    return lang(array(
-        'string' => 'When this site has not been heard of for 6 hours, the licence service of Kodpen sends one mail to the addresses under "Report to". For that these addresses leave this site and are kept there: {var:1}. Off, only the number of the keeper\'s runs is sent. Turning it off, removing the Site keeper or emptying "Report to" tells the service to forget them.',
-        'vars'   => $addresses ? implode(', ', $addresses) : lang('none yet'),
+    $told = pg_keeper_beat_addresses($addresses);
+    $text = lang(array(
+        'string' => 'When this site has not been heard of for 6 hours, the licence service of Kodpen sends one mail to addresses under "Report to". For that these addresses leave this site and are kept there: {var:1}.',
+        'vars'   => $told['sent'] ? implode(', ', $told['sent']) : lang('none yet'),
     ));
+
+    if ($told['letters']) {
+        $text .= ' ' . lang(array('string' => 'Left out, as the service takes only addresses in plain Latin letters: {var:1}.', 'vars' => implode(', ', $told['letters'])));
+    }
+
+    if ($told['more']) {
+        $text .= ' ' . lang(array('string' => 'Left out, as the list is longer than the service takes: {var:1}.', 'vars' => implode(', ', $told['more'])));
+    }
+
+    return $text . ' ' . lang('A mail once sent stays in the service\'s mail log for 30 days, with its address.')
+        . ' ' . lang('Off, only the number of the keeper\'s runs is sent. Turning it off, removing the Site keeper or emptying "Report to" tells the service to forget the addresses.');
 }
 
 // Turns the mail on or off; only an administrator. The licence is asked again
-// on the next panel page, so the service hears of it at once.
+// on the next panel page, so the service hears of it at once; the answer
+// before stays in the session for the case that none comes
+// (pg_license_state_kept()).
 function pg_keeper_beat_save($viewer, $on)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper.php');
@@ -152,7 +203,7 @@ function pg_keeper_beat_save($viewer, $on)
 
     // No session is open under cron, where PHP 7.1 warns at the name alone.
     if (isset($_SESSION['software']['settings']['license'])) {
-        unset($_SESSION['software']['settings']['license']);
+        $_SESSION['software']['settings']['license']['last_check'] = 0;
     }
 
     return array('ok' => true, 'error' => '');
