@@ -9938,7 +9938,7 @@ function ws_change_write_product_group($viewer, $action, $record, $values)
         // The cover is a column of the group, the others rows of their own.
         if ($name === 'images') {
             $set[] = "image_name = '" . e((string) ($value[0] ?? '')) . "'";
-            pg_product_group_pictures_more_save($id, $value);
+            pg_product_group_pictures_save($id, $value);
             continue;
         }
 

@@ -17,12 +17,14 @@ module: folder_right_write, form_answer_replace, product_parts, product_group_pi
 - A record's answer: an earlier version put back, the API's update, rows of a collection, the record a product updates when it is sold.
 
 ## How is a table without a row id saved?
+- `pg_list_rows_statements()` (`list_rows_replace.php`): for a list read in the order it was written (a product group's pictures, a campaign's groups). It returns the INSERTs and the DELETEs apart: all new rows go in, then each old row goes by its values and a LIMIT. Used by `pg_product_group_pictures_save()` and `pg_sms_campaign_groups_save()`.
+- `pg_product_group_pictures_save()` runs before the group's own UPDATE, so a refused picture leaves the cover and the group as they were.
 - `pg_attribute_rows_statements()` (`product_parts.php`): the missing rows in one INSERT, the held ones by UPDATE, the ones no longer named by DELETE, last.
 - `pg_form_answer_replace()` (`form_answer_replace.php`): one field of a record, all rows in one INSERT, then the old ids. It returns false for record 0, which an order's own answers have.
 
 ## Is a list emptied when its part of the form was not sent?
 - Not a product group's attributes (`attributes` missing or cut short) nor a gift card's recipient (a field that is not on the form keeps what is stored). An empty list that was sent still empties it.
-- View Visitor Report still empties its filters when `last_filter_number` is missing.
+- View Visitor Report and View Order Report still empty their filters when `last_filter_number` is missing (confirmed 1, 2026-12-30).
 
 ## Which saves still delete first, and what would a loss do?
 - `workspace/changes.php` (a record's change): the answer of one field. `import_products_f.php`: what a product writes into a record when it is sold.
