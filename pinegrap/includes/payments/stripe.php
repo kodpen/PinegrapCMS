@@ -3247,7 +3247,9 @@ function pg_payment_stripe_renewal_confirmation($id, $call, $payment_method, $su
     }
 
     $confirm = pg_payment_stripe_call($http, $settings, 'POST', '/v1/payment_intents/' . $intent_id . '/confirm',
-        array('payment_method' => $payment_method, 'return_url' => $return_url), 'pg-renew-confirm-' . sha1($intent_id . '|' . $payment_method));
+        // The customer is given an address (redirect_to_url) to open, never a
+        // step only Stripe.js can show.
+        array('payment_method' => $payment_method, 'return_url' => $return_url, 'use_stripe_sdk' => false), 'pg-renew-confirm-' . sha1($intent_id . '|' . $payment_method));
     $next = (isset($confirm['body']['next_action']) && is_array($confirm['body']['next_action'])) ? $confirm['body']['next_action'] : array();
     $url = (isset($next['type'], $next['redirect_to_url']['url']) && ($next['type'] === 'redirect_to_url') && is_string($next['redirect_to_url']['url'])) ? $next['redirect_to_url']['url'] : '';
 

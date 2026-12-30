@@ -966,8 +966,14 @@ function test_payment_stripe_renewal_needing_authentication_answers_a_confirmati
 	pg_assert_same('https://hooks.stripe.com/3d_secure_2/hosted?x=1', $answer['redirect_url']);
 	pg_assert_same('pi_3Auth', $answer['transaction_id']);
 	pg_assert_same('authentication_required', $answer['raw']['code']);
-	pg_assert_same('pm_1Old', $calls[2]['params']['payment_method']);
-	pg_assert_same('https://shop.example/account', $calls[2]['params']['return_url']);
+	pg_assert_same(array(
+		'payment_method' => 'pm_1Old',
+		'return_url'     => 'https://shop.example/account',
+		'use_stripe_sdk' => false,
+	), $calls[2]['params']);
+	$request = pg_payment_stripe_request_options($calls[2]['key'], $calls[2]['method'], $calls[2]['path'], $calls[2]['params'], $calls[2]['idempotency']);
+	pg_assert_same('https://api.stripe.com/v1/payment_intents/pi_3Auth/confirm', $request['url']);
+	pg_assert_true(in_array('use_stripe_sdk=false', explode('&', $request['options']['body']), true), 'the body says use_stripe_sdk=false');
 	pg_assert_same(0, strpos($calls[2]['idempotency'], 'pg-renew-confirm-'));
 
 	$no_link = payment_stripe_test_renew(array(
