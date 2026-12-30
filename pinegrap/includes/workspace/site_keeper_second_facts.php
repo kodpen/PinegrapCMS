@@ -35,11 +35,21 @@ define('WS_KEEPER_FACTS_JOBS', 300);
 function ws_keeper_facts_whole($facts)
 {
     $facts = array_values(array_unique((array) $facts, SORT_REGULAR));
-    $size = array_sum(array_map(function ($fact) {
+
+    return (ws_keeper_facts_size($facts) > WS_KEEPER_SECOND_FACTS) ? null : $facts;
+}
+
+/**
+ * The room facts take in the check's message, in characters. Pure.
+ *
+ * @param array[] $facts
+ * @return int
+ */
+function ws_keeper_facts_size($facts)
+{
+    return (int) array_sum(array_map(function ($fact) {
         return mb_strlen(implode('', $fact)) + 20;
     }, $facts));
-
-    return ($size > WS_KEEPER_SECOND_FACTS) ? null : $facts;
 }
 
 /**
