@@ -156,7 +156,7 @@ function test_visitors_pages_hunt_unclipped_heading_stays_as_it_is()
 	$row = array('key' => 'about', 'impressions' => 10, 'clicks' => 2, 'ctr' => 0.2, 'position' => 3.0, 'visits' => 4, 'page_views' => 6, 'forms' => 0, 'orders' => 0, 'score' => null, 'page_id' => 0);
 	$html = pg_visitors_pages_table(array('about' => $row), true, false, 'https://example.com/');
 
-	pg_assert_same(1, substr_count($html, '<tr><th'), 'one heading row, as before');
+	pg_assert_same(1, substr_count($html, '<tr><th scope="col"'), 'one heading row, as before');
 	pg_assert_same(false, strpos($html, 'colgroup'), 'no group heading');
 }
 
