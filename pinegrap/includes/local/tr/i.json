@@ -778,7 +778,7 @@
     "In Site Search, Weak Keywords": "Site Aramasında, Anahtar Kelimesi Zayıf",
     "In Stripe: API keys › Publishable key.": "Stripe'ta: API keys › Publishable key.",
     "In Stripe: API keys › Secret key.": "Stripe'ta: API keys › Secret key.",
-    "In Stripe: Developers › Workbench › Webhooks › Add destination. Tick these events, choose Webhook endpoint, and paste this address as the Endpoint URL.": "Stripe'ta: Developers › Workbench › Webhooks › Add destination. Bu olayları işaretleyin, Webhook endpoint'i seçin ve bu adresi Endpoint URL olarak yapıştırın.",
+    "In Stripe: Developers › Workbench › Webhooks › Add destination. Tick these events and press Continue, choose Webhook endpoint and press Continue, paste this address as the Endpoint URL and press Create destination.": "Stripe'ta: Developers › Workbench › Webhooks › Add destination. Bu olayları işaretleyip Continue'ya basın, Webhook endpoint'i seçip Continue'ya basın, bu adresi Endpoint URL olarak yapıştırıp Create destination'a basın.",
     "In Stripe: Signing secret, on the webhook destination's page.": "Stripe'ta: Signing secret, webhook hedefinin (destination) sayfasında.",
     "In Taurus, high in the east": "Boğa'da, doğuda yüksekte",
     "In Testing, Google ends the access seven days after it was given: the account is then connected again.": "Test durumunda Google erişimi verildikten yedi gün sonra sonlandırır: hesap ardından yeniden bağlanır.",

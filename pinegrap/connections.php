@@ -3438,6 +3438,10 @@ function connections_driver_webhook_help($definition, $webhook) {
 		$html .= '<div class="pg-field-help"><a href="' . h($webhook['link']['url']) . '" target="_blank" rel="noopener">' . h($webhook['link']['label']) . '<i class="bi bi-box-arrow-up-right ms-1" aria-hidden="true"></i></a></div>';
 	}
 
+	if ($webhook['existing'] !== '') {
+		$html .= '<div class="pg-field-help">' . h($webhook['existing']) . '</div>';
+	}
+
 	return $html;
 
 }

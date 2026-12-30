@@ -187,8 +187,9 @@ function pg_payment_stripe_guide($settings)
             array('label' => 'Webhooks', 'url' => pg_payment_stripe_dashboard_url($mode, '/workbench/webhooks')),
         ),
         'webhook' => array(
-            'steps'  => lang('In Stripe: Developers › Workbench › Webhooks › Add destination. Tick these events, choose Webhook endpoint, and paste this address as the Endpoint URL.'),
+            'steps'  => lang('In Stripe: Developers › Workbench › Webhooks › Add destination. Tick these events and press Continue, choose Webhook endpoint and press Continue, paste this address as the Endpoint URL and press Create destination.'),
             'events' => $events,
+            'existing' => lang('Already have a destination for this address? Open it in Webhooks, choose Edit destination, tick the missing events under All events and press Save destination.'),
             'link'   => array(
                 'label' => lang('Open the form with the events ticked'),
                 'url'   => pg_payment_stripe_dashboard_url($mode, '/workbench/webhooks/create') . '?events=' . implode(',', $events),
