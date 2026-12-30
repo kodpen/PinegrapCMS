@@ -1486,6 +1486,7 @@
     "Only an automatic campaign takes a blind copy address.": "Gizli kopya (BCC) adresi yalnız otomatik kampanyada olur.",
     "Only an earlier task can be chosen. To wait for a later one, move this task below it with the Drag to change the order button: drag it, or use the arrow keys on it.": "Yalnızca önceki bir görev seçilebilir. Sonraki bir görevi beklemesi için bu görevi Sırayı değiştirmek için sürükleyin düğmesiyle onun altına taşıyın: sürükleyin ya da üzerindeyken ok tuşlarını kullanın.",
     "Only an earlier task can be chosen; drag the task down to wait for a later one.": "Yalnızca önceki bir görev seçilebilir; sonraki bir görevi beklemesi için görevi aşağı sürükleyin.",
+    "Only an erasure request can be opened over the API.": "API üzerinden yalnızca silme başvurusu açılabilir.",
     "Only an integration with a key and a secret can be an agent: a connection made by signing in acts as the person.": "Yalnızca anahtarı ve gizli anahtarı olan bir entegrasyon ajan olabilir: oturum açılarak kurulan bağlantı o kişi olarak çalışır.",
     "Only an invoice can be returned.": "Yalnızca fatura iade edilebilir.",
     "Only an issued invoice can repeat.": "Yalnız kesilmiş fatura tekrarlanabilir.",
