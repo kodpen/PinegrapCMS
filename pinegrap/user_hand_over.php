@@ -211,7 +211,7 @@ pg_page_shell(array(
             array('label' => (string) $over_person['user_username'], 'url' => 'edit_user.php?id=' . $over_id),
             array('label' => lang('Hand over the work')),
         ),
-        'help'                => 'users#create-edit-user',
+        'help'                => 'users#create-edit-user-hand-over',
     )) . '
 <main id="content" class="container-fluid">
     ' . $over_result_html . $over_form_html . $over_rest_html . '

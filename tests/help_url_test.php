@@ -155,6 +155,7 @@ function test_help_url_screens_name_their_own_section()
 		'page_bundles'              => 'visual-page-editor#publish-bundles',
 		'content_changes'           => 'pages#editing-page-content-approval',
 		'whatsapp_template'         => 'campaigns#message-templates',
+		'user_hand_over'            => 'users#create-edit-user-hand-over',
 	);
 
 	foreach ($screens as $screen => $topic) {
