@@ -24,13 +24,13 @@ description: Plan (owner 2026-12-30): a browser agent meets the site's guide and
 - The PR body and the step's memory file carry the counts. Under 4 of 6 with the line: not labelled; the architect is asked, with the answers. It is a proxy for an agent with a real browser.
 
 ## Which steps? (claim as `[plan:easy-to-miss-lines] ETM<n> — <topic>`)
-The plan's holder marks lines `free`; a line without the word waits. They follow each other.
+The plan's holder marks lines `free`; a line without the word waits. They follow each other; ETM3 stands alone.
 
 - ETM1 (S) `free` The foot's line on every panel screen, the sentence in the guide's start topic, the count. Screen check.
 
-- ETM2 (M) after ETM1: the register, its first row, the guide's topic, the row's two places, the count. Tests first. Screen check.
+- ETM2 (M) `free` after ETM1: the register, its first row, the guide's topic, the row's two places, the count. Tests first. Screen check.
 
-- ETM3 (S) waits for a yes of the owner's own: the guide's link as an icon in the site page's button box.
+- ETM3 (S) `free` The guide's link as an icon in the site page's button box (`workflow/decisions-made-product-483.md`).
 
 - ETM4 (S) after ETM2, by the architect: the rules above into a file of their own and a line in `api/agent-guide-overview.md`, the user documentation's line (`workflow/user-docs-pages.md`), this plan's files deleted.
 

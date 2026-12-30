@@ -625,7 +625,7 @@ function ws_keeper_told_by($told, $name, $args, $result, $opened)
         return $told;
     }
 
-    $inside = !ws_outside_words_tool($name, $args);
+    $inside = !ws_outside_words_given($name, $args, $result);
     $texts = array();
     array_walk_recursive($result, function ($value) use (&$told, &$texts, $inside) {
         if (is_scalar($value) && !is_bool($value) && ((string) $value !== '')) {
