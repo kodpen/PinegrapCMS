@@ -1979,6 +1979,12 @@ function pg_privacy_erase_where(array $find, array $scope, $table = '')
 
         $condition = _pg_privacy_export_in($column, isset($scope[$key]) ? (array) $scope[$key] : array());
 
+        // The rows tied to the number of a contact deleted before.
+        if (($key === 'contact_ids') && !empty($scope['old_' . $table . '_ids'])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_old_numbers.php');
+            $condition = pg_privacy_scope_contact_rows($table, $scope);
+        }
+
         // A booking the account made for somebody else is that one's.
         if (($table === 'bookings') && ($column === 'user_id') && ($condition !== '') && !empty($scope['other_booking_ids'])) {
             $condition = '(' . $condition . ' AND NOT (' . _pg_privacy_export_in('id', $scope['other_booking_ids']) . '))';
@@ -2217,6 +2223,9 @@ function pg_privacy_erase_scope(array $found, $listed = false)
     );
 
     $scope = pg_privacy_fediverse_ids($person['actors'] ?? array()) + $scope;
+    // The records of a contact deleted before, by the number it had.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_old_numbers.php');
+    $scope = pg_privacy_old_scope($found) + $scope;
 
     if (is_array($meant)) {
         $scope['own'] = array('emails' => $meant['own'], 'tokens' => pg_person_marks($meant['own']), 'phones' => array(), 'feedback_hashes' => array());
@@ -2231,10 +2240,10 @@ function pg_privacy_erase_scope(array $found, $listed = false)
     // (pg_privacy_address_only_forms()). The export takes this list.
     $where = pg_privacy_export_forms_where($scope['user_ids'], $scope['contact_ids'], array(), '', $scope['member_ids']);
     $own = ($where !== '') ? db_values("SELECT id FROM forms WHERE " . $where) : array();
-    $scope['form_ids'] = _pg_privacy_export_ids(array_merge((array) $own, pg_privacy_address_only_forms($scope['emails'], $scope['user_ids'], $meant)));
+    $scope['form_ids'] = _pg_privacy_export_ids(array_merge((array) $own, $scope['old_forms_ids'], pg_privacy_address_only_forms($scope['emails'], $scope['user_ids'], $meant)));
 
     $scope = array_merge($scope, pg_privacy_erase_form_scope($scope['form_ids'], $scope['user_ids'], $scope['actors']));
-    $scope['linked_row_ids'] = pg_privacy_linked_row_ids($scope['shared_row_ids'], $scope['user_ids'], $scope['contact_ids']);
+    $scope['linked_row_ids'] = pg_privacy_linked_row_ids($scope['shared_row_ids'], $scope['user_ids'], $scope['contact_ids'], $scope['old_forms_ids']);
 
     // What the person's records list, for the export: nothing goes there.
     if ($listed) {
@@ -2297,8 +2306,10 @@ function pg_privacy_erase_scope(array $found, $listed = false)
     }
 
     // The person's volunteer profiles, by their contacts.
-    if ($scope['contact_ids'] && pg_schema_has('volunteers', 'contact_id')) {
-        $scope['volunteer_ids'] = _pg_privacy_export_ids(db_values("SELECT id FROM volunteers WHERE " . _pg_privacy_export_in('contact_id', $scope['contact_ids'])));
+    $where = pg_privacy_scope_contact_rows('volunteers', $scope);
+
+    if (($where !== '') && pg_schema_has('volunteers', 'contact_id')) {
+        $scope['volunteer_ids'] = _pg_privacy_export_ids(db_values("SELECT id FROM volunteers WHERE " . $where));
     }
 
     // Uploads: files sent with the person's forms and product forms, their
@@ -2373,6 +2384,10 @@ function pg_privacy_erase_scope(array $found, $listed = false)
     // contact deleted earlier are reached too.
     if (pg_audit_ready()) {
         $conditions = array();
+
+        if ($scope['old_contact_ids']) {
+            $conditions[] = "((entity_type = 'contact') AND " . _pg_privacy_export_in('entity_id', $scope['old_contact_ids']) . ")";
+        }
 
         foreach (array('user' => 'user_ids', 'order' => 'order_ids', 'order_return' => 'return_ids', 'contact' => 'contact_ids', 'person' => 'plain_emails', 'application_entry' => 'application_entry_ids') as $type => $key) {
             if ($scope[$key]) {
@@ -2482,12 +2497,13 @@ function pg_privacy_erase_form_scope(array $form_ids, array $user_ids, array $ac
  * @param int[] $contact_ids the person's contacts
  * @return int[]
  */
-function pg_privacy_linked_row_ids(array $row_ids, array $user_ids, array $contact_ids)
+function pg_privacy_linked_row_ids(array $row_ids, array $user_ids, array $contact_ids, array $old_ids = array())
 {
     $rows = _pg_privacy_export_in('id', $row_ids);
     $theirs = _pg_privacy_export_any(array(
         _pg_privacy_export_in('user_id', $user_ids),
         _pg_privacy_export_in('contact_id', $contact_ids),
+        _pg_privacy_export_in('id', $old_ids),
         _pg_privacy_export_in('last_modified_user_id', $user_ids),
     ));
 
@@ -2702,7 +2718,13 @@ function pg_privacy_wtable_cell_hits(array $types, array $cells, array $scope)
         }
 
         foreach ($targets as $target) {
-            $list = isset($scope[$target[0]]) ? _pg_privacy_export_ids((array) $scope[$target[0]]) : array();
+            $list = _pg_privacy_export_ids((array) ($scope[$target[0]] ?? array()));
+
+            // A cell has no day beside the number: only one nobody else had.
+            if (($target[0] === 'contact_ids') && !empty($scope['old_contact_ids'])) {
+                $list = array_merge($list, _pg_privacy_export_ids($scope['old_contact_ids']));
+            }
+
             $wanted = (is_int($target[1]) || (is_string($target[1]) && ctype_digit($target[1]))) ? (int) $target[1] : 0;
 
             if (($wanted > 0) && in_array($wanted, $list, true)) {
@@ -3718,7 +3740,8 @@ function _pg_privacy_erase_apply_kept_forms($where, array $fields, array $scope,
 function _pg_privacy_erase_apply_shared_rows($where, array $fields, array $scope, $name)
 {
     $user = _pg_privacy_export_in('user_id', isset($scope['user_ids']) ? (array) $scope['user_ids'] : array());
-    $contact = _pg_privacy_export_in('contact_id', isset($scope['contact_ids']) ? (array) $scope['contact_ids'] : array());
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_old_numbers.php');
+    $contact = pg_privacy_scope_contact_rows('forms', $scope);
     $links = array(
         'user_id'               => $user,
         'contact_id'            => $contact,

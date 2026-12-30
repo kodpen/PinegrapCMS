@@ -453,11 +453,14 @@ function pg_privacy_erase_scope_ids(array $scope)
  */
 function pg_privacy_erase_lone_ids()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_old_numbers.php');
+
     $by_number = array_map(function ($entry) {
         return 'number_' . $entry . '_ids';
     }, array_keys(pg_privacy_erase_number_finds(pg_privacy_erase_tables())));
 
-    return array_merge(array('remote_comment_ids', 'ap_follower_ids', 'ap_reaction_ids', 'request_ids'), $by_number);
+    // The trail's line that led to a deleted contact's records goes with them.
+    return array_merge(array('remote_comment_ids', 'ap_follower_ids', 'ap_reaction_ids', 'request_ids'), $by_number, array_keys(pg_privacy_old_scope(array())));
 }
 
 /**
