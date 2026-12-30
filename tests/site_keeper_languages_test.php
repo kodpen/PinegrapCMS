@@ -94,7 +94,7 @@ function site_keeper_languages_test_store()
 	if (!class_exists('PgKeeperLanguagesTest\S', false)) {
 		$source = '';
 
-		foreach (array('pg_tr_extract_form_record', 'pg_tr_form_record_segments', 'pg_tr_store_owner_segments', 'pg_tr_uses_replace', 'pg_tr_uses_rewrite') as $name) {
+		foreach (array('pg_tr_extract_form_record', 'pg_tr_form_record_segments', 'pg_tr_record_value_segments', 'pg_tr_plain_segments', 'pg_tr_store_owner_segments', 'pg_tr_uses_replace', 'pg_tr_uses_rewrite') as $name) {
 			$source .= pg_test_function_source($name) . "\n";
 		}
 

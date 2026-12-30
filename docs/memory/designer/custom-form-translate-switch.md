@@ -19,7 +19,7 @@ description: Per-field "Include in translation" switch of custom forms (form_fie
 - Every reader probes the column (`pg_schema_has()` / `pg_tr_has_column()`): before the upgrade runs, the widgets still draw and every field counts as included.
 
 ## What stays stale after a switch changes?
-- Store: the field's `translation_uses` rows stay until the form's records are extracted again (Forms group update, or "Update this page" on a page whose widget includes the records); the owner's rows are replaced then.
+- Store: nothing. A field switched out leaves it at the save, with the texts nothing else uses (`core/translation-record-texts.md`). A field switched back in is read with the next extraction.
 - Pages: a translated page body or robots answer kept in a cache keeps its old verdict until the page is drawn again. `pg_tr_render_rules()` was not bumped: right after the upgrade every field is included, so nothing drawn earlier is wrong.
 
 ## How is it tested?
