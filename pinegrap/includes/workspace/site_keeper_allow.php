@@ -27,6 +27,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_permission.php'
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_channel.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_page.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_left_out.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_news_read.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_week.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_rehearsal_screen.php');
@@ -54,6 +55,8 @@ function ws_keeper_allow_html($viewer, $keeper)
     $rehearsed = ws_keeper_rehearsal_last($viewer, $plan);
 
     foreach ($plan['duties'] as $duty) {
+        $duty = ws_keeper_left_out_shown($duty, $plan['report_to']);
+
         if ($duty['can']) {
             $cards .= ws_keeper_allow_duty_html($viewer, $duty, $name, $rehearsed[$duty['key']] ?? null, !WS_SITE_KEEPER_ALONE);
         } else {
