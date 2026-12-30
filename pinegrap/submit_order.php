@@ -3172,11 +3172,12 @@ function submit_order($type) {
                         } catch (Exception $e) {
                             $payment_gateway_error = array('string' => 'Error message from payment gateway: {var:1}', 'vars' => array($e->getMessage()));
 
-                            $payment_gateway_error_message = lang($payment_gateway_error);
-
                             log_activity(pg_log_lang($payment_gateway_error), $_SESSION['sessionusername'] ?? '');
 
-                            $liveform->mark_error('payment_gateway', h($payment_gateway_error_message));
+                            // The log keeps Stripe's words, the visitor reads them for a card error only.
+                            require_once(PG_FUNCTIONS_DIR . '/includes/payments/stripe.php');
+
+                            $liveform->mark_error('payment_gateway', h(pg_payment_stripe_classic_error($e)));
 
                             pg_stock_hold_release($stock_hold_order_id);
                             header('Location: ' . URL_SCHEME . HOSTNAME . PATH . get_page_name($page_id));
