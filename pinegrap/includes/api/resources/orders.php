@@ -2744,13 +2744,19 @@ function api_orders_returns($params) {
 // exchange_product_id, when given, is the variant wanted instead; whether it
 // may be asked for is the model's (pg_return_exchange_check()).
 //
-// Returns ok, error, quantities, pieces (order item id => numbers) and exchange
-// (order item id => product id).
+// parts, when given, names the parts of a set returned before that the buyer
+// kept and returns now, each a product_id and a quantity; the line's own
+// quantity is 0 then, or left out. What may come back is the model's
+// (pg_return_later_check()).
+//
+// Returns ok, error, quantities, pieces (order item id => numbers), exchange
+// (order item id => product id) and parts (order item id => product id =>
+// quantity).
 function api_order_returns_lines($items) {
 
 	$refuse = function ($error) {
 
-		return array('ok' => false, 'error' => $error, 'quantities' => array(), 'pieces' => array(), 'exchange' => array());
+		return array('ok' => false, 'error' => $error, 'quantities' => array(), 'pieces' => array(), 'exchange' => array(), 'parts' => array());
 
 	};
 
@@ -2760,7 +2766,15 @@ function api_order_returns_lines($items) {
 
 	$exchange = array();
 
+	$parts = array();
+
 	foreach ((array)$items as $item) {
+
+		if (is_array($item) && !empty($item['parts'])) {
+
+			$item += array('quantity' => 0);
+
+		}
 
 		if (!is_array($item) || !isset($item['order_item_id']) || !array_key_exists('quantity', $item)
 			|| !is_scalar($item['order_item_id']) || !(is_scalar($item['quantity']) || ($item['quantity'] === null))) {
@@ -2813,9 +2827,47 @@ function api_order_returns_lines($items) {
 
 		}
 
+		foreach (is_array($item['parts'] ?? null) ? $item['parts'] : (isset($item['parts']) ? array(null) : array()) as $part) {
+
+			$product = is_array($part) ? ($part['product_id'] ?? null) : null;
+
+			if (!(is_int($product) || (is_string($product) && ctype_digit($product))) || ((int)$product < 1)
+				|| isset($parts[(int)$line][(int)$product]) || !is_scalar($part['quantity'] ?? null)) {
+
+				return $refuse(lang('Each entry of parts names a product_id of the set, each once, with the quantity that comes back.'));
+
+			}
+
+			$parts[(int)$line][(int)$product] = $part['quantity'];
+
+		}
+
 	}
 
-	return array('ok' => true, 'error' => '', 'quantities' => $quantities, 'pieces' => $pieces, 'exchange' => $exchange);
+	return array('ok' => true, 'error' => '', 'quantities' => $quantities, 'pieces' => $pieces, 'exchange' => $exchange, 'parts' => $parts);
+
+}
+
+// The kept parts a rehearsed request would return, as lines of its answer.
+function api_order_returns_parts($parts) {
+
+	$items = array();
+
+	foreach ($parts as $item_id => $of_line) {
+
+		$item = array('order_item_id' => (int)$item_id, 'quantity' => 0, 'parts' => array());
+
+		foreach ($of_line as $product_id => $units) {
+
+			$item['parts'][] = array('product_id' => (int)$product_id, 'quantity' => (int)$units);
+
+		}
+
+		$items[] = $item;
+
+	}
+
+	return $items;
 
 }
 
@@ -2986,6 +3038,7 @@ function api_orders_returns_create($params) {
 		'user_id'        => (int)$app['owner']['id'],
 		'pieces'         => $lines['pieces'],
 		'exchange'       => $lines['exchange'],
+		'parts'          => $lines['parts'],
 		'customer_rules' => (isset($params['customer_rules']) && $params['customer_rules']),
 		'no_delivery'    => $no_delivery
 	);
@@ -3023,9 +3076,11 @@ function api_orders_returns_create($params) {
 
 	foreach ($checked['lines'] as $item_id => $quantity) {
 
-		$detail['items'][] = array('order_item_id' => (int)$item_id, 'quantity' => (int)$quantity, 'pieces' => !empty($checked['pieces'][$item_id]) ? $checked['pieces'][$item_id] : null, 'exchange_product_id' => !empty($checked['exchange'][$item_id]) ? (int)$checked['exchange'][$item_id] : null);
+		$detail['items'][] = array('order_item_id' => (int)$item_id, 'quantity' => (int)$quantity, 'pieces' => !empty($checked['pieces'][$item_id]) ? $checked['pieces'][$item_id] : null, 'exchange_product_id' => !empty($checked['exchange'][$item_id]) ? (int)$checked['exchange'][$item_id] : null, 'parts' => array());
 
 	}
+
+	$detail['items'] = array_merge($detail['items'], api_order_returns_parts($checked['parts']));
 
 	api_dry_run_stop('created', 'order_return', $detail);
 

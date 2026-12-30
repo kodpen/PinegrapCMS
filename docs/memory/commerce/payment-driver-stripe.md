@@ -18,8 +18,8 @@ description: Stripe on PaymentIntents (gateway 'Stripe PaymentIntents', 11.0.24,
 - Return modes: `pg_payment_return_modes()`. Classic order preview and express order draw it too (`payment-hosted-classic-pages.md`); no token is refused ("Please enter your card details.").
 
 ## Refund and cancel?
-- `refund()`: `/v1/refunds` by `payment_intent`, or by `charge` for a classic `ch_` id; Idempotency-Key per order, payment, amount, `refunded_amount`; no answer: unclear. `cancel()`: cancel while not taken, full refund once taken.
-- The visitor reads the site's words; Stripe's go to the log.
+- `refund()`: `/v1/refunds` by `payment_intent`, or `charge` for a `ch_` id; key: order, payment, amount, `refunded_amount`; no answer: unclear. `cancel()`: cancel, or refund once taken.
+- Architect (2026-12-30): visitors read Stripe's words only for a `card_error`: `payment-stripe-key-refusal.md`.
 
 ## Security policy?
 - A definition may list `csp` hosts (script-src, frame-src, connect-src; https origins, `https://*.` allowed). `waf_csp_add_payment_sources()` adds the card gateway's to the built-in policy. Stripe's: script `js.stripe.com`, `*.js.stripe.com`; frame those, `hooks.stripe.com`, `link.com`, `*.link.com`; connect `api.stripe.com`, `link.com`, `*.link.com` (Link always listed). A custom policy adds its own.
@@ -28,7 +28,7 @@ description: Stripe on PaymentIntents (gateway 'Stripe PaymentIntents', 11.0.24,
 - `notify()` (PR #2143): `Stripe-Signature` checked (HMAC-SHA256 of `t.body`, any `v1`, 300 s; no secret = refused). `payment_intent.succeeded` (metadata `order_id`) → `paid` (card: `card-kept-by-order.md`); `payment_intent.payment_failed` → `cancelled` (pending orders: `payment-stripe-later-result.md`); `charge.refunded` → `refunded`; `charge.dispute.created` → `pending`; `setup_intent.succeeded`: `subscriptions-save-card-stripe.md`; else `raw.ignored`. Outcome: `payment-callback.md`.
 
 ## What else?
-- Completing from it: `order-completion-from-payment.md`. Apple Pay: domain in the Dashboard.
+- Completing: `order-completion-from-payment.md`. Apple Pay: domain in the Dashboard.
 
 ## How was it verified?
 - `tests/payment_stripe*_test.php`, `payment_hosted_classic_test.php`; no account.

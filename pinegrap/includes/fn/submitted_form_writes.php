@@ -596,6 +596,7 @@ function pg_submitted_form_forget_replaced(array $file_ids, $form_id = 0)
 /**
  * Deletes a submitted form with everything that names it: the uploaded
  * files it owns (pg_record_files_owned()), the forms and form_data rows,
+ * its texts in the translation store that nothing else uses,
  * its revisions with the uploads only they named, its signatures, its view rows, its
  * comment thread (data/submitted-form-delete-thread.md), its messages still
  * waiting to be sent (pg_submitted_form_mails_drop()) and its SEO audit
@@ -654,11 +655,16 @@ function pg_submitted_form_delete($form_id, array $fee_ask = array())
     // The record's own signature rows go too, so they do not keep the drawing.
     $owned = pg_record_files_owned($file_ids, "form_id = '" . $form_id . "'", array('form_signatures' => "form_id = '" . $form_id . "'"));
 
+    // Its texts in the translation store, read while its answers are there.
+    require_once(PG_FUNCTIONS_DIR . '/includes/translate/record_texts.php');
+    $texts = pg_tr_records_texts(array($form_id));
+
     if (!db_q("DELETE FROM forms WHERE id = ?", array((string) $form_id))) {
         return false;
     }
 
     db_q("DELETE FROM form_data WHERE (form_id = ?) AND (form_id != '0')", array((string) $form_id));
+    pg_tr_texts_drop($texts);
 
     // A record that lists it as one of its rows still has its text in the
     // site search.

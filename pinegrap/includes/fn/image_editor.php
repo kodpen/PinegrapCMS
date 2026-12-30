@@ -3873,6 +3873,17 @@ function pg_image_editor_action_picture_languages($request, $user)
 }
 
 /**
+ * Action picture_language_texts: a picture's texts in a language typed in
+ * the Languages list (pg_picture_tr_texts_answer()).
+ *
+ * @return array array(payload, HTTP status)
+ */
+function pg_image_editor_action_picture_language_texts($request, $user)
+{
+    return pg_picture_tr_texts_answer($request, $user);
+}
+
+/**
  * Action picture_language_draw: a language's picture drawn in the browser
  * (pg_picture_tr_draw_answer()).
  *

@@ -1229,11 +1229,13 @@ function pg_return_quantity_box($typed, $left)
  * of the delivery's, none above what is left on it.
  *
  * @param mixed $requested order item id => quantity
- * @param array $lines     order item id => name, returnable, gift_card,
- *                         kept_part (pg_return_kept_part_lines())
+ * @param array $lines     order item id => name, returnable, gift_card
+ * @param array $parts     order item id => the kept parts that come back
+ *                         later (pg_return_later_check()): such a line is
+ *                         asked for with a quantity of 0
  * @return array ok, error, lines (order item id => quantity)
  */
-function pg_return_check_lines($requested, $lines)
+function pg_return_check_lines($requested, $lines, $parts = array())
 {
     $refuse = function ($error) {
         return array('ok' => false, 'error' => $error, 'lines' => array());
@@ -1243,7 +1245,9 @@ function pg_return_check_lines($requested, $lines)
         return $refuse(lang('Choose at least one item to return.'));
     }
 
-    $out = array();
+    $out = array_map(function () {
+        return 0;
+    }, $parts);
 
     foreach ($requested as $id => $quantity) {
 
@@ -1296,7 +1300,7 @@ function pg_return_check_lines($requested, $lines)
                     'string' => '{var:1}: at most {var:2} can be returned.',
                     'vars'   => array($name, $returnable)));
 
-            return $refuse(trim($error . ' ' . pg_return_kept_part_text($lines[$id])));
+            return $refuse($error);
         }
 
         $out[$id] = $count;
@@ -1333,11 +1337,14 @@ function pg_return_check_lines($requested, $lines)
  *                          are another return (pg_return_pieces_differ())
  * @param mixed  $exchange  order item id => the wished product, as sent:
  *                          another wish is another return too
+ * @param mixed  $parts     order item id => product id => units of a set's
+ *                          kept parts, as sent
  * @return int the id of the request it repeats, or 0
  */
-function pg_return_repeat_of($recent, $reason, $note, $requested, $now, $pieces = array(), $exchange = array())
+function pg_return_repeat_of($recent, $reason, $note, $requested, $now, $pieces = array(), $exchange = array(), $parts = array())
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_exchange.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_kept_later.php');
 
     if (!is_array($requested) || !is_array($recent)) {
         return 0;
@@ -1359,6 +1366,11 @@ function pg_return_repeat_of($recent, $reason, $note, $requested, $now, $pieces 
         }
     }
 
+    $parts = pg_return_later_asked($parts);
+    $wanted += array_map(function () {
+        return 0;
+    }, $parts);
+
     if (empty($wanted)) {
         return 0;
     }
@@ -1377,15 +1389,20 @@ function pg_return_repeat_of($recent, $reason, $note, $requested, $now, $pieces 
         }
 
         $held = array();
+        $held_parts = array();
 
         foreach ((isset($row['items']) ? (array) $row['items'] : array()) as $item) {
             $item_id = (int) $item['order_item_id'];
             $held[$item_id] = (isset($held[$item_id]) ? $held[$item_id] : 0) + (int) $item['quantity'];
+
+            if (!empty($item['coming'])) {
+                $held_parts[$item_id] = array_column($item['coming'], 'quantity', 'product_id');
+            }
         }
 
         ksort($held);
 
-        if (($held === $wanted) && !pg_return_pieces_differ($row['items'], $pieces) && !pg_return_exchange_differ($row['items'], $exchange)) {
+        if (($held === $wanted) && (pg_return_later_asked($held_parts) === $parts) && !pg_return_pieces_differ($row['items'], $pieces) && !pg_return_exchange_differ($row['items'], $exchange)) {
             return (int) $row['id'];
         }
     }
@@ -1553,8 +1570,8 @@ function pg_return_counter_goods($product, $shipping_on)
  *               returnable (0 on a gift card line; without $staff at most
  *               what was sent), exempt (pg_withdrawal_line_exempt(), read
  *               without $staff alone), sent, refunded, limited
- *               (pg_return_sent_lines()), kept_part
- *               (pg_return_kept_part_lines()), and its pieces
+ *               (pg_return_sent_lines()), kept_parts
+ *               (pg_return_later_lines()), and its pieces
  *               (pg_return_pieces_lines())
  */
 function pg_return_order_lines($order_id, $ship_to_id = 0, $staff = false, $withdrawal_id = 0)
@@ -1641,7 +1658,9 @@ function pg_return_order_lines($order_id, $ship_to_id = 0, $staff = false, $with
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_sent.php');
 
-    return pg_return_pieces_lines(pg_return_kept_part_lines($order_id, pg_return_sent_lines($order_id, $lines, $staff), $staff));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_kept_later.php');
+
+    return pg_return_pieces_lines(pg_return_later_lines($order_id, pg_return_sent_lines($order_id, $lines, $staff)));
 }
 
 /**
@@ -1890,7 +1909,9 @@ function pg_return_items_of($return_ids)
         );
     }
 
-    return $out;
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_kept_later.php');
+
+    return pg_return_later_items($out);
 }
 
 /**
@@ -2019,9 +2040,11 @@ function pg_return_refund_lock_names($order_id, $database = null)
  * @param int    $now        unix time of the new request
  * @param mixed  $pieces     order item id => pieces, as sent
  * @param mixed  $exchange   order item id => the wished product, as sent
+ * @param mixed  $parts      order item id => product id => units of a set's
+ *                           kept parts, as sent
  * @return int the id of the request it repeats, or 0
  */
-function pg_return_find_repeat($order_id, $ship_to_id, $source, $user_id, $reason, $note, $quantities, $now, $pieces = array(), $exchange = array())
+function pg_return_find_repeat($order_id, $ship_to_id, $source, $user_id, $reason, $note, $quantities, $now, $pieces = array(), $exchange = array(), $parts = array())
 {
     // A statement of withdrawal lets each of its pieces into one return
     // (pg_withdrawal_return_lines()); two statements may read the same.
@@ -2052,7 +2075,7 @@ function pg_return_find_repeat($order_id, $ship_to_id, $source, $user_id, $reaso
         $recent[$index]['items'] = isset($items[(int) $row['id']]) ? $items[(int) $row['id']] : array();
     }
 
-    return pg_return_repeat_of($recent, $reason, $note, $quantities, $now, $pieces, $exchange);
+    return pg_return_repeat_of($recent, $reason, $note, $quantities, $now, $pieces, $exchange, $parts);
 }
 
 /**
@@ -2089,7 +2112,9 @@ function pg_return_find_repeat($order_id, $ship_to_id, $source, $user_id, $reaso
  *               request this one repeats, or 0: its lines are not checked
  *               then), lines (order item id => quantity), pieces (order item
  *               id => the pieces that come back), exchange (order item id =>
- *               the variant wished for instead), counter (a counter
+ *               the variant wished for instead), parts (order item id =>
+ *               product id => units of a returned set's kept parts; the line
+ *               is in lines with 0), counter (a counter
  *               sale's goods or lines without a delivery, received as the
  *               return is recorded), withdrawal_id (0 for a return of its
  *               own)
@@ -2101,10 +2126,12 @@ function pg_return_create_check($order_id, $ship_to_id, $quantities, $reason, $n
     $order_id = (int) $order_id;
     $ship_to_id = (int) $ship_to_id;
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_exchange.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_kept_later.php');
 
     $now = isset($options['time']) ? (int) $options['time'] : time();
     $pieces = $options['pieces'] ?? array();
     $exchange = $options['exchange'] ?? array();
+    $parts = $options['parts'] ?? array();
     $quantities = pg_return_pieces_quantities($quantities, $pieces);
 
     $result = array(
@@ -2122,6 +2149,7 @@ function pg_return_create_check($order_id, $ship_to_id, $quantities, $reason, $n
         'lines'   => array(),
         'pieces'  => array(),
         'exchange' => array(),
+        'parts'   => array(),
         'counter' => false,
         'withdrawal_id' => 0,
     );
@@ -2181,7 +2209,7 @@ function pg_return_create_check($order_id, $ship_to_id, $quantities, $reason, $n
     // The same form sent again answers with the request it repeats before
     // the timing rules: that request was already accepted, and a retry that
     // crosses midnight on the deadline day would otherwise be refused as late.
-    $result['repeat'] = pg_return_find_repeat($order_id, $ship_to_id, $result['source'], $result['user_id'], $result['reason'], $result['note'], $quantities, $now, $pieces, $exchange);
+    $result['repeat'] = pg_return_find_repeat($order_id, $ship_to_id, $result['source'], $result['user_id'], $result['reason'], $result['note'], $quantities, $now, $pieces, $exchange, $parts);
 
     if ($result['repeat'] > 0) {
         $result['ok'] = true;
@@ -2213,15 +2241,14 @@ function pg_return_create_check($order_id, $ship_to_id, $quantities, $reason, $n
     }
 
     $order_lines = $by_customer ? pg_return_order_lines($order_id, $ship_to_id) : pg_return_staff_lines($order_id, $ship_to_id, $result['withdrawal_id']);
-    $checked = pg_return_pieces_check(pg_return_check_lines($quantities, $order_lines), $order_lines, $pieces, $by_customer);
-    $checked = pg_return_exchange_check($checked, $order_lines, $exchange, $order_id);
+    $checked = pg_return_checked_lines($order_id, $order_lines, $quantities, $pieces, $exchange, $parts, $by_customer);
 
     if (!$checked['ok']) {
         // The two reads above are not taken together: the request this one
         // repeats may have been committed between them, and its units then
         // count as held. Asked once more, it answers as the repeat it is,
         // as it would under the lock.
-        $result['repeat'] = pg_return_find_repeat($order_id, $ship_to_id, $result['source'], $result['user_id'], $result['reason'], $result['note'], $quantities, $now, $pieces, $exchange);
+        $result['repeat'] = pg_return_find_repeat($order_id, $ship_to_id, $result['source'], $result['user_id'], $result['reason'], $result['note'], $quantities, $now, $pieces, $exchange, $parts);
 
         if ($result['repeat'] > 0) {
             $result['ok'] = true;
@@ -2247,8 +2274,35 @@ function pg_return_create_check($order_id, $ship_to_id, $quantities, $reason, $n
     $result['lines'] = $checked['lines'];
     $result['pieces'] = $checked['pieces'];
     $result['exchange'] = $checked['exchange'];
+    $result['parts'] = $checked['parts'];
 
     return $result;
+}
+
+/**
+ * Everything a request names of a delivery's lines, checked: the quantities,
+ * the kept parts of returned sets, the pieces and the variants wished for.
+ *
+ * @param int   $order_id
+ * @param array $order_lines pg_return_order_lines()
+ * @param mixed $quantities  order item id => quantity
+ * @param mixed $pieces      order item id => pieces
+ * @param mixed $exchange    order item id => the variant wished for
+ * @param mixed $parts       order item id => product id => units
+ * @param bool  $by_customer the pieces have to be named
+ * @return array ok, error, lines, pieces, exchange, parts
+ */
+function pg_return_checked_lines($order_id, array $order_lines, $quantities, $pieces, $exchange, $parts, $by_customer)
+{
+    $later = pg_return_later_check($parts, $order_lines, $quantities);
+
+    if (!$later['ok']) {
+        return array('ok' => false, 'error' => $later['error'], 'lines' => array(), 'pieces' => array(), 'exchange' => array(), 'parts' => array());
+    }
+
+    $checked = pg_return_pieces_check(pg_return_check_lines($quantities, $order_lines, $later['parts']), $order_lines, $pieces, $by_customer);
+
+    return pg_return_exchange_check($checked, $order_lines, $exchange, $order_id) + array('parts' => $later['parts']);
 }
 
 /**
@@ -2285,7 +2339,9 @@ function pg_return_create_check($order_id, $ship_to_id, $quantities, $reason, $n
  *                           pg_return_pieces_check(): a request held to the
  *                           customer's rules has to name them), exchange
  *                           (order item id => the variant wished for
- *                           instead, pg_return_exchange_check())
+ *                           instead, pg_return_exchange_check()), parts
+ *                           (order item id => product id => units: kept parts
+ *                           of a set returned before, pg_return_later_check())
  * @return array ok, error, id, repeat (true when the request was the same
  *               form sent again and id is the request it repeats), field and
  *               code (pg_return_create_check()'s, and busy when another
@@ -2315,6 +2371,7 @@ function pg_return_create($order_id, $ship_to_id, $quantities, $reason, $note, $
     $note = $checked['note'];
     $pieces = $options['pieces'] ?? array();
     $exchange = $options['exchange'] ?? array();
+    $parts = $options['parts'] ?? array();
     $quantities = pg_return_pieces_quantities($quantities, $pieces);
 
     // A second request for the same order (a double click, the customer and
@@ -2329,7 +2386,7 @@ function pg_return_create($order_id, $ship_to_id, $quantities, $reason, $note, $
     // with that request, before the quantity check: the first one may have
     // taken every unit, and the page the customer ends up seeing is the
     // answer to the second.
-    $repeat = pg_return_find_repeat($order_id, $ship_to_id, $source, $user_id, $reason, $note, $quantities, $now, $pieces, $exchange);
+    $repeat = pg_return_find_repeat($order_id, $ship_to_id, $source, $user_id, $reason, $note, $quantities, $now, $pieces, $exchange, $parts);
 
     if ($repeat > 0) {
         db_value("SELECT RELEASE_LOCK('" . e($lock) . "')");
@@ -2339,8 +2396,7 @@ function pg_return_create($order_id, $ship_to_id, $quantities, $reason, $note, $
 
     $by_customer = pg_return_customer_rules($source, $options);
     $order_lines = $by_customer ? pg_return_order_lines($order_id, $ship_to_id) : pg_return_staff_lines($order_id, $ship_to_id, $checked['withdrawal_id']);
-    $lines = pg_return_pieces_check(pg_return_check_lines($quantities, $order_lines), $order_lines, $pieces, $by_customer);
-    $lines = pg_return_exchange_check($lines, $order_lines, $exchange, $order_id);
+    $lines = pg_return_checked_lines($order_id, $order_lines, $quantities, $pieces, $exchange, $parts, $by_customer);
 
     if (!$lines['ok']) {
         db_value("SELECT RELEASE_LOCK('" . e($lock) . "')");
@@ -2380,6 +2436,7 @@ function pg_return_create($order_id, $ship_to_id, $quantities, $reason, $note, $
     }
 
     db("INSERT INTO order_return_items (return_id, order_item_id, quantity" . (pg_return_pieces_ready() ? ", pieces" : "") . (pg_return_exchange_ready() ? ", exchange_product_id" : "") . ") VALUES " . implode(', ', $values));
+    pg_return_later_write($return_id, $lines['parts']);
 
     db("COMMIT");
 
@@ -2432,7 +2489,9 @@ function pg_return_event_payload($return, $order_number, $extra = array())
             'quantity'      => (int) $item['quantity'],
             'pieces'        => !empty($item['pieces']) ? $item['pieces'] : null,
             'exchange_product_id' => !empty($item['exchange_product_id']) ? (int) $item['exchange_product_id'] : null,
-            'parts'         => isset($item['parts']) ? $item['parts'] : array(),
+            'parts'         => $item['parts'] ?? array_map(function ($part) {
+                return array('product_id' => $part['product_id'], 'quantity' => $part['quantity'], 'kept_quantity' => $part['quantity'] - $part['units'], 'fit_quantity' => null, 'kept_amount' => 0);
+            }, $item['coming'] ?? array()),
         );
     }
 
@@ -2550,6 +2609,14 @@ function pg_return_move($return_id, $to, $options = array())
 
     if (($from === 'approved') && ($to === 'refunded') && !pg_return_can_refund($return)) {
         return $refuse(pg_return_not_refundable_text());
+    }
+
+    if ($to === 'given_back') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_kept_later.php');
+
+        if (pg_return_later_in_the_way($return_id, pg_return_later_of_order((int) $return['order_id']))) {
+            return $refuse(lang('A part the buyer kept of this return is in another return, so these goods cannot go back to them.'));
+        }
     }
 
     // Its worth paid another order: that one is cancelled first.
@@ -2800,11 +2867,13 @@ function pg_return_present($return, $enabled, $format_date)
     $refund = pg_return_refund_waits($return) ? '' : pg_return_refund_due($return);
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_apart.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_kept_later.php');
     $lines = array();
 
     foreach ((array) (isset($return['items']) ? $return['items'] : array()) as $item) {
         // Translated here: the page prints it in one text with its quantity.
-        $lines[] = array('name' => pg_order_line_apart_name(pg_tr_data_text((string) $item['name']), $item['apart'] ?? ''), 'quantity' => (int) $item['quantity']);
+        $shown = pg_return_later_shown($item);
+        $lines[] = array('name' => pg_order_line_apart_name(pg_tr_data_text((string) $shown['name']), $item['apart'] ?? ''), 'quantity' => (int) $shown['quantity']);
     }
 
     $requested = $day($return['requested_at']);
@@ -2812,8 +2881,8 @@ function pg_return_present($return, $enabled, $format_date)
     // The pieces of each line and what was kept of a set, for
     // pg_return_pieces_told().
     foreach (array_values((array) ($return['items'] ?? array())) as $at => $item) {
-        $lines[$at] += array_intersect_key(!empty($item['kept']) ? pg_return_kept_translated($item) : $item,
-            array('forms' => 0, 'texts' => 0, 'pieces' => 0, 'tickets' => 0, 'shared' => 0, 'exchange' => 0, 'event' => '', 'kept' => 0, 'kept_whole' => 0));
+        $lines[$at] += array_intersect_key((!empty($item['kept']) || !empty($item['coming'])) ? pg_return_kept_translated($item) : $item,
+            array('forms' => 0, 'texts' => 0, 'pieces' => 0, 'tickets' => 0, 'shared' => 0, 'exchange' => 0, 'event' => '', 'kept' => 0, 'kept_whole' => 0, 'coming' => 0));
     }
 
     return array(
@@ -2992,17 +3061,18 @@ function pg_return_customer_view($order_id, $format_date = null, $today = '')
             continue;
         }
 
-        $left = 0;
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_kept_later.php');
+
+        $left = pg_return_later_left($lines);
         $shown = array();
         $lines = pg_return_exchange_lines($lines, $order_id);
 
         foreach ($lines as $line) {
-            $left += $line['returnable'];
             $shown[] = array('id' => $line['id'], 'name' => pg_order_line_apart_name(pg_tr_data_text((string) $line['name']), $line['apart'] ?? ''), 'quantity' => $line['quantity'], 'returnable' => $line['returnable'], 'gift_card' => !empty($line['gift_card']), 'exempt' => (string) ($line['exempt'] ?? ''));
         }
 
         foreach ($lines as $at => $line) {
-            $shown[$at] += array_intersect_key($line, array('forms' => 0, 'texts' => 0, 'pieces_held' => 0, 'sent' => 0, 'held' => 0, 'refunded' => 0, 'kept_part' => 0));
+            $shown[$at] += array_intersect_key($line, array('forms' => 0, 'texts' => 0, 'pieces_held' => 0, 'sent' => 0, 'held' => 0, 'refunded' => 0, 'kept_parts' => 0));
         }
 
         if ($left > 0) {
@@ -3036,7 +3106,8 @@ function pg_return_customer_view($order_id, $format_date = null, $today = '')
  * @return array ship_to_id, qty (order item id => what was typed, at most 20
  *               characters; '0' for an empty box), reason (a code of pg_return_reasons() or ''), note
  *               (at most PG_RETURN_NOTE_MAX characters), pieces (order item id
- *               => the pieces ticked), exchange (order item id => the wished
+ *               => the pieces ticked), parts (pg_return_later_posted()),
+ *               exchange (order item id => the wished
  *               product, pg_return_exchange_list()); array() when nothing was kept for this
  *               order
  */
@@ -3053,12 +3124,14 @@ function pg_return_form_sent($stored, $order_id)
     $reason = (isset($stored['reason']) && is_string($stored['reason'])) ? $stored['reason'] : '';
     $note = (isset($stored['note']) && is_string($stored['note'])) ? $stored['note'] : '';
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_exchange.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_kept_later.php');
     return array(
         'ship_to_id' => (isset($stored['ship_to_id']) && is_scalar($stored['ship_to_id'])) ? (int)$stored['ship_to_id'] : 0,
         'qty'        => $qty,
         'reason'     => array_key_exists($reason, pg_return_reasons()) ? $reason : '',
         'note'       => mb_substr($note, 0, PG_RETURN_NOTE_MAX, 'UTF-8'),
         'pieces'     => array_map('pg_return_pieces_list', is_array($stored['pieces'] ?? null) ? $stored['pieces'] : array()),
+        'parts'      => pg_return_later_posted($stored['parts'] ?? array()),
         'exchange'   => pg_return_exchange_list($stored['exchange'] ?? array(), $stored['exchange_to'] ?? array()),
     );
 }
@@ -3086,6 +3159,7 @@ function pg_return_form_html($deliveries, $form)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_sent.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_exempt.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_kept_later.php');
 
     $several = (count($deliveries) > 1);
     $sent = (isset($form['sent']) && is_array($form['sent'])) ? $form['sent'] : array();
@@ -3108,7 +3182,7 @@ function pg_return_form_html($deliveries, $form)
         }
 
         $rows = '';
-        $any = false;
+        $any = pg_return_later_left((array) $delivery['lines']) > 0;
 
         foreach ((array) $delivery['lines'] as $line) {
             $id = (int) $line['id'];
@@ -3118,7 +3192,6 @@ function pg_return_form_html($deliveries, $form)
             $rule = $rule && ($wish === '');
 
             if ($left > 0) {
-                $any = true;
                 $box = pg_return_quantity_box(($mine && isset($sent['qty'][$id])) ? (string) $sent['qty'][$id] : null, $left);
                 $cell = '<input type="text" inputmode="numeric" autocomplete="off" class="form-control form-control-sm text-end' . ($box['invalid'] ? ' is-invalid' : '') . '" id="pg-ov-return-qty-' . $id . '"'
                     . ' name="qty[' . $id . ']" value="' . h($box['value']) . '"' . ($box['invalid'] ? ' aria-invalid="true"' . (!empty($form['classic']) ? ' style="border: red 1px solid"' : '') : '')
@@ -3127,7 +3200,7 @@ function pg_return_form_html($deliveries, $form)
                 $cell = '<div class="small text-muted" style="white-space:normal">' . h(pg_return_none_text($line)) . '</div>';
             }
 
-            $rows .= '<tr><td>' . h((string) $line['name']) . pg_return_sent_html($line, 'small text-muted') . pg_return_exempt_html($line, 'small text-muted') . pg_return_pieces_form_html($line, $mine ? ($sent['pieces'][$id] ?? array()) : array()) . '</td>'
+            $rows .= '<tr><td>' . h((string) $line['name']) . pg_return_sent_html($line, 'small text-muted') . pg_return_exempt_html($line, 'small text-muted') . pg_return_pieces_form_html($line, $mine ? ($sent['pieces'][$id] ?? array()) : array()) . pg_return_later_form_html($line, $mine ? ($sent['parts'][$id] ?? array()) : array()) . '</td>'
                 . '<td class="text-end">' . (int) $line['quantity'] . '</td>'
                 . '<td class="text-end">' . $cell . $wish . '</td></tr>';
         }
@@ -3753,7 +3826,7 @@ function pg_return_mail_context($return_id)
     $told = pg_return_rows_parts(array($return))[0]['items'];
 
     foreach (pg_return_tickets_lines(pg_return_pieces_lines($told), 0, false) as $item) {
-        $lines[] = array_intersect_key($item, array('order_item_id' => 0, 'event' => '', 'name' => '', 'apart' => '', 'quantity' => 0, 'forms' => 0, 'texts' => 0, 'pieces' => 0, 'tickets' => 0, 'shared' => 0, 'exchange' => 0, 'kept' => 0, 'kept_whole' => 0));
+        $lines[] = array_intersect_key($item, array('order_item_id' => 0, 'event' => '', 'name' => '', 'apart' => '', 'quantity' => 0, 'forms' => 0, 'texts' => 0, 'pieces' => 0, 'tickets' => 0, 'shared' => 0, 'exchange' => 0, 'kept' => 0, 'kept_whole' => 0, 'coming' => 0));
     }
 
     return array(
@@ -3785,9 +3858,11 @@ function pg_return_mail_lines(array $lines)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_tickets.php');
     $lines = pg_return_event_lines($lines);
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_apart.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_kept_later.php');
 
     foreach ($lines as $key => $line) {
-        $lines[$key] = !empty($line['kept']) ? pg_return_kept_translated($line) : $line;
+        $line = pg_return_later_shown($line);
+        $lines[$key] = (!empty($line['kept']) || !empty($line['coming'])) ? pg_return_kept_translated($line) : $line;
         $lines[$key]['name'] = pg_order_line_apart_name(pg_tr_data_text((string) $line['name']), $line['apart'] ?? '');
     }
 
@@ -4306,6 +4381,10 @@ function pg_return_audit_create_fields($row)
 
         if (!empty($item['exchange_product_id'])) {
             $fields['exchange'][(int) $item['order_item_id']] = (string) (int) $item['exchange_product_id'];
+        }
+
+        foreach ($item['coming'] ?? array() as $part) {
+            $fields['parts'][(int) $item['order_item_id']][(int) $part['product_id']] = (string) (int) $part['quantity'];
         }
     }
 
@@ -5147,7 +5226,7 @@ function pg_returns_panel_card_html($rows, $add_url = '', $waiting = '')
         $quantity = 0;
 
         foreach ((array) (isset($row['items']) ? $row['items'] : array()) as $item) {
-            $quantity += (int) $item['quantity'];
+            $quantity += (int) $item['quantity'] + array_sum(array_column($item['coming'] ?? array(), 'quantity'));
         }
 
         $status = (string) $row['status'];
@@ -5283,6 +5362,7 @@ function pg_return_kept_hint($returns)
 function pg_return_staff_deliveries($lines, $states, $today)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_tickets.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_kept_later.php');
 
     $deliveries = array();
 
@@ -5315,7 +5395,7 @@ function pg_return_staff_deliveries($lines, $states, $today)
         }
 
         $deliveries[$ship_to_id]['lines'][] = $line;
-        $deliveries[$ship_to_id]['left'] += max(0, (int) $line['returnable']);
+        $deliveries[$ship_to_id]['left'] += pg_return_later_left(array(array('returnable' => max(0, (int) $line['returnable'])) + $line));
     }
 
     // Numbered in the order the deliveries were made, the ones with nothing
@@ -5458,11 +5538,9 @@ function pg_return_staff_open($order_id, $type, $today)
     } elseif (!$deliveries) {
         // The closed returns that may be what is in the way.
         $kept = pg_return_kept_hint(pg_returns_of_order($order_id));
-        $part = pg_return_kept_part_names($lines);
         $empty = (((string) $type === 'local')
                 ? lang('Nothing on this counter sale can be returned: every item is already in a return or is not goods handed over at the counter.')
                 : lang('Nothing on this order can be returned: every item is already in a return or is not something that can be given back.'))
-            . (($part !== '') ? ' ' . $part : '')
             . (($kept !== '') ? ' ' . $kept : '');
     }
 
@@ -5671,7 +5749,9 @@ function pg_return_order_number_input($value)
  * @param string $note       the customer's words; needed for "other"
  * @param array  $options    user_id (who recorded it), pieces (order item id
  *                           => the pieces ticked), exchange (order item id
- *                           => the variant wished for instead), notify
+ *                           => the variant wished for instead), parts
+ *                           (order item id => product id => units: kept parts
+ *                           of a set returned before), notify
  *                           (true: e-mail the customer), stock (a counter sale: what is
  *                           said of the goods' stock, the posted fields
  *                           pg_return_stock_short() reads)
@@ -5703,7 +5783,7 @@ function pg_return_staff_record($order_id, $ship_to_id, $quantities, $reason, $n
         $said = $asked['said'];
     }
 
-    $created = pg_return_create($order_id, $ship_to_id, $quantities, $reason, $note, array('source' => 'panel', 'user_id' => $user_id) + array('pieces' => $options['pieces'] ?? array(), 'exchange' => $options['exchange'] ?? array()));
+    $created = pg_return_create($order_id, $ship_to_id, $quantities, $reason, $note, array('source' => 'panel', 'user_id' => $user_id) + array('pieces' => $options['pieces'] ?? array(), 'exchange' => $options['exchange'] ?? array(), 'parts' => $options['parts'] ?? array()));
 
     if (!$created['ok']) {
         return array_merge($created, array('mailed' => null));
@@ -5719,6 +5799,13 @@ function pg_return_staff_record($order_id, $ship_to_id, $quantities, $reason, $n
     $order = (array) db_item("SELECT order_number, type FROM orders WHERE id = '" . (int) $order_id . "'");
     $order_number = (string) ($order['order_number'] ?? '');
     $undelivered = $counter && ((string) ($order['type'] ?? '') !== 'local');
+    $into = $options['stock']['fit_into'] ?? '';
+
+    // The kept parts of a set go where the form puts what is fit for sale.
+    if ($counter && is_scalar($into)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_stock.php');
+        $said += pg_return_later_stock_said(pg_return_stock_lines($row), trim((string) $into));
+    }
 
     if ($order_number === '') {
         $order_number = (string) (int) $order_id;
@@ -6546,14 +6633,16 @@ function pg_return_refund_plan($return)
 
     $definition = ($driver !== '') ? pg_payment_driver($driver) : null;
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_kept.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_kept_later.php');
 
     $quantities = pg_return_refund_quantities($return);
     $kept = pg_return_kept_of_return((int) $order['id'], (int) $return['id']);
     // A set of which nothing came back gives nothing back and stands on no
     // return invoice; the others give what they come to, less their kept parts.
     $figures = pg_return_refund_figures((int) $return['id'], $order, array_diff_key($quantities, $kept['whole']));
-    $estimate = $figures['credited'] ?? max(0, $figures['estimate'] - $kept['amount'] + array_sum($kept['whole']));
+    // Parts kept of an earlier return give back the share they took off it.
+    $later = pg_return_later_of_return((int) $order['id'], (int) $return['id'], $figures['step']);
+    $estimate = $figures['credited'] ?? max(0, $figures['estimate'] - $kept['amount'] + array_sum($kept['whole'])) + $later['amount'];
     // Pieces the order screen's refund by lines gave the money of already: a
     // refund of this return would give it a second time.
     $went = 0;
@@ -6562,14 +6651,14 @@ function pg_return_refund_plan($return)
 
     if ($open !== $quantities) {
         $still = pg_return_refund_figures((int) $return['id'], $order, array_filter(array_diff_key($open, $kept['whole'])));
-        $went = $estimate - min($estimate, max(0, $still['estimate'] - $kept['amount'] + array_sum($kept['whole'])));
+        $went = $estimate - min($estimate, max(0, $still['estimate'] - $kept['amount'] + array_sum($kept['whole'])) + $later['amount']);
     }
 
     $lines = $figures['lines'];
     $step = $figures['step'];
     $source = $figures['source'];
     $map = $figures['map'];
-    $erp = $figures['erp'];
+    $erp = pg_return_later_hand_off($figures, $later['lines']);
     $part = null;
 
     if (defined('ERP_ENABLED') && ERP_ENABLED) {
@@ -6602,7 +6691,12 @@ function pg_return_refund_plan($return)
                 foreach ($pieces as $of_line) {
                     $value -= array_sum(array_column($of_line, 'amount'));
                 }
+
+                $source = null;
             }
+
+            // The kept parts that came back since are not kept any more.
+            $value += pg_return_later_uncredited((int) $order['id'], $source, $step, (int) $return['id']);
 
             $money += array(
                 'gift_card'      => (int) db_value('SELECT ' . pg_order_gift_card_redeemed_sql("'" . (int) $order['id'] . "'")),

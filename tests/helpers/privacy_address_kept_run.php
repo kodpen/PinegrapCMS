@@ -50,6 +50,7 @@ $wanted = array(
 	'privacy_export.php' => array('pg_privacy_export_seed', 'pg_privacy_export_merge', 'pg_privacy_export_is_empty', 'pg_privacy_export_find', '_pg_privacy_export_users',
 		'_pg_privacy_export_in', '_pg_privacy_export_any', '_pg_privacy_export_ids', '_pg_privacy_export_column'),
 	'privacy_people.php' => null,
+	'privacy_old_numbers.php' => null,
 	'person_marks.php' => null,
 	'audit.php' => null,
 );
@@ -86,7 +87,7 @@ foreach (array(
 	'CREATE TABLE user (user_id INT, user_username TEXT, user_email TEXT, user_contact INT)',
 	'CREATE TABLE orders (id INT, billing_first_name TEXT, billing_last_name TEXT, billing_email_address TEXT, contact_id INT, user_id INT)',
 	'CREATE TABLE form_data (form_id INT, data TEXT)',
-	'CREATE TABLE audit_log (created_at INT, action TEXT, entity_type TEXT, entity_id INT, after_json TEXT)',
+	'CREATE TABLE audit_log (id INTEGER PRIMARY KEY, created_at INT, request_id TEXT, action TEXT, entity_type TEXT, entity_id INT, label TEXT, before_json TEXT, after_json TEXT)',
 	// Two names at home@, one of them with an address of their own; solo@
 	// has one name; nameless@ a contact that says none.
 	"INSERT INTO contacts VALUES (1, 'Ayla', 'Kaya', 'home@example.com'), (2, 'Bora', 'Kaya', 'home@example.com'), (3, 'Cem', 'Ak', 'solo@example.com'),
@@ -126,7 +127,7 @@ function erase(array $input, $day)
 	$marks = function_exists(__NAMESPACE__ . '\pg_privacy_address_marks') ? pg_privacy_address_marks($found['person']['emails'], $found['meant']['own'] ?? array(), pg_privacy_address_left_by()) : array();
 	$row = pg_audit_row('erase', 'person', 0, array(), pg_privacy_erase_audit_entry($scope, array('contacts' => array('action' => 'delete', 'rows' => 1)), $took['left'], $marks), '', $day);
 
-	state::$pdo->prepare('INSERT INTO audit_log VALUES (?, ?, ?, ?, ?)')->execute(array($row['created_at'], $row['action'], $row['entity_type'], $row['entity_id'], $row['after_json']));
+	state::$pdo->prepare('INSERT INTO audit_log (created_at, action, entity_type, entity_id, after_json) VALUES (?, ?, ?, ?, ?)')->execute(array($row['created_at'], $row['action'], $row['entity_type'], $row['entity_id'], $row['after_json']));
 
 	foreach (array('orders' => array('id', $took['orders']), 'contacts' => array('id', $found['person']['contact_ids']), 'user' => array('user_id', $found['person']['user_ids'])) as $table => $gone) {
 		if ($gone[1]) {

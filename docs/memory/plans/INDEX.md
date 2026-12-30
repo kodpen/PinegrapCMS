@@ -98,6 +98,8 @@
 - database-answer-time.md: Plan (2026-12-21): the site says when its database server answers slowly; steps DA1 the Database Engine figure and findings, DA2 the hourly record, DA3 the Performance Log
 - design-template-own-looks-order.md: The polishing round after Launch, finished 2026-12-08: how a template's family and pages steps went, their order, the PR of every shipped template; no step is left
 - design-template-own-looks.md: Plan (owner 2026-11-07): block families in their own source files (B0), Launch as an Apple-like product page (L1-L3), then a polishing round for every template
+- easy-to-miss-lines-screens.md: Plan easy-to-miss-lines, the screens in words: the panel foot's line, the register and its first row, its two places of upload, the guide's topic, the button box's icon
+- easy-to-miss-lines.md: Plan (owner 2026-12-30): a browser agent meets the site's guide and the features easy to miss on the screen itself, as lines that say what a thing gives; rules, count, steps ETM1-ETM4
 - erp-edocument-leftovers.md: Open ERP work (e-document phase 3): Paraşüt send path, queue worker, İşbaşı live key, code lists, e-waybill, accountant sign-off; owner works on it locally
 - erp-fiscal-year-start.md: Plan (owner 2026-12-24, poll 445): the ERP's fiscal year starts on a day and month the firm sets, 1 January by default; reports, letters and yearly numbers follow it; steps FY1-FY4
 - erp-make-entry.md: Plan (owner 2026-12-28, polls 614 and 617, #20547): a "Make" entry in the ERP without a recipe: goods used leave at their average cost, goods made enter with that sum shared; steps MK1-MK6

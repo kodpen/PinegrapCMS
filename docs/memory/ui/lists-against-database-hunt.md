@@ -26,6 +26,6 @@ module: list_table
 - Bookings open without held and cancelled ones; an unknown category of the security log is no filter; Excel writes an amount as text while one row is in another currency; a contact with no date is outside every date range.
 
 ## What was not reconciled?
-- The order report's grand total with orders in two currencies (it converts them), the Visitors screens beyond their figures, `erp_stock.php` and bank statements (no rows).
+- The Visitors screens beyond their figures, `erp_stock.php` and bank statements (no rows). The order report's grand total with orders in two currencies was read in the code afterwards (`order-report-totals.md`).
 
 Related: docs/memory/ui/list-search-paging-hunt.md, docs/memory/ui/dashboard-list-links.md

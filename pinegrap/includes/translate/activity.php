@@ -338,9 +338,10 @@ function pg_tr_activity_failed_source($source, $format)
  *
  * @param int    $job_id
  * @param string $language
+ * @param string $reach    pg_tr_reach_where(): the texts that may be told
  * @return array|null job, skipped, failed (string_id, hash, source, format, error), failed_total, retryable
  */
-function pg_tr_activity_job_detail($job_id, $language)
+function pg_tr_activity_job_detail($job_id, $language, $reach = '')
 {
     $job = pg_tr_job_get($job_id);
 
@@ -349,14 +350,17 @@ function pg_tr_activity_job_detail($job_id, $language)
     }
 
     $job_id = (int) $job['id'];
-    $skipped = (int) db_value("SELECT COUNT(*) FROM translation_job_items WHERE job_id = '$job_id' AND status = 'skipped'");
-    $failed_total = (int) db_value("SELECT COUNT(*) FROM translation_job_items WHERE job_id = '$job_id' AND status = 'failed'");
+    // A reader of every record is told the update's own counts; its texts only while something uses them.
+    $told = ($reach !== '') ? ' AND ' . pg_tr_reach_item_where($reach) : '';
+    $within = pg_tr_reach_every($reach) ? '' : $told;
+    $skipped = (int) db_value("SELECT COUNT(*) FROM translation_job_items i WHERE i.job_id = '$job_id' AND i.status = 'skipped'$within");
+    $failed_total = (int) db_value("SELECT COUNT(*) FROM translation_job_items i WHERE i.job_id = '$job_id' AND i.status = 'failed'$within");
     // What "Try again with the failed ones" would look at.
-    $retryable = (int) db_value("SELECT COUNT(*) FROM translation_job_items WHERE job_id = '$job_id' AND status IN ('" . implode("', '", pg_tr_activity_retry_statuses($job['status'])) . "')");
+    $retryable = (int) db_value("SELECT COUNT(*) FROM translation_job_items i WHERE i.job_id = '$job_id' AND i.status IN ('" . implode("', '", pg_tr_activity_retry_statuses($job['status'])) . "')$within");
     $rows = db_items("SELECT i.string_id, i.error, s.hash, s.format, LEFT(s.source_text, 400) AS source
                       FROM translation_job_items i
                       INNER JOIN translation_strings s ON s.id = i.string_id
-                      WHERE i.job_id = '$job_id' AND i.status = 'failed'
+                      WHERE i.job_id = '$job_id' AND i.status = 'failed'$told
                       ORDER BY i.string_id
                       LIMIT " . PG_TR_ACTIVITY_FAILED_LIMIT);
     $failed = array();

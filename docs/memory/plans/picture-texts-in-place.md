@@ -27,9 +27,9 @@ The plan's holder marks lines `free`; a line without the word waits. They follow
 
 - PLT1 (M) `free` The server: the one function of the hand save, the three fields and `may_write`, the action `picture_language_texts`. Tests first. No screen.
 
-- PLT2 (M) after PLT1: the row's line of buttons, "Texts", the open row, the save, the draw after it, the keys. Screen check in the PR body.
+- PLT2 (M) `free` after PLT1: the row's line of buttons, "Texts", the open row, the save, the draw after it, the keys. Screen check in the PR body.
 
-- PLT3 (S) after PLT2: an animation's list (its texts in the order of its scenes, `core/picture-text-animation-language.md`), a picture of 60 texts (the list scrolls, the open row's head stays in sight), and the walk of the whole road on a sandbox: a canvas of five texts on a page, two languages, the texts written here, both pictures drawn, the page opened in both.
+- PLT3 (S) `free` after PLT2: an animation's list (its texts in the order of its scenes, `core/picture-text-animation-language.md`), a picture of 60 texts (the list scrolls, the open row's head stays in sight), and the walk of the whole road on a sandbox: a canvas of five texts on a page, two languages, the texts written here, both pictures drawn, the page opened in both.
 
 - PLT4 (S) after PLT3, by the architect: `core/picture-text-translation-draw.md` written anew for the list, a line in `core/picture-text-overview.md`, the panel steps of the agent guide's recipe for a picture with translated words, the drawing and this plan's files deleted.
 

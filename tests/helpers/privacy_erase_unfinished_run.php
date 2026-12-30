@@ -165,6 +165,7 @@ function db_values($sql) { return array(); }
 foreach (array(
 	'privacy.php' => array('pg_privacy_erase_tables', 'pg_privacy_erase_labels', 'pg_privacy_erase_audit_entry', '_pg_privacy_erase_apply_privacy_requests'),
 	'privacy_erase_state.php' => null,
+	'privacy_old_numbers.php' => array('pg_privacy_old_tables', 'pg_privacy_old_scope'),
 ) as $file => $names) {
 	$source = str_replace("\r\n", "\n", (string) file_get_contents($root . '/includes/fn/' . $file));
 	// The requests' own function is looked up by its full name.
