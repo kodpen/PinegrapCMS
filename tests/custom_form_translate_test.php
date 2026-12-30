@@ -58,18 +58,100 @@ function test_custom_form_translate_node_record_key()
 	pg_assert_same(null, $none['translate']);
 }
 
-// Once the switch is used the control decides; before that the stored row
-// keeps its flag, and a new field is included.
+// The row is the record: what the control says is the first value of a new
+// row and never changes one that is there.
 function test_custom_form_translate_flag()
 {
 	$off_row = array('type' => 'text box', 'translate_values' => '0');
 	pg_assert_same(0, pg_cf_translate_flag(false, 'text box'));
-	pg_assert_same(1, pg_cf_translate_flag(true, 'text area', $off_row), 'the switch turns it on');
+	pg_assert_same(0, pg_cf_translate_flag(true, 'text area', $off_row), 'the design does not turn it on again');
+	pg_assert_same(1, pg_cf_translate_flag(false, 'text box', array('type' => 'text box', 'translate_values' => '1')), 'nor off');
+	pg_assert_same(0, pg_cf_translate_flag(false, 'text box', array('type' => 'text box')), 'a row read without the column: the control');
 	pg_assert_same(0, pg_cf_translate_flag(null, 'text box', $off_row), 'kept from the row');
 	pg_assert_same(1, pg_cf_translate_flag(null, 'text area', null), 'a new field is included');
 	pg_assert_same(1, pg_cf_translate_flag(null, 'text box', array('type' => 'text box')), 'a row read without the column');
 	pg_assert_same(1, pg_cf_translate_flag(false, 'pick list'), 'only text fields can be left out');
 	pg_assert_same(1, pg_cf_translate_flag(null, 'date', $off_row), 'a field that is no longer a text field');
+}
+
+// The real writer of a designed form. Field 1 was switched off in a widget's
+// list and field 2 on, while the design still says the opposite: an open tab
+// that never touched the switch, or an earlier version of the page put back.
+// Field 0 is a new control.
+function test_custom_form_translate_design_save_keeps_the_row()
+{
+	$field = function ($id, $name, $translate) {
+		return array('id' => $id, 'name' => $name, 'label' => $name, 'type' => 'text box', 'translate' => $translate);
+	};
+	$row = function ($id, $name, $on) {
+		return array('id' => $id, 'name' => $name, 'label' => $name, 'type' => 'text box', 'wysiwyg' => 0, 'rss_field' => '', 'office_use_only' => 0, 'translate_values' => $on);
+	};
+	$input = array('columns' => array('translate_values'), 'answers' => array(),
+		'rows'   => array($row(1, 'icon', '0'), $row(2, 'title', '1')),
+		'fields' => array($field(1, 'icon', true), $field(2, 'title', false), $field(0, 'code', false), $field(0, 'note', null)));
+	$out = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/form_answers_run.php') . ' ' . escapeshellarg(json_encode($input)));
+	$ran = json_decode($out, true);
+	pg_assert_true(is_array($ran), 'the writer ran: ' . substr($out, 0, 300));
+
+	$updated = array();
+	$created = array();
+	foreach (is_array($ran) ? $ran['writes'] : array() as $sql) {
+		if (preg_match("/^UPDATE form_fields SET .*`translate_values` = '(\d)'.* WHERE id = '(\d+)'$/", $sql, $m)) {
+			$updated[(int) $m[2]] = $m[1];
+		}
+		if (preg_match('/^INSERT INTO form_fields \((.*?)\) VALUES ?\((.*)\)$/', $sql, $m)) {
+			$created[] = array_combine(array_map('trim', explode(',', str_replace('`', '', $m[1]))), array_map('trim', str_getcsv($m[2], ',', "'", '\\')));
+		}
+	}
+	pg_assert_same(array(1 => '0', 2 => '1'), $updated, 'the rows keep what they hold');
+	pg_assert_same(array('0', '1'), array_column($created, 'translate_values'), 'a new row starts as its control says');
+}
+
+// Which posted switches are taken at all.
+function test_custom_form_translate_switch_flags()
+{
+	pg_assert_same(array(12 => array(3 => 0, 4 => 1)), pg_tr_field_switch_flags('{"12":{"3":0,"4":1}}'));
+	pg_assert_same(array(12 => array(3 => 0)), pg_tr_field_switch_flags(array('12' => array('3' => '0', '-4' => 1, 'x' => 1, '5' => array(1)), 'y' => array('3' => 1), '9' => 1, '0' => array('3' => 1))));
+	pg_assert_same(array(), pg_tr_field_switch_flags('nonsense'));
+	pg_assert_same(array(), pg_tr_field_switch_flags(null));
+
+	$many = array(1 => array_fill(1, 1500, 1), 2 => array(5 => 1));
+	$taken = pg_tr_field_switch_flags($many);
+	pg_assert_same(1000, count($taken[1]), 'at most a thousand fields a save');
+	pg_assert_false(isset($taken[2]));
+}
+
+// The writer of a posted switch: only the text fields of the form it names,
+// only a custom form, only for a person who may change that form.
+function test_custom_form_translate_switch_set()
+{
+	$raw = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/form_field_switch_run.php') . ' 2>&1');
+	$out = json_decode($raw, true);
+	pg_assert_true(is_array($out), 'the helper answers: ' . $raw);
+	if (!is_array($out)) {
+		return;
+	}
+	pg_assert_same(array(1 => 0, 2 => 1), $out['written']['own'], 'a text box and a text area of the form');
+	pg_assert_same(array(), $out['written']['refused'], 'no right to that form');
+	pg_assert_same(array(), $out['written']['product'], 'product, shipping and billing forms');
+	pg_assert_same(array(), $out['written']['none']);
+	pg_assert_same(array(1 => array(0, 3), 2 => array(1, 3), 3 => array(1, 0), 4 => array(1, 0), 5 => array(1, 0), 6 => array(1, 0), 8 => array(1, 0), 9 => array(1, 0)), $out['rows']);
+	pg_assert_same(1, $out['asked'], 'the texts are looked through once, for the form written');
+}
+
+// The save, its answer and the editor's three places that turn the switch.
+function test_custom_form_translate_switch_wiring()
+{
+	$save = file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
+	pg_assert_contains("pg_tr_field_switch_flags((string)\$_POST['form_translate_fields'])", $save);
+	pg_assert_true(strpos($save, "\$_POST['form_translate_fields']") > strpos($save, 'pg_cf_reconcile_page_form($cf_page_id'), 'after the forms of the saved pages are written');
+	pg_assert_contains("'form_translate_fields' => (object)", $save, 'and says which were written');
+
+	$js = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	pg_assert_contains("_sdFillSwitches(form, 'form_translate_fields', _swTrField)", $js);
+	pg_assert_same(2, substr_count($js, 'if (Object.keys(_swTrField).length) return true;'), 'a switch turned is a change to save, and to leave');
+	pg_assert_contains('_swTrFieldSet(el.dataset.form, el.dataset.field, el.checked)', $js, 'the list of a record widget');
+	pg_assert_contains('_swTrFieldSet(_pgActivePage().page_id, hit.id, el.checked)', $js, 'the Form Field panel of a field that has a row');
 }
 
 // The flag travels with the value; a row read without the column counts as

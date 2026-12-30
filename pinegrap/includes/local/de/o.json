@@ -1877,6 +1877,7 @@
     "Only the runs of {var:1}": "Nur die Läufe von {var:1}",
     "Only the site staff and the users given access to the private folder see these pages. A paid order gives the buyer the course's folder by itself; an enrolment request is given it here by hand.": "Nur die Mitarbeiter der Website und die Benutzer mit Zugriff auf den privaten Ordner sehen diese Seiten. Eine bezahlte Bestellung gibt dem Käufer den Ordner des Kurses von selbst; eine Einschreibungsanfrage erhält ihn hier manuell.",
     "Only the site staff and the users given access to the private folder see these pages. To let someone in, open their account under Users and tick the folder in Private Content Access.": "Nur die Mitarbeiter der Website und die Benutzer mit Zugriff auf den privaten Ordner sehen diese Seiten. Um jemanden hereinzulassen, öffnen Sie sein Konto unter Benutzer und kreuzen Sie den Ordner unter Zugriff auf private Inhalte an.",
+    "Only the staff sees this field": "Nur das Personal sieht dieses Feld",
     "Only the start of the arguments fits here; the call sends all {var:1} characters of them.": "Hier passt nur der Anfang der Argumente; der Aufruf sendet alle {var:1} Zeichen.",
     "Only the stay": "Nur der Aufenthalt",
     "Only the studio sees your CV and your showreel.": "Nur das Studio sieht Ihren Lebenslauf und Ihr Showreel.",

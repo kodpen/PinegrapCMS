@@ -2826,15 +2826,14 @@ const StyleDesigner = (function () {
     }
 
     // Whether the answers of a text box or text area are included in
-    // translation. The control's _cf.translate decides once the switch has
-    // been used; before that the field row's translate_values (on for a new
-    // field and on a site that has not run the upgrade, pg_cf_translate_flag()).
+    // translation. The field's row decides (with a switch turned and not
+    // saved yet, _swTrFieldOn()); the control's _cf.translate is the first
+    // value of a field that has no row (pg_cf_translate_flag()).
     function _cfTranslateOn(lead) {
-        var rec = (lead.props && lead.props._cf) || {};
-        if (typeof rec.translate === 'boolean') return rec.translate;
         var hit = _cfStoredRow(lead);
-        if (!hit || hit.translate_values === undefined || hit.translate_values === null) return true;
-        return _cfFlagOn(hit.translate_values);
+        if (hit) return _swTrFieldOn(_pgActivePage().page_id, hit);
+        var rec = (lead.props && lead.props._cf) || {};
+        return typeof rec.translate === 'boolean' ? rec.translate : true;
     }
 
     // The kinds a collection field may have beyond its type, and the field
@@ -3413,10 +3412,10 @@ const StyleDesigner = (function () {
         return html + '</select>';
     }
 
-    function _cfSwitch(cls, on, label) {
+    function _cfSwitch(cls, on, label, off) {
         var id = cls.replace(/[^a-z0-9_-]/gi, '') + '_' + Math.random().toString(36).slice(2, 7);
         return '<div class="form-field">' +
-               '<div class="switch"><input class="' + cls + '" type="checkbox" id="' + id + '"' + (on ? ' checked' : '') + '></div>' +
+               '<div class="switch"><input class="' + cls + '" type="checkbox" id="' + id + '"' + (on ? ' checked' : '') + (off ? ' disabled' : '') + '></div>' +
                '<label class="" for="' + id + '" style="font-size:.72rem">' + esc(label) + '</label>' +
                '</div>';
     }
@@ -3534,8 +3533,14 @@ const StyleDesigner = (function () {
         // into a field are left out with this switch.
         var leadType = _cfControlType(lead);
         if (leadType === 'text box' || leadType === 'text area') {
+            // Only a person who may change the form turns a field that has a
+            // row; its switch waits until the row is read.
+            var trRow = _cfStoredRow(lead), trForm = trRow ? _swFormCollRow(_pgActivePage().page_id) : null;
+            if (trRow && !_customFormsCache) _fetchCustomForms(_sdSchedulePropsRefresh);
+            var trShut = !!trForm && String(trForm.may_fields) !== '1';
             html += '<div class="sd-prop-row"><div class="sd-prop-control">' +
-                    _cfSwitch('sd-cf-translate', _cfTranslateOn(lead), _sdT('Include in translation')) +
+                    _cfSwitch('sd-cf-translate', _cfTranslateOn(lead), _sdT('Include in translation'), trRow === undefined || trShut) +
+                    (trShut ? _cfHint(esc(_sdT('Only a person who may edit the form can change these switches.'))) : '') +
                     _cfHint(esc(_sdT('When off, the answers to this field are never listed in Translations or sent to an engine (icons, codes, JSON).'))) +
                     '</div></div>';
         }
@@ -5124,6 +5129,12 @@ const StyleDesigner = (function () {
             commit(true);
         });
         on('sd-cf-translate', 'change', function (el) {
+            // A field that has a row keeps the switch there; the save writes it.
+            var hit = _cfStoredRow(lead);
+            if (hit) {
+                _swTrFieldSet(_pgActivePage().page_id, hit.id, el.checked);
+                return;
+            }
             _cfRec(lead).translate = !!el.checked;
             commit(true);
         });
@@ -5877,6 +5888,10 @@ const StyleDesigner = (function () {
         _swFormCollSet(el.dataset.form, el.checked);
         if (typeof _pgTabsRender === 'function') _pgTabsRender();
     });
+    document.addEventListener('change', function (e) {
+        var el = e.target;
+        if (el && el.classList && el.classList.contains('sd-sw-tr-field')) _swTrFieldSet(el.dataset.form, el.dataset.field, el.checked);
+    });
 
     function _swFormCollSet(formId, on) {
         formId = parseInt(formId, 10) || 0;
@@ -5893,6 +5908,48 @@ const StyleDesigner = (function () {
         if (f) f.collection = on ? 1 : 0;
     }
 
+    // "Include in translation" switches of form fields, turned and not saved
+    // yet: form page id → {form_fields.id → 1 / 0}. The save sends them as
+    // `form_translate_fields` (pg_tr_field_switch_set()) and nothing of them
+    // goes into a page's design.
+    var _swTrField = {};
+    var _swTrFieldSent = {};   // what the save in flight carries
+
+    // Turned back to what the row holds, a switch is no change any more.
+    function _swTrFieldSet(formId, fieldId, on) {
+        formId  = parseInt(formId, 10) || 0;
+        fieldId = parseInt(fieldId, 10) || 0;
+        if (!formId || !fieldId) return;
+        var row = (_formFieldsCache[formId] || []).filter(function (ff) { return parseInt(ff.id, 10) === fieldId; })[0];
+        var mine = _swTrField[formId] || (_swTrField[formId] = {});
+        // A save in flight may be about to change the row.
+        var sent = (_swTrFieldSent[formId] || {})[fieldId];
+        if (row && sent === undefined && _swTrRowOn(row) === !!on) delete mine[fieldId];
+        else mine[fieldId] = on ? 1 : 0;
+        if (!Object.keys(mine).length) delete _swTrField[formId];
+        _pgTabsRender();
+    }
+
+    // The save answered with the switches it wrote: those are the rows' now.
+    // One it refused (no right to the form, a field that is gone) goes back
+    // to what the form holds; one turned again meanwhile stays to be saved.
+    function _swTrFieldsSaved(done) {
+        Object.keys(_swTrFieldSent).forEach(function (formId) {
+            var sent = _swTrFieldSent[formId], wrote = (done && done[formId]) || {}, mine = _swTrField[formId] || {};
+            var refused = false;
+            Object.keys(sent).forEach(function (id) {
+                if (wrote[id] === undefined) refused = true;
+                if (mine[id] === sent[id]) delete mine[id];
+                (_formFieldsCache[formId] || []).forEach(function (ff) {
+                    if (String(ff.id) === id && wrote[id] !== undefined) ff.translate_values = String(wrote[id]);
+                });
+            });
+            if (_swTrField[formId] && !Object.keys(mine).length) delete _swTrField[formId];
+            if (refused) _fetchFormFields(formId, function () { renderProperties(); }, true);
+        });
+        _swTrFieldSent = {};
+    }
+
     // Under "Include the contents in translation" of a Form List View or Form
     // Item View widget: the form's text fields, each with its own "Include in
     // translation" switch (form_fields.translate_values), and a mark on one
@@ -5900,7 +5957,14 @@ const StyleDesigner = (function () {
     function _swTrFieldsHtml(sid, formId, cfg, isRecordView) {
         var note = function (text) { return '<div style="font-size:.66rem;color:#888;margin-top:3px;line-height:1.4">' + esc(text) + '</div>'; };
         var rows = _formFieldsCache[formId];
-        if (!rows) {
+        if (!rows || !_customFormsCache) {
+            var ask = 'tr' + formId;
+            if (!_cfRichRowsLoading[ask]) {
+                _cfRichRowsLoading[ask] = true;
+                _fetchFormFields(formId, function () {
+                    _fetchCustomForms(function () { delete _cfRichRowsLoading[ask]; _sdSchedulePropsRefresh(); });
+                });
+            }
             return row(_sdT('Translated fields'), '<div style="font-size:.7rem;color:#888;padding:4px"><span class="bi bi-hourglass-split me-1"></span>' + esc(_sdT('Loading the fields...')) + '</div>');
         }
         var texts = rows.filter(function (ff) { return ff.type === 'text box' || ff.type === 'text area'; });
@@ -5919,22 +5983,32 @@ const StyleDesigner = (function () {
                             '<span class="sd-sw-tr-field-label" title="' + esc(label) + '">' + esc(label) + '</span>' +
                             (names && !_swFieldPrinted(ff, names, cfg, isRecordView)
                                 ? '<span class="sd-sw-tr-field-mark"><span class="bi bi-question-circle" aria-hidden="true"></span> ' + esc(_sdT('Seems not to be shown by this widget')) + '</span>' : '') +
+                            (_cfFlagOn(ff.office_use_only)
+                                ? '<span class="sd-sw-tr-field-mark"><span class="bi bi-person-lock" aria-hidden="true"></span> ' + esc(_sdT('Only the staff sees this field')) + '</span>' : '') +
                         '</span>' +
                         '<input type="checkbox" class="sd-sw-inp sd-sw-tr-field" data-form="' + formId + '" data-field="' + parseInt(ff.id, 10) + '"' +
-                            (_swTrFieldOn(formId, ff) ? ' checked' : '') + ' disabled>' +
+                            (_swTrFieldOn(formId, ff) ? ' checked' : '') + (may ? '' : ' disabled') + '>' +
                         '<span class="sd-sw-track"><span class="sd-sw-thumb"></span></span>' +
                     '</label>';
         });
         var auto = _sdTrConfig() && _sdTrConfig().auto;
+        // Under its title, over the full width: names and marks need the room.
         return row(_sdT('Translated fields'),
             '<div class="sd-sw-tr-fields" role="group" aria-label="' + esc(_sdT('Translated fields')) + '">' + html + '</div>' +
             note(_sdT('Each switch belongs to the form: it holds for every widget that shows this form.')) +
             (may ? '' : note(_sdT('Only a person who may edit the form can change these switches.'))) +
-            (auto ? note(_sdT('Translate on save is on: the texts of these fields are sent to the translation service.')) : ''));
+            (auto ? note(_sdT('Translate on save is on: the texts of these fields are sent to the translation service.')) : ''))
+            .replace('<div class="sd-prop-row', '<div class="sd-prop-row sd-row-stack');
     }
 
-    // Whether the answers of a form's field are translated, as its row says.
+    // Whether the answers of a form's field are translated: a switch turned
+    // and not saved yet, else its row (on where the column is missing).
     function _swTrFieldOn(formId, ff) {
+        var mine = (_swTrField[formId] || {})[ff.id];
+        return mine === undefined ? _swTrRowOn(ff) : !!mine;
+    }
+
+    function _swTrRowOn(ff) {
         return ff.translate_values === undefined || ff.translate_values === null || _cfFlagOn(ff.translate_values);
     }
 
@@ -101661,7 +101735,7 @@ const StyleDesigner = (function () {
         var pj = document.getElementById('sd-pages-json');
         if (pj) pj.value = JSON.stringify(pagesPayload);
         _sdFillFeatureStarters();
-        _sdFillFormCollections(pj ? pj.form : null);
+        _sdFillFormSwitches(pj ? pj.form : null);
         var styleWas = document.getElementById('sd-style-was');
         if (styleWas) styleWas.value = _pgStyleWas();
         // The autosave stays until the server has the pages: a refused save
@@ -101688,20 +101762,27 @@ const StyleDesigner = (function () {
         field.value = JSON.stringify(out);
     }
 
-    // The collection switches of forms shown by list and detail widgets
-    // (_swFormColl), as the hidden `form_collections` field of the save.
-    function _sdFillFormCollections(form) {
+    // The switches of forms that are written beside the pages: the collection
+    // switches of forms shown by list and detail widgets (_swFormColl) and
+    // the translation switches of fields (_swTrField), each a hidden field.
+    function _sdFillFormSwitches(form) {
         if (!form) return;
-        var field = form.querySelector('input[name="form_collections"]');
-        _swFormCollSent = JSON.parse(JSON.stringify(_swFormColl));
-        if (!Object.keys(_swFormColl).length) { if (field) field.value = ''; return; }
-        if (!field) {
+        _swFormCollSent = _sdFillSwitches(form, 'form_collections', _swFormColl);
+        _swTrFieldSent  = _sdFillSwitches(form, 'form_translate_fields', _swTrField);
+    }
+
+    // Returns a copy of what the save carries.
+    function _sdFillSwitches(form, name, map) {
+        var field = form.querySelector('input[name="' + name + '"]');
+        var some  = Object.keys(map).length > 0;
+        if (some && !field) {
             field = document.createElement('input');
             field.type = 'hidden';
-            field.name = 'form_collections';
+            field.name = name;
             form.appendChild(field);
         }
-        field.value = JSON.stringify(_swFormColl);
+        if (field) field.value = some ? JSON.stringify(map) : '';
+        return JSON.parse(JSON.stringify(map));
     }
 
     // The flush the last prepareFormData() started; the AJAX save awaits it.
@@ -102734,6 +102815,7 @@ const StyleDesigner = (function () {
         }
         if (_styleBaseline !== null && _pgStyleJSON() !== _styleBaseline) return true;
         if (Object.keys(_swFormColl).length) return true;
+        if (Object.keys(_swTrField).length) return true;
         for (var i = 0; i < _pages.length; i++) if (_pgPageDirty(_pages[i])) return true;
         return false;
     }
@@ -102814,6 +102896,7 @@ const StyleDesigner = (function () {
         var style = _pgStyleJSON();
         if (_styleBaseline !== null && style !== _styleBaseline && !(start && start.style === style)) return true;
         if (Object.keys(_swFormColl).length) return true;
+        if (Object.keys(_swTrField).length) return true;
         if (_pages.some(function (p) {
             return _pgPageDirty(p) && !(start && p.page_id === 0 && start.pages[p.key] === _pgBaselineOf(p));
         })) return true;
@@ -107387,6 +107470,7 @@ const StyleDesigner = (function () {
                 if (_swFormColl[id] === _swFormCollSent[id]) delete _swFormColl[id];
             });
             _swFormCollSent = {};
+            _swTrFieldsSaved(data.form_translate_fields);
             if (collRefused) _fetchCustomForms(function () { if (typeof renderProperties === 'function') renderProperties(); }, true);
         }
         if (data && data.style_id && _design) {

@@ -106,5 +106,9 @@ function test_widget_translated_fields_server_flags()
 	pg_assert_same('0', $seen[0]['translate_values'], 'a content editor sees the field as it is');
 	pg_assert_same(false, isset($seen[1]['translate_values']), 'nothing is said where the column is missing');
 
+	$js = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	pg_assert_contains("_cfFlagOn(ff.office_use_only)", $js, 'a field only the staff sees is marked');
+	pg_assert_contains("(may ? '' : ' disabled')", $js, 'the switches are closed without the right to the form');
+
 	pg_assert_contains("'auto'      => pg_tr_auto_sends(),", file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/translate.php'));
 }

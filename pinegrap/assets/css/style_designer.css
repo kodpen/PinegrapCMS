@@ -1870,7 +1870,7 @@ a.sd-vb-btn, a.sd-vb-btn:hover { text-decoration:none; }
 .sd-sw-tr-fields { display: flex; flex-direction: column; gap: 1px; padding: 2px 0; }
 .sd-sw-tr-field-row { display: flex; justify-content: space-between; padding: 3px 2px 3px 0; }
 .sd-sw-tr-field-text { flex: 1; min-width: 0; font-size: .7rem; line-height: 1.35; }
-.sd-sw-tr-field-label { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sd-sw-tr-field-label { display: block; overflow-wrap: anywhere; }
 .sd-sw-tr-field-mark { display: block; font-size: .64rem; color: var(--sd-warning); }
 .sd-sw-lbl {
     font-size: .7rem;
