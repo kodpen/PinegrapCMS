@@ -176,6 +176,7 @@ function pg_cf_field_drawn_hidden($page, $field) { return $field['name'] === 'tr
 function pg_sw_list_search_choices($names, $paid) { return $names; }
 function pg_form_payment_ready() { return false; }
 function pg_coll_ready() { return false; }
+function pg_coll_switch_allowed($role, $folder_edit, $is_form) { return $is_form && $role <= 3 && $folder_edit; }
 function pg_form_page_sql($table) { return '1'; }
 function pg_folder_edit_access($folder, $user, $role) { return true; }
 function pg_sw_widget_pages($kind, $test = null) { return array(array('page_id' => 2, 'page_name' => 'page2', 'page_title' => '')); }
