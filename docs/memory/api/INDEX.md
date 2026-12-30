@@ -406,6 +406,7 @@
 - tiktok-events-hunt.md: The bug hunt in the TikTok Events API sender (2026-12-06): what was read, the two faults fixed, what was left and why
 - time-zone-window-last-second.md: getTransitions($from, $to) leaves out a clock change on $to itself; the sales report asks to $to + 1, quiet hours need no change; the symptom and the tests
 - translations-api-dry-run.md: The translation API writes take X-Dry-Run (PR #1911, TS7): where each stops, the batch counts, translate_api_write_check(), pg_tr_result_judge(), pg_tr_reviewed_kept()
+- translations-api-record-texts.md: A form record's texts in the translation store are read by whoever may read the record: forms:read and the form's own rules; counts, writes, updates and Claude's jobs without it
 - translations-api-updates.md: Translation updates over the API (TS7): start, list, read with failed texts; the glossary delete; the Images and Cookie window groups; translation.update_finished
 - webhook-delivery-hunt.md: Bug hunt of outbound webhook delivery: expired application keys and scopes taken away after queueing are now refused at send time; what read clean (claim, retries, signature, SSRF guard, log address)
 - webhook-record-numbers.md: Every webhook event that names an order, invoice or quote by its id gives the number beside it (order_number, invoice_number, quote_number), null for none; where each is read, what a flow offers
