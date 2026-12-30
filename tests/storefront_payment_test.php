@@ -180,12 +180,12 @@ function test_storefront_payment_paypal_is_asked_by_the_order_alone()
 	};
 	$path = '/v2/checkout/orders/' . STOREFRONT_PAYMENT_PAYPAL;
 	$asked = array();
-	$ask = function ($answers, $order = array()) use (&$asked, $fixture) {
+	$ask = function ($answers, $order = array(), $base = 'EUR') use (&$asked, $fixture) {
 		$asked = array();
 
-		return storefront_payment_test_return(function ($driver, $order, $total) use (&$asked, $answers, $fixture) {
-			return pg_storefront_payment_ask_paypal($order, $total, function ($driver, $operation, $args) use (&$asked, $answers, $fixture) {
-				$args[] = array('client_id' => 'a', 'client_secret' => 'b', 'mode' => 'sandbox', 'currency' => 'EUR', 'locale' => 'en');
+		return storefront_payment_test_return(function ($driver, $order, $total) use (&$asked, $answers, $fixture, $base) {
+			return pg_storefront_payment_ask_paypal($order, $total, function ($driver, $operation, $args) use (&$asked, $answers, $fixture, $base) {
+				$args[] = array('client_id' => 'a', 'client_secret' => 'b', 'mode' => 'sandbox', 'currency' => $base, 'locale' => 'en');
 				$args[] = function ($method, $url) use (&$asked, $answers, $fixture) {
 					$name = $method . ' ' . preg_replace('#^https://[^/]+#', '', $url);
 					$asked[] = $name;
@@ -212,6 +212,12 @@ function test_storefront_payment_paypal_is_asked_by_the_order_alone()
 		pg_assert_same('unclear', $ask(array('GET ' . $path => array(200, $fixture('order_approved', array('purchase_units' => array($unit))))) + $captured)[0], $name);
 		pg_assert_false(in_array('POST ' . $path . '/capture', $asked, true), $name);
 	}
+
+	// The store moved to another base currency while the shopper was at PayPal:
+	// the move leaves such a cart in the old one (pg_base_move_order_values()).
+	pg_assert_same('placed', $ask($approved + $captured, array('charged_currency' => 'EUR', 'charged_rate' => '1.10000000'), 'USD')[0], 'a cart the move has reached');
+	pg_assert_same('unclear', $ask($approved + $captured, array(), 'USD')[0], 'one it has not reached yet waits');
+	pg_assert_false(in_array('POST ' . $path . '/capture', $asked, true));
 
 	list($state, $steps) = $ask(array('GET ' . $path => array(200, $fixture('order_approved', array('status' => 'CREATED')))));
 	pg_assert_same('declined', $state, 'the shopper cancelled');
