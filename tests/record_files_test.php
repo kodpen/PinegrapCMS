@@ -439,22 +439,22 @@ function test_record_files_filter_sql_fails_closed()
 // A list and a public record view show only complete records, so their
 // question always carries forms.complete = 1, with filters or without; a
 // record view where people read their own records asks for its filters alone.
-function test_record_files_filter_count_sql_lists_complete_records()
+function test_record_files_filter_records_sql_lists_complete_records()
 {
 	$none   = array('where' => '', 'closed' => false);
 	$status = array('where' => " AND (IFNULL((x), '') = 'Published')", 'closed' => false);
 
-	pg_assert_same('', pg_record_file_filter_count_sql(false, $none, 12, 7), 'a submitter\'s record view with no filter');
+	pg_assert_same('', pg_record_file_filter_records_sql(false, $none, 12, array(7, 8)), 'a submitter\'s record view with no filter');
 
 	foreach (array($none, $status) as $clause) {
-		$list = pg_record_file_filter_count_sql(true, $clause, 12, 7);
+		$list = pg_record_file_filter_records_sql(true, $clause, 12, array(7, 8));
 		pg_assert_contains('AND forms.complete = 1', $list, 'a list: ' . $clause['where']);
-		pg_assert_contains("forms.id = '7'", $list);
+		pg_assert_contains('forms.id IN (7,8)', $list);
 		pg_assert_contains("forms.page_id = '12'", $list);
 		pg_assert_contains($clause['where'], $list);
 	}
 
-	$view = pg_record_file_filter_count_sql(false, $status, 12, 7);
+	$view = pg_record_file_filter_records_sql(false, $status, 12, array(7, 8));
 	pg_assert_contains("= 'Published'", $view);
 	pg_assert_same(false, strpos($view, 'complete'), 'a submitter\'s record view shows incomplete records');
 
@@ -760,7 +760,7 @@ function test_record_files_get_file_call_site()
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_file.php');
 	$shown  = pg_test_function_source('pg_file_open_attachment_shown');
 
-	$comment = strpos($shown, 'FROM comments');
+	$comment = strpos($shown, 'pg_file_open_facts($ask, \'comments\')');
 	$classic = strpos($shown, 'pg_file_open_list_shows(');
 	$load    = strpos($shown, "require_once(PG_FUNCTIONS_DIR . '/includes/record_files.php');");
 	$call    = strpos($shown, '$designed = pg_record_file_designed_access(');
@@ -888,7 +888,7 @@ function test_record_files_designed_access_carries_media()
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/record_files.php');
 	$start  = strpos($source, 'function pg_record_file_designed_access(');
 	$body   = substr($source, $start, strpos($source, "\nfunction ", $start + 10) - $start);
-	pg_assert_contains('function pg_record_file_designed_access($custom_form_page_id, $form_id, $field_name, $anonymous = false, $own = false)', $body);
+	pg_assert_contains('function pg_record_file_designed_access($custom_form_page_id, $form_id, $field_name, $anonymous = false, $own = false, $together = array())', $body);
 	pg_assert_contains('SELECT page.page_name, form_fields.label, form_fields.type, form_fields.office_use_only, form_fields.rss_field', $body);
 	pg_assert_contains("\$media = pg_record_file_media_open(\$form[0]['rss_field'], \$form[0]['office_use_only']);", $body);
 	pg_assert_contains("'media'          => \$media,", $body, 'the facts carry it to the decision');
@@ -1108,7 +1108,7 @@ function test_record_files_own_call_sites()
 
 	pg_assert_true($access !== false && $own !== false && $access < $own, 'asked where a private folder refuses');
 	pg_assert_true($last !== false && $deny !== false && $last < $deny, 'and where the attachment would be');
-	pg_assert_same(1, substr_count(pg_test_function_source('pg_file_open_own_record'), "return pg_record_file_own_access(\$file_id, \$viewer['id']);"));
+	pg_assert_same(1, substr_count(pg_test_function_source('pg_file_open_own_record'), "return pg_record_file_own_access(\$file_id, \$viewer['id'], array_column(\$ask->files, 'id'));"));
 }
 
 // -- a classic list shows the record ---------------------------------------------
@@ -1225,7 +1225,7 @@ function test_record_files_classic_list_shows_the_record()
 
 	// get_file.php asks it for a list the viewer filter lets the visitor in.
 	$get_file = pg_test_function_source('pg_file_open_list_shows');
-	$ask = strpos($get_file, 'if (pg_record_file_classic_list_shows($form_list_view,');
+	$ask = strpos($get_file, 'return pg_record_file_classic_list_records($form_list_view,');
 	$item_view = strpos($get_file, "if ((\$list_prints && !\$list_viewer) || !\$form_list_view['form_item_view_page_id']) {");
 	pg_assert_true(($ask !== false) && ($item_view !== false) && ($ask < $item_view), 'the list, then its item view');
 	pg_assert_same(1, substr_count(substr($get_file, 0, (int) $item_view), 'return true;'), 'the list opens a file in one place');
