@@ -365,8 +365,11 @@ function erp_stock_unsold_units($product_id)
             $units = pg_orders_units_to_send($order_ids);
 
             foreach ($chunk as $line) {
-                $left += (int) $line['per_line'] * ((int) ($back[(int) $line['order_id']][(int) $line['id']]['returned'] ?? 0)
-                    + (int) ($units[(int) $line['order_id']][(int) $line['id']]['refunded'] ?? 0));
+                $given = $back[(int) $line['order_id']][(int) $line['id']] ?? array();
+
+                // A returned unit that never left is among the refunded ones.
+                $left += (int) $line['per_line'] * ((int) ($units[(int) $line['order_id']][(int) $line['id']]['refunded'] ?? 0)
+                    + max(0, (int) ($given['returned'] ?? 0) - (int) ($given['unsent'] ?? 0)));
             }
         }
     }

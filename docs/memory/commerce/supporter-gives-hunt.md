@@ -6,7 +6,7 @@ module: donation_amount
 
 ## What does the donation box do with an amount it cannot take?
 - An amount that is no number, is not above zero, or is larger than a line can hold is refused beside the box with its reason, on the order form (list layout), in the cart widget (`cart_action.php`), the old cart page (`shopping_cart.php`) and express order, rows and quick add alike: `pg_donation_amount_refusal()`. Before, "abc" or 0 on the donation page led to an empty payment page.
-- The most is 10,000,000.00 a line (`pg_donation_amount_max()`), with what the line already holds: the columns are signed INT and stored 30,000,000 as 21,474,836.47 without an error.
+- The most is 5,000,000,000.00 a line (`pg_donation_amount_max()`, half of what an order holds, `order-largest-total.md`), with what the line already holds; 10,000,000.00 while a column of an order is still a signed INT, which stored 30,000,000 as 21,474,836.47 without an error.
 - A blank box on the order form is a product not chosen. In a cart row a blank box, 0 or a negative amount takes the gift out; a text with no figure keeps it and says so (`pg_donation_amount_unreadable()`).
 
 ## A second gift of a monthly product with another schedule?

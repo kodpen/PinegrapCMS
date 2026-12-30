@@ -190,7 +190,7 @@ $instructors = array(
 $courses = array(
     'web'  => array(
         'sku' => 'COURSE-WEB', 'slug' => lang('build-your-first-website'), 'title' => lang('Build Your First Website'), 'subject' => 'development', 'instructor' => 'selin', 'level' => 'beginner',
-        'length' => lang('6 hours of video'), 'price' => lang('$79'), 'prices' => array('USD' => 79, 'TRY' => 2999), 'folder' => 'course_web',
+        'length' => lang('6 hours of video'), 'prices' => array('USD' => 79, 'EUR' => 75, 'GBP' => 65, 'TRY' => 2999), 'folder' => 'course_web',
         'summary'  => lang('HTML and CSS from the first tag to a site you can publish, with a small project in every lesson.'),
         'outcomes' => array(lang('Write a page in HTML that every browser reads'), lang('Lay it out with CSS on a phone and a large screen'),
             lang('Publish it on the internet under your own address'), lang('Know where to look when something breaks')),
@@ -212,7 +212,7 @@ $courses = array(
     ),
     'data' => array(
         'sku' => 'COURSE-DATA', 'slug' => lang('data-analysis-with-spreadsheets'), 'title' => lang('Data Analysis with Spreadsheets'), 'subject' => 'data', 'instructor' => 'jonas', 'level' => 'beginner',
-        'length' => lang('5 hours of video'), 'price' => lang('$89'), 'prices' => array('USD' => 89, 'TRY' => 3399), 'folder' => 'course_data',
+        'length' => lang('5 hours of video'), 'prices' => array('USD' => 89, 'EUR' => 85, 'GBP' => 75, 'TRY' => 3399), 'folder' => 'course_data',
         'summary'  => lang('From a messy export to a clear chart: cleaning, formulas, pivot tables and a report people read.'),
         'outcomes' => array(lang('Clean an export so every row can be counted'), lang('Answer questions with formulas and pivot tables'),
             lang('Choose the chart that says what the numbers say'), lang('Build a one-page report that updates itself')),
@@ -234,7 +234,7 @@ $courses = array(
     ),
     'ux'   => array(
         'sku' => 'COURSE-UX', 'slug' => lang('ux-design-fundamentals'), 'title' => lang('UX Design Fundamentals'), 'subject' => 'design', 'instructor' => 'maya', 'level' => 'intermediate',
-        'length' => lang('7 hours of video'), 'price' => lang('$99'), 'prices' => array('USD' => 99, 'TRY' => 3799), 'folder' => 'course_ux',
+        'length' => lang('7 hours of video'), 'prices' => array('USD' => 99, 'EUR' => 95, 'GBP' => 85, 'TRY' => 3799), 'folder' => 'course_ux',
         'summary'  => lang('Interviews, user flows, wireframes and a clickable prototype you test with real people.'),
         'outcomes' => array(lang('Run a short interview that teaches you something'), lang('Turn what you heard into a user flow'),
             lang('Sketch and wireframe the screens of that flow'), lang('Test a prototype and decide what to change')),
@@ -270,7 +270,7 @@ $course_lessons = function ($course_key) use ($courses) {
 // 'days', beside one renewed every month by itself (shop.php).
 $membership = array(
     'sku' => 'COURSES-MEMBERSHIP', 'title' => lang('All-Access Membership'),
-    'prices' => array('USD' => 199, 'TRY' => 7499), 'days' => 365,
+    'prices' => array('USD' => 199, 'EUR' => 189, 'GBP' => 165, 'TRY' => 7499), 'days' => 365,
     'text'  => lang('The members\' library and the monthly live sessions, for a year.'),
     'items' => array(lang('The members\' library of workshops and recordings'), lang('A live question-and-answer session every month'),
         lang('A discount code for every course')),

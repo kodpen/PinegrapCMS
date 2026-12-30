@@ -225,20 +225,17 @@ function test_ws_channel_tool_list_card_line()
 	}
 
 	pg_assert_true(mb_strlen($line) <= 110, 'one short line: ' . $line);
-	pg_assert_contains(h($line), ws_claude_row_html(settings_claude_row_test_values_for_tools()), 'Claude\'s row draws the line');
+	pg_assert_contains(h($line), ws_claude_drawer_html(settings_claude_row_test_values_for_tools()), 'Claude\'s drawer draws the line');
 }
 
-/** The smallest set of values Claude's settings row is drawn from. */
+/** The smallest set of values Claude's drawer is drawn from. */
 function settings_claude_row_test_values_for_tools()
 {
 	return array(
-		'dialog'   => true,
 		'form'     => 'pg-settings-form',
-		'self_url' => '',
 		'admin'    => true,
 		'config'   => array('enabled' => true, 'app_id' => 4, 'routine_url' => '', 'token_set' => false),
 		'missing'  => array(),
-		'summary'  => array('hour' => 9, 'channel_id' => 2, 'channels' => array(2 => 'general')),
 		'apps'     => array(array('id' => 4, 'name' => 'Claude', 'status' => 'active')),
 		'app'      => array('name' => 'Claude', 'api_key' => 'pk_1', 'api_secret_hint' => 'a1b2', 'kind' => 'server', 'scopes' => array('workspace:read')),
 		'scopes'   => array('workspace:read'),

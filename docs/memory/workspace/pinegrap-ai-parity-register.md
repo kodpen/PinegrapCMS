@@ -20,7 +20,7 @@ description: ws_ai_parity() holds every Site API route in a family against Pineg
 - A family names a tool or a reason, never both; every tool named exists; each channel tool is a family with its routes and tools.
 
 ## Where is it drawn?
-- Site Settings > Assistants and agents, under the Pinegrap AI card: the folded sub-row "Next to Claude", its state "N of M in full", one value row a family with its state (has it, part of it, not yet, or the reason not given). Added in `includes/settings/workspace_assistants.php` after `ws_ai_settings_card()`, since `ai.php` was held by open PRs.
+- Site Settings > Assistants and agents, in Pinegrap AI's drawer: the folded sub-row "Next to Claude", its state "N of M in full", one value row a family with its state (has it, part of it, not yet, or the reason not given). Drawn by `ws_settings_ai_drawer()`.
 - State: `ws_ai_parity_state()` gives done (tools, nothing owed), partial (tools and a write owed), missing (no tool), not_for.
 
 ## What is told to both and is no route?

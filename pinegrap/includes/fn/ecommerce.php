@@ -1790,7 +1790,7 @@ function pg_order_gift_card_short_label(array $order): string
  * activity log line names the amount. An order with nothing else to pay then
  * runs what waited for it (pg_order_gift_card_short_paid_runs_steps(),
  * pg_order_paid_steps()). A no-op when the order waits for nothing of the
- * kind, or asks for it no more (pg_order_short_asked()).
+ * kind, or for goods that all came back (pg_order_short_waited()).
  *
  * @param int $order_id
  * @param int $user_id the operator recording the payment
@@ -1807,7 +1807,7 @@ function pg_order_gift_card_short_paid(int $order_id, int $user_id = 0): int
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
 
-    if (($amount <= 0) || (pg_order_short_asked($order) <= 0)) {
+    if (($amount <= 0) || (pg_order_short_waited($order) <= 0)) {
         return 0;
     }
 
@@ -5317,6 +5317,103 @@ define('PG_PRODUCT_PRICE_MAX', 2147483647);
 function pg_product_price_too_large($minor)
 {
     return ((float) $minor > PG_PRODUCT_PRICE_MAX);
+}
+
+/**
+ * The largest amount of an order in minor units: ten thousand million in a
+ * currency of two decimals. The columns are bigint; what ends first is a
+ * number of the API's JSON, exact up to 2^53 - 1, so about nine thousand of
+ * the largest orders still add up in a report, and one times a rate of six
+ * decimals stays under the end of a 64-bit integer before it is divided.
+ */
+define('PG_ORDER_AMOUNT_MAX', 1000000000000);
+
+/**
+ * The columns an order's amounts are kept in, one for each time a table was
+ * widened: a table's columns change in one statement.
+ *
+ * @return array table => column names
+ */
+function pg_order_amount_columns()
+{
+    return array(
+        'orders' => array('total', 'tax'),
+        'ship_tos' => array('shipping_cost'),
+        'order_items' => array('price'),
+        'order_tax_parts' => array('amount'),
+        'order_refunds' => array('amount_cents'),
+        'order_refund_attempts' => array('amount'),
+        'order_returns' => array('refund_amount'),
+        'order_return_item_parts' => array('kept_amount'),
+        'iyzipay_3ds_state' => array('base_total_cents'),
+        'applied_gift_cards' => array('amount'),
+        'commissions' => array('amount'),
+        'recurring_commission_profiles' => array('amount'),
+        'subscriptions' => array('amount'),
+        'subscription_events' => array('amount'),
+        'cart_recovery_touch' => array('completed_total'),
+        'customer_rhythm' => array('expected_value'),
+        'visitors' => array('order_total'),
+    );
+}
+
+/**
+ * The largest amount an order may have here. PG_ORDER_AMOUNT_MAX once every
+ * column of pg_order_amount_columns() is bigint, else what a signed INT
+ * holds: the files of a version land before its upgrade runs, the upgrade can
+ * pause between two tables, and one column left would cut the amount.
+ *
+ * @return int
+ */
+function pg_order_amount_max()
+{
+    static $wide = false;
+
+    // Only the wide answer is kept: a column never gets narrow again.
+    if ($wide) {
+        return PG_ORDER_AMOUNT_MAX;
+    }
+
+    $types = array();
+
+    foreach (pg_order_amount_columns() as $table => $columns) {
+        foreach ($columns as $column) {
+            $types[] = pg_schema_column_type($table, $column);
+
+            // One narrow column decides; the rest need not be read.
+            if (pg_order_amount_max_from_types($types) !== PG_ORDER_AMOUNT_MAX) {
+                return PG_PRODUCT_PRICE_MAX;
+            }
+        }
+    }
+
+    $wide = true;
+
+    return PG_ORDER_AMOUNT_MAX;
+}
+
+/**
+ * The answer of pg_order_amount_max() for the types of its columns, as
+ * pg_schema_column_type() gives them ('' for one that is missing or cannot be
+ * read). Pure.
+ *
+ * @param array $types
+ * @param int   $int_size bytes of a PHP integer
+ * @return int
+ */
+function pg_order_amount_max_from_types(array $types, $int_size = PHP_INT_SIZE)
+{
+    if (($int_size < 8) || !$types) {
+        return PG_PRODUCT_PRICE_MAX;
+    }
+
+    foreach ($types as $type) {
+        if (stripos((string) $type, 'bigint') !== 0) {
+            return PG_PRODUCT_PRICE_MAX;
+        }
+    }
+
+    return PG_ORDER_AMOUNT_MAX;
 }
 
 /**
@@ -19511,7 +19608,8 @@ function pg_order_event_places(array $lines, $on, $calendars = true)
 
 /**
  * An order's event lines as pg_order_event_places() reads them, with what
- * each got (places_taken) and the places a piece of its kind takes.
+ * each got (places_taken, sold_places) and the places a piece of its kind
+ * takes.
  *
  * @param int $order_id
  * @return array
@@ -19602,7 +19700,7 @@ function pg_order_event_places_move($order_id, $direction, $tickets_back = null)
     // line's units and its refunded units are places.
     foreach ($lines as $index => $line) {
         $order_item_id = (int) $line['order_item_id'];
-        $piece = pg_reservation_piece_places($line['places_taken'], $asked[$index]['quantity'], $line['piece_places']);
+        $piece = pg_reservation_piece_places($line['places_taken'], $asked[$index]['quantity'], $line['piece_places'], $line['sold_places'] ?? null);
         $line['quantity'] *= $piece;
         $refunded[$order_item_id] = ($refunded[$order_item_id] ?? 0) * $piece;
 

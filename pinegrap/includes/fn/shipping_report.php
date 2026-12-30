@@ -45,7 +45,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
 function pg_shipping_report_sql($status, $start_date, $end_date, $status_ready = null, $refunds_known = null)
 {
     $notes_known = ($refunds_known === null) ? pg_schema_has('order_refunds', 'notes') : (bool) $refunds_known;
-    $returns_known = ($refunds_known === null) ? pg_returns_ready() : (bool) $refunds_known;
+    $returns_known = pg_order_returns_known($refunds_known);
     $start_date = escape((string) $start_date);
     $end_date = escape((string) $end_date);
     // The addresses a parcel left for are read once as a set, not once a line.
@@ -92,13 +92,14 @@ function pg_shipping_report_sql($status, $start_date, $end_date, $status_ready =
         return "SELECT order_items.product_id, order_items.product_name, " . $column . " AS report_column, " . $units . " AS units, ship_tos.ship_date, COALESCE(orders.order_date, 0) AS order_date";
     };
     // The orders whose refunds or returns take units off a line. What was sent
-    // changes with a refund by lines alone.
+    // changes with a refund by lines, and with a return that kept how many of
+    // its units had not left.
     $touched = array();
 
     if ($notes_known) {
         $touched[] = "SELECT order_refunds.order_id FROM order_refunds WHERE order_refunds.refund_type = 'refund' AND order_refunds.notes LIKE '%lines:%'";
 
-        if ($returns_known && ($status !== 'shipped')) {
+        if ($returns_known && (($status !== 'shipped') || ($returns_known === 'unsent'))) {
             $touched[] = "SELECT order_returns.order_id FROM order_returns WHERE order_returns.refunded_at > 0";
         }
     }

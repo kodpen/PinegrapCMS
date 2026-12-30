@@ -18,16 +18,18 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
- * The most one donation line may hold, in minor units: order_items.price and
- * the order's totals are signed INT columns, which cut a larger figure to
- * 21,474,836.47 without an error. Ten million (in a currency of two
- * decimals) leaves the total room for the rest of the order.
+ * The most one donation line may hold, in minor units: half of what an order
+ * holds (pg_order_amount_max()), which leaves the total room for the rest of
+ * the order; ten million (in a currency of two decimals) while a column of
+ * an order is still a signed INT.
  *
  * @return int
  */
 function pg_donation_amount_max()
 {
-    return 1000000000;
+    $most = pg_order_amount_max();
+
+    return ($most > PG_PRODUCT_PRICE_MAX) ? (int) ($most / 2) : 1000000000;
 }
 
 /**

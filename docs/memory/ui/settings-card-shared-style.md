@@ -25,7 +25,7 @@ description: What every Site Settings card shares since the scan of 2026-11-21: 
 
 ## What else do the cards share?
 - A colour field's swatch has a 1px inset line in `--pg-field-line`, so a white colour still shows its edge (SEO's theme colour).
-- A card head's add button is quiet and small with `bi-plus-lg`: New department, Add a server, New template (Channels), Add an agent.
+- A card head's add button is quiet and small with `bi-plus-lg`: New department, New template (Channels), "+ Add" of Assistants and agents.
 - Fields a switch reveals: `ui/settings-revealed-groups.md`.
 
 ## What was left as it was?

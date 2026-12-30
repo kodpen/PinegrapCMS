@@ -394,14 +394,21 @@ $shop_button = function ($text, $variant, $class = '', $extra = array()) {
         'variant' => $variant, 'text' => $text, 'cssClass' => $class), $extra), 'children' => array());
 };
 
-// A product's card of the listings: its icon, its name (the link to its
-// page), its price, the lowest price of the last 30 days while it is on
+// A product without a picture shows its icon in its place.
+$no_picture = array('_bindings' => array('show_if' => '__image_url'), '_bindParams' => array('show_if' => array('op' => 'empty')));
+
+// A product's card of the listings: its picture, or its icon without one,
+// its name (the link to its page), its price, the lowest price of the last 30 days while it is on
 // offer, and Add to cart. $p is the sample.
-$shop_card = function ($p, $icon_name) use ($el, $link, $span, $col, $bind, $icon_tile, $shop_button, $money) {
+$shop_card = function ($p, $icon_name) use ($el, $link, $span, $col, $bind, $icon_tile, $shop_button, $money, $image, $photo, $attr, $show_when, $no_picture) {
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm rounded-4 pbw-lift', lang('Product Card'), array(
+        $el('article', 'card h-100 border-0 shadow-sm rounded-4 overflow-hidden pbw-lift', lang('Product Card'), array(
+            $el('div', 'ratio ratio-4x3 bg-body-tertiary', lang('Picture Frame'), array(
+                $image($photo('product', 800, 600), $p['title'], 'w-100 h-100 object-fit-cover', array(
+                    '_attrs' => array($attr('loading', 'lazy')), '_bindings' => array('src' => '__image_url', 'alt' => '__short_description'))),
+            ), $show_when('catalog_item_has_image')),
             $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
-                $icon_tile($icon_name, 'align-self-start mb-3'),
+                $icon_tile($icon_name, 'align-self-start mb-3', $no_picture),
                 $el('h3', 'pbw-display h5 mb-2 position-static', lang('Product Name'), array(
                     $link($p['title'], '#', 'stretched-link link-body-emphasis text-decoration-none', array(),
                         array('_bindings' => array('text' => '__short_description', 'href' => '__detail_url'))),
@@ -433,7 +440,7 @@ $shop_listing = function ($page_key, $group, $card, $empty) use ($widget_root, $
         'config'   => array(
             'regionType'               => 'catalog_listing',
             'product_group_id'         => '{{product_group:' . $group . '}}',
-            'group_navigation'         => 'none',
+            'group_navigation'         => 'variant_sets',
             'items_per_page'           => 24,
             'order_by_field'           => 'sort_order',
             'order_by_direction'       => 'ASC',

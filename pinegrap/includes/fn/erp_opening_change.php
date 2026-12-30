@@ -417,7 +417,11 @@ function erp_opening_change($account_id, array $new, $user_id, $dry_run = false)
         $set[] = $column . " = '" . escape((string) $value) . "'";
     }
 
-    if ((erp_query("UPDATE erp_account_transactions SET " . implode(', ', $set) . " WHERE id = '" . (int) $entry['id'] . "'") === false)
+    // A line due later is reminded of afresh, as an invoice is.
+    $restart = (($line_id > 0) && ((string) $new['due_date'] > (string) $entry['opening_due_date']) && erp_overdue_lines_ready())
+        ? erp_overdue_restart_sql(true, true) : '';
+
+    if ((erp_query("UPDATE erp_account_transactions SET " . implode(', ', $set) . $restart . " WHERE id = '" . (int) $entry['id'] . "'") === false)
         || !erp_account_refresh_balance($account_id)) {
         return $fail(erp_db_error());
     }

@@ -63,6 +63,13 @@ function test_new_variant_set_some_list_shows_is_not_told()
 
 	// A list of the whole shop shows the variants one by one.
 	pg_assert_same(array(), pg_new_item_set_unlisted_on(array(new_item_lists_test_list(array()), new_item_lists_test_list(array('group' => 0))), array(10, 1)));
+
+	// A list of the parent group that draws its variant sets and no other
+	// group; the same list of the group above does not lead to the set.
+	$sets = pg_new_item_list_row(array('page_id' => 3, 'page_name' => 'x'), array('product_group_id' => 10, 'group_navigation' => 'variant_sets'));
+	pg_assert_false($sets['groups']);
+	pg_assert_same(array(), pg_new_item_set_unlisted_on(array(new_item_lists_test_list(array()), $sets), array(10, 1)));
+	pg_assert_same(array('shop'), array_values(pg_new_item_set_unlisted_on(array(new_item_lists_test_list(array()), array('group' => 1) + $sets), array(10, 1))));
 }
 
 function test_new_product_that_takes_the_place_in_a_list_of_one_is_told()

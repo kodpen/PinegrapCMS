@@ -579,7 +579,7 @@ $home_listing = function ($group, $card = null, $row_class = '', $gutter = '4') 
         'config'   => array(
             'regionType'               => 'catalog_listing',
             'product_group_id'         => '{{product_group:' . $group . '}}',
-            'group_navigation'         => 'none',
+            'group_navigation'         => 'variant_sets',
             'items_per_page'           => 4,
             'max_results'              => 4,
             'order_by_field'           => 'sort_order',
@@ -607,6 +607,7 @@ $look_listing = function ($slug, $children) use ($home_listing) {
     $widget = $home_listing('home');
     $widget['slug'] = $slug;
     $widget['config']['items_per_page'] = $widget['config']['max_results'] = 24;
+    $widget['config']['group_navigation'] = 'none';
     $widget['config']['empty_message'] = ' ';
     $widget['tree']['children'] = $children;
     return $widget;
@@ -3323,7 +3324,7 @@ $store_css = implode("\n", array(
 
 return array(
     'name'        => lang('Online Store'),
-    'version'     => '1.6.10',
+    'version'     => '1.6.11',
     // Switched on at the first Publish where they are off: the shop, and
     // the forms the newsletter, the contact page and the blog's staff form
     // are.

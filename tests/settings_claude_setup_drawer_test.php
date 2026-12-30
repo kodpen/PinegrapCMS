@@ -5,7 +5,7 @@
  * Site Settings > Assistants and agents, Claude's row: the set-up on
  * claude.ai is a drawer opened by one quiet button, which reads "Finish the
  * set-up" while Claude is not ready. As the architect's drawing has it: an
- * icon tile, the title and the line "Five steps; every value has Copy beside
+ * icon tile, the title and the line "Every value has Copy beside
  * it."; five numbered steps (Bootstrap's .stepper), each a title and one
  * sentence with the values to copy beside a Copy button; a note on which
  * name Claude answers under; Close in the foot.
@@ -66,7 +66,7 @@ function test_settings_claude_setup_drawer_steps()
 	// The note after the steps, before How does this work?
 	$note = strpos($body, '<div class="ws-claude-note" role="note">');
 	pg_assert_true($note !== false && $note > strpos($body, 'ws-claude-setup-steps') && $note < strpos($body, 'ws-claude-how-title'), 'the note between the steps and How does this work?');
-	pg_assert_contains(h(lang('This connection answers as @claude in the channel. For another agent that answers under its own name, use the Workspace agents row.')), $body, 'which name Claude answers under');
+	pg_assert_contains(h(lang('This connection answers as @claude in the channel. For another agent that answers under its own name, press + Add on Assistants and agents.')), $body, 'which name Claude answers under');
 
 	// The five steps, a title and one sentence each.
 	$guide = ws_claude_setup_guide('example.com', "line one\nline two", 'pk_1234');
@@ -99,9 +99,12 @@ function test_settings_claude_setup_drawer_steps()
 
 	$drawer = settings_claude_setup_drawer_test_function('includes/workspace/claude.php', 'ws_settings_claude_setup_drawer');
 	pg_assert_contains("pg_settings_drawer('pgset-ws-claude-setup', h(lang('Set up on claude.ai'))", $drawer, 'the drawer and its title');
-	pg_assert_contains("h(lang('Five steps; every value has Copy beside it.'))", $drawer, 'the line under the title');
+	pg_assert_contains("h(lang('Every value has Copy beside it.'))", $drawer, 'the line under the title');
 	pg_assert_contains('pg-icon-tile pg-icon-tile-lg pg-tone-violet', $drawer, 'Claude\'s tile');
-	pg_assert_contains("h(lang('Close'))", $drawer, 'Close in the foot');
+	pg_assert_contains("ws_assistants_add_foot_html(\$at, 'who', \$last,", $drawer, 'the foot of the Add window\'s steps');
+	pg_assert_same(4, substr_count(ws_claude_setup_guide('example.com', 'p', '', 'connection'), 'ws-claude-step-title'), 'Connection holds four of them');
+	pg_assert_contains(h(lang('Try')), ws_claude_setup_guide('example.com', 'p', '', 'try'), 'Try holds the last');
+	pg_assert_same(1, substr_count(ws_claude_setup_guide('example.com', 'p', '', 'try'), 'ws-claude-step-title'), 'and that alone');
 	pg_assert_contains("(\$app && \$admin) ? (string) \$app['api_key'] : ''", $drawer, 'only an administrator sees the key');
 
 	$html = pg_settings_drawer('d', 'T', 'B', true, 'F', 'L', '', '<span class="tile"></span>');
@@ -110,14 +113,14 @@ function test_settings_claude_setup_drawer_steps()
 
 function test_settings_claude_setup_drawer_row()
 {
-	$card = settings_claude_setup_drawer_test_function('includes/workspace/claude.php', 'ws_claude_settings_card')
-		. settings_claude_setup_drawer_test_function('includes/workspace/claude.php', 'ws_claude_row_html');
+	$card = settings_claude_setup_drawer_test_function('includes/workspace/claude.php', 'ws_claude_drawer_html')
+		. settings_claude_setup_drawer_test_function('includes/workspace/claude.php', 'ws_claude_drawer_foot_html');
 	pg_assert_false(strpos($card, 'ws-claude-guide') !== false, 'the guide left the row');
 	pg_assert_false(strpos($card, 'ws_claude_setup_guide(') !== false, 'the row draws no step');
-	pg_assert_contains('ws_claude_setup_button($missing)', $card, 'the one button that opens it');
+	pg_assert_contains('ws_claude_setup_button((array) $v[\'missing\'])', $card, 'the one button that opens it');
 	pg_assert_contains("lang('When @claude is written in a channel, your routine on claude.ai answers.')", $card, 'one sentence beside the switch');
 	pg_assert_false(strpos($card, 'A discussion Claude follows') !== false, 'the rest is in the drawer');
 
 	$pane = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/workspace_assistants.php');
-	pg_assert_contains('$pg_settings_modals[] = ws_settings_claude_setup_drawer(!empty($pg_settings_in_dialog), (int) $ws_viewer[\'role\'] === 0);', $pane, 'the pane draws the drawer');
+	pg_assert_contains('$pg_settings_modals[] = ws_settings_claude_setup_drawer($ws_dialog, $ws_admin, $ws_form);', $pane, 'the pane draws the drawer');
 }

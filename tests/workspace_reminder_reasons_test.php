@@ -64,6 +64,9 @@ function test_workspace_reminder_reasons_say_the_one_that_holds()
 			'Invoice INV-1 (order 1004): its order' . $called_off, 'Invoice INV-1: its order' . $called_off, 'What is overdue belongs to a cancelled order, and its invoice is still open.'),
 		'put off' => array('$GLOBALS["documents"] = array(document(1, 500, array(' . $later . ')), document(2, 700, array(' . $later . ')));',
 			'Invoice INV-1, INV-2: the reminder is put off until ' . $until . '.', null, 'The reminder is put off to a later day.'),
+		// Two lines of an opening balance have no id of their own.
+		'lines put off' => array('$GLOBALS["documents"] = array(document(0, 500, array("opening_txn_id" => 11, "full_number" => "A-1", ' . $later . ')), document(0, 700, array("opening_txn_id" => 12, "full_number" => "A-2", ' . $later . ')));',
+			'Invoice A-1 (opening balance), A-2 (opening balance): the reminder is put off until ' . $until . '.', null, 'The reminder is put off to a later day.'),
 		'our debt' => array('$GLOBALS["documents"] = array(document(1, 500, array("phase" => "covered", "money_left" => 0, "money_used" => 0, "covered_by" => array(array("id" => 4)), "own_debt" => 90000)));',
 			'Invoice INV-1: covered by what you owe this account (900.00 USD).', null, $covers),
 		'both' => array('$GLOBALS["documents"] = array(document(1, 500, array("phase" => "covered", "money_left" => 0, "money_used" => 200, "money_held" => 200, "covered_by" => array(array("id" => 4)), "own_debt" => 300)));',
@@ -89,6 +92,18 @@ function test_workspace_reminder_reasons_say_the_one_that_holds()
 function test_workspace_reminder_reasons_are_not_read_where_a_reminder_can_go()
 {
 	pg_assert_same(array('', '', ''), _reminder_reasons_of('$GLOBALS["documents"][] = document(3, 700, array("phase" => "snoozed", "snoozed_until" => time() + 864000));'));
+}
+
+// Each line is told from the others in what the card keeps, and the card says
+// documents; without a line it keeps and says what it did.
+function test_workspace_reminder_reasons_a_card_with_opening_lines()
+{
+	$run = _reminder_reasons_run('$line = document(0, 500, array("opening_txn_id" => 11)); $other = array("opening_txn_id" => 12) + $line;
+		$figures = array_map(function ($rows) { return ws_erp_reminder_figures($rows, 0); }, array(array($line), array($other), array(document(1, 500))));
+		$label = function ($seen) { return ws_erp_reminder_rows(array(array("name" => "reminder", "to" => 1, "seen" => $seen)))[0]["label"]; };
+		return array($figures[0]["documents"] === $figures[1]["documents"], $figures[0]["lines"], $label($figures[0]), $figures[2]["lines"], $label($figures[2]));');
+
+	pg_assert_same(array(false, 1, 'Overdue documents', 0, 'Overdue sales invoices'), $run);
 }
 
 // Four accounts left out for four reasons, beside one that is written to.

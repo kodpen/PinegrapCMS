@@ -179,6 +179,33 @@ function pg_session_install_cookie()
 }
 
 /**
+ * This install's session as it stands, without holding it, writing it or
+ * sending a cookie: for a request that asks beside a long one, which keeps
+ * the session open.
+ *
+ * @return array empty without a session of this install
+ */
+function pg_session_install_read()
+{
+    pg_session_install_cookie();
+
+    $id = $_COOKIE[session_name()] ?? '';
+
+    if (!is_string($id) || (preg_match('/^[A-Za-z0-9,-]{16,256}$/', $id) !== 1)) {
+        return array();
+    }
+
+    // The id is given by hand, so no cookie is sent back.
+    session_id($id);
+
+    if (!@session_start(array('read_and_close' => true, 'use_cookies' => 0) + pg_ini_session_options())) {
+        return array();
+    }
+
+    return pg_session_install_foreign($_SESSION, pg_session_install_mark()) ? array() : $_SESSION;
+}
+
+/**
  * Opens the session, in place of session_start(): with this install's cookie,
  * and only a session of this install. Another install's session is closed as
  * it was found, nothing written, and an empty one is started under a new id.

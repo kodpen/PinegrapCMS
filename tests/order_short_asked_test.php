@@ -72,7 +72,7 @@ $known = true;
 function db_items($sql) { return array_map(function ($row) { return array_map('strval', $row); }, $GLOBALS['pdo']->query(str_replace(array(' AS SIGNED)', ' AS UNSIGNED)'), ' AS INTEGER)', $sql))->fetchAll(PDO::FETCH_ASSOC)); }
 function db_item($sql) { $rows = db_items($sql); return $rows ? $rows[0] : null; }
 function db_value($sql) { $rows = db_items($sql); return $rows ? reset($rows[0]) : ''; }
-function pg_schema_has($table, $column = '') { return $GLOBALS['known'] || !in_array($table, array('order_refunds', 'order_returns'), true); }
+function pg_schema_has($table, $column = '') { return (strncmp($table, 'erp_', 4) !== 0) && ($GLOBALS['known'] || !in_array($table, array('order_refunds', 'order_returns'), true)); }
 function pg_returns_ready() { return $GLOBALS['known']; }
 $out = array();
 PHP
@@ -143,6 +143,19 @@ function test_order_short_asked_reminds_of_an_exchange_by_its_difference()
 		array(array('open' => 13200, 'open_base' => 26400, 'money_left' => 13000, 'order_id' => 1)),
 		array(array('open' => 700, 'open_base' => 1400, 'order_id' => 11)),
 	), 'the difference in both currencies, none once the goods are back, a gift card\'s order as before, and an invoice open by less');
+}
+
+// The same for what My Invoices, the forecast and the invoice's e-mail ask.
+function test_order_short_asked_of_an_exchange_in_the_erp()
+{
+	order_short_asked_test_check('define("PG_ERP_ENTRY", true); require $pg_dir . "/includes/erp/order_exchange_money.php";
+		$asked = erp_exchange_orders_asked(db_items("SELECT * FROM orders WHERE id IN (1, 11, 13)"));
+		$out = array($asked, erp_exchange_documents_asked(array(array("open" => 13200, "open_base" => 26400, "order_id" => 11), array("open" => 13200, "open_base" => 26400, "order_id" => 13), array("open" => 50, "order_id" => 1)), $asked),
+			erp_exchange_orders_asked(array(array("id" => 11, "paid_at" => 0, "follows_kind" => "exchange", "gift_card_short" => 1200), array("id" => 1, "paid_at" => 5))));', array(
+		array('11' => 1200, '13' => 0),
+		array(array('open' => 1200, 'open_base' => 2400, 'order_id' => 11), array('open' => 0, 'open_base' => 0, 'order_id' => 13), array('open' => 50, 'order_id' => 1)),
+		array(),
+	), 'the difference, none once the goods are back, and other orders by their invoice');
 }
 
 function test_order_short_asked_where_nothing_records_what_came_back()

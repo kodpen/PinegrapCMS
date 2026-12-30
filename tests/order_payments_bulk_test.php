@@ -110,12 +110,13 @@ foreach (array(1, 2, 3, 6) as $id) {
 $depth = 0; $kept = null; $audit = array(); $refuse = array(); $throw = 0; $smaller = 0;
 function lang($text) { return is_array($text) ? strtr($text['string'], array('{var:1}' => $text['vars'][0], '{var:2}' => $text['vars'][1] ?? '')) : $text; }
 function db_item($sql) { preg_match("/FROM orders WHERE id = '(\d+)'/", $sql, $m); return $GLOBALS['db']['orders'][(int) $m[1]] ?? null; }
+function pg_schema_has($table, $column = '') { return strncmp($table, 'erp_', 4) !== 0; }
 function pg_order_log_number(array $order) { return (string) ($order['order_number'] ?? $order['id']); }
 function pg_order_awaiting_payment(array $order) { return ($order['paid_at'] === 0) || ($order['gift_card_short'] > 0); }
 function pg_order_payment_pending(array $order) { return false; }
 function pg_order_card_uncharged(array $order) { return false; }
 function pg_order_amount_currency($order, $base) { return $order['charged_currency']; }
-function pg_order_cod_remainder($order) { return $order['total'] + $order['gift_card_short']; }
+function pg_order_cod_remainder($order) { return (($order['paid_at'] === 0) ? $order['total'] : 0) + $order['gift_card_short']; }
 function pg_order_erp_received($id) { return 0; }
 function pg_order_erp_returned($id) { return 0; }
 function pg_order_record_payment_plan(array $order) { return ($order['gift_card_short'] > 0) ? 'gift_card_short' : (($order['paid_at'] === 0) ? 'payment' : ''); }
@@ -129,12 +130,14 @@ function pg_order_record_payment($id, $user_id, $only = '', $total = null) {
 	if ($GLOBALS['throw'] === $id) { throw new RuntimeException('test'); }
 	$db['pressed'][] = $id . ':' . $user_id;
 	$GLOBALS['held'][] = pg_order_auto_receipt_held();
+	if ($id === 8 && isset($GLOBALS['late'])) { $db['invoices'][8] = $GLOBALS['late']; }
 	if ($db['orders'][$id]['gift_card_short'] > 0) { $db['orders'][$id]['gift_card_short'] = 0; return true; }
 	if ($db['orders'][$id]['paid_at'] > 0) { return false; }
 	$db['orders'][$id]['paid_at'] = 1000;
 	if ($id === 5) { $db['invoices'][5] = array('id' => 5, 'account_id' => 15, 'full_number' => 'A5', 'currency' => 'USD', 'open' => 500); }
 	return true;
 }
+function pg_order_line_given_back_sql($alias) { return ''; }
 function erp_invoice_for_order($id) { return isset($GLOBALS['db']['invoices'][$id]) ? $id : 0; }
 function erp_receipt_invoice_row($id, $lock = false) { return $GLOBALS['db']['invoices'][$id] ?? null; }
 function erp_invoice_open_amount($invoice) { return $invoice['open']; }
@@ -211,6 +214,46 @@ function test_order_payments_bulk_with_a_till_receipts_each_open_invoice()
 			array('1004'),
 			array('1|1|11|3|100|USD|2026-12-20|cash|9', '5|5|15|3|500|USD|2026-12-20|cash|9'),
 		), 'the invoice the payment issued has its receipt too; another currency is left alone');
+}
+
+// Order 8 was made for a return that paid 700 of it: 100 is still to come,
+// its invoice is open by both.
+function order_payments_bulk_test_exchange()
+{
+	return '
+		$db["orders"][8] = array("id" => 8, "order_number" => 1008, "status" => "complete", "paid_at" => 900, "total" => 800, "gift_card_short" => 100, "charged_currency" => "USD", "follows_kind" => "exchange", "return_paid" => 700);
+		$db["invoices"][8] = array("id" => 8, "account_id" => 18, "full_number" => "A8", "currency" => "USD", "open" => 800);';
+}
+
+function test_order_payments_bulk_receipts_the_difference_of_an_exchange()
+{
+	order_payments_bulk_test_check(order_payments_bulk_test_exchange() . '
+		$db["orders"][7] = array("id" => 7, "follows_kind" => "exchange", "return_paid" => 600) + $db["orders"][8]; $db["invoices"][7] = array("id" => 7, "open" => 60) + $db["invoices"][8];
+		$review = pg_order_payments_review(array(8, 7), true);
+		$wrong = pg_order_payments_record(array(8 => 800), $till);
+		$r = pg_order_payments_record(array(8 => 100, 7 => 60), $till);
+		$again = pg_order_payments_record(array(8 => 100), $till);
+		$out = array($review["amounts"], $wrong["left"], $r["sums"], $db["receipts"], $db["invoices"][8]["open"], $again["left"]);',
+		array(
+			array(8 => 100, 7 => 60),
+			array('changed' => array('1008')),
+			array('USD' => array('count' => 2, 'amount' => 160)),
+			array('8|8|18|3|100|USD|2026-12-20|cash|9', '7|7|18|3|60|USD|2026-12-20|cash|9'),
+			700,
+			array('paid' => array('1008')),
+		), 'not the part the return paid; an invoice open by less takes no more');
+}
+
+// The invoice the payment itself issues: the rest is gone from the order by
+// the time its receipt is written.
+function test_order_payments_bulk_receipts_the_difference_on_an_invoice_issued_since()
+{
+	order_payments_bulk_test_check(order_payments_bulk_test_exchange() . '
+		$late = $db["invoices"][8]; unset($db["invoices"][8]);
+		$r = pg_order_payments_record(array(8 => 100), $till);
+		$out = array($r["sums"], $db["receipts"], $db["invoices"][8]["open"]);',
+		array(array('USD' => array('count' => 1, 'amount' => 100)), array('8|8|18|3|100|USD|2026-12-20|cash|9'), 700),
+		'the order as it was before the mark says the part');
 }
 
 function test_order_payments_bulk_holds_back_the_automatic_receipt()

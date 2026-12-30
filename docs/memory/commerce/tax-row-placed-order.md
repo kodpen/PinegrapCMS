@@ -1,6 +1,6 @@
 ---
 name: tax-row-placed-order
-description: "When a placed order's receipt, order page, e-mail, print and the panel's View Order draw the tax row (the order held tax, or the shop charges tax), and why an ERP invoice cannot follow yet (#23234)"
+description: "When a placed order's receipt, order page, e-mail, print and the panel's View Order draw the tax row (the order held tax, or the shop charges tax), and where an ERP invoice keeps the same (#23234)"
 module: widgets, order_view
 ---
 
@@ -19,9 +19,8 @@ module: widgets, order_view
 - `pg_ov_stamp_tax_row()` gives its tax row `shows_tax` while drawing; nothing is saved. It takes a line of one label and the tax amount without a condition of its own.
 - Left as designed: a table cell, an amount whose label stands beside it and not in one box with it, an amount written into a text. There the owner sets "The shop charges tax, or the order held tax" by hand.
 
-## Why does an ERP invoice still print the VAT column at 0%?
-- Nothing stored on it says the shop charges no tax. Tried 2026-12-29: an order placed with Tax off and one of zero-rated goods in a shop with Tax on gave the same rows in `erp_invoices` and `erp_invoice_items` (rate 0, tax 0, no exemption code, no note).
-- The order does not tell for sure either: `order_items.tax_rate` is NULL with Tax off, but also on lines older than the column; an empty `tax_reason` says nothing (`order-line-tax-reason.md`). A manual invoice has no order.
-- What to do is asked in issue #23224; until it is answered the column stays.
+## How does an ERP invoice know?
+- By a mark written when it is issued, `erp_invoices.no_tax_charged` (`docs/memory/erp/no-tax-charged-invoice.md`). Its figures cannot tell: an order placed with Tax off and one of zero-rated goods in a shop with Tax on give the same rows (rate 0, tax 0, no exemption code, no note).
+- The order does not tell for sure either: `order_items.tax_rate` is NULL with Tax off, but also on lines older than the column; an empty `tax_reason` says nothing (`order-line-tax-reason.md`).
 
 Related: docs/memory/commerce/order-page-stored-figures.md, docs/memory/commerce/order-view-surcharge-row.md

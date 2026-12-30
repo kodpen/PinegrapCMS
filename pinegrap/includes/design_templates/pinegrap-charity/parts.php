@@ -210,8 +210,9 @@ $raised = function (array $goal, $percent) {
 };
 
 // The gift amounts the donate page suggests, smallest first, and what each
-// pays for. The amounts are the donation products' suggested prices; the
-// visitor may type any other amount in the cart.
+// pays for. An amount belongs to its sentence, not to a product: a donation
+// product takes any amount the visitor types in the cart, and its own price
+// is only the figure the cart opens on (donate.php).
 $gift_amounts = array(
     array('icon' => 'bi-journal-text', 'text' => lang('Books and a school bag for one child for a year.'),
         'price' => array('USD' => 25, 'EUR' => 25, 'GBP' => 20, 'TRY' => 1100)),

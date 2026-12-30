@@ -44,6 +44,8 @@ function waited_limits_wide()
         'contacts.business_zip_code' => 'varchar(50)',
         'contacts.tax_number' => 'varchar(32)',
         'orders.tax_number' => 'varchar(32)',
+        'orders.billing_company' => 'varchar(255)',
+        'target_options.value' => 'varchar(1000)',
         'form_field_options.label' => 'varchar(1000)',
         'form_field_options.value' => 'varchar(1000)',
         'form_field_options.email_address' => 'varchar(255)',
@@ -61,6 +63,14 @@ function test_waited_columns_limits_widths()
     pg_assert_same(array(50, 10, 20, 50, 50), waited_limits_run(array(), $code), 'unread columns');
     pg_assert_same(array(50, 10, 20, 50, 50), waited_limits_run(array('contacts.company' => 'varchar(50)', 'contacts.business_zip_code' => 'varchar(10)'), $code), 'the last release');
     pg_assert_same(array(255, 50, 32, 255, 255), waited_limits_run(waited_limits_wide(), $code), 'after the step');
+
+    $company = 'function pg_address_labels($country) { return array("city" => "City", "state" => "State"); }
+        require PG_FUNCTIONS_DIR . "/includes/fn/address_lengths.php";
+        echo json_encode(array(pg_order_company_length(), pg_address_text_field("billing_company")[0], pg_address_text_field("shipping_company")[0]));';
+    pg_assert_same(array(50, 50, 50), waited_limits_run(array(), $company));
+    pg_assert_same(array(255, 255, 50), waited_limits_run(waited_limits_wide(), $company), 'an order holds a contact\'s company, a recipient keeps 50');
+    pg_assert_same(array(50, 50, 50), waited_limits_run(array('orders.billing_company' => 'varchar(50)') + waited_limits_wide(), $company), 'the order is still narrow');
+    pg_assert_same(array(50, 50, 50), waited_limits_run(array('contacts.company' => 'varchar(50)') + waited_limits_wide(), $company), 'the contact is still narrow');
 
     $half = waited_limits_wide();
     $half['orders.tax_number'] = 'varchar(20)';
@@ -96,6 +106,8 @@ function test_waited_columns_limits_choice()
 
     pg_assert_same(array(900, true), waited_limits_run(waited_limits_wide(), $code));
     pg_assert_same(array(255, false), waited_limits_run(array(), $code));
+    pg_assert_same(array(255, false), waited_limits_run(array('target_options.value' => 'varchar(255)') + waited_limits_wide(), $code),
+        'a choice that shows other fields is copied into target_options');
 }
 
 // The free space functions of the runner, with a size a table answers.
@@ -128,13 +140,14 @@ function test_waited_columns_limits_free_space_sum()
 {
     $innodb = array('orders' => array(100, 'InnoDB'), 'order_items' => array(50, 'InnoDB'), 'contacts' => array(20, 'InnoDB'));
     $cases = array(
-        'InnoDB, three times'            => array($innodb, 9000, '650 MB needed'),
-        'MyISAM, six times'              => array(array('orders' => array(100, 'MyISAM')) + $innodb, 9000, '950 MB needed'),
-        'another engine is copied too'   => array(array('orders' => array(100, 'Aria')) + $innodb, 9000, '950 MB needed'),
-        'the largest need, not size'     => array(array('order_items' => array(60, 'MyISAM')) + $innodb, 9000, '710 MB needed'),
-        'contacts may be the largest'    => array(array('contacts' => array(500, 'InnoDB')) + $innodb, 9000, '1850 MB needed'),
-        'a table that is not there'      => array(array('orders' => array(100, 'InnoDB')), 9000, '650 MB needed'),
-        'empty tables: the files alone'  => array(array('orders' => array(0, 'InnoDB')), 9000, '350 MB needed'),
+        'InnoDB, three times'            => array($innodb, 9000, '300 MB needed'),
+        'MyISAM, six times'              => array(array('orders' => array(100, 'MyISAM')) + $innodb, 9000, '600 MB needed'),
+        'another engine is copied too'   => array(array('orders' => array(100, 'Aria')) + $innodb, 9000, '600 MB needed'),
+        'the largest need, not size'     => array(array('order_items' => array(60, 'MyISAM')) + $innodb, 9000, '360 MB needed'),
+        'contacts may be the largest'    => array(array('contacts' => array(500, 'InnoDB')) + $innodb, 9000, '1500 MB needed'),
+        'visits may be the largest'      => array(array('visitors' => array(600, 'InnoDB')) + $innodb, 9000, '1800 MB needed'),
+        'a table that is not there'      => array(array('orders' => array(100, 'InnoDB')), 9000, '300 MB needed'),
+        'empty tables need nothing'      => array(array('orders' => array(0, 'InnoDB')), 9000, '0 MB needed'),
     );
     $lines = waited_limits_free_space_run(array_values($cases));
 
@@ -148,15 +161,18 @@ function test_waited_columns_limits_free_space_line()
 {
     $tables = array('orders' => array(100, 'MyISAM'), 'order_items' => array(10, 'InnoDB'), 'contacts' => array(10, 'InnoDB'));
     $lines = waited_limits_free_space_run(array(
-        array($tables, 949),
-        array($tables, 950),
+        array($tables, 599),
+        array($tables, 600),
         array($tables, false),
-        array(array('order_items' => null) + $tables, 949),
+        array(array('order_items' => null) + $tables, 599),
         array(array('contacts' => array(0, '')) + $tables, false),
     ));
 
     pg_assert_same(array('warning', 'ok', 'info', 'info', 'info'), array_column($lines, 0), 'too little is a warning, never an error');
-    pg_assert_same('950 MB needed', $lines[2][1], 'the free space is not told');
+    pg_assert_same('600 MB needed', $lines[2][1], 'the free space is not told');
+    pg_assert_contains('may stand still', $lines[0][2], 'what follows when the room runs out');
+    pg_assert_contains('Database Engine screen', $lines[0][2], 'a table left behind is moved later');
+    pg_assert_false(strpos($lines[1][2], 'stand still') !== false, 'room enough: no warning');
 
     foreach ($lines as $line) {
         pg_assert_contains('on the same disk', $line[2], 'the sum is for one disk');
@@ -165,5 +181,6 @@ function test_waited_columns_limits_free_space_line()
     foreach (array(3, 4) as $place) {
         pg_assert_false(strpos($lines[$place][1], 'needed') !== false, 'a size that cannot be read: no figure');
         pg_assert_contains('six times', $lines[$place][2], 'the rule in words');
+        pg_assert_false(strpos($lines[$place][2], '350') !== false, 'the files have taken their room already');
     }
 }

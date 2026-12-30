@@ -1304,6 +1304,10 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-471.md: Does the Update screen refuse when the space is short?
 - decisions-made-product-471.md: How is a table left on MyISAM told after the update?
 - decisions-made-product-471.md: What else did the trial meet?
+- decisions-made-product-472.md: Is paying by card over the storefront API offered in 2026.11.0? (owner, 2026-12-29, poll 656)
+- decisions-made-product-472.md: How is the round made? (architect, 2026-12-29)
+- decisions-made-product-472.md: What is owed before PayPal or iyzico is offered? (architect, 2026-12-29)
+- decisions-made-product-472.md: Where do product groups stand in Visitors' Content tab? (architect, 2026-12-29)
 - decisions-made-product-48.md: What does the Legacy to Bootstrap helper do on a design that is not Bootstrap 3? (owner, 2026-11-12, #8967)
 - decisions-made-product-48.md: What does the picker open on? (owner, 2026-11-12, #9070)
 - decisions-made-product-48.md: What does the designer canvas draw for a bound value, and what of closed blocks? (owner, 2026-11-13, #9076)
@@ -2324,6 +2328,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/order-delete.md: What deleting an order removes (delete_order.php, the only delete of a placed order), the stock it puts back and the question before it, the legal document copies, who calls it
 - commerce/order-discount-donation.md: An order discount is not taken off a donation: what it is worked out from, which lines share it for the tax, how an order placed before the rule is told apart, the functions to call (#18750)
 - commerce/order-documents-given-by-staff.md: Contract, pre-information and KVKK consent accepted by staff in a "Log in as User" session (#20751): order_documents.source and consent_log say panel, no IP; who the staff was
+- commerce/order-exchange-rest-told.md: What the buyer of an exchange order that costs more than its return reads: the return's part and the rest to pay on the page, in the receipt mail, on the sheet and in the API; when it counts as paid
 - commerce/order-exchange-revenue.md: What an exchange counts in the revenue figures: the money that came in, by one expression for an order's money (PHP and SQL), and the returned lines taken off by product on the exchange's day
 - commerce/order-exchanges-scope.md: What exchanges and orders sent again cover and leave out, the rules binding every part, what is stored, where each part is written, and the PRs of the finished plan
 - commerce/order-history-reorder.md: Reorder of the order history (order_history_reorder.php): what comes back into the new cart, the answers and files of product forms, what is left out and named, two presses (#17589)
@@ -2969,6 +2974,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - erp/erp-credit-paid-orders.md: A paid order and the ERP credit limit: its open invoice without a receipt does not weigh (#23287), nor a paid order without an invoice (#23047); how money on the account is not counted twice
 - erp/erp-document-language.md: The language an ERP document and its e-mail are written in: the account's "Document language", else the site's; an order's invoice keeps the order's; which readers and holder to ask
 - erp/erp-efatura-threshold.md: The e-Fatura threshold warning (includes/erp/efatura_threshold.php): sales without VAT, last year weighed until 1 July, the daily cache, the System Status tile.
+- erp/erp-exchange-receipt-follows.md: An exchange order follows the buyer's receipts on its ERP invoice: a part lowers what is asked, the difference paid is recorded, a cancelled receipt asks again; bank line match
 - erp/erp-expense-recurring-source-cancelled.md: Cancelling the expense a repeat was started from stops that repeat in the cancel itself, with the reason kept and said in the cancel's message; an expense the repeat wrote does not stop it
 - erp/erp-expense-tax-only.md: An expense that is all tax, paid at customs (import VAT, GST): the switch on New Expense, net 0, what refuses it, its line in the tax report and workbook, tax_only in the API
 - erp/erp-fine-account-price.md: An account's own price finer than a hundredth (0.085 a word): how the Account prices screen reads, stores and writes it, which readers get the exact price, what the shop does with it
@@ -2979,6 +2985,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - erp/erp-held-deposit.md: A receipt or supplier payment marked "Deposit, to be given back": how it leaves, "Give back", "Set against a document", when a mark is refused, API fields (#20387)
 - erp/erp-home-figures-whole-units.md: The home-currency figures of an ERP document in a foreign currency count in the home currency's smallest unit: total first, VAT per rate, net the rest; which step an older document keeps
 - erp/erp-hours-list.md: "List of hours" of an ERP invoice made from Workspace time (hours_list.php): what it holds, how it agrees with the invoice, when it is drawn, where it goes, who makes and who opens it
+- erp/erp-invoice-mail.md: E-mailing an issued ERP invoice (4.97): the attachment, erp_document_mails rows, the automatic send decided at the invoice's announcement and sent after the response, testing on dev.
 - erp/erp-isbasi-invoice-payload.md: What goes to İşbaşı: draft then hand-over (integrationInvoices, eInvoiceWithJson), the final consumer, pre-send checks, SimpleInv fields (order number, line discount), type codes.
 - erp/erp-late-fee-left-out-days.md: ERP late payment fee: days before the period that no fee ever charged (a new fiscal year drops the past one) are named with their figure on the panel and in the API, and a link takes them in
 - erp/erp-line-price-follows-shop.md: The price a new line of a Sales invoice or Quote starts with is the one the shop charges the account: the lowest of list price, agreed price and campaign (erp_storefront_price); #19505
@@ -2991,7 +2998,6 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - erp/erp-on-behalf-mark.md: The mark "Paid on the customer's behalf" (on_behalf) on invoice lines, products, expenses and expense categories; whose mark counts, which side keeps its tax, what a caller without the field does
 - erp/erp-opening-balance-correction.md: An account's opening balance typed wrong is corrected in place (Accounts, Opening balances, Entered; API erp.accounts.update): when it is refused, what covers it, the rate, the log line
 - erp/erp-opening-balance-lines.md: An account's opening balance entered in lines, one for each old open document with its number, date and due date (Opening balances, "In lines"): aging, allocation, correction, step 11.0.456
-- erp/erp-opening-lines-overdue.md: An open line of an opening balance past its due date counts in every overdue sum (aging, My Invoices, menu count, Workspace figures, order warning, letter); why the reminders do not read it yet
 - erp/erp-order-charges-vat.md: Order shipping, surcharge and instalment charge on the invoice (VAT with the goods on each rate's sum); the checkout's and the invoice's kurus lower for an out-of-reach rate total (9.99 shows 9.98)
 - erp/erp-order-line-event-date.md: The invoice made from an order names the event and its date in the line's description (#22818): in which words and language, what gives way when it is too long, what each accounting service receives
 - erp/erp-order-overview.md: Start file for the erp-order-* files: an order's ERP documents (invoice, cancel, refund), its charges and VAT, and its cost rows and net profit, which file holds each part
@@ -3258,7 +3264,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/connections-screen-layout.md: Connections screen (connections.php, CN3): registry services in groups with their state, the attention block, search and filter, rows under their place's gate
 - ui/connections-service-page-layout.md: How a service's page on Connections is laid out: a page not the 480 px drawer, the cards Status, Connection details, Where it is used and one named card, the filled Save button, who sees a card
 - ui/connections-sms-providers-page.md: Netgsm's, İleti Merkezi's and Twilio's pages on Connections (CX11d2): each account typed there under the Communication gate; the SMS card keeps the switch, the Provider select and the connection
-- ui/connections-stripe-page.md: Stripe's page on Connections (#13058): fields in the Dashboard's order, Stripe's own labels, the four webhook events, API keys and Webhooks links for the keys' mode
+- ui/connections-stripe-page.md: Stripe's page on Connections (#13058): fields in the Dashboard's order, Stripe's own labels, the six webhook events, API keys and Webhooks links for the keys' mode
 - ui/contact-duplicates-by-phone.md: Contacts, All Duplicate Contacts lists contacts with the same phone number too: how two numbers compare across countries, what is no number, that only a person merges them
 - ui/contact-ease-round.md: The Contact screen's ease rounds (ER3 #15037, ES2 second round, Create and Edit Contact): what stopped adding a customer, how the form is laid out now, the posted names pinned, what is left
 - ui/controls-one-row.md: A screen carries one row of controls under its title, never rows of filters one under another: a card's own choice sits in the card's head and the period is one field with a menu (owner 2026-12-29)
@@ -3454,11 +3460,13 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/seo-panel-run-buttons.md: SEO detail panel and SEO card: Refresh score / Analyze HTML run the link step, work on every edit screen, update every score shown; counter measures like the score; missing page is not found
 - ui/settings-accounting-ease-round.md: Ease round ER8 of Site Settings › Accounting: one line of help a field, the rest in each row's "How does this work?" drawer, Web orders' line and pill, the page filter that showed hidden cards
 - ui/settings-accounts.md: Site Settings › Accounts and sign-in as folded rows: order, who changes which row, each row's line, Sign-in attempts and Deleting many at once, connect rows, anchors
+- ui/settings-assistants-add-window.md: Site Settings › Assistants and agents, the Add window: four starting cards, the steps Who, Connection, Try, deep links, the application and key made in it, the key shown once
 - ui/settings-assistants-groups.md: Site Settings › Assistants and agents in five groups (Who works, What they may do, Runs by itself, Tools and output, Use): which row stands where, one row open over all groups, old anchors
-- ui/settings-assistants-help-lines.md: Site Settings › Assistants and agents, the help (AT3): one line per part with "How does this work?" opening a drawer of numbered steps; Add an agent's "Start from an application"
-- ui/settings-assistants-long-lists.md: Site Settings › Assistants and agents, the long lists (AT6): MCP servers, Workspace agents and Canvas templates show at most five rows, then "Show all N" and the part's drawer
+- ui/settings-assistants-help-lines.md: Site Settings › Assistants and agents, the help (AT3): one line per part with "How does this work?" opening a drawer of numbered steps
+- ui/settings-assistants-list.md: Site Settings › Assistants and agents, the one list "Assistants and agents" (Pinegrap AI, Claude, agents, named MCP servers): rows, state pills, "+ Add", "Try", old anchors, reads
+- ui/settings-assistants-long-lists.md: Site Settings › Assistants and agents, the long lists (AT6): MCP servers, Assistants and agents and Canvas templates show at most five rows, then "Show all N" and the part's drawer
 - ui/settings-card-shared-style.md: What every Site Settings card shares since the scan of 2026-11-21: text sizes, one 32px field height, the select column and chevron, tag fields, swatch edge, quiet head buttons
-- ui/settings-claude-row.md: Claude's opened row in Site Settings › Assistants and agents as drawn: the sentence, the grid, the line to Connections, Try and Set up, the fold Key and secret, the drawer Set up on claude.ai
+- ui/settings-claude-row.md: Claude's drawer in Site Settings › Assistants and agents: the sentence, the grid, the line to Connections, Try and Set up, the fold Key and secret, the drawer Set up on claude.ai
 - ui/settings-crossings-rule.md: The rule for a hand-over between a Site Settings card and its Connections page (owner, poll 232): one trip, the page finishes it, it returns by itself, nothing lost, no empty page
 - ui/settings-deletion-gates.md: Site Settings › Accounts and sign-in › Deleting many at once: its two switches ("Delete everything a filter matches", the assistants' bulk deletes), what each opens, the old place
 - ui/settings-ecommerce-lines-to-homes.md: Site Settings › Ecommerce, the lines that lead to what the shop sets on another screen (Closed periods, Rhythm and Delivery problem settings) and the barcode label template's drawer
@@ -3881,7 +3889,6 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/personal-calendar-census-privacy.md: PC1 census (2026-11-14): export, erasure, account deletion and leaving the team today, and what each does with private plans (architect's answer)
 - workspace/personal-calendar-census-tables.md: PC1 proposal (2026-11-14), shaped by the architect and approved by the owner (decisions-made-schema-18): the tables and columns a person's private plans need, each with its reason and step
 - workspace/personal-calendar-census-words.md: PC1 census (2026-11-14): words taken beside "plan" (Plan item, Planning Board, /workspace/plan, "#plan") and the names proposed for a private plan
-- workspace/personal-plan-month-end-cut.md: My calendar, "This and the following" on 28 February or 30 April of a plan on the 31st (#22494): why the later times go to the 28th, and why repeat_of cannot say the day
 - workspace/personal-plan-repeat-hunt.md: Bug hunt of repeating plans on My calendar (2026-12-19): skipped times came back after a series moved; what read clean
 - workspace/pinegrap-ai-design-writes.md: PP4f design writes: change kinds page_restore, bundle_publish and page_times a person presses every time (person_only), and ad, ad_region, auto_dialog, common_region; rights, holds, card, ids
 - workspace/pinegrap-ai-store-writes.md: Change kinds return (moved, refunded) and gift_card (issued, deleted) of ai_store_kinds.php (PP4a): the app's write permission, Claude's route, always asked
@@ -3989,7 +3996,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/workflow-tables-table-phone.md: A Data table's page in the rounder look (RL9, #13362): the head under 576 px, round New row, the views and Filter line, the grid with no frame, the narrow "#" column, the totals lines
 - workspace/workflow-tables-type-change-flows.md: A Data table column's type change carries what flows typed for it (conditions, written values) in draft and versions, refuses what does not convert, asks a yes for run values (wtable_retype_flows.php)
 - workspace/workflow-tables-type-change-widgets.md: A Data table column's type change carries the Filter of the Data widgets that read it, names the pages the person may open and counts the others (wtable_retype_widgets.php)
-- workspace/workspace-agent-settings.md: Workspace agents card in Site Settings (Assistants and agents): rows, drawers, field and button names, form by kind, what a save keeps, check and write
+- workspace/workspace-agent-settings.md: The agents in Site Settings › Assistants and agents: rows, drawers, field and button names, form by kind, what a save keeps, check and write
 - workspace/workspace-ai-allowance-left.md: read_ai_allowance and GET /workspace/ai-allowance (parity PP21): how much of the day's AI tokens is left; the answers, who is offered it, when the gateway is asked, the times in the site's clock
 - workspace/workspace-ai-call-timeout.md: How long one Pinegrap AI model call may take (500 s, PG_AI_CALL_TIMEOUT 20-600), why it is no longer 55 s, what still cuts a call off, the levers to measure before changing limits
 - workspace/workspace-ai-token-counter.md: Pinegrap AI's daily token counter on the licence card and the Pinegrap AI settings row: where the figure and the tokens read from the cache come from, when it is asked again, when the day ends

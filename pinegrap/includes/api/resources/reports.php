@@ -1585,7 +1585,8 @@ function api_customer_rhythm_customer_present($row, $names_shown, $now, $closed 
 		'own_interval'          => pg_customer_rhythm_own_interval($row, $closed),
 		'chance'                => (int)$row['chance'],
 		'expected_value'        => (int)$row['expected_value'],
-		'average_order'         => (int)$row['avg_order'],
+		// customer_rhythm.avg_order is INT UNSIGNED: its top figure is a cut one.
+		'average_order'         => ((int)$row['avg_order'] >= 4294967295) ? null : (int)$row['avg_order'],
 		'next_due_at'           => api_time($row['next_due_at']),
 		'reminded_at'           => api_time($row['reminded_at']),
 		'held_back'             => ((int)$row['held_back'] === 1),
@@ -1679,7 +1680,7 @@ function api_customer_rhythm_customer_schema() {
 		'own_interval'          => 'boolean',
 		'chance'                => 'integer',
 		'expected_value'        => 'integer',
-		'average_order'         => 'integer',
+		'average_order'         => 'integer?',
 		'next_due_at'           => 'datetime?',
 		'reminded_at'           => 'datetime?',
 		'held_back'             => 'boolean',

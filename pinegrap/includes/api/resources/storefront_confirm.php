@@ -3,8 +3,9 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Places the order of a storefront API checkout: offline payment, nothing
- * due, or a card typed into a payment service's own fields
- * (storefront_pay_fields.php). The checkout is read as
+ * due, a card typed into a payment service's own fields
+ * (storefront_pay_fields.php), or a payment on the service's own page
+ * (storefront_confirm_page.php). The checkout is read as
  * storefront_checkout.php answers it, the total is the one the caller showed
  * its shopper, and the order is refused by what refuses it on the website
  * (order_checks.php). A checkout page's own code does not run: the order has
@@ -22,6 +23,7 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 
 require_once(dirname(__FILE__) . '/storefront_checkout_pay.php');
 require_once(dirname(__FILE__) . '/storefront_pay_fields.php');
+require_once(dirname(__FILE__) . '/storefront_confirm_page.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_in_flight.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_checks.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_placing.php');
@@ -129,7 +131,7 @@ function api_storefront_confirm_method($order_id, $checkout, $params) {
 
 		if ($row['method'] === $method) {
 
-			if (($row['kind'] === 'offline') || ($row['kind'] === 'card_fields')) {
+			if (($row['kind'] === 'offline') || ($row['kind'] === 'card_fields') || (($row['kind'] === 'redirect') && (api_storefront_confirm_page_driver($method) !== ''))) {
 
 				return $method;
 
@@ -283,6 +285,8 @@ function api_storefront_confirm_place($shopper, $params) {
 	$method = api_storefront_confirm_method($order_id, $checkout, $params);
 	$accepted = api_storefront_confirm_documents($params);
 	$card = ($method !== '') ? $card : null;
+	$page = api_storefront_confirm_page_driver($method);
+	$return = ($page !== '') ? api_storefront_pay_return_url($params) : '';
 
 	api_storefront_confirm_check($order_id, $credit, false);
 	api_dry_run_stop('placed', 'order', array('total' => ($card !== null) ? $checkout['totals']['total_with_card'] : $checkout['totals']['total'], 'payment_method' => ($method !== '') ? $method : null));
@@ -294,6 +298,12 @@ function api_storefront_confirm_place($shopper, $params) {
 	if ($card !== null) {
 
 		api_storefront_pay_place($order_id, $shopper, $checkout, $card, pg_order_placing_acceptance($order_id, $accepted, $address), $address);
+
+	}
+
+	if ($page !== '') {
+
+		api_storefront_confirm_page_start($order_id, $shopper, $checkout, $method, $page, $return, pg_order_placing_acceptance($order_id, $accepted, $address), $address);
 
 	}
 

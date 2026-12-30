@@ -9,8 +9,9 @@
  * (pg_visitor_label_content_rows(), pg_visitor_record_rows()), and the
  * landing pages with their visits, forms and orders from
  * pg_visitor_breakdown(), every name of the home page folded into one row
- * and a record's address named by its title. Each row carries the earlier
- * period's figure.
+ * and a record's address named by its title. A record the reader may not be
+ * told by name has no row (pg_content_named(), the rule of the dashboard's
+ * Content moves card). Each row carries the earlier period's figure.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -23,6 +24,7 @@ if (!defined('PG_VISITORS_SCREEN')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/visitor_records.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/moves.php');
 
 /**
  * How many rows a list shows.
@@ -34,6 +36,12 @@ const PG_VISITORS_CONTENT_TOP = 10;
  * read, so a row new in the top still finds its earlier figure.
  */
 const PG_VISITORS_CONTENT_DEPTH = 200;
+
+/**
+ * How deep a list is read when records may leave it before it is cut
+ * (pg_content_named_lists()).
+ */
+const PG_VISITORS_CONTENT_JUDGED = 5000;
 
 /**
  * The content lists: the rollup's item type ('page' for a row without an
@@ -122,14 +130,26 @@ function pg_visitors_content_read($kind, array $window, $limit, $names = true)
  * @param array $limits kind => limit
  * @param array $window pg_visitors_content_window()
  * @param bool  $names  as for pg_visitors_content_read()
+ * @param array|null $user whose lists they are: a user (role 3) gets no row
+ *                      of a record they are not told by name; null for
+ *                      figures that show no name
  * @return array kind => rows
  */
-function pg_visitors_content_lists(array $limits, array $window, $names = true)
+function pg_visitors_content_lists(array $limits, array $window, $names = true, $user = null)
 {
     $lists = array();
+    $judged = is_array($user) && ((int) $user['role'] >= 3);
 
     foreach ($limits as $kind => $limit) {
-        $lists[$kind] = pg_visitors_content_sums($kind, $window, $limit);
+        $lists[$kind] = pg_visitors_content_sums($kind, $window, $judged ? max((int) $limit, PG_VISITORS_CONTENT_JUDGED) : $limit);
+    }
+
+    if ($judged) {
+        $lists = pg_content_named_lists($lists, $user);
+
+        foreach ($limits as $kind => $limit) {
+            $lists[$kind] = array_slice($lists[$kind], 0, max(1, (int) $limit));
+        }
     }
 
     if ($names) {
@@ -484,8 +504,7 @@ function pg_visitors_content_lower_names(array $names)
     $out = array();
 
     foreach ($names as $name) {
-        $name = trim((string) $name);
-        $out[] = function_exists('mb_strtolower') ? mb_strtolower($name, 'UTF-8') : strtolower($name);
+        $out[] = pg_visitor_record_lower($name);
     }
 
     return array_values(array_unique($out));
@@ -579,14 +598,19 @@ function pg_visitors_content_landing_rows(array $rows, $before_rows, array $home
 
 /**
  * Landing rows with the record each record address names, as 'record'
- * (pg_visitor_record_keys()) or null; the record of an address is the one
- * the content rollup counted views of under it in the window.
+ * (pg_visitor_record_keys()) or null, cut to the limit; the record of an
+ * address is the one the content rollup counted views of under it in the
+ * window. A user (role 3) gets no row of a record they are not told by name
+ * (pg_content_named()), nor of an address whose record is not known, unless
+ * a page has that name.
  *
  * @param array $rows   pg_visitors_content_landing_rows()
  * @param array $window pg_visitors_content_window()
+ * @param array $user   id, role
+ * @param int   $limit
  * @return array
  */
-function pg_visitors_content_landing_records(array $rows, array $window)
+function pg_visitors_content_landing_records(array $rows, array $window, $user, $limit)
 {
     $keys = array();
     $home_names = pg_visitor_pages_home_names();
@@ -601,17 +625,26 @@ function pg_visitors_content_landing_records(array $rows, array $window)
     }
 
     if (!$keys) {
-        return $rows;
+        return array_slice($rows, 0, $limit);
     }
 
     $map = pg_visitor_record_key_map(pg_visitor_record_views_read($window['first'], $window['last'], $window['last_hour']), $home_names);
+    $names = array_map(function ($row) {
+        return (string) $row['value'];
+    }, $rows);
+    $told = pg_visitor_record_keys_told($keys, $names, $map, $user);
+    $rows = array_diff_key($rows, array_diff_key($keys, $told));
+    $keys = $told;
+
+    $rows = array_slice($rows, 0, $limit, true);
+    $keys = array_intersect_key($keys, $rows);
     $records = pg_visitor_record_keys(array_values($keys), $map);
 
     foreach ($keys as $index => $key) {
         $rows[$index]['record'] = isset($records[$key]) ? $records[$key] : null;
     }
 
-    return $rows;
+    return array_values($rows);
 }
 
 /**
@@ -781,7 +814,7 @@ function pg_visitors_section_content(array $period, array $user)
     // records are left out.
     $limits = array_fill_keys(array_keys($kinds), PG_VISITORS_CONTENT_TOP);
     $limits['page'] = PG_VISITORS_CONTENT_TOP + PG_VISITOR_RECORDS_SPARE;
-    $read = pg_visitors_content_lists($limits, $window);
+    $read = pg_visitors_content_lists($limits, $window, true, $user);
 
     foreach ($kinds as $kind => $title) {
         $rows = pg_visitor_label_content_rows($read[$kind]);
@@ -815,10 +848,10 @@ function pg_visitors_section_content(array $period, array $user)
         is_array($landing) ? $landing['rows'] : array(),
         $compare ? (is_array($landing_before) ? $landing_before['rows'] : array()) : null,
         pg_visitors_content_home_names(),
-        PG_VISITORS_CONTENT_TOP
+        ((int) $user['role'] < 3) ? PG_VISITORS_CONTENT_TOP : PG_VISITORS_CONTENT_DEPTH
     );
 
-    $landing_rows = pg_visitors_content_landing_records($landing_rows, $window);
+    $landing_rows = pg_visitors_content_landing_records($landing_rows, $window, $user, PG_VISITORS_CONTENT_TOP);
 
     if (($lists === '') && !$landing_rows) {
         return pg_visitors_section('content', lang('Content'), pg_visitors_empty());

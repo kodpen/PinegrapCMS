@@ -1587,6 +1587,14 @@ function erp_invoice_from_order_locked($order_id, $options = array())
     $sale = erp_order_sale_fields($order);
     $issued = erp_invoice_issue_state((int) $totals['grand_total'], $issue_date, $sale['payment_date']);
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/document_taxes.php');
+
+    // The order's own lines too: one that keeps why it was sold without tax
+    // was sold by a shop that charges it.
+    $no_tax_charged = erp_no_tax_charged_at_issue(pg_tax_switched_on(), erp_turkish_features(), array_merge(array_map(function ($line) {
+        return array('vat_exemption_code' => erp_vat_line_exemption_code($line)) + $line;
+    }, $built['lines']), $items), erp_order_invoice_notes($order));
+
     $ok = erp_query("INSERT INTO erp_invoices SET
             direction = 'sales',
             doc_type = 'invoice',
@@ -1608,7 +1616,7 @@ function erp_invoice_from_order_locked($order_id, $options = array())
             shipping_total = '" . (int) $totals['shipping_total'] . "',
             surcharge_total = '" . (int) $totals['surcharge_total'] . "',
             gift_card_total = '" . (int) $totals['gift_card_total'] . "',
-            tax_total = '" . (int) $totals['tax_total'] . "',
+            tax_total = '" . (int) $totals['tax_total'] . "'," . erp_no_tax_charged_sql($no_tax_charged) . "
             grand_total = '" . (int) $totals['grand_total'] . "',
             grand_total_base = '" . erp_home_value((int) $totals['grand_total'], $money['rate']) . "',
             status = '" . escape($issued['status']) . "',
@@ -1639,8 +1647,6 @@ function erp_invoice_from_order_locked($order_id, $options = array())
         erp_tx_rollback();
         return $fail($error);
     }
-
-    require_once(PG_FUNCTIONS_DIR . '/includes/erp/document_taxes.php');
 
     // The names the order was charged its tax under, kept on the document.
     $taxes = erp_order_invoice_taxes(pg_order_tax_parts($order_id), $built['lines'], pg_currency_minor_step($money['currency']));

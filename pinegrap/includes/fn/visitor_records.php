@@ -32,6 +32,12 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/visitor_pages.php');
 const PG_VISITOR_RECORDS_SPARE = 20;
 
 /**
+ * How many items of a window, the most viewed first, are judged for a
+ * person who is not told every record by name.
+ */
+const PG_VISITOR_RECORDS_JUDGED = 5000;
+
+/**
  * A record's title as its record page prints it: the values of the form's
  * title fields in their order, rich text as plain text, joined by a space.
  * Pure but for convert_html_to_text() on a rich text value.
@@ -458,19 +464,126 @@ function pg_visitor_record_rows(array $rows, $limit)
 }
 
 /**
+ * The condition on visitor_content_hourly that keeps the pages and the items
+ * a person is told by name (pg_content_named_lists()), '' for a person who is
+ * told all of them. Asked once for all the lists of a screen, over the days
+ * from the earliest to the latest of them; an item that was not judged is
+ * left out.
+ *
+ * @param string $first Y-m-d
+ * @param string $last  Y-m-d
+ * @param array  $user  id, role, manage_ecommerce
+ * @return string SQL that begins with AND
+ */
+function pg_visitor_records_told_sql($first, $last, $user)
+{
+    if ((int) $user['role'] < 3) {
+        return '';
+    }
+
+    $rows = array();
+
+    if (function_exists('pg_visitor_rollup_ready') && pg_visitor_rollup_ready()) {
+        $rows = db_items(
+            "SELECT item_type, item_id
+             FROM visitor_content_hourly
+             WHERE stat_date >= '" . e($first) . "' AND stat_date <= '" . e($last) . "' AND item_type <> '' AND item_id > 0
+             GROUP BY item_type, item_id
+             ORDER BY SUM(views) DESC, item_type, item_id
+             LIMIT " . PG_VISITOR_RECORDS_JUDGED);
+    }
+
+    $told = array();
+
+    if (is_array($rows) && $rows) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/moves.php');
+
+        foreach (pg_content_named_lists(array('items' => $rows), $user)['items'] as $row) {
+            $told[(string) $row['item_type']][] = (int) $row['item_id'];
+        }
+    }
+
+    $sql = "item_type = ''";
+
+    foreach ($told as $type => $ids) {
+        $sql .= " OR (item_type = '" . e($type) . "' AND item_id IN (" . implode(',', $ids) . "))";
+    }
+
+    return ' AND (' . $sql . ')';
+}
+
+/**
  * The most viewed content of a window (pg_visitor_top_content()) with its
  * records named and the drawing pages left out.
  *
  * @param string $first Y-m-d
  * @param string $last  Y-m-d
  * @param int    $limit
+ * @param string $told  pg_visitor_records_told_sql() of the person who reads
  * @return array
  */
-function pg_visitor_record_top_content($first, $last, $limit)
+function pg_visitor_record_top_content($first, $last, $limit, $told)
 {
     $limit = max(1, (int) $limit);
 
-    return pg_visitor_record_rows(pg_visitor_top_content($first, $last, $limit + PG_VISITOR_RECORDS_SPARE), $limit);
+    return pg_visitor_record_rows(pg_visitor_top_content($first, $last, $limit + PG_VISITOR_RECORDS_SPARE, $told), $limit);
+}
+
+/**
+ * The record addresses of a list a user (role 3) is told: those of a record
+ * they are told by name (pg_content_named_lists()). An address no known
+ * record answers is told only where a page has that name.
+ *
+ * @param array $keys  index => page key of a record address
+ * @param array $names index => the name each was recorded under
+ * @param array $map   pg_visitor_record_key_map()
+ * @param array $user  id, role, manage_ecommerce
+ * @return array index => page key, those told
+ */
+function pg_visitor_record_keys_told(array $keys, array $names, array $map, $user)
+{
+    if (((int) $user['role'] < 3) || !$keys) {
+        return $keys;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/moves.php');
+
+    $records = array();
+    $unknown = array();
+
+    foreach ($keys as $index => $key) {
+        if (isset($map[$key])) {
+            $records[] = array('item_type' => 'form', 'item_id' => (int) $map[$key]);
+        } else {
+            $unknown[$index] = pg_visitor_record_lower((string) $names[$index]);
+        }
+    }
+
+    $told = array_flip(array_column(pg_content_named_lists(array('records' => $records), $user)['records'], 'item_id'));
+    $pages = array();
+
+    if ($unknown) {
+        foreach ((array) db_values("SELECT page_name FROM page WHERE page_name IN ('" . implode("', '", array_map('e', array_unique($unknown))) . "')") as $name) {
+            $pages[pg_visitor_record_lower((string) $name)] = true;
+        }
+    }
+
+    return array_filter($keys, function ($key, $index) use ($map, $told, $unknown, $pages) {
+        return isset($unknown[$index]) ? isset($pages[$unknown[$index]]) : isset($told[(int) $map[$key]]);
+    }, ARRAY_FILTER_USE_BOTH);
+}
+
+/**
+ * A recorded name as names are compared: trimmed, in small letters. Pure.
+ *
+ * @param string $name
+ * @return string
+ */
+function pg_visitor_record_lower($name)
+{
+    $name = trim((string) $name);
+
+    return function_exists('mb_strtolower') ? mb_strtolower($name, 'UTF-8') : strtolower($name);
 }
 
 /**

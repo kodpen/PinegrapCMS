@@ -50,7 +50,6 @@ function _test_vt_load()
 		'vets'              => $vets,
 		'plans'             => $plans,
 		'money'             => $money,
-		'plan_price'        => $plan_price,
 		'service_price'     => $service_price,
 		'emergency_signs'   => $emergency_signs,
 		'first_visit'       => $first_visit,
@@ -213,7 +212,6 @@ function test_veterinary_price_is_written_as_the_shop_writes_it()
 	$prices = $d['plans']['adult']['price'];
 	$amount = isset($prices[$base]) ? $prices[$base] : $prices['USD'];
 	pg_assert_same(pg_money_text($amount, $symbol), call_user_func($d['money'], $prices));
-	pg_assert_same(sprintf(lang('%s a month'), pg_money_text($amount, $symbol)), call_user_func($d['plan_price'], 'adult'), 'the plan line');
 	$from = $d['services']['dental']['from'];
 	$amount = isset($from[$base]) ? $from[$base] : $from['USD'];
 	pg_assert_same(sprintf(lang('From %s'), pg_money_text($amount, $symbol)), call_user_func($d['service_price'], 'dental'), 'the service line');

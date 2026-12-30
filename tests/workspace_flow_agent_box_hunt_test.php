@@ -66,7 +66,7 @@ function test_workspace_flow_agent_box_hunt_report_tier()
 function test_workspace_flow_agent_box_hunt_stopped_agent()
 {
 	pg_assert_contains('@bot', ws_flow_agent_stopped_refusal('bot'));
-	pg_assert_contains('› Workspace agents', ws_flow_agent_stopped_refusal('bot'));
+	pg_assert_contains('› Assistants and agents, so', ws_flow_agent_stopped_refusal('bot'));
 
 	$start = workspace_flow_agent_box_hunt_test_source('ws_api_flow_runs_start');
 

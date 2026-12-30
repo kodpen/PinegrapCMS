@@ -10,7 +10,7 @@ module: connect_stopped
 - Both name the provider, the account and the features that wait (`pg_connect_stopped_text()`). Until #19393 only Connections and one Site Log line said it.
 
 ## What do they open?
-- `pg_connect_stopped_place()`: the site's account its provider's page (Google, Microsoft, GitHub, Xero, QuickBooks, Paraşüt) or drawer on Connections, an MCP server its row of Site Settings; a person's own the screen that asked for it (calendar, notes, file picker, Workspace), as Connections is the manager's. A provider that gets a page of its own is added there (a test compares).
+- `pg_connect_stopped_place()`: the site's account its provider's page (Google, Microsoft, GitHub, Xero, QuickBooks, Paraşüt) or drawer on Connections, an MCP server its drawer of Site Settings (`#pgset-ws-mcp-<id>`); a person's own the screen that asked for it (calendar, notes, file picker, Workspace), as Connections is the manager's. A provider that gets a page of its own is added there (a test compares).
 - The alert's `notifications.product_id` carries the account id; `pg_ops_alert_code_url()` reads it.
 
 ## When, and when again?

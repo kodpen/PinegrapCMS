@@ -83,13 +83,26 @@ function pg_address_line_length_from_types($types)
 
 /**
  * How many characters contacts.company holds: 255, 50 before the step that
- * widens it. An order, a recipient and the address book keep 50 of a company.
+ * widens it. A recipient and the address book keep 50 of a company, an order
+ * what pg_order_company_length() says.
  *
  * @return int
  */
 function pg_contact_company_length()
 {
     return pg_schema_text_length('contacts', 'company', 50, 255);
+}
+
+/**
+ * How many characters the company of an order's billing address may have:
+ * 255 once orders and contacts both hold it, 50 before. The checkout copies
+ * it from one to the other.
+ *
+ * @return int
+ */
+function pg_order_company_length()
+{
+    return min(pg_schema_text_length('orders', 'billing_company', 50, 255), pg_contact_company_length());
 }
 
 /**
@@ -245,7 +258,8 @@ function pg_address_text_fields($country = '')
  * The width of one control of an address form, by the name it is posted
  * under: bare (address_1), or behind billing_, business_, shipping_ or
  * shipping_<recipient>_. business_zip_code is the contact's own
- * (pg_contact_postcode_length()).
+ * (pg_contact_postcode_length()), billing_company the order's
+ * (pg_order_company_length()).
  *
  * @param  string $name
  * @param  string $country the address's country, for the label of its city and state
@@ -258,6 +272,10 @@ function pg_address_text_field($name, $country = '')
 
     if ($name === 'business_zip_code') {
         return array(pg_contact_postcode_length(), $fields['zip_code'][1]);
+    }
+
+    if ($name === 'billing_company') {
+        return array(pg_order_company_length(), $fields['company'][1]);
     }
 
     if (isset($fields[$name])) {
@@ -377,7 +395,8 @@ function pg_address_liveform_lengths($liveform, $prefix = '', $names = array(), 
 /**
  * Gives the address boxes of a designed form the maxlength the classic
  * screens draw, found by the controls' names. A shorter one the design set
- * is kept, but for the 50 the ready-made cards wrote on an address line. A
+ * is kept, but for the 50 the ready-made cards wrote on an address line and
+ * on the company of the billing address. A
  * phone box becomes type="tel" with autocomplete="tel", so a phone shows its
  * number keys; an autocomplete the design set is kept. Pure but for pg_address_text_fields().
  *
@@ -406,9 +425,9 @@ function pg_address_lengths_tree_stamp(&$tree, $widths = array())
             : null;
         $own = (int) ($attrs['maxlength'] ?? 0);
 
-        // The ready-made cards wrote 50 on the address lines, the width their
+        // The ready-made cards wrote 50 on these boxes, the width their
         // columns had: a saved design keeps it, and it is no choice of its own.
-        if (($own === 50) && (preg_match('/address_[12]$/', $attrs['name'] ?? '') === 1)) {
+        if (($own === 50) && (preg_match('/address_[12]$|^billing_company$/D', $attrs['name'] ?? '') === 1)) {
             $own = 0;
         }
 

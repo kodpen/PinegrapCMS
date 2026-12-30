@@ -126,6 +126,25 @@ function ws_model_test_card_html($id, $card)
 }
 
 /**
+ * Does the test start from the "Try" in the drawer's foot (Site Settings >
+ * Assistants and agents)? The card then has no button of its own that starts
+ * it. Said by the pane, or by the request of a script that sees the foot.
+ *
+ * @param bool|null $set null only asks
+ * @return bool
+ */
+function ws_model_test_by_foot($set = null)
+{
+    static $by_foot = false;
+
+    if ($set !== null) {
+        $by_foot = (bool) $set;
+    }
+
+    return $by_foot;
+}
+
+/**
  * A button of a test's card.
  *
  * @param string $do    run | stop | model
@@ -136,6 +155,10 @@ function ws_model_test_card_html($id, $card)
  */
 function ws_model_test_card_button($do, $label, $fill, $busy = false)
 {
+    if (($do === 'run') && ws_model_test_by_foot()) {
+        return '';
+    }
+
     return '<button type="button" class="pg-button ' . ($fill ? 'pg-button-fill' : 'pg-button-quiet') . ' pg-button-sm" data-ws-model-test-do="' . $do . '"' . ($busy ? ' disabled aria-busy="true"' : '') . '>' . h($label) . '</button>';
 }
 
@@ -288,6 +311,32 @@ function ws_model_test_card_script()
                 return document.querySelector('[data-ws-model-test="' + id + '"]');
             }
 
+            // "Try" in the drawer's foot: it waits while its test runs.
+            function foot(id) {
+                return document.querySelector('[data-ws-model-test-for="' + id + '"]');
+            }
+
+            function wait(id) {
+                var button = foot(id);
+                var box = card(id);
+                var busy = !!box && (box.hasAttribute('data-ws-model-test-running') || box.hasAttribute('data-ws-agent-test-running'));
+
+                if (button) {
+                    button.disabled = busy;
+                    button.setAttribute('aria-busy', busy ? 'true' : 'false');
+                }
+            }
+
+            // Every question names the foot, so the card comes back without
+            // a button of its own that starts the test.
+            function ask(request) {
+                if (foot(request.agent_id)) {
+                    request.foot = 1;
+                }
+
+                return window.pgTokenFetch(request);
+            }
+
             // A shut drawer keeps its place and is hidden.
             function seen(el) {
                 return (el.getClientRects().length > 0) && (window.getComputedStyle(el).visibility !== 'hidden');
@@ -297,6 +346,7 @@ function ws_model_test_card_script()
                 var old = card(id);
 
                 if (!old || !html || (old.pgDrawn === html)) {
+                    wait(id);
                     return;
                 }
 
@@ -304,6 +354,7 @@ function ws_model_test_card_script()
 
                 old.outerHTML = html;
                 card(id).pgDrawn = html;
+                wait(id);
 
                 if (held) {
                     var button = card(id).querySelector('[data-ws-model-test-do]:not([disabled])');
@@ -350,7 +401,7 @@ function ws_model_test_card_script()
                     return;
                 }
 
-                window.pgTokenFetch({ action: 'ws_model_test_step', agent_id: id, run: run }).then(function (answer) {
+                ask({ action: 'ws_model_test_step', agent_id: id, run: run }).then(function (answer) {
                     var data = (answer && answer.data) || {};
 
                     if (runs[id] !== run) {
@@ -397,7 +448,7 @@ function ws_model_test_card_script()
             }
 
             function askAgent(id, what) {
-                return window.pgTokenFetch({ action: 'ws_agent_test_' + what, agent_id: id });
+                return ask({ action: 'ws_agent_test_' + what, agent_id: id });
             }
 
             // Every few seconds, while the card stands on the screen.
@@ -447,13 +498,50 @@ function ws_model_test_card_script()
             function followAll() {
                 Array.prototype.forEach.call(document.querySelectorAll('[data-ws-agent-test-running]'), function (box) {
                     look(box.getAttribute('data-ws-model-test'));
+                    wait(box.getAttribute('data-ws-model-test'));
                 });
             }
 
-            document.addEventListener('pg-set-later', followAll);
+            // Pressed before its card came: the card starts it as it comes.
+            var early = '';
+
+            document.addEventListener('pg-set-later', function () {
+                followAll();
+
+                if (early && card(early)) {
+                    var id = early;
+
+                    early = '';
+                    start(id);
+                }
+            });
             followAll();
 
+            function start(id) {
+                var box = card(id);
+                var button = foot(id);
+
+                if (!box) {
+                    early = id;
+                    return;
+                }
+
+                if (!button || button.disabled || !window.pgTokenFetch) {
+                    return;
+                }
+
+                box.scrollIntoView({ block: 'nearest' });
+                run(id, box, button, 'run');
+            }
+
             document.addEventListener('click', function (event) {
+                var from = event.target.closest ? event.target.closest('[data-ws-model-test-for]') : null;
+
+                if (from) {
+                    start(from.getAttribute('data-ws-model-test-for'));
+                    return;
+                }
+
                 var button = event.target.closest ? event.target.closest('[data-ws-model-test-do]') : null;
                 var box = button ? button.closest('[data-ws-model-test]') : null;
 
@@ -474,6 +562,10 @@ function ws_model_test_card_script()
                     return;
                 }
 
+                run(id, box, button, button.getAttribute('data-ws-model-test-do'));
+            });
+
+            function run(id, box, button, what) {
                 var idle = box.outerHTML;
 
                 button.disabled = true;
@@ -482,7 +574,7 @@ function ws_model_test_card_script()
                 if (box.hasAttribute('data-ws-agent-test')) {
                     var asked = looks[id] = {};
 
-                    askAgent(id, (button.getAttribute('data-ws-model-test-do') === 'stop') ? 'stop' : 'start').then(function (answer) {
+                    askAgent(id, (what === 'stop') ? 'stop' : 'start').then(function (answer) {
                         if (looks[id] !== asked) {
                             return;
                         }
@@ -505,7 +597,7 @@ function ws_model_test_card_script()
                     return;
                 }
 
-                window.pgTokenFetch({ action: 'ws_model_test_start', agent_id: id }).then(function (answer) {
+                ask({ action: 'ws_model_test_start', agent_id: id }).then(function (answer) {
                     if (!answer || (answer.status !== 'success')) {
                         draw(id, idle);
                         say(id, (answer && answer.message) || words.lost);
@@ -519,7 +611,7 @@ function ws_model_test_card_script()
                     draw(id, idle);
                     say(id, words.lost);
                 });
-            });
+            }
 
             // The drawer's cover, or the dialog itself where its backdrop is
             // clicked.

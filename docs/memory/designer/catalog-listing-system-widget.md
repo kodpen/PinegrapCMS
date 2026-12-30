@@ -5,7 +5,7 @@ description: catalog_listing system widget defaults (PHP and designer JS), a car
 
 ## What are the catalog_listing defaults?
 These must agree in PHP (`_render_system_widget_catalog_listing()`, `includes/fn/widgets_catalog.php`) and the designer (`_swTypeDefaults()` and the settings panel, `style_designer.js`):
-- `group_navigation` = `'drill_down'` (what the legacy catalog page always did; an explicit `'none'` / `'page'` is kept).
+- `group_navigation` = `'drill_down'` (what the legacy catalog page always did; an explicit `'none'` / `'page'` / `'variant_sets'` is kept; the last: [[catalog-list-variant-sets]]).
 - `order_by_field` = `'sort_order'`.
 - `empty_message`: a new widget gets `_sdT('Product not found.')` written into its config; the renderer's fallback for an empty setting is `lang('No products found.')`. The two texts differ.
 

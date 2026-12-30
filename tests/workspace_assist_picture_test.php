@@ -293,6 +293,19 @@ function test_workspace_assist_picture_lay_refused()
 	pg_assert_same(0, $GLOBALS['wapt']['asked']);
 }
 
+// A picture put on a page whose file cannot be read back: it is answered
+// without its size, and PHP says nothing.
+function test_workspace_assist_picture_put_file_gone()
+{
+	foreach (array('', '/nowhere/cover.png') as $path) {
+		workspace_assist_picture_site(array('path' => $path));
+		error_clear_last();
+		$out = wapt_ws_assist_picture_put(7, 'p1', array('id' => 3), time() + 60, 'places');
+		pg_assert_same(array('cover[1].png', 0, 0), array($out['name'] ?? '', $out['width'] ?? null, $out['height'] ?? null), 'gone: ' . $path);
+		pg_assert_same(null, error_get_last(), 'no warning: ' . $path);
+	}
+}
+
 // Two presses at once: one file stays, the other's is taken away.
 function test_workspace_assist_picture_keep_race()
 {

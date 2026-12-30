@@ -55,7 +55,7 @@ function ws_agent_request_api_routes()
     $types = array('product', 'supplier', 'order', 'customer', 'note');
     $type = array('name' => 'type', 'in' => 'path', 'type' => 'enum', 'values' => $types, 'required' => true);
     $record = array('name' => 'record_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true);
-    $only = ' For an active application agent\'s own key only (Site Settings, Workspace agents): any other caller 403 forbidden.';
+    $only = ' For an active application agent\'s own key only (Assistants and agents): any other caller 403 forbidden.';
 
     return array(
         array(
@@ -263,7 +263,7 @@ function ws_agent_request_api_routes()
             'returns'     => ws_api_agent_wake_schema(),
             'summary'     => 'Set the calling agent\'s scheduled wakes',
             'description' => 'The same as /wake @agent in a channel, for the agent itself: every (minutes, 1-1440) wakes it every so often from now; at (a moment to come) once; off clears the schedule. Give exactly one of them. Each wake makes a request with no message, carrying the note, and knocks a push door; the hourly brake holds.' . $only,
-            'details'     => 'A person sets it with /wake in a channel, on the Workspace agents card or with POST /workspace/channels/{id}/agents/{agent_id}/wake.',
+            'details'     => 'A person sets it with /wake in a channel, in the list Assistants and agents or with POST /workspace/channels/{id}/agents/{agent_id}/wake.',
             'params'      => array(
                 array('name' => 'every', 'in' => 'body', 'type' => 'int', 'min' => 1, 'max' => WS_AGENT_WAKE_EVERY_MAX),
                 array('name' => 'at', 'in' => 'body', 'type' => 'datetime'),
@@ -293,7 +293,7 @@ function ws_agent_request_api_routes()
             'dry_run'     => true,
             'returns'     => ws_api_agent_report_schema(),
             'summary'     => 'Report the calling agent\'s model, plan usage and context',
-            'description' => 'The agent tells the site the model it runs on, its plan\'s usage, its context, the project and the git branch it works on, as it reads them; the Workspace agents card and the Activity tab of Channel info show the last report with its age. A report needs one of the fields; anything outside the rules refuses the whole report with 422. An agent leaves out what it cannot read.' . $only,
+            'description' => 'The agent tells the site the model it runs on, its plan\'s usage, its context, the project and the git branch it works on, as it reads them; the list Assistants and agents and the Activity tab of Channel info show the last report with its age. A report needs one of the fields; anything outside the rules refuses the whole report with 422. An agent leaves out what it cannot read.' . $only,
             'details'     => 'The site cannot check any of it. A report replaces the previous one: only the last one is kept.',
             'params'      => array(
                 array('name' => 'model', 'in' => 'body', 'type' => 'string', 'max_length' => WS_AGENT_REPORT_MODEL_MAX, 'description' => 'The model the agent runs on, as it names it; at most 80 characters.'),
@@ -634,7 +634,7 @@ function ws_api_agent_caller_paused_handle()
 function ws_agent_caller_refusal_text($paused_handle)
 {
     if ((string) $paused_handle !== '') {
-        return lang(array('string' => '@{var:1} is paused in Site Settings › Assistants and agents › Workspace agents: its own routes answer again once a person sets it back to Active there.', 'vars' => (string) $paused_handle));
+        return lang(array('string' => '@{var:1} is paused in Site Settings › Assistants and agents: its own routes answer again once a person sets it back to Active there.', 'vars' => (string) $paused_handle));
     }
 
     return lang('Only an active application agent, with its own key, may use this endpoint.');

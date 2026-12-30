@@ -1497,7 +1497,7 @@ function mp_order_write($account, $package, $map_id) {
 		billing_first_name   = '" . e(mb_substr((string)$customer['first_name'], 0, 50)) . "',
 		billing_last_name    = '" . e(mb_substr((string)$customer['last_name'], 0, 50)) . "',
 		billing_email_address = '" . e(mb_substr(pg_email_one_spelling($customer['email']), 0, 100)) . "',
-		billing_company      = '" . e(mb_substr((string)$customer['company'], 0, 50)) . "',
+		billing_company      = '" . e(mb_substr((string)$customer['company'], 0, pg_order_company_length())) . "',
 		billing_phone_number = '" . e(mb_substr((string)$customer['phone'], 0, 50)) . "',
 		billing_address_1    = '" . e($billing_lines['address_1']) . "',
 		billing_address_2    = '" . e($billing_lines['address_2']) . "',

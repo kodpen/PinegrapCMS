@@ -136,6 +136,8 @@
 - erp-edoc-unclear-answer.md: A send or a hand-over to GİB that ended without an answer is asked about before it runs again: how it is known, the mark on the invoice row, who may confirm (#21890)
 - erp-efatura-threshold-settings.md: The two e-Fatura threshold settings: config columns, constants, the card that edits them and how a typed amount is read.
 - erp-efatura-threshold.md: The e-Fatura threshold warning (includes/erp/efatura_threshold.php): sales without VAT, last year weighed until 1 July, the daily cache, the System Status tile. [decision: decisions-made.md]
+- erp-exchange-invoice-owed.md: What the ERP reads as owed on an exchange order's invoice before the return invoice: the unpaid difference, in bulk Payment Received, the late fee, My Invoices, the invoice e-mail, the forecast
+- erp-exchange-receipt-follows.md: An exchange order follows the buyer's receipts on its ERP invoice: a part lowers what is asked, the difference paid is recorded, a cancelled receipt asks again; bank line match [decision: here]
 - erp-exchange-refund-once.md: Which order offers the money of a cancelled exchange in "Refund of the money": the first order what the return paid, the exchange order only what its buyer paid beside it (#23285, PR 23309)
 - erp-expense-category-names.md: Expense Categories names: each is its own (case and spacing ignored), blank and nameless-code rows refused, old duplicates still save (#14045)
 - erp-expense-change-lock.md: A change of an expense locks its row and is refused when it was paid or cancelled since the form read it, so it is never paid twice or rewritten behind its till movement
@@ -188,7 +190,7 @@
 - erp-invoice-cancel-and-open-amount.md: When an ERP invoice can be cancelled, what the screen asks before the provider, what cancel does to ledger, number, gift card, stock and order, the period lock, open amount and returns.
 - erp-invoice-document-pdf.md: ERP invoice document layer (includes/erp/document.php): template syntax, placeholders, HTML/PDF endpoint, template editor, seller identity, dompdf traps.
 - erp-invoice-editor-catalog-offers.md: Invoice/waybill editor catalogue read (product name rule, erp_product_for_line shape), zone rate on a new account, product offers, two-discount order, field-level errors, barcode box.
-- erp-invoice-mail.md: E-mailing an issued ERP invoice (4.97): the attachment, erp_document_mails rows, the automatic send decided at the invoice's announcement and sent after the response, testing on dev.
+- erp-invoice-mail.md: E-mailing an issued ERP invoice (4.97): the attachment, erp_document_mails rows, the automatic send decided at the invoice's announcement and sent after the response, testing on dev. [decision: here]
 - erp-invoice-note-and-cancelled-pdf.md: The issued invoice's internal note (erp_invoice_notes_save(), erp.invoice.note_changed) and the cancelled invoice's PDF drawn live with a CANCELLED ribbon (label.cancelled). [decision: decisions-made-product-26.md]
 - erp-invoice-public-link.md: Public address of an invoice PDF (#3743, step 11.0.65, PR #3780): erp_invoices.public_token_hash, erp_invoice.php, token rules, revoke, 404s, WAF; what n11 and Trendyol require of the link [decision: decisions-made-product-10.md]
 - erp-invoice-register-cap.md: The ERP invoice register prints at most 500 rows and names both numbers when a view holds more; its search box asks the database over every invoice (note, lines, phone)
@@ -252,7 +254,8 @@
 - erp-open-deposit-note.md: The note on an open ERP invoice naming the account's receipts no invoice has taken (a deposit, an advance to a supplier): how much is held, which receipts, currency, rights, many receipts (#19475)
 - erp-opening-balance-correction.md: An account's opening balance typed wrong is corrected in place (Accounts, Opening balances, Entered; API erp.accounts.update): when it is refused, what covers it, the rate, the log line [decision: here]
 - erp-opening-balance-lines.md: An account's opening balance entered in lines, one for each old open document with its number, date and due date (Opening balances, "In lines"): aging, allocation, correction, step 11.0.456 [decision: here]
-- erp-opening-lines-overdue.md: An open line of an opening balance past its due date counts in every overdue sum (aging, My Invoices, menu count, Workspace figures, order warning, letter); why the reminders do not read it yet [decision: here]
+- erp-opening-lines-overdue.md: An open line of an opening balance past its due date counts in every overdue sum (aging, My Invoices, menu count, order warning, letter) and in the reminders, with stamps of its own
+- erp-opening-lines-reminders.md: The overdue reminders of an opening balance's open lines: stamps on the ledger, what the first run after the update writes to nobody, one mail a day with the invoices, putting a line off
 - erp-order-cancel-and-refund.md: How a cancelled or refunded order reaches the ERP: the order card's two reverse steps, cancel or return invoice, the money owed per order (4.66), the card refund by line, orders writes.
 - erp-order-card-invoice-cancel-rules.md: The order documents card's invoice cancel (cash right with allocations, confirm), re-invoicing after a cancel (the note moves over) and its notices.
 - erp-order-card-returns.md: The order screen's documents card lists every return invoice of the order's invoice (number, day, amount, state, View) under the invoice, for whoever may open the ERP
@@ -509,6 +512,7 @@
 - kitchen-made-to-order-hunt.md: Bug hunt (2026-12-24, #20195) of a kitchen made to order, from the enquiry and the visit to the quote, the first payment, the delivery in two parts and the last payment: fixed, clean, left
 - lead-to-sale-hunt.md: Bug hunt of a lead from the first message to the sale (2026-12-23): the deal in a Sales pipeline table, its sales quote changed, signed and invoiced; five faults fixed, what read clean, what was left
 - marina-year-hunt.md: Bug hunt of a marina's year (2026-12-25, #20492): berth contracts invoiced quarterly in three currencies, metered electricity, the yard, a late payer, a leaver, the year's end: fixed, read clean, left [decision: decisions-made-product-359.md]
+- no-tax-charged-invoice.md: "The mark erp_invoices.no_tax_charged: an invoice issued while the shop charges no tax names no VAT on its screen, print, PDF and mail; when it is set, who copies it, what never carries it (#23224)" [decision: decisions-made-product-467.md]
 - order-profit.md: Order profit (2026.11.0, #10626 to #10792): each order's costs, net profit and margin; the features N1 to N14 with the PR and file of each, what differs from the plan, what was left out [decision: decisions-made-product-81.md]
 - order-to-invoice-hunt.md: The bug hunt of an order turned into an invoice and walked on to its delivery note (order_bridge.php, order_flow.php, PR #12714): the four faults fixed, what was read clean, what was left
 - parasut-import-sheets.md: Paraşüt's two import sheets written from code by pg_xlsx_write_layout(): the head as data, the column formats, what the old template files had that the new file has not

@@ -5756,7 +5756,7 @@ function ws_ai_changes_guide($asker, $channel_id, $told = null, $alone = false, 
 
         // Its payment reminder: which invoices and how much, the site reads.
         if (($key === 'erp_account') && in_array('remind', $type['actions'], true)) {
-            $line .= '. remind e-mails one account a payment reminder of all its overdue sales invoices (id, no field; the site names them and the sums, and a person applies it); one a day; several accounts, or everybody who is overdue, are one propose_bulk_change (operation run, value remind), never one call each';
+            $line .= '. remind e-mails one account a payment reminder of all its overdue sales invoices and opening balance lines (id, no field; the site names them and the sums, and a person applies it); one a day; several accounts, or everybody who is overdue, are one propose_bulk_change (operation run, value remind), never one call each';
         }
 
         // A draft, and what is done with it.
@@ -9024,27 +9024,19 @@ function ws_ai_settings_test($liveform, $refuse = null)
 }
 
 /**
- * The card on the settings screen: Pinegrap AI's opened row, read here and
- * drawn by ws_ai_row_html() in one column.
+ * Pinegrap AI's drawer in Site Settings (Assistants and agents), opened by
+ * its row's Edit. The switch and the application (ws_ai_enabled,
+ * ws_ai_app_id) are saved with the pane's Save, and Create, the permission
+ * and Try are named submit buttons of the settings form, run after the save
+ * (includes/settings/workspace_assistants.save.php). The latest requests are
+ * a drawer of their own (ws_settings_ai_requests_drawer()).
  *
- * An administrator sees Pinegrap AI's key in the fold "Application": a
- * button that makes it while no application is linked, otherwise its name.
- * The application select stays inside the fold, which is inside the Save
- * form: outside it, a Save would post no application and unlink the key.
- *
- * In the Site Settings dialog ($form: the settings form's id) the card has no
- * form of its own: the switch and the application (ws_ai_enabled,
- * ws_ai_app_id) are saved with the pane's Save, and Create and the test are
- * named submit buttons of the settings form (ws_ai_key_create, ws_ai_test),
- * run after the save (includes/settings/workspace_assistants.save.php). The
- * latest requests are a drawer of their own (ws_settings_ai_requests_drawer()).
- *
- * @param string      $self_url
- * @param array       $viewer
- * @param string|null $form the Site Settings form's id; null on Workspace Settings
- * @return string
+ * @param array  $viewer
+ * @param string $form      the Site Settings form's id
+ * @param bool   $in_dialog pg_settings_drawer()'s
+ * @return string HTML, '' before the Pinegrap AI upgrade
  */
-function ws_ai_settings_card($self_url, $viewer, $form = null)
+function ws_settings_ai_drawer($viewer, $form, $in_dialog)
 {
     if (!ws_ai_schema_ready()) {
         return '';
@@ -9091,11 +9083,8 @@ function ws_ai_settings_card($self_url, $viewer, $form = null)
 
     $latest = ws_ai_latest_requests($viewer);
 
-    return ws_ai_row_html(array(
-        'dialog'      => ($form !== null),
+    $values = array(
         'form'        => $form,
-        'self_url'    => (string) $self_url,
-        'token_field' => ($form !== null) ? '' : get_token_field(),
         'admin'       => ((int) $viewer['role'] === 0),
         'config'      => $config,
         'missing'     => ws_ai_missing(),
@@ -9110,55 +9099,39 @@ function ws_ai_settings_card($self_url, $viewer, $form = null)
         'last'        => empty($latest)
             ? lang('Nobody has asked Pinegrap AI yet.')
             : lang(array('string' => 'Last request {var:1}', 'vars' => ws_time_label($latest[0]['created_at']))) . ' · ' . ws_ai_request_state($viewer, $latest[0])['label'],
-    )) . ws_claude_fold_script();
+    );
+
+    // Under them: what Claude reaches against what Pinegrap AI has, one line
+    // a family (ai_parity.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_parity.php');
+
+    return ws_settings_assistant_own_drawer('ws-ai', 'ai', ws_ai_drawer_html($values) . ws_ai_parity_card_html() . ws_claude_fold_script(), ws_ai_drawer_foot_html($values), $in_dialog);
 }
 
 /**
- * Pinegrap AI's opened row, drawn from the values ws_ai_settings_card()
- * reads. One column, in this order: the notices (one line each, only when
- * true), the switch with one line and "How does this work?", the facts line
- * (licence, model, tokens), a row of quiet small buttons with the last
- * request at its right, and last the fold "Application". Pure but for
- * lang().
+ * The body of Pinegrap AI's drawer, in this order: the notices (one line
+ * each, only when true), the switch with one line and "How does this work?",
+ * the facts line (licence, model, tokens) and the section "Application".
+ * Pure but for lang().
  *
- * @param array $v dialog, form, self_url, token_field, admin, config
- *                 (ws_ai_config()), missing, apps (id, name, status; Claude's
- *                 left out), app (ws_ai_app()), scopes (the required ones),
- *                 design (ws_assistant_design_permission(), null for none),
- *                 notices (tone, text), license (label, tone: a pg-tone-*
- *                 class), tokens (the tokens line, '' for none), last
+ * @param array $v form, admin, config (ws_ai_config()), missing, apps (id,
+ *                 name, status; Claude's left out), app (ws_ai_app()),
+ *                 scopes (the required ones), design
+ *                 (ws_assistant_design_permission(), null for none), notices
+ *                 (tone, text), license (label, tone: a pg-tone-* class),
+ *                 tokens (the tokens line, '' for none), quota, last
  * @return string HTML
  */
-function ws_ai_row_html($v)
+function ws_ai_drawer_html($v)
 {
-    $dialog = !empty($v['dialog']);
-    $form = $v['form'] ?? null;
-    $self_url = (string) ($v['self_url'] ?? '');
-    $token_field = (string) ($v['token_field'] ?? '');
+    $form = (string) $v['form'];
     $admin = !empty($v['admin']);
     $config = $v['config'];
-    $missing = (array) $v['missing'];
     $app = $v['app'] ?? null;
-    $disabled = $admin ? '' : ' disabled';
-    $field_name = function ($field) use ($dialog) {
-        return ($dialog ? 'ws_' : '') . 'ai_' . $field;
-    };
+    $disabled = ($admin ? '' : ' disabled') . ' form="' . h($v['form']) . '"';
 
-    // A card button: a form of its own on Workspace Settings, a named submit
-    // button of the settings form in the dialog.
-    $button = function ($action, $inner, $after = '', $wrap = '', $confirm = '') use ($self_url, $form, $token_field) {
-        $class = 'pg-button pg-button-quiet pg-button-sm';
-        $ask = ($confirm !== '') ? ' onclick="return confirm(' . h(json_encode($confirm)) . ');"' : '';
-
-        if ($form !== null) {
-            return '<div' . (($wrap !== '') ? ' class="' . h($wrap) . '"' : '') . '><button type="submit" name="ws_' . h($action) . '" value="1" form="' . h($form) . '" class="' . $class . '"' . $ask . '>' . $inner . '</button>' . $after . '</div>';
-        }
-
-        return '<form method="post" action="' . h($self_url) . '#ws-ai"' . (($wrap !== '') ? ' class="' . h($wrap) . '"' : '') . '>
-                                ' . $token_field . '
-                                <input type="hidden" name="ws_action" value="' . h($action) . '">
-                                <button type="submit" class="' . $class . '">' . $inner . '</button>' . $after . '
-                            </form>';
+    $button = function ($action, $inner, $after = '', $wrap = '', $confirm = '') use ($form) {
+        return ws_assistant_own_button($form, $action, 'pg-button pg-button-quiet pg-button-sm', $inner, $confirm, $after, $wrap);
     };
 
     $notices = '';
@@ -9186,7 +9159,7 @@ function ws_ai_row_html($v)
         $facts .= ($cached !== '') ? '<span aria-hidden="true">·</span><span>' . h($cached) . '</span>' : '';
     }
 
-    // The fold "Application": the application, or the button that makes it,
+    // The section "Application": the application, or the button that makes it,
     // and the select of another one with what it may read.
     $options = '<option value="0">' . h(lang('Choose an application')) . '</option>';
 
@@ -9195,20 +9168,13 @@ function ws_ai_row_html($v)
             . h($row['name']) . (($row['status'] !== 'active') ? ' (' . h(lang('not active')) . ')' : '') . '</option>';
     }
 
-    $scope_rows = '';
-    $lacking = false;
+    // What it needs and lacks is a line of its own; what it has stands in
+    // Application Access.
+    $lacks = array();
 
     foreach ((array) $v['scopes'] as $scope) {
-        $has = $app && in_array($scope, $app['scopes'], true);
-        $lacking = $lacking || !$has;
-        $scope_rows .= '<li><i class="bi ' . ($has ? 'bi-check-circle fg-success' : 'bi-x-circle fg-danger') . ' me-1" aria-hidden="true"></i><code>' . h($scope) . '</code></li>';
-    }
-
-    $readable = array();
-
-    foreach ($app ? $app['scopes'] : array() as $scope) {
-        if ((substr($scope, -5) === ':read') && !in_array($scope, (array) $v['scopes'], true)) {
-            $readable[] = $scope;
+        if ($app && !in_array($scope, $app['scopes'], true)) {
+            $lacks[] = $scope;
         }
     }
 
@@ -9229,65 +9195,41 @@ function ws_ai_row_html($v)
     // and, for whoever may give it, the button.
     $design = ws_assistant_design_line($v['design'] ?? null, 'ai', function ($question) use ($button) {
         return $button('ai_design_give', '<i class="bi bi-key" aria-hidden="true"></i>' . h(lang('Give the permission')), '', '', $question);
-    }, $dialog);
+    }, true);
 
-    // Shut while a suitable application is chosen; open with none, with
-    // one that lacks a permission Pinegrap AI needs, and with one that
-    // cannot change pages.
-    $open = !$app || $lacking || ($design !== '');
-
-    $fold = '
-                    <div class="ws-agset-section ws-ai-fold">
-                        <button type="button" class="pg-gather-toggle mt-0" data-ws-claude-fold aria-expanded="' . ($open ? 'true' : 'false') . '" aria-controls="ws-ai-fold">' . h(lang('Application')) . '<span class="bi ' . ($open ? 'bi-chevron-up' : 'bi-chevron-down') . '" aria-hidden="true"></span></button>
-                        <div class="mt-4" id="ws-ai-fold"' . ($open ? '' : ' hidden') . '>
+    $section = '
+                    <section class="ws-agset-section ws-ai-app"><h4 class="pg-group-label">' . h(lang('Application')) . '</h4>
                         ' . $key . $design . '
                             <label class="pg-field-label" for="ws_ai_app_id">' . h(lang('Use another application')) . '</label>
-                            <select class="pg-input pg-input-sm" name="' . $field_name('app_id') . '" id="ws_ai_app_id"' . $disabled . '>' . $options . '</select>
-                            <ul class="list-unstyled pg-text-2 mt-3 mb-0 ws-claude-scopes">' . $scope_rows . '</ul>
-                            <div class="pg-field-help">' . ($app && !empty($readable)
-                                ? h(lang('It may also read:')) . ' <span class="font-monospace">' . h(implode(', ', $readable)) . '</span>'
-                                : h(lang('It reads no records: Pinegrap AI sees the channels and the tasks only.'))) . '</div>
-                        </div>
-                    </div>';
+                            <select class="pg-input pg-input-sm" name="ws_ai_app_id" id="ws_ai_app_id"' . $disabled . '>' . $options . '</select>
+                            ' . ($lacks ? '<div class="pg-field-help fg-danger">' . h(lang('The application lacks:')) . ' <span class="font-monospace">' . h(implode(', ', $lacks)) . '</span></div>' : '') . '
+                    </section>';
 
-    $head = $dialog
-        ? '
-    <div id="pgset-ws-ai" class="pg-set-card">
-        <div class="card">
-            <div class="card-header bg-reset border-0 d-flex align-items-center gap-3">
-                <span class="pg-title-section ws-grow">' . h(lang('Pinegrap AI in the channels')) . '</span>
-                ' . ws_assistant_state_pill($missing, $config['enabled']) . '
-            </div>'
-        : '
-        <div class="card mt-7" id="ws-ai">
-            <div class="card-header d-flex align-items-center gap-3">
-                <h2 class="h6 mb-0 ws-grow"><i class="bi bi-cpu me-1" aria-hidden="true"></i>' . h(lang('Pinegrap AI in the channels')) . '</h2>
-                ' . ws_assistant_state_pill($missing, $config['enabled']) . '
-            </div>';
-
-    return $head . '
-            <div class="card-body ws-ai-row">
+    return '
+            <div class="ws-ai-row">
                 ' . $notices . '
-                ' . ($dialog ? '<div class="ws-ai-connection">' : '<form method="post" action="' . h($self_url) . '#ws-ai">
-                    ' . $token_field . '
-                    <input type="hidden" name="ws_action" value="ai">') . '
                     <div class="d-flex align-items-start gap-3">
-                        <input class="pg-switch" type="checkbox" name="' . $field_name('enabled') . '" value="1" id="ws_ai_enabled" aria-describedby="ws_ai_enabled-help"' . ($config['enabled'] ? ' checked' : '') . $disabled . '>
+                        <input class="pg-switch" type="checkbox" name="ws_ai_enabled" value="1" id="ws_ai_enabled" aria-describedby="ws_ai_enabled-help"' . ($config['enabled'] ? ' checked' : '') . $disabled . '>
                         <div><label class="pg-text-2" for="ws_ai_enabled">' . h(lang('Pinegrap AI can be asked in the channels with @ai')) . '</label>
                         <div class="d-flex flex-wrap align-items-center gap-2"><span class="pg-field-help m-0" id="ws_ai_enabled-help">' . h(ws_assistants_help_line('ws-ai')) . '</span>' . ws_assistants_help_button('ws-ai') . '</div></div>
                     </div>
                     <div class="ws-agset-section pg-text-meta d-flex flex-wrap align-items-center gap-2 ws-ai-facts">' . $facts . '</div>
-                    ' . ($admin ? ($dialog ? '' : '<button type="submit" class="pg-button pg-button-fill pg-button-sm mt-5">' . h(lang('Save')) . '</button>') : '<div class="pg-field-help">' . h(lang('Only an administrator can connect Pinegrap AI.')) . '</div>') . '
-                ' . ($dialog ? '</div>' : '</form>') . '
-                    <div class="ws-agset-section d-flex flex-wrap align-items-center gap-3">
-                        ' . ($admin && !empty($config['license_set']) ? $button('ai_test', '<i class="bi bi-plug" aria-hidden="true"></i>' . h(lang('Try the connection'))) : '') . '
-                        <button type="button" class="pg-button pg-button-quiet pg-button-sm" data-bs-toggle="drawer" data-bs-target="#pgset-ws-ai-requests" aria-controls="pgset-ws-ai-requests"><i class="bi bi-clock-history" aria-hidden="true"></i>' . h(lang('The latest requests')) . '</button>
-                        <span class="pg-text-meta ms-auto text-truncate ws-ai-last">' . h((string) $v['last']) . '</span>
-                    </div>
-                    ' . $fold . '
-            </div>
-        </div>' . ($dialog ? '
-    </div>' : '');
+                    ' . ($admin ? '' : '<div class="pg-field-help">' . h(lang('Only an administrator can connect Pinegrap AI.')) . '</div>') . $section . '
+            </div>';
+}
+
+/**
+ * The foot of Pinegrap AI's drawer: Save, its one Try and the last request,
+ * which opens the latest ones. Pure but for lang().
+ *
+ * @param array $v ws_ai_drawer_html()'s
+ * @return string HTML
+ */
+function ws_ai_drawer_foot_html($v)
+{
+    $try = (!empty($v['admin']) && !empty($v['config']['license_set'])) ? ws_assistant_own_button($v['form'], 'ai_test', 'pg-button pg-button-quiet pg-button-sm', '<i class="bi bi-play" aria-hidden="true"></i>' . h(lang('Try'))) : '';
+
+    return ws_assistant_own_foot_html(!empty($v['admin']), $v['form'], $try, 'pgset-ws-ai-requests', (string) $v['last']);
 }
 
 /**

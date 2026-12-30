@@ -19,7 +19,7 @@ module: address_book, member_profile, ship_to_choice
 
 ## What was left?
 - States stored before #22535 stay as they are until the shopper changes them; nothing rewrites them.
-- A donation past 21,474,836.47 is written as that amount without a message: `order_items.price` is a signed INT, on the website too.
+- A donation past the most one line takes is refused (`pg_donation_amount_max()`, `commerce/supporter-gives-hunt.md`), on the website too.
 - `pg_state_code_among()` (`includes/fn/country_states.php`) and `api_storefront_cart_state()` (`storefront_cart_shipping.php`, #22444) answer the same question; the second can call the first once both are in.
 
 ## What was not tried?

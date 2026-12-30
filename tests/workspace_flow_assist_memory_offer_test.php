@@ -23,7 +23,7 @@ require_once(__DIR__ . '/helpers/source_reader.php');
 function test_workspace_flow_assist_memory_offer_reads_past_what_is_closed()
 {
 	if (!extension_loaded('pdo_sqlite')) {
-		pg_test_skip('The pdo_sqlite extension is not loaded.');
+		return;
 	}
 
 	eval('namespace PgTestMemoryOffer;

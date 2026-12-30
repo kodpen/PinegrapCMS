@@ -136,7 +136,7 @@ function ws_claude_setup_code($id, $name, $value)
  * @param string $key    the chosen application's key, '' when none is chosen
  * @return string HTML: the items of the drawer's stepper
  */
-function ws_claude_setup_guide($host, $prompt, $key = '')
+function ws_claude_setup_guide($host, $prompt, $key = '', $part = '')
 {
     $routines = 'https://claude.ai/code/routines';
     $values = ws_claude_setup_value('ws-claude-host', lang('Domain'), $host)
@@ -191,6 +191,12 @@ function ws_claude_setup_guide($host, $prompt, $key = '')
             'extra' => '',
         ),
     );
+
+    // The last is the step "Try" of the set-up; the others are its
+    // "Connection".
+    if ($part !== '') {
+        $steps = ($part === 'try') ? array_slice($steps, -1) : array_slice($steps, 0, -1);
+    }
 
     $html = '';
 

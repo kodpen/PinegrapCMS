@@ -76,6 +76,31 @@ function pg_erp_settlements_sql($where, $undone = false)
 }
 
 /**
+ * The buyer's own money on the ERP invoice of an exchange order, in minor
+ * units of the order's currency. A receipt of the first order moved there
+ * pays the return's part, by the rule erp_order_exchange_moved() applies, and
+ * never more than that part: what stands beyond it is the buyer's. Pure.
+ *
+ * @param string $table the exchange order's table name or alias in the query
+ * @param string $only  a further condition over e, '' for all of it
+ * @return string a scalar subquery
+ */
+function pg_erp_settled_exchange_sql($table = 'orders', $only = '')
+{
+    $moved = "(et.created_at < " . $table . ".order_date) OR ((ec.order_id > 0) AND (ec.order_id = " . $table . ".follows_order_id))
+            OR EXISTS (SELECT 1 FROM erp_settlements ef INNER JOIN erp_invoices fi ON fi.id = ef.invoice_id
+                WHERE (ef.account_txn_id = e.account_txn_id) AND (fi.order_id = " . $table . ".follows_order_id))";
+
+    return "(SELECT COALESCE(GREATEST(SUM(CASE WHEN " . $moved . " THEN 0 ELSE e.amount END),
+            SUM(e.amount) - CAST(" . $table . ".return_paid AS SIGNED), 0), 0)
+        FROM erp_settlements e
+        INNER JOIN erp_invoices ei ON (ei.id = e.invoice_id) AND (ei.doc_type = 'invoice') AND (ei.status <> 'cancelled')
+        INNER JOIN erp_account_transactions et ON (et.id = e.account_txn_id) AND (et.doc_type = 'collection')
+        LEFT JOIN erp_cash_transactions ec ON ec.id = et.doc_id
+        WHERE (ei.order_id = " . $table . ".id) AND (" . $table . ".follows_kind = 'exchange')" . (($only === '') ? '' : ' AND ' . $only) . ")";
+}
+
+/**
  * The days money was put on invoices (amount above 0) and taken off them
  * (below 0), as a derived table: id, invoice_id, opening_txn_id,
  * account_txn_id, doc_date, amount, amount_base, created_at.

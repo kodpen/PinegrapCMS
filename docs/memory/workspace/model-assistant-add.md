@@ -4,8 +4,8 @@ description: "Add an assistant" in Site Settings, Assistants and agents: provide
 ---
 
 ## How is a model assistant added?
-- "Add an assistant" on the "Workspace agents" card opens the drawer of "Add an agent" (`pgset-ws-agent-0`) with the kind "Runs on a model": provider, its connection, model, then name and handle. After Add its own drawer opens, where the ability test stands (`model-assistant-test.md`).
-- The address `pgset-ws-agent-0-<provider>` opens it with the provider chosen; it looks for the form's `kind` and `provider` selects.
+- "+ Add", "A model on your own key", is a card of the Add window (`ui/settings-assistants-add-window.md`): name and handle, then provider, its connection and model, then "Add and try". Its own drawer opens and its Try is pressed: the ability test (`model-assistant-test.md`).
+- The address `pgset-ws-agent-0-<provider>` opens it on that card with the provider chosen; it looks for the form's `kind` and `provider` selects.
 
 ## Where does the list of models come from?
 - The provider's own model list (`GET /models`), read by the panel action `ws_model_list` for an administrator, with the connection's key. A name can always be typed: a list may be unreadable, and Azure OpenAI is called by the deployment's name.

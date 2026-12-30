@@ -305,11 +305,11 @@ function pg_visitors_section_pages(array $period, array $user)
     if ($google) {
         $from = $window['from'];
         $to = $window['to'];
-        $answer = pg_visitor_pages($from, $to, true);
+        $answer = pg_visitor_pages($from, $to, true, $user);
     } else {
         $from = (string) $period['from'];
         $to = (string) $period['to'];
-        $answer = pg_visitor_pages((int) $period['from_ts'], (int) $period['to_ts'] - 1, false);
+        $answer = pg_visitor_pages((int) $period['from_ts'], (int) $period['to_ts'] - 1, false, $user);
     }
 
     $rows = $answer['rows'];

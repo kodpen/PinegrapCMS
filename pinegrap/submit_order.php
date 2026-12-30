@@ -715,7 +715,8 @@ function submit_order($type) {
     $billing_salutation = $row['billing_salutation'];
     $billing_first_name = $row['billing_first_name'];
     $billing_last_name = $row['billing_last_name'];
-    $billing_company = $row['billing_company'];
+    // Only the card services read it below; Authorize.Net refuses more than 50.
+    $billing_company = mb_substr((string) $row['billing_company'], 0, 50);
     $billing_address_1 = $row['billing_address_1'];
     $billing_address_2 = $row['billing_address_2'];
     $billing_city = $row['billing_city'];

@@ -226,6 +226,39 @@ function pg_order_exchange_due_lines($due)
 }
 
 /**
+ * The columns pg_order_exchange_to_pay_text() reads of a listed order, as SQL
+ * after other columns; '' before the update brings them.
+ *
+ * @return string
+ */
+function pg_order_exchange_to_pay_sql()
+{
+    return (pg_order_send_again_ready() && pg_order_gift_card_short_ready()) ? ', follows_kind, gift_card_short' : '';
+}
+
+/**
+ * What the buyer still has to pay of an order, as their list of orders says
+ * it under the total: the amount the order's own page asks for
+ * (pg_order_exchange_due()). Only an exchange order whose difference is open
+ * is asked about, so a list costs no query for its other orders.
+ *
+ * @param array $order id and the columns of pg_order_exchange_to_pay_sql()
+ * @return string plain text, '' where the total says it all
+ */
+function pg_order_exchange_to_pay_text(array $order)
+{
+    if (!pg_order_exchange_unpaid($order)) {
+        return '';
+    }
+
+    $due = pg_order_exchange_due((int) ($order['id'] ?? 0));
+
+    return (($due !== null) && ($due['left'] > 0))
+        ? lang(array('string' => '{var:1} to pay', 'vars' => array(pg_order_money($due['order'], $due['left']))))
+        : '';
+}
+
+/**
  * What the receipt e-mail of an exchange order says of the money still to
  * pay: the order it is the exchange of, by its number alone, what the return
  * paid and the rest. A guest has no order page, so the e-mail says it all.

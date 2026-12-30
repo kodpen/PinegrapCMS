@@ -4,8 +4,8 @@
  *
  * The places and devices section of the Visitors overview: the countries and
  * cities of the period's visits as top lists with their share of all visits,
- * the device split (desktop, mobile, tablet, unknown) as one bar, and first
- * against return visits as another. Every figure comes from
+ * the device split (desktop, mobile, tablet, unknown) and first against
+ * return visits, a bars card each. Every figure comes from
  * pg_visitor_breakdown(), so the daily summary answers the days it holds.
  *
  * A visit's country comes from its connection (the edge's country header,
@@ -24,6 +24,8 @@
 if (!defined('PG_VISITORS_SCREEN')) {
     exit;
 }
+
+require_once(PG_FUNCTIONS_DIR . '/includes/visitors/cards.php');
 
 /**
  * How many countries the section reads: more than there are country codes,
@@ -53,7 +55,7 @@ function pg_visitors_section_places(array $period, array $user)
     $total = (int) $devices['totals']['visits'];
 
     if ($total <= 0) {
-        return pg_visitors_section('places', $title, pg_visitors_empty());
+        return pg_visitors_cards('places', $title, pg_visitors_card($title, pg_visitors_empty()));
     }
 
     // Every country, not the listed ten: the line under the lists counts
@@ -78,34 +80,23 @@ function pg_visitors_section_places(array $period, array $user)
 
     $known = pg_visitors_places_known(($countries !== false) ? $countries['rows'] : array(), $total);
 
-    $body = '
-        <div class="pg-visitors-places-lists">
-            <div>
-                <h3 class="pg-visitors-places-heading">' . h(lang('Countries')) . '</h3>
-                ' . pg_visitors_bars($country_rows, array('label' => lang('Countries'))) . '
-            </div>
-            <div>
-                <h3 class="pg-visitors-places-heading">' . h(lang('Cities')) . '</h3>
-                ' . pg_visitors_bars($city_rows, array('label' => lang('Cities'))) . '
-                ' . pg_visitors_places_city_hint($known, $city_rows) . '
-            </div>
-        </div>
-        <p class="pg-visitors-places-note">' . h(lang(array(
+    $visits = lang('Visits');
+
+    $cards = '
+        <div class="pg-visitors-pair">'
+        . pg_visitors_card(lang('Countries'), pg_visitors_card_bars(pg_visitors_card_bar_rows($country_rows), lang('Countries')), $visits)
+        . pg_visitors_card(lang('Cities'), pg_visitors_card_bars(pg_visitors_card_bar_rows($city_rows), lang('Cities')) . pg_visitors_places_city_hint($known, $city_rows), $visits)
+        . '</div>
+        <p class="pg-visitors-cards-note">' . h(lang(array(
             'string' => 'A country is known for {var:1} of {var:2} visits: it comes from the visitor\'s connection, and an order\'s billing address replaces it.',
             'vars'   => array(pg_format_number($known, 0), pg_format_number($total, 0)),
         ))) . pg_visitors_places_credit($known, pg_visitor_country_database_exists()) . '</p>
-        <div class="pg-visitors-places-splits">
-            <div>
-                <h3 class="pg-visitors-places-heading">' . h(lang('Devices')) . '</h3>
-                ' . pg_visitors_places_split_bar($device_split, lang('Devices')) . '
-            </div>
-            <div>
-                <h3 class="pg-visitors-places-heading">' . h(lang('First and return visits')) . '</h3>
-                ' . pg_visitors_places_split_bar($visit_split, lang('First and return visits')) . '
-            </div>
-        </div>';
+        <div class="pg-visitors-pair">'
+        . pg_visitors_card(lang('Devices'), pg_visitors_places_split_bars($device_split, lang('Devices')), $visits)
+        . pg_visitors_card(lang('First and return visits'), pg_visitors_places_split_bars($visit_split, lang('First and return visits')), $visits)
+        . '</div>';
 
-    return pg_visitors_section('places', $title, $body);
+    return pg_visitors_cards('places', $title, $cards);
 }
 
 /**
@@ -117,7 +108,7 @@ function pg_visitors_section_places(array $period, array $user)
  * @param int           $total the period's visits
  * @param int           $limit
  * @param callable|null $label value => text shown; null shows the value
- * @return array rows for pg_visitors_bars()
+ * @return array rows for pg_visitors_card_bar_rows()
  */
 function pg_visitors_places_top(array $rows, $total, $limit, $label = null)
 {
@@ -134,7 +125,8 @@ function pg_visitors_places_top(array $rows, $total, $limit, $label = null)
         $out[] = array(
             'label' => ($label !== null) ? (string) call_user_func($label, $value) : $value,
             'value' => $visits,
-            'text'  => pg_format_number($visits, 0) . ' · ' . pg_visitors_places_share_text($visits, $total),
+            'figure' => pg_format_number($visits, 0),
+            'share' => pg_visitors_places_share_text($visits, $total),
         );
 
         if (count($out) >= $limit) {
@@ -161,7 +153,7 @@ function pg_visitors_places_city_hint($known, array $city_rows)
         return '';
     }
 
-    return '<p class="pg-visitors-places-note pg-visitors-places-hint">' . h(lang(array(
+    return '<p class="pg-visitors-note pg-visitors-places-note">' . h(lang(array(
         'string' => 'Cities are only recorded when the site runs behind Cloudflare with "{var:1}" turned on.',
         'vars'   => 'Add visitor location headers',
     ))) . '</p>';
@@ -295,47 +287,32 @@ function pg_visitors_places_share_text($part, $total)
 }
 
 /**
- * Parts drawn as one bar of coloured segments and a legend with the visits
- * and share of each.
+ * The parts of a split as bars, each as long as its share of the whole.
  *
  * @param array  $parts pg_visitors_places_split()
- * @param string $label the bar's accessible name
+ * @param string $label the list's accessible name
  * @return string HTML
  */
-function pg_visitors_places_split_bar(array $parts, $label)
+function pg_visitors_places_split_bars(array $parts, $label)
 {
-    $total = 0;
-
-    foreach ($parts as $part) {
-        $total += (int) $part['visits'];
-    }
+    $total = array_sum(array_column($parts, 'visits'));
+    $rows = array();
 
     if ($total <= 0) {
         return pg_visitors_empty();
     }
 
-    $segments = '';
-    $legend = '';
-
-    foreach (array_values($parts) as $index => $part) {
-        $key = preg_replace('/[^a-z0-9]/', '', strtolower((string) $part['key']));
-        $class = 'pg-visitors-split-' . ($index % 6) . (($key === 'unknown') ? ' is-unknown' : '');
-
-        if ((int) $part['visits'] > 0) {
-            $segments .= '<span class="' . $class . '" style="width:' . pg_visitors_places_share($part['visits'], $total) . '%"></span>';
-        }
-
-        $legend .= '
-            <li>
-                <span class="pg-visitors-split-swatch ' . $class . '" aria-hidden="true"></span>
-                <span class="pg-visitors-split-label">' . h($part['label']) . '</span>
-                <span class="pg-visitors-split-value">' . h(pg_format_number($part['visits'], 0) . ' · ' . pg_visitors_places_share_text($part['visits'], $total)) . '</span>
-            </li>';
+    foreach ($parts as $part) {
+        $rows[] = array(
+            'label'  => $part['label'],
+            'figure' => pg_format_number($part['visits'], 0),
+            'share'  => pg_visitors_places_share_text($part['visits'], $total),
+            'width'  => pg_visitors_places_share($part['visits'], $total),
+            'class'  => ($part['key'] === 'unknown') ? 'is-unknown' : '',
+        );
     }
 
-    return '
-        <div class="pg-visitors-split" aria-hidden="true">' . $segments . '</div>
-        <ul class="pg-visitors-split-legend list-unstyled mb-0" aria-label="' . h($label) . '">' . $legend . '</ul>';
+    return pg_visitors_card_bars($rows, $label);
 }
 
 /**

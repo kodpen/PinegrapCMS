@@ -222,7 +222,6 @@ $testimonial_cols = array();
 foreach (array_keys($testimonials) as $n) $testimonial_cols[] = $testimonial_card($n);
 $stage_items = array();
 foreach (array_keys($timeline) as $n) $stage_items[] = $timeline_stage($n);
-$deposit_text = $money($deposit);
 
 // ── Home ────────────────────────────────────────────────────────────────
 
@@ -335,7 +334,7 @@ $service_steps = array(
     array(lang('Tell us about your day'), lang('Send an enquiry with your date, your guests and what you have in mind; it opens an account for you.')),
     array(lang('Meet us'), lang('A first consultation at the estate or by video call, free and without obligation.')),
     array(lang('Receive your proposal'), lang('A written proposal with the service, the package and the price for your guests.')),
-    array(lang('Hold your date'), sprintf(lang('A deposit of %s holds the date; the rest is paid in parts before the wedding.'), $deposit_text)),
+    array(lang('Hold your date'), lang('A deposit holds the date; the rest is paid in parts before the wedding.')),
 );
 $service_step_items = array();
 foreach ($service_steps as $n => $s) $service_step_items[] = $step($n + 1, $s[0], $s[1]);
@@ -361,6 +360,7 @@ $public_pages[] = array(
                         $para(lang('Step by step'), 'pwd-eyebrow text-uppercase fw-semibold text-primary mb-2'),
                         $heading('h2', lang('From enquiry to your day'), 'pwd-display h2 mb-4'),
                         $el('ol', 'list-unstyled mb-4', lang('Steps'), $service_step_items),
+                        $el('div', 'mb-4', lang('Deposits'), array($widget('deposit_from'))),
                         $link(lang('Enquire'), '{{page:enquiry}}', 'btn btn-primary px-4'),
                     ), '', '6'),
                     $col(array($framed($photo('services-meeting', 1200, 900), lang('A couple and a planner around a table with samples'))), '', '6'),
@@ -418,7 +418,8 @@ $public_pages[] = array(
                         $el('tbody', '', lang('Table Body'), $package_rows),
                     )),
                 )),
-                $para(sprintf(lang('Prices are per guest and include taxes; a deposit of %s holds your date.'), $deposit_text), 'small text-body-secondary mt-3 mb-0'),
+                $para(lang('Prices are per guest and include taxes; a deposit holds your date.'), 'small text-body-secondary mt-3 mb-0'),
+                $widget('deposit_from'),
             )),
         ), $searchable('wd-prices', lang('price, prices, cost, how much, per person, deposit'))),
     )),
@@ -535,7 +536,7 @@ $public_pages[] = array(
 // search section of its own ($faq).
 $faq_group = function ($id, $title, $items) use ($el, $heading, $faq) {
     $children = array();
-    foreach ($items as $n => $q) $children[] = $faq($n + 1, $q[0], $q[1], $q[2], $id);
+    foreach ($items as $n => $q) $children[] = $faq($n + 1, $q[0], $q[1], $q[2], $id, isset($q[3]) ? $q[3] : array());
     return $el('div', 'mb-5', $title, array(
         $heading('h2', $title, 'pwd-display h4 mb-3'),
         $el('div', 'accordion', lang('Questions'), $children, array('id' => $id)),
@@ -567,7 +568,7 @@ $public_pages[] = array(
                             array(lang('Do you plan weddings elsewhere?'), lang('Our planning services are for weddings at the estate, so we can promise the same team from start to finish.'), lang('other venue, destination wedding, elsewhere')),
                         )),
                         $faq_group('wd-faq-payments', lang('Payments'), array(
-                            array(lang('How much is the deposit?'), sprintf(lang('%s holds your date once the proposal is agreed; the rest is paid in parts before the wedding.'), $deposit_text), lang('deposit, down payment, balance, instalments')),
+                            array(lang('How much is the deposit?'), lang('A deposit holds your date once the proposal is agreed; the rest is paid in parts before the wedding.'), lang('deposit, down payment, balance, instalments'), array($widget('deposit_from'))),
                             array(lang('Can we change the date?'), lang('Once, at no cost, to a free date within a year, if you tell us more than three months before.'), lang('change date, postpone, move')),
                             array(lang('What if we need to cancel?'), lang('The deposit is kept; payments made after it are returned in part depending on how close the date is, as the proposal sets out.'), lang('cancel, cancellation, refund')),
                         )),

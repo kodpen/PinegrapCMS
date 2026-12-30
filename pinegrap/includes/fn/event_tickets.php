@@ -1306,7 +1306,8 @@ function pg_event_tickets_return_swapped($order_id, array $named)
  * (pg_reservation_places_to_open()), never more than the line got. Pure.
  *
  * @param array $lines      rows as pg_order_event_places() reads them, with
- *                          order_item_id, places_taken and piece_places
+ *                          order_item_id, places_taken, piece_places and
+ *                          sold_places
  * @param array $quantities order item id => units returned
  * @param array $before     order item id => units refunded before this return
  * @return array the returned lines
@@ -1323,7 +1324,7 @@ function pg_event_tickets_return_place_lines(array $lines, array $quantities, ar
             continue;
         }
 
-        $line['quantity'] = pg_reservation_places_to_open($line['places_taken'] ?? null, $line['quantity'] ?? 0, $before[$id] ?? 0, $units, $line['piece_places'] ?? 1);
+        $line['quantity'] = pg_reservation_places_to_open($line['places_taken'] ?? null, $line['quantity'] ?? 0, $before[$id] ?? 0, $units, $line['piece_places'] ?? 1, $line['sold_places'] ?? null);
         $returned[] = $line;
     }
 

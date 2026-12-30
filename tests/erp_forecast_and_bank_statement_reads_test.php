@@ -50,6 +50,7 @@ function erp_base_currency() { return 'EUR'; }
 function pg_currency_minor_step($code) { return 1; }
 function pg_list_search_fold($text) { return mb_strtolower((string) $text); }
 function pg_transliterate_to_ascii($text) { return (string) $text; }
+function erp_overdue_orders($rows) { return array(); }
 function erp_aging_invoices($direction, $today) { return array(); }
 function erp_aging_unallocated($open, $direction, $as_of) { return array(); }
 function erp_home_unit() { return 1; }
@@ -118,6 +119,7 @@ foreach (array(10000, 25000, 30000, 33000, 40000, 50000, 41000, 60000, 61000, -1
 		$lines[] = array('id' => count($lines) + 1, 'cash_account_id' => $till, 'status' => 'new', 'doc_date' => '2026-12-01', 'description' => $words, 'amount' => $amount);
 	}
 }
+if (!function_exists('pg_schema_has')) { function pg_schema_has($table, $column = '') { return false; } }
 require $pg_dir . '/includes/erp/bank_import.php';
 $open = function () { return ''; };
 $none = function () { return array(); };

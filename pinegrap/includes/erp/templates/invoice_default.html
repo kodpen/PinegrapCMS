@@ -33,7 +33,11 @@
            .is_internet_sale .payment_method_label .payment_date
            .shipment_date .carrier_title .carrier_vkn .web_address .notes
            .is_purchase .supplier_invoice_no .supplier_invoice_date
-           .has_waybills .waybills .place_of_supply
+           .has_waybills .waybills .place_of_supply .no_tax_charged
+  no_tax_charged is set on an invoice of a shop that charges no tax at all:
+  the base, rate and tax columns are left out, and what a template prints for
+  them is empty. totals.is_subtotal_total is set on it where the subtotal is
+  the grand total, which is then printed once.
   waybills (list) .text is the number of a delivery note the goods of the
   invoice's order went with, in the order they were issued; .next is set on
   every one but the first
@@ -204,42 +208,42 @@
             <th class="n" style="width:9%">{{label.quantity}}</th>
             <th class="n" style="width:13%">{{label.unit_price}}</th>
             <th class="n" style="width:11%">{{label.discount}}</th>
-            <th class="n" style="width:13%">{{label.taxable_amount}}</th>
+            {{^invoice.no_tax_charged}}<th class="n" style="width:13%">{{label.taxable_amount}}</th>
             <th class="n" style="width:7%">{{label.vat}}</th>
-            <th class="n" style="width:12%">{{label.vat_amount}}</th>
+            <th class="n" style="width:12%">{{label.vat_amount}}</th>{{/invoice.no_tax_charged}}
             <th class="n" style="width:13%">{{label.total}}</th>
         </tr>
     </thead>
     <tbody>
         {{#lines}}{{#on_behalf_first}}
-        <tr style="page-break-after: avoid"><td colspan="9" style="padding-top: 12px"><b>{{label.on_behalf}}</b></td></tr>{{/on_behalf_first}}
+        <tr style="page-break-after: avoid"><td colspan="{{^invoice.no_tax_charged}}9{{/invoice.no_tax_charged}}{{#invoice.no_tax_charged}}6{{/invoice.no_tax_charged}}" style="padding-top: 12px"><b>{{label.on_behalf}}</b></td></tr>{{/on_behalf_first}}
         <tr{{#keep_next}} style="page-break-after: avoid"{{/keep_next}}>
             <td class="c no">{{no}}</td>
             <td>{{description}}{{#product_code}}<div class="muted"><span dir="ltr">{{product_code}}</span></div>{{/product_code}}{{#hs_code}}<div class="muted">{{label.hs_code}}: <span dir="ltr">{{hs_code}}</span></div>{{/hs_code}}{{#withholding}}<div class="muted">{{withholding}}</div>{{/withholding}}</td>
             <td class="n">{{quantity}}{{#unit_name}} <span class="unit">{{unit_name}}</span>{{/unit_name}}</td>
             <td class="n">{{unit_price}}</td>
             <td class="n">{{#has_discount}}&minus;{{discount}}{{/has_discount}}</td>
-            <td class="n">{{base}}</td>
+            {{^invoice.no_tax_charged}}<td class="n">{{base}}</td>
             <td class="n">{{tax_rate}}</td>
-            <td class="n">{{tax}}</td>
+            <td class="n">{{tax}}</td>{{/invoice.no_tax_charged}}
             <td class="n">{{total}}</td>
         </tr>{{#on_behalf_last}}
         <tr>
             <td colspan="5" class="n" style="white-space: normal"><b>{{label.on_behalf}} &ndash; {{label.subtotal}}</b></td>
-            <td class="n"><b>{{on_behalf.base}}</b></td>
+            {{^invoice.no_tax_charged}}<td class="n"><b>{{on_behalf.base}}</b></td>
             <td class="n"></td>
-            <td class="n"><b>{{on_behalf.tax}}</b></td>
+            <td class="n"><b>{{on_behalf.tax}}</b></td>{{/invoice.no_tax_charged}}
             <td class="n"><b>{{on_behalf.total}}</b></td>
         </tr>{{/on_behalf_last}}
         {{/lines}}
         {{^lines}}
-        <tr><td colspan="9" class="c">{{label.no_lines}}</td></tr>
+        <tr><td colspan="{{^invoice.no_tax_charged}}9{{/invoice.no_tax_charged}}{{#invoice.no_tax_charged}}6{{/invoice.no_tax_charged}}" class="c">{{label.no_lines}}</td></tr>
         {{/lines}}
     </tbody>
 </table>
 
 <table class="totals">
-    <tr><td>{{label.subtotal}}</td><td class="v">{{totals.subtotal}}</td></tr>
+    {{^totals.is_subtotal_total}}<tr><td>{{label.subtotal}}</td><td class="v">{{totals.subtotal}}</td></tr>{{/totals.is_subtotal_total}}
     {{#totals.has_discount}}<tr><td>{{label.discount}}</td><td class="v">&minus;{{totals.discount_total}}</td></tr>{{/totals.has_discount}}
     {{#totals.taxes}}<tr><td>{{tax_label}}</td><td class="v">{{tax_amount}}</td></tr>{{/totals.taxes}}
     {{^totals.has_one_tax}}<tr><td>{{label.vat_total}}</td><td class="v">{{totals.tax_total}}</td></tr>{{/totals.has_one_tax}}

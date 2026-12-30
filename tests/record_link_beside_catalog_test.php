@@ -78,6 +78,7 @@ function record_link_test_cases()
 	return array(
 		'the record alone'        => array(null, true),
 		'a list without groups'   => array(array('regionType' => 'catalog_listing', 'group_navigation' => 'none'), true),
+		'a list with sets alone'  => array(array('regionType' => 'catalog_listing', 'group_navigation' => 'variant_sets'), true),
 		'a list that drills down' => array(array('regionType' => 'catalog_listing', 'group_navigation' => 'drill_down'), false),
 		'a list to group pages'   => array(array('regionType' => 'catalog_listing', 'group_navigation' => 'page'), false),
 		'a product detail'        => array(array('regionType' => 'catalog_item_view'), false),

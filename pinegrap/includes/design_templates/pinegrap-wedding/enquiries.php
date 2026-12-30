@@ -42,18 +42,17 @@ $sample_season = $seasons['summer']['title'];
 $sample_date = lang('Wedding date');
 $sample_budget = $budget_choices[1];
 $sample_wishes = lang('We would love the ceremony under the olive trees at sunset and a long dinner with our families; about half of our guests travel from abroad.');
-$deposit_words = $money($deposit);
 
 // ── Page shells ─────────────────────────────────────────────────────────
 
 // The side column of the enquiry page: what happens next, then good to
 // know and the way to see the venue first.
-$enquiry_aside = function () use ($el, $heading, $para, $link, $check_list, $deposit_words, $planner) {
+$enquiry_aside = function () use ($el, $heading, $para, $link, $check_list, $widget, $planner) {
     $steps = array(
         lang('Your enquiry opens its own page, and an account for you if you have none.'),
         lang('We answer there within two days and suggest a time for a first consultation.'),
         lang('After the consultation you receive a proposal with the price, written under your enquiry.'),
-        sprintf(lang('Your date is held once you agree to the proposal and pay the date-hold deposit of %s.'), $deposit_words),
+        lang('Your date is held once you agree to the proposal and pay the date-hold deposit.'),
     );
     $items = array();
     foreach ($steps as $n => $text) {
@@ -63,6 +62,7 @@ $enquiry_aside = function () use ($el, $heading, $para, $link, $check_list, $dep
         $el('div', 'p-4 rounded-4 bg-body-tertiary mb-4', lang('How It Works'), array(
             $heading('h2', lang('What happens next'), 'h5 fw-semibold mb-3'),
             $el('ol', 'small text-body-secondary ps-3 mb-0', lang('List'), $items),
+            $widget('deposit_from'),
         )),
         $el('div', 'p-4 rounded-4 border mb-4', lang('Good to know'), array(
             $heading('h2', lang('Good to know'), 'h5 fw-semibold mb-3'),

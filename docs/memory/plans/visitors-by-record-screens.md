@@ -5,7 +5,7 @@ description: Plan visitors-by-record, its screens in words: the one row of contr
 
 ## Which drawing do the screens follow?
 - `ui/visitors-modern-drawing/` (`ui/visitors-modern-drawing.md`): `layout.html`, `content.html`, `record.html`. Where this file and a sheet differ, the sheet wins.
-- Every part is one of the look's report screen (`ui/look-sheet-report.md`): figure cards, the chart against the earlier period, the table, the bars card, the segmented control, the filter pill.
+- Every part is one of the look's report screen (`ui/look-sheet-report.md`).
 
 ## How is the frame put together? (CI2)
 - The title "Visitors" with "Saved reports" at its right, as today.
@@ -25,6 +25,7 @@ description: Plan visitors-by-record, its screens in words: the one row of contr
 - Four cards, no choice needed: rising and falling articles side by side, rising and falling products under them; three rows each with the collection or group, the views and the change. A row opens the record's view.
 - One line under them says when a record counts as rising or falling.
 - The records table: the kind (Pages, Articles, Products, Landing pages) and the collection are chosen in the table's own head, beside search and export. Columns: the record with its address, a trend line, Views, Change, Clicks, Scrolled to the end. Rows of 44 px. Clicks and scroll show a dash until CI1 has counted.
+- Product groups are rows under Products (`workflow/decisions-made-product-472.md`).
 
 ## What does a record's own view show? (CI4)
 - A path line, the record's name, kind, collection and address; "Open page" and "Show clicks on the page", which opens the designer's Clicks layer on this record (CI6).

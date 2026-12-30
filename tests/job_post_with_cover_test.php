@@ -225,14 +225,14 @@ function job_post_with_cover_readers($keeper)
 		'pg_file_refused'           => 'return $GLOBALS["jpwc"]["keeper"] || (func_get_arg(0) === 40);',
 		'pg_user_id_is_keeper'      => 'return $GLOBALS["jpwc"]["keeper"];',
 		'ws_ai_viewer'              => 'return array("id" => 3, "report_channel" => 5);',
-		'db_value'                  => '$sql = func_get_arg(0); if (preg_match("/WHERE name = \'([^\']*)\'/", $sql, $m)) { return $GLOBALS["jpwc"]["files"][$m[1]] ?? ""; }
+		'db_value'                  => '$sql = func_get_arg(0); if (strpos($sql, "SELECT name") === 0) { return "m1.png"; } if (preg_match("/WHERE name = \'([^\']*)\'/", $sql, $m)) { return $GLOBALS["jpwc"]["files"][$m[1]] ?? ""; }
 			return (preg_match("/f\\.id = \'(\\d+)\'/", $sql, $m) && in_array((int) $m[1], $GLOBALS["jpwc"]["own"], true)) ? "5" : "";',
 		'ws_assist_gate'            => 'return "read";',
 		'ws_channel'                => 'return array("id" => 5);',
 		'ws_can_read_channel'       => 'return false;',
 		'ws_talk_canvas_design_files' => 'return null;',
 		'ws_talk_canvas_file_reader'  => 'return null;',
-		'pg_file_local_copy'        => 'return "/copy/" . func_get_arg(0);',
+		'pg_file_local_copy'        => 'return $GLOBALS["jpwc"]["copy"] ?? "/copy/" . func_get_arg(0);',
 		'pg_picture_load'           => '',
 		'ws_canvas_open_doc'        => 'return (object) array("layers" => array((object) array("src" => "/drawing.webp"), (object) array("src" => "/theirs.png")));',
 		'pg_file_versions_newest'   => 'return array("version_no" => 1);',
@@ -270,4 +270,21 @@ function test_job_post_with_cover_on_a_3d_drawing()
 	job_post_with_cover_readers(false);
 	$path = jpwc_ws_assist_making_files(array('channel_id' => 5), array(), array('id' => 3))['path'](array('/drawing.webp', '/theirs.png'));
 	pg_assert_same(array('/copy/20', '/copy/30', ''), array_map($path, array('/drawing.webp', '/other.png', '/theirs.png')), 'a person\'s own rights decide as before');
+}
+
+// The job's picture is no longer on the disk ('' from the storage, or a path
+// nothing stands at): it is no picture to draw on, and PHP says nothing.
+function test_job_post_with_cover_picture_file_gone()
+{
+	job_post_with_cover_readers(false);
+
+	foreach (array('', '/nowhere/m1.png') as $copy) {
+		$GLOBALS['jpwc']['copy'] = $copy;
+		$files = jpwc_ws_assist_making_files(array('channel_id' => 5), array(), array('id' => 3));
+		error_clear_last();
+		pg_assert_same(null, $files['by_op'](array('file' => 'm1')), 'gone: ' . $copy);
+		pg_assert_same(null, error_get_last(), 'no warning: ' . $copy);
+	}
+
+	job_post_with_cover_readers(false);
 }

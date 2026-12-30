@@ -62,6 +62,8 @@ define('WS_MODEL_TEST_BUSY', 40);
  */
 function ws_model_test_action($action, $request)
 {
+    ws_model_test_by_foot(!empty($request['foot']));
+
     if (!ws_enabled()) {
         return ws_action_error(lang('The workspace is not switched on.'));
     }

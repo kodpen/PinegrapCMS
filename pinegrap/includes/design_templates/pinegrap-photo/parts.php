@@ -460,7 +460,8 @@ $check_list = function ($items, $class = 'list-unstyled mb-0') use ($el, $icon, 
 
 // A question: a search section of its own, so a search that matches it
 // opens the page at the question (the marking opens the answer).
-$faq = function ($n, $question, $answer, $topics = '', $parent = 'ph-faq') use ($el, $para, $attr, $searchable) {
+// $more: nodes under the answer, a price drawn from the shop.
+$faq = function ($n, $question, $answer, $topics = '', $parent = 'ph-faq', $more = array()) use ($el, $para, $attr, $searchable) {
     $id = $parent . '-' . $n;
     return $el('div', 'accordion-item', lang('Question'), array(
         $el('h3', 'accordion-header', lang('Question Header'), array(
@@ -476,7 +477,7 @@ $faq = function ($n, $question, $answer, $topics = '', $parent = 'ph-faq') use (
             )),
         )),
         $el('div', 'accordion-collapse collapse', lang('Answer'), array(
-            $el('div', 'accordion-body text-body-secondary', lang('Body'), array($para($answer, 'mb-0'))),
+            $el('div', 'accordion-body text-body-secondary', lang('Body'), array_merge(array($para($answer, 'mb-0')), $more)),
         ), array('id' => $id, '_attrs' => array($attr('data-bs-parent', '#' . $parent)))),
     ), $searchable($id . '-item', $topics));
 };

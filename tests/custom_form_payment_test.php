@@ -112,17 +112,17 @@ function test_form_fee_field_refuses_more_than_an_order_holds()
 	));
 
 	$edge = pg_form_fee($settings, array('donation' => '21474836.47'));
-	pg_assert_same(true, $edge['ok'], 'the widest total an order holds is taken');
+	pg_assert_same(true, $edge['ok'], 'the widest total an order holds is taken (its columns not read here)');
 	pg_assert_same(2147483647, $edge['amount'], 'as typed');
 
 	foreach (array('21474836.48', '99999999999', '10000000000000000000') as $value) {
 		$fee = pg_form_fee($settings, array('donation' => $value));
-		pg_assert_same(false, $fee['ok'], 'a figure past orders.total is refused: "' . $value . '"');
+		pg_assert_same(false, $fee['ok'], 'a figure past an order\'s most is refused: "' . $value . '"');
 		pg_assert_same('above_max', $fee['error'], 'as over the maximum: "' . $value . '"');
 	}
 
 	$wide = pg_form_fee(array_merge($settings, array('amount_max' => 9999999999)), array('donation' => '30000000'));
-	pg_assert_same('above_max', $wide['error'], 'a maximum set past the column does not let it through');
+	pg_assert_same('above_max', $wide['error'], 'a maximum set past it does not let it through');
 }
 
 function test_form_fee_settings_clean()
@@ -327,6 +327,7 @@ function test_custom_form_payment_order_of_a_gift_card_names_its_recipient()
 			function pg_schema_has($table, $column = "") { return false; }
 			function generate_order_reference_code() { return "NEW"; }
 			function pg_address_line_length() { return 50; }
+			function pg_order_company_length() { return 50; }
 			function output_error($text) { exit($text); }
 			function db_value($sql) { $GLOBALS["written"] = 0; return (strpos($sql, "gift_card") !== false) ? ' . var_export($gift_card, true) . ' : ""; }
 			function db_q($sql, $params = array()) {

@@ -4,7 +4,7 @@ description: Marketplace template 1.3.0 (TF4): product lists on the home, catego
 ---
 
 ## Which lists do the public pages place?
-- All `catalog_listing` widgets of `shop.php` (`$group_listing`, `$group_listings`), `requires` ecommerce, `group_navigation` none (only the group's own products), in the group's order, a card opens the product page.
+- All `catalog_listing` widgets of `shop.php` (`$group_listing`, `$group_listings`), `requires` ecommerce, `group_navigation` `variant_sets` (the group's own products and variant sets, [[catalog-list-variant-sets]]), in the group's order, a card opens the product page.
 - Home: `home_featured` (the Marketplace group's own products, one a maker; the whole section is the widget) and `spotlight_pieces` (the featured maker's three, small cards).
 - Categories: `category_cards_<category>` under each category. Gift Guide: `gift_cards_<idea>` under each idea and `gift_cards_small` (a whole section).
 - Before, these cards were drawn by hand, so a changed price or name stayed old on them ([[design-template-widget-map-test]]).

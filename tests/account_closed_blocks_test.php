@@ -900,6 +900,18 @@ function test_account_blocks_sections_unchanged()
 	pg_assert_same('', pg_booking_customer_section_html(array(), $now), 'no booking, nothing');
 }
 
+// What an exchange still has to be paid stands under the total.
+function test_account_blocks_history_says_what_is_left_to_pay()
+{
+	$orders = account_blocks_test_orders();
+	$rows = pg_sw_list_account_rows(0, $orders, '/order', pg_sw_default_date_format('date'))['account.orders'][0];
+	$totals = array_column($orders, 'total');
+	$html = pg_acct_order_history_html($rows, true, $totals, array('<4> to pay'));
+
+	pg_assert_same(1, substr_count($html, '<span class="d-block small text-body-secondary">&lt;4&gt; to pay</span></span></a>'));
+	pg_assert_same(pg_acct_order_history_html($rows, true, $totals), pg_acct_order_history_html($rows, true, $totals, array('', '')), 'nothing where nothing is open');
+}
+
 // The opened parts, drawn with their lists, say what the sections say.
 function test_account_blocks_parts_print_the_sections_words()
 {

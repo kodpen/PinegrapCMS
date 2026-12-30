@@ -94,7 +94,7 @@ function ws_assistants_guide_steps($key)
             return array(
                 array(
                     'title' => lang('An application for Pinegrap AI'),
-                    'text'  => lang('Press Create Pinegrap AI\'s key in its row: it makes the application Pinegrap AI writes through, without a secret, so it cannot sign in anywhere. To use another one, make it in Application Access and choose it under Use another application.'),
+                    'text'  => lang('Press Create Pinegrap AI\'s key in its settings: it makes the application Pinegrap AI writes through, without a secret, so it cannot sign in anywhere. To use another one, make it in Application Access and choose it under Use another application.'),
                     'link'  => $access,
                 ),
                 array(
@@ -109,7 +109,7 @@ function ws_assistants_guide_steps($key)
                 ),
                 array(
                     'title' => lang('Try it'),
-                    'text'  => lang('Try the connection here, then write @ai in a channel. The eye on the request means Pinegrap AI has taken it; the answer comes under the request, usually within a minute.')
+                    'text'  => lang('Press Try at the foot of its settings, then write @ai in a channel. The eye on the request means Pinegrap AI has taken it; the answer comes under the request, usually within a minute.')
                         . ' ' . lang('Checks the licence and asks the model for a one-word answer; it may take up to a minute.'),
                 ),
             );
@@ -118,17 +118,17 @@ function ws_assistants_guide_steps($key)
             return array(
                 array(
                     'title' => lang('Choose its kind'),
-                    'text'  => lang('An agent that works through an application reads and writes with the permissions of an application made in Application Access. One that runs on a model answers through the provider and model you choose.'),
+                    'text'  => lang('An agent that works through an application reads and writes with the permissions of that application, changed in Application Access. One that runs on a model answers through the provider and model you choose.'),
                     'link'  => $access,
                 ),
                 array(
                     'title' => lang('Runs on a model'),
-                    'text'  => lang('Press Add an assistant, choose the provider, connect its key in Connections and choose a model. The application it writes through is made with it.')
+                    'text'  => lang('Press + Add and A model on your own key, choose the provider, connect its key in Connections and choose a model. The application it writes through is made with it.')
                         . ' ' . lang('Then run its test: once it passes, the assistant window opens for it too.'),
                 ),
                 array(
                     'title' => lang('Works through an application'),
-                    'text'  => lang('Press Add an agent, choose its application and give it a handle.')
+                    'text'  => lang('Press + Add and An agent that connects from outside and give it a name and a handle. Its application and key are made there; the key is shown once.')
                         . ' ' . lang('An application agent waits on its queue or is knocked at an address: poll suits a session that stays open; push starts a new run on each knock.'),
                 ),
                 array(
@@ -147,7 +147,7 @@ function ws_assistants_guide_steps($key)
             return array(
                 array(
                     'title' => lang('Add a server'),
-                    'text'  => lang('Press Add a server and give its address. The ready-made connectors are added, with their sign-in, on their pages in Connections.'),
+                    'text'  => lang('Press + Add and An MCP server on the list Assistants and agents, and give its address. The ready-made connectors are added, with their sign-in, on their pages in Connections.'),
                     'link'  => array('connections.php', 'bi-plug', lang('Connections')),
                 ),
                 array(

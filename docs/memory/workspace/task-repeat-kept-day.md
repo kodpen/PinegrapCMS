@@ -20,6 +20,6 @@ description: Repeating task on the 29th, 30th or 31st: a new end date or "every 
 
 ## Who else counts the same way?
 - The drawer says the rule and its next dates before the save: `keptAnchor()` in `assets/js/workspace_recurrence.js` is the twin, reading `anchor_date` from `ws_recurrence_shape()`.
-- My calendar's plans have a like fault that needs a column: issue #22494.
+- My calendar's plans keep the day in a column, `ws_personal_plans.repeat_day`: `personal-plan-month-end-cut.md`.
 
 Tests: `tests/workspace_task_repeat_kept_day_test.php`.

@@ -231,6 +231,8 @@ foreach ($people as $name => $user) {
 		$got['page_load'][$page] = $pick($ask('page_load', array('page_id' => $page)), 'status');
 		$clicks = $ask('page_clicks', array('page_id' => $page));
 		$got['page_clicks'][$page] = is_string($clicks) ? $clicks : $clicks['message'];
+		$records = $ask('page_clicks_records', array('page_id' => $page));
+		$got['page_clicks_records'][$page] = is_string($records) ? $records : $records['message'];
 		PgReadDoors::$claimed = PgReadDoors::$released = array();
 		$beat = $ask('presence', array('page_id' => $page, 'style_id' => 9, 'session_key' => 'k', 'base_hash' => 'x'));
 		$got['presence'][$page] = array($beat['may_edit'], $beat['holder'] ? $beat['holder']['name'] : '');

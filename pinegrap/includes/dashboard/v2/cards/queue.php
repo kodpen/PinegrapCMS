@@ -200,14 +200,15 @@ function pg_dashboard_v2_queue_rows($counts, $limit = PG_DASHBOARD_V2_QUEUE_ROWS
         $count = $n('invoices', 'count');
         $days = $n('invoices', 'days');
         // An open line of an opening balance is no invoice: the row then says
-        // documents and leads to the aging report, where no reminder is sent.
+        // documents and leads to the aging report. No reminder goes out for a
+        // line before the software update has run.
         $lines = $n('invoices', 'lines') > 0;
         $rows[] = $row('erp',
             $lines
                 ? lang(array('string' => '{var:1} document(s) past due', 'vars' => $number($count)))
                 : lang(array('string' => '{var:1} overdue invoice{suffix:1}', 'vars' => $number($count), 'suffix' => $suffix($count))),
             lang(array('string' => '{var:1} past due, the oldest by {var:2} day{suffix:1}', 'vars' => array($text('invoices', 'owed'), $number($days)), 'suffix' => $suffix($days))),
-            'bad', $lines ? lang('Show') : lang('Remind'), $lines ? 'erp_aging.php?direction=sales' : 'erp_invoices.php?filter=overdue&direction=sales');
+            'bad', ($lines && !$n('invoices', 'reminded')) ? lang('Show') : lang('Remind'), $lines ? 'erp_aging.php?direction=sales' : 'erp_invoices.php?filter=overdue&direction=sales');
     }
 
     if ($n('drafts', 'count') > 0) {
@@ -348,6 +349,7 @@ function pg_dashboard_v2_queue_counts($user)
         $overdue = pg_dashboard_v2_queue_overdue(date('Y-m-d', $now));
         $counts['invoices'] = array(
             'lines' => count(array_filter(array_column($overdue, 'opening_txn_id'))),
+            'reminded' => erp_overdue_lines_ready() ? 1 : 0,
             'count' => count($overdue),
             'owed'  => erp_money_out(array_sum(array_column($overdue, 'open_base'))),
             'days'  => empty($overdue) ? 0 : max(array_map('intval', array_column($overdue, 'days'))),

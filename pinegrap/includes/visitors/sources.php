@@ -2,8 +2,8 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * The sources section of the Visitors overview: the channel split as one
- * stacked bar and a list with shares and changes, then the top referring
+ * The sources section of the Visitors overview: the channels in a table
+ * with their shares, drawn as meters, and changes, then the top referring
  * hosts, search engines, search terms, UTM source, medium and campaign,
  * tracking and affiliate codes, each with the earlier period's figure, and
  * a line saying which days came from the daily summary. Every figure comes
@@ -18,6 +18,8 @@
 if (!defined('PG_VISITORS_SCREEN')) {
     exit;
 }
+
+require_once(PG_FUNCTIONS_DIR . '/includes/visitors/cards.php');
 
 /**
  * How many values a top list shows.
@@ -211,34 +213,9 @@ function pg_visitors_sources_days_text(array $note)
 }
 
 /**
- * The channel split as one bar of segments, each as wide as its share.
- *
- * @param array $rows   pg_visitors_sources_channel_rows()
- * @param array $labels pg_visitors_sources_channel_labels()
- * @return string HTML
- */
-function pg_visitors_sources_stack(array $rows, array $labels)
-{
-    $segments = '';
-
-    foreach ($rows as $row) {
-        if ($row['visits'] <= 0) {
-            continue;
-        }
-
-        $name = isset($labels[$row['channel']]) ? $labels[$row['channel']] : $row['channel'];
-        $class = preg_replace('/[^a-z0-9_]/', '', strtolower($row['channel']));
-        $share = pg_visitors_percent($row['share'], 1);
-
-        $segments .= '<span class="pg-visitors-sources-segment is-' . h($class) . '" style="width:' . h(sprintf('%.1F', $row['share'])) . '%" title="' . h($name . ': ' . $share) . '"></span>';
-    }
-
-    return '<div class="pg-visitors-sources-stack" aria-hidden="true">' . $segments . '</div>';
-}
-
-/**
- * The channel list: a swatch matching the bar, the name, visits, share and,
- * when compared, the change (the earlier visits on hover).
+ * The channels in a table card: the name, visits, the share with a meter of
+ * the same length and, when compared, the change (the earlier visits on
+ * hover).
  *
  * @param array $rows    pg_visitors_sources_channel_rows()
  * @param array $labels  pg_visitors_sources_channel_labels()
@@ -256,13 +233,13 @@ function pg_visitors_sources_channel_table(array $rows, array $labels, $compare)
     $body = array();
 
     foreach ($rows as $row) {
-        $name = isset($labels[$row['channel']]) ? $labels[$row['channel']] : $row['channel'];
-        $class = preg_replace('/[^a-z0-9_]/', '', strtolower($row['channel']));
-
         $cells = array(
-            array('html' => '<span class="pg-visitors-sources-swatch is-' . h($class) . '" aria-hidden="true"></span>' . h($name)),
+            isset($labels[$row['channel']]) ? $labels[$row['channel']] : $row['channel'],
             array('html' => h(pg_format_number($row['visits'], 0)), 'sort' => $row['visits']),
-            array('html' => h(pg_visitors_percent($row['share'], 1)), 'sort' => $row['share']),
+            array(
+                'html' => '<span class="pg-visitors-meter" aria-hidden="true"><b style="width:' . h(pg_visitors_card_width($row['share'])) . '%"></b></span><span class="pg-visitors-meter-figure">' . h(pg_visitors_percent($row['share'], 1)) . '</span>',
+                'sort' => $row['share'],
+            ),
         );
 
         if ($compare) {
@@ -272,11 +249,11 @@ function pg_visitors_sources_channel_table(array $rows, array $labels, $compare)
         $body[] = $cells;
     }
 
-    return pg_visitors_table($headings, $body, array('caption' => lang('Visits by channel')));
+    return pg_visitors_card_table(lang('Sources'), $headings, $body, array('caption' => lang('Visits by channel')), lang('Visits by channel'));
 }
 
 /**
- * One top list as a small table: the value, visits and, when compared, the
+ * One top list as a table card: the value, visits and, when compared, the
  * change (the earlier visits on hover). The first rows show; the rest wait
  * behind "Show all".
  *
@@ -302,7 +279,7 @@ function pg_visitors_sources_top_table($title, array $rows, $compare)
 
     foreach ($rows as $row) {
         $cells = array(
-            array('html' => '<span class="text-break">' . h($row['value']) . '</span>'),
+            $row['value'],
             array('html' => h(pg_format_number($row['visits'], 0)), 'sort' => $row['visits']),
         );
 
@@ -313,11 +290,10 @@ function pg_visitors_sources_top_table($title, array $rows, $compare)
         $body[] = $cells;
     }
 
-    return pg_visitors_block($title, pg_visitors_table($headings, $body, array(
-        'caption'    => $title,
+    return pg_visitors_card_table($title, $headings, $body, array(
         'limit'      => PG_VISITORS_LIST_ROWS,
         'hide_first' => true,
-    )), 'pg-visitors-sources-list');
+    ));
 }
 
 /**
@@ -361,12 +337,9 @@ function pg_visitors_section_sources(array $period, array $user)
         $has_visits = $has_visits || ($row['visits'] > 0);
     }
 
-    if ($has_visits) {
-        $split = pg_visitors_sources_stack($channel_rows, $labels)
-            . pg_visitors_sources_channel_table($channel_rows, $labels, $compare);
-    } else {
-        $split = pg_visitors_empty();
-    }
+    $cards = $has_visits
+        ? pg_visitors_sources_channel_table($channel_rows, $labels, $compare)
+        : pg_visitors_card(lang('Sources'), pg_visitors_empty());
 
     $lists = '';
     $campaign_lists = '';
@@ -396,20 +369,23 @@ function pg_visitors_section_sources(array $period, array $user)
         }
     }
 
+    if ($lists !== '') {
+        $cards .= '<div class="pg-visitors-lists">' . $lists . '</div>';
+    }
+
     if ($campaign_count > 0) {
-        $lists .= '
-            <details class="pg-visitors-group">
-                <summary><i class="bi bi-chevron-right pg-visitors-group-chevron" aria-hidden="true"></i>' . h(lang('Campaigns and codes')) . ' <span class="pg-visitors-group-count">' . h(pg_format_number($campaign_count, 0)) . '</span></summary>
-                <div class="pg-visitors-sources-lists">' . $campaign_lists . '</div>
+        $cards .= '
+            <details class="pg-visitors-fold">
+                <summary><i class="bi bi-chevron-right" aria-hidden="true"></i>' . h(lang('Campaigns and codes')) . ' <span class="pg-visitors-fold-count">' . h(pg_format_number($campaign_count, 0)) . '</span></summary>
+                <div class="pg-visitors-lists">' . $campaign_lists . '</div>
             </details>';
     }
 
     $days = pg_visitors_sources_days_text($channels);
 
-    $body = '
-        <div class="pg-visitors-sources-split">' . $split . '</div>
-        <div class="pg-visitors-sources-lists">' . $lists . '</div>
-        ' . ($days !== '' ? '<p class="pg-visitors-note">' . h($days) . '</p>' : '');
+    if ($days !== '') {
+        $cards .= '<p class="pg-visitors-cards-note">' . h($days) . '</p>';
+    }
 
-    return pg_visitors_section('sources', lang('Sources'), $body);
+    return pg_visitors_cards('sources', lang('Sources'), $cards);
 }

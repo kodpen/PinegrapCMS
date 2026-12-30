@@ -670,7 +670,7 @@ $home_listing = function ($group, $card, $count, $gutter = '4') use ($widget_roo
         'config'   => array(
             'regionType'               => 'catalog_listing',
             'product_group_id'         => '{{product_group:' . $group . '}}',
-            'group_navigation'         => 'none',
+            'group_navigation'         => 'variant_sets',
             'items_per_page'           => $count,
             'max_results'              => $count,
             'order_by_field'           => 'sort_order',
@@ -3710,7 +3710,7 @@ $bookshop_css = implode("\n", array(
 
 return array(
     'name'        => lang('Bookshop'),
-    'version'     => '1.7.8',
+    'version'     => '1.7.9',
     'framework'   => 'bootstrap5',
     'order'       => 40,
     'icon'        => 'bi-book-half',

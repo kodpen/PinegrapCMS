@@ -71,7 +71,7 @@ function test_travel_shop_catalog()
 {
 	$d = _test_tvs_load();
 	$groups = $d['catalog']['groups'];
-	pg_assert_same(array('packages'), array_keys($groups), 'one group');
+	pg_assert_same(array('packages', 'deposits'), array_keys($groups), 'the packages, and the deposits among them');
 	pg_assert_same('root', $groups['packages']['parent'], 'under the site\'s top group');
 	$want = array();
 	foreach ($d['tours'] as $key => $t) $want['TRAVEL-DEPOSIT-' . strtoupper($key)] = $d['deposit'];

@@ -20,7 +20,7 @@ module: visitor_periods
 - At 390 px the tabs scroll sideways, the open one brought into view, and the field takes the full width.
 
 ## The Overview?
-- `includes/visitors/overview.php`: What needs attention (`pg_visitors_alerts_read()`, three rows, the rest behind "Show all"), four figures with their change (conversion rate only with commerce, Google clicks only when linked), Traffic with its measure in its own head, Sources, Content moves.
+- `includes/visitors/overview.php`: What needs attention (`pg_visitors_alerts_read()`, three rows, the rest behind "Show all"), four figures with their change (conversion rate with commerce, else forms submitted, Google clicks only when linked), Traffic with its measure in its own head, Sources, Content moves.
 - Content moves asks `pg_content_moves()` of the dashboard's card (30 days against the 30 before, whatever the period): no second rule.
 - The chart has two measures, Visitors and Page views. The drawing's third, new sessions, is the same count as Visitors.
 - Two chart measures in one canvas: a series carries `group`, the switch `data-pg-chart-switch="<canvas id>"` draws one.

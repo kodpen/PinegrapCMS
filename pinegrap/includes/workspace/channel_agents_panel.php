@@ -493,7 +493,7 @@ function ws_channel_agents_js_strings()
         'cha_not_seen'    => lang('Not seen'),
         'cha_help'        => lang('Open an agent to choose when it is woken here and what it may do by itself. Adding it changes only when it wakes, never what it may read.'),
         'cha_empty'       => lang('No agent in this channel yet.'),
-        'cha_add'         => lang('Add an agent'),
+        'cha_add'         => lang('Add to the channel'),
         'cha_choose'      => lang('Choose an agent'),
         'cha_remove'      => lang('Remove from the channel'),
         'cha_remove_ask'  => lang('Take this agent out of the channel? It is no longer woken here.'),

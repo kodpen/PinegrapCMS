@@ -40,18 +40,17 @@ $sample_deal = $deal_choices[1];
 $sample_room = $room_choices[0][1];
 $sample_departure = lang('Departure date');
 $sample_wishes = lang('It is our honeymoon: a quiet room if one is free, and we would love the balloon flight on the first morning.');
-$deposit_words = $money($deposit);
 
 // ── Page shells ─────────────────────────────────────────────────────────
 
 // The side column of the booking page: what happens next, then the
 // deposit, the deals and the travel information link.
-$booking_aside = function () use ($el, $heading, $link, $check_list, $deposit_words) {
+$booking_aside = function () use ($el, $heading, $link, $check_list, $widget) {
     $steps = array(
         lang('Your request opens its own page, and an account for you if you have none.'),
         lang('We check the places on your departure and answer there within a day, with the price.'),
         lang('Agree in a message; the status shows Confirmed once your places are held.'),
-        sprintf(lang('Nothing is paid now: a deposit of %s per traveller holds your places once we confirm them.'), $deposit_words),
+        lang('Nothing is paid now: a deposit per traveller holds your places once we confirm them.'),
     );
     $items = array();
     foreach ($steps as $n => $text) {
@@ -61,6 +60,7 @@ $booking_aside = function () use ($el, $heading, $link, $check_list, $deposit_wo
         $el('div', 'p-4 rounded-4 bg-body-tertiary mb-4', lang('How It Works'), array(
             $heading('h2', lang('What happens next'), 'h5 fw-semibold mb-3'),
             $el('ol', 'small text-body-secondary ps-3 mb-0', lang('List'), $items),
+            $widget('deposit_from'),
         )),
         $el('div', 'p-4 rounded-4 border', lang('Good to know'), array(
             $heading('h2', lang('Good to know'), 'h5 fw-semibold mb-3'),

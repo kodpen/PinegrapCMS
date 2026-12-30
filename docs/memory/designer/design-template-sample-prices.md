@@ -15,10 +15,9 @@ module: design_template_prices
 
 ## Why not `lang('$80')`?
 
-- The text then follows the language, not the currency: a Turkish site selling in dollars showed ₺2.500 in the clinic's list and $80 in its booking, a German site in euro showed dollars. Clinic, salon, café, law firm, realty, portfolio and app studio did so until PR #23586; the dealership's cars before.
+- The text then follows the language, not the currency: a Turkish site selling in dollars showed ₺2.500 in the clinic's list and $80 in its booking, a German site in euro showed dollars. Clinic, salon, café, law firm, realty, portfolio and app studio did so until PR #23586, Courses' editor samples after it; the dealership's cars before.
 - Only sites made from a design afterwards get it; saved pages keep their texts.
-- Test: `tests/design_template_site_prices_test.php` refuses an amount with a sign in a text of these seven and holds the four currencies.
-- The Courses template still has `lang('$79')` beside its `prices` (`pinegrap-courses/parts.php`).
+- Test: `tests/design_template_site_prices_test.php` refuses an amount with a sign in a text of these eight and holds the four currencies.
 
 ## What about the Turkish suffix?
 

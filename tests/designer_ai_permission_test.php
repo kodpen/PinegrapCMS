@@ -60,22 +60,20 @@ function test_designer_ai_permission_scopes_given()
 
 function test_designer_ai_permission_settings_line()
 {
-	$claude = ws_assistants_fold_claude(array('enabled' => true, 'missing' => array(), 'last_run' => 0, 'pages_lacking' => true), time());
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistants_list.php');
 
-	pg_assert_same(lang('Ready') . ' · ' . lang('cannot change pages yet'), $claude['line'], 'Claude\'s head names what it cannot do');
-	pg_assert_same(lang('Ready'), $claude['pill'][0], 'the pill stays Ready');
+	$facts = array('enabled' => true, 'missing' => array(), 'error' => '', 'last_run' => 0, 'pages_lacking' => true);
+	$claude = ws_assistants_list_claude($facts, time());
 
-	$ai = ws_assistants_fold_ai(array('enabled' => true, 'missing' => array(), 'pages_lacking' => true));
+	pg_assert_contains(lang('cannot change pages yet'), $claude['line'], 'Claude\'s row names what it cannot do');
+	pg_assert_same(lang('Ready'), $claude['state']['words'], 'the pill stays Ready');
+	pg_assert_same(lang('Built in') . ' · ' . lang('cannot change pages yet'), ws_assistants_list_ai($facts)['line'], 'Pinegrap AI\'s row the same');
+	pg_assert_same(lang('Built in'), ws_assistants_list_ai(array('pages_lacking' => false) + $facts)['line'], 'with the permission, the line alone');
 
-	pg_assert_same(lang('Ready') . ' · ' . lang('cannot change pages yet'), $ai['line'], 'Pinegrap AI\'s head the same');
+	$off = ws_assistants_list_claude(array('enabled' => false, 'missing' => array('x')) + $facts, time());
 
-	$plain = ws_assistants_fold_ai(array('enabled' => true, 'missing' => array(), 'pages_lacking' => false));
-
-	pg_assert_same(lang('On · answers in the channels'), $plain['line'], 'with the permission, the line as before');
-
-	$off = ws_assistants_fold_claude(array('enabled' => false, 'missing' => array('x'), 'last_run' => 0, 'pages_lacking' => true), time());
-
-	pg_assert_same(lang('Switched off'), $off['line'], 'switched off says so first');
+	pg_assert_same(lang('Off'), $off['state']['words'], 'switched off says so');
+	pg_assert_false(strpos($off['line'], lang('cannot change pages yet')) !== false, 'and nothing of pages');
 }
 
 function test_designer_ai_permission_fault_sentence()
