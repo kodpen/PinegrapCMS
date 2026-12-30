@@ -19,6 +19,10 @@ module: ecommerce, order_completion
 - An order with nothing to pay and no recurring line asks for no card and keeps none.
 
 ## Where do the digits come from when Stripe's message completes the order?
+- `payment_intent.succeeded` names the payment method by its id alone. Once the message is found to complete the order, the callback reads the payment once (operation `paid_details`, `GET /v1/payment_intents/{id}` with the method expanded, given up after 8 seconds) and the order gets the card's type, last four digits and expiry, as on the visitor's return. Before, such an order and its receipt named no card.
+- The read is made in `pg_payment_callback_receive()` under the order's lock, not in `notify()`: a message refused, ignored, a renewal's, repeated or for a completed order asks nothing.
+- Amount, order and transaction id stay the message's (`pg_payment_notify_add_details()`); a method the message names itself (BLIK) keeps its name.
+- A read that fails completes the order all the same, without the card; the Site Log has "The card of payment … could not be read from Stripe (…). The order is completed without it."
 - `setup_intent.succeeded` names the payment method by its id alone. `notify()` reads it once (`GET /v1/payment_methods/{id}`, given up after 8 seconds: `pg_payment_stripe_saved_card_details()`).
 - `pg_order_payment_card_digits()` writes the masked number and the expiry on a card order that keeps none; the subscription row and the receipt take the same four digits.
 - A read that fails leaves the card saved and the order completed: the order, the receipt and the row show no digits, and the Site Log has "The card was saved, but its last four digits could not be read from Stripe (…)". The callback logs a driver's lines after the first only when its message completed the order.
