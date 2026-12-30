@@ -114,6 +114,19 @@ function pg_page_clicks_own_sql($alias = '')
 }
 
 /**
+ * The condition that reads one record's rows in place of the page's own.
+ *
+ * @param array $item type and id
+ * @return string
+ */
+function pg_page_clicks_item_sql(array $item)
+{
+    $item = pg_page_clicks_item($item);
+
+    return " AND item_type = '" . $item['type'] . "' AND item_id = " . $item['id'];
+}
+
+/**
  * A record as the counter keeps it: one of the three types and a number;
  * type '' and id 0 for anything else. Pure.
  *
@@ -213,14 +226,17 @@ function pg_page_clicks_designer_config(array $user, $on, $ready, $software)
 
 /**
  * The designer layer's window: the last 30 days up to today, the report
- * route's default. Pure.
+ * route's default, or the last 7. Pure.
  *
- * @param int $now
+ * @param int   $now
+ * @param mixed $days 7; anything else is 30
  * @return array first and last day, Y-m-d
  */
-function pg_page_clicks_designer_window($now)
+function pg_page_clicks_designer_window($now, $days = 30)
 {
-    return array(date('Y-m-d', (int) $now - (29 * 86400)), date('Y-m-d', (int) $now));
+    $days = (is_scalar($days) && ((int) $days === 7)) ? 7 : 30;
+
+    return array(date('Y-m-d', (int) $now - (($days - 1) * 86400)), date('Y-m-d', (int) $now));
 }
 
 /**
@@ -993,16 +1009,18 @@ function pg_page_clicks_pages($from, $to, $device = '', $limit = 50)
 /**
  * One page's figures for a period: its views, the share reaching each tenth,
  * its elements most clicked first (each with its share of the views) and the
- * clicks counted in "other".
+ * clicks counted in "other". With a record, that record's on the page alone;
+ * the caller asks pg_page_clicks_records_ready() first.
  *
  * @param int    $page_id
  * @param string $from
  * @param string $to
  * @param string $device
  * @param int    $limit elements listed
+ * @param array  $item  type and id of a record, empty for the page
  * @return array views, reach, elements (area, role, url, label, clicks, share), other
  */
-function pg_page_clicks_page($page_id, $from, $to, $device = '', $limit = PG_PAGE_CLICKS_ELEMENTS)
+function pg_page_clicks_page($page_id, $from, $to, $device = '', $limit = PG_PAGE_CLICKS_ELEMENTS, array $item = array())
 {
     $out = array('views' => 0, 'reach' => pg_page_clicks_reach(array()), 'elements' => array(), 'other' => 0);
     $where = pg_page_clicks_where_sql($from, $to, $device);
@@ -1011,7 +1029,7 @@ function pg_page_clicks_page($page_id, $from, $to, $device = '', $limit = PG_PAG
         return $out;
     }
 
-    $where = 'page_id = ' . (int) $page_id . ' AND ' . $where . pg_page_clicks_own_sql();
+    $where = 'page_id = ' . (int) $page_id . ' AND ' . $where . ($item ? pg_page_clicks_item_sql($item) : pg_page_clicks_own_sql());
     $totals = db_items("SELECT kind, depth, SUM(hits) AS hits FROM page_click_daily"
         . " WHERE kind IN ('view', 'depth', 'other') AND " . $where . " GROUP BY kind, depth");
     $depths = array();

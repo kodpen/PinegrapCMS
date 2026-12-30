@@ -879,6 +879,7 @@
     "Records (JSON list)": "Kayıtlar (JSON listesi)",
     "Records agreement to e-mail": "E-posta iznini verildi olarak kaydeder",
     "Records and tables": "Kayıtlar ve tablolar",
+    "Records are counted on this page since {var:1}.": "Bu sayfada kayıtlar {var:1} tarihinden beri sayılıyor.",
     "Records are kept in one partition per month. Once all of a month is older than the period, the general job drops it in a moment and its file goes back to the disk; the records of the month the period ends in are removed a chunk at a time.": "Kayıtlar her ay için ayrı bir bölümde tutulur. Bir ayın tamamı saklama süresinden eski olduğunda genel görev o bölümü bir anda kaldırır ve dosyası diske geri döner; sürenin bittiği ayın kayıtları parça parça silinir.",
     "Records are kept in one partition per month. Once all of a month is older than the period, the general job drops it in a moment and its file goes back to the disk; the records of the month the period ends in are removed a chunk at a time. Shrink now rebuilds the table at once.": "Kayıtlar her ay için ayrı bir bölümde tutulur. Bir ayın tamamı saklama süresinden eski olduğunda genel görev o bölümü bir anda kaldırır ve dosyası diske geri döner; sürenin bittiği ayın kayıtları parça parça silinir. «Şimdi küçült» tabloyu hemen yeniden kurar.",
     "Records are listed under their project. Left empty, under No project.": "Kayıtlar projelerinin altında listelenir. Boş bırakılırsa Projesiz altında durur.",

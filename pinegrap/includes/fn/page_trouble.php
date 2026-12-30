@@ -422,9 +422,10 @@ function pg_page_trouble_name_fields(array $rows, array $fields)
  * @param string $device
  * @param int    $views  pg_page_clicks_page() views
  * @param int    $limit
+ * @param array  $item   type and id of a record, empty for the page
  * @return array each kind, area, role, url, label, views, share
  */
-function pg_page_trouble_page($page_id, $from, $to, $device, $views, $limit = PG_PAGE_TROUBLE_ELEMENTS)
+function pg_page_trouble_page($page_id, $from, $to, $device, $views, $limit = PG_PAGE_TROUBLE_ELEMENTS, array $item = array())
 {
     $where = pg_page_clicks_where_sql($from, $to, $device);
 
@@ -435,7 +436,7 @@ function pg_page_trouble_page($page_id, $from, $to, $device, $views, $limit = PG
     // Rows of one field may be joined below, so more than a small limit is read.
     $limit = max(1, (int) $limit);
     $rows = db_items("SELECT kind, area, role, url, label, SUM(hits) AS views FROM page_click_daily"
-        . " WHERE page_id = " . (int) $page_id . " AND kind IN ('rage', 'dead', 'left') AND " . $where . pg_page_clicks_own_sql()
+        . " WHERE page_id = " . (int) $page_id . " AND kind IN ('rage', 'dead', 'left') AND " . $where . ($item ? pg_page_clicks_item_sql($item) : pg_page_clicks_own_sql())
         . " GROUP BY kind, area, role, url, label ORDER BY views DESC, kind, area, role, url, label LIMIT " . max(PG_PAGE_TROUBLE_ELEMENTS, $limit));
     $rows = is_array($rows) ? $rows : array();
 

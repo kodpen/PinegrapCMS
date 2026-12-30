@@ -314,6 +314,7 @@ function test_every_reader_of_a_field_by_role_asks_who_may_read_it()
 		'includes/fn/seo.php pg_record_media_field_ids'                  => array(1, 'its callers hand it the fields visitors may read'),
 		'includes/fn/seo.php pg_visitor_label_content_rows'              => array(1, $setup),
 		'includes/fn/visitor_records.php pg_visitor_records_read'        => array(1, $panel),
+		'includes/panel/designer_clicks.php pg_designer_clicks_search'   => array(1, $panel),
 		'includes/forms/submitted_form_form.php pg_submitted_form_check_field' => array(1, $check),
 	);
 	$found = array();
