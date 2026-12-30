@@ -24,9 +24,10 @@ description: The step "Permission" of the Site keeper (site_keeper_allow.php): w
 - `ws_keeper_allow()` asks again who runs (`ws_site_keeper_assistant_refusal()`), where it reports, and whether the assistant is allowed in that channel (`ws_site_keeper_channel_assistant_refusal()`).
 
 ## What if a duty is allowed and does not start?
-- `ws_keeper_allow()` answers `stopped`, duty key => why, and the step shows it. Before, the reason was dropped: the screen said "set up" while every duty's flow stayed a draft, as the assistant was not in the channel (sandbox, 2026-12-27).
+- `ws_keeper_allow()` answers `stopped`, duty key => why, and the step shows it.
 
 ## Where is "Do not touch"?
+- The site's list stands first in the fold, read only: a duty only adds to it (`workspace-flows-assist-do-not-touch.md`).
 - A fold a duty with the four lines of `ws_keeper_touch_lines()`, each on until a person turns it off for that duty (`on.touch`); one turned on again goes as `off.touch`. A line that holds back a change the duty has by its name (`product.update.price`) says so, and the fold stands open (`ws_keeper_allow_touch_held()`). "Permission" on the running screen names what is not touched.
 
 ## Why did "Allow and start" say that the plan had changed, when nobody changed it?

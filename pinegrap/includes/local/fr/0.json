@@ -225,6 +225,7 @@
     "1 record carries only the address and is left out: it cannot be told whose it is.": "1 enregistrement ne porte que l’adresse et est laissé de côté : impossible de dire à qui il est.",
     "1 record carries only the phone number.": "1 enregistrement ne porte que le numéro de téléphone.",
     "1 record in 1 section": "1 enregistrement dans 1 section",
+    "1 record is read and never changed": "1 enregistrement est lu et jamais modifié",
     "1 record matches the filters.": "1 enregistrement correspond aux filtres.",
     "1 record matches the filters; it was not tried.": "1 enregistrement correspond aux filtres ; il n’a pas été essayé.",
     "1 record matches the filters; it was tried.": "1 enregistrement correspond aux filtres ; il a été essayé.",

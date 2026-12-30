@@ -599,6 +599,7 @@ function pg_settings_categories()
             'sections' => array(
                 'pgset-ws-agents'            => lang('Assistants and agents'),
                 'pgset-ws-permissions'       => lang('Permissions'),
+                'pgset-ws-never'             => lang('Do not touch'),
                 'pgset-ws-content-rules'     => lang('Content rules'),
                 'pgset-ws-keeper'            => lang('Site keeper'),
                 'pgset-ws-digest'            => lang('Daily digest'),
@@ -616,10 +617,11 @@ function pg_settings_categories()
                     . lang('workspace, pinegrap ai, assistant, licence, subscription key, key, connection')),
                 'pgset-ws-permissions'       => pg_settings_keywords(lang('workspace, assistant, agent, permission, permissions, access, scope, reads, proposes, without asking, off') . ', '
                     . lang('workspace, assistant, without asking, allow for good, permission, product on sale, offer')),
+                'pgset-ws-never'             => pg_settings_keywords(lang('workspace, assistant, do not touch, never change, protected records, page, form, product, file')),
                 'pgset-ws-content-rules'     => pg_settings_keywords(lang('workspace, assistant, content rules, blog, post, page text, product description, cover, style')),
                 'pgset-ws-keeper'            => pg_settings_keywords(lang('workspace, site keeper, assistant, duty, duties, permission, trial week')),
                 'pgset-ws-digest'            => pg_settings_keywords(lang('workspace, daily digest, daily summary, claude, pinegrap ai, channel, hour')),
-                'pgset-ws-assist'            => pg_settings_keywords(lang('workspace, flows, assistant jobs, stop all, do not touch, token share, outside assistants')),
+                'pgset-ws-assist'            => pg_settings_keywords(lang('workspace, flows, assistant jobs, stop all, token share, outside assistants')),
                 'pgset-ws-mcp'               => pg_settings_keywords(lang('workspace, mcp, mcp server, tools')),
                 'pgset-ws-voice'             => pg_settings_keywords(lang('workspace, voice, transcript, speech, spoken answers, key')),
                 'pgset-ws-canvas-templates'  => pg_settings_keywords(lang('workspace, canvas, template, design, agent, named layers')),
@@ -630,7 +632,7 @@ function pg_settings_categories()
                 'ws_mcp'   => 3,
                 // Daily digest: its topics' boxes.
                 'ws_digest_topic' => 1,
-                // Assistant jobs in flows: its drawer's entries, its area checks.
+                // The drawer of "Do not touch"; Assistant jobs in flows' area checks.
                 'ws_assist_never' => 1,
                 'ws_assist_outside_areas' => 1,
                 // A form still open with the switches of "Changes without asking".

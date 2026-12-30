@@ -11,7 +11,8 @@
  * message
  * transcripts and spoken answers (the services' addresses, models and keys),
  * the canvas templates, the assistant jobs
- * of flows (includes/workspace/assist_site_card.php) and each person's use
+ * of flows and the records no job changes, "Do not touch"
+ * (both includes/workspace/assist_site_card.php), and each person's use
  * of the assistants (includes/workspace/assistant_use.php).
  *
  * Each part is one folded row (includes/settings/fold.php) holding its card
@@ -323,13 +324,22 @@ if (!empty($ws_rows) || $ws_keeper || ws_bulk_ready()) {
 }
 
 // ── Assistant jobs in flows ──
-// The site's settings for the flow box "Complete with an assistant", its
-// "Do not touch" drawer and "Stop all".
+// The site's settings for the flow box "Complete with an assistant" and
+// "Stop all"; and "Do not touch", the site's list of records, with the
+// drawer that edits it.
 $ws_assist = ws_assist_site_card_values($ws_viewer, $ws_form);
 
 if ($ws_assist !== null) {
-    $ws_assist['in_dialog'] = !empty($pg_settings_in_dialog);
+    $ws_assist['keeper'] = ($ws_keeper !== null);
     $ws_parts['ws-assist'] = array('html' => ws_assist_site_card_html($ws_assist)) + ws_assistants_fold_assist($ws_assist['settings'], $ws_assist['today']);
+
+    $ws_all = '';
+    $ws_card = ws_assist_never_card_html($ws_assist, $ws_all);
+    $ws_parts['ws-never'] = array('html' => $ws_card) + ws_assistants_fold_never(count($ws_assist['never']));
+
+    if ($ws_all !== '') {
+        $pg_settings_modals[] = ws_settings_assistants_all_drawer('ws-never', $ws_all, !empty($pg_settings_in_dialog));
+    }
 
     if ($ws_assist['admin']) {
         $pg_settings_modals[] = ws_settings_assist_never_drawer($ws_assist, !empty($pg_settings_in_dialog));
