@@ -2514,8 +2514,14 @@ function pg_tr_store_owner_segments($owner_type, $owner_id, $segments, $kind = '
         }
     }
 
-    pg_tr_uses_rewrite($owner_type, $owner_id, $uses, $part);
+    $changed = pg_tr_uses_rewrite($owner_type, $owner_id, $uses, $part);
     pg_tr_addresses_hand_over($strings, $ids);
+
+    // After the hand-over, which reads the old wording's translation.
+    if ($changed && ($owner_type === 'form_records')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/translate/record_texts.php');
+        pg_tr_records_reworded($changed);
+    }
 
     return count($uses);
 }
