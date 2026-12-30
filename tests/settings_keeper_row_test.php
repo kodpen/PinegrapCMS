@@ -25,6 +25,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
 	define('PG_SETTINGS_ENTRY', true);
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/settings/later.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agents_settings.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistants_list.php');
@@ -187,6 +188,22 @@ function test_settings_keeper_row_reads_its_duties_when_it_opens()
 	pg_assert_same(array(array('On', 'pg-tone-teal'), false, true, false, array('allowance')), $out['first'] ?? $out);
 	pg_assert_same(array(true, true, array('allowance', 'stops', 'runs', 'week')), $out['opened']);
 	pg_assert_same(array('Paused', array(), true), $out['paused']);
+}
+
+// The opened row is drawn by settings_pane.php alone, where the pane's own
+// files are not loaded.
+function test_settings_keeper_row_loads_what_its_body_calls()
+{
+	pg_assert_contains("/includes/workspace/assistants_list.php'", pg_test_function_source('ws_site_keeper_row_html'));
+}
+
+// A row that needs attention arrives open: its body is read on the page, whose
+// script stands above the row, and in the dialog, which draws the pane again.
+function test_settings_keeper_row_arrives_open_and_is_read()
+{
+	$script = pg_settings_later_script();
+	pg_assert_contains("document.addEventListener('DOMContentLoaded', wakeOpen)", $script);
+	pg_assert_contains('setTimeout(window.pgSettingsLaterBound, 0)', $script);
 }
 
 // Nothing allowed yet, an ended one and none are all "not set up"; elsewhere

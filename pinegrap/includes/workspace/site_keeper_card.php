@@ -139,7 +139,7 @@ function ws_site_keeper_row_part($viewer, $form, $now)
         $rows[] = array(
             'icon' => ws_keeper_ready_duties()[$duty['ready']]['icon'] ?? 'bi-list-check',
             'name' => ws_keeper_duty_called($duty),
-            'line' => ws_keeper_duty_rhythm($viewer, $duty),
+            'line' => $duty['can'] ? ws_keeper_duty_rhythm($viewer, $duty) : (string) ($duty['cannot'][0] ?? ''),
             'last' => $ran ? lang(array('string' => 'Last run: {var:1}', 'vars' => ws_seen_ago_words($ran['at'], $now))) : '',
             'pill' => ws_keeper_duty_pill($duty, $ran, $week[$duty['key']] ?? null, $paused),
         );
@@ -226,12 +226,13 @@ function ws_site_keeper_new_html()
  * Everything else of it stays on its own screen. Pure but for lang().
  *
  * @param array   $facts ws_site_keeper_row_facts(), with its allowance
- * @param array[] $rows  icon, name, line, last, pill (label, tone) of each duty
+ * @param array[] $rows  icon, name, line (when it wakes, or why it cannot be done), last, pill (label, tone) of each duty
  * @param string  $form  the settings form's id
  * @return string HTML
  */
 function ws_site_keeper_row_html($facts, $rows, $form)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistants_list.php');
     $note = '';
     $list = '';
 

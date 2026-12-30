@@ -15,7 +15,8 @@ description: The row Site keeper of Site Settings › Assistants and agents: its
 
 ## What does the first request read?
 - The keeper, what is allowed and, while it is on, its allowance and the reason nothing starts, in the order of the screen's band. No run, week or paused duty is read.
-- The body is the later part `keeper` (`ui/settings-pane-later-parts.md`), `ws_site_keeper_row_part()`.
+- The body is the later part `keeper` (`ui/settings-pane-later-parts.md`), `ws_site_keeper_row_part()`. `settings_pane.php` draws it without the pane's own files, so a file whose function the body calls is required in `ws_site_keeper_row_html()`.
+- A row that arrives open is read by `pg_settings_later_script()` when the page is whole, and again each time the dialog draws a pane; before, it stayed at "Loading…".
 
 ## Why can the row and the keeper's screen not differ?
 - Both draw the bar with `ws_keeper_use_html()` and take a duty's pill and rhythm from `ws_keeper_duty_pill()` and `ws_keeper_duty_rhythm()` (`site_keeper_running.php`). An allowance that could not be read draws no bar.
