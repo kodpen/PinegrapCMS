@@ -4,7 +4,7 @@ description: Site Settings › Assistants and agents, the row "Do not touch" (Tu
 ---
 
 ## Where does the site's list "Do not touch" stand?
-- A folded row of its own, `ws-never`, second in "What they may do", section `pgset-ws-never` (`ws_assist_never_card_html()`, `includes/workspace/assist_site_card.php`). Its line says how many records are on it. It was a value row of "Assistant jobs in flows"; it moved because the list holds for the Site keeper too, and a rule for all was read as a flow setting (#PRNO).
+- A folded row of its own, `ws-never`, second in "What they may do", section `pgset-ws-never` (`ws_assist_never_card_html()`, `includes/workspace/assist_site_card.php`). Its line says how many records are on it. It was a value row of "Assistant jobs in flows"; it moved because the list holds for the Site keeper too, and a rule for all was read as a flow setting (#23728).
 - The card: one help line, a quiet "Edit" (administrator only), the records as rows with their kind, five, then "Show all N" in the drawer `pgset-ws-never-all`. The Site keeper is named only where its row is offered.
 - Turkish: "Dokunulmayacaklar" on the row, in the box and in the Site keeper's fold. Never "Dokunma listesi": it could mean what may be touched.
 
