@@ -73,7 +73,8 @@ function test_site_keeper_languages_the_link_to_the_switch()
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_runs.php');
 	$source = pg_test_function_source('ws_keeper_translated_url');
 	pg_assert_contains('!pg_designer_is_full($viewer)', $source);
-	pg_assert_true(strpos($source, 'pg_designer_is_full(') < strpos($source, 'pg_sw_widget_pages('), 'asked before any page is looked for');
+	pg_assert_true(strpos($source, 'pg_designer_is_full(') < strpos($source, 'pg_tr_record_form_page('), 'asked before any page is looked for');
+	pg_assert_same(0, preg_match('/pg_sw_widget_pages\(/', $source), 'the page is found by the translations module alone');
 	pg_assert_contains('ws_keeper_translated_link(', pg_test_function_source('ws_keeper_allow_duty_html'));
 	pg_assert_contains('ws_keeper_translated_link(', pg_test_function_source('ws_keeper_run_html'));
 }

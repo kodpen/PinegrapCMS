@@ -18,6 +18,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+/** The names the note on contents left out of the translation gives. */
+define('PG_TR_LEFT_OUT_NAMES', 3);
+
 /** The most texts one "keep as in the source" call writes. */
 define('PG_TR_ACCEPT_SOURCE_LIMIT', 500);
 
@@ -43,6 +46,63 @@ function pg_tr_screen_known_total($filter, $search, $scope_stats)
     $key = ($filter === 'all') ? 'total' : $filter;
 
     return isset($scope_stats[$key]) ? max(0, (int) $scope_stats[$key]) : null;
+}
+
+/**
+ * Where the list says which contents are not in the translation: above the
+ * texts of the whole site and of the group "Forms", and under "No text matches
+ * the filter." when a search found nothing, there and on a page's texts. It
+ * stands once, so an empty search has it under that line alone. Pure.
+ *
+ * @param int    $page_id the page chosen in the rail, 0 for none
+ * @param string $group   the group chosen in the rail, '' for none
+ * @param string $search
+ * @param bool   $found   does the list hold a text?
+ * @return string top | empty | '' for nowhere
+ */
+function pg_tr_screen_left_out_place($page_id, $group, $search, $found)
+{
+    if (!in_array((string) $group, array('', 'forms'), true)) {
+        return '';
+    }
+
+    if (((string) $search !== '') && !$found) {
+        return 'empty';
+    }
+
+    return ((int) $page_id > 0) ? '' : 'top';
+}
+
+/**
+ * The note's sentence: the first names of the collections, how many more
+ * there are, and what turns their contents on. A name opens the page that
+ * draws the records in the designer, for who may change the design. Pure but
+ * for lang().
+ *
+ * @param array $forms  pg_tr_record_forms_left_out()
+ * @param bool  $linked may the viewer change the design?
+ * @return string HTML, '' for no form
+ */
+function pg_tr_screen_left_out_html($forms, $linked)
+{
+    if (!$forms) {
+        return '';
+    }
+
+    $names = array();
+
+    foreach (array_slice($forms, 0, PG_TR_LEFT_OUT_NAMES) as $form) {
+        $url = $linked ? pg_tr_record_page_url($form['page']) : '';
+        $names[] = ($url !== '') ? '<a href="' . h($url) . '">' . h($form['name']) . '</a>' : '<b class="fw-medium">' . h($form['name']) . '</b>';
+    }
+
+    $more = count($forms) - count($names);
+
+    return implode(', ', $names)
+        . (($more > 0) ? ' ' . h(lang(array('string' => 'and {var:1} more', 'vars' => (string) $more))) : '') . ': '
+        . h((count($forms) === 1)
+            ? lang('Its contents are not in the translation. Turn on “Include the contents in translation” for each list and page that shows them.')
+            : lang('Their contents are not in the translation. Turn on “Include the contents in translation” for each list and page that shows them.'));
 }
 
 /**
