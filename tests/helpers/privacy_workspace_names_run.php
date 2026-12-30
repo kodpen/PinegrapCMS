@@ -54,6 +54,7 @@ foreach (array(
 	'includes/fn/privacy_copied_texts.php'    => null,
 	'includes/fn/privacy_names_left.php'      => array('pg_privacy_names_like'),
 	'includes/fn/privacy_workspace_names.php' => null,
+	'includes/fn/privacy_old_numbers.php'     => null,
 ) as $file => $names) {
 	$source = str_replace("\r\n", "\n", (string) file_get_contents($root . '/' . $file));
 

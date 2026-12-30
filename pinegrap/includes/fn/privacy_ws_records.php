@@ -57,13 +57,12 @@ function pg_privacy_ws_mark()
  */
 function pg_privacy_ws_records(array $scope)
 {
-    $records = array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_old_numbers.php');
 
-    foreach (array('contact' => 'contact_ids', 'erp_account' => 'account_ids') as $type => $key) {
-        $records[$type] = array_values(array_unique(array_filter(array_map('intval', (array) ($scope[$key] ?? array())))));
-    }
-
-    return array_filter($records);
+    return array_filter(array(
+        'contact'     => pg_privacy_scope_contact_numbers($scope),
+        'erp_account' => array_values(array_unique(array_filter(array_map('intval', (array) ($scope['account_ids'] ?? array()))))),
+    ));
 }
 
 /**

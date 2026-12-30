@@ -204,9 +204,10 @@ function pg_privacy_import_scope(array $scope)
  */
 function pg_privacy_import_items(array $scope)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_old_numbers.php');
     $rows = array();
 
-    foreach (array('contact' => $scope['contact_ids'], 'user' => $scope['user_ids']) as $kind => $ids) {
+    foreach (array('contact' => pg_privacy_scope_contact_numbers($scope), 'user' => $scope['user_ids']) as $kind => $ids) {
         foreach (array_chunk($ids, 200) as $some) {
             $rows = array_merge($rows, (array) db_items("SELECT id, import_id, source_key FROM import_items WHERE kind = '" . $kind . "' AND " . _pg_privacy_export_in('item_id', $some)));
         }

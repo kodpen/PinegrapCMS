@@ -453,11 +453,14 @@ function pg_privacy_erase_scope_ids(array $scope)
  */
 function pg_privacy_erase_lone_ids()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_old_numbers.php');
+
     $by_number = array_map(function ($entry) {
         return 'number_' . $entry . '_ids';
     }, array_keys(pg_privacy_erase_number_finds(pg_privacy_erase_tables())));
 
-    return array_merge(array('remote_comment_ids', 'ap_follower_ids', 'ap_reaction_ids', 'request_ids'), $by_number);
+    // The trail's line that led to a deleted contact's records goes with them.
+    return array_merge(array('remote_comment_ids', 'ap_follower_ids', 'ap_reaction_ids', 'request_ids'), $by_number, array_keys(pg_privacy_old_scope(array())));
 }
 
 /**
@@ -1475,7 +1478,7 @@ function pg_privacy_erase(array $input, array $operator, $apply = false, $let_th
         db_q("START TRANSACTION");
 
         if ($result['tables'] || pg_privacy_gift_kept_ids($work->places, 'replaced') || !($work->whole ? $closing : $told)) {
-            pg_audit('erase', 'person', 0, array(), pg_privacy_erase_audit_entry($scope, $result['tables'], $left, $marks, pg_privacy_names_left_entry($result['names_left']) + pg_privacy_ws_places_entry($result['ws_places']) + pg_privacy_gift_entry($work->gifts) + pg_privacy_places_entry($work->places)), '');
+            pg_audit('erase', 'person', 0, array(), pg_privacy_erase_audit_entry($scope, $result['tables'], $left, $marks, pg_privacy_names_left_entry($result['names_left']) + pg_privacy_ws_places_entry($result['ws_places']) + pg_privacy_gift_entry($work->gifts) + pg_privacy_places_entry($work->places), pg_privacy_old_left_entry($found)), '');
             $work->gifts = pg_privacy_gift_kept_mark($work->gifts, 'replaced', 'told');
             $work->places = pg_privacy_gift_kept_mark($work->places, 'replaced', 'told');
         }
