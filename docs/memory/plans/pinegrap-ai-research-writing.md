@@ -1,6 +1,6 @@
 ---
 name: pinegrap-ai-research-writing
-description: Plan pinegrap-ai-research-writing (RW0-RW4), shut: Pinegrap AI reaches the internet through the gateway, an advisor counted apart, an article written from a source sheet in three passes
+description: Plan pinegrap-ai-research-writing (RW0-RW4), open: Pinegrap AI reaches the internet through the gateway, an advisor counted apart, an article written from a source sheet in three passes
 ---
 
 ## Why?
@@ -24,7 +24,7 @@ description: Plan pinegrap-ai-research-writing (RW0-RW4), shut: Pinegrap AI reac
 - The name of the service's model is written nowhere in the repository.
 
 ## Which steps?
-- RW0, the platform, not this repository: `pinegrap-ai-research-writing-platform.md`. Nothing else starts before its answers.
+- RW0, the platform, not this repository: answered on 2026-12-30 (`pinegrap-ai-research-writing-platform.md`). Its fields: `workspace/pinegrap-ai-gateway-search.md`, `workspace/pinegrap-ai-gateway-licence-fields.md`.
 - RW1 = ALB9 of `assistant-looks-back-steps-2.md`: `search_web` and `read_web_page`. It stays in that plan; RW0 gives it its fields.
 - RW2 (M) after RW0: the advisor's tokens apart. Screen check.
 - RW3 (L, cut into steps when given out) after RW1: the writing duty in three passes.
@@ -32,6 +32,6 @@ description: Plan pinegrap-ai-research-writing (RW0-RW4), shut: Pinegrap AI reac
 - Screens and passes in words: `pinegrap-ai-research-writing-steps.md`.
 
 ## When?
-- Shut until RW0 is answered: no step can be built without the platform's answers. No release holds it (owner 2026-12-29, `workflow/decisions-made-product-464.md`).
+- Open since 2026-12-30: RW0 is answered, RW1 and RW2 can be given out. A site offers search only while the licence answer carries `searches_daily` above 0, so a step may land before the gateway's release. No release holds it (owner 2026-12-29, `workflow/decisions-made-product-464.md`).
 - The plan's holder marks lines `free`; a line without the word waits. The architect marks the chain when the answers are in.
 - RW3 belongs with the keeper that works through agents of their own role (`site-keeper-coordinator-direction.md`): its three passes are the first such agents.
