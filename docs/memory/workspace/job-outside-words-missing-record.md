@@ -13,9 +13,10 @@ description: A read by a number no record has does not mark an assistant's job a
 - A form record whose form's page is in the Recycle Bin: its row is there and both tools still read it whole. A record deleted for good has no row and is missing.
 
 ## What is said of a collection's number?
+- First the sentence a record the person may not see is answered with, so the answer does not tell whether a record exists.
 - `find_post_homes` and a duty's `scope.records.forms` name a collection by the page its form stands on. A model took that number for a record's; the run lost its right to publish and the card named a form record nobody can open (#23676).
-- The answer now says that the number is a collection's (or a plain form's) and that its records are read with `read_posts` (collections and the blog form) or `search_records` of type form. A form in the Recycle Bin is not named.
+- The answer now says that the number is a collection's (or a plain form's) and that its records are read with `read_posts` (collections and the blog form) or `search_records` of type form. A form in the Recycle Bin is not named, and a job whose person may read no form records is told only the first sentence.
 
-Tests: `tests/workspace_outside_words_test.php`, `tests/site_keeper_after_web_test.php`.
+Tests: `tests/workspace_outside_words_test.php`, `tests/site_keeper_after_web_test.php`, `tests/workspace_assist_reading_test.php`.
 
 Related: docs/memory/workspace/job-outside-words-mark.md, docs/memory/workspace/site-keeper-after-web-reads.md

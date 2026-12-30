@@ -443,9 +443,11 @@ function ws_assist_reading_pick($tools, $state)
  * @param array  $job
  * @param string $name
  * @param array  $args
+ * @param bool   $missing it reads a record that does not exist (ws_outside_words_missing()):
+ *                        answered so, never read, as the job is not marked for it
  * @return array what the model is told
  */
-function ws_assist_reading_run($row, &$state, $job, $name, $args)
+function ws_assist_reading_run($row, &$state, $job, $name, $args, $missing = false)
 {
     // The second pair of eyes looks at the proposals' records alone.
     if (ws_assist_second_is($row)) {
@@ -463,6 +465,12 @@ function ws_assist_reading_run($row, &$state, $job, $name, $args)
         ws_assist_log((int) $job['id'], 'refused', array('tool' => $name, 'reading' => $kind, 'action' => 'read'));
 
         return array('error' => 'Outside the job\'s permission: this cannot be read in this job. Leave it and go on.');
+    }
+
+    if ($missing) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
+
+        return array('error' => ws_outside_words_missing_said($job, $name, $args));
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');

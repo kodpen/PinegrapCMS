@@ -2527,8 +2527,10 @@ function ws_assist_tool_run($row, &$state, $name, $args)
     }
 
     $judged = false;
+    // A record that does not exist holds no words; it is answered below, never read.
+    $missing = ws_outside_words_missing($name, (array) $args);
 
-    if (ws_outside_words_tool($name, (array) $args)) {
+    if (!$missing && ws_outside_words_tool($name, (array) $args)) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_own_draft.php');
 
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_site_text.php');
@@ -2611,6 +2613,10 @@ function ws_assist_tool_run($row, &$state, $name, $args)
         case 'read_record':
             if (ws_assist_gate($job, $type, 'read', $id) === 'off') {
                 return $refused('read');
+            }
+
+            if ($missing) {
+                return array('error' => ws_outside_words_missing_said($job, $name, (array) $args));
             }
 
             // A page's or a record's texts, where translations are not off.
@@ -2908,7 +2914,7 @@ function ws_assist_tool_run($row, &$state, $name, $args)
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_site_text.php');
 
             try {
-                $read = ws_assist_reading_run($row, $state, $job, $name, $args);
+                $read = ws_assist_reading_run($row, $state, $job, $name, $args, $missing);
             } finally {
                 // Set for this one reading (ws_keeper_site_read()).
                 $narrowed = (pg_site_content_narrow() !== null);

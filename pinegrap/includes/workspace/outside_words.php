@@ -75,6 +75,81 @@ function ws_outside_words_tool($name, $args)
 }
 
 /**
+ * Does a call read one record by a number no record has? Such a record holds
+ * no words, so the job is not marked for it; the caller answers the call
+ * itself (ws_outside_words_missing_said()) and reads nothing. True only where
+ * the database counted no row: an error, a kind that is not named here and a
+ * call without a number are not known to be missing.
+ *
+ * @param string $name
+ * @param array  $args
+ * @return bool
+ */
+function ws_outside_words_missing($name, $args)
+{
+    $word = function ($key) use ($args) {
+        return is_scalar($args[$key] ?? null) ? strtolower(trim((string) $args[$key])) : '';
+    };
+    $tables = array('form' => 'forms', 'order' => 'orders', 'contact' => 'contacts', 'comment' => 'comments');
+    $id = (int) $word('id');
+    $of = 0;
+
+    if ((string) $name === 'read_record') {
+        $table = $tables[$word('type')] ?? '';
+    } else {
+        $table = (((string) $name === 'read_module') && ($word('kind') === 'form_submissions')) ? 'forms' : '';
+        // The form it is asked of: a record of another form is not found there.
+        $of = (int) $word('of_id');
+    }
+
+    if (($table === '') || ($id <= 0)) {
+        return false;
+    }
+
+    $count = db_value("SELECT COUNT(*) FROM " . $table . " WHERE id = '" . $id . "'" . (($of > 0) ? " AND page_id = '" . $of . "'" : ''));
+
+    return is_numeric($count) && ((int) $count === 0);
+}
+
+/**
+ * What a call by a number no record has is answered. The number of a form is
+ * the number of the page it stands on, and is easily taken for a record's:
+ * the answer says so and how that form's records are read, to a job whose
+ * person may read form records. The first sentence is the one a record the
+ * person may not see is answered with, so the two are not told apart.
+ *
+ * @param array  $job
+ * @param string $name
+ * @param array  $args a call ws_outside_words_missing() is true for
+ * @return string
+ */
+function ws_outside_words_missing_said($job, $name, $args)
+{
+    $type = ((string) $name === 'read_module') ? 'form' : strtolower(trim((string) $args['type']));
+    $id = (int) $args['id'];
+    $said = 'There is no such record, or the person who asked may not see it.';
+
+    if (($type !== 'form') || !isset(ws_ai_readable_types(ws_ai_viewer((int) $job['actor_id']))['form'])) {
+        return $said;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/blog_form.php');
+    $collections = function_exists('pg_coll_ready') && pg_coll_ready();
+    $form = db_item("SELECT page.page_id" . ($collections ? ', custom_form_pages.collection' : '') . "
+        FROM page LEFT JOIN custom_form_pages ON custom_form_pages.page_id = page.page_id
+        WHERE page.page_id = '" . $id . "' AND " . pg_form_page_sql('page') . pg_designer_not_binned_sql('page.page_folder'));
+
+    if (!$form) {
+        return $said;
+    }
+
+    $home = !empty($form['collection']) || ($id === (int) pg_blog_form_page_id());
+
+    return $said . ' ' . $id . ' is the number of a ' . ($home ? 'collection' : 'form') . ', not of a record: its records are read with '
+        . ($home ? 'read_posts (home ' . $id . ') or ' : '') . 'search_records (type form).';
+}
+
+/**
  * Whether a job begins with words from outside: by what started its run, the
  * values its instruction is filled with and the records its list goes
  * through. An event is inside when its name begins with an inside kind of
