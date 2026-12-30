@@ -6,6 +6,9 @@ description: What the site looks at by code before an article of the Site keeper
 ## What is looked at right before the publication?
 - `ws_keeper_before_held()`, a line of `ws_keeper_held_more()`, so asked before the write and once more right at it. Only for a record the keeper made: what people wrote is theirs.
 - `embed`: anything of `ws_keeper_embeds_in()`: a script, a form or its fields, an embedded page or player, a style, a handler on a tag, an address that is a script. An svg drawing and a button are free.
+- It reads a text whole, tag by tag as a browser does, from every place a tag may begin, at a cost of its length. A text it could not read (`$read` false) is not clean: `embed` here, and refused as the run writes, whatever stood in the record before.
+- An embed that stood in the changed text stays only as it stood: the whole tag, a script or style with what is in it.
+- HTML shown in a text in escaped form (`&lt;script&gt;`) is free.
 - `links`: a link of the site that leads to nothing a visitor finds, or to another language (`ws_keeper_article_links_wrong()`). It may have died since the article was written.
 - `twin`: another article on the subject came meanwhile (`ws_content_look_home()`).
 - What is held stays a proposal with the reason on its card; a person may still apply it.
