@@ -27,7 +27,7 @@ description: Plan (owner 2026-12-30, poll 13513): a connected system opens a per
 - Turkish with `php tools/tr_add.php`; the de, es and fr packs in the same PR.
 
 ## What are the steps?
-- PRA1 (M) `free` after #23743: all of the above in one PR, with the tests and the run below.
+- PRA1 (M) `free` All of the above in one PR, with the tests and the run below.
 - PRA2 (S) after PRA1, by the architect: close-out; this file is deleted.
 
 ## What does PRA1 prove?
