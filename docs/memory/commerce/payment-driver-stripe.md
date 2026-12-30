@@ -10,7 +10,7 @@ description: Stripe on PaymentIntents (gateway 'Stripe PaymentIntents', 11.0.24,
 
 ## How does a card payment go?
 - The express order widget draws `_eo_hosted_card_html()` when `pg_payment_hosted_card_driver()` answers; `prepare()` gives script, publishable key, amount (Stripe units), currency, method types, capture method, locale.
-- `assets/js/payment_hosted.js` (bundle `payment_hosted.min.js`) moves the box into `[data-pg-eo-cc-fields]`, disables the site's inputs, mounts the Payment Element (deferred mode), and on submit puts a ConfirmationToken into `payment_token` and calls `requestSubmit()` (handlers run once).
+- `assets/js/payment_hosted.js` (bundle `payment_hosted.min.js`) moves the box into `[data-pg-eo-cc-fields]`, disables the site's card inputs, mounts the Payment Element (deferred mode), and on submit puts a ConfirmationToken into `payment_token` and calls `requestSubmit()` (handlers run once).
 - `stripe.elements()` gets `captureMethod` and `allowedPaymentMethodTypes` from `prepare()`; they must equal the `capture_method` and `payment_method_types` `authorize()` sends, or Stripe refuses every confirmation (Authorize mode, #937).
 - `authorize()` creates and confirms the intent for the order total (metadata order id; idempotency key from order + token + amount). succeeded → paid, requires_capture → authorized, processing → pending, `redirect_to_url` → redirect with state, `blik_authorize` → BLIK's waiting page; other next actions are cancelled and refused.
 - It, the card save and a renewal's confirmation send `use_stripe_sdk` false, or a 3-D Secure card (test card 3220) gets that action: refused.
@@ -19,7 +19,7 @@ description: Stripe on PaymentIntents (gateway 'Stripe PaymentIntents', 11.0.24,
 
 ## Refund and cancel?
 - `refund()`: `/v1/refunds` by `payment_intent`, or `charge` for a `ch_` id; key: order, payment, amount, `refunded_amount`; no answer: unclear. `cancel()`: cancel, or refund once taken.
-- Architect (2026-12-30): visitors read Stripe's words only for a `card_error`: `payment-stripe-key-refusal.md`.
+- Which errors a visitor reads in Stripe's words, and which in the site's: `payment-stripe-key-refusal.md`.
 
 ## Security policy?
 - A definition may list `csp` hosts (script-src, frame-src, connect-src; https origins, `https://*.` allowed). `waf_csp_add_payment_sources()` adds the card gateway's to the built-in policy. Stripe's: script `js.stripe.com`, `*.js.stripe.com`; frame those, `hooks.stripe.com`, `link.com`, `*.link.com`; connect `api.stripe.com`, `link.com`, `*.link.com` (Link always listed). A custom policy adds its own.
