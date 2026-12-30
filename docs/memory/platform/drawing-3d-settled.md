@@ -22,6 +22,8 @@ description: 3D drawings: what the owner and the platform side settled on 2026-1
 
 ## What is open?
 - Settled since: the site mark is 32 random hex, sent on every call as `X-Pinegrap-Install` (`drawing-3d-client.md`).
-- `names` by language in the catalogue: asked of the platform side, not answered at the plan's close (2026-12-28); the kept answers have no `names` field.
+- `names` by language: answered on 2026-12-30. The catalogue (service 0.4.2) carries none; each of its 186 things has `en` and `tr`, which the software reads, so a German, Spanish or French panel shows English.
+- For another language the form is `names` {language code: name} on a thing and `group_names` {group: {language code: name}} at the catalogue's top, with `en`, `tr` and `groups` kept; the platform's side adds the languages it is told. The list `de`, `es`, `fr` was given to the owner for it on 2026-12-30.
+- Confirmed on 2026-12-30: a writing place's `width` is always a percent of the picture's width and `height` of its height; they are turned to pixels first and then rotated clockwise by `angle`, between -80 and 80. A steeper place comes with `angle` 0 and its size along the picture's axes. A slanted face's corners are not given. The software computes it so.
 
 Related: docs/memory/platform/drawing-3d-overview.md, docs/memory/platform/drawing-3d-contract.md, docs/memory/platform/drawing-3d-rules.md

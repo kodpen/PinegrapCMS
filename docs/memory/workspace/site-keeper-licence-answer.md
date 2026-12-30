@@ -6,7 +6,7 @@ description: What the licence's daily answer may carry for the Site keeper: ai.u
 ## Which field does the service send?
 - In the answer of `GET /license`, inside the block `ai`: `unattended_stop`, a list of names, e.g. `["vendor-model-2026-10-01"]`.
 - Architect (2026-12-27): absent changes nothing; an empty list clears what was kept; a value that is no list of short texts (1 to 190 characters, 500 at most) is ignored whole. It stops and never starts anything.
-- The name stands in one constant, `WS_KEEPER_MODELS_FIELD`. Kept as the row `ws_site_keeper_models_stopped` of `config_text` whenever a licence answer is read (`ws_ai_quota_keep()`). The service does not send it yet.
+- The name stands in one constant, `WS_KEEPER_MODELS_FIELD`. Kept as the row `ws_site_keeper_models_stopped` of `config_text` whenever a licence answer is read (`ws_ai_quota_keep()`). Told on 2026-12-30: the gateway sends it in every answer as a list, empty for now, from its next release.
 
 ## What is compared?
 - Architect (2026-12-27): only a site's own connected models. Pinegrap AI is not asked for its version, and nothing is compared for it.
