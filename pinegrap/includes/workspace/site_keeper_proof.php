@@ -208,6 +208,12 @@ function ws_keeper_letters_whole($text)
     return preg_match('//u', (string) $text) ? (string) $text : (string) mb_convert_encoding((string) $text, 'UTF-8', 'UTF-8');
 }
 
+/** What names a text that could not be read to its end: its beginning. Pure. */
+function ws_keeper_text_start($text)
+{
+    return mb_substr(trim((string) $text), 0, 60) . '…';
+}
+
 /**
  * The figures of a text: dates and times under a key of their own, numbers
  * under ws_keeper_figure_key(), and whether a sign, a code or a percentage
@@ -337,16 +343,28 @@ function ws_keeper_value_like($text)
  * those written out, mail addresses among them. Pure.
  *
  * @param string $text
+ * @param bool   $read false where a pattern gave up: an address may be missing
  * @return string[]
  */
-function ws_keeper_links_in($text)
+function ws_keeper_links_in($text, &$read = true)
 {
-    $text = (string) $text;
-    preg_match_all('/\b(?:href|src|action|poster)\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s"\'>]+))/i', $text, $html, PREG_SET_ORDER);
-    preg_match_all('/\]\(\s*<?([^)\s>]+)/', $text, $marked);
-    preg_match_all('~(?<![\w/])(?:https?:)?//[^\s<>"\'()\[\]]+~iu', $text, $written);
-    preg_match_all('/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i', $text, $mails);
-    $out = array_merge($marked[1], $written[0], $mails[0]);
+    $text = ws_keeper_letters_whole($text);
+    $read = true;
+    $all = function ($pattern, $order) use ($text, &$read) {
+        $read = (preg_match_all($pattern, $text, $found, $order) !== false) && $read;
+
+        return (array) $found;
+    };
+
+    // No pattern gives anything back, as in ws_keeper_record_numbers_in().
+    $html = $all('/\b(?:href|src|action|poster)\s*+=\s*+(?:"([^"]*+)"|\'([^\']*+)\'|([^\s"\'>]++))/i', PREG_SET_ORDER);
+    $marked = $all('/\]\(\s*+<?([^)\s>]++)/', PREG_PATTERN_ORDER);
+    $written = $all('~(?<![\w/])(?:https?:)?//[^\s<>"\'()\[\]]++~iu', PREG_PATTERN_ORDER);
+    // A mail address begins where its row of signs does, or right after the one
+    // before it, and ends with the last name of two letters or more.
+    $label = '[A-Z0-9-]*+\.';
+    $mails = $all('/(?:\G|(?<![A-Z0-9._%+-]))[A-Z0-9._%+-]++@\.?+(?:(?:' . $label . '(?![A-Z]{2}))*+' . $label . '(?=[A-Z]{2}))++[A-Z]{2,}+/i', PREG_PATTERN_ORDER);
+    $out = array_merge($marked[1] ?? array(), $written[0] ?? array(), $mails[0] ?? array());
 
     foreach ($html as $one) {
         $out[] = (string) end($one);
@@ -590,8 +608,13 @@ function ws_keeper_told_by($told, $name, $args, $result, $opened)
             // its address is a value or a line of its own: one inside a
             // sentence is that text's word.
             $page = ws_keeper_links_in(implode("\n", array_merge(array((string) ($result['source'] ?? '')), (array) ($result['addresses'] ?? array()))));
-            preg_match_all('~(?:^|"\s*:\s*")\s*(?:[\p{L}]{1,12}:\s*)?(https?://[^\s"<>]+)\s*(?=$|"\s*[,}\]])~mu', $page ? '' : $data, $found);
-            $told['sources'] = array_slice($told['sources'] + array_fill_keys(array_map('ws_keeper_link_key', $page ?: $found[1]), $page ? 'page' : 'found'), 0, WS_KEEPER_TOLD_MAX, true);
+            $each = preg_match_all('~(?:^[^\S\n]*+|"\s*+:\s*+"\s*+)(?:\p{L}{1,12}:\s*+)?(https?://[^\s"<>]++)(?=[^\S\n]*+$|\s*+(?:\z|"\s*+[,}\]]))~mu', $page ? '' : ws_keeper_letters_whole($data), $found);
+            $told['sources'] = array_slice($told['sources'] + array_fill_keys(array_map('ws_keeper_link_key', $page ?: ($found[1] ?? array())), $page ? 'page' : 'found'), 0, WS_KEEPER_TOLD_MAX, true);
+
+            // Sources that could not be read are still to be named: an entry no address opens.
+            if ($each === false) {
+                $told['sources']['…'] = 'found';
+            }
         }
 
         return $told;
@@ -807,9 +830,11 @@ function ws_keeper_unopened($type, $action, $id, $fields, $opened, $types)
         }
     }
 
-    preg_match_all('/<[@#]([a-z_]+:\d+)>/', ws_keeper_change_texts($fields), $tags);
+    $text = ws_keeper_change_texts($fields);
+    $read = preg_match_all('/<[@#]([a-z_]++:\d++)>/', $text, $tags);
+    $tagged = ($read === false) ? array(ws_keeper_text_start($text)) : $tags[1];
 
-    return array_values(array_diff(array_unique(array_merge($named, $tags[1])), $opened));
+    return array_values(array_diff(array_unique(array_merge($named, $tagged)), $opened));
 }
 
 /**
@@ -859,7 +884,7 @@ function ws_keeper_path_unread($text, $told, $own)
         }
     }
 
-    return $read ? '' : mb_substr(trim($text), 0, 60) . '…';
+    return $read ? '' : ws_keeper_text_start($text);
 }
 
 /** Every text of a change's values, a line each; a colour is none. Pure. */
@@ -899,7 +924,9 @@ function ws_keeper_design_change($name, $args)
 
     foreach (array('css', 'style') as $look) {
         if (isset($args[$look])) {
-            $args[$look] = implode("\n", ws_keeper_links_in(is_scalar($args[$look]) ? (string) $args[$look] : (string) json_encode($args[$look], JSON_UNESCAPED_SLASHES)));
+            $links = ws_keeper_links_in(is_scalar($args[$look]) ? (string) $args[$look] : (string) json_encode($args[$look], JSON_UNESCAPED_SLASHES), $read);
+            // A style that could not be read goes on whole, to be asked about there.
+            $args[$look] = $read ? implode("\n", $links) : $args[$look];
         }
     }
 
@@ -1006,10 +1033,11 @@ function ws_keeper_elements_cut($text, $names, $with, $too)
  */
 function ws_keeper_sources_part($text)
 {
-    preg_match_all('/(?:sources|kaynaklar|kaynakça|quellen|fuentes|fontes|fonti|bronnen|источники|المصادر)/iu', (string) $text, $heads, PREG_OFFSET_CAPTURE);
+    $text = ws_keeper_letters_whole($text);
+    preg_match_all('/(?:sources|kaynaklar|kaynakça|quellen|fuentes|fontes|fonti|bronnen|источники|المصادر)/iu', $text, $heads, PREG_OFFSET_CAPTURE);
     $last = end($heads[0]);
 
-    return $last ? substr((string) $text, (int) $last[1]) : '';
+    return $last ? substr($text, (int) $last[1]) : '';
 }
 
 /**
@@ -1056,7 +1084,7 @@ function ws_keeper_article_links_wrong($text, $own)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_content.php');
     $language = null;
 
-    foreach (ws_keeper_links_in($text) as $link) {
+    foreach (ws_keeper_links_in($text, $read) as $link) {
         list(, $parsed) = ws_keeper_link_read($link);
 
         if (($parsed['result'] !== null) || isset($own[ws_keeper_link_key($link)])) {
@@ -1073,7 +1101,7 @@ function ws_keeper_article_links_wrong($text, $own)
         }
     }
 
-    return null;
+    return $read ? null : array('about' => 'link', 'what' => ws_keeper_text_start($text));
 }
 
 /**
@@ -1121,7 +1149,7 @@ function ws_keeper_change_unread($job, $told, $opened, $change)
     $listed = array_map('ws_keeper_link_key', ws_keeper_links_in(ws_keeper_sources_part($text)));
     $sourced = (bool) array_intersect($listed, array_keys($told['sources']));
 
-    foreach (ws_keeper_links_in($text) as $link) {
+    foreach (ws_keeper_links_in($text, $read) as $link) {
         $key = ws_keeper_link_key($link);
 
         if (isset($told['sources'][$key])) {
@@ -1131,6 +1159,10 @@ function ws_keeper_change_unread($job, $told, $opened, $change)
         } elseif (!ws_keeper_link_stands($link, $told, $own['links'])) {
             return array('about' => 'link', 'what' => $link);
         }
+    }
+
+    if (!$read) {
+        return array('about' => 'link', 'what' => ws_keeper_text_start($text));
     }
 
     // A redirect names the address that is no more, a page the one it gets.
@@ -1283,24 +1315,35 @@ function ws_keeper_unread_log($job, $unread, $type, $said = false)
  */
 function ws_keeper_sentence_unread($said, $told, $kept, $words)
 {
-    preg_match_all('/<[@#]([a-z_]+:\d+)>/', $said, $tags);
+    $said = ws_keeper_letters_whole($said);
+
+    if (preg_match_all('/<[@#]([a-z_]++:\d++)>/', $said, $tags) === false) {
+        return array('about' => 'record', 'what' => ws_keeper_text_start($said));
+    }
 
     foreach (array_diff($tags[1], $kept['opened']) as $record) {
         return array('about' => 'record', 'what' => $record);
     }
 
-    foreach (ws_keeper_links_in($said) as $link) {
+    foreach (ws_keeper_links_in($said, $read) as $link) {
         if (!ws_keeper_link_stands($link, $told)) {
             return array('about' => 'link', 'what' => $link);
         }
+    }
+
+    if (!$read) {
+        return array('about' => 'link', 'what' => ws_keeper_text_start($said));
     }
 
     if (ws_keeper_path_unread($said, $told, $told['paths']) !== '') {
         return array('about' => 'link', 'what' => ws_keeper_path_unread($said, $told, $told['paths']));
     }
 
-    $numbered = '/(?<![\p{L}\p{N}])(\p{L}{3,})\h*(?:no|number|numarası|id)?[.:]?\h*#?\h*(\d+)(?![\p{L}\p{N}]|[.,:]\d)|(?<![\p{L}\p{N}])#?(\d+)\h*(?:numaralı|no\'?lu|nolu)\h+(\p{L}{3,})/ui';
-    preg_match_all($numbered, $said, $found, PREG_SET_ORDER);
+    $numbered = '/(?<![\p{L}\p{N}])(\p{L}{3,}+)\h*+(?:no|number|numarası|id)?[.:]?\h*+#?\h*+(\d++)(?![\p{L}\p{N}]|[.,:]\d)|(?<![\p{L}\p{N}])#?(\d++)\h*+(?:numaralı|no\'?lu|nolu)\h++(\p{L}{3,}+)/ui';
+
+    if (preg_match_all($numbered, $said, $found, PREG_SET_ORDER) === false) {
+        return array('about' => 'number', 'what' => ws_keeper_text_start($said));
+    }
 
     foreach ($found as $one) {
         $kind = $words[mb_strtolower((($one[1] ?? '') !== '') ? $one[1] : $one[4])] ?? '';

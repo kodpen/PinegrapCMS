@@ -235,6 +235,48 @@ function test_site_keeper_proof_a_long_text_loses_no_number_and_no_address()
 	pg_assert_same(array('/real-page'), ws_keeper_paths_in("\xC3 x /real-page"), 'a broken letter before an address');
 }
 
+// Nor a link, or a record's number in a sentence of the report.
+function test_site_keeper_proof_a_long_text_loses_no_link_and_no_numbered_record()
+{
+	$jit = ini_get('pcre.jit');
+	$words = array('order' => 'order');
+	$told = ws_keeper_told_add(array(), '', false);
+	$kept = array('calls' => 0, 'opened' => array());
+	$out = array();
+
+	foreach (array('1', '0') as $on) {
+		ini_set('pcre.jit', $on);
+
+		foreach (array(5000, 60000) as $times) {
+			$out['order ' . $times . ', jit ' . $on] = array('record order:777777', ws_keeper_sentence_unread('order' . str_repeat(' ', $times) . '. x order no 777777 x', $told, $kept, $words));
+		}
+
+		foreach (array(array('a@', 'a.', 10000), array('a@', 'a-', 10000), array('', 'a', 60000), array('href', ' ', 60000), array('](', ' ', 60000), array('', 'http://a', 10000)) as list($start, $piece, $times)) {
+			$read = true;
+			$links = ws_keeper_links_in($start . str_repeat($piece, $times) . ') "> [x](/real-page) b@shop.example', $read);
+			$found = in_array('/real-page', $links, true) && in_array('b@shop.example', $links, true) && $read;
+			$out[$start . $piece . ' x ' . $times . ', jit ' . $on] = array('found', array('about' => $found ? 'found' : 'lost'));
+		}
+	}
+
+	ini_set('pcre.jit', $jit);
+
+	foreach ($out as $name => list($due, $found)) {
+		pg_assert_same($due, trim(($found['about'] ?? '') . ' ' . ($found['what'] ?? '')), $name);
+	}
+
+	pg_assert_true(in_array('https://shop.example/a', ws_keeper_links_in("\xC3 x https://shop.example/a"), true), 'a broken letter');
+	pg_assert_same('record', ws_keeper_sentence_unread("\xC3 x order no 777777", $told, $kept, $words)['about'] ?? null, 'a broken letter before a number');
+}
+
+// What the link patterns take and leave where one of the parts could be read two ways.
+function test_site_keeper_proof_links_keep_their_ends()
+{
+	foreach (array('a@b.com.x1' => 'a@b.com', 'a@b.c' => '', 'a@b.co.uk.' => 'a@b.co.uk', 'a@b.comc@d.net' => 'a@b.comc', 'a@b.com-x@d.net' => 'a@b.com -x@d.net', 'a@b@c.net' => 'b@c.net', '](<>)' => '<', 'href=">' => '', '] (/x)' => '') as $text => $links) {
+		pg_assert_same($links, implode(' ', ws_keeper_links_in($text)), $text);
+	}
+}
+
 // What the bounded patterns take and leave where one of the parts could be read two ways.
 function test_site_keeper_proof_numbers_and_addresses_keep_their_ends()
 {
@@ -265,6 +307,11 @@ function test_site_keeper_proof_a_text_that_cannot_be_read_does_not_hold()
 	$number = ws_keeper_number_unread('Order 777', $told);
 	$path = ws_keeper_path_unread('See /nope', $told, array());
 	$paths = ws_keeper_path_keys('See /nope');
+	$links = ws_keeper_links_in('See https://nope.example', $read);
+	$said = ws_keeper_sentence_unread('See https://nope.example', $told, array('calls' => 0, 'opened' => array()), array());
+	$wrong = ws_keeper_article_links_wrong('See https://nope.example', array());
+	$opened = ws_keeper_told_add(array(), 'See https://nope.example', true)['links'];
+	$web = ws_keeper_told_by(array(), 'read_outside_source', array('source' => 'web'), array('data' => "x\nhttps://nope.example"), array())['sources'];
 	ini_set('pcre.backtrack_limit', $limit);
 	ini_set('pcre.jit', $jit);
 
@@ -274,6 +321,11 @@ function test_site_keeper_proof_a_text_that_cannot_be_read_does_not_hold()
 	pg_assert_same('unread', $number['key'] ?? null, 'a number');
 	pg_assert_same('See /nope…', $path, 'an address');
 	pg_assert_same(array(), $paths, 'an address opens nothing either');
+	pg_assert_same(array(array(), false), array($links, $read), 'a link');
+	pg_assert_same('See https://nope.example…', $said['what'] ?? null, 'a sentence');
+	pg_assert_same('link', $wrong['about'] ?? null, 'an article');
+	pg_assert_same(array(), $opened, 'a link opens nothing either');
+	pg_assert_same(array('…' => 'found'), $web, 'sources that could not be read are still to be named');
 }
 
 function test_site_keeper_proof_the_web_needs_its_source()
