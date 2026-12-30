@@ -74,11 +74,22 @@ function test_site_keeper_left_out_the_dutys_own_words_decide()
 		'Send a thank-you e-mail for each order.', 'Reply to each form, and tell me by e-mail.', 'E-mail the customers and tell me by e-mail.', 'Tell me when you e-mail somebody.',
 		'Write one article a day.', 'Let the team know, and tell me by e-mail.', 'Müşterilere yaz ve hemen e-postayla haber ver.', 'Envíe el informe por correo.',
 		'Tell me by e-mail and to b@example.test too.',
+		'Write to the supplier when stock is low and tell me by e-mail.', 'Tedarikçiye yaz ve bana e-posta ile bildir.',
+		'Write a word of thanks to whoever orders, and let me know by e-mail.', 'Let someone at the courier know and tell me by e-mail.',
+		'Muhasebeciye yaz ve bana hemen e-postayla bildir.', 'Sipariş veren kişilere teşekkür et ve bana e-posta ile bildir.',
+		'Schreiben Sie dem Lieferanten und sagen Sie mir sofort per E-Mail Bescheid.', 'Danken Sie jedem, der bestellt, und sagen Sie mir per E-Mail Bescheid.',
+		'Escriba al proveedor y avíseme por correo.', 'Dé las gracias a quien compre y avíseme por correo.',
+		'Écrivez au fournisseur et prévenez-moi par e-mail.', 'Remerciez les personnes qui commandent et prévenez-moi par e-mail.',
 	) as $text) {
 		pg_assert_same(array($item), site_keeper_left_out_test_left($item, array('text' => $text)), $text);
 	}
 
+	// The ready words as the step "Duties" writes them.
+	$ready = ws_keeper_ready_duties()['news']['text'];
+	$ends = ws_keeper_ready_endings();
+
 	foreach (array(
+		str_replace($ends['ask']['text'], $ends['alone']['text'], $ready),
 		'Write one article a day and e-mail me.', 'Her gün bir yazı yaz ve bana hemen e-postayla bildir.',
 		'Yazı hazır olunca bana sormadan kendin yayımla ve hemen e-postayla haber ver.',
 		'Wenn ein Artikel fertig ist, veröffentlichen Sie ihn selbst, ohne mich zu fragen, und sagen Sie mir sofort per E-Mail Bescheid.',

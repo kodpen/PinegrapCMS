@@ -68,10 +68,16 @@ function ws_keeper_mails_only_me($text)
 {
     $text = ws_keeper_mail_spelled($text);
     $others = 'customer|client|buyer|subscriber|member|visitor|applicant|user|newsletter|repl(?:y|ies)|answer|respond|team|colleague|staff|everyone|everybody'
+        . '|supplier|vendor|accountant|bookkeeper|partner|compan(?:y|ies)|courier|carrier|guest|patient|student|pupil|parent|whoever|whomever|people|some(?:one|body)|any(?:one|body)'
         . '|müşteri|alıcı|abone|üye|ziyaretçi|başvuran|kullanıcı|bülten|e-bülten|yanıt|cevap|ekib|ekip|herkes'
+        // A single "kişi" is who a matter is handed over to; the dative and the plural are written to.
+        . '|tedarikçi|satıcı|muhasebe|ortağ|ortak|şirket|firma|kurye|kargocu|misafir|konuk|hasta|öğrenci|veli|kişiye|kişiler|kim(?:e|i|se|ler)?(?!\p{L})|insanlar|biri(?:ne|si|leri)'
         . '|kunde|käufer|abonnent|mitglied|besucher|bewerber|benutzer|nutzer|antwort|beantwort|mitarbeiter|alle an'
+        . '|lieferant|zulieferer|händler|buchhalt|steuerberater|firmen|unternehmen|kurier|spedition|zusteller|gast(?!\p{L})|gäste|schüler|eltern|leute|menschen|personen|jemand|irgendwe|jedem(?!\p{L})|we[rnm](?!\p{L})'
         . '|comprador|suscript|miembro|visitante|usuario|respond|respuest|conteste|boletín|equipo|todos'
-        . '|achet|abonné|membre|visiteur|utilisateur|répon|équipe|collègue';
+        . '|proveedor|contable|contador|socio|empresa|compañía|mensajer|transportista|repartidor|huésped|invitad|paciente|alumn|estudiante|padres|madres|quien|gente|personas?(?!\p{L})|alguien|cualquiera'
+        . '|achet|abonné|membre|visiteur|utilisateur|répon|équipe|collègue'
+        . '|fournisseur|comptable|partenaire|associé|entreprise|société|coursier|transporteur|livreur|invité|hôtes?(?!\p{L})|élève|étudiant|quiconque|gens(?!\p{L})|personnes|quelqu\'un|n\'importe qui|(?:à|ceux|celui|celles?) qui';
 
     if ((strpos($text, '@') !== false) || preg_match('/(?<!\p{L})(?:' . $others . ')/u', $text)) {
         return false;
