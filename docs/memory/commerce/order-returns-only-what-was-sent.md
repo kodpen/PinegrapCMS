@@ -22,7 +22,7 @@ module: return_sent
 - The Site API without `customer_rules` is staff's door: not limited either.
 
 ## What of a set, and of half pieces?
-- A set is one line and counts in whole sets, as its shipped quantity is typed; a set whose parts went apart counts once staff type it.
+- A set is one line and counts in whole sets, as its shipped quantity is typed (its kept parts by the piece: [[order-returns-set-kept-part-later]]); a set whose parts went apart counts once staff type it.
 - Quantities are whole numbers everywhere: "1,5" is refused with a sentence.
 
 Tests: `tests/returns_only_sent_test.php`.

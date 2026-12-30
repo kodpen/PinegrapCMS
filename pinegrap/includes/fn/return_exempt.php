@@ -40,12 +40,12 @@ function pg_return_exempt_allows(array $line, $reason)
  * where every line that can still be returned is without the right, else all
  * of them. Pure but for lang().
  *
- * @param array $lines returnable, exempt
+ * @param array $lines returnable, kept_parts, exempt
  * @return array code => label
  */
 function pg_return_exempt_reasons(array $lines)
 {
-    $open = array_filter($lines, function ($line) { return (int) ($line['returnable'] ?? 0) > 0; });
+    $open = array_filter($lines, function ($line) { return ((int) ($line['returnable'] ?? 0) > 0) || !empty($line['kept_parts']); });
 
     foreach ($open as $line) {
         if ((string) ($line['exempt'] ?? '') === '') {

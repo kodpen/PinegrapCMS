@@ -9,6 +9,9 @@
  *   array('order', id, columns, lines)   an order; a line is product_id,
  *                                        quantity, line_total, tax_rate, tax_total
  *   array('return', id, order id, array(line id => quantity), exchange order id)
+ *   array('later', id, order id, array(line id => minor units), exchange order id, array(line id => quantity))
+ *                                        kept parts of returned sets that come back, worth so much, and
+ *                                        whole lines beside them
  *   array('refund', id, order id, amount, type, notes, time)
  *   array('paid', order id)              the order's moment (pg_accounting_sync_order_paid())
  *   array('set', table, id, columns)
@@ -135,6 +138,9 @@ function pg_accounting_sync_order_currency($order, $base) { return 'USD'; }
 function pg_order_money_step($order) { return 1; }
 function erp_base_currency() { return 'USD'; }
 
+// What the test says the kept parts are worth; tests/returns_kept_later_test.php holds the sum itself.
+function pg_return_later_amounts(array $return_ids) { return array_intersect_key($GLOBALS['later'], array_flip($return_ids)); }
+
 function pg_accounting_sync_xero_erp_invoice($id) { return $GLOBALS['erp'][$id] ?? null; }
 
 function pg_accounting_sync_xero_order($order_id)
@@ -164,7 +170,7 @@ eval($spread[0]);
 foreach (array('accounting_sync', 'accounting_sync_xero', 'accounting_sync_quickbooks', 'accounting_sync_exchange', 'accounting_sync_payout') as $file) {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $file . '.php');
 	$source = str_replace(array('mysqli_fetch_assoc($result)', 'mysqli_affected_rows(db::$con)'), array('$result->fetch(PDO::FETCH_ASSOC)', '$result->rowCount()'), $source);
-	$source = preg_replace("#^\s*require_once\(PG_FUNCTIONS_DIR \. '/includes/(fn/accounting_sync\w*|fn/erp_settled|fn/config_text|erp/bootstrap)\.php'\);$#m", '', $source);
+	$source = preg_replace("#^\s*require_once\(PG_FUNCTIONS_DIR \. '/includes/(fn/accounting_sync\w*|fn/erp_settled|fn/config_text|fn/returns_kept_later|erp/bootstrap)\.php'\);$#m", '', $source);
 	eval('?>' . preg_replace('#^function (pg_accounting_sync_(target|erp_on|order_currency|xero_order|xero_erp_invoice))\(#m', 'function own_$1(', $source));
 }
 
@@ -172,6 +178,7 @@ $books = new books_stand_in();
 $lines = array();
 $erp = array();
 $erp_on = false;
+$later = array();
 $texts = array();
 $target = array('service' => $service, 'company' => 'org');
 $context = array('target' => $target, 'connection_id' => 1, 'tenant_id' => 'org', 'environment' => 'production', 'realm_id' => '99', 'us' => true,
@@ -203,6 +210,14 @@ foreach (json_decode((string) $argv[2], true) as $step) {
 			insert('order_returns', array('id' => $id, 'order_id' => $step[2], 'exchange_order_id' => $step[4]));
 
 			foreach ($step[3] as $line_id => $quantity) {
+				insert('order_return_items', array('return_id' => $id, 'order_item_id' => $line_id, 'quantity' => $quantity));
+			}
+			break;
+		case 'later':
+			$later[$id] = $step[3];
+			insert('order_returns', array('id' => $id, 'order_id' => $step[2], 'exchange_order_id' => $step[4]));
+
+			foreach (array_fill_keys(array_keys($step[3]), 0) + ($step[5] ?? array()) as $line_id => $quantity) {
 				insert('order_return_items', array('return_id' => $id, 'order_item_id' => $line_id, 'quantity' => $quantity));
 			}
 			break;
