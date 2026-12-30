@@ -4689,6 +4689,8 @@
     "Nothing was found": "Hiçbir şey bulunmadı",
     "Nothing was found in this group": "Bu grupta hiçbir şey bulunmadı",
     "Nothing was found that is surely this person's.": "Kesin olarak bu kişiye ait olan bir şey bulunamadı.",
+    "Nothing was found that is surely this person's. Some current accounts were not included because it is not sure they are this person's. If one is theirs, link it to their contact, then send the link again.": "Kesin olarak bu kişiye ait olan bir şey bulunamadı. Bazı cari hesaplar, bu kişiye ait oldukları kesin olmadığı için dahil edilmedi. Biri bu kişiye aitse onu kişi kaydına bağlayıp bağlantıyı yeniden gönderin.",
+    "Nothing was found that is surely this person's. Some records carry only the address and were not included. If they are theirs, tick them under \"Who is meant?\", then send the link again.": "Kesin olarak bu kişiye ait olan bir şey bulunamadı. Bazı kayıtlar yalnızca adresi taşıyor ve dahil edilmedi. Bu kişiye aitlerse \"Kim kastediliyor?\" altında işaretleyip bağlantıyı yeniden gönderin.",
     "Nothing was found.": "Hiçbir şey bulunmadı.",
     "Nothing was given. Give it on the order's own screen, which asks you to confirm.": "Hiçbir şey verilmedi. Siparişin kendi ekranından verin; orada onayınız istenir.",
     "Nothing was handed over": "Hiçbir şey devredilmedi",
