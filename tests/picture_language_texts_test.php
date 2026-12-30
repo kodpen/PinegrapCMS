@@ -65,7 +65,7 @@ function test_picture_language_texts_the_role_is_asked()
 		$test_refusal = null;
 		foreach (array(3, 2) as $role) {
 			list($list) = pg_picture_tr_languages_answer(array("file_id" => 7), array("id" => 9, "role" => $role));
-			$out[] = array($list["may_write"], $list["words_url"] !== "");
+			$out[] = array($list["may_write"], $list["words_url"] !== "", $list["source_name"]);
 		}
 		echo json_encode($out);');
 
@@ -79,8 +79,8 @@ function test_picture_language_texts_the_role_is_asked()
 	pg_assert_same(200, $r[2]['http'], 'a designer');
 	pg_assert_same(array(403, 'Access denied', 0), array($r[3]['http'], $r[3]['message'], $r[3]['writes']), 'a file without the edit right: the list\'s own refusal');
 	pg_assert_same(403, $r[4]['http']);
-	pg_assert_same(array(false, false), $r[5], 'the list says it to a member');
-	pg_assert_same(array(true, true), $r[6], 'and to a manager');
+	pg_assert_same(array(false, false, 'English'), $r[5], 'the list says it to a member');
+	pg_assert_same(array(true, true, 'English'), $r[6], 'and to a manager');
 }
 
 function test_picture_language_texts_only_this_files_strings()

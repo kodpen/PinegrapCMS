@@ -737,6 +737,7 @@
     "Leave the room as you found it: the whiteboard wiped and the screen off.": "Hinterlassen Sie den Raum so, wie Sie ihn vorgefunden haben: Whiteboard abgewischt und Bildschirm aus.",
     "Leave the server empty to bring mail in only as .eml files. A chosen service fills an empty server and checking server.": "Lassen Sie den Server leer, um E-Mails nur als .eml-Dateien einzulesen. Ein gewählter Dienst füllt einen leeren Server und Prüfserver aus.",
     "Leave the server empty to bring mail in only as .eml files. A chosen service fills an empty server, checking server and sending server.": "Lassen Sie den Server leer, um E-Mails nur als .eml-Dateien einzulesen. Ein gewählter Dienst füllt einen leeren Server, Prüfserver und Sendeserver aus.",
+    "Leave the texts without saving?": "Texte ohne Speichern verlassen?",
     "Leave the waitlist": "Warteliste verlassen",
     "Leave the {var:1} amount empty to have it worked out from the rate; type it when the receipt prints it, so the books carry the same figure. Switch off \"Tax taken back\" for a receipt whose tax cannot be deducted: it then counts as cost.": "Lassen Sie den {var:1}-Betrag leer, damit er aus dem Satz berechnet wird; geben Sie ihn ein, wenn der Beleg ihn ausweist, damit die Bücher dieselbe Zahl führen. Schalten Sie „Steuer ist abziehbar“ für einen Beleg aus, dessen Steuer nicht abziehbar ist: Sie zählt dann als Kosten.",
     "Leave this channel? You can join it again at any time.": "Diesen Kanal verlassen? Sie können jederzeit wieder beitreten.",

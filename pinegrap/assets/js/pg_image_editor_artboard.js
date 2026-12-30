@@ -2244,8 +2244,8 @@
     }
 
     // One row per language: the drawn picture beside its name, the state,
-    // how many texts are translated, how many are corrected by hand, Draw
-    // and, once every text is translated, Correct by hand (the language
+    // how many texts are translated, how many are corrected by hand; under
+    // them Texts (the open row, pg_image_editor_langtexts.js), Draw and, once every text is translated, Correct by hand (the language
     // view, pg_image_editor_langview.js): the row's main button where the
     // picture is to look at by hand.
     Editor.prototype.showLanguages = function () {
@@ -2281,16 +2281,16 @@
             var waiting = anim && (self.langQueue.indexOf(lang.code) >= 0);
             // While a copy is made its row's Draw is Cancel, until the file
             // is sent (then it is written whatever happens).
-            var draw = making ? el('button', { type: 'button', class: 'pgie-btn', text: t('cancel'), disabled: !making.watch.cancel,
+            var draw = making ? el('button', { type: 'button', class: 'pgie-btn', text: t('cancel'), 'data-act': 'draw', disabled: !making.watch.cancel,
                 'aria-label': t('cancel') + ': ' + lang.name, onclick: function () {
                     self.stopLanguages();
-                } }) : (makes ? el('button', { type: 'button', class: 'pgie-btn', text: t('langDraw'), disabled: !M.languageDrawable(lang) || self.langBusy,
+                } }) : (makes ? el('button', { type: 'button', class: 'pgie-btn', text: t('langDraw'), 'data-act': 'draw', disabled: !M.languageDrawable(lang) || self.langBusy,
                 'aria-label': t('langDraw') + ': ' + lang.name, onclick: function () {
                     self.drawLanguages([lang.code]);
                 } }) : null);
             var fixes = anim ? 0 : (Number(lang.corrected) || 0);
             var correct = (!anim && M.languageDrawable(lang) && self.correctLanguage) ? el('button', { type: 'button', class: 'pgie-btn' + ((state === 'look') ? ' pgie-primary' : ''),
-                text: t('langCorrect'), disabled: self.langBusy, 'aria-label': t('langCorrect') + ': ' + lang.name, onclick: function () {
+                text: t('langCorrect'), 'data-act': 'correct', disabled: self.langBusy, 'aria-label': t('langCorrect') + ': ' + lang.name, onclick: function () {
                     self.correctLanguage(lang);
                 } }) : null;
 
@@ -2322,11 +2322,12 @@
                     fixes ? el('span', { class: 'pgie-note pgie-langfixed', text: (fixes === 1) ? t('langCorrectedOne') : t('langCorrected').replace('{n}', String(fixes)) }) : null
                 ]),
                 state ? el('span', { class: 'pgie-langstate pgie-lang-' + state, text: t(LANG_STATES[state] || 'langNotTranslated') }) : null,
-                el('span', { class: 'pgie-langacts' }, [draw, correct]),
+                el('span', { class: 'pgie-langacts' }, [self.langTextsButton ? self.langTextsButton(lang) : null, draw, correct]),
                 making ? el('div', { class: 'pgie-langprogress' }, [
                     el('div', { class: 'pgie-exbar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(making.step.pct), 'aria-label': lang.name }, [bar]),
                     line
-                ]) : null
+                ]) : null,
+                self.langTextsPart ? self.langTextsPart(lang) : null
             ]));
         });
 
@@ -2391,8 +2392,9 @@
     // Draws the languages one after another, then reads the list again. An
     // animation's copies are made one at a time with their progress on
     // their row; the rows not started yet read Waiting, and the foot says
-    // how many are made.
-    Editor.prototype.drawLanguages = function (codes) {
+    // how many are made. said: the foot's line for a draw that follows a
+    // save of texts ({ drawn, failed }: failed stands before the reason).
+    Editor.prototype.drawLanguages = function (codes, said) {
         var self = this, data = this.langData, failed = false, anim = !!(data && (data.kind === 'animation')), at = 0;
 
         if (this.langBusy || !data || !codes.length) {
@@ -2451,7 +2453,7 @@
             self.langBusy = false;
 
             if (self.langStatus) {
-                self.langStatus.textContent = failed || '';
+                self.langStatus.textContent = failed ? ((said ? said.failed + ' ' : '') + failed) : (said ? said.drawn : '');
                 self.langStatus.classList.toggle('pgie-error', !!failed);
             }
 

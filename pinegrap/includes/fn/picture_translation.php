@@ -2596,7 +2596,8 @@ function pg_picture_tr_languages_answer($request, $user)
     $words_url = $may_write ? OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/translations.php?group=pictures' : '';
 
     return array(array('status' => 'success', 'words' => $words, 'hash' => $canvas['hash'], 'kind' => $canvas['kind'], 'doc' => $canvas['doc'],
-        'base' => $canvas['base'] ? (int) $canvas['base']['version_id'] : 0, 'name' => (string) $file['row']['name'], 'languages' => $languages,
+        'base' => $canvas['base'] ? (int) $canvas['base']['version_id'] : 0, 'name' => (string) $file['row']['name'],
+        'source_name' => pg_tr_language_label(pg_tr_source_language()), 'languages' => $languages,
         'words_url' => $words_url, 'may_write' => $may_write, 'animation' => ($canvas['kind'] === 'animation') ? pg_picture_tr_animation_facts($canvas, $user) : null), 200);
 }
 
