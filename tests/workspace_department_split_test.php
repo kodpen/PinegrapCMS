@@ -113,7 +113,7 @@ function test_workspace_department_split_days_off_name_the_archived_department()
 
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/workspace_team.php');
 
-	pg_assert_contains('ws_holidays_list_rows($ws_departments, $ws_button)', $source, 'the days off are read with every department');
+	pg_assert_contains('ws_holidays_list_rows($ws_departments, $ws_button, ', $source, 'the days off are read with every department');
 	pg_assert_contains("ws_holidays_add_fields_html('holiday_add', \$ws_calendar_departments", $source, 'a new one is offered those in use');
 }
 

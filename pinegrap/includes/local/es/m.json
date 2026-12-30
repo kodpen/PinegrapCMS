@@ -595,6 +595,8 @@
     "Mark the Goods Received": "Marcar la mercancía como recibida",
     "Mark the answer right or wrong.": "Marque la respuesta como correcta o incorrecta.",
     "Mark the day as leave": "Marcar el día como permiso",
+    "Mark the day as leave: {var:1}": "Marcar el día como permiso: {var:1}",
+    "Mark the day as my leave": "Marcar el día como mi permiso",
     "Mark the section in view": "Marcar la sección a la vista",
     "Mark the selected orders as invoiced outside Pinegrap? No invoice is issued; the mark can be taken back.": "¿Marcar los pedidos seleccionados como facturados fuera de Pinegrap? No se emite ninguna factura; la marca se puede quitar.",
     "Mark the top of the book": "Marcar la parte superior del libro",

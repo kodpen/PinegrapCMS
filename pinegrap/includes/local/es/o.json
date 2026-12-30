@@ -2776,6 +2776,7 @@
     "Optional. At this time the site opens to visitors again by itself, and search engines are told to come back then.": "Opcional. A esta hora el sitio vuelve a abrirse solo a los visitantes, y se indica a los buscadores que regresen entonces.",
     "Optional. Each agent asked is woken at once and answers Approve or Reject with its own key.": "Opcional. Cada agente consultado se despierta de inmediato y responde Aprobar o Rechazar con su propia clave.",
     "Optional. Each one gets a link of their own by e-mail and answers with no account; no reminder is sent to them. When customers are asked, the people of the channel may be left out.": "Opcional. Cada uno recibe su propio enlace por correo y responde sin cuenta; no se le envía ningún recordatorio. Cuando se pregunta a clientes, se puede dejar fuera a las personas del canal.",
+    "Optional. Left empty, it is written as \"Leave\".": "Opcional. Si se deja vacío, se escribe como \"Ausencia\".",
     "Optional. Links can be added here, for example to a draft or a design.": "Opcional. Aquí se pueden añadir enlaces, por ejemplo a un borrador o un diseño.",
     "Optional. Nobody gets an e-mail with nothing in it.": "Opcional. Nadie recibe un correo vacío.",
     "Optional. Paste the address of a YouTube or Vimeo video as your browser shows it. It takes the photo's place in the article; the lists keep the photo.": "Opcional. Pegue la dirección de un video de YouTube o Vimeo tal como la muestra su navegador. Ocupa el lugar de la foto en el artículo; las listas conservan la foto.",
