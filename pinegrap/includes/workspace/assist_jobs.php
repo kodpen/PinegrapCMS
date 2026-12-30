@@ -3178,11 +3178,16 @@ function ws_assist_apply_at_once($job, $actor, $change, $item)
 
     // The Site keeper was paused or its run cut before this write: it waits
     // for a person, and the log says so of one that would have been applied.
-    // A paused keeper has no rights left to ask the gate with.
+    // A paused keeper has no rights left to ask the gate with. Used up tokens
+    // alone do not hold what is ready to be written: that costs none.
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allowance.php');
     $stop = ws_keeper_job_stop($job, null, time());
 
     if ($stop !== '') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_waiting.php');
+    }
+
+    if (($stop !== '') && ws_keeper_stop_holds($job, $change, $stop, time())) {
         $level = ($stop === 'paused') ? ws_assist_area_level(ws_assist_job_settings($job)['areas'], (string) $change['record_type'], (string) $change['action'])
             : ws_assist_gate($job, (string) $change['record_type'], (string) $change['action'], (int) $change['record_id'], ws_assist_change_fields($change));
 

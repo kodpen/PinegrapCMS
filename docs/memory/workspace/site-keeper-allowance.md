@@ -17,7 +17,7 @@ description: The Site keeper's allowance (site_keeper_allowance.php): its share 
 - One mail a day for each reason (`ws_keeper_tell_now()`, told apart by the day).
 
 ## What cuts a run?
-- `ws_keeper_job_stop()`, asked before each turn, tool call and write: `paused`, `ceiling`, `share`. A write under way is not cut; a change not yet written waits for a person, and the log's `not_applied` line names it with the cut. A turn that fails because of it has the stop as its reason (PR 22711), not that the asker left the workspace.
+- `ws_keeper_job_stop()`, asked before each turn, tool call and write: `paused`, `ceiling`, `share`. A write costs no tokens: `ceiling` and `share` hold only a change the second check has not read (`ws_keeper_stop_holds()`). Other stops, the ceilings of records and calls too, hold each; it waits for a person, the stop named in its `not_applied` line. A turn that fails because of it gives the stop as its reason (PR 22711).
 - Architect (2026-12-27): the ceiling is three times `tokens_run`, at most "tokens a run", never below `tokens_run`. A lower figure than 45,000 counts as 45,000 here. `tokens_run` stays the estimate, and "fits the day" is worked out with it.
 - The turn that crosses it is finished, so a run may end one turn over.
 - The log's `stopped` line keeps where it stood; how the next run goes on: `site-keeper-goes-on.md`.

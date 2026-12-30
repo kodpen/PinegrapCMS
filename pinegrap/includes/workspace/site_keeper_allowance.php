@@ -551,8 +551,9 @@ function ws_keeper_job_stop($job, $changes, $now, $log = true)
 
 /**
  * Did the run give its answer before its tokens, or the day's, were found
- * used up? It came to its own end then and is no run that was cut: what it
- * did not write yet still waits for a person, and the next one begins anew.
+ * used up? It came to its own end then and is no run that was cut: what the
+ * stop holds (ws_keeper_stop_holds()) still waits for a person, and the next
+ * one begins anew.
  *
  * @param array $job    ws_assist_jobs
  * @param array $values why it stops (ws_keeper_job_stop())

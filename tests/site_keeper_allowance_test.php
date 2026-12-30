@@ -135,7 +135,7 @@ require $pg_dir . '/includes/fn/ai_quota.php';
 require $pg_dir . '/includes/workspace/site_keeper_allowance.php';
 eval(implode("\n", array(pg_test_function_text('includes/workspace/assist_jobs.php', 'ws_assist_turn_verdict'), pg_test_function_text('includes/workspace/assist_jobs.php', 'ws_assist_tokens_spent'),
 	str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_new_records.php');", '', pg_test_function_text('includes/workspace/assist_jobs.php', 'ws_assist_turn_ends')),
-	pg_test_function_text('includes/workspace/assist_jobs.php', 'ws_assist_apply_at_once'), str_replace(array("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');", "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_rehearsal.php');"), '', pg_test_function_text('includes/workspace/assist_jobs.php', 'ws_assist_tool_run')),
+	str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_waiting.php');", '', pg_test_function_text('includes/workspace/assist_jobs.php', 'ws_assist_apply_at_once')), pg_test_function_text('includes/workspace/site_keeper_apply.php', 'ws_keeper_stop_holds'), str_replace(array("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');", "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_rehearsal.php');"), '', pg_test_function_text('includes/workspace/assist_jobs.php', 'ws_assist_tool_run')),
 	pg_test_function_text('includes/workspace/site_keeper_gate.php', 'ws_keeper_job_is'), pg_test_function_text('includes/workspace/site_keeper_gate.php', 'ws_keeper_call_refused'),
 	pg_test_function_text('includes/workspace/assist_card.php', 'ws_assist_card_stop_reason'))));
 function quota($limit, $used, $resets) { pg_ai_quota_kept(array('enabled' => true, 'limit' => $limit, 'used' => $used, 'resets_at' => $resets, 'checked' => $GLOBALS['noon'])); }
@@ -568,6 +568,7 @@ function test_site_keeper_allowance_stop_is_read_before_each_call_and_write()
 {
 	$out = site_keeper_allowance_test_run('
 		quota(10000000, 0, time() + 90000);
+		function ws_keeper_apply_why() { return "second_waits"; }
 		$ask = function ($job) { $state = array(); $GLOBALS["changed"] = 0; $told = ws_assist_tool_run(array("assist_job_id" => $job["id"]), $state, "read_record", array("type" => "page", "id" => 4));
 			foreach (array("page" => 5, "post" => 6) as $type => $id) { ws_assist_apply_at_once($job, array("id" => 1), array("id" => $id, "status" => "pending", "record_type" => $type, "record_id" => 4, "action" => "update"), 0); }
 			$held = array(); foreach (ws_assist_log_lines(ws_assist_job($job["id"])["log"]) as $line) { $held[] = $line["kind"] . " " . ($line["values"]["change"] ?? "") . " " . $line["values"]["why"]; }
@@ -588,6 +589,91 @@ function test_site_keeper_allowance_stop_is_read_before_each_call_and_write()
 		return array('The site stopped this run. Call no more tools.', 0, array('stopped  ' . $why, 'not_applied 5 ' . $why));
 	};
 	pg_assert_same(array($stopped('ceiling'), array('', ''), $stopped('paused'), '', 'paused'), array($out['ceiling'], $out['goes'], $out['paused'], $out['person'], $out['why']));
+}
+
+/**
+ * Runs $script with the guard before a write and the second check as they
+ * stand in the source: write() applies an article of a run that spent $tokens,
+ * with the verdict $seen (null: not read yet), and gives what was written,
+ * whether the check was asked afterwards, and the log's lines.
+ *
+ * @param string $script fills $out
+ * @return mixed $out, null where PHP cannot be started again
+ */
+function site_keeper_allowance_test_writes($script)
+{
+	return site_keeper_allowance_test_run('
+		quota(10000000, 0, time() + 90000);
+		$pdo->exec("ALTER TABLE ws_flow_runs ADD COLUMN status TEXT"); $pdo->exec("INSERT INTO ws_flow_runs (id, status) VALUES (5, \'running\')");
+		foreach (array("request_id INTEGER", "status TEXT", "chain_id INTEGER DEFAULT 0", "record_type TEXT", "record_id INTEGER", "action TEXT", "fields TEXT") as $column) { $pdo->exec("ALTER TABLE ws_ai_changes ADD COLUMN " . $column); }
+		foreach (array("ws_assist_second_did_job", "ws_change_deletes_upload", "ws_change_takes_canvas", "ws_keeper_older_aside", "ws_assist_applying", "ws_keeper_written", "ws_keeper_after_web_follow", "ws_keeper_article_wake_set", "ws_keeper_after_web_unheard",
+			"ws_outside_words_read", "ws_keeper_look_mend_is", "ws_keeper_look_mending", "ws_keeper_outside_waits", "ws_content_rules_job_unseen", "ws_keeper_record_open", "ws_keeper_made_already", "ws_keeper_mailed_already", "ws_keeper_second_hidden",
+			"ws_keeper_pictures_unread", "ws_keeper_second_made", "ws_keeper_leave", "ws_keeper_hold", "ws_keeper_held_now") as $name) { if (!function_exists($name)) { eval("function " . $name . "() { return false; }"); } }
+		foreach (array("ws_agent_undo_ready" => "true", "ws_keeper_second_needed" => "true", "ws_keeper_duty_of" => "array(\"key\" => \"a\")", "ws_keeper_job_duty" => "array()", "ws_change_types" => "array()", "ws_flow_run_open" => "true", "ws_site_keeper_assistant_refusal" => "\"\"", "ws_keeper_permission" => "array(\"trial_until\" => 0)", "ws_keeper_why_whose" => "\"\"",
+			"ws_keeper_facts_why" => "\"\"", "ws_keeper_facts_mark" => "\"f\"", "ws_keeper_held_act" => "\"publish\"", "ws_keeper_held_until" => "\$GLOBALS[\"night\"]", "ws_keeper_second_assistant" => "\$GLOBALS[\"checks\"]", "ws_keeper_words_pages" => "array()") as $name => $gives) { if (!function_exists($name)) { eval("function " . $name . "() { return " . $gives . "; }"); } }
+		function ws_keeper_as_run($job, $work) { return $work(); }
+		function ws_keeper_words_within($job, $pages, $work) { return $work(); }
+		function ws_keeper_held_more($job, $change, $duty, $now) { return ws_keeper_held_why($job, $change, array(), $now); }
+		function ws_assist_second_request($job, $second, $ids) { $GLOBALS["second"][] = $ids; return true; }
+		foreach (array("ws_keeper_apply_why" => "apply", "ws_keeper_apply" => "apply", "ws_keeper_why_said" => "apply", "ws_keeper_held_why" => "second", "ws_keeper_second_ask" => "second") as $name => $file) { eval(preg_replace("/^\s*require_once\(.*$/m", "", pg_test_function_text("includes/workspace/site_keeper_" . $file . ".php", $name))); }
+		$night = 0; $checks = "ai"; $second = array();
+		$write = function ($tokens, $seen, $kept = array(), $request = "answered") {
+			$GLOBALS["changed"] = 0; $GLOBALS["second"] = array();
+			db_q("INSERT INTO ws_ai_changes (assist_job_id, request_id, status, record_type, record_id, action, fields) VALUES (0, 9, \'pending\', \'page\', 0, \'create\', \'[]\')"); $id = (int) $GLOBALS["pdo"]->lastInsertId();
+			$job = job(time(), $tokens, array("run_id" => 5, "config" => json_encode($kept + array("second_seen" => ($seen === null) ? array() : array($id => array("ok" => $seen, "reason" => "")), "second_given" => array($id => "f")))), array("status" => $request));
+			db_q("UPDATE ws_ai_changes SET assist_job_id = ? WHERE id = ?", array($job, $id));
+			ws_assist_apply_at_once(ws_assist_job($job), array("id" => 1), db_item("SELECT * FROM ws_ai_changes WHERE id = " . $id), 0);
+			ws_keeper_second_ask(ws_assist_job($job), array("id" => 9));
+			return array($GLOBALS["changed"], count($GLOBALS["second"]), array_map(function ($line) { return $line["kind"] . " " . $line["values"]["why"]; }, ws_assist_log_lines(ws_assist_job($job)["log"])));
+		};
+		' . $script);
+}
+
+// The second check's own tokens may take the run over its ceiling: what it
+// passed is written all the same, as a write costs none.
+function test_site_keeper_allowance_what_the_second_check_passed_is_written_over_the_ceiling()
+{
+	$out = site_keeper_allowance_test_writes('
+		$out["under"] = $write(10, true); $out["over"] = $write(100000, true);
+		$out["refused"] = $write(100000, false);
+		$night = time() + 9000; $out["quiet"] = $write(100000, true); $night = 0;
+		quota(1000, 0, time() + 90000); $out["share"] = $write(50000, true);');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(1, 0, array()), $out['under']);
+	pg_assert_same(array(1, 0, array()), $out['over'], 'written, nothing more is asked, and no line says that the run was cut');
+	pg_assert_same(array(0, 0, array('not_applied keeper_second')), $out['refused'], 'what the check held is still held');
+	pg_assert_same(array(0, 0, array('not_applied keeper_quiet')), $out['quiet'], 'and so is what the quiet hours hold');
+	pg_assert_same(array(1, 0, array()), $out['share'], 'the share of the day is a stop for tokens as well');
+}
+
+// A check not asked yet would cost tokens: it is not asked over the ceiling,
+// and the change waits with the stop as its reason.
+function test_site_keeper_allowance_what_the_second_check_did_not_read_waits_over_the_ceiling()
+{
+	$out = site_keeper_allowance_test_writes('
+		$out["under"] = $write(10, null); $out["over"] = $write(100000, null); $out["at work"] = $write(100000, null, array(), "running");
+		$checks = ""; $out["nobody"] = $write(100000, null); $checks = "ai";
+		$calls = array("keeper" => array("calls" => 81, "over" => "calls"));
+		$out["calls"] = $write(10, true, $calls); $out["both"] = $write(100000, true, $calls);
+		quota(1000, 0, time() + 90000); $out["share"] = $write(50000, null); quota(10000000, 0, time() + 90000);
+		keeper(array("state" => "paused")); $out["paused"] = $write(100000, true);');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(0, 1, array()), $out['under'], 'the check is asked');
+	pg_assert_same(array(0, 0, array('not_applied ceiling')), $out['over']);
+	pg_assert_same(array(0, 0, array('stopped ceiling', 'not_applied ceiling')), $out['at work'], 'a run cut in the middle says so');
+	pg_assert_same(array(0, 0, array('not_applied ceiling')), $out['nobody']);
+	pg_assert_same(array(0, 0, array('stopped ceiling', 'not_applied ceiling')), $out['calls'], 'the ceiling of tool calls holds every change');
+	pg_assert_same(array(0, 0, array('not_applied ceiling')), $out['both']);
+	pg_assert_same(array(0, 0, array('not_applied share')), $out['share']);
+	pg_assert_same(array(0, 0, array('stopped paused', 'not_applied paused')), $out['paused'], 'a pause holds what the check passed');
 }
 
 // A run the keeper's own wake started stands on nobody, and the flows' share
