@@ -5,7 +5,8 @@
  * Site Settings - Assistants and agents: the one list of who works here
  * (Pinegrap AI, Claude, each model assistant, each agent and each MCP server
  * that answers by a name, includes/workspace/assistants_list.php), each
- * edited in a drawer of its own, the daily digest (who writes it, when,
+ * edited in a drawer of its own, what each may do area by area
+ * (includes/workspace/assistants_permissions.php), the daily digest (who writes it, when,
  * where and on what), the site's content rules, the MCP servers, the voice
  * message
  * transcripts and spoken answers (the services' addresses, models and keys),
@@ -171,6 +172,7 @@ $ws_agents = ws_agents_list();
 // Every agent's open and today's requests, read once for the rows and the
 // drawers.
 $ws_requests = ws_agent_request_counts($ws_agents, $ws_now);
+$ws_wide = array();
 $ws_rows = ws_assistants_list_rows($ws_agents, $ws_requests, $ws_mcp_servers, $ws_now);
 
 if (ws_claude_schema_ready()) {
@@ -237,6 +239,8 @@ $ws_offer = $ws_admin ? array(
     'claude_added' => ws_claude_schema_ready() && ws_assistants_list_claude_added(ws_claude_config()),
     'server'       => ws_mcp_ready(),
 ) : array();
+// Who may use the assistants, said under the list and under Permissions.
+$ws_people = (ws_ai_schema_ready() && ws_assistant_use_may($ws_viewer)) ? ws_assistants_list_people_html() : '';
 $ws_adds = !empty(ws_assistants_add_cards($ws_offer));
 
 if ($ws_adds) {
@@ -250,7 +254,7 @@ if (!empty($ws_rows) || ws_agents_ready() || ws_mcp_ready() || ws_claude_schema_
         'admin'  => $ws_admin,
         'add'    => $ws_admin ? ws_assistants_list_add_html($ws_adds,
             ws_mcp_ready() && in_array(ws_mcp_settings_kept($ws_mcp_relay)['for'], array('new', 'probe'), true)) : '',
-        'people' => (ws_ai_schema_ready() && ws_assistant_use_may($ws_viewer)) ? ws_assistants_list_people_html() : '',
+        'people' => $ws_people,
         'added'  => 'agent-' . $ws_added,
     ), $ws_all) . ws_agents_settings_script() . pg_settings_later_script();
 
@@ -266,6 +270,46 @@ if (!empty($ws_rows) || ws_agents_ready() || ws_mcp_ready() || ws_claude_schema_
     // More than five: every one in the drawer "Show all N" opens.
     if ($ws_all !== '') {
         $pg_settings_modals[] = ws_settings_assistants_all_drawer('ws-agents', $ws_all, $ws_dialog);
+    }
+}
+
+// ── Permissions ──
+// What each assistant may do, area by area; its Edit opens the same drawer as
+// the list's. Whether they may propose bulk deletes is set beside the panel's
+// own deletion switch, and a line here leads there.
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistants_permissions.php');
+$ws_keeper = ws_assistants_permissions_keeper($ws_viewer, $ws_now);
+
+if (!empty($ws_rows) || $ws_keeper || ws_bulk_ready()) {
+    $ws_own = array(
+        'ai'     => ws_ai_schema_ready() ? (int) ws_ai_config()['app_id'] : 0,
+        'claude' => ws_claude_schema_ready() ? (int) ws_claude_config()['app_id'] : 0,
+    );
+    $ws_wide_keys = array_map(function ($id) {
+        return 'agent-' . $id;
+    }, array_keys($ws_wide));
+
+    if (($ws_own['claude'] > 0) && (ws_claude_key_state() === 'before')) {
+        $ws_wide_keys[] = 'claude';
+    }
+
+    $ws_all = '';
+    $ws_may = ws_assistants_permissions_rows($ws_rows, $ws_agents, array(
+        'own'    => $ws_own,
+        'apps'   => ws_assistants_permissions_apps(array_merge($ws_own, array_column($ws_agents, 'app_id')), $ws_now),
+        'leaves' => ws_assistants_permissions_leaves(),
+        'wide'   => $ws_wide_keys,
+        'groups' => api_scope_groups(),
+    ));
+    $ws_card = ws_assistants_permissions_card_html($ws_may, array(
+        'keeper' => $ws_keeper,
+        'people' => $ws_people,
+        'bulk'   => ws_bulk_ready() ? ws_assistants_fold_bulk_line(pg_settings_may_open('security', $user)) : '',
+    ), $ws_all);
+    $ws_parts['ws-permissions'] = array('html' => $ws_card) + ws_assistants_fold_permissions($ws_may, $ws_keeper);
+
+    if ($ws_all !== '') {
+        $pg_settings_modals[] = ws_settings_assistants_all_drawer('ws-permissions', $ws_all, $ws_dialog);
     }
 }
 
@@ -325,8 +369,6 @@ foreach (ws_assistants_help_keys() as $ws_key) {
 // ── The rows, in their groups ──
 $ws_card = pg_settings_fold_groups(ws_assistants_fold_filled($ws_parts));
 
-// Whether the assistants may propose bulk deletes is set beside the panel's
-// own deletion switch; the line under the rows leads there.
 if ($ws_card !== '') {
-    $pg_settings_cards[] = $ws_card . (ws_bulk_ready() ? ws_assistants_fold_bulk_line(pg_settings_may_open('security', $user)) : '');
+    $pg_settings_cards[] = $ws_card;
 }
