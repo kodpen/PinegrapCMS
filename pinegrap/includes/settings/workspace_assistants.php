@@ -330,7 +330,7 @@ if (!empty($ws_rows) || $ws_keeper || ws_bulk_ready()) {
 $ws_assist = ws_assist_site_card_values($ws_viewer, $ws_form);
 
 if ($ws_assist !== null) {
-    $ws_assist['keeper'] = ($ws_keeper !== null);
+    $ws_assist['keeper'] = isset($ws_parts['ws-keeper']);
     $ws_parts['ws-assist'] = array('html' => ws_assist_site_card_html($ws_assist)) + ws_assistants_fold_assist($ws_assist['settings'], $ws_assist['today']);
 
     $ws_all = '';

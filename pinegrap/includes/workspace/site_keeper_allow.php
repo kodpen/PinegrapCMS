@@ -338,7 +338,7 @@ function ws_keeper_allow_touch_html($duty, $site = array())
     $listed = '';
 
     foreach ($site as $entry) {
-        $listed .= '<span class="pg-pill pg-tone-gray mw-100"><i class="bi bi-lock" aria-hidden="true"></i><span class="text-truncate">' . h($entry['label']) . '</span></span>';
+        $listed .= '<span class="pg-pill pg-tone-gray mw-100"><span class="text-truncate">' . h($entry['label']) . '</span></span>';
     }
 
     if ($listed !== '') {
