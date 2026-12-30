@@ -1317,6 +1317,15 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-475.md: Where are a picture's texts translated? (owner, 2026-12-30, poll 13371)
 - decisions-made-product-475.md: Is a fix kept for after 1 January? (owner, 2026-12-30, poll 667)
 - decisions-made-product-475.md: When is 2026.11.0 cut? (owner, 2026-12-30, poll 13376)
+- decisions-made-product-476.md: Do sites on 2026.4.10 get a release of their own for the translation store? (owner, 2026-12-30, poll 13461)
+- decisions-made-product-477.md: Do panel screens tell a browser agent of the guide and of features easy to miss? (owner, 2026-12-30, card in the architect's window)
+- decisions-made-product-477.md: How are the lines worded, and who reads them? (owner, 2026-12-30)
+- decisions-made-product-477.md: What does the yes not cover?
+- decisions-made-product-478.md: Are the texts of deleted form records that piled up in the translation store removed? (owner, 2026-12-30, poll 13474)
+- decisions-made-product-478.md: What stays in force beside it?
+- decisions-made-product-479.md: Is the migration file of 2026.11.0 tidied before the cut? (owner, 2026-12-30, poll 13483)
+- decisions-made-product-479.md: What did the scan of `includes/migrations/2026.11.0.php` find? (architect, 2026-12-30)
+- decisions-made-product-479.md: What follows for a PR?
 - decisions-made-product-48.md: What does the Legacy to Bootstrap helper do on a design that is not Bootstrap 3? (owner, 2026-11-12, #8967)
 - decisions-made-product-48.md: What does the picker open on? (owner, 2026-11-12, #9070)
 - decisions-made-product-48.md: What does the designer canvas draw for a bound value, and what of closed blocks? (owner, 2026-11-13, #9076)
@@ -1621,6 +1630,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-141.md: Does an order keep the return period it was sold under? (owner, 2026-12-28, agent channel poll 631, message 12521)
 - decisions-made-schema-142.md: Which columns that open issues wait for go into 2026.11.0?
 - decisions-made-schema-142.md: Which columns become wider? (#23482)
+- decisions-made-schema-143.md: Is `subscription_events.detail` widened? (owner, 2026-12-30, poll 13410)
 - decisions-made-schema-18.md: May a mail draft keep its files in a column of ws_mail_items? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which tables hold a person's own plans? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which columns do the mailbox features get? (owner, 2026-11-14, in the architect's window)
