@@ -14,4 +14,4 @@ description: Decisions made, schema part 137 (2026-12-28): a member's like on a 
 - Shape: one migration step of the open version with `install_create_table()`, in `get_tables()` and `baseline.sql`, run twice. A running site gets an empty table and nothing else.
 - Only this table is approved. A kept counter, a follow table or a like by a visitor is asked of the owner first.
 
-Related: docs/memory/workflow/decisions-made-schema-136.md, docs/memory/plans/record-likes.md, docs/memory/workflow/decisions-made-product-415.md
+Related: docs/memory/workflow/decisions-made-schema-136.md, docs/memory/designer/record-likes-rules.md, docs/memory/workflow/decisions-made-product-415.md
