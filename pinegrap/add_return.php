@@ -83,6 +83,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_exchange.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_kept_later.php');
 
     $recorded = pg_return_staff_record(
         $order_id,
@@ -90,7 +91,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $asked['quantities'],
         isset($_POST['reason']) ? (string) $_POST['reason'] : '',
         isset($_POST['note']) ? (string) $_POST['note'] : '',
-        array('notify' => !empty($_POST['notify']), 'user_id' => (int) $user['id'], 'pieces' => pg_return_pieces_posted($lines, $_POST), 'exchange' => pg_return_exchange_posted($lines, $_POST), 'stock' => ($ship_to_id === 0) ? $_POST : array()));
+        array('notify' => !empty($_POST['notify']), 'user_id' => (int) $user['id'], 'pieces' => pg_return_pieces_posted($lines, $_POST), 'exchange' => pg_return_exchange_posted($lines, $_POST), 'parts' => pg_return_later_posted(pg_return_later_typed($lines, $_POST)), 'stock' => ($ship_to_id === 0) ? $_POST : array()));
 
     if (!$recorded['ok']) {
         $refusal = pg_return_staff_refusal($recorded['code'], $recorded['error']);
@@ -246,8 +247,19 @@ if ($order_id <= 0) {
 
     // The lines of the delivery, each with a box up to what is left on it.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_exchange.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_kept_later.php');
     $output_lines = '';
     $exchange_rule = true;
+    $fields = array();
+
+    foreach ($delivery['lines'] as $line) {
+        foreach (array_keys($line['kept_parts']) as $product_id) {
+            $field = 'kept_part_' . (int) $line['id'] . '_' . $product_id;
+            $fields[$field] = $liveform->get_field_value($field);
+        }
+    }
+
+    $typed = pg_return_later_typed($delivery['lines'], $fields);
 
     foreach (pg_return_exchange_lines($delivery['lines'], $order_id) as $line) {
         $id = (int) $line['id'];
@@ -265,7 +277,7 @@ if ($order_id <= 0) {
         $output_lines .= '
                                 <tr' . (($output_exchange !== '') ? ' style="border-color:transparent"' : '') . '>
                                     <td class="text-break" style="min-width:6.5rem">' . h((string) $line['name']) . ((($line['code'] !== '') && ($line['code'] !== $line['name'])) ? '<div class="small fg-secondary">' . h((string) $line['code']) . '</div>' : '')
-                                        . pg_return_sent_html($line, 'small fg-secondary') . pg_return_pieces_form_html($line, pg_return_pieces_kept($line, $liveform), true) . '</td>
+                                        . pg_return_sent_html($line, 'small fg-secondary') . pg_return_pieces_form_html($line, pg_return_pieces_kept($line, $liveform), true) . pg_return_later_form_html($line, $typed[$id] ?? array(), array($liveform, 'check_field_error')) . '</td>
                                     <td class="text-end">' . (int) $line['quantity'] . '</td>
                                     <td class="text-end">' . (((int) $line['held'] > 0) ? (int) $line['held'] : '<span class="fg-secondary">0</span>')
                                         . (!empty($line['withdrawn']) ? '<div class="small fg-secondary text-wrap">' . h(lang('Already withdrawn')) . '</div>' : '') . '</td>
@@ -281,9 +293,6 @@ if ($order_id <= 0) {
     $kept = array_filter($delivery['lines'], function ($line) { return (int) $line['held'] > 0; })
         ? pg_return_kept_hint(array_filter(pg_returns_of_order($order_id), function ($row) use ($ship_to_id) { return (int) $row['ship_to_id'] === $ship_to_id; }))
         : '';
-
-    // A set with nothing left because it came back without a part.
-    $kept = trim(pg_return_kept_part_names($delivery['lines']) . ' ' . $kept);
 
     // Where goods received at once go: they are here already.
     $output_stock = '';

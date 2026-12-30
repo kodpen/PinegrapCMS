@@ -47,6 +47,7 @@ function pg_tr_load()
     $loaded = true;
 
     require_once(PG_FUNCTIONS_DIR . '/includes/translate/store.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/translate/reach.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/translate/extract.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/translate/render.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/translate/engines.php');
@@ -57,6 +58,7 @@ function pg_tr_load()
     require_once(PG_FUNCTIONS_DIR . '/includes/translate/calendar_events.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/translate/photo_gallery.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/translate/screen.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/translate/hand_save.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/translate/activity.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/translate/glossary.php');
 }

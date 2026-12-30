@@ -508,6 +508,7 @@
 - picture-text-translation-draw.md: The Artifact Canvas Languages list (#10208): its rows and states, its notes, drawing only when every text is translated, the browser draw, the fit, the draw after a Save [decision: here]
 - picture-text-translation-fit-letters.md: Picture text translation, a translated text's fit and its letters: the owner's words (2026-11-17, 2026-11-25), the floor by a text's size, the face asked per layer text, what is open [decision: decisions-made-product-113.md]
 - picture-text-translation-group.md: Pictures group of the Translations screen (#10102): file texts bounded to pictures with a file_translation row, whole site alike, extraction, Artifact Canvas link
+- picture-text-translation-hand.md: A picture's texts typed by hand: pg_tr_hand_save(), the save the Translations screen and the Artifact Canvas share; the action picture_language_texts, who may write, its answer
 - picture-text-translation-page-data.md: On a page in another language the JSON-LD image and og:image:width/height describe the language's drawn picture, else the source's: which blocks, which size, the 1,440 px copy, no added query [decision: here]
 - picture-text-translation-page-video.md: Picture text translation's page pass for videos (#14681): video src, poster (a picture or the video's frame), source MP4/WebM src, og:video; which kind each place takes
 - picture-text-translation-page.md: Picture text translation's page pass: a page in another language shows a Artifact Canvas picture's drawn language version in src, srcset, og:image, links and style url(); waiting rows, one query
@@ -657,6 +658,7 @@
 - translation-attribute-texts.md: Translating worded attributes (alt, title, placeholder, aria-label, aria-description, tooltips): one list, every path that extracts them, the pass that draws them
 - translation-automatic-mails.md: The subject and plain-text body of an automatic e-mail (an enabled campaign profile) in the site translation: which are offered, when they are read, where they are drawn
 - translation-plain-text-mails.md: Plain-text e-mails in the site translation (#19172): a form sender's copy, an order receipt's subject, header, footer; how field names and lines survive; mails left in the site's language
+- translation-record-texts.md: When a form record's texts and their translations leave the translation store (record delete, field or widget switched out, field delete, privacy erase), the one function that does it, and what stays [decision: here]
 - translation-rules.md: Every visible string uses lang() (designer: _sdT()), English source as the key; keys added only with tools/tr_add.php; exact keys, placeholders, duplicates, misleading keys, check_lang [decision: decisions-made-product-92.md]
 - translation-sign-in-redirects.md: Sign-in redirects and Log Out keep the language of a page in /en/: pg_tr_script_url() adds pg_lang, _pg_sw_page_base() gives LANGUAGE_PATH (#9052)
 - translation-software-wording.md: How a text without a translation on a translated page is told from the software's own wording (lang() in a widget): the store first, then the language files; what each costs

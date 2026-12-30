@@ -252,7 +252,7 @@ function test_returns_events_announce_points()
 function test_returns_events_check_looks_for_the_repeat_again_before_refusing_lines()
 {
 	$check = returns_events_test_body(returns_events_test_source('includes/fn/returns.php'), 'pg_return_create_check');
-	$lines = strpos($check, 'pg_return_check_lines(');
+	$lines = strpos($check, 'pg_return_checked_lines(');
 	$again = strrpos($check, 'pg_return_find_repeat(');
 	$refuse = strpos($check, "\$refuse(\$checked['error'], 'lines', 'items')");
 

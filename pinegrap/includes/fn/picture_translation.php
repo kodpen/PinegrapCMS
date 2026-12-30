@@ -2469,23 +2469,32 @@ function pg_picture_tr_live_doc($file_id, $name)
 
 /**
  * A file's texts in a language, in layer order: the layer's id, the field
- * and the translation, null where there is none.
+ * and the translation, null where there is none; the string's id, its source
+ * text and the translation's status ('' for none, machine, reviewed).
  *
  * @param int    $file_id
  * @param string $language
- * @return array of array(id, field, text)
+ * @return array of array(id, field, text, string, source, status)
  */
 function pg_picture_tr_language_texts($file_id, $language)
 {
-    $rows = db_items("SELECT u.node_id, u.field, t.text
+    $rows = db_items("SELECT u.node_id, u.field, u.string_id, s.source_text, t.text, t.status
         FROM translation_uses u
+        LEFT JOIN translation_strings s ON s.id = u.string_id
         LEFT JOIN translations t ON t.string_id = u.string_id AND t.language = '" . e($language) . "'
         WHERE u.owner_type = 'file' AND u.owner_id = '" . (int) $file_id . "'
         ORDER BY u.position, u.node_id");
     $texts = array();
 
     foreach (is_array($rows) ? $rows : array() as $row) {
-        $texts[] = array('id' => (string) $row['node_id'], 'field' => (string) $row['field'], 'text' => ($row['text'] === null) ? null : (string) $row['text']);
+        $texts[] = array(
+            'id'     => (string) $row['node_id'],
+            'field'  => (string) $row['field'],
+            'text'   => ($row['text'] === null) ? null : (string) $row['text'],
+            'string' => (int) $row['string_id'],
+            'source' => (string) $row['source_text'],
+            'status' => (string) $row['status'],
+        );
     }
 
     return $texts;
@@ -2539,14 +2548,16 @@ function pg_picture_tr_rtl($language)
  * canvas file. words is 0 for a file with none (or before translation is
  * set up), and the list is then left closed.
  *
- *   { file_id } -> { status, words, hash, doc, languages: [{ code, name,
- *   rtl, state, queued, total, translated, corrected, texts, stamp, url }] }
+ *   { file_id } -> { status, words, hash, doc, may_write, languages:
+ *   [{ code, name, rtl, state, queued, total, translated, corrected, texts,
+ *   stamp, url }] }
  *
  * queued: the language has a row that is not drawn (waiting or out of
  * date), so a page has shown the picture in it: the Design Canvas draws such
  * a language again right after a Save; one without a row is never drawn by
  * itself. corrected: how many text layers are corrected by hand for the
- * language (pg_picture_tr_corrected()).
+ * language (pg_picture_tr_corrected()). may_write: whether this person may
+ * type translations (action picture_language_texts).
  *
  * @return array array(payload, HTTP status)
  */
@@ -2576,19 +2587,42 @@ function pg_picture_tr_languages_answer($request, $user)
         return $none;
     }
 
+    $languages = pg_picture_tr_language_rows($file_id, array_keys($targets), $canvas);
+    $may_write = pg_picture_tr_may_write($user);
+
+    // A photo's document is drawn on its base row (action picture). The
+    // Translations screen's Pictures group, where the words are typed, for
+    // the language view's menu: only for a role that may open it.
+    $words_url = $may_write ? OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/translations.php?group=pictures' : '';
+
+    return array(array('status' => 'success', 'words' => $words, 'hash' => $canvas['hash'], 'kind' => $canvas['kind'], 'doc' => $canvas['doc'],
+        'base' => $canvas['base'] ? (int) $canvas['base']['version_id'] : 0, 'name' => (string) $file['row']['name'], 'languages' => $languages,
+        'words_url' => $words_url, 'may_write' => $may_write, 'animation' => ($canvas['kind'] === 'animation') ? pg_picture_tr_animation_facts($canvas, $user) : null), 200);
+}
+
+/**
+ * The Languages list's row of each language: its state, texts, stamp and
+ * drawn picture (pg_picture_tr_languages_answer()).
+ *
+ * @param int   $file_id
+ * @param array $codes  target languages
+ * @param array $canvas pg_picture_tr_live_doc()
+ * @return array rows, in the order of $codes
+ */
+function pg_picture_tr_language_rows($file_id, $codes, $canvas)
+{
     $rows = array();
+    $languages = array();
 
     $found = db_items("SELECT ft.language, ft.state, ft.fit, ft.drawn_at, f.name
         FROM file_translation ft LEFT JOIN files f ON f.id = ft.picture_file_id
-        WHERE ft.file_id = '$file_id'");
+        WHERE ft.file_id = '" . (int) $file_id . "'");
 
     foreach (is_array($found) ? $found : array() as $row) {
         $rows[(string) $row['language']] = $row;
     }
 
-    $languages = array();
-
-    foreach (array_keys($targets) as $code) {
+    foreach ($codes as $code) {
         $code = (string) $code;
         $texts = pg_picture_tr_language_texts($file_id, $code);
         $translated = count($texts) - pg_picture_tr_untranslated($texts);
@@ -2609,14 +2643,131 @@ function pg_picture_tr_languages_answer($request, $user)
             'url'        => ($picture !== '') ? PATH . encode_url_path($picture) . '?v=' . (int) $row['drawn_at'] : '');
     }
 
-    // A photo's document is drawn on its base row (action picture). The
-    // Translations screen's Pictures group, where the words are typed, for
-    // the language view's menu: only for a role that may open it.
-    $words_url = (isset($user['role']) && ((int) $user['role'] <= 2)) ? OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/translations.php?group=pictures' : '';
+    return $languages;
+}
 
-    return array(array('status' => 'success', 'words' => $words, 'hash' => $canvas['hash'], 'kind' => $canvas['kind'], 'doc' => $canvas['doc'],
-        'base' => $canvas['base'] ? (int) $canvas['base']['version_id'] : 0, 'name' => (string) $file['row']['name'], 'languages' => $languages,
-        'words_url' => $words_url, 'animation' => ($canvas['kind'] === 'animation') ? pg_picture_tr_animation_facts($canvas, $user) : null), 200);
+/**
+ * Whether a person may type a picture's translations: the roles the
+ * Translations screen opens for (administrator, designer, manager). Pure.
+ *
+ * @param array $user
+ * @return bool
+ */
+function pg_picture_tr_may_write($user)
+{
+    return isset($user['role']) && ((int) $user['role'] <= 2);
+}
+
+/**
+ * Action picture_language_texts of the Design Canvas: a picture's texts in
+ * one language as typed in the Languages list, each stored by the
+ * Translations screen's own save (pg_tr_hand_save()). It draws nothing: the
+ * save turns a drawn picture out of date and sets the waiting mark.
+ *
+ *   { file_id, language, texts: [{ string, text, drawn }] } -> { status,
+ *   results: [{ string, result, text, message? }], language: the language's
+ *   row of picture_languages }
+ *
+ * drawn: the translation the box was drawn with; left out it counts as none,
+ * so a reviewed translation is never written over unseen. result: saved,
+ * unchanged, removed, changed_elsewhere (text is the newer one) or refused
+ * (with message). A string the file does not use refuses the whole request
+ * before anything is written.
+ *
+ * @return array array(payload, HTTP status)
+ */
+function pg_picture_tr_texts_answer($request, $user)
+{
+    $file = pg_picture_tr_source_file(isset($request['file_id']) ? $request['file_id'] : 0, $user);
+
+    if ($file['refusal']) {
+        return $file['refusal'];
+    }
+
+    if (!pg_picture_tr_may_write($user)) {
+        return pg_image_editor_refusal(lang('Access denied'), 403);
+    }
+
+    if (!pg_picture_tr_ready() || !pg_picture_tr_store_ready()) {
+        return pg_image_editor_refusal(lang('Invalid request.'));
+    }
+
+    pg_tr_load();
+
+    $file_id = (int) $file['row']['id'];
+    $language = isset($request['language']) ? (string) $request['language'] : '';
+    $targets = pg_tr_target_languages();
+    $sent = pg_picture_tr_texts_sent(isset($request['texts']) ? $request['texts'] : null);
+
+    if (!isset($targets[$language]) || pg_picture_tr_rtl($language) || !$sent) {
+        return pg_image_editor_refusal(lang('Invalid request.'));
+    }
+
+    $canvas = pg_picture_tr_live_doc($file_id, $file['row']['name']);
+    $uses = db_items("SELECT s.id, s.source_text, s.format
+        FROM translation_uses u INNER JOIN translation_strings s ON s.id = u.string_id
+        WHERE u.owner_type = 'file' AND u.owner_id = '$file_id'");
+    $uses = is_array($uses) ? $uses : array();
+    $strings = array();
+
+    foreach ($uses as $row) {
+        $strings[(int) $row['id']] = $row;
+    }
+
+    // A picture saved again since the list was opened may have other texts.
+    if (!$canvas || array_diff(array_column($sent, 'string'), array_keys($strings))) {
+        return pg_image_editor_refusal(lang('This picture or its translations changed meanwhile. Open the Languages list again.'), 409);
+    }
+
+    if (count($sent) > count($uses)) {
+        return pg_image_editor_refusal(lang('Invalid request.'));
+    }
+
+    $results = array();
+
+    foreach ($sent as $text) {
+        $saved = pg_tr_hand_save($strings[$text['string']], $language, $text['text'], (int) $user['id'], array('drawn' => $text['drawn'], 'skip_same' => true));
+        $result = array('string' => $text['string'], 'result' => ($saved['result'] === 'changed') ? 'changed_elsewhere' : $saved['result']);
+
+        if ($saved['result'] === 'refused') {
+            $result['message'] = $saved['message'];
+        } else {
+            $result['text'] = $saved['text'];
+        }
+
+        $results[] = $result;
+    }
+
+    $rows = pg_picture_tr_language_rows($file_id, array($language), $canvas);
+
+    return array(array('status' => 'success', 'results' => $results, 'language' => $rows[0]), 200);
+}
+
+/**
+ * The texts of a picture_language_texts request, or null when one of them is
+ * not a string's id with a text. Pure.
+ *
+ * @param mixed $texts
+ * @return array|null of array(string, text, drawn)
+ */
+function pg_picture_tr_texts_sent($texts)
+{
+    if (!is_array($texts)) {
+        return null;
+    }
+
+    $sent = array();
+
+    foreach ($texts as $text) {
+        if (!is_array($text) || !isset($text['string'], $text['text']) || !is_numeric($text['string']) || !is_string($text['text'])
+            || (isset($text['drawn']) && !is_string($text['drawn']))) {
+            return null;
+        }
+
+        $sent[] = array('string' => (int) $text['string'], 'text' => $text['text'], 'drawn' => isset($text['drawn']) ? $text['drawn'] : '');
+    }
+
+    return $sent;
 }
 
 /**

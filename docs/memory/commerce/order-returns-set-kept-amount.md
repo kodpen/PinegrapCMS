@@ -24,7 +24,7 @@ module: returns_kept
 - The suggestion is 0. "Record a refund made another way" with 0 marks the return refunded; a payment service takes no 0. A line of which nothing came back stands on no return invoice, and a return invoice of nothing else is refused.
 
 ## Does the last return give the kept part back?
-- No. Money rounds to the cent by the last return taking the rest, so `erp_returnable_lines()` replays earlier lowered returns at their full worth first (`erp_return_kept_natural()`).
+- No, only a return of the part itself does ([[order-returns-set-kept-part-later]]). Money rounds to the cent by the last return taking the rest, so `erp_returnable_lines()` replays earlier lowered returns at their full worth first (`erp_return_kept_natural()`).
 
 ## Which return is a return invoice for?
 - The hand-off carries `return_id` ([[erp-return-refund-hand-off]]). Opened without one, or through the API, the order's refunded returns, then the received ones, are laid over the units in order (`pg_return_kept_over()`).

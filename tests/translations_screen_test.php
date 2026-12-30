@@ -228,3 +228,126 @@ function test_translations_screen_again_split()
 	pg_assert_same(array('send' => array(4), 'kept' => array()), pg_tr_screen_again_split(array(4, 30), $statuses, false), 'an id with no text is dropped');
 	pg_assert_same(array('send' => array(), 'kept' => array()), pg_tr_screen_again_split(array(), $statuses, false), 'nothing ticked');
 }
+
+// The note on contents left out of the translation: above the whole site's
+// texts and the group "Forms", under an empty search alone, nowhere else.
+function test_translations_screen_left_out_place()
+{
+	pg_assert_same('top', pg_tr_screen_left_out_place(0, '', '', true), 'the whole site');
+	pg_assert_same('top', pg_tr_screen_left_out_place(0, '', '', false), 'the whole site, a filter with no text');
+	pg_assert_same('top', pg_tr_screen_left_out_place(0, 'forms', '', true), 'the group Forms');
+	pg_assert_same('top', pg_tr_screen_left_out_place(0, '', 'harbour', true), 'a search that found texts');
+	pg_assert_same('empty', pg_tr_screen_left_out_place(0, '', 'harbour', false), 'a search that found none has it once');
+	pg_assert_same('empty', pg_tr_screen_left_out_place(0, 'forms', 'harbour', false), 'in Forms too');
+	pg_assert_same('empty', pg_tr_screen_left_out_place(12, '', 'harbour', false), 'and on a page');
+	pg_assert_same('', pg_tr_screen_left_out_place(12, '', '', true), 'a page\'s own texts');
+	pg_assert_same('', pg_tr_screen_left_out_place(0, 'catalog', '', true), 'another group');
+	pg_assert_same('', pg_tr_screen_left_out_place(0, 'catalog', 'harbour', false), 'a search in another group');
+}
+
+// Three names at most, a link only for who may change the design.
+function test_translations_screen_left_out_note()
+{
+	$form = function ($name, $id) {
+		return array('name' => $name, 'page' => array('page_id' => $id, 'page_style' => 3));
+	};
+	$one = array(5 => $form('News <b>', 21));
+	$four = array(5 => $form('Authors', 21), 6 => $form('Events', 22), 7 => $form('News', 23), 8 => $form('Recipes', 24));
+
+	pg_assert_same('', pg_tr_screen_left_out_html(array(), true), 'nothing left out, no note');
+
+	$html = pg_tr_screen_left_out_html($one, false);
+	pg_assert_contains('News &lt;b&gt;', $html, 'the name is escaped');
+	pg_assert_same(false, strpos($html, '<a '), 'plain text for who may not change the design');
+	pg_assert_contains(h(lang('Its contents are not in the translation. Turn on “Include the contents in translation” for each list and page that shows them.')), $html);
+
+	$html = pg_tr_screen_left_out_html($four, true);
+	pg_assert_same(3, substr_count($html, '<a href="'), 'three names');
+	pg_assert_contains('edit_system_style.php?id=3&amp;page=21"', $html, 'the page that draws the records');
+	pg_assert_same(false, strpos($html, 'Recipes'));
+	pg_assert_contains(h(lang(array('string' => 'and {var:1} more', 'vars' => '1'))), $html);
+	pg_assert_contains(h(lang('Their contents are not in the translation. Turn on “Include the contents in translation” for each list and page that shows them.')), $html, 'several names');
+
+	pg_assert_same(false, strpos(pg_tr_screen_left_out_html(array_slice($four, 0, 3, true), true), h(lang(array('string' => 'and {var:1} more', 'vars' => '0')))), 'three names have no rest');
+}
+
+// The forms a widget draws on a public page and none includes; the page is the
+// visitor's one, a record's page before a list's. An inbox is not named.
+function test_translations_screen_records_left_out_finder()
+{
+	if (!function_exists('PgTrLeftOutTest\\pg_tr_record_forms_left_out')) {
+		$source = '';
+
+		foreach (array('pg_tr_record_widget_types', 'pg_tr_widget_record_form', 'pg_tr_record_forms', 'pg_tr_record_form_page', 'pg_tr_record_forms_left_out') as $name) {
+			$source .= pg_test_function_source($name) . "\n";
+		}
+
+		eval('namespace PgTrLeftOutTest; class S { public static $components = array(), $rows = array(), $sql = array(); } ' . $source . <<<'PHP'
+
+			function db_items($sql) {
+				S::$sql[] = $sql;
+				return (strpos($sql, 'FROM shared_components') !== false) ? S::$components : S::$rows;
+			}
+			function pg_designer_not_binned_sql() { return ' AND NOT_BINNED'; }
+			function get_access_control_type($folder) { return ((int) $folder === 1) ? 'public' : 'private'; }
+			function pg_sw_first_viewable_page($pages, $test) {
+				foreach ($pages as $page) { if ($test($page['page_folder'])) { return $page; } }
+				return null;
+			}
+			function pg_sw_widget_pages($type, $test) {
+				$pages = array();
+				foreach (S::$components as $row) {
+					$config = json_decode($row['system_region_config'], true);
+					if (($config['regionType'] === $type) && $test($config)) { $pages = array_merge($pages, $row['pages']); }
+				}
+				return $pages;
+			}
+PHP
+		);
+	}
+
+	$widget = function ($type, $form, $included, $pages) {
+		return array('pages' => $pages, 'system_region_config' => json_encode(array('regionType' => $type, 'custom_form_page_id' => $form, 'translate_records' => $included)));
+	};
+	$page = function ($id, $folder) {
+		return array('page_id' => $id, 'page_folder' => $folder, 'page_style' => 9);
+	};
+
+	\PgTrLeftOutTest\S::$components = array(
+		$widget('form_list_view', 5, false, array($page(50, 1))),
+		$widget('form_item_view', 5, false, array($page(51, 2), $page(52, 1))),
+		$widget('form_list_view', 6, false, array($page(60, 1))),
+		$widget('form_item_view', 6, true, array($page(61, 1))),
+		$widget('blog_list', 7, false, array($page(70, 1))),
+		$widget('form_list_view', 9, false, array($page(90, 2))),
+		$widget('form_item_view', 9, false, array($page(91, 2))),
+		$widget('form_list_view', 8, false, array())
+	);
+	\PgTrLeftOutTest\S::$rows = array(
+		array('page_id' => 7, 'page_name' => 'stories', 'form_name' => ''),
+		array('page_id' => 5, 'page_name' => 'article-form', 'form_name' => 'News'),
+		array('page_id' => 8, 'page_name' => 'unseen', 'form_name' => 'Archive'),
+		array('page_id' => 9, 'page_name' => 'contact', 'form_name' => 'Contact')
+	);
+
+	$forms = \PgTrLeftOutTest\pg_tr_record_forms_left_out();
+	$sql = end(\PgTrLeftOutTest\S::$sql);
+
+	pg_assert_same(array(5, 7), array_keys($forms), 'by name, without the form no page draws and the contact form of the inbox');
+	pg_assert_same('News', $forms[5]['name']);
+	pg_assert_same(52, $forms[5]['page']['page_id'], 'a visitor\'s record page');
+	pg_assert_same('stories', $forms[7]['name'], 'a form with no name goes by its page\'s');
+	pg_assert_same(70, $forms[7]['page']['page_id'], 'an earlier type name of the list');
+	pg_assert_contains('IN (5,7,9,8)', $sql, 'one widget that includes the records takes the form out');
+	pg_assert_contains('NOT_BINNED', $sql);
+	pg_assert_contains("forms.complete = '1'", $sql);
+	pg_assert_same(61, \PgTrLeftOutTest\pg_tr_record_form_page(6)['page_id'], 'the record\'s page before the list\'s');
+	pg_assert_same(null, \PgTrLeftOutTest\pg_tr_record_form_page(0));
+	pg_assert_same(91, \PgTrLeftOutTest\pg_tr_record_form_page(9)['page_id'], 'one known form is found behind a sign-in too');
+	pg_assert_same(null, \PgTrLeftOutTest\pg_tr_record_form_page(9, true));
+
+	\PgTrLeftOutTest\S::$components[] = $widget('form_list_view', 9, false, array($page(92, 1)));
+	$forms = \PgTrLeftOutTest\pg_tr_record_forms_left_out();
+	pg_assert_same(array(9, 5, 7), array_keys($forms), 'the same form with a public list is named');
+	pg_assert_same(92, $forms[9]['page']['page_id'], 'and leads to that list');
+}

@@ -1553,8 +1553,11 @@ function erp_stock_post_return($return_id, $created_by = 0, array $kept = array(
         return true;
     }
 
-    foreach ((array) db_items("SELECT id, parent_line_id, quantity FROM erp_invoice_items
-        WHERE invoice_id = '" . (int) $return['id'] . "' AND parent_line_id > 0 AND quantity > 0") as $line) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/return_kept_later.php');
+
+    foreach ((array) db_items("SELECT back.id, back.parent_line_id, back.product_id, back.quantity, " . erp_return_part_exists_sql('back') . " AS part
+        FROM erp_invoice_items back
+        WHERE back.invoice_id = '" . (int) $return['id'] . "' AND back.parent_line_id > 0 AND back.quantity > 0") as $line) {
 
         $parents = (array) db_items("SELECT id, product_id, kind, quantity, cost_total, stock_wanted, " . pg_stock_cost_columns('unit_cost') . " FROM erp_stock_moves
             WHERE line_id = '" . (int) $line['parent_line_id'] . "' AND kind IN ('purchase', 'sale')
@@ -1571,11 +1574,23 @@ function erp_stock_post_return($return_id, $created_by = 0, array $kept = array(
         // share is taken from the running total.
         $returned_before = (float) db_value("SELECT COALESCE(SUM(i.quantity), 0) FROM erp_invoice_items i
             WHERE i.parent_line_id = '" . (int) $line['parent_line_id'] . "' AND i.id <> '" . (int) $line['id'] . "'
+              AND NOT " . erp_return_part_exists_sql('i') . "
               AND EXISTS (SELECT 1 FROM erp_stock_moves m
                   WHERE m.line_id = i.id AND m.kind IN ('purchase_return', 'sales_return')
                     AND NOT EXISTS (SELECT 1 FROM erp_stock_moves r WHERE r.reverses_id = m.id))");
 
-        foreach (erp_stock_return_moves($parents, $parent_quantity, (float) $line['quantity'], $returned_before, $kept[(int) $line['parent_line_id']] ?? array()) as $move) {
+        if ((int) $line['part'] === 1) {
+            // A kept part that comes back later: its own units alone.
+            $moves = erp_return_part_moves($parents, (int) $line['product_id'], (float) $line['quantity'],
+                (float) db_value("SELECT COALESCE(SUM(m.quantity), 0) FROM erp_stock_moves m
+                    WHERE m.product_id = '" . (int) $line['product_id'] . "' AND m.kind = 'sales_return'
+                      AND m.line_id IN (SELECT i.id FROM erp_invoice_items i WHERE i.parent_line_id = '" . (int) $line['parent_line_id'] . "')
+                      AND NOT EXISTS (SELECT 1 FROM erp_stock_moves r WHERE r.reverses_id = m.id)"));
+        } else {
+            $moves = erp_stock_return_moves($parents, $parent_quantity, (float) $line['quantity'], $returned_before, $kept[(int) $line['parent_line_id']] ?? array());
+        }
+
+        foreach ($moves as $move) {
             $ok = erp_stock_record(array_merge($move, array(
                 'invoice_id' => (int) $return['id'],
                 'line_id' => (int) $line['id'],

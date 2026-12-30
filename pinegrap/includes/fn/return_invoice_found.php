@@ -90,7 +90,9 @@ function pg_return_invoice_mine($mine, $papers, $others, $before = null)
  *
  * @param array $return pg_return_load()
  * @param array $map    order item id => invoice line id
- * @return array|null invoice line id => pieces; null when a line is not on it
+ * @return array|null invoice line id => pieces, and of a kept part that comes
+ *                    back later pg_return_invoice_key() => its units; null when
+ *                    a line is not on it
  */
 function pg_return_invoice_units($return, $map)
 {
@@ -105,7 +107,33 @@ function pg_return_invoice_units($return, $map)
         $units[(int) $map[$item_id]] = ($units[(int) $map[$item_id]] ?? 0) + (float) $count;
     }
 
+    foreach ($return['items'] as $item) {
+        foreach ($item['coming'] ?? array() as $part) {
+            if (!isset($map[(int) $item['order_item_id']])) {
+                return null;
+            }
+
+            if ($part['units'] > 0) {
+                $units[pg_return_invoice_key($map[(int) $item['order_item_id']], $part['product_id'], 0)] = (float) $part['units'];
+            }
+        }
+    }
+
     return $units;
+}
+
+/**
+ * The name a line of a return invoice goes by: its sold line, or, for a kept
+ * part of a returned set, the sold line and the part. Pure.
+ *
+ * @param int $line
+ * @param int $product_id   the return line's product
+ * @param int $sold_product the sold line's
+ * @return int|string
+ */
+function pg_return_invoice_key($line, $product_id, $sold_product)
+{
+    return ((int) $product_id === (int) $sold_product) ? (int) $line : (int) $line . ':' . (int) $product_id;
 }
 
 /**
@@ -131,6 +159,7 @@ function pg_return_invoice_found($return, $source)
     $papers = array();
     $lines = array_flip($map);
     $by_product = array_column($source['lines'], 'id', 'product_id');
+    $sold = array_column($source['lines'], 'product_id', 'id');
 
     foreach ((array) db_items("SELECT d.id, d.full_number, r.parent_line_id, r.product_id, r.quantity
         FROM erp_invoices d INNER JOIN erp_invoice_items r ON r.invoice_id = d.id
@@ -146,7 +175,8 @@ function pg_return_invoice_found($return, $source)
         }
 
         $papers += array((int) $row['id'] => array('id' => (int) $row['id'], 'full_number' => (string) $row['full_number'], 'units' => array()));
-        $papers[(int) $row['id']]['units'][$line] = ($papers[(int) $row['id']]['units'][$line] ?? 0) + (float) $row['quantity'];
+        $key = pg_return_invoice_key($line, $row['product_id'], $sold[$line] ?? $row['product_id']);
+        $papers[(int) $row['id']]['units'][$key] = ($papers[(int) $row['id']]['units'][$key] ?? 0) + (float) $row['quantity'];
     }
 
     if (!$papers) {
@@ -208,9 +238,10 @@ function pg_return_invoice_paper($return_id, array $source)
  */
 function pg_return_invoice_credit(array $paper)
 {
-    $rows = (array) db_items("SELECT r.parent_line_id, r.product_id, r.quantity, r.line_total, r.discount_amount, r.tax_total, "
+    $rows = (array) db_items("SELECT r.parent_line_id, r.product_id, sold.product_id AS sold_product, r.quantity, r.line_total, r.discount_amount, r.tax_total, "
         . (pg_schema_has('erp_invoice_items', 'withholding_amount') ? 'r.withholding_amount' : '0 AS withholding_amount') . ", d.grand_total
         FROM erp_invoices d INNER JOIN erp_invoice_items r ON r.invoice_id = d.id
+        LEFT JOIN erp_invoice_items sold ON sold.id = r.parent_line_id
         WHERE d.id = '" . (int) $paper['id'] . "' ORDER BY r.id");
 
     return pg_return_invoice_share($rows, $paper['units'], $paper['mine']);
@@ -240,7 +271,7 @@ function pg_return_invoice_share(array $rows, array $units, array $mine)
     $amount = 0;
 
     foreach ($rows as $row) {
-        $line = (int) $row['parent_line_id'];
+        $line = pg_return_invoice_key($row['parent_line_id'], $row['product_id'] ?? 0, $row['sold_product'] ?? ($row['product_id'] ?? 0));
         $worth = (int) $row['line_total'] - (int) $row['discount_amount'] + (int) $row['tax_total'] - (int) $row['withholding_amount'];
 
         if ((int) $row['line_total'] < 0) {

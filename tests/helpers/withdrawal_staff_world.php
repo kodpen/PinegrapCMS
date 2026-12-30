@@ -154,12 +154,15 @@ function db_item($sql) { $rows = db_items($sql); return $rows ? $rows[0] : null;
 function db_value($sql) { $row = db_item($sql); return $row ? reset($row) : ''; }
 function db_values($sql) { return array_map('current', db_items($sql)); }
 
+// This shop sells no sets.
+function pg_return_stock_parts_ready() { return false; }
+
 // No return of this shop was exchanged.
 function pg_return_exchange_owing_ids() { return array(); }
 
 $stand_ins = 'return_shop_country|return_reminder_job_switch_on|return_announce|return_send_decision_mail|return_send_address|return_undelivered_waiting|return_tickets_lines|return_pieces_lines|return_delivery_state';
 
-foreach (array('order_line_title', 'order_line_apart', 'return_period', 'return_pieces', 'return_sent', 'counter_handover', 'return_exchange', 'units_to_send', 'order_follow_counts', 'store_credit_points', 'returns', 'return_tickets', 'withdrawals', 'withdrawal_online', 'withdrawal_receipt', 'withdrawal_staff') as $module) {
+foreach (array('order_line_title', 'order_line_apart', 'return_period', 'return_pieces', 'returns_kept_later', 'return_sent', 'counter_handover', 'return_exchange', 'units_to_send', 'order_follow_counts', 'store_credit_points', 'returns', 'return_tickets', 'withdrawals', 'withdrawal_online', 'withdrawal_receipt', 'withdrawal_staff') as $module) {
 	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php'));
 	$source = preg_replace('/^function pg_(' . $stand_ins . ')\(/m', 'function real_$1(', $source);
 	$source = preg_replace('/^(define\(|\s*require_once\().*$/m', '', $source);

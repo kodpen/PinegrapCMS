@@ -150,10 +150,11 @@ function pg_tr_style_note()
  *
  * @param array  $string_ids
  * @param string $language
+ * @param string $reach      pg_tr_reach_where(): the uses that may be named
  * @return array string_id => array(owner, owner_type, field, before, after, previous, beside);
  *               beside: 'before' / 'after' => array(string_id, text, translation), only the ones there are
  */
-function pg_tr_context($string_ids, $language)
+function pg_tr_context($string_ids, $language, $reach = '')
 {
     $string_ids = array_values(array_unique(array_map('intval', (array) $string_ids)));
     $out = array();
@@ -168,7 +169,7 @@ function pg_tr_context($string_ids, $language)
     // name them (the page before the component it sits in).
     $uses = db_items("SELECT u.string_id, u.owner_type, u.owner_id, u.field, u.position, u.prev_string_id
                       FROM translation_uses u
-                      WHERE u.string_id IN ($list) AND u.string_id > 0
+                      WHERE u.string_id IN ($list) AND u.string_id > 0" . (($reach !== '') ? ' AND ' . $reach : '') . "
                       ORDER BY FIELD(u.owner_type, 'page', 'page_seo', 'shared', 'menu', 'product', 'product_picture', 'product_form', 'product_group', 'attribute', 'offer', 'booking_service', 'calendar_event', 'shipping_method', 'contact_group', 'campaign_profile', 'form', 'form_records', 'gallery_album', 'gallery_photo', 'ui'), u.owner_id, u.position");
 
     $first = array();
@@ -265,7 +266,7 @@ function pg_tr_context($string_ids, $language)
                           FROM translation_uses u
                           INNER JOIN translation_strings s ON s.id = u.string_id
                           LEFT JOIN translations t ON t.string_id = s.id AND t.language = '" . e($language) . "'
-                          WHERE " . implode(' OR ', $chunk));
+                          WHERE (" . implode(' OR ', $chunk) . ')' . (($reach !== '') ? ' AND ' . $reach : ''));
 
         if (is_array($rows)) {
             foreach ($rows as $row) {
@@ -343,9 +344,10 @@ function pg_tr_context($string_ids, $language)
  *
  * @param array  $strings  translation_strings rows
  * @param string $language target
+ * @param string $reach    pg_tr_reach_where(): the uses that may be named
  * @return array items
  */
-function pg_tr_package_items($strings, $language)
+function pg_tr_package_items($strings, $language, $reach = '')
 {
     $ids = array();
 
@@ -353,7 +355,7 @@ function pg_tr_package_items($strings, $language)
         $ids[] = (int) $string['id'];
     }
 
-    $context = pg_tr_context($ids, $language);
+    $context = pg_tr_context($ids, $language, $reach);
     $glossary = pg_tr_glossary($language);
     $items = array();
 

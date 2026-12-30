@@ -24,7 +24,7 @@ description: The Translations screen (translations.php) as a whole: what it is, 
 - "Glossary": the table, its search, the remove form: `translations-screen-glossary.md`.
 - Counts that follow a save, the browser engines' wait, the glossary's refused save and duplicates, the CSV guard: `translations-screen-editor-rows.md`.
 - Unsaved rows and the leave question: `translations-screen-unsaved-rows.md`. `lang` and `dir` on a text: `translations-screen-text-language.md`.
-- "Why?" of a page kept out of search: `translations-screen-noindex-reason.md`. The CSV import: `translations-screen-csv-import.md`. The messages kept across a reload: `translations-screen-reload-messages.md`. Look A's classes: `look-translations-screen.md`.
+- "Why?" of a page kept out of search: `translations-screen-noindex-reason.md`. The note on contents not in the translation: `translations-screen-records-left-out.md`. The CSV import: `translations-screen-csv-import.md`. The messages kept across a reload: `translations-screen-reload-messages.md`. Look A's classes: `look-translations-screen.md`.
 
 ## How is a new part added?
 - Drawn as the sheet shows it, in the look (`screen-composition-rules.md`); its words with `lang()` and the Turkish through `tools/tr_add.php`; a JS string through the screen's `config.strings`. A save or a mark changes the list in place, never with a reload.

@@ -498,6 +498,10 @@ if (!$_POST) {
             }
         }
 
+        // Its answers' texts in the translation store, read while they are there.
+        require_once(PG_FUNCTIONS_DIR . '/includes/translate/record_texts.php');
+        $field_texts = ($form_type == 'custom') ? pg_tr_field_texts($id) : null;
+
         // delete field
         $query = "DELETE FROM form_fields WHERE id = ?";
         $result = db_q($query, array((string) $id)) or output_error('Query failed.');
@@ -532,6 +536,7 @@ if (!$_POST) {
             // Delete all submitted form data for this field.
             db("DELETE FROM form_data WHERE form_field_id = '" . $id . "'");
             pg_record_old_file_delete('form_field_id', $id);
+            pg_tr_texts_drop($field_texts);
 
         }
         
@@ -654,6 +659,12 @@ if (!$_POST) {
                     timestamp = UNIX_TIMESTAMP()
                 WHERE id = '" . $id . "'";
         $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
+
+        // Taken out of the translation, or no text field any more.
+        if ($form_type == 'custom') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/translate/record_texts.php');
+            pg_tr_form_fields_saved($page_id);
+        }
 
         if (($form_type == 'custom') && pg_form_field_leaves_index($old_office_use_only, $_POST['office_use_only'] ?? '')) {
             pg_search_index_rebuild_soon();
