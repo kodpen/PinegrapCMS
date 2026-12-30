@@ -241,6 +241,8 @@ function pg_visitors_record_kind(array $element)
  */
 function pg_visitors_record_clicked(array $elements, $clicks)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/visitors/clicks.php');
+
     $rows = array();
     $rest = (int) $clicks;
 
@@ -356,6 +358,8 @@ function pg_visitors_record_path(array $period, array $asked, $record)
  */
 function pg_visitors_record_device(array $period, array $asked)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/visitors/clicks.php');
+
     $devices = pg_visitors_clicks_devices();
     $items = '';
 
