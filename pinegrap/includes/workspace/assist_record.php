@@ -97,6 +97,8 @@ function ws_assist_record_tile($kind, $values)
         $tile = array('bi-arrows-collapse', '');
     } elseif (($kind === 'second') && empty($values['ok'])) {
         $tile = array('bi-eye-slash', 'rose');
+    } elseif (ws_assist_record_is_search($kind, $values)) {
+        $tile = array('bi-globe', '');
     } elseif (($kind === 'decided') && ((string) ($values['status'] ?? '') === 'applied') && empty($values['nothing'])) {
         $tile = array('bi-check2-all', 'teal');
     } elseif ($kind === 'visited') {
@@ -583,7 +585,7 @@ function ws_assist_record_sentence($line, $context)
 
             return array('text' => lang('Job ended'), 'detail' => $detail);
 
-        case 'source_read': return ws_assist_record_source_read($values);
+        case 'source_read': return ws_assist_record_is_search('source_read', $values) ? ws_assist_record_searched($values) : ws_assist_record_source_read($values);
 
         // A large change of the Site keeper (site_keeper_restore.php).
         case 'restore':
@@ -618,6 +620,33 @@ function ws_assist_record_sentence($line, $context)
     }
 
     return array('text' => (string) ($line['kind'] ?? ''), 'detail' => array());
+}
+
+/**
+ * Is a log line a search of the web (ai_web_search.php)? It is kept with the
+ * kind of a read from outside, and its source is "search": its name is the
+ * words searched for, no source that was opened. Pure.
+ *
+ * @param string $kind
+ * @param array  $values
+ * @return bool
+ */
+function ws_assist_record_is_search($kind, $values)
+{
+    return ((string) $kind === 'source_read') && (($values['source'] ?? '') === 'search');
+}
+
+/**
+ * The line of a search of the web, with the words searched for. The log does
+ * not say why one was not made (a limit, no answer), so neither does the
+ * line. Pure but for lang().
+ *
+ * @param array $values source, name, bytes, cut, refused
+ * @return array text, detail
+ */
+function ws_assist_record_searched($values)
+{
+    return array('text' => empty($values['refused']) ? lang('Searched the web') : lang('The web was not searched'), 'detail' => array((string) ($values['name'] ?? '')));
 }
 
 /**
@@ -850,12 +879,13 @@ function ws_assist_record_rows($lines, $items, $total, $context, $reader)
 
         $run = (($kind === 'skipped') && $list && isset($items[$item])) ? array('first' => (int) $items[$item]['position'], 'last' => (int) $items[$item]['position']) : null;
         $sentence = ws_assist_record_sentence(ws_assist_record_line_told($line, $items, $context, $reader), $context);
-        $tile = ws_assist_record_tile($kind, (array) ($line['values'] ?? array()));
+        $values = (array) ($line['values'] ?? array());
+        $tile = ws_assist_record_tile($kind, $values);
 
         $rows[] = array(
             'time'   => date((pg_time_format_code() === 'H:i') ? 'H:i:s' : 'g:i:s A', (int) ($line['t'] ?? 0)),
             't'      => (int) ($line['t'] ?? 0),
-            'kind'   => isset($line['values']['folded']) ? 'folded' : $kind,
+            'kind'   => isset($values['folded']) ? 'folded' : (ws_assist_record_is_search($kind, $values) ? 'web_searched' : $kind),
             'icon'   => $tile['icon'],
             'tone'   => $tile['tone'],
             'text'   => (string) $sentence['text'],

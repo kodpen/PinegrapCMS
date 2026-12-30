@@ -1560,6 +1560,7 @@
     "Searchable fields": "Campos de búsqueda",
     "Searched": "Buscó",
     "Searched for “{var:1}”": "Se buscó “{var:1}”",
+    "Searched the web": "Buscó en la web",
     "Searches": "Búsquedas",
     "Searches Cloudflare's developer documentation.": "Busca en la documentación para desarrolladores de Cloudflare.",
     "Searches Google keeps anonymous for privacy are in the totals but not in the list of searches, so the list adds up to less.": "Las búsquedas que Google mantiene anónimas por privacidad están en los totales, pero no en la lista de búsquedas, por lo que la lista suma menos.",
