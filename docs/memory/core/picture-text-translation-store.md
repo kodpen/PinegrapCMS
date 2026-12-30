@@ -21,7 +21,7 @@ module: picture_translation
 ## What does file_translation hold?
 - Step `upgrade_2026_11_0_file_translation()` (11.0.231, after 11.0.230 of `task.app_id`), listed in `get_tables()`. One row per source file and language (columns `workflow/decisions-made-schema-25.md`): `state` 0 waiting, 1 drawn, 2 out of date; only 1 is shown (`pg_picture_tr_shown()`). Moves: `pg_picture_tr_state_after()`: a save or a changed translation turns 1 into 2; a draw makes any row 1.
 - `pg_picture_tr_translation_written()` runs in `pg_tr_save_translation()` before the write (after the reviewed-kept refusal): drawn rows of the language whose file uses the string go to 2 when the text is new or differs. A written text of a row waiting or out of date sets the waiting mark (asked only while it is clear).
-- `pg_picture_tr_translations_removed()` after an emptied box (`translations_action.php`), the Workspace assistant's, back to pending over the API and Clear translations (`pg_tr_clear()`): a drawn row whose file uses a text with no translation goes to 2.
+- `pg_picture_tr_translations_removed()` after an emptied box (`pg_tr_hand_save()`), the Workspace assistant's, back to pending over the API and Clear translations (`pg_tr_clear()`): a drawn row whose file uses a text with no translation goes to 2.
 
 ## When do a file's texts and rows go?
 - Deleted for good: `pg_file_versions_delete_file()` calls `pg_picture_tr_forget()` first (uses, rows and each language's picture file). Strings and translations stay.

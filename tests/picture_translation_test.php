@@ -183,8 +183,8 @@ function test_picture_translation_store_hooks()
 	$clear = picture_translation_body('includes/translate/store.php', 'pg_tr_clear');
 	pg_assert_contains('pg_picture_tr_translations_removed(', $clear, 'Clear translations');
 
-	$action = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/translations_action.php');
-	pg_assert_contains('pg_picture_tr_translations_removed(', $action, 'an emptied box on the Translations screen');
+	$hand = picture_translation_body('includes/translate/hand_save.php', 'pg_tr_hand_save');
+	pg_assert_contains('pg_picture_tr_translations_removed(', $hand, 'an emptied box on the Translations screen');
 
 	$api = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/translate/api.php');
 	pg_assert_contains('pg_picture_tr_translations_removed(', $api, 'a translation set back to pending over the API');
