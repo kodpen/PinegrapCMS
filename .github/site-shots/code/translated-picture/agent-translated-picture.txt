@@ -1,0 +1,53 @@
+---
+name: pinegrap-translated-picture
+description: Add a picture with words (banner, cover, share image) to a Pinegrap site so the words are translated with the site. Use when a page or post needs an image that carries text and the site has more than one language.
+source: https://pinegrap.com/translated-pictures
+version: 2026.11.0
+---
+
+# Add a picture whose words are translated
+
+Pinegrap translates the words on a picture only while they are **text layers** of the Artifact Canvas. Letters that are part of the photo stay as they are in every language. So never generate or upload a picture with the words already in it: make the background without words, then add each text as a layer.
+
+Needs: version 2026.11.0 or newer and at least one more site language (`translations_languages_list`). Right-to-left languages are not drawn yet; their pages show the original.
+
+## With MCP tools or the API
+
+Base: `https://<site>/pinegrap/integration.php`. Read `guide_read` first. Permissions: `files:write`, `translations:read`, `translations:write`, plus those of the page or post you change.
+
+1. **Background, no words.** `files_create` (`POST /files`), in a folder visitors may open. The translated pictures are kept in the picture's folder with the same access.
+2. **Words as layers.** `files_drawings_create` (`POST /files/drawings`), `dry_run: true` first. `file` is the background's id or address, `description` the alternative text, `layers` the texts from back to front. Keep one sentence in one layer. Send `align: "left"` where `x` should be the left edge. Leave free room beside each text; German is usually longer than English.
+
+```
+{"name": "autumn-course", "description": "Banner of the autumn baking course",
+ "file": "6882", "width": 1600, "height": 840,
+ "layers": [
+  {"type": "text", "text": "Learn to bake bread", "size": 84, "weight": 700, "align": "left", "color": "#ffffff", "x": 80, "y": 120},
+  {"type": "text", "text": "Saturdays in October", "size": 40, "align": "left", "color": "#ffffff", "x": 80, "y": 260}
+ ]}
+```
+
+3. **Check the answer.** `layers_kept` must be `true` and `texts` must equal the number of texts you sent. `pending: true` means an open control panel page still has to draw the file; `file.canvas_url` opens it in the Artifact Canvas.
+4. **Put it on the page and save.** The words are counted when a page or post that shows the picture is saved.
+   - Page: `design_proposals_create`, an image with the `url` from the answer and an alternative text. A person applies the proposal.
+   - Post, inside its text: `forms_submission_create` or `forms_submission_update`.
+   - Post, its cover (an upload field): `workspace_changes_propose` with the file in `files`. A person applies it. The forms tools do not take a file there.
+5. **Translate.** `translations_strings_list` with `language`, `group=pictures`, `status=pending`, then `translations_write` with `{hash, text}` items. Every text needs a translation, also a name that stays the same: write it again as it is. Until the last one is in, visitors see the original.
+6. **Look.** Each language's picture draws itself, by an open control panel page or by the server where it can. Open the page under its language address, e.g. `/de/your-page`.
+
+## In the person's browser
+
+1. File Manager: **New › Upload Files or Folders**, the background without words.
+2. Right-click the file, **Edit in Artifact Canvas** (or `/pinegrap/view_folders.php?file=<id>&canvas=1`). If a tour covers the screen, press **Skip**.
+3. **Text**, click on the picture, type, Ctrl+Enter. Repeat per text. **Save**.
+4. Put the picture on the page or into the post and publish or save it.
+5. `/pinegrap/translations.php?language=de&group=pictures`: fill in every text and save, or press **Translate pending**.
+6. Stay on a control panel page for some seconds; the pictures are drawn there. **Draw the waiting pictures** in the same group does it at once.
+
+## Check
+
+- Artifact Canvas, original picture, **Languages**: every language should say **Picture drawn**. **Look by hand** means a text did not fit; **Correct by hand** moves and sizes that language's texts.
+- The picture is not in the group: save the page again, or open it once in the other language. A picture in a menu or shared part, or a cover uploaded in the post's own field, is listed only after such a visit.
+- The words changed later: translate the new text; the picture is drawn again by itself.
+
+More: https://pinegrap.com/docs-translated-pictures.txt · https://pinegrap.com/docs-artifact-canvas.txt · https://pinegrap.com/docs-multilingual.txt

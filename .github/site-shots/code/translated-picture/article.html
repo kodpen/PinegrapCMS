@@ -1,0 +1,73 @@
+<article id="docs-translated-pictures" class="docs-content">
+<header class="mb-9">
+<nav aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="/introduction" class="breadcrumb-link">Docs</a></li><li class="breadcrumb-divider" aria-hidden="true"></li><li class="breadcrumb-item" aria-current="page"><a href="/translated-pictures" class="breadcrumb-link active">Translated Pictures</a></li></ol></nav>
+<h1 class="text-4xl mb-4">Add a Picture Whose Words Are Translated</h1>
+<p class="text-lg fw-light fg-2 text-pretty">Type the words of a banner or a cover on the picture as text layers, and every language of your site gets its own copy of it. This page goes through the whole job once, from an empty background to the German version.</p>
+<div class="nx-md"><a href="/docs-translated-pictures.txt" class="nx-md-link" type="text/plain">This page in Markdown for AI agents (about 2k tokens)</a><a href="/llms.txt" class="nx-md-link nx-md-idx" type="text/plain">All docs for AI agents: llms.txt</a></div>
+</header>
+<nav class="docs-toc mb-10" aria-label="On this page"><p class="text-sm text-uppercase fw-semibold fg-3 mb-3">On this page</p><ul class="list-unstyled d-grid gap-2">
+<li><a href="#words-as-layers">Keep the Words Out of the Photo</a></li>
+<li><a href="#steps">Step by Step</a></li>
+<li><a href="#check-languages">Check Each Language</a></li>
+<li><a href="#still-original">When a Page Still Shows the Original</a></li>
+<li><a href="#limits">What Is Not Translated</a></li>
+<li><a href="#for-agents">For AI Agents</a></li>
+</ul></nav>
+<section id="words-as-layers" class="mb-12">
+<h2 class="text-3xl mb-5">Keep the Words Out of the Photo</h2>
+<div class="alert theme-info my-6" role="note"><p class="mb-0"><strong>Available from 2026.11.0.</strong> The release this site runs today does not have it yet.</p></div>
+<p>Pinegrap translates the words on a picture as long as they are text layers of the <a href="/artifact-canvas">Artifact Canvas</a>. Once letters are part of the photo itself they stay as they are in every language, and that includes a picture an AI tool made with the headline already on it. So upload the background without any words and type them on top.</p>
+<figure class="my-7"><div class="d-grid gap-3"><img src="/canvas-lang-en.webp" alt="A webinar banner with the headline Grow your small business in English" width="1200" height="375" class="w-100 h-auto rounded-3" loading="lazy" decoding="async"><img src="/canvas-lang-de.webp" alt="The same banner in German, with the headline Mehr Erfolg für Ihr Geschäft" width="1200" height="375" class="w-100 h-auto rounded-3" loading="lazy" decoding="async"></div><figcaption class="text-sm fg-3 mt-3">The banner as it was designed, and the German copy Pinegrap drew from it.</figcaption></figure>
+<p>The site needs at least one language besides its own for any of this to happen. You add languages in <strong>Settings › Languages and Translation</strong> (see <a href="/multilingual#languages">Site Languages</a>).</p>
+</section>
+<section id="steps" class="mb-12">
+<h2 class="text-3xl mb-5">Step by Step</h2>
+<ol>
+<li><span><strong>Upload the background.</strong> In the <a href="/folders">File Manager</a> press <strong>New › Upload Files or Folders</strong> and pick the picture without words. Use a folder your visitors may open, because the translated copies go into the same folder and follow its access.</span></li>
+<li><span><strong>Open it in the canvas.</strong> Right-click the file and choose <strong>Edit in Artifact Canvas</strong>. If you need an exact size, such as a 1200 × 630 share image, start with <strong>New › New Image</strong> instead and bring the background in with <strong>Import › From the site</strong>.</span></li>
+<li><span><strong>Type the words.</strong> Press <strong>Text</strong>, click where the words go and write; Ctrl+Enter ends the text. Keep a sentence in one text, since a headline split over three texts is translated as three separate pieces. Leave some free room beside each one. German usually comes out longer than English.</span></li>
+<li><span><strong>Save.</strong> The file is written over and the earlier picture stays in <strong>Versions</strong>. To keep the bare background as a file of its own, open the arrow beside <strong>Save</strong> and choose <strong>Save as a copy</strong>.</span></li>
+<li><span><strong>Put it on the page and save the page.</strong> In the <a href="/visual-page-editor">Visual Page Editor</a> add an <strong>Image</strong> element, double-click it, choose the file, write its alternative text and press <strong>Publish</strong>. In a blog post or a product description, insert the picture into the text and save. Pinegrap counts the words on the picture at this save and adds them to the translation list.</span></li>
+<li><span><strong>Translate the words.</strong> Open <strong>Translations</strong>, choose the language, then <strong>Images</strong> under <strong>Other texts</strong>. Write the translations yourself, or press <strong>Translate pending</strong> to send them to the language's engine. Every text needs one, even a brand name that stays the same, so type that one again as it is.</span></li>
+<li><span><strong>Look at the page in that language.</strong> The picture draws itself after the last text is translated, usually within seconds while a page of the control panel is open. Then open the page under its language address, for example <code>/de/your-page</code>.</span></li>
+</ol>
+</section>
+<section id="check-languages" class="mb-12">
+<h2 class="text-3xl mb-5">Check Each Language</h2>
+<p>Open the original picture in the Artifact Canvas again and press <strong>Languages</strong> in the top bar. The list has a row for each language, and a drawn picture opens at full size when you click its preview.</p>
+<div class="table-responsive"><table class="table table-sm md:table-stacked align-middle"><thead><tr><th scope="col">The row says</th><th scope="col">What it means</th></tr></thead><tbody>
+<tr><td><strong>Not translated</strong></td><td>At least one text has no translation yet. The page shows the original.</td></tr>
+<tr><td><strong>Translated</strong></td><td>All texts are ready and the picture waits to be drawn. <strong>Draw</strong> does it now.</td></tr>
+<tr><td><strong>Picture drawn</strong></td><td>Pages in this language show this picture.</td></tr>
+<tr><td><strong>Out of date</strong></td><td>The original or a translation changed after the picture was drawn. The original is shown until the new one is ready.</td></tr>
+<tr><td><strong>Look by hand</strong></td><td>A translation did not fit, even in the smallest letters Pinegrap uses there.</td></tr>
+</tbody></table></div>
+<p>A long translation first takes the free room around it, then wraps to a second line, and gets smaller only after that. If the result still looks wrong, <strong>Correct by hand</strong> lets you move and size the texts of that one language. The original and the other languages keep their layout.</p>
+</section>
+<section id="still-original" class="mb-12">
+<h2 class="text-3xl mb-5">When a Page Still Shows the Original</h2>
+<ul>
+<li><span><strong>The picture is not under Images.</strong> Publish the page again, or open it once in the other language. A picture that comes from a menu or a shared part is listed only after such a visit, and so is a cover uploaded in a blog post's own picture field.</span></li>
+<li><span><strong>There is no Languages button.</strong> The picture has no text layers, or the site has only one language. On a new picture, close the canvas after the first save and open it again.</span></li>
+<li><span><strong>All texts are translated but nothing was drawn.</strong> Press <strong>Draw the waiting pictures</strong> in the <strong>Images</strong> group and leave that screen open until it is done.</span></li>
+</ul>
+</section>
+<section id="limits" class="mb-12">
+<h2 class="text-3xl mb-5">What Is Not Translated</h2>
+<p>Letters that are part of the photo, such as a shop sign, are not translated. Right-to-left languages like Arabic and Hebrew are not drawn yet, so their pages show the original, and so do e-mails. The alternative text is translated with the other texts of the page and not in the <strong>Images</strong> group.</p>
+</section>
+<section id="for-agents" class="mb-12">
+<h2 class="text-3xl mb-5">For AI Agents</h2>
+<p>An AI app can do the same job through the site's MCP server or its API, or by working in the panel in the person's browser. The short version to give to an agent is <a href="/agent-translated-picture.txt" type="text/plain">agent-translated-picture.txt</a>. Do not generate a picture with the words already in it, because nothing on it can be translated later.</p>
+<h3 class="text-xl mt-9 mb-3" id="for-agents-tools">With the tools</h3>
+<ol>
+<li><span>Upload the background without words with <code>files_create</code>.</span></li>
+<li><span>Send the picture to <code>files_drawings_create</code>, with the background in <code>file</code> and each text as a layer of its own in <code>layers</code>, <code>dry_run</code> first. Check that the answer says <code>layers_kept: true</code> and that <code>texts</code> is the number of texts you sent.</span></li>
+<li><span>Put the <code>url</code> from the answer on the page with <code>design_proposals_create</code>, or into a post's text with <code>forms_submission_update</code>. The picture field of a post is set with <code>workspace_changes_propose</code>. A person applies a proposal, so say so when you hand over.</span></li>
+<li><span>Once the page is saved, read the waiting texts with <code>translations_strings_list</code> (<code>group=pictures</code>, <code>status=pending</code>) and write them with <code>translations_write</code>.</span></li>
+</ol>
+<p>Besides the permissions for the page or the post itself, the connection needs <code>files:write</code>, <code>translations:read</code> and <code>translations:write</code>. While <code>pending</code> is <code>true</code> in the answer of the drawing, an open page of the control panel still has to draw the file.</p>
+<h3 class="text-xl mt-9 mb-3" id="for-agents-browser">In the person's browser</h3>
+<p>Follow the steps above. Two addresses save clicking: <code>/pinegrap/view_folders.php?file=&lt;id&gt;&amp;canvas=1</code> opens a file in the Artifact Canvas, and <code>/pinegrap/translations.php?language=de&amp;group=pictures</code> opens the picture texts of a language. On a first visit a short tour may cover the screen; press <strong>Skip</strong>.</p>
+</section>
+</article>

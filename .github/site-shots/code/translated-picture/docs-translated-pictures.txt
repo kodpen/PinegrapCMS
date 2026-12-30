@@ -1,0 +1,66 @@
+# Add a Picture Whose Words Are Translated
+
+> Source: https://pinegrap.com/translated-pictures · Pinegrap 2026.11.0 documentation, Markdown for AI agents. Index: https://pinegrap.com/llms.txt
+
+Type the words of a banner or a cover on the picture as text layers, and every language of your site gets its own copy of it. This page goes through the whole job once, from an empty background to the German version.
+
+## Keep the Words Out of the Photo
+
+**Available from 2026.11.0.** The release this site runs today does not have it yet.
+
+Pinegrap translates the words on a picture as long as they are text layers of the [Artifact Canvas](https://pinegrap.com/artifact-canvas). Once letters are part of the photo itself they stay as they are in every language, and that includes a picture an AI tool made with the headline already on it. So upload the background without any words and type them on top.
+
+The banner as it was designed, and the German copy Pinegrap drew from it.
+
+The site needs at least one language besides its own for any of this to happen. You add languages in **Settings › Languages and Translation** (see [Site Languages](https://pinegrap.com/multilingual#languages)).
+
+## Step by Step
+
+1. **Upload the background.** In the [File Manager](https://pinegrap.com/folders) press **New › Upload Files or Folders** and pick the picture without words. Use a folder your visitors may open, because the translated copies go into the same folder and follow its access.
+2. **Open it in the canvas.** Right-click the file and choose **Edit in Artifact Canvas**. If you need an exact size, such as a 1200 × 630 share image, start with **New › New Image** instead and bring the background in with **Import › From the site**.
+3. **Type the words.** Press **Text**, click where the words go and write; Ctrl+Enter ends the text. Keep a sentence in one text, since a headline split over three texts is translated as three separate pieces. Leave some free room beside each one. German usually comes out longer than English.
+4. **Save.** The file is written over and the earlier picture stays in **Versions**. To keep the bare background as a file of its own, open the arrow beside **Save** and choose **Save as a copy**.
+5. **Put it on the page and save the page.** In the [Visual Page Editor](https://pinegrap.com/visual-page-editor) add an **Image** element, double-click it, choose the file, write its alternative text and press **Publish**. In a blog post or a product description, insert the picture into the text and save. Pinegrap counts the words on the picture at this save and adds them to the translation list.
+6. **Translate the words.** Open **Translations**, choose the language, then **Images** under **Other texts**. Write the translations yourself, or press **Translate pending** to send them to the language's engine. Every text needs one, even a brand name that stays the same, so type that one again as it is.
+7. **Look at the page in that language.** The picture draws itself after the last text is translated, usually within seconds while a page of the control panel is open. Then open the page under its language address, for example `/de/your-page`.
+
+## Check Each Language
+
+Open the original picture in the Artifact Canvas again and press **Languages** in the top bar. The list has a row for each language, and a drawn picture opens at full size when you click its preview.
+
+| The row says | What it means |
+| --- | --- |
+| **Not translated** | At least one text has no translation yet. The page shows the original. |
+| **Translated** | All texts are ready and the picture waits to be drawn. **Draw** does it now. |
+| **Picture drawn** | Pages in this language show this picture. |
+| **Out of date** | The original or a translation changed after the picture was drawn. The original is shown until the new one is ready. |
+| **Look by hand** | A translation did not fit, even in the smallest letters Pinegrap uses there. |
+
+A long translation first takes the free room around it, then wraps to a second line, and gets smaller only after that. If the result still looks wrong, **Correct by hand** lets you move and size the texts of that one language. The original and the other languages keep their layout.
+
+## When a Page Still Shows the Original
+
+- **The picture is not under Images.** Publish the page again, or open it once in the other language. A picture that comes from a menu or a shared part is listed only after such a visit, and so is a cover uploaded in a blog post's own picture field.
+- **There is no Languages button.** The picture has no text layers, or the site has only one language. On a new picture, close the canvas after the first save and open it again.
+- **All texts are translated but nothing was drawn.** Press **Draw the waiting pictures** in the **Images** group and leave that screen open until it is done.
+
+## What Is Not Translated
+
+Letters that are part of the photo, such as a shop sign, are not translated. Right-to-left languages like Arabic and Hebrew are not drawn yet, so their pages show the original, and so do e-mails. The alternative text is translated with the other texts of the page and not in the **Images** group.
+
+## For AI Agents
+
+An AI app can do the same job through the site's MCP server or its API, or by working in the panel in the person's browser. The short version to give to an agent is [agent-translated-picture.txt](https://pinegrap.com/agent-translated-picture.txt). Do not generate a picture with the words already in it, because nothing on it can be translated later.
+
+### With the tools
+
+1. Upload the background without words with `files_create`.
+2. Send the picture to `files_drawings_create`, with the background in `file` and each text as a layer of its own in `layers`, `dry_run` first. Check that the answer says `layers_kept: true` and that `texts` is the number of texts you sent.
+3. Put the `url` from the answer on the page with `design_proposals_create`, or into a post's text with `forms_submission_update`. The picture field of a post is set with `workspace_changes_propose`. A person applies a proposal, so say so when you hand over.
+4. Once the page is saved, read the waiting texts with `translations_strings_list` (`group=pictures`, `status=pending`) and write them with `translations_write`.
+
+Besides the permissions for the page or the post itself, the connection needs `files:write`, `translations:read` and `translations:write`. While `pending` is `true` in the answer of the drawing, an open page of the control panel still has to draw the file.
+
+### In the person's browser
+
+Follow the steps above. Two addresses save clicking: `/pinegrap/view_folders.php?file=<id>&canvas=1` opens a file in the Artifact Canvas, and `/pinegrap/translations.php?language=de&group=pictures` opens the picture texts of a language. On a first visit a short tour may cover the screen; press **Skip**.
