@@ -10876,7 +10876,7 @@
     "a link to content in another language": "un enlace a contenido en otro idioma",
     "a link to no content a visitor finds": "un enlace a contenido que ningún visitante encuentra",
     "a link to the customer's account page": "un enlace a la página de cuenta del cliente",
-    "a link where the customer confirms the charge with the bank (failed charges)": "un enlace donde el cliente confirma el cobro con el banco (cobros fallidos)",
+    "a link where the customer confirms the charge, only when the bank asks for it; empty for any other failed charge, so use it inside [[...||...]], where the text after || is then printed": "un enlace donde el cliente confirma el cobro, solo cuando el banco lo pide; vacío en cualquier otro cobro fallido, así que úselo dentro de [[...||...]], donde entonces aparece el texto que sigue a ||",
     "a link where the customer follows the parcel": "un enlace donde el cliente sigue el paquete",
     "a link where the customer moves or cancels the booking": "un enlace donde el cliente mueve o cancela la reserva",
     "a link where the customer updates the card (failed charges)": "un enlace donde el cliente actualiza la tarjeta (cobros fallidos)",
