@@ -17,6 +17,14 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+if (!defined('PATH')) {
+	define('PATH', '/');
+}
+
+if (!defined('SOFTWARE_DIRECTORY')) {
+	define('SOFTWARE_DIRECTORY', 'pinegrap');
+}
+
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_permission.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistants_fold.php');
 

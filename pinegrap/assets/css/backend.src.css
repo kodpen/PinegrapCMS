@@ -16659,6 +16659,10 @@ body.workspace_channels .software-content:not(:has(.ws-home)) > #footer {
   flex: none;
   overflow: hidden;
 }
+/* At a drawer's or a starting card's head, as large as .pg-icon-tile-lg. */
+.ws-agset-face-head {
+  --bs-avatar-size: 34px;
+}
 .ws-agset-picture {
   position: absolute;
   inset: 0;
@@ -33336,14 +33340,6 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
 /* The help beside "+ Add" on the list of assistants and agents. */
 .ws-assistants-help > p {
   margin: 0;
-}
-/* Claude, Pinegrap AI and the servers have a tile as large as an agent's
-   avatar beside them. */
-[data-ws-assistant-row] > .pg-icon-tile {
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-  font-size: 16px;
 }
 /* Claude's drawer (ws_claude_drawer_html()): the switch with its one line
    and "How does this work?" on top. */

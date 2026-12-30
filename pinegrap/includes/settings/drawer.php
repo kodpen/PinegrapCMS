@@ -46,7 +46,8 @@ if (!defined('PG_SETTINGS_ENTRY')) {
  * @param string $line a line under the title (an address, a state pill), as markup
  * @param string $bar  a band under the head that does not scroll (the
  *                     segmented control of the drawer's tabs), as markup
- * @param string $tile an icon tile before the title (.pg-icon-tile-lg), as markup
+ * @param string $tile an icon tile (.pg-icon-tile-lg) or an assistant's face
+ *                     (ws_agent_face_html()) before the title, as markup
  * @return string
  */
 function pg_settings_drawer($id, $title, $body, $in_dialog, $foot = '', $line = '', $bar = '', $tile = '')

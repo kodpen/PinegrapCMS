@@ -700,10 +700,10 @@ function pg_look_examples_patterns($prefix = 'light')
     $patterns[] = array(
         'id'      => 'pattern-steps',
         'title'   => lang('Numbered steps drawer'),
-        'classes' => array('.pg-stepper-cards', 'stepper-item', '.ws-claude-setup-steps', '.ws-claude-step-title', '.ws-claude-code', '.pg-value-row', '.ws-claude-value-field', '.pg-icon-tile-lg', 'drawer-footer', '.pg-button-quiet'),
+        'classes' => array('.pg-stepper-cards', 'stepper-item', '.ws-claude-setup-steps', '.ws-claude-step-title', '.ws-claude-code', '.pg-value-row', '.ws-claude-value-field', '.ws-agset-face-head', 'drawer-footer', '.pg-button-quiet'),
         'html'    => '<div class="pg-look-line"><button type="button" class="pg-button pg-button-quiet pg-button-sm"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>' . h(lang('Set up on claude.ai')) . '</button></div>'
             . '<div class="pg-card overflow-hidden d-flex flex-column" style="max-width:34rem">'
-            . '<div class="drawer-header border-bottom gap-3 p-5"><span class="pg-icon-tile pg-icon-tile-lg pg-tone-violet" aria-hidden="true"><i class="bi bi-stars"></i></span>'
+            . '<div class="drawer-header border-bottom gap-3 p-5">' . ws_agent_face_html(array('kind' => 'claude'), WS_AGENT_FACE_HEAD)
             . '<div class="flex-grow-1 min-w-0"><h5 class="drawer-title">' . h(lang('Set up on claude.ai')) . '</h5><p class="small fg-2 mb-0 mt-1">' . h(lang('Five steps; every value has Copy beside it.')) . '</p></div>'
             . '<button type="button" class="btn-close" aria-label="' . h(lang('Close')) . '"></button></div>'
             . '<div class="drawer-body p-5"><ol class="stepper pg-stepper-cards ws-claude-setup-steps">' . $guide . '</ol></div>'

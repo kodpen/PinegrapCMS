@@ -9,7 +9,7 @@ description: Site Settings › Assistants and agents, the one list "Assistants a
 - An MCP server stands here and in the row "MCP servers", where its connection and tools are kept: both open `pgset-ws-mcp-<id>`.
 
 ## What does a row show?
-- Picture, name, `@handle`, one line of kind, the warning under it, one state pill, one action. At most five rows, a failed one first, then those that need something, then "Show all N" (`pgset-ws-agents-all`, `ui/settings-assistants-long-lists.md`).
+- Picture (`ui/agent-marks-drawn.md`), name, `@handle`, one line of kind, the warning under it, one state pill, one action. At most five rows, a failed one first, then those that need something, then "Show all N" (`pgset-ws-agents-all`, `ui/settings-assistants-long-lists.md`).
 - Pills (`ws_assistants_list_state()`): Ready, Set-up waits, Seen 2 h ago (late), Not seen yet, Failed, Paused, Off. Off wins over what is missing for Pinegrap AI; Claude half set up and switched off reads Set-up waits.
 - The action is "Edit"; "Finish the set-up" while the set-up waits (Claude: its steps `pgset-ws-claude-setup`; the others: their own drawer).
 

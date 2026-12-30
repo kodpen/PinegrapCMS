@@ -828,25 +828,6 @@ function ws_agents_settings_script()
 }
 
 /**
- * An agent's picture on its row and in its drawer: its own picture over the
- * robot mark in a quiet tile of its colour, as "Agents in this channel"
- * draws it (workspace.js agentFace()); never a person's round face.
- *
- * @param array $agent ws_agent_shape()
- * @return string HTML
- */
-function ws_agents_settings_face_html($agent)
-{
-    // workspace.js AVATAR_THEMES, by the agent's id.
-    $themes = array('theme-primary', 'theme-info', 'theme-warning', 'theme-accent', 'theme-danger', 'theme-secondary', 'theme-success', 'theme-inverse');
-    $avatar = ws_channel_agent_avatar_url($agent['avatar'] ?? '');
-    $icon = ((string) ($agent['kind'] ?? '') === 'model') ? 'bi-stars' : 'bi-robot';
-
-    return '<span class="avatar avatar-subtle ws-agent-face ws-agset-face ' . $themes[abs((int) ($agent['id'] ?? 0)) % 8] . '" aria-hidden="true"><i class="bi ' . $icon . '"></i>'
-        . (($avatar !== '') ? '<img class="ws-agset-picture" src="' . h($avatar) . '" alt="" loading="lazy" onerror="this.remove()">' : '') . '</span>';
-}
-
-/**
  * The state pill of an agent's row and drawer, in the words and tones of
  * "Agents in this channel" (ws_channel_agent_panel_state()): off or paused
  * first, then working or waiting on a request, else when it was last seen.
@@ -1055,7 +1036,7 @@ function ws_settings_agent_drawer($agent, $viewer, $apps, $counts, $form, $in_di
     // Who it is at the top, then what it is doing now, its requests, how to
     // start it, and its form.
     // The title names it; the head adds its picture, role and summary.
-    $head = '<div class="ws-agset-drawer-head">' . ws_agents_settings_face_html($agent) . '<div class="ws-agset-main">'
+    $head = '<div class="ws-agset-drawer-head">' . ws_agent_face_html($agent) . '<div class="ws-agset-main">'
         . (($role !== '') ? '<div class="ws-agset-name"><span class="pg-pill pg-tone-violet">' . h($role) . '</span></div>' : '')
         . '<div class="pg-text-meta">' . h(ws_agents_settings_summary($agent)) . '</div></div></div>';
     $body = $head

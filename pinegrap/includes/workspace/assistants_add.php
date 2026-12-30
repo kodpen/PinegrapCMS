@@ -101,12 +101,12 @@ function ws_assistants_add_foot_html($current, $first, $last, $in_dialog, $extra
    --------------------------------------------------------------------------- */
 
 /**
- * What can be added, a card each: its icon and tone, name, one line and what
- * it needs. $offer says which are offered and whether Claude is added
- * already. Pure but for lang().
+ * What can be added, a card each: its face, or an icon and tone where no
+ * assistant is named yet, its name, one line and what it needs. $offer says
+ * which are offered and whether Claude is added already. Pure but for lang().
  *
  * @param array $offer agents, claude, server (bool); claude_added (bool)
- * @return array[] icon, tone, name, line, needs, added, drawer by key
+ * @return array[] face (the agent of ws_agent_face()) or icon and tone, name, line, needs, added, drawer by key
  */
 function ws_assistants_add_cards($offer)
 {
@@ -118,11 +118,11 @@ function ws_assistants_add_cards($offer)
 
     if (!empty($offer['claude'])) {
         $added = !empty($offer['claude_added']);
-        $cards['claude'] = array('icon' => 'bi-stars', 'tone' => 'violet', 'name' => lang('Claude'), 'line' => lang('Answers as @claude, from a routine on your claude.ai account.'), 'needs' => lang('A claude.ai account with routines'), 'added' => $added, 'drawer' => $added ? 'pgset-ws-claude' : 'pgset-ws-claude-setup');
+        $cards['claude'] = array('face' => array('kind' => 'claude'), 'name' => lang('Claude'), 'line' => lang('Answers as @claude, from a routine on your claude.ai account.'), 'needs' => lang('A claude.ai account with routines'), 'added' => $added, 'drawer' => $added ? 'pgset-ws-claude' : 'pgset-ws-claude-setup');
     }
 
     if (!empty($offer['agents'])) {
-        $cards['app'] = array('icon' => 'bi-robot', 'tone' => 'teal', 'name' => lang('An agent that connects from outside'), 'line' => lang('An AI session on a computer or in the cloud that reads its requests from this site.'), 'needs' => lang('Nothing: its application and key are made here'), 'added' => false, 'drawer' => '');
+        $cards['app'] = array('face' => array('kind' => 'app'), 'name' => lang('An agent that connects from outside'), 'line' => lang('An AI session on a computer or in the cloud that reads its requests from this site.'), 'needs' => lang('Nothing: its application and key are made here'), 'added' => false, 'drawer' => '');
     }
 
     if (!empty($offer['server'])) {
@@ -149,7 +149,8 @@ function ws_assistants_add_cards_html($cards, $in_dialog)
         $id = 'ws-add-' . $key;
         $html .= '<div class="form-field form-field-card">'
             . '<input class="radio" type="radio" name="ws_add_kind" value="' . h($key) . '" id="' . $id . '" data-ws-add-card data-ws-add-name="' . h($card['name']) . '" data-ws-add-next="' . h($card['added'] ? lang('Open it') : lang('Continue')) . '" aria-describedby="' . $id . '-line ' . $id . '-needs"' . (($html === '') ? ' checked' : '') . '>'
-            . '<label class="pg-start-head" for="' . $id . '"><span class="pg-icon-tile pg-icon-tile-lg pg-tone-' . h($card['tone']) . '" aria-hidden="true"><i class="bi ' . h($card['icon']) . '"></i></span>'
+            . '<label class="pg-start-head" for="' . $id . '">'
+            . (isset($card['face']) ? ws_agent_face_html($card['face'], WS_AGENT_FACE_HEAD) : '<span class="pg-icon-tile pg-icon-tile-lg pg-tone-' . h($card['tone']) . '" aria-hidden="true"><i class="bi ' . h($card['icon']) . '"></i></span>')
             . '<strong>' . h($card['name']) . '</strong>' . ($card['added'] ? '<span class="pg-pill pg-tone-teal">' . h(lang('Added')) . '</span>' : '')
             . '<span class="pg-start-mark" aria-hidden="true"><i class="bi bi-check-lg"></i></span></label>'
             . '<div class="pg-text-2 fg-2" id="' . $id . '-line">' . h($card['line']) . '</div>'
