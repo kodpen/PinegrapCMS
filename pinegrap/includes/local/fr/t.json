@@ -10195,7 +10195,7 @@
     "The run is about no order, form, booking, contact, sales quote or e-mail with a person to write to.": "L’exécution ne concerne aucune commande, aucun formulaire, aucune réservation, aucun contact, aucun devis ni e-mail avec une personne à qui écrire.",
     "The run is about the customer; while a run for them is open, Run opens that run.": "L’exécution concerne le client ; tant qu’une exécution est ouverte pour lui, Exécuter ouvre celle-ci.",
     "The run is no longer followed; it is shown as it was last read.": "L’exécution n’est plus suivie ; elle est affichée telle que lue en dernier.",
-    "The run is waiting. Continue takes it up where it stopped; no subscription is done twice.": "L’opération est en attente. « Continuer » la reprend là où elle s’est arrêtée ; aucun abonnement n’est traité deux fois.",
+    "The run is waiting. Continue takes it up where it stopped; no subscription is done twice.": "L’opération est en attente. « Continuer » la reprend là où elle s’est arrêtée ; aucun abonnement n’est traité deux fois.",
     "The run left the flow: {var:1}.": "L’exécution a quitté le scénario : {var:1}.",
     "The run left the flow: {var:1}. Its approval request stays open.": "L’exécution a quitté le scénario : {var:1}. Sa demande d’approbation reste ouverte.",
     "The run left the flow: {var:1}. Its task stays as it is.": "L’exécution a quitté le scénario : {var:1}. Sa tâche reste telle quelle.",

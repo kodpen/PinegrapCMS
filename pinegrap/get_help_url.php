@@ -299,6 +299,7 @@ function get_help_url($properties = array())
         'view_cart_quotes'                   => 'commerce#cart-quotes',
         'view_subscriptions'                 => 'commerce#subscriptions',
         'edit_subscription'                  => 'commerce#subscriptions',
+        'edit_subscriptions'                 => 'commerce#subscriptions',
         'add_cart_quote'                     => 'commerce#cart-quotes',
         'view_order_reports'                 => 'commerce#order-reports',
         'view_order_report'                  => 'commerce#create-edit-order-report',

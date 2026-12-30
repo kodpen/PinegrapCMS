@@ -8811,7 +8811,7 @@
     "Another page": "Une autre page",
     "Another page (#{var})": "Une autre page (#{var})",
     "Another page is reached": "Une autre page est atteinte",
-    "Another page is working on this run just now. Continue follows it here and goes on if that one stops.": "Une autre page travaille en ce moment sur cette opération. Continuer la suit ici et la poursuit si l'autre s'arrête.",
+    "Another page is working on this run just now. Continue follows it here and goes on if that one stops.": "Une autre page travaille en ce moment sur cette opération. Continuer la suit ici et la poursuit si l’autre s’arrête.",
     "Another page is working on this run. This one waits and goes on if that one stops.": "Une autre page travaille sur cette opération. Celle-ci attend et continue si l’autre s’arrête.",
     "Another page of the bundle still waits for this answer.": "Une autre page du lot attend encore cette réponse.",
     "Another page was chosen in the meantime, so {var:1} is kept.": "Une autre page a été choisie entre-temps, la page {var:1} est donc conservée.",

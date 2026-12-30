@@ -346,7 +346,7 @@ function pg_subscription_bulk_counts(array $run)
  */
 function pg_subscription_bulk_note($log, array $line)
 {
-    return pg_stream_write_all($log, json_encode($line, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE) . "\n") && fflush($log);
+    return pg_stream_write_all($log, pg_json_encode_answer($line) . "\n") && fflush($log);
 }
 
 /**

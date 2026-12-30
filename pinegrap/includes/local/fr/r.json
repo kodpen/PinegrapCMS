@@ -3274,7 +3274,7 @@
     "Running low: {{record}}": "Bientôt épuisé : {{record}}",
     "Running out": "Bientôt expiré",
     "Running subscriptions charged through it: {var:1}. Their next payments wait until the keys are entered again; the customers are not told.": "Abonnements en cours débités par ce service : {var:1}. Leurs prochains paiements attendent la nouvelle saisie des clés ; les clients ne sont pas prévenus.",
-    "Running subscriptions of this product: {var:1}. The move can be made on {var:2} of them now.": "Abonnements en cours de ce produit : {var:1}. L’action est possible maintenant pour {var:2} d’entre eux.",
+    "Running subscriptions of this product: {var:1}. The move can be made on {var:2} of them now.": "Abonnements en cours de ce produit : {var:1}. L’action est possible maintenant pour {var:2} d’entre eux.",
     "Running subscriptions whose account was deleted: {var:1}. They go on being charged until they are cancelled here.": "Abonnements en cours dont le compte a été supprimé : {var:1}. Ils continuent d’être débités jusqu’à leur annulation ici.",
     "Running subscriptions whose cards it keeps and charges: {var:1}.": "Abonnements en cours dont il conserve et débite les cartes : {var:1}.",
     "Running the charity": "Gérer l’association",
