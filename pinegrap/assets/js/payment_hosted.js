@@ -48,6 +48,10 @@
         }
     }
 
+    // One adapter per service. token() answers a promise of the token. When it
+    // fails on something the visitor can put right, the adapter rejects with
+    // visitorText: the service's own words, or '' when it gave none. Any other
+    // failure is rejected as it came and its text is never shown.
     var adapters = {
         // Stripe's Payment Element in deferred mode: the PaymentIntent is
         // created on the server, for the order's own total, only when the
@@ -141,7 +145,11 @@
                     draw(client);
                 },
                 token: function (billing) {
-                    return elements.submit().then(function (result) {
+                    // Inside the promise, so that an error Stripe.js throws
+                    // at once is a rejection too.
+                    return new Promise(function (resolve) {
+                        resolve(elements.submit());
+                    }).then(function (result) {
                         if (result && result.error) {
                             throw result.error;
                         }
@@ -156,6 +164,15 @@
                         }
 
                         return result.confirmationToken.id;
+                    }).catch(function (error) {
+                        // Stripe writes the messages of these two types for
+                        // the buyer; the others are about the request, the
+                        // shop's account or the connection.
+                        if (error && ((error.type === 'card_error') || (error.type === 'validation_error'))) {
+                            throw { visitorText: error.message || '' };
+                        }
+
+                        throw error;
                     });
                 }
             };
@@ -500,7 +517,9 @@
             state.busy = false;
 
             if (state.error) {
-                state.error.textContent = (reason && reason.message) ? reason.message : (state.messages.invalid || '');
+                state.error.textContent = (reason && typeof reason.visitorText === 'string')
+                    ? (reason.visitorText || state.messages.invalid || '')
+                    : (state.messages.unavailable || '');
             }
         });
     }, true);

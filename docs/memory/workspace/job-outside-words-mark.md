@@ -21,6 +21,9 @@ description: The mark of an assistant's job that knows words from outside the te
 - What `ws_outside_words_inside()` names: kinds of record, starts, boxes, tools, kinds of the reading tools. Anything not listed is outside, a new tool or kind too, until it is placed there and in `tests/workspace_outside_words_test.php`.
 - For the Site keeper alone also its own draft (`site-keeper-own-draft.md`) and a post only staff or it wrote (`site-keeper-site-text.md`, `site-keeper-reads-posts.md`).
 - `read_watch` is inside as counts, outside with an id (`watch-reads.md`).
+- Architect (2026-12-30): a form record's text is words from outside, whichever tool gives it. An answer of the translation store is judged by whose texts it carries, before the job has it; one that cannot be told is outside. A job that reads the team's own texts alone stays without the mark.
+- `ws_outside_words_given()` asks that wherever the answer is at hand (`ws_outside_words_tool()` knows the call alone); a new owner type of the store is outside until `ws_outside_words_team_texts()` names it (`tests/workspace_outside_words_translations_test.php`).
+- A picture a form record holds (`form_data.file_id`) has that record's texts: `pg_tr_context()` says it in `where.from_record`. Null counts as outside: the read failed, or the text's use in a record may not be told to the reader and its owner comes after `form_records` in the order. A picture of the site is the team's.
 
 ## Who asks it?
 - `ws_assist_gate()` for `page_publish` alone: with it the publication is a card, whatever "May publish" says. The page is still made as a draft.

@@ -153,6 +153,91 @@ function test_translation_record_texts_widget_saved()
 	translation_record_texts_test_gone('widget_other', array(), array());
 }
 
+/** An answer was edited: which texts are gone, and that each text left has its translation. */
+function translation_record_texts_test_reworded($road, array $gone, array $left = array())
+{
+	$run = translation_record_texts_test_run($road);
+
+	if ($run === null) {
+		return null;
+	}
+
+	sort($gone);
+	$strings = $run['strings_gone'];
+	sort($strings);
+	pg_assert_same($gone, $strings, $road . ': texts');
+	pg_assert_same(array(0, 0), array($run['orphans'], $run['missing']), $road . ': translations go with their texts, the others stay');
+
+	foreach ($left as $text => $stays) {
+		pg_assert_same($stays, in_array($text, $run['strings_left'], true), $road . ': ' . $text);
+	}
+
+	return $run;
+}
+
+// The present wording and the one before it stay, what was before that goes.
+function test_translation_record_texts_answer_edited_twice()
+{
+	translation_record_texts_test_reworded('reworded_once', array(), array('First, new' => true));
+	translation_record_texts_test_reworded('reworded_twice', array('First of twelve'), array('First, new' => true, 'First, newer' => true, 'Second of twelve' => true));
+	translation_record_texts_test_reworded('reworded_untranslated', array(), array('First, new' => false, 'First, newer' => true));
+	translation_record_texts_test_reworded('reworded_back', array(), array('First, new' => true));
+}
+
+// The same area as plain text: whole, line breaks included. Its rich texts
+// are nobody's from the first plain wording on.
+function test_translation_record_texts_plain_area_edited()
+{
+	$run = translation_record_texts_test_reworded('reworded_plain', array('First of twelve', 'Second of twelve'),
+		array("One line\nand a second" => false, 'Another line' => true, 'A third line' => true));
+
+	if ($run !== null) {
+		pg_assert_same(array('First of twelve', 'Second of twelve'), $run['between'], 'the rich texts');
+	}
+}
+
+// On a page, another record's answer, another record's earlier wording: they stay.
+function test_translation_record_texts_edited_away_from_a_shared_text()
+{
+	translation_record_texts_test_reworded('reworded_shared', array('Old blue kite'),
+		array('One kite' => false, 'Two kite' => true, 'One bird' => false, 'Two bird' => true, 'One fish' => false, 'Two fish' => true));
+	translation_record_texts_test_reworded('reworded_other_kind', array(), array('First of twelve' => true));
+}
+
+function test_translation_record_texts_answer_emptied()
+{
+	translation_record_texts_test_reworded('reworded_emptied', array('First of twelve', 'Second of twelve'), array('First, new' => false));
+	$run = translation_record_texts_test_reworded('reworded_emptied_plain', array('Blue kite', 'Old blue kite'));
+
+	if ($run !== null) {
+		pg_assert_same(array('Old blue kite'), $run['between'], 'the other record holds the title');
+	}
+}
+
+// Set back to Incomplete: its answers are there, so their texts wait for it.
+function test_translation_record_texts_record_incomplete()
+{
+	$run = translation_record_texts_test_reworded('reworded_incomplete', array('First of twelve', 'Second of twelve', 'Note of twelve', 'Old blue kite'));
+
+	if ($run !== null) {
+		pg_assert_same(array('Old blue kite'), $run['between'], 'only the earlier wording');
+	}
+}
+
+// Both passes change the first line and only one the second.
+// prev_string_id has no index: one question a pass, none when nothing changed.
+function test_translation_record_texts_one_question_a_pass()
+{
+	$run = translation_record_texts_test_reworded('reworded_whole_form', array('First of eleven', 'First of twelve', 'First of thirteen'), array('11 new' => true, 'Second of eleven' => true));
+	$asked = '/WHERE prev_string_id IN/';
+
+	if ($run !== null) {
+		pg_assert_same(1, count(preg_grep($asked, $run['store'])), 'one for all records');
+		$run = translation_record_texts_test_run('reworded_nothing');
+		pg_assert_same(0, count(preg_grep($asked, $run['store'])), 'nothing changed');
+	}
+}
+
 // A site that was never translated asks one question a delete.
 function test_translation_record_texts_untranslated_site()
 {
@@ -211,6 +296,8 @@ function test_translation_record_texts_screens()
 		'delete_submitted_forms.php' => array('pg_tr_records_ahead($form_ids)', 'pg_submitted_form_delete($form_id'),
 		'view_submitted_forms.php' => array("pg_tr_records_ahead(array_column(\$forms, 'id'))", "pg_submitted_form_delete(\$form['id']"),
 		'includes/fn/importers.php' => array('pg_tr_records_ahead(', 'call_user_func($unwrite'),
+		// The hand-over of a moved address reads the old wording's translation.
+		'includes/translate/content.php' => array('$changed = pg_tr_uses_rewrite(', 'pg_tr_addresses_hand_over($strings, $ids)', 'pg_tr_records_reworded($changed)'),
 	) as $file => $marks) {
 		$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 		$at = -1;

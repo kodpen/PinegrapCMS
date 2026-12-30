@@ -53,7 +53,7 @@ function test_translate_photo_gallery_group()
 		pg_assert_same(array('group' => 'gallery'), $lines[0]['scope']);
 		pg_assert_same('Kids <12', $lines[0]['label']);
 		pg_assert_same('Kids <12', pg_tr_owner_name($type, 'Kids <12'));
-		pg_assert_same(4, substr_count((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/translate/context.php'), "'" . $type . "'"), 'the order, the owners, the names and their query');
+		pg_assert_same(5, substr_count((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/translate/context.php'), "'" . $type . "'"), 'the order, the owners, the names, their query and the owners after the records');
 	}
 
 	pg_assert_contains('pg_tr_gallery_prune($page_ids)', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/translate/extract.php'), 'an album no gallery shows leaves with the deleted pages');
