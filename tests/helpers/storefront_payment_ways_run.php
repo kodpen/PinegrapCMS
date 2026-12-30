@@ -7,7 +7,7 @@
  * The two are the code as it is; the shop around them is played here with the
  * website's own rules. Prints the answers as JSON. A process of its own,
  * because the stand-ins take names the test runner has.
- * Usage: php storefront_payment_ways_run.php
+ * Usage: php storefront_payment_ways_run.php [service offered, else the code's own list]
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -67,10 +67,14 @@ function pg_payment_checkout_methods($order)
 	return pg_payment_checkout_methods_decide(array_fill_keys(pg_payment_builtin_methods(), true), array('PayPal Checkout', 'PayTR'), $order['recurring'], $order['offline_allowed']);
 }
 
+if (isset($argv[1])) {
+	function api_storefront_payment_services() { return array($GLOBALS['argv'][1]); }
+}
+
 // The two as they are, with the website's rules of what an order is offered.
 \pg_test_functions_define(array(
 	'includes/api/resources/storefront_checkout_pay.php' => array('api_storefront_payment_rows', 'api_storefront_card_driver'),
-	'includes/api/storefront_pay.php'                    => array('api_storefront_payment_services'),
+	'includes/api/storefront_pay.php'                    => isset($argv[1]) ? array() : array('api_storefront_payment_services'),
 	'includes/api/resources/storefront_confirm.php'      => array('api_storefront_confirm_method'),
 	'includes/fn/payments.php'                           => array('pg_payment_checkout_methods_decide'),
 	'includes/fn/offline_payment_offer.php'              => array('pg_offline_payment_offered_decide'),

@@ -21,12 +21,11 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 
 // The payment services (driver keys) an application may start a payment at.
 // The list of methods leaves out every other, and the confirm takes only what
-// the list answers. Stripe alone, for a card typed into its own fields; PayPal,
-// iyzico and PayTR are not started from an application. An empty array takes
-// payment services out of the API again, its document included.
+// the list answers. None is named, so payment services are not in the API, its
+// document included; 'stripe' here offers a card typed into its own fields.
 function api_storefront_payment_services() {
 
-	return array('stripe');
+	return array();
 
 }
 

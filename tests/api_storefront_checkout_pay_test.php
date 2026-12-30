@@ -92,19 +92,14 @@ function test_storefront_payment_methods_take_no_card_number()
 	}
 }
 
-// Stripe's own fields are the one payment service an application is offered;
-// the confirm finds what it takes in the same rows.
-function test_storefront_payment_services_offer_stripe_alone()
+// No payment service is offered to an application; the confirm finds what it
+// takes in the same rows.
+function test_storefront_payment_services_not_offered()
 {
-	pg_assert_same(array('stripe'), api_storefront_payment_services());
+	pg_assert_same(array(), api_storefront_payment_services());
 
 	foreach (array('stripe', 'paytr', 'paypal', 'iyzico', 'pay_with_iyzico') as $driver) {
-		pg_assert_same(($driver === 'stripe') ? 'card_fields' : '', api_storefront_payment_kind('Credit/Debit Card', $driver, $driver, true, api_storefront_payment_services()), $driver . ' for a card');
-
-		if ($driver === 'stripe') {
-			continue;
-		}
-
+		pg_assert_same('', api_storefront_payment_kind('Credit/Debit Card', $driver, $driver, true, api_storefront_payment_services()), $driver . ' for a card');
 		pg_assert_same('', api_storefront_payment_kind('Another method', '', $driver, true, api_storefront_payment_services()), $driver . '\'s page');
 	}
 
@@ -118,10 +113,17 @@ function test_storefront_payment_services_offer_stripe_alone()
 
 // Over every setting of the shop that changes the ways to pay: the confirm
 // takes what the list offers and nothing else, and what it lists for the
-// website alone says why.
+// website alone says why. With the services as they are offered, then with
+// Stripe among them.
 function test_storefront_payment_list_and_confirm_are_one_answer()
 {
-	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/storefront_payment_ways_run.php') . ' 2>&1', $lines);
+	_storefront_payment_ways('', false);
+	_storefront_payment_ways('stripe', true);
+}
+
+function _storefront_payment_ways($service, $offers_stripe)
+{
+	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/storefront_payment_ways_run.php') . ' ' . $service . ' 2>&1', $lines);
 	$cases = json_decode(implode("\n", $lines), true);
 	pg_assert_true(is_array($cases) && (count($cases) === 2048), substr(implode("\n", $lines), 0, 500));
 
@@ -156,9 +158,9 @@ function test_storefront_payment_list_and_confirm_are_one_answer()
 		$kind = ($case['is']['texts'] && $case['is']['handed']) ? 'website' : 'offline';
 		pg_assert_same($offered ? $kind : '', $case['listed']['Offline Payment'] ?? '', $is);
 
-		// A card where the shop's card gateway is Stripe with its keys stored;
+		// A card, once Stripe is offered, where the shop's card gateway is Stripe with its keys stored;
 		// one that is only saved for a subscription is the website's.
-		$card = ($case['is']['due'] && $case['is']['stripe'] && $case['is']['keys']) ? ($case['is']['later'] ? 'website' : 'card_fields') : '';
+		$card = ($offers_stripe && $case['is']['due'] && $case['is']['stripe'] && $case['is']['keys']) ? ($case['is']['later'] ? 'website' : 'card_fields') : '';
 		pg_assert_same($card, $case['listed']['Credit/Debit Card'] ?? '', $is . ': card');
 		$cards += ($card === 'card_fields') ? 1 : 0;
 
@@ -167,8 +169,8 @@ function test_storefront_payment_list_and_confirm_are_one_answer()
 		}
 	}
 
-	pg_assert_same(5, count($met), 'each answer was met');
-	pg_assert_same(128, $cards);
+	pg_assert_same($offers_stripe ? 5 : 4, count($met), 'each answer was met');
+	pg_assert_same($offers_stripe ? 128 : 0, $cards);
 }
 
 function test_storefront_payment_method_tells_its_own_total()

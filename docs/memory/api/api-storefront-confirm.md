@@ -1,12 +1,12 @@
 ---
 name: api-storefront-confirm
-description: POST /storefront/checkout/confirm: places an order paid offline, by a card at Stripe or with nothing due; what it asks and in which order, what refuses it, two calls at once
+description: POST /storefront/checkout/confirm: places an order paid offline or with nothing due; what it asks and in which order, what refuses it, two calls at once
 module: order_placing
 ---
 
 ## Which orders does it place? (`includes/api/resources/storefront_confirm.php`)
-- Offline payment, a card in Stripe's own fields ([[api-storefront-card-fields]]), or nothing due. Any other payment service is 409 `payment_method_unavailable`.
-- PayPal's and iyzico's own page is written, but not offered: the confirm answers 202 and the order is placed when the shopper is back ([[api-storefront-payment-page]]).
+- Offline payment, or nothing due. A payment service is 409 `payment_method_unavailable`; a card in Stripe's own fields is written, but not offered ([[api-storefront-card-fields]]).
+- PayPal's and iyzico's own page is written too, and not offered either: the confirm answers 202 and the order is placed when the shopper is back ([[api-storefront-payment-page]]).
 - Architect (2026-12-27): the order has no checkout page. Its Pre-Save and Post-Save Hook Code does not run (the API text and the scope's description say so), its custom fields are not asked, the receipt is the plain one, and an account is opened only where a line grants a folder.
 
 ## What does it ask, in which order?

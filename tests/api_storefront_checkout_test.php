@@ -43,11 +43,12 @@ function _storefront_checkout_run()
 	return $answers;
 }
 
+// The checkout's calls, with those that are there while Stripe is offered.
 function _storefront_checkout_routes()
 {
 	$routes = array();
 
-	foreach (api_schema() as $route) {
+	foreach (api_storefront_pay_routes(api_storefront_routes(), array('stripe')) as $route) {
 		if (strpos($route['id'], 'storefront.checkout.') === 0) {
 			$routes[substr($route['id'], 20)] = $route;
 		}

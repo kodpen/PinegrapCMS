@@ -8,7 +8,7 @@ description: tools/storefront_trial_app.php, a shop front on another host that p
 - Each cart's page lists every call with its status, and a refusal's code, message, field and request id.
 
 ## What has to be set on the shop first?
-- `api_storefront_payment_services()` names `stripe` in the code the shop runs; otherwise the page says that no card is offered.
+- `api_storefront_payment_services()` names `stripe` in the shop's code. Today it names none, and the page says that no card is offered.
 - On the shop's Stripe page: Stripe's test keys, the webhook's signing secret, and in Stripe the destination with the shop's address. Stripe is the shop's card gateway.
 - In Application Access: a server application with "Storefront catalogue" on Read, "Storefront cart" and "Storefront checkout" on Write, "Orders" on Read (shows the payment id), and the application's host under "Return addresses after a payment".
 - A product that is no gift card and needs no shipping; its id is typed on the first page.

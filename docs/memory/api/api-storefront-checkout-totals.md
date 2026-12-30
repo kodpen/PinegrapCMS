@@ -24,7 +24,7 @@ description: What a storefront API checkout will charge (totals beside cart_tota
 - Their balances are read again before each total; one that is gone, empty or expired is taken off with a `warning`, code `gift_card_removed` (`includes/fn/order_gift_cards.php`). A Givex card's balance is not asked of its service.
 
 ## Which ways to pay are listed? (`storefront_checkout_pay.php`)
-- `pg_payment_checkout_methods()` less what would pass a card number through the application: a card only with the service's own fields (`card_fields`), where the shop's card gateway is Stripe with its keys stored, a method whose driver can `authorize` (`redirect`), offline payment. A service must also stand in `api_storefront_payment_services()`, which names Stripe alone, so no `redirect` is listed today ([[api-storefront-payment-services]]).
+- `pg_payment_checkout_methods()` less what would pass a card number through the application: a card only with the service's own fields (`card_fields`), where the shop's card gateway is Stripe with its keys stored, a method whose driver can `authorize` (`redirect`), offline payment. A service must also stand in `api_storefront_payment_services()`, empty today, so neither `card_fields` nor `redirect` is listed ([[api-storefront-payment-services]]).
 - What only the website can take is listed with `kind` `website` and a `message`: "Put it on my account" for a customer, offline payment where the shop texts a code for cash on delivery.
 - Offline payment "only on specific orders" asks the order's own flag: a call has no page whose switch could allow it.
 

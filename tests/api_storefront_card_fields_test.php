@@ -32,7 +32,7 @@ function test_storefront_card_calls_are_there_only_for_a_named_service()
 
 	$with = array_column(api_storefront_pay_routes($routes, array('stripe')), null, 'id');
 	$plain = array_column($routes, null, 'id');
-	pg_assert_same($with, array_intersect_key(array_column(api_schema(), null, 'id'), $with), 'the API\'s own table names Stripe');
+	pg_assert_same($plain, array_intersect_key(array_column(api_schema(), null, 'id'), $with), 'the API\'s own table names no service');
 	pg_assert_same(false, strpos($plain['storefront.payment_methods']['description'], 'card_fields'));
 	pg_assert_contains('card_fields, a card typed into Stripe\'s own fields', $with['storefront.payment_methods']['description']);
 	pg_assert_contains('PayPal and any other payment service are not listed', $with['storefront.payment_methods']['description']);

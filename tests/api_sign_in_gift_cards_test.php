@@ -133,7 +133,8 @@ function test_api_sign_in_gift_cards_every_route_that_pays_an_order_asks_the_gat
 	$gated = array();
 	$reached = array();
 
-	foreach (array_merge(api_schema(), erp_api_routes()) as $route) {
+	// With the call of the card fields, which api_schema() has only while Stripe is offered.
+	foreach (array_merge(api_schema(), api_storefront_pay_intent_routes(), erp_api_routes()) as $route) {
 		$id = (string) $route['id'];
 
 		if (!is_string($route['handler'] ?? null) || !isset($ways[$route['handler']])) {

@@ -5,8 +5,8 @@ module: api_order_payment
 ---
 
 ## Is it offered?
-- Yes: `api_storefront_payment_services()` names `stripe` (`includes/api/storefront_pay.php`, [[api-storefront-payment-services]]). With an empty array the route `payment-intent` and the confirm's `payment_token`, `return_url` and 202 leave the API and its document (`api_storefront_pay_routes()`).
-- Only by a shop whose card gateway is Stripe with its keys stored (`api_storefront_card_driver()`). Any other lists no card, and answers 409 `payment_method_unavailable`.
+- No: `api_storefront_payment_services()` names no service ([[api-storefront-payment-services]]). Until it names `stripe` the route `payment-intent` and the confirm's `payment_token`, `return_url` and 202 are not in the API (`api_storefront_pay_routes()`), and a card is 409.
+- Then only by a shop whose card gateway is Stripe with its keys stored (`api_storefront_card_driver()`). Any other lists no card, and answers 409 `payment_method_unavailable`.
 - A subscription that starts later, with nothing due today, is the website's (`kind` `website`): the confirm refuses it. One with something due keeps the card at Stripe for its renewals; without a Stripe customer nothing is charged.
 
 ## What does an application call?
