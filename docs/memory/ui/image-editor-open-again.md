@@ -14,7 +14,10 @@ module: image_editor
 - The server's refusal (file not found, no right to it) and an SVG that cannot be read: the message and Close alone, as asking again gives the same answer.
 - A version's picture (a `blob:` address) and a `data:` address: the bytes are already here.
 
+- The request that names the file (action `open`) lost on the way: the message and Close, as before.
+
 ## Why?
-- Symptom: an article's cover opened by its file name said "The image could not be opened" though the server had found the file; one lost request on a slow site locked the editor and only Close was left.
+- Symptom: an article's cover opened by its file name said "The image could not be opened" though the server had found the file; one lost request on a slow site locked the editor and only Close was left (#23715).
+- Tried on a sandbox (2026-12-30): `image_editor_edit.php?file_name=` opens names with spaces, letters outside ASCII, `+`, `%`, `#`, `&` and `'`, files in private and membership folders (as an administrator), a 54 MP JPEG, WebP and SVG. The address is not the cause.
 
 Related: docs/memory/ui/image-editor-modal.md, docs/memory/ui/request-fails-second-half-hunt.md
