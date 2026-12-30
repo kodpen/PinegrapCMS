@@ -648,7 +648,9 @@ function pg_volunteer_job_run($now)
  * @param int    $volunteer_id
  * @param bool   $on
  * @param string $channel
- * @return string 'calls_saved' or 'refused'
+ * @return string 'calls_saved', 'calls_channel' when the channel picked is no
+ *                longer among the programme's and the stored one stays, or
+ *                'refused'
  */
 function pg_volunteer_calls_save($volunteer_id, $on, $channel)
 {
@@ -659,7 +661,11 @@ function pg_volunteer_calls_save($volunteer_id, $on, $channel)
     }
 
     $allowed = $volunteer['programme']['call_channels'];
-    $channel = in_array((string) $channel, $allowed, true) ? (string) $channel : (string) $volunteer['call_channel'];
+    $stored = (string) $volunteer['call_channel'];
+    $picked = (string) $channel;
+    $channel = in_array($picked, $allowed, true) ? $picked : $stored;
+    // A form with one channel posts none: nothing picked was left out then.
+    $answer = (($picked === '') || ($picked === $channel)) ? 'calls_saved' : 'calls_channel';
 
-    return db_q("UPDATE volunteers SET calls = ?, call_channel = ?, updated_at = UNIX_TIMESTAMP() WHERE id = ?", array($on ? 1 : 0, $channel, (int) $volunteer['id'])) ? 'calls_saved' : 'refused';
+    return db_q("UPDATE volunteers SET calls = ?, call_channel = ?, updated_at = UNIX_TIMESTAMP() WHERE id = ?", array($on ? 1 : 0, $channel, (int) $volunteer['id'])) ? $answer : 'refused';
 }

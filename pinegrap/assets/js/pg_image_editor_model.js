@@ -10975,6 +10975,23 @@
         return (c.presentation || ((Number(c.scenes) || 0) > 1)) ? 'pptx' : 'png';
     }
 
+    // Whether the texts of the open document are translated with the site
+    // once saved (c: { languages: the site has a language pictures are drawn
+    // in, mode: the save's, kind: canvasSaveKind(), artboard, svg }). Only a
+    // save into Files keeps them for the translation, not one posted to the
+    // Workspace (url) or handed to a caller (callback); a photo's copy keeps
+    // no document, and a page shows no presentation or SVG file in another
+    // language.
+    function textsTranslated(c) {
+        c = c || {};
+
+        if (!c.languages || c.svg || (c.kind === 'pptx')) {
+            return false;
+        }
+
+        return (c.mode === 'replace') || (!!c.artboard && ((c.mode === 'new') || (c.mode === 'copy')));
+    }
+
     // What a save of a document nothing was changed in does (c: { mode,
     // blank, reopened, doc }): over its file the canvas stays as it is
     // (stay); one opened for another place (url) closes (close), but a new
@@ -11155,7 +11172,7 @@
 
     var SCENES = {
         sceneStripPlace: sceneStripPlace, sceneStripFolded: sceneStripFolded, sceneStripScroll: sceneStripScroll, scenesPdfOffered: scenesPdfOffered, sceneStillNote: sceneStillNote,
-        canvasSaveKind: canvasSaveKind, saveUnchanged: saveUnchanged, pptxNoticeDue: pptxNoticeDue, saveArrowRows: saveArrowRows, slideBoxes: slideBoxes,
+        canvasSaveKind: canvasSaveKind, textsTranslated: textsTranslated, saveUnchanged: saveUnchanged, pptxNoticeDue: pptxNoticeDue, saveArrowRows: saveArrowRows, slideBoxes: slideBoxes,
         SCENE_MAX: SCENE_MAX, SCENE_LAYERS_MAX: SCENE_LAYERS_MAX, SCENE_TRANSITIONS: SCENE_TRANSITIONS, SCENE_TRANSITION_MIN: SCENE_TRANSITION_MIN,
         SCENE_TRANSITION_MAX: SCENE_TRANSITION_MAX, sceneCount: sceneCount, sceneIndex: sceneIndex, sceneTransition: sceneTransition, sceneList: sceneList,
         sceneStart: sceneStart, sceneOpen: sceneOpen, sceneAdd: sceneAdd, sceneDelete: sceneDelete, sceneMove: sceneMove, sceneSet: sceneSet,

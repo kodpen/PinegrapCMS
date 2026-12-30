@@ -21,10 +21,11 @@ description: Rules for JSON-LD and Open Graph (2026.4.4): no invented data, json
 - Offer price and availability: `pg_product_jsonld_price_cents()`, `pg_product_jsonld_stock()` in both builders (#11459; a pre-order: [[preorder-said-everywhere]]).
 - Merchant parts (`pg_product_merchant_jsonld_parts`) only when `shippable = 1` and `pg_merchant_country()` names one (typed, else General's; [[shop-country]]); both production paths (legacy block, `_pg_build_product_jsonld`) go through the same helper.
 - OG image resolvers use `SELECT *`: `files.image_width/height` came in 4.4, naming the columns breaks the query on an old DB.
-- Every resolved image address passes `pg_normalize_url_slashes()`. Stored content can carry double-slash addresses (`http://host//x.jpg`). A new OG / JSON-LD address source must pass it too.
+- Every resolved image address passes `pg_normalize_url_slashes()`. A stored address can carry a double slash (`http://host//x.jpg`). A new OG / JSON-LD address source too.
 
 The switch, when JSON-LD is silent and a new installation's value: `platform/structured-data-switch.md`.
 
 ## In which language are a page's head and JSON-LD?
 - The page's: `<title>` and the title and description metas by the language pass (`pg_tr_render_db_html()`). The pass leaves scripts alone, so a block says its words itself: the record page's by `pg_tr_data_text()`; the product's name, description and category, its breadcrumb and every ItemList by `pg_jsonld_page_text()` (`seo.php`), which finds a text as the pass does. A text the page shows untranslated stays so.
-- Never translated: SKU (also as the name of a product with no title), GTIN, brand, prices, the site's name, the feeds. The language's map is read once for page and blocks: no added query. Tests: `tests/structured_data_page_language_test.php`.
+- Its pictures: [[picture-text-translation-page-data]].
+- Never translated: SKU (also as the name of a product with no title), GTIN, brand, prices, the site's name, the feeds. The language's map is read once: no added query. Tests: `tests/structured_data_page_language_test.php`.

@@ -63,7 +63,7 @@ function ws_ai_bk_kinds()
                 'name'       => array('text', WS_CHANNEL_STAGE_NAME_MAX, lang('Name'), 'name'),
                 'tone'       => array('enum', ws_channel_stage_tones(), lang('Color'), 'tone'),
                 'work_limit' => array('int', array(0, WS_CHANNEL_STAGE_LIMIT_MAX), lang('Work limit'), 'work_limit'),
-                'move'       => array('enum', array('left', 'right'), lang('Place'), ''),
+                'move'       => array('enum', array('left', 'right'), (lang(array('string' => 'Place (on the screen)', 'if_known' => true)) ?? lang('Place')), ''),
                 'heir'       => array('text', WS_CHANNEL_STAGE_NAME_MAX, lang('Its tasks go to'), '__heir'),
             ),
             'create'            => array(
@@ -118,7 +118,7 @@ function ws_ai_bk_kinds()
                 'name'     => array('text', $limits['name'], lang('Name'), 'name'),
                 'on_card'  => array('bool', 0, lang('On the card'), '__on_card'),
                 'choices'  => array('lines', array($limits['statuses'], $limits['status_label']), lang('Choices'), '__choices'),
-                'move'     => array('enum', array('up', 'down'), lang('Place'), ''),
+                'move'     => array('enum', array('up', 'down'), (lang(array('string' => 'Place (on the screen)', 'if_known' => true)) ?? lang('Place')), ''),
                 'tasks'    => array('int', array(0, 2147483647), lang('Tasks that hold a value'), '__tasks'),
             ),
             'create'            => array(

@@ -2375,6 +2375,10 @@ function pg_cf_sync_page_form($page_id, $fields, $form_name, $user_id, $settings
         pg_form_answers_delete_field((int)$id);
     }
 
+    // Fields taken out of the translation, or no text fields any more.
+    require_once(PG_FUNCTIONS_DIR . '/includes/translate/record_texts.php');
+    pg_tr_form_fields_saved($page_id);
+
     // The pretty URL state before the settings are written: turning it on,
     // or moving the Title role or a slug kind to another field, renames the
     // records.

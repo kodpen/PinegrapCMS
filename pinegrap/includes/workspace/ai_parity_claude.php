@@ -49,6 +49,8 @@ function ws_ai_parity_tools()
         'read_page'                => 'design.pages.get',
         'read_page_as_visitor'     => 'workspace.claude.requests.page_as_visitor',
         'read_aside'               => 'left_out:workspace/assistant-side-read',
+        'search_web'               => 'left_out:workspace/pinegrap-ai-web-search',
+        'read_web_page'            => 'left_out:workspace/pinegrap-ai-web-search',
         'page_set'                 => 'design.proposals.create',
         'page_replace'             => 'design.proposals.create',
         'page_insert'              => 'design.proposals.create',

@@ -599,7 +599,9 @@ function storefront_trial_script()
 	};
 	if (client.setup_future_usage) { options.setupFutureUsage = client.setup_future_usage; }
 	var elements = stripe.elements(options);
-	elements.create('payment').mount('#card');
+	// Without link in the list the shop has Link off; the list alone does not hide its wallet.
+	var offered = client.payment_method_types.indexOf('link') !== -1;
+	(offered ? elements.create('payment') : elements.create('payment', { wallets: { link: 'never' } })).mount('#card');
 
 	form.addEventListener('submit', function (event) {
 		event.preventDefault();

@@ -257,6 +257,7 @@ function db_items($sql) {
 	return array_map(function ($id) use ($names) { return array('id' => $id, 'name' => $names[$id] ?? '', 'timestamp' => 5); }, array_filter(array_map('intval', explode(',', $ids[1] ?? '')), function ($id) use ($names) { return isset($names[$id]); }));
 }
 function db_item($sql) { return $GLOBALS['change']; }
+function ws_keeper_change_publishes($change) { return false; }
 foreach (array('assist_picture', 'change_picture', 'change_cover', 'assist_picture_card', 'assist_record_new') as $file) {
 	eval('?>' . preg_replace('/^\s*require_once\(.*\n/m', '', file_get_contents($pg_dir . '/includes/workspace/' . $file . '.php')));
 }

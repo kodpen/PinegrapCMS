@@ -225,32 +225,6 @@ function pg_visitors_trouble_rows(array $trouble)
 }
 
 /**
- * How often visitors got stuck on a page, for its line in the list: the
- * kinds that were counted. Pure.
- *
- * @param array $sums rage, dead, left
- * @return string text; '' when none was
- */
-function pg_visitors_trouble_line(array $sums)
-{
-    $line = array();
-
-    if (!empty($sums['rage'])) {
-        $line[] = lang(array('string' => 'Rage clicks: {var:1}', 'vars' => array(pg_format_number((int) $sums['rage'], 0))));
-    }
-
-    if (!empty($sums['dead'])) {
-        $line[] = lang(array('string' => 'Dead clicks: {var:1}', 'vars' => array(pg_format_number((int) $sums['dead'], 0))));
-    }
-
-    if (!empty($sums['left'])) {
-        $line[] = lang(array('string' => 'Forms left: {var:1}', 'vars' => array(pg_format_number((int) $sums['left'], 0))));
-    }
-
-    return implode(' · ', $line);
-}
-
-/**
  * The section while the switch is off: what would be kept, what never is,
  * and for whoever may change Features the button that turns it on
  * (visitors_clicks_switch.php, back to this period).
@@ -278,39 +252,173 @@ function pg_visitors_clicks_off(array $user, array $period = array())
 }
 
 /**
- * The rows of the pages table: the page with its most clicked element and
- * that element's share as a quiet line under it, so the figures fit a phone.
- * Pure: every text is escaped here.
+ * The rows of the pages table: each page with a button that shows its
+ * records in a part of the table under it, the first page's shown. Pure:
+ * every text is escaped here.
  *
- * @param array  $pages   pg_page_clicks_pages(), each with 'top' (an
- *                        element or null) and 'trouble'
- *                        (pg_page_trouble_pages()) added
+ * @param array  $pages   pg_page_clicks_pages(), each with 'clicks' and
+ *                        'records' (pg_visitors_clicks_records()) added
  * @param array  $period
  * @param string $device
- * @return array
+ * @return string HTML, tbody elements
  */
 function pg_visitors_clicks_page_rows(array $pages, array $period, $device)
 {
-    $rows = array();
+    $rows = '';
+    $open = true;
+    $cells = function ($views, $clicks) {
+        return '<td class="text-end">' . h(pg_format_number((int) $views, 0)) . '</td><td class="text-end">' . h(pg_format_number((int) $clicks, 0)) . '</td>';
+    };
 
-    foreach ($pages as $page) {
+    foreach (array_values($pages) as $index => $page) {
+        $extra = ($index >= PG_VISITORS_LIST_ROWS * 2) ? ' pg-visitors-extra' : '';
         $name = ((string) $page['page_name'] !== '') ? pg_row_own_name((string) $page['page_name'], $page['page_id'] ?? 0) : lang('Untitled page');
-        $top = isset($page['top']) && is_array($page['top']) ? $page['top'] : null;
-        $note = $top
-            ? lang(array('string' => 'Most clicked: {var:1} ({var:2})', 'vars' => array(pg_visitors_clicks_name($top), pg_visitors_clicks_share($top['share']))))
-            : lang('No clicks counted');
-        $stuck = pg_visitors_trouble_line($page['trouble'] ?? array());
+        $records = $page['records'] ?? array('rows' => array());
+        $id = 'pg_visitors_clicks_records_' . (int) $page['page_id'];
+        $shown = $records['rows'] && $open;
+        $button = '<span class="pg-visitors-unfold"></span>';
 
-        $rows[] = array(
-            array('html' => '<a href="' . h(pg_visitors_clicks_url($period, (int) $page['page_id'], $device)) . '" class="text-break">' . h($name) . '</a>'
-                . '<span class="pg-visitors-cell-note text-break">' . h($note) . '</span>'
-                . (($stuck !== '') ? '<span class="pg-visitors-cell-note text-break">' . h($stuck) . '</span>' : ''), 'sort' => $name),
-            array('html' => h(pg_format_number((int) $page['views'], 0)), 'sort' => (int) $page['views']),
-            ($page['half_tenth'] === null) ? '–' : pg_visitors_clicks_tenth($page['half_tenth']),
-        );
+        if ($records['rows']) {
+            $button = '<button type="button" class="pg-visitors-unfold" data-pg-unfold aria-expanded="' . ($shown ? 'true' : 'false') . '" aria-controls="' . h($id) . '"'
+                . ' aria-label="' . h(lang(array('string' => 'Records of {var:1}', 'vars' => array($name)))) . '"><i class="bi bi-chevron-right" aria-hidden="true"></i></button>';
+        }
+
+        $rows .= '
+                <tbody class="pg-visitors-clicks-page-row' . $extra . '"><tr><th scope="row"><span class="pg-visitors-unfold-name">' . $button
+            . '<a href="' . h(pg_visitors_clicks_url($period, (int) $page['page_id'], $device)) . '" class="text-break">' . h($name) . '</a></span></th>'
+            . $cells($page['views'], $page['clicks'] ?? 0) . '</tr></tbody>';
+
+        if (!$records['rows']) {
+            continue;
+        }
+
+        $open = false;
+        $rows .= '
+                <tbody class="pg-visitors-clicks-records' . $extra . '" id="' . h($id) . '"' . ($shown ? '' : ' hidden') . '>';
+
+        foreach ($records['rows'] as $record) {
+            $rows .= '<tr><th scope="row"><a href="' . h($record['url']) . '" class="text-break">' . h($record['label']) . '</a></th>' . $cells($record['views'], $record['clicks']) . '</tr>';
+        }
+
+        if ($records['rest'] !== '') {
+            $rows .= '<tr class="is-rest"><th scope="row">' . h($records['rest']) . '</th>'
+                . $cells(max(0, $page['views'] - array_sum(array_column($records['rows'], 'views'))), max(0, ($page['clicks'] ?? 0) - array_sum(array_column($records['rows'], 'clicks')))) . '</tr>';
+        }
+
+        $rows .= '</tbody>';
     }
 
     return $rows;
+}
+
+/**
+ * The records most viewed on each page, with their views and clicks there.
+ * The content rollup says which they are, in one read; only the figures of
+ * those shown are asked of the counter, never of every record of a page.
+ *
+ * @param array[] $pages  pg_page_clicks_pages()
+ * @param array   $period
+ * @param string  $device
+ * @param array   $user
+ * @return array page id => rows (label, url, views, clicks), rest (text)
+ */
+function pg_visitors_clicks_records(array $pages, array $period, $device, array $user)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/visitors/content.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/visitors/record.php');
+
+    $page_ids = array_filter(array_map('intval', array_column($pages, 'page_id')));
+
+    if (!$page_ids || !pg_page_clicks_records_ready() || !pg_visitor_rollup_ready()) {
+        return array();
+    }
+
+    $read = (array) db_items("SELECT page_id, item_type, item_id, SUM(views) AS views FROM visitor_content_hourly
+        WHERE page_id IN (" . implode(',', $page_ids) . ") AND stat_date BETWEEN '" . e($period['from']) . "' AND '" . e($period['to']) . "'
+        AND item_type IN ('form', 'product', 'product_group') AND item_id > 0
+        GROUP BY page_id, item_type, item_id ORDER BY views DESC LIMIT " . PG_VISITORS_CONTENT_READ);
+    $asked = array();
+    $ids = array();
+    $counts = array();
+
+    // A few more than are shown, as some may not be told to the person.
+    foreach ($read as $row) {
+        $page_id = (int) $row['page_id'];
+        $counts[$page_id] = ($counts[$page_id] ?? 0) + 1;
+
+        if ($counts[$page_id] <= PG_VISITORS_LIST_ROWS * 3) {
+            $asked[$page_id][] = array('item_type' => $row['item_type'], 'item_id' => (int) $row['item_id'], 'page_id' => $page_id, 'page_name' => '');
+            $ids[$row['item_type']][(int) $row['item_id']] = (int) $row['item_id'];
+        }
+    }
+
+    $told = pg_visitors_records_told($user, $ids);
+    $figures = pg_page_clicks_records_on(array_map('array_keys', $told), array_keys($asked), $period['from'], $period['to'], $device);
+    $named = array();
+
+    foreach ($asked as $page_id => $rows) {
+        foreach ($rows as $row) {
+            $own = $figures[$page_id][$row['item_type'] . '.' . $row['item_id']] ?? null;
+
+            if ($own && isset($told[$row['item_type']][$row['item_id']])) {
+                $named[$page_id][] = $row + $own;
+            }
+        }
+
+        if (isset($named[$page_id])) {
+            usort($named[$page_id], function ($a, $b) {
+                return array($b['views'], $b['clicks'], $a['item_id']) <=> array($a['views'], $a['clicks'], $b['item_id']);
+            });
+            $named[$page_id] = array_slice($named[$page_id], 0, PG_VISITORS_LIST_ROWS);
+        }
+    }
+
+    $out = array();
+
+    foreach ($named ? pg_visitors_content_names(array_merge(...array_values($named))) : array() as $row) {
+        $label = trim((string) $row['label'], "/ \t\n\r");
+        $out[$row['page_id']]['rows'][] = array(
+            'label'  => ($label !== '') ? $label : lang('Untitled'),
+            'url'    => pg_visitors_record_url($period, $row['item_type'], $row['item_id'], $device),
+            'views'  => $row['views'],
+            'clicks' => $row['clicks'],
+        );
+        $out[$row['page_id']]['kind'] = ($row['item_type'] === 'form') ? (($told['form'][$row['item_id']] > 0) ? 'article' : 'record') : 'product';
+    }
+
+    foreach ($out as $page_id => $page) {
+        $out[$page_id]['rest'] = pg_visitors_clicks_rest($page['kind'], $counts[$page_id] - count($page['rows']), count($read) >= PG_VISITORS_CONTENT_READ);
+    }
+
+    return $out;
+}
+
+/**
+ * The name of the last row of a page's records: how many are not listed.
+ * Pure.
+ *
+ * @param string $kind article, product or record
+ * @param int    $count
+ * @param bool   $more  there may be more than were read
+ * @return string text, '' for none
+ */
+function pg_visitors_clicks_rest($kind, $count, $more = false)
+{
+    if ($more) {
+        return lang('Other records');
+    }
+
+    if ($count <= 0) {
+        return '';
+    }
+
+    $vars = array(pg_format_number($count, 0));
+
+    if ($kind === 'article') {
+        return lang(array('string' => 'Other articles: {var:1}', 'vars' => $vars));
+    }
+
+    return ($kind === 'product') ? lang(array('string' => 'Other products: {var:1}', 'vars' => $vars)) : lang(array('string' => 'Other records: {var:1}', 'vars' => $vars));
 }
 
 /**
@@ -396,13 +504,14 @@ function pg_visitors_clicks_reach_rows(array $reach)
 }
 
 /**
- * The list of the period's pages.
+ * The list of the period's pages, each with its records under it.
  *
  * @param array  $period
  * @param string $device
+ * @param array  $user   validate_user()
  * @return string HTML
  */
-function pg_visitors_clicks_list(array $period, $device)
+function pg_visitors_clicks_list(array $period, $device, array $user)
 {
     $pages = pg_page_clicks_pages($period['from'], $period['to'], $device, PG_VISITORS_CLICKS_PAGES);
 
@@ -416,24 +525,28 @@ function pg_visitors_clicks_list(array $period, $device)
             : pg_visitors_empty(lang('Counting is on. The first figures appear here after the next visits to the site\'s pages.'));
     }
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_trouble.php');
-    $trouble = pg_page_trouble_pages(array_column($pages, 'page_id'), $period['from'], $period['to'], $device);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_clicks_record.php');
+    $clicks = pg_page_clicks_sums(array_column($pages, 'page_id'), $period['from'], $period['to'], $device);
+    $records = pg_visitors_clicks_records($pages, $period, $device, $user);
 
     foreach ($pages as $index => $page) {
-        $pages[$index]['trouble'] = $trouble[(int) $page['page_id']] ?? array();
-        $figures = pg_page_clicks_page((int) $page['page_id'], $period['from'], $period['to'], $device, 1);
-        $pages[$index]['top'] = $figures['elements'] ? $figures['elements'][0] : null;
+        $pages[$index]['clicks'] = $clicks[(int) $page['page_id']] ?? 0;
+        $pages[$index] += array('records' => $records[(int) $page['page_id']] ?? array('rows' => array()));
     }
 
-    return pg_visitors_table(
-        array(
-            lang('Page'),
-            array('label' => lang('Views'), 'end' => true),
-            array('label' => lang('Half depth'), 'end' => true),
-        ),
-        pg_visitors_clicks_page_rows($pages, $period, $device),
-        array('caption' => lang('Clicks and scrolling by page'), 'limit' => PG_VISITORS_LIST_ROWS * 2)
-    ) . '<p class="pg-visitors-note">' . h(lang('Half depth: how far down the page half of its views came. Each element counts once a page view, so its share is never more than all the views.')) . '</p>';
+    $id = pg_visitors_table_id();
+    $more = (count($pages) > PG_VISITORS_LIST_ROWS * 2);
+
+    return '
+        <p class="pg-visitors-note">' . h($records ? lang('A page\'s row opens to its records. A name opens its own view.') : lang('A name opens the page\'s own view.')) . '</p>
+        <div class="pg-report-frame-body pg-visitors-clicks-list">
+            <table class="pg-report-table pg-visitors-report-table' . ($more ? ' is-collapsed' : '') . '" id="' . h($id) . '" aria-label="' . h(lang('Clicks by page and record')) . '">
+                <thead><tr><th scope="col">' . h(lang('Page / record')) . '</th><th scope="col" class="text-end">' . h(lang('Views')) . '</th><th scope="col" class="text-end">' . h(lang('Clicks')) . '</th></tr></thead>'
+        . pg_visitors_clicks_page_rows($pages, $period, $device) . '
+            </table>
+        </div>' . ($more ? '
+        <button type="button" class="pg-button pg-button-quiet pg-button-sm" data-pg-more="' . h($id) . '" aria-controls="' . h($id) . '" aria-expanded="false" data-pg-fewer="' . h(lang('Show fewer')) . '">'
+            . h(lang(array('string' => 'Show all ({var:1})', 'vars' => array(pg_format_number(count($pages), 0))))) . '</button>' : '');
 }
 
 /**
@@ -535,7 +648,7 @@ function pg_visitors_section_clicks(array $period, array $user)
 
     $body = ($asked['page_id'] > 0)
         ? pg_visitors_clicks_page($period, $asked['page_id'], $asked['device'])
-        : pg_visitors_clicks_list($period, $asked['device']);
+        : pg_visitors_clicks_list($period, $asked['device'], $user);
 
     return pg_visitors_section('clicks', $title, $body, $aside);
 }

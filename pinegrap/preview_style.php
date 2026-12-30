@@ -102,28 +102,14 @@ switch (($_GET['mode'] ?? '')) {
             // so update the preview style for the page.
             } else {
 
-                // Delete existing record.
-                db(
-                    "DELETE FROM preview_styles
-                    WHERE
-                        (page_id = '" . $preview_page_id . "')
-                        AND (theme_id = '" . escape($_SESSION['software']['preview_theme_id']) . "')
-                        AND (device_type = '" . escape($_SESSION['software']['device_type']) . "')");
+                // Without a selected style the page has no row.
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_rows_replace.php');
 
-                // If the user has selected a style, then add record for preview style.
-                if ($_SESSION['software']['preview_style'][$preview_style_key]) {
-                    db(
-                        "INSERT INTO preview_styles (
-                            page_id,
-                            theme_id,
-                            style_id,
-                            device_type)
-                        VALUES (
-                            '" . $preview_page_id . "',
-                            '" . escape($_SESSION['software']['preview_theme_id']) . "',
-                            '" . escape($_SESSION['software']['preview_style'][$preview_style_key]) . "',
-                            '" . escape($_SESSION['software']['device_type']) . "')");
-                }
+                pg_list_row_replace('preview_styles', array(
+                    'page_id' => (string) $preview_page_id,
+                    'theme_id' => (string) $_SESSION['software']['preview_theme_id'],
+                    'device_type' => (string) $_SESSION['software']['device_type']),
+                    $_SESSION['software']['preview_style'][$preview_style_key] ? array('style_id' => (string) $_SESSION['software']['preview_style'][$preview_style_key]) : null) or output_error('Query failed.');
 
                 // If a style was selected (i.e not the activated style), then get style name.
                 if ($_SESSION['software']['preview_style'][$preview_style_key]) {

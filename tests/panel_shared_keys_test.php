@@ -555,3 +555,62 @@ function test_panel_shared_keys_the_colour_black_is_no_font_weight()
 {
 	panel_shared_keys_only_with_sense(array('includes/fn/office.php', 'includes/fn/look_examples.php'), 'Black', 'colour');
 }
+
+// Lines somebody draws are no lines of an invoice.
+function test_panel_shared_keys_drawn_lines_are_no_invoice_lines()
+{
+	panel_shared_keys_senses('Lines (drawn)', array('tr' => 'Çizgiler', 'de' => 'Linien', 'es' => 'Líneas', 'fr' => 'Lignes'));
+	panel_shared_keys_senses('Lines', array('tr' => 'Kalemler', 'de' => 'Positionen'));
+	panel_shared_keys_only_with_sense(array('includes/fn/image_editor.php', 'includes/fn/design_themes.php'), 'Lines', 'drawn');
+}
+
+// Who follows a course is no learner of a driving school.
+function test_panel_shared_keys_course_learners_do_not_learn_to_drive()
+{
+	panel_shared_keys_senses('Learners (of a course)', array('tr' => 'Kursiyerler', 'de' => 'Teilnehmer', 'es' => 'Alumnos', 'fr' => 'Élèves'));
+	panel_shared_keys_senses('Learners', array('de' => 'Fahrschüler'));
+	panel_shared_keys_only_with_sense(array('view_courses.php', 'edit_course.php'), 'Learners', 'of a course');
+}
+
+// Who is invited to an event or a channel is no guest of a hotel.
+function test_panel_shared_keys_invited_guests_stay_in_no_hotel()
+{
+	panel_shared_keys_senses('Guests (invited)', array('tr' => 'Misafirler', 'de' => 'Gäste', 'es' => 'Invitados', 'fr' => 'Invités'));
+	panel_shared_keys_senses('Guests', array('es' => 'Huéspedes'));
+	panel_shared_keys_only_with_sense(array('event_check_in.php', 'includes/workspace/guests.php'), 'Guests', 'invited');
+}
+
+// Where something stands on the screen is no town or room.
+function test_panel_shared_keys_a_place_on_the_screen_is_a_position()
+{
+	panel_shared_keys_senses('Place (on the screen)', array('tr' => 'Yer', 'de' => 'Position', 'es' => 'Posición', 'fr' => 'Position'));
+	panel_shared_keys_senses('Place', array('de' => 'Ort', 'fr' => 'Lieu'));
+	panel_shared_keys_only_with_sense(array('includes/forms/auto_dialog_form.php', 'includes/workspace/ai_design_part_kinds.php', 'includes/workspace/ai_board_kinds.php'), 'Place', 'on the screen');
+}
+
+// What a browser asks the server for is no wish of a person.
+function test_panel_shared_keys_server_requests_are_no_wishes()
+{
+	panel_shared_keys_senses('Requests (to the server)', array('tr' => 'İstekler', 'de' => 'Anfragen', 'es' => 'Peticiones', 'fr' => 'Requêtes'));
+	panel_shared_keys_senses('Requests', array('fr' => 'Demandes'));
+	panel_shared_keys_only_with_sense(array('cloudflare.php', 'includes/dashboard/v2/cards/perf.php', 'includes/fn/not_found_log_list.php'), 'Requests', 'to the server');
+}
+
+// The networks a page is shared on are not work somebody sells, and sold work is no network.
+function test_panel_shared_keys_services_are_networks_or_sold_work()
+{
+	panel_shared_keys_senses('Services (networks)', array('tr' => 'Servisler', 'de' => 'Dienste', 'es' => 'Servicios', 'fr' => 'Services'));
+	panel_shared_keys_senses('Services (booked)', array('tr' => 'Hizmetler', 'de' => 'Leistungen'));
+	panel_shared_keys_only_with_sense(array('includes/settings/features.php'), 'Services', 'networks');
+	panel_shared_keys_only_with_sense(array('oss_report.php', 'includes/fn/site_brief.php'), 'Services', 'booked');
+}
+
+// The sample page of the look examples is a home page; "Home" is where a contact lives.
+function test_panel_shared_keys_a_home_page_is_no_home_address()
+{
+	panel_shared_keys_senses('Home', array('tr' => 'Ev', 'de' => 'Privat'));
+	$source = panel_shared_keys_source('includes/fn/look_examples.php');
+
+	pg_assert_true(strpos($source, "'page_name' => lang('Home page')") !== false, 'the sample page is a home page');
+	pg_assert_false(strpos($source, "lang('Home')") !== false, 'look_examples.php has no plain Home');
+}

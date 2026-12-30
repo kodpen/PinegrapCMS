@@ -20,8 +20,8 @@ description: Site keeper, news of a followed source that no run was given yet: w
 
 ## How much of its sources is one run given?
 - 20,000 characters together (`WS_KEEPER_SOURCE_RUN`), 4,000 a source at least: five sources a run. `source: list` names those five: the one no run read for the longest time first (`turn`), one that cannot be read last (`ws_keeper_sources_new()`). With more sources than five each is read by the second run; the run is told how many it was not named. A read the reader failed on, or of a failed run, was its turn too. By the longest list a quiet feed beside five busy ones was never read.
-- Each later turn sends the answers again, and a run ends at 100,000 tokens. Sandbox, real `job.php`, stand-in model, 8 feeds with 12 long entries each: at 40,000 the run was cut at 99,292 after its reads; at 20,000 five sources and four more turns took 84,216. (confirmed 1, 2026-12-29)
-- Known limit: a run that needs about seven more turns is cut, and a cut run gives nothing away as seen: the next wake reads the same entries.
+- Each later turn sends the answers again, and a run ends at its ceiling. Sandbox, ceiling 100,000, real `job.php`, stand-in model, 8 feeds with 12 long entries each: at 40,000 the run was cut at 99,292 after its reads; at 20,000 five sources and four more turns took 84,216. (confirmed 1, 2026-12-29)
+- Known limit: a run that needs too many turns is cut, and a cut run gives nothing away as seen: the next wake reads the same entries.
 
 ## What falls off the list, and who is told?
 - 50 entries of a feed wait at most (`WS_KEEPER_NEWS_WAITING`): of more the oldest fall off and count as seen. An entry that left its feed unread falls off too.

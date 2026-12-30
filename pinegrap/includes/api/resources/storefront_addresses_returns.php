@@ -367,12 +367,21 @@ function api_storefront_returns_present($view, $rows, $titles, $reasons, $site) 
 
 				}
 
+				$kept = array();
+
+				foreach ($line['kept_parts'] ?? array() as $part) {
+
+					$kept[] = array('product_id' => (int)$part['product_id'], 'name' => (string)$part['name'], 'returnable' => (int)$part['open']);
+
+				}
+
 				$items[] = array(
 					'order_item_id' => (int)$line['id'],
 					'name'          => isset($titles[$line['id']]) ? $titles[$line['id']] : (string)$line['name'],
 					'quantity'      => (int)$line['quantity'],
 					'exchanges'     => $exchanges,
 					'returnable'    => (int)$line['returnable'],
+					'kept_parts'    => $kept,
 					'withdrawal_exempt'       => ((string)($line['exempt'] ?? '') !== '') ? (string)$line['exempt'] : null,
 					'withdrawal_exempt_label' => ((string)($line['exempt'] ?? '') !== '') ? pg_withdrawal_line_reason($line['exempt']) : null,
 					'sent'          => isset($line['sent']) ? (int)$line['sent'] : null,
@@ -411,13 +420,23 @@ function api_storefront_returns_present($view, $rows, $titles, $reasons, $site) 
 
 			}
 
+			// The kept parts of a set that come back with this return.
+			$parts = array();
+
+			foreach ($item['coming'] ?? array() as $part) {
+
+				$parts[] = array('product_id' => (int)$part['product_id'], 'name' => (string)$part['name'], 'quantity' => (int)$part['quantity']);
+
+			}
+
 			$items[] = array(
 				'order_item_id' => $line,
 				'name'          => isset($titles[$line]) ? $titles[$line] : (string)$item['name'],
 				'quantity'      => (int)$item['quantity'],
 				'exchange_product_id' => !empty($item['exchange_product_id']) ? (int)$item['exchange_product_id'] : null,
 				'exchange'      => !empty($item['exchange']) ? (string)$item['exchange'] : null,
-				'kept'          => $kept
+				'kept'          => $kept,
+				'parts'         => $parts
 			);
 
 		}
@@ -533,7 +552,7 @@ function api_storefront_customer_return_create($params) {
 
 	$note = isset($params['note']) ? $params['note'] : '';
 	$checked = pg_return_create_check($order['id'], $ship_to_id, $lines['quantities'], $params['reason'], $note,
-		array('source' => 'customer', 'user_id' => $user_id, 'pieces' => $lines['pieces'], 'exchange' => $lines['exchange']));
+		array('source' => 'customer', 'user_id' => $user_id, 'pieces' => $lines['pieces'], 'exchange' => $lines['exchange'], 'parts' => $lines['parts']));
 
 	if (!$checked['ok']) {
 
@@ -553,14 +572,16 @@ function api_storefront_customer_return_create($params) {
 
 	foreach ($checked['lines'] as $line => $quantity) {
 
-		$items[] = array('order_item_id' => (int)$line, 'quantity' => (int)$quantity, 'exchange_product_id' => !empty($checked['exchange'][$line]) ? (int)$checked['exchange'][$line] : null);
+		$items[] = array('order_item_id' => (int)$line, 'quantity' => (int)$quantity, 'exchange_product_id' => !empty($checked['exchange'][$line]) ? (int)$checked['exchange'][$line] : null, 'parts' => array());
 
 	}
+
+	$items = array_merge($items, api_order_returns_parts($checked['parts']));
 
 	api_dry_run_stop('created', 'return', array('shipment_id' => $ship_to_id, 'reason' => $checked['reason'], 'items' => $items));
 
 	$created = pg_return_customer_request($order, $user_id, $ship_to_id, $lines['quantities'], $params['reason'], $note, $lines['pieces'],
-		api_storefront_username($user_id), $lines['exchange']);
+		api_storefront_username($user_id), $lines['exchange'], $lines['parts']);
 
 	if (!$created['ok']) {
 
@@ -681,6 +702,7 @@ function api_storefront_return_options_schema() {
 				'quantity'      => 'integer',
 				'exchanges'     => array(array('product_id' => 'integer', 'label' => 'string', 'price_difference' => 'integer?')),
 				'returnable'    => 'integer',
+				'kept_parts'    => array(array('product_id' => 'integer', 'name' => 'string', 'returnable' => 'integer')),
 				'withdrawal_exempt'       => 'string?',
 				'withdrawal_exempt_label' => 'string?',
 				'sent'          => 'integer?',
@@ -706,7 +728,8 @@ function api_storefront_return_schema() {
 			'quantity'      => 'integer',
 			'exchange_product_id' => 'integer?',
 			'exchange'      => 'string?',
-			'kept'          => array(array('product_id' => 'integer', 'name' => 'string', 'quantity' => 'integer'))
+			'kept'          => array(array('product_id' => 'integer', 'name' => 'string', 'quantity' => 'integer')),
+			'parts'         => array(array('product_id' => 'integer', 'name' => 'string', 'quantity' => 'integer'))
 		)),
 		'reason'            => 'string',
 		'reason_label'      => 'string',

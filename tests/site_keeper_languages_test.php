@@ -73,7 +73,8 @@ function test_site_keeper_languages_the_link_to_the_switch()
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_runs.php');
 	$source = pg_test_function_source('ws_keeper_translated_url');
 	pg_assert_contains('!pg_designer_is_full($viewer)', $source);
-	pg_assert_true(strpos($source, 'pg_designer_is_full(') < strpos($source, 'pg_sw_widget_pages('), 'asked before any page is looked for');
+	pg_assert_true(strpos($source, 'pg_designer_is_full(') < strpos($source, 'pg_tr_record_form_page('), 'asked before any page is looked for');
+	pg_assert_same(0, preg_match('/pg_sw_widget_pages\(/', $source), 'the page is found by the translations module alone');
 	pg_assert_contains('ws_keeper_translated_link(', pg_test_function_source('ws_keeper_allow_duty_html'));
 	pg_assert_contains('ws_keeper_translated_link(', pg_test_function_source('ws_keeper_run_html'));
 }
@@ -93,7 +94,7 @@ function site_keeper_languages_test_store()
 	if (!class_exists('PgKeeperLanguagesTest\S', false)) {
 		$source = '';
 
-		foreach (array('pg_tr_extract_form_record', 'pg_tr_form_record_segments', 'pg_tr_store_owner_segments', 'pg_tr_uses_rewrite') as $name) {
+		foreach (array('pg_tr_extract_form_record', 'pg_tr_form_record_segments', 'pg_tr_record_value_segments', 'pg_tr_plain_segments', 'pg_tr_store_owner_segments', 'pg_tr_uses_replace', 'pg_tr_uses_rewrite') as $name) {
 			$source .= pg_test_function_source($name) . "\n";
 		}
 
@@ -108,6 +109,7 @@ function site_keeper_languages_test_store()
 			function pg_tr_addresses_hand_over() {}
 			function e($text) { return addslashes($text); }
 			function db($sql) { S::$sql[] = $sql; }
+			function db_q($sql, $values = array()) { S::$sql[] = $sql; return true; }
 			function db_value($sql) { return "41"; }
 			function db_items($sql) {
 				S::$sql[] = $sql;

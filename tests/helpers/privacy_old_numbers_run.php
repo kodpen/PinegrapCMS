@@ -1,0 +1,213 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Runs the product's own search for a person (pg_privacy_export_find()) over
+ * an in-memory SQLite copy of their tables, after contacts that carried the
+ * address were deleted, and prints as JSON the records the erasure and the
+ * export take. The functions are read from their files and declared in a
+ * namespace, where stand-ins take the place of the db() family. A process of
+ * its own, because the test runner has the real ones.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+namespace PgPrivacyOldNumbers;
+
+if (PHP_SAPI !== 'cli') {
+	exit;
+}
+
+$root = dirname(dirname(__DIR__)) . '/pinegrap';
+define('PG_FUNCTIONS_DIR', $root);
+define('ENCRYPTION_KEY', 'a key for the test');
+
+class state { public static $pdo; }
+
+// --- stand-ins ---------------------------------------------------------------
+
+function db_items($sql) { return state::$pdo->query($sql)->fetchAll(\PDO::FETCH_ASSOC); }
+function db_values($sql) { return state::$pdo->query($sql)->fetchAll(\PDO::FETCH_COLUMN); }
+function e($value) { return str_replace("'", "''", (string) $value); }
+function pg_email_spellings(array $addresses) { return array_map('mb_strtolower', $addresses); }
+function pg_email_addresses_sql($column, array $addresses) { return $column . " IN ('" . implode("', '", array_map(__NAMESPACE__ . '\\e', $addresses)) . "')"; }
+function pg_schema_has($table, $column = null) { return in_array($table, array('orders', 'contacts', 'user', 'forms', 'email_recipients', 'audit_log'), true) && ($column !== 'type'); }
+function pg_audit_ready() { return true; }
+function pg_email_one_spelling($address) { return (string) $address; }
+function pg_mail_bounce_spellings_of($addresses) { return $addresses; }
+function pg_feedback_person_hashes(array $people) { return array_map('md5', $people); }
+function pg_privacy_normalize_actor($actor) { return (string) $actor; }
+function pg_privacy_export_phones(array $rows) { return array(); }
+function pg_privacy_people_with_numbers(array $found, array $input) { return $found; }
+
+// --- the product's functions -------------------------------------------------
+
+$wanted = array(
+	'privacy.php' => array('pg_privacy_normalize_email', 'pg_privacy_person_token', 'pg_privacy_is_person_token', 'pg_privacy_erase_where'),
+	'privacy_export.php' => array('pg_privacy_export_seed', 'pg_privacy_export_merge', 'pg_privacy_export_is_empty', 'pg_privacy_export_find', '_pg_privacy_export_users',
+		'_pg_privacy_export_in', '_pg_privacy_export_any', '_pg_privacy_export_ids', '_pg_privacy_export_column', 'pg_privacy_export_orders_where', 'pg_privacy_export_forms_where'),
+	'privacy_own_forms.php' => null,
+	'privacy_people.php' => null,
+	'privacy_old_numbers.php' => null,
+	'person_marks.php' => null,
+	'audit.php' => null,
+);
+
+foreach ($wanted as $file => $names) {
+	$source = str_replace("\r\n", "\n", (string) file_get_contents($root . '/includes/fn/' . $file));
+
+	if ($names === null) {
+		preg_match_all('/^function (\w+)\(/m', $source, $found);
+		$names = $found[1];
+	}
+
+	foreach ($names as $name) {
+		if (!function_exists(__NAMESPACE__ . '\\' . $name) && preg_match('/^function ' . $name . '\(.*?^\}$/ms', $source, $match)) {
+			// The files these name are read above; a function named as a
+			// string is looked for outside the namespace.
+			$code = preg_replace('/^\s*require_once\(.*$/m', '', $match[0]);
+			eval('namespace PgPrivacyOldNumbers; ' . str_replace("array_map('pg_", "array_map(__NAMESPACE__ . '\\pg_", $code));
+		}
+	}
+}
+
+// --- the tables --------------------------------------------------------------
+
+require_once(__DIR__ . '/sqlite.php');
+
+/** An empty site with the rows given: table => rows. */
+function site(array $rows)
+{
+	state::$pdo = pg_test_sqlite();
+	pg_test_sqlite_function(state::$pdo, 'CONCAT_WS', function () {
+		$parts = func_get_args();
+		return implode((string) array_shift($parts), $parts);
+	});
+
+	foreach (array(
+		'contacts' => 'id INT, first_name TEXT, last_name TEXT, email_address TEXT',
+		'user' => 'user_id INT, user_username TEXT, user_email TEXT, user_contact INT',
+		'orders' => 'id INT, contact_id INT, order_date INT, billing_email_address TEXT, user_id INT, billing_first_name TEXT, billing_last_name TEXT',
+		'forms' => 'id INT, contact_id INT, submitted_timestamp INT, user_id INT, form_editor_user_id INT',
+		'form_data' => 'form_id INT, data TEXT',
+		'email_recipients' => 'id INT, contact_id INT, email_address TEXT',
+		'audit_log' => 'id INTEGER PRIMARY KEY, created_at INT, request_id TEXT, action TEXT, entity_type TEXT, entity_id INT, label TEXT, before_json TEXT, after_json TEXT',
+	) as $table => $columns) {
+		state::$pdo->exec('CREATE TABLE ' . $table . ' (' . $columns . ')');
+
+		foreach ($rows[$table] ?? array() as $row) {
+			state::$pdo->prepare('INSERT INTO ' . $table . ' (' . implode(', ', array_keys($row)) . ') VALUES (' . implode(', ', array_fill(0, count($row), '?')) . ')')->execute(array_values($row));
+		}
+	}
+}
+
+/** A line of the trail about a contact. */
+function line($action, $id, $at, $email = '', $first = '', $last = '', $request = '')
+{
+	return array('created_at' => $at, 'request_id' => $request, 'action' => $action, 'entity_type' => 'contact', 'entity_id' => $id, 'label' => $email,
+		'before_json' => json_encode(array('first_name' => $first, 'last_name' => $last, 'email_address' => $email)), 'after_json' => '');
+}
+
+function order($id, $contact, $at, $email = 'other@example.com')
+{
+	return array('id' => $id, 'contact_id' => $contact, 'order_date' => $at, 'billing_email_address' => $email, 'user_id' => 0, 'billing_first_name' => '', 'billing_last_name' => '');
+}
+
+function form($id, $contact, $at)
+{
+	return array('id' => $id, 'contact_id' => $contact, 'submitted_timestamp' => $at, 'user_id' => 0, 'form_editor_user_id' => 0);
+}
+
+/** What a request takes: the erasure's condition and the export's. */
+function ask(array $input)
+{
+	$found = pg_privacy_export_find($input);
+	$meant = $found['meant'] ?? null;
+	$person = $found['person'];
+	$old = $found['old']['rows'] ?? array();
+	$has = function_exists(__NAMESPACE__ . '\\pg_privacy_old_scope');
+	$scope = ($has ? pg_privacy_old_scope($found) : array()) + $person + array('meant' => $meant);
+	$read = function ($table, $where) {
+		return ($where !== '') ? array_map('intval', db_values('SELECT id FROM ' . $table . ' WHERE ' . $where . ' ORDER BY id')) : array();
+	};
+	$out = array(
+		'names'  => isset($found['people']) ? array_column($found['people']['people'], 'name') : null,
+		'choose' => !empty($found['choose']),
+		'orders' => $read('orders', pg_privacy_erase_where(array('contact_id' => 'contact_ids', 'billing_email_address' => 'emails'), $scope, 'orders')),
+		'forms'  => $read('forms', $has ? pg_privacy_scope_contact_rows('forms', $scope) : _pg_privacy_export_in('contact_id', $person['contact_ids'])),
+		'mails'  => $read('email_recipients', pg_privacy_erase_where(array('contact_id' => 'contact_ids'), $scope, 'email_recipients')),
+	);
+	$out['export'] = array(
+		'orders' => $read('orders', _pg_privacy_export_any(array(pg_privacy_export_orders_where($person['user_ids'], $person['contact_ids'], $person['emails'], false, $meant), _pg_privacy_export_in('id', $old['orders'] ?? array())))),
+		'forms'  => $read('forms', $has ? pg_privacy_contact_rows_where('forms', $person['contact_ids'], $old) : ''),
+	);
+	$out['contacts'] = $person['contact_ids'];
+	$out['numbers'] = $found['old']['numbers'] ?? array();
+	$out['old_left'] = (int) ($found['old']['left'] ?? 0);
+	$out['left'] = pg_privacy_address_left();
+
+	return $out;
+}
+
+/** The key of a name, as the form of its tick sends it. */
+function tick($name)
+{
+	return array('n' . substr(hash('sha256', pg_privacy_name_fold($name)), 0, 24));
+}
+
+$ada = array('email' => 'ada@example.com');
+$records = array(
+	// 7 was Ada's until 1000. An order with another address, a submission
+	// without one, a mail without a day; 90s are written after the delete.
+	'orders' => array(order(70, 7, 500), order(71, 0, 500, 'ada@example.com'), order(79, 8, 500), order(90, 7, 1500)),
+	'forms' => array(form(170, 7, 600), form(171, 7, 1000), form(179, 8, 600), form(190, 7, 1001)),
+	'email_recipients' => array(array('id' => 270, 'contact_id' => 7, 'email_address' => ''), array('id' => 279, 'contact_id' => 8, 'email_address' => '')),
+);
+$gone = line('delete', 7, 1000, 'ada@example.com', 'Ada', 'Ak');
+$out = array();
+
+site($records + array('audit_log' => array($gone)));
+$out['deleted'] = ask($ada);
+$out['spelt'] = ask(array('email' => ' ADA@example.com '));
+
+// Another address the database may hold for the same, and no line at all.
+site($records + array('audit_log' => array(line('delete', 7, 1000, 'adä@example.com', 'Ada', 'Ak'), line('update', 7, 900, 'ada@example.com'))));
+$out['no_line'] = ask($ada);
+
+// Came back under a new number, with the same name.
+$back = array('id' => 12, 'first_name' => 'Ada', 'last_name' => 'Ak', 'email_address' => 'ada@example.com');
+site($records + array('contacts' => array($back), 'audit_log' => array($gone)));
+$out['back'] = ask($ada);
+$out['back_by_id'] = ask(array('contact_id' => 12));
+
+// Somebody of another name has the address now.
+$cem = array('first_name' => 'Cem') + $back;
+site($records + array('contacts' => array($cem), 'audit_log' => array($gone)));
+$out['shared'] = ask($ada);
+$out['shared_cannot_ask'] = ask(array('contact_id' => 12));
+$out['shared_name'] = ask($ada + array('people' => tick('Cem Ak')));
+$out['shared_ticked'] = ask($ada + array('people' => tick('Cem Ak'), 'address_only' => true));
+
+// Two deleted contacts of two names, nobody left.
+site($records + array('audit_log' => array($gone, line('delete', 8, 1000, 'ada@example.com', 'Cem', 'Ak'))));
+$out['both_gone'] = ask($ada);
+$out['both_gone_ticked'] = ask($ada + array('address_only' => true));
+
+// Merged into a contact of another spelling of the name: staff said who.
+site($records + array('contacts' => array($back), 'audit_log' => array(line('delete', 7, 1000, 'ada@example.com', 'A.', 'Ak', 'r1'),
+	array('after_json' => json_encode(array('merged_ids' => '7'))) + line('merge', 12, 1000, 'ada@example.com', '', '', 'r1'))));
+$out['merged'] = ask($ada);
+
+// The number was given out again: it lives, or lived and was deleted too.
+$bora = array('id' => 7, 'first_name' => 'Bora', 'last_name' => 'Su', 'email_address' => 'bora@example.com');
+site($records + array('contacts' => array($bora), 'audit_log' => array($gone)));
+$out['again'] = ask($ada);
+$out['again_holder'] = ask(array('email' => 'bora@example.com'));
+site($records + array('audit_log' => array($gone, line('delete', 7, 2000, 'bora@example.com', 'Bora', 'Su'))));
+$out['again_gone'] = ask($ada);
+$out['again_gone_holder'] = ask(array('email' => 'bora@example.com'));
+
+echo json_encode($out);

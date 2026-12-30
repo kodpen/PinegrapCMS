@@ -115,6 +115,7 @@ function test_reports_name_a_binned_page_by_its_own_name()
 		define('PG_VISITORS_SCREEN', true);
 	}
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/visitors/shell.php');
 	require_once(PG_FUNCTIONS_DIR . '/includes/visitors/clicks.php');
 
 	$rows = pg_visitor_label_content_rows(array(array('page_id' => 12, 'page_name' => 'pgbin_12_about', 'item_type' => '', 'item_id' => 0)));
@@ -122,8 +123,8 @@ function test_reports_name_a_binned_page_by_its_own_name()
 	pg_assert_same('/pgbin_12_about', substr($rows[0]['url'], -15), 'the address stays the stored one');
 
 	$clicks = pg_visitors_clicks_page_rows(array(array('page_id' => 12, 'page_name' => 'pgbin_12_about', 'views' => 3, 'half_tenth' => null)), pg_visitor_period(array('p' => '30d'), strtotime('2026-11-16 12:00:00')), '');
-	pg_assert_same('about', $clicks[0][0]['sort'], 'the clicks report');
-	pg_assert_false(strpos($clicks[0][0]['html'], 'pgbin_'), 'no parked name is drawn');
+	pg_assert_contains('>about</a>', $clicks, 'the clicks report');
+	pg_assert_false(strpos($clicks, 'pgbin_'), 'no parked name is drawn');
 }
 
 function test_lists_and_pickers_name_a_binned_row_by_its_own_name()

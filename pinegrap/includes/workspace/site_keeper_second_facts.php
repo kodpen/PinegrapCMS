@@ -198,7 +198,7 @@ function ws_keeper_facts_ways()
         'opened' => array('read_record', 'read_page'),
         'rows'   => array('read_posts'),
         'names'  => array('search_records', 'find_post_homes'),
-        'closed' => array('read_page_as_visitor', 'read_file', 'read_canvas', 'read_live_page', 'read_flow_runs', 'read_memory', 'list_mail', 'read_mail_conversation', 'search_messages'),
+        'closed' => array('read_page_as_visitor', 'search_web', 'read_web_page', 'read_file', 'read_canvas', 'read_live_page', 'read_flow_runs', 'read_memory', 'list_mail', 'read_mail_conversation', 'search_messages'),
         'none'   => array(
             // Its facts are kept with their quotes (ws_keeper_source_read()).
             'read_outside_source',

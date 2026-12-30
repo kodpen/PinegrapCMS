@@ -21,6 +21,7 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/volunteer_messages.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/volunteer_page_view.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_queue_list.php');
+require_once(__DIR__ . '/helpers/php_run.php');
 
 function test_volunteer_send_hour()
 {
@@ -134,6 +135,49 @@ function test_volunteer_calls_form()
 	pg_assert_true(strpos($html, '<select') === false && strpos($html, 'name="channel"') === false, 'one channel: no list, and the choice stored is kept');
 	pg_assert_true(strpos($html, ' checked') !== false);
 	pg_assert_same(array(lang('Your shift calls choice was saved.'), true), pg_volunteer_answer_text('calls_saved'));
+}
+
+/**
+ * Saves the Shift calls choice of a volunteer whose stored channel is
+ * e-mail, in a process of its own with the database stood in for. Each
+ * answer is the outcome, the switch and the channel written.
+ */
+function test_volunteer_calls_save_says_when_the_channel_was_left_out()
+{
+	$run = pg_test_php_run(pg_test_function_source('pg_volunteer_calls_save') . <<<'PHP'
+
+$written = null;
+$stored = 'email';
+$works = true;
+function pg_volunteer_self_load($id) { return ($id === 4) ? array('id' => 4, 'call_channel' => $GLOBALS['stored'], 'programme' => array('call_channels' => array('email', 'whatsapp'))) : null; }
+function db_q($sql, $params = array()) { $GLOBALS['written'] = $params; return $GLOBALS['works']; }
+function test_save($id, $on, $channel) {
+	$GLOBALS['written'] = null;
+	$answer = pg_volunteer_calls_save($id, $on, $channel);
+	return array($answer, $GLOBALS['written']);
+}
+$out = array('offered' => test_save(4, true, 'whatsapp'), 'gone' => test_save(4, false, 'sms'), 'none' => test_save(4, true, ''));
+$stored = 'sms';
+$out['stored_gone'] = test_save(4, true, 'sms');
+$works = false;
+$out['failed'] = test_save(4, true, 'fax');
+$out['nobody'] = test_save(5, true, 'email');
+echo json_encode($out);
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array('calls_saved', array(1, 'whatsapp', 4)), $run['offered'] ?? $run);
+	pg_assert_same(array('calls_channel', array(0, 'email', 4)), $run['gone'] ?? $run, 'the switch is saved, the stored channel stays, and the answer says so');
+	pg_assert_same(array('calls_saved', array(1, 'email', 4)), $run['none'] ?? $run, 'one channel, none posted: nothing was left out');
+	pg_assert_same(array('calls_saved', array(1, 'sms', 4)), $run['stored_gone'] ?? $run, 'the stored channel again: nothing was left out');
+	pg_assert_same('refused', $run['failed'][0] ?? $run);
+	pg_assert_same(array('refused', null), $run['nobody'] ?? $run);
+
+	pg_assert_same(array(lang('Your shift calls choice was saved, but the channel was not changed: the programme no longer offers it.'), false), pg_volunteer_answer_text('calls_channel'));
 }
 
 function test_volunteer_document_notice_skips_a_replaced_document()

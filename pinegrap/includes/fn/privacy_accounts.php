@@ -108,6 +108,7 @@ function pg_privacy_person_accounts(array $found, array $scope)
     $where = _pg_privacy_export_any(array(
         _pg_privacy_export_in('id', _pg_privacy_export_ids($ids)),
         _pg_privacy_export_in('contact_id', $contact_ids),
+        _pg_privacy_export_in('id', $scope['old_erp_accounts_ids'] ?? array()),
         pg_privacy_address_where('erp_accounts', 'email', $scope['emails'], $scope['meant']),
     ));
     $out = array('own' => array(), 'left' => array());
@@ -178,11 +179,13 @@ function pg_privacy_accounts_loose(array $accounts, array $found, array $scope)
  * lang().
  *
  * @param int $count  accounts left out
+ * @param int $old    records of a deleted contact's number left out
  * @return string  markup
  */
-function pg_privacy_accounts_none_html($count)
+function pg_privacy_accounts_none_html($count, $old = 0)
 {
-    $left = pg_privacy_accounts_left_text($count);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_old_numbers.php');
+    $left = trim(pg_privacy_accounts_left_text($count) . ' ' . pg_privacy_old_left_text($old));
 
     return ($left !== '')
         ? '<div class="alert theme-warning">' . h(lang('Nothing was found that is surely this person\'s.') . ' ' . $left) . '</div>'

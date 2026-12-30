@@ -361,16 +361,26 @@ function pg_return_piece_label(array $line, $piece)
  * variant wished for instead, where there are any. Pure.
  *
  * @param array $line forms, texts, tickets, shared, pieces (the ones that
- *                    come back), exchange (pg_return_items_of()), event, kept
- *                    and kept_whole (pg_return_rows_parts())
+ *                    come back), exchange and coming (pg_return_items_of()),
+ *                    event, kept and kept_whole (pg_return_rows_parts())
  * @return string[] plain text
  */
 function pg_return_pieces_told(array $line)
 {
     $last = array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_kept.php');
 
-    if (!empty($line['kept'])) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_kept.php');
+    if (!empty($line['coming'])) {
+        // A kept part that comes back later: what of it did not arrive is
+        // still with the buyer.
+        $last[] = lang(array('string' => 'Parts that come back: {var:1}', 'vars' => array(pg_return_kept_list(array_map(function ($part) {
+            return array('units' => $part['quantity'], 'name' => $part['name']);
+        }, $line['coming'])))));
+
+        if (!empty($line['kept'])) {
+            $last[] = lang(array('string' => 'Did not arrive: {var:1}', 'vars' => array(pg_return_kept_list($line['kept']))));
+        }
+    } elseif (!empty($line['kept'])) {
         $kept = array(pg_return_kept_list($line['kept']));
         $last[] = !empty($line['kept_whole'])
             ? lang(array('string' => 'Nothing of it came back. Kept by the buyer: {var:1}', 'vars' => $kept))

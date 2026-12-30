@@ -46,10 +46,11 @@ function pg_visitors_cards($name, $title, $cards)
  *
  * @param string $title
  * @param string $body HTML
- * @param string $note text beside the title
+ * @param string $note  text beside the title
+ * @param int    $level of the heading
  * @return string HTML
  */
-function pg_visitors_card($title, $body, $note = '')
+function pg_visitors_card($title, $body, $note = '', $level = 3)
 {
     static $cards = 0;
 
@@ -57,7 +58,7 @@ function pg_visitors_card($title, $body, $note = '')
 
     return '
             <section class="pg-card pg-visitors-card" aria-labelledby="' . $id . '">
-                ' . pg_visitors_card_head($id, $title, $note, '', '', 3) . '
+                ' . pg_visitors_card_head($id, $title, $note, '', '', $level) . '
                 ' . $body . '
             </section>';
 }
@@ -66,6 +67,7 @@ function pg_visitors_card($title, $body, $note = '')
  * Names, their share of the longest as a bar, and their figures.
  *
  *   label   text
+ *   kind    small text after the label, optional
  *   figure  text at the bar's end
  *   share   text after it, '' for none
  *   width   the bar's length in percent; 0 draws none
@@ -85,7 +87,7 @@ function pg_visitors_card_bars(array $rows, $label)
 
     foreach ($rows as $row) {
         $items .= '
-                    <li class="pg-report-bar' . (!empty($row['class']) ? ' ' . h($row['class']) : '') . '"><span class="pg-report-bar-name" title="' . h($row['label']) . '">' . h($row['label']) . '</span>'
+                    <li class="pg-report-bar' . (!empty($row['class']) ? ' ' . h($row['class']) : '') . '"><span class="pg-report-bar-name" title="' . h($row['label']) . '">' . h($row['label']) . (!empty($row['kind']) ? ' <small>· ' . h($row['kind']) . '</small>' : '') . '</span>'
             . '<span class="pg-report-bar-track" aria-hidden="true">' . (($row['width'] > 0) ? '<b style="width:' . h(pg_visitors_card_width($row['width'])) . '%"></b>' : '') . '</span>'
             . '<span class="pg-report-bar-figure">' . h($row['figure']) . '</span><span class="pg-report-bar-share">' . h($row['share']) . '</span></li>';
     }

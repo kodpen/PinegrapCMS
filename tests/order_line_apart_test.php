@@ -57,7 +57,7 @@ function test_order_line_apart_my_account_and_the_return_form_say_it()
 
 	pg_assert_same('PAINT-1', pg_order_line_apart_name('PAINT-1', 'PAINT-1'));
 	pg_assert_same('Wall paint', pg_order_line_apart_name('Wall paint', null));
-	pg_assert_contains("pg_order_line_apart_name(pg_tr_data_text((string) \$item['name']), \$item['apart'] ?? '')", pg_test_function_source('pg_return_present'));
+	pg_assert_contains("pg_order_line_apart_name(pg_tr_data_text((string) \$shown['name']), \$item['apart'] ?? '')", pg_test_function_source('pg_return_present'));
 	pg_assert_contains("pg_order_line_apart_name(pg_tr_data_text((string) \$line['name']), \$line['apart'] ?? '')", pg_test_function_source('pg_return_customer_view'));
 	pg_assert_contains("'apart'            => \$apart[\$id] ?? ''", pg_test_function_source('pg_return_order_lines'));
 }

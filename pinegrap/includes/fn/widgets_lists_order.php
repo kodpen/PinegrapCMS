@@ -953,6 +953,7 @@ function pg_sw_list_order_return_form_rows($deliveries, $sent = array())
     $several = (count($deliveries) > 1);
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_sent.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_exempt.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_kept_later.php');
     foreach ($deliveries as $delivery) {
         if (!is_array($delivery)) continue;
         $id = (int)$delivery['ship_to_id'];
@@ -963,12 +964,11 @@ function pg_sw_list_order_return_form_rows($deliveries, $sent = array())
             $options .= '<option value="' . h($code) . '"' . (($chosen !== '' && (string)$code === $chosen) ? ' selected' : '') . '>' . h($label) . '</option>';
         }
         $lines = array();
-        $any = false;
+        $any = pg_return_later_left((array)$delivery['lines']) > 0;
         foreach ((array)$delivery['lines'] as $line) {
             $wish = pg_return_exchange_form_html($line, $mine ? ($sent['exchange'][(int)$line['id']] ?? 0) : 0, false, $rule);
             $rule = $rule && ($wish === '');
             $left = max(0, (int)$line['returnable']);
-            if ($left > 0) $any = true;
             $box = pg_return_quantity_box(($mine && isset($sent['qty'][(int)$line['id']])) ? (string)$sent['qty'][(int)$line['id']] : null, $left);
             $lines[] = array(
                 '__return_item_id'        => (string)(int)$line['id'],
@@ -982,7 +982,8 @@ function pg_sw_list_order_return_form_rows($deliveries, $sent = array())
                 '__return_item_qty_invalid' => $box['invalid'] ? 'is-invalid' : '',
                 // The system's own ticks (pg_sw_order_return_pieces_wire()),
                 // after how many were sent and why it has no right of withdrawal.
-                '__return_item_pieces_html' => pg_return_sent_html($line, 'small text-muted') . pg_return_exempt_html($line, 'small text-muted') . pg_return_pieces_form_html($line, $mine ? ($sent['pieces'][(int)$line['id']] ?? array()) : array()),
+                '__return_item_pieces_html' => pg_return_sent_html($line, 'small text-muted') . pg_return_exempt_html($line, 'small text-muted') . pg_return_pieces_form_html($line, $mine ? ($sent['pieces'][(int)$line['id']] ?? array()) : array())
+                    . pg_return_later_form_html($line, $mine ? ($sent['parts'][(int)$line['id']] ?? array()) : array()),
             );
             // Money back or another variant stands under the ticks.
             $lines[count($lines) - 1]['__return_item_pieces_html'] .= $wish;

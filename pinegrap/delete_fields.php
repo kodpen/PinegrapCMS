@@ -299,6 +299,10 @@ if ($selected_fields) {
         // If the user has access to the field, the delete field.
         if ($access_granted == true) {
 
+            // Its answers' texts in the translation store, read while they are there.
+            require_once(PG_FUNCTIONS_DIR . '/includes/translate/record_texts.php');
+            $field_texts = ($form_type == 'custom') ? pg_tr_field_texts($field_id) : null;
+
             // delete field
             $query = "DELETE FROM form_fields WHERE id = ?";
             $result = db_q($query, array((string) $field_id)) or output_error('Query failed.');
@@ -333,6 +337,7 @@ if ($selected_fields) {
                 // Delete all submitted form data for this field.
                 db("DELETE FROM form_data WHERE form_field_id = '" . e($field_id) . "'");
                 pg_record_old_file_delete('form_field_id', $field_id);
+                pg_tr_texts_drop($field_texts);
 
             }
             

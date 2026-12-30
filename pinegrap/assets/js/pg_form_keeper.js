@@ -622,12 +622,16 @@
         });
     }
 
+    function reason(what) {
+        return (page.texts && page.texts[what]) || root.pgLang('The change could not be saved. Check the connection and try again.');
+    }
+
     function tell(what, retry) {
         var text = (page.texts && page.texts[what]) || '';
         var signIn = (what === 'ended') || (what === 'other');
 
         if (!root.pgConfirm || !text) {
-            root.alert(text || root.pgLang('The change could not be saved. Check the connection and try again.'));
+            root.alert(reason(what));
             return;
         }
 
@@ -905,16 +909,21 @@
 
     root.pgFormKeeper = {
         // For a screen that sends its form itself: know() when the person
-        // comes to it, maySend(retry) before the request; it resolves to
-        // whether to send, and a dialog has said why when not.
+        // comes to it, maySend(retry, says) before the request; it resolves to
+        // whether to send, and a dialog has said why when not. says(text)
+        // is given the same reason, for the window the form stands in.
         know: know,
-        maySend: function (retry) {
+        maySend: function (retry, says) {
             if (!stateUrl) {
                 return Promise.resolve(true);
             }
 
             return clear().then(function (what) {
                 if (what !== 'send') {
+                    if (says) {
+                        says(reason(what));
+                    }
+
                     tell(what, retry);
                 }
 
@@ -979,6 +988,18 @@
             if (windows.has(node)) {
                 windows.get(node).leaving = true;
             }
+        },
+        // A screen's own send stored nothing: the work is still unsaved.
+        refused: function (form) {
+            record(form).sent = false;
+        },
+        // The screen's own send was stored and the page is about to move on.
+        leaving: function (form) {
+            var it = record(form);
+
+            it.sent = true;
+            it.refused = false;
+            delivered = Date.now();
         },
         // What the form holds now is saved.
         saved: function (form) {

@@ -20,6 +20,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_kept.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_refund.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/return_kept_later.php');
 
 /**
  * What the buyer kept of the quantities a return invoice takes back.
@@ -49,20 +50,7 @@ function erp_return_kept_lines(array $parent, array $parent_lines, array $quanti
         return array();
     }
 
-    $products = array();
-
-    foreach ((array) db_items("SELECT id, product_id FROM order_items WHERE (order_id = '" . $order_id . "') AND (saved_for_later = 0) ORDER BY id") as $row) {
-        $products[(int) $row['id']] = (int) $row['product_id'];
-    }
-
-    $source = erp_order_refund_lines($order_id);
-
-    // Another document of the order: its lines are not the returned ones.
-    if (!is_array($source) || ($source['source'] !== 'invoice') || ((int) $source['invoice_id'] !== (int) $parent['id'])) {
-        return array();
-    }
-
-    $items = array_flip(pg_return_erp_line_map($products, $source) ?? array());
+    $items = erp_return_line_items($parent);
     $kept = array();
 
     foreach ($parent_lines as $line) {
@@ -82,8 +70,52 @@ function erp_return_kept_lines(array $parent, array $parent_lines, array $quanti
 }
 
 /**
+ * The lines of an order's invoice and the order lines they were made from.
+ *
+ * @param array $parent the sale's erp_invoices row
+ * @return array invoice line id => order item id; empty for another document
+ *               of the order, or when the two do not match
+ */
+function erp_return_line_items(array $parent)
+{
+    $order_id = (int) $parent['order_id'];
+    $source = erp_order_refund_lines($order_id);
+
+    if (!is_array($source) || ($source['source'] !== 'invoice') || ((int) $source['invoice_id'] !== (int) $parent['id'])) {
+        return array();
+    }
+
+    $products = array();
+
+    foreach ((array) db_items("SELECT id, product_id FROM order_items WHERE (order_id = '" . $order_id . "') AND (saved_for_later = 0) ORDER BY id") as $row) {
+        $products[(int) $row['id']] = (int) $row['product_id'];
+    }
+
+    return array_flip(pg_return_erp_line_map($products, $source) ?? array());
+}
+
+/**
+ * The totals of a return's lines. Pure.
+ *
+ * @param array $lines erp_return_build()['lines']
+ * @return array
+ */
+function erp_return_line_totals(array $lines)
+{
+    $totals = array();
+
+    foreach (array('subtotal' => 'line_total', 'discount_total' => 'discount_amount', 'tax_total' => 'tax_total',
+        'tax2_total' => 'tax2_amount', 'withholding_total' => 'withholding_amount') as $total => $field) {
+        $totals[$total] = array_sum(array_column($lines, $field));
+    }
+
+    return $totals + array('grand_total' => $totals['subtotal'] - $totals['discount_total'] + $totals['tax_total'] - $totals['withholding_total']);
+}
+
+/**
  * erp_return_build() for a return invoice, with the parts the buyer kept
- * taken off. A line of which nothing came back is left out of the document.
+ * taken off, and the kept parts that come back later as lines of their own.
+ * A line of which nothing came back is left out of the document.
  *
  * @param array    $parent       the sale's erp_invoices row
  * @param array    $parent_lines erp_returnable_lines()
@@ -93,6 +125,29 @@ function erp_return_kept_lines(array $parent, array $parent_lines, array $quanti
  *               units left out of the stock moves)
  */
 function erp_return_build_kept(array $parent, array $parent_lines, array $quantities, $return_id = null)
+{
+    $later = erp_return_later_parts($parent, $parent_lines, (int) $return_id);
+
+    if (!$later) {
+        return erp_return_build_less($parent, $parent_lines, $quantities, $return_id);
+    }
+
+    $built = array_filter($quantities) ? erp_return_build_less($parent, $parent_lines, $quantities, $return_id)
+        : array('lines' => array(), 'totals' => array(), 'is_full' => false, 'error' => '', 'kept' => array());
+
+    return ($built['error'] === '') ? erp_return_later_add($built, $parent, $parent_lines, $later) : $built;
+}
+
+/**
+ * erp_return_build_kept() without the parts that come back later.
+ *
+ * @param array    $parent       the sale's erp_invoices row
+ * @param array    $parent_lines erp_returnable_lines()
+ * @param array    $quantities   line id => quantity
+ * @param int|null $return_id    erp_return_kept_lines()
+ * @return array as erp_return_build_kept()
+ */
+function erp_return_build_less(array $parent, array $parent_lines, array $quantities, $return_id = null)
 {
     $kept = erp_return_kept_lines($parent, $parent_lines, $quantities, $return_id);
     $before = count(array_filter($quantities));
@@ -175,13 +230,7 @@ function erp_return_kept_lower(array $built, array $kept, array $texts, $step = 
         $built['lines'][$index] = $line;
     }
 
-    foreach (array('subtotal' => 'line_total', 'discount_total' => 'discount_amount', 'tax_total' => 'tax_total',
-        'tax2_total' => 'tax2_amount', 'withholding_total' => 'withholding_amount') as $total => $field) {
-        $built['totals'][$total] = array_sum(array_column($built['lines'], $field));
-    }
-
-    $built['totals']['grand_total'] = $built['totals']['subtotal'] - $built['totals']['discount_total']
-        + $built['totals']['tax_total'] - $built['totals']['withholding_total'];
+    $built['totals'] = erp_return_line_totals($built['lines']);
 
     return $built;
 }
@@ -245,6 +294,7 @@ function erp_return_kept_natural(array $lines)
     foreach ((array) db_items("SELECT r.parent_line_id, r.quantity FROM erp_invoice_items r
         INNER JOIN erp_invoices d ON d.id = r.invoice_id
         WHERE (r.parent_line_id IN (" . implode(',', array_keys($asked)) . ")) AND (d.doc_type = 'return') AND (d.status <> 'cancelled')
+            AND NOT " . erp_return_part_exists_sql('r') . "
         ORDER BY d.id, r.id") as $row) {
         $pieces[(int) $row['parent_line_id']][] = (float) $row['quantity'];
     }

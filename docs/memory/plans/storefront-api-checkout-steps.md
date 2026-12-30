@@ -4,6 +4,7 @@ description: Step SF5 of the storefront API plan cut in four (SF5a-SF5d): what e
 ---
 
 ## How is SF5 cut?
+- Done: SF5a #22043, SF5b #22218
 - SF5a (M, about 900 lines, mostly moved): the input split of `submit_order()`. It changes nothing a buyer meets; measured against recorded purchases and refusals, row by row.
 - SF5b (M, about 750) after it: confirm, for an offline payment and for nothing due.
 - SF5c in three (Architect, 2026-12-27): the allowed return addresses in the application's settings with their refusals; Stripe's own fields (landed 2026-12-29); PayTR (not begun). A service lands not offered to an application: the list leaves it out, confirm refuses it, the switch stands in the code. A small PR offers it, and no version goes out with it offered before one round on the trial site in the service's test mode, paid by a person.

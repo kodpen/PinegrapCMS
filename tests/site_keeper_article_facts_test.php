@@ -124,9 +124,11 @@ function test_site_keeper_article_facts_leave_every_other_reading_as_it_is()
 		return;
 	}
 
-	foreach (array('the team\'s', 'the team\'s expressly', 'another form', 'gone', 'another page', 'elsewhere') as $name) {
+	foreach (array('the team\'s', 'the team\'s expressly', 'another form', 'another page', 'elsewhere') as $name) {
 		pg_assert_same(array(true, null, false), array($out[$name]['before'], $out[$name]['said'], $out[$name]['after']), $name);
 	}
+
+	pg_assert_same(array(true, null, true), array($out['gone']['before'], $out['gone']['said'], $out['gone']['after']), 'a record that does not exist holds no words');
 
 	pg_assert_same(array(array(null, true), array(null, true)), array($out['clean'], $out['clean, expressly']), 'the team\'s in a run that read nothing from outside');
 	pg_assert_same(array(null, false), array($out['its own draft'], $out['its own draft, expressly']));

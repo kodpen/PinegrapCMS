@@ -636,6 +636,7 @@ function api_app_new_token_html($token) {
 							<span class="pg-list-row-title" id="nc_token_label">' . lang('One token') . '</span>
 							<code>PINEGRAP_TOKEN</code>
 						</div>
+						<p class="pg-text-meta mb-3">' . h(lang('For a program that asks for a single token.')) . '</p>
 						' . api_app_value_box('nc_token', $token, 'nc_token_label', true, 'pg-button-fill') . '
 						<div class="d-flex align-items-center flex-wrap gap-3 mt-3">
 							<code class="text-break" id="nc_env" hidden>PINEGRAP_TOKEN=' . h($token) . '</code>
@@ -674,7 +675,8 @@ function api_app_new_connect_html($made, $site_address, $guide, $others) {
 
 		$top = api_app_new_token_html($made['token']) . '
 				<details class="pg-start-advanced mt-5" id="n_pair"' . ($pair_only ? ' open' : '') . '>
-					<summary class="small"><i class="bi bi-key me-1" aria-hidden="true"></i><b>' . lang('If you need the key and the secret apart') . '</b></summary>'
+					<summary class="small"><i class="bi bi-key me-1" aria-hidden="true"></i><b>' . lang('If you need the key and the secret apart') . '</b>'
+						. ($pair_only ? '' : ' <span class="small fg-2">' . h(lang('For a program that asks for two values, such as a storefront.')) . '</span>') . '</summary>'
 					. ($pair_only ? '
 					<p class="pg-text-meta mt-3 mb-0">' . lang('An automation platform asks for these three values when it connects: the site\'s address, the key and the secret. Copy them in order into the platform\'s connect window.') . '</p>' : '') . '
 					<div class="pg-card-inner mt-3">'

@@ -98,16 +98,17 @@ function pg_email_confirmation_save($kind, $user_id, $email, array $data, $token
         return false;
     }
 
-    db_q("DELETE FROM email_confirmations WHERE (kind = ?) AND (email = ?) AND (user_id = ?) AND (created_at <= ?)",
-        array((string) $kind, $address, (int) $user_id, $now - PG_EMAIL_CONFIRMATION_PAUSE));
-
-    $result = db_q(
-        "INSERT IGNORE INTO email_confirmations
-            (kind, user_id, email, data, token_hash, refuse_hash, created_at, expires_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-        array((string) $kind, (int) $user_id, $address, $json, hash('sha256', (string) $token), hash('sha256', (string) $refuse), $now, $now + PG_LINK_REQUEST_TTL));
-
-    return ($result !== false) && (mysqli_affected_rows(db::$con) === 1);
+    return pg_link_request_keep('email_confirmations', '(kind = ?) AND (email = ?) AND (user_id = ?) AND (created_at <= ?)',
+        array((string) $kind, $address, (int) $user_id, $now - PG_EMAIL_CONFIRMATION_PAUSE), array(
+            'kind'        => (string) $kind,
+            'user_id'     => (int) $user_id,
+            'email'       => $address,
+            'data'        => $json,
+            'token_hash'  => hash('sha256', (string) $token),
+            'refuse_hash' => hash('sha256', (string) $refuse),
+            'created_at'  => $now,
+            'expires_at'  => $now + PG_LINK_REQUEST_TTL,
+        ));
 }
 
 /**

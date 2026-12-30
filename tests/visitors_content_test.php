@@ -214,7 +214,7 @@ function test_visitors_content_cards_say_what_moved()
 	$html = pg_visitors_content_cards(array('article' => array('rising' => array($row), 'falling' => array())), $data, $period);
 
 	pg_assert_contains('&lt;b&gt;x&lt;/b&gt;', $html, 'the name escaped');
-	pg_assert_contains('href="https://x/a&quot;b"', $html, 'the link escaped');
+	pg_assert_contains('href="visitors.php?tab=content&amp;p=30d&amp;record=form.1"', $html, 'the record opens its own view');
 	pg_assert_contains('Blog &amp; haber', $html);
 	pg_assert_same(2, substr_count($html, '<section'), 'no products cards without a shop');
 	pg_assert_contains(h(lang('No article fell enough to be listed.')), $html);

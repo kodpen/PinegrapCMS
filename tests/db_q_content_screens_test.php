@@ -125,7 +125,8 @@ function db_q_content_screens_test_files()
 		// pg_calendar_event_form_exceptions_cleared(), the three that fill the
 		// form to pg_calendar_event_form_stored() (calendar_event_form.php).
 		'edit_calendar_event.php' => 16,
-		'theme_designer.php' => 20,
+		// Save hands a module's properties to pg_list_rows_replace_where().
+		'theme_designer.php' => 16,
 	);
 }
 
