@@ -237,8 +237,6 @@
 - user-docs-2026-11-pages.md: Plan user-docs-2026-11: which 2026.11.0 feature goes on which existing pinegrap.com page, with the memory to write it from
 - user-docs-2026-11.md: Plan (owner 2026-11-23): pinegrap.com docs from #500 to 2026.11.0; features, help anchors, how-to pass and three new pages done; left the smaller changes and UD15
 - visitor-ai-assistant.md: Plan (approved 2026-10-19; after the launch, a release of its own): visitor-facing AI assistant in the site bubble answering from the site's own content with hand-over to Live Chat
-- visitors-by-record-screens.md: Plan visitors-by-record, its screens in words: the one row of controls, the six tabs, the Overview and Content tabs, a record's own view, the dashboard card, the phone width; the drawing they follow
-- visitors-by-record.md: Plan (owner 2026-12-29): Visitors counts clicks by record (an article, a product), shows what rises and falls, and opens in six tabs with one row of controls; steps CI1-CI8
 - widget-options-beside-part.md: Plan (owner 2026-12-20): Delete on a part its system widget cannot do without asks to delete the widget; the widget's options are reached from a selected part by a switch; steps WB1, WB2
 - widget-parts-selectable.md: Plan (owner 2026-12-20): system widget parts still drawn as one piece are opened into elements picked in the tree, the HTML and by a click; census done (WS1), opening steps WS2-WS9, one at a time
 - workspace-assistant-column.md: Plan (owner 2026-12-26): in the Workspace an assistant's row opens the Assistant column on the right, the talk in the centre goes, and the flow card opens the column too; AC1-AC2
