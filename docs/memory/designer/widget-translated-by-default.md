@@ -11,13 +11,14 @@ module: collection_pages, designer
 - A list narrowed by `viewer_filter` ("only the viewer's own") is not left out: the rule names `access_control` alone.
 
 ## Why does the staff directory of a ready design come with the switch off?
-- Architect (2026-12-30): every widget of a ready design's staff directory form comes without the key, on the members' page and as the team on an "about" page alike. The owner's decision was about content such as a blog; the directory is a contact list for members, and nobody chose to send its names and phone numbers to a service. Who wants it turns the switch on.
+- Architect (2026-12-30): every widget of a ready design's staff directory form comes without the key, on the members' page and as the team on an "about" page alike. The owner's decision was about content such as a blog; the directory is a contact list for members, and nobody chose to send its names and phone numbers to a service.
 - It is known by its form's page key, `staff_entry` in every design, never by the form's name ("Staff Directory", "Magazine Directory", ...). A new design keeps that key. The one place is `pg_tr_template_record_widgets()`.
 - People in a public collection (team, artists, trainers) are content and come on. A `translate_records` value written in a design wins over the rule, for the directory too.
 - The designer's rule for a widget added by hand does not know the directory: a new list of that form comes on.
 
 ## Do lists on staff and members' pages come on too?
-- Yes, when their form is a collection (`staff_all`, `my_posts_list`, ...). Including a form is a matter of the whole form: one widget with the key sends every complete record (`pg_tr_record_forms()`), so a list behind a sign-in adds no text when a public widget of the form has the key. In the ready designs each such form has one.
+- Yes, for a collection form (`staff_all`, `my_posts_list`). One widget with the key sends every complete record of its form (`pg_tr_record_forms()`).
+- Architect (2026-12-30): fine while a widget with the key on a public page shows the same form. In the ready designs no form may join only through pages that are not public; the test holds this at zero.
 
 ## Where is the rule?
 - `pg_tr_new_record_widget($config, $collection)` (`includes/translate/content.php`); its designer twin is `_swNewRecordWidget()`. One table of cases runs both.

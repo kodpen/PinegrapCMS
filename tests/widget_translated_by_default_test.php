@@ -176,6 +176,72 @@ function widget_translated_by_default_field_names($node)
 	return $names;
 }
 
+// The widgets a part of a design places, those of the shared parts and
+// widgets it holds included. $seen collects them by 'templateWidget:<key>'.
+function widget_translated_by_default_placed($node, $tpl, &$seen)
+{
+	foreach ($node as $key => $value) {
+		if (is_array($value)) {
+			widget_translated_by_default_placed($value, $tpl, $seen);
+		} elseif (($key === 'templateWidget' || $key === 'templateShared') && !isset($seen[$key . ':' . $value])) {
+			$seen[$key . ':' . $value] = true;
+			$from = ($key === 'templateWidget') ? 'widgets' : 'shared';
+
+			if (isset($tpl[$from][$value]) && is_array($tpl[$from][$value])) {
+				widget_translated_by_default_placed($tpl[$from][$value], $tpl, $seen);
+			}
+		}
+	}
+}
+
+// Of every ready design: a form whose records join the translation is shown
+// by a widget with the key on a public page. A list behind a sign-in then
+// sends nothing that is not public already.
+function test_widget_translated_by_default_public_forms_only()
+{
+	$behind = 0;
+	$only_behind = array();
+
+	foreach (glob(PG_FUNCTIONS_DIR . '/includes/design_templates/*.php') as $file) {
+		$id = basename($file, '.php');
+		$tpl = pg_tr_template_record_widgets(_pg_tpl_include($file));
+		$public = array();
+
+		foreach ($tpl['pages'] as $page) {
+			$open = isset($page['folder'], $tpl['folders'][$page['folder']]) && $tpl['folders'][$page['folder']]['access'] === 'public';
+			$seen = array();
+			widget_translated_by_default_placed($page, $tpl, $seen);
+
+			foreach (array_keys($seen) as $name) {
+				$public[$name] = $open || !empty($public[$name]);
+			}
+		}
+
+		$forms = array();
+
+		foreach (isset($tpl['widgets']) ? $tpl['widgets'] : array() as $key => $widget) {
+			if (empty($widget['config']['translate_records'])) {
+				continue;
+			}
+
+			$form = $widget['config']['custom_form_page_id'];
+			$open = !empty($public['templateWidget:' . $key]);
+			$behind += $open ? 0 : 1;
+			$forms[$form] = $open || !empty($forms[$form]);
+		}
+
+		foreach (array_keys($forms, false, true) as $form) {
+			$only_behind[] = $id . ' ' . $form;
+		}
+
+		unset($tpl);
+		gc_collect_cycles();
+	}
+
+	pg_assert_same(array(), $only_behind, 'no form joins only through pages that are not public');
+	pg_assert_same(23, $behind, 'the widgets with the key on no public page');
+}
+
 // A design's own value wins over the rule, for the directory too.
 function test_widget_translated_by_default_design_value_wins()
 {
