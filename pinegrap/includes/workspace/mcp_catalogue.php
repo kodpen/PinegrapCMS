@@ -689,8 +689,14 @@ function ws_mcp_catalogue_post($viewer, $action, $liveform, $username, $input = 
         $liveform->assign_field_value('mcp_kept_for', 'probe');
         $liveform->assign_field_value('mcp_url', $url);
         $liveform->assign_field_value('mcp_auth', (string) $probe['kind']);
-        $liveform->assign_field_value('mcp_alias', ($probe['kind'] !== '') ? ws_mcp_alias_free($probe['alias']) : '');
-        $liveform->assign_field_value('mcp_name', ($probe['kind'] !== '') ? (string) $probe['name'] : '');
+
+        // A name typed before the check stays; the server's own fills an
+        // empty one.
+        foreach (array('mcp_alias' => ($probe['kind'] !== '') ? ws_mcp_alias_free($probe['alias']) : '', 'mcp_name' => ($probe['kind'] !== '') ? (string) $probe['name'] : '') as $field => $own) {
+            $typed = trim(is_scalar($post[$field] ?? '') ? (string) ($post[$field] ?? '') : '');
+            $liveform->assign_field_value($field, ($typed !== '') ? mb_substr($typed, 0, 100) : $own);
+        }
+
         $liveform->assign_field_value('mcp_probe_state', $state);
         $liveform->assign_field_value('mcp_probe_text', $text);
 

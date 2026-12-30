@@ -20,7 +20,7 @@ description: Where a /workspace/ route for a channel or its agents still differs
 - Its votes name nobody. Once it is closed, `my_vote` and `my_text` read as for somebody who did not vote, for the voter too. The words of "Other" are a list of texts on the option, `words`, with no voter and in an order of their own (`workspace/poll-anonymous-voters.md`). An app that takes such words says first that everyone reads them without a name.
 
 ## And a channel's agents?
-- "Add an agent": the panel shows Channel settings to a manager only; the set route takes it from whoever may post, and a private channel's new agent from its manager only (`workspace/channel-agent-rights.md`). Tier: the panel disables its choices for a non-manager, the route answers 403. Claude is never offered in the panel; the route refuses it with 422.
+- "Add to the channel": the panel shows Channel settings to a manager only; the set route takes it from whoever may post, and a private channel's new agent from its manager only (`workspace/channel-agent-rights.md`). Tier: the panel disables its choices for a non-manager, the route answers 403. Claude is never offered in the panel; the route refuses it with 422.
 - The agent row gives raw facts (state, percent, resets_at); the panel draws words (`ws_channel_agent_state_words()`) the API never sends.
 - Approvals: the panel form names agents for a person; over the API only a team devices session may.
 - An agent's tier applies its proposals at once only on `workspace.changes.propose` with its key; through an OAuth connection or the task route they stay proposals.

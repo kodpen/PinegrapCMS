@@ -127,7 +127,7 @@ function test_connections_mcp_page_settings_lines_lead_there()
 	pg_assert_contains(h(lang('Open in Connections')), ws_mcp_connections_line_html('', 'x'), 'Open in Connections for the list');
 
 	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/mcp.php');
-	pg_assert_contains("if (\$form !== null) {\n        \$catalogue = function_exists('ws_mcp_connections_line_html')\n            ? ws_mcp_connections_line_html('',", $source, 'Add a server leads to the connectors in Site Settings');
+	pg_assert_contains("\$found = '<div class=\"mb-5\">' . ws_mcp_connections_line_html('',", $source, 'Add a server leads to the connectors in Site Settings');
 	pg_assert_same(2, substr_count($source, "ws_mcp_connections_line_html('', lang('The ready-made connectors are added, and their address and sign-in kept, on their pages in Connections.'))"), 'the card and Add a server say where the connectors are');
 
 	pg_assert_contains('ws_mcp_catalogue_entry_for_url((string) $server[\'url\'])', $source, 'the drawer tells a connector\'s server apart');

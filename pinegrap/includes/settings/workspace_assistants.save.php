@@ -256,9 +256,9 @@ if ($ws_agent !== null) {
             }
         }
 
-        // A new model assistant's own drawer opens after its save, with its
-        // test: workspace_assistants.php reads this once.
-        if (($ws_agent_id === 0) && ($ws_agent['values']['kind'] === 'model')) {
+        // A new one's own drawer opens after its save, with its test:
+        // workspace_assistants.php reads this once.
+        if ($ws_agent_id === 0) {
             $_SESSION['software']['ws_assistant_added'] = $ws_saved_id;
         }
     } else {

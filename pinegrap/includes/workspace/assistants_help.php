@@ -118,7 +118,7 @@ function ws_assistants_guide_steps($key)
             return array(
                 array(
                     'title' => lang('Choose its kind'),
-                    'text'  => lang('An agent that works through an application reads and writes with the permissions of an application made in Application Access. One that runs on a model answers through the provider and model you choose.'),
+                    'text'  => lang('An agent that works through an application reads and writes with the permissions of that application, changed in Application Access. One that runs on a model answers through the provider and model you choose.'),
                     'link'  => $access,
                 ),
                 array(
@@ -128,7 +128,7 @@ function ws_assistants_guide_steps($key)
                 ),
                 array(
                     'title' => lang('Works through an application'),
-                    'text'  => lang('Press + Add and An agent that connects from outside, choose its application and give it a handle.')
+                    'text'  => lang('Press + Add and An agent that connects from outside and give it a name and a handle. Its application and key are made there; the key is shown once.')
                         . ' ' . lang('An application agent waits on its queue or is knocked at an address: poll suits a session that stays open; push starts a new run on each knock.'),
                 ),
                 array(

@@ -612,6 +612,7 @@ function pg_settings_categories()
                 // Claude's and Pinegrap AI's fields are in their rows' drawers.
                 'pgset-ws-agents'            => pg_settings_keywords(lang('workspace, agent, agents, handle, push door, poll door, model, provider, token limit') . ', '
                     . lang('workspace, claude, assistant, routine, key, secret, daily summary, connection') . ', '
+                    . lang('add an assistant, new agent, add an agent, new application, key and secret, add a server') . ', '
                     . lang('workspace, pinegrap ai, assistant, licence, subscription key, key, connection')),
                 'pgset-ws-standing'          => pg_settings_keywords(lang('workspace, assistant, without asking, allow for good, permission, product on sale, offer')),
                 'pgset-ws-content-rules'     => pg_settings_keywords(lang('workspace, assistant, content rules, blog, post, page text, product description, cover, style')),
