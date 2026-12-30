@@ -266,6 +266,10 @@ function ws_assist_diff_text($type, $name, $field, $value, $record_id = 0)
         $value = ws_change_answers_by_label($value, ws_change_form_known(ws_change_form_id_of(array('record_id' => $record_id), array()))['fields']);
     }
 
+    if (($field[0] === 'answers') && is_array($value) && $value) {
+        return ws_assist_diff_answers($value);
+    }
+
     if (!in_array($field[0], array('text', 'long', 'email'), true) || is_array($value)) {
         return ws_change_show($type, $name, $value, 60000, $record_id);
     }
@@ -287,6 +291,33 @@ function ws_assist_diff_text($type, $name, $field, $value, $record_id = 0)
 }
 
 /**
+ * A submission's answers in the drawer, each from a line of its own after
+ * its field's name: one that holds HTML by its paragraphs, any other as it
+ * is stored, its lines kept.
+ *
+ * @param array $answers field name => answer
+ * @return string
+ */
+function ws_assist_diff_answers($answers)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_plain_fields.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_fields.php');
+    $pointed = ws_answers_pointed_names($answers);
+    $out = array();
+
+    foreach ($answers as $name => $answer) {
+        $answer = is_scalar($answer) ? (string) ($pointed[(string) $answer] ?? $answer) : '';
+        // Where a line of HTML ends in its source says nothing to a reader.
+        $text = (count(ws_plain_field_tags($answer)) > 0)
+            ? ws_assist_diff_lines(preg_replace('/\s+/u', ' ', $answer) ?? $answer)
+            : str_replace("\r\n", "\n", ws_change_name_text($answer));
+        $out[] = $name . ': ' . (($text === '') ? '—' : $text);
+    }
+
+    return implode("\n\n", $out);
+}
+
+/**
  * A text's words, a paragraph or a line of it apart from the next, without
  * its markup. Pure.
  *
@@ -295,8 +326,7 @@ function ws_assist_diff_text($type, $name, $field, $value, $record_id = 0)
  */
 function ws_assist_diff_lines($value)
 {
-    $text = preg_replace('~<\s*br\s*/?\s*>|</\s*(p|div|li|h[1-6])\s*>~i', "\n", (string) $value);
-    $text = html_entity_decode(ws_assist_diff_untag((string) $text), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    $text = html_entity_decode(ws_assist_diff_untag(ws_change_blocks_apart($value)), ENT_QUOTES | ENT_HTML5, 'UTF-8');
     $lines = array();
 
     foreach (preg_split('/\R/u', $text) as $line) {

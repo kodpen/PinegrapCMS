@@ -530,6 +530,30 @@ function ws_keeper_apply_why($job, $change, $now, $last = false)
 }
 
 /**
+ * Does a stop of the run hold a change back? One for its tokens, or the
+ * day's, holds only what the second check has still to read, as that check
+ * would cost more of them. A write costs none, so ws_keeper_apply() answers
+ * for every other change. Any other stop holds them all.
+ *
+ * @param array  $job    ws_assist_jobs row
+ * @param array  $change ws_ai_changes row
+ * @param string $stop   ws_keeper_job_stop(), not ''
+ * @param int    $now
+ * @return bool
+ */
+function ws_keeper_stop_holds($job, $change, $stop, $now)
+{
+    if (!in_array((string) $stop, array('ceiling', 'share'), true)) {
+        return true;
+    }
+
+    // The ceilings of opened records and of tool calls carry the same code.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_context.php');
+
+    return ws_keeper_context_full($job) || in_array(ws_keeper_apply_why($job, $change, $now), array('second_waits', 'unchecked'), true);
+}
+
+/**
  * A reason as the card and the job's journal say it. Pure but for lang().
  *
  * @param string $why ws_keeper_apply_why()

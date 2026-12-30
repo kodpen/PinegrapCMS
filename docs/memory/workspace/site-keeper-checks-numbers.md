@@ -18,7 +18,7 @@ description: Which numbers and plain-text addresses of a Site keeper's text are 
 - So these pass: a number of up to three digits beside a word without "no" or "#", a number split by spaces or dots, letters before the digits (INV-2026-0045), a line break between word and number, other words (ticket, shipment, customer), full-width digits, a path of one letter.
 
 ## Where does it hold?
-- In a change and in the sentences of the report, where such a sentence becomes "Not verified". A small number beside a record's word is asked about there too, however many calls the run made.
+- In a change and in the sentences of the report, where such a sentence is left out (`site-keeper-checks.md`). A small number beside a record's word is asked about there too, however many calls the run made.
 - The changed record's own number stands, and so does what its text held before. A redirect and a new page address name what is not on the site yet, so they are not asked. A value that is a colour is no number.
 - A number from the web stands only with its source under "Sources".
 

@@ -432,6 +432,7 @@
 - panel-js-errors.md: Panel JavaScript errors: backend.src.js listeners, js_error_report.php (refusals, ten a session), folded signatures in data/temp/js_errors.json, the Site Log card, the problem report section
 - panel-language-switched-hunt.md: Bug hunt of a team that uses the panel in two languages (2026-12-24): what a switch of the software language does to stored words, typed figures, open forms and files made before it
 - panel-shared-keys-designer.md: Page Design Studio and ready-made section labels whose English word has another sense elsewhere (State, Scale, Points, Range, Room): a key with the sense in brackets, _sdT's third argument
+- panel-shared-keys-headings.md: Heading nouns whose one key read wrong in a second place (Lines, Learners, Guests, Place, Requests, Services, Home): the key each place asks now, what was left
 - panel-shared-keys-same-english.md: One English word in two senses, unchanged on screen: a key with the sense in brackets, else the plain word (Events of an integration, a buyer's Purchase, the Answer and Link buttons)
 - panel-shared-keys.md: Short keys read in the wrong sense (SEO, Created, Given, Return, audit actions, UTM Medium, Quotes, reviews, Edit/Restore, Open, May) and the separate keys used instead
 - panel-stylesheet-sources.md: A new panel CSS rule in a backend_<topic>.src.css of its own and its list line (LF4), what each source must hold, the reader pg_css_bundle_text() tests use
@@ -500,6 +501,7 @@
 - picture-text-record-rows.md: A saved record, product or group writes the waiting rows of the pictures in its rich texts and upload fields and sends their words to translation, as a page save does; which texts are read
 - picture-text-server-layers.md: A translated cover with a picture layer (a 3D drawing, a photo) drawn by the server with nobody there: which files, what waits for a panel, time and size, how near to a browser [decision: here]
 - picture-text-server-makes.md: What the server makes of a translated picture on this host (#14726): pg_picture_tr_server_makes(), the System Status rows Animations, Videos and Video clips, the Pictures group's note
+- picture-text-tool-note.md: The Text tool's note "Text layers are translated into the site's other languages.": when the Artifact Canvas shows it, when it does not and why, where the target languages are read
 - picture-text-translation-doors.md: The file doors of a language's picture: it follows its source on a move, goes with it on a delete, is never swapped while the source is binned, counts in Disk Usage, the daily sweep's catch-up
 - picture-text-translation-draw-photo.md: A photo with text layers drawn per language from the Artifact Canvas Languages list (PT4b): the browser's overlay and parts, the server drawing on the base row as a save does, format kept
 - picture-text-translation-draw-server.md: The Artifact Canvas Languages list's server side (#10208): what a language's draw is checked by, where its picture is kept, how it is hidden from file lists, tests

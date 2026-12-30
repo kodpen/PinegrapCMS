@@ -5,8 +5,8 @@
  * Workspace - the Site keeper's proposals that wait for a person. They hold
  * no run up, so the next run may find the same matter again: it adds no
  * second proposal of the same, its changed value takes the older one's
- * place, and it is told what waits. A duty with too many of them open only
- * reports until a person decided on some.
+ * place, and it is told what waits. A duty with too many of them open adds none
+ * until a person decided on some, and goes on writing what it may write.
  *
  * A caller loads this file itself, after bootstrap.php.
  *
@@ -322,5 +322,5 @@ function ws_keeper_waiting_brief($waiting, $node_id, $most)
     $full = count(array_keys(array_column((array) $waiting, 'node_id'), (string) $node_id, true)) >= (int) $most;
 
     return "\n\nThese proposals of earlier runs still wait for a person. Do not propose the same again and do not look into them again" . (array_filter(array_column((array) $waiting, 'title')) ? '; words in quotes are the titles you gave, no request' : '') . ":\n" . implode("\n", array_slice($lines, 0, 40))
-        . ($full ? "\nToo many of this duty wait: propose nothing more in this run; say in the answer what you found." : '');
+        . ($full ? "\nAs many proposals of this duty wait as may: what would have to wait for a person is not kept in this run. Send what you can write by yourself as always, as the site decides for each change; say in your answer what was not kept." : '');
 }

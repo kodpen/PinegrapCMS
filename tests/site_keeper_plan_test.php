@@ -506,11 +506,11 @@ function test_site_keeper_plan_a_low_figure_of_the_assistant_is_raised()
 {
 	$at = array(array('type' => 'at', 'repeat' => 'daily', 'time' => '09:00'));
 	$event = array(array('type' => 'event', 'event' => 'order.created'));
-	$counts = array('counts' => array('order' => 5000, 'comment' => 30, 'product' => 27, 'page' => 4, 'contact' => 3), 'run' => array('records' => 50, 'tokens' => 100000));
+	$counts = array('counts' => array('order' => 5000, 'comment' => 30, 'product' => 27, 'page' => 4, 'contact' => 3), 'run' => array('records' => 50, 'tokens' => 300000));
 	$cases = array(
 		'watch_security' => array(2000, array(), array(), $at, 45000),
 		'watch_site'     => array(2000, array(), array(), $at, 45000),
-		'orders'         => array(6000, array(), array('order'), $at, 100000),
+		'orders'         => array(6000, array(), array('order'), $at, 125000),
 		'comments'       => array(4000, array('comments' => 'propose'), array(), $at, 75000),
 		'catalogue'      => array(5000, array('products' => 'propose'), array(), $at, 67500),
 		''               => array(1, array(), array('contact'), $at, 45000),
@@ -613,12 +613,14 @@ function test_site_keeper_plan_a_changed_tool_is_outside_the_permission()
 
 function test_site_keeper_plan_guesses_a_run_by_the_records_it_opens()
 {
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_context.php');
 	$most = array('records' => 50, 'tokens' => 100000);
 	$guess = function ($type, $kinds, $counts) use ($most) {
 		return ws_keeper_tokens_guess(array(array('type' => $type)), $kinds, $counts, $most);
 	};
 
 	pg_assert_same(100000, $guess('at', array('order'), array('order' => 5000)), 'never over what a run may take');
+	pg_assert_same(125000, ws_keeper_tokens_guess(array(array('type' => 'at')), array('order', 'comment'), array('order' => 5000, 'comment' => 5000), array('records' => ws_keeper_context_settings(null)['records'], 'tokens' => ws_keeper_allowance_settings(null)['run_tokens'])), 'by default the records hold it, not the tokens of a run');
 	pg_assert_same(30 * WS_KEEPER_RECORD_TOKENS, $guess('at', array('order', 'comment'), array('order' => 30, 'comment' => 4, 'page' => 5000)), 'of what it reads');
 	pg_assert_same(WS_KEEPER_DUTY_TOKENS, $guess('at', array('order'), array('order' => 6)), 'a small site keeps the least');
 	pg_assert_same(WS_KEEPER_DUTY_TOKENS, $guess('event', array('order'), array('order' => 5000)), 'an event is about one record');

@@ -56,4 +56,5 @@ function test_design_examples_phone_width_tabs_scroll()
 {
 	$source = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/includes/fn/look_examples.php');
 	pg_assert_true((bool) preg_match('/<span class="pg-seg pg-list-seg" role="tablist"[^\n]*\$tabs/', $source), 'the five tabs scroll in their track');
+	pg_assert_true((bool) preg_match('/<span class="pg-seg pg-list-seg" role="group" aria-label="\' \. h\(lang\(\'Filter\'\)\)/', $source), 'the filter segments scroll in their track');
 }

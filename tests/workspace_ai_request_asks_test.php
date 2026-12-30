@@ -200,7 +200,7 @@ function test_ws_ai_request_asks_a_doubtful_request_takes_it()
 // A new group of tools is put on one side or the other.
 function test_ws_ai_request_asks_every_group_writes_or_reads()
 {
-	$reads = array('runs', 'mail', 'module', 'report', 'site', 'visitor_page', 'aside', 'allowance', 'screen', 'messages');
+	$reads = array('runs', 'mail', 'module', 'report', 'site', 'visitor_page', 'aside', 'allowance', 'screen', 'messages', 'web');
 
 	pg_assert_same(array(), array_values(array_diff(array_keys(ws_ai_tool_groups()), ws_ai_writing_groups(), $reads)), 'a group in neither list');
 	pg_assert_same(array(), array_values(array_diff(array_merge(ws_ai_writing_groups(), $reads), array_keys(ws_ai_tool_groups()))), 'a group that is gone');

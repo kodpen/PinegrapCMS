@@ -257,6 +257,8 @@ $out[] = ws_keeper_refused_many(1);
 ws_keeper_unread_log(ws_assist_job(1), array('about' => 'record', 'what' => 'product:9'), 'product');
 $out[] = ws_keeper_refused_many(1);
 $out[] = ws_keeper_words_said(array('assist_job_id' => 1, 'ai_state' => null, 'note_text' => 'x'), 'Change #9: suitable');
+$out[] = ws_keeper_words_said($row, "It lost 900 TL. Bunun için bir metin önerdim.\n\n- It lost 800 TL.\n- It lost 700 TL. It lost 600 TL.\nOrder 100234 waits.");
+$out[] = ws_keeper_words_said($row, "Order 100234 waits.\n\nAll else is well.");
 PHP
 	);
 
@@ -264,7 +266,10 @@ PHP
 		return;
 	}
 
-	pg_assert_same("Order 100234 waits. Not verified. All else is well.\nNot verified.", preg_replace('/ +/', ' ', $out[0] ?? json_encode($out)));
+	$note = 'Left out of this report, as it was not read in this run: […]';
+	pg_assert_same("Order 100234 waits. […] All else is well.\n[…]\n\n" . $note, $out[0] ?? json_encode($out), 'the place is marked, the reason said once under the text');
+	pg_assert_same("[…] Bunun için bir metin önerdim.\n\n[…]\nOrder 100234 waits.\n\n" . $note, $out[10], 'sentences left out in a row share one mark');
+	pg_assert_same("Order 100234 waits.\n\nAll else is well.", $out[11], 'a report that holds stands as it is');
 	pg_assert_same(array(array('refused', 'unsaid', 'record'), array('refused', 'unsaid', 'amount'), array('refused', 'unsaid', 'link')), $out[1]);
 	pg_assert_same(false, $out[2]);
 	pg_assert_same(array(array('code' => 'order_late', 'type' => 'order', 'id' => 7), array('code' => 'stock_low', 'count' => 12)), array_values($out[3]['saw']), 'a number no tool gave stands for no product');
@@ -272,7 +277,7 @@ PHP
 	pg_assert_same(false, $out[5], 'what a report or a mail may not say is taken out and makes no run a failed one');
 	pg_assert_same(false, $out[7], 'four refused changes');
 	pg_assert_same(true, $out[8], 'five refused changes make a run a failed one');
-	pg_assert_same('Not verified.', $out[6], 'an answer written before anything was read');
+	pg_assert_same($note, $out[6], 'an answer written before anything was read');
 	pg_assert_same('Change #9: suitable', $out[9], 'the second check names the changes it was given');
 }
 
@@ -373,6 +378,7 @@ function test_site_keeper_proof_no_tool_writes_words_unjudged()
 	$blocks = preg_split('/^        (?=case )/m', $switch[1]);
 	$unjudged = array();
 	$quiet = array(
+		'search_web'    => 'sends the words searched for to the search service, and writes nothing on the site',
 		'mark_checks'   => 'ticks the box\'s own checklist, read by the team',
 		'load_tools'    => 'brings tools', 'ask_question' => 'asks a person',
 		'note_for_next_time' => 'the box\'s notes, not given to a keeper',
