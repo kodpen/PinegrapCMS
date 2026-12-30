@@ -604,7 +604,7 @@
 - claude-code-channel-plugin.md: The Claude Code channel plugin for the Workspace (kodpen/pinegrap-claude-channel, 0.1.0, 2026-12-11): what it does, its tools, what was tried on a site and what was not, the directory
 - claude-draft-decide-once.md: A task Claude or Pinegrap AI proposes in a channel (ws_ai_drafts) is decided once: conditional claim checked by affected rows; a claim left with no task opens again after 10 minutes, never twice
 - claude-job-questions.md: Claude asks the person one to four questions before a job in their own talk: the route and the MCP tool, which request may ask, how the answers come back, what is refused and with which code
-- claude-key-reach.md: The key of Claude's application works for Claude's requests alone from a new choice on; a site that had one keeps it until one press; where the state is kept, System Status's line, the agents' press [decision: here]
+- claude-key-reach.md: The key of Claude's application works for Claude's requests alone from a new choice on; an older one until the switch in its permission window; where the state is kept, System Status's line [decision: here]
 - claude-not-channel-agent.md: Claude is no channel agent: never offered in a channel's Agents list, refused with 422 on the add route, its old ws_channel_agents rows unread but removable [decision: decisions-made-workspace-63.md]
 - claude-request-close-once.md: Claude's answer and fail routes and Pinegrap AI's in-site fail close the request before they write under it; a second call answers 409 closed (#14998)
 - claude-talk-added-lines.md: Lines a person writes in their talk with Claude while it works: the added route gives them to the run that claimed the request, each once as new; an edited question, a late line
@@ -1093,6 +1093,7 @@
 - site-keeper-person.md: What a person asks of the Site keeper (site_keeper_person.php): "Run now" on a duty and "Tell the keeper", whom the tokens count on, what refuses it [decision: here]
 - site-keeper-photo.md: "A free photo in a run of the Site keeper: what the run is told of it (number, size, licence), why it no longer makes the article wait for a person, its credit, the mail, when none is taken" [decision: here]
 - site-keeper-plan-question.md: How the Site keeper's assistant is asked for its plan (site_keeper_plan_ask.php), who answers, what the question may hold, and what a changed plan asks a person again (site_keeper_plan_difference.php)
+- site-keeper-plan-stands.md: A duty of the Site keeper asked about again ("Change", then "Continue"): what stays for the same words, what is offered switched off, how a right that goes is told [decision: here]
 - site-keeper-plan.md: The Site keeper's plan (site_keeper_plan.php): what one duty's entry holds, how the assistant's answer is checked against the site's own lists, the cut to the rights of who allows it, the estimate [decision: here]
 - site-keeper-posts.md: The Site keeper's posts over more than one run (site_keeper_posts.php): what the next run is told of its drafts and unlinked articles, the mark "Written with the help of AI."
 - site-keeper-proofs.md: Tried on a sandbox: what the box "Complete with an assistant" does with nobody signed in - starts, Applies, Undo, the allowance, a job cut by its ceiling, what the gate refuses
@@ -1116,6 +1117,7 @@
 - site-keeper-second.md: The Site keeper's second check before a write (site_keeper_second.php), one mail a matter to a customer, and what the quiet hours hold and a tick writes (site_keeper_held.php) [decision: here]
 - site-keeper-seen.md: "Seen" on the Site keeper's urgent mails (site_keeper_seen.php), the next address, the administrators, "Away until"
 - site-keeper-services.md: The connected services (MCP servers) of a Site keeper's duty: a person's tick for each on the step "Permission", what a duty does without it, what a tick covers, where it is kept [decision: here]
+- site-keeper-short-source.md: Site keeper: why a short source makes a short article, where the run is told so, and which date the second check takes without a quote (the feed's own "Time:" line); #23679
 - site-keeper-shown.md: The Site keeper is given a form record visitors read (an article, a post) whole, and cannot change a field it is not given; what the second check is not shown (site_keeper_shown.php)
 - site-keeper-silent.md: The Site keeper while its assistant does not answer (site_keeper_silent.php): no failure of the duty, one mail after a day, how an outage is told from an answer with an error [decision: here]
 - site-keeper-single-wakes.md: The Site keeper's single wakes (site_keeper_single_wakes.php, ws_site_keeper_wakes): the tool set_wake and its limits, one for a matter, taken once, a note's outside-words mark, pause and end [decision: here]

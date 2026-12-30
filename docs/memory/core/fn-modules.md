@@ -1352,7 +1352,7 @@ description: Generated from the module field of the memory files: each includes/
 - `verified_shipping_address_list_edit`: [[list-table-quick-edit-verified-addresses]]
 - `video_frame`: [[video-frame]], [[video-frame-facts]], [[video-frame-hunt]], [[video-frame-lists]], [[video-frame-upload-warning]], [[video-gallery-site-hunt]], [[workspace-file-video-frame]]
 - `visitor_figures`: [[visit-without-page]], [[visitor-country-db-ip-credit]], [[visitor-figures-module]]
-- `visitor_insights`: [[page-vitals-hunt]], [[visitors-ai-section]], [[visitors-speed-section]]
+- `visitor_insights`: [[page-vitals-hunt]], [[visitors-ai-section]], [[visitors-search-experience-cards]], [[visitors-speed-section]]
 - `visitor_pages`: [[visit-without-page]], [[visitor-pages-hunt]], [[visitors-pages]], [[visitors-pages-window]]
 - `visitor_partitions`: [[visitor-partitions-hunt]], [[visitor-pmax-overflow-move]]
 - `visitor_periods`: [[visitors-late-sections]], [[visitors-screen]], [[visitors-tabs]]

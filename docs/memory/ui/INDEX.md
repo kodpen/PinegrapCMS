@@ -1340,6 +1340,7 @@
 - settings-assistants-help-lines.md: Site Settings › Assistants and agents, the help (AT3): one line per part with "How does this work?" opening a drawer of numbered steps [decision: here]
 - settings-assistants-list.md: Site Settings › Assistants and agents, the one list "Assistants and agents" (Pinegrap AI, Claude, agents, named MCP servers): rows, state pills, "+ Add", "Try", old anchors, reads [decision: here]
 - settings-assistants-long-lists.md: Site Settings › Assistants and agents, the long lists (AT6): MCP servers, Assistants and agents and Canvas templates show at most five rows, then "Show all N" and the part's drawer [decision: here]
+- settings-assistants-permission-window.md: Site Settings › Assistants and agents, the window "<name>'s permissions": areas on tracks of four stops, what each stop writes, who may move it, the switch, what a save leaves alone
 - settings-assistants-permissions.md: Site Settings › Assistants and agents, the row "Permissions": a line an assistant with seven area tiles (Off, Reads, Proposes, Does without asking), what each level is read from, the legend
 - settings-card-chrome.md: Settings dialog visual details: no acrylic glass on it, the pg-alert-dismissible padding rule and the gap between cards.
 - settings-card-field-widths.md: Settings card control width classes pg-f-xs/sm/md/lg, how to pick one from field attributes, and why not to write style width or malformed col classes.
@@ -1625,11 +1626,12 @@
 - visitors-content-tab.md: The Content tab of Visitors (PR #23632): rising and falling cards of the chosen period, the rule line, the records table with its kind, collection, search and export in its own head
 - visitors-modern-drawing.md: The drawing of the Visitors redraw: three sheets on the look's tokens (the frame and Overview, the Content tab, a record's own view), what each board holds and how the pictures are made [decision: decisions-made-product-464.md]
 - visitors-record-view.md: A record's own view in Visitors (visitors.php?tab=content&record=form.55, PR #23683): its figures, who may open it, which rows lead to it, its cost
-- visitors-screen-look.md: How the Visitors overview is drawn: reference pictures, frames and blocks, one change column, folding lists, quiet dashes, anchors, calm charts, the menu's tab links, the traps [decision: here]
+- visitors-screen-look.md: How the Visitors overview is drawn: reference pictures, cards, one change column, folding lists, quiet dashes, anchors, calm charts, the menu's tab links, the traps [decision: here]
 - visitors-screen.md: The Visitors screen (visitors.php): the period and its query string, the section loader and contract, the shell helpers, its CSS/JS bundles, the Visitors menu and panel search [decision: decisions-made-product-24.md]
+- visitors-search-experience-cards.md: How the Search tab (Google Search, Pages and Google, Site Search, AI Visibility) and the Experience tab (Clicks and scroll, Page Speed) of the Visitors screen are put together from cards
 - visitors-section-rules.md: Rules for a Visitors overview section (includes/visitors/<name>.php): what it owns, where its figures come from, texts and formats, access, files never touched
-- visitors-speed-section.md: Page Speed section of the Visitors overview (speed.php, #6475): period, device and order filters, p75 tiles, slowest pages, trend, old-screen redirect, perf card tile
-- visitors-tab-cards.md: How the Visitors and Conversions tabs of the Visitors screen are put together from the report screen's parts: which card each section draws, its head, its bars and tables, on a phone
+- visitors-speed-section.md: Page Speed section of the Visitors overview (speed.php, #6475): period, device and order filters, p75 figures, slowest pages, trend, old-screen redirect, perf card tile
+- visitors-tab-cards.md: How the tabs of the Visitors screen are put together from the report screen's parts: the card helpers, heads, bars and tables, what the Visitors and Conversions tabs draw, on a phone
 - visitors-tabs.md: The frame of the Visitors screen (visitors.php): six tabs and their sections, how an old section address finds its tab, the period field, the Overview cards, speed per tab
 - voice-text-keyboard.md: Convert to text under a voice message from the keyboard (pg_voice_text.js): where focus goes while it works, after success and after a failure; the progress meter's name
 - waf-log-paging.md: The firewall log's events (view_waf_log.php) on the list table driver, sorted and searched on the server; period, category and search filters stay in the address and drive the summary
