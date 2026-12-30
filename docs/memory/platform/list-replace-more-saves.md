@@ -1,7 +1,7 @@
 ---
 name: list-replace-more-saves
-description: Rights, order tax parts, gift card recipients, product options, pictures and record answers written anew, new rows first and the old ones after; the saves that still delete first and what a loss does
-module: folder_right_write, form_answer_replace, product_parts, product_group_pictures
+description: Rights, taxes, options, pictures, answers, opt-ins, votes, ticks and theme settings written anew, new rows first and the old ones after; what a refused row or a part that was not sent leaves
+module: folder_right_write, form_answer_replace, product_parts, product_group_pictures, list_rows_replace
 ---
 
 ## What happens to a person's rights, an order's taxes, a record's answers or a saved report's filters when the database refuses one new row?
@@ -11,10 +11,11 @@ module: folder_right_write, form_answer_replace, product_parts, product_group_pi
 ## Which saves are done here?
 - Edit User: folders, regions, components, menus, contact groups, calendars, ad regions. Folder access given in the explorer, by an order or by a form: one UPDATE when the person has a row.
 - The named taxes of a tax zone, an order and its lines (`tax_parts.php`); the recipients of a gift card (cart, express order, designed cart).
-- Workspace: a department's members, the people of a personal plan, of an event, and of a table on the site.
+- Workspace: a department's members, the people of a personal plan, of an event, and of a table on the site; a vote; the ticks of a checklist whose text changed.
 - A product's options and pictures, a product group's attributes, a product cut and pasted between product groups.
 - A product group's extra pictures, a text message campaign's groups, a user's recovery codes, the filters of a saved order or visitor report, the steps of a roadmap template.
-- A record's answer: an earlier version put back, the API's update, rows of a collection, the record a product updates when it is sold.
+- A record's answer: an earlier version put back, the API's update, a Workspace change, rows of a collection, the record a product updates when it is sold; what an imported product writes into a record.
+- The opt-in answers of contacts added to a group; a link that waits to be opened (membership activation); the page style of a page in a previewed theme; the comment switch of one item; the properties of a module in the Theme Designer.
 
 ## How is a table without a row id saved?
 - `pg_list_rows_statements()` (`list_rows_replace.php`): for a list read in the order it was written (a product group's pictures, a campaign's groups). It returns the INSERTs and the DELETEs apart: all new rows go in, then each old row goes by its values and a LIMIT. Used by `pg_product_group_pictures_save()` and `pg_sms_campaign_groups_save()`.
@@ -23,14 +24,4 @@ module: folder_right_write, form_answer_replace, product_parts, product_group_pi
 - `pg_form_answer_replace()` (`form_answer_replace.php`): one field of a record, all rows in one INSERT, then the old ids. It returns false for record 0, which an order's own answers have.
 
 ## Is a list emptied when its part of the form was not sent?
-- Not a product group's attributes (`attributes` missing or cut short) nor a gift card's recipient (a field that is not on the form keeps what is stored). An empty list that was sent still empties it.
-- View Visitor Report and View Order Report still empty their filters when `last_filter_number` is missing (confirmed 1, 2026-12-30).
-
-## Which saves still delete first, and what would a loss do?
-- `workspace/changes.php` (a record's change): the answer of one field. `import_products_f.php`: what a product writes into a record when it is sold.
-- `membership_activation.php`: a link that waits to be opened.
-- `contacts.php`: the opt-in answers of the contacts added to a group.
-- `page_bulk.php`, `theme_file_form.php`: which page style a page has in a theme that is previewed. `theme_designer.php`: the properties of one module of a theme.
-- `allow_or_disallow_new_comments.php`: the comment switch of one item; the page's own counts.
-- `poll_vote_write.php`: one person's vote. `interact.php`: the ticks of a checklist whose text changed.
-- `translate/content.php`, `translate/store.php`: which texts a record uses (`translation_uses`), written again at its next save.
+- No: a product group's attributes (`attributes` missing or cut short), a gift card's recipient (a field that is not on the form) and a saved order or visitor report's filters (`last_filter_number` missing) keep what is stored. An empty list that was sent still empties it.
