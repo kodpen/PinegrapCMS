@@ -1477,6 +1477,9 @@ function pg_payment_stripe_charge_with($order, $amount, $payment, $settings, $ht
         'confirm'              => true,
         'confirmation_token'   => $token,
         'payment_method_types' => pg_payment_stripe_method_types($settings['currency'], $settings, !empty($payment['recurring'])),
+        // The checkout follows an address (redirect_to_url), never a step
+        // Stripe.js would have to show in the page.
+        'use_stripe_sdk'       => false,
         'capture_method'       => $settings['capture'],
         'metadata'             => array(
             'order_id'       => $order_id,
