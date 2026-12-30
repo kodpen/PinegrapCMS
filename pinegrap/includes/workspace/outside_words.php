@@ -60,6 +60,11 @@ function ws_outside_words_tool($name, $args)
         return !in_array(strtolower(trim((string) ($args['type'] ?? ''))), $inside['records'], true);
     }
 
+    // A form record's translation: what it is answered quotes the record.
+    if (($name === 'write_translation') && (strtolower(trim(is_scalar($args['type'] ?? null) ? (string) $args['type'] : '')) === 'form')) {
+        return true;
+    }
+
     // One record of the site's watchers opened: its text may be a visitor's.
     if (($name === 'read_watch') && (($args['id'] ?? '') !== '')) {
         return true;
@@ -72,6 +77,57 @@ function ws_outside_words_tool($name, $args)
     }
 
     return !in_array((string) $name, $inside['tools'], true);
+}
+
+/**
+ * The owners of a text of the translation store (translation_uses.owner_type)
+ * whose texts the team writes. A form record's (form_records) are not, nor is
+ * an owner not named here. Pure.
+ *
+ * @return string[]
+ */
+function ws_outside_words_team_texts()
+{
+    return array('page', 'page_seo', 'shared', 'menu', 'product', 'product_picture', 'product_form', 'product_group', 'attribute', 'offer', 'booking_service',
+        'calendar_event', 'shipping_method', 'contact_group', 'campaign_profile', 'form', 'gallery_album', 'gallery_photo', 'file', 'ui');
+}
+
+/**
+ * Whether a tool call brought words from outside, once its answer is there:
+ * ws_outside_words_tool(), and for the texts of the translation store whose
+ * they are. A row names the owner its neighbours and its earlier wording are
+ * read from too (pg_tr_context()), so that owner says it for the whole row; a
+ * text the team also uses is told by the team's owner. Asked before the
+ * answer is handed over. Pure.
+ *
+ * @param string $name
+ * @param array  $args
+ * @param mixed  $result the tool's answer
+ * @return bool
+ */
+function ws_outside_words_given($name, $args, $result)
+{
+    if (ws_outside_words_tool($name, $args)) {
+        return true;
+    }
+
+    if (((string) $name !== 'read_module') || (strtolower(trim((string) $args['kind'])) !== 'translation_strings')) {
+        return false;
+    }
+
+    if (is_array($result) && isset($result['error'])) {
+        return false;
+    }
+
+    $rows = is_array($result) ? ($result['read']['data'] ?? null) : null;
+
+    foreach (is_array($rows) ? $rows : array(null) as $row) {
+        if (!in_array($row['where']['owner_type'] ?? '', ws_outside_words_team_texts(), true)) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 /**
