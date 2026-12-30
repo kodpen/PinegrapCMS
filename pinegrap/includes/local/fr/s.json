@@ -1563,6 +1563,7 @@
     "Searchable fields": "Champs recherchables",
     "Searched": "Recherché",
     "Searched for “{var:1}”": "A recherché « {var:1} »",
+    "Searched the web": "A cherché sur le web",
     "Searches": "Recherches",
     "Searches Cloudflare's developer documentation.": "Recherche dans la documentation développeur de Cloudflare.",
     "Searches Google keeps anonymous for privacy are in the totals but not in the list of searches, so the list adds up to less.": "Les recherches que Google garde anonymes pour des raisons de confidentialité figurent dans les totaux mais pas dans la liste des recherches : la somme de la liste est donc inférieure.",

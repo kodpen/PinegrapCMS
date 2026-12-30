@@ -32,6 +32,7 @@ class S
 {
 	public static $in;
 	public static $done = array();
+	public static $changed = 1;
 	public static $pdo = null;
 }
 
@@ -69,7 +70,8 @@ function pg_member_register_write($form, $opts, $email) { S::$done[] = 'account 
 
 function pg_member_activate_write($form, $opts, $contact_id, $email) { S::$done[] = 'membership ' . $email; return array('ok' => true, 'user_id' => 9, 'contact_id' => 8); }
 function db_items($sql) { return S::$pdo ? S::$pdo->query($sql)->fetchAll(PDO::FETCH_ASSOC) : array(); }
-function mysqli_affected_rows_stand_in() { return 1; }
+// No earlier request is held, so none is changed; every other write counts.
+function mysqli_affected_rows_stand_in() { return S::$changed; }
 function mysqli_insert_id_stand_in() { return (int) S::$pdo->lastInsertId(); }
 
 function db_value($sql)
@@ -100,8 +102,10 @@ function db_q($sql, $values = array())
 		return S::$pdo->prepare($sql)->execute($values);
 	}
 
+	S::$changed = (strpos($sql, 'UPDATE IGNORE') === 0) ? 0 : 1;
+
 	if (preg_match('/^INSERT IGNORE INTO (\w+)/', $sql, $table)) {
-		S::$done[] = 'row ' . $table[1] . ' ' . (($table[1] === 'email_confirmations') ? $values[2] . ' ' . $values[3] : $values[1]);
+		S::$done[] = 'row ' . $table[1] . ' ' . (($table[1] === 'email_confirmations') ? $values[2] . ' ' . $values[3] : $values[2]);
 	}
 
 	return true;

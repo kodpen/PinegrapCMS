@@ -10253,6 +10253,7 @@ function ws_change_write_form($viewer, $action, $record, $values)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_complete.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_finish.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_rich_answer.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_answer_replace.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_fields.php');
 
     $id = (int) $record['id'];
@@ -10277,12 +10278,9 @@ function ws_change_write_form($viewer, $action, $record, $values)
 
             // A choice of several has a row for each answer, or an empty one.
             if (!empty($field['several'])) {
-                db("DELETE FROM form_data WHERE form_id = '" . $id . "' AND form_field_id = '" . (int) $field['id'] . "'");
-
-                foreach (ws_answer_lines($answer) ?: array('') as $line) {
-                    db("INSERT INTO form_data (form_id, form_field_id, data, name, type)
-                        VALUES ('" . $id . "', '" . (int) $field['id'] . "', '" . e($line) . "', '" . e($name) . "', 'standard')");
-                }
+                pg_form_answer_replace($id, $field['id'], array_map(function ($line) use ($name) {
+                    return array('data' => (string) $line, 'name' => (string) $name, 'type' => 'standard');
+                }, array_values(ws_answer_lines($answer) ?: array('')))) or output_error('Query failed.');
 
                 continue;
             }

@@ -2056,10 +2056,13 @@ if (!$_POST) {
 
         // The new filters go in before the old ones go: a report without its
         // filters counts everything. A new report the database refused them for
-        // is not kept.
+        // is not kept. A stored report keeps its filters when the form came
+        // without them; one that says there are none empties them.
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_rows_replace.php');
 
-        if (!pg_list_rows_replace('visitor_report_filters', 'visitor_report_id', $id, $filter_rows)) {
+        if (!isset($_POST['last_filter_number']) && $liveform->field_in_session('id')) {
+            $date_filter_exists = (db_value("SELECT COUNT(*) FROM visitor_report_filters WHERE (visitor_report_id = '" . (int) $id . "') AND (field = 'date')") > 0);
+        } elseif (!pg_list_rows_replace('visitor_report_filters', 'visitor_report_id', $id, $filter_rows)) {
             if ($liveform->field_in_session('id') == false) {
                 db_q("DELETE FROM visitor_reports WHERE id = ?", array((string) $id));
             }

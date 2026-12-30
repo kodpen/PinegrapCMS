@@ -1290,8 +1290,6 @@ function pg_tr_store_owner_type($owner_type, $by_owner, $kind = 'content', $kind
         $previous[$row['owner_id'] . '|' . $row['field']] = $row;
     }
 
-    db("DELETE FROM translation_uses WHERE $where");
-
     $values = array();
     $count = 0;
 
@@ -1322,10 +1320,7 @@ function pg_tr_store_owner_type($owner_type, $by_owner, $kind = 'content', $kind
         }
     }
 
-    foreach (array_chunk($values, 300) as $chunk) {
-        db("INSERT INTO translation_uses (string_id, owner_type, owner_id, node_id, field, position, prev_string_id, seen_at)
-            VALUES " . implode(',', $chunk));
-    }
+    pg_tr_uses_replace($where, $values);
 
     pg_tr_addresses_hand_over($strings, $ids);
 

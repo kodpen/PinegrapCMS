@@ -278,17 +278,18 @@ function pg_membership_activation_save($contact_id, array $request, $token, $ref
         return false;
     }
 
-    db_q("DELETE FROM membership_activations WHERE (contact_id = ?) AND (user_id = 0)", array((int) $contact_id));
-
-    $result = db_q(
-        "INSERT IGNORE INTO membership_activations
-            (contact_id, user_id, email, first_name, username, data, token_hash, refuse_hash, created_at, expires_at)
-        VALUES (?, 0, ?, ?, ?, ?, ?, ?, ?, ?)",
-        array(
-            (int) $contact_id, (string) $request['email'], (string) $request['first_name'], (string) $request['username'], $data,
-            hash('sha256', (string) $token), hash('sha256', (string) $refuse), $now, $now + PG_LINK_REQUEST_TTL));
-
-    return ($result !== false) && (mysqli_affected_rows(db::$con) === 1);
+    return pg_link_request_keep('membership_activations', '(contact_id = ?) AND (user_id = 0)', array((int) $contact_id), array(
+        'contact_id'  => (int) $contact_id,
+        'user_id'     => 0,
+        'email'       => (string) $request['email'],
+        'first_name'  => (string) $request['first_name'],
+        'username'    => (string) $request['username'],
+        'data'        => $data,
+        'token_hash'  => hash('sha256', (string) $token),
+        'refuse_hash' => hash('sha256', (string) $refuse),
+        'created_at'  => $now,
+        'expires_at'  => $now + PG_LINK_REQUEST_TTL,
+    ));
 }
 
 /**
