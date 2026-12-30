@@ -1172,7 +1172,7 @@ description: Generated from the module field of the memory files: each includes/
 - `site_datetime`: [[pg-datepicker-first-day]], [[site-date-required-marks]], [[site-datetime-loader]], [[site-datetime-popup-in-modal]]
 - `site_held`: [[site-run-held-pages]]
 - `site_icon`: [[app-manifest-name-icon]], [[site-icon]], [[site-icon-hunt]]
-- `site_keeper_heartbeat`: [[site-keeper-seen]]
+- `site_keeper_heartbeat`: [[site-keeper-heartbeat-service]], [[site-keeper-seen]]
 - `site_keeper_number`: [[site-keeper-wakes]]
 - `site_key_check`: [[restore-site-key]], [[restore-without-key-mends]]
 - `site_kit`: [[describe-made-site-hunt]], [[site-kit]], [[site-kit-publish]], [[site-kit-run]]
