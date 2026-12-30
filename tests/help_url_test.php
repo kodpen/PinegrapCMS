@@ -127,6 +127,7 @@ function test_help_url_rows_open_their_own_section()
 		'erp_make'                      => 'erp-cont#makes',
 		'erp_accountant'                => 'erp-cont#accountant-pack-invite',
 		'edit_subscription'             => 'commerce#subscriptions-change',
+		'device_pairing'                => 'api#device-sessions-pairing',
 	);
 
 	foreach ($rows as $screen => $topic) {
