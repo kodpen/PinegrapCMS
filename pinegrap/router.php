@@ -45,8 +45,6 @@ if (!defined('SET_ERROR_REPORTING') or SET_ERROR_REPORTING) {
 }
 
 pg_ini_set('default_charset', 'utf-8');
-mb_internal_encoding('UTF-8');
-mb_http_output('UTF-8');
 
 // Drop the "X-Powered-By: PHP/8.x" banner, which announces the exact
 // interpreter build to anyone scanning for a version with a known hole.
@@ -71,6 +69,10 @@ if (defined('DB_HOST') == false) {
     require_once(dirname(__FILE__) . '/includes/fn/not_installed.php');
     pg_not_installed_stop();
 }
+
+// After the way to the installer, which names a missing mbstring.
+mb_internal_encoding('UTF-8');
+mb_http_output('UTF-8');
 
 // Create a class to hold the MySQL connection object so that we can access it anywhere.
 class db {

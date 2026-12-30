@@ -22,7 +22,7 @@ description: Rehearsal of a release with its two built packages (2026.11.0, #234
 - The package carries `README.de.md` (the other two READMEs are left out) and `assets/images/Thumbs.db`: harmless.
 - At `memory_limit` 128M the old updater failed at its first try and passed at the second. Its download alone, 100 PHP starts each on 7.1 and 8.6, ran out 14 and 9 times at 74.6 MB (`update-package-size.md`).
 - Closing the browser after the files were replaced is safe: every address then shows the upgrade screen.
-- Without `mbstring` (a requirement in README) the installer answers a bare 500 and names nothing; 2026.4.10 did the same.
+- Without `mbstring` the installer answered a bare 500, as 2026.4.10 did; it now names what the server lacks (`platform/install-server-needs.md`).
 
 ## Which traps does the rehearsal have?
 - The first visit to the panel is covered by the interface tour, the Studio opens a page read-only while another session of the same user has it open, and the starter's Office Chair needs a colour chosen. The Turkish starter ships to Türkiye alone.

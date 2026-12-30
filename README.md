@@ -321,7 +321,7 @@ Open to the AI apps and services you already use.
 | **PHP** | 7.1 to 8.6. Every change is tested on PHP 7.1 and 8.6. For a live site, use a PHP version that still receives security updates. |
 | **Database** | MySQL 5.7 or later, or MariaDB 10.2 or later (the installer refuses MySQL 5.6 and MariaDB 10.1) |
 | **Web server** | Apache or LiteSpeed with `mod_rewrite`, Microsoft IIS with URL Rewrite, or nginx |
-| **PHP extensions** | `mysqli`, `mbstring`, `openssl`, `curl`; GD or Imagick for images; `zip` for updates, backups and imports |
+| **PHP extensions** | `mysqli`, `mbstring`, `openssl`, `curl`, and `json`, `session` and `ctype`, which most servers have on already (the installer names a missing one); GD or Imagick for images; `zip` for updates, backups and imports |
 | **Write access** | `pinegrap/data/` for the configuration, backups and temporary files; the whole `pinegrap/` folder for updates from the control panel |
 
 ---
