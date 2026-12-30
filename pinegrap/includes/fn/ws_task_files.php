@@ -271,14 +271,16 @@ function ws_task_files_stamps($rows)
 /**
  * A file's picture was drawn over its blank stand-in: the tasks that tag it
  * count as changed, so an open Board and the conversations' task cards fetch
- * the new address with the update they already ask for. A task in the bin is on
- * no Board and stays as it is.
+ * the new address with the update they already ask for. Moved by at least one:
+ * ws_channel_board_stamp() reads the newest updated_at, and the file may have
+ * been tagged within the same second. A task in the bin is on no Board and
+ * stays as it is.
  *
  * @param int $file_id
  */
 function ws_task_files_drawn($file_id)
 {
-    db_q("UPDATE ws_refs r JOIN ws_tasks t ON t.id = r.source_id SET t.updated_at = ?
+    db_q("UPDATE ws_refs r JOIN ws_tasks t ON t.id = r.source_id SET t.updated_at = GREATEST(?, t.updated_at + 1)
         WHERE r.ref_type = 'file' AND r.ref_id = ? AND r.source_type = 'task' AND " . ws_task_live_sql('t'), array(time(), (int) $file_id));
 }
 

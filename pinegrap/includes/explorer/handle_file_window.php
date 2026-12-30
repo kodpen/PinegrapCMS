@@ -543,7 +543,7 @@ function pg_explorer_handle_file_save($type, $request, $user)
             design = ?,
             " . $theme_sql . "
             " . $size_sql . "
-            timestamp = UNIX_TIMESTAMP(),
+            timestamp = " . pg_file_next_stamp_sql() . ",
             user = ?
         WHERE id = ?",
         array($name, $folder_id, $description, $extension, (string) $design, (int) $user['id'], (int) $file_id));

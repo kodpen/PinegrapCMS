@@ -2050,6 +2050,21 @@ function pg_file_stamped_address($base, $name, $timestamp)
 }
 
 /**
+ * The value files.timestamp takes when a picture is written over, as SQL for
+ * an UPDATE of files: now, or one past the stored value when that is not
+ * behind the clock. The column counts whole seconds, so a second save within
+ * the same second (a canvas attached blank, then drawn) would otherwise keep
+ * the address of pg_file_stamped_address() and the browser its old copy.
+ * Pure.
+ *
+ * @return string
+ */
+function pg_file_next_stamp_sql()
+{
+    return 'GREATEST(UNIX_TIMESTAMP(), COALESCE(timestamp, 0) + 1)';
+}
+
+/**
  * A contact's picture as pg_file_stamped_address() draws it (PATH, the
  * name, the change stamp), or '' when the contact has none or its files row
  * was deleted.

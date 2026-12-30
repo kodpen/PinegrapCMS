@@ -319,7 +319,7 @@ function ws_assist_picture_file_write($viewer, $record, $sum)
     // The row's audit line and log line are ws_change_write()'s own.
     clearstatcache(true, $target['local']);
     $size = @getimagesize($target['local']);
-    db_q("UPDATE files SET size = ?, optimized = 0, user = ?, timestamp = UNIX_TIMESTAMP()"
+    db_q("UPDATE files SET size = ?, optimized = 0, user = ?, timestamp = " . pg_file_next_stamp_sql()
         . (pg_schema_has('files', 'image_width') ? ", image_width = '" . (int) ($size[0] ?? 0) . "', image_height = '" . (int) ($size[1] ?? 0) . "'" : '') . " WHERE id = ?",
         array(strlen($ready['bytes']), (int) $viewer['id'], $id));
     pg_image_editor_versions_drop((string) $target['row']['name']);
