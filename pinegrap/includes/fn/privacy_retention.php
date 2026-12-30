@@ -1427,6 +1427,7 @@ function pg_privacy_rule_facts(array $found, array $scope, $now, $active = null)
  */
 function pg_privacy_rule_activity_checks(array $scope)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_old_numbers.php');
     $list = function ($key) use ($scope) {
         return isset($scope[$key]) ? (array) $scope[$key] : array();
     };
@@ -1441,12 +1442,12 @@ function pg_privacy_rule_activity_checks(array $scope)
         array('orders', 'order_date', _pg_privacy_export_in('id', $list('order_ids'))),
         array('forms', 'submitted_timestamp', _pg_privacy_export_in('id', $list('form_ids'))),
         array('waiting_tickets', 'joined_at', _pg_privacy_export_any(array(
-            _pg_privacy_export_in('contact_id', $list('contact_ids')),
+            pg_privacy_scope_contact_rows('waiting_tickets', $scope),
             _pg_privacy_export_in('email', $list('emails')),
             _pg_privacy_export_in('phone', $list('phones')),
         ))),
-        array('lead_visits', 'started_at', _pg_privacy_export_in('contact_id', $list('contact_ids'))),
-        array('contact_journey', 'at', _pg_privacy_export_in('contact_id', $list('contact_ids'))),
+        array('lead_visits', 'started_at', pg_privacy_scope_contact_rows('lead_visits', $scope)),
+        array('contact_journey', 'at', pg_privacy_scope_contact_rows('contact_journey', $scope)),
         array('bookings', 'created_at', $bookings),
         array('bookings', 'start_at', $bookings),
         array('chat_conversations', 'last_message_at', _pg_privacy_export_any(array(
@@ -1455,18 +1456,18 @@ function pg_privacy_rule_activity_checks(array $scope)
         ))),
         array('whatsapp_inbox', 'received_at', _pg_privacy_export_any(array(
             _pg_privacy_export_in('from_number', $list('phones')),
-            _pg_privacy_export_in('contact_id', $list('contact_ids')),
+            pg_privacy_scope_contact_rows('whatsapp_inbox', $scope),
         ))),
         array('ws_mail_conversations', 'last_in_at', _pg_privacy_export_any(array(
             _pg_privacy_export_in('customer_email', $list('emails')),
-            _pg_privacy_export_in('contact_id', $list('contact_ids')),
+            pg_privacy_scope_contact_rows('ws_mail_conversations', $scope),
             _pg_privacy_export_in('user_id', $list('user_ids')),
         ))),
         array('feedback_responses', 'answered_at', _pg_privacy_export_any(array(
-            _pg_privacy_export_in('contact_id', $list('contact_ids')),
+            pg_privacy_scope_contact_rows('feedback_responses', $scope),
             _pg_privacy_export_in('person_hash', $list('feedback_hashes')),
         ))),
-        array('ws_events', 'ends_at', _pg_privacy_export_in('contact_id', $list('contact_ids')), 'contact_id'),
+        array('ws_events', 'ends_at', pg_privacy_scope_contact_rows('ws_events', $scope), 'contact_id'),
         array('erp_invoices', 'created_at', _pg_privacy_export_in('account_id', $list('account_ids'))),
         array('erp_quotes', 'created_at', _pg_privacy_export_in('account_id', $list('account_ids'))),
     );
@@ -1514,7 +1515,7 @@ function _pg_privacy_rule_active(array $found, array $scope, $cutoff)
         $answered = _pg_privacy_export_any(array(
             _pg_privacy_export_in('person_token', $scope['tokens']),
             _pg_privacy_export_in('user_id', $scope['user_ids']),
-            _pg_privacy_export_in('contact_id', $scope['contact_ids']),
+            pg_privacy_scope_contact_rows('consent_log', $scope),
         ));
 
         // The refusal an erasure left for the address is nothing they did

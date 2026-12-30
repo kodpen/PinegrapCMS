@@ -109,7 +109,8 @@ function pg_privacy_ws_names_scope(array $scope)
 
         return ($in === '') ? '' : "(customer_type = '" . $type . "' AND " . $in . ')';
     };
-    $where = _pg_privacy_export_any(array(_pg_privacy_export_in('contact_id', (array) $scope['contact_ids']), $tie('contact', $scope['contact_ids']),
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_old_numbers.php');
+    $where = _pg_privacy_export_any(array(pg_privacy_scope_contact_rows('ws_channels', $scope), $tie('contact', pg_privacy_scope_contact_numbers($scope)),
         $tie('user_account', $scope['user_ids']), $tie('erp_account', $scope['account_ids'])));
     $channels = ($where === '') ? array() : (array) db_items("SELECT id, name, kind, topic, contact_id" . ($typed ? ', customer_type, customer_id' : '') . " FROM ws_channels WHERE " . $where . " ORDER BY id");
 
@@ -147,13 +148,13 @@ function pg_privacy_ws_names_scope(array $scope)
         }
 
         // A tie to a record that goes; a current account stays, nameless.
-        if (in_array((int) $channel['contact_id'], array_map('intval', (array) $scope['contact_ids']), true)) {
+        if (in_array((int) $channel['contact_id'], array_map('intval', (array) $scope['contact_ids']), true) || in_array($id, (array) ($scope['old_ws_channels_ids'] ?? array()), true)) {
             $write['contact_id'] = 0;
         }
 
         $gone = array('contact' => 'contact_ids', 'user_account' => 'user_ids')[(string) ($channel['customer_type'] ?? '')] ?? '';
 
-        if (($gone !== '') && in_array((int) $channel['customer_id'], array_map('intval', (array) $scope[$gone]), true)) {
+        if (($gone !== '') && in_array((int) $channel['customer_id'], ($gone === 'contact_ids') ? pg_privacy_scope_contact_numbers($scope) : array_map('intval', (array) $scope[$gone]), true)) {
             $write['customer_type'] = '';
             $write['customer_id'] = 0;
         }
@@ -272,6 +273,7 @@ function pg_privacy_ws_conversations(array $scope)
         $conditions[] = pg_schema_has('ws_mail_conversations', $column) ? _pg_privacy_export_in($column, (array) ($scope[$key] ?? array())) : '';
     }
 
+    $conditions[] = _pg_privacy_export_in('id', (array) ($scope['old_ws_mail_conversations_ids'] ?? array()));
     $where = _pg_privacy_export_any($conditions);
 
     return ($where === '') ? 0 : (int) db_value("SELECT COUNT(*) FROM ws_mail_conversations WHERE " . $where);

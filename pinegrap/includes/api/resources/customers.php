@@ -2079,9 +2079,7 @@ function api_customers_update($params) {
 //
 // The address-book record and what hangs off it - its contact groups, its
 // opt-in rows and its tax exemption certificates - as the contact screen
-// deletes them. The case
-// this exists for is an erasure request: a person asks a shop to forget them,
-// and the system that received the request is not the panel.
+// deletes them.
 //
 // Three records are refused, as the panel refuses them. A contact that is a
 // user account's own is the name and address of somebody who signs in, and the
@@ -2093,7 +2091,9 @@ function api_customers_update($params) {
 //
 // Orders keep their own copy of the billing and shipping details, so an order
 // placed by this customer stays complete; its contact_id points at nothing
-// afterwards, which is what the panel's delete leaves as well.
+// afterwards, which is what the panel's delete leaves as well. So stay the
+// forms they submitted, their site chats and the line in the audit trail: an
+// erasure request is finished in the panel, under Personal data erasure.
 function api_customers_delete($params) {
 
 	$app = api_current_app();

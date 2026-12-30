@@ -88,7 +88,7 @@ function pg_audit($action, $type, $id = 0, array $before = array(), array $after
 	}
 
 	$row = pg_audit_row($action, $type, $id, $before, $after, $label, 5000);
-	state::$pdo->prepare('INSERT INTO audit_log VALUES (?, ?, ?, ?, ?)')->execute(array($row['created_at'], $row['action'], $row['entity_type'], $row['entity_id'], $row['after_json']));
+	state::$pdo->prepare('INSERT INTO audit_log (created_at, action, entity_type, entity_id, after_json) VALUES (?, ?, ?, ?, ?)')->execute(array($row['created_at'], $row['action'], $row['entity_type'], $row['entity_id'], $row['after_json']));
 
 	return true;
 }
@@ -104,6 +104,7 @@ $wanted = array(
 	'privacy_export.php' => array('pg_privacy_export_seed', 'pg_privacy_export_merge', 'pg_privacy_export_is_empty', 'pg_privacy_export_find', '_pg_privacy_export_users', 'pg_privacy_export_phones',
 		'_pg_privacy_export_in', '_pg_privacy_export_any', '_pg_privacy_export_ids', '_pg_privacy_export_column'),
 	'privacy_people.php' => null,
+	'privacy_old_numbers.php' => null,
 	'person_marks.php' => null,
 	'privacy_numbers.php' => null,
 	'privacy_left_behind.php' => null,
@@ -154,7 +155,7 @@ function shop(array $contacts, array $records = array())
 		'CREATE TABLE feedback_responses (id INT, person_hash TEXT, contact_id INT)',
 		'CREATE TABLE email_recipients (id INT, email_address TEXT, contact_id INT)',
 		'CREATE TABLE form_data (form_id INT, data TEXT)',
-		'CREATE TABLE audit_log (created_at INT, action TEXT, entity_type TEXT, entity_id INT, after_json TEXT)',
+		'CREATE TABLE audit_log (id INTEGER PRIMARY KEY, created_at INT, request_id TEXT, action TEXT, entity_type TEXT, entity_id INT, label TEXT, before_json TEXT, after_json TEXT)',
 	) as $sql) {
 		state::$pdo->exec($sql);
 	}
