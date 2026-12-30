@@ -99,9 +99,10 @@ function _files_incomplete_ask($module, $display, $guarded = false)
 		fclose($probe);
 	}
 
-	// exec: the process ended below is the server, not a shell around it. Before
-	// PHP 8 JSON may be an extension that only the ini files load.
-	$process = proc_open('exec ' . escapeshellarg(PHP_BINARY) . ((PHP_VERSION_ID < 80000) ? '' : ' -n') . ' -d display_errors=' . $display . ' -d log_errors=1 -d error_log=' . escapeshellarg($folder . '/log') . ' -S 127.0.0.1:' . $port . ' -t ' . escapeshellarg($folder),
+	// exec: the process ended below is the server, not a shell around it. No
+	// ini file is read; before PHP 8 JSON may be an extension that one loads.
+	$json = (string) ini_get('extension_dir') . '/json.so';
+	$process = proc_open('exec ' . escapeshellarg(PHP_BINARY) . ' -n' . (((PHP_VERSION_ID < 80000) && is_file($json)) ? ' -d extension=' . escapeshellarg($json) : '') . ' -d display_errors=' . $display . ' -d log_errors=1 -d error_log=' . escapeshellarg($folder . '/log') . ' -S 127.0.0.1:' . $port . ' -t ' . escapeshellarg($folder),
 		array(array('file', '/dev/null', 'r'), array('file', '/dev/null', 'w'), array('file', '/dev/null', 'w')), $pipes);
 	$body = false;
 	$headers = array();
