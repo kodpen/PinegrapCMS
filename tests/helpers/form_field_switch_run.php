@@ -23,11 +23,10 @@ define('PG_FUNCTIONS_DIR', dirname(dirname(__DIR__)) . '/pinegrap');
 
 $pg_switch_db = new PDO('sqlite::memory:');
 $pg_switch_db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-$pg_switch_db->sqliteCreateFunction('UNIX_TIMESTAMP', function () { return 1000; }, 0);
 $pg_switch_asked = array();
 
 function e($value) { return str_replace("'", "''", (string) $value); }
-function db($sql) { global $pg_switch_db; return $pg_switch_db->exec($sql) !== false; }
+function db($sql) { global $pg_switch_db; return $pg_switch_db->exec(str_replace('UNIX_TIMESTAMP()', '1000', $sql)) !== false; }
 function db_items($sql) { global $pg_switch_db; return $pg_switch_db->query($sql)->fetchAll(PDO::FETCH_ASSOC); }
 function db_values($sql) { global $pg_switch_db; return $pg_switch_db->query($sql)->fetchAll(PDO::FETCH_COLUMN); }
 function db_value($sql) { $values = db_values($sql); return $values ? $values[0] : null; }
