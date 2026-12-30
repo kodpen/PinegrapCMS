@@ -125,8 +125,31 @@ function test_workspace_flow_assist_words_of_a_keeper_run_that_applied_all()
 	pg_assert_same($said, $run['alone_waiting']['text'], 'they are true while it waits');
 	pg_assert_same('Applied 1 of 2 changes; the rest is on the work card.', $run['alone_one_of_two']['text']);
 	pg_assert_same('Applied 1 of 2 changes.' . $under, $run['alone_one_dismissed']['text']);
-	pg_assert_same('Applied 1 of 2 changes.' . $under, $run['alone_one_undone']['text'], 'they come back with an undo');
-	pg_assert_same('2 changes undone.' . $under, $run['alone_undone']['text']);
+}
+
+// An undo does not make them true: the run had applied the change, and
+// nothing of it waits.
+function test_workspace_flow_assist_words_of_a_keeper_run_undone_later()
+{
+	$run = workspace_flow_assist_words_test_run();
+	$under = "\n\nWritten when it was proposed:\nThe article was not published, it waits for approval.";
+
+	pg_assert_same('Applied 1 of 2 changes.', $run['alone_one_undone']['text'], 'one undone, one standing');
+	pg_assert_same('Applied 1 of 2 changes.', $run['alone_one_undone']['card']);
+	pg_assert_same('2 changes undone.', $run['alone_undone']['text']);
+	pg_assert_same('Applied 1 of 2 changes.', $run['alone_design_undone']['text'], 'a page design taken back');
+
+	pg_assert_same('1 change undone.' . $under, $run['alone_undone_and_dismissed']['text'], 'one was never applied');
+	pg_assert_same('The article was not published, it waits for approval.', $run['alone_undone_and_waiting']['text'], 'true of the one that waits');
+	pg_assert_same('Applied 1 of 2 changes.' . $under, $run['person_one_undone']['text'], 'a person had applied them');
+	pg_assert_same('2 changes undone.' . $under, $run['person_undone']['text']);
+	pg_assert_same('Applied 1 of 2 changes.' . $under, $run['both_job_undone']['text'], 'the one that stands is by a person');
+	pg_assert_same('Applied 1 of 2 changes.' . $under, $run['both_person_undone']['text'], 'the one undone was by a person');
+	pg_assert_same('Applied 1 of 2 changes.' . $under, $run['person_design_undone']['text']);
+	pg_assert_same("1 change undone.\n\nWritten when it was proposed:\nIt waits.", $run['alone_told_undone']['text'], 'words of one that was told stay');
+
+	pg_assert_same('Applied 1 of 2 changes.' . $under, $run['flow_one_undone']['text'], 'any other flow keeps them');
+	pg_assert_same('2 changes undone.' . $under, $run['flow_undone']['text']);
 }
 
 // The boxes after any other job read the assistant's words, also where the

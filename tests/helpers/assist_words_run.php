@@ -261,14 +261,29 @@ $begin();
 $by_job(1);
 $status(2, 'dismissed');
 $look('alone_one_dismissed');
+$status(1, 'undone');
+$look('alone_undone_and_dismissed');
+$begin();
+$by_job(1);
+$status(1, 'undone');
+$look('alone_undone_and_waiting');
 $begin();
 $status(1, 'applied');
 $status(2, 'applied');
 $look('person_applied');
+$status(2, 'undone');
+$look('person_one_undone');
+$status(1, 'undone');
+$look('person_undone');
 $begin();
 $by_job(1);
 $status(2, 'applied');
 $look('both_applied');
+$status(1, 'undone');
+$look('both_job_undone');
+$status(1, 'applied');
+$status(2, 'undone');
+$look('both_person_undone');
 
 // Any other flow's job that applied all by itself.
 $begin(false);
@@ -276,6 +291,10 @@ $by_job(1);
 $by_job(2);
 $look('flow_applied');
 $out['flow_job'] = ws_assist_job(1);
+$status(2, 'undone');
+$look('flow_one_undone');
+$status(1, 'undone');
+$look('flow_undone');
 
 // One that was told of its changes.
 $job();
@@ -284,6 +303,8 @@ ws_assist_words_kept($ask(1, ''), 'It waits.', true);
 $keeper();
 $by_job(1);
 $look('alone_told');
+$status(1, 'undone');
+$look('alone_told_undone');
 
 // A page design the job applied by itself, alone and beside a change.
 $job();
@@ -293,7 +314,13 @@ ws_assist_words_kept($ask(4, ''), $waits);
 $keeper();
 $by_job(1);
 $look('alone_design');
+db::$pdo->exec("UPDATE design_proposals SET status = 'reverted'");
+ws_assist_words_renew(1);
+$look('alone_design_undone');
 db::$pdo->exec("UPDATE design_proposals SET steps = '[\"Moved\"]'");
+ws_assist_words_renew(1);
+$look('person_design_undone');
+db::$pdo->exec("UPDATE design_proposals SET status = 'applied'");
 ws_assist_words_renew(1);
 $look('person_design');
 
