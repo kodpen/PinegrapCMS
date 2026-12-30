@@ -1025,13 +1025,17 @@ function pg_picture_tr_lost()
    ---------------------------------------------------------------------------
    On a page drawn in another language, after the links are rewritten
    (pg_tr_render_finalize()), every address of this site's picture in an
-   img's or a source's src and srcset, the share picture (og:image), a link
+   img's or a source's src and srcset, the share picture (og:image, and a
+   twitter:image typed into the page's meta tags), a link
    to the picture and url() in a style attribute, and of this site's video
    in a video's src, a source's src and og:video, and a poster naming either
    (a video's poster may be its own frame, ?w=&f=webp), is
-   pointed at the language's copy where its row is drawn. A style block, a script (the
-   JSON-LD image, the variant data) and any other attribute keep the source.
-   One query reads the page's pictures; no document is decoded. */
+   pointed at the language's copy where its row is drawn. The pictures of the
+   structured data Pinegrap writes in the head follow the same rows
+   (pg_picture_tr_data_swap()), and a width and height written beside an
+   address become the language picture's own. A style block, another script
+   (custom structured data, the variant data) and any other attribute keep
+   the source. One query reads the page's pictures; no document is decoded. */
 
 /**
  * The file types a place of the pass takes: 'picture' (an img,
@@ -1079,7 +1083,8 @@ function pg_picture_tr_hosts()
  * The file name of this site's picture or video an address names, or '':
  * a path right below the site's path, root-relative or on one of the site's
  * hosts, with an extension its place takes (pg_picture_tr_extensions());
- * its query (?w=, ?f=) does not count. Pure.
+ * its query (?w=, ?f=) does not count, nor a slash doubled before the name
+ * (a rich text's {path} made absolute, https://host//name.jpg). Pure.
  *
  * @param string $value the attribute as written (entities included)
  * @param string $base  the site's path (PATH)
@@ -1111,7 +1116,7 @@ function pg_picture_tr_url_name($value, $base, $hosts, $kind = 'picture')
         return '';
     }
 
-    $name = rawurldecode(substr($path, strlen($base)));
+    $name = rawurldecode(ltrim(substr($path, strlen($base)), '/'));
     $dot = strrpos($name, '.');
 
     if (($name === '') || (strpos($name, '/') !== false) || (strpos($name, "\0") !== false) || ($dot === false)
@@ -1158,8 +1163,8 @@ function pg_picture_tr_url_swap($value, $base, $hosts, $map, $stamps = array(), 
 /**
  * Walks the places the pass reads, outside script, style, textarea, pre and
  * code blocks: an img's or a source's src and srcset, a video's src and
- * poster, a link's href, the og:image and og:video metas' content and url()
- * in a style attribute. Each address goes through $visit with the kind its
+ * poster, a link's href, the og:image, og:video and twitter:image metas'
+ * content and url() in a style attribute. Each address goes through $visit with the kind its
  * place takes (picture, video or any), which answers its new text. Pure.
  *
  * @param string   $html
@@ -1204,8 +1209,8 @@ function pg_picture_tr_page_walk($html, $visit)
                     $new = $visit($value, ($attr === 'src') ? 'video' : 'any');
                 } elseif (($attr === 'href') && (($name === 'a') || ($name === 'link'))) {
                     $new = $visit($value, 'picture');
-                } elseif (($attr === 'content') && ($name === 'meta') && preg_match('~\sproperty=("|\')og:(image|video)(:url|:secure_url)?\1~i', $tag[2], $og)) {
-                    $new = $visit($value, (strtolower($og[2]) === 'video') ? 'video' : 'picture');
+                } elseif (($attr === 'content') && ($name === 'meta') && preg_match('~\sproperty=("|\')og:(image|video)(:url|:secure_url)?\1|\s(?:name|property)=("|\')twitter:image(?::src)?\4~i', $tag[2], $og)) {
+                    $new = $visit($value, (strtolower((string) $og[2]) === 'video') ? 'video' : 'picture');
                 } elseif ($attr === 'style') {
                     $new = preg_replace_callback('~(url\(\s*)(&quot;|&#0*39;|&apos;|"|\'|)(.*?)(\2)(\s*\))~i', function ($u) use ($visit) {
                         return $u[1] . $u[2] . $visit($u[3], 'picture') . $u[4] . $u[5];
@@ -1283,7 +1288,8 @@ function pg_picture_tr_page_sql($names, $language)
         return "'" . e($name) . "'";
     }, array_values($names)));
 
-    return "SELECT f.id, f.name, f.folder, ft.state, ft.drawn_at, p.name AS picture,
+    return "SELECT f.id, f.name, f.folder, f.attachment, ft.state, ft.drawn_at, p.name AS picture,
+                   p.image_width AS picture_width, p.image_height AS picture_height,
                    (SELECT 1 FROM translation_uses u WHERE u.owner_type = 'file' AND u.owner_id = f.id LIMIT 1) AS has_uses
             FROM files f
             LEFT JOIN file_translation ft ON ft.file_id = f.id AND ft.language = '" . e($language) . "'
@@ -1325,9 +1331,253 @@ function pg_picture_tr_page_plan($rows, $rtl)
 }
 
 /**
+ * The pictures to swap as share images (pg_og_image_share_copy()): their
+ * size, 0 when not measured, and whether get_file.php makes resized copies
+ * of them, which it never does of a form or comment attachment; the mark is
+ * the source's, as the language's picture is a copy of it. Pure.
+ *
+ * @param array $rows from pg_picture_tr_page_sql()
+ * @param array $map  source name => picture name
+ * @return array source name => array(width, height, derivatives)
+ */
+function pg_picture_tr_page_sizes($rows, $map)
+{
+    $sizes = array();
+
+    foreach (is_array($rows) ? $rows : array() as $row) {
+        $name = isset($row['name']) ? (string) $row['name'] : '';
+
+        if (!isset($map[$name])) {
+            continue;
+        }
+
+        $sizes[$name] = array(
+            'width'       => isset($row['picture_width']) ? (int) $row['picture_width'] : 0,
+            'height'      => isset($row['picture_height']) ? (int) $row['picture_height'] : 0,
+            'derivatives' => ((isset($row['attachment']) ? (int) $row['attachment'] : 0) !== 1)
+                && pg_image_derivative_source_ok(strtolower(pathinfo($map[$name], PATHINFO_EXTENSION))),
+        );
+    }
+
+    return $sizes;
+}
+
+/**
+ * An address written with its picture's width and height, pointed at the
+ * language's picture: the address the share image rule gives that picture
+ * (pg_og_image_share_copy(): ?w=1440 only when it is wider than 1,440 px)
+ * and the size that goes with it, 0 when not measured. Null when the
+ * address keeps its picture. Pure.
+ *
+ * @param string $url    the plain address (no entities)
+ * @param string $base
+ * @param array  $hosts
+ * @param array  $map
+ * @param array  $stamps
+ * @param array  $sizes  from pg_picture_tr_page_sizes()
+ * @return array|null array(url, width, height)
+ */
+function pg_picture_tr_sized_swap($url, $base, $hosts, $map, $stamps, $sizes)
+{
+    $name = pg_picture_tr_url_name(h($url), $base, $hosts);
+
+    if (($name === '') || !isset($map[$name])) {
+        return null;
+    }
+
+    $size = isset($sizes[$name]) ? $sizes[$name] : array('width' => 0, 'height' => 0, 'derivatives' => false);
+    $image = pg_og_image_share_copy(array(
+        // The source's own 1,440 px copy says nothing about this picture.
+        'url' => pg_picture_tr_plain_swap(preg_replace('~\?w=1440$~', '', $url), $base, $hosts, $map, array()),
+    ) + $size);
+
+    // The drawing time goes last, after the width.
+    if (!empty($stamps[$name])) {
+        $image['url'] .= ((strpos($image['url'], '?') === false) ? '?' : '&') . 'v=' . (int) $stamps[$name];
+    }
+
+    $measured = ($image['width'] > 0) && ($image['height'] > 0);
+
+    return array(
+        'url'    => $image['url'],
+        'width'  => $measured ? $image['width'] : 0,
+        'height' => $measured ? $image['height'] : 0,
+    );
+}
+
+/**
+ * pg_picture_tr_url_swap() for an address that stands in no attribute, so
+ * without entities (JSON). Pure.
+ *
+ * @param string $url
+ * @param string $base
+ * @param array  $hosts
+ * @param array  $map
+ * @param array  $stamps
+ * @return string
+ */
+function pg_picture_tr_plain_swap($url, $base, $hosts, $map, $stamps)
+{
+    $written = h($url);
+    $new = pg_picture_tr_url_swap($written, $base, $hosts, $map, $stamps);
+
+    return ($new === $written) ? $url : html_entity_decode($new, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+}
+
+/**
+ * Walks the pictures of the structured data Pinegrap writes in the head: the
+ * image and primaryImageOfPage of any object in a JSON-LD block, each an
+ * address, an ImageObject or a list of either. The page's own custom
+ * structured data, a block written another way than
+ * pg_jsonld_script_json() writes it and one in the body are not read; a
+ * block nothing changed in keeps its bytes. Pure.
+ *
+ * @param string   $html
+ * @param callable $visit (an address, or an ImageObject with a url) => what
+ *                        to write in its place, the same value for no change
+ * @return string
+ */
+function pg_picture_tr_data_walk($html, $visit)
+{
+    $end = stripos((string) $html, '</head>');
+
+    if (($end === false) || (stripos($html, 'application/ld+json') === false)) {
+        return $html;
+    }
+
+    $picture = function ($value) use (&$picture, $visit) {
+        if (is_array($value)) {
+            return array_map($picture, $value);
+        }
+
+        return (is_string($value) || (is_object($value) && isset($value->url) && is_string($value->url))) ? $visit($value) : $value;
+    };
+
+    $node = function ($value) use (&$node, $picture) {
+        if (is_array($value)) {
+            return array_map($node, $value);
+        }
+
+        if (!is_object($value)) {
+            return $value;
+        }
+
+        foreach (get_object_vars($value) as $key => $inner) {
+            $value->{$key} = in_array((string) $key, array('image', 'primaryImageOfPage'), true) ? $picture($inner) : $node($inner);
+        }
+
+        return $value;
+    };
+
+    $head = preg_replace_callback('~<!-- Start Custom Structured Data -->.*?<!-- End Custom Structured Data -->|(<script type="application/ld\+json">)(.*?)(</script>)~s', function ($m) use ($node) {
+        if (!isset($m[2])) {
+            return $m[0];
+        }
+
+        $data = json_decode($m[2]);
+
+        if ((!is_object($data) && !is_array($data)) || (pg_jsonld_script_json($data) !== $m[2])) {
+            return $m[0];
+        }
+
+        return $m[1] . pg_jsonld_script_json($node($data)) . $m[3];
+    }, substr($html, 0, $end));
+
+    return ($head === null) ? $html : $head . substr($html, $end);
+}
+
+/**
+ * The names of this site's pictures the head's structured data gives, once
+ * each. Pure.
+ *
+ * @param string $html
+ * @param string $base
+ * @param array  $hosts
+ * @return array
+ */
+function pg_picture_tr_data_names($html, $base, $hosts)
+{
+    $names = array();
+
+    pg_picture_tr_data_walk($html, function ($value) use ($base, $hosts, &$names) {
+        $name = pg_picture_tr_url_name(h(is_object($value) ? $value->url : $value), $base, $hosts);
+
+        if ($name !== '') {
+            $names[$name] = true;
+        }
+
+        return $value;
+    });
+
+    return array_map('strval', array_keys($names));
+}
+
+/**
+ * What the head says about the page's pictures, pointed at the language's:
+ * the share picture with its width and height, and the pictures of the
+ * structured data. An address with no size beside it changes its name
+ * alone; the size of a picture that was not measured is left out, as the
+ * source's would describe another picture. Pure.
+ *
+ * @param string $html
+ * @param string $base
+ * @param array  $hosts
+ * @param array  $map    source name => picture name
+ * @param array  $stamps source name => the picture's drawn_at
+ * @param array  $sizes  from pg_picture_tr_page_sizes()
+ * @return string
+ */
+function pg_picture_tr_data_swap($html, $base, $hosts, $map, $stamps, $sizes)
+{
+    if (!$map) {
+        return $html;
+    }
+
+    $html = (string) preg_replace_callback('~(<meta property="og:image" content=")([^"]*)(">)(\s*<meta property="og:image:width" content=")\d+(">\s*<meta property="og:image:height" content=")\d+(">)~', function ($m) use ($base, $hosts, $map, $stamps, $sizes) {
+        $image = pg_picture_tr_sized_swap(html_entity_decode($m[2], ENT_QUOTES | ENT_HTML5, 'UTF-8'), $base, $hosts, $map, $stamps, $sizes);
+
+        if ($image === null) {
+            return $m[0];
+        }
+
+        return $m[1] . h($image['url']) . $m[3]
+            . ($image['width'] ? $m[4] . $image['width'] . $m[5] . $image['height'] . $m[6] : '');
+    }, $html, 1);
+
+    return pg_picture_tr_data_walk($html, function ($value) use ($base, $hosts, $map, $stamps, $sizes) {
+        if (!is_object($value)) {
+            return pg_picture_tr_plain_swap($value, $base, $hosts, $map, $stamps);
+        }
+
+        if (!isset($value->width) && !isset($value->height)) {
+            $value->url = pg_picture_tr_plain_swap($value->url, $base, $hosts, $map, $stamps);
+
+            return $value;
+        }
+
+        $image = pg_picture_tr_sized_swap($value->url, $base, $hosts, $map, $stamps, $sizes);
+
+        if ($image !== null) {
+            $value->url = $image['url'];
+
+            if ($image['width']) {
+                $value->width = $image['width'];
+                $value->height = $image['height'];
+            } else {
+                unset($value->width, $value->height);
+            }
+        }
+
+        return $value;
+    });
+}
+
+/**
  * The pass with what it needs handed in: the page's names, the one query,
  * an insert of the waiting rows on a first visit (and the mark set), the
- * swap.
+ * swap. A picture only the structured data names is asked for in the same
+ * query, adds none of its own and gets no waiting row: a visitor sees it
+ * nowhere on the page.
  *
  * @param string   $html
  * @param string   $language
@@ -1347,7 +1597,8 @@ function pg_picture_tr_page_apply($html, $language, $base, $hosts, $rtl, $query,
         return $html;
     }
 
-    $rows = $query(pg_picture_tr_page_sql($names, $language));
+    $data_only = array_diff(pg_picture_tr_data_names($html, $base, $hosts), $names);
+    $rows = $query(pg_picture_tr_page_sql(array_merge($names, $data_only), $language));
 
     // A file inside a binned folder keeps its name (only the binned row is
     // parked), so its address still matches: it is neither swapped nor
@@ -1359,6 +1610,14 @@ function pg_picture_tr_page_apply($html, $language, $base, $hosts, $rtl, $query,
     }
 
     $plan = pg_picture_tr_page_plan($rows, $rtl);
+
+    if ($data_only && $plan['waiting']) {
+        foreach ($rows as $row) {
+            if (in_array((string) $row['name'], $data_only, true)) {
+                $plan['waiting'] = array_values(array_diff($plan['waiting'], array((int) $row['id'])));
+            }
+        }
+    }
 
     if ($plan['waiting']) {
         $now = time();
@@ -1374,6 +1633,9 @@ function pg_picture_tr_page_apply($html, $language, $base, $hosts, $rtl, $query,
             $mark();
         }
     }
+
+    // The head first: its sizes are found by the source's name.
+    $html = pg_picture_tr_data_swap($html, $base, $hosts, $plan['map'], $plan['stamps'], pg_picture_tr_page_sizes($rows, $plan['map']));
 
     return pg_picture_tr_page_swap($html, $base, $hosts, $plan['map'], $plan['stamps']);
 }
