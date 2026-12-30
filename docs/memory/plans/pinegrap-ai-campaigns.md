@@ -21,6 +21,10 @@ description: Plan pinegrap-ai-campaigns (PC1, PC2): the Site keeper's gateway ca
 - Title and terms: `tr` on a Turkish panel, `en` on every other and where `tr` is empty. They are a stranger's text: printed escaped as plain text, never as HTML, no link made of them, cut at 120 and 600 characters.
 - The advisor's line of RW2 (`pinegrap-ai-research-writing-steps.md`) stands on the same card: one worker takes both, in one PR where they fit.
 - Screen check on a sandbox with a kept answer that holds a campaign for all, one for the keeper with no end, and none.
+- A campaign may stop before its `ends_on`, when the vendor's budget for it is used up: the card shows a campaign only while the kept licence answer holds it and promises no day by itself. The last day is the vendor's calendar day, shown as given and not moved to the site's time zone.
+- A campaign does not raise `strong_daily_cents`: the strong model's line keeps its own figure.
+- The allowance is the licence's and its sites spend it together. Whether the used figure in the answer counts the licence or the one site is not known: the card's words must be right for both.
+- The first campaign (told by the owner, 2026-12-30) gives five times the daily allowance until 2027-01-19; its terms are about 430 characters, so the Screen check uses a text of that length.
 
 ## What is not part of it?
 - The search tool: RW1 of the plan `pinegrap-ai-research-writing`.

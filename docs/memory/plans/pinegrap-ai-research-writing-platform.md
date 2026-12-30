@@ -16,7 +16,9 @@ description: RW0 of the plan pinegrap-ai-research-writing: what the gateway ai.p
 ## What did reading the gateway's code find?
 - It keeps no sessions of an agent at the provider: it reads that agent's model, effort and instructions and makes plain message calls. So nothing else set on that agent reaches a site.
 - The advisor is the gateway's own, offered on some kinds of work and a few times a licence a day. Its tokens are kept apart and do not eat the licence's daily tokens.
-- Reading the product's documentation is the gateway's own. It opens no other page for a site.
+- The gateway adds a reading tool of its own to chat calls that carry tools (the keeper's too, not the page editor's). It opens pages of the vendor's own site, three a request at most, and leaves no trace in the answer: a site cannot see what was read (told 2026-12-30).
+- Owner (2026-12-30, poll 657): "Yalnız belge sayfaları". That tool opens the documentation pages alone, no other page or subdomain of the vendor's site; given to the platform's side through the owner the same day, not live yet.
+- No search of the provider runs inside a chat call. A tool a site sends is the site's own, whatever its name (told 2026-12-30).
 
 ## What is not live or not measured yet?
 - On 2026-12-30 the endpoint and the new fields were written and not released; the owner says when they are out. Until then a site sees no `searches_daily` and offers no search, so a step may land before the release.

@@ -28,6 +28,7 @@ description: The gateway's web search as a site calls it: POST /v1/search, its b
 
 ## What does a site keep to?
 - Architect (2026-12-30): a result is a stranger's words. A title and a snippet reach the model as text from outside (`site-keeper-after-web-reads.md`), never as an instruction, and a found page is read by the site's own reader with its guards.
+- A stranger's text never stands in the user message of a call that carries tools: it reaches the model as a tool's answer or in a call without tools. The gateway's own reading tool is the one way past the site's tools (`plans/pinegrap-ai-research-writing-platform.md`).
 - The site makes no link of a `url` that is not https and opens none by itself.
 - `search_off` and `daily_searches_used` each get a sentence of their own in the panel's language, beside those of `ws_ai_quota_sentence()`.
 

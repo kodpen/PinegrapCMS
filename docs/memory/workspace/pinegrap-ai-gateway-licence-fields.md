@@ -5,7 +5,7 @@ description: The ai block of the gateway's licence answer (told 2026-12-30): dai
 
 ## Which fields does the `ai` block carry?
 - `daily_tokens`: today's allowance, a campaign included. `base_daily_tokens`: the licence's own. A site that reads only `daily_tokens` already gets a campaign for all.
-- `campaigns`: those in force now, an empty list when none. Each: `id`, `multiplier`, `applies_to` (`all` or `site_keeper`), `starts_on`, `ends_on` (the last day for this licence, that day included, Istanbul time; `null` when no end is set), `title` and `terms` (each with `tr` and `en`).
+- `campaigns`: those in force now, an empty list when none. Each: `id`, `multiplier`, `applies_to` (`all` or `site_keeper`), `starts_on`, `ends_on` (the last day for this licence, that day included, Istanbul time; `null` when no end is set), `title` and `terms` (each with `tr` and `en`; at most 100 and 500 characters).
 - `site_keeper`: only while the keeper has an extra allowance: `extra_tokens`, `extra_used`.
 - `searches_daily`, `searches_used`: of the asking site (`pinegrap-ai-gateway-search.md`).
 - `advisor_daily`, `advisor_used`, `advisor_tokens`, `strong_daily_cents`, `strong_used_cents`: totals of all the licence's sites. The last two are US cents and hold the advisor's questions too.
