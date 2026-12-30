@@ -363,6 +363,12 @@
                 this.leaveLanguage();
             }
 
+            // The list asked for by hand: the language the editor was opened
+            // on does not open under its box once the list is read.
+            if (name === 'openLanguages') {
+                this.langAsk = '';
+            }
+
             return own.apply(this, arguments);
         };
     });
