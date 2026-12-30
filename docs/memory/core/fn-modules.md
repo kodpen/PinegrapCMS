@@ -1352,7 +1352,7 @@ description: Generated from the module field of the memory files: each includes/
 - `visitor_partitions`: [[visitor-partitions-hunt]], [[visitor-pmax-overflow-move]]
 - `visitor_periods`: [[visitors-late-sections]], [[visitors-screen]], [[visitors-tabs]]
 - `visitor_record_landing`: [[record-landing-page]]
-- `visitor_records`: [[visitor-record-rows]], [[visitor-records-hunt]]
+- `visitor_records`: [[visitor-record-rows]], [[visitor-records-hunt]], [[visitor-records-named-everywhere]]
 - `visitor_report`: [[visitor-report-filters-and-form]], [[visitor-report-hunt]]
 - `visitor_reports_list`: [[visitor-reports-list-hunt]]
 - `visitor_retention`: [[lead-journey-hunt]], [[visitor-channel-rule]], [[visitor-daily-summary]], [[visitor-disk-unknown]], [[visitor-pmax-overflow-move]], [[visitor-retention-bounds]]
