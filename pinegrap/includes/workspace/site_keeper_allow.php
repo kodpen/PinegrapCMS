@@ -257,7 +257,7 @@ function ws_keeper_allow_publishing_html($duty)
     if (ws_keeper_duty_publishes($duty)) {
         $html .= '<div class="ws-keeper-share"><label class="pg-field-label" for="' . h($id) . '">' . h(lang('How many I publish by myself in a day')) . '</label>'
             . '<div class="ws-keeper-share-row"><input type="number" class="pg-input" id="' . h($id) . '" min="1" step="1" inputmode="numeric" value="' . (int) $duty['publish_day'] . '" aria-describedby="' . h($id) . '-line" data-ws-keeper-day></div>'
-            . '<p class="pg-field-help mb-0" id="' . h($id) . '-line">' . h(lang('An article over this number waits as a draft until the next day.')) . '</p></div>';
+            . '<p class="pg-field-help mb-0" id="' . h($id) . '-line">' . h(lang('Whatever the duty\'s words say, this number holds.')) . '<br>' . h(lang('An article over this number waits as a draft until the next day.')) . '</p></div>';
     }
 
     if (in_array('apply', $duty['areas'], true)) {

@@ -236,3 +236,21 @@ function test_site_keeper_stands_both_ways_of_asking_keep_what_stood()
 		pg_assert_contains('ws_keeper_plan_stands($allowed, ws_keeper_plan_check(', (string) file_get_contents($file), $name);
 	}
 }
+
+// The number stands in the box alone; the words neither fill nor change it.
+function test_site_keeper_stands_the_box_holds_the_daily_number()
+{
+	$allowed = site_keeper_stands_read(site_keeper_stands_answer());
+	$allowed['duties'][0]['publish_day'] = 4;
+	$text = PG_TEST_STANDS_WORDS . ' Publish at most 8 articles a day.';
+
+	foreach (array(array(), array('publish_day' => 8, 'publish_a_day' => 8)) as $more) {
+		$duty = site_keeper_stands_again($allowed, $more + site_keeper_stands_answer(), $text)['duties'][0];
+		$box = ws_keeper_allow_publishing_html($duty);
+		pg_assert_same(4, $duty['publish_day']);
+		pg_assert_contains('value="4"', $box);
+		pg_assert_contains(h(lang('Whatever the duty\'s words say, this number holds.')), $box);
+	}
+
+	pg_assert_contains('Do not write how many publications a day are made', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan_ask.php'));
+}
