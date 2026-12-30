@@ -185,7 +185,7 @@ $ticket_widgets = array(
 
     // The lowest pass on sale, under the home's way to the passes.
     'passes_from' => pg_design_template_price_widget(lang('passes-from'), 'tickets',
-        $el('p', 'small text-body-secondary mt-1 mb-0', lang('Price'), array(
+        $el('div', 'small text-body-secondary mt-1 mb-0', lang('Price'), array(
             $span(lang('Starting at'), 'me-1', lang('Label')),
             $span($passes['day']['price'], 'fw-semibold', lang('Price'), $bind('__price_formatted')),
         ))),

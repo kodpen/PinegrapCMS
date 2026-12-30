@@ -141,8 +141,9 @@ function test_design_template_price_widget()
 	pg_assert_true($from['config']['empty_message'] !== '', 'an empty text would be the listing\'s own words');
 	$drawn = $from['tree']['children'][0]['children'][0];
 	pg_assert_same(array('eo_visible_if' => 'x'), $drawn['props']['_bindings'], 'the row keeps its bindings');
-	pg_assert_same(2, count($drawn['children']), 'the row and its reference line');
-	pg_assert_contains('pg-hide-if-empty', $drawn['children'][1]['props']['cssClass'], 'the line goes without a reference price');
+	pg_assert_same(3, count($drawn['children']), 'the row, its stock note and its reference line');
+	pg_assert_contains('pg-hide-if-empty', $drawn['children'][1]['props']['cssClass'], 'the note goes when the product is in stock');
+	pg_assert_contains('pg-hide-if-empty', $drawn['children'][2]['props']['cssClass'], 'the line goes without a reference price');
 
 	$one = pg_design_template_price_widget('adoption-price', 'adoptions', $row, 'ZOO-1');
 	$props = $one['tree']['children'][0]['children'][0]['props'];

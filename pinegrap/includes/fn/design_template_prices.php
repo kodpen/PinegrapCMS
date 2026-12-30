@@ -79,8 +79,8 @@ function pg_design_template_price_from(array $prices)
  *
  * @param string $slug  the widget's name in the editor, as every template widget has
  * @param string $group key of the catalog group in the template
- * @param array  $row   the node drawn for the product, __price_formatted bound in it;
- *                      a line for the reference price is added to it
+ * @param array  $row   the node drawn for the product, a block with __price_formatted
+ *                      bound in it; the stock note and the reference price are added
  * @param string $sku   the one product's
  * @return array a widget of the template
  */
@@ -105,14 +105,10 @@ function pg_design_template_price_widget($slug, $group, array $row, $sku = '')
         $row['props']['_bindParams']['show_if'] = array('op' => 'eq', 'value' => $sku);
     }
 
-    // The old or lowest recent price, as beside every price of the shop.
-    $part = function ($label, $class, $props, $children = array()) {
-        return array('type' => 'semantic', 'props' => array_merge(array('tag' => 'span', 'cssClass' => $class, '_label' => $label), $props), 'children' => $children);
-    };
-    $row['children'][] = $part(lang('Reference Price'), 'pg-hide-if-empty d-block small fw-normal text-body-secondary', array(), array(
-        $part(lang('Label'), 'me-1', array('text' => '', '_bindings' => array('text' => '__reference_label'))),
-        $part(lang('Reference Price'), 'text-nowrap', array('text' => '', '_bindings' => array('text' => '__reference_price'))),
-    ));
+    // What the shop says beside every price: sold out or pre-order, and the
+    // reference price. Each line goes when it has nothing to say.
+    $row['children'][] = pg_sw_stock_note();
+    $row['children'][] = _pg_st_reference_line();
 
     return array(
         'page'     => '',

@@ -251,7 +251,7 @@ $shop_widgets = array(
     // The lowest deposit as the shop has it, beside the sentences that
     // speak of it (pg_design_template_price_widget()).
     'deposit_from' => pg_design_template_price_widget(lang('deposit-from'), 'deposits',
-        $el('p', 'small mt-2 mb-0', lang('Deposits'), array(
+        $el('div', 'small mt-2 mb-0', lang('Deposits'), array(
             $span(lang('Date-hold deposit, from'), 'me-1', lang('Label')),
             $span($money($deposit), 'fw-semibold', lang('Price'), $bind('__price_formatted')),
         ))),

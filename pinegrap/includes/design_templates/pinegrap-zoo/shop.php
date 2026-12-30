@@ -425,9 +425,11 @@ foreach ($adoption_levels as $level_key => $l) {
     // A level's price on the adopt page: the first animal's, as every
     // animal's levels cost the same.
     $adoption_price_widgets['adopt_price_' . $level_key] = pg_design_template_price_widget(sprintf(lang('adoption-price-%s'), $level_key), 'adoptions',
-        $el('p', 'pzo-price h4 fw-bold text-primary-emphasis mb-3', lang('Price'), array(
-            $span($money($adoption_prices[$level_key]), 'me-1', lang('Price'), $bind('__price_formatted')),
-            $span(lang('a year'), 'small', lang('Unit')),
+        $el('div', 'mb-3', lang('Price'), array(
+            $el('p', 'pzo-price h4 fw-bold text-primary-emphasis mb-0', lang('Price'), array(
+                $span($money($adoption_prices[$level_key]), 'me-1', lang('Price'), $bind('__price_formatted')),
+                $span(lang('a year'), 'small', lang('Unit')),
+            )),
         )), $shop_sku('ZOO-ADOPT-', key($animals) . '_' . $level_key));
 }
 

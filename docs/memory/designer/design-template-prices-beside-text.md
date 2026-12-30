@@ -6,7 +6,7 @@ module: design_template_prices
 
 ## How does a design say a shop product's price beside a sentence?
 - The sentence names no amount ("a deposit per traveller, paid once we confirm your places") and a small listing under it draws the price: `pg_design_template_price_widget($slug, $group, $row, $sku)` in `includes/fn/design_template_prices.php`. Without a SKU it shows the group's lowest price, with one that product's (`show_if` on `__name`).
-- It is a `catalog_listing`, so currency, tax display, discount and the reference price line are the shop's. A deleted or switched-off product draws nothing: label and unit sit inside the row and leave with it. The empty message is a space, else "No products found." appears.
+- It is a `catalog_listing`, so currency, tax display and discount are the shop's; the helper adds the stock note and the reference price line every shop price has, so the row is a block (`div`), never a `p`. A deleted or switched-off product draws nothing: label and unit sit inside the row and leave with it. The empty message is a space, else "No products found." appears.
 - `requires` ecommerce: a site without the shop keeps the sentence alone.
 - Before, Zoo's Adopt page kept "$40 a year" when the shop's price was changed to 45 (#22785, PR #23640). Only sites made from the designs afterwards get this.
 
