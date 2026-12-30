@@ -391,8 +391,9 @@ function ws_settings_defaults_save($day_hours, $workdays, $default_task_hours)
 
 /**
  * A day off's name and days, checked: the last day is the first when left
- * empty, and the name may be left empty for one person's leave. Needs no database, so the Site Settings dialog asks it before it
- * writes anything (ws_holidays_settings_refused()).
+ * empty, and the name may be left empty for one person's leave. Needs no
+ * database, so the Site Settings dialog asks it before it writes anything
+ * (ws_holidays_settings_refused()).
  *
  * @param array $data name, from, to, person_id ('' for a day off of the company or a department)
  * @return array name, from, to, error ('' when accepted), field (the one refused)
@@ -550,12 +551,14 @@ function ws_holidays_kept()
 /**
  * People's leaves still to come or ended in the last month, whoever wrote
  * them and wherever, those ahead first. Only the people whose plan the
- * viewer may see are named, and a leave of nobody else's is left out. Its
- * title is not read: it may be a reason the person wrote.
+ * viewer may see are named, and a leave that names none of them is left out;
+ * the rest of a leave's people are counted, as Remove takes theirs off too.
+ * Its title is not read: it may be a reason the person wrote.
  *
  * @param array $viewer
  * @param int   $event_id one leave alone, whatever its days
- * @return array[] id, starts_at, ends_at, people (user ids) by the leave's id
+ * @return array[] id, starts_at, ends_at, people (user ids), others (how many
+ *                 more it names), by the leave's id
  */
 function ws_leaves_kept($viewer, $event_id = 0)
 {
@@ -566,7 +569,8 @@ function ws_leaves_kept($viewer, $event_id = 0)
     }
 
     $today = strtotime('today');
-    $rows = (array) db_items("SELECT ws_events.id, ws_events.starts_at, ws_events.ends_at, ws_event_people.user_id
+    $rows = (array) db_items("SELECT ws_events.id, ws_events.starts_at, ws_events.ends_at, ws_event_people.user_id,
+            (SELECT COUNT(*) FROM ws_event_people AS everybody WHERE everybody.event_id = ws_events.id) AS named
         FROM ws_events
         INNER JOIN ws_event_people ON ws_event_people.event_id = ws_events.id
         WHERE ws_events.kind = 'leave' AND ws_events.scope = 'people' AND ws_events.feed_id = 0
@@ -580,13 +584,14 @@ function ws_leaves_kept($viewer, $event_id = 0)
         $id = (int) $row['id'];
         $leaves[$id] = $leaves[$id] ?? array('id' => $id, 'starts_at' => (int) $row['starts_at'], 'ends_at' => (int) $row['ends_at'], 'people' => array());
         $leaves[$id]['people'][] = (int) $row['user_id'];
+        $leaves[$id]['others'] = max(0, (int) ($row['named'] ?? 0) - count($leaves[$id]['people']));
     }
 
     return $leaves;
 }
 
 /**
- * Whose leave it is, by name.
+ * Whose leave it is, by name, and how many more people it names.
  *
  * @param array $leave  ws_leaves_kept() entry
  * @param array $people ws_people() by id
@@ -600,7 +605,16 @@ function ws_leave_names($leave, $people)
         $names[] = isset($people[$user_id]) ? (string) $people[$user_id]['name'] : lang('A person');
     }
 
-    return implode(', ', $names);
+    $names = implode(', ', $names);
+    $others = (int) ($leave['others'] ?? 0);
+
+    if ($others === 0) {
+        return $names;
+    }
+
+    return ($others === 1)
+        ? lang(array('string' => '{var:1} and 1 other', 'vars' => $names))
+        : lang(array('string' => '{var:1} and {var:2} others', 'vars' => array($names, $others)));
 }
 
 /**

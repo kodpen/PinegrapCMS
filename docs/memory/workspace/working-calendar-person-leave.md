@@ -21,7 +21,7 @@ description: One person's leave given in Site Settings (Working calendar, "Give 
 ## What does the list show of a leave?
 - The person's name, the days, the pill "Leave" and Remove; ahead, and ended within the last month (`ws_leaves_kept()`).
 - Never the title: it may be a reason the person wrote. It is not read from the table, and the message and the log name the person alone.
-- Only leaves of people on the viewer's board (`ws_board_scope()`).
+- Only leaves naming somebody on the viewer's board (`ws_board_scope()`). Its other people are counted, never named ("Deniz and 1 other"): on the row, the Remove label, the message and the log, as Remove takes the whole leave off.
 - Order (`ws_holidays_order()`): what is ahead, then yearly holidays, then what is over, so a new leave is not under "Show all".
 
 ## Why does the chosen person survive the autofill guard?

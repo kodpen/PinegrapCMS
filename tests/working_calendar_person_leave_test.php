@@ -131,6 +131,39 @@ function test_working_calendar_leave_row()
 	pg_assert_same(false, strpos($html, 'Hospital'), 'the title is not shown');
 }
 
+// A leave naming one person the viewer sees and one they do not: Remove takes
+// both off, so the row, the label and the messages count the other.
+function test_working_calendar_leave_counts_the_unseen()
+{
+	$out = pg_test_php_run('
+		define("PG_FUNCTIONS_DIR", $pg_dir);
+		$sql_read = "";
+		function ws_board_scope($viewer) { return $viewer["board"] ? true : array(2); }
+		function db_items($sql) { global $sql_read; $sql_read = $sql; return array(array("id" => 7, "starts_at" => 10, "ends_at" => 20, "user_id" => 2, "named" => 2)); }
+		require $pg_dir . "/includes/workspace/workdays.php";
+		$kept = ws_leaves_kept(array("id" => 1, "board" => false));
+		echo json_encode(array("leave" => $kept[7], "sql" => $sql_read));
+	');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_false(isset($out['error']), $out['error'] ?? '');
+	pg_assert_same(array(2), $out['leave']['people'], 'only the one seen is named');
+	pg_assert_same(1, $out['leave']['others'] ?? null, 'the other is counted');
+	pg_assert_contains('COUNT(*)', $out['sql'], 'counted past the narrowed list');
+
+	$people = array(2 => array('name' => 'Deniz'));
+	$one = ws_leave_names($out['leave'], $people);
+	pg_assert_same(lang(array('string' => '{var:1} and 1 other', 'vars' => 'Deniz')), $one);
+	pg_assert_same(lang(array('string' => '{var:1} and {var:2} others', 'vars' => array('Deniz', 3))), ws_leave_names(array('others' => 3) + $out['leave'], $people));
+	pg_assert_same('Deniz', ws_leave_names(array('people' => array(2)), $people), 'nobody else: the name alone');
+
+	$html = ws_leave_row_html($out['leave'], $one, function ($action, $values, $class, $inner, $label) { return h($label); });
+	pg_assert_same(2, substr_count($html, h($one)), 'on the row and on Remove');
+}
+
 function test_working_calendar_leave_list_order()
 {
 	$items = array(
