@@ -6439,7 +6439,7 @@ CREATE TABLE `subscription_events` (
   `order_id` int(10) unsigned NOT NULL DEFAULT 0,
   `amount` bigint(20) unsigned NOT NULL DEFAULT 0,
   `remote_event_id` varchar(100) DEFAULT NULL,
-  `detail` varchar(255) NOT NULL DEFAULT '',
+  `detail` varchar(2048) NOT NULL DEFAULT '',
   `created_at` int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_subscription_event_remote` (`remote_event_id`),

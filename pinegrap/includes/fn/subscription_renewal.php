@@ -681,9 +681,8 @@ function pg_subscription_renewal_plan($row, $outcome, $answer, $now, $item = arr
             $fields['next_charge_at'] = 0;
             $to = ($status === 'past_due') ? '' : 'past_due';
             $event = 'confirm_needed';
-            // A link cut to the column's length would lead nowhere.
+            // Whole, for the e-mail; the event keeps what its column holds.
             $detail = (string) ($answer['redirect_url'] ?? '');
-            $detail = (strlen($detail) <= 255) ? $detail : '';
             break;
 
         case 'pending':

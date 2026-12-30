@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/php_run.php');
+
 // A sealed value in the shape encrypt_string_with_iv() gives: ciphertext and
 // a 16-byte IV, both base64, joined by a colon.
 function subscriptions_test_sealed()
@@ -500,4 +502,63 @@ function test_subscription_of_a_market_order_is_in_the_order_currency()
 	$create = substr($source, strpos($source, 'function pg_subscription_checkout_create('), 2400);
 	pg_assert_contains("pg_order_charged_ready() ? ', charged_currency' : ''", $create, 'the order is read with its charged currency');
 	pg_assert_contains('pg_subscription_order_currency($order)', $create);
+}
+
+function test_subscription_confirm_link_is_kept_whole_or_not_at_all()
+{
+	pg_assert_same(2048, pg_subscription_confirm_link_limit());
+	pg_assert_same(255, pg_subscription_confirm_link_room(255), 'the column as an older site has it');
+	pg_assert_same(2048, pg_subscription_confirm_link_room(2048));
+	pg_assert_same(2048, pg_subscription_confirm_link_room(65535), 'never above the limit');
+	pg_assert_same(255, pg_subscription_confirm_link_room(0), 'a column that could not be read');
+
+	$link = function ($length) {
+		return str_pad('https://hooks.stripe.com/', $length, 'a');
+	};
+	$kept = function ($length, $room) use ($link) {
+		return strlen(pg_subscription_event_row(5, 'confirm_needed', 0, 0, '', $link($length), 1, $room)['detail']);
+	};
+
+	pg_assert_same(array(255, 0), array($kept(255, 255), $kept(256, 255)));
+	pg_assert_same(array(2048, 0), array($kept(2048, 2048), $kept(2049, 2048)));
+	pg_assert_same($link(2048), pg_subscription_event_row(5, 'confirm_needed', 0, 0, '', $link(2048), 1, 2048)['detail']);
+	pg_assert_same(255, strlen(pg_subscription_event_row(5, 'renewal_failed', 0, 0, '', $link(2048), 1, 2048)['detail']), 'any other text is cut as before');
+}
+
+function test_subscription_confirm_link_left_out_is_in_the_site_log()
+{
+	$out = pg_test_php_run(<<<'PHP'
+define('PG_FUNCTIONS_DIR', $pg_dir);
+function lang($text) { return is_array($text) ? $text['string'] : $text; }
+function pg_log_lang($text) { return json_encode($text); }
+function log_activity($text) { $GLOBALS['log'][] = $text; }
+function pg_schema_has($table, $column) { return true; }
+function db_value($sql) { $GLOBALS['asked']++; return $GLOBALS['width']; }
+function db_q($sql, $params = array()) { $GLOBALS['written'] = $params; return false; }
+require($pg_dir . '/includes/fn/subscriptions.php');
+
+$out = array();
+
+foreach (array(array(255, 255), array(255, 600), array(2048, 600), array(2048, 2049), array(false, 600)) as list($width, $length)) {
+	$log = array();
+	$asked = 0;
+	pg_subscription_event_write(7, 'confirm_needed', 0, 0, '', str_pad('https://hooks.stripe.com/secret', $length, 'a'));
+	$out[] = array('kept' => strlen($written[4]), 'asked' => $asked, 'vars' => array_map(function ($line) { return json_decode($line, true)['vars']; }, $log), 'link' => strpos(implode('', $log), 'hooks') !== false);
+}
+
+echo json_encode($out);
+PHP
+	);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(
+		array('kept' => 255, 'asked' => 0, 'vars' => array(), 'link' => false),
+		array('kept' => 0, 'asked' => 1, 'vars' => array(array(7, 600, 255)), 'link' => false),
+		array('kept' => 600, 'asked' => 1, 'vars' => array(), 'link' => false),
+		array('kept' => 0, 'asked' => 1, 'vars' => array(array(7, 2049, 2048)), 'link' => false),
+		array('kept' => 0, 'asked' => 1, 'vars' => array(array(7, 600, 255)), 'link' => false),
+	), $out);
 }

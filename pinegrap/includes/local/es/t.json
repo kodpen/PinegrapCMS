@@ -7205,6 +7205,7 @@
     "The link was sent again to {var:1}.": "El enlace se envió de nuevo a {var:1}.",
     "The link was sent to {var:1}.": "El enlace se envió a {var:1}.",
     "The link was withdrawn and the file deleted.": "Se retiró el enlace y se eliminó el archivo.",
+    "The link where the customer confirms the payment of subscription {var:1} is {var:2} characters long and at most {var:3} can be kept: it is in the failed payment e-mail only, not in My Account.": "El enlace con el que el cliente confirma el pago de la suscripción {var:1} tiene {var:2} caracteres y se pueden guardar como máximo {var:3}: solo está en el correo del pago fallido, no en Mi cuenta.",
     "The link works for": "El enlace funciona durante",
     "The link works for 24 hours. If you did not ask for it, ignore this e-mail; your password stays the same.": "El enlace funciona durante 24 horas. Si no lo pidió, ignore este correo; su contraseña no cambia.",
     "The link works for 24 hours. If you did not ask for it, you can ignore this e-mail.": "El enlace funciona durante 24 horas. Si no lo pidió usted, puede ignorar este correo.",

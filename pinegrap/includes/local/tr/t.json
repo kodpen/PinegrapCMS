@@ -7208,6 +7208,7 @@
     "The link was sent again to {var:1}.": "Bağlantı {var:1} adresine yeniden gönderildi.",
     "The link was sent to {var:1}.": "Bağlantı {var:1} adresine gönderildi.",
     "The link was withdrawn and the file deleted.": "Bağlantı geri çekildi ve dosya silindi.",
+    "The link where the customer confirms the payment of subscription {var:1} is {var:2} characters long and at most {var:3} can be kept: it is in the failed payment e-mail only, not in My Account.": "Müşterinin {var:1} numaralı aboneliğin ödemesini onayladığı bağlantı {var:2} karakter uzunluğunda ve en çok {var:3} karakter saklanabiliyor: bağlantı yalnızca başarısız ödeme e-postasında yer alır, Hesabım sayfasında görünmez.",
     "The link works for": "Bağlantının geçerlilik süresi",
     "The link works for 24 hours. If you did not ask for it, ignore this e-mail; your password stays the same.": "Bağlantı 24 saat geçerlidir. Bu isteği siz yapmadıysanız bu e-postayı yok sayın; parolanız değişmez.",
     "The link works for 24 hours. If you did not ask for it, you can ignore this e-mail.": "Bağlantı 24 saat geçerlidir. Bunu siz istemediyseniz bu e-postayı dikkate almayabilirsiniz.",
