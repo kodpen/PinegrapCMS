@@ -1,0 +1,18 @@
+---
+name: widget-translated-fields-list
+description: The list of a form's text fields under "Include the contents in translation" of a form list or item view widget, each with the field's own switch and a "seems not printed" mark
+---
+
+## Why is there a list under the switch?
+- Architect (2026-12-30): "Include the contents in translation" sends every text field of the form's records to the translation, also the fields the widget never prints, and the person who turned it on did not see that. No new switch and no new column: the per-field switch (`custom-form-translate-switch.md`) is shown where the choice is made.
+
+## Which fields does it hold?
+- The text boxes and text areas of the form the widget shows, in the form's order: the fields `pg_tr_extract_form_records()` reads.
+
+## What does the switch of a row change?
+- The form's field (`form_fields.translate_values`), so it holds for every widget that shows that form.
+
+## What does the mark on a row mean?
+- A guess from the widget's own layout: no element of it seems to print the field. It switches nothing off by itself.
+
+Related: docs/memory/designer/custom-form-translate-switch.md, docs/memory/core/translation-record-texts.md
