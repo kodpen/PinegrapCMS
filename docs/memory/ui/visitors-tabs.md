@@ -11,7 +11,7 @@ module: visitor_periods
 
 ## How does an old address find its tab?
 - Write a link with `pg_visitors_section_url($section, $query)`: `visitors.php?tab=search&p=30d#ai`.
-- `visitors.php#speed` (saved mails, bookmarks) reaches the server without its anchor: the screen prints the map anchor to tab (`pg_visitors_anchor_map()`) and `followAnchor()` in `pg_visitors.src.js` opens the tab, period and filters kept. `speed_*`, `pages_sort` and `clicks_*` without a tab open their section's tab on the server (`pg_visitors_tab_asked()`).
+- `visitors.php#speed` (saved mails, bookmarks) reaches the server without its anchor: the screen prints the map anchor to tab (`pg_visitors_anchor_map()`) and `followAnchor()` in `pg_visitors.src.js` opens the tab, period and filters kept. `speed_*`, `pages_sort` and `clicks_*` without a tab open their section's tab on the server (`pg_visitors_tab_asked()`); `record=` opens a record's own view (`visitors-record-view.md`).
 
 ## The period field?
 - One button in the strip beside the tabs (`pg_visitors_period_field()`, `includes/visitors/frame.php`), a Bootstrap menu: four ready periods, Custom range with two date fields, the switch "Compare with the previous period" (`compare=0` when off).

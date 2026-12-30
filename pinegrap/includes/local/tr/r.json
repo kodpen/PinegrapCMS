@@ -907,6 +907,7 @@
     "Records of the selected people still shown on the site, which stay there: {var:1}.": "Seçilen kişilerin sitede hâlâ gösterilen ve orada kalacak kayıtları: {var:1}.",
     "Records of these forms": "Bu formların kayıtları",
     "Records of this person still shown on the site, which stay there: {var:1}.": "Bu kişinin sitede hâlâ gösterilen ve orada kalacak kayıtları: {var:1}.",
+    "Records of {var:1}": "{var:1} kayıtları",
     "Records of {var:1} form{suffix:1}": "{var:1} formun kayıtları",
     "Records older than {var:1} days": "{var:1} günden eski kayıtlar",
     "Records older than {var:1} days are removed a little at a time by the general job.": "{var:1} günden eski kayıtlar genel görev tarafından azar azar silinir.",

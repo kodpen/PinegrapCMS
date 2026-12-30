@@ -111,11 +111,13 @@ function test_page_clicks_readers_leave_the_records_out()
 {
 	$reads = 0;
 
-	foreach (array('includes/fn/page_clicks.php', 'includes/fn/page_trouble.php', 'includes/workspace/page_mending.php', 'includes/visitors/content.php') as $file) {
+	foreach (array('includes/fn/page_clicks.php', 'includes/fn/page_trouble.php', 'includes/workspace/page_mending.php', 'includes/visitors/content.php', 'includes/fn/page_clicks_record.php') as $file) {
 		$source = page_clicks_test_source($file);
 
 		foreach (explode(';', $source) as $statement) {
-			if (!preg_match('/SELECT .*FROM page_click_daily/s', $statement) || (strpos($statement, 'SUM(') === false) || (strpos($statement, 'id IN (?, ?, ?)') !== false)) {
+			if (!preg_match('/SELECT .*FROM page_click_daily/s', $statement) || (strpos($statement, 'SUM(') === false) || (strpos($statement, 'id IN (?, ?, ?)') !== false)
+				// A record's own figures are asked for by the record.
+				|| (preg_match('/WHERE (kind .* pg_page_clicks_item_sql\(\$item\)|item_type = )/s', $statement) && ($file === 'includes/fn/page_clicks_record.php'))) {
 				continue;
 			}
 
@@ -130,7 +132,7 @@ function test_page_clicks_readers_leave_the_records_out()
 		}
 	}
 
-	pg_assert_same(10, $reads, 'the reads of the table');
+	pg_assert_same(12, $reads, 'the reads of the table');
 	pg_assert_same('', pg_page_clicks_own_sql(), 'no condition before the step: the column is not there');
 
 	// Another file that reads the table by itself has to be looked at here.
@@ -145,7 +147,7 @@ function test_page_clicks_readers_leave_the_records_out()
 	}
 
 	sort($files);
-	pg_assert_same(array('content.php', 'designer_clicks.php', 'page_clicks.php', 'page_clicks_count.php', 'page_mending.php', 'page_trouble.php'), $files);
+	pg_assert_same(array('content.php', 'designer_clicks.php', 'page_clicks.php', 'page_clicks_count.php', 'page_clicks_record.php', 'page_mending.php', 'page_trouble.php'), $files);
 }
 
 function test_page_clicks_beacon_refusals_drop_the_whole_beacon()
