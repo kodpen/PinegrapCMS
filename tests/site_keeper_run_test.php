@@ -211,6 +211,24 @@ function test_site_keeper_run_takes_nothing_away_after_a_reading()
 	pg_assert_contains("=== 'away'", file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/assist_record.php'));
 }
 
+// What was left out stands in the run's record once, by its record.
+function test_site_keeper_run_names_what_it_left_out()
+{
+	eval('namespace PgKeeperAwayToldTest; class S { public static $log = ""; } ' . pg_test_function_source('ws_keeper_away_told') . '
+		function db_value($sql) { return S::$log; }
+		function ws_assist_log($id, $kind, $values) { S::$log .= json_encode(array("t" => 1, "kind" => $kind, "values" => $values)) . "\n"; }');
+
+	foreach (array(5, 5, 6) as $id) {
+		\PgKeeperAwayToldTest\ws_keeper_away_told(array('id' => 1), 'form', 'update', $id);
+	}
+
+	$lines = ws_assist_log_lines(\PgKeeperAwayToldTest\S::$log);
+	pg_assert_same(array(5, 6), array_map(function ($line) { return $line['values']['record_id']; }, $lines));
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_record.php');
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/assist_record.php');
+	pg_assert_contains("\$title(\$values['record_type'] ?? '', \$values['record_id'] ?? 0)", substr($source, strpos($source, "=== 'away'"), 400));
+}
+
 function test_site_keeper_run_is_told_what_waits_by_names_alone()
 {
 	pg_assert_same('', ws_keeper_waiting_brief(array(), 'd_care', 20));

@@ -335,6 +335,12 @@ function test_site_keeper_publish_the_figure_a_person_writes()
 	pg_assert_same(true, ws_keeper_duty_publishes(ws_keeper_duty($duty)));
 	pg_assert_same(false, ws_keeper_duty_publishes(ws_keeper_duty(array('areas' => array('records' => 'propose')) + $duty)));
 	pg_assert_same(false, ws_keeper_duty_publishes(ws_keeper_duty(array('tier3' => array()) + $duty)));
+
+	// The right to publish after reading the web alone: the figure holds it too.
+	$web = array('key' => 'a', 'can' => true, 'after_web' => true, 'areas' => array('records' => 'apply'));
+	pg_assert_same(true, ws_keeper_duty_publishes(ws_keeper_duty($web)));
+	pg_assert_same(false, ws_keeper_duty_publishes(ws_keeper_duty(array('can' => false) + $web)));
+	pg_assert_contains('data-ws-keeper-day', ws_keeper_allow_publishing_html(ws_keeper_duty(array('areas' => array('records' => 'off')) + $web)));
 }
 
 // Its card speaks of a post, never of a submission's status, and leads to it.

@@ -1147,6 +1147,7 @@ function ws_keeper_plan_cut($plan, $holder)
             $duty['notes'][] = array('code' => 'right', 'about' => (string) $about);
         };
         $asked = $duty['tier3'];
+        $whole = true;
 
         foreach ($duty['areas'] as $area => $level) {
             $lowered = ws_assist_area_level_kept($area, ws_assist_level_min($level, $holder['areas'][$area] ?? 'off'));
@@ -1162,6 +1163,7 @@ function ws_keeper_plan_cut($plan, $holder)
 
             if ($lowered !== $level) {
                 $note($area);
+                $whole = $whole && ($level !== 'apply');
             }
 
             $duty['areas'][$area] = $lowered;
@@ -1189,7 +1191,8 @@ function ws_keeper_plan_cut($plan, $holder)
         $duty['wakes'] = array_values($duty['wakes']);
 
         foreach (array('publish' => array('publish', false), 'after_web' => array('after_web', false), 'at_night' => array(isset($holder['at_night']) ? 'at_night' : 'publish', false), 'web' => array('web', array()), 'web_search' => array('search', false)) as $key => $right) {
-            if (!empty($duty[$key]) && empty($holder[$right[0]])) {
+            // The right after the web is given only by who holds all that the duty applies.
+            if (!empty($duty[$key]) && (empty($holder[$right[0]]) || (($key === 'after_web') && !$whole))) {
                 $duty[$key] = $right[1];
                 $note($key);
             }
