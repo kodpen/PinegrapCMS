@@ -2109,6 +2109,18 @@ function pg_tr_extract_forms()
    --------------------------------------------------------------------------- */
 
 /**
+ * The widget types that show a form's records: the record's own page first,
+ * then the list with its earlier names, which render the same widget
+ * (_expand_system_widgets()).
+ *
+ * @return array
+ */
+function pg_tr_record_widget_types()
+{
+    return array('form_item_view', 'form_list_view', 'submitted_forms_list', 'form_list', 'blog_list');
+}
+
+/**
  * The custom form a form list or form item view widget shows. With
  * $included, only when the widget includes the form's records in the
  * translation (its "include the contents in translation" setting).
@@ -2127,8 +2139,7 @@ function pg_tr_widget_record_form($config_json, $included = true)
 
     $type = isset($config['regionType']) ? (string) $config['regionType'] : '';
 
-    // The list's earlier type names render the same widget (_expand_system_widgets()).
-    if (!in_array($type, array('form_list_view', 'submitted_forms_list', 'form_list', 'blog_list', 'form_item_view'), true)) {
+    if (!in_array($type, pg_tr_record_widget_types(), true)) {
         return 0;
     }
 
@@ -2174,6 +2185,106 @@ function pg_tr_record_forms()
     $cached = array_keys($forms);
 
     return $cached;
+}
+
+/**
+ * The page a form's records are shown on: a visitor's before others and one
+ * record's before a list's. Mails and staff pages draw the same records.
+ *
+ * @param int  $form_page_id
+ * @param bool $public_only  only a page every visitor may open
+ * @return array|null the page's row of pg_sw_widget_page_index(), null when
+ *                    no such page draws them
+ */
+function pg_tr_record_form_page($form_page_id, $public_only = false)
+{
+    $form_page_id = (int) $form_page_id;
+
+    if ($form_page_id <= 0) {
+        return null;
+    }
+
+    $pages = array();
+
+    foreach (pg_tr_record_widget_types() as $type) {
+        $pages = array_merge($pages, pg_sw_widget_pages($type, function ($config) use ($form_page_id) {
+            return pg_tr_widget_record_form(json_encode($config), false) === $form_page_id;
+        }));
+    }
+
+    $public = pg_sw_first_viewable_page($pages, function ($folder) {
+        return get_access_control_type($folder) === 'public';
+    });
+
+    return $public ?: ($public_only ? null : ($pages[0] ?? null));
+}
+
+/**
+ * The address of a page in the designer, where a person selects the widget
+ * and includes its records in the translation.
+ *
+ * @param array|null $page pg_tr_record_form_page()
+ * @return string unescaped, '' for no page
+ */
+function pg_tr_record_page_url($page)
+{
+    return $page ? OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_system_style.php?id=' . (int) $page['page_style'] . '&page=' . (int) $page['page_id'] : '';
+}
+
+/**
+ * The forms whose records a list or detail widget shows on a public page and
+ * no widget includes in the translation. Their texts are in no language's
+ * list. A form drawn only behind a sign-in is not among them: it may be an
+ * inbox, and its visitors' messages are not to be sent to an engine. A form
+ * in the recycle bin or with no complete record leaves nothing out either.
+ *
+ * @return array form page id => array('name' => the form's name, 'page' =>
+ *               the row of pg_tr_record_form_page()), by name
+ */
+function pg_tr_record_forms_left_out()
+{
+    $likes = array();
+
+    foreach (pg_tr_record_widget_types() as $type) {
+        $likes[] = "system_region_config LIKE '%\"" . $type . "\"%'";
+    }
+
+    $shown = array();
+
+    foreach ((array) db_items('SELECT system_region_config FROM shared_components WHERE ' . implode(' OR ', $likes)) as $row) {
+        $form_page_id = pg_tr_widget_record_form($row['system_region_config'], false);
+
+        if ($form_page_id > 0) {
+            $shown[$form_page_id] = $form_page_id;
+        }
+    }
+
+    $shown = array_diff($shown, array_map('intval', pg_tr_record_forms()));
+
+    if (!$shown) {
+        return array();
+    }
+
+    $rows = db_items("SELECT page.page_id, page.page_name, custom_form_pages.form_name
+                      FROM page
+                      LEFT JOIN custom_form_pages ON custom_form_pages.page_id = page.page_id
+                      WHERE page.page_id IN (" . implode(',', $shown) . ")" . pg_designer_not_binned_sql() . "
+                        AND EXISTS (SELECT 1 FROM forms WHERE forms.page_id = page.page_id AND forms.complete = '1')");
+    $forms = array();
+
+    foreach ((array) $rows as $row) {
+        $page = pg_tr_record_form_page($row['page_id'], true);
+
+        if ($page) {
+            $forms[(int) $row['page_id']] = array('name' => ((string) $row['form_name'] !== '') ? (string) $row['form_name'] : (string) $row['page_name'], 'page' => $page);
+        }
+    }
+
+    uasort($forms, function ($a, $b) {
+        return strnatcasecmp($a['name'], $b['name']);
+    });
+
+    return $forms;
 }
 
 /**
