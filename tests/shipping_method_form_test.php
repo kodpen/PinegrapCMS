@@ -199,8 +199,8 @@ function test_shipping_method_form_cards_times()
 {
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/shipping_method_form.php');
 
-	pg_assert_contains('name="start_time" id="start_time" class="form-control" autocomplete="off" data-pg-datetime', $source, 'the start time has no maxlength: the value is 19 characters');
-	pg_assert_contains('name="end_time" id="end_time" class="form-control" autocomplete="off" data-pg-datetime', $source, 'the end time has no maxlength');
+	pg_assert_contains('name="start_time" id="start_time" class="form-control\' . $bad(\'start_time\') . \'" autocomplete="off" data-pg-datetime', $source, 'the start time has no maxlength: the value is 19 characters');
+	pg_assert_contains('name="end_time" id="end_time" class="form-control\' . $bad(\'end_time\') . \'" autocomplete="off" data-pg-datetime', $source, 'the end time has no maxlength');
 	pg_assert_false(strpos($source, '>h:mm AM/PM<') !== false, 'no hour format written into a time field\'s help');
 	pg_assert_contains('pg_shipping_method_form_time_help(TIME_FORMAT)', $source, 'the help follows the time format setting');
 	pg_assert_same(1, substr_count($source, '<div class="form-text">\' . $time_help . \'</div>'), 'under the end of day');
@@ -601,7 +601,58 @@ function test_shipping_method_form_errors_amount_limits()
 	pg_assert_same(array(), $errors, 'switch off: the bands are not saved, so not checked');
 
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/shipping_method_form.php');
-	pg_assert_same(4, substr_count($source, 'data-inputmask-max="\' . h(PG_SHIPPING_METHOD_AMOUNT_MAX / 100) . \'"'), 'each amount box stops at the column\'s largest amount');
+	pg_assert_same(0, substr_count($source, 'data-inputmask-max='), 'no amount box drops the digits of one too large: the save refuses it in words');
+	pg_assert_same(0, substr_count($source, 'maxlength="12"'), 'nor one of ten million and more, whose group separators count too');
+	pg_assert_same(array('item_rate'), array_keys(pg_shipping_method_form_errors(array('item_rate' => '184467440737095516160') + $post)), 'an amount no integer holds is too large, not 0');
+}
+
+// A refused save draws the form again with what was typed.
+function test_shipping_method_form_post_values()
+{
+	$link = array('label_driver' => 'geliver', 'label_service' => 'X1');
+	$values = pg_shipping_method_form_post_values(array(
+		'name' => 'Courier',
+		'base_rate' => '50.000.000,00',
+		'variable_base_rate' => '1',
+		'base_rate_2_subtotal' => '100',
+		'code' => array('x'),
+		'service' => 'ups_ground',
+		'available_on_monday' => '1',
+		'available_on_monday_cutoff_time' => '25:99',
+		'other' => 'x',
+	), pg_shipping_method_form_new_values('twenty_four_hours'), $link);
+
+	pg_assert_same('50.000.000,00', $values['base_rate'], 'the amount as typed');
+	pg_assert_same('100', $values['base_rate_2_subtotal'], 'a band');
+	pg_assert_same('25:99', $values['available_on_monday_cutoff_time'], 'a time that is none');
+	pg_assert_same('ups_ground', $values['service'], 'the picked service');
+	pg_assert_same('', $values['code'], 'a list is no text');
+	pg_assert_same(true, $values['variable_base_rate'], 'a ticked switch');
+	pg_assert_same(true, $values['available_on_monday'], 'a ticked day');
+	pg_assert_same(false, $values['available_on_tuesday'], 'an unticked day is not posted');
+	pg_assert_same(false, $values['status'], 'nor is an unticked switch');
+	pg_assert_same($link, array_intersect_key($values, $link), 'the label link');
+	pg_assert_false(isset($values['other']), 'only what the form shows');
+}
+
+// Every field a save can be refused for prints its message; the messages
+// used to be a page of their own.
+function test_shipping_method_form_messages_under_their_fields()
+{
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/shipping_method_form.php');
+
+	foreach (array("'name'", "'start_time'", "'end_time'", "'base_rate'", '$rate', '\'base_rate_\' . $number', '\'base_rate_\' . $number . \'_subtotal\'', "'handle_days'", "'base_transit_days'", "'end_of_day'", '$field . \'_cutoff_time\'', "'stock_location_id'", "'excluded_transit_dates'") as $field) {
+		pg_assert_contains('$message(' . $field . ')', $source, $field . ' has its message');
+		pg_assert_contains('$bad(' . $field . ')', $source, $field . ' is marked');
+	}
+
+	foreach (array('add_shipping_method.php', 'edit_shipping_method.php') as $file) {
+		$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
+
+		pg_assert_contains('$errors = pg_shipping_method_form_errors($_POST', $screen, $file . ' checks before it draws');
+		pg_assert_contains('if (!$_POST || $errors) {', $screen, $file . ' draws the form again');
+		pg_assert_contains('pg_settings_calendar_line($user), $errors)', $screen, $file . ' passes the messages');
+	}
 }
 
 // The panel widens the narrow columns of a .row beside an open Assistant

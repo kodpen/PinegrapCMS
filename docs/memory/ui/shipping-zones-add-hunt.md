@@ -9,7 +9,8 @@ description: Bug hunt of the create screens of shipping zones, tax zones, shippi
 
 ## What did the hunt's PR fix?
 - A variable base rate band with a subtotal and an empty rate box ("free over 500") was dropped as no band, and with no other band the switch was saved off: the buyer paid the full base rate. An empty rate box is now 0, as the Base Rate box is (`pg_shipping_method_variable_base_rates()`).
-- The shipping method form took any amount: one above the INT UNSIGNED column (42,949,672.95) was clamped by MySQL without a word, and an unreadable band amount was dropped. `pg_shipping_method_form_errors()` now refuses them through `pg_shipping_method_form_amount_error()` ("{var:1} is too large.", the quick edit's rule), the bands only while the switch is on; every amount box carries `data-inputmask-max`. Both screens share the form, so Create and Edit are fixed together.
+- The shipping method form took any amount: one above the INT UNSIGNED column (42,949,672.95) was clamped by MySQL without a word, and an unreadable band amount was dropped. `pg_shipping_method_form_errors()` now refuses them through `pg_shipping_method_form_amount_error()` ("{var:1} is too large.", the quick edit's rule), the bands only while the switch is on.
+- No amount box has a `data-inputmask-max`, which dropped the last digit without a word (#23670). Both screens share the form, so Create and Edit are fixed together.
 
 ## What was read clean?
 - Each create screen runs the same checks, defaults and save as its edit twin: the name and rate checks of both zone forms (inline redraw), the tax rate through `parse_tax_rate()`, the No country and overlap warnings after a tax zone save, the No zone notice after a method save, the ship date adjustment checks (three-character prefix, existing method, one adjustment per prefix and method, 1-999 days, earlier or later) and its insert's columns.

@@ -21,9 +21,10 @@ require_once(PG_FUNCTIONS_DIR . '/includes/forms/shipping_method_form.php');
 
 function test_shipping_method_rename_note_markup()
 {
-	$note = pg_shipping_method_rename_note();
+	$note = pg_shipping_method_rename_note('UPS "Ground"');
 
 	pg_assert_contains('id="name_note"', $note, 'the element the name field is described by');
+	pg_assert_contains('data-stored="UPS &quot;Ground&quot;"', $note, 'the name is compared with the stored one, also on a form drawn again with a typed one');
 	pg_assert_contains('aria-live="polite"', $note, 'a screen reader hears it appear');
 	pg_assert_contains(h(pg_shipping_method_rename_text()), $note, 'it says what happens to the orders');
 	pg_assert_contains('<a href="add_shipping_method.php">' . h(lang('Create Shipping Method')) . '</a>', $note, 'and leads to a method of its own');
