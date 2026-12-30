@@ -84,7 +84,8 @@ function test_product_bundle_life_profit_costs_what_was_sold()
 	pg_assert_same(null, erp_profit_line_unit(81, array(array('product_id' => 13, 'quantity' => 1)), $unit_of), 'a component without a cost leaves none');
 	pg_assert_same(9999, erp_profit_line_unit(81, array(), $unit_of), 'a line that kept none: the bundle today');
 	pg_assert_same(700, erp_profit_line_unit(12, array(), $unit_of), 'a plain line');
-	pg_assert_contains('erp_profit_line_unit($product_id, $contents[(int) $line[\'id\']]', file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/profit.php'), 'the report asks it');
+	pg_assert_contains('$holds = $contents[(int) $line[\'id\']] ??', file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/profit.php'), 'its own components first');
+	pg_assert_contains('erp_profit_line_unit($product_id, $holds,', file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/profit.php'), 'the report asks it');
 }
 
 function test_product_bundle_life_view_order_names_the_contents()

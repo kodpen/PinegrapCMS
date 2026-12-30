@@ -801,8 +801,13 @@ function pg_import_unwrite_record($form_id)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_fee_delete.php');
     $fees = function_exists('pg_form_payment_ready') ? pg_form_fee_delete_read(array($form_id)) : array();
 
+    // Its texts in the translation store, read while its answers are there.
+    require_once(PG_FUNCTIONS_DIR . '/includes/translate/record_texts.php');
+    $texts = pg_tr_records_texts(array($form_id));
+
     db_q("DELETE FROM forms WHERE id = ?", array((string) $form_id));
     db_q("DELETE FROM form_data WHERE (form_id = ?) AND (form_id != '0')", array((string) $form_id));
+    pg_tr_texts_drop($texts);
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
     pg_notification_delete_for_record('form_id', $form_id);
     pg_signature_delete($form_id);

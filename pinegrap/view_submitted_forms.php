@@ -510,6 +510,10 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
     // under Delete Selected: cut off half way, nothing said what was gone.
     pg_time_limit(0);
 
+    // Where the translation store uses their texts, read once for all.
+    require_once(PG_FUNCTIONS_DIR . '/includes/translate/record_texts.php');
+    pg_tr_records_ahead(array_column($forms, 'id'));
+
     foreach ($forms as $form) {
         // The record with its files, signatures, views and comment thread.
         if (pg_submitted_form_delete($form['id'], array('mail' => !empty($_GET['tell_customer']))) === false) {

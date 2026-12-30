@@ -26,13 +26,13 @@ description: Which contact values (e-mail, telephone, address, tax number, bank 
 ## What does a guest's reading leave out?
 - `ws_contact_values_read()` is asked at the one entrance of a model's tools (`ws_ai_permission_tool_run()`), in a job's brief and on Claude's record endpoint.
 - `read_record`, `search_records`: the listed fields and what stands in a text (`ws_contact_values_out()`).
-- `read_module`, `read_site`: the same over the API's rows (`contact_values_reads.php`). What a visitor opens stays whole, the shop's own telephone on it too; what no visitor opens (a draft, a disabled or recycled record, a folder behind a sign-in) does not (`ws_contact_values_open()`).
+- `read_module`, `read_site`: the same over the API's rows (`contact_values_reads.php`). What a visitor opens stays whole, the shop's own telephone too; a draft, a disabled or recycled record and a folder behind a sign-in do not (`ws_contact_values_open()`). Translation texts and updates never do: records' texts stand among them (`translations-api-record-texts.md`).
 - `read_posts`: a post is a form's submission, so its answers go by their field and their text by its look (`ws_contact_values_post()`), live ones too.
 - `list_mail`, `read_mail_conversation`: the dates, the state and the count alone.
 - `read_talk`, `read_card` and Claude's two routes (the asker's own talk, read from a channel after "Remember"): what stands in a text, a postal address by its look too, always the note, and what a "…" is: `assistant-past-address-mask.md`.
 - Claude's general reads that name such a request: `ws_contact_values_api_rows()` for the record search, the search box, the mail list, a conversation and a mail (every key stays, empty).
 
 ## What is not narrowed?
-- An application's own search and card have no place they are read in: each kind asks the key's own scope for it.
+- An application's own search and card: each kind asks the key's own scope.
 
 Related: assistant-answer-readers.md, workspace-change-form-reply.md, model-assistant-reads-the-site.md

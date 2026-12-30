@@ -108,25 +108,38 @@ function pg_accounting_sync_exchange_first_ids(array $order_ids)
  *                      step (pg_order_money_step())
  * @param array $pieces order line id => quantity
  * @param array $given  order line id => quantities returned earlier
+ * @param array $worths order line id => what the kept parts of its returned
+ *                      sets that come back now are worth, tax inside
+ * @param array $before order line id => what such parts came to earlier
  * @return array "rate id|role" => gross, tax
  */
-function pg_accounting_sync_exchange_goods(array $order, array $pieces, array $given = array())
+function pg_accounting_sync_exchange_goods(array $order, array $pieces, array $given = array(), array $worths = array(), array $before = array())
 {
     $goods = array();
 
     foreach ($order['lines'] as $line) {
         $id = (int) ($line['order_item_id'] ?? 0);
         $count = (int) ($pieces[$id] ?? 0);
+        $gross = pg_accounting_sync_line_gross($line);
+        $kept = max(0, $gross - (int) ($before[$id] ?? 0));
+        $worth = min($kept, max(0, (int) ($worths[$id] ?? 0)));
 
-        if (($id <= 0) || ($count <= 0)) {
+        if (($id <= 0) || (($count <= 0) && ($worth <= 0))) {
             continue;
         }
 
-        $back = array();
+        $back = array('gross' => $worth, 'tax' => 0);
 
-        foreach (array('gross' => pg_accounting_sync_line_gross($line), 'tax' => (int) ($line['tax_total'] ?? 0)) as $name => $amount) {
+        // Counted down from the line's end: the returned set took its tax
+        // from the start, so together they make the line's.
+        if ($worth > 0) {
+            $part = pg_line_tax_parts_back(array(array('amount' => (int) ($line['tax_total'] ?? 0))), $gross, $worth, array($kept - $worth), (int) ($order['step'] ?? 1));
+            $back['tax'] = (int) $part[0]['amount'];
+        }
+
+        foreach (($count > 0) ? array('gross' => $gross, 'tax' => (int) ($line['tax_total'] ?? 0)) : array() as $name => $amount) {
             $part = pg_line_tax_parts_back(array(array('amount' => $amount)), (int) $line['quantity'], $count, $given[$id] ?? array(), (int) ($order['step'] ?? 1));
-            $back[$name] = (int) $part[0]['amount'];
+            $back[$name] += (int) $part[0]['amount'];
         }
 
         $key = pg_accounting_sync_part_key($line, $order['gift_card_products']);
@@ -181,10 +194,12 @@ function pg_accounting_sync_exchange_take(array &$left, $amount, array $order)
  * @param array $returns return id => (order line id => quantity)
  * @param array $events  list of at (Y-m-d H:i:s), turn (0 exchange, 1
  *                       cancellation, 2 money), key, return_id, amount
+ * @param array $worths  return id => (order line id => minor units), the kept
+ *                       parts of returned sets it brings back
  * @return array key => parts, of the returns that paid an exchange order;
  *               the key of a cancellation with ':held' is what it still holds
  */
-function pg_accounting_sync_exchange_walk(array $order, array $returns, array $events)
+function pg_accounting_sync_exchange_walk(array $order, array $returns, array $events, array $worths = array())
 {
     $places = array_keys($events);
     $ats = array_column($events, 'at');
@@ -199,6 +214,7 @@ function pg_accounting_sync_exchange_walk(array $order, array $returns, array $e
 
     $left = array();
     $given = array();
+    $before_worth = array();
     $taken = array();
     $parts = array();
 
@@ -207,10 +223,14 @@ function pg_accounting_sync_exchange_walk(array $order, array $returns, array $e
 
         if (!isset($left[$return_id])) {
             $pieces = $returns[$return_id] ?? array();
-            $left[$return_id] = pg_accounting_sync_exchange_goods($order, $pieces, $given);
+            $left[$return_id] = pg_accounting_sync_exchange_goods($order, $pieces, $given, $worths[$return_id] ?? array(), $before_worth);
 
             foreach ($pieces as $line_id => $quantity) {
                 $given[$line_id][] = (int) $quantity;
+            }
+
+            foreach ($worths[$return_id] ?? array() as $line_id => $worth) {
+                $before_worth[$line_id] = ($before_worth[$line_id] ?? 0) + (int) $worth;
             }
         }
 
@@ -310,7 +330,15 @@ function pg_accounting_sync_exchange_parts(array $order)
         }
     }
 
-    return pg_accounting_sync_exchange_walk($order, $returns, $events);
+    $worths = array();
+
+    // Kept parts that came back later stand on a line of no units.
+    if (array_filter($returns, function ($pieces) { return in_array(0, $pieces, true); })) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_kept_later.php');
+        $worths = pg_return_later_amounts(array_keys($returns));
+    }
+
+    return pg_accounting_sync_exchange_walk($order, $returns, $events, $worths);
 }
 
 /**

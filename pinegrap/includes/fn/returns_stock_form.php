@@ -78,7 +78,7 @@ function pg_return_stock_fields_html(array $lines, array $locations, callable $v
         }
 
         $head = '
-                            <div class="fw-semibold text-break">' . h($line['name']) . ' <span class="fg-secondary fw-normal">· ' . h(lang(array('string' => '{var:1} returned', 'vars' => array($line['quantity'])))) . '</span></div>';
+                            <div class="fw-semibold text-break">' . h($line['name']) . (!empty($line['later']) ? '' : ' <span class="fg-secondary fw-normal">· ' . h(lang(array('string' => '{var:1} returned', 'vars' => array($line['quantity'])))) . '</span>') . '</div>';
 
         if ($line['state'] !== 'ask') {
             $html .= '
@@ -95,7 +95,7 @@ function pg_return_stock_fields_html(array $lines, array $locations, callable $v
         if (!pg_return_stock_tracked($line)) {
             $html .= '
                         <div class="border-top py-5">' . $head . '
-                            <div class="form-text">' . h(pg_return_stock_contents_text($line)) . '. ' . h(lang('The stock of its parts is not tracked. Enter how many units of each the buyer kept, 0 when everything came back; leave the boxes empty while it is not known.')) . '</div>
+                            <div class="form-text">' . h(!empty($line['later']) ? '' : pg_return_stock_contents_text($line) . '. ') . h(lang('The stock of its parts is not tracked. Enter how many units of each the buyer kept, 0 when everything came back; leave the boxes empty while it is not known.')) . '</div>
                             <div class="row g-5 mt-0 align-items-end">' . pg_return_stock_kept_html($line, function ($name, $default) use ($line, $value) {
                 return $value($name, $line['said'] ? $default : '');
             }) . '

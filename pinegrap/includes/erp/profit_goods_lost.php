@@ -47,6 +47,7 @@ if (!defined('PG_ERP_ENTRY')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_currency.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/stock_count_value.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/profit_goods_sent_again.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/return_kept_later.php');
 
 /**
  * The goods lost in a period.
@@ -153,16 +154,17 @@ function erp_profit_goods_lost_sales(array $order_ids, $orders)
             continue;
         }
 
-        foreach ((array) db_items("SELECT i.parent_invoice_id, COALESCE(c.product_id, sold.product_id) AS product_id,
+        // A kept part of a set that came back later is its own product.
+        foreach ((array) db_items("SELECT i.parent_invoice_id, COALESCE(c.product_id, IF(" . erp_return_part_sql('back', 'sold') . ", back.product_id, sold.product_id)) AS product_id,
                 SUM(back.quantity * COALESCE(c.quantity, 1)) AS units
             FROM erp_invoices i
             INNER JOIN erp_invoice_items back ON back.invoice_id = i.id
             INNER JOIN erp_invoice_items sold ON sold.id = back.parent_line_id
             LEFT JOIN " . ($components
-                ? "erp_invoice_item_components c ON c.line_id = sold.id"
+                ? "erp_invoice_item_components c ON c.line_id = sold.id AND NOT " . erp_return_part_sql('back', 'sold')
                 : "(SELECT 0 AS line_id, 0 AS product_id, 0 AS quantity) c ON 1 = 0") . "
             WHERE i.parent_invoice_id IN (" . implode(',', $invoices) . ") AND i.doc_type = 'return' AND i.status NOT IN ('draft', 'cancelled')
-            GROUP BY i.parent_invoice_id, COALESCE(c.product_id, sold.product_id)") as $row) {
+            GROUP BY i.parent_invoice_id, COALESCE(c.product_id, IF(" . erp_return_part_sql('back', 'sold') . ", back.product_id, sold.product_id))") as $row) {
             $found['taken'][(int) $row['parent_invoice_id']][(int) $row['product_id']] = (int) round((float) $row['units']);
         }
 
@@ -203,6 +205,7 @@ function erp_profit_goods_lost_kept(array $invoices)
         INNER JOIN erp_stock_moves sale ON sale.line_id = sold.id AND sale.kind = 'sale'
         WHERE i.parent_invoice_id IN (" . implode(',', array_map('intval', $invoices)) . ") AND i.doc_type = 'return' AND i.status NOT IN ('draft', 'cancelled')
             AND EXISTS (SELECT 1 FROM erp_invoice_item_components c WHERE c.line_id = sold.id)
+            AND NOT " . erp_return_part_sql('back', 'sold') . "
             AND EXISTS (SELECT 1 FROM erp_stock_moves r WHERE r.line_id = back.id AND r.kind = 'sales_return')
         GROUP BY i.parent_invoice_id, sale.product_id") as $row) {
         $units = (int) round((float) $row['units']);

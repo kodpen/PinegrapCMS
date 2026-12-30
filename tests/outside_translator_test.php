@@ -105,10 +105,12 @@ function test_outside_translator_an_approval_is_of_the_wording_shown()
 function test_outside_translator_the_screen_asks_before_it_writes()
 {
 	$action = file_get_contents(PG_FUNCTIONS_DIR . '/translations_action.php');
-	$save = strpos($action, 'translations_require_unchanged($string_id, $language, $request, $clean)');
+	$hand = pg_test_function_source('pg_tr_hand_save');
+	$save = strpos($hand, 'pg_tr_screen_row_changed($drawn, $stored, $clean)');
 
+	pg_assert_contains("isset(\$request['drawn'])", $action, 'the screen hands over what the row showed');
 	pg_assert_true($save !== false, 'a save asks');
-	pg_assert_true($save < strpos($action, 'DELETE FROM translations WHERE string_id'), 'before an emptied box deletes');
+	pg_assert_true($save < strpos($hand, 'DELETE FROM translations WHERE string_id'), 'before an emptied box deletes');
 	pg_assert_true((bool) preg_match('/translations_require_unchanged\(\$string_id, \$language, \$request\);\s+pg_tr_set_status\(/', $action), 'an approval asks');
 
 	$result = outside_translator_test_save('Meins', null, array('status' => 'error', 'message' => 'changed', 'row' => array('text' => 'Neu')));
@@ -170,10 +172,10 @@ function test_outside_translator_words_that_read_as_a_tag_are_refused()
 	pg_assert_false(pg_tr_text_loses_words('', 'text'), 'an emptied box');
 	pg_assert_false(pg_tr_text_loses_words('<b>Fett</b>', 'inline'), 'an inline text is checked by its tags');
 
-	$action = file_get_contents(PG_FUNCTIONS_DIR . '/translations_action.php');
-	$check = strpos($action, 'pg_tr_text_loses_words($text');
+	$hand = pg_test_function_source('pg_tr_hand_save');
+	$check = strpos($hand, 'pg_tr_text_loses_words($text');
 
-	pg_assert_true(($check !== false) && ($check < strpos($action, 'DELETE FROM translations WHERE string_id')), 'a save checks before an emptied box deletes');
+	pg_assert_true(($check !== false) && ($check < strpos($hand, 'DELETE FROM translations WHERE string_id')), 'a save checks before an emptied box deletes');
 }
 
 // The owner changed a text twice before anybody translated it: "Earlier
@@ -215,7 +217,7 @@ function test_outside_translator_the_earlier_wording_reads_in_its_direction()
 	pg_assert_contains("wasTranslated.dir = row.querySelector('.pg-tr-target').dir;", $source, 'the translation as its box');
 
 	$action = file_get_contents(PG_FUNCTIONS_DIR . '/translations_action.php');
-	pg_assert_contains('"\u{2068}" . (string) $stored[\'text\'] . "\u{2069}"', $action, 'the stored wording isolated inside the refusal');
+	pg_assert_contains('"\u{2068}" . $saved[\'text\'] . "\u{2069}"', $action, 'the stored wording isolated inside the refusal');
 }
 
 // ---------------------------------------------------------------------------

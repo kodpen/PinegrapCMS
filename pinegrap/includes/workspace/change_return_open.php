@@ -80,6 +80,10 @@ function ws_return_open_delivery($deliveries, $quantities)
 
     foreach ((array) $deliveries as $delivery) {
         foreach ($delivery['lines'] as $line) {
+            if ((int) $line['returnable'] <= 0) {
+                continue;
+            }
+
             $of[(int) $line['id']] = (int) $delivery['ship_to_id'];
             $left[] = (int) $line['id'] . ': ' . $line['name'] . ' × ' . (int) $line['returnable'];
         }
@@ -428,15 +432,22 @@ function ws_return_open_now($order_id, $status, $type)
 
     foreach ($open['deliveries'] as $delivery) {
         $lines = array();
+        $kept = array();
 
         foreach ($delivery['lines'] as $line) {
+            foreach ($line['kept_parts'] ?? array() as $part) {
+                $kept[] = array('set' => (string) $line['name'], 'part' => (string) $part['name'], 'returnable' => (int) $part['open']);
+            }
+
             if ((int) $line['returnable'] > 0) {
                 $lines[] = array('order_item_id' => (int) $line['id'], 'product' => pg_withdrawal_line_name($line['name'], $line['event'] ?? ''), 'returnable' => (int) $line['returnable']);
             }
         }
 
         $late = pg_return_staff_breach_text($delivery['breach']);
-        $deliveries[] = array('lines' => $lines) + (($late !== '') ? array('late' => $late) : array());
+        // The kept parts of a returned set are recorded on the order's Returns
+        // card, not by a proposal.
+        $deliveries[] = array('lines' => $lines) + ($kept ? array('kept_parts_recorded_on_the_order_screen' => $kept) : array()) + (($late !== '') ? array('late' => $late) : array());
     }
 
     return array('possible' => true, 'deliveries' => $deliveries);

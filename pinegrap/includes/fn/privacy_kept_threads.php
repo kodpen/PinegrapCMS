@@ -430,9 +430,13 @@ function pg_privacy_forget_copies(array $form_ids, $stay)
         $site = pg_ap_site();
     }
 
+    // The texts of the answers with their translations, a field that left the
+    // translation earlier included; one that anything else uses stays.
+    require_once(PG_FUNCTIONS_DIR . '/includes/translate/record_texts.php');
+    pg_tr_texts_drop(pg_tr_records_texts($form_ids), true);
+
     foreach ((array) db_items("SELECT id, page_id, reference_code, address_name FROM forms WHERE " . $where) as $row) {
         pg_privacy_forget_search($row, $stay);
-        pg_privacy_forget_translations((int) $row['page_id'], (int) $row['id']);
 
         // The log row stays without its text: the next sweep reads from it
         // that the post is known and sends the followers its new text or
@@ -447,46 +451,6 @@ function pg_privacy_forget_copies(array $form_ids, $stay)
 
     if ($fediverse) {
         pg_ap_heard('form.submission.updated');
-    }
-}
-
-/**
- * Takes a record's texts out of the translation store: where they are used
- * (the fields r<record>:<field> of its form's records), then the strings
- * nothing else uses, with their translations.
- *
- * @param int $form_page_id
- * @param int $form_id
- */
-function pg_privacy_forget_translations($form_page_id, $form_id)
-{
-    if (!pg_schema_has('translation_uses', 'prev_string_id')) {
-        return;
-    }
-
-    $uses = "(owner_type = 'form_records') AND (owner_id = '" . (int) $form_page_id . "') AND (field LIKE 'r" . (int) $form_id . ":%')";
-    $ids = array();
-
-    foreach ((array) db_items("SELECT string_id, prev_string_id FROM translation_uses WHERE " . $uses) as $row) {
-        $ids[] = (int) $row['string_id'];
-        $ids[] = (int) $row['prev_string_id'];
-    }
-
-    $ids = _pg_privacy_export_ids($ids);
-
-    if (!$ids) {
-        return;
-    }
-
-    db("DELETE FROM translation_uses WHERE " . $uses);
-
-    $in_use = array_map('intval', (array) db_values("SELECT DISTINCT string_id FROM translation_uses WHERE " . _pg_privacy_export_in('string_id', $ids)));
-    $free = array_values(array_diff($ids, $in_use));
-
-    if ($free) {
-        db("DELETE FROM translations WHERE " . _pg_privacy_export_in('string_id', $free));
-        db("DELETE FROM translation_strings WHERE " . _pg_privacy_export_in('id', $free));
-        db("UPDATE translation_uses SET prev_string_id = 0 WHERE " . _pg_privacy_export_in('prev_string_id', $free));
     }
 }
 

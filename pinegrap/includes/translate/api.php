@@ -134,7 +134,7 @@ function translate_api_routes()
             'handler'     => 'translate_api_languages_list',
             'returns'     => array('list' => 'TranslationLanguage'),
             'summary'     => 'The site\'s languages',
-            'description' => 'The source language the pages are written in, then every target language in display order, each with the address its pages are served under and how far its translation has come: total texts, translated, reviewed, pending.',
+            'description' => 'The source language the pages are written in, then every target language in display order, each with the address its pages are served under and how far its translation has come: total texts, translated, reviewed, pending. The texts of form records are counted with forms:read only.',
             'params'      => array(),
         ),
 
@@ -146,7 +146,7 @@ function translate_api_routes()
             'handler'     => 'translate_api_strings_list',
             'returns'     => array('list' => 'TranslationString'),
             'summary'     => 'The texts and their translations',
-            'description' => 'Every text drawn on the site\'s pages, with its translation into the language asked for. The hash is what POST /translations is keyed on; a text that changes gets a new hash, so an old translation is never written over a new wording. The list holds what the pages said when they were last read; POST /translations/refresh reads them again. Page with next_cursor.',
+            'description' => 'Every text drawn on the site\'s pages, with its translation into the language asked for. The hash is what POST /translations is keyed on; a text that changes gets a new hash, so an old translation is never written over a new wording. The list holds what the pages said when they were last read; POST /translations/refresh reads them again. A text form records use is listed for that use only to an application that may read the form\'s submissions as well (forms:read). Page with next_cursor.',
             'details'     => 'Each text says where it is used first - the page, component, product or form, the kind of field, the texts before and after it - and, when its wording changed, the old wording with its translation.',
             'params'      => array(
                 array('name' => 'language', 'in' => 'query', 'type' => 'string', 'max_length' => 16, 'required' => true, 'description' => 'A target language code, from GET /translations/languages.'),
@@ -182,7 +182,7 @@ function translate_api_routes()
             'dry_run'     => true,
             'returns'     => 'TranslationWriteResult',
             'summary'     => 'Write translations',
-            'description' => 'Writes translations for one language in bulk, keyed on the hash from GET /translations/strings - the way a translation tool hands finished work back. A translation is refused when it drops a tag or a token of its text (rejected names the hash and the reason); a hash the site no longer has is stale and skipped; an empty text is skipped. What is written is reviewed unless status says machine, and shows on the pages at once. A reviewed translation already there is kept unless overwrite is true. A dry run judges every item and answers the same counts, writing none.',
+            'description' => 'Writes translations for one language in bulk, keyed on the hash from GET /translations/strings - the way a translation tool hands finished work back. A translation is refused when it drops a tag or a token of its text (rejected names the hash and the reason); a hash GET /translations/strings does not give this application is stale and skipped; an empty text is skipped. What is written is reviewed unless status says machine, and shows on the pages at once. A reviewed translation is kept unless overwrite is true. A dry run answers the same counts, writing none.',
             'params'      => array(
                 array('name' => 'language', 'in' => 'body', 'type' => 'string', 'max_length' => 16, 'required' => true, 'description' => 'A target language code.'),
                 array('name' => 'items', 'in' => 'body', 'type' => 'list', 'of' => array('hash' => 'string', 'text' => 'string'), 'max_items' => 200, 'required' => true, 'description' => 'Objects of {hash, text}.'),
@@ -200,7 +200,7 @@ function translate_api_routes()
             'dry_run'     => true,
             'returns'     => 'TranslationRefreshResult',
             'summary'     => 'Read the texts off the pages again',
-            'description' => 'Reads the texts off the pages again, so GET /translations/strings holds the wording they have now: call it after the pages changed and before reading what is pending. A changed text gets a new hash and the old one becomes stale. Neither page_id nor group reads the whole site, which takes longer. Nothing is sent to an engine. pending says, for every target language, how many texts of the scope have no translation yet. A dry run checks the scope and reads nothing.',
+            'description' => 'Reads the texts off the pages again, so GET /translations/strings holds the wording they have now: call it after the pages changed and before reading what is pending. A changed text gets a new hash and the old one becomes stale. Neither page_id nor group reads the whole site, which takes longer. Nothing is sent to an engine. pending says, for every target language, how many texts of the scope have no translation yet; the texts of form records are counted with forms:read only. A dry run checks the scope and reads nothing.',
             'details'     => 'The texts GET /translations/strings lists are the ones read off the site the last time its pages were gone through: by "Update translations" on the Translations screen, by translate-on-save, or by this endpoint.',
             'params'      => array(
                 array('name' => 'page_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'Only this page, with its title, description and the components and menus it uses.'),
@@ -217,7 +217,7 @@ function translate_api_routes()
             'dry_run'     => true,
             'returns'     => 'TranslationStatusResult',
             'summary'     => 'Review translations, or take them back',
-            'description' => 'Changes the state of translations without sending their text, keyed on the hash from GET /translations/strings. A hash with no translation to change is counted as unchanged; a hash the site no longer has is stale. all: true with status reviewed marks every machine translation of the language as reviewed in one go - page_id or group narrows it - and leaves out the ones the check flagged as suspicious. A dry run answers how many would change and changes none.',
+            'description' => 'Changes the state of translations without sending their text, keyed on the hash from GET /translations/strings. A hash with no translation is unchanged; one GET /translations/strings does not give this application is stale. all: true with status reviewed marks every machine translation of the language as reviewed - page_id or group narrows it - and leaves out the suspicious ones and, without forms:read, the texts of form records. A dry run answers how many would change and changes none.',
             'details'     => 'all: true with status reviewed is what Approve all on the Translations screen does.',
             'params'      => array(
                 array('name' => 'language', 'in' => 'body', 'type' => 'string', 'max_length' => 16, 'required' => true, 'description' => 'A target language code.'),
@@ -304,7 +304,7 @@ function translate_api_routes()
             'handler'     => 'translate_api_updates_list',
             'returns'     => array('list' => 'TranslationUpdate'),
             'summary'     => 'The updates of a language',
-            'description' => 'The updates of one target language, newest first, as the Activity tab of the Translations screen lists them: each with its scope, engine, status, how many texts it holds and how many were translated or failed. status running keeps the open ones, failed the ones that failed or left failed texts. Page with next_cursor.',
+            'description' => 'The updates of one target language, newest first, as the Activity tab of the Translations screen lists them: each with its scope, engine, status, how many texts it holds and how many were translated or failed. status running keeps the open ones, failed the ones that failed or left failed texts. Without forms:read the texts of form records are not counted, and an update of nothing else is not listed. Page with next_cursor.',
             'details'     => 'An update is opened by "Translate pending" or "Translate again" on the Translations screen, by translate-on-save, by POST /translations/updates, or by itself for the texts an update failed on when the language has a fallback engine. Its status is queued, sent or running while open, then done, failed or cancelled; the event translation.update_finished announces the end.',
             'params'      => array(
                 array('name' => 'language', 'in' => 'query', 'type' => 'string', 'max_length' => 16, 'required' => true, 'description' => 'A target language code, from GET /translations/languages.'),
@@ -322,7 +322,7 @@ function translate_api_routes()
             'handler'     => 'translate_api_updates_get',
             'returns'     => 'TranslationUpdateDetail',
             'summary'     => 'An update and its failed texts',
-            'description' => 'One update with the texts it failed on, up to 200, each with its hash, the start of its source text and the reason the engine gave (empty when it gave none), and how many it skipped - what the update\'s drawer on the Activity tab shows. A failed text still pending is sent again with POST /translations/updates for its scope.',
+            'description' => 'One update with the texts it failed on, up to 200, each with its hash, the start of its source text and the reason the engine gave (empty when it gave none), and how many it skipped - what the update\'s drawer on the Activity tab shows. A failed text still pending is sent again with POST /translations/updates for its scope. Without forms:read the texts of form records are left out, and an update of nothing else is 404.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),
@@ -337,7 +337,7 @@ function translate_api_routes()
             'dry_run'     => true,
             'returns'     => 'TranslationUpdateStart',
             'summary'     => 'Translate what is pending',
-            'description' => 'Reads the scope\'s texts off the pages again and sends the pending ones of the language to its engine, as "Translate pending" does. update is null when nothing is pending. 409: translated_by_hand, engine_in_browser (runs only on the Translations screen), engine_not_ready, update_running (one of the scope is open; its id is in the message). A dry run makes every check, reads nothing again and counts what is pending now.',
+            'description' => 'Reads the scope\'s texts off the pages again and sends the pending ones of the language to its engine, as "Translate pending" does. update is null when nothing is pending. Without forms:read the texts of form records are not sent. 409: translated_by_hand, engine_in_browser (runs only on the Translations screen), engine_not_ready, update_running (one of the scope is open; its id is in the message). A dry run makes every check, reads nothing again and counts what is pending now.',
             'details'     => 'Neither page_id nor group sends the whole site, the cookie window left out. A server engine\'s update is worked by the scheduled translation job; Claude\'s waits for its routine. Follow it with GET /translations/updates/{id} or the event translation.update_finished. The engine is the one set for the language under "Automation" on the Translations screen.',
             'params'      => array(
                 array('name' => 'language', 'in' => 'body', 'type' => 'string', 'max_length' => 16, 'required' => true, 'description' => 'A target language code.'),
@@ -387,7 +387,7 @@ function translate_api_routes()
             'mcp'         => false,
             'returns'     => 'TranslationJobItems',
             'summary'     => 'The texts of a job still to translate',
-            'description' => 'Up to 100 of the job\'s waiting texts, oldest first, with the languages, the site owner\'s style note and the glossary of the target language. Each item carries the text and its format (inline is HTML whose tags stay as they are), where it stands on the site - the page, the kind of field, the texts before and after it - the translation its previous wording had, the glossary lines that touch it, and the reason its last answer was refused when there was one. Read it again after posting results: it answers no items when the job is done.',
+            'description' => 'Up to 100 of the job\'s waiting texts, oldest first, with the languages, the site owner\'s style note and the glossary of the target language. Each item carries the text and its format (inline is HTML whose tags stay as they are), where it stands on the site - the page, the kind of field, the texts before and after it - the translation its previous wording had, the glossary lines that touch it, and the reason its last answer was refused when there was one. Read it again after posting results: it answers no items when the job is done. The texts of form records are given with forms:read only; without it they are closed as skipped.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'limit', 'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 100, 'default' => 100),
@@ -448,6 +448,28 @@ function translate_api_boot()
 }
 
 /**
+ * The texts an account's caller is told of: form records' only with the
+ * permission their submissions ask for, and of the forms the account opens.
+ *
+ * @param array|null $owner
+ * @return string pg_tr_reach_where()
+ */
+function translate_api_reach_for($owner)
+{
+    return pg_tr_reach_where(api_has_scope(api_current_scopes(), 'forms:read'), $owner);
+}
+
+/**
+ * translate_api_reach_for() the owner of the calling application.
+ */
+function translate_api_reach()
+{
+    $app = api_current_app();
+
+    return translate_api_reach_for($app['owner'] ?? null);
+}
+
+/**
  * A target language's row, or a 422 naming the field.
  */
 function translate_api_language_or_422($code, $field = 'language')
@@ -488,11 +510,11 @@ function translate_api_zero_stats()
     return array('total' => 0, 'translated' => 0, 'reviewed' => 0, 'machine' => 0, 'pending' => 0, 'seen_at' => 0);
 }
 
-function translate_api_language_present($code, $row = null)
+function translate_api_language_present($code, $row = null, $reach = '')
 {
     $known = pg_tr_known_languages();
     $is_source = ($code === pg_tr_source_language());
-    $stats = $is_source ? translate_api_zero_stats() : pg_tr_language_stats($code);
+    $stats = $is_source ? translate_api_zero_stats() : pg_tr_language_stats($code, pg_tr_reach_owner_where(array(), $reach));
 
     return array(
         'code'         => (string) $code,
@@ -535,7 +557,16 @@ function translate_api_language_schema()
 
 function translate_api_languages_list($params)
 {
+    translate_api_languages_list_for(api_current_app()['owner'] ?? null, $params);
+}
+
+// translate_api_languages_list() for one owner: the calling application's, or
+// the person Pinegrap AI reads for, who has no application.
+function translate_api_languages_list_for($owner, $params)
+{
     translate_api_boot();
+
+    $reach = translate_api_reach_for($owner);
 
     $out = array(translate_api_language_present(pg_tr_source_language()));
 
@@ -544,7 +575,7 @@ function translate_api_languages_list($params)
             continue;
         }
 
-        $out[] = translate_api_language_present($code, $row);
+        $out[] = translate_api_language_present($code, $row, $reach);
     }
 
     api_ok_list($out, count($out));
@@ -607,12 +638,23 @@ function translate_api_string_schema()
 
 function translate_api_strings_list($params)
 {
+    translate_api_strings_list_for(api_current_app()['owner'] ?? null, $params);
+}
+
+// translate_api_strings_list() for one owner.
+function translate_api_strings_list_for($owner, $params)
+{
     translate_api_boot();
 
     $row = translate_api_language_or_422($params['language']);
     $language = (string) $row['code'];
     $limit = (int) ($params['limit'] ?? 100);
     $where = array('u.string_id > 0');
+    $reach = translate_api_reach_for($owner);
+
+    if ($reach !== '') {
+        $where[] = $reach;
+    }
 
     if (!empty($params['page_id']) && !empty($params['group'])) {
         api_fail_validation(lang('Send page_id or group, not both.'), 'group');
@@ -686,7 +728,7 @@ function translate_api_strings_list($params)
         $ids[] = (int) $string['id'];
     }
 
-    $context = pg_tr_context($ids, $language);
+    $context = pg_tr_context($ids, $language, $reach);
     $out = array();
 
     foreach ($rows as $string) {
@@ -870,7 +912,7 @@ function translate_api_write($params)
         $items[] = array('hash' => (string) $item['hash'], 'text' => isset($item['text']) ? (string) $item['text'] : '');
     }
 
-    $strings = pg_tr_strings_by_hash(array_map(function ($item) { return $item['hash']; }, $items), true);
+    $strings = pg_tr_reach_strings(pg_tr_strings_by_hash(array_map(function ($item) { return $item['hash']; }, $items), true), translate_api_reach());
     $result = array('language' => $language, 'written' => 0, 'skipped' => 0, 'stale' => array(), 'rejected' => array());
     $dry = api_dry_run_requested();
 
@@ -970,13 +1012,18 @@ function translate_api_refresh($params)
     $extracted = pg_tr_scope_extract($scope);
     $owners = pg_tr_scope_owners($scope);
     $languages = array();
+    $reach = translate_api_reach();
+
+    if (!pg_tr_reach_every($reach)) {
+        $extracted['segments'] = db_value('SELECT COUNT(*) FROM translation_uses u WHERE u.string_id > 0 AND ' . pg_tr_reach_owner_where($owners, $reach));
+    }
 
     foreach (pg_tr_languages(false) as $code => $row) {
         if ($code === pg_tr_source_language()) {
             continue;
         }
 
-        $languages[] = array('code' => (string) $code, 'pending' => count(pg_tr_pending_string_ids($code, $owners)));
+        $languages[] = array('code' => (string) $code, 'pending' => count(pg_tr_reach_ids(pg_tr_pending_string_ids($code, $owners), $reach, $owners)));
     }
 
     api_ok(array(
@@ -1010,6 +1057,7 @@ function translate_api_status($params)
     $app = api_current_app();
     $user_id = (int) ($app['owner']['id'] ?? 0);
     $result = array('language' => $language, 'status' => $status, 'changed' => 0, 'unchanged' => 0, 'stale' => array());
+    $reach = translate_api_reach();
 
     // Approve all: the machine translations of a scope, the suspicious ones
     // left out, in one statement.
@@ -1024,9 +1072,9 @@ function translate_api_status($params)
 
         $scope = translate_api_scope_of($params);
 
-        api_dry_run_stop('updated', 'translations', array('changed' => (int) db_value("SELECT COUNT(*) FROM translations t WHERE " . pg_tr_review_all_where($language, $scope))) + $result);
+        api_dry_run_stop('updated', 'translations', array('changed' => pg_tr_reach_review_all($language, $scope, $user_id, $reach, true)) + $result);
 
-        $result['changed'] = pg_tr_review_all($language, $scope, $user_id);
+        $result['changed'] = pg_tr_reach_review_all($language, $scope, $user_id, $reach);
 
         if ($result['changed'] > 0) {
             log_activity(lang(array('string' => 'machine translations were marked as reviewed ({var:1}, {var:2} text(s))', 'vars' => array($language, $result['changed']))), (string) ($app['name'] ?? 'API'));
@@ -1052,7 +1100,7 @@ function translate_api_status($params)
     }
 
     $hashes = array_values(array_unique($hashes));
-    $strings = pg_tr_strings_by_hash($hashes, true);
+    $strings = pg_tr_reach_strings(pg_tr_strings_by_hash($hashes, true), $reach);
     $ids = array();
 
     foreach ($strings as $string) {
@@ -1306,11 +1354,11 @@ function translate_api_update_start_schema()
 }
 
 /**
- * An update of a target language, or a 404.
+ * An update of a target language as far as it is in reach, or a 404.
  */
-function translate_api_update_or_404($id)
+function translate_api_update_or_404($id, $reach)
 {
-    $job = pg_tr_job_get((int) $id);
+    $job = translate_api_job_in_reach((int) $id, $reach);
 
     if (!$job || ((string) $job['language'] === pg_tr_source_language())) {
         api_fail(404, 'not_found', lang('That language update could not be found.'));
@@ -1319,9 +1367,29 @@ function translate_api_update_or_404($id)
     return $job;
 }
 
+/**
+ * An update with its texts in reach counted, null for one the caller is not
+ * told of.
+ */
+function translate_api_job_in_reach($id, $reach)
+{
+    $job = pg_tr_job_get((int) $id);
+    $told = $job ? pg_tr_reach_jobs(array($job), $reach) : array();
+
+    return $told ? $told[0] : null;
+}
+
 function translate_api_updates_list($params)
 {
+    translate_api_updates_list_for(api_current_app()['owner'] ?? null, $params);
+}
+
+// translate_api_updates_list() for one owner.
+function translate_api_updates_list_for($owner, $params)
+{
     translate_api_boot();
+
+    $reach = translate_api_reach_for($owner);
 
     $row = translate_api_language_or_422($params['language']);
     $limit = (int) ($params['limit'] ?? 20);
@@ -1330,6 +1398,15 @@ function translate_api_updates_list($params)
 
     if ($condition !== '') {
         $where .= ' AND ' . $condition;
+    }
+
+    if (!pg_tr_reach_every($reach)) {
+        $where .= ' AND ' . pg_tr_reach_job_where($reach);
+
+        // "failed" looks at the failed texts the caller is told of.
+        if (((string) ($params['status'] ?? 'all')) === 'failed') {
+            $where .= " AND (status = 'failed' OR " . pg_tr_reach_job_where($reach, 'failed') . ')';
+        }
     }
 
     if (!empty($params['cursor'])) {
@@ -1354,7 +1431,7 @@ function translate_api_updates_list($params)
 
     $out = array();
 
-    foreach ($rows as $job) {
+    foreach (pg_tr_reach_jobs($rows, $reach) as $job) {
         $out[] = translate_api_update_present($job);
     }
 
@@ -1363,10 +1440,17 @@ function translate_api_updates_list($params)
 
 function translate_api_updates_get($params)
 {
+    translate_api_updates_get_for(api_current_app()['owner'] ?? null, $params);
+}
+
+// translate_api_updates_get() for one owner.
+function translate_api_updates_get_for($owner, $params)
+{
     translate_api_boot();
 
-    $job = translate_api_update_or_404($params['id']);
-    $detail = pg_tr_activity_job_detail((int) $job['id'], (string) $job['language']);
+    $reach = translate_api_reach_for($owner);
+    $job = translate_api_update_or_404($params['id'], $reach);
+    $detail = pg_tr_activity_job_detail((int) $job['id'], (string) $job['language'], $reach);
 
     if (!$detail) {
         api_fail(404, 'not_found', lang('That language update could not be found.'));
@@ -1378,7 +1462,7 @@ function translate_api_updates_get($params)
         $failed[] = array('hash' => $text['hash'], 'source' => $text['source'], 'error' => $text['error']);
     }
 
-    api_ok(translate_api_update_present($detail['job']) + array(
+    api_ok(translate_api_update_present($job) + array(
         'skipped'      => (int) $detail['skipped'],
         'failed_texts' => $failed,
     ));
@@ -1398,15 +1482,18 @@ function translate_api_updates_start($params)
         api_fail(409, $refusal[0], $refusal[1]);
     }
 
+    $reach = translate_api_reach();
     $open = pg_tr_update_open($language, $scope);
 
-    if ($open > 0) {
+    // One of texts the caller is not told of holds none this one would send.
+    if (($open > 0) && translate_api_job_in_reach($open, $reach)) {
         api_fail(409, 'update_running', lang(array('string' => 'An update of this scope is still open ({var:1}). Follow it with GET /translations/updates/{var:1}.', 'vars' => array($open))));
     }
 
     // A rehearsal reads nothing off the pages: what is pending as last read.
     if (api_dry_run_requested()) {
         $pending = (($scope === 'group:ui') && pg_tr_ui_has_file($language)) ? array() : pg_tr_pending_string_ids($language, pg_tr_scope_owners($scope));
+        $pending = pg_tr_reach_ids($pending, $reach, pg_tr_scope_owners($scope));
     }
 
     api_dry_run_stop('started', 'translation_update', array(
@@ -1417,7 +1504,7 @@ function translate_api_updates_start($params)
     ));
 
     $app = api_current_app();
-    $result = pg_tr_update($language, $scope, (int) ($app['owner']['id'] ?? 0));
+    $result = pg_tr_update($language, $scope, (int) ($app['owner']['id'] ?? 0), '', -1, $reach);
 
     if (!$result['ok']) {
         api_fail(409, 'engine_not_ready', (string) $result['error']);
@@ -1427,7 +1514,7 @@ function translate_api_updates_start($params)
         log_activity(lang(array('string' => 'translations were updated ({var:1}, {var:2} text(s) sent)', 'vars' => array($language, $result['pending']))), (string) ($app['name'] ?? 'API'));
     }
 
-    $job = !empty($result['job_id']) ? pg_tr_job_get((int) $result['job_id']) : null;
+    $job = !empty($result['job_id']) ? translate_api_job_in_reach((int) $result['job_id'], $reach) : null;
 
     api_ok(array(
         'scope'   => $scope,
@@ -1453,7 +1540,16 @@ function translate_api_claude_guard()
 {
     translate_api_boot();
 
-    if (pg_tr_claude_is_caller() || translate_api_is_docs_trial()) {
+    if (pg_tr_claude_is_caller()) {
+        // What Claude may not read is not left waiting for it.
+        if (!api_dry_run_requested()) {
+            pg_tr_reach_skip_waiting('claude', translate_api_reach());
+        }
+
+        return;
+    }
+
+    if (translate_api_is_docs_trial()) {
         return;
     }
 
@@ -1481,7 +1577,7 @@ function translate_api_is_docs_trial()
  */
 function translate_api_job_or_404($id)
 {
-    $job = pg_tr_job_get((int) $id);
+    $job = translate_api_job_in_reach((int) $id, translate_api_reach());
 
     if (!$job || ($job['engine'] !== 'claude')) {
         api_fail_not_found(lang('Job'));
@@ -1492,7 +1588,8 @@ function translate_api_job_or_404($id)
 
 function translate_api_job_present($job)
 {
-    $waiting = (int) db_value("SELECT COUNT(*) FROM translation_job_items WHERE job_id = '" . (int) $job['id'] . "' AND status = 'waiting'");
+    // Counted already where the caller is told of a part of the texts.
+    $waiting = isset($job['waiting']) ? (int) $job['waiting'] : (int) db_value("SELECT COUNT(*) FROM translation_job_items WHERE job_id = '" . (int) $job['id'] . "' AND status = 'waiting'");
 
     return array(
         'id'          => (int) $job['id'],
@@ -1538,17 +1635,19 @@ function translate_api_jobs_list($params)
     translate_api_claude_guard();
 
     $status = (string) ($params['status'] ?? 'open');
+    $reach = translate_api_reach();
+    $told = pg_tr_reach_job_where($reach);
 
     if ($status === 'all') {
-        $rows = db_items("SELECT * FROM translation_jobs WHERE engine = 'claude' ORDER BY id DESC LIMIT 50");
+        $rows = db_items("SELECT * FROM translation_jobs WHERE engine = 'claude' AND $told ORDER BY id DESC LIMIT 50");
     } else {
         $where = ($status === 'open') ? "status IN ('queued', 'sent')" : "status = '" . e($status) . "'";
-        $rows = db_items("SELECT * FROM translation_jobs WHERE engine = 'claude' AND $where ORDER BY id ASC LIMIT 50");
+        $rows = db_items("SELECT * FROM translation_jobs WHERE engine = 'claude' AND $where AND $told ORDER BY id ASC LIMIT 50");
     }
 
     $out = array();
 
-    foreach ((array) $rows as $job) {
+    foreach (pg_tr_reach_jobs($rows, $reach) as $job) {
         $out[] = translate_api_job_present($job);
     }
 
@@ -1616,9 +1715,10 @@ function translate_api_jobs_items($params)
     $source = pg_tr_source_language();
     $target = (string) $job['language'];
     $items = array();
+    $reach = translate_api_reach();
 
     if (in_array($job['status'], array('queued', 'sent', 'running'), true)) {
-        $strings = pg_tr_job_waiting($job['id'], $limit);
+        $strings = pg_tr_job_waiting($job['id'], $limit, $reach);
         $errors = array();
 
         // Nothing left to translate: the job is closed here, as the results
@@ -1640,7 +1740,7 @@ function translate_api_jobs_items($params)
             }
         }
 
-        foreach (pg_tr_package_items($strings, $target) as $item) {
+        foreach (pg_tr_package_items($strings, $target, $reach) as $item) {
             $sid = (int) $item['string_id'];
 
             $items[] = array(
@@ -1712,7 +1812,7 @@ function translate_api_jobs_results($params)
         );
     }
 
-    $strings = pg_tr_strings_by_hash(array_map(function ($answer) { return $answer['hash']; }, $answers));
+    $strings = pg_tr_reach_strings(pg_tr_strings_by_hash(array_map(function ($answer) { return $answer['hash']; }, $answers)), translate_api_reach());
 
     // A rehearsal judges every answer the way the write does and leaves the
     // job, its items and the translations as they are.
