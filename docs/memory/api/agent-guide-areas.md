@@ -10,7 +10,7 @@ module: agent_guide_content, agent_guide_forms, agent_guide_store
 - forms (`forms.`): form = page, field by name, submission, collection; read `forms_fields` first; the update writes what the create writes; `removed` names what html_allowed dropped; pictures through `files_create` with `form_id`; `send_notifications` only when asked.
 - A form without a draft (forms, `writes` step 6): no option has `publishes` false (null when there is no status field or the record page does not filter on it), so its record can show at once; the agent asks the person before the send without `dry_run`. Before that line such a record went live unasked (#17722).
 - store (`products.`, `product_groups.`, `inventory.`, `orders.`, `returns.`, `store.`): SKU name, minor units, stock only through `inventory_write`/`inventory_bulk`, order statuses and types, the settings reads (`store_countries` with their states too) and their create/update by name, Idempotency-Key over REST only (a tool call carries none: read the orders or products before sending again), lists that replace.
-- Built in AG3 of plan ai-guide, PR #10722.
+- Built in AG3, PR #10722. Content's recipe: `agent-guide-content-recipes.md`.
 
 ## Which values must follow code?
 - The text carries lists other code owns; `tests/agent_guide_areas_test.php` compares them, so a changed list fails the test: folder access rules = `api_folder_access_ranks()` keys in order; upload types = `api_files_allowed_types()`; the forms topic says the update "writes every field the create writes", held to `api_form_submission_update()` checking through `api_form_submission_answers()` (#12583); order statuses = `api_order_statuses()`.
