@@ -22,7 +22,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
-require_once(PG_FUNCTIONS_DIR . '/includes/api/scopes.php');
+pg_api_panel_require('scopes');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/app_permissions_view.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/api_app_reach.php');
 

@@ -278,6 +278,8 @@ if (!empty($ws_rows) || ws_agents_ready() || ws_mcp_ready() || ws_claude_schema_
 // the list's. Whether they may propose bulk deletes is set beside the panel's
 // own deletion switch, and a line here leads there.
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistants_permissions.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/claude_key_reach.php');
+pg_api_panel_require('scopes');
 $ws_keeper = ws_assistants_permissions_keeper($ws_viewer, $ws_now);
 
 if (!empty($ws_rows) || $ws_keeper || ws_bulk_ready()) {
