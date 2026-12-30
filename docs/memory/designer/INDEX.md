@@ -595,6 +595,7 @@
 - design-template-portfolio-theme.md: Portfolio template 1.0.4 and 1.0.6 (fonts under its own look only, no pill buttons or badges, frameless work cards): what follows the palette and the look, fixed colours, what was opened
 - design-template-portfolio.md: Web Designer Portfolio template (pinegrap-portfolio): case studies as a collection, services with three packages, a project brief followed from the account, pdp- look, tests.
 - design-template-practice-studio-taproom-map.md: Veterinary, Film Studio and Craft Brewery templates: the map of places on their location, studio and taproom page, the staff form behind it, which sample places it opens with.
+- design-template-prices-beside-text.md: Ready designs: a shop price beside a sentence is a one-price listing, which amounts stay typed, and a product card's picture or icon in Bike Shop, Music, Sports Club, Brewery [decision: decisions-made-product-469.md]
 - design-template-read-alone.md: pg_design_template() reads one template's file or row alone; the editor home's thinned list pg_design_templates_light(); what each costs in memory, and what is still heavy
 - design-template-realestate-booking-map.md: Real Estate template 1.1.0 (TR5, #13413): a viewing booked at a free time on book_online beside the request, the Map of places over the Office Places list, features, sample viewings
 - design-template-realestate-pages.md: Real Estate template 1.2.0 (realestate-2): home, lists, listing page, neighbourhoods and area pages on the realestate- block family, motion, what was left out, the sandbox check
