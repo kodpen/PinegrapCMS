@@ -7,7 +7,7 @@
  * to an address of the site any visitor opens or to a source the run read,
  * an amount stands in what the run was told, and what comes from the web
  * carries its address. A change that does not hold is refused; a sentence of
- * the report that does not hold becomes "Not verified". Each refusal is a
+ * the report that does not hold is left out, which it says. Each refusal is a
  * line of the run (why "unread").
  *
  * @author      Erdal Güral (Kodpen)
@@ -1047,8 +1047,10 @@ function ws_keeper_sentence_unread($said, $told, $kept, $words)
 
 /**
  * The words a run leaves, as they may stand: a sentence that rests on nothing
- * the run read gives way to "Not verified". Judged by what the assistant had
- * been told when it wrote them (from ws_ai_deliver()).
+ * the run read gives way to the mark "[…]", and one line under the text says
+ * why. The mark is no sentence, so the next one does not read as going on
+ * from it, whatever the language. Judged by what the assistant had been told
+ * when it wrote them (from ws_ai_deliver()).
  *
  * @param array  $row  ws_ai_requests as kept: assist_job_id, ai_state
  * @param string $text
@@ -1081,22 +1083,44 @@ function ws_keeper_words_said($row, $text)
         }), $kind);
     }
 
+    $mark = '[…]';
     $out = '';
-    $last = '';
+    $gap = '';
+    $marked = false;
+    $left = false;
 
     foreach (preg_split('/((?<=[.!?…])\s+|\n+)/u', (string) $text, -1, PREG_SPLIT_DELIM_CAPTURE) as $at => $part) {
-        $unread = (($at % 2) === 0) && (trim($part) !== '') ? ws_keeper_sentence_unread($part, $told, $kept, $words) : null;
+        if (($at % 2) === 1) {
+            $gap = $part;
+            continue;
+        }
+
+        $unread = (trim($part) !== '') ? ws_keeper_sentence_unread($part, $told, $kept, $words) : null;
 
         if ($unread) {
             ws_keeper_unread_log($job, $unread, '', true);
-            $part = ($last === 'unread') ? '' : lang('Not verified') . '.';
+            $left = true;
+
+            // Sentences left out in a row share one mark.
+            if ($marked) {
+                continue;
+            }
+
+            $part = $mark;
         }
 
-        $last = (($at % 2) === 0) ? ($unread ? 'unread' : '') : $last;
-        $out .= $part;
+        $marked = (bool) $unread;
+        $out .= $gap . $part;
+        $gap = '';
     }
 
-    return trim($out);
+    $out = trim($out);
+
+    if (!$left) {
+        return $out;
+    }
+
+    return (($out === $mark) ? '' : $out . "\n\n") . lang('Left out of this report, as it was not read in this run:') . ' ' . $mark;
 }
 
 /**

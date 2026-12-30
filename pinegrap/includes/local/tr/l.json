@@ -894,6 +894,7 @@
     "Left out of the task, as it was deleted: {var:1}": "Silindiği için göreve eklenmedi: {var:1}",
     "Left out of the widget, still drawn by the region: {var}": "Widget'a alınmadı, bölge çizmeye devam ediyor: {var}",
     "Left out of the widget: {var}": "Bileşenin dışında kalanlar: {var}",
+    "Left out of this report, as it was not read in this run:": "Bu çalışmada okunmadığı için rapordan çıkarıldı:",
     "Left out of what it reads": "Okuduklarının dışında bırakıldı",
     "Left out unless it is ticked under Gather.": "Topla adımında işaretlenmedikçe dışarıda bırakılır.",
     "Left out, a new message came in: {var:1}": "Dışarıda bırakıldı, yeni mesaj geldi: {var:1}",

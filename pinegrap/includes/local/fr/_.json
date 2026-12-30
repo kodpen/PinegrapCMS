@@ -3467,6 +3467,7 @@
     "{var:1} turned the agent channel off: its decisions are listed with the other channels' decisions again.": "{var:1} a désactivé le canal d’agents : ses décisions sont de nouveau listées avec celles des autres canaux.",
     "{var:1} undated": "{var:1} sans date",
     "{var:1} undelivered": "{var:1} non livré(s)",
+    "{var:1} undone": "{var:1} annulée(s)",
     "{var:1} unit": "{var:1} unité",
     "{var:1} unit checked into the box": "{var:1} unité contrôlée dans le carton",
     "{var:1} unit is not in the shop yet. Pack the rest, then close the pack with \"Short…\".": "{var:1} unité n’est pas encore dans la boutique. Emballez le reste, puis fermez le colis avec « Manquant… ».",
