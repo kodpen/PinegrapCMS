@@ -156,7 +156,7 @@
 - pinegrap-ai-icon.md: Plan (owner 2026-12-10): Pinegrap AI gets its own picture, the mascot's helmet crop, in the Workspace and on the dashboard's Assistant card instead of the sparkle; steps PA1-PA2
 - pinegrap-ai-mail-actions.md: Plan (owner 2026-12-23): Pinegrap AI closes, reopens and hands on e-mail conversations, many at once, and names an e-mail by its subject and sender, never by a number; steps MA1-MA3
 - pinegrap-ai-product-pictures.md: Plan (owner 2026-12-22): Pinegrap AI makes products with pictures: guide lines and name fields, pictures in bulk rows, a placeholder, a no-picture warning, pictures for many products; AP1-AP5
-- pinegrap-ai-research-writing-platform.md: RW0 of the plan pinegrap-ai-research-writing: what is asked of the gateway ai.pinegrap.com, the proposed search endpoint and how an advisor's tokens are counted apart; proposals, not fixed
+- pinegrap-ai-research-writing-platform.md: RW0 of the plan pinegrap-ai-research-writing: what is asked of the gateway ai.pinegrap.com, the proposed search endpoint, the advisor's fields in the licence answer; what reading its code answered
 - pinegrap-ai-research-writing-steps.md: Steps RW2-RW4 of the plan pinegrap-ai-research-writing in words: the advisor's line on the licence card and the settings row, the writing duty's three passes and its source sheet, its ceiling
 - pinegrap-ai-research-writing.md: Plan pinegrap-ai-research-writing (RW0-RW4), shut: Pinegrap AI reaches the internet through the gateway, an advisor counted apart, an article written from a source sheet in three passes
 - product-attribute-kinds-rules.md: Rules every step of the plan product-attribute-kinds keeps: the columns of poll 519, what a kind, a use and a meaning may change, one reader, what is refused

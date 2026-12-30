@@ -818,6 +818,7 @@
 - order-history-reorder.md: Reorder of the order history (order_history_reorder.php): what comes back into the new cart, the answers and files of product forms, what is left out and named, two presses (#17589) [decision: here]
 - order-hundred-lines-hunt.md: Bug hunt (2026-12-23, PR #18421): an order of 100 lines with long names and SKUs, from the cart to prints, PDFs, return and API; PHP max_input_vars
 - order-invoice-print.md: The buyer's printed order summary (order_invoice_print.php): who may print it, one answer for a guessed id, totals rows, lines charged later apart, address lines, browser print
+- order-largest-total.md: The largest order the shop accepts (PG_ORDER_AMOUNT_MAX, 10,000,000,000.00), its reckoning, why the live columns are asked, which places follow it, which amounts keep a lower limit
 - order-legal-documents-install.md: Which new sites start with the checkout legal documents on: those in Türkiye, on every install path; no country named, the language's home country; backup and upgrade off [decision: decisions-made-product-419.md]
 - order-legal-documents-language.md: The language an order's legal document copies are kept in: the checkout's pg_lang in orders.legal_acceptance, held around the store by a payment message's completion (#15973) [decision: here]
 - order-legal-documents-writers.md: Which orders keep legal document copies (checkout, payment message) and which none (form fee, deposit, renewal, API, counter, marketplace); what every door writes into legal_acceptance

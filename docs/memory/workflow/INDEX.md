@@ -494,6 +494,7 @@
 - decisions-made-product-47.md: Decisions list, product part 47 (2026-11-12 on): WhatsApp as a channel, templates, offer codes (#8950); one messages area, campaign profiles turned into flows (#8961)
 - decisions-made-product-470.md: Decisions made, product part 470 (2026-12-29, owner): every column that takes a part of an order's total goes to bigint in 2026.11.0, with two text columns that had become too narrow
 - decisions-made-product-471.md: Decisions made, product part 471 (2026-12-29, architect): the free space an update asks for, a warning and never a refusal, a table left on MyISAM for lack of room is told openly
+- decisions-made-product-472.md: Decisions made, product part 472 (2026-12-29): Stripe over the storefront API is tried before 2026.11.0 is cut; PayPal, iyzico and PayTR stay not offered; product groups in Visitors' Content tab
 - decisions-made-product-48.md: Decisions list, product part 48 (2026-11-12 on): Legacy to Bootstrap helper (#8967), the picker's list of everything (#9070), designer canvas samples (#9076), WhatsApp marketing consent (#9087)
 - decisions-made-product-49.md: Decisions list, product part 49 (2026-11-13 on): a customer's WhatsApp message and SMS land in a channel and are answered as an e-mail is (#9151); the image editor's phone rows approved (#8863)
 - decisions-made-product-5.md: Decisions list, product part 5 (2026-10-29 evening on): the outside-account leftovers all start, subscriptions start with store-run renewals, vendor API client: beta builds, widget 14
