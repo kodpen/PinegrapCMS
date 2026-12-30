@@ -542,8 +542,10 @@ function ws_assist_making_run($row, &$state, $job, $name, $args)
     // Drawing may be paused between two steps of a run; a document draws nothing.
     $closed = ($name === 'write_document') ? '' : ws_assist_making_closed();
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making_server.php');
+
     if ($closed !== '') {
-        return array('error' => $closed . ' Do not try again.');
+        return ws_assist_making_refused_keep($job, 'closed', array('error' => $closed . ' Do not try again.'));
     }
 
     $config = json_decode((string) $job['config'], true);
@@ -577,7 +579,7 @@ function ws_assist_making_run($row, &$state, $job, $name, $args)
     $refusal = ws_assist_made_spent($row, $state, $job, $config);
 
     if ($refusal !== null) {
-        return $refusal;
+        return ($name === 'write_document') ? $refusal : ws_assist_making_refused_keep($job, 'spent', $refusal);
     }
 
     if ($name === 'edit_canvas') {
@@ -598,7 +600,7 @@ function ws_assist_making_run($row, &$state, $job, $name, $args)
 
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_drawing.php');
 
-        return ws_assist_drawing_run($row, $state, $config, $actor, $name, $args);
+        return ws_assist_making_refused_keep($job, 'failed', ws_assist_drawing_run($row, $state, $config, $actor, $name, $args));
     }
 
     $token = bin2hex(random_bytes(8));
@@ -641,7 +643,7 @@ function ws_assist_making_run($row, &$state, $job, $name, $args)
             ws_assist_drawing_undo($row, $made);
         }
 
-        return array('error' => $kept['error']);
+        return ($name === 'write_document') ? array('error' => $kept['error']) : ws_assist_making_refused_keep($job, 'failed', array('error' => $kept['error']));
     }
 
     $state['made_n'] = (int) ($state['made_n'] ?? 0) + 1;

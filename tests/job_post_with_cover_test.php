@@ -134,8 +134,72 @@ function test_job_post_with_cover_the_server_drew_none()
 	pg_assert_same(false, ws_assist_making_missed('engine', $words, array($with)), 'a free photo took its place');
 	pg_assert_same(false, ws_assist_making_missed('engine', $words, array()), 'nothing was written');
 	pg_assert_same(false, ws_assist_making_missed('engine', 'Write one short announcement.', array($bare)), 'none was asked for');
-	pg_assert_contains("empty(\$said['undrawn'])", pg_test_function_source('ws_assist_words_renew'));
+	pg_assert_contains("ws_assist_making_missing_said(\$said['undrawn'] ?? '')", pg_test_function_source('ws_assist_words_renew'));
+	pg_assert_contains("ws_assist_making_logo_said(\$said['no_logo'] ?? false)", pg_test_function_source('ws_assist_words_renew'));
 	pg_assert_contains('=== PG_SITE_KEEPER_ID', pg_test_function_source('ws_assist_words_kept'));
+}
+
+// Every reason a cover is missing for has words of its own.
+function test_job_post_with_cover_why_it_has_none()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making_server.php');
+	$bare = array(array('fields' => json_encode(array(array('name' => 'form', 'to' => 5)))));
+	$with = array(array('fields' => json_encode(array(array('name' => 'files', 'to' => array('Cover' => 12))))));
+	$words = 'Write one blog post and give it a cover image.';
+
+	pg_assert_same('server', ws_assist_making_missing('engine', array(), $words, $bare));
+	pg_assert_same('failed', ws_assist_making_missing('', array('making_refused' => 'failed'), $words, $bare));
+	pg_assert_same('spent', ws_assist_making_missing('', array('making_refused' => 'spent'), $words, $bare));
+	pg_assert_same('none', ws_assist_making_missing('', array(), $words, $bare), 'it never drew');
+	pg_assert_same('none', ws_assist_making_missing('', array('making_refused' => 'failed', 'made' => array(array('n' => 1))), $words, $bare), 'a later drawing came out');
+	pg_assert_same('', ws_assist_making_missing('', array('pictures_left' => array('a' => array('why' => 'Gone.'))), $words, $bare), 'told with its own reason');
+	pg_assert_same('', ws_assist_making_missing('', array('making_refused' => 'failed'), $words, $with));
+	pg_assert_same('', ws_assist_making_missing('', array(), 'Write one short announcement.', $bare));
+
+	$said = array_map('ws_assist_making_missing_said', array('server', 'spent', 'failed', 'none'));
+	pg_assert_same(4, count(array_unique(array_filter($said, 'strlen'))));
+	pg_assert_same($said[0], ws_assist_making_missing_said(true), 'a run kept before the reasons');
+	pg_assert_same('', ws_assist_making_missing_said(false) . ws_assist_making_missing_said(''));
+
+	$run = pg_test_function_source('ws_assist_making_run');
+
+	foreach (array('closed', 'spent', 'failed') as $why) {
+		pg_assert_contains("ws_assist_making_refused_keep(\$job, '" . $why . "'", $run);
+	}
+}
+
+// The reasons written for the assistant are not what people read.
+function test_job_post_with_cover_the_reason_at_the_proposal()
+{
+	pg_assert_same('', ws_assist_rn_left_why(array()));
+	$gone = ws_assist_rn_left_why(array('Cover' => ws_assist_picture_missing()));
+	$other = ws_assist_rn_left_why(array('Cover' => 'Give a picture this job made. Nothing was proposed.'));
+	pg_assert_true(($gone !== '') && ($other !== '') && ($gone !== $other));
+	pg_assert_same(false, strpos($gone . $other, 'propose'));
+	pg_assert_contains("ws_assist_rn_left_why(\$ready['left'])", pg_test_function_source('ws_assist_rn_tool_run'));
+}
+
+function test_job_post_with_cover_without_the_logo()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making_server.php');
+	$duty = function ($files) {
+		return array('areas' => array('make' => 'apply') + ($files === null ? array() : array('files' => $files)));
+	};
+	$bare = array(array('fields' => json_encode(array(array('name' => 'form', 'to' => 5)))));
+	$with = array(array('fields' => json_encode(array(array('name' => 'files', 'to' => array('Cover' => 12))))));
+
+	pg_assert_same(true, ws_assist_making_logo_missed($duty('off'), 'Put our logo on the cover.', $with));
+	pg_assert_same(true, ws_assist_making_logo_missed($duty(null), 'Kapağa logomuzu koy.', $with));
+	pg_assert_same(false, ws_assist_making_logo_missed($duty('read'), 'Put our logo on the cover.', $with), 'it may read the files');
+	pg_assert_same(false, ws_assist_making_logo_missed($duty('off'), 'Put our logo on the cover.', $bare), 'no cover at all');
+	pg_assert_same(false, ws_assist_making_logo_missed(null, 'Put our logo on the cover.', $with));
+
+	foreach (array('Write a post about catalogs.', 'A cover without a logo.', 'Kapak logosuz olsun.', 'No logo on it.', 'Ein Bild ohne Logo.') as $words) {
+		pg_assert_same(false, ws_assist_making_logo_named($words), $words);
+	}
+
+	pg_assert_same('', ws_assist_making_logo_said(false));
+	pg_assert_contains('Files: read', pg_test_function_source('ws_assist_making_logo_said'));
 }
 
 // A record that was refused and never proposed again: the job's words may
