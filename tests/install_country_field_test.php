@@ -266,7 +266,7 @@ function test_install_country_field_posted_values_reach_the_region()
 
 	pg_assert_contains('pg_install_region_write($install_new_site_language, $install_country, $install_timezone)', $php);
 	pg_assert_contains('pg_install_words_region_detail($install_new_site_language, $install_country, $install_timezone)', $php);
-	pg_assert_contains("pg_install_country_refusal(\$_POST['install_country'] ?? null, \$install_baseline)", $php);
+	pg_assert_contains("pg_install_country_refusal(isset(\$_POST['install_country']) ? \$_POST['install_country'] : null, \$install_baseline)", $php);
 	pg_assert_contains("\$_POST['design_template'] = \$_REQUEST['design_template'] = 'later';", $php, 'without a script the country is not lost to the classic sample site');
 }
 
