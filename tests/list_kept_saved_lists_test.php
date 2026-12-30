@@ -102,7 +102,9 @@ $start = test_tables(array($kind . '_reports' => 'id INT, name TEXT, detail TEXT
 $text = 'if (true) { ' . test_block('view_' . $kind . '_report.php', "\$query =\n                \"UPDATE {$kind}_reports", $end);
 $save = function ($filters) use ($text) { return function () use ($filters, $text) {
 	$id = 5; $user = array('id' => 1);
-	$values = array('id' => 5, 'name' => 'A', 'last_filter_number' => count($filters));
+	$_POST = ($filters === null) ? array() : array('last_filter_number' => count($filters));
+	$filters = (array) $filters;
+	$values = array('id' => 5, 'name' => 'A') + $_POST;
 	foreach ($filters as $index => $filter) { foreach ($filter as $name => $value) { $values['filter_' . ($index + 1) . '_' . $name] = $value; } }
 	$liveform = new test_form($values);
 	eval($text);
@@ -111,10 +113,11 @@ $read = test_lines($kind . '_report_filters', $kind . '_report_id, field, operat
 $out = test_kept($kind . '_report_filters', 1, $start, $save(array(
 	array('field' => 'state', 'operator' => 'is equal to', 'value' => "O'x"), array('field' => 'left out', 'operator' => ''),
 	array('field' => 'zip', 'operator' => 'is less than', 'dynamic_value' => 'days ago', 'dynamic_value_attribute' => '7'))), $read);
-$start(); $none = $save(array()); $none();
-echo json_encode(array($out, $read()));
+$start(); $unsent = $save(null); $unsent(); $kept = $read();
+$none = $save(array()); $none();
+echo json_encode(array($out, array($kept, $read())));
 PHP
-	, array("5 state is equal to O'x  0", '5 zip is less than  days ago 7', '6 city contains y  0'), array('6 city contains y  0'), 'the filters of a saved ' . $kind . ' report');
+	, array("5 state is equal to O'x  0", '5 zip is less than  days ago 7', '6 city contains y  0'), array(array('5 city contains x  0', '6 city contains y  0'), array('6 city contains y  0')), 'the filters of a saved ' . $kind . ' report');
 }
 
 function test_list_saved_report_filters()
