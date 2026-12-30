@@ -4696,6 +4696,7 @@
     "Site info": "Site bilgisi",
     "Site information could not be read: {var:1}": "Site bilgisi okunamadı: {var:1}",
     "Site keeper": "Site bekçisi",
+    "Site keeper's extra allowance": "Site bekçisinin ek hakkı",
     "Site keeper, run {var:1}, permission {var:2}": "Site bekçisi, çalışma {var:1}, izin {var:2}",
     "Site languages": "Site dilleri",
     "Site log": "Site günlüğü",

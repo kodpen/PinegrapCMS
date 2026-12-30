@@ -238,6 +238,27 @@ function pg_ai_quota_ask($quota, $now, $since_asked, $refused)
 }
 
 /**
+ * How much of a limit is used and the tone that says it. Pure.
+ *
+ * @param int $used
+ * @param int $limit 0 = no limit
+ * @return array percent (0-100), tone (success | warning | danger)
+ */
+function pg_ai_quota_share($used, $limit)
+{
+    $percent = ($limit > 0) ? min(100, (int) floor($used * 100 / $limit)) : 0;
+    $tone = 'success';
+
+    if (($limit > 0) && ($used >= $limit)) {
+        $tone = 'danger';
+    } elseif ($percent >= 80) {
+        $tone = 'warning';
+    }
+
+    return array('percent' => $percent, 'tone' => $tone);
+}
+
+/**
  * What the counter shows at a time. A figure from a day that has ended counts
  * 0 until the gateway is asked again, and its reset moves on by days. Pure.
  *
@@ -245,8 +266,9 @@ function pg_ai_quota_ask($quota, $now, $since_asked, $refused)
  * @param int        $now
  * @return array|null used, limit (0 = no limit), percent (0-100), tone
  *                    (success | warning | danger), resets_at (0 when not
- *                    known), used_cached (0 when not known); null when AI is
- *                    not part of the licence or nothing is known
+ *                    known), used_cached (0 when not known) and the parts
+ *                    of pg_ai_quota_view_more() the gateway sent; null when
+ *                    AI is not part of the licence or nothing is known
  */
 function pg_ai_quota_view($quota, $now)
 {
@@ -258,23 +280,21 @@ function pg_ai_quota_view($quota, $now)
     $cached = (int) ($quota['used_cached'] ?? 0);
     $limit = (int) $quota['limit'];
     $resets = (int) $quota['resets_at'];
+    $ended = ($resets > 0) && ($now >= $resets);
+    $more = array();
 
-    if (($resets > 0) && ($now >= $resets)) {
+    if ($ended) {
         $used = 0;
         $cached = 0;
         $resets += (intdiv($now - $resets, 86400) + 1) * 86400;
     }
 
-    $percent = ($limit > 0) ? min(100, (int) floor($used * 100 / $limit)) : 0;
-    $tone = 'success';
-
-    if (($limit > 0) && ($used >= $limit)) {
-        $tone = 'danger';
-    } elseif ($percent >= 80) {
-        $tone = 'warning';
+    if (array_intersect_key($quota, array_flip(pg_ai_quota_more_names()))) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_quota_card.php');
+        $more = pg_ai_quota_view_more($quota, $ended);
     }
 
-    return array('used' => $used, 'limit' => $limit, 'percent' => $percent, 'tone' => $tone, 'resets_at' => $resets, 'used_cached' => $cached);
+    return array('used' => $used, 'limit' => $limit) + pg_ai_quota_share($used, $limit) + array('resets_at' => $resets, 'used_cached' => $cached) + $more;
 }
 
 /**
@@ -334,9 +354,34 @@ function pg_ai_quota_reset_text($view)
 }
 
 /**
+ * One figure of the licence card: its name, the figure in its tone and a thin
+ * bar while there is a limit. Pure.
+ *
+ * @param string $title
+ * @param string $line    the figure in words
+ * @param array  $share   pg_ai_quota_share()
+ * @param bool   $limited whether there is a limit
+ * @return string HTML
+ */
+function pg_ai_quota_figure_html($title, $line, $share, $limited)
+{
+    $fills = array('success' => 'bg-success', 'warning' => 'bg-warning', 'danger' => 'bg-danger');
+
+    return '
+                    <div class="fg-secondary small">' . h($title) . '</div>
+                    <div class="small fw-bold fg-' . h($share['tone']) . '">' . h($line) . '</div>' . ($limited ? '
+                    <div class="progress rounded-pill overflow-hidden mt-1" style="height:3px">
+                        <div class="progress-bar ' . ($fills[$share['tone']] ?? 'bg-success') . '" role="progressbar" aria-label="' . h($title) . '"
+                             style="width:' . (int) $share['percent'] . '%"
+                             aria-valuenow="' . (int) $share['percent'] . '" aria-valuemin="0" aria-valuemax="100"></div>
+                    </div>' : '');
+}
+
+/**
  * The counter under the licence card's days: today's Pinegrap AI tokens of
  * the licence, a thin bar while there is a limit, those read from the cache,
- * and when it starts again.
+ * and when it starts again; then what the gateway sent of the advisor, the
+ * campaigns and the Site keeper's extra allowance.
  * Pure but for lang().
  *
  * @param array|null $view pg_ai_quota_view()
@@ -348,29 +393,17 @@ function pg_ai_quota_card_html($view)
         return '';
     }
 
-    $title = lang('Pinegrap AI today');
-    $bar = '';
-
-    if ((int) $view['limit'] > 0) {
-        $fills = array('success' => 'bg-success', 'warning' => 'bg-warning', 'danger' => 'bg-danger');
-        $bar = '
-                    <div class="progress rounded-pill overflow-hidden mt-1" style="height:3px">
-                        <div class="progress-bar ' . ($fills[$view['tone']] ?? 'bg-success') . '" role="progressbar" aria-label="' . h($title) . '"
-                             style="width:' . (int) $view['percent'] . '%"
-                             aria-valuenow="' . (int) $view['percent'] . '" aria-valuemin="0" aria-valuemax="100"></div>
-                    </div>';
-    }
-
     $cached = pg_ai_quota_cached_line($view);
     $reset = pg_ai_quota_reset_text($view);
 
     return '
-                <div class="px-5 pb-3 text-center pg-lic-ai">
-                    <div class="fg-secondary small">' . h($title) . '</div>
-                    <div class="small fw-bold fg-' . h($view['tone']) . '">' . h(pg_ai_quota_line($view)) . '</div>' . $bar
+                <div class="px-5 pb-3 text-center pg-lic-ai">' . pg_ai_quota_figure_html(lang('Pinegrap AI today'), pg_ai_quota_line($view), $view, (int) $view['limit'] > 0)
                     . (($cached !== '') ? '
                     <div class="fg-secondary mt-1" style="font-size:.7rem;letter-spacing:.02em">' . h($cached) . '</div>' : '')
+                    . (isset($view['advisor']) ? '
+                    <div class="mt-2">' . pg_ai_quota_figure_html(lang('Advisor today'), pg_ai_quota_advisor_line($view['advisor']), $view['advisor'], $view['advisor']['limited']) . '
+                    </div>' : '')
                     . (($reset !== '') ? '
                     <div class="fg-secondary mt-1" style="font-size:.7rem;letter-spacing:.02em">' . h($reset) . '</div>' : '') . '
-                </div>';
+                </div>' . (array_intersect_key($view, array('campaigns' => 1, 'site_keeper' => 1)) ? pg_ai_quota_campaigns_html($view, lang(array('info' => true))) : '');
 }
