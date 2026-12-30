@@ -246,13 +246,16 @@ function pg_designer_clicks_counted($page_id, $days_sql, $rows)
  * @param string $type
  * @param int    $page_id
  * @param string $days_sql
- * @param string $like     escaped for a quoted LIKE
+ * @param string $term
+ * @param bool   $shop     the person manages the shop: the barcodes too,
+ *                         which are the shop's own
  * @param int[]  $forms    the forms the page's articles are of
  * @param int    $below    ids under this one, 0 for all
  * @return int[]
  */
-function pg_designer_clicks_search($type, $page_id, $days_sql, $like, array $forms, $below)
+function pg_designer_clicks_search($type, $page_id, $days_sql, $term, $shop, array $forms, $below)
 {
+    $like = e(pg_preview_as_like($term));
     $table = ($type === 'form') ? 'forms' : (($type === 'product') ? 'products' : 'product_groups');
     $counted = " AND EXISTS (SELECT 1 FROM page_click_daily AS c WHERE c.item_type = '" . $type . "' AND c.item_id = " . $table . ".id"
         . " AND c.kind = 'view' AND c.day IN (" . $days_sql . ") AND c.page_id = " . (int) $page_id . ")"
@@ -268,8 +271,12 @@ function pg_designer_clicks_search($type, $page_id, $days_sql, $like, array $for
             . " AND (forms.reference_code LIKE '" . $like . "' OR EXISTS (SELECT 1 FROM form_data"
             . " INNER JOIN form_fields ON form_fields.id = form_data.form_field_id AND form_fields.rss_field = 'title'"
             . " WHERE form_data.form_id = forms.id AND form_data.data LIKE '" . $like . "'))";
+    } elseif ($type === 'product') {
+        $sql = 'SELECT products.id FROM products WHERE ' . pg_product_search_sql($term, 'products', 'panel', array(), null, $shop ? null : false);
     } else {
-        $sql = "SELECT " . $table . ".id FROM " . $table . " WHERE (" . $table . ".name LIKE '" . $like . "' OR " . $table . ".short_description LIKE '" . $like . "')";
+        // The name the list shows (pg_designer_clicks_named()).
+        $sql = "SELECT product_groups.id FROM product_groups"
+            . " WHERE (CASE WHEN product_groups.name <> '' THEN product_groups.name ELSE product_groups.short_description END) LIKE '" . $like . "'";
     }
 
     $ids = db_values($sql . $counted);
@@ -330,13 +337,13 @@ function pg_designer_clicks_records($user, $page_id, $to, $days, $q = '')
         }
 
         $forms = $ids['form'] ? db_values("SELECT DISTINCT page_id FROM forms WHERE id IN (" . implode(',', $ids['form']) . ")") : array();
-        $like = e(pg_preview_as_like($term));
+        $shop = ((int) $user['role'] < 3) || !empty($user['manage_ecommerce']);
 
         foreach (array_keys(array_filter($ids)) as $type) {
             $below = 0;
 
             for ($round = 1; $round <= PG_DESIGNER_CLICKS_ROUNDS; $round++) {
-                $found = pg_designer_clicks_search($type, $page_id, $days_sql, $like, is_array($forms) ? $forms : array(), $below);
+                $found = pg_designer_clicks_search($type, $page_id, $days_sql, $term, $shop, is_array($forms) ? $forms : array(), $below);
                 $told = pg_designer_clicks_told($user, array($type => $found));
 
                 foreach ($told[$type] as $id) {

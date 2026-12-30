@@ -12,7 +12,7 @@ module: page_clicks, page_trouble
 ## Which records are listed? (`includes/panel/designer_clicks.php`)
 - Sub action `page_clicks_records` `{page_id, q?}`, asked only when the list opens: the 20 most viewed of the last 30 days. They are chosen from the newest 10,000 view rows; the views shown are read whole.
 - Judged by `pg_content_named()` before the cut, for every role (it also drops what is gone or not complete). It does not judge product groups: none from the bin or without commerce, and a user who does not manage the shop gets only one that is on.
-- The search is the server's: title, reference code, product name; the newest records first, 200 at a time, five rounds. A record of a form none of the page's newest 1,000 view rows is of is not found.
+- The search is the server's: title, reference code, a product by `pg_product_search_sql()` (barcodes only for who manages the shop), a group by its name; the newest records first, 200 at a time, five rounds. A record of a form none of the page's newest 1,000 view rows is of is not found.
 
 ## How is the layer opened on a record?
 - `edit_system_style.php?id=…&page=…&clicks=form.55` (`type.id`, as in the signed tag); `clicks=1` for all. The parameter leaves the address once read. `?record=` is another one: the record in the Preview.

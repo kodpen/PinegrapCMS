@@ -39,6 +39,7 @@ function product_search_doors()
 		'includes/fn/stock_moves.php' => array('function pg_stock_move_list_source(', 'pg_product_search_columns('),
 		'includes/fn/product_list.php' => array('function pg_product_list_search_columns(', 'pg_product_search_columns('),
 		'includes/fn/picker_products.php' => array('function pg_picker_product_answer(', 'pg_product_search_sql('),
+		'includes/panel/designer_clicks.php' => array('function pg_designer_clicks_search(', 'pg_product_search_sql('),
 		'includes/fn/designer_preview_render.php' => array("if (\$pick === 'sold_out') {", 'pg_product_search_sql('),
 		'includes/workspace/search_ai.php' => array('function ws_search_ai_product_sql(', 'pg_product_search_sql('),
 		'includes/workspace/refs.php' => array("'product' => array(", "'pg_product_search_sql'"),

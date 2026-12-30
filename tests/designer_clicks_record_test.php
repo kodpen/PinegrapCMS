@@ -83,6 +83,7 @@ function test_designer_clicks_record_is_told_by_the_one_rule()
 		pg_assert_contains($call, isset($body[0]) ? $body[0] : '', $name);
 	}
 
+	pg_assert_contains("'panel', array(), null, \$shop ? null : false)", $source, 'the barcodes are the shop\'s own');
 	preg_match('/\nfunction pg_designer_clicks_records\(.*?\n\}\n/s', $source, $body);
 	pg_assert_true(strpos($body[0], 'pg_designer_clicks_told_keys(') < strpos($body[0], 'array_slice($kept'), 'judged before the cut');
 }
