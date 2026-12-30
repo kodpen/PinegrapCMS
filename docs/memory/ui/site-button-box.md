@@ -4,7 +4,7 @@ description: Editing buttons over a site page (get_page.php): top-right corner b
 ---
 
 ## Where does the box sit, and why?
-- `#software_pinegrap_button_container` (SEO ring, edit-mode toggle, full-screen, collapse arrow) is a row fixed to the top-right corner, 50 px high, as it was before #2879. The owner asked for the corner back in #3316, replacing the right-edge vertical strip of #2849 (`workflow/decisions-made-panel.md`).
+- `#software_pinegrap_button_container` (SEO ring, edit-mode toggle, full-screen, AI agent guide (`site-button-box-guide-icon.md`), collapse arrow) is a row fixed to the top-right corner, 50 px high, as it was before #2879. The owner asked for the corner back in #3316, replacing the right-edge vertical strip of #2849 (`workflow/decisions-made-panel.md`).
 - Where a theme keeps its account menu, cart or language switch in that corner, the collapse arrow folds the box away (#2519).
 - It is staff-only editing chrome: nothing changes for visitors or site data.
 
