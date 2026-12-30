@@ -16,3 +16,6 @@ module: image_editor
 
 ## Why is the Languages list not what it reads?
 - `picture_languages` answers no language for a picture without words, and a new canvas has no file to ask for: the note is needed there first. The config reads the site's languages once a request (`pg_tr_languages()`), which a site with none answers without loading the translation files.
+
+## Where is it tested?
+- `tests/picture_text_tool_note_test.php`: the save cases, a site of one language, the label.
