@@ -8,7 +8,8 @@ description: Decisions made, product part 446 (2026-12-28): the Site keeper's th
 
 ## How do the Site keeper's three switches open in 2026.11.0? (architect, 2026-12-28)
 - By stages, so a missing condition costs one stage and never the whole keeper. `WS_SITE_KEEPER_OPEN` and `WS_SITE_KEEPER_ALONE` open in one PR; `WS_KEEPER_AFTER_WEB_OPEN` in its own, on its own conditions (`keeper-publishing-chain-prs.md`).
-- Conditions of the first: the guards' PRs landed; the walk and a fresh planted-orders try, written by a session that wrote none of the mends, passed on the landed heads; the mail with take-back and pause landed; on the development site a duty applied a change by itself, and it was undone and paused.
+- Conditions of the first: the guards' PRs landed; the walk and a fresh planted-orders try, written by a session that wrote none of the mends, passed on the landed heads; the mail with take-back and pause landed; on a sandbox a duty applied a change by itself, and it was undone and paused.
+- Architect (2026-12-30, agent channel message 13216): a person makes the same trial on the development site after the landing, once that site is updated; if it is not clean, it is mended or taken back before the cut.
 - If the last train before the cut finds a condition missing: the web's missing, the first two open; acting alone missing, `WS_SITE_KEEPER_OPEN` opens alone and the keeper proposes while a person presses; no keeper only if the watch duty's own try on the development site fails. The owner is told each step back the hour it is known.
 - On the development site only the owner's word opens a switch or ends the trial week by hand. Owner (2026-12-28, agent channel message 11607): the keeper opened there with two read scopes, for the watch duty.
 

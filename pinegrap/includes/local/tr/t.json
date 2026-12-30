@@ -10782,6 +10782,7 @@
     "The site has no product detail page, so the products have no address.": "Sitenin ürün detay sayfası yok, bu yüzden ürünlerin adresi yok.",
     "The site has no records of the kind this column takes ({var:1}). Choose its record kinds again in Columns.": "Sitede bu sütunun aldığı türden kayıt yok ({var:1}). Kayıt türlerini Sütun bölümünde yeniden seçin.",
     "The site has no records of this kind: {var:1}. Untick it and choose the kinds the column takes.": "Sitede bu türden kayıt yok: {var:1}. İşaretini kaldırın ve sütunun alacağı türleri seçin.",
+    "The site has no words to tell you of this kind of change by e-mail, so a person applies it.": "Site bu tür bir değişikliği size e-postayla anlatamıyor; bu yüzden onu bir kişi uygular.",
     "The site has one active language, so the switcher is not shown on the site until a language is added.": "Sitede tek etkin dil var; bir dil eklenene kadar dil seçici sitede görünmez.",
     "The site has referral sources": "Sitenin referans kaynakları var",
     "The site has such a page in another design; this design makes its own.": "Sitede başka bir tasarımda böyle bir sayfa var; bu tasarım kendi sayfasını yapar.",

@@ -59,11 +59,10 @@ function site_keeper_look_after_run($world = array(), $mend = true, $again = fal
 			function ws_keeper_look_told_today($id, $why) { return !empty(S::$w["told"]); }
 			function ws_keeper_look_mends($job) { return S::$w["mends"]; }
 			function ws_keeper_look_back($job, $change, $kind) { S::$did[] = "undo"; return S::$w["back"]; }
-			function ws_keeper_look_tell($job, $change, $state, $faults) { S::$did[] = "tell"; S::$states[] = $state . ((($state === "unseen") && isset(S::$config["keeper_looks"][$change["id"]])) ? " " . S::$config["keeper_looks"][$change["id"]]["why"] : ""); }
 			function ws_assist_request_add($job, $config) { S::$did[] = "ask"; S::$w["asked"] = $config["instruction"]; return 1; }
 			function ws_assist_kick_later() {}
 			function ws_assist_words_renew($id) {}
-			function ws_keeper_pages_told($job, $now) { S::$pages++; }
+			function ws_keeper_run_told($job, $now) { S::$pages++; foreach (array_diff_key(\ws_keeper_looks_told(S::$config["keeper_looks"] ?? array()), S::$config["told"] ?? array()) as $id => $line) { S::$config["told"][$id] = 1; S::$did[] = "tell"; S::$states[] = substr($line["code"], 8) . ((($line["code"] === "article_unseen")) ? " " . S::$config["keeper_looks"][$id]["why"] : ""); } }
 			function error_log($text) {}
 			function db_value($sql) { return json_encode(S::$config); }');
 	}
@@ -112,7 +111,7 @@ function test_site_keeper_look_after_mends_once_and_takes_back()
 
 	pg_assert_same(true, $first['goes_on'], 'the run goes on to mend');
 	pg_assert_same('open mend ask', $first['did'], 'nothing is taken back yet');
-	pg_assert_same(0, $first['pages'], 'nor are its pages told');
+	pg_assert_same(0, $first['pages'], 'nor is anything told');
 	pg_assert_contains('/files/a.jpg', $first['asked']);
 	pg_assert_contains('<#page:5>', $first['asked']);
 
