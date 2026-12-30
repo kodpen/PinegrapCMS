@@ -208,6 +208,65 @@ function test_books_exchange_connected_after_the_first_order()
 	}
 }
 
+/**
+ * Order 1: a set for 100.00 + 20.00 at 20 % and a book for 50.00 + 5.00 at
+ * 10 %. The set came back in return 5 without some of its parts.
+ */
+function accounting_exchange_kept_shop($exchange = 0)
+{
+	return array(
+		array('order', 1, array('total' => 17500, 'payment_method' => 'Credit/Debit Card', 'order_date' => 1000, 'paid_at' => 1000),
+			array(accounting_exchange_line(11, 1, 10000, 20, 2000), accounting_exchange_line(12, 1, 5000, 10, 500))),
+		array('paid', 1),
+		array('run'),
+		array('return', 5, 1, array(11 => 1), $exchange),
+	);
+}
+
+function accounting_exchange_follower($id, $paid)
+{
+	return array('order', $id, array('total' => $paid, 'order_date' => $id * 1000, 'paid_at' => $id * 1000, 'follows_order_id' => 1, 'follows_kind' => 'exchange', 'return_paid' => $paid),
+		array(accounting_exchange_line($id * 10 + 1, 1, $paid, 0, 0)));
+}
+
+// A kept part that comes back later goes at its own line's rate, not at the whole order's.
+function test_books_exchange_kept_part_at_its_own_rate()
+{
+	foreach (array('xero', 'quickbooks') as $service) {
+		// The part alone, then the part with the book beside it.
+		foreach (array(array(array(), 3000, 500, array('TWENTY' => 3000)), array(array(12 => 1), 8500, 1000, array('TWENTY' => 3000, 'TEN' => 5500))) as $case) {
+			list($beside, $paid, $tax, $rates) = $case;
+			$out = accounting_exchange_sent($service, array_merge(accounting_exchange_kept_shop(), array(accounting_exchange_follower(2, $paid),
+				array('later', 6, 1, array(11 => 3000), 2, $beside), array('paid', 2), array('run'), array('books'))));
+			$refund = $out[0]['records'][2];
+			pg_assert_same(array($paid, $tax), array($refund['total'], $refund['tax']), $service . ' ' . $paid . ': the total and the tax of what came back');
+
+			if ($service === 'xero') {
+				pg_assert_same($rates, $refund['lines'], $paid . ': each at its own rate');
+			}
+		}
+
+		// A part of it for an order, the rest as money.
+		$out = accounting_exchange_sent($service, array_merge(accounting_exchange_kept_shop(), array(accounting_exchange_follower(2, 1001),
+			array('later', 6, 1, array(11 => 3000), 2), array('paid', 2),
+			array('refund', 9, 1, 1999, 'return', 'Return request #6', '1970-01-01 00:40:00'), array('run'), array('books'))));
+		pg_assert_same(500, array_sum(array_column(array_slice($out[0]['records'], 2), 'tax')), $service . ': together the part\'s tax');
+	}
+}
+
+// The set without its parts and the parts one after another make the line's tax, to the cent.
+function test_books_exchange_kept_parts_make_the_line()
+{
+	foreach (array('xero', 'quickbooks') as $service) {
+		$out = accounting_exchange_sent($service, array_merge(accounting_exchange_kept_shop(2), array(
+			accounting_exchange_follower(2, 5333), array('paid', 2),
+			accounting_exchange_follower(3, 3333), array('later', 6, 1, array(11 => 3333), 3), array('paid', 3),
+			accounting_exchange_follower(4, 3334), array('later', 7, 1, array(11 => 3334), 4), array('paid', 4),
+			array('run'), array('books'))));
+		pg_assert_same(500, $out[0]['tax'], $service . ': only the book\'s tax is left');
+	}
+}
+
 function test_books_exchange_log_label()
 {
 	$item = pg_accounting_sync_log_item(array('id' => 1, 'kind' => 'refund', 'local_table' => 'orders', 'local_id' => 2, 'order_id' => 2, 'number' => '1002', 'status' => 'sent'));

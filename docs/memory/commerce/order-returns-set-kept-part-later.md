@@ -25,7 +25,7 @@ module: returns_kept_later
 - It is written also when every set of the line is back already.
 
 ## Who else counts it?
-- Stock and its cost by the part (`erp_return_part_moves()`), the goods report, Profit and loss, the order's profit, the tax report, reward points and store credit, exchange orders, carrier labels (the parts, not the set).
+- Stock and its cost by the part (`erp_return_part_moves()`), the goods report, Profit and loss, the order's profit, the tax report, the accounting services' refund of exchanged goods ([[accounting-sync-exchange]]), reward points and store credit, exchange orders, carrier labels (the parts, not the set).
 - While a later return stands, "Goods given back to the customer" of the first is refused: `pg_return_later_in_the_way()`.
 
 ## Why does the part's name stand above its box?
