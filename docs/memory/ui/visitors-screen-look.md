@@ -14,7 +14,7 @@ description: How the Visitors overview is drawn: reference pictures, frames and 
 ## How are lists and tables drawn?
 - Compared figures take one column: `pg_visitors_change_heading()` ("Change vs. earlier", "Değişim"; the key "Change" is the verb) with `pg_visitors_change_cell($now, $before)`, the earlier count in the cell's title.
 - A list shows `PG_VISITORS_LIST_ROWS` (5) rows, the pages table `PG_VISITORS_PAGES_ROWS` (10): `pg_visitors_table(..., array('limit' => n))` marks the rest `.pg-visitors-extra` and adds "Show all (n)" (`assets/js/pg_visitors.src.js`). `'hide_first' => true` hides the first heading but for screen readers when the title names the column.
-- An empty top list is left out. Content's landing pages sit under the lists' grid, so a lone list takes the width.
+- An empty top list is left out.
 - A second fact sits under the first as a quieter line (`.pg-visitors-cell-note`: a bot's kind), so a table fits a phone. On a phone the name column keeps 8.5rem and a wide table scrolls in its box.
 
 ## Which traps are behind it?

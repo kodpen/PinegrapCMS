@@ -68,7 +68,7 @@ function pg_visitors_section_cart_recovery(array $period, array $user)
     if ($weak) {
         $cards .= '
             <section class="pg-card pg-visitors-attention" aria-labelledby="pg_visitors_weak_heading">
-                ' . pg_visitors_overview_head('pg_visitors_weak_heading', lang('What weakens recovery'), pg_format_number(count($weak), 0), '', 3) . '
+                ' . pg_visitors_card_head('pg_visitors_weak_heading', lang('What weakens recovery'), pg_format_number(count($weak), 0), '', '', 3) . '
                 ' . pg_visitors_cart_recovery_weak_list($weak) . '
             </section>';
     }

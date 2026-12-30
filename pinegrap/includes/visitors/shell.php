@@ -428,6 +428,71 @@ function pg_visitors_table(array $headings, array $rows, array $opts = array())
 }
 
 /**
+ * What a change is told against: the days of a ready period, the day before
+ * for a single day, the previous period for any other. Pure but for lang().
+ *
+ * @param array $period pg_visitor_period()
+ * @return string text
+ */
+function pg_visitors_against(array $period)
+{
+    if (in_array($period['key'], array('7d', '30d', '90d'), true)) {
+        return lang(array('string' => 'against the previous {var:1} days', 'vars' => array((int) $period['key'])));
+    }
+
+    return in_array($period['key'], array('today', 'yesterday'), true) ? lang('against the day before') : lang('against the previous period');
+}
+
+/**
+ * The head of a card: its title, a small note, and what stands at its end.
+ *
+ * @param string $id    the heading's id
+ * @param string $title text
+ * @param string $note  text
+ * @param string $end   HTML
+ * @param string $tile  HTML before the title, an icon tile
+ * @param int    $level of the heading: 3 for a card inside a section
+ * @return string HTML
+ */
+function pg_visitors_card_head($id, $title, $note, $end, $tile = '', $level = 2)
+{
+    $tag = 'h' . (int) $level;
+
+    return '<header class="pg-visitors-card-head">' . $tile . '<' . $tag . ' class="pg-visitors-card-title" id="' . $id . '">' . h($title) . '</' . $tag . '>'
+        . (($note !== '') ? '<small>' . h($note) . '</small>' : '') . (($end !== '') ? '<div class="pg-visitors-card-end">' . $end . '</div>' : '') . '</header>';
+}
+
+/**
+ * The rows of a card of moved records: the name over its kind, the views and
+ * the change, a new record under a pill. '' for no row.
+ *
+ * @param array $rows pg_dashboard_v2_moves_row(), with 'url' for a link
+ * @return string HTML
+ */
+function pg_visitors_moves_list(array $rows)
+{
+    $items = '';
+
+    foreach ($rows as $row) {
+        $falling = ($row['move'] === 'falling');
+        $name = '<b title="' . h($row['text']) . '">' . h($row['text']) . '</b>' . (($row['note'] !== '') ? '<small>' . h($row['note']) . '</small>' : '');
+
+        if (!empty($row['url'])) {
+            $name = '<a href="' . h($row['url']) . '" target="_blank" rel="noopener">' . $name . '</a>';
+        }
+
+        $change = ($row['move'] === 'new')
+            ? '<span class="pg-pill pg-tone-blue">' . h($row['change']) . '</span>'
+            : '<i class="bi bi-arrow-' . ($falling ? 'down' : 'up') . '-short" aria-hidden="true"></i><span class="visually-hidden">' . h($row['spoken']) . ' </span>' . h($row['change']);
+
+        $items .= '<li><span class="pg-visitors-move-name">' . $name . '</span>'
+            . '<span class="pg-visitors-move-views" title="' . h($row['label']) . '">' . h($row['value']) . '</span><span class="pg-visitors-move-change ' . ($falling ? 'is-bad' : 'is-good') . '">' . $change . '</span></li>';
+    }
+
+    return ($items !== '') ? '<ul class="pg-visitors-moves">' . $items . '</ul>' : '';
+}
+
+/**
  * The line a section shows when the period has nothing to show.
  *
  * @param string $text '' for "Nothing in this period."

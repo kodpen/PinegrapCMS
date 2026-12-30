@@ -57,7 +57,7 @@ function pg_visitors_card($title, $body, $note = '')
 
     return '
             <section class="pg-card pg-visitors-card" aria-labelledby="' . $id . '">
-                ' . pg_visitors_overview_head($id, $title, $note, '', 3) . '
+                ' . pg_visitors_card_head($id, $title, $note, '', '', 3) . '
                 ' . $body . '
             </section>';
 }

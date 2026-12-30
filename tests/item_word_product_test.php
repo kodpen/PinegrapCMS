@@ -91,7 +91,6 @@ function test_a_list_without_products_reads_the_list_word()
 	$item = item_word_read('Item (of a list)', 'Item');
 	$places = array(
 		'import.php'                            => 1,
-		'includes/visitors/content.php'         => 1,
 		'includes/erp/accountant.php'           => 1,
 		'includes/workspace/flow_loops.php'     => 1,
 		'includes/workspace/templates.php'      => 2,

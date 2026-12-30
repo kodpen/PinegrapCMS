@@ -316,6 +316,7 @@ function test_every_reader_of_a_field_by_role_asks_who_may_read_it()
 		'includes/fn/visitor_records.php pg_visitor_records_read'        => array(1, $panel),
 		'includes/panel/designer_clicks.php pg_designer_clicks_search'   => array(1, $panel),
 		'includes/forms/submitted_form_form.php pg_submitted_form_check_field' => array(1, $check),
+		'includes/visitors/content.php pg_visitors_content_search'       => array(1, 'searches the titles pg_visitor_records_read() shows, among the records the reader is told by name'),
 	);
 	$found = array();
 	$files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS));
