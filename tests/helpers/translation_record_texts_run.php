@@ -43,7 +43,18 @@ function pg_rt_query($sql)
 {
 	global $pg_rt_db, $pg_rt_queries;
 
+	// The store's question for a column (pg_tr_has_column()): it is there.
+	if (strpos($sql, 'information_schema.COLUMNS') !== false) {
+		return $pg_rt_db->query('SELECT 1');
+	}
+
 	$pg_rt_queries[] = trim(preg_replace('/\s+/', ' ', $sql));
+
+	// The two forms of MySQL the store writes with, in SQLite's words.
+	$sql = str_replace(
+		array('ON DUPLICATE KEY UPDATE last_seen = VALUES(last_seen)', 'LEFT(field, '),
+		array('ON CONFLICT (hash) DO UPDATE SET last_seen = excluded.last_seen', 'SUBSTR(field, 1, '),
+		$sql);
 
 	try {
 		return $pg_rt_db->query($sql);
@@ -118,12 +129,12 @@ require_once PG_FUNCTIONS_DIR . '/includes/translate/extract.php';
 require_once PG_FUNCTIONS_DIR . '/includes/translate/content.php';
 
 foreach (array(
-	'translation_strings (id INTEGER PRIMARY KEY, hash TEXT UNIQUE, source_text, format, kind)',
-	'translation_uses (id INTEGER PRIMARY KEY, string_id INTEGER, owner_type, owner_id INTEGER, node_id, field, prev_string_id INTEGER DEFAULT 0)',
+	'translation_strings (id INTEGER PRIMARY KEY, hash TEXT UNIQUE, source_text, format, kind, chars, first_seen, last_seen)',
+	'translation_uses (id INTEGER PRIMARY KEY, string_id INTEGER, owner_type, owner_id INTEGER, node_id, field, position INTEGER DEFAULT 0, prev_string_id INTEGER DEFAULT 0, seen_at)',
 	'translations (id INTEGER PRIMARY KEY, string_id INTEGER, language, text)',
 	'forms (id INTEGER PRIMARY KEY, page_id INTEGER, reference_code, address_name, complete)',
 	'form_data (id INTEGER PRIMARY KEY, form_id INTEGER, form_field_id INTEGER, data, file_id INTEGER DEFAULT 0)',
-	'form_fields (id INTEGER PRIMARY KEY, page_id INTEGER, type, wysiwyg, sort_order, translate_values)',
+	'form_fields (id INTEGER PRIMARY KEY, page_id INTEGER, type, wysiwyg, sort_order, translate_values INTEGER)',
 	'shared_components (id INTEGER PRIMARY KEY, system_region_config)',
 ) as $table) {
 	$pg_rt_db->exec('CREATE TABLE ' . $table);
@@ -199,6 +210,23 @@ function pg_rt_store()
 	);
 }
 
+/** Saves an answer of a record and reads the record's texts again; a new text gets its translation. */
+function pg_rt_reword($record, $field, $data)
+{
+	db("UPDATE form_data SET data = '" . e($data) . "' WHERE form_id = $record AND form_field_id = $field");
+	pg_rt_read($record);
+}
+
+function pg_rt_read($record)
+{
+	pg_tr_extract_form_record(7, $record);
+	db("INSERT INTO translations (string_id, language, text) SELECT id, 'tr', 'translated' FROM translation_strings WHERE id NOT IN (SELECT string_id FROM translations)");
+}
+
+if (strpos($argv[1], 'reworded') === 0) {
+	db("INSERT INTO shared_components VALUES (1, '" . e($pg_rt_widget) . "')");
+}
+
 $pg_rt_before = pg_rt_store();
 $pg_rt_queries = array();
 
@@ -270,6 +298,86 @@ switch ($argv[1]) {
 		pg_tr_widget_records_saved($pg_rt_widget);
 		break;
 
+	case 'reworded_once':
+		pg_rt_reword(12, 2, '<p>First, new</p><p>Second of twelve</p>');
+		break;
+
+	case 'reworded_twice':
+		pg_rt_reword(12, 2, '<p>First, new</p><p>Second of twelve</p>');
+		pg_rt_reword(12, 2, '<p>First, newer</p><p>Second of twelve</p>');
+		break;
+
+	// A wording replaced before anybody translated it gives way to the one before it.
+	case 'reworded_untranslated':
+		pg_rt_reword(12, 2, '<p>First, new</p><p>Second of twelve</p>');
+		db("DELETE FROM translations WHERE string_id = (SELECT id FROM translation_strings WHERE source_text = 'First, new')");
+		pg_rt_reword(12, 2, '<p>First, newer</p><p>Second of twelve</p>');
+		break;
+
+	case 'reworded_back':
+		pg_rt_reword(12, 2, '<p>First, new</p><p>Second of twelve</p>');
+		pg_rt_reword(12, 2, '<p>First of twelve</p><p>Second of twelve</p>');
+		break;
+
+	case 'reworded_plain':
+		db("UPDATE form_fields SET wysiwyg = 0 WHERE id = 2");
+		$pg_rt_text = "One line\nand a second";
+		pg_rt_reword(12, 2, $pg_rt_text);
+		pg_rt_reword(12, 2, 'Another line');
+		$pg_rt_between = pg_rt_store();
+		pg_rt_reword(12, 2, 'A third line');
+		break;
+
+	// 11's title is on a page and 12's is 13's too; 13 names another as its earlier one.
+	case 'reworded_shared':
+		db("UPDATE translation_uses SET prev_string_id = " . pg_rt_string('First of twelve') . " WHERE field = 'r13:2#0'");
+
+		foreach (array('One', 'Two', 'Three') as $pg_rt_text) {
+			pg_rt_reword(11, 1, $pg_rt_text . ' kite');
+			pg_rt_reword(12, 1, $pg_rt_text . ' bird');
+			pg_rt_reword(12, 2, '<p>' . $pg_rt_text . ' fish</p><p>Second of twelve</p>');
+		}
+		break;
+
+	case 'reworded_other_kind':
+		db("UPDATE translation_strings SET kind = 'ui' WHERE source_text = 'First of twelve'");
+		pg_rt_reword(12, 2, '<p>First, new</p><p>Second of twelve</p>');
+		pg_rt_reword(12, 2, '<p>First, newer</p><p>Second of twelve</p>');
+		break;
+
+	case 'reworded_emptied':
+		pg_rt_reword(12, 2, '<p>First, new</p><p>Second of twelve</p>');
+		pg_rt_reword(12, 2, '');
+		break;
+
+	case 'reworded_emptied_plain':
+		pg_rt_reword(12, 1, '');
+		$pg_rt_between = pg_rt_store();
+		pg_rt_reword(13, 1, '');
+		break;
+
+	// Its answers are still there; only its earlier wordings are nobody's.
+	case 'reworded_incomplete':
+		db("UPDATE forms SET complete = '0' WHERE id = 12");
+		pg_rt_read(12);
+		$pg_rt_between = pg_rt_store();
+		pg_submitted_form_delete(12);
+		break;
+
+	// Every record of the form changes twice, read as a whole form is.
+	case 'reworded_whole_form':
+		foreach (array('new', 'newer') as $pg_rt_text) {
+			$pg_rt_queries = array();
+			db("UPDATE form_data SET data = '<p>' || form_id || ' $pg_rt_text</p><p>Second</p>' WHERE form_field_id = 2");
+			pg_tr_store_owner_segments('form_records', 7, pg_tr_form_record_segments(7));
+			db("INSERT INTO translations (string_id, language, text) SELECT id, 'tr', 'translated' FROM translation_strings WHERE id NOT IN (SELECT string_id FROM translations)");
+		}
+		break;
+
+	case 'reworded_nothing':
+		pg_rt_read(12);
+		break;
+
 	case 'untranslated_site':
 		$pg_rt_db->exec('DELETE FROM translation_uses');
 		$pg_rt_db->exec('DELETE FROM translation_strings');
@@ -287,5 +395,6 @@ echo json_encode(array(
 	'orphans'      => (int) db_value("SELECT COUNT(*) FROM translations WHERE string_id NOT IN (SELECT id FROM translation_strings)"),
 	'missing'      => count($pg_rt_after['strings']) - $pg_rt_after['translations'],
 	'previous'     => $pg_rt_after['previous'],
+	'strings_left' => $pg_rt_after['strings'],
 	'store'        => $pg_rt_asked,
 ), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);

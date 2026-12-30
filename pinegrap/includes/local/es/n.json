@@ -3792,6 +3792,7 @@
     "Not added:": "No añadidos:",
     "Not allowed": "No permitido",
     "Not allowed in an e-mail address: {var:1}": "No se permite en un correo electrónico: {var:1}",
+    "Not allowed until now, so it is off.": "No estaba permitido hasta ahora, por eso está desactivado.",
     "Not always: you can leave a key for us, and say so in the booking. We send you a message when the work is done.": "No siempre: puede dejarnos una llave e indicarlo en la reserva. Le enviamos un mensaje cuando el trabajo está hecho.",
     "Not an IP address or range: {var:1}": "No es una dirección IP ni un intervalo: {var:1}",
     "Not an address or a range: {var:1}": "No es una dirección ni un intervalo: {var:1}",

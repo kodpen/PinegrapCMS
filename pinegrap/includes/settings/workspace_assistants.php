@@ -218,7 +218,6 @@ if (ws_agents_ready()) {
     // does an application agent's Security test.
     foreach ($ws_agents as $ws_agent) {
         $ws_agent['fresh_secret'] = ($ws_agent_secret !== null) && ((int) $ws_agent_secret['id'] === (int) $ws_agent['id']);
-        $ws_agent['reach_wide'] = isset($ws_wide[(int) $ws_agent['id']]);
 
         if (isset($ws_months[(int) $ws_agent['id']])) {
             $ws_agent['month'] = $ws_months[(int) $ws_agent['id']];
@@ -274,10 +273,11 @@ if (!empty($ws_rows) || ws_agents_ready() || ws_mcp_ready() || ws_claude_schema_
 }
 
 // ── Permissions ──
-// What each assistant may do, area by area; its Edit opens the same drawer as
-// the list's. Whether they may propose bulk deletes is set beside the panel's
+// What each assistant may do, area by area; its Edit opens its permission
+// window, and the list's drawer where it has no application. Whether they may propose bulk deletes is set beside the panel's
 // own deletion switch, and a line here leads there.
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistants_permissions.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistants_permission_window.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/claude_key_reach.php');
 pg_api_panel_require('scopes');
 $ws_keeper = ws_assistants_permissions_keeper($ws_viewer, $ws_now);
@@ -302,16 +302,23 @@ if (!empty($ws_rows) || $ws_keeper || ws_bulk_ready()) {
         'leaves' => ws_assistants_permissions_leaves(),
         'wide'   => $ws_wide_keys,
         'groups' => api_scope_groups(),
+        'viewer' => $ws_viewer,
     ));
     $ws_card = ws_assistants_permissions_card_html($ws_may, array(
         'keeper' => $ws_keeper,
         'people' => $ws_people,
         'bulk'   => ws_bulk_ready() ? ws_assistants_fold_bulk_line(pg_settings_may_open('security', $user)) : '',
-    ), $ws_all);
+    ), $ws_all) . ws_permission_window_script();
     $ws_parts['ws-permissions'] = array('html' => $ws_card) + ws_assistants_fold_permissions($ws_may, $ws_keeper);
 
     if ($ws_all !== '') {
         $pg_settings_modals[] = ws_settings_assistants_all_drawer('ws-permissions', $ws_all, $ws_dialog);
+    }
+
+    foreach ($ws_may as $ws_may_row) {
+        if ($ws_may_row['window']) {
+            $pg_settings_modals[] = ws_settings_permission_drawer($ws_may_row, $ws_form, $ws_dialog);
+        }
     }
 }
 
@@ -327,16 +334,6 @@ if ($ws_assist !== null) {
     if ($ws_assist['admin']) {
         $pg_settings_modals[] = ws_settings_assist_never_drawer($ws_assist, !empty($pg_settings_in_dialog));
     }
-}
-
-// ── Changes without asking ──
-// What each assistant may do for the whole site without asking; drawn for
-// roles 0 to 2 alone.
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/standing_site_card.php');
-$ws_standing = ws_standing_site_card_values($ws_viewer);
-
-if ($ws_standing !== null) {
-    $ws_parts['ws-standing'] = array('html' => ws_standing_site_card_html($ws_standing)) + ws_assistants_fold_standing($ws_standing);
 }
 
 // ── Canvas templates ──

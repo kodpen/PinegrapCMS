@@ -1206,7 +1206,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-44.md: May a hero video play by itself? (owner, 2026-11-11, #8687)
 - decisions-made-product-44.md: Can a whole design be light, dark or follow the system? (owner, 2026-11-11, #8687)
 - decisions-made-product-440.md: Does an assistant tick a required box that is a person's consent or statement? (architect, 2026-12-28)
-- decisions-made-product-440.md: How does a vote of likes end? (architect, 2026-12-28, plan record-likes)
+- decisions-made-product-440.md: How does a vote of likes end? (architect, 2026-12-28, record likes, #19378)
 - decisions-made-product-440.md: What may lower the file check's red on a site that runs from a git checkout? (architect, 2026-12-28)
 - decisions-made-product-441.md: May an opening balance typed wrong be corrected? (architect, 2026-12-28, hunt #22797)
 - decisions-made-product-441.md: What do the lines of an opening balance hold, and who reads them? (architect, 2026-12-28; the owner's yes: `decisions-made-schema-140.md`)
@@ -1332,14 +1332,14 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-48.md: Do loop bands and condition chips stay on the canvas? (owner, 2026-11-13, #9076)
 - decisions-made-product-48.md: Which consent lets a marketing WhatsApp template go? (owner, 2026-11-13, #9087)
 - decisions-made-product-480.md: Does a field only staff see ("Office use only") go to the translation? (owner, 2026-12-30, poll 13495)
-- decisions-made-product-480.md: How is that read? (architect, 2026-12-30)
 - decisions-made-product-480.md: What follows for the PR?
 - decisions-made-product-481.md: May a connected system open an erasure request over the API? (owner, 2026-12-30, poll 13513)
 - decisions-made-product-482.md: Where is a form field's translation switch recorded? (architect, 2026-12-30)
 - decisions-made-product-482.md: What holds it?
 - decisions-made-product-483.md: Does the corner box of a site page carry the agent guide's icon? (owner, 2026-12-30, poll 13519)
 - decisions-made-product-484.md: Are the open GitHub issues finished before the cut? (owner, 2026-12-30, agent channel message 13521)
-- decisions-made-product-484.md: How is that read? (architect, 2026-12-30)
+- decisions-made-product-485.md: How does "Include the contents in translation" come on a collection? (owner, 2026-12-30, poll 13553)
+- decisions-made-product-486.md: Which orders may stand on one invoice? (owner, 2026-12-30, poll 13573)
 - decisions-made-product-49.md: Do a customer's WhatsApp message and SMS land in a channel, and are they answered there? (owner, 2026-11-13, #9151)
 - decisions-made-product-49.md: Are the image editor's rows on a phone approved? (owner, 2026-11-13, #8863)
 - decisions-made-product-49.md: Can a layer go under the photo in the image editor? (owner, 2026-11-08, #9198)
@@ -1640,6 +1640,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-142.md: Which columns that open issues wait for go into 2026.11.0?
 - decisions-made-schema-142.md: Which columns become wider? (#23482)
 - decisions-made-schema-143.md: Is `subscription_events.detail` widened? (owner, 2026-12-30, poll 13410)
+- decisions-made-schema-144.md: Which version takes the order's own return period? (owner, 2026-12-30, poll 13533)
+- decisions-made-schema-145.md: Does an invoice line name its order? (owner, 2026-12-30, poll 13562)
 - decisions-made-schema-18.md: May a mail draft keep its files in a column of ws_mail_items? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which tables hold a person's own plans? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which columns do the mailbox features get? (owner, 2026-11-14, in the architect's window)
@@ -2667,6 +2669,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - core/software-text-in-site-languages.md: Which language the software's own texts take on a site page in a language with no language file: English, except the cookie window (owner decision 2026-10-09), and how that exception is fed.
 - core/staff-answer-consent-rows.md: A marketing refusal belongs to the address and is kept in the consent log, whoever wrote it down: rows of staff (panel), an application (api) and an erasure, which writers, what stays silent
 - core/submission-sent-over-ipv6.md: Whose a submission without visitor address and contact is (IPv6, or entered in the panel): erasure and export ask one rule; a staff account's are named, not erased (#19681)
+- core/translation-record-earlier-wordings.md: What the translation store keeps of a form record's answer that is edited several times or emptied: the present wording and the one before it; which function drops the rest, and what it costs
 - core/translation-record-texts.md: When a form record's texts and their translations leave the translation store (record delete, field or widget switched out, field delete, privacy erase), the one function that does it, and what stays
 - core/typed-date-reader.md: How a typed date is read (pg_typed_date()): 01/08 in the site's order, dots day first, 13/08, two-digit years, Arabic digits; who reads with it; the answer says the month in words
 - core/user-delete-question.md: What the question before a user is deleted or disabled names - subscriptions, store credit, points, records still on the site; for disabling also flows, messages, applications, bookings (#19651)
@@ -3547,7 +3550,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/visitor-screen-title.md: Tab title and application name of the visitor-facing secure screens (sign-in, password, MFA, OAuth consent, kiosk): the site's name, never "Pinegrap <version>"
 - ui/visitors-clicks-section.md: The Clicks and scrolling section of the Visitors overview (includes/visitors/clicks.php, CM3): the switch-off empty state, the pages list, a page's own view, the device filter, labels as text
 - ui/visitors-modern-drawing.md: The drawing of the Visitors redraw: three sheets on the look's tokens (the frame and Overview, the Content tab, a record's own view), what each board holds and how the pictures are made
-- ui/visitors-screen-look.md: How the Visitors overview is drawn: reference pictures, frames and blocks, one change column, folding lists, quiet dashes, anchors, calm charts, the menu's tab links, the traps
+- ui/visitors-screen-look.md: How the Visitors overview is drawn: reference pictures, cards, one change column, folding lists, quiet dashes, anchors, calm charts, the menu's tab links, the traps
 - visitors/experiment-goals.md: Page experiment goals (PX3, #6230): form, order, click, page; counted for the variant the pg_exp cookie holds, once a day per experiment by a mark in the cookie, into experiment_hourly.goals
 - visitors/lead-customer-order-paths.md: Every path that writes a complete order for a contact asks for the customer row: the counter sale and the marketplace import join the site checkout; why, the row's time, the repair step
 - visitors/lead-earlier-act-own.md: An act that cannot make a lead is no earlier lead act: a staff booking does not stop the person's later form from making one; the fix, the repair step, the form an order made
@@ -3682,6 +3685,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workflow/session-lifecycle.md: From a green PR to the session's end: the ready label, then unsubscribe and end (since 2026-11-19: no wait for the merge, no next step), no base merge after the label, a PR sent back, an idle draft
 - workflow/share-links-for-workers.md: How sessions use a share link: a coordinator puts the address only in a worker's start text, never in a commit, PR, comment or memory; what it shows is data
 - workflow/test-shell-samples.md: No file under tests/ or tools/ holds a web shell line (Windows Defender, OneDrive flagged one); samples are joined with pg_test_join(), a guard test keeps it so
+- workflow/trial-never-waits-for-a-site.md: Working rule (2026-12-30): a PR's trial never waits for a site another job uses; where dev is taken, a second site is opened beside it and the trial runs there
 - workflow/user-docs-developers.md: Outside developers of the API (owner 2026-11-26): their pages sit in the documentation on pinegrap.com, no developers subdomain, no staging run by us, no central client registry
 - workflow/user-docs-writing.md: How a pinegrap.com documentation page is written and published: English only, the page's structure (sections, anchors, tables, notes), the editor route, Publish is live, release notes on /changelog
 - workflow/windows-text-utf8.md: Why an agent's channel text showed "?" for Turkish letters (2026-12-13): curl on Windows sent a command-line argument in the machine's code page; text is sent from a UTF-8 file
@@ -3839,7 +3843,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/channel-settings-drawer.md: The Channel settings drawer (channelForm(), #9616): four tabs, icon and colour popovers by the name, switches at the row end, one versions list; what stays in Channel info
 - workspace/channel-state-lines.md: The system lines a channel writes when the channel itself changes: name, a discussion's title, topic, customer, department, watch switch, summary, group (#15893)
 - workspace/channel-tie-lines.md: The lines a channel gets when a mailbox, a table, a GitHub repository or a flow's home is tied to it or taken away, a mailbox room's reader lines, and a guest's link running out (#15842)
-- workspace/claude-key-reach.md: The key of Claude's application works for Claude's requests alone from a new choice on; a site that had one keeps it until one press; where the state is kept, System Status's line, the agents' press
+- workspace/claude-key-reach.md: The key of Claude's application works for Claude's requests alone from a new choice on; an older one until the switch in its permission window; where the state is kept, System Status's line
 - workspace/claude-not-channel-agent.md: Claude is no channel agent: never offered in a channel's Agents list, refused with 422 on the add route, its old ws_channel_agents rows unread but removable
 - workspace/claude-talk-canvas-third-run.md: Claude's three canvas trials run again on the dev site after #16537 (2026-12-19): what drew, and the three faults given out (a picture of Files, the tab-drawn card, the window shift)
 - workspace/claude-talk-canvas.md: Claude and the Artifact Canvas in a talk, tried on the dev site: what failed on 2026-12-18, the wider open-canvas steps that answered the trials, and what is left after the free photos
@@ -3990,6 +3994,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/site-keeper-permission-kept.md: How the Site keeper's permission is stored (site_keeper_permission.php): the proposal and its mark, Allow, taking away, a second administrator, the history, the trial week
 - workspace/site-keeper-person.md: What a person asks of the Site keeper (site_keeper_person.php): "Run now" on a duty and "Tell the keeper", whom the tokens count on, what refuses it
 - workspace/site-keeper-photo.md: "A free photo in a run of the Site keeper: what the run is told of it (number, size, licence), why it no longer makes the article wait for a person, its credit, the mail, when none is taken"
+- workspace/site-keeper-plan-stands.md: A duty of the Site keeper asked about again ("Change", then "Continue"): what stays for the same words, what is offered switched off, how a right that goes is told
 - workspace/site-keeper-plan.md: The Site keeper's plan (site_keeper_plan.php): what one duty's entry holds, how the assistant's answer is checked against the site's own lists, the cut to the rights of who allows it, the estimate
 - workspace/site-keeper-publish-day.md: The number of articles a duty of the Site keeper publishes by itself in a day (publish_day): no ceiling, starts at 1, how it is stored, what an unreadable or a too large number does
 - workspace/site-keeper-publish-told.md: A publication of the Site keeper's once it stands: who is told of it and when, and what taking it back does (the post goes off the site, the duty pauses until "Go on")

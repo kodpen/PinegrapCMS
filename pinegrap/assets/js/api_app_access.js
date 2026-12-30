@@ -5,7 +5,9 @@
  * (includes/api/app_permissions_view.php): an area's rail that sets its
  * permissions, the mixed state, the search, the three bulk buttons and
  * "What this application can do", and the firewall's limit under "Requests
- * per minute" (rateNotes()). bulkChoice(), areaChoice() and
+ * per minute" (rateNotes()). An assistant's permission window
+ * (includes/workspace/assistants_permission_window.php) is the same picker
+ * with a fourth stop, "alone", and a summary by level. bulkChoice(), areaChoice() and
  * moneyCount() are the twins of api_app_bulk_choice(), api_app_area_choice()
  * and api_app_bulk_money_count() in includes/api/app_access.php.
  *
@@ -17,6 +19,9 @@
 
 (function (root) {
 	'use strict';
+
+	// The settings dialog brings the tag again with its pane.
+	if (root.pgAppAccess) { return; }
 
 	// groups: key => {read: bool, write: bool}; which: none, read, write.
 	// Returns key => '', 'read' or 'write'.
@@ -125,6 +130,10 @@
 	// under it the names of those that move money.
 	function drawSummary(picker) {
 		var box = picker.querySelector('.api-pick-sum');
+		if (box.querySelector('[data-sum-level]')) {
+			drawLevels(picker, box);
+			return;
+		}
 		var list = box.querySelector('[data-pick-sum]');
 		var line = box.querySelector('template').content.firstElementChild;
 		list.textContent = '';
@@ -141,6 +150,33 @@
 			list.appendChild(item);
 		});
 		box.querySelector('[data-pick-sum-none]').hidden = (list.children.length !== 0);
+	}
+
+	// The summary by level (data-sum-level: read, write, alone): the areas
+	// that stand at it whole by their name, else the permissions that do.
+	function drawLevels(picker, box) {
+		var names = { read: [], write: [], alone: [] };
+		picker.querySelectorAll('.api-pick-area').forEach(function (area) {
+			var rows = rowsOf(area);
+			var part = shape(rows);
+			var whole = areaChoice(part.groups, part.choices);
+			if (names[whole] && rows.length > 1) {
+				names[whole].push(area.querySelector('.api-pick-what b').textContent);
+				return;
+			}
+			rows.forEach(function (row) {
+				var level = part.choices[row.dataset.group];
+				if (names[level]) { names[level].push(row.querySelector('[data-perm-name]').textContent); }
+			});
+		});
+		var any = false;
+		box.querySelectorAll('[data-sum-level]').forEach(function (line) {
+			var here = names[line.dataset.sumLevel];
+			line.hidden = (here.length === 0);
+			line.querySelector('[data-sum-names]').textContent = here.join(', ');
+			any = any || (here.length !== 0);
+		});
+		box.querySelector('[data-pick-sum-none]').hidden = any;
 	}
 
 	function countText(picker) {
@@ -265,7 +301,23 @@
 		say(picker, shown === 0 ? picker.querySelector('[data-pick-empty]').textContent : '');
 	}
 
+	// Puts the radios back where the page drew them: a drawer's Cancel.
+	function reset(picker) {
+		picker.pgBusy = true;
+		rowsOf(picker).forEach(function (row) {
+			row.querySelectorAll('input[type="radio"]').forEach(function (input) {
+				if (input.defaultChecked && !input.checked) {
+					input.checked = true;
+					input.dispatchEvent(new Event('change', { bubbles: true }));
+				}
+			});
+		});
+		picker.pgBusy = false;
+		refresh(picker);
+	}
+
 	function init(picker) {
+		picker.pgReady = true;
 		var box = picker.querySelector('[data-pick-search]');
 		box.addEventListener('input', function () { search(picker, box.value); });
 		// Return in the box searches; it never posts the form around it.
@@ -294,21 +346,40 @@
 		});
 	}
 
+	// Every picker on the page now, the ones not started yet started: a part
+	// read later brings its own.
+	function pickers() {
+		return Array.prototype.filter.call(document.querySelectorAll('[data-pg-app-access]'), function (picker) {
+			if (!picker.pgReady) {
+				init(picker);
+			}
+			return true;
+		});
+	}
+
 	function start() {
-		var pickers = document.querySelectorAll('[data-pg-app-access]');
-		pickers.forEach(init);
+		pickers();
 		// The screen's own script sets the radios when it opens an
 		// application or a starting point, without a change event; the picker
 		// is drawn again after every click and key that may have done so.
-		var later = function () { window.setTimeout(function () { pickers.forEach(refresh); }, 0); };
+		var later = function () { window.setTimeout(function () { pickers().forEach(refresh); }, 0); };
 		// The same on request, for a script that sets the radios with no
 		// click or key around it (the drawer opened again on page load).
-		root.pgAppAccess.refreshAll = function () { pickers.forEach(refresh); rateNotes(); };
+		root.pgAppAccess.refreshAll = function () { pickers().forEach(refresh); rateNotes(); };
 		document.addEventListener('input', rateNotes);
 		document.addEventListener('change', rateNotes);
 		rateNotes();
 		document.addEventListener('click', later, true);
 		document.addEventListener('keyup', later, true);
+		document.addEventListener('pg-set-later', pickers);
+		document.addEventListener('click', function (e) {
+			var button = e.target.closest ? e.target.closest('[data-pick-reset]') : null;
+			var drawer = button ? document.getElementById(button.getAttribute('data-pick-reset')) : null;
+			if (drawer) {
+				drawer.querySelectorAll('[data-pg-app-access]').forEach(reset);
+				drawer.querySelectorAll('input[type="checkbox"][name]').forEach(function (input) { input.checked = input.defaultChecked; });
+			}
+		});
 	}
 
 	if (document.readyState === 'loading') {

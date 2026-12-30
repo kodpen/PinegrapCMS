@@ -9,8 +9,8 @@
  * seo_search_daily (includes/fn/search_console.php). Google publishes them
  * two or three days late, so the section's window has the overview period's
  * length but ends on the latest day with figures when the period runs past
- * it; the dates are said under the tiles. A site not linked to Search
- * Console gets a small card pointing to search_console.php instead.
+ * it; the dates are said under the figures. A site not linked to Search
+ * Console gets a card pointing to search_console.php instead.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -23,6 +23,7 @@ if (!defined('PG_VISITORS_SCREEN')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/search_console.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/visitors/cards.php');
 
 // How many rows each list shows.
 const PG_VISITORS_GOOGLE_TOP = 10;
@@ -165,14 +166,11 @@ function pg_visitors_google_percent($fraction)
  */
 function pg_visitors_google_unlinked()
 {
-    $body = '
-        <div class="pg-visitors-google-unlinked">
-            <i class="bi bi-google" aria-hidden="true"></i>
-            <p class="mb-0">' . h(lang('Link the site to Google Search Console to see here the searches that bring visitors, how often Google shows the pages and where they rank.')) . '</p>
-            <a class="btn btn-sm btn-outline theme-primary" href="search_console.php">' . h(lang('Set up Search Console')) . '</a>
-        </div>';
+    $title = lang('Google Search');
 
-    return pg_visitors_section('google', lang('Google Search'), $body);
+    return pg_visitors_cards('google', $title, pg_visitors_card($title, '<p class="pg-visitors-empty is-start">'
+        . h(lang('Link the site to Google Search Console to see here the searches that bring visitors, how often Google shows the pages and where they rank.')) . '</p>'
+        . '<a class="pg-button pg-button-quiet pg-button-sm" href="search_console.php">' . h(lang('Set up Search Console')) . '</a>'));
 }
 
 /**
@@ -206,7 +204,7 @@ function pg_visitors_google_figure($text, $sort)
 }
 
 /**
- * The change of the average position on its tile: in places, never a
+ * The change of the average position on its card: in places, never a
  * percentage (pg_gsc_position_change()), the arrow up for a higher rank,
  * which is a smaller number. The words carry good or bad as well as the
  * colour, so a screen reader hears "up 0.5 places".
@@ -245,18 +243,19 @@ function pg_visitors_section_google(array $period, array $user)
         return pg_visitors_google_unlinked();
     }
 
-    $aside = '<a href="search_console.php">' . h(lang('Search Console')) . '</a>';
+    $title = lang('Google Search');
+    $aside = '<a class="pg-visitors-link" href="search_console.php">' . h(lang('Search Console')) . '</a>';
     $latest = pg_gsc_latest_day();
 
     if ($latest === '') {
-        return pg_visitors_section('google', lang('Google Search'), pg_visitors_empty(lang('No figures yet. Google publishes them two or three days late; the daily job downloads them as they come.')), $aside);
+        return pg_visitors_cards('google', $title, pg_visitors_card($title, pg_visitors_empty(lang('No figures yet. Google publishes them two or three days late; the daily job downloads them as they come.')), '', 3, $aside));
     }
 
     $window = pg_visitors_google_window($period, $latest);
     $now = pg_gsc_totals($window['from'], $window['to']);
 
     if ($now['impressions'] <= 0) {
-        return pg_visitors_section('google', lang('Google Search'), pg_visitors_empty(), $aside);
+        return pg_visitors_cards('google', $title, pg_visitors_card($title, pg_visitors_empty(), '', 3, $aside));
     }
 
     // Days never downloaded would count as zero, so the window before is
@@ -279,12 +278,12 @@ function pg_visitors_section_google(array $period, array $user)
         return pg_visitors_change($now[$key], is_array($before) ? $before[$key] : null);
     };
 
-    $tiles = '<div class="pg-visitors-tiles">'
-        . pg_visitors_tile(lang('Clicks'), pg_format_number($now['clicks'], 0), $change('clicks'))
-        . pg_visitors_tile(lang('Impressions'), pg_format_number($now['impressions'], 0), $change('impressions'))
-        . pg_visitors_tile(lang('Click rate'), pg_visitors_google_percent($now['ctr']), $change('ctr'))
-        . pg_visitors_tile(lang('Average position'), pg_format_number($now['position'], 1), $change('position'))
-        . '</div>';
+    $cards = pg_visitors_overview_figures(array(
+        array('label' => lang('Clicks'), 'icon' => 'bi-cursor', 'tone' => 'blue', 'value' => pg_format_number($now['clicks'], 0), 'note' => $change('clicks')),
+        array('label' => lang('Impressions'), 'icon' => 'bi-eye', 'tone' => 'violet', 'value' => pg_format_number($now['impressions'], 0), 'note' => $change('impressions')),
+        array('label' => lang('Click rate'), 'icon' => 'bi-percent', 'tone' => 'teal', 'value' => pg_visitors_google_percent($now['ctr']), 'note' => $change('ctr')),
+        array('label' => lang('Average position'), 'icon' => 'bi-list-ol', 'tone' => 'amber', 'value' => pg_format_number($now['position'], 1), 'note' => $change('position')),
+    ), array('compare' => false) + $period);
 
     $range = function ($from, $to) {
         $text = prepare_form_data_for_output($from, 'date', false);
@@ -314,14 +313,16 @@ function pg_visitors_section_google(array $period, array $user)
         $impressions[] = $values['impressions'];
     }
 
-    $chart = pg_visitors_chart('google_chart', array(
+    $chart = pg_visitors_card(lang('Clicks and impressions by day'), pg_visitors_chart('google_chart', array(
         'labels'  => $labels,
         'series'  => array(
             array('label' => lang('Clicks'), 'data' => $clicks),
             array('label' => lang('Impressions'), 'data' => $impressions, 'axis' => 'right', 'dashed' => true),
         ),
         'caption' => lang('Clicks and impressions by day'),
-    ));
+        'headed'  => true,
+        'height'  => '176px',
+    )), '', 3, pg_visitors_card_legend(lang('Clicks'), lang('Impressions')));
 
     $settings = pg_gsc_settings();
     $property = $settings['property'];
@@ -372,20 +373,24 @@ function pg_visitors_section_google(array $period, array $user)
         return $out;
     };
 
-    $block = function ($title, $text, $table) {
-        return pg_visitors_block($title, ($text !== '' ? '<p class="pg-visitors-google-hint">' . h($text) . '</p>' : '') . $table, 'pg-visitors-google-block');
+    $table = function ($title, $id, $first, array $rows, $hint = '') use ($figure_headings) {
+        return pg_visitors_card_table($title, array_merge(array($first), $figure_headings), $rows, array('id' => $id, 'limit' => PG_VISITORS_LIST_ROWS), '', array('hint' => $hint));
     };
 
-    $body = $tiles . '
-        <p class="pg-visitors-google-note">' . h($note) . '</p>
-        ' . $chart . '
-        <div class="pg-visitors-google-grid">
-            ' . $block(lang('Top searches'), '', pg_visitors_table(array_merge(array(lang('Search query')), $figure_headings), $query_rows, array('caption' => lang('Top searches'), 'id' => 'google_queries', 'limit' => PG_VISITORS_LIST_ROWS))) . '
-            ' . $block(lang('Top pages'), '', pg_visitors_table(array_merge(array(lang('Page')), $figure_headings), $page_rows, array('caption' => lang('Top pages'), 'id' => 'google_pages', 'limit' => PG_VISITORS_LIST_ROWS))) . '
-            ' . $block(lang('Shown often, rarely clicked'), lang('Searches shown more often than most whose click rate is under half the site\'s: a better title and description can win the click.'), pg_visitors_table(array_merge(array(lang('Search query')), $figure_headings), $chance_rows($chances['low_ctr']), array('caption' => lang('Shown often, rarely clicked'), 'id' => 'google_low_ctr', 'limit' => PG_VISITORS_LIST_ROWS))) . '
-            ' . $block(lang('Close to the first page'), lang('Searches at an average position from 8 to 20: a little more work can move the page up.'), pg_visitors_table(array_merge(array(lang('Search query')), $figure_headings), $chance_rows($chances['near']), array('caption' => lang('Close to the first page'), 'id' => 'google_near', 'limit' => PG_VISITORS_LIST_ROWS))) . '
-        </div>
-        <p class="pg-visitors-google-hint">' . h(lang('Searches Google keeps anonymous for privacy are in the totals but not in the list of searches, so the list adds up to less.')) . '</p>';
+    $query = lang('Search query');
 
-    return pg_visitors_section('google', lang('Google Search'), $body, $aside);
+    $cards .= '
+        <p class="pg-visitors-cards-note">' . h($note) . '</p>
+        ' . $chart . '
+        <div class="pg-visitors-pair is-figures">'
+        . $table(lang('Top searches'), 'google_queries', $query, $query_rows)
+        . $table(lang('Top pages'), 'google_pages', lang('Page'), $page_rows)
+        . '</div>
+        <div class="pg-visitors-pair is-figures">'
+        . $table(lang('Shown often, rarely clicked'), 'google_low_ctr', $query, $chance_rows($chances['low_ctr']), lang('Searches shown more often than most whose click rate is under half the site\'s: a better title and description can win the click.'))
+        . $table(lang('Close to the first page'), 'google_near', $query, $chance_rows($chances['near']), lang('Searches at an average position from 8 to 20: a little more work can move the page up.'))
+        . '</div>
+        <p class="pg-visitors-cards-note">' . h(lang('Searches Google keeps anonymous for privacy are in the totals but not in the list of searches, so the list adds up to less.')) . '</p>';
+
+    return pg_visitors_cards('google', $title, $cards, $aside);
 }

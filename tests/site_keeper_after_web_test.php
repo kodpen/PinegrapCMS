@@ -132,7 +132,8 @@ function test_site_keeper_after_web_tells_at_once_when_publishing_is_given()
 
 	pg_assert_same('at_once', $report(null, $plan(array())), 'the right after the web');
 	pg_assert_same('at_once', $report(null, $plan(array('publish' => true, 'areas' => array('page_new' => 'apply')) + $none)), 'the plain one');
-	pg_assert_same('at_once', $report($plan($none), $plan(array())), 'given to a duty that stood');
+	pg_assert_same('at_once', $report($plan(array('text' => 'Read the news.') + $none), $plan(array())), 'given to a duty that stood, on new words');
+	pg_assert_same('summary', $report($plan($none), $plan(array())), 'read anew from the same words it is off until a person turns it on');
 	pg_assert_same('summary', $report($plan(array()), $plan(array())), 'chosen afterwards');
 	pg_assert_same('summary', $report(null, $plan($none)), 'no right to publish');
 }

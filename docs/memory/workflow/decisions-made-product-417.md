@@ -18,4 +18,4 @@ description: Decisions made, product part 417 (2026-12-28): the ERP's "Make" ent
 - A saved make is never edited: undo with a reason, then a new entry. Base currency only.
 - Each step leaves the product working if the next one misses the cut, and for a shop without a make every cost helper answers as before.
 
-Related: docs/memory/plans/erp-make-entry.md, docs/memory/erp/erp-stock-moves-and-cost.md
+Related: docs/memory/erp/erp-make-ledger.md, docs/memory/erp/erp-stock-moves-and-cost.md

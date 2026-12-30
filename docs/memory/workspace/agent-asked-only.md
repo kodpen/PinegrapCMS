@@ -21,7 +21,7 @@ description: The mark "Works only on what it is asked" of an application's agent
 - The person who asked is who set the wake: kept with the channel in the `config_text` row `ws_agent_wake_origin_<id>` (`<person>:<channel>`) and in the request's state as `by`. A wake the agent set itself has none and goes by the owner's reach alone. One function decides: `ws_api_asked_asker()`.
 
 ## Where is it kept and turned?
-- `config_text` row `ws_agent_asked_only_<agent id>` = 1, gone when off or when the agent is deleted. The switch is on the application's AI agent tab and in New application's "Agent in a channel"; an administrator turns it, turning it off is a Site Log line. Site Settings' agents list turns it on with one press for each agent without it, and System Status names those (claude-key-reach.md).
+- `config_text` row `ws_agent_asked_only_<agent id>` = 1, gone when off or when the agent is deleted. The switch is on the application's AI agent tab and in New application's "Agent in a channel"; an administrator turns it, turning it off is a Site Log line. The same switch stands in the agent's permission window (Site Settings › Assistants and agents › Permissions), and System Status names those without it (claude-key-reach.md).
 - `ws_agent_asked_only_kept($agent)` is the one place that can refuse turning it off, with its reason; today it never does.
 - The brief tells a marked agent to send `request=<id>` and which channel the run works in (`ws_agent_asked_brief_lines()`).
 

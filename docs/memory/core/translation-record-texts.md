@@ -13,6 +13,7 @@ description: When a form record's texts and their translations leave the transla
 - Field deleted: `pg_form_answers_delete_field()`, `edit_field.php`, `delete_fields.php`.
 - Field switched out or no text field any more: `pg_tr_form_fields_saved($form_page_id)` after the designer's form save and the Edit Field screen.
 - Widget's "include the contents in translation" turned off, or the widget set to another form: `pg_tr_widget_records_saved($before)` in `includes/panel/shared_component.php`. Nothing goes while another widget still includes the form's records.
+- Architect (2026-12-30): an answer reworded or emptied leaves no wording that no use names, as its text or its earlier one: [[translation-record-earlier-wordings]].
 
 ## What stays?
 - A text another record, a page or anything else uses, with its translations.
