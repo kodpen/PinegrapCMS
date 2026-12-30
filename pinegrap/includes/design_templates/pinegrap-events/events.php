@@ -70,7 +70,7 @@ $sample_events = array(
           'location' => lang('Online'), 'price' => lang('Free'),
           'summary' => lang('Three of this year\'s speakers answer your questions before the conference.'), 'image' => $photo('event-qa', 800, 450)),
     array('title' => lang('The Annual Conference'), 'event_date' => $event_on(2, 6), 'event_time' => '09:00', 'kind' => lang('Conference'),
-          'location' => $venue['name'], 'price' => sprintf(lang('Passes from %s'), $passes['day']['price']),
+          'location' => $venue['name'], 'price' => lang('With a conference pass'),
           'summary' => lang('Two days, four tracks and the evening reception. The programme and the speakers are on their own pages.'), 'image' => $photo('hero', 800, 450)),
 );
 

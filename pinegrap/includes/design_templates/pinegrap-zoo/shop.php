@@ -18,9 +18,9 @@
  * year_memberships); without the shop they keep their words.
  *
  * The prices are parts.php's own ($ticket_prices, $membership_prices,
- * $adoption_prices): the products are made from them, a listing prints each
- * product's own price, and only the adopt page writes its levels' prices
- * with $money(). A
+ * $adoption_prices): the products are made from them, and a listing prints
+ * each product's own price; the levels of the adopt page draw theirs from
+ * their product too (adopt_price_<level>). A
  * ticket is shown at the gate and a membership card is printed at the
  * membership desk, both from the receipt; a paid membership also renews the
  * buyer's membership of the site for a year; an adoption pack comes by
@@ -420,6 +420,17 @@ $no_memberships  = lang('No memberships on sale online right now: join at the me
 $ticket_item     = $shop_card('bi-ticket-perforated', $tickets['family']['title'], $tickets['family']['who'], $money($ticket_prices['family']), '3');
 $membership_item = $shop_card('bi-person-badge', $memberships['family']['title'], $memberships['family']['who'], $money($membership_prices['family']), '4');
 
+$adoption_price_widgets = array();
+foreach ($adoption_levels as $level_key => $l) {
+    // A level's price on the adopt page: the first animal's, as every
+    // animal's levels cost the same.
+    $adoption_price_widgets['adopt_price_' . $level_key] = pg_design_template_price_widget(sprintf(lang('adoption-price-%s'), $level_key), 'adoptions',
+        $el('p', 'pzo-price h4 fw-bold text-primary-emphasis mb-3', lang('Price'), array(
+            $span($money($adoption_prices[$level_key]), 'me-1', lang('Price'), $bind('__price_formatted')),
+            $span(lang('a year'), 'small', lang('Unit')),
+        )), $shop_sku('ZOO-ADOPT-', key($animals) . '_' . $level_key));
+}
+
 $shop_widgets = array(
 
     // The tickets and the memberships on the public pages about them.
@@ -587,4 +598,4 @@ $shop_widgets = array(
     ),
 );
 
-return array('pages' => $shop_pages, 'widgets' => $shop_widgets, 'catalog' => $catalog);
+return array('pages' => $shop_pages, 'widgets' => $shop_widgets + $adoption_price_widgets, 'catalog' => $catalog);

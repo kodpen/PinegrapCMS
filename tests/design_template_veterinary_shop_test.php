@@ -81,7 +81,7 @@ function test_veterinary_shop_catalog_follows_the_data()
 		pg_assert_same(false, $p['shippable'], $p['sku'] . ': a plan is not shipped');
 		if (!empty($p['featured'])) $featured[] = $p['sku'];
 		$monthly = call_user_func($d['money'], $d['plans'][$plan_keys[$p['sku']]]['price']);
-		pg_assert_contains($monthly, $p['description'], $p['sku'] . ': the description names the monthly price');
+		pg_assert_false(strpos($p['description'], $monthly) !== false, $p['sku'] . ': the description writes no price, the monthly product has it');
 	}
 	pg_assert_same($expect, $got, 'a product per plan in the data\'s order, at a year of its price');
 	pg_assert_same(array('VET-PLAN-ADULT'), $featured, 'the plan most owners choose is featured');

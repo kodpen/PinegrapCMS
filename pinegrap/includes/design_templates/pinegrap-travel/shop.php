@@ -90,6 +90,14 @@ $catalog = array(
             'description' => lang('The deposits that hold your places on a tour, and gift cards towards any journey.'),
             'products'    => $package_products,
         ),
+        // The deposits alone, for the price the pages' sentences name: the
+        // same products, found again by their SKU.
+        'deposits' => array(
+            'parent'      => 'packages',
+            'title'       => lang('Deposits'),
+            'description' => lang('The deposit that holds a place on each tour.'),
+            'products'    => array_slice($package_products, 0, count($tours)),
+        ),
     ),
 );
 
@@ -98,7 +106,7 @@ $catalog = array(
 // How paying works, in three steps.
 $package_steps = array(
     $step(1, lang('Book your places'), lang('Send a booking request; we confirm your places on the departure within a day.')),
-    $step(2, lang('Pay the deposit'), sprintf(lang('%s per traveller, for the tour we confirmed, at the checkout as for any order.'), $money($deposit))),
+    $step(2, lang('Pay the deposit'), lang('For each traveller on the tour we confirmed, at the checkout as for any order.')),
     $step(3, lang('The rest before you leave'), lang('The balance is due six weeks before departure; we write to you under your booking request.')),
 );
 
@@ -120,6 +128,7 @@ $shop_pages[] = array(
                     $col(array(
                         $section_header(lang('Paying for a tour'), lang('How it works')),
                         $el('ol', 'list-unstyled mb-0', lang('Steps'), $package_steps),
+                        $widget('deposit_from'),
                     ), '', '6'),
                     $col(array(
                         $el('div', 'p-4 rounded-4 bg-body border', lang('Box'), array(
@@ -212,6 +221,14 @@ $shop_total_row = function ($name, $label, $token, $flag = '', $class = '', $sty
 };
 
 $shop_widgets = array(
+
+    // The lowest deposit as the shop has it, beside the sentences that
+    // speak of it (pg_design_template_price_widget()).
+    'deposit_from' => pg_design_template_price_widget(lang('deposit-from'), 'deposits',
+        $el('p', 'small mt-2 mb-0', lang('Deposits'), array(
+            $span(lang('Deposit per traveller, from'), 'me-1', lang('Label')),
+            $span($money($deposit), 'fw-semibold', lang('Price'), $bind('__price_formatted')),
+        ))),
 
     // The packages on sale: the Tour Packages group's products, every one
     // on one page. The notice after an add links this shop's cart.

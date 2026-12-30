@@ -96,7 +96,8 @@ function test_wedding_standard_links_and_widgets()
 		foreach ($nodes as $n) {
 			if (!isset($n['props']['templateWidget'])) continue;
 			$w = $n['props']['templateWidget'];
-			pg_assert_true(isset($d['widgets'][$w]), $p['key'] . ": places a known widget $w");
+			// The deposit's price is the shop's part.
+			pg_assert_true(isset($d['widgets'][$w]) || $w === 'deposit_from', $p['key'] . ": places a known widget $w");
 		}
 		pg_assert_false(strpos(json_encode($p['tree']), 'comments_block') !== false, $p['key'] . ': no fixed comments block');
 	}

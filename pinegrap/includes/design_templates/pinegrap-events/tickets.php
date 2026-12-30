@@ -183,6 +183,13 @@ $total_row = function ($name, $label, $token, $flag = '', $class = '', $style = 
 
 $ticket_widgets = array(
 
+    // The lowest pass on sale, under the home's way to the passes.
+    'passes_from' => pg_design_template_price_widget(lang('passes-from'), 'tickets',
+        $el('p', 'small text-body-secondary mt-1 mb-0', lang('Price'), array(
+            $span(lang('Starting at'), 'me-1', lang('Label')),
+            $span($passes['day']['price'], 'fw-semibold', lang('Price'), $bind('__price_formatted')),
+        ))),
+
     // The passes on sale: the Tickets group's products, each a card with
     // its name (the link to its page), what it includes, its price with the
     // reference price the shop's rule names, Add to cart, a mark while the

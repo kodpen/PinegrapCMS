@@ -82,7 +82,7 @@ $course_groups['membership'] = array(
             'sku'             => 'COURSES-MEMBERSHIP-MONTHLY',
             'title'           => lang('All-Access Membership, Renewed Monthly'),
             'description'     => lang('The members\' library and the monthly live sessions, renewed every month until you stop it in My Account.') . ' ' . implode(' · ', $membership['items']),
-            'price'           => array('USD' => 19, 'TRY' => 699),
+            'price'           => array('USD' => 19, 'EUR' => 18, 'GBP' => 16, 'TRY' => 699),
             'shippable'       => false,
             'membership_days' => 31,
             'recurring'       => array('period' => 'Monthly'),
@@ -289,7 +289,7 @@ $course_card = function ($key) use ($courses, $instructors, $course_lessons, $el
             $el('div', 'd-flex flex-wrap align-items-center gap-3 small text-body-secondary mt-auto', lang('Course Details'), array(
                 $el('span', 'd-inline-flex align-items-center gap-1', lang('Lessons'), array($icon('bi-collection-play'), $span(sprintf(lang('%d lessons'), count($course_lessons($key))), '', lang('Text')))),
                 $el('span', 'd-inline-flex align-items-center gap-1', lang('Length'), array($icon('bi-clock'), $span($c['length'], '', lang('Text')))),
-                $price($c['price'], 'fs-5 fw-bold text-body', 'ms-auto text-end'),
+                $price(pg_design_template_price_text($c['prices']), 'fs-5 fw-bold text-body', 'ms-auto text-end'),
             )),
         )),
     ));
@@ -298,7 +298,7 @@ $course_card = function ($key) use ($courses, $instructors, $course_lessons, $el
 $course_line = function ($key) use ($courses, $el, $link, $price) {
     return $el('div', 'd-flex justify-content-between align-items-center gap-3 py-2 border-top', lang('Course Line'), array(
         $link($courses[$key]['title'], '{{page:course_' . $key . '}}', 'link-body-emphasis', array(), array('_bindings' => array('text' => '__short_description'))),
-        $price($courses[$key]['price'], 'fw-bold', 'text-end'),
+        $price(pg_design_template_price_text($courses[$key]['prices']), 'fw-bold', 'text-end'),
     ));
 };
 // The buy box: the price, Add to cart beside the heart, and the way to the
@@ -322,7 +322,7 @@ $membership_box = $el('div', 'border rounded-4 p-3 mb-3', lang('Membership'), ar
     $el('h3', 'h6 fw-bold mb-1', lang('Product Name'), array(
         $link(lang('All-Access Membership, One Year'), '#', 'link-body-emphasis text-decoration-none', array(), array('_bindings' => array('text' => '__short_description', 'href' => '__detail_url'))),
     )),
-    $price(lang('$199'), 'fs-3 fw-bold text-primary', 'mb-2'),
+    $price(pg_design_template_price_text($membership['prices']), 'fs-3 fw-bold text-primary', 'mb-2'),
     $el('div', 'd-grid', lang('Buy Button'), array(
         $button(lang('Become a member'), 'primary', '', array('_bindings' => array('action' => 'catalog_add_to_cart'))),
     )),
@@ -337,25 +337,28 @@ $gift_box = $col(array(
             )),
             $el('div', 'pco-card-text small text-body-secondary', lang('Description'), array(), array('text' => $gift_cards[0]['description'], '_bindings' => array('text' => '__description'))),
             $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-3 mt-auto pt-3', lang('Buy Line'), array(
-                $price(lang('$50.00'), 'fs-5 fw-bold', 'col'),
+                $price(pg_design_template_price_text($gift_cards[0]['price']), 'fs-5 fw-bold', 'col'),
                 $button(lang('Add to cart'), 'primary', 'position-relative z-2 text-nowrap', array('size' => 'sm', '_bindings' => array('action' => 'catalog_add_to_cart'))),
             )),
         )),
     )),
 ), '6', '4');
 
+// The sample amount the receipt's bound figures hold in the editor.
+$sample_price = pg_design_template_price_text($courses['web']['prices']);
+
 // A line of the receipt's totals, shown while its flag holds.
-$total_row = function ($name, $label, $token, $flag = '', $class = '', $style = 'text-align:right') use ($el, $span, $bind, $show_when, $mail_style) {
+$total_row = function ($name, $label, $token, $flag = '', $class = '', $style = 'text-align:right') use ($sample_price, $el, $span, $bind, $show_when, $mail_style) {
     return $el('tr', $class, $name, array(
         $el('td', 'ps-0' . ($class === '' ? ' text-body-secondary' : ''), lang('Label'), array($span($label, '', lang('Text')))),
-        $el('td', 'pe-0 text-end', lang('Value'), array($span(lang('$79.00'), '', lang('Amount'), $bind($token))), $mail_style($style)),
+        $el('td', 'pe-0 text-end', lang('Value'), array($span($sample_price, '', lang('Amount'), $bind($token))), $mail_style($style)),
     ), $flag !== '' ? $show_when($flag) : array());
 };
 
 $first_course = reset($courses);
 $shop_widgets = array();
 foreach ($courses as $key => $c) {
-    $shop_widgets['buy_' . $key] = $group_listing('course_' . $key, 'courses_' . $key, 1, $buy_box($c['price'], lang('Buy the course')));
+    $shop_widgets['buy_' . $key] = $group_listing('course_' . $key, 'courses_' . $key, 1, $buy_box(pg_design_template_price_text($c['prices']), lang('Buy the course')));
     // Placed on more pages than one; they name the page they lead to, so a
     // site that takes only some of the template's pages (site_capability.php)
     // and not that one gets no card leading nowhere.
@@ -537,7 +540,7 @@ $shop_widgets += array(
                                 pg_sw_order_event_lines(true),
                             ), $mail_style('padding:8px 0;border-bottom:1px solid #ccfbf1')),
                             $el('td', 'pe-0 text-end', lang('Total'), array(
-                                $span(lang('$79.00'), '', lang('Amount'), $bind('__item_total')),
+                                $span($sample_price, '', lang('Amount'), $bind('__item_total')),
                             ), $mail_style('padding:8px 0;border-bottom:1px solid #ccfbf1;text-align:right')),
                         )),
                     )),

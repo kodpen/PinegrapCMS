@@ -89,8 +89,8 @@ $catalog = array(
             'description' => lang('Shoot deposits for each package and gift vouchers, sent by e-mail.'),
             'products'    => $session_products,
         ),
-        // The deposits alone, for the packages page: the same products,
-        // found again by their SKU.
+        // The deposits alone, for the packages page and the lowest one the
+        // questions name: the same products, found again by their SKU.
         'deposits' => array(
             'parent'      => 'sessions',
             'title'       => lang('Shoot Deposits'),
@@ -248,6 +248,14 @@ $shop_total_row = function ($name, $label, $token, $flag = '', $class = '', $sty
 };
 
 $shop_widgets = array(
+
+    // The lowest deposit as the shop has it, beside the sentences that
+    // speak of it (pg_design_template_price_widget()).
+    'deposit_from' => pg_design_template_price_widget(lang('deposit-from'), 'deposits',
+        $el('p', 'small mt-2 mb-0', lang('Deposits'), array(
+            $span(lang('Shoot deposit, from'), 'me-1', lang('Label')),
+            $span($money($package_deposits['mini']), 'fw-semibold', lang('Price'), $bind('__price_formatted')),
+        ))),
 
     // The deposits and vouchers on sale: the Photo Sessions group's
     // products, every one on one page. The notice after an add links this

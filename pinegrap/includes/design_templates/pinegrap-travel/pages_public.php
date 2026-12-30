@@ -253,7 +253,6 @@ $deal_cards_row = array();
 foreach (array_keys($deals) as $key) $deal_cards_row[] = $deal_card($key);
 $testimonial_cols = array();
 foreach (array_keys($testimonials) as $n) $testimonial_cols[] = $testimonial_card($n);
-$deposit_text = $money($deposit);
 
 // ── Home ────────────────────────────────────────────────────────────────
 
@@ -384,7 +383,7 @@ $public_pages[] = array(
 $booking_steps = array(
     array(lang('Send a booking request'), lang('Choose a tour, a departure date and how many travel; the request opens an account for you.')),
     array(lang('We confirm your places'), lang('A planner checks the departure and answers within a day with the price for your group.')),
-    array(lang('Pay the deposit'), sprintf(lang('A deposit of %s per traveller holds your places; the rest is paid six weeks before departure.'), $deposit_text)),
+    array(lang('Pay the deposit'), lang('A deposit per traveller holds your places; the rest is paid six weeks before departure.')),
     array(lang('Get ready to go'), lang('Two weeks before departure you receive the final itinerary, the hotels and your tour leader\'s phone.')),
 );
 $step_items = array();
@@ -446,10 +445,11 @@ $public_pages[] = array(
                     $col(array(
                         $heading('h2', lang('Paying for your tour'), 'ptv-display h3 mb-3'),
                         $check_list(array(
-                            sprintf(lang('A deposit of %s per traveller once we confirm your places'), $deposit_text),
+                            lang('A deposit per traveller once we confirm your places'),
                             lang('The balance six weeks before departure'),
                             lang('Prices are per traveller sharing a double room and include taxes'),
                         )),
+                        $widget('deposit_from'),
                     ), '', '6'),
                     $col(array(
                         $heading('h2', lang('If you need to cancel'), 'ptv-display h3 mb-3'),
@@ -525,7 +525,7 @@ $public_pages[] = array(
 // section of its own ($faq).
 $faq_group = function ($id, $title, $items) use ($el, $heading, $faq) {
     $children = array();
-    foreach ($items as $n => $q) $children[] = $faq($n + 1, $q[0], $q[1], $q[2], $id);
+    foreach ($items as $n => $q) $children[] = $faq($n + 1, $q[0], $q[1], $q[2], $id, isset($q[3]) ? $q[3] : array());
     return $el('div', 'mb-5', $title, array(
         $heading('h2', $title, 'ptv-display h4 mb-3'),
         $el('div', 'accordion', lang('Questions'), $children, array('id' => $id)),
@@ -557,7 +557,7 @@ $public_pages[] = array(
                             array(lang('Are children welcome?'), lang('Children from eight years on are welcome on every tour with a parent; for a family we suggest a tailor-made journey.'), lang('children, kids, family, age')),
                         )),
                         $faq_group('tv-faq-payments', lang('Payments'), array(
-                            array(lang('How much is the deposit?'), sprintf(lang('%s per traveller, paid once we confirm your places. The balance is due six weeks before departure.'), $deposit_text), lang('deposit, down payment, balance')),
+                            array(lang('How much is the deposit?'), lang('A deposit per traveller, paid once we confirm your places. The balance is due six weeks before departure.'), lang('deposit, down payment, balance'), array($widget('deposit_from'))),
                             array(lang('What if I need to cancel?'), lang('More than six weeks before departure only the deposit is kept; closer to the date, part of the price. Travel insurance covers most reasons to cancel.'), lang('cancel, cancellation, refund, change')),
                             array(lang('Is my money protected?'), $agency['licence'] . '.', lang('protection, guarantee, licence, safe')),
                         )),

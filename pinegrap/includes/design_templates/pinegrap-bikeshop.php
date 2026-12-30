@@ -87,6 +87,7 @@ $bikeshop_css = '[data-pg-look="technical"], [data-pg-look="technical"] [data-bs
 .pbs-brand { font-weight: 800; line-height: 1; }
 .pbs-card-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
 .pbs-card-text > :last-child { margin-bottom: 0; }
+.pbs-row-picture { width: 7rem; }
 .pbs-display { font-weight: 700; line-height: 1.05; }
 .pbs-eyebrow { letter-spacing: .12em; }
 .pbs-hero .breadcrumb { --bs-breadcrumb-divider: "/"; }
@@ -107,7 +108,7 @@ $booking_price = function (array $prices) use ($base_currency) {
 
 return array(
     'name'        => lang('Bike Shop'),
-    'version'     => '1.0.18',
+    'version'     => '1.0.19',
     'framework'   => 'bootstrap5',
     'order'       => 147,
     'icon'        => 'bi-bicycle',

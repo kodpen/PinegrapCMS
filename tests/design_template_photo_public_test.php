@@ -107,7 +107,7 @@ function test_photo_public_home_widgets()
 			if (isset($n['props']['templateWidget'])) $widgets[$key][] = $n['props']['templateWidget'];
 		}
 	}
-	pg_assert_same(array('home' => array('home_galleries', 'google_reviews', 'home_posts'), 'packages' => array('deposit_list')), $widgets, 'the home\'s lists and the packages\' deposits');
+	pg_assert_same(array('home' => array('home_galleries', 'google_reviews', 'home_posts'), 'packages' => array('deposit_list'), 'faq' => array('deposit_from')), $widgets, 'the home\'s lists and the shop\'s deposits');
 }
 
 // A row of the price table for each package, with its price and deposit
@@ -160,8 +160,9 @@ function test_photo_public_faq_names_the_deposits()
 {
 	$d = _test_php_load();
 	$json = json_encode(_test_php_pages()['faq']['tree'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+	pg_assert_contains('"templateWidget":"deposit_from"', $json, 'the questions draw the deposit from the shop');
 	foreach (array('mini', 'wedding') as $key) {
-		pg_assert_contains(call_user_func($d['money'], $d['package_deposits'][$key]), $json, "the questions name the $key deposit");
+		pg_assert_false(strpos($json, call_user_func($d['money'], $d['package_deposits'][$key])) !== false, "the $key deposit is not written as text");
 	}
 }
 
