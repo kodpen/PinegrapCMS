@@ -235,3 +235,15 @@ function test_a_text_whose_owner_cannot_be_told_is_not_given_out()
 	// The update keeps its own numbers for a reader of every record.
 	pg_assert_same(5, $told['unused+']['total']);
 }
+
+// The visual editor asks before it reads a text's translations.
+function test_the_editors_translate_section_asks_for_the_same_reach()
+{
+	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/translations_action.php');
+	$from = (int) strpos($source, "case 'node':");
+	$node = substr($source, $from, (int) strpos($source, "case 'status':", $from) - $from);
+	$asked = strpos($node, 'pg_tr_reach_withheld($string_id, $translations_reach)');
+
+	pg_assert_true(strpos($node, "pg_tr_reach_where(((int) \$user['role'] < 3) || !empty(\$user['manage_forms']), \$user)") !== false);
+	pg_assert_true(($asked !== false) && ($asked < strpos($node, 'FROM translations WHERE')));
+}
