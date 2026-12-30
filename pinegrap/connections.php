@@ -1630,7 +1630,7 @@ if ($_POST) {
 				$liveform->add_notice(lang(array('string' => '{var:1} was disconnected.', 'vars' => $gateway_definition['label'])));
 				log_activity(lang(array('string' => 'removed the {var:1} connection', 'vars' => $gateway_definition['label'])), $_SESSION['sessionusername']);
 			} elseif (!$liveform->check_form_errors() && $gateway_values) {
-				$liveform->add_notice(lang(array('string' => 'The {var:1} keys were saved.', 'vars' => $gateway_definition['label'])));
+				$liveform->add_notice(lang(array('string' => 'The {var:1} keys were saved.', 'vars' => $gateway_definition['label'])) . connections_payment_saved_next($gateway_id));
 				log_activity(lang(array('string' => 'changed the {var:1} connection', 'vars' => $gateway_definition['label'])), $_SESSION['sessionusername']);
 			}
 
@@ -1684,7 +1684,7 @@ if ($_POST) {
 					pg_payment_settings_store($driver_id, $driver_decision['values'], $driver_decision['secrets'], $driver_decision['enabled'], $user['id']);
 					// The keys decide the driver's mode on System Status.
 					pg_system_status_forget();
-					$liveform->add_notice(lang(array('string' => 'The {var:1} keys were saved.', 'vars' => $driver_definition['label'])));
+					$liveform->add_notice(lang(array('string' => 'The {var:1} keys were saved.', 'vars' => $driver_definition['label'])) . connections_payment_saved_next($driver_id, $driver_id));
 					log_activity(lang(array('string' => 'changed the {var:1} connection', 'vars' => $driver_definition['label'])), $_SESSION['sessionusername']);
 				}
 
@@ -1741,7 +1741,7 @@ if ($_POST) {
 				$liveform->add_notice(lang(array('string' => '{var:1} was disconnected.', 'vars' => $method_definition['label'])));
 				log_activity(lang(array('string' => 'removed the {var:1} connection', 'vars' => $method_definition['label'])), $_SESSION['sessionusername']);
 			} elseif (!$liveform->check_form_errors() && $method_values) {
-				$liveform->add_notice(lang(array('string' => 'The {var:1} keys were saved.', 'vars' => $method_definition['label'])));
+				$liveform->add_notice(lang(array('string' => 'The {var:1} keys were saved.', 'vars' => $method_definition['label'])) . connections_payment_saved_next($method_definition['page'], $method_id));
 				log_activity(lang(array('string' => 'changed the {var:1} connection', 'vars' => $method_definition['label'])), $_SESSION['sessionusername']);
 			}
 
@@ -2342,6 +2342,7 @@ function connections_state_pill($state) {
 	$pills = array(
 		'attention'     => array('amber', lang('Needs attention')),
 		'connected'     => array('teal', lang('Connected')),
+		'unused'        => array('blue', lang('Keys saved, not in use')),
 		'not_connected' => array('gray', lang('Not connected')),
 		'off'           => array('gray', lang('Off')),
 	);
@@ -3404,11 +3405,31 @@ function connections_gateway_page($page, $id, $may_manage) {
 						<span class="pg-text-meta d-block">' . h(lang('Site Settings')) . ' › ' . h(lang('Ecommerce')) . ' › ' . h(lang('Payment Methods')) . '</span>
 						<span class="pg-text-meta d-block">' . h($active ? lang('It takes the card payments now.') : lang('Another gateway, or none, takes the card payments now.')) . '</span>
 					</span>
-					<span class="connections-row-side">' . connections_state_pill(($connected && $active) ? 'connected' : 'not_connected') . '</span>
+					<span class="connections-row-side">' . connections_payment_use_pill($connected, $active) . '</span>
 					<i class="bi bi-chevron-right connections-row-chevron" aria-hidden="true"></i>
-				</a>' . connections_subscriptions_use_row($running, $connected);
+				</a>' . (($id === 'iyzico') ? connections_pay_with_iyzico_use_row($connected) : '') . connections_subscriptions_use_row($running, $connected);
 
 	return $page;
+
+}
+
+/* Pay with iyzico under iyzico's "Where it is used": it pays with the same
+   keys, and needs no chosen gateway. */
+
+function connections_pay_with_iyzico_use_row($connected) {
+
+	$active = pg_payment_builtin_offered('Pay With Iyzico', null, false);
+
+	return '
+				<a class="pg-card-inner-row connections-row" href="' . h(pg_settings_link('commerce', 'pgset-payments')) . '">
+					<span class="connections-row-main">
+						<span class="connections-row-name">' . h(lang('Pay with iyzico')) . '</span>
+						<span class="pg-text-meta d-block">' . h(lang('Site Settings')) . ' › ' . h(lang('Ecommerce')) . ' › ' . h(lang('Payment Methods')) . '</span>
+						<span class="pg-text-meta d-block">' . h(connections_method_use_line($active, $connected, 'Pay With Iyzico')) . '</span>
+					</span>
+					<span class="connections-row-side">' . connections_payment_use_pill($connected, $active) . '</span>
+					<i class="bi bi-chevron-right connections-row-chevron" aria-hidden="true"></i>
+				</a>';
 
 }
 
@@ -3440,6 +3461,47 @@ function connections_driver_webhook_help($definition, $webhook) {
 
 	if ($webhook['existing'] !== '') {
 		$html .= '<div class="pg-field-help">' . h($webhook['existing']) . '</div>';
+	}
+
+	return $html;
+
+}
+
+/* The state of one use of a payment service's keys: a row of "Where it is
+   used". */
+
+function connections_payment_use_pill($connected, $active) {
+
+	return connections_state_pill(pg_payment_uses_state(array(array('keys' => $connected, 'on' => $active))));
+
+}
+
+/* The next step after a payment service's keys were saved, following the
+   notice: '' while they are in use or not complete. */
+
+function connections_payment_saved_next($page, $only = '') {
+
+	$next = pg_payment_uses_next(pg_payment_connection_uses($page), function ($card, $place) {
+		return '<a class="alert-link" href="' . h(pg_settings_link('commerce', $card)) . '">' . h($place) . '</a>';
+	}, $only);
+
+	return $next ? ' ' . implode(' ', $next) : '';
+
+}
+
+/* The same on the service's page, under its status. */
+
+function connections_payment_status_next($page) {
+
+	$html = '';
+
+	$next = pg_payment_uses_next(pg_payment_connection_uses($page), function ($card, $place) {
+		return '<a href="' . h(pg_settings_link('commerce', $card)) . '">' . h($place) . '</a>';
+	});
+
+	foreach ($next as $line) {
+		$html .= '
+			<p class="pg-text-2 mt-4 mb-0">' . $line . '</p>';
 	}
 
 	return $html;
@@ -3590,7 +3652,7 @@ function connections_driver_page($page, $id, $may_manage) {
 						<span class="pg-text-meta d-block">' . h(lang('Site Settings')) . ' › ' . h(lang('Ecommerce')) . ' › ' . h(lang('Payment Methods')) . '</span>
 						<span class="pg-text-meta d-block">' . h($use_line) . '</span>
 					</span>
-					<span class="connections-row-side">' . connections_state_pill(($connected && $active) ? 'connected' : 'not_connected') . '</span>
+					<span class="connections-row-side">' . connections_payment_use_pill($connected, $active) . '</span>
 					<i class="bi bi-chevron-right connections-row-chevron" aria-hidden="true"></i>
 				</a>' . connections_subscriptions_use_row($running, $connected);
 
@@ -3677,7 +3739,7 @@ function connections_method_page($page, $id, $may_manage) {
 						<span class="pg-text-meta d-block">' . h(lang('Site Settings')) . ' › ' . h(lang('Ecommerce')) . ' › ' . h($card_name) . '</span>
 						<span class="pg-text-meta d-block">' . h(connections_method_use_line($active, $connected, ($id === 'givex') ? 'Givex' : 'PayPal Express Checkout')) . '</span>
 					</span>
-					<span class="connections-row-side">' . connections_state_pill(($connected && $active) ? 'connected' : 'not_connected') . '</span>
+					<span class="connections-row-side">' . connections_payment_use_pill($connected, $active) . '</span>
 					<i class="bi bi-chevron-right connections-row-chevron" aria-hidden="true"></i>
 				</a>';
 
@@ -6172,6 +6234,12 @@ if ($provider_page !== '') {
 	// PayPal Express Checkout's keys below PayPal Checkout's, and Givex's page.
 	if (pg_payment_method_connection_for_page($page_id) !== '') {
 		$page = connections_method_page($page, pg_payment_method_connection_for_page($page_id), connections_commerce_may_manage($user));
+	}
+
+	// Keys saved while nothing takes payments with them: what to do next,
+	// for who may open the card it is done on.
+	if (in_array($page_id, pg_connections_screen_commerce_pages(), true) && connections_commerce_may_manage($user)) {
+		$page['status_extra'] = connections_payment_status_next($page_id) . $page['status_extra'];
 	}
 
 	// A carrier label service's page: its keys and the Shipping card that

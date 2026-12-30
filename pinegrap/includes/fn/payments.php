@@ -4036,6 +4036,181 @@ function pg_payment_method_ready($id)
 }
 
 /**
+ * What the keys on a payment service's page of Connections are for: a card
+ * gateway's card payments (and Pay with iyzico, with the same keys), a
+ * payment method of its own, or both of PayPal's.
+ *
+ * @param string $page page key
+ * @return array list of 'id' (the gateway, driver or method), 'label' (its
+ *               name), 'gateway' (it takes the cards as the payment
+ *               gateway), 'keys' (every required key is stored), 'on' (it is
+ *               chosen or switched on), 'chosen' and 'cards' (a gateway's:
+ *               it is the one chosen, the card method is on), 'card' (the
+ *               Ecommerce card where that is set)
+ */
+function pg_payment_connection_uses($page)
+{
+    $page = (string) $page;
+    $cards = defined('ECOMMERCE_CREDIT_DEBIT_CARD') && ECOMMERCE_CREDIT_DEBIT_CARD;
+    $gateway = defined('ECOMMERCE_PAYMENT_GATEWAY') ? (string) ECOMMERCE_PAYMENT_GATEWAY : '';
+    $uses = array();
+
+    $gateway_use = function ($id, $definition, $keys) use ($cards, $gateway) {
+        $chosen = ($gateway === $definition['gateway']);
+
+        return array('id' => $id, 'label' => $definition['label'], 'gateway' => true, 'keys' => $keys, 'on' => $cards && $chosen, 'chosen' => $chosen, 'cards' => $cards, 'card' => 'pgset-payments');
+    };
+    $method_use = function ($id, $label, $keys, $on, $card) {
+        return array('id' => $id, 'label' => $label, 'gateway' => false, 'keys' => $keys, 'on' => $on, 'chosen' => $on, 'cards' => true, 'card' => $card);
+    };
+
+    $gateways = pg_payment_gateway_connections();
+
+    if (isset($gateways[$page])) {
+        $keys = pg_payment_gateway_connected($gateways[$page], pg_payment_gateway_connection_stored());
+        $uses[] = $gateway_use($page, $gateways[$page], $keys);
+
+        if ($page === 'iyzico') {
+            $uses[] = $method_use('pay_with_iyzico', lang('Pay with iyzico'), $keys, pg_payment_builtin_offered('Pay With Iyzico', null, false), 'pgset-payments');
+        }
+    }
+
+    if (pg_payment_driver_has_page($page)) {
+        $definition = pg_payment_driver($page);
+        $settings = pg_payment_settings($page);
+        $keys = pg_payment_driver_keys_complete(pg_payment_fields($page), $settings);
+        $uses[] = ($definition['kind'] === 'card')
+            ? $gateway_use($page, $definition, $keys)
+            : $method_use($page, $definition['label'], $keys, !empty($settings['enabled']), 'pgset-payments');
+    }
+
+    $method = pg_payment_method_connection_for_page($page);
+
+    if ($method !== '') {
+        $definition = pg_payment_method_connections()[$method];
+        $stored = pg_payment_method_connection_stored();
+        $uses[] = $method_use($method, $definition['label'], pg_payment_gateway_connected($definition, $stored), !empty($stored[$definition['switch']]), $definition['card']);
+    }
+
+    return $uses;
+}
+
+/**
+ * The state those uses give together: 'connected' while one takes payments
+ * with its keys, 'unused' while keys are complete and none does, else
+ * 'not_connected'. Pure.
+ *
+ * @param array $uses pg_payment_connection_uses(), or one of them in a list
+ * @return string
+ */
+function pg_payment_uses_state($uses)
+{
+    $state = 'not_connected';
+
+    foreach ($uses as $use) {
+        if (!$use['keys']) {
+            continue;
+        }
+
+        if ($use['on']) {
+            return 'connected';
+        }
+
+        $state = 'unused';
+    }
+
+    return $state;
+}
+
+/**
+ * What to do next with keys that are saved and not in use: a gateway is
+ * chosen as the payment gateway (with the card method on), a payment method
+ * of its own is switched on, each on its card of Site Settings › Ecommerce,
+ * which the sentence links to. Pure but for lang().
+ *
+ * @param array    $use  one of pg_payment_connection_uses()
+ * @param callable $link gives the link's HTML from a card's anchor and the
+ *                       text of its place
+ * @return string HTML
+ */
+function pg_payment_use_next_html($use, $link)
+{
+    $label = h($use['label']);
+    $place = lang('Site Settings') . ' › ' . lang('Ecommerce') . ' › ' . (($use['card'] === 'pgset-giftcards') ? lang('Gift cards') : lang('Payment Methods'));
+    $place = call_user_func($link, $use['card'], $place);
+
+    if (!$use['gateway']) {
+        return lang(array('string' => 'Switch on {var:1} in {var:2} to offer it at checkout.', 'vars' => array($label, $place)));
+    }
+
+    if ($use['cards']) {
+        return lang(array('string' => 'Choose {var:1} as the payment gateway in {var:2} to take card payments.', 'vars' => array($label, $place)));
+    }
+
+    return $use['chosen']
+        ? lang(array('string' => 'Switch on Cards in {var:1} to take card payments.', 'vars' => array($place)))
+        : lang(array('string' => 'Switch on Cards and choose {var:1} as the payment gateway in {var:2} to take card payments.', 'vars' => array($label, $place)));
+}
+
+/**
+ * The next steps of a page whose keys are saved and not in use, one for
+ * each set of keys complete there; none while one of them takes payments.
+ * With $only, that part's alone (its keys were just saved). Pay with iyzico
+ * asks for nothing of its own: its keys are the gateway's. Pure but for
+ * lang().
+ *
+ * @param array    $uses pg_payment_connection_uses()
+ * @param callable $link as in pg_payment_use_next_html()
+ * @param string   $only '' or the 'id' of one use
+ * @return array list of HTML sentences
+ */
+function pg_payment_uses_next($uses, $link, $only = '')
+{
+    if ($only !== '') {
+        $uses = array_filter($uses, function ($use) use ($only) {
+            return $use['id'] === $only;
+        });
+    }
+
+    if (pg_payment_uses_state($uses) !== 'unused') {
+        return array();
+    }
+
+    $next = array();
+
+    foreach ($uses as $use) {
+        if ($use['keys'] && ($use['id'] !== 'pay_with_iyzico')) {
+            $next[] = pg_payment_use_next_html($use, $link);
+        }
+    }
+
+    return $next;
+}
+
+/**
+ * Whether a payment page's keys are saved and not in use. The registry's
+ * second reader for its row, asked when the first says it takes no payments.
+ *
+ * @param string $page page key
+ * @return bool
+ */
+function pg_payment_connection_unused($page)
+{
+    return pg_payment_uses_state(pg_payment_connection_uses($page)) === 'unused';
+}
+
+/**
+ * The registry's state reader for iyzico: its keys take the card payments or
+ * are offered as Pay with iyzico, which needs no chosen gateway.
+ *
+ * @return bool
+ */
+function pg_payment_iyzico_connection_ready()
+{
+    return pg_payment_uses_state(pg_payment_connection_uses('iyzico')) === 'connected';
+}
+
+/**
  * The registry's state reader for Stripe, PayPal, PayTR and Givex: what the
  * page holds takes payments (on PayPal's page either PayPal Checkout or
  * PayPal Express Checkout).
