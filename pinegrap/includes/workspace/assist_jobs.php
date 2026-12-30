@@ -2540,10 +2540,12 @@ function ws_assist_tool_run($row, &$state, $name, $args)
         // What the Site keeper itself wrote, or only staff did, is not from outside.
         // Which posts a home gives is known once they are read (below).
         $judged = ws_keeper_posts_judged($job, $name);
+        // Writing a record's translation tells of the record as opening it does.
+        $opens = ($name === 'write_translation') ? 'read_record' : $name;
 
-        if (!$judged && !ws_keeper_own_opened($job, $name, (array) $args) && !ws_keeper_site_read($job, $name, $args)) {
+        if (!$judged && !ws_keeper_own_opened($job, $opens, (array) $args) && !ws_keeper_site_read($job, $opens, $args)) {
             $listed = ws_keeper_after_web_reads($job, $name, (array) $args);
-            $article = !$listed && ($name === 'read_record') && (strtolower(trim((string) ($args['type'] ?? ''))) === 'form');
+            $article = !$listed && ($opens === 'read_record') && (strtolower(trim((string) ($args['type'] ?? ''))) === 'form');
             ws_outside_words_mark($job, !$listed, $listed && (($args['source'] ?? '') === 'list'), $article ? 'form:' . (int) ($args['id'] ?? 0) : '');
         }
     }
@@ -2938,6 +2940,16 @@ function ws_assist_tool_run($row, &$state, $name, $args)
             }
 
             unset($state['posts_read']);
+
+            // Whose texts a read of the translations gave is known now; a run of the
+            // Site keeper that is asked it is marked there (ws_keeper_whose_words_given()).
+            if (($name === 'read_module') && !ws_outside_words_tool($name, $args) && ws_outside_words_given($name, $args, $read)) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_whose_words.php');
+
+                if (!ws_keeper_job_is($job) || !ws_keeper_words_asked($job)) {
+                    ws_outside_words_mark($job);
+                }
+            }
 
             return ($narrowed && empty($read['error'])) ? array('listed' => WS_KEEPER_SITE_LISTED) + (array) $read : $read;
     }
