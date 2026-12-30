@@ -13,6 +13,9 @@ module: payments
 - The list is the state of the switch: `pg_payment_stripe_method_types()` puts `link` in it only with Offer Link on, also for an order that repeats and for a card only saved. No field was added to the page's data.
 - Apple Pay and Google Pay are not named in the option and stay as Stripe decides.
 
+## What does the switch's help say?
+- That Link is shown beside the card while it is on (it has to be on in Stripe too) and not shown while it is off. It does not say "only the card": iDEAL, Klarna and the others have switches of their own and stay in the box with Link off.
+
 ## Where is the box drawn?
 - `assets/js/payment_hosted.js`, `draw()`: checkout, order preview, a form's payment step, and again when the total reaches or leaves 0.
 - `tools/storefront_trial_app.php`, `storefront_trial_script()`: the trial application of the storefront API.
