@@ -155,6 +155,25 @@ function test_privacy_old_numbers_cover_the_sections()
 	pg_assert_contains('3', pg_privacy_old_left_text(3));
 }
 
+// The erasure's line of the audit trail holds how many were left out, as a
+// number under a key of its own: `left` counts a shared address's records.
+function test_privacy_old_numbers_left_out_are_in_the_audit_line()
+{
+	pg_assert_same(array(), pg_privacy_old_left_entry(array('old' => array('left' => 0))), 'nothing left out');
+	pg_assert_same(array(), pg_privacy_old_left_entry(array()), 'nobody deleted before');
+
+	$found = array('old' => array('rows' => array('orders' => array(4)), 'numbers' => array(7), 'left' => 3));
+	pg_assert_same(array('old_number_left' => 3), pg_privacy_old_left_entry($found), 'the number alone');
+
+	$scope = array('tokens' => array(str_repeat('a', 64)), 'user_ids' => array(), 'contact_ids' => array());
+	$entry = pg_privacy_erase_audit_entry($scope, array(), 2, array(str_repeat('b', 64)), array(), pg_privacy_old_left_entry($found));
+	pg_assert_same(array(3, 2), array($entry['old_number_left'], $entry['left']), 'beside the count of a shared address');
+	pg_assert_false(array_key_exists('old_number_left', pg_privacy_erase_audit_entry($scope, array())));
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/privacy_erase_state.php');
+	pg_assert_same(1, preg_match('/pg_audit\(\'erase\', \'person\'.*pg_privacy_old_left_entry\(\$found\)/', $source), 'the erasure writes it');
+}
+
 // The words of the API's delete send an erasure request to the panel.
 function test_privacy_old_numbers_api_delete_says_what_stays()
 {

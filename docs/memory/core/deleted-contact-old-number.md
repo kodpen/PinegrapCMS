@@ -12,7 +12,7 @@ module: privacy_old_numbers
 ## What if the number was given out again?
 - Old MySQL and MariaDB versions can give the highest number again after a restart, so a row is taken only when its day is after the delete line of the number's holder before and not after the person's own.
 - A row without a day is taken only when nobody else ever had the number; otherwise it is left out.
-- Left-out rows are counted (`left`) and told as a warning on the erasure, the export and the Answer tab. The erasure's notice then does not say that the person has been erased; its status stays `ok`, so a request can be answered.
+- Left-out rows are counted (`left`) and told as a warning on the erasure, the export and the Answer tab. The erasure's notice then does not say that the person has been erased; its status stays `ok`, so a request can be answered. The erasure's audit line holds the count alone as `old_number_left`; `left` there is a shared address's.
 - Texts and cells that name a contact by number use only numbers nobody else had (`old_contact_ids`); what they leave is not counted.
 
 ## What about a shared address?

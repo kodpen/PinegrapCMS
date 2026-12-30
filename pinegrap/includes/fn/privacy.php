@@ -3447,9 +3447,11 @@ function pg_privacy_erase_live_links(array $scope, $now = null)
  * @param string[] $marks   pg_privacy_address_marks()
  * @param array    $names_left  where the name may still stand, by id
  *                              (pg_privacy_names_left_entry())
+ * @param array    $more  further keys of the line
+ *                        (pg_privacy_old_left_entry())
  * @return array
  */
-function pg_privacy_erase_audit_entry(array $scope, array $tables, $left = 0, array $marks = array(), array $names_left = array())
+function pg_privacy_erase_audit_entry(array $scope, array $tables, $left = 0, array $marks = array(), array $names_left = array(), array $more = array())
 {
     $entry = array(
         'person'      => $scope['tokens'] ? (string) reset($scope['tokens']) : '',
@@ -3485,6 +3487,8 @@ function pg_privacy_erase_audit_entry(array $scope, array $tables, $left = 0, ar
     if (isset($scope['work']) && $scope['work']->unsent) {
         $entry['answer'] = $scope['work']->sending ? 'not_known' : 'not_sent';
     }
+
+    $entry += $more;
 
     return $marks ? $entry + array('left' => (int) $left, 'marks' => array_values($marks)) : $entry;
 }

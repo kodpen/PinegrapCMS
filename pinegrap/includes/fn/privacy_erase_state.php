@@ -1478,7 +1478,7 @@ function pg_privacy_erase(array $input, array $operator, $apply = false, $let_th
         db_q("START TRANSACTION");
 
         if ($result['tables'] || pg_privacy_gift_kept_ids($work->places, 'replaced') || !($work->whole ? $closing : $told)) {
-            pg_audit('erase', 'person', 0, array(), pg_privacy_erase_audit_entry($scope, $result['tables'], $left, $marks, pg_privacy_names_left_entry($result['names_left']) + pg_privacy_ws_places_entry($result['ws_places']) + pg_privacy_gift_entry($work->gifts) + pg_privacy_places_entry($work->places)), '');
+            pg_audit('erase', 'person', 0, array(), pg_privacy_erase_audit_entry($scope, $result['tables'], $left, $marks, pg_privacy_names_left_entry($result['names_left']) + pg_privacy_ws_places_entry($result['ws_places']) + pg_privacy_gift_entry($work->gifts) + pg_privacy_places_entry($work->places), pg_privacy_old_left_entry($found)), '');
             $work->gifts = pg_privacy_gift_kept_mark($work->gifts, 'replaced', 'told');
             $work->places = pg_privacy_gift_kept_mark($work->places, 'replaced', 'told');
         }

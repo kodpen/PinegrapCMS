@@ -377,6 +377,20 @@ function pg_privacy_scope_contact_numbers(array $scope)
 }
 
 /**
+ * The records left out in the erasure's line of the audit trail: how many,
+ * nothing else. Pure.
+ *
+ * @param array $found  pg_privacy_export_find()
+ * @return array
+ */
+function pg_privacy_old_left_entry(array $found)
+{
+    $left = (int) ($found['old']['left'] ?? 0);
+
+    return ($left > 0) ? array('old_number_left' => $left) : array();
+}
+
+/**
  * What the screens say of the records left out. Pure but for lang().
  *
  * @param int $count
