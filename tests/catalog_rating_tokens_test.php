@@ -266,7 +266,7 @@ function test_catalog_rating_listing_source()
 	pg_assert_contains("\$rendered = _pg_catalog_card_for(\$_pg_cards, \$rating['__rating_count'] !== '', _pg_catalog_bundle_flags(\$bundle), \$_pg_row_flags);", $listing, 'the card of the rating, bundle and row state');
 	pg_assert_contains("if (trim(\$_pg_cards['marked']) === '') {", $listing, 'a card shown only with a rating is still a card');
 	pg_assert_contains("\$loop_template_group = \$_pg_cards['group'];", $listing);
-	pg_assert_contains("if (\$group_navigation !== 'none' && \$loop_template_group !== '') {", $listing, 'child groups need a group card');
+	pg_assert_contains("if ((\$_pg_sets_only ? \$active_group_id > 0 : \$group_navigation !== 'none') && \$loop_template_group !== '') {", $listing, 'child groups need a group card');
 	pg_assert_contains('$g_rendered = empty($_pg_cards[\'row_flagged\']) ? $loop_template_group', $listing, 'a group row draws neither rating state');
 	pg_assert_false(strpos($listing, '$g_rendered = $loop_template;') !== false, 'no group row takes the card without a rating');
 	pg_assert_same(2, substr_count($listing, '_pg_catalog_card_templates('), 'with and without a loop area');

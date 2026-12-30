@@ -217,8 +217,9 @@ function test_catalog_listing_paging_wiring()
 	$body = _widget_list_paging_fn('widgets_catalog.php', '_render_system_widget_catalog_listing');
 	pg_assert_contains('$page_param     = pg_sw_list_page_param($cfg);', $body);
 	pg_assert_contains('$offset_records = pg_sw_list_offset($cfg);', $body);
-	pg_assert_contains('$total_records = max(0, $total_records - $offset_records);', $body);
-	pg_assert_contains('LIMIT $page_limit OFFSET " . ($offset_records + $offset)', $body);
+	pg_assert_contains('$total_records = max(0, $total_records + $_pg_set_count - $offset_records);', $body);
+	pg_assert_contains('$_pg_product_from = $offset_records + $offset;', $body);
+	pg_assert_contains('LIMIT $page_limit OFFSET $_pg_product_from"', $body);
 	pg_assert_contains('$paging = pg_sw_list_paging($page_param, $current_page, $total_pages);', $body);
 	pg_assert_contains("_pg_sw_mark_visibility(\$split['static_tree'], array_merge(array('has_prev_page', 'has_next_page', 'has_more_pages'), array_keys(pg_catalog_listing_flags(0, false, array()))));", $body);
 	pg_assert_contains("\$catalog_flags = \$paging['flags'] + \$_pg_listing_flags;", $body);

@@ -346,7 +346,7 @@ $product_listing = function ($page_key, $group, $slug, $card, $empty, $max = 0, 
         'config'   => array(
             'regionType'               => 'catalog_listing',
             'product_group_id'         => '{{product_group:' . $group . '}}',
-            'group_navigation'         => 'none',
+            'group_navigation'         => 'variant_sets',
             'items_per_page'           => 12,
             'max_results'              => $max,
             'order_by_field'           => 'sort_order',

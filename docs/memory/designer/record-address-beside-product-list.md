@@ -1,13 +1,13 @@
 ---
 name: record-address-beside-product-list
-description: Who reads /<page>/<name> on a page with a record view and a product list: pg_sw_record_reads_segment(), the list with group navigation "none" leaves it, a list that opens groups wins (#18309)
+description: Who reads /<page>/<name> on a page with a record view and a product list: pg_sw_record_reads_segment(), the list that opens no groups leaves it, a list that opens groups wins (#18309)
 module: widgets
 ---
 
 ## Which widget reads the address's last part?
 - One rule, `pg_sw_record_reads_segment($widgets)` in `includes/fn/widgets.php`: the record view does when its form has pretty URLs on and no catalog widget on the page reads the segment. `pg_sw_catalog_reads_segment()` is the other side.
 - A `catalog_item_view` always reads it. A `catalog_listing` reads it when `group_navigation` is `drill_down`, `page` or unset: beside a record view the list wins, and a record's name answers 404 there.
-- A list with `group_navigation` `none` leaves it to the record view. On a page without such a record view it still opens a group by address, as before.
+- A list with `group_navigation` `none` or `variant_sets` leaves it to the record view. On a page without such a record view it still opens a group by address, as before.
 - With several record views the first on the page decides: the router fills that one.
 
 ## Who asks the rule?
