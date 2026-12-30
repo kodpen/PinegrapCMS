@@ -13,6 +13,10 @@
  * day goods may be returned; every screen, the API and the order's legal
  * documents read it, most of them through pg_return_window().
  *
+ * An order keeps the shop's own period of the day it was completed
+ * (orders.return_period_days, pg_return_period_keep()), so a period made
+ * shorter later does not shorten the time of who bought before.
+ *
  * The settings are config_text rows written by Site Settings, E-Commerce:
  *
  *   return_period_days     the shop's own period; -1 for none. The row is
@@ -154,26 +158,90 @@ function pg_return_period()
 }
 
 /**
- * Until which day goods delivered on a day may be returned. Pure once the
- * periods are given.
+ * Until which day goods delivered on a day may be returned: the longer of the
+ * period as it is now and the one the order was sold under. The legal day is
+ * the law's alone. Pure once the periods are given.
  *
  * @param string     $delivered Y-m-d
  * @param array|null $period    pg_return_period()'s, null to read them
+ * @param int|null   $kept      the order's days (pg_return_period_kept()),
+ *                              null when it kept none
  * @return array days (0: this shop takes no goods back), legal (Y-m-d, the
  *               last day of the right the law gives, '' where there is none),
  *               last (Y-m-d, the last day a buyer may ask)
  */
-function pg_return_period_days_of($delivered, $period = null)
+function pg_return_period_days_of($delivered, $period = null, $kept = null)
 {
     $period = is_array($period) ? $period : pg_return_period();
+    $days = max($period['days'], (int) $kept);
     // Until the settings are saved every shop goes by the one old period.
     $legal = $period['saved'] ? $period['legal'] : $period['days'];
 
     return array(
-        'days'  => $period['days'],
+        'days'  => $days,
         'legal' => ($legal > 0) ? pg_return_add_days($delivered, $legal) : '',
-        'last'  => pg_return_add_days($delivered, $period['days']),
+        'last'  => pg_return_add_days($delivered, $days),
     );
+}
+
+/**
+ * Whether an order can keep the period it was sold under.
+ *
+ * @return bool false until the column is there
+ */
+function pg_return_period_keep_ready()
+{
+    return pg_schema_has('orders', 'return_period_days');
+}
+
+/**
+ * What a shorter period does to the orders already placed, for the help line
+ * of the setting.
+ *
+ * @return string
+ */
+function pg_return_period_shorter_text()
+{
+    return pg_return_period_keep_ready()
+        ? lang('If you shorten it, orders placed under the longer period keep that one.')
+        : lang('A shorter period also applies to orders already placed.');
+}
+
+/**
+ * Writes the shop's own period on an order that was just completed. Every
+ * place that completes an order calls it. A shop without a period of its own
+ * leaves the column NULL: such an order follows the settings as they are.
+ *
+ * @param int $order_id
+ */
+function pg_return_period_keep($order_id)
+{
+    if (((int) $order_id <= 0) || !pg_return_period_keep_ready()) {
+        return;
+    }
+
+    $own = pg_return_period()['own'];
+
+    if ($own > 0) {
+        db("UPDATE orders SET return_period_days = '" . (int) $own . "' WHERE id = '" . (int) $order_id . "'");
+    }
+}
+
+/**
+ * The days an order keeps of the shop's own period.
+ *
+ * @param int $order_id
+ * @return int|null null when it kept none
+ */
+function pg_return_period_kept($order_id)
+{
+    if (((int) $order_id <= 0) || !pg_return_period_keep_ready()) {
+        return null;
+    }
+
+    $days = (int) db_value("SELECT return_period_days FROM orders WHERE id = '" . (int) $order_id . "'");
+
+    return ($days > 0) ? $days : null;
 }
 
 /**
@@ -547,7 +615,7 @@ function pg_return_period_settings_html()
                     <div class="pg-f-xs">
                         <label for="return_period_days" class="form-label">' . h(lang('Your own return period (days)')) . '</label>
                         <input type="text" inputmode="numeric" maxlength="4" class="form-control" id="return_period_days" name="return_period_days" value="' . h($values['days']) . '" aria-describedby="return_period_days_help"/>
-                        <div class="form-text" id="return_period_days_help">' . h(lang('Buyers can ask until the later of the two days, counted from delivery, and search engines are told the same number. Empty: the legal period alone, and search engines are told nothing.') . ' ' . lang('A shorter period also applies to orders already placed.')) . '</div>
+                        <div class="form-text" id="return_period_days_help">' . h(lang('Buyers can ask until the later of the two days, counted from delivery, and search engines are told the same number. Empty: the legal period alone, and search engines are told nothing.') . ' ' . pg_return_period_shorter_text()) . '</div>
                     </div>'
         . $select('legal', lang('Return shipping within the legal period'), ($period['shipping'] !== '')
             ? ($period['carrier']

@@ -1389,6 +1389,9 @@ function pg_order_complete($order_id, array $values, array $documents = array(),
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_number.php');
     pg_order_tax_settle($order_id);
 
+    // The return period the buyer was sold under stays with the order.
+    pg_return_period_keep($order_id);
+
     // The placed order holds what was charged: lines saved for later come off
     // it before the receipt and the e-mails read it.
     pg_order_drop_saved_lines($order_id);

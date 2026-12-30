@@ -855,7 +855,7 @@ function pg_return_add_days($date, $days)
  *                      parcel that arrived while others have not), ship_date
  *                      and delivery_date (from ship_tos), parcel_sent (the
  *                      day the latest parcel left); a missing or empty date
- *                      is unknown
+ *                      is unknown; return_period_days (pg_return_period_kept())
  * @param string $today Y-m-d in the site's time zone
  * @return array|null delivered, estimated, deadline (the last day a buyer may
  *                    ask), open, days (0: the shop takes no goods back),
@@ -909,7 +909,7 @@ function pg_return_window($dates, $today)
         $estimated = true;
     }
 
-    $until = pg_return_period_days_of($delivered);
+    $until = pg_return_period_days_of($delivered, null, $dates['return_period_days'] ?? null);
 
     return array(
         'delivered'      => $delivered,
@@ -1810,7 +1810,8 @@ function pg_return_delivery_state($order_id, $ship_to_id, $today = '')
     }
 
     $waits = ($told === 0) && (($rich && pg_delivery_told_on_road($rows, $today)) || $part_sent || $back['waits']);
-    $window = pg_return_window($waits ? pg_return_dates_part_sent($dates, $today) : $dates, $today);
+    $dates = $waits ? pg_return_dates_part_sent($dates, $today) : $dates;
+    $window = pg_return_window($dates + array('return_period_days' => pg_return_period_kept($order_id)), $today);
 
     return array(
         'ship_to'    => array(

@@ -1246,6 +1246,9 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
     // written with one.
     pg_order_line_titles_keep($order_id);
 
+    // The return period the buyer was sold under stays with the order.
+    pg_return_period_keep($order_id);
+
     // 4. The figures. tax_total is the line's VAT; tax stays 0 (see
     // update_order_item_taxes()); tax_rate the rate it was taken at (11.0.59).
     // With the Commerce tax off the checkout takes none and never writes a
