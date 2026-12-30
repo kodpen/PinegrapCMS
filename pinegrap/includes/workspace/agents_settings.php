@@ -891,24 +891,6 @@ function ws_agents_settings_summary($agent)
 }
 
 /**
- * The quiet line of an agent whose key reaches everything its permissions
- * allow (api_agent_asked.php), with the button that holds it to its
- * requests.
- *
- * @param array  $agent ws_agent_shape()
- * @param bool   $admin
- * @param string $form  the settings form's id
- * @return string HTML
- */
-function ws_agents_settings_reach_html($agent, $admin, $form)
-{
-    $ask = lang('The agent then reads and writes only what the request it works on may reach. A script that uses the same key outside its requests stops reaching the rest: give it an application of its own.');
-
-    return '<div class="d-flex flex-wrap align-items-center gap-3 mt-1"><span class="pg-text-meta">' . h(lang('Reaches everything its permissions allow.')) . '</span>'
-        . ($admin ? '<button type="submit" name="ws_agent_asked_on" value="' . (int) $agent['id'] . '" form="' . h($form) . '" class="pg-button pg-button-quiet pg-button-sm" onclick="return confirm(' . h(json_encode($ask)) . ');">' . h(lang('For its requests alone')) . '</button>' : '') . '</div>';
-}
-
-/**
  * What an agent's drawer tells first, in the agent card's boxes (PF2): its
  * state, the requests waiting for it, when it was last seen, today's
  * answers, the model and each usage window as the agent reported them.
@@ -972,7 +954,7 @@ function ws_agents_settings_facts_html($agent, $counts, $now)
  *
  * @param array|null $agent     ws_agent_shape(); a model assistant's month: its
  *                              part of ws_model_test_months(), read here without
- *                              one; reach_wide: its key reaches more than its requests
+ *                              one
  * @param array      $viewer
  * @param array[]    $apps      ws_agents_settings_apps()
  * @param array      $counts    ws_agent_activity_read_counts()
@@ -1001,10 +983,8 @@ function ws_settings_agent_drawer($agent, $viewer, $apps, $counts, $form, $in_di
     $error .= ($asked !== '') ? '<p class="pg-text-meta mb-0" data-ws-agent-door-ask>' . h($asked) . '</p>' : '';
     $error .= ($door_error !== '') ? '<div class="alert theme-danger small py-3">' . h($door_error) . '</div>' : '';
     $error .= ws_agent_door_double($agent) ? '<div class="alert theme-danger small py-3" data-ws-agent-door-double>' . h(ws_agent_door_double_words()) . '</div>' : '';
-    // A key that reaches more than the request in hand, and its one button.
     // Its application was made by the save before this draw: the secret, once.
     $error .= !empty($agent['fresh_secret']) ? ws_assistants_add_secret_open_html($in_dialog) : '';
-    $error .= !empty($agent['reach_wide']) ? ws_agents_settings_reach_html($agent, $admin, $form) : '';
     // Its requests hold no field: a pane with a later address draws skeleton
     // lines and reads them when the drawer first opens.
     if (($later !== '') && function_exists('pg_settings_later_html')) {
@@ -1106,13 +1086,21 @@ function ws_settings_agent_test_html($id, $admin)
  * requests with their buttons, which post the settings form by its id.
  *
  * @param string $part      agent-requests-<id>; agent-test-<id>, an application
- *                          agent's Security test
+ *                          agent's Security test; permission-<key>, an
+ *                          assistant's permission window
  * @param array  $user      validate_user()
  * @param bool   $in_dialog the Site Settings dialog asks, not the page
  * @return string|null HTML, null when the agent is not there
  */
 function ws_settings_agents_later_part($part, $user, $in_dialog)
 {
+    // An assistant's permission window; Pinegrap AI and Claude have one too.
+    if (strpos($part, 'permission-') === 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistants_permission_window.php');
+
+        return ws_permission_window_part(substr($part, 11), ws_viewer($user), $in_dialog ? 'pg_settings_modal_form' : 'pg_settings_page_form');
+    }
+
     $id = ws_settings_agents_later_id($part);
 
     if (($id <= 0) || !ws_agents_ready() || !function_exists('ws_agent_activity_block')) {

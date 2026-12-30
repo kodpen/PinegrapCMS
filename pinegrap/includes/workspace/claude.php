@@ -3240,7 +3240,8 @@ function ws_settings_claude_drawer($viewer, $credentials, $form, $in_dialog, $ag
  * @param array $v form, admin, config (ws_claude_config()), missing, apps
  *                 (id, name, status), app (ws_claude_app()), scopes (the
  *                 required ones), design (ws_assistant_design_permission(),
- *                 null for none), notices (tone, text, prompt), last, fresh
+ *                 null for none), notices (tone, text, prompt, open: the
+ *                 drawer its button opens), last, fresh
  *                 (a new secret waits in its drawer), agent (its row of
  *                 ws_agents, null for none)
  * @return string HTML
@@ -3269,12 +3270,11 @@ function ws_claude_drawer_html($v)
     $tones = array('danger' => 'danger', 'info' => 'primary');
 
     foreach ((array) $v['notices'] as $notice) {
-        $press = $admin ? ($notice['press'] ?? null) : null;
         $notices .= '
                 <div class="alert theme-' . ($tones[$notice['tone']] ?? 'warning') . ' small py-3 d-flex flex-wrap align-items-center gap-3">
                     <span class="ws-grow">' . h($notice['text']) . '</span>'
                     . (!empty($notice['prompt']) ? $drawer('pgset-ws-claude-setup', 'bi-arrow-repeat', lang('Show the new prompt')) : '')
-                    . ($press ? $button($press['action'], 'pg-button pg-button-quiet pg-button-sm', h($press['label']), $press['confirm']) : '') . '
+                    . (!empty($notice['open']) ? $drawer($notice['open'], 'bi-shield-check', lang('Permissions')) : '') . '
                 </div>';
     }
 

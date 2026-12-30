@@ -25,6 +25,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 pg_api_panel_require('scopes');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/app_permissions_view.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/api_app_reach.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistants_permission_window.php');
 
 /* ---------------------------------------------------------------------------
    What an assistant may do, area by area
@@ -361,8 +362,9 @@ function ws_assistants_fold_permissions($rows, $keeper)
  *                        (ws_assistants_permissions_apps()), leaves
  *                        (ws_assistants_permissions_leaves()), wide (keys of
  *                        the rows whose key works outside its requests too),
- *                        groups (api_scope_groups())
- * @return array[] ws_assistants_permissions_row_html()
+ *                        groups (api_scope_groups()), viewer
+ * @return array[] ws_assistants_permissions_row_html(), window (it has one),
+ *                 may (the person may change it)
  */
 function ws_assistants_permissions_rows($list, $agents, $facts)
 {
@@ -385,8 +387,12 @@ function ws_assistants_permissions_rows($list, $agents, $facts)
             $note = lang('Its key also works when nobody asks it, and then it changes things at once.');
         }
 
-        $rows[] = array('key' => $key, 'face' => $one['face'], 'name' => $one['name'], 'handle' => $one['handle'], 'areas' => $reach['areas'],
-            'count' => ws_assistants_permissions_count_text($reach), 'note' => $note, 'drawer' => $one['drawer'], 'label' => lang('Edit'));
+        // With an application it opens its permission window
+        // (assistants_permission_window.php), else its drawer in the list.
+        $window = ($app !== null);
+
+        $rows[] = array('window' => $window, 'may' => $window && ws_permission_window_may($facts['viewer'] ?? array(), $app['owner_role'] ?? null), 'key' => $key, 'face' => $one['face'], 'name' => $one['name'], 'handle' => $one['handle'], 'areas' => $reach['areas'],
+            'count' => ws_assistants_permissions_count_text($reach), 'note' => $note, 'drawer' => $window ? ws_permission_window_id($key) : $one['drawer'], 'label' => lang('Edit'));
     }
 
     return $rows;
@@ -398,15 +404,16 @@ function ws_assistants_permissions_rows($list, $agents, $facts)
  *
  * @param int[] $ids
  * @param int   $now
- * @return array id => scopes, active (switched on and not run out)
+ * @return array id => scopes, active (switched on and not run out), owner_role
  */
 function ws_assistants_permissions_apps($ids, $now)
 {
     $ids = array_filter(array_unique(array_map('intval', $ids)));
     $out = array();
 
-    foreach ($ids ? (array) db_items("SELECT id, scopes, status, expires_at FROM api_apps WHERE id IN (" . implode(',', $ids) . ")") : array() as $app) {
-        $out[(int) $app['id']] = array('scopes' => ws_claude_scopes_of($app['scopes']), 'active' => ((string) $app['status'] === 'active') && (((int) $app['expires_at'] === 0) || ((int) $app['expires_at'] > $now)));
+    foreach ($ids ? (array) db_items("SELECT api_apps.id, api_apps.scopes, api_apps.status, api_apps.expires_at, user.user_role AS owner_role
+        FROM api_apps LEFT JOIN user ON user.user_id = api_apps.owner_user_id WHERE api_apps.id IN (" . implode(',', $ids) . ")") : array() as $app) {
+        $out[(int) $app['id']] = array('scopes' => ws_claude_scopes_of($app['scopes']), 'active' => ((string) $app['status'] === 'active') && (((int) $app['expires_at'] === 0) || ((int) $app['expires_at'] > $now)), 'owner_role' => $app['owner_role'] ?? null);
     }
 
     return $out;

@@ -599,7 +599,6 @@ function pg_settings_categories()
             'sections' => array(
                 'pgset-ws-agents'            => lang('Assistants and agents'),
                 'pgset-ws-permissions'       => lang('Permissions'),
-                'pgset-ws-standing'          => lang('Changes without asking'),
                 'pgset-ws-content-rules'     => lang('Content rules'),
                 'pgset-ws-keeper'            => lang('Site keeper'),
                 'pgset-ws-digest'            => lang('Daily digest'),
@@ -615,8 +614,8 @@ function pg_settings_categories()
                     . lang('workspace, claude, assistant, routine, key, secret, daily summary, connection') . ', '
                     . lang('add an assistant, new agent, add an agent, new application, key and secret, add a server') . ', '
                     . lang('workspace, pinegrap ai, assistant, licence, subscription key, key, connection')),
-                'pgset-ws-permissions'       => pg_settings_keywords(lang('workspace, assistant, agent, permission, permissions, access, scope, reads, proposes, without asking, off')),
-                'pgset-ws-standing'          => pg_settings_keywords(lang('workspace, assistant, without asking, allow for good, permission, product on sale, offer')),
+                'pgset-ws-permissions'       => pg_settings_keywords(lang('workspace, assistant, agent, permission, permissions, access, scope, reads, proposes, without asking, off') . ', '
+                    . lang('workspace, assistant, without asking, allow for good, permission, product on sale, offer')),
                 'pgset-ws-content-rules'     => pg_settings_keywords(lang('workspace, assistant, content rules, blog, post, page text, product description, cover, style')),
                 'pgset-ws-keeper'            => pg_settings_keywords(lang('workspace, site keeper, assistant, duty, duties, permission, trial week')),
                 'pgset-ws-digest'            => pg_settings_keywords(lang('workspace, daily digest, daily summary, claude, pinegrap ai, channel, hour')),
@@ -634,9 +633,16 @@ function pg_settings_categories()
                 // Assistant jobs in flows: its drawer's entries, its area checks.
                 'ws_assist_never' => 1,
                 'ws_assist_outside_areas' => 1,
-                // Changes without asking: assistant and kind, as drawn and as posted.
+                // A form still open with the switches of "Changes without asking".
                 'ws_standing_was' => 2,
                 'ws_standing' => 2,
+                // An assistant's permission window: assistant and permission, as
+                // drawn and as posted, its application, its switch.
+                'ws_permission_was' => 2,
+                'ws_permission' => 2,
+                'ws_permission_app' => 1,
+                'ws_permission_asked_was' => 1,
+                'ws_permission_asked' => 1,
             ),
         ),
 
@@ -1613,6 +1619,8 @@ function pg_settings_legacy_anchors()
         // ids are their drawers' now, and open them.
         'pgset-ws-claude'  => array('workspace_assistants', 'pgset-ws-claude'),
         'pgset-ws-ai'      => array('workspace_assistants', 'pgset-ws-ai'),
+        // "Changes without asking" is the last stop of the permission windows.
+        'pgset-ws-standing' => array('workspace_assistants', 'pgset-ws-permissions'),
         // Voice message transcripts moved from Channels into Assistants and agents.
         'ws-voice'         => array('workspace_assistants', 'pgset-ws-voice'),
         'pgset-ws-voice'   => array('workspace_assistants', 'pgset-ws-voice'),
