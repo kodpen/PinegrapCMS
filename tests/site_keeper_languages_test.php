@@ -93,7 +93,7 @@ function site_keeper_languages_test_store()
 	if (!class_exists('PgKeeperLanguagesTest\S', false)) {
 		$source = '';
 
-		foreach (array('pg_tr_extract_form_record', 'pg_tr_form_record_segments', 'pg_tr_store_owner_segments', 'pg_tr_uses_rewrite') as $name) {
+		foreach (array('pg_tr_extract_form_record', 'pg_tr_form_record_segments', 'pg_tr_store_owner_segments', 'pg_tr_uses_replace', 'pg_tr_uses_rewrite') as $name) {
 			$source .= pg_test_function_source($name) . "\n";
 		}
 
@@ -108,6 +108,7 @@ function site_keeper_languages_test_store()
 			function pg_tr_addresses_hand_over() {}
 			function e($text) { return addslashes($text); }
 			function db($sql) { S::$sql[] = $sql; }
+			function db_q($sql, $values = array()) { S::$sql[] = $sql; return true; }
 			function db_value($sql) { return "41"; }
 			function db_items($sql) {
 				S::$sql[] = $sql;

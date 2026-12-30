@@ -15,9 +15,15 @@ module: folder_right_write, form_answer_replace, product_parts, product_group_pi
 - A product's options and pictures, a product group's attributes, a product cut and pasted between product groups.
 - A product group's extra pictures, a text message campaign's groups, a user's recovery codes, the filters of a saved order or visitor report, the steps of a roadmap template.
 - A record's answer: an earlier version put back, the API's update, a Workspace change, rows of a collection, the record a product updates when it is sold; what an imported product writes into a record.
-- The opt-in answers of contacts added to a group; a link that waits to be opened (membership activation); the page style of a page in a previewed theme; the comment switch of one item; the properties of a module in the Theme Designer.
+- The opt-in answers of contacts added to a group; a link that waits to be opened (`pg_link_request_keep()`: membership activation, an e-mail address to confirm); a page's style in a previewed theme and the styles a theme keeps; the comment switch of one item; a module's properties in the Theme Designer (Save); the places of translated texts (`pg_tr_uses_replace()`).
 
-## How is a table without a row id saved?
+## Which helper fits a save?
+- Rows with an id: `pg_list_rows_replace()`, or `pg_list_rows_replace_where()` when several columns name the rows together.
+- One row a key and no row id: `pg_list_row_replace()`; null as the row deletes it.
+- Rows held by a unique key (a vote, a tick): one INSERT … ON DUPLICATE KEY UPDATE, then a DELETE of the ones not named.
+- Pages are written one after another (Edit pages, an imported product's fields): what was finished before the refused row stays saved.
+
+## How is a list without a row id saved?
 - `pg_list_rows_statements()` (`list_rows_replace.php`): for a list read in the order it was written (a product group's pictures, a campaign's groups). It returns the INSERTs and the DELETEs apart: all new rows go in, then each old row goes by its values and a LIMIT. Used by `pg_product_group_pictures_save()` and `pg_sms_campaign_groups_save()`.
 - `pg_product_group_pictures_save()` runs before the group's own UPDATE, so a refused picture leaves the cover and the group as they were.
 - `pg_attribute_rows_statements()` (`product_parts.php`): the missing rows in one INSERT, the held ones by UPDATE, the ones no longer named by DELETE, last.

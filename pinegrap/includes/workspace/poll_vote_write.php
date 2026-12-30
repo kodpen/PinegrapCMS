@@ -2,10 +2,11 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Writes a vote. A vote replaces the one its voter cast before: the old rows
- * go, the new ones come. Two devices of one person doing that at the same
- * moment both took the old rows away and both wrote theirs, so a poll of one
- * answer counted the person twice; and a vote that read the poll open could
+ * Writes a vote. A vote replaces the one its voter cast before: the options
+ * chosen now are written in one statement, then the ones no longer chosen go,
+ * so a refused write leaves the earlier vote. Two devices of one person doing
+ * that at the same moment would leave both choices, so a poll of one answer
+ * would count the person twice; and a vote that read the poll open could
  * be stored after the closing had counted. The votes of a poll are written
  * one after the other, each on a poll read again, and the closing waits for
  * the one being written before it counts. A change of the poll holds the
@@ -108,14 +109,29 @@ function ws_poll_vote_write($poll_id, $user_id, $guest_id, array $chosen, $other
         // Every voter's rows carry the application, 0 for a person and a guest.
         $ready = ws_poll_agent_votes_ready();
         $app_id = (int) $app_id;
-        $by_app = $ready ? ", app_id = '" . $app_id . "'" : '';
-
-        db("DELETE FROM ws_poll_votes WHERE poll_id = '" . $poll_id . "' AND user_id = '" . $user_id . "'" . ($guest ? " AND guest_id = '" . $guest_id . "'" : '') . ($ready ? " AND app_id = '" . $app_id . "'" : ''));
+        $worded = pg_schema_has('ws_poll_votes', 'other_text');
+        $voter = array('poll_id' => $poll_id, 'user_id' => $user_id) + ($guest ? array('guest_id' => $guest_id) : array()) + ($ready ? array('app_id' => $app_id) : array());
+        $chosen = array_values(array_unique(array_map('intval', $chosen)));
+        $rows = array();
 
         foreach ($chosen as $option_id) {
-            db("INSERT IGNORE INTO ws_poll_votes SET poll_id = '" . $poll_id . "', option_id = '" . (int) $option_id . "', user_id = '" . $user_id . "'" . ($guest ? ", guest_id = '" . $guest_id . "'" : '') . $by_app . ",
-                created_at = '" . (int) $time . "'" . ((((int) $other_id > 0) && ((int) $option_id === (int) $other_id)) ? ", other_text = '" . e($text) . "'" : ''));
+            $words = (((int) $other_id > 0) && ($option_id === (int) $other_id)) ? $text : '';
+            $rows[] = "('" . implode("', '", $voter) . "', '" . $option_id . "', '" . (int) $time . "'" . ($worded ? ", '" . e($words) . "'" : '') . ")";
         }
+
+        if ($rows) {
+            db("INSERT INTO ws_poll_votes (" . implode(', ', array_keys($voter)) . ", option_id, created_at" . ($worded ? ', other_text' : '') . ")
+                VALUES " . implode(', ', $rows) . "
+                ON DUPLICATE KEY UPDATE created_at = VALUES(created_at)" . ($worded ? ", other_text = VALUES(other_text)" : ''));
+        }
+
+        $mine = array();
+
+        foreach ($voter as $column => $value) {
+            $mine[] = $column . " = '" . $value . "'";
+        }
+
+        db("DELETE FROM ws_poll_votes WHERE " . implode(' AND ', $mine) . ($chosen ? " AND option_id NOT IN (" . implode(', ', $chosen) . ")" : ''));
     }
 
     if (!$settled) {
