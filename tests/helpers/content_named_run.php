@@ -118,10 +118,10 @@ function pg_visitor_records_read(array $ids) { $out = array(); foreach ($ids as 
 
 foreach (array(
 	'includes/fn/visitor_pages.php' => array('pg_visitor_page_key'),
-	'includes/fn/visitor_records.php' => array('pg_visitor_record_drop_drawing', 'pg_visitor_record_is_address', 'pg_visitor_record_key_map', 'pg_visitor_record_views_read', 'pg_visitor_record_keys'),
+	'includes/fn/visitor_records.php' => array('pg_visitor_record_drop_drawing', 'pg_visitor_record_is_address', 'pg_visitor_record_key_map', 'pg_visitor_record_views_read', 'pg_visitor_record_keys', 'pg_visitor_record_keys_told', 'pg_visitor_record_lower'),
 	'includes/dashboard/v2/cards/moves.php' => array('pg_content_named', 'pg_content_named_keep', 'pg_content_named_articles', 'pg_content_named_products', 'pg_content_named_lists', 'pg_content_moves_shown', 'pg_content_move', 'pg_content_moves_candidates', 'pg_content_moves_pick', 'pg_content_moves_articles', 'pg_content_moves_products', 'pg_content_move_is_new'),
 	'includes/visitors/shell.php' => array('pg_visitors_change_data'),
-	'includes/visitors/content.php' => array('pg_visitors_content_window', 'pg_visitors_content_choice', 'pg_visitors_content_read', 'pg_visitors_content_split', 'pg_visitors_content_sort', 'pg_visitors_content_ids', 'pg_visitors_content_search', 'pg_visitors_content_members', 'pg_visitors_content_data', 'pg_visitors_content_moves', 'pg_visitors_content_lower_names', 'pg_visitors_content_landing_records', 'pg_visitors_content_page_names'),
+	'includes/visitors/content.php' => array('pg_visitors_content_window', 'pg_visitors_content_choice', 'pg_visitors_content_read', 'pg_visitors_content_split', 'pg_visitors_content_sort', 'pg_visitors_content_ids', 'pg_visitors_content_search', 'pg_visitors_content_members', 'pg_visitors_content_data', 'pg_visitors_content_moves', 'pg_visitors_content_lower_names', 'pg_visitors_content_landing_records'),
 ) as $file => $functions) {
 	$code = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
 	$code = str_replace('@mysqli_fetch_assoc($result)', '$result->fetch(PDO::FETCH_ASSOC)', $code);

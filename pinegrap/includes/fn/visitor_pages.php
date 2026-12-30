@@ -476,10 +476,13 @@ function pg_visitor_pages_with_record_scores(array $rows, array $scores)
  * @param string|int $from   Y-m-d or first moment
  * @param string|int $to     Y-m-d or last moment counted
  * @param bool       $google with Google's figures (the site is linked)
+ * @param array      $user   who reads: a user (role 3) gets no row of a record
+ *                           they are not told by name
+ *                           (pg_visitor_record_keys_told())
  * @return array 'rows' => pg_visitor_pages_join() rows, 'summary_days',
  *               'raw_days', 'summary_to' of the visit figures
  */
-function pg_visitor_pages($from, $to, $google)
+function pg_visitor_pages($from, $to, $google, $user)
 {
     $first = is_int($from) ? date('Y-m-d', $from) : (string) $from;
     $last = is_int($to) ? date('Y-m-d', $to) : (string) $to;
@@ -502,7 +505,19 @@ function pg_visitor_pages($from, $to, $google)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/visitor_records.php');
 
     $addresses = array_values(array_filter(array_map('strval', array_keys($rows)), 'pg_visitor_record_is_address'));
-    $records = $addresses ? pg_visitor_record_keys($addresses, pg_visitor_record_key_map($views, $home_names)) : array();
+
+    // Who is told only some of the records has them found among all the
+    // records viewed: an address without its record is not told.
+    $judged = $addresses && ((int) $user['role'] >= 3);
+    $map = $addresses ? pg_visitor_record_key_map($judged ? pg_visitor_record_views_read($first, $last) : $views, $home_names) : array();
+
+    if ($judged) {
+        $told = pg_visitor_record_keys_told($addresses, $addresses, $map, $user);
+        $rows = array_diff_key($rows, array_flip(array_diff($addresses, $told)));
+        $addresses = array_values($told);
+    }
+
+    $records = $addresses ? pg_visitor_record_keys($addresses, $map) : array();
     $rows = pg_visitor_pages_with_records($rows, $records);
 
     if ($records) {

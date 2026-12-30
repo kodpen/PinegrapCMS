@@ -493,7 +493,7 @@ function pg_look_examples_patterns($prefix = 'light')
     }
 
     $parts = array(
-        'ws-agents' => ws_assistants_list_fold($assistants) + array('html' => '<div class="d-flex justify-content-end mb-3">' . ws_assistants_list_add_html(true, true, true) . '</div><div class="pg-card-inner ws-agset-list">' . $list . '</div>'),
+        'ws-agents' => ws_assistants_list_fold($assistants) + array('html' => '<div class="d-flex justify-content-end mb-3">' . ws_assistants_list_add_html(true) . '</div><div class="pg-card-inner ws-agset-list">' . $list . '</div>'),
         'ws-mcp'    => ws_assistants_fold_mcp(array('total' => 2, 'sign_in' => 1, 'unreachable' => 0, 'ready' => 1)),
         // Switched off: what is missing is not shown then.
         'ws-voice'  => ws_assistants_fold_voice(array('enabled' => false, 'missing' => array('-'))),

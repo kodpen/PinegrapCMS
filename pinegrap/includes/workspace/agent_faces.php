@@ -24,6 +24,22 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/agent_marks.php');
 /** The size of the agent card's face, in CSS px: a mark with its facet. */
 define('WS_AGENT_FACE_CARD', 56);
 
+/** The size of the mark before the model's name on a message, in CSS px. */
+define('WS_MODEL_MARK_SIZE', 18);
+
+/**
+ * The address of the small mark before a model's name on a message. Pure.
+ *
+ * @param string $model the model's name, as the message shows it
+ * @return string '' without a model and for a name nobody knows
+ */
+function ws_model_mark($model)
+{
+    $file = pg_agent_mark_file('model', $model, WS_MODEL_MARK_SIZE);
+
+    return ($file === '') ? '' : PATH . SOFTWARE_DIRECTORY . '/' . $file;
+}
+
 /**
  * An agent's face. avatar_kind says how the picture is drawn: 'agent', a
  * picture of its own the hexagon is cut from; 'mark', a hexagon already;

@@ -16717,10 +16717,6 @@ body.workspace_channels .software-content:not(:has(.ws-home)) > #footer {
 .ws-agset-section > .alert {
   margin-top: 12px;
 }
-/* The link beside a new agent's Kind stands level with its field. */
-.ws-agset-start {
-  align-self: end;
-}
 /* The ability test's card (model_test_card.php). */
 .ws-agset-test {
   display: grid;
@@ -20004,6 +20000,19 @@ html[data-bs-theme="dark"] .ws-group-icon {
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.ws-msg-meta > .ws-msg-model {
+  white-space: nowrap;
+}
+/* The model's mark takes no height of its own: the negative margins keep
+   the line as tall as its text. */
+.ws-msg-model-mark {
+  width: 18px;
+  height: 18px;
+  margin-block: -5px -3px;
+  margin-inline-end: 5px;
+  border-width: 0;
+  vertical-align: middle;
 }
 .ws-msg-meta b {
   color: var(--pg-fg-body);

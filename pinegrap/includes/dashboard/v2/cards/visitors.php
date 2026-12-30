@@ -201,7 +201,9 @@ function pg_dashboard_v2_card_visitors($user, $period, $compare)
     // is left out.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/visitor_records.php');
 
-    $top = pg_visitor_record_top_content(reset($range['dates']), end($range['dates']), 5);
+    $first = reset($range['dates']);
+    $last = end($range['dates']);
+    $top = pg_visitor_record_top_content($first, $last, 5, pg_visitor_records_told_sql($first, $last, $user));
     $most = empty($top) ? 0 : (int) $top[0]['views'];
 
     foreach ($top as $row) {

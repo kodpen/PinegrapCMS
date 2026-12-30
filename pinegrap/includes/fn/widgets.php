@@ -4189,7 +4189,8 @@ function pg_sw_unread_segment_missing($segment, $read, $page_type)
 // the router fills, is of a form with pretty URLs on, and no catalog widget
 // beside it reads the segment. A product detail widget does (a product's
 // address), and so does a product list that opens its groups by address: the
-// list wins there. A product list whose group navigation is 'none' does not.
+// list wins there. A product list whose group navigation is 'none' or
+// 'variant_sets' does not.
 // $pretty tells whether a form page has pretty URLs on;
 // pg_sw_form_pretty_urls() when null.
 function pg_sw_record_reads_segment($widgets, $pretty = null)
@@ -4200,7 +4201,7 @@ function pg_sw_record_reads_segment($widgets, $pretty = null)
         $type = isset($cfg['regionType']) ? (string)$cfg['regionType'] : '';
         if ($type === 'catalog_item_view') return false;
         // Unset or unknown is 'drill_down', as the list itself reads it.
-        if ($type === 'catalog_listing' && (!isset($cfg['group_navigation']) || $cfg['group_navigation'] !== 'none')) return false;
+        if ($type === 'catalog_listing' && (!isset($cfg['group_navigation']) || !in_array($cfg['group_navigation'], array('none', 'variant_sets'), true))) return false;
         if ($type === 'form_item_view' && $item_view === null) $item_view = $cfg;
     }
     if ($item_view === null) return false;

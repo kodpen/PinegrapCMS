@@ -752,7 +752,13 @@ function ws_message_payload($viewer, $row, $refs, $people, $task_cards, $extra =
         'mentions_me' => false,
         // The model that wrote a model assistant's answer, '' for any other.
         'model'       => $deleted ? '' : (string) ($extra['models'][$id] ?? ''),
+        // The address of that model's mark, '' for one nobody knows.
+        'model_mark'  => '',
     );
+
+    if ($payload['model'] !== '') {
+        $payload['model_mark'] = ws_model_mark($payload['model']);
+    }
 
     if (!$deleted && ($row['sender_kind'] === 'app') && !$agent) {
         $line = ws_app_line_flags((string) $row['body'], (int) $viewer['id'], ws_app_line_viewer_departments((int) $viewer['id']));

@@ -573,8 +573,7 @@ function pg_visitors_content_lower_names(array $names)
     $out = array();
 
     foreach ($names as $name) {
-        $name = trim((string) $name);
-        $out[] = function_exists('mb_strtolower') ? mb_strtolower($name, 'UTF-8') : strtolower($name);
+        $out[] = pg_visitor_record_lower($name);
     }
 
     return array_values(array_unique($out));
@@ -699,27 +698,12 @@ function pg_visitors_content_landing_records(array $rows, array $window, $user, 
     }
 
     $map = pg_visitor_record_key_map(pg_visitor_record_views_read($window['first'], $window['last'], $window['last_hour']), $home_names);
-
-    if ((int) $user['role'] >= 3) {
-        $named = pg_content_named($user, array('form' => array_values(array_intersect_key($map, array_flip($keys)))));
-        $unknown = array();
-
-        foreach ($keys as $index => $key) {
-            if (!isset($map[$key])) {
-                $unknown[$index] = (string) $rows[$index]['value'];
-            } elseif (!isset($named['form'][$map[$key]])) {
-                unset($rows[$index], $keys[$index]);
-            }
-        }
-
-        $pages = $unknown ? pg_visitors_content_page_names($unknown) : array();
-
-        foreach ($unknown as $index => $value) {
-            if (!in_array(pg_visitors_content_lower_names(array($value))[0], $pages, true)) {
-                unset($rows[$index], $keys[$index]);
-            }
-        }
-    }
+    $names = array_map(function ($row) {
+        return (string) $row['value'];
+    }, $rows);
+    $told = pg_visitor_record_keys_told($keys, $names, $map, $user);
+    $rows = array_diff_key($rows, array_diff_key($keys, $told));
+    $keys = $told;
 
     $rows = array_slice($rows, 0, $limit, true);
     $keys = array_intersect_key($keys, $rows);
@@ -730,17 +714,6 @@ function pg_visitors_content_landing_records(array $rows, array $window, $user, 
     }
 
     return array_values($rows);
-}
-
-/**
- * Those of the names a page has, lower-cased.
- *
- * @param array $names not empty
- * @return array
- */
-function pg_visitors_content_page_names(array $names)
-{
-    return pg_visitors_content_lower_names((array) db_values("SELECT page_name FROM page WHERE page_name IN ('" . implode("', '", array_map('e', $names)) . "')"));
 }
 
 /**

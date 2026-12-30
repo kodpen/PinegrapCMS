@@ -14,7 +14,7 @@ description: Pinegrap AI's read_report (agent-reach AR2): the reports and routes
 ## How is the person who asked the caller?
 - `api_load_owner()` of the asker; the key's scopes narrowed with `api_effective_scopes()` (`api_owner_scopes()`: the panel rights the report's screen opens to). Lacking the scope answers "The person who asked may not open the … report in the panel" and the model is told not to guess.
 - The route's own handler runs in this request as a `POST /batch` entry does (`ws_report_ai_route_run()`): validated by `api_validate_input()`, answer caught by `api_send_capture()`, request state and `api_current_scopes()` put back. The API's files are loaded with `PG_API_ENTRY` defined (`ws_report_ai_api_load()`). `api_current_app()` is never set: it cannot be unset and would make the rest of the request an API call (direct messages, a task's application).
-- A handler that reads its owner from the application is run through its `_for` row function with the asker (`ws_report_ai_route_for()`): erp_dashboard, cash_forecast.
+- A handler that reads its owner from the application is run through its `_for` row function with the asker (`ws_report_ai_route_for()`): top_content, page, erp_dashboard, cash_forecast.
 - cash_flow alone runs the functions its handler runs (`ws_report_ai_cash_flow()`): the handler reads the cash right from `api_current_app()`; here `erp_api_owner_from()` of the asker.
 - A request asked where whoever answers may not be asked (`ws_ai_loop_channel_allowed()`) reads no report (`ws_report_ai_channel_passes()`); a note's request has no channel.
 

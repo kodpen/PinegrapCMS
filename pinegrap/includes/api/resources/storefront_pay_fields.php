@@ -33,19 +33,9 @@ function api_storefront_pay_key_required() {
 
 }
 
-// What a confirm that pays with a card has to bring, read before anything is
-// asked or written: array(token, return address or '').
-function api_storefront_pay_asked($params) {
-
-	api_storefront_pay_key_required();
-
-	$token = isset($params['payment_token']) ? (string)$params['payment_token'] : '';
-
-	if (!preg_match('/^ctoken_[A-Za-z0-9_]{1,250}$/D', $token)) {
-
-		api_fail_validation(lang('Send the token the payment service gave the page for the card.'), 'payment_token');
-
-	}
+// Where the shopper goes on after a page away from the application, '' for the
+// site's own.
+function api_storefront_pay_return_url($params) {
 
 	$address = isset($params['return_url']) ? (string)$params['return_url'] : '';
 
@@ -64,7 +54,25 @@ function api_storefront_pay_asked($params) {
 
 	}
 
-	return array($token, $address);
+	return $address;
+
+}
+
+// What a confirm that pays with a card has to bring, read before anything is
+// asked or written: array(token, return address or '').
+function api_storefront_pay_asked($params) {
+
+	api_storefront_pay_key_required();
+
+	$token = isset($params['payment_token']) ? (string)$params['payment_token'] : '';
+
+	if (!preg_match('/^ctoken_[A-Za-z0-9_]{1,250}$/D', $token)) {
+
+		api_fail_validation(lang('Send the token the payment service gave the page for the card.'), 'payment_token');
+
+	}
+
+	return array($token, api_storefront_pay_return_url($params));
 
 }
 
@@ -95,6 +103,15 @@ function api_storefront_pay_place($order_id, $shopper, $checkout, $asked, $accep
 		'customer_id' => (int)$shopper['user_id']
 	));
 
+	api_storefront_pay_answer($order_id, $checkout, 'Credit/Debit Card', $paid);
+
+}
+
+// Answers the confirm with what became of the payment (pg_api_order_pay()).
+function api_storefront_pay_answer($order_id, $checkout, $method, $paid) {
+
+	$totals = $checkout['totals'];
+
 	if ($paid['status'] === 'redirect') {
 
 		api_ok(array('id' => $order_id, 'payment_status' => 'shopper_needed', 'next_action' => array('type' => 'redirect', 'url' => $paid['url'])), 202);
@@ -120,7 +137,7 @@ function api_storefront_pay_place($order_id, $shopper, $checkout, $asked, $accep
 		'order_number'   => (string)$paid['order_number'],
 		'currency'       => $checkout['currency'],
 		'email'          => $checkout['email'],
-		'payment_method' => 'Credit/Debit Card',
+		'payment_method' => $method,
 		'payment_status' => $paid['payment'],
 		'totals'         => $totals
 	), 201);

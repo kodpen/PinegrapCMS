@@ -137,6 +137,7 @@
 - erp-efatura-threshold-settings.md: The two e-Fatura threshold settings: config columns, constants, the card that edits them and how a typed amount is read.
 - erp-efatura-threshold.md: The e-Fatura threshold warning (includes/erp/efatura_threshold.php): sales without VAT, last year weighed until 1 July, the daily cache, the System Status tile. [decision: decisions-made.md]
 - erp-exchange-invoice-owed.md: What the ERP reads as owed on an exchange order's invoice before the return invoice: the unpaid difference, in bulk Payment Received, the late fee, My Invoices, the invoice e-mail, the forecast
+- erp-exchange-receipt-follows.md: An exchange order follows the buyer's receipts on its ERP invoice: a part lowers what is asked, the difference paid is recorded, a cancelled receipt asks again; bank line match [decision: here]
 - erp-exchange-refund-once.md: Which order offers the money of a cancelled exchange in "Refund of the money": the first order what the return paid, the exchange order only what its buyer paid beside it (#23285, PR 23309)
 - erp-expense-category-names.md: Expense Categories names: each is its own (case and spacing ignored), blank and nameless-code rows refused, old duplicates still save (#14045)
 - erp-expense-change-lock.md: A change of an expense locks its row and is refused when it was paid or cancelled since the form read it, so it is never paid twice or rewritten behind its till movement

@@ -305,6 +305,20 @@ function erp_invoice_stops_being_paid($before, $after, $due)
 }
 
 /**
+ * The buyer's own money on the invoice of an exchange order now.
+ *
+ * @param int $invoice_id
+ * @return int 0 for the invoice of any other order
+ */
+function erp_invoice_exchange_received($invoice_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+
+    return !pg_order_exchange_received_ready() ? 0
+        : pg_order_exchange_received((int) db_value("SELECT order_id FROM erp_invoices WHERE id = '" . (int) $invoice_id . "' LIMIT 1"));
+}
+
+/**
  * Work the paid figure out again from the allocations, and set the status to match.
  *
  * Derived rather than incremented, like the balances: a counter that is only ever
@@ -326,10 +340,16 @@ function erp_invoice_stops_being_paid($before, $after, $due)
  *
  * A cancelled or draft invoice keeps its status - neither is waiting to be paid.
  *
- * @param int $invoice_id
+ * The order of an exchange follows the buyer's own money on the invoice
+ * instead of its status, which the return's part keeps open
+ * (pg_order_exchange_follows_invoice()).
+ *
+ * @param int      $invoice_id
+ * @param int|null $exchange_before erp_invoice_exchange_received() before a
+ *                                  settlement moved
  * @return bool
  */
-function erp_invoice_refresh_paid($invoice_id)
+function erp_invoice_refresh_paid($invoice_id, $exchange_before = null)
 {
     $invoice_id = (int) $invoice_id;
 
@@ -391,6 +411,14 @@ function erp_invoice_refresh_paid($invoice_id)
         }
     }
 
+    if ($updated && ((int) $invoice['order_id'] > 0) && !in_array($status, array('cancelled', 'draft'), true)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+
+        if (pg_order_exchange_follows_invoice((int) $invoice['order_id'], $exchange_before)) {
+            return $updated;
+        }
+    }
+
     if ($updated && ($status === 'paid') && ((int) $invoice['order_id'] > 0) && function_exists('pg_order_mark_paid')) {
         $order_id = (int) $invoice['order_id'];
         $order_row = db_item("SELECT payment_method, transaction_id, order_date, type FROM orders WHERE id = '" . $order_id . "' LIMIT 1");
@@ -435,6 +463,7 @@ function erp_invoice_refresh_paid($invoice_id)
  */
 function erp_txn_orders_to_wait($account_txn_id)
 {
+    $exchanges = erp_txn_exchanges_to_wait($account_txn_id);
     $orders = array();
 
     foreach ((array) db_items("SELECT s.id, s.amount, i.id AS invoice_id, i.status, i.grand_total, i.paid_total,
@@ -447,6 +476,10 @@ function erp_txn_orders_to_wait($account_txn_id)
           AND o.paid_at > 0
           AND o.status IN ('complete', 'exported')
         ORDER BY s.id ASC") as $row) {
+        if (isset($exchanges[(int) $row['order_id']])) {
+            continue;
+        }
+
         $due = (int) $row['grand_total'] - erp_invoice_returned_total((int) $row['invoice_id']);
         $status = erp_invoice_paid_status((int) $row['paid_total'] - (int) $row['amount'], $due);
 
@@ -454,6 +487,46 @@ function erp_txn_orders_to_wait($account_txn_id)
             $orders[(int) $row['id']] = array('id' => (int) $row['order_id'], 'order_number' => (string) $row['order_number'])
                 + (((string) $row['order_type'] === 'local') ? array('counter_sale' => true) : array());
         }
+    }
+
+    foreach ($exchanges as $order) {
+        if ($order['settlement_id'] > 0) {
+            $orders[$order['settlement_id']] = array('id' => $order['id'], 'order_number' => $order['order_number']);
+        }
+    }
+
+    return $orders;
+}
+
+/**
+ * The exchange orders whose invoices one ledger movement pays, with its
+ * allocation where the difference would be asked for again without it.
+ *
+ * @param int $account_txn_id
+ * @return array order id => array(id, order_number, settlement_id: 0 when the
+ *               difference stays paid)
+ */
+function erp_txn_exchanges_to_wait($account_txn_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+
+    if (!pg_order_exchange_received_ready()) {
+        return array();
+    }
+
+    $without = pg_erp_settled_exchange_sql('o', "(e.account_txn_id <> '" . (int) $account_txn_id . "')");
+    $orders = array();
+
+    foreach ((array) db_items("SELECT s.id, o.id AS order_id, o.order_number, o.status, o.total, o.return_paid, o.follows_kind, o.gift_card_short,
+            " . pg_erp_settled_exchange_sql('o') . " AS received, " . $without . " AS without
+        FROM " . pg_erp_settlements_sql("e.account_txn_id = '" . (int) $account_txn_id . "'") . " s
+        INNER JOIN erp_invoices i ON s.invoice_id = i.id
+        INNER JOIN orders o ON i.order_id = o.id
+        WHERE o.follows_kind = 'exchange' AND o.return_paid > 0
+        ORDER BY s.id ASC") as $row) {
+        $asks = ((int) $row['gift_card_short'] === 0) && in_array((string) $row['status'], array('complete', 'exported'), true)
+            && pg_order_exchange_stops_being_covered((int) $row['received'], (int) $row['without'], pg_order_exchange_difference($row));
+        $orders[(int) $row['order_id']] = array('id' => (int) $row['order_id'], 'order_number' => (string) $row['order_number'], 'settlement_id' => $asks ? (int) $row['id'] : 0);
     }
 
     return $orders;
@@ -474,8 +547,10 @@ function erp_orders_put_back(array $orders)
         return array();
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+
     return (array) db_items("SELECT id, order_number FROM orders
-        WHERE id IN (" . implode(', ', $ids) . ") AND paid_at = 0
+        WHERE id IN (" . implode(', ', $ids) . ") AND " . (pg_order_return_paid_ready() ? "((paid_at = 0) OR ((follows_kind = 'exchange') AND (gift_card_short > 0)))" : 'paid_at = 0') . "
         ORDER BY id ASC");
 }
 
@@ -647,6 +722,8 @@ function erp_settlement_write($data, $amount, $amount_base)
         return erp_invoice_refresh_paid($invoice_id);
     }
 
+    $exchange_before = erp_invoice_exchange_received($invoice_id);
+
     if (is_array($last) && !$closed) {
         $left = (int) $last['amount'] + $change;
         $left_base = (int) $last['amount_base'] + $change_base;
@@ -676,7 +753,7 @@ function erp_settlement_write($data, $amount, $amount_base)
     // A part of a deposit moves from the deposits to the ordinary money.
     erp_fx_positions_allocated($txn_id, $change, is_array($last) ? (int) ($closed ? $rows[0]['created_at'] : $last['created_at']) : 0, is_array($last) && !$closed, (int) ($data['created_by'] ?? 0));
 
-    return ($written !== false) && erp_invoice_refresh_paid($invoice_id);
+    return ($written !== false) && erp_invoice_refresh_paid($invoice_id, $exchange_before);
 }
 
 /**

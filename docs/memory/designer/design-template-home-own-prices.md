@@ -5,7 +5,7 @@ description: Boutique's edit index, Store's look and Bookshop's staff picks on t
 
 ## What do the three home pages draw from the shop?
 - Boutique: the numbered rows under "In this edit" (widget `home_edit`, group The autumn edit). Store: the pins on the picture and the rows beside it (`home_look_pins`, `home_look`, both reading Home & Living). Bookshop: the three picks beside the book of the week (`home_picks`, group Staff picks of the week).
-- Each is a `catalog_listing` with `group_navigation` none; name, picture, price and link are the product's own, so a shop that sells in lira shows lira, a renamed product its new name, and a deleted one is gone.
+- Each is a `catalog_listing`; Store's two have `group_navigation` none, as each row is one SKU's, the others show variant sets too ([[catalog-list-variant-sets]]). Name, picture, price and link are the product's own, so a shop that sells in lira shows lira, a renamed product its new name, and a deleted one is gone.
 - Before, the rows were words and dollar figures in the template: a Turkish shop read "95,00 $" above cards that said ₺3.599,00 (#18982).
 
 ## How is a hand-placed detail tied to its product?

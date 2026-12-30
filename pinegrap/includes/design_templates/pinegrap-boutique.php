@@ -650,7 +650,7 @@ $listing = function ($page_key, $group, $card, $max, $row_class = '', $gutter = 
         'config'   => array(
             'regionType'               => 'catalog_listing',
             'product_group_id'         => '{{product_group:' . $group . '}}',
-            'group_navigation'         => 'none',
+            'group_navigation'         => 'variant_sets',
             'items_per_page'           => $max,
             'max_results'              => $max,
             'order_by_field'           => 'sort_order',
@@ -3559,7 +3559,7 @@ $boutique_css = implode("\n", array(
 
 return array(
     'name'        => lang('Boutique'),
-    'version'     => '1.6.10',
+    'version'     => '1.6.11',
     'framework'   => 'bootstrap5',
     'order'       => 30,
     'icon'        => 'bi-gem',

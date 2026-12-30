@@ -168,7 +168,7 @@ function test_market_shop_public_cards_are_catalog_listings()
 		$page = isset($pages[$key]) ? $pages[$key] : (strpos($key, 'gift_') === 0 ? 'gift_guide' : 'categories');
 		pg_assert_same($page, $w['page'], "$key: its page");
 		pg_assert_same('catalog_listing', $w['config']['regionType'], "$key: a listing");
-		pg_assert_same('none', $w['config']['group_navigation'], "$key: the group's products only");
+		pg_assert_same('variant_sets', $w['config']['group_navigation'], "$key: the group's products and variant sets");
 		pg_assert_same('{{tab:product}}', $w['config']['detail_page_id'], "$key: opens the product page");
 		$json = json_encode($w['tree']);
 		foreach (array('__image_url', '__short_description', '__detail_url', '__price_formatted', '__reference_label', '__reference_price') as $token) {
