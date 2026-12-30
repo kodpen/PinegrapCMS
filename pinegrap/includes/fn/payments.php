@@ -3238,7 +3238,7 @@ function pg_payment_gateway_connections()
             'ecommerce_iyzipay_secret_key' => array('label' => lang('Secret Key'), 'kind' => 'sealed', 'width' => 255),
         )),
         'stripe_classic' => array('gateway' => 'Stripe', 'label' => 'Stripe (classic)', 'fields' => array(
-            'ecommerce_stripe_api_key' => array('label' => lang('API Key'), 'kind' => 'masked', 'width' => 100, 'help' => lang('Enter the Test or Live Secret Key')),
+            'ecommerce_stripe_api_key' => array('label' => lang('API Key'), 'kind' => 'masked', 'width' => 255, 'help' => lang('Enter the Test or Live Secret Key')),
         )),
         'payflow_pro' => array('gateway' => 'PayPal Payflow Pro', 'label' => 'PayPal Payflow Pro', 'fields' => array(
             'ecommerce_paypal_payflow_pro_partner'        => array('label' => lang('Partner'), 'kind' => 'text', 'width' => 100),
