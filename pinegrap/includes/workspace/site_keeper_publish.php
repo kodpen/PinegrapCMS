@@ -31,7 +31,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function ws_keeper_duty_publishes($duty)
 {
-    return !empty($duty['can']) && (!empty($duty['publish']) || ((($duty['areas']['records'] ?? '') === 'apply') && in_array('form.update.complete', (array) ($duty['tier3'] ?? array()), true)));
+    return !empty($duty['can']) && (!empty($duty['publish']) || !empty($duty['after_web']) || ((($duty['areas']['records'] ?? '') === 'apply') && in_array('form.update.complete', (array) ($duty['tier3'] ?? array()), true)));
 }
 
 /**

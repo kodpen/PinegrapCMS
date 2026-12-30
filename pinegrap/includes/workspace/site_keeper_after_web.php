@@ -29,7 +29,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 /** Whether the right can be given and used at all; one line, held by a test. */
 if (!defined('WS_KEEPER_AFTER_WEB_OPEN')) {
-    define('WS_KEEPER_AFTER_WEB_OPEN', false);
+    define('WS_KEEPER_AFTER_WEB_OPEN', true);
 }
 
 /**
