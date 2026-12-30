@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_reading.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_proof.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(__DIR__ . '/helpers/function_text.php');
 
@@ -130,12 +131,18 @@ function test_site_keeper_reading_a_text_not_read_is_not_clean()
 function _site_keeper_reading_after_web($name, $value)
 {
 	if (!function_exists('PgKeeperReadingTest\ws_keeper_page_rows')) {
-		eval('namespace PgKeeperReadingTest; class S { public static $page; } function db_item($sql) { return S::$page; } '
-			. pg_test_function_text('includes/workspace/site_keeper_after_web.php', 'ws_keeper_page_rows') . pg_test_function_text('includes/workspace/site_keeper_after_web.php', 'ws_keeper_after_web_files'));
+		eval('namespace PgKeeperReadingTest; class S { public static $page; } function db_item($sql) { return S::$page; }
+			function pg_link_resolve_env() { return array("host" => "shop.example"); } function pg_link_parse($link, $site) { return array("result" => ($link[0] === "/") ? null : array("class" => "external")); } '
+			. pg_test_function_text('includes/workspace/site_keeper_after_web.php', 'ws_keeper_page_rows') . pg_test_function_text('includes/workspace/site_keeper_after_web.php', 'ws_keeper_after_web_files')
+			. preg_replace('/^\s*require_once\(.*$/m', '', pg_test_function_text('includes/workspace/site_keeper_after_web.php', 'ws_keeper_after_web_links')));
 	}
 
 	if ($name === 'files') {
 		return \PgKeeperReadingTest\ws_keeper_after_web_files($value);
+	}
+
+	if ($name === 'links') {
+		return \PgKeeperReadingTest\ws_keeper_after_web_links($value, array('https://news.example/a'));
 	}
 
 	\PgKeeperReadingTest\S::$page = $value;
@@ -150,6 +157,15 @@ function test_site_keeper_reading_the_right_waits_for_an_unread_text()
 	pg_assert_same(false, _site_keeper_reading_stopped(function () {
 		return _site_keeper_reading_after_web('files', array('m1', 'p12'));
 	}), 'not read, they are not');
+
+	pg_assert_same(false, _site_keeper_reading_after_web('links', '[x](https://other.example/)'));
+
+	foreach (array('<p>Tea</p>', '<a href="/tea">Tea</a> [x](https://news.example/a)') as $text) {
+		pg_assert_same(true, _site_keeper_reading_after_web('links', $text), 'read: ' . $text);
+		pg_assert_same(false, _site_keeper_reading_stopped(function () use ($text) {
+			return _site_keeper_reading_after_web('links', $text);
+		}), 'not read: ' . $text);
+	}
 }
 
 function test_site_keeper_reading_a_page_keeps_its_mark_however_much_is_read()

@@ -492,8 +492,8 @@ function ws_keeper_after_web_listing($row, $text = 0)
 
 /**
  * Do the links of a text lead to the site or to an address the run read?
- * One that writes a mail or calls a number does not. Pure but for the site's
- * own address.
+ * One that writes a mail or calls a number does not, and neither do those of a
+ * text that could not be read whole. Pure but for the site's own address.
  *
  * @param string   $text
  * @param string[] $read
@@ -506,7 +506,7 @@ function ws_keeper_after_web_links($text, $read)
     $site = pg_link_resolve_env();
     $site['host'] = defined('HOSTNAME_SETTING') ? (string) HOSTNAME_SETTING : $site['host'];
 
-    foreach (ws_keeper_links_in($text) as $link) {
+    foreach (ws_keeper_links_in($text, $whole) as $link) {
         $result = pg_link_parse($link, $site)['result'];
 
         if (($result === null) || in_array($result['class'], array('anchor', 'self'), true)) {
@@ -518,7 +518,7 @@ function ws_keeper_after_web_links($text, $read)
         }
     }
 
-    return true;
+    return $whole;
 }
 
 /**

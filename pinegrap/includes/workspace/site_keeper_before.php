@@ -254,7 +254,7 @@ function ws_keeper_embed_new($text, $own)
         }
     }
 
-    return $read ? '' : mb_substr(trim((string) $text), 0, 60) . '…';
+    return $read ? '' : ws_keeper_text_start($text);
 }
 
 /**
