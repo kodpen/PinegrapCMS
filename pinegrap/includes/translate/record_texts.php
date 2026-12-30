@@ -4,12 +4,13 @@
  *
  * A form's records leave the translation store: with a deleted record, with
  * a field that is taken out of the translation or deleted, with a widget
- * that includes the records no more, and with an erased person. Their uses
+ * that includes the records no more, and with an erased person. A file that
+ * came with a submission takes its texts along when it is deleted. Their uses
  * go, and with them the source texts, and the translations of these, that
  * nothing else uses.
  *
- * What goes is read first (pg_tr_records_texts(), pg_tr_field_texts()),
- * while the records still hold their answers, and dropped once the records
+ * What goes is read first (pg_tr_records_texts(), pg_tr_field_texts(),
+ * pg_tr_files_texts()), while the records still hold their answers, and dropped once the records
  * are gone (pg_tr_texts_drop()).
  *
  * @author      Erdal Güral (Kodpen)
@@ -118,6 +119,31 @@ function pg_tr_records_ahead(array $record_ids, $take = 0)
     }
 
     return null;
+}
+
+/**
+ * The texts of files about to be deleted that came with a submission, read
+ * through idx_owner. What a page or another file uses too stays
+ * (pg_tr_texts_drop()).
+ *
+ * @param int[] $file_ids files.id
+ * @return array for pg_tr_texts_drop()
+ */
+function pg_tr_files_texts(array $file_ids)
+{
+    $texts = array('uses' => array(), 'strings' => array());
+    $file_ids = array_values(array_unique(array_filter(array_map('intval', $file_ids))));
+
+    if (!$file_ids || !pg_tr_texts_kept()) {
+        return $texts;
+    }
+
+    foreach (array_chunk($file_ids, 500) as $ids) {
+        $texts = pg_tr_texts_add_rows($texts, (array) db_items("SELECT id, string_id, prev_string_id FROM translation_uses
+                          WHERE owner_type = 'file' AND owner_id IN (" . implode(',', $ids) . ")"));
+    }
+
+    return $texts;
 }
 
 /**

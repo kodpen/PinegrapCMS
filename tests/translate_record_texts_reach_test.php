@@ -69,7 +69,14 @@ function translate_record_texts_reach_answers()
 
 	$all['withheld'] = array('call' => '@', 'params' => array(1, 2, 3, 6));
 	$all['withheld+'] = array('call' => '@', 'params' => array(1, 2, 3, 6), 'scopes' => $both);
-	$run = proc_open(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/translate_record_texts_run.php'), array(array('pipe', 'r'), array('pipe', 'w'), array('pipe', 'w')), $pipes);
+
+	return $answers = translate_record_texts_reach_run($all);
+}
+
+// Runs the questions on the site, with its pictures when they are asked for.
+function translate_record_texts_reach_run($all, $site = '')
+{
+	$run = proc_open(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/translate_record_texts_run.php') . (($site !== '') ? ' ' . escapeshellarg($site) : ''), array(array('pipe', 'r'), array('pipe', 'w'), array('pipe', 'w')), $pipes);
 	fwrite($pipes[0], json_encode($all));
 	fclose($pipes[0]);
 	$out = stream_get_contents($pipes[1]);
@@ -87,7 +94,7 @@ function translate_record_texts_reach_answers()
 		}
 	}
 
-	return $answers = isset($answers['skipped']) ? null : $answers;
+	return isset($answers['skipped']) ? null : $answers;
 }
 
 function translate_record_texts_reach_sources($answer)
@@ -234,6 +241,83 @@ function test_a_text_whose_owner_cannot_be_told_is_not_given_out()
 
 	// The update keeps its own numbers for a reader of every record.
 	pg_assert_same(5, $told['unused+']['total']);
+}
+
+// The answers about the pictures of the site: 20 stands on it, 21, 22 and 27
+// were sent with a form, 23 was chosen in an answer, 25 came with a comment of
+// a page and 28 with one of a record, 26 was replaced in its record and 24 is
+// deleted.
+function translate_record_texts_reach_pictures()
+{
+	static $answers = false;
+
+	if ($answers === false) {
+		$both = array('scopes' => array('translations:read', 'translations:write', 'forms:read'));
+		$all = array('nobody' => array('call' => '@nobody'));
+
+		foreach (array(
+			'strings'   => array('call' => 'translate_api_strings_list', 'params' => array('language' => 'de')),
+			'languages' => array('call' => 'translate_api_languages_list'),
+			'updates'   => array('call' => 'translate_api_updates_list', 'params' => array('language' => 'de')),
+			'update'    => array('call' => 'translate_api_updates_get', 'params' => array('id' => 6)),
+			'withheld'  => array('call' => '@', 'params' => array(1, 9, 11, 12)),
+			'asks'      => array('call' => '@asks'),
+		) as $name => $one) {
+			$all[$name] = $one;
+			$all[$name . '+'] = $one + $both;
+			$all[$name . '+3'] = $one + $both + array('role' => 3);
+		}
+
+		$answers = translate_record_texts_reach_run($all, 'files');
+	}
+
+	return $answers;
+}
+
+// A file that came with a submission is opened by its own rule, and its texts
+// by the same; a picture of the site is told as before.
+function test_a_submissions_file_gives_its_texts_to_whoever_may_read_it()
+{
+	if (($told = translate_record_texts_reach_pictures()) === null) {
+		return;
+	}
+
+	$pictures = function ($sources) {
+		return array_values(array_filter($sources, function ($text) {
+			return preg_match('/picture|upload/i', $text);
+		}));
+	};
+
+	pg_assert_same(array('Site picture', 'Chosen picture', 'Comment picture'), $pictures(translate_record_texts_reach_sources($told['strings'])), 'without the submissions');
+	pg_assert_same(array('Site picture', 'Upload words', 'Closed upload', 'Chosen picture', 'Comment picture', 'Order upload', 'Reply upload'), $pictures(translate_record_texts_reach_sources($told['strings+'])));
+	pg_assert_same(array('Site picture', 'Upload words', 'Comment picture', 'Order upload', 'Reply upload'), $pictures(translate_record_texts_reach_sources($told['strings+3'])), 'the files closed to the account');
+	pg_assert_same(array('Site picture'), $pictures($told['nobody']), 'with no account to ask for');
+}
+
+function test_counts_and_updates_leave_out_the_texts_of_a_closed_file()
+{
+	if (($told = translate_record_texts_reach_pictures()) === null) {
+		return;
+	}
+
+	pg_assert_same(array(5, 12, 9), array($told['languages']['data'][1]['counts']['total'], $told['languages+']['data'][1]['counts']['total'], $told['languages+3']['data'][1]['counts']['total']));
+	pg_assert_same(array(7, 4, 1), array_column($told['updates']['data'], 'id'));
+	pg_assert_true(in_array(6, array_column($told['updates+']['data'], 'id'), true));
+	pg_assert_false(in_array(6, array_column($told['updates+3']['data'], 'id'), true), 'opened for a closed file');
+	pg_assert_same(array(404, 6, 404), array($told['update']['status'], $told['update+']['id'], $told['update+3']['status']));
+	pg_assert_same(array(false, false, true, false), $told['withheld'], 'a text a page draws too is not withheld');
+	pg_assert_same(array(false, false, true, true), $told['withheld+3']);
+}
+
+// The files are asked about once for a reach, however many uses they have.
+function test_the_files_are_asked_about_once()
+{
+	if (($told = translate_record_texts_reach_pictures()) === null) {
+		return;
+	}
+
+	pg_assert_same(array(1, 1, 1), array($told['asks'], $told['asks+'], $told['asks+3']));
+	pg_assert_same(false, strpos(json_encode($told['strings+3']), 'Closed upload'), 'nor as the neighbour of another');
 }
 
 // The visual editor asks before it reads a text's translations.

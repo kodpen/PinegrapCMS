@@ -5,13 +5,14 @@
  * Asks the translation API's handlers about a small site in SQLite and prints
  * their answers as JSON. A process of its own, because the test runner has the
  * real db_items() and api_ok().
- * Usage: php translate_record_texts_run.php <STDIN: JSON object, a name =>
+ * Usage: php translate_record_texts_run.php ["files"] <STDIN: JSON object, a name =>
  *        {call (a handler), params, scopes, role, dry}; "@" as call answers
  *        pg_tr_reach_withheld() of the texts in params>
  *
  * The site: page 1 draws "Welcome" (text 1) and "Shared words" (2); the
  * records of form 7 use texts 2, 3 and 4, those of form 8 text 5; nothing
- * uses text 6.
+ * uses text 6. With "files" the site has pictures with texts too, named at
+ * their rows below.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -104,6 +105,49 @@ $pg_reach_db->exec("INSERT INTO translation_job_items (job_id, string_id, status
 	(2, 3, 'done', ''), (3, 2, 'done', ''), (4, 1, 'done', ''), (4, 5, 'failed', 'no'),
 	(5, 1, 'failed', 'no'), (5, 3, 'failed', 'no'), (5, 6, 'failed', 'no'), (5, 7, 'failed', 'no'), (5, 8, 'failed', 'no')");
 
+$pg_reach_db->exec('CREATE TABLE files (id INT, name TEXT, folder INT DEFAULT 1, attachment INT DEFAULT 0)');
+$pg_reach_db->exec('CREATE TABLE form_data (id INTEGER PRIMARY KEY, form_id INT, file_id INT DEFAULT 0)');
+$pg_reach_db->exec("CREATE TABLE comments (id INTEGER PRIMARY KEY, file_id INT DEFAULT 0, item_type TEXT DEFAULT '')");
+// The files pg_files_refusals() closes: to everybody, and to role 3 as well.
+$pg_reach_closed = array(1 => array(26), 3 => array(26, 22, 23));
+$pg_reach_file_asks = 0;
+
+if (($argv[1] ?? '') === 'files') {
+	// file => its text, attachment, form_data.form_id (-1: no answer names it)
+	foreach (array(
+		20 => array('Site picture', 0, -1),
+		21 => array('Upload words', 1, 1),
+		22 => array('Closed upload', 1, 1),
+		23 => array('Chosen picture', 0, 2),
+		24 => array('Gone picture', null, -1),
+		25 => array('Comment picture', 1, -1),
+		26 => array('Replaced upload', 1, -1),
+		27 => array('Order upload', 1, 0),
+		28 => array('Reply upload', 1, -1),
+	) as $file => $about) {
+		$id = $file - 11;
+		$pg_reach_db->exec("INSERT INTO translation_strings (id, hash, source_text) VALUES ($id, '" . str_repeat(chr(88 + $id), 40) . "', '$about[0]')");
+		$pg_reach_db->exec("INSERT INTO translation_uses (string_id, owner_type, owner_id, node_id, field) VALUES ($id, 'file', $file, 'l1', 'text')");
+		// A page in another language has shown it.
+		$pg_reach_db->exec("INSERT INTO file_translation VALUES ($file)");
+		$pg_reach_db->exec("INSERT INTO translations (string_id, language, text) VALUES ($id, 'de', 'T$id')");
+
+		if ($about[1] !== null) {
+			$pg_reach_db->exec("INSERT INTO files (id, name, attachment) VALUES ($file, 'f$file.png', $about[1])");
+		}
+
+		if ($about[2] >= 0) {
+			$pg_reach_db->exec("INSERT INTO form_data (form_id, file_id) VALUES ($about[2], $file)");
+		}
+	}
+
+	$pg_reach_db->exec('INSERT INTO comments (file_id, item_type) VALUES (25, \'\'), (28, \'submitted_form\')');
+	// A page draws a text of a closed upload too.
+	$pg_reach_db->exec("INSERT INTO translation_uses (string_id, owner_type, owner_id, field) VALUES (1, 'file', 22, 'text')");
+	$pg_reach_db->exec("INSERT INTO translation_jobs (id, language, scope, total, done_count, failed_count) VALUES (6, 'de', 'file:22', 1, 1, 0), (7, 'de', 'file:20', 1, 1, 0)");
+	$pg_reach_db->exec("INSERT INTO translation_job_items (job_id, string_id, status) VALUES (6, 1, 'done'), (7, 9, 'done')");
+}
+
 class pg_reach_answer extends Exception
 {
 	public $answer;
@@ -129,6 +173,24 @@ function pg_api_panel_require($name) { require_once(PG_FUNCTIONS_DIR . '/include
 function pg_software_language_spoken() { return 'en'; }
 function get_folders_that_user_has_access_to($user_id) { return array(2); }
 function pg_page_judged_folder_sql($folder_ids) { return 'page_folder IN (' . implode(',', array_map('intval', (array) $folder_ids)) . ')'; }
+function pg_files_refusals($ids, $person = null)
+{
+	global $pg_reach_db, $pg_reach_closed, $pg_reach_file_asks;
+
+	$pg_reach_file_asks++;
+	$there = db_values('SELECT id FROM files');
+	$refused = array();
+
+	foreach ($ids as $id) {
+		if (!in_array((int) $id, array_map('intval', $there), true)) {
+			$refused[(int) $id] = 'missing';
+		} elseif (empty($person['id']) || in_array((int) $id, $pg_reach_closed[$GLOBALS['pg_reach_as']['role']], true)) {
+			$refused[(int) $id] = 'attachment';
+		}
+	}
+
+	return $refused;
+}
 function decode_ssl_keys($cipher, $iv) { return 'made-up'; }
 function api_current_scopes() { return $GLOBALS['pg_reach_as']['scopes']; }
 function api_current_app() { return array('id' => 1, 'name' => 'App', 'owner' => array('id' => 5, 'role' => $GLOBALS['pg_reach_as']['role'])); }
@@ -157,6 +219,12 @@ foreach ($pg_reach_asked as $name => $asked) {
 		if ($asked['call'] === '@waiting') {
 			$waiting = pg_tr_reach_item_where(translate_api_reach());
 			$pg_reach_out[$name] = db_values("SELECT s.source_text FROM translation_job_items i INNER JOIN translation_strings s ON s.id = i.string_id WHERE i.job_id = 5 AND $waiting ORDER BY s.id");
+		} elseif ($asked['call'] === '@asks') {
+			$pg_reach_file_asks = 0;
+			translate_api_reach();
+			$pg_reach_out[$name] = $pg_reach_file_asks;
+		} elseif ($asked['call'] === '@nobody') {
+			$pg_reach_out[$name] = db_values('SELECT DISTINCT s.source_text FROM translation_uses u INNER JOIN translation_strings s ON s.id = u.string_id WHERE ' . pg_tr_reach_where(true, null) . ' ORDER BY s.id');
 		} elseif ($asked['call'] === '@') {
 			$owner = array('id' => 5, 'role' => $GLOBALS['pg_reach_as']['role']);
 			$reach = pg_tr_reach_where(in_array('forms:read', $GLOBALS['pg_reach_as']['scopes'], true), $owner);

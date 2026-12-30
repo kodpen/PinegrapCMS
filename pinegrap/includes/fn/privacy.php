@@ -3909,11 +3909,17 @@ function _pg_privacy_erase_apply_comment_likes($where, array $fields, array $sco
 
 /**
  * Uploaded files go from the disk with their smaller copies, as well as from
- * the files table, as the submitted forms and chat screens delete them.
+ * the files table, as the submitted forms and chat screens delete them, and
+ * their texts from the translation store.
  */
 function _pg_privacy_erase_apply_files($where, array $fields, array $scope, $name)
 {
-    foreach (db_items("SELECT id, name FROM files WHERE " . $where) as $file) {
+    $files = db_items("SELECT id, name FROM files WHERE " . $where);
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/translate/record_texts.php');
+    $texts = pg_tr_files_texts(array_column((array) $files, 'id'));
+
+    foreach ((array) $files as $file) {
         if (defined('FILE_DIRECTORY_PATH') && ((string) $file['name'] !== '')) {
             @unlink(FILE_DIRECTORY_PATH . '/' . basename((string) $file['name']));
         }
@@ -3922,6 +3928,7 @@ function _pg_privacy_erase_apply_files($where, array $fields, array $scope, $nam
     }
 
     _pg_privacy_erase_write('files', $where, array(), $name);
+    pg_tr_texts_drop($texts, true);
 }
 
 /**
