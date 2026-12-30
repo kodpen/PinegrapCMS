@@ -133,6 +133,7 @@ function pg_image_editor_strings_core()
         'colorPurple'    => lang('Purple'),
         'loading'        => lang('Opening the image…'),
         'loadError'      => lang('The image could not be opened.'),
+        'tryAgain'       => lang('Try again'),
         'unsavedTitle'   => lang('Close without saving?'),
         'unsavedText'    => lang('Your changes to this image will be lost.'),
         'keepEditing'    => lang('Keep editing'),
