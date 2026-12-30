@@ -196,7 +196,7 @@
     "Kept encrypted with the site's key and never shown again. While forms use this provider, changed keys are checked with it before they are saved.": "Conservé chiffré avec la clé du site et jamais réaffiché. Tant que des formulaires utilisent ce fournisseur, les clés modifiées sont vérifiées auprès de lui avant d’être enregistrées.",
     "Kept for": "Durée de conservation",
     "Kept for {var} and up.": "Conservé pour {var} et plus.",
-    "Kept from a returned set. How many come back now?": "Gardé d'un lot retourné. Combien reviennent maintenant ?",
+    "Kept from a returned set. How many come back now?": "Gardé d’un lot retourné. Combien reviennent maintenant ?",
     "Kept in": "Conservé dans",
     "Kept in a password manager or cloud account, so your other devices can use it too.": "Conservée dans un gestionnaire de mots de passe ou un compte cloud, pour que vos autres appareils puissent aussi l’utiliser.",
     "Kept in another currency, not used: {var:1}": "Tenu dans une autre devise, non utilisé : {var:1}",
