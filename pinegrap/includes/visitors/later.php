@@ -222,7 +222,7 @@ function pg_visitors_later_reply($part, array $period, array $user)
             return array(
                 'status'  => 'success',
                 'heading' => lang('Notes'),
-                'notes'   => pg_visitors_traffic_notes($period, pg_visitors_later_points($period)),
+                'notes'   => pg_visitors_traffic_notes($period, pg_visitors_later_points($period), $user),
             );
         }
 

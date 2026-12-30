@@ -5131,8 +5131,15 @@ function pg_visitor_content_parts_sql($where)
  * Reads the hourly rollup, so the cost is set by how much distinct content the
  * range covers, not by how many people visited. This is the query that used to
  * group several million raw visitor rows on a computed expression.
+ *
+ * @param string $start_date Y-m-d
+ * @param string $end_date   Y-m-d
+ * @param int    $limit
+ * @param string $told       pg_visitor_records_told_sql(), so the rows left
+ *                           out take no place in the limit
+ * @return array pg_visitor_label_content_rows() rows
  */
-function pg_visitor_top_content($start_date, $end_date, $limit = 5)
+function pg_visitor_top_content($start_date, $end_date, $limit = 5, $told = '')
 {
     if (!pg_visitor_rollup_ready()) {
         return array();
@@ -5143,7 +5150,7 @@ function pg_visitor_top_content($start_date, $end_date, $limit = 5)
         "SELECT first_row.page_id, first_row.page_name, first_row.item_type, first_row.item_id, ranked.total_views AS views
          FROM (
              SELECT MIN(part.first_id) AS first_id, SUM(part.part_views) AS total_views, named.page_id AS a_page, named.item_type AS a_type, named.item_id AS an_item
-             FROM " . pg_visitor_content_parts_sql("stat_date >= ? AND stat_date <= ?") . " AS part
+             FROM " . pg_visitor_content_parts_sql("stat_date >= ? AND stat_date <= ?" . $told) . " AS part
              INNER JOIN visitor_content_hourly AS named ON named.id = part.first_id
              GROUP BY named.page_id, named.item_type, named.item_id, " . pg_visitor_name_group_sql(true, 'named.page_name') . "
              ORDER BY total_views DESC, a_page ASC, a_type ASC, an_item ASC, first_id ASC
@@ -5173,8 +5180,13 @@ function pg_visitor_top_content($start_date, $end_date, $limit = 5)
  * which MySQL only gained in 8.0 and this software still supports 5.5 upward.
  * The inner aggregate is answered from idx_date_hour; the outer select returns
  * at most 24 rows.
+ *
+ * @param string $date Y-m-d
+ * @param string $told pg_visitor_records_told_sql(): an hour names its busiest
+ *                     content among the rows it keeps
+ * @return array hour => array('name', 'cnt'), null for an hour without views
  */
-function pg_visitor_top_content_by_hour($date)
+function pg_visitor_top_content_by_hour($date, $told)
 {
     $hours = array_fill(0, 24, null);
 
@@ -5195,10 +5207,10 @@ function pg_visitor_top_content_by_hour($date)
          INNER JOIN (
              SELECT stat_hour, MAX(views) AS top_views
              FROM visitor_content_hourly
-             WHERE stat_date = ?
+             WHERE stat_date = ?" . $told . "
              GROUP BY stat_hour
          ) m ON m.stat_hour = c.stat_hour AND m.top_views = c.views
-         WHERE c.stat_date = ?
+         WHERE c.stat_date = ?" . $told . "
          ORDER BY c.stat_hour, c.id",
         array($date, $date)
     );
