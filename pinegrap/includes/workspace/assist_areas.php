@@ -837,13 +837,6 @@ function ws_assist_areas_offer($viewer)
         $presets[$preset] = ws_assist_preset_levels($preset, $site['ceiling']);
     }
 
-    $never = array();
-
-    foreach ((array) $site['never'] as $entry) {
-        $ref = function_exists('ws_assist_record_ref') ? ws_assist_record_ref($viewer, (string) $entry['type'], (int) $entry['id']) : null;
-        $never[] = array('type' => (string) $entry['type'], 'id' => (int) $entry['id'], 'label' => $ref ? (string) $ref['label'] : '#' . (int) $entry['id']);
-    }
-
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making_server.php');
 
     return array(
@@ -852,7 +845,7 @@ function ws_assist_areas_offer($viewer)
         'presets'  => $presets,
         'defaults' => ws_assist_area_defaults(),
         'ceiling'  => (string) $site['ceiling'],
-        'never'    => $never,
+        'never'    => function_exists('ws_assist_site_never_named') ? ws_assist_site_never_named($viewer) : array(),
         'folders'  => ws_assist_folders_offered($viewer),
         // Why "Pictures and designs" makes none on this server, '' where it does.
         'makes_closed' => ws_assist_making_offer_text(),
