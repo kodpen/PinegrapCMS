@@ -103,6 +103,46 @@ function test_workspace_flow_assist_words_after_a_person_decides()
 	pg_assert_same('As it was.', $run['older']['text']);
 }
 
+// Words written before a run of the Site keeper applied all of its changes by
+// itself were never true: they are left out and kept with the job. Where a
+// person applied one, they are why it was proposed.
+function test_workspace_flow_assist_words_of_a_keeper_run_that_applied_all()
+{
+	$run = workspace_flow_assist_words_test_run();
+	$said = 'The article was not published, it waits for approval.';
+	$under = "\n\nWritten when it was proposed:\n" . $said;
+
+	pg_assert_same('Applied 2 changes.', $run['alone_applied']['text']);
+	pg_assert_same('Applied 2 changes.', $run['alone_applied']['card']);
+	pg_assert_same($said, $run['alone_kept'], 'the words are not lost');
+	pg_assert_same('Applied 2 changes.', $run['alone_design']['text'], 'a page design is noted with itself');
+
+	pg_assert_same('Applied 2 changes.' . $under, $run['person_applied']['text'], 'a person read them and said yes');
+	pg_assert_same('Applied 2 changes.' . $under, $run['both_applied']['text'], 'one of the two by a person');
+	pg_assert_same('Applied 2 changes.' . $under, $run['person_design']['text']);
+	pg_assert_same("Applied 1 change.\n\nWritten when it was proposed:\nIt waits.", $run['alone_told']['text'], 'words of one that was told stay');
+
+	pg_assert_same($said, $run['alone_waiting']['text'], 'they are true while it waits');
+	pg_assert_same('Applied 1 of 2 changes; the rest is on the work card.', $run['alone_one_of_two']['text']);
+	pg_assert_same('Applied 1 of 2 changes.' . $under, $run['alone_one_dismissed']['text']);
+	pg_assert_same('Applied 1 of 2 changes.' . $under, $run['alone_one_undone']['text'], 'they come back with an undo');
+	pg_assert_same('2 changes undone.' . $under, $run['alone_undone']['text']);
+}
+
+// The boxes after any other job read the assistant's words, also where the
+// job applied everything by itself.
+function test_workspace_flow_assist_words_reach_the_boxes_after_a_job()
+{
+	$run = workspace_flow_assist_words_test_run();
+	$words = "Applied 2 changes.\n\nWritten when it was proposed:\nThe article was not published, it waits for approval.";
+	$data = ws_assist_result_data($run['flow_job'], array());
+
+	pg_assert_same($words, $run['flow_applied']['text']);
+	pg_assert_same('Applied 2 changes.', $run['flow_applied']['card']);
+	pg_assert_same($words, $data['answer']);
+	pg_assert_same('Applied 2 changes.', $data['summary']);
+}
+
 function test_workspace_flow_assist_words_approved_at_once()
 {
 	$counts = array('proposed' => 1, 'applied' => 1, 'pending' => 0, 'undone' => 0);
