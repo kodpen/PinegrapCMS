@@ -28,7 +28,7 @@ description: Every change the Site keeper applied by itself is told by the site 
 - "Undo this run" leaves what `ws_agent_undo_reverse()` has no way back for: a stock count, a deletion, a price. Its line says so (`ws_keeper_change_stays()`), and a mail of such lines alone offers the pause and no undo. Known and left: the pages' part does not mark a page's new address or folder.
 
 ## What was tried?
-- Sandbox, stand-in model (confirmed 1, 2026-12-29): a product's title, a stock count and a page in one run, one mail; at once, with `tell`, after a visitor's comment was read; with the summary chosen no mail, except after the comment. "Undo this run" put the title and the page back and named the stock as left; "Pause" refused the next run.
+- Sandbox, stand-in model, told, undone and paused (confirmed 2, 2026-12-30): a product's title, a stock count and a page in one run, one mail; at once, with `tell`, after a visitor's comment was read; with the summary chosen no mail, except after the comment. "Undo this run" put the title and the page back and named the stock as left; "Pause" refused the next run.
 
 Tests: `tests/site_keeper_changed_told_test.php`, `tests/site_keeper_tell_test.php`.
 Related: docs/memory/workspace/site-keeper-pages-changed.md, docs/memory/workspace/site-keeper-publish-told.md, docs/memory/workspace/site-keeper-report.md
