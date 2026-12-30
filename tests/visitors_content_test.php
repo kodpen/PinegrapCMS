@@ -66,7 +66,8 @@ function test_visitors_content_choice_takes_only_what_the_site_has()
 	pg_assert_same($first, pg_visitors_content_choice(array('content_kind' => 'product', 'content_collection' => '6', 'content_sort' => 'name', 'content_page' => '-2', 'content_search' => array('x')), $kinds, array(5)), 'what the site does not have is not chosen');
 	pg_assert_same(array('kind' => 'article', 'collection' => 5, 'search' => 'lamp', 'sort' => 'change', 'up' => true, 'page' => 3),
 		pg_visitors_content_choice(array('content_kind' => 'article', 'content_collection' => '5', 'content_sort' => 'change_up', 'content_page' => '3', 'content_search' => ' lamp '), $kinds, array(5)));
-	pg_assert_same(0, pg_visitors_content_choice(array('content_kind' => 'page', 'content_collection' => '5'), $kinds, array(5))['collection'], 'a collection is of articles');
+	pg_assert_same(0, pg_visitors_content_choice(array('content_kind' => 'page', 'content_collection' => '5'), $kinds, array(5))['collection'], 'a page has none');
+	pg_assert_same(5, pg_visitors_content_choice(array('content_kind' => 'product', 'content_collection' => '5'), array('page', 'product'), array(5))['collection'], 'a product\'s is its group');
 	pg_assert_same(100, mb_strlen(pg_visitors_content_choice(array('content_search' => str_repeat('ğ', 300)), $kinds, array())['search'], 'UTF-8'));
 }
 
@@ -98,8 +99,8 @@ function test_visitors_content_split_by_kind()
 
 	pg_assert_same(array(1), array_column($kinds['article'], 'item_id'));
 	pg_assert_same(array(9), array_column($kinds['article'], 'collection'), 'an article with its collection');
-	pg_assert_same(array(4), array_column($kinds['product'], 'item_id'), 'a product the reader is not told has no row');
-	pg_assert_same(array(':7', 'form:51', 'product_group:61'), array_map(function ($row) { return $row['item_type'] . ':' . $row['page_id']; }, $kinds['page']), 'the page that draws a record leaves, a record nobody finds too');
+	pg_assert_same(array(4, 6), array_column($kinds['product'], 'item_id'), 'a product the reader is not told has no row, a group stands among them');
+	pg_assert_same(array(':7', 'form:51'), array_map(function ($row) { return $row['item_type'] . ':' . $row['page_id']; }, $kinds['page']), 'the page that draws a record leaves, a record nobody finds too');
 }
 
 function test_visitors_content_sort_puts_no_change_last()
@@ -222,6 +223,17 @@ function test_visitors_content_cards_say_what_moved()
 	$data['lists']['article'][0]['before'] = 0;
 	pg_assert_contains(h(lang('Too few views in the earlier period to compare with.')), pg_visitors_content_cards(array('article' => array('rising' => array(), 'falling' => array())), $data, $period));
 	pg_assert_same('', pg_visitors_content_cards(array(), $data, $period), 'neither articles nor products');
+}
+
+// A group's id can be a product's: it is on no card and never "New".
+function test_visitors_content_groups_are_in_the_table_alone()
+{
+	$group = visitors_content_test_row(array('item_type' => 'product_group', 'now' => 90, 'before' => 30));
+	$data = array('kinds' => array('product' => 'Products'), 'choice' => array('kind' => 'product'), 'lists' => array('product' => array($group)), 'named' => array('product' => array(1 => array())));
+	$period = visitors_content_test_period();
+
+	pg_assert_same(array(), pg_visitors_content_new($data, array($group), $period));
+	pg_assert_contains(h(lang('Too few views in the earlier period to compare with.')), pg_visitors_content_cards(array('product' => array('rising' => array(), 'falling' => array())), $data, $period), 'its views are not a product\'s');
 }
 
 function test_visitors_content_landing_table()

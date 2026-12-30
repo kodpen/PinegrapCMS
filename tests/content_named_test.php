@@ -78,10 +78,10 @@ function test_content_named_the_card_and_the_section_agree()
 	pg_assert_same(array('form:1', 'form:11'), $run['folder_1']['shown'], 'the thirty before them take no place');
 	pg_assert_same(array('form:1'), $run['nothing']['lists']['article']);
 	pg_assert_same(32, count($run['folder_2']['lists']['article']), 'their folder and what a record page shows');
-	pg_assert_same(array('product:1'), $run['nothing']['lists']['product']);
-	pg_assert_same(array('product:1', 'product:2'), $run['shop']['lists']['product']);
-	pg_assert_same(array('product_group:2', 'page:50'), $run['nothing']['lists']['page'], 'groups are not the rule\'s, another form\'s record is told to nobody of them');
-	pg_assert_same(array('form:2', 'form:31', 'product_group:2', 'page:50'), $run['staff']['lists']['page'], 'others see all but a record no longer there');
+	pg_assert_same(array('product:1', 'product_group:2'), $run['nothing']['lists']['product'], 'a group stands among the products, judged by no one');
+	pg_assert_same(array('product:1', 'product:2', 'product_group:2'), $run['shop']['lists']['product']);
+	pg_assert_same(array('page:50'), $run['nothing']['lists']['page'], 'another form\'s record is told to nobody of them');
+	pg_assert_same(array('form:2', 'form:31', 'page:50'), $run['staff']['lists']['page'], 'others see all but a record no longer there');
 	pg_assert_same(33, count($run['staff']['lists']['article']), 'and every article');
 	pg_assert_same($run['nothing']['lists']['article'], $run['nothing']['shown'], 'the table opens on the articles');
 	pg_assert_same(array(array('10' => 'Blog'), array('10' => 'Blog', '20' => 'News')), array($run['folder_1']['names'], $run['staff']['names']), 'a collection none of whose records is told has no name in the menu');
@@ -101,6 +101,18 @@ function test_content_named_cards_of_the_tab()
 	pg_assert_same(array('rising' => array(1), 'falling' => array(11)), $run['folder_1']['moves']['article']);
 	pg_assert_same(array('rising' => array(1), 'falling' => array()), $run['nothing']['moves']['article'], 'only what they are told');
 	pg_assert_same(array('rising' => array(), 'falling' => array(1)), $run['nothing']['moves']['product']);
+}
+
+function test_content_named_groups_of_the_products()
+{
+	if (!($run = content_named_test_run())) {
+		return;
+	}
+
+	$all = array('product:1', 'product:2', 'product_group:2');
+
+	pg_assert_same(array(array('3' => 'Chairs', '2' => 'Lamps'), array('0' => $all, '2' => $all, '3' => array('product:2'), '4' => $all)), $run['shop']['groups'], 'a group shows its products and itself; one off sale is no choice');
+	pg_assert_same(array(array('2' => 'Lamps'), array('0' => array('product:1', 'product_group:2'), '2' => array('product:1', 'product_group:2'), '3' => array('product:1', 'product_group:2'), '4' => array('product:1', 'product_group:2'))), $run['nothing']['groups'], 'a group none of whose products is told is no choice');
 }
 
 function test_content_named_landing_pages()

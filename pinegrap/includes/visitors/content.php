@@ -79,7 +79,7 @@ function pg_visitors_content_window($from_ts, $to_ts)
  *
  * @param array    $request     $_GET
  * @param string[] $kinds       the kinds the site has, the default one first
- * @param int[]    $collections form page ids
+ * @param int[]    $collections form page ids, or group ids for the products
  * @return array kind, collection (0 for all), search, sort (views, change),
  *               up (smallest first), page
  */
@@ -97,7 +97,7 @@ function pg_visitors_content_choice(array $request, array $kinds, array $collect
 
     return array(
         'kind'       => $kind,
-        'collection' => (($kind === 'article') && in_array((int) $asked['collection'], $collections, true)) ? (int) $asked['collection'] : 0,
+        'collection' => (in_array($kind, array('article', 'product'), true) && in_array((int) $asked['collection'], $collections, true)) ? (int) $asked['collection'] : 0,
         'search'     => mb_substr($asked['search'], 0, 100, 'UTF-8'),
         'sort'       => (strpos($sort, 'change') === 0) ? 'change' : 'views',
         'up'         => (substr($sort, -3) === '_up'),
@@ -119,7 +119,7 @@ function pg_visitors_content_url(array $period, array $choice, array $change = a
     $choice = $change + array('page' => 1) + $choice;
     $query = array('content_kind' => $choice['kind']);
 
-    if (($choice['kind'] === 'article') && $choice['collection']) {
+    if ($choice['collection'] && in_array($choice['kind'], array('article', 'product'), true)) {
         $query['content_collection'] = $choice['collection'];
     }
 
@@ -202,9 +202,9 @@ function pg_visitors_content_read(array $period, $shop)
 
 /**
  * The rows by kind. Articles and products are those the reader is told by
- * name (pg_content_named()). Another form's records and the product groups
- * stand among the pages, the records only for a reader told every record; a
- * record no longer there has no row, and the page that draws the records
+ * name (pg_content_named()), and the product groups stand among the
+ * products. Another form's records stand among the pages, for a reader told
+ * every record; a record no longer there has no row, and the page that draws the records
  * leaves the pages.
  *
  * @param array[] $rows  pg_visitors_content_read()
@@ -226,7 +226,7 @@ function pg_visitors_content_split(array $rows, array $named, array $other, arra
             $row['collection'] = (int) $named['form'][$row['item_id']]['form_page_id'];
             $kinds['article'][] = $row;
         } else {
-            $kinds[($row['item_type'] === 'product') ? 'product' : 'page'][] = $row;
+            $kinds[in_array($row['item_type'], array('product', 'product_group'), true) ? 'product' : 'page'][] = $row;
         }
     }
 
@@ -345,6 +345,34 @@ function pg_visitors_content_groups(array $ids)
     }
 
     return $groups;
+}
+
+/**
+ * The groups on sale the products table can be narrowed to: those the viewed
+ * products stand in and those viewed themselves.
+ *
+ * @param array $ids pg_visitors_content_ids(): product, product_group
+ * @return array group id => name in order; group id => product id => true
+ */
+function pg_visitors_content_members(array $ids)
+{
+    $members = array();
+    $groups = $ids['product_group'] ?? array();
+
+    if (!empty($ids['product'])) {
+        foreach ((array) db_items("SELECT product, product_group FROM products_groups_xref WHERE product IN (" . implode(',', $ids['product']) . ")") as $row) {
+            $members[(int) $row['product_group']][(int) $row['product']] = true;
+        }
+    }
+
+    $groups += array_combine(array_keys($members), array_keys($members));
+
+    $names = $groups ? array_column((array) db_items(
+        "SELECT id, CASE WHEN name <> '' THEN name ELSE short_description END AS label FROM product_groups
+         WHERE id IN (" . implode(',', $groups) . ") AND enabled = '1'" . pg_catalog_bin_live_sql('product_groups') . "
+         ORDER BY label, id"), 'label', 'id') : array();
+
+    return array($names, $members);
 }
 
 /**
@@ -804,6 +832,14 @@ function pg_visitors_content_data(array $period, array $user, array $request)
     $named = pg_content_named($user, array('form' => $ids['form'], 'product' => $ids['product']));
     $unnamed = ((int) $user['role'] < 3) ? array_diff_key($ids['form'], $named['form']) : array();
     $other = $unnamed ? array_fill_keys(array_map('intval', (array) db_values("SELECT id FROM forms WHERE id IN (" . implode(',', $unnamed) . ")")), true) : array();
+
+    if (!empty($ids['product_group'])) {
+        $groups = array_flip(array_map('intval', (array) db_values("SELECT id FROM product_groups WHERE id IN (" . implode(',', $ids['product_group']) . ")")));
+        $read = array_filter($read, function ($row) use ($groups) {
+            return ($row['item_type'] !== 'product_group') || isset($groups[$row['item_id']]);
+        });
+    }
+
     $lists = pg_visitors_content_split($read, $named, $other, pg_visitor_records_home_ids());
 
     // The table lists what the period saw; what fell to nothing is on a card.
@@ -815,8 +851,6 @@ function pg_visitors_content_data(array $period, array $user, array $request)
         }));
     }
 
-    $collections = array_unique(array_column($seen['article'], 'collection'));
-    $names = $collections ? array_column((array) db_items("SELECT page_id, form_name FROM custom_form_pages WHERE page_id IN (" . implode(',', $collections) . ") ORDER BY form_name"), 'form_name', 'page_id') : array();
     $context = pg_form_content_context();
     $kinds = array('page' => lang('Pages'));
 
@@ -830,6 +864,17 @@ function pg_visitors_content_data(array $period, array $user, array $request)
 
     $kinds['landing'] = lang('Landing pages');
     $first = $seen['article'] ? array('article') : array();
+    $kind = pg_visitors_content_choice($request, array_merge($first, array_keys($kinds)), array())['kind'];
+    $names = array();
+    $members = array();
+
+    if ($kind === 'article') {
+        $collections = array_unique(array_column($seen['article'], 'collection'));
+        $names = $collections ? array_column((array) db_items("SELECT page_id, form_name FROM custom_form_pages WHERE page_id IN (" . implode(',', $collections) . ") ORDER BY form_name"), 'form_name', 'page_id') : array();
+    } elseif ($kind === 'product') {
+        list($names, $members) = pg_visitors_content_members(pg_visitors_content_ids($seen['product']));
+    }
+
     $choice = pg_visitors_content_choice($request, array_merge($first, array_keys($kinds)), array_keys($names));
 
     // Without an earlier figure on the screen there is no change to order by.
@@ -843,8 +888,12 @@ function pg_visitors_content_data(array $period, array $user, array $request)
         $rows = $seen[$choice['kind']];
 
         if ($choice['collection']) {
-            $rows = array_values(array_filter($rows, function ($row) use ($choice) {
-                return $row['collection'] === $choice['collection'];
+            $rows = array_values(array_filter($rows, function ($row) use ($choice, $members) {
+                if ($row['item_type'] === 'product') {
+                    return isset($members[$choice['collection']][$row['item_id']]);
+                }
+
+                return (($row['item_type'] === 'product_group') ? $row['item_id'] : $row['collection']) === $choice['collection'];
             }));
         }
 
@@ -882,8 +931,11 @@ function pg_visitors_content_moves(array $data, array $period)
 
         $views = array();
 
+        // A product group is in the table alone.
         foreach ($data['lists'][$kind] as $row) {
-            $views[] = $row + array('type' => $type, 'id' => $row['item_id']);
+            if ($row['item_type'] === $type) {
+                $views[] = $row + array('type' => $type, 'id' => $row['item_id']);
+            }
         }
 
         $rows = pg_content_moves_candidates($views)[$type];
@@ -960,7 +1012,9 @@ function pg_visitors_content_cards(array $moves, array $data, array $period)
     $cards = '';
 
     foreach ($moves as $kind => $ways) {
-        $told = array_sum(array_column($data['lists'][$kind], 'before')) >= PG_CONTENT_MOVE_BEFORE;
+        $told = array_sum(array_column(array_filter($data['lists'][$kind], function ($row) {
+            return $row['item_type'] !== 'product_group';
+        }), 'before')) >= PG_CONTENT_MOVE_BEFORE;
 
         foreach ($ways as $way => $rows) {
             $cards .= pg_visitors_content_card($kind, $way, $rows, $period, $told);
@@ -990,13 +1044,13 @@ function pg_visitors_content_head(array $data, array $period)
 
     foreach ($data['kinds'] as $kind => $label) {
         $chosen = ($kind === $choice['kind']);
-        $kinds .= '<a class="pg-seg-item' . ($chosen ? ' is-active' : '') . '" href="' . h(pg_visitors_content_url($period, $choice, array('kind' => $kind, 'search' => ''))) . '"' . ($chosen ? ' aria-current="true"' : '') . '>' . h($label)
+        $kinds .= '<a class="pg-seg-item' . ($chosen ? ' is-active' : '') . '" href="' . h(pg_visitors_content_url($period, $choice, array('kind' => $kind, 'collection' => 0, 'search' => ''))) . '"' . ($chosen ? ' aria-current="true"' : '') . '>' . h($label)
             . (isset($data['counts'][$kind]) ? ' <span class="pg-seg-count">' . h(pg_format_number($data['counts'][$kind], 0)) . '</span>' : '') . '</a>';
     }
 
     $menu = '';
 
-    if (($choice['kind'] === 'article') && (count($data['collections']) > 1)) {
+    if (count($data['collections']) > 1) {
         $items = '';
 
         foreach (array(0 => lang('All')) + $data['collections'] as $id => $name) {
@@ -1004,8 +1058,9 @@ function pg_visitors_content_head(array $data, array $period)
             $items .= '<a class="menu-item" href="' . h(pg_visitors_content_url($period, $choice, array('collection' => (int) $id))) . '"' . ($chosen ? ' aria-current="true"' : '') . '>' . h($name) . ($chosen ? '<i class="bi bi-check2 ms-auto" aria-hidden="true"></i>' : '') . '</a>';
         }
 
+        $chosen = array($choice['collection'] ? $data['collections'][$choice['collection']] : lang('All'));
         $menu = '<span class="pg-menu-wrap"><button type="button" class="pg-button pg-button-quiet pg-button-sm" data-bs-toggle="menu" data-bs-container="body" aria-expanded="false"><span class="pg-visitors-collection">'
-            . h(lang(array('string' => 'Collection: {var:1}', 'vars' => array($choice['collection'] ? $data['collections'][$choice['collection']] : lang('All'))))) . '</span><i class="bi bi-chevron-down" aria-hidden="true"></i></button><div class="menu">' . $items . '</div></span>';
+            . h(($choice['kind'] === 'product') ? lang(array('string' => 'Group: {var:1}', 'vars' => $chosen)) : lang(array('string' => 'Collection: {var:1}', 'vars' => $chosen))) . '</span><i class="bi bi-chevron-down" aria-hidden="true"></i></button><div class="menu pg-visitors-collections">' . $items . '</div></span>';
     }
 
     $words = array('page' => lang('Search pages'), 'article' => lang('Search articles'), 'product' => lang('Search products'), 'landing' => lang('Search landing pages'));
@@ -1104,7 +1159,7 @@ function pg_visitors_content_records(array $data, array $rows, array $period, ar
         if (!$landing) {
             $own = $figures[$row['item_type']][($row['item_type'] === '') ? $row['page_id'] : $row['item_id']] ?? array('points' => array(), 'clicks' => null, 'end' => null);
 
-            if (($choice['kind'] !== 'page') && isset($new[$row['item_id']])) {
+            if (in_array($row['item_type'], array('form', 'product'), true) && isset($new[$row['item_id']])) {
                 $change = '<span class="pg-pill pg-tone-blue">' . h(lang('New')) . '</span>';
             }
         }
@@ -1151,7 +1206,9 @@ function pg_visitors_content_new(array $data, array $rows, array $period)
     $by_id = array();
 
     foreach ($rows as $row) {
-        $by_id[$row['item_id']] = $row + array('type' => $types[$kind], 'id' => $row['item_id']);
+        if ($row['item_type'] === $types[$kind]) {
+            $by_id[$row['item_id']] = $row + array('type' => $types[$kind], 'id' => $row['item_id']);
+        }
     }
 
     $named = array_intersect_key($data['named'][$types[$kind]], $by_id);
@@ -1226,12 +1283,15 @@ function pg_visitors_content_export(array $period, array $user)
     $shop = $landing && isset($data['kinds']['product']);
     $window = pg_visitors_content_window($period['from_ts'], $period['to_ts']);
     $head = array_merge(
-        array(lang('Name'), lang('Address'), lang('Group'), $landing ? lang('Visits') : lang('Views')),
+        array(lang('Name'), lang('Kind'), lang('Address'), lang('Group'), $landing ? lang('Visits') : lang('Views')),
         $period['compare'] ? array(lang('Earlier period'), lang('Change vs. earlier') . ' (%)') : array(),
         $landing ? array_merge(array(lang('Forms')), $shop ? array(lang('Orders')) : array()) : array(lang('Clicks'), lang('Scrolled to the end') . ' (%)')
     );
 
-    pg_list_excel_capture(array_fill(3, count($head) - 3, 'number'), $data['kinds'][$data['choice']['kind']]);
+    // Each row says what it is, so nobody adds a group's views to its products'.
+    $words = array('' => lang('Page'), 'form' => ($data['choice']['kind'] === 'article') ? lang('Article') : lang('Record'), 'product' => lang('Product'), 'product_group' => lang('Product group'));
+
+    pg_list_excel_capture(array_fill(4, count($head) - 4, 'number'), $data['kinds'][$data['choice']['kind']]);
     pg_export_hold_start();
     echo "\xEF\xBB\xBF" . pg_csv_export_line($head, array());
 
@@ -1242,10 +1302,10 @@ function pg_visitors_content_export(array $period, array $user)
         foreach ($rows as $row) {
             $own = $landing ? array() : ($figures[$row['item_type']][($row['item_type'] === '') ? $row['page_id'] : $row['item_id']] ?? array('clicks' => null, 'end' => null));
             echo pg_csv_export_line(array_merge(
-                array($row['label'], $row['address'], $row['group'], $row['now']),
+                array($row['label'], $words[$row['item_type'] ?? ''], $row['address'], (($row['item_type'] ?? '') === 'product_group') ? '' : $row['group'], $row['now']),
                 $period['compare'] ? array($row['before'], pg_visitors_change_data($row['now'], $row['before'])['percent']) : array(),
                 $landing ? array_merge(array($row['forms']), $shop ? array($row['orders']) : array()) : array($own['clicks'], ($own['end'] === null) ? null : round($own['end'] * 100))
-            ), array(0, 1, 2));
+            ), array(0, 1, 2, 3));
         }
     }
 

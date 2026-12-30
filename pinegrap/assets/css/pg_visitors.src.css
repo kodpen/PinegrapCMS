@@ -911,6 +911,11 @@
     text-overflow: ellipsis;
   }
 
+  .pg-visitors-collections {
+    max-height: 20rem;
+    overflow-y: auto;
+  }
+
   .pg-visitors-records-search {
     flex: 0 1 220px;
     min-width: 0;

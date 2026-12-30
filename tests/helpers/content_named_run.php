@@ -57,11 +57,18 @@ for ($id = 101; $id <= 130; $id++) {
 
 $pdo->exec('INSERT INTO products VALUES (1, 1, 100), (2, 0, 100)');
 
+// Product 1 stands in group 2, product 2 in groups 2 and 3; group 4 is off
+// sale and group 5 is no longer there.
+$pdo->exec('CREATE TABLE product_groups (id INTEGER PRIMARY KEY, name TEXT, short_description TEXT, enabled INTEGER)');
+$pdo->exec("INSERT INTO product_groups VALUES (2, 'Lamps', '', 1), (3, '', 'Chairs', 1), (4, 'Old', '', 0)");
+$pdo->exec('CREATE TABLE products_groups_xref (product INTEGER, product_group INTEGER)');
+$pdo->exec('INSERT INTO products_groups_xref VALUES (1, 2), (2, 2), (2, 3), (2, 4)');
+
 foreach (array(1, 2, 11, 21, 31, 99) as $id) {
 	$pdo->exec("INSERT INTO visitor_content_hourly (stat_date, stat_hour, page_id, page_name, item_type, item_id, views) VALUES ('2026-12-20', 2, 21, 'a/r-" . $id . "', 'form', " . $id . ", 40)");
 }
 
-$pdo->exec("INSERT INTO visitor_content_hourly (stat_date, stat_hour, page_id, page_name, item_type, item_id, views) VALUES ('2026-12-20', 3, 50, 'about', '', 0, 5), ('2026-12-20', 3, 60, 'shop', 'product', 1, 30), ('2026-12-20', 3, 60, 'shop', 'product', 2, 30), ('2026-12-20', 3, 60, 'shop', 'product_group', 2, 30)");
+$pdo->exec("INSERT INTO visitor_content_hourly (stat_date, stat_hour, page_id, page_name, item_type, item_id, views) VALUES ('2026-12-20', 3, 50, 'about', '', 0, 5), ('2026-12-20', 3, 60, 'shop', 'product', 1, 30), ('2026-12-20', 3, 60, 'shop', 'product', 2, 30), ('2026-12-20', 3, 60, 'shop', 'product_group', 2, 30), ('2026-12-20', 3, 60, 'shop', 'product_group', 5, 30)");
 
 // The two days before: record 1 rose, record 11 and product 1 fell, and what
 // nobody but some may see rose the most.
@@ -114,7 +121,7 @@ foreach (array(
 	'includes/fn/visitor_records.php' => array('pg_visitor_record_drop_drawing', 'pg_visitor_record_is_address', 'pg_visitor_record_key_map', 'pg_visitor_record_views_read', 'pg_visitor_record_keys'),
 	'includes/dashboard/v2/cards/moves.php' => array('pg_content_named', 'pg_content_named_keep', 'pg_content_named_articles', 'pg_content_named_products', 'pg_content_named_lists', 'pg_content_moves_shown', 'pg_content_move', 'pg_content_moves_candidates', 'pg_content_moves_pick', 'pg_content_moves_articles', 'pg_content_moves_products', 'pg_content_move_is_new'),
 	'includes/visitors/shell.php' => array('pg_visitors_change_data'),
-	'includes/visitors/content.php' => array('pg_visitors_content_window', 'pg_visitors_content_choice', 'pg_visitors_content_read', 'pg_visitors_content_split', 'pg_visitors_content_sort', 'pg_visitors_content_ids', 'pg_visitors_content_search', 'pg_visitors_content_data', 'pg_visitors_content_moves', 'pg_visitors_content_lower_names', 'pg_visitors_content_landing_records', 'pg_visitors_content_page_names'),
+	'includes/visitors/content.php' => array('pg_visitors_content_window', 'pg_visitors_content_choice', 'pg_visitors_content_read', 'pg_visitors_content_split', 'pg_visitors_content_sort', 'pg_visitors_content_ids', 'pg_visitors_content_search', 'pg_visitors_content_members', 'pg_visitors_content_data', 'pg_visitors_content_moves', 'pg_visitors_content_lower_names', 'pg_visitors_content_landing_records', 'pg_visitors_content_page_names'),
 ) as $file => $functions) {
 	$code = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
 	$code = str_replace('@mysqli_fetch_assoc($result)', '$result->fetch(PDO::FETCH_ASSOC)', $code);
@@ -180,6 +187,13 @@ foreach ($people as $name => $user) {
 		return $data + array('moves' => pg_visitors_content_moves($data, $days));
 	});
 
+	$groups = array();
+
+	foreach (array(0, 2, 3, 4) as $group) {
+		$chosen = pg_visitors_content_data($days, $user, array('content_kind' => 'product', 'content_collection' => $group));
+		$groups[$group] = $told($chosen['rows']);
+	}
+
 	$landing = array();
 
 	foreach (array('about', 'b/r-101', 'a/r-1', 'a/r-11', 'a/r-31', 'gone/post', 'news/today') as $value) {
@@ -201,6 +215,7 @@ foreach ($people as $name => $user) {
 		'shown'   => $told($data['rows']),
 		'moves'   => array_map(function ($ways) { return array_map(function ($rows) { return array_column($rows, 'id'); }, $ways); }, $data['moves']),
 		'names'   => $data['collections'],
+		'groups'  => array($chosen['collections'], $groups),
 		'landing' => array_column($landed, 'value'),
 		'titles'  => array_values(array_filter(array_map(function ($row) { return $row['record']['title'] ?? ''; }, $landed))),
 		'reads'   => array($reads, $rights, $landing_reads, $landing_rights),
