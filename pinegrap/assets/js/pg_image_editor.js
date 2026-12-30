@@ -1260,41 +1260,82 @@
         }
 
         if (((this.saveMode === 'replace') || (this.saveMode === 'copy')) && (this.opts.fileId || this.opts.fileName)) {
-            // The server names the file, its address and whether a save may
-            // write over it; a file asked for by name gets its id here.
-            this.request(this.opts.fileId ? { action: 'open', file_id: this.opts.fileId } : { action: 'open', file_name: this.opts.fileName }).then(function (r) {
-                if (!r || (r.status !== 'success')) {
-                    self.fail((r && r.message) || t('loadError'));
-                    return;
-                }
-
-                self.file = r.file;
-                // The version opened: a canvas's Save sends it (after).
-                self.fileVersion = Number(r.version) || 0;
-                self.opts.fileId = r.file.id;
-                self.doc.source.fileId = r.file.id;
-
-                if (!r.file.replace && (self.saveMode === 'replace')) {
-                    self.saveMode = 'copy';
-                    self.renderSave();
-                }
-
-                self.head.setName(r.file.name);
-                self.dialog.setAttribute('aria-label', t('dialog') + ': ' + r.file.name);
-
-                if (r.file.notice) {
-                    self.showMessage(r.file.notice);
-                }
-
-                self.openFile(r);
-            }, function () {
-                self.fail(t('loadError'));
-            });
+            this.openRequest(0);
 
             return;
         }
 
         this.loadImage(this.opts.src || '');
+    };
+
+    // The server names the file, its address and whether a save may write over
+    // it; a file asked for by name gets its id here. A request that never came
+    // back, or came back as no JSON (a gateway's error page), is lost: made
+    // once more by itself, then once a press of "Try again". The server's own
+    // refusal is final. Only the newest request counts, as in loadImage().
+    Editor.prototype.openRequest = function (tries) {
+        var self = this, turn = this.loadTurn = (this.loadTurn || 0) + 1;
+
+        function current() {
+            return (self.loadTurn === turn) && !self.finished;
+        }
+
+        function again() {
+            self.openRequest(tries + 1);
+        }
+
+        function lost() {
+            if (!current()) {
+                return;
+            }
+
+            if (tries) {
+                self.fail(t('loadError'), again);
+                return;
+            }
+
+            setTimeout(function () {
+                if (current()) {
+                    again();
+                }
+            }, RETRY_MS);
+        }
+
+        this.request(this.opts.fileId ? { action: 'open', file_id: this.opts.fileId } : { action: 'open', file_name: this.opts.fileName }).then(function (r) {
+            if (!r) {
+                lost();
+                return;
+            }
+
+            if (!current()) {
+                return;
+            }
+
+            if (r.status !== 'success') {
+                self.fail(r.message || t('loadError'));
+                return;
+            }
+
+            self.file = r.file;
+            // The version opened: a canvas's Save sends it (after).
+            self.fileVersion = Number(r.version) || 0;
+            self.opts.fileId = r.file.id;
+            self.doc.source.fileId = r.file.id;
+
+            if (!r.file.replace && (self.saveMode === 'replace')) {
+                self.saveMode = 'copy';
+                self.renderSave();
+            }
+
+            self.head.setName(r.file.name);
+            self.dialog.setAttribute('aria-label', t('dialog') + ': ' + r.file.name);
+
+            if (r.file.notice) {
+                self.showMessage(r.file.notice);
+            }
+
+            self.openFile(r);
+        }, lost);
     };
 
     // The open answer's picture into the stage; the versions part loads the

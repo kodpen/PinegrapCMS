@@ -2,9 +2,9 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * The Artifact Canvas when the picture's own request fails at opening
- * (load(), loadImage() and fail(), assets/js/pg_image_editor.js, under Node):
- * asked for again once by itself, then "Try again" beside the message; a
+ * The Artifact Canvas when the "open" request or the picture's own request
+ * is lost at opening (openRequest(), loadImage() and fail(),
+ * assets/js/pg_image_editor.js, under Node): made again once by itself, then "Try again" beside the message; a
  * refusal of the server stays as it is.
  *
  * @author      Erdal Güral (Kodpen)
@@ -66,6 +66,15 @@ function editor(opts) {
 	e.notice = el("div"); e.notice.textContent = "Opening"; e.root = el("div"); e.frame = el("div"); e.readies = 0; e.tool_ = tool; e.off_ = off;
 	e.root.querySelectorAll = function () { return [tool, off, e.closeBtn]; };
 	e.setReady = function () { e.readies++; e.notice.textContent = ""; };
+	return e;
+}
+// An editor whose "open" requests wait in sent: ok() a good answer, say(r)
+// any other (null: no JSON), drop() one that never came back.
+var sent = [];
+function opening(opts) {
+	var e = editor(opts || { fileName: "a.jpg" }); e.names = []; e.head = { setName: function (n) { e.names.push(n); } }; e.dialog = el("dialog");
+	e.request = function (body) { return new Promise(function (go, no) { sent.push({ body: body, say: go, drop: function () { no(new Error("lost")); },
+		ok: function (n) { go({ status: "success", version: 3, file: { id: 7, name: n || "a.jpg", url: "/" + (n || "a.jpg"), replace: true } }); } }); }); };
 	return e;
 }
 function tick() { timers.shift().fn(); }
@@ -181,4 +190,72 @@ JS
 	pg_assert_same(array($r['blob'], 0), array($r['none'], $r['waits']), 'no address');
 	pg_assert_same('https://cdn.test/a.jpg?sig=x', $r['other'], 'another site');
 	pg_assert_same(1, preg_match('~^/a\.svg\?retry=[\d-]+#v$~', $r['mark']), 'before the mark: ' . $r['mark']);
+}
+
+// A lost "open" request is made once more by itself, then once a press; the
+// picture after it has its own one try, and no more.
+function test_image_editor_open_again_open_request()
+{
+	$r = image_editor_open_again_node(<<<'JS'
+var r = {}, e = opening(); e.load(); sent[0].drop(); await rest();
+r.between = state(e); r.wait = timers.map(function (w) { return w.ms; }); tick(); sent[1].ok(); await rest();
+r.once = [sent.length, asked.length, e.names, e.opts.fileId, e.fileVersion]; asked[0].load(); r.open = state(e);
+sent = []; asked = []; e = opening(); e.load(); sent[0].say(null); await rest(); tick(); sent[1].say(null); await rest();
+r.failed = state(e); r.focus = focused; r.waits = timers.length;
+e.notice.kids[0].click(); r.pressed = state(e); r.count = sent.length; sent[2].drop(); await rest(); r.again = [state(e), timers.length];
+e.notice.kids[0].click(); sent[3].ok(); await rest(); r.bodies = sent.map(function (s) { return JSON.stringify(s.body); });
+asked[0].miss(); r.picture = timers.length; tick(); asked[1].miss(); r.chain = [state(e), timers.length, sent.length, asked.length];
+e.notice.kids[0].click(); asked[2].load(); r.end = [state(e), e.readies, sent.length, e.doc.kept];
+out(r);
+JS
+	);
+
+	if (!$r) {
+		return;
+	}
+
+	$opening = array('Opening', '', false, false, false, true, false);
+	$locked = array('Not opened', 'Try again', true, true, true, true, false);
+	$open = array('', '', false, false, false, true, false);
+	pg_assert_same(array($opening, array(800)), array($r['between'], $r['wait']), 'lost once: still opening, one wait');
+	pg_assert_same(array(2, 1, array('a.jpg'), 7, 3), $r['once'], 'the second answer opens the file');
+	pg_assert_same($open, $r['open'], 'open');
+	pg_assert_same(array($locked, 'Try again', 0), array($r['failed'], $r['focus'], $r['waits']), 'no JSON twice: the message and "Try again"');
+	pg_assert_same(array($opening, 3), array($r['pressed'], $r['count']), 'one request a press');
+	pg_assert_same(array($locked, 0), $r['again'], 'lost after a press: no try by itself');
+	pg_assert_same(array_fill(0, 4, '{"action":"open","file_name":"a.jpg"}'), $r['bodies'], 'the same question each time');
+	pg_assert_same(1, $r['picture'], 'the picture has its own try');
+	pg_assert_same(array($locked, 0, 4, 2), $r['chain'], 'one, and the open request is not made again');
+	pg_assert_same(array($open, 1, 4, 'yes'), $r['end'], 'open, the document is the same');
+}
+
+// The server's word is final, and an old or late answer changes nothing.
+function test_image_editor_open_again_open_answers()
+{
+	$r = image_editor_open_again_node(<<<'JS'
+var r = {}, e = opening(); e.load(); sent[0].say({ status: "error", message: "No right" }); await rest(); r.refused = [state(e), timers.length, focused];
+e = opening(); e.load(); sent[1].drop(); await rest(); tick(); sent[2].say({ status: "error" }); await rest(); r.silent = [state(e), timers.length];
+sent = []; e = opening(); e.load(); e.load(); sent[1].ok("new.jpg"); await rest(); sent[0].ok("old.jpg"); await rest(); r.late = [e.names, asked.length];
+sent = []; e = opening(); e.load(); e.load(); sent[0].say({ status: "error", message: "Old" }); await rest(); r.oldRefusal = state(e);
+sent[1].ok("new.jpg"); await rest(); r.newest = e.names;
+sent = []; e = opening(); e.load(); e.load(); sent[0].drop(); await rest(); r.oldLost = timers.length;
+sent = []; asked = []; e = opening(); e.load(); e.finished = true; sent[0].ok(); await rest(); r.closed = [e.names.length, asked.length];
+sent = []; e = opening(); e.load(); sent[0].drop(); await rest(); e.finished = true; tick(); r.closedWait = sent.length;
+sent = []; e = opening(); e.load(); e.finished = true; sent[0].say(null); await rest(); r.closedLost = [timers.length, !!e.failed];
+out(r);
+JS
+	);
+
+	if (!$r) {
+		return;
+	}
+
+	pg_assert_same(array(array('No right', '', true, true, true, true, false), 0, 'close'), $r['refused'], 'a refusal: its message and Close alone');
+	pg_assert_same(array(array('Not opened', '', true, true, true, true, false), 0), $r['silent'], 'a refusal after a lost request, without a message');
+	pg_assert_same(array(array('new.jpg'), 1), $r['late'], 'the late answer of an old request is thrown away');
+	pg_assert_same(array('Opening', '', false, false, false, true, false), $r['oldRefusal'], 'an old refusal says nothing');
+	pg_assert_same(array(array('new.jpg'), 0), array($r['newest'], $r['oldLost']), 'the newest opens, an old lost one asks for nothing');
+	pg_assert_same(array(0, 0), $r['closed'], 'nothing opened after the end');
+	pg_assert_same(1, $r['closedWait'], 'nothing asked for after the end');
+	pg_assert_same(array(0, false), $r['closedLost'], 'no wait and no message after the end');
 }
