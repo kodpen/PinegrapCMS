@@ -22,6 +22,10 @@ module: record_likes
 ## What does the order cost?
 - 10,008 records with 399,851 likes, MariaDB 10.11 (2026-12-28): the page took 88 ms ordered by likes, 33 ms by date, the same number of queries. MySQL 8 not measured.
 
+## What is left out of record likes?
+- A like button on a list's cards; likes by visitors who are not signed in.
+- Following a member and a viewer's filter (#6296): after 2026.11.0, the owner's choice of 2026-12-28 (`workflow/decisions-made-product-415.md`).
+
 Tests: `tests/record_likes_list_test.php`.
 
 Related: docs/memory/designer/record-likes-page.md, docs/memory/designer/record-likes-rules.md, docs/memory/designer/record-list-order-by-stars.md
