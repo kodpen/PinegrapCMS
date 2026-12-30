@@ -6,7 +6,7 @@ Type the words of a banner or a cover on the picture as text layers, and every l
 
 ## Keep the Words Out of the Photo
 
-**Available from 2026.11.0.** The release this site runs today does not have it yet.
+**Available from 2026.11.0.** That version is not released yet.
 
 Pinegrap translates the words on a picture as long as they are text layers of the [Artifact Canvas](https://pinegrap.com/artifact-canvas). Once letters are part of the photo itself they stay as they are in every language, and that includes a picture an AI tool made with the headline already on it. So upload the background without any words and type them on top.
 
