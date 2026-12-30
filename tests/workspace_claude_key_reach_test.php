@@ -162,7 +162,7 @@ function test_workspace_claude_key_reach_system_status()
 	pg_assert_same(null, pg_key_reach_status_of(false, array(), 's.php'), 'nothing to say');
 	$status = pg_key_reach_status_of(true, array('bot', 'sales'), 's.php');
 	pg_assert_same(array(3, array('Claude\'s key', '@bot', '@sales')), array($status['count'], array_column($status['rows'], 'label')));
-	pg_assert_same(array('s.php#pgset-ws-claude', 's.php#pgset-ws-agents', 's.php#pgset-ws-agents'), array_column($status['rows'], 'href'));
+	pg_assert_same(array('s.php#pgset-ws-claude', 's.php#pgset-ws-permissions', 's.php#pgset-ws-permissions'), array_column($status['rows'], 'href'));
 
 	$checks = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/system_status.php');
 	$at = strpos($checks, "'Assistants\\' Keys'");

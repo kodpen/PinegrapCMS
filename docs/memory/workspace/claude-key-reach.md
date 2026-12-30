@@ -21,6 +21,6 @@ module: key_reach_status
 
 ## Who is told?
 - System Status's "Assistants' Keys" (`pg_key_reach_status()`): a grey line that counts for no score and mails nobody, with the names and a link to the settings. It is there while Claude's key is as before or an application's agent lacks "Works only on what it is asked".
-- Those agents take the same road: the mark stays off, and the list in Site Settings turns it on with one press an agent (`ws_agents_settings_act()`, `agent_asked_on`; agent-asked-only.md).
+- Those agents take the same road: the mark stays off until it is turned on in the agent's permission window, where the link leads (agent-asked-only.md).
 
 Tests: `tests/workspace_claude_key_reach_test.php`.

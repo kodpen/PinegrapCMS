@@ -5,7 +5,7 @@ description: Site Settings › Assistants and agents, the row "Permissions": a l
 
 ## What does the row "Permissions" show?
 - A line an assistant, in the list's order: picture, name, @name, a tile for each of the seven areas of Application Access, and a count such as "31 permissions · 2 jobs without asking" ("No permission yet" for none). Five lines, then "Show all N" (`pgset-ws-permissions-all`); the Site keeper stands last, also after the fifth.
-- "Edit" opens the drawer the list's Edit opens; the keeper's button leads to its screen.
+- "Edit" opens the assistant's permission window (`ui/settings-assistants-permission-window.md`); without an application (MCP servers, one not set up) the drawer the list's Edit opens. The keeper's button leads to its screen.
 - All seven tiles are always drawn (Application Access leaves out an area whose module is off): the rows are compared column by column.
 - Under the lines: one legend, who may use the assistants, the line on bulk deletes (it stood under all the rows before), and that a missing permission is asked under the assistant's answer.
 

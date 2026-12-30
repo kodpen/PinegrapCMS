@@ -26,12 +26,12 @@ module: user_write, assistant_panel_context
 
 ## How is it given?
 - The card's "Allow for good", beside "Allow" (`ws_standing_offer()`): on a change of that field alone, to who may give it; it applies the change first, then writes the row (`ws_standing_allow()`). In a channel a channel manager gives it.
-- Settings, Assistants, "Changes without asking": two switches an assistant, roles 0, 1 and 2 (`standing_site_card.php`). The save acts only on switches that were moved.
-- A site's row whose giver may no longer give it is drawn on, "Not in force now": it would hold again with their right, so it is seen and its switch takes it back.
+- Site Settings: the stop "Without asking" of the assistant's permission window, for roles 0, 1 and 2 (`ui/settings-assistants-permission-window.md`). The save acts only on a stop that was moved (`ws_standing_site_card_save()`).
+- A site's row whose giver may no longer give it is drawn on, "Not in force now": it would hold again with their right, so it is seen and another stop takes it back.
 - No API or MCP file writes the table; a test holds the list of the files that do.
 
 ## How is it taken back?
-- A person's: the assistant window, opened Context row, "What it may do without asking". A channel's: the same list in the agent's settings of Channel settings. The site's: its switch; the other two kinds of row stay.
+- A person's: the assistant window, opened Context row, "What it may do without asking". A channel's: the same list in the agent's settings of Channel settings. The site's: another stop in its window; the other two kinds of row stay.
 - It goes with a deleted or erased person, as owner and as giver, and with a removed channel, agent or MCP server (`ws_standing_forget()`).
 
 ## What is written down?

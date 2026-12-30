@@ -512,7 +512,7 @@ function ws_permission_window_body_html($v)
         <div class="api-pick-tools">
             <div class="api-pick-search">
                 <i class="bi bi-search" aria-hidden="true"></i>
-                <input type="search" class="form-control form-control-sm" id="' . h($v['id']) . '_search" form="" data-pick-search placeholder="' . h(lang('Find a permission')) . '" aria-label="' . h(lang('Find a permission')) . '" autocomplete="off">
+                <input type="search" class="pg-input pg-input-sm" id="' . h($v['id']) . '_search" form="" data-pick-search placeholder="' . h(lang('Find a permission')) . '" aria-label="' . h(lang('Find a permission')) . '" autocomplete="off">
             </div>
             <span class="pg-text-meta text-nowrap" data-pick-count></span>
             ' . (($bulk !== '') ? '<div class="api-pick-bulk" role="group" aria-label="' . h(lang('Choose for every permission')) . '">' . $bulk . '</div>' : '') . '

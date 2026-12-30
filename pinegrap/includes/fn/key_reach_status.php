@@ -34,7 +34,7 @@ function pg_key_reach_status_of($claude, $handles, $url)
     }
 
     foreach ((array) $handles as $handle) {
-        $rows[] = array('label' => '@' . $handle, 'state' => 'info', 'when' => '', 'href' => $url . '#pgset-ws-agents');
+        $rows[] = array('label' => '@' . $handle, 'state' => 'info', 'when' => '', 'href' => $url . '#pgset-ws-permissions');
     }
 
     return $rows ? array('count' => count($rows), 'rows' => $rows) : null;
