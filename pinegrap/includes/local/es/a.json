@@ -4706,6 +4706,7 @@
     "A text or a Word file": "Un texto o un archivo de Word",
     "A text style is heading, subheading or body: see GET /workspace/canvas/styles.": "Un estilo de texto es heading, subheading o body: vea GET /workspace/canvas/styles.",
     "A text takes pins once its letters are outlines.": "Un texto admite puntos de ajuste cuando sus letras son contornos.",
+    "A text that also stands on a page is one text: its translation changes there too.": "Un texto que también está en una página es un solo texto: su traducción cambia también allí.",
     "A text that does not fit can be moved and sized for that language alone with \"Correct by hand\"; the source picture stays as it is.": "Un texto que no cabe se puede mover y redimensionar solo para ese idioma con \"Corregir a mano\"; la imagen de origen queda como está.",
     "A text that stays the same in every language, such as a brand name, is translated by typing the same word.": "Un texto que es igual en todos los idiomas, como un nombre de marca, se traduce escribiendo la misma palabra.",
     "A thank-you for every Friend": "Un agradecimiento para cada Amigo",

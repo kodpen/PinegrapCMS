@@ -11,11 +11,11 @@ module: picture_translation
 
 ## What does the action picture_language_texts take?
 - `{ file_id, language, texts: [{ string, text, drawn }] }` through `pg_image_editor_api()` (session token first), as every editor action. `string` is the text's id from `picture_languages`, `drawn` the wording the box was drawn with; one left out counts as `''`, so a translation already there is never replaced unseen.
-- It draws nothing: the browser draws after it, from the row in the answer.
+- It draws nothing: the Languages list, its only caller, draws after it from the row in the answer (`picture-text-languages-texts.md`).
 - Neither the Site API nor MCP reaches it; they write through `translate_api_write_one()`.
 
 ## Who may write?
-- `pg_picture_tr_may_write()`: Administrator, Designer and Manager, the roles the Translations screen asks. `picture_languages` gives the same answer as `may_write`, so a screen shows boxes only to them. A member with edit right on the file's folder sees the texts and gets 403 on the write (confirmed 1, 2026-12-30).
+- `pg_picture_tr_may_write()`: Administrator, Designer and Manager, the roles the Translations screen asks. `picture_languages` gives the same answer as `may_write`, so the Languages list closes the boxes to others. A member with edit right on the file's folder sees the texts and gets 403 on the write (confirmed 1, 2026-12-30).
 - The file is asked first: one the person may not edit gives the Languages list's own refusal.
 
 ## What refuses the whole request, with nothing written?
