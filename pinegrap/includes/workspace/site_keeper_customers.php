@@ -466,7 +466,7 @@ function ws_keeper_answer_of($name, $args, $result, $duty = '')
     }
 
     // Its own tools, what the team wrote and a photo's number pass whole.
-    if (!ws_outside_words_tool($name, (array) $args) || ($name === 'find_photos') || isset($result['error'])) {
+    if (!ws_outside_words_given($name, (array) $args, $result) || in_array($name, array('find_photos', 'write_translation'), true) || isset($result['error'])) {
         return $result;
     }
 

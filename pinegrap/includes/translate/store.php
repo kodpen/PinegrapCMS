@@ -1376,6 +1376,8 @@ function pg_tr_uses_replace($where, $values)
  * @param array  $segments   array of array(string_id, node_id, field, position)
  * @param string $part       only the owner's rows whose field starts so are
  *                           replaced ("r12:", one record of a form); '' for all
+ * @return array the rows whose text changed or whose place is gone, as they
+ *               were: array(string_id, node_id, field, prev_string_id)
  */
 function pg_tr_uses_rewrite($owner_type, $owner_id, $segments, $part = '')
 {
@@ -1407,6 +1409,7 @@ function pg_tr_uses_rewrite($owner_type, $owner_id, $segments, $part = '')
 
     $translated = pg_tr_translated_ids($asked);
     $values = array();
+    $changed = $previous;
 
     foreach ($segments as $segment) {
         $string_id = (int) $segment['string_id'];
@@ -1417,9 +1420,15 @@ function pg_tr_uses_rewrite($owner_type, $owner_id, $segments, $part = '')
         $prev = pg_tr_use_previous_id(isset($previous[$key]) ? $previous[$key] : null, $string_id, $translated);
 
         $values[] = "('$string_id', '" . e($owner_type) . "', '$owner_id', '" . e($node_id) . "', '" . e($field) . "', '$position', '$prev', '$now')";
+
+        if (isset($previous[$key]) && ((int) $previous[$key]['string_id'] === $string_id)) {
+            unset($changed[$key]);
+        }
     }
 
     pg_tr_uses_replace($where, $values);
+
+    return array_values($changed);
 }
 
 /**
