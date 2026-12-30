@@ -22,7 +22,8 @@ module: privacy_retention
 - Architect (2026-11-20, message 10557): My Account and staff-typed requests always; the public `privacy_request.php` is off by default (404 until opened in the Privacy centre), so an update opens no new public endpoint on any site.
 - Architect (2026-11-20, message 10557): an incomplete cart keeps its row (cart recovery counts open carts from `orders`); its personal fields, contact and user links are blanked through the `orders` entry's anonymise action, after at least 31 days.
 - Architect (2026-11-20, message 10557): the screen sits in Contacts, manager and up (`pg_privacy_export_allowed()`'s rule); switching a rule, its period and the yes belong to the role that may save Site Settings (`pg_privacy_rules_may_change()`, role <= 2); another role sees them read only.
-- Architect (2026-11-21, message 11219): the privacy API is read only under its own `privacy:read` scope; writes stay on the panel where a person confirms them (`api/api-privacy-routes.md`).
+- Architect (2026-11-21, message 11219): the privacy API reads under its own `privacy:read` scope; answering, erasing and refusing stay on the panel where a person confirms them.
+- Owner (2026-12-30, poll 13513): a connected system may open an erasure request over the API (`privacy:write`); a person still decides it (`api/api-privacy-routes.md`).
 
 ## What was left out?
 - Filing with VERBİS itself, a cookie scanner, a DPIA wizard, contracts with processors: each a later yes.
