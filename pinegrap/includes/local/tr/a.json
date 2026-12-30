@@ -7638,6 +7638,7 @@
     "Allowed for good, {var:1} switches offers on and off in your own work without asking.": "Kalıcı izinle {var:1} sizin işlerinizde teklifleri sormadan açar ve kapatır.",
     "Allowed for the whole site: {var:1}": "Bütün site için izin verilen: {var:1}",
     "Allowed large image previews in search results": "Arama sonuçlarında büyük görsel önizlemesine izin verildi",
+    "Allowed now, and gone with this plan": "Şu an izinli olup bu planla kalkanlar",
     "Allowed on": "İzin verildiği gün",
     "Allowing an address puts it on the allowed list in Site Settings and releases any automatic ban on it.": "Bir adrese izin vermek onu Site Ayarları'ndaki izin verilen listeye ekler ve üzerindeki otomatik yasağı kaldırır.",
     "Allows to view and update site data from outside the site": "Site verilerinin site dışından görüntülenmesine ve güncellenmesine izin verir",

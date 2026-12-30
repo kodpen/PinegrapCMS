@@ -33,7 +33,7 @@ function site_keeper_allow_test_full()
 	return site_keeper_allow_test_duty(array('areas' => array('products' => 'apply', 'page_new' => 'apply', 'comments' => 'propose', 'files' => 'read'), 'publish' => true,
 		'tier3' => array('product.update.price', 'product.delete'), 'reads' => array('site_alerts'), 'web' => array('https://example.com/a'), 'web_search' => true,
 		'because' => array('products' => 'mend "them"', 'publish' => 'publish it'), 'mcp' => array(array('id' => 2, 'name' => 'Docs', 'tools' => array('find' => 'h'))),
-		'notes' => array(array('code' => 'search', 'about' => ''))));
+		'notes' => array(array('code' => 'web', 'about' => 'example.org'))));
 }
 
 // Whatever the plan holds stands on the card: a right that is not drawn
@@ -67,7 +67,7 @@ function test_site_keeper_allow_card_says_every_right()
 		pg_assert_contains(h(ws_keeper_named($about)), $html, $about);
 	}
 
-	foreach (array('https://example.com/a', h(lang('Web search')), 'Docs (find)', 'Writer', '&lt;i&gt;Products&lt;/i&gt;', 'Mends &lt;b&gt;texts&lt;/b&gt;', 'mend &quot;them&quot;', h(ws_keeper_note_text(array('code' => 'search', 'about' => '')))) as $said) {
+	foreach (array('https://example.com/a', h(lang('Web search')), 'Docs (find)', 'Writer', '&lt;i&gt;Products&lt;/i&gt;', 'Mends &lt;b&gt;texts&lt;/b&gt;', 'mend &quot;them&quot;', h(ws_keeper_note_text(array('code' => 'web', 'about' => 'example.org')))) as $said) {
 		pg_assert_contains($said, $html);
 	}
 }
@@ -281,7 +281,7 @@ function test_site_keeper_allow_card_while_it_only_proposes()
 	pg_assert_same(4, substr_count($card, 'data-touch="'), 'what it leaves alone is still theirs to say');
 	pg_assert_same('propose', ws_keeper_duty_proposing($duty)['areas']['products']);
 	pg_assert_same('read', ws_keeper_duty_proposing($duty)['areas']['files']);
-	pg_assert_contains('$rehearsed[$duty[\'key\']] ?? null, !WS_SITE_KEEPER_ALONE)', pg_test_function_source('ws_keeper_allow_html'));
+	pg_assert_contains('$rehearsed[$duty[\'key\']] ?? null, !WS_SITE_KEEPER_ALONE, ', pg_test_function_source('ws_keeper_allow_html'));
 }
 
 function test_site_keeper_allow_new_rights_while_it_only_proposes()

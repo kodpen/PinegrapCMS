@@ -308,6 +308,7 @@
     "Until it is set up, Google cannot be asked for the account.": "Tant qu’il n’est pas configuré, le compte ne peut pas être demandé à Google.",
     "Until last seen at work: {var:1}": "Jusqu’à la dernière activité vue : {var:1}",
     "Until morning": "Jusqu’au matin",
+    "Until now it publishes by itself; once you allow this plan, it does not any more.": "Jusqu’ici, il publie de lui-même ; dès que vous autorisez ce plan, il ne le fait plus.",
     "Until the app is published, Meta sends this site only the test webhooks of the Configure Webhooks page: delivery reports, template approvals and replies arrive once you press Publish in the app's left menu. Sending works before that. Meta may first ask for details such as a privacy policy address in App settings › Basic.": "Tant que l’application n’est pas publiée, Meta n’envoie à ce site que les webhooks de test de la page Configure Webhooks : les rapports de remise, les approbations de modèles et les réponses arrivent une fois que vous appuyez sur Publish dans le menu de gauche de l’application. L’envoi fonctionne avant cela. Meta peut d’abord demander des informations comme l’adresse d’une politique de confidentialité dans App settings › Basic.",
     "Until the end of spring": "Jusqu’à la fin du printemps",
     "Until the end of the month": "Jusqu’à la fin du mois",
