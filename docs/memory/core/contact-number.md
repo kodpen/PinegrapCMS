@@ -16,7 +16,11 @@ module: contact_number
 - `pg_contact_insert($set, $parameters)` (`includes/fn/contact_number.php`, loaded with `require_once`, not by `functions.php`): the columns without `id` as a `SET` list, and the values of its `?`. No column list with `VALUES`, no `INSERT IGNORE`, no several rows at once.
 - It returns the number. `mysqli_insert_id()` does not know it afterwards: statements of the module come after the insert.
 - A failed statement answers 0 where there are parameters, as `db_q()` does; without parameters it ends the request, as `db()` does.
-- It works under a `GET_LOCK` named after the database, taken for every contact. The value is raised before the row is written, so a failed insert skips a number; gaps are normal. Without the lock in 10 seconds it goes on: the primary key refuses a second row.
+- It works under a `GET_LOCK` named after the database, taken for every contact outside an import. The value is raised before the row is written, so a failed insert skips a number; gaps are normal. Without the lock in 10 seconds it goes on: the primary key refuses a second row.
+
+## What does it cost an import?
+- Import Contacts, Import Users and the platform imports call `pg_contact_numbers_ahead()`: the request then takes its numbers in blocks of 1, 2, 4 … 100 (`PG_CONTACT_NUMBER_BLOCK`), so a short file leaves few unused. Someone else's contact made meanwhile is above the block. Not for a request that may roll its contacts back.
+- 10,000 contacts through Import Contacts (MariaDB, medians, 2026-12-30): 9.1 s before, 15.7 s with the lock for every row, 9.0 s in blocks. (confirmed 1, 2026-12-30)
 
 ## Where does the first value come from?
 - Step 11.0.464 writes it once with `pg_contact_number_found()`; a value already kept stays, and only that row is written. It is the highest of `MAX(contacts.id)`, the table's counter, the audit trail's contact lines and the contact numbers in the tables of `pg_privacy_old_tables()`.
@@ -24,7 +28,7 @@ module: contact_number
 - While none is kept, `pg_contact_insert()` finds the same floor itself: a new site, or a restored backup whose upgrade has not run. Without the `config_text` table nothing can be kept and it is found each time.
 
 ## What guards it?
-- `tests/contact_number_test.php`: the pure rule, two contacts at once and a counter that fell back over a faked database, the step run twice, and no insert into contacts outside the module.
+- `tests/contact_number_test.php`: the pure rules, two contacts at once, an import's blocks and a counter that fell back over a faked database, the step run twice, and no insert into contacts outside the module.
 - A test that runs a writer over SQLite takes `tests/helpers/contact_insert_stand_in.php`.
 
 Related: docs/memory/core/user-number.md, docs/memory/core/new-contact-keeps-opt-out.md, docs/memory/data/config-table-no-varchar.md

@@ -41,3 +41,6 @@ function pg_contact_insert($set, array $parameters = array())
 
 	return (int) db_value('SELECT last_insert_rowid()');
 }
+
+// The writer's block of numbers: the stand-in's table counts by itself.
+function pg_contact_numbers_ahead() {}

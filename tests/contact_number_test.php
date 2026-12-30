@@ -154,6 +154,67 @@ function test_contact_number_first_value_is_found()
 
 // Every insert into contacts stands in pg_contact_insert(): a new way to
 // create a contact calls it instead of writing the row itself.
+function test_contact_number_block_grows_with_the_import()
+{
+	$sizes = array();
+
+	for ($size = 0, $i = 0; $i < 9; $i++) {
+		$sizes[] = $size = pg_contact_number_block($size);
+	}
+
+	pg_assert_same(array(1, 2, 4, 8, 16, 32, 64, 100, 100), $sizes);
+}
+
+// An import takes the lock once a block. A contact made meanwhile by someone
+// else gets a number above the block, and the block goes on below it.
+function test_contact_number_import_takes_blocks()
+{
+	$run = pg_test_contact_number_run(<<<'PHP'
+pg_contact_numbers_ahead();
+$given = array();
+for ($i = 0; $i < 7; $i++) { $given[] = pg_contact_insert("first_name = 'a'"); }
+$locks = count(array_keys(fake::$log, 'lock'));
+$kept = fake::$kept;
+$given[] = pg_contact_insert("first_name = 'a'");
+// Another request: it knows the kept value and the table alone.
+$other = pg_contact_number_next(fake::$kept, max(fake::$rows));
+fake::$rows[] = $other;
+fake::$kept = (string) $other;
+$given[] = pg_contact_insert("first_name = 'a'");
+for ($i = 0; $i < 7; $i++) { $given[] = pg_contact_insert("first_name = 'a'"); }
+fake::$answers = array($given, $locks, $kept, $other);
+PHP
+	);
+
+	pg_assert_same(array(array(13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 29), 3, '19', 28), $run['answers'] ?? $run);
+	pg_assert_same('44', $run['kept'], 'the next block is above the other contact');
+}
+
+// Where the value cannot be kept, no number is taken ahead.
+function test_contact_number_no_block_without_the_kept_value()
+{
+	$run = pg_test_contact_number_run(<<<'PHP'
+fake::$tables = array();
+pg_contact_numbers_ahead();
+$given = array();
+for ($i = 0; $i < 4; $i++) { $given[] = pg_contact_insert("first_name = 'a'"); }
+fake::$answers = array($given, count(array_keys(fake::$log, 'lock')));
+PHP
+	);
+
+	pg_assert_same(array(array(10, 11, 12, 13), 4), $run['answers'] ?? $run);
+}
+
+function test_contact_number_imports_take_blocks()
+{
+	foreach (array('import_contacts.php', 'import_users.php', 'includes/import/write_contact.php') as $file) {
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
+		$ahead = strpos($source, 'pg_contact_numbers_ahead();');
+
+		pg_assert_true(($ahead !== false) && ($ahead < strpos($source, 'pg_contact_insert(')), $file . ' takes its numbers in blocks');
+	}
+}
+
 function test_contact_number_one_insert()
 {
 	$found = array();

@@ -307,6 +307,7 @@ function pg_import_write_contact($item, $import)
         $sets[] = $column . " = '" . e($value) . "'";
     }
 
+    pg_contact_numbers_ahead();
     $contact_id = pg_contact_insert(implode(', ', $sets) . ",
         " . pg_contact_opt_in_sql($asked, true, $opt_in) . ",
         user = '" . $user_id . "',

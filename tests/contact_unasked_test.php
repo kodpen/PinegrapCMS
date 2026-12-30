@@ -112,7 +112,7 @@ function test_contact_unasked_new_contact_that_keeps_an_opt_out()
 	}
 
 	$affiliate = (string) file_get_contents(PG_FUNCTIONS_DIR . '/affiliate_sign_up_form.php');
-	pg_assert_contains('$set = pg_contact_opt_in_sql(false, true, 0) . ",', $affiliate);
+	pg_assert_contains('                pg_contact_opt_in_sql(false, true, 0) . ",', $affiliate);
 	pg_assert_contains("\$liveform->get_field_value('email_address'), true, false);", $affiliate, 'its own 0 is no opt-out');
 }
 

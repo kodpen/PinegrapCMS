@@ -730,6 +730,8 @@ if (!$_POST) {
     };
 
     // Loop through the valid users and import them
+    pg_contact_numbers_ahead();
+
     while ($entry = pg_list_run_next($run)) {
         $line = $entry['line'];
         $user_to_be_imported = $entry['cells'];

@@ -489,6 +489,8 @@ if (!$_POST) {
         output_error(h($run_refusal) . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
     }
 
+    pg_contact_numbers_ahead();
+
     // The new contact of a row; one that an earlier try of the row wrote is
     // not written again.
     $add_contact = function ($row, $line, $row_opt_in) use (&$run, $contact_values, $user) {
