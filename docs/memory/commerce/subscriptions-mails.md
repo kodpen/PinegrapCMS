@@ -8,7 +8,7 @@ module: subscription_renewal
 - `pg_subscription_mail_action()`: `renewed` → `subscription_renewed`; `renewal_failed`, `card_unknown` and `confirm_needed` (Stripe `authentication_required`) → `subscription_failed`; a failure that ends the ladder, `status_cancelled`, and `status_ended` not after a cancel → `subscription_cancelled`.
 - `price_notice` → `subscription_price_changed` (`subscriptions-price-notice.md`). `changed` and `charge_moved` → `subscription_updated` (`subscriptions-change-mail.md`). Pending, unclear and other moves send nothing.
 - Sent by `pg_subscription_mail_send()` through `create_auto_email_campaigns()`, like `order_delivered`: every enabled profile of the action makes an automatic campaign to the account's current address (`subscriptions-delivery-address.md`; contact opt-out as usual). No profile → no mail.
-- Called from `pg_subscription_renewal_run_row()` (also the refused path) and `pg_subscription_renewal_confirmed()` through `$io['mail']`, after the lock is let go, and from `pg_subscription_set_status()`. A throw is logged, never stops the renewal.
+- Called from `pg_subscription_renewal_run_row()` (also the refused path) and `pg_subscription_renewal_confirmed()` through `$io['mail']`, after the lock is let go, and from `pg_subscription_set_status()`. A throw is only logged.
 
 ## How is it once per event?
 - Only an event that was written mails: the caller passes the event id, 0 → nothing. A webhook delivered twice is refused by `uk_subscription_event_remote` (`INSERT IGNORE` → 0), and a cron run moves the row before the event, so a second run writes no second event.
@@ -28,6 +28,6 @@ module: subscription_renewal
 - `create_auto_email_campaigns()` copies the profile's action into `email_campaigns.action`; 11.0.128 widened only `email_campaign_profiles.action`, so a campaign would be stored with action `''` (the 11.0.20 → 11.0.42 trap). `upgrade_2026_11_0_subscription_campaigns()` reads the enum, appends the missing values at the end, keeps the null rule and default, skips when all are there.
 
 ## Tested?
-- `tests/subscription_mails_test.php`, `tests/subscriptions_renewal_test.php`. No live service.
+- `tests/subscription_mails_test.php`, `tests/subscriptions_renewal_test.php`.
 
 Related: commerce/subscriptions-renewal.md, commerce/shipment-mail-fields.md, commerce/subscriptions-decisions.md
