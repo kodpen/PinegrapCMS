@@ -28,6 +28,6 @@ description: Plan easy-to-miss-lines, the screens in words: the panel foot's lin
 - `includes/fn/agent_guide_easy_to_miss.php`, id `easy_to_miss`, title "Easy to miss", no tool prefixes, so listed to everyone. Its text is the rows shown to the viewer the panel topic reads (`api/agent-guide-panel.md`): a section a row, with its sentence, its places by their English labels and "Recipe: <topic>". With no row: one line saying so.
 - Within the sizes of the topic list and of a topic; start names it in one line if its size allows.
 
-## What is the button box's icon? (ETM3, waits)
+## What is the button box's icon? (ETM3)
 - `#software_pinegrap_button_container` on a site page (`ui/site-button-box.md`): one more icon button before the collapse arrow, `bi-robot`, a link named "AI agent guide" to the guide in a new tab, drawn as the box's other buttons. Staff only, as the box.
 - Why an icon: the bar over a site page is a frame a page reader does not enter, and the box holds icons only.

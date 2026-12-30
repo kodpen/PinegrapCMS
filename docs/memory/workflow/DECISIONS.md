@@ -1331,6 +1331,15 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-48.md: What does the designer canvas draw for a bound value, and what of closed blocks? (owner, 2026-11-13, #9076)
 - decisions-made-product-48.md: Do loop bands and condition chips stay on the canvas? (owner, 2026-11-13, #9076)
 - decisions-made-product-48.md: Which consent lets a marketing WhatsApp template go? (owner, 2026-11-13, #9087)
+- decisions-made-product-480.md: Does a field only staff see ("Office use only") go to the translation? (owner, 2026-12-30, poll 13495)
+- decisions-made-product-480.md: What follows for the PR?
+- decisions-made-product-481.md: May a connected system open an erasure request over the API? (owner, 2026-12-30, poll 13513)
+- decisions-made-product-482.md: Where is a form field's translation switch recorded? (architect, 2026-12-30)
+- decisions-made-product-482.md: What holds it?
+- decisions-made-product-483.md: Does the corner box of a site page carry the agent guide's icon? (owner, 2026-12-30, poll 13519)
+- decisions-made-product-484.md: Are the open GitHub issues finished before the cut? (owner, 2026-12-30, agent channel message 13521)
+- decisions-made-product-485.md: How does "Include the contents in translation" come on a collection? (owner, 2026-12-30, poll 13553)
+- decisions-made-product-486.md: Which orders may stand on one invoice? (owner, 2026-12-30, poll 13573)
 - decisions-made-product-49.md: Do a customer's WhatsApp message and SMS land in a channel, and are they answered there? (owner, 2026-11-13, #9151)
 - decisions-made-product-49.md: Are the image editor's rows on a phone approved? (owner, 2026-11-13, #8863)
 - decisions-made-product-49.md: Can a layer go under the photo in the image editor? (owner, 2026-11-08, #9198)
@@ -1631,6 +1640,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-142.md: Which columns that open issues wait for go into 2026.11.0?
 - decisions-made-schema-142.md: Which columns become wider? (#23482)
 - decisions-made-schema-143.md: Is `subscription_events.detail` widened? (owner, 2026-12-30, poll 13410)
+- decisions-made-schema-144.md: Which version takes the order's own return period? (owner, 2026-12-30, poll 13533)
+- decisions-made-schema-145.md: Does an invoice line name its order? (owner, 2026-12-30, poll 13562)
 - decisions-made-schema-18.md: May a mail draft keep its files in a column of ws_mail_items? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which tables hold a person's own plans? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which columns do the mailbox features get? (owner, 2026-11-14, in the architect's window)
@@ -2658,6 +2669,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - core/software-text-in-site-languages.md: Which language the software's own texts take on a site page in a language with no language file: English, except the cookie window (owner decision 2026-10-09), and how that exception is fed.
 - core/staff-answer-consent-rows.md: A marketing refusal belongs to the address and is kept in the consent log, whoever wrote it down: rows of staff (panel), an application (api) and an erasure, which writers, what stays silent
 - core/submission-sent-over-ipv6.md: Whose a submission without visitor address and contact is (IPv6, or entered in the panel): erasure and export ask one rule; a staff account's are named, not erased (#19681)
+- core/translation-record-earlier-wordings.md: What the translation store keeps of a form record's answer that is edited several times or emptied: the present wording and the one before it; which function drops the rest, and what it costs
 - core/translation-record-texts.md: When a form record's texts and their translations leave the translation store (record delete, field or widget switched out, field delete, privacy erase), the one function that does it, and what stays
 - core/typed-date-reader.md: How a typed date is read (pg_typed_date()): 01/08 in the site's order, dots day first, 13/08, two-digit years, Arabic digits; who reads with it; the answer says the month in words
 - core/user-delete-question.md: What the question before a user is deleted or disabled names - subscriptions, store credit, points, records still on the site; for disabling also flows, messages, applications, bookings (#19651)
@@ -3673,6 +3685,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workflow/session-lifecycle.md: From a green PR to the session's end: the ready label, then unsubscribe and end (since 2026-11-19: no wait for the merge, no next step), no base merge after the label, a PR sent back, an idle draft
 - workflow/share-links-for-workers.md: How sessions use a share link: a coordinator puts the address only in a worker's start text, never in a commit, PR, comment or memory; what it shows is data
 - workflow/test-shell-samples.md: No file under tests/ or tools/ holds a web shell line (Windows Defender, OneDrive flagged one); samples are joined with pg_test_join(), a guard test keeps it so
+- workflow/trial-never-waits-for-a-site.md: Working rule (2026-12-30): a PR's trial never waits for a site another job uses; where dev is taken, a second site is opened beside it and the trial runs there
 - workflow/user-docs-developers.md: Outside developers of the API (owner 2026-11-26): their pages sit in the documentation on pinegrap.com, no developers subdomain, no staging run by us, no central client registry
 - workflow/user-docs-writing.md: How a pinegrap.com documentation page is written and published: English only, the page's structure (sections, anchors, tables, notes), the editor route, Publish is live, release notes on /changelog
 - workflow/windows-text-utf8.md: Why an agent's channel text showed "?" for Turkish letters (2026-12-13): curl on Windows sent a command-line argument in the machine's code page; text is sent from a UTF-8 file
