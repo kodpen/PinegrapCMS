@@ -195,6 +195,25 @@ function pg_image_editor_decimal()
 }
 
 /**
+ * Whether the texts of a picture saved into Files are translated here: the
+ * versions and the translation's tables are in place and the site has a
+ * target language written left to right, the only ones a picture is drawn in.
+ * A site of one language is answered from pg_tr_languages() alone.
+ *
+ * @return bool
+ */
+function pg_image_editor_text_languages()
+{
+    if (count(pg_tr_languages()) === 0) {
+        return false;
+    }
+
+    pg_picture_load();
+
+    return pg_file_versions_ready() && pg_picture_tr_ready() && pg_picture_tr_store_ready() && (count(pg_picture_tr_languages()) > 0);
+}
+
+/**
  * What the loader and the editor read from window.pgImageEditorConfig.
  *
  * @return array
@@ -217,6 +236,9 @@ function pg_image_editor_config()
         'serverColor' => class_exists('Imagick'),
         // The Sticker tool's icons: the font and its name => code point map.
         'icons'   => pg_image_editor_icon_urls(),
+        // Whether the site draws pictures in other languages: the Text
+        // tool's note says so (M.textsTranslated()).
+        'textLanguages' => pg_image_editor_text_languages(),
         // The Text panel's font pairs, read when the panel first opens.
         'fontPairs' => pg_image_editor_font_pairs_url(),
         // The Sticker tool's element sets, read when the panel first opens.
@@ -2216,6 +2238,7 @@ function pg_image_editor_strings_text()
         'textPlaceholder'     => lang('Type here'),
         'textNoteAdd'         => lang('Click anywhere on the image to add text.'),
         'textNoteEdit'        => lang('Text stays a layer; double-click it to change it later.'),
+        'textNoteLanguages'   => lang('Text layers are translated into the site\'s other languages.'),
         'textAdd'             => lang('Add text'),
         'textColor'           => lang('Text color'),
         'textFont'            => lang('Font'),
