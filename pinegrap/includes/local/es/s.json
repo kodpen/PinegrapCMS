@@ -6518,7 +6518,7 @@
     "Starts when the contact's interest score reaches the limit set for hot contacts.": "Empieza cuando la puntuación de interés del contacto alcanza el límite fijado para los contactos muy interesados.",
     "Starts when the site first calls volunteers for the shift.": "Empieza cuando el sitio llama por primera vez a voluntarios para el turno.",
     "Starts with pk_test_ or pk_live_. Test keys take test cards only.": "Empieza por pk_test_ o pk_live_. Las claves de prueba solo aceptan tarjetas de prueba.",
-    "Starts with sk_ (or rk_ for a restricted key that can write PaymentIntents and Refunds), from the same mode as the publishable key.": "Empieza por sk_ (o rk_ si es una clave restringida que puede escribir PaymentIntents y Refunds), del mismo modo que la clave publicable.",
+    "Starts with sk_, or rk_ for a restricted key, from the same mode as the publishable key.": "Empieza por sk_, o por rk_ si es una clave restringida, del mismo modo que la clave publicable.",
     "Starts with the value of ?{var}=… in the page address unless the visitor has already typed one. Leave empty to turn it off.": "Empieza con el valor de ?{var}=… en la dirección de la página, salvo que el visitante ya haya escrito uno. Déjelo vacío para desactivarlo.",
     "Starts with whsec_. Add the webhook address above in the Stripe Dashboard and copy its signing secret here; without it Stripe's messages are refused.": "Empieza por whsec_. Añada la dirección del webhook de arriba en el Dashboard de Stripe y copie aquí su secreto de firma; sin él se rechazan los mensajes de Stripe.",
     "Starts with whsec_. Without it Stripe's messages are refused.": "Empieza por whsec_. Sin él se rechazan los mensajes de Stripe.",

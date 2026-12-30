@@ -6526,7 +6526,7 @@
     "Starts when the contact's interest score reaches the limit set for hot contacts.": "Kişinin ilgi puanı, sıcak kişiler için belirlenen sınıra ulaşınca başlar.",
     "Starts when the site first calls volunteers for the shift.": "Site vardiya için gönüllüleri ilk kez çağırınca başlar.",
     "Starts with pk_test_ or pk_live_. Test keys take test cards only.": "pk_test_ ya da pk_live_ ile başlar. Test anahtarları yalnız test kartlarını alır.",
-    "Starts with sk_ (or rk_ for a restricted key that can write PaymentIntents and Refunds), from the same mode as the publishable key.": "sk_ ile başlar (PaymentIntents ve Refunds yazabilen kısıtlı anahtarsa rk_ ile); yayımlanabilir anahtarla aynı moddan olmalıdır.",
+    "Starts with sk_, or rk_ for a restricted key, from the same mode as the publishable key.": "sk_ ile, kısıtlı anahtarsa rk_ ile başlar; yayımlanabilir anahtarla aynı moddan olmalıdır.",
     "Starts with the value of ?{var}=… in the page address unless the visitor has already typed one. Leave empty to turn it off.": "Ziyaretçi henüz bir değer yazmadıysa sayfa adresindeki ?{var}=… değeriyle başlar. Kapatmak için boş bırakın.",
     "Starts with whsec_. Add the webhook address above in the Stripe Dashboard and copy its signing secret here; without it Stripe's messages are refused.": "whsec_ ile başlar. Yukarıdaki webhook adresini Stripe Dashboard'da ekleyin ve imzalama anahtarını buraya kopyalayın; anahtar olmadan Stripe'ın mesajları reddedilir.",
     "Starts with whsec_. Without it Stripe's messages are refused.": "whsec_ ile başlar. Bu olmadan Stripe'ın mesajları reddedilir.",

@@ -76,6 +76,8 @@ function pg_payment_stripe_capabilities()
  */
 function pg_payment_stripe_fields()
 {
+    $permissions = pg_payment_stripe_key_permissions();
+
     return array_merge(array(
         array(
             'name'       => 'webhook_secret',
@@ -99,7 +101,7 @@ function pg_payment_stripe_fields()
             'name'       => 'secret_key',
             'type'       => 'secret',
             'label'      => lang('Secret Key'),
-            'help'       => lang('In Stripe: API keys › Secret key.') . ' ' . lang('Starts with sk_ (or rk_ for a restricted key that can write PaymentIntents and Refunds), from the same mode as the publishable key.'),
+            'help'       => lang('In Stripe: API keys › Secret key.') . ' ' . lang('Starts with sk_, or rk_ for a restricted key, from the same mode as the publishable key.') . ' ' . lang(array('string' => 'A restricted key needs these permissions; paste each code into the permission search in Stripe: {var:1}. For subscriptions also: {var:2}.', 'vars' => array(implode(', ', $permissions['payments']), implode(', ', $permissions['subscriptions'])))),
             'required'   => true,
             'max_length' => 255,
             'pattern'    => '/^(sk|rk)_(test|live)_[A-Za-z0-9]+$/',
@@ -111,6 +113,25 @@ function pg_payment_stripe_fields()
             'help'  => lang('On: Stripe\'s one-click checkout (Link) is shown beside the card; turn it on in Stripe too: Settings › Payments › Payment methods. Off: Link is not shown.'),
         ),
     ), pg_payment_stripe_method_fields(pg_payment_stripe_store_currencies()));
+}
+
+/**
+ * The permissions a restricted key (rk_) needs for every call this driver
+ * makes, by the codes of Stripe's API permissions reference; a write
+ * permission includes the read. An endpoint added to the driver has its
+ * permission here, and a test names the ones that do not. Pure.
+ *
+ * @return array payments (every shop), subscriptions (the ones a shop that
+ *               charges kept cards needs besides)
+ */
+function pg_payment_stripe_key_permissions()
+{
+    return array(
+        // charge_write is the refunds' too; balance_read is for the fee, on
+        // the balance transaction expanded with a payment.
+        'payments'      => array('payment_intent_write', 'charge_write', 'payment_method_read', 'balance_read'),
+        'subscriptions' => array('customer_write', 'payment_method_write', 'setup_intent_write', 'checkout_session_write'),
+    );
 }
 
 /**
