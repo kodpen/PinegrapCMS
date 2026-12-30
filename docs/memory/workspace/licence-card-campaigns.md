@@ -1,6 +1,6 @@
 ---
 name: licence-card-campaigns
-description: How the account menu's licence card shows a Pinegrap AI campaign, the Site keeper's extra allowance and the advisor's tokens of the day; what the settings row says of the advisor; what is left out
+description: How a Pinegrap AI campaign shows on the licence card, its row and the profile picture's badge (a gift for the gem, the first opening); the Site keeper's extra allowance, the advisor's tokens
 module: ai_quota
 ---
 
@@ -10,6 +10,16 @@ module: ai_quota
 - The figure of the day stays as it was: the gateway's `daily_tokens` already holds the campaign, nothing is multiplied on the site.
 - No campaign, no extra row: the card is the one before. The card promises no day by itself; what ends early is said in the terms.
 - `pg_ai_quota_campaigns_html()`, `includes/workspace/ai_quota_card.php`, loaded only when the kept counter holds one of the newer fields.
+
+## How is a campaign noticed before the card is opened?
+- Owner (2026-12-30): while a campaign runs the licence's gem becomes a gift, so that a person notices it.
+- With a valid licence and a campaign on the card: `bi-gift` for `bi-gem` on the profile picture's badge and on the licence row, the badge's title names the campaign, and the row carries the first one's name as a pill under the licence's name, "+N" for the others. The colours still tell the licence's state. Without one the markup is the one before.
+- `license_check(array('output' => 'campaign'))` gives it (`pg_ai_quota_campaign()`, null for none); it reads the counter only where the card does, so a page asks nothing more.
+- The pill stands on a second line: beside the state and the days a 20rem menu has no room for it.
+
+## When does the card open by itself?
+- The first time the account menu is opened while a campaign's id is not among those this browser has seen for this person (`pg_licence_campaign_init()`, `backend.src.js`; localStorage `pg.licence.campaigns:<path>:<user id>`). An ended campaign opens nothing.
+- It is written before the card opens: a browser that refuses storage never opens it by itself, instead of every time.
 
 ## In which language and how are the title and the terms printed?
 - Turkish on a Turkish panel, English on every other; the other one where that is empty (`pg_ai_campaign_said()`).
