@@ -3942,6 +3942,7 @@
     "The card is often what is kept after the flowers fade. Short messages for a birthday, a thank you or a hard day.": "Çiçekler solduktan sonra çoğu zaman saklanan karttır. Doğum günü, teşekkür ya da zor bir gün için kısa mesajlar.",
     "The card is worth the price paid for it.": "Kartın değeri, ödenen fiyat kadardır.",
     "The card is worth the product's unit price.": "Kartın değeri ürünün birim fiyatı kadardır.",
+    "The card of payment {var:1} could not be read from Stripe ({var:2}). The order is completed without it.": "{var:1} numaralı ödemenin kart bilgisi Stripe'tan okunamadı ({var:2}). Sipariş kart bilgisi olmadan tamamlandı.",
     "The card of this order has not been charged yet; the invoice has no payment date yet.": "Bu siparişin kartından henüz tahsilat yapılmadı; faturanın ödeme tarihi henüz yok.",
     "The card of this subscription cannot be changed online at the moment. Please contact us.": "Bu aboneliğin kartı şu anda çevrimiçi değiştirilemiyor. Lütfen bizimle iletişime geçin.",
     "The card payment has already been refunded through the payment provider.": "Kart ödemesi ödeme sağlayıcısı üzerinden zaten iade edildi.",

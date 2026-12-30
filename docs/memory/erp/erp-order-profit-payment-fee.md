@@ -1,6 +1,6 @@
 ---
 name: erp-order-profit-payment-fee
-description: The fee a payment service kept (#10655): pg_payment_answer()'s fee keys from iyzico, Stripe and PayPal, the conversion, the gateway cost row written by submit_order.php
+description: The fee a payment service kept (#10655): pg_payment_answer()'s fee keys from iyzico, Stripe and PayPal, the conversion, the gateway cost row written by submit_order.php or by Stripe's message
 ---
 
 ## Where does a payment fee come from?
@@ -12,10 +12,11 @@ description: The fee a payment service kept (#10655): pg_payment_answer()'s fee 
 
 ## How is it written?
 - `submit_order.php`, after `pg_order_complete()` placed the order, when a driver took the payment and `fee` is not null: `pg_payment_fee_record()` (`includes/fn/payments.php`). Accounting off (`ERP_ENABLED`): nothing is loaded, read or written.
+- An order Stripe's message completes: the callback reads the payment (`paid_details`, `commerce/card-kept-by-order.md`) and calls the same `pg_payment_fee_record()` (#23703).
 - `erp_order_profit_record_fee()` (`includes/erp/order_profit.php`): one `erp_order_costs` row, kind `payment`, source `gateway`, `source_ref` `gateway` (`ERP_ORDER_PROFIT_GATEWAY_REF`, one per order; a repeated checkout replaces the amount), then `erp_order_profit_mark()`. The pass keeps it and drops the method's rate row (`erp-order-profit-record.md`).
 - Conversion only in `erp_order_profit_fee_amount()`: the order's currency (its charged one, else the base; `erp_order_profit_unit()`) as is; else `erp_to_base()` (round) at the answer's `fee_rate`, else at the day's rate (`erp_order_profit_day_rate()`); no rate: no row, a Site Log line, the typed rate stays.
 - No receipt, till, bank or account move (architect, channel message 10189).
 
 ## What is not covered?
-- A payment completed by the service's own message (`order-completion-from-payment.md`, the webhooks) writes no fee: only the checkout's answer does. A refund does not lower the fee.
+- An order completed by another service's message (`order-completion-from-payment.md`) writes no fee, nor does Stripe's when the payment could not be read or its fee is not known yet. A refund does not lower the fee.
 - Verified on recorded answers only (`tests/payment_*_test.php`, `tests/erp_order_profit_test.php`); no live or sandbox payment was run.
