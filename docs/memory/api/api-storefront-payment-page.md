@@ -26,10 +26,16 @@ module: storefront_payment
 - PayPal says the shopper cancelled or the capture was declined (`raw.untaken`, `pg_payment_paypal_untaken()`), and `token` names the payment the order holds now: the order lets go of it and the stock hold ends. The return of an earlier payment ends no later one.
 - iyzico says that no payment was made. An unclear answer keeps the wait and tells the staff.
 
+## Who completes an order whose shopper never comes back?
+- At iyzico the general job asks for it ([[api-storefront-payment-unattended]]). At PayPal nothing was taken: only the return captures.
+
+## The base currency was changed while the shopper was at PayPal?
+- The move leaves a cart with a started payment in the old base (`charged_currency`), so its sum still matches and the return captures it.
+- Until the move's job has reached that cart the currencies differ: the return captures nothing, says unclear, the cart stays 409. Opening the return address again after the move captures it. No named refusal is given for that gap.
+
 ## What is still missing before iyzico is offered?
-- A shopper who paid on iyzico's page and never came back: nothing on the API's path completes that order, and iyzico sends no message for it. The cart stays 409.
-- When the base currency is changed while the shopper is at PayPal, the sums differ and nothing is captured.
 - The visit's ad conversion step does not run for these orders.
+- iyzico's test mode, tried by a person.
 
 ## Tests?
 - `tests/storefront_payment_test.php`, `tests/api_storefront_confirm_test.php`.
