@@ -1047,6 +1047,7 @@
 - site-keeper-carried-on.md: The site carries on a Site keeper's run that a ceiling cut (site_keeper_carry_on.php): one single wake of its duty, when none is set, ten in a row, what each turn is told it has left [decision: here]
 - site-keeper-carry-refused.md: When the site does not go on with a Site keeper's run a ceiling cut (ws_keeper_carry_may()): "Stop all", an undone run, no change left today, other words of the duty
 - site-keeper-ceilings.md: How far a run of the Site keeper goes: 50 records opened, 80 tool calls, when a run cut by a ceiling counts as failed, the plan's guess of tokens over a list, what was measured [decision: here]
+- site-keeper-changed-told.md: Every change the Site keeper applied by itself is told by the site (site_keeper_changed_told.php): one mail a run, at once or in the summary, what a line says, what cannot be told waits [decision: here]
 - site-keeper-checks-numbers.md: Which numbers and plain-text addresses of a Site keeper's text are asked about (order #777777, /no-such-page) and which stay free (3 steps, a year, 24/7), in which languages
 - site-keeper-checks.md: What a run of the Site keeper may claim (site_keeper_proof.php): an unopened record, a made-up number, link or amount, a web text without "Sources" are refused; "Not verified" in its report [decision: here]
 - site-keeper-customers.md: How little of a customer reaches the Site keeper (site_keeper_customers.php): records about people by a closed list, a visitor's text covered and cut, where every answer passes
@@ -1082,7 +1083,7 @@
 - site-keeper-page-mending-run.md: A run of the duty "Mend the pages": what read_stuck_pages tells, why only words of the page's own design, how a cause is named, where "Not verified" is kept
 - site-keeper-page-template.md: The Site keeper makes a new page as a copy of one template page a person names (site_keeper_page.php): which page may be one, one a run, the save, Undo [decision: here]
 - site-keeper-page-text.md: Page text in the Site keeper's permission: who may give it, what of a page it may change and what not, the pages left alone, where it reads the words, and the sentence of every "Not done" line [decision: here]
-- site-keeper-pages-changed.md: A page the Site keeper changed by itself (site_keeper_pages_changed.php): which changes count, the one mail a run at once or in the summary, what an Undo of it does [decision: here]
+- site-keeper-pages-changed.md: A page the Site keeper changed by itself (site_keeper_pages_changed.php): which changes count, how a page is named in the mail and the summary, what an Undo of it does
 - site-keeper-permission-kept.md: How the Site keeper's permission is stored (site_keeper_permission.php): the proposal and its mark, Allow, taking away, a second administrator, the history, the trial week [decision: decisions-made-product-436.md]
 - site-keeper-person.md: What a person asks of the Site keeper (site_keeper_person.php): "Run now" on a duty and "Tell the keeper", whom the tokens count on, what refuses it [decision: here]
 - site-keeper-photo.md: "A free photo in a run of the Site keeper: what the run is told of it (number, size, licence), why it no longer makes the article wait for a person, its credit, the mail, when none is taken" [decision: here]
