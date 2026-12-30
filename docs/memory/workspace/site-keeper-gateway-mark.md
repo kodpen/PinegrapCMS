@@ -18,8 +18,8 @@ module: ai_quota
 - A refusal of the keeper's under that hold closes the keeper's requests alone. The row `ws_ai_allowance_hold` keeps `extra` (what was left at that refusal, so it is not asked with the same again) and `wait` (its own pause after a failed call, which never shortens everybody's hold).
 - A spent month stops the keeper too.
 
-## What is left out?
-- The last-minute stop in `ws_assist_request_failed()` and `ws_assist_made_day_spent()` still go by the licence's day alone.
+## When has a run of its used up its tokens?
+- The day is spent and `ws_keeper_extra_lasts()` says no: nothing is left, or no more than at its own last refusal. Both the making tools (`ws_assist_made_day_spent()`) and a failed request (`ws_assist_request_failed()`) ask it, so an ordinary failure beside a spent day counts as a failure.
 
 Tests: `tests/site_keeper_gateway_test.php`, `tests/site_keeper_allowance_test.php`.
 Related: docs/memory/workspace/site-keeper-allowance.md, docs/memory/workspace/workspace-ai-allowance-asked-again.md

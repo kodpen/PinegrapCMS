@@ -139,6 +139,27 @@ function ws_keeper_day_spent($quota, $needs, $now)
 }
 
 /**
+ * Whether the keeper's extra allowance still lasts beside a spent day: more
+ * of it is left than at its own last refusal under the hold that stands, as
+ * what is left then was too little for its call.
+ *
+ * @return bool
+ */
+function ws_keeper_extra_lasts()
+{
+    $left = ws_keeper_extra_left(pg_ai_quota(), time());
+
+    if ($left < 1) {
+        return false;
+    }
+
+    $hold = ws_ai_config(true)['hold_until'];
+    $kept = ws_ai_allowance_hold_read(ws_ai_allowance_hold_text());
+
+    return $left > ((($hold > time()) && ($kept['until'] === (int) $hold)) ? $kept['extra'] : 0);
+}
+
+/**
  * May the keeper go on under the day's hold? While more of its extra
  * allowance is left than at its own last refusal (a call that did not fit
  * would only be refused again), and its own wait after a failed call is

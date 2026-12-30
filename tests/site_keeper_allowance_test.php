@@ -676,6 +676,7 @@ function ws_fail_short($reason, $most = 300) { return $reason; }
 function ws_assist_request_tokens($row) {}
 function ws_assist_log($id, $kind, $values = array(), $item = 0) { $GLOBALS['log'][] = $kind; }
 function ws_assist_tokens_spent($refusal, $quota) { return $GLOBALS['spent']; }
+function ws_keeper_extra_lasts() { return !empty($GLOBALS['lasts']); }
 function pg_user_id_is_keeper($id) { return true; }
 function ws_ai_loop_sentence($code) { return $code; }
 function ws_ai_premium_sentence() { return ''; }
@@ -705,7 +706,10 @@ ws_assist_request_failed(array('ended' => 1) + $row, 'No answer.');
 $out['server'] = array(implode($sql), $kind); $settled--;
 $spent = true; $stop = 'share'; $sql = array(); $log = array();
 ws_assist_request_failed($row, 'No tokens.');
-$out['spent'] = array(implode($sql), $log, $settled);
+$out['spent'] = array(implode($sql), $log, $settled); $settled--;
+$lasts = true; $stop = ''; $sql = array(); $log = array();
+ws_assist_request_failed($row, 'No answer.');
+$out['extra'] = array($log, $settled);
 echo json_encode($out);
 PHP;
 	$out = pg_test_php_run($script);
@@ -721,6 +725,7 @@ PHP;
 	pg_assert_same('server', $out['server'][1]);
 	pg_assert_contains('No tokens.', $out['spent'][0]);
 	pg_assert_same(array(array('failed', 'stopped'), 3), array_slice($out['spent'], 1), 'a refusal for the tokens is told as before');
+	pg_assert_same(array(array('failed'), 3), $out['extra'], 'a failed call beside a spent day is no spent allowance while the extra one lasts');
 }
 
 // A site whose line says false hears nothing of its keeper's standstill: no

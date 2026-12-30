@@ -250,3 +250,28 @@ function test_site_keeper_gateway_every_caller_is_known()
 
 	pg_assert_same(array('site_keeper_news_read.php'), $own, 'the callers that name their call the run\'s own');
 }
+
+function test_site_keeper_gateway_the_extra_lasts_until_its_own_refusal()
+{
+	$run = function ($left, $hold, $kept, $keeper = true) {
+		$script = "define('PG_FUNCTIONS_DIR', \$pg_dir);\n" . '$case = json_decode(' . var_export(json_encode(array($left, $hold, $kept, $keeper)), true) . ', true);' . <<<'PHP'
+
+function pg_ai_quota() { return array('enabled' => true, 'limit' => 1000, 'used' => 1000, 'resets_at' => time() + 3600) + (($GLOBALS['case'][0] === null) ? array() : array('site_keeper' => array('extra_tokens' => 500, 'extra_used' => 500 - $GLOBALS['case'][0]))); }
+function ws_ai_config($fresh = false) { return array('hold_until' => $GLOBALS['hold']); }
+function pg_config_text($name) { return json_encode(array('until' => $GLOBALS['hold'], 'extra' => $GLOBALS['case'][2])); }
+function ws_assist_site_ai_spent() { return false; }
+$hold = $case[1] ? time() + 600 : 0;
+PHP;
+		$script .= "\n" . pg_test_function_source('ws_assist_tokens_spent') . "\n" . pg_test_function_source('ws_assist_made_day_spent')
+			. "\necho json_encode(array(ws_assist_made_day_spent('ai', \$case[3])));";
+
+		return pg_test_php_run($script);
+	};
+
+	pg_assert_same(array(true), $run(null, false, 0), 'without the allowance the day is the end');
+	pg_assert_same(array(false), $run(300, false, 0), 'the extra goes on');
+	pg_assert_same(array(false), $run(300, true, 0), 'also while everybody waits');
+	pg_assert_same(array(true), $run(300, true, 300), 'what was left was too little for its call');
+	pg_assert_same(array(true), $run(0, false, 0), 'the extra is used up');
+	pg_assert_same(array(true), $run(300, false, 0, false), 'a job of somebody else stops at the day');
+}
