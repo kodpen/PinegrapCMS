@@ -20,6 +20,8 @@ if (!defined('PG_VISITORS_SCREEN')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/visitors/cards.php');
+
 /**
  * The section; '' without commerce or before the touch table exists.
  *
@@ -42,63 +44,59 @@ function pg_visitors_section_cart_recovery(array $period, array $user)
     $title = $sections['cart_recovery'];
 
     if ($now['left'] < 1) {
-        return pg_visitors_section('cart_recovery', $title, pg_visitors_empty(lang('No cart was left in this period.')));
+        return pg_visitors_cards('cart_recovery', $title, pg_visitors_card($title, pg_visitors_empty(lang('No cart was left in this period.'))));
     }
 
-    $tiles = '';
+    $figures = array();
 
     foreach (pg_visitors_cart_recovery_tiles($now, $before) as $tile) {
-        $tiles .= pg_visitors_tile(
-            $tile['label'],
-            ($tile['format'] === 'money') ? pg_visitors_cart_recovery_money($tile['value']) : pg_format_number($tile['value'], 0),
-            ($before !== null) ? pg_visitors_change($tile['value'], $tile['before'], !empty($tile['lower_is_better'])) : '',
-            $tile['note']
+        $figures[] = array(
+            'label'  => $tile['label'],
+            'icon'   => $tile['icon'],
+            'tone'   => $tile['tone'],
+            'value'  => ($tile['format'] === 'money') ? pg_visitors_cart_recovery_money($tile['value']) : pg_format_number($tile['value'], 0),
+            'now'    => $tile['value'],
+            'before' => $tile['before'],
+            'lower'  => !empty($tile['lower_is_better']),
+            'under'  => $tile['note'],
         );
     }
 
-    $body = '<div class="pg-visitors-tiles">' . $tiles . '</div>';
-
+    $cards = pg_visitors_overview_figures($figures, $period);
     $weak = pg_cart_recovery_weak_period($now, (int) $period['from_ts'], (int) $period['to_ts']);
 
     if ($weak) {
-        $body .= '<div class="pg-visitors-grid">' . pg_visitors_block(lang('What weakens recovery'), pg_visitors_cart_recovery_weak_list($weak)) . '</div>';
+        $cards .= '
+            <section class="pg-card pg-visitors-attention" aria-labelledby="pg_visitors_weak_heading">
+                ' . pg_visitors_overview_head('pg_visitors_weak_heading', lang('What weakens recovery'), pg_format_number(count($weak), 0), '', 3) . '
+                ' . pg_visitors_cart_recovery_weak_list($weak) . '
+            </section>';
     }
 
-    $body .= '<div class="pg-visitors-grid is-split">';
-
-    $body .= pg_visitors_block(
-        lang('From left to recovered'),
-        pg_visitors_bars(pg_visitors_cart_recovery_funnel($now), array('label' => lang('From left to recovered'))),
-        'is-half'
-    );
-
-    $body .= pg_visitors_block(
-        lang('By channel'),
-        pg_visitors_table(
+    $cards .= '<div class="pg-visitors-pair">'
+        . pg_visitors_card(
+            lang('From left to recovered'),
+            pg_visitors_card_bars(pg_visitors_card_bar_rows(pg_visitors_cart_recovery_funnel($now)), lang('From left to recovered'))
+        )
+        . pg_visitors_card_table(
+            lang('Recovered carts by channel'),
             pg_visitors_cart_recovery_headings(lang('Channel')),
             pg_visitors_cart_recovery_channel_rows($now['channels']),
-            array('caption' => lang('Recovered carts by channel'), 'hide_first' => true)
-        ),
-        'is-half'
-    );
-
-    $body .= pg_visitors_block(
-        lang('By message'),
-        pg_visitors_table(
+            array('hide_first' => true)
+        )
+        . '</div>'
+        . pg_visitors_card_table(
+            lang('Recovered carts by message'),
             array_merge(
                 array(lang('Message'), lang('Channel'), array('label' => lang('Sent'), 'end' => true)),
                 array_slice(pg_visitors_cart_recovery_headings(''), 1)
             ),
             pg_visitors_cart_recovery_message_rows($now['messages']),
-            array('caption' => lang('Recovered carts by message'), 'hide_first' => true, 'limit' => PG_VISITORS_LIST_ROWS)
+            array('hide_first' => true, 'limit' => PG_VISITORS_LIST_ROWS)
         )
-    );
+        . '<p class="pg-visitors-cards-note">' . h(lang('A cart is left 6 hours after it was started. It counts as recovered when it is completed within 7 days of the last message it got.')) . '</p>';
 
-    $body .= '</div>';
-
-    $body .= '<p class="pg-visitors-note">' . h(lang('A cart is left 6 hours after it was started. It counts as recovered when it is completed within 7 days of the last message it got.')) . '</p>';
-
-    return pg_visitors_section('cart_recovery', $title, $body);
+    return pg_visitors_cards('cart_recovery', $title, $cards);
 }
 
 /**
@@ -113,7 +111,7 @@ function pg_visitors_cart_recovery_money($minor_units)
 }
 
 /**
- * The tiles: label, value, the earlier value, format, the note under it
+ * The figures: label, value, the earlier value, format, the note under it
  * (the share of the step before) and, for the left carts only,
  * lower_is_better. Pure.
  *
@@ -135,11 +133,11 @@ function pg_visitors_cart_recovery_tiles(array $now, $before)
 
     return array(
         // More left carts is worse news, so a rise is drawn as a fall.
-        array('label' => lang('Left carts'), 'value' => (int) $now['left'], 'before' => $earlier('left'), 'format' => 'number', 'note' => '', 'lower_is_better' => true),
-        array('label' => lang('Reached'), 'value' => (int) $now['reached'], 'before' => $earlier('reached'), 'format' => 'number', 'note' => $share($now['reached'], $now['left'], '{var:1}% of left carts')),
-        array('label' => lang('Came back'), 'value' => (int) $now['returned'], 'before' => $earlier('returned'), 'format' => 'number', 'note' => $share($now['returned'], $now['reached'], '{var:1}% of reached')),
-        array('label' => lang('Recovered'), 'value' => (int) $now['recovered'], 'before' => $earlier('recovered'), 'format' => 'number', 'note' => $share($now['recovered'], $now['reached'], '{var:1}% of reached')),
-        array('label' => lang('Recovered revenue'), 'value' => (int) $now['revenue'], 'before' => $earlier('revenue'), 'format' => 'money', 'note' => ''),
+        array('label' => lang('Left carts'), 'icon' => 'bi-cart-x', 'tone' => 'amber', 'value' => (int) $now['left'], 'before' => $earlier('left'), 'format' => 'number', 'note' => '', 'lower_is_better' => true),
+        array('label' => lang('Reached'), 'icon' => 'bi-envelope', 'tone' => 'blue', 'value' => (int) $now['reached'], 'before' => $earlier('reached'), 'format' => 'number', 'note' => $share($now['reached'], $now['left'], '{var:1}% of left carts')),
+        array('label' => lang('Came back'), 'icon' => 'bi-arrow-return-left', 'tone' => 'violet', 'value' => (int) $now['returned'], 'before' => $earlier('returned'), 'format' => 'number', 'note' => $share($now['returned'], $now['reached'], '{var:1}% of reached')),
+        array('label' => lang('Recovered'), 'icon' => 'bi-cart-check', 'tone' => 'teal', 'value' => (int) $now['recovered'], 'before' => $earlier('recovered'), 'format' => 'number', 'note' => $share($now['recovered'], $now['reached'], '{var:1}% of reached')),
+        array('label' => lang('Recovered revenue'), 'icon' => 'bi-cash-stack', 'tone' => 'blue', 'value' => (int) $now['revenue'], 'before' => $earlier('revenue'), 'format' => 'money', 'note' => ''),
     );
 }
 
@@ -147,7 +145,7 @@ function pg_visitors_cart_recovery_tiles(array $now, $before)
  * The funnel as bar rows, each with its share of the left carts. Pure.
  *
  * @param array $now pg_cart_recovery_figures()
- * @return array rows for pg_visitors_bars()
+ * @return array rows for pg_visitors_card_bar_rows()
  */
 function pg_visitors_cart_recovery_funnel(array $now)
 {
@@ -159,7 +157,8 @@ function pg_visitors_cart_recovery_funnel(array $now)
         $rows[] = array(
             'label' => $label,
             'value' => (int) $now[$name],
-            'text'  => pg_format_number($now[$name], 0) . (($rate === null) ? '' : ' (' . pg_visitors_percent($rate, 0) . ')'),
+            'figure' => pg_format_number($now[$name], 0),
+            'share' => ($rate === null) ? '' : pg_visitors_percent($rate, 0),
         );
     }
 
@@ -333,7 +332,7 @@ function pg_visitors_cart_recovery_weak_text(array $finding)
 }
 
 /**
- * The findings as alert lines.
+ * The findings as the lines of an attention card.
  *
  * @param array $findings pg_cart_recovery_weak()
  * @return string HTML
@@ -354,11 +353,11 @@ function pg_visitors_cart_recovery_weak_list(array $findings)
         $icon = isset($icons[$finding['rule']]) ? $icons[$finding['rule']] : 'bi-exclamation-triangle';
 
         $items .= '
-            <li class="pg-visitors-alert is-' . h($finding['rule']) . '">
-                <i class="bi ' . $icon . '" aria-hidden="true"></i>
-                <span class="pg-visitors-alert-text">' . h(pg_visitors_cart_recovery_weak_text($finding)) . '</span>
+            <li class="is-' . h($finding['rule']) . '">
+                <span class="pg-icon-tile pg-tone-amber" aria-hidden="true"><i class="bi ' . $icon . '"></i></span>
+                <span class="pg-visitors-attention-text">' . h(pg_visitors_cart_recovery_weak_text($finding)) . '</span>
             </li>';
     }
 
-    return '<ul class="pg-visitors-alert-list">' . $items . '</ul>';
+    return '<ul class="pg-visitors-attention-list">' . $items . '</ul>';
 }

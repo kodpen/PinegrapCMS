@@ -19,6 +19,8 @@ if (!defined('PG_VISITORS_SCREEN')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/visitors/cards.php');
+
 /**
  * The conversions section.
  *
@@ -38,44 +40,32 @@ function pg_visitors_section_conversions(array $period, array $user)
     $title = lang('Conversions');
 
     if (!pg_visitors_conversions_has_figures($now, $commerce)) {
-        return pg_visitors_section('conversions', $title, pg_visitors_empty());
+        return pg_visitors_cards('conversions', $title, pg_visitors_card($title, pg_visitors_empty()));
     }
 
-    $tiles = '';
+    $figures = array();
 
     foreach (pg_visitors_conversions_tiles($now, $before, $commerce) as $tile) {
-        $tiles .= pg_visitors_tile(
-            $tile['label'],
-            pg_visitors_conversions_format($tile['value'], $tile['format']),
-            ($before !== null) ? pg_visitors_change($tile['value'], $tile['before']) : '',
-            $tile['note']
+        $figures[] = array(
+            'label'  => $tile['label'],
+            'icon'   => $tile['icon'],
+            'tone'   => $tile['tone'],
+            'value'  => pg_visitors_conversions_format($tile['value'], $tile['format']),
+            'now'    => $tile['value'],
+            'before' => $tile['before'],
+            'under'  => $tile['note'],
         );
     }
-
-    $body = '<div class="pg-visitors-tiles">' . $tiles . '</div>';
 
     $chart = pg_visitors_conversions_chart($period, $commerce);
     $funnel = $commerce ? pg_visitors_conversions_funnel($now) : array();
 
-    if (($chart !== '') || $funnel) {
-        $body .= '<div class="pg-visitors-conversions-detail' . ($funnel ? '' : ' is-single') . '">';
-
-        if ($chart !== '') {
-            $body .= '<div class="pg-visitors-conversions-chart">' . $chart . '</div>';
-        }
-
-        if ($funnel) {
-            $body .= '
-                <div class="pg-visitors-conversions-funnel">
-                    <h3 class="pg-visitors-conversions-subtitle">' . h(lang('Order funnel')) . '</h3>
-                    ' . pg_visitors_bars($funnel, array('label' => lang('Order funnel'))) . '
-                </div>';
-        }
-
-        $body .= '</div>';
+    if ($funnel) {
+        $funnel = pg_visitors_card(lang('Order funnel'), pg_visitors_card_bars(pg_visitors_card_bar_rows($funnel), lang('Order funnel')), lang('Share of visits'));
+        $chart = ($chart !== '') ? '<div class="pg-visitors-pair is-wide">' . $chart . $funnel . '</div>' : $funnel;
     }
 
-    return pg_visitors_section('conversions', $title, $body);
+    return pg_visitors_cards('conversions', $title, pg_visitors_overview_figures($figures, $period) . $chart);
 }
 
 /**
@@ -121,7 +111,7 @@ function pg_visitors_conversions_rate($totals)
 }
 
 /**
- * The tiles of the section as data, in order: forms, then with commerce the
+ * The figures of the section as data, in order: forms, then with commerce the
  * three order steps, the revenue (minor units) and the conversion rate.
  * Pure.
  *
@@ -129,7 +119,7 @@ function pg_visitors_conversions_rate($totals)
  * @param array|null $before   of the earlier period, null when not compared
  * @param bool       $commerce
  * @return array list of array('key', 'label', 'value', 'before', 'format'
- *               => count|money|percent, 'note')
+ *               => count|money|percent, 'note', 'icon', 'tone')
  */
 function pg_visitors_conversions_tiles(array $now, $before, $commerce)
 {
@@ -144,6 +134,13 @@ function pg_visitors_conversions_tiles(array $now, $before, $commerce)
         );
     }
 
+    $looks = array(
+        'forms_submitted'    => array('bi-ui-checks', 'blue'),
+        'orders_created'     => array('bi-cart', 'violet'),
+        'orders_checked_out' => array('bi-credit-card', 'amber'),
+        'orders_completed'   => array('bi-bag-check', 'teal'),
+        'order_total'        => array('bi-cash-stack', 'blue'),
+    );
     $tiles = array();
 
     foreach ($figures as $key => $label) {
@@ -156,6 +153,8 @@ function pg_visitors_conversions_tiles(array $now, $before, $commerce)
             // One visit counts once however many forms it sent; Submitted
             // Forms and the dashboard count the entries.
             'note'   => ($key === 'forms_submitted') ? lang('Visits in which a form was sent') : '',
+            'icon'   => $looks[$key][0],
+            'tone'   => $looks[$key][1],
         );
     }
 
@@ -167,6 +166,8 @@ function pg_visitors_conversions_tiles(array $now, $before, $commerce)
             'before' => pg_visitors_conversions_rate($before),
             'format' => 'percent',
             'note'   => lang('Completed orders over visits'),
+            'icon'   => 'bi-bullseye',
+            'tone'   => 'teal',
         );
     }
 
@@ -174,7 +175,7 @@ function pg_visitors_conversions_tiles(array $now, $before, $commerce)
 }
 
 /**
- * A tile's value as text: a count with the site's separators, an amount in
+ * A figure as text: a count with the site's separators, an amount in
  * minor units with the base currency, a percent with two decimals; a dash
  * for a percent without visits.
  *
@@ -200,7 +201,7 @@ function pg_visitors_conversions_format($value, $format)
  * completed, each with its share of the visits. Pure.
  *
  * @param array $totals pg_visitor_totals()
- * @return array rows for pg_visitors_bars(); empty without a visit
+ * @return array rows for pg_visitors_card_bar_rows(); empty without a visit
  */
 function pg_visitors_conversions_funnel(array $totals)
 {
@@ -221,13 +222,13 @@ function pg_visitors_conversions_funnel(array $totals)
 
     foreach ($steps as $key => $label) {
         $value = isset($totals[$key]) ? (int) $totals[$key] : 0;
-        $text = pg_format_number($value, 0);
 
-        if ($key !== 'visits') {
-            $text .= ' · ' . pg_visitors_percent(round($value / $visits * 100, 2), 2);
-        }
-
-        $rows[] = array('label' => $label, 'value' => $value, 'text' => $text);
+        $rows[] = array(
+            'label'  => $label,
+            'value'  => $value,
+            'figure' => pg_format_number($value, 0),
+            'share'  => ($key !== 'visits') ? pg_visitors_percent(round($value / $visits * 100, 2), 2) : '',
+        );
     }
 
     return $rows;
@@ -236,7 +237,7 @@ function pg_visitors_conversions_funnel(array $totals)
 /**
  * The chart buckets of a period as day windows: the first and last day of
  * each bucket of the period's grain, cut to the period. A one-day period
- * has none: its figures are the tiles. Pure.
+ * has none: its figures are the cards. Pure.
  *
  * @param array $period pg_visitor_period()
  * @return array list of array('bucket' => Y-m-d, 'from' => Y-m-d, 'to' => Y-m-d)
@@ -312,11 +313,14 @@ function pg_visitors_conversions_chart(array $period, $commerce)
         $series[] = array('label' => lang('Orders completed'), 'data' => $completed);
     }
 
-    return pg_visitors_chart('conversions_chart', array(
+    $title = $commerce ? lang('Forms and orders over the period') : lang('Forms submitted');
+
+    return pg_visitors_card($title, pg_visitors_chart('conversions_chart', array(
         'type'    => 'line',
         'labels'  => $labels,
         'series'  => $series,
         'notes'   => $notes,
         'caption' => lang('Forms and orders over the period'),
-    ));
+        'height'  => '232px',
+    )));
 }

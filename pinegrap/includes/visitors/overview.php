@@ -50,7 +50,7 @@ function pg_visitors_overview(array $period, array $user)
         $rate = pg_visitors_conversions_rate($now);
         $figures[] = array('label' => lang('Conversion rate'), 'icon' => 'bi-bullseye', 'tone' => 'teal', 'value' => ($rate === null) ? '–' : pg_visitors_percent($rate, 2), 'now' => $rate, 'before' => pg_visitors_conversions_rate($before));
     } else {
-        $figures[] = array('label' => lang('Forms submitted'), 'icon' => 'bi-bullseye', 'tone' => 'teal', 'value' => pg_format_number($now['forms'], 0), 'now' => $now['forms'], 'before' => $before['forms']);
+        $figures[] = array('label' => lang('Forms submitted'), 'icon' => 'bi-bullseye', 'tone' => 'teal', 'value' => pg_format_number($now['forms_submitted'], 0), 'now' => $now['forms_submitted'], 'before' => $before['forms_submitted']);
     }
 
     $figures[] = pg_visitors_overview_google($period);
@@ -148,12 +148,15 @@ function pg_visitors_overview_link($section, array $period)
  * @param string $title text
  * @param string $note  text
  * @param string $end   HTML
+ * @param int    $level of the heading: 3 for a card inside a section
  * @return string HTML
  */
-function pg_visitors_overview_head($id, $title, $note, $end)
+function pg_visitors_overview_head($id, $title, $note, $end, $level = 2)
 {
-    return '<header class="pg-visitors-card-head"><h2 class="pg-visitors-card-title" id="' . $id . '">' . h($title) . '</h2>'
-        . (($note !== '') ? '<small>' . h($note) . '</small>' : '') . '<div class="pg-visitors-card-end">' . $end . '</div></header>';
+    $tag = 'h' . (int) $level;
+
+    return '<header class="pg-visitors-card-head"><' . $tag . ' class="pg-visitors-card-title" id="' . $id . '">' . h($title) . '</' . $tag . '>'
+        . (($note !== '') ? '<small>' . h($note) . '</small>' : '') . (($end !== '') ? '<div class="pg-visitors-card-end">' . $end . '</div>' : '') . '</header>';
 }
 
 /**
@@ -200,7 +203,9 @@ function pg_visitors_overview_attention(array $alerts, array $period)
  *   label, icon, tone  the name and its tile
  *   value              formatted text
  *   now, before        numbers or null, for the change
- *   note               HTML in the change's place
+ *   lower              true when a fall is the good news, optional
+ *   note               HTML in the change's place, optional
+ *   under              text on a line of its own under the change, optional
  *
  * @param array $figures
  * @param array $period pg_visitor_period()
@@ -214,35 +219,44 @@ function pg_visitors_overview_figures(array $figures, array $period)
         $note = isset($figure['note']) ? $figure['note'] : '';
 
         if (($note === '') && $period['compare']) {
-            $note = pg_visitors_change($figure['now'], $figure['before'])
+            $note = pg_visitors_change($figure['now'], $figure['before'], !empty($figure['lower']))
                 . (is_numeric($figure['before']) ? ' ' . h(pg_visitors_overview_against($period)) : '');
         }
 
         $cards .= '<div class="pg-card pg-report-fig"><dt class="pg-report-fig-name"><span class="pg-icon-tile pg-tone-' . h($figure['tone']) . '" aria-hidden="true"><i class="bi ' . h($figure['icon']) . '"></i></span>' . h($figure['label']) . '</dt>'
-            . '<dd class="pg-report-fig-value">' . h($figure['value']) . '</dd>' . (($note !== '') ? '<dd class="pg-report-fig-note">' . $note . '</dd>' : '') . '</div>';
+            . '<dd class="pg-report-fig-value">' . h($figure['value']) . '</dd>' . (($note !== '') ? '<dd class="pg-report-fig-note">' . $note . '</dd>' : '')
+            . (!empty($figure['under']) ? '<dd class="pg-report-fig-note">' . h($figure['under']) . '</dd>' : '') . '</div>';
     }
 
-    return '<dl class="pg-report-figs pg-visitors-figs">' . $cards . '</dl>';
+    return '<dl class="pg-report-figs pg-visitors-figs is-' . count($figures) . '">' . $cards . '</dl>';
 }
 
 /**
  * The traffic chart: one measure at a time, this period solid and the
- * earlier one dashed; the measure is chosen in the card's own head.
+ * earlier one dashed; the measure is chosen in the card's own head. The
+ * Visitors tab draws the same card with its own words and tooltip lines:
+ *
+ *   id, title, visits  the canvas, the heading, the name of the visits
+ *   level, height      the heading's level, the plot's height
+ *   notes              a tooltip line a point
+ *   after              HTML under the plot
  *
  * @param array $period   pg_visitor_period()
  * @param array $series   pg_visitor_traffic() of the period
  * @param array $previous the same of the earlier period, array() for none
+ * @param array $own      what another tab words or adds itself
  * @return string HTML
  */
-function pg_visitors_overview_traffic(array $period, array $series, array $previous)
+function pg_visitors_overview_traffic(array $period, array $series, array $previous, array $own = array())
 {
+    $own += array('id' => 'pg_visitors_overview_chart', 'title' => lang('Traffic'), 'visits' => lang('Visitors'), 'level' => 2, 'height' => '176px', 'notes' => array(), 'after' => '');
     $keys = array_keys($series);
-    $measures = array('visits' => lang('Visitors'), 'page_views' => lang('Page views'));
+    $measures = array('visits' => $own['visits'], 'page_views' => lang('Page views'));
     $grains = array('hour' => lang('by hour'), 'day' => lang('by day'), 'week' => lang('by week'), 'month' => lang('by month'));
     $labels = ($period['grain'] !== 'day') ? pg_visitors_traffic_labels($keys, $period['grain']) : array_map(function ($date) {
         return pg_visitors_day_text($date, false);
     }, $keys);
-    $chart = array('labels' => $labels, 'series' => array(), 'caption' => lang('Traffic'), 'height' => '176px');
+    $chart = array('labels' => $labels, 'series' => array(), 'notes' => $own['notes'], 'caption' => $own['title'], 'height' => $own['height']);
     $buttons = '';
 
     foreach ($measures as $figure => $label) {
@@ -265,9 +279,9 @@ function pg_visitors_overview_traffic(array $period, array $series, array $previ
         . ($previous ? '<span class="pg-report-legend"><i class="pg-report-legend-mark is-compare"></i>' . h(lang('Previous period')) . '</span>' : '') . '</span>';
 
     return '
-        <section class="pg-card pg-visitors-card" aria-labelledby="pg_visitors_chart_heading">
-            ' . pg_visitors_overview_head('pg_visitors_chart_heading', lang('Traffic'), $grains[$period['grain']], $legend . '<div class="pg-seg" role="group" aria-label="' . h(lang('Measure')) . '" data-pg-chart-switch="pg_visitors_overview_chart">' . $buttons . '</div>') . '
-            ' . pg_visitors_chart('pg_visitors_overview_chart', $chart) . '
+        <section class="pg-card pg-visitors-card" aria-labelledby="' . $own['id'] . '_heading">
+            ' . pg_visitors_overview_head($own['id'] . '_heading', $own['title'], $grains[$period['grain']], $legend . '<div class="pg-seg" role="group" aria-label="' . h(lang('Measure')) . '" data-pg-chart-switch="' . $own['id'] . '">' . $buttons . '</div>', $own['level']) . '
+            ' . pg_visitors_chart($own['id'], $chart) . $own['after'] . '
         </section>';
 }
 
