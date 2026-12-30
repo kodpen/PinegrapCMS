@@ -448,9 +448,17 @@ if (!$translations_is_import && !$translations_is_export) {
             $node = (isset($request['node']) && is_array($request['node'])) ? $request['node'] : array();
             $targets = pg_tr_target_languages();
             $segments = array();
+            $translations_reach = pg_tr_reach_where(((int) $user['role'] < 3) || !empty($user['manage_forms']), $user);
 
             foreach (array_slice(pg_tr_node_segments($node), 0, 30) as $segment) {
                 $string_id = (int) db_value("SELECT id FROM translation_strings WHERE hash = '" . e($segment['hash']) . "' LIMIT 1");
+
+                // A text only form records use, for somebody who may not
+                // read them, answers as one the store does not know.
+                if (($string_id > 0) && pg_tr_reach_withheld($string_id, $translations_reach)) {
+                    $string_id = 0;
+                }
+
                 $found = array();
 
                 if ($string_id > 0) {

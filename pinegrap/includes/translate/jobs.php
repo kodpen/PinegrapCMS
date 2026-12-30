@@ -175,18 +175,19 @@ function pg_tr_job_get($job_id)
 /**
  * The waiting items of a job with their strings, oldest first. An item whose
  * string was translated in the meantime is closed first
- * (pg_tr_job_skip_translated()), so no engine is asked for it again.
+ * (pg_tr_job_skip_translated()), so no engine is asked for it again. With
+ * $reach (pg_tr_reach_where()) only the items the caller is told of.
  *
  * @return array rows of translation_strings
  */
-function pg_tr_job_waiting($job_id, $limit = 100)
+function pg_tr_job_waiting($job_id, $limit = 100, $reach = '')
 {
     pg_tr_job_skip_translated($job_id);
 
     $rows = db_items("SELECT s.*
                       FROM translation_job_items i
                       INNER JOIN translation_strings s ON s.id = i.string_id
-                      WHERE i.job_id = '" . (int) $job_id . "' AND i.status = 'waiting'
+                      WHERE i.job_id = '" . (int) $job_id . "' AND i.status = 'waiting'" . (($reach !== '') ? ' AND ' . pg_tr_reach_item_where($reach) : '') . "
                       ORDER BY s.id
                       LIMIT " . max(1, (int) $limit));
 
@@ -735,9 +736,10 @@ function pg_tr_update_open($language, $scope)
  *
  * @param string $engine   '' = the language's engine
  * @param int    $from     -1, or the step of the scan to go on from
+ * @param string $reach    pg_tr_reach_where(): the texts that may be sent
  * @return array
  */
-function pg_tr_update($language, $scope, $user_id = 0, $engine = '', $from = -1)
+function pg_tr_update($language, $scope, $user_id = 0, $engine = '', $from = -1, $reach = '')
 {
     $row = pg_tr_language_row($language);
 
@@ -776,6 +778,10 @@ function pg_tr_update($language, $scope, $user_id = 0, $engine = '', $from = -1)
     // The cookie window of a language with a language file comes from that
     // file (pg_tr_ui_text()): nothing to send.
     $pending = (($scope === 'group:ui') && pg_tr_ui_has_file($language)) ? array() : pg_tr_pending_string_ids($language, pg_tr_scope_owners($scope));
+
+    if ($reach !== '') {
+        $pending = pg_tr_reach_ids($pending, $reach, pg_tr_scope_owners($scope));
+    }
 
     $result = array(
         'ok'        => true,
