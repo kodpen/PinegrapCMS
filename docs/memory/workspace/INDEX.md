@@ -754,6 +754,7 @@
 - leave-corrected-and-told.md: Who changes or removes a leave on the Workspace plan, which of the two people concerned hears of it in the inbox, and days in a row read as a range in the warnings [decision: here]
 - leave-names-bookings.md: A leave or day off saved on the Work Calendar, My calendar or the Planning Board over bookings already made: the notice with their number and its link, who gets it, where the count comes from
 - let-people-know-record-tags.md: A "Let people know" line draws the # tags of its text for its reader in the bell, the phone's notice, the Workspace inbox and the API's inbox (notice_words.php, PR #21448)
+- licence-card-campaigns.md: How the account menu's licence card shows a Pinegrap AI campaign, the Site keeper's extra allowance and the advisor's tokens of the day; what the settings row says of the advisor; what is left out
 - lift-maintenance-hunt.md: Bug hunt of a firm that looks after sixty lifts (2026-12-29, #23222): the round, a night breakdown, one payer for nine blocks, a new manager; what was fixed, read clean and left
 - link-preview-written.md: Which message gets a link preview for which address (link_preview_written.php): a message an assistant or a flow wrote only for an address of the site, one a person listed or one the run opened [decision: here]
 - mail-add-sheet.md: Add a mailbox as the three-step sheet (EM5 #11175): Choose, Sign in, Details; the provider buttons on the site's own applications, the return, Test connection before the box is stored, Finish

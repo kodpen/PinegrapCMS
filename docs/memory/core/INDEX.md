@@ -684,6 +684,7 @@
 - visitor-page-person.md: A visitor's page sends its work only as the member it was opened by - favourite hearts (pg_wishlist.js), "Mark as done" (pg_course.js), a Data table on a site page (pg_data.js); the keyed digest
 - volunteer-account-list.md: My Account's account.volunteering list (the member's coming volunteer shifts), its tokens, and the designer twins of the volunteering section and list
 - volunteer-board.md: A volunteer programme's Shifts tab (VS3): the week's board by day, role pills and their three colours, Add shift with Repeat weekly, Copy last week, a shift's drawer with Call volunteers and Remove
+- volunteer-call-channel-gone.md: A volunteer saves Shift calls with a channel the programme no longer offers: the switch is saved, the stored channel stays, and their page says the channel was not changed
 - volunteer-certificate.md: Volunteer hours certificate (VS7): volunteer_certificate.php, its signed code with nothing stored, who may open it, the public check; thank-you e-mails at 50, 100 and 250 approved hours
 - volunteer-check-out-delay.md: No volunteer check-out within 5 minutes of the check-in: scan page, Hours tab and the write all ask pg_volunteer_check_out_open() [decision: decisions-made-product-172.md]
 - volunteer-document-file.md: A volunteer document's file: a files row (attachment 1, folder 0, volunteer-doc- name), get_file.php's door, and its exclusion from the panel search and the file pickers [decision: here]
