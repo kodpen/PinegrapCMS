@@ -194,3 +194,18 @@ function test_picture_translation_data_doubled_slash()
 	pg_assert_contains('og:image" content="https://example.com/cover-tr.jpg?v=42"', $out, 'the share picture');
 	pg_assert_same('', pg_picture_tr_url_name('https://example.com/folder/cover.jpg', '/', picture_translation_data_hosts()), 'a folder is still no picture');
 }
+
+// Every tag that carries the picture's address turns with og:image, a
+// twitter:image typed into a page's meta tags too.
+function test_picture_translation_data_twitter_image()
+{
+	foreach (array('name="twitter:image"', 'property="twitter:image"', 'name="twitter:image:src"') as $attribute) {
+		$html = '<head><meta property="og:image" content="https://example.com/cover.jpg"><meta ' . $attribute . ' content="https://example.com/cover.jpg"></head>';
+
+		pg_assert_same(str_replace('cover.jpg', 'cover-tr.jpg?v=42', $html), picture_translation_data_apply($html, array(picture_translation_data_row())), $attribute);
+		pg_assert_same($html, picture_translation_data_apply($html, array(picture_translation_data_row(array('state' => '2')))), $attribute . ', out of date');
+	}
+
+	$text = '<head><meta name="twitter:title" content="/cover.jpg"><meta property="og:image" content="/cover.jpg"></head>';
+	pg_assert_contains('twitter:title" content="/cover.jpg"', picture_translation_data_apply($text, array(picture_translation_data_row())), 'another meta stays');
+}

@@ -1025,7 +1025,8 @@ function pg_picture_tr_lost()
    ---------------------------------------------------------------------------
    On a page drawn in another language, after the links are rewritten
    (pg_tr_render_finalize()), every address of this site's picture in an
-   img's or a source's src and srcset, the share picture (og:image), a link
+   img's or a source's src and srcset, the share picture (og:image, and a
+   twitter:image typed into the page's meta tags), a link
    to the picture and url() in a style attribute, and of this site's video
    in a video's src, a source's src and og:video, and a poster naming either
    (a video's poster may be its own frame, ?w=&f=webp), is
@@ -1162,8 +1163,8 @@ function pg_picture_tr_url_swap($value, $base, $hosts, $map, $stamps = array(), 
 /**
  * Walks the places the pass reads, outside script, style, textarea, pre and
  * code blocks: an img's or a source's src and srcset, a video's src and
- * poster, a link's href, the og:image and og:video metas' content and url()
- * in a style attribute. Each address goes through $visit with the kind its
+ * poster, a link's href, the og:image, og:video and twitter:image metas'
+ * content and url() in a style attribute. Each address goes through $visit with the kind its
  * place takes (picture, video or any), which answers its new text. Pure.
  *
  * @param string   $html
@@ -1208,8 +1209,8 @@ function pg_picture_tr_page_walk($html, $visit)
                     $new = $visit($value, ($attr === 'src') ? 'video' : 'any');
                 } elseif (($attr === 'href') && (($name === 'a') || ($name === 'link'))) {
                     $new = $visit($value, 'picture');
-                } elseif (($attr === 'content') && ($name === 'meta') && preg_match('~\sproperty=("|\')og:(image|video)(:url|:secure_url)?\1~i', $tag[2], $og)) {
-                    $new = $visit($value, (strtolower($og[2]) === 'video') ? 'video' : 'picture');
+                } elseif (($attr === 'content') && ($name === 'meta') && preg_match('~\sproperty=("|\')og:(image|video)(:url|:secure_url)?\1|\s(?:name|property)=("|\')twitter:image(?::src)?\4~i', $tag[2], $og)) {
+                    $new = $visit($value, (strtolower((string) $og[2]) === 'video') ? 'video' : 'picture');
                 } elseif ($attr === 'style') {
                     $new = preg_replace_callback('~(url\(\s*)(&quot;|&#0*39;|&apos;|"|\'|)(.*?)(\2)(\s*\))~i', function ($u) use ($visit) {
                         return $u[1] . $u[2] . $visit($u[3], 'picture') . $u[4] . $u[5];
