@@ -1,0 +1,112 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * A record's own view in Visitors (includes/visitors/record.php) and the
+ * counter's figures of one record (includes/fn/page_clicks_record.php).
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_VISITORS_SCREEN')) {
+	define('PG_VISITORS_SCREEN', true);
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/visitors/shell.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/visitors/frame.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/visitors/cards.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/visitors/clicks.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/visitors/record.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_clicks_record.php');
+
+function visitors_record_test_period($p = '30d')
+{
+	return pg_visitor_period(array('p' => $p), strtotime('2026-11-16 12:00:00'));
+}
+
+function test_visitors_record_address()
+{
+	pg_assert_same(null, pg_visitors_record_asked(array('tab' => 'content')), 'no record asked');
+	pg_assert_same(array('type' => 'form', 'id' => 55, 'device' => 'mobile'), pg_visitors_record_asked(array('record' => 'form.55', 'record_device' => 'mobile')));
+
+	foreach (array('page.5', "form.5' OR 1", '', array('form.5')) as $wrong) {
+		$asked = pg_visitors_record_asked(array('record' => $wrong, 'record_device' => array('x')));
+		pg_assert_same(array(0, ''), array($asked['id'], $asked['device']), 'an unknown record is none, not the tab');
+	}
+
+	pg_assert_same('visitors.php?tab=content&p=30d&record=product.7&record_device=tablet', pg_visitors_record_url(visitors_record_test_period(), 'product', 7, 'tablet'));
+	pg_assert_same('content', pg_visitors_tab_asked(array('record' => 'form.55'), pg_visitors_open_tabs()), 'the address alone opens its tab');
+	pg_assert_contains('record=form.55', pg_visitors_period_field(visitors_record_test_period(), 'content', array('record' => 'form.55')), 'another period keeps the record');
+}
+
+function test_page_clicks_record_sums_of_a_window()
+{
+	$row = function ($day, $kind, $hits, $depth = 0) {
+		return array('day' => $day, 'kind' => $kind, 'depth' => $depth, 'hits' => (string) $hits);
+	};
+	$sums = pg_page_clicks_record_sums(array(
+		$row('2026-11-01', 'view', 50), $row('2026-11-02', 'view', 10), $row('2026-11-02', 'element', 3), $row('2026-11-02', 'other', 2),
+		$row('2026-11-02', 'depth', 4, 10), $row('2026-11-03', 'depth', 1, 10), $row('2026-11-03', 'depth', 5, 2),
+		$row('2026-11-03', 'rage', 2), $row('2026-11-03', 'dead', 1), $row('2026-11-03', 'left', 9), $row('2026-11-04', 'view', 70),
+	), '2026-11-02', '2026-11-03');
+
+	pg_assert_same(array(10, 5, 2, 1), array($sums['views'], $sums['clicks'], $sums['rage'], $sums['dead']), 'the window alone, others counted as clicks');
+	pg_assert_same(array(10 => 5, 2 => 5), $sums['depths']);
+	pg_assert_same(array('2026-11-02' => array('views' => 10, 'clicks' => 5)), $sums['days']);
+}
+
+function test_visitors_record_window_ends_at_its_last_hour()
+{
+	$row = function ($day, $hour, $page, $views) {
+		return array('stat_date' => $day, 'stat_hour' => $hour, 'page_id' => $page, 'views' => $views);
+	};
+	$rows = array($row('2026-11-01', 9, 4, 5), $row('2026-11-02', 9, 4, 2), $row('2026-11-02', 9, 6, 1), $row('2026-11-02', 15, 6, 9), $row('2026-11-01', 1, 0, 99));
+	$window = pg_visitors_record_window($rows, array('first' => '2026-11-02', 'last' => '2026-11-02', 'last_hour' => 12));
+
+	pg_assert_same(3, $window['total']);
+	pg_assert_same(3, $window['stats']['2026-11-02'][9]['visitors']);
+	pg_assert_same(6, pg_visitors_record_page($rows), 'the page that showed it most, never page 0');
+	pg_assert_same(0, pg_visitors_record_page(array()));
+}
+
+function test_visitors_record_series_put_views_and_clicks_together()
+{
+	$stats = array('2026-11-02' => array(9 => array('visitors' => 4, 'page_views' => 0)));
+	$days = array('2026-11-02' => array('views' => 3, 'clicks' => 2));
+	$rollup = pg_visitors_record_series($stats, $days, false, '2026-11-01', '2026-11-02', 'day');
+	$device = pg_visitors_record_series($stats, $days, true, '2026-11-01', '2026-11-02', 'day');
+
+	pg_assert_same(array(4, 2), array((int) $rollup['2026-11-02']['visits'], (int) $rollup['2026-11-02']['page_views']));
+	pg_assert_same(3, (int) $device['2026-11-02']['visits'], 'by device the counter\'s views');
+}
+
+function test_visitors_record_most_clicked()
+{
+	$rows = pg_visitors_record_clicked(array(
+		array('area' => 'main', 'role' => 'button', 'url' => '', 'label' => '<b>Get</b>', 'clicks' => '6'),
+		array('area' => 'nav', 'role' => 'link', 'url' => '/c', 'label' => 'Contact', 'clicks' => '2'),
+		array('area' => 'main', 'role' => 'link', 'url' => '/d', 'label' => '', 'clicks' => '1'),
+	), 12);
+
+	pg_assert_same(array(lang('button'), lang('menu'), lang('link'), ''), array_column($rows, 'kind'));
+	pg_assert_same(array(6, 2, 1, 3), array_column($rows, 'value'), 'all others in the last row');
+	pg_assert_same(lang('Other clicks'), $rows[3]['label']);
+	pg_assert_same(pg_visitors_percent(50, 1), $rows[0]['share'], 'of every click');
+
+	$bars = pg_visitors_card_bars($rows, 'Most clicked');
+	pg_assert_true(strpos($bars, '<b>Get') === false, 'a label is text');
+	pg_assert_contains('<small>· ' . h(lang('button')) . '</small>', $bars);
+	pg_assert_same(array(), pg_visitors_record_clicked(array(), 0));
+}
+
+function test_visitors_record_scroll_depth_never_says_more_than_was_measured()
+{
+	$rows = pg_visitors_record_depth(array(2 => 10, 3 => 5, 7 => 5, 10 => 20));
+
+	pg_assert_same(array('30', '25', '20', '20'), array_column($rows, 'figure'), 'a view at 20-29 % is not told as a quarter');
+	pg_assert_same(pg_visitors_percent(50, 0), $rows[3]['share']);
+	pg_assert_same(array(), pg_visitors_record_depth(array()), 'nothing without a measured view');
+}

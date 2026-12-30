@@ -953,7 +953,7 @@ function pg_visitors_content_card($kind, $way, array $rows, array $period, $told
         $line = pg_dashboard_v2_moves_row($row);
         $line['text'] = $row['label'];
         $line['note'] = $row['group'];
-        $line['url'] = $row['url'];
+        $line['url'] = pg_visitors_record_url($period, $row['item_type'], $row['item_id']);
         $line['label'] = lang(array('string' => 'Views: {var:1}, in the earlier period: {var:2}', 'vars' => array(pg_format_number($row['now'], 0), pg_format_number($row['before'], 0))));
         $lines[] = $line;
     }
@@ -1137,8 +1137,15 @@ function pg_visitors_content_records(array $data, array $rows, array $period, ar
             }
         }
 
+        // A record opens its own view; a page opens itself.
+        if (!$landing && ($row['item_type'] !== '')) {
+            $name = '<a href="' . h(pg_visitors_record_url($period, $row['item_type'], $row['item_id'])) . '">' . $name . '</a>';
+        } elseif ($row['url'] !== '') {
+            $name = '<a href="' . h($row['url']) . '" target="_blank" rel="noopener">' . $name . '</a>';
+        }
+
         $body .= '
-                    <tr><th scope="row">' . (($row['url'] !== '') ? '<a href="' . h($row['url']) . '" target="_blank" rel="noopener">' . $name . '</a>' : $name) . '</th>'
+                    <tr><th scope="row">' . $name . '</th>'
             . ($landing ? '' : '<td>' . pg_visitors_content_line($own['points']) . '</td>')
             . '<td class="text-end">' . h(pg_format_number($row['now'], 0)) . '</td>' . ($period['compare'] ? '<td class="text-end">' . $change . '</td>' : '')
             . ($landing
