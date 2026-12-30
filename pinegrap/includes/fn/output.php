@@ -5866,6 +5866,7 @@ function output_menu($properties = false)
         case 'view_cart_quotes.php':
         case 'add_cart_quote.php':
         case 'view_subscriptions.php':
+        case 'edit_subscriptions.php':
             $active_menu = 10;
             break;
         case 'view_pick_waves.php':

@@ -845,6 +845,7 @@
     "Left and Right move the task a day, with Shift its due date, with Alt its start date. Enter opens it.": "Izquierda y derecha mueven la tarea un día; con Mayús, su fecha de vencimiento; con Alt, su fecha de inicio. Intro la abre.",
     "Left and Right move the task a day. Enter opens it.": "Izquierda y derecha mueven la tarea un día. Intro la abre.",
     "Left as filled, since your change needs them:": "Se dejaron rellenos, porque su cambio los necesita:",
+    "Left as it was": "Se dejó como estaba",
     "Left as they are": "Se dejan como están",
     "Left as they were:": "Se dejaron como estaban:",
     "Left automatic: the renderer pairs this label with the single control in the same wrapper.": "En automático: el renderizador empareja esta etiqueta con el único control del mismo contenedor.",
