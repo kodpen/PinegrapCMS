@@ -248,6 +248,44 @@ function test_translation_record_texts_untranslated_site()
 	}
 }
 
+// The texts of a file that came with a submission leave with the file: deleted
+// alone, by a road that deletes files of records, or by an erasure. What a
+// page or another file uses stays.
+function test_translation_record_texts_file_deleted()
+{
+	$uses = array('file f21:0', 'file f21:1', 'file f21:2');
+	$texts = array('Upload of eleven', 'Old upload of eleven');
+
+	translation_record_texts_test_gone('file_alone', $uses, $texts);
+	$run = translation_record_texts_test_gone('files_of_record', array_merge($uses, array('file f22:0', 'file f22:1')), array_merge($texts, array('Upload of an order')));
+
+	if ($run !== null) {
+		pg_assert_same(array(20), $run['files_left']);
+		pg_assert_same(1, count(preg_grep('/^SELECT id, string_id/', $run['store'])), 'one read of the uses');
+	}
+
+	translation_record_texts_test_gone('product_form_files', array('file f22:0', 'file f22:1'), array('Upload of an order'));
+}
+
+// The answers are gone by then; the erasure clears an earlier wording as well.
+function test_translation_record_texts_file_erased()
+{
+	$run = translation_record_texts_test_gone('erase_files', array('file f21:0', 'file f21:1', 'file f21:2'), array('Upload of eleven', 'Old upload of eleven'));
+
+	if ($run !== null) {
+		pg_assert_same(0, $run['of_files'], 'earlier wording');
+	}
+}
+
+// A picture no submission holds leaves its texts, as a page does; a file that
+// is still there keeps them, and one in the Recycle Bin its uses too.
+function test_translation_record_texts_other_pictures()
+{
+	translation_record_texts_test_gone('site_picture_alone', array('file f20:0', 'file f20:1'), array());
+	translation_record_texts_test_gone('file_flattened', array('file f21:0', 'file f21:1', 'file f21:2'), array());
+	translation_record_texts_test_gone('file_binned', array(), array());
+}
+
 // The screens: read while the rows are there, dropped once they are gone.
 function test_translation_record_texts_screens()
 {
