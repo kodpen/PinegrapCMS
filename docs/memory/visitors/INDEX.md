@@ -101,7 +101,7 @@
 - visitor-pages-hunt.md: Bug hunt of the Visitors "Pages and Google" section and visitor_pages.php (2026-12-19): what was read, fixed and left open
 - visitor-partitions-hunt.md: Bug hunt of the visitors table monthly partitions (2026-12-05): bounds, names, plan, SQL, layout, month turns; two faults fixed (#13803), one issue (#13810) [decision: decisions-made-product-171.md]
 - visitor-pmax-overflow-move.md: A visitors table split into months whose pmax holds over 50,000 rows gets its months back by the copy-and-rename move (kind split), started by the general job, no button (#13810) [decision: decisions-made-product-171.md]
-- visitor-record-rows.md: Records (blog posts, collection records) in the visitor page lists: one row by title with the form's name, ranked among the pages, the drawing page left out, a deleted record by its address (RP3)
+- visitor-record-rows.md: Records (blog posts, collection records) in the visitor lists: one row by title with the form's name, the drawing page left out, a deleted record by its address (RP3)
 - visitor-records-card-texts.md: What the Visitor records card says and offers (#9418): month names, why Clean up is off, every record inside the period, a rebuild that gave nothing back, Shrink now
 - visitor-records-hunt.md: Bug hunt of record rows in the visitor page lists (visitor_records.php): what was fixed, what read clean, what was left
 - visitor-records-named-everywhere.md: Every place that writes a record's title from the visit counts asks pg_content_named_lists(): the places, how deep a list is judged before it is cut, the reads and memory it costs
@@ -122,7 +122,7 @@
 - visitor-texts-hunt.md: Hunt of the referring address and user agent list (visitor_texts): writer, readers, prune, Database Engine count; what was fixed, what read clean, what was left
 - visitor-texts-list.md: Referring address and user agent of a visit kept once each in visitor_texts and named by number in visitors (step 10.6): writer, readers, prune, old rows, upgrade limits
 - visitors-alerts.md: The alerts section of the Visitors overview (includes/visitors/alerts.php): the six rules, their thresholds and minimums, the Google window, the quiet-day check, the empty-state line when none fires
-- visitors-content.md: The content section of visitors.php: most viewed pages with records among them, products and groups from the content rollup, landing pages with the home folded, each with its earlier figure
+- visitors-content.md: Where the figures of the Content tab of visitors.php come from: views from the content rollup, landing pages with the home folded, who is told which record, the earlier figure
 - visitors-conversions.md: The conversions section of the Visitors overview (includes/visitors/conversions.php): which figures, the conversion rate, the funnel, the chart by grain, commerce off, the empty state
 - visitors-google.md: The Google search section of visitors.php: its window ending on the latest day with figures, tiles, top lists, the two opportunity rules, the unlinked card
 - visitors-large-site.md: Visitors and Content review on a site with 50,000 pages and 6.5 million hourly content rows: what took the time, how the views are read now, the figures on MariaDB and MySQL

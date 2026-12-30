@@ -215,6 +215,7 @@
 - file-rename-redirect.md: A renamed file's old address: the question the File Manager asks when the file is named somewhere, the short link it keeps, which links give a file its name back, a file in a private folder
 - file-replaced-same-name-hunt.md: Bug hunt of a file or picture replaced under its name (2026-12-23): documents, CSS backgrounds, posters, panel thumbnails, turned pictures; read clean, left
 - file-write-keeps-old.md: Writing over a stored file goes through pg_file_write_whole(): the screens and passes that do, what a failed write leaves, and the writers not yet moved
+- files-incomplete-page.md: A module of the software that is missing or cut answers 503 with a plain page (includes/files_incomplete.php) instead of an empty 500; what it covers, what it costs, what it cannot see
 - find-and-replace-architecture.md: find_and_replace.php table definition shape ($all_table_defs fields), url_raw URL rules, ECOMMERCE/ADS gating, and the refusals that keep a replace from writing where it should not.
 - firm-changes-hands-hunt.md: Bug hunt of a small shop sold with its running site (PR 22998): the old company's İşbaşı cards, Stripe refunds, old name in more places, old carrier parcels; clean, left
 - first-week-on-an-updated-site-hunt.md: Bug hunt (2026-12): a shop filled on 2026.4.10, updated to 2026.11.0 and used for a week: half-done orders, old records on new screens, rights, own layouts, personal data, backup and restore
