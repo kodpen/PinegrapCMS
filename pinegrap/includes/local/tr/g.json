@@ -1350,6 +1350,7 @@
     "go to the programmes in the field; see where the rest goes.": "sahadaki programlara gider; gerisinin nereye gittiğini görün.",
     "goes on sale": "satışa çıkar",
     "goes on sale in the shop as soon as it is applied.": "uygulanır uygulanmaz mağazada satışa çıkar.",
+    "goes on the site as soon as it is applied.": "uygulanır uygulanmaz sitede yayına girer.",
     "gone": "silinmiş",
     "goods of order ({var:1}) were sent again with order ({var:2}); reason: {var:3}": "({var:1}) numaralı siparişin ürünleri ({var:2}) numaralı siparişle yeniden gönderildi; neden: {var:3}",
     "google client secret was deleted": "Google gizli anahtarı silindi",

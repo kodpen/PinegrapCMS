@@ -1346,6 +1346,7 @@
     "go to the programmes in the field; see where the rest goes.": "fließen in die Programme vor Ort; sehen Sie, wohin der Rest geht.",
     "goes on sale": "kommt in den Verkauf",
     "goes on sale in the shop as soon as it is applied.": "kommt in den Verkauf des Shops, sobald es angewendet wird.",
+    "goes on the site as soon as it is applied.": "kommt auf die Website, sobald es angewendet wird.",
     "gone": "gelöscht",
     "goods of order ({var:1}) were sent again with order ({var:2}); reason: {var:3}": "Ware der Bestellung ({var:1}) wurde mit Bestellung ({var:2}) erneut versandt; Grund: {var:3}",
     "google client secret was deleted": "Google-Client-Secret wurde gelöscht",
