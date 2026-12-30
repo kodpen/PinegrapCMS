@@ -92,9 +92,11 @@ if (pg_schema_has('config_text')) {
 // ── Site keeper ──
 // Nothing before the keeper is open (WS_SITE_KEEPER_OPEN).
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_card.php');
-$ws_keeper = ws_site_keeper_part($ws_viewer);
+$ws_keeper = ws_site_keeper_part($ws_viewer, pg_settings_later_url('workspace_assistants', 'keeper', !empty($pg_settings_in_dialog)), $ws_now);
+$ws_keeper_guide = false;
 
 if ($ws_keeper !== null) {
+    $ws_keeper_guide = $ws_keeper['guide'];
     $ws_parts['ws-keeper'] = $ws_keeper;
 }
 
@@ -369,6 +371,11 @@ $ws_guide_missing = array(
 );
 
 foreach (ws_assistants_help_keys() as $ws_key) {
+    // Only a keeper that is not set up has the button that opens its guide.
+    if (($ws_key === 'ws-keeper') && !$ws_keeper_guide) {
+        continue;
+    }
+
     // Pinegrap AI's is opened from its drawer.
     if (isset($ws_parts[$ws_key]) || (($ws_key === 'ws-ai') && ws_ai_schema_ready())) {
         $pg_settings_modals[] = ws_settings_assistants_guide_drawer($ws_key, !empty($pg_settings_in_dialog), $ws_guide_missing[$ws_key] ?? array());

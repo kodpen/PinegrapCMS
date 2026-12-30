@@ -3,8 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Site Settings > Assistants and agents, the help lines: each of Pinegrap
- * AI, Workspace agents, MCP servers, Voice and Canvas templates says one line
- * and keeps the rest behind "How does this work?" in a drawer of numbered
+ * AI, Workspace agents, MCP servers, Voice, Canvas templates and a Site keeper
+ * not set up yet says one line and keeps the rest behind "How does this work?" in a drawer of numbered
  * steps; the cards no longer carry the long paragraphs, and Add an agent
  * offers to start from an application.
  *
@@ -34,7 +34,7 @@ function settings_assistants_help_test_source($file)
 
 function test_settings_assistants_help_parts()
 {
-	pg_assert_same(array('ws-ai', 'ws-agents', 'ws-mcp', 'ws-voice', 'ws-canvas-templates'), ws_assistants_help_keys(), 'the five parts with a help line');
+	pg_assert_same(array('ws-ai', 'ws-agents', 'ws-mcp', 'ws-voice', 'ws-canvas-templates', 'ws-keeper'), ws_assistants_help_keys(), 'the six parts with a help line');
 	pg_assert_same('', ws_assistants_help_line('ws-claude'), 'Claude\'s row is its own step');
 	pg_assert_same(array(), ws_assistants_guide_steps('ws-bulk'), 'no guide for an unknown part');
 }
@@ -87,6 +87,7 @@ function test_settings_assistants_help_cards()
 		'ws-mcp'              => 'includes/workspace/mcp.php',
 		'ws-voice'            => 'includes/workspace/voice.php',
 		'ws-canvas-templates' => 'includes/workspace/canvas_templates_card.php',
+		'ws-keeper'           => 'includes/workspace/site_keeper_card.php',
 	);
 
 	foreach ($cards as $key => $file) {
