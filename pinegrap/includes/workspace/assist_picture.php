@@ -771,7 +771,9 @@ function ws_assist_picture_put($job_id, $id, $user, $until, $shape = 'many')
         ws_assist_pl_put($file_id, (array) ($one['words_in'] ?? array()), (int) $user['id']);
     }
 
-    $size = ($shape === 'places') ? @getimagesize(pg_file_local_copy($file_id)) : false;
+    $path = ($shape === 'places') ? pg_file_local_copy($file_id) : '';
+    // getimagesize('') throws from PHP 8 on, which @ does not hold back.
+    $size = is_file($path) ? @getimagesize($path) : false;
 
     return array('id' => $id, 'name' => $name, 'alt' => (string) ($one['alt'] ?? ''), 'credit' => ws_assist_picture_credit($one), 'from' => (string) ($one['from'] ?? ''), 'apart' => !empty($one['apart']),
         'file_id' => $file_id, 'url' => PATH . encode_url_path($name), 'width' => (int) ($size[0] ?? 0), 'height' => (int) ($size[1] ?? 0));
