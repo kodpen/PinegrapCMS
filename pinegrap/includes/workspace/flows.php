@@ -4627,6 +4627,7 @@ function ws_flow_js_strings()
         'fl_wa_fallback_help' => lang('Only when the message cannot be queued; a message WhatsApp reports as failed later sends no e-mail.'),
         'fl_wa_fallback_to'   => lang('E-mail address'),
         'fl_values_what'      => lang('Adds a value filled in as the flow runs: what started the run or what an earlier box gave.'),
+        'fl_values_result'    => lang('“What it did” may name records and channels that readers of this text cannot open.'),
         'fl_values_recipient' => lang('Recipient'),
         'fl_values_each'      => lang('filled for each recipient'),
         'fl_values_always'    => lang('Always'),
