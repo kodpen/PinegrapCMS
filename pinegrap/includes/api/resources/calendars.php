@@ -1177,14 +1177,15 @@ function api_calendar_events_create($params) {
 
 	}
 
-	pg_audit_record('create', 'calendar_events', $id);
-
 	foreach ($calendar_ids as $calendar_id) {
 
 		api_exec("INSERT INTO calendar_events_calendars_xref (calendar_event_id, calendar_id)
 			VALUES ('" . $id . "', '" . (int)$calendar_id . "')");
 
 	}
+
+	// Its line names the calendars it was put on.
+	pg_audit_record('create', 'calendar_events', $id);
 
 	// Those who may publish read in the bell that it waits, or no longer.
 	api_calendar_event_waits($id);
@@ -1306,6 +1307,8 @@ function api_calendar_events_update($params) {
 
 	api_dry_run_stop('updated', 'calendar_event', $detail);
 
+	$audit_before = pg_audit_fetch('calendar_events', $id);
+
 	if (!empty($set)) {
 
 		// The reminders that wait for the event go with it to its new time.
@@ -1328,13 +1331,9 @@ function api_calendar_events_update($params) {
 
 		}
 
-		$audit_before = pg_audit_fetch('calendar_events', $id);
-
 		api_exec("UPDATE calendar_events SET " . implode(', ', $columns) . ",
 				last_modified_user_id = '" . (int)$app['owner']['id'] . "', last_modified_timestamp = UNIX_TIMESTAMP()
 			WHERE id = '" . $id . "'");
-
-		pg_audit_record('update', 'calendar_events', $id, $audit_before);
 
 	} else {
 
@@ -1386,6 +1385,9 @@ function api_calendar_events_update($params) {
 		}
 
 	}
+
+	// One line for the event's own fields and its calendars.
+	pg_audit_record('update', 'calendar_events', $id, $audit_before);
 
 	// Those who may publish read in the bell that it waits, or no longer.
 	api_calendar_event_waits($id);

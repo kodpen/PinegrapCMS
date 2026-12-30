@@ -138,9 +138,49 @@ function test_audit_catalogue_tables_the_other_roads_leave_a_line_too()
 		pg_assert_true($found, $file . ': ' . $record);
 	}
 
-	// Two records in one save: the switch writes the line of its own part.
+	// The switch and the fields of a group are one save and one line.
 	$groups = file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/product_groups.php');
-	pg_assert_true(strpos($groups, "pg_audit_record('update', 'product_groups', \$id, \$audit_before)") < strpos($groups, '$items = update_product_group_status('), 'the fields first');
+	$switch = strpos($groups, '$items = update_product_group_status(');
+	pg_assert_same(1, substr_count($groups, "pg_audit_record('update', 'product_groups', \$id, \$audit_before)"), 'one record');
+	pg_assert_true($switch < strpos($groups, "pg_audit_record('update', 'product_groups', \$id, \$audit_before)"), 'after the switch');
+	pg_assert_contains("'audited' => true", substr($groups, $switch, 250), 'the switch leaves the line to the save');
+}
+
+// The calendars an event stands in are rows of another table: its row in the
+// trail carries them, so a save that moves the event alone is told too.
+function test_audit_catalogue_tables_an_events_calendars()
+{
+	$made = pg_test_php_run('
+$source = str_replace("mysqli_fetch_assoc(", "next_row(", file_get_contents($pg_dir . "/includes/fn/audit.php"));
+$at = strpos($source, "function pg_audit_event_calendars(");
+eval(substr($source, $at, strpos($source, "\n}\n", $at) - $at) . "\n}");
+$answer = array(array("calendar_event_id" => "7", "calendar_id" => "2", "name" => "Staff"), array("calendar_event_id" => "7", "calendar_id" => "4", "name" => "Concerts"), array("calendar_event_id" => "7", "calendar_id" => "9", "name" => null));
+function db_q($sql) { return $GLOBALS["answer"] ? true : false; }
+function next_row($result) { return array_shift($GLOBALS["answer"]); }
+$rows = array(7 => array("id" => "7"), 8 => array("id" => "8"));
+$out = array(pg_audit_event_calendars($rows));
+$answer = array();
+$out[] = pg_audit_event_calendars($rows);
+echo json_encode($out);
+');
+	pg_assert_same(array(7 => array('id' => '7', 'calendars' => array('2 Staff', '4 Concerts', '9')), 8 => array('id' => '8', 'calendars' => array())), $made[0], 'by their ids, none as an empty list');
+	pg_assert_same(array(7 => array('id' => '7'), 8 => array('id' => '8')), $made[1], 'not read: the rows as they are');
+
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/audit.php');
+	pg_assert_contains('pg_audit_event_calendars($rows)', substr($source, strpos($source, 'function pg_audit_fetch_many('), 1500), 'every reader of an event gets them');
+
+	// Each save records after the calendars are written, once.
+	$api = file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/calendars.php');
+	foreach (array(
+		'the API creates' => array(substr($api, strpos($api, 'function api_calendar_events_create(')), "pg_audit_record('create', 'calendar_events'"),
+		'the API updates' => array(substr($api, strpos($api, 'function api_calendar_events_update(')), "pg_audit_record('update', 'calendar_events'"),
+		'the panel creates' => array(file_get_contents(PG_FUNCTIONS_DIR . '/add_calendar_event.php'), "pg_audit_record('create', 'calendar_events'"),
+		'the panel updates' => array(file_get_contents(PG_FUNCTIONS_DIR . '/edit_calendar_event.php'), "pg_audit_record('update', 'calendar_events'"),
+	) as $road => $save) {
+		$written = stripos($save[0], 'INSERT INTO calendar_events_calendars_xref');
+		pg_assert_true(($written !== false) && ($written < strpos($save[0], $save[1])), $road);
+		pg_assert_same(1, substr_count($save[0], $save[1]), $road . ', one line');
+	}
 }
 
 // The order of a menu in the trail: each item under its parent, one line for

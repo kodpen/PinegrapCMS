@@ -8,7 +8,7 @@ description: Which save paths write audit_log rows, how they read the row before
 - After an INSERT, read the new id before recording: the line is an INSERT too and changes `mysqli_insert_id()`.
 - Actions: `create`, `update`, `delete`, `recycle`, `restore`, `rotate`, `revoke`, `cancel`, `refund`, `export`, `erase`.
 - Left out, masked, JSON text: `core/audit-trail-stored-values.md`; content digest: `audit-trail-file-content.md`.
-- Only the main row is compared, not linked rows (product zones, images, groups). Offers: `_pg_offer_audit_state()` (+ conditions, actions).
+- Linked rows (product zones, images, groups) are not compared; an event's calendars are. Offers: `_pg_offer_audit_state()` (+ conditions, actions).
 
 ## Where is it written?
 - Inside shared helpers (callers add none): `pg_recycle_page()`, `pg_delete_page_record()`, `pg_delete_file_record()`, `pg_pb_delete_product()`, `delete_order()`, `_pg_offer_delete()`, `duplicate_page()`, `duplicate_products()`, `duplicate_product()`, `update_product_group_status()` (one `update` per product it switches); the Recycle Bin purge and folder deletes use them.

@@ -9,6 +9,7 @@ module: audit
 - `pg_audit_brought($table, $ids)`: a short `create` line that holds the mark alone, "all the record held then". For writers that left no line.
 - `pg_audit_as_brought(true)` … `pg_audit_as_brought($was)`: the lines written between carry the mark beside their fields. For a writer that already writes its line: no second one.
 - The mark is a number, so a line with figures only stays out of the reading (`WS_KEEPER_WORDS_NONE`).
+- A marked line too large to keep holds `brought_in`, `truncated` and `fields`; the screen, the CSV and the Excel file name the changed fields, each "Too large to keep" (`pg_audit_view_side()`). Before, they named `truncated` and `fields`.
 
 ## Who writes it?
 - Products file (`import_products.php`): the line it wrote before, one for each product really changed. A file exported, edited and read again marks the changed texts alone.

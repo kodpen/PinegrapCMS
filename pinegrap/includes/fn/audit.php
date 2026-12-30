@@ -1044,7 +1044,40 @@ function pg_audit_fetch_many($table, array $ids)
         $params = $ids;
     }
 
-    return _pg_audit_fetch_sql($table, $key, $sql, $params);
+    $rows = _pg_audit_fetch_sql($table, $key, $sql, $params);
+
+    return (($table === 'calendar_events') && $rows) ? pg_audit_event_calendars($rows) : $rows;
+}
+
+/**
+ * Calendar events as the trail compares them: each row with the calendars the
+ * event stands in, as "4 Concerts" by their ids. They are rows of another
+ * table that a save changes with the event.
+ *
+ * @param array $rows id => row
+ * @return array the rows, each with calendars; as given when they were not read
+ */
+function pg_audit_event_calendars(array $rows)
+{
+    $result = db_q("SELECT calendar_events_calendars_xref.calendar_event_id, calendar_events_calendars_xref.calendar_id, calendars.name
+        FROM calendar_events_calendars_xref
+        LEFT JOIN calendars ON calendars.id = calendar_events_calendars_xref.calendar_id
+        WHERE calendar_events_calendars_xref.calendar_event_id IN (" . implode(',', array_map('intval', array_keys($rows))) . ")
+        ORDER BY calendar_events_calendars_xref.calendar_id ASC");
+
+    if (!$result) {
+        return $rows;
+    }
+
+    foreach (array_keys($rows) as $id) {
+        $rows[$id]['calendars'] = array();
+    }
+
+    while ($row = mysqli_fetch_assoc($result)) {
+        $rows[(int) $row['calendar_event_id']]['calendars'][] = trim($row['calendar_id'] . ' ' . $row['name']);
+    }
+
+    return $rows;
 }
 
 /**
