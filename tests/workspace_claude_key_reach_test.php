@@ -112,10 +112,8 @@ function test_workspace_claude_key_reach_the_button()
 	$GLOBALS['wckr'] = array('app' => 7, 'row' => '7', 'down' => false, 'log' => array());
 
 	$notice = wckr_test\ws_claude_key_notice();
-	pg_assert_same(array('info', 'claude_key_narrow'), array($notice['tone'], $notice['press']['action']));
-	pg_assert_contains('A script that uses this key outside Claude\'s requests', $notice['press']['confirm'], 'what stops');
-	pg_assert_contains('Use another application for your scripts.', $notice['press']['confirm']);
-	pg_assert_contains('This cannot be undone.', $notice['press']['confirm']);
+	pg_assert_same(array('info', 'pgset-ws-permission-claude'), array($notice['tone'], $notice['open']), 'its button opens the window that holds the switch');
+	pg_assert_false(isset($notice['press']), 'the drawer has no switch of its own');
 
 	$GLOBALS['wckr']['down'] = true;
 	pg_assert_same(null, wckr_test\ws_claude_key_state(), 'no answer is no state');
@@ -162,7 +160,7 @@ function test_workspace_claude_key_reach_system_status()
 	pg_assert_same(null, pg_key_reach_status_of(false, array(), 's.php'), 'nothing to say');
 	$status = pg_key_reach_status_of(true, array('bot', 'sales'), 's.php');
 	pg_assert_same(array(3, array('Claude\'s key', '@bot', '@sales')), array($status['count'], array_column($status['rows'], 'label')));
-	pg_assert_same(array('s.php#pgset-ws-claude', 's.php#pgset-ws-permissions', 's.php#pgset-ws-permissions'), array_column($status['rows'], 'href'));
+	pg_assert_same(array('s.php#pgset-ws-permissions', 's.php#pgset-ws-permissions', 's.php#pgset-ws-permissions'), array_column($status['rows'], 'href'));
 
 	$checks = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/system_status.php');
 	$at = strpos($checks, "'Assistants\\' Keys'");

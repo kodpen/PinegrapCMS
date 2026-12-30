@@ -1,6 +1,6 @@
 ---
 name: claude-key-reach
-description: The key of Claude's application works for Claude's requests alone from a new choice on; a site that had one keeps it until one press; where the state is kept, System Status's line, the agents' press
+description: The key of Claude's application works for Claude's requests alone from a new choice on; an older one until the switch in its permission window; where the state is kept, System Status's line
 module: key_reach_status
 ---
 
@@ -11,10 +11,10 @@ module: key_reach_status
 
 ## Which sites are narrow?
 - An application chosen, or made for Claude on the card, from now on; changing it is a new choice, and going back to the former one is too. A new install has none chosen, so its first choice is narrow.
-- A site that had one chosen when it was updated keeps its key as it was until an administrator presses "For Claude's requests alone" on Claude's card in Site Settings. The press is one way; its confirm and the card say what stops for a script that uses the key (`ws_claude_key_narrow_text()`), and the release notes carry the same sentence.
+- A site that had one chosen when it was updated keeps its key as it was until an administrator turns on "Works only on what it is asked" in Claude's permission window (`ui/settings-assistants-permission-window.md`); Claude's drawer only tells of it and opens that window. The switch is one way; its text says what stops for a script that uses the key (`ws_claude_key_narrow_text()`), and the release notes carry the same sentence.
 
 ## Where is the state kept?
-- `config_text` row `ws_claude_key_before`: the application whose key is as before, `0` once one was chosen or the button pressed. No schema.
+- `config_text` row `ws_claude_key_before`: the application whose key is as before, `0` once one was chosen or the switch turned on. No schema.
 - The update's step writes the chosen application once, only when there is a choice and no row; a second run changes nothing.
 - `ws_claude_key_state_of()` decides: a choice with no row is as before (the step has not run yet), as every new choice writes `0` first, and is refused when that write fails. A new way to choose the application must call `ws_claude_key_narrow_write()` before it stores.
 - With the database not answering the call ends in 503; neither state is guessed.

@@ -23,7 +23,7 @@ description: Site Settings › Assistants and agents, the window "<name>'s permi
 - The save is refused whole when a stop is not on offer, or another application was chosen meanwhile (`ws_permission_window_check()`).
 
 ## What of "Works only on what it is asked"?
-- One switch under the name it has in Application Access, administrators only. An application's agent: both ways. Claude: on only (`workspace/claude-key-reach.md`). Pinegrap AI and models: always on.
+- One switch under the name it has in Application Access, administrators only. An application's agent: both ways. Claude: on only; its drawer has no switch of its own, just a line and a button to this window (`workspace/claude-key-reach.md`). Pinegrap AI and models: always on.
 
 Tests: `tests/settings_assistants_permission_window_test.php`.
 

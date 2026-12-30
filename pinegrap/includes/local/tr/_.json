@@ -72,6 +72,7 @@
     "\"View\" is open but no column is shown.": "\"Görüntüle\" açık ama gösterilecek sütun yok.",
     "\"We changed nothing at halftime except how fast we moved the ball,\" the head coach said after the game.": "Teknik direktör maçtan sonra \"Devre arasında topu ne kadar hızlı çevirdiğimiz dışında hiçbir şeyi değiştirmedik\" dedi.",
     "\"We owe, due\" is what you owe the account on its own invoices that are due. While it covers what is overdue no reminder goes out; it is not taken off the total.": "\"Vadesi gelmiş borcumuz\", hesaba onun vadesi gelmiş faturalarından olan borcunuzdur. Vadesi geçen tutarı karşıladığı sürece hatırlatma gitmez; toplamdan düşülmez.",
+    "\"Works only on what it is asked\" in its permissions sets it to work for Claude's requests alone.": "İzinlerindeki \"Yalnızca kendisinden istenen iş üzerinde çalışır\" anahtarı, onu yalnızca Claude'un istekleri için çalışır hale getirir.",
     "\"Works only on what it is asked\" was turned off for the agent @{var:1}": "@{var:1} ajanında \"Yalnızca kendisinden istenen iş üzerinde çalışır\" kapatıldı",
     "\"Works only on what it is asked\" was turned on for the agent @{var:1}": "@{var:1} ajanında \"Yalnızca kendisinden istenen iş üzerinde çalışır\" açıldı",
     "\"active\" on the current language, empty otherwise": "Geçerli dilde \"active\", diğerlerinde boş",

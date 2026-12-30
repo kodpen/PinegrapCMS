@@ -96,8 +96,8 @@ function ws_claude_key_narrow_write()
 }
 
 /**
- * What stops for a key made narrow, on the card, in the button's question
- * and in the release notes.
+ * What stops for a key made narrow, in the permission window and in the
+ * release notes.
  *
  * @return string
  */
@@ -107,7 +107,8 @@ function ws_claude_key_narrow_text()
 }
 
 /**
- * The line of Claude's card while the key is as before, null else.
+ * The line of Claude's drawer while the key is as before, null else; its
+ * button opens the permission window, where the switch is.
  *
  * @return array|null a notice of ws_claude_drawer_html()
  */
@@ -119,18 +120,15 @@ function ws_claude_key_notice()
 
     return array(
         'tone'   => 'info',
-        'text'   => lang('Claude\'s key still reaches everything its permissions allow, also outside Claude\'s requests, as before the update.') . ' ' . lang('One press sets it to work for Claude\'s requests alone.') . ' ' . ws_claude_key_narrow_text(),
+        'text'   => lang('Claude\'s key still reaches everything its permissions allow, also outside Claude\'s requests, as before the update.') . ' ' . lang('"Works only on what it is asked" in its permissions sets it to work for Claude\'s requests alone.'),
         'prompt' => false,
-        'press'  => array(
-            'action'  => 'claude_key_narrow',
-            'label'   => lang('For Claude\'s requests alone'),
-            'confirm' => ws_claude_key_narrow_text() . ' ' . lang('This cannot be undone.'),
-        ),
+        'open'   => 'pgset-ws-permission-claude',
     );
 }
 
 /**
- * The button of that line. It works one way.
+ * The switch "Works only on what it is asked" of Claude's permission window
+ * turned on. It works one way.
  *
  * @param liveform $liveform
  * @param string   $username
