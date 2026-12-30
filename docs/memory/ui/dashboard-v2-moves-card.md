@@ -24,7 +24,7 @@ description: The dashboard card "Content moves" (PR #23535): the one rule of wha
 - For rows with `item_type` and `item_id` call `pg_content_named_lists(array('name' => $rows), $user)` once for all lists, before they are cut: it takes out what a user (role 3) is not told and leaves others' rows as they are.
 
 ## Is a product written by its name or its code?
-- By its name (`short_description`), by its code when the name is empty: `pg_product_store_name()`, here and in `pg_visitor_label_content_rows()`, which labels every list of Visitors. The API's `label` keeps the code.
+- By its name (`short_description`), by its code when the name is empty: `pg_product_store_name()`, here and in `pg_visitor_label_content_rows()`, which labels every list of Visitors (PR #23781). The API's `label` keeps the code.
 
 ## How is it read?
 - One grouped read of `visitor_content_hourly` on `idx_date_content`; then the moved records' forms and products in one read each, and the names of at most six rows. None a record; for a user (role 3) two reads of their rights and up to seven a form whose records they do not edit.
