@@ -9208,7 +9208,7 @@ function ws_settings_ai_drawer($viewer, $form, $in_dialog)
     // a family (ai_parity.php).
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_parity.php');
 
-    return ws_settings_assistant_own_drawer('ws-ai', 'ai', ws_ai_drawer_html($values) . ws_ai_parity_card_html() . ws_claude_fold_script(), ws_ai_drawer_foot_html($values), $in_dialog);
+    return ws_settings_assistant_own_drawer('ws-ai', 'ai', ws_ai_drawer_html($values) . '<div class="ws-agset-section">' . ws_ai_parity_card_html() . '</div>' . ws_claude_fold_script(), ws_ai_drawer_foot_html($values), $in_dialog);
 }
 
 /**
@@ -9260,6 +9260,12 @@ function ws_ai_drawer_html($v)
         $facts .= '<span aria-hidden="true">·</span><span' . (($v['quota']['tone'] !== 'success') ? ' class="fg-' . h($v['quota']['tone']) . '"' : '') . '>' . h(lang(array('string' => 'Licence today: {var:1}', 'vars' => pg_ai_quota_line($v['quota'])))) . '</span>';
         $cached = pg_ai_quota_cached_line($v['quota']);
         $facts .= ($cached !== '') ? '<span aria-hidden="true">·</span><span>' . h($cached) . '</span>' : '';
+
+        if (isset($v['quota']['advisor'])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_quota_card.php');
+            $facts .= '<span aria-hidden="true">·</span><span' . (($v['quota']['advisor']['tone'] !== 'success') ? ' class="fg-' . h($v['quota']['advisor']['tone']) . '"' : '') . '>'
+                . h(lang(array('string' => 'Advisor today: {var:1}', 'vars' => pg_ai_quota_advisor_line($v['quota']['advisor'])))) . '</span>';
+        }
     }
 
     // The section "Application": the application, or the button that makes it,

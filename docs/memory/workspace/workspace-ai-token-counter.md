@@ -18,7 +18,7 @@ module: ai_quota
 
 ## Where does the figure come from?
 - The gateway's `GET /v1/license` answer carries an `ai` block: `enabled`, `daily_tokens` (0 = no limit), `used`, `used_cached`, `remaining`, `day`, `resets_at` (ISO, +03:00). `pg_ai_quota_from()` keeps enabled, limit, used, resets_at, the check time, and used_cached only when it came as a whole number from zero up: an older gateway sends none and nothing is shown.
-- With it, when sent and well formed: `base_daily_tokens`, `campaigns`, `site_keeper`, `searches_*`, `advisor_*`, `strong_*_cents` (`pg_ai_quota_more()`, `includes/workspace/ai_quota_more.php`): an odd value is dropped, at most ten campaigns, their texts plain, a title to 120 characters and terms to 600 (#23668). The card shows no campaign yet.
+- With it, when sent and well formed: `base_daily_tokens`, `campaigns`, `site_keeper`, `searches_*`, `advisor_*`, `strong_*_cents` (`pg_ai_quota_more()`, `includes/workspace/ai_quota_more.php`): an odd value is dropped, at most ten campaigns, their texts plain, a title to 120 characters and terms to 600 (#23668). What the card and the row show of them: `licence-card-campaigns.md`.
 - Kept as the config_text row `ws_ai_quota` (JSON), so a panel page reads it without a call (`pg_ai_quota()`, `pg_ai_quota_save()`). No schema change.
 - `ws_ai_quota_keep()` keeps only the gateway's own licence answer: a 200 with `valid`, or its refusal of the key. Another page or no answer leaves the row.
 
@@ -32,4 +32,4 @@ module: ai_quota
 - `pg_ai_quota_view()` counts 0 (the cached figure too) from the kept `resets_at` on, and moves the reset on by whole days, until the gateway is asked again.
 
 ## Tests
-- `tests/ai_quota_test.php`: the answer read, odd values, the row read back, when it is due, the day's end, tones, unlimited, the cached figure, the card. `tests/settings_ai_voice_rows_test.php`: the facts line.
+- `tests/ai_quota_test.php`: the answer read, odd values, the row read back, when it is due, the day's end, tones, unlimited, the cached figure, the card. `tests/settings_ai_voice_rows_test.php`: the facts line. The parts beside the count: `tests/ai_quota_card_test.php`.
