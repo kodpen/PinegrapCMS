@@ -5673,6 +5673,7 @@
     "The few rules that keep the community friendly: share what is yours, be kind, keep people safe, describe your pictures and report instead of arguing.": "Topluluğu samimi tutan birkaç kural: kendinize ait olanı paylaşın, nazik olun, insanları güvende tutun, fotoğraflarınızı tanımlayın ve tartışmak yerine şikâyet edin.",
     "The field \"{var:1}\" does not take this value.": "\"{var:1}\" alanı bu değeri almaz.",
     "The field \"{var:1}\" takes a member of the team.": "\"{var:1}\" alanı ekipten birini alır.",
+    "The field \"{var:1}\" was not opened for translation on the page ({var:2}): \"Include in translation\" is on in the draft and off in the live form. Turn it on in the live form if its answers are to be translated.": "\"{var:1}\" alanı ({var:2}) sayfasında çeviriye açılmadı: \"Çeviriye dahil et\" taslakta açık, canlı formda kapalı. Yanıtları çevrilecekse canlı formda açın.",
     "The field cannot move further that way.": "Alan o yöne daha fazla taşınamaz.",
     "The field has been created.": "Alan oluşturuldu.",
     "The field has been deleted.": "Alan silindi.",

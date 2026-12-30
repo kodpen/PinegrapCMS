@@ -364,7 +364,8 @@ function pg_page_copy_form_fields($drawn, $fields, $beside)
  * The fields a live page's form is written with, a new one with the
  * "Include in translation" switch of the draft's own row. The control in the
  * draft's design holds only the value the row began with. A field the live
- * page has keeps its row's switch (pg_cf_translate_flag()). Pure.
+ * page has keeps its row's switch (pg_cf_translate_flag()) until
+ * pg_page_copy_form_switches_onto(). Pure.
  *
  * @param array[] $fields pg_page_copy_form_fields()
  * @param array[] $rows   pg_cf_load_page_fields() of the draft
@@ -389,6 +390,73 @@ function pg_page_copy_form_switches($fields, $rows)
     }
 
     return $fields;
+}
+
+/**
+ * Carries the "Include in translation" switches of a draft's fields to the
+ * fields of the same name the live page's form has. Only a closed one is
+ * carried: publishing must not start sending a field's answers to the
+ * translation service, so a field open in the draft and closed on the live
+ * page stays closed and the activity log names it. The texts of a field
+ * closed here leave the store.
+ *
+ * @param int     $draft
+ * @param int     $live
+ * @param int     $user_id
+ * @param array[] $drawn the fields the draft draws
+ */
+function pg_page_copy_form_switches_onto($draft, $live, $user_id, $drawn)
+{
+    $draft = (int) $draft;
+    $live = (int) $live;
+
+    if (($draft === $live) || !pg_schema_has('form_fields', 'translate_values')) {
+        return;
+    }
+
+    $key = function ($field) {
+        return mb_strtolower(trim((string) $field['name']), 'UTF-8');
+    };
+    // Any other type has no switch and its row says 1.
+    $switches = function ($page_id) use ($key) {
+        $out = array();
+
+        foreach (pg_cf_load_page_fields($page_id) as $field) {
+            if (in_array($field['type'], array('text box', 'text area'), true)) {
+                $out[$key($field)] = $field;
+            }
+        }
+
+        return $out;
+    };
+    $wanted = array_intersect_key($switches($draft), array_flip(array_map($key, $drawn)));
+    $close = array();
+    $page_name = null;
+
+    foreach (array_intersect_key($switches($live), $wanted) as $name => $field) {
+        if ($field['translate'] === $wanted[$name]['translate']) {
+            continue;
+        }
+
+        if ($field['translate']) {
+            $close[] = (int) $field['id'];
+            continue;
+        }
+
+        if ($page_name === null) {
+            $page_name = (string) db_value("SELECT page_name FROM page WHERE page_id = '$live'");
+        }
+
+        log_activity(lang(array(
+            'string' => 'The field "{var:1}" was not opened for translation on the page ({var:2}): "Include in translation" is on in the draft and off in the live form. Turn it on in the live form if its answers are to be translated.',
+            'vars'   => array(($field['label'] !== '') ? $field['label'] : $field['name'], $page_name),
+        )));
+    }
+
+    if ($close && db("UPDATE form_fields SET translate_values = '0', user = '" . (int) $user_id . "', timestamp = UNIX_TIMESTAMP() WHERE page_id = '$live' AND form_type = 'custom' AND id IN (" . implode(',', $close) . ")")) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/translate/record_texts.php');
+        pg_tr_form_fields_saved($live);
+    }
 }
 
 /**
@@ -440,6 +508,9 @@ function pg_page_copy_form_onto($draft_page_id, $live_page_id, $user_id, $beside
     $fields = $drawn ? pg_page_copy_form_fields($drawn, $own, $beside) : array();
 
     if (!$fields) {
+        // The same form, whose switches may still differ.
+        pg_page_copy_form_switches_onto($draft, $live, $user_id, $drawn);
+
         return false;
     }
 
@@ -457,6 +528,7 @@ function pg_page_copy_form_onto($draft_page_id, $live_page_id, $user_id, $beside
     }
 
     pg_cf_sync_page_form($live, $fields, $name, (int) $user_id);
+    pg_page_copy_form_switches_onto($draft, $live, $user_id, $drawn);
 
     // Written without a screen of its own (a release bundle, an experiment).
     foreach (pg_cf_option_notes() as $note) {

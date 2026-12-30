@@ -5672,6 +5672,7 @@
     "The few rules that keep the community friendly: share what is yours, be kind, keep people safe, describe your pictures and report instead of arguing.": "Las pocas reglas que mantienen amable la comunidad: comparta lo que es suyo, sea amable, proteja a las personas, describa sus imágenes y denuncie en lugar de discutir.",
     "The field \"{var:1}\" does not take this value.": "El campo \"{var:1}\" no admite este valor.",
     "The field \"{var:1}\" takes a member of the team.": "El campo \"{var:1}\" admite a un miembro del equipo.",
+    "The field \"{var:1}\" was not opened for translation on the page ({var:2}): \"Include in translation\" is on in the draft and off in the live form. Turn it on in the live form if its answers are to be translated.": "El campo \"{var:1}\" no se abrió a la traducción en la página ({var:2}): \"Incluir en la traducción\" está activado en el borrador y desactivado en el formulario publicado. Actívelo en el formulario publicado si sus respuestas deben traducirse.",
     "The field cannot move further that way.": "El campo no se puede mover más en esa dirección.",
     "The field has been created.": "Se ha creado el campo.",
     "The field has been deleted.": "Se ha eliminado el campo.",
