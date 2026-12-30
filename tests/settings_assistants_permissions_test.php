@@ -152,7 +152,9 @@ function test_settings_assistants_permissions_rows()
 	pg_assert_contains('works when nobody asks', $rows['agent-5']['note'], 'a key that works by itself');
 	pg_assert_contains('is not active', $rows['agent-6']['note'], 'an application that does not work');
 	pg_assert_contains('its own server', $rows['mcp-3']['note']);
-	pg_assert_same('pgset-ws-agent-5', $rows['agent-5']['drawer'], 'Edit opens the list\'s drawer');
+	pg_assert_same('pgset-ws-permission-agent-5', $rows['agent-5']['drawer'], 'Edit opens its permission window');
+	pg_assert_same(array(true, false, true, true, false), array_column($rows, 'window'), 'a window where there is an application');
+	pg_assert_same(array('pgset-ws-claude', 'pgset-ws-mcp-3'), array($rows['claude']['drawer'], $rows['mcp-3']['drawer']), 'else Edit opens the list\'s drawer');
 
 	$reads = ws_assistants_permissions_rows(settings_assistants_permissions_test_list(array('claude')), array(), settings_assistants_permissions_test_facts(array(
 		'apps' => array(2 => array('scopes' => array('pages:read'), 'active' => true)), 'wide' => array('claude'))));

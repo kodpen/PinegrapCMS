@@ -558,7 +558,7 @@ function test_standing_leave_the_settings()
 {
 	$card = '';
 
-	foreach (array('ws_standing_site_card_values', 'ws_standing_site_card_save', 'ws_assistants_fold_standing') as $name) {
+	foreach (array('ws_standing_site_card_values', 'ws_standing_site_card_save') as $name) {
 		$card .= pg_test_function_source($name) . "\n";
 	}
 
@@ -575,7 +575,7 @@ $out['as drawn'] = array(ws_standing_site_card_save($people[1], $was, array()), 
 allow(3, 0, 'ai', 'product', 3); allow(0, 8, 'ai', 'product', 3);
 $out['off'] = array(ws_standing_site_card_save($people[1], array('ai' => array('product' => '1')), array()), count($leaves));
 allow(0, 0, 'ai', 'offer', 5); $rest = ws_standing_site_card_values($people[1]);
-$out['resting'] = array($rest['assistants'][0]['switches']['offer']['on'], $rest['assistants'][0]['switches']['offer']['rests'], $rest['assistants'][0]['switches']['offer']['may'], strpos($rest['assistants'][0]['switches']['offer']['line'], 'Not in force now') === 0, ws_assistants_fold_standing($rest)['line']);
+$out['resting'] = array($rest['assistants'][0]['switches']['offer']['on'], $rest['assistants'][0]['switches']['offer']['rests'], $rest['assistants'][0]['switches']['offer']['may'], strpos($rest['assistants'][0]['switches']['offer']['line'], 'Not in force now') === 0);
 $out['rest off'] = array(ws_standing_site_card_save($people[1], array('ai' => array('offer' => '1')), array()), ws_standing_site_card_values($people[1])['assistants'][0]['switches']['offer']['on']);
 allow(0, 0, 'ai', 'offer', 5);
 ws_standing_site_card_save($people[1], array('ai' => array('offer' => '0')), array('ai' => array('offer' => '1')));
@@ -598,7 +598,7 @@ PHP
 	pg_assert_same(array(false, 1), $ran['unknown']);
 	pg_assert_same(array(true, 1), $ran['as drawn'], 'one drawn off and posted off leaves what was given meanwhile');
 	pg_assert_same(array(true, 2), $ran['off'], 'the person\'s and the channel\'s rows stay');
-	pg_assert_same(array(true, true, true, true, 'Putting a product on sale and switching an offer are asked every time'), $ran['resting'], 'one whose giver may no longer give it is seen, and counts for nothing');
+	pg_assert_same(array(true, true, true, true), $ran['resting'], 'one whose giver may no longer give it is seen, with its reason');
 	pg_assert_same(array(true, false), $ran['rest off'], 'and its switch takes it back');
 	pg_assert_true($ran['given anew']);
 	pg_assert_true($ran['nothing posted']);
@@ -620,7 +620,7 @@ function test_standing_leave_no_application_writes_it()
 	sort($writers);
 	pg_assert_same(array(
 		'includes/fn/assistant_panel_context.php', 'includes/fn/user_write.php', 'includes/settings/workspace_assistants.save.php', 'includes/workspace/actions.php',
-		'includes/workspace/channel_agents_panel.php', 'includes/workspace/standing_leave.php', 'includes/workspace/standing_site_card.php',
+		'includes/workspace/assistants_permission_save.php', 'includes/workspace/channel_agents_panel.php', 'includes/workspace/standing_leave.php', 'includes/workspace/standing_site_card.php',
 	), $writers);
 	pg_assert_contains('ws_change_row_asks_always($change) || ws_agent_undo_asked($change)', pg_test_function_source('ws_api_proposal_decision_gate'), 'a connection presses no such card, allowed for good or not');
 }

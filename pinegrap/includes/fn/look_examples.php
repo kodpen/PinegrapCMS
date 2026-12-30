@@ -2004,14 +2004,57 @@ function pg_look_examples_reach_pattern($p)
         . pg_reach_scale($id . '_gap_level', array($choices[0], null, $choices[2]), 'write', $id . '_gap')
         . '</div></div>';
 
+    $grid .= pg_look_examples_reach_locked($p);
+
     return array(
         'id'      => 'pattern-reach-scale',
         'title'   => lang('Reach scale'),
         'classes' => array('.pg-access-head', '.pg-access-stops', '.pg-access-row', '.pg-access-what', '.pg-access-name', '.pg-access-line', '.is-missing', '.pg-reach', 'role="radiogroup"', '--pg-reach-at', '--pg-reach-stops', '.is-closed', '.pg-reach-stop', '.is-passed', '.pg-reach-dot', '.pg-reach-knob', 'pg_reach_scale()'),
         'html'    => $grid
             . '<p class="pg-text-meta"><code>pg_reach_scale()</code> ' . h(lang('From a Data table\'s Site access tab: a radio group drawn as a rail, the chosen stop a knob with its icon and the rail filled up to it; closed, the knob is grey with a lock. A stop\'s full name is its tooltip. Left and Right move the stop, Home and End go to the ends. Three stops take three quarters of the width.')) . '</p>'
-            . '<p class="pg-text-meta"><code>pg_reach_style()</code> <code>.is-mixed</code> <code>.pg-reach-gap</code> ' . h(lang('One rail over several values that differ has no stop chosen and is striped, with the mix in words under it. A stop that is not offered leaves its column empty.')) . '</p>',
+            . '<p class="pg-text-meta"><code>pg_reach_style()</code> <code>.is-mixed</code> <code>.pg-reach-gap</code> ' . h(lang('One rail over several values that differ has no stop chosen and is striped, with the mix in words under it. A stop that is not offered leaves its column empty.')) . '</p>'
+            . '<p class="pg-text-meta"><code>.is-lock</code> ' . h(lang('From an assistant\'s permissions: a stop that cannot be chosen is a faint lock that takes no click, its reason the tooltip.')) . '</p>',
     );
+}
+
+/**
+ * The track of four stops an assistant's permission window draws: one
+ * permission at its last stop, one whose last stop is a lock, and an area of
+ * several.
+ *
+ * @param string $p the pane's id prefix, already cleaned
+ * @return string HTML
+ */
+function pg_look_examples_reach_locked($p)
+{
+    $stops = array(
+        array('value' => '', 'label' => lang('Off'), 'icon' => 'bi-lock-fill'),
+        array('value' => 'read', 'label' => lang('Reads'), 'icon' => 'bi-eye-fill'),
+        array('value' => 'write', 'label' => lang('Proposes'), 'icon' => 'bi-pencil-fill'),
+        array('value' => 'alone', 'label' => lang('Without asking'), 'icon' => 'bi-lightning-charge-fill'),
+    );
+    $locked = array(3 => array('lock' => true, 'label' => lang('This is always asked first.'))) + $stops;
+    ksort($locked);
+    $head = '';
+    $rows = '';
+
+    foreach ($stops as $stop) {
+        $head .= '<span>' . h($stop['label']) . '</span>';
+    }
+
+    foreach (array(
+        array('products', 'bi-box-seam', lang('Products'), $stops, 'alone', ''),
+        array('orders', 'bi-receipt', lang('Orders'), $locked, 'write', ''),
+        array('store', 'bi-shop', lang('Store'), $locked, null, lang(array('string' => 'Custom · {var:1} of {var:2}', 'vars' => array(4, 6)))),
+    ) as $row) {
+        $id = $p . '_look_reach_four_' . $row[0];
+        $rows .= '<div class="pg-access-row"><span class="pg-access-what"><span class="pg-icon-tile pg-tone-gray"><i class="bi ' . $row[1] . '" aria-hidden="true"></i></span><span class="pg-access-name" id="' . $id . '">' . h($row[2]) . '</span></span>'
+            . pg_reach_scale($id . '_level', $row[3], $row[4], $id, ($row[5] !== '') ? $id . '_line' : '')
+            . (($row[5] !== '') ? '<p class="pg-access-line" id="' . $id . '_line">' . h($row[5]) . '</p>' : '') . '</div>';
+    }
+
+    return '<div class="pg-card-inner pg-access mt-3">'
+        . '<div class="pg-access-head" aria-hidden="true"><span></span><span class="pg-access-stops">' . $head . '</span></div>' . $rows . '</div>';
 }
 
 /**

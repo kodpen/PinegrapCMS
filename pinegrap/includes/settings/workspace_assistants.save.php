@@ -10,7 +10,9 @@
  * (ws_assist_*, "Stop all" as ws_assist_stop_all), the largest context a
  * person may set (ws_talk_max_tokens) with the pane's Save, an agent
  * from its drawer
- * (ws_agent_save, value its id, 0 for a new one), then the job of the card
+ * (ws_agent_save, value its id, 0 for a new one), an assistant's permissions
+ * from its window (ws_permission_save, value its key:
+ * includes/workspace/assistants_permission_save.php), then the job of the card
  * button that asked for the save: Claude's (ws_claude_test,
  * ws_claude_key_create, ws_claude_key_reset), Pinegrap AI's (ws_ai_test,
  * ws_ai_key_create), either's "Give the permission" (ws_claude_design_give,
@@ -141,6 +143,38 @@ if (($ws_agent_id !== null) && is_scalar($ws_agent_id)) {
     }
 }
 
+// An assistant's permission window asked for this save: its own fields, by its
+// key, checked before anything is written. Its own check of the person, as
+// Application Access lets roles 0 to 2 change an application.
+$ws_permission_key = post_value('ws_permission_save');
+$ws_permission = null;
+
+if (is_string($ws_permission_key)) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistants_permission_save.php');
+
+    $ws_permission_of = function ($field) use ($ws_permission_key) {
+        return is_array($_POST[$field] ?? null) ? ($_POST[$field][$ws_permission_key] ?? null) : null;
+    };
+    $ws_permission_subject = ws_permission_window_subject($ws_permission_key);
+    $ws_permission = ws_permission_window_check($ws_viewer, $ws_permission_subject, array(
+        'was'       => $ws_permission_of('ws_permission_was'),
+        'choices'   => $ws_permission_of('ws_permission'),
+        'app_id'    => is_scalar($ws_permission_of('ws_permission_app')) ? (int) $ws_permission_of('ws_permission_app') : 0,
+        'asked_was' => $ws_permission_of('ws_permission_asked_was'),
+        'asked'     => $ws_permission_of('ws_permission_asked'),
+    ), api_scope_groups());
+
+    if ($ws_permission['error'] !== '') {
+        $liveform->mark_error('ws_permission[' . $ws_permission_key . '][' . $ws_permission['field'] . ']', h($ws_permission['error']));
+
+        if ($ws_permission_subject) {
+            pg_settings_drawer_refused(ws_permission_window_id($ws_permission_subject['key']));
+        }
+
+        return;
+    }
+}
+
 // Pinegrap AI's connection, checked before anything is written: its
 // application may not be Claude's, as stored or as posted in this save.
 $ws_ai = null;
@@ -222,8 +256,9 @@ if ($ws_admin && (post_value('ws_assist_card') !== null) && function_exists('ws_
     }
 }
 
-// Changes without asking: ws_standing_was holds each switch as it was drawn.
-// Its own check of the person, as roles 0 to 2 save it.
+// The switches of the card this pane drew before the permission windows: a
+// form still open with it saves the same way. ws_standing_was holds each
+// switch as it was drawn.
 if (post_value('ws_standing_was') !== null) {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/standing_site_card.php');
 
@@ -294,6 +329,10 @@ if ($ws_admin && (post_value('ws_assist_stop_all') !== null) && function_exists(
     log_activity(lang(array('string' => 'every assistant job of the flows was stopped ({var:1})', 'vars' => $ws_count)), (string) ($_SESSION['sessionusername'] ?? ''));
     $liveform->add_notice(($ws_count > 0) ? lang(array('string' => '{var:1} assistant jobs were stopped. What was done stays.', 'vars' => $ws_count))
         : (($ws_carries > 0) ? lang('No assistant job was working. The Site keeper does not go on with the run that was cut.') : lang('No assistant job was working.')));
+}
+
+if ($ws_permission !== null) {
+    ws_permission_window_save($ws_viewer, $ws_permission_subject, $ws_permission, api_scope_groups(), $liveform, $ws_warn);
 }
 
 // An agent's Delete, and a request row's buttons.

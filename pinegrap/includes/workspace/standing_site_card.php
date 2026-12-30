@@ -2,12 +2,12 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Workspace - Settings > Assistants and agents, "Changes without asking":
- * for each assistant two switches, a product's "on sale" and an offer's
- * status, that allow it for the whole site (standing_leave.php). Roles 0 to
- * 2 see and change them. A permission that does not hold now is drawn on,
- * with its reason; the switch of a change the reader may not make cannot be
- * switched on.
+ * Workspace - the changes an assistant may make for the whole site without
+ * asking (standing_leave.php): a product's "on sale" and an offer's status.
+ * They are the stop "Without asking" of its permission window
+ * (assistants_permission_window.php), which reads and writes them here.
+ * Roles 0 to 2 see and change them. One that does not hold now is told as
+ * given, with its reason; one the reader may not make cannot be given.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -22,7 +22,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/standing_leave.php');
 
 /**
- * What the card shows, null for whoever may not switch it.
+ * What stands for each assistant, null for whoever may not change it.
  *
  * @param array $viewer
  * @return array|null assistants (key, name, handle, switches: kind => label,
@@ -42,7 +42,7 @@ function ws_standing_site_card_values($viewer)
     }
 
     $out = array();
-    // One drawing of the card looks at a giver and a kind once.
+    // One call looks at a giver and a kind once.
     $holds = array();
 
     foreach (ws_assistants() as $key => $assistant) {
@@ -91,56 +91,7 @@ function ws_standing_site_card_values($viewer)
 }
 
 /**
- * The card's markup. Pure but for lang().
- *
- * @param array $v ws_standing_site_card_values()
- * @return string HTML
- */
-function ws_standing_site_card_html($v)
-{
-    $groups = '';
-
-    foreach ((array) $v['assistants'] as $assistant) {
-        $rows = '';
-        $slug = str_replace(':', '-', $assistant['key']);
-
-        foreach ($assistant['switches'] as $kind => $switch) {
-            $id = 'ws_standing_' . $slug . '_' . $kind;
-            $name = '[' . $assistant['key'] . '][' . $kind . ']';
-            $rows .= '
-                    <div class="pg-value-row">
-                        <span class="pg-value-row-text"><label class="pg-value-row-name" for="' . h($id) . '">' . h($switch['label']) . '</label>'
-                . (($switch['line'] !== '') ? '<span class="pg-value-row-line" id="' . h($id) . '-help">' . h($switch['line']) . '</span>' : '') . '</span>
-                        ' . ($switch['may'] ? '<input type="hidden" name="ws_standing_was' . h($name) . '" value="' . ($switch['on'] ? '1' : '0') . '">' : '')
-                . '<input class="pg-switch" type="checkbox" name="ws_standing' . h($name) . '" value="1" id="' . h($id) . '"'
-                . (($switch['line'] !== '') ? ' aria-describedby="' . h($id) . '-help"' : '') . ($switch['on'] ? ' checked' : '') . ($switch['may'] ? '' : ' disabled') . '>
-                    </div>';
-        }
-
-        $groups .= '
-                <div class="pg-field-label mt-5" id="ws_standing_' . h($slug) . '">' . h($assistant['name']) . '</div>
-                <div class="pg-card-inner" role="group" aria-labelledby="ws_standing_' . h($slug) . '">' . $rows . '
-                </div>';
-    }
-
-    if ($groups === '') {
-        $groups = '
-                <div class="pg-card-inner mt-5"><div class="pg-value-row pg-text-meta">' . h(lang('No assistant is switched on.')) . '</div></div>';
-    }
-
-    return '
-    <div id="pgset-ws-standing" class="pg-set-card">
-        <div class="card">
-            <div class="card-header bg-reset border-0 pg-title-section">' . h(lang('Changes without asking')) . '</div>
-            <div class="card-body">
-                <p class="pg-field-help m-0">' . h(lang('Switched on, the assistant makes the change without asking in the work of everybody who may make it themself. What it may do in a channel still decides there, and the change can be undone for 7 days.')) . '</p>' . $groups . '
-            </div>
-        </div>
-    </div>';
-}
-
-/**
- * Writes the switches that were moved: a switch posted as it was drawn
+ * Writes the ones that were moved: one posted as it was drawn
  * changes nothing, so a permission given or taken back meanwhile stays.
  * Each is checked anew for the person saving.
  *
@@ -185,27 +136,4 @@ function ws_standing_site_card_save($viewer, $was, $posted)
     }
 
     return $kept;
-}
-
-/**
- * The card's folded row: how many permissions stand. Pure but for lang().
- *
- * @param array $v ws_standing_site_card_values()
- * @return array line, pill, attention
- */
-function ws_assistants_fold_standing($v)
-{
-    $on = 0;
-
-    foreach ((array) $v['assistants'] as $assistant) {
-        foreach ($assistant['switches'] as $switch) {
-            $on += ($switch['on'] && empty($switch['rests'])) ? 1 : 0;
-        }
-    }
-
-    return array(
-        'line'      => ($on > 0) ? lang(array('string' => 'Allowed for the whole site: {var:1}', 'vars' => $on)) : lang('Putting a product on sale and switching an offer are asked every time'),
-        'pill'      => null,
-        'attention' => false,
-    );
 }

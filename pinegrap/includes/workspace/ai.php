@@ -9193,7 +9193,6 @@ function ws_settings_ai_drawer($viewer, $form, $in_dialog)
         'missing'     => ws_ai_missing(),
         'apps'        => $apps,
         'app'         => ws_ai_app(),
-        'scopes'      => ws_ai_required_scopes(),
         'design'      => ws_assistant_design_permission('ai', $viewer),
         'notices'     => $notices,
         'license'     => array('label' => $license['label'], 'tone' => ws_ai_license_tone($license['tone'])),
@@ -9219,8 +9218,7 @@ function ws_settings_ai_drawer($viewer, $form, $in_dialog)
  *
  * @param array $v form, admin, config (ws_ai_config()), missing, apps (id,
  *                 name, status; Claude's left out), app (ws_ai_app()),
- *                 scopes (the required ones), design
- *                 (ws_assistant_design_permission(), null for none), notices
+ *                 design (ws_assistant_design_permission(), null for none), notices
  *                 (tone, text), license (label, tone: a pg-tone-* class),
  *                 tokens (the tokens line, '' for none), quota, last
  * @return string HTML
@@ -9269,22 +9267,12 @@ function ws_ai_drawer_html($v)
     }
 
     // The section "Application": the application, or the button that makes it,
-    // and the select of another one with what it may read.
+    // the button of its permission window, and the select of another one.
     $options = '<option value="0">' . h(lang('Choose an application')) . '</option>';
 
     foreach ((array) $v['apps'] as $row) {
         $options .= '<option value="' . (int) $row['id'] . '"' . (((int) $row['id'] === (int) $config['app_id']) ? ' selected' : '') . '>'
             . h($row['name']) . (($row['status'] !== 'active') ? ' (' . h(lang('not active')) . ')' : '') . '</option>';
-    }
-
-    // What it needs and lacks is a line of its own; what it has stands in
-    // Application Access.
-    $lacks = array();
-
-    foreach ((array) $v['scopes'] as $scope) {
-        if ($app && !in_array($scope, $app['scopes'], true)) {
-            $lacks[] = $scope;
-        }
     }
 
     $key = '';
@@ -9297,6 +9285,7 @@ function ws_ai_drawer_html($v)
                         <div class="ws-claude-key mb-5">
                             <div class="pg-text-2"><strong>' . h($app['name']) . '</strong> <span class="pg-text-meta">#' . (int) $app['id'] . '</span> · <a href="api_settings.php">' . h(lang('Application Access')) . '</a></div>
                             <div class="pg-field-help">' . h(lang('It needs no secret: Pinegrap AI runs inside this site.')) . '</div>
+                            <button type="button" class="pg-button pg-button-quiet pg-button-sm mt-3" data-bs-toggle="drawer" data-bs-target="#pgset-ws-permission-ai" aria-controls="pgset-ws-permission-ai"><i class="bi bi-shield-check" aria-hidden="true"></i>' . h(lang('Permissions')) . '</button>
                         </div>';
     }
 
@@ -9311,7 +9300,6 @@ function ws_ai_drawer_html($v)
                         ' . $key . $design . '
                             <label class="pg-field-label" for="ws_ai_app_id">' . h(lang('Use another application')) . '</label>
                             <select class="pg-input pg-input-sm" name="ws_ai_app_id" id="ws_ai_app_id"' . $disabled . '>' . $options . '</select>
-                            ' . ($lacks ? '<div class="pg-field-help fg-danger">' . h(lang('The application lacks:')) . ' <span class="font-monospace">' . h(implode(', ', $lacks)) . '</span></div>' : '') . '
                     </section>';
 
     return '

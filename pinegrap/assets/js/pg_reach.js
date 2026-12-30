@@ -16,6 +16,10 @@
 (function (root) {
     'use strict';
 
+    // A pane of the settings dialog brings the tag again each time it is
+    // read; two sets of listeners would move a stop twice at one key.
+    if (root.pgReach) { return; }
+
     // The scale's look from its checked radio: the stop index (an empty
     // column counts), the passed stops, the closed end and the mixed state.
     function draw(scale) {
