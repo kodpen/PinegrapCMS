@@ -57,6 +57,35 @@ function test_counter_handover_lines()
 	pg_assert_same(array(1, 1), array($out[7]['ready'], $out[7]['waits']));
 }
 
+function _counter_handed_line($quantity, $sent, array $refunds = array())
+{
+	return array('id' => 5, 'quantity' => $quantity, 'shipped_quantity' => $sent, 'show_shipped_quantity' => 1, 'preorder_date' => '2026-12-01') + $refunds;
+}
+
+function test_counter_take_back_units()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
+
+	pg_assert_same(4, pg_counter_take_back_most(_counter_handed_line(4, 4), 0), 'a line handed over whole');
+	pg_assert_same(1, pg_counter_take_back_most(_counter_handed_line(4, 1), 0), 'never below zero');
+	pg_assert_same(0, pg_counter_take_back_most(_counter_handed_line(4, 0), 0), 'nothing was handed over');
+	pg_assert_same(3, pg_counter_take_back_most(_counter_handed_line(4, 4), 1), 'a return that is open holds one');
+	pg_assert_same(0, pg_counter_take_back_most(_counter_handed_line(2, 2), 2), 'the buyer brought all of it back');
+	pg_assert_same(0, pg_counter_take_back_most(_counter_handed_line(2, 1), 2), 'a return of more than was handed over');
+	pg_assert_same(3, pg_counter_take_back_most(_counter_handed_line(4, 4, array('refunded' => 0, 'returned' => 1)), 1), 'a return that was paid');
+	pg_assert_same(3, pg_counter_take_back_most(_counter_handed_line(4, 3, array('refunded' => 1, 'returned' => 0)), 0), 'the refunded unit was never handed over');
+	pg_assert_same(0, pg_counter_take_back_most(_counter_handed_line(4, 4, array('refunded' => 1, 'returned' => 0)), 0), 'a refunded unit waits for nobody');
+}
+
+function test_counter_take_back_button()
+{
+	pg_assert_same('', pg_counter_take_back_button(null));
+	pg_assert_same('', pg_counter_take_back_button(array('id' => 5, 'name' => 'Port', 'most' => 0)));
+	pg_assert_contains('hand_over_goods.php?take_back=1&amp;order_item_id=5', pg_counter_take_back_button(array('id' => 5, 'name' => 'Port', 'most' => 2)));
+	pg_assert_contains('Nothing of this line', pg_counter_take_back_refusal(1, null));
+	pg_assert_contains('a return or a refund', pg_counter_take_back_refusal(1, array('most' => 0)));
+}
+
 // Goods do not leave the shop before the buyer approved their proof.
 function test_counter_handover_waits_for_a_proof()
 {
