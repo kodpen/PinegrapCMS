@@ -271,8 +271,8 @@ function test_translations_screen_left_out_note()
 	pg_assert_same(false, strpos(pg_tr_screen_left_out_html(array_slice($four, 0, 3, true), true), h(lang(array('string' => 'and {var:1} more', 'vars' => '0')))), 'three names have no rest');
 }
 
-// The forms a widget draws and none includes; the page is the visitor's one,
-// a record's page before a list's.
+// The forms a widget draws on a public page and none includes; the page is the
+// visitor's one, a record's page before a list's. An inbox is not named.
 function test_translations_screen_records_left_out_finder()
 {
 	if (!function_exists('PgTrLeftOutTest\\pg_tr_record_forms_left_out')) {
@@ -318,26 +318,36 @@ PHP
 		$widget('form_item_view', 5, false, array($page(51, 2), $page(52, 1))),
 		$widget('form_list_view', 6, false, array($page(60, 1))),
 		$widget('form_item_view', 6, true, array($page(61, 1))),
-		$widget('blog_list', 7, false, array($page(70, 2))),
+		$widget('blog_list', 7, false, array($page(70, 1))),
+		$widget('form_list_view', 9, false, array($page(90, 2))),
+		$widget('form_item_view', 9, false, array($page(91, 2))),
 		$widget('form_list_view', 8, false, array())
 	);
 	\PgTrLeftOutTest\S::$rows = array(
 		array('page_id' => 7, 'page_name' => 'stories', 'form_name' => ''),
 		array('page_id' => 5, 'page_name' => 'article-form', 'form_name' => 'News'),
-		array('page_id' => 8, 'page_name' => 'unseen', 'form_name' => 'Archive')
+		array('page_id' => 8, 'page_name' => 'unseen', 'form_name' => 'Archive'),
+		array('page_id' => 9, 'page_name' => 'contact', 'form_name' => 'Contact')
 	);
 
 	$forms = \PgTrLeftOutTest\pg_tr_record_forms_left_out();
 	$sql = end(\PgTrLeftOutTest\S::$sql);
 
-	pg_assert_same(array(5, 7), array_keys($forms), 'by name, without the form no page draws');
+	pg_assert_same(array(5, 7), array_keys($forms), 'by name, without the form no page draws and the contact form of the inbox');
 	pg_assert_same('News', $forms[5]['name']);
 	pg_assert_same(52, $forms[5]['page']['page_id'], 'a visitor\'s record page');
 	pg_assert_same('stories', $forms[7]['name'], 'a form with no name goes by its page\'s');
-	pg_assert_same(70, $forms[7]['page']['page_id'], 'a staff page when there is no other');
-	pg_assert_contains('IN (5,7,8)', $sql, 'one widget that includes the records takes the form out');
+	pg_assert_same(70, $forms[7]['page']['page_id'], 'an earlier type name of the list');
+	pg_assert_contains('IN (5,7,9,8)', $sql, 'one widget that includes the records takes the form out');
 	pg_assert_contains('NOT_BINNED', $sql);
 	pg_assert_contains("forms.complete = '1'", $sql);
 	pg_assert_same(61, \PgTrLeftOutTest\pg_tr_record_form_page(6)['page_id'], 'the record\'s page before the list\'s');
 	pg_assert_same(null, \PgTrLeftOutTest\pg_tr_record_form_page(0));
+	pg_assert_same(91, \PgTrLeftOutTest\pg_tr_record_form_page(9)['page_id'], 'one known form is found behind a sign-in too');
+	pg_assert_same(null, \PgTrLeftOutTest\pg_tr_record_form_page(9, true));
+
+	\PgTrLeftOutTest\S::$components[] = $widget('form_list_view', 9, false, array($page(92, 1)));
+	$forms = \PgTrLeftOutTest\pg_tr_record_forms_left_out();
+	pg_assert_same(array(9, 5, 7), array_keys($forms), 'the same form with a public list is named');
+	pg_assert_same(92, $forms[9]['page']['page_id'], 'and leads to that list');
 }

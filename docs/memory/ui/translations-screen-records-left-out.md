@@ -8,12 +8,12 @@ description: Translations screen: the note naming the collections whose contents
 - The switch's default stays off: a product decision, the owner's.
 
 ## Which forms does it name?
-- `pg_tr_record_forms_left_out()` (`includes/translate/content.php`): drawn by a list or record widget on a page, included by none; the others of `pg_tr_record_forms()`. One widget that includes the records takes the form out of the note. A form in the recycle bin, with no complete record or drawn on no page is not named.
+- `pg_tr_record_forms_left_out()` (`includes/translate/content.php`): drawn by a list or record widget on a public page (`get_access_control_type()` is `public`), included by none. One widget that includes the records takes the form out of the note. A form in the recycle bin, with no complete record or drawn on no public page is not named.
 - The name is the form's, else its page's. The widget types are in one place: `pg_tr_record_widget_types()`.
-- It names an inbox too: a contact form whose messages a signed-in page draws appears with its first message (Magazine design, sandbox, confirmed 1, 2026-12-30).
+- Architect (2026-12-30): a form drawn only behind a sign-in is never named. It may be an inbox (the Magazine design's contact form), and a designer who followed the note would send visitors' messages to the translation, with machine translation to an engine outside. No other mark tells an inbox from members' articles; every one would be a guess. The price: on articles for members only the note is silent, the switch can still be turned on.
 
 ## Where does a name lead?
-- To the page that draws the records, in the designer: `pg_tr_record_form_page()` (a visitor's page before others, a record's page before a list's) and `pg_tr_record_page_url()`. The Site keeper's `ws_keeper_translated_url()` uses the same two: a second finder is never written.
+- To the page that draws the records, in the designer: `pg_tr_record_form_page()` (a visitor's page before others, a record's page before a list's) and `pg_tr_record_page_url()`. The Site keeper's `ws_keeper_translated_url()` uses the same two, and for its one known form falls back to a page behind a sign-in: a second finder is never written.
 - Only for who may change the design (`pg_designer_is_full()`); a manager reads the names as plain text.
 
 ## Where does the note stand?

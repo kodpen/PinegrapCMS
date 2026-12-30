@@ -2196,11 +2196,12 @@ function pg_tr_record_forms()
  * The page a form's records are shown on: a visitor's before others and one
  * record's before a list's. Mails and staff pages draw the same records.
  *
- * @param int $form_page_id
+ * @param int  $form_page_id
+ * @param bool $public_only  only a page every visitor may open
  * @return array|null the page's row of pg_sw_widget_page_index(), null when
- *                    no page draws them
+ *                    no such page draws them
  */
-function pg_tr_record_form_page($form_page_id)
+function pg_tr_record_form_page($form_page_id, $public_only = false)
 {
     $form_page_id = (int) $form_page_id;
 
@@ -2216,9 +2217,11 @@ function pg_tr_record_form_page($form_page_id)
         }));
     }
 
-    return pg_sw_first_viewable_page($pages, function ($folder) {
+    $public = pg_sw_first_viewable_page($pages, function ($folder) {
         return get_access_control_type($folder) === 'public';
-    }) ?: ($pages[0] ?? null);
+    });
+
+    return $public ?: ($public_only ? null : ($pages[0] ?? null));
 }
 
 /**
@@ -2234,10 +2237,11 @@ function pg_tr_record_page_url($page)
 }
 
 /**
- * The forms whose records a list or detail widget shows on a page and no
- * widget includes in the translation: the others of pg_tr_record_forms().
- * Their texts are in no language's list. A form in the recycle bin or with no
- * complete record leaves nothing out and is not among them.
+ * The forms whose records a list or detail widget shows on a public page and
+ * no widget includes in the translation. Their texts are in no language's
+ * list. A form drawn only behind a sign-in is not among them: it may be an
+ * inbox, and its visitors' messages are not to be sent to an engine. A form
+ * in the recycle bin or with no complete record leaves nothing out either.
  *
  * @return array form page id => array('name' => the form's name, 'page' =>
  *               the row of pg_tr_record_form_page()), by name
@@ -2274,7 +2278,7 @@ function pg_tr_record_forms_left_out()
     $forms = array();
 
     foreach ((array) $rows as $row) {
-        $page = pg_tr_record_form_page($row['page_id']);
+        $page = pg_tr_record_form_page($row['page_id'], true);
 
         if ($page) {
             $forms[(int) $row['page_id']] = array('name' => ((string) $row['form_name'] !== '') ? (string) $row['form_name'] : (string) $row['page_name'], 'page' => $page);
