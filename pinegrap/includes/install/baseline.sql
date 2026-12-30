@@ -2819,10 +2819,12 @@ CREATE TABLE `erp_invoice_items` (
   `source_line` varchar(16) NOT NULL DEFAULT '',
   `unit_price_fine` bigint(20) NOT NULL DEFAULT 0,
   `on_behalf` tinyint(1) NOT NULL DEFAULT 0,
+  `order_id` int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   KEY `idx_invoice` (`invoice_id`,`line_no`),
   KEY `idx_product` (`product_id`),
-  KEY `idx_parent_line` (`parent_line_id`)
+  KEY `idx_parent_line` (`parent_line_id`),
+  KEY `idx_order` (`order_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `erp_invoice_recurrences` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
