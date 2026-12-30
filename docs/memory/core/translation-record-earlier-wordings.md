@@ -16,5 +16,9 @@ description: What the translation store keeps of a form record's answer that is 
 ## What about a record set back to Incomplete?
 - It has no uses, but its answers are there: their present texts stay for when it is completed again, and its delete finds them by the answers. The wordings before them go.
 
+## What does it cost?
+- `prev_string_id` has no index: who names a wording as its earlier one is asked once a pass, and only when a wording has no use left. It reads every use: 3 ms of 30,000 (MariaDB 10.11, sandbox 2026-12-30).
+- On a form with 10,000 records and those uses: an edited record 16 queries instead of 10, about 5 ms more; a pass in which 10,000 answers changed a second time 4.1 s instead of 3.0 s, most of it the delete of 10,000 texts; a pass in which nothing changed asks nothing.
+
 ## How is it tested?
 - `tests/translation_record_texts_test.php`, the `reworded_*` roads.
