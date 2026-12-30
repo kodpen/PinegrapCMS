@@ -29,7 +29,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function pg_connections_screen_state_ranks()
 {
-    return array('attention' => 0, 'connected' => 1, 'not_connected' => 2, 'off' => 3, 'none' => 4);
+    return array('attention' => 0, 'connected' => 1, 'unused' => 2, 'not_connected' => 3, 'off' => 4, 'none' => 5);
 }
 
 /**
@@ -42,7 +42,7 @@ function pg_connections_screen_state_ranks()
  */
 function pg_connections_screen_filter_of($state)
 {
-    if ($state === 'off') {
+    if (in_array($state, array('off', 'unused'), true)) {
         return 'not_connected';
     }
 
@@ -126,7 +126,13 @@ function pg_connections_screen_state($row, $facts)
             return 'connected';
 
         case 'reader':
-            return $fact('readers', pg_connections_screen_reader_key($state)) ? 'connected' : 'not_connected';
+            $reader = pg_connections_screen_reader_key($state);
+
+            if ($fact('readers', $reader)) {
+                return 'connected';
+            }
+
+            return $fact('unused', $reader) ? 'unused' : 'not_connected';
 
         case 'edoc':
             return (isset($facts['edoc']) && ($facts['edoc'] === $state['key'])) ? 'connected' : 'not_connected';
@@ -800,7 +806,7 @@ function pg_connections_screen_fold_at($states)
     $shown = 0;
 
     foreach ($states as $state) {
-        if (in_array($state, array('attention', 'connected'), true)) {
+        if (in_array($state, array('attention', 'connected', 'unused'), true)) {
             $shown++;
         }
     }
@@ -1619,7 +1625,7 @@ function pg_connections_back_destination($back, $service)
 function pg_connections_screen_facts()
 {
     $facts = array(
-        'accounts' => array(), 'apps' => array(), 'config' => array(), 'readers' => array(),
+        'accounts' => array(), 'apps' => array(), 'config' => array(), 'readers' => array(), 'unused' => array(),
         'services' => array(), 'marketplaces' => array(), 'edoc' => '', 'models' => array(),
         'mcp' => array(), 'notify' => array(),
     );
@@ -1666,6 +1672,14 @@ function pg_connections_screen_facts()
 
                 $facts['readers'][pg_connections_screen_reader_key($state)] = function_exists($function)
                     && (bool) call_user_func_array($function, isset($state['args']) ? (array) $state['args'] : array());
+
+                // Its keys are stored while nothing uses them: the function
+                // that tells, then its arguments.
+                if (isset($state['unused']) && !$facts['readers'][pg_connections_screen_reader_key($state)]) {
+                    $arguments = (array) $state['unused'];
+                    $unused = (string) array_shift($arguments);
+                    $facts['unused'][pg_connections_screen_reader_key($state)] = function_exists($unused) && (bool) call_user_func_array($unused, $arguments);
+                }
                 break;
 
             case 'service':

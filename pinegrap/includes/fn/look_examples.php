@@ -648,6 +648,7 @@ function pg_look_examples_patterns($prefix = 'light')
     $id = $p . '_look_start_token';
     $token = '<div class="pg-card-inner"><div class="pg-card-inner-row d-block">'
         . '<div class="d-flex align-items-center flex-wrap gap-3 mb-3"><span class="pg-list-row-title" id="' . $id . '_label">' . h(lang('One token')) . '</span><code>PINEGRAP_TOKEN</code></div>'
+        . '<p class="pg-text-meta mb-3">' . h(lang('For a program that asks for a single token.')) . '</p>'
         . '<div class="pg-start-copy"><code>' . str_repeat('&bull;', 24) . '</code>'
         . '<button type="button" class="pg-icon-button pg-icon-button-sm" aria-label="' . h(lang('Show')) . '" aria-pressed="false"><i class="bi bi-eye" aria-hidden="true"></i></button>'
         . '<button type="button" class="pg-button pg-button-fill pg-button-sm" id="' . $id . '_copy" aria-labelledby="' . $id . '_copy ' . $id . '_label"><i class="bi bi-clipboard" aria-hidden="true"></i>' . h(lang('Copy')) . '</button></div>'
@@ -662,7 +663,7 @@ function pg_look_examples_patterns($prefix = 'light')
     $done = $window(3, '<span class="pg-icon-tile pg-icon-tile-lg pg-tone-blue" aria-hidden="true"><i class="bi bi-code-slash"></i></span>', 'Stock sync',
         '<p class="small fg-2 mb-0 mt-1"><b>' . h(lang('The application was created')) . '</b> &middot; ' . h(lang('Own integration')) . '</p>',
         $token
-            . '<details class="pg-start-advanced mt-5"><summary class="small"><i class="bi bi-key me-1" aria-hidden="true"></i><b>' . h(lang('If you need the key and the secret apart')) . '</b></summary>'
+            . '<details class="pg-start-advanced mt-5"><summary class="small"><i class="bi bi-key me-1" aria-hidden="true"></i><b>' . h(lang('If you need the key and the secret apart')) . '</b> <span class="small fg-2">' . h(lang('For a program that asks for two values, such as a storefront.')) . '</span></summary>'
             . '<div class="pg-card-inner mt-3"><div class="pg-card-inner-row"><span class="pg-list-row-title">' . h(lang('Key')) . '</span><code>pg_live_4f1c9a20</code></div>'
             . '<div class="pg-card-inner-row"><span class="pg-list-row-title">' . h(lang('Secret')) . '</span><code>' . str_repeat('&bull;', 24) . '</code></div></div></details>'
             . '<ol class="stepper pg-stepper-cards mt-5 mb-0">'

@@ -59,6 +59,7 @@ function workspace_assist_reading_load()
 		'ws_assist_log'           => '$GLOBALS["wart"]["log"][] = array("kind" => func_get_arg(1), "values" => func_get_arg(2));',
 		'ws_assist_log_lines'     => 'return $GLOBALS["wart"]["log"];',
 		'db_value'                => 'return "";',
+		'ws_outside_words_missing_said' => 'return "There is no such record";',
 		'ws_assist_second_is'     => 'return !empty(func_get_arg(0)["second"]);',
 		'ws_mail_ai_offered'      => 'return true;',
 		'ws_search_ai_offered'    => 'return true;',
@@ -118,6 +119,20 @@ function workspace_assist_reading_call($tool, $kind, $job = array(), $row = arra
 	$argument = ws_assist_reading_argument($tool);
 
 	return wart_ws_assist_reading_run($row + array('id' => 1, 'assist_job_id' => 7), $state, $job + array('id' => 7, 'actor_id' => 3, 'assistant' => 'ai'), $tool, ($argument !== '') ? array($argument => $kind) : array());
+}
+
+// A record that does not exist: answered after the gate, no reader is asked.
+function test_workspace_assist_reading_a_missing_record_is_not_read()
+{
+	$ask = function ($with) {
+		workspace_assist_reading_site($with);
+		$state = array();
+
+		return wart_ws_assist_reading_run(array('id' => 1, 'assist_job_id' => 7), $state, array('id' => 7, 'actor_id' => 3, 'assistant' => 'ai'), 'read_module', array('kind' => 'form_submissions', 'of_id' => 12, 'id' => 999), true);
+	};
+	pg_assert_contains('Outside the job\'s permission', $ask(array('areas' => array('records' => 'off')))['error']);
+	pg_assert_contains('There is no such record', $ask(array('areas' => array('records' => 'read')))['error']);
+	pg_assert_same(array(), $GLOBALS['wart']['readers']);
 }
 
 function workspace_assist_reading_names($tools)

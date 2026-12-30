@@ -115,7 +115,7 @@ function test_site_keeper_publish_the_day_and_the_quiet_hours()
 	pg_assert_same('', ws_keeper_publish_why($news, 2, 0));
 	pg_assert_same('day', ws_keeper_publish_why($news, 3, 0));
 
-	pg_assert_same(WS_KEEPER_PUBLISH_DAY_MAX, ws_keeper_duty(array('publish_day' => 500))['publish_day']);
+	pg_assert_same('', ws_keeper_publish_why(ws_keeper_duty(array('publish_day' => 500)), 499, 0), 'no ceiling');
 	pg_assert_same(1, ws_keeper_duty(array('publish_day' => -4))['publish_day']);
 
 	foreach (array('quiet', 'day') as $why) {
@@ -284,6 +284,36 @@ function test_site_keeper_publish_the_second_check_reads_the_article()
 	pg_assert_contains('ws_keeper_second_article($change)', pg_test_function_source('ws_keeper_second_start'));
 }
 
+// No ceiling, and never another number than the one written.
+function test_site_keeper_publish_the_day_is_read_as_written()
+{
+	$most = (string) PHP_INT_MAX;
+
+	foreach (array(array(1, 1), array('21', 21), array(' 500 ', 500), array('007', 7), array('1e3', 1000), array(40.0, 40), array($most, PHP_INT_MAX), array(PHP_INT_MAX, PHP_INT_MAX)) as $case) {
+		pg_assert_same($case[1], ws_keeper_publish_day($case[0]), json_encode($case[0]));
+		pg_assert_same(false, ws_keeper_publish_day_large($case[0]), json_encode($case[0]));
+	}
+
+	foreach (array(null, '', ' ', 0, '0', -3, '-3', 2.5, '2.5', 'many', '5 a', true, array(5), -1e30, '-99999999999999999999') as $value) {
+		pg_assert_same(1, ws_keeper_publish_day($value), json_encode($value));
+		pg_assert_same(false, ws_keeper_publish_day_large($value), json_encode($value));
+	}
+
+	foreach (array($most . '0', '9223372036854775808', '99999999999999999999', 1e20, '1e20', '1e999', (float) PHP_INT_MAX) as $value) {
+		pg_assert_same(true, ws_keeper_publish_day_large($value), var_export($value, true));
+		pg_assert_same(1, ws_keeper_publish_day($value), var_export($value, true));
+	}
+
+	// Through the stored text and back.
+	$kept = json_decode((string) json_encode(ws_keeper_plan(array('v' => WS_KEEPER_PLAN_VERSION, 'duties' => array(array('key' => 'a', 'can' => true, 'publish_day' => $most))))), true);
+	pg_assert_same(PHP_INT_MAX, ws_keeper_plan($kept)['duties'][0]['publish_day']);
+	pg_assert_contains("publish_day = card.querySelector('[data-ws-keeper-day]').value;", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/site_keeper.js'), 'sent as written');
+
+	$html = ws_keeper_allow_publishing_html(ws_keeper_duty(array('key' => 'a', 'can' => true, 'publish' => true, 'publish_day' => 500)));
+	pg_assert_contains('value="500"', $html);
+	pg_assert_same(false, strpos($html, ' max='));
+}
+
 function test_site_keeper_publish_the_figure_a_person_writes()
 {
 	$plan = ws_keeper_plan(array('v' => WS_KEEPER_PLAN_VERSION, 'duties' => array(array('key' => 'a', 'can' => true), array('key' => 'b', 'can' => true, 'publish_day' => 4))));
@@ -291,10 +321,14 @@ function test_site_keeper_publish_the_figure_a_person_writes()
 		return array_column(ws_keeper_plan_figures($plan, $off)['duties'], 'publish_day');
 	};
 	pg_assert_same(array(3, 4), $days(array('duties' => array('a' => array('publish_day' => '3')))));
-	pg_assert_same(array(1, WS_KEEPER_PUBLISH_DAY_MAX), $days(array('duties' => array('a' => true, 'b' => array('publish_day' => 900)))));
+	pg_assert_same(array(1, 900), $days(array('duties' => array('a' => true, 'b' => array('publish_day' => 900)))));
 
-	foreach (array(null, array(), 'x', array('duties' => 'x'), array('duties' => array('b' => array('publish_day' => -2))), array('duties' => array('b' => array('publish_day' => array(5)))), array('duties' => array('b' => array('publish_day' => 'many')))) as $off) {
+	foreach (array(null, array(), 'x', array('duties' => 'x'), array('duties' => array('b' => 'x')), array('duties' => array('b' => array()))) as $off) {
 		pg_assert_same(array(1, 4), $days($off), json_encode($off));
+	}
+
+	foreach (array(-2, 0, '', array(5), 'many', '2.5') as $value) {
+		pg_assert_same(array(1, 1), $days(array('duties' => array('b' => array('publish_day' => $value)))), json_encode($value));
 	}
 
 	$duty = array('key' => 'a', 'can' => true, 'areas' => array('records' => 'apply'), 'tier3' => array('form.update.complete'));

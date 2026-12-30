@@ -52,7 +52,7 @@ function test_connections_payment_services_pages_and_registry()
 	foreach (array('stripe', 'paypal', 'paytr', 'givex') as $id) {
 		$row = pg_connections_registry()[$id];
 		pg_assert_same('connections.php', $row['place'], $id . ' is set on its page');
-		pg_assert_same(array('kind' => 'reader', 'function' => 'pg_payment_connection_ready', 'args' => array($id)), $row['state'], $id . ' is connected while it takes payments with its keys');
+		pg_assert_same(array('kind' => 'reader', 'function' => 'pg_payment_connection_ready', 'args' => array($id), 'unused' => array('pg_payment_connection_unused', $id)), $row['state'], $id . ' is connected while it takes payments with its keys');
 		pg_assert_true(in_array($id, pg_connections_screen_commerce_pages(), true), $id . ' keeps the Ecommerce gate');
 		pg_assert_same(array('status', 'details', 'uses'), pg_connections_screen_page_cards($id, array('manager' => true, 'commerce' => true)), $id . '\'s keys on its page');
 		pg_assert_same(array('status', 'uses'), pg_connections_screen_page_cards($id, array('manager' => true, 'commerce' => false)), $id . ': not without the category\'s right');

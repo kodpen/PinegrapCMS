@@ -359,6 +359,7 @@ function site_keeper_after_web_test_calls($script)
 		$pdo->exec("UPDATE ws_assist_jobs SET config = \'{}\'"); $texts = array(50 => true, 51 => true); $clean = true; $GLOBALS["asked"] = array();
 		$pdo->exec("ALTER TABLE forms ADD COLUMN address_name TEXT DEFAULT \'\'"); $pdo->exec("ALTER TABLE forms ADD COLUMN reference_code TEXT DEFAULT \'R\'"); $pdo->exec("ALTER TABLE forms ADD COLUMN complete INTEGER DEFAULT 1"); $pdo->exec("ALTER TABLE forms ADD COLUMN submitted_timestamp INTEGER DEFAULT 86400");
 		$pdo->exec("INSERT INTO forms (id, page_id, contact_id) VALUES (53, 12, 0)");
+		foreach (array("orders", "contacts", "comments") as $table) { $pdo->exec("CREATE TABLE " . $table . " (id INTEGER)"); $pdo->exec("INSERT INTO " . $table . " VALUES (5)"); }
 		function ws_assist_config_change($id, $change) { $now = json_decode(db_value("SELECT config FROM ws_assist_jobs"), true); $GLOBALS["knows"]($change($now)); }
 		function ws_keeper_job_duty($job) { return $GLOBALS["duty"]; }
 		function ws_assist_gate() { return "apply"; }
@@ -473,6 +474,52 @@ function test_site_keeper_after_web_each_other_reading_closes_it()
 	pg_assert_same(false, $out['names a server'], 'a list with a server\'s own words');
 	pg_assert_same(true, $out['waits'], 'a server without its tick is not in the list');
 	pg_assert_same(null, $out['no right'], 'a duty without the right reads as before');
+}
+
+// A record that does not exist holds no words: the right stays and the job is
+// not marked. One that is there marks it, and so does an unknown answer.
+function test_site_keeper_after_web_a_record_that_is_not_there_closes_nothing()
+{
+	$missing = array(
+		'a collection\'s number'  => array('read_record', array('type' => 'form', 'id' => 12)),
+		'a number of nothing'     => array('read_record', array('type' => ' Form ', 'id' => '999')),
+		'no such comment'         => array('read_record', array('type' => 'comment', 'id' => 6)),
+		'no such order'           => array('read_record', array('type' => 'order', 'id' => 6)),
+		'no such contact'         => array('read_record', array('type' => 'contact', 'id' => 6)),
+		'a module\'s record'      => array('read_module', array('kind' => 'form_submissions', 'of_id' => 12, 'id' => 12)),
+		'a record of another form' => array('read_module', array('kind' => 'form_submissions', 'of_id' => 12, 'id' => 52)),
+	);
+	$there = array(
+		'a visitor\'s record'     => array('read_record', array('type' => 'form', 'id' => 52)),
+		'a contact'               => array('read_record', array('type' => 'contact', 'id' => 5)),
+		'by its module'           => array('read_module', array('kind' => 'form_submissions', 'of_id' => 13, 'id' => 52)),
+		'by its module, no form'  => array('read_module', array('kind' => 'form_submissions', 'id' => 52)),
+		'a module\'s list'        => array('read_module', array('kind' => 'form_submissions', 'of_id' => 12)),
+		'a list with id 0'        => array('read_module', array('kind' => 'form_submissions', 'of_id' => 12, 'id' => 0)),
+		'another module'          => array('read_module', array('kind' => 'a_new_kind', 'id' => 999)),
+		'no number'               => array('read_record', array('type' => 'form')),
+		'a kind not named'        => array('read_record', array('type' => 'task', 'id' => 999)),
+	);
+	$out = site_keeper_after_web_test_calls('
+		$pdo->exec("INSERT INTO page VALUES (13, 299, \'Binned form\', 1)");
+		foreach (json_decode(' . var_export(json_encode($missing + $there), true) . ', true) as $name => $one) { $knows(array()); $source(); $before = $open(); $call($one[0], $one[1]); $now = json_decode(db_value("SELECT config FROM ws_assist_jobs"), true); $out[$name] = array($before, $open(), !empty($now["outside_else"])); }
+		$knows(array()); $source(); $call("read_record", array("type" => "form", "id" => 52)); $call("read_record", array("type" => "form", "id" => 999)); $out["after a visitor\'s"] = $open();
+		$knows(array()); $source(); $pdo->exec("DELETE FROM forms WHERE id = 52"); $call("read_record", array("type" => "form", "id" => 52)); $out["deleted for good"] = $open();');
+
+	if ($out === null) {
+		return;
+	}
+
+	foreach (array_keys($missing) as $name) {
+		pg_assert_same(array(true, true, false), $out[$name], $name);
+	}
+
+	foreach (array_keys($there) as $name) {
+		pg_assert_same(array(true, false, true), $out[$name], $name);
+	}
+
+	pg_assert_same(false, $out["after a visitor's"], 'a missing one takes no mark away');
+	pg_assert_same(true, $out['deleted for good']);
 }
 
 // A draft whose publication is refused says on its row and in the record

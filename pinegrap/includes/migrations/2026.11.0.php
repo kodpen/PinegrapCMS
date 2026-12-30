@@ -16726,7 +16726,7 @@ function upgrade_2026_11_0_version_end() {
 
 	if (in_array('payment_stripe', $services, true)) {
 
-		install_note(lang('Stripe: add the event refund.failed to your webhook if it does not have it yet. Without it the shop is not told when a refund fails later.'), 'do');
+		install_note(lang('Stripe: add the event refund.failed to your webhook if it does not have it yet: open the destination in Webhooks, choose Edit destination, tick the event under All events and press Save destination. Without it the shop is not told when a refund fails later.'), 'do');
 
 	}
 

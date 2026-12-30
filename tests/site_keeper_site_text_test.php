@@ -241,7 +241,7 @@ function test_site_keeper_site_text_narrows_one_reading()
 	pg_assert_same(null, pg_site_content_narrow(null));
 
 	$run = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/assist_jobs.php');
-	pg_assert_true(preg_match('~try \{\s+\$read = ws_assist_reading_run\(\$row, \$state, \$job, \$name, \$args\);\s+\} finally \{.*?pg_site_content_narrow\(null\);~s', $run) === 1);
+	pg_assert_true(preg_match('~try \{\s+\$read = ws_assist_reading_run\(\$row, \$state, \$job, \$name, \$args, \$missing\);\s+\} finally \{.*?pg_site_content_narrow\(null\);~s', $run) === 1);
 }
 
 // read_posts of a run that read nothing from outside yet: the posts are judged

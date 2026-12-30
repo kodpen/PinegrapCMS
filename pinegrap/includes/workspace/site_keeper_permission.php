@@ -270,7 +270,8 @@ function ws_keeper_plan_switched($plan, $on)
 
 /**
  * A plan with the figures the person wrote beside its switches: how many a
- * duty publishes by itself in a day. One left out stays as it was. Pure.
+ * duty publishes by itself in a day. One left out stays as it was, one that is
+ * no number of 1 or more is 1. Pure.
  *
  * @param array $plan ws_keeper_plan()
  * @param mixed $off  as for ws_keeper_plan_narrow(); a duty's publish_day
@@ -279,10 +280,10 @@ function ws_keeper_plan_switched($plan, $on)
 function ws_keeper_plan_figures($plan, $off)
 {
     foreach ($plan['duties'] as $at => $duty) {
-        $given = is_array($off['duties'][$duty['key']] ?? null) ? ws_scheduled_draft_int($off['duties'][$duty['key']]['publish_day'] ?? 0) : 0;
+        $given = is_array($off['duties'] ?? null) ? ($off['duties'][$duty['key']] ?? null) : null;
 
-        if ($given > 0) {
-            $plan['duties'][$at]['publish_day'] = min(WS_KEEPER_PUBLISH_DAY_MAX, $given);
+        if (is_array($given) && isset($given['publish_day'])) {
+            $plan['duties'][$at]['publish_day'] = ws_keeper_publish_day($given['publish_day']);
         }
     }
 
