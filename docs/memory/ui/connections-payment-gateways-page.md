@@ -11,6 +11,7 @@ module: payments, connections_screen
 
 ## What does a save write?
 - `pg_payment_gateway_keys_decide()` (pure, tested): text as typed (trimmed); an empty or masked secret keeps the stored one; a sealed column (`pg_gateway_secret_fields()`) is sealed with the site's key. Longer than its column, or too long to seal, is marked and nothing is written. Only changed columns are written, to the same `config` columns as before.
+- The box's `maxlength` is the same width, and the browser cuts a longer paste there without a word: a width below a service's key length stores a broken key. Stripe (classic)'s API Key takes 255 (was 100), as the newer Stripe page's fields; Stripe's documentation gives no key length, the column is TEXT.
 
 ## What does the Payment Methods card keep?
 - The Payment Gateway select, Mode (and Payments Pro's own Mode), Transaction Type, Surcharge and iyzico's options (Installment, 3D Secure, Pay with iyzico, Protected Currency). Owner (2026-11-21, via K3): Mode and Transaction Type stay on the card; only the keys move.

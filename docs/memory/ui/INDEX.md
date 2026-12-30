@@ -1357,6 +1357,7 @@
 - settings-dashboard-card.md: Dashboard row of Site Settings > Appearance (pgset-dashboard): Card style, Panel backdrop, Reset widgets, Refresh every per sign-in; role < 2 gate; a save shown on the dashboard [decision: decisions-made-access.md]
 - settings-deletion-gates.md: Site Settings › Accounts and sign-in › Deleting many at once: its two switches ("Delete everything a filter matches", the assistants' bulk deletes), what each opens, the old place [decision: here]
 - settings-drawer-card-form.md: A settings drawer that edits a record (a department): fields and a named button joined to the settings form by its id, saved by the pane's Save
+- settings-drawer-refused-save.md: A refused save from a Site Settings drawer keeps the drawer and what was chosen, and says why inside the drawer, in the dialog and on a settings page alike (#23722)
 - settings-ecommerce-giftcards-rewards.md: Site Settings › Ecommerce, the Gift cards, Rewards and Reference price rows opened (EC4): groups, the radio rows helper, the labels and help lines
 - settings-ecommerce-hunt.md: Bug hunt of Site Settings › Ecommerce folded rows (2026-12-18): Address autocomplete and Product feeds rows now say a broken state; what read clean, what was left
 - settings-ecommerce-lines-to-homes.md: Site Settings › Ecommerce, the lines that lead to what the shop sets on another screen (Closed periods, Rhythm and Delivery problem settings) and the barcode label template's drawer [decision: here]

@@ -28,6 +28,7 @@ description: "Who reads the name of a private channel in a kept sentence: those 
 
 ## Is a result a box passes on judged again?
 - No. A flow's builder chose where `{{source_result}}` or a box's result goes, and who may read a sentence may pass it on. Judging it again at the far end would break the posts, mails and webhooks that carry a result on purpose.
+- The builder is told so: "Add value" says it where "What it did" is offered (`workspace-flows-value-picker.md`).
 
 ## What does it cost?
 - 2 queries for a list (the names, the memberships), none without a "#": 50 sentences on a site of 2,000 channels 4 ms (measured 2026-12-26).

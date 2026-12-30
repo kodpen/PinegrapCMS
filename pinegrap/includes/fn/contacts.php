@@ -3412,6 +3412,52 @@ function pg_contact_group_members_check($user, $id, $add, $remove)
 }
 
 /**
+ * Writes contacts' choice for a group's e-mail: the contacts without an
+ * answer get one, the stored answers are changed, and the second answer of a
+ * contact that has two goes last. A refused row leaves every answer as it
+ * was.
+ *
+ * @param int   $group_id
+ * @param int[] $contact_ids
+ * @param int   $opt_in 1 or 0
+ * @return bool false when a query failed
+ */
+function pg_contact_group_opt_in_write($group_id, $contact_ids, $opt_in)
+{
+    $group_id = (int) $group_id;
+    $opt_in = (int) $opt_in;
+    $contact_ids = array_values(array_unique(array_map('intval', $contact_ids)));
+
+    if (!$contact_ids) {
+        return true;
+    }
+
+    $held = array_count_values(array_map('intval', (array) db_values("SELECT contact_id FROM opt_in
+        WHERE contact_group_id = '$group_id' AND contact_id IN (" . implode(',', $contact_ids) . ")")));
+    $missing = array_diff($contact_ids, array_keys($held));
+
+    if ($missing && !db_q("INSERT INTO opt_in (contact_id, contact_group_id, opt_in) VALUES ('" . implode("', '$group_id', '$opt_in'), ('", $missing) . "', '$group_id', '$opt_in')")) {
+        return false;
+    }
+
+    if ($held && !db_q("UPDATE opt_in SET opt_in = ? WHERE contact_group_id = ? AND contact_id IN (" . implode(',', array_keys($held)) . ")", array($opt_in, $group_id))) {
+        if ($missing) {
+            db_q("DELETE FROM opt_in WHERE contact_group_id = ? AND contact_id IN (" . implode(',', $missing) . ")", array($group_id));
+        }
+
+        return false;
+    }
+
+    foreach ($held as $contact_id => $times) {
+        if (($times > 1) && !db_q("DELETE FROM opt_in WHERE contact_group_id = ? AND contact_id = ? LIMIT " . ($times - 1), array($group_id, $contact_id))) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
  * Writes a members change, with the choice for the group's e-mail, and
  * announces who actually moved. Taking a contact out keeps its opt-in row,
  * as the contact screen does.
@@ -3425,9 +3471,9 @@ function pg_contact_group_members_check($user, $id, $add, $remove)
 function pg_contact_group_members_write($group, $changes, $add, $opt_in)
 {
     $id = (int) $group['id'];
-    $rows = function ($ids, $more = '') use ($id) {
-        return implode(', ', array_map(function ($contact_id) use ($id, $more) {
-            return "('" . (int) $contact_id . "', '" . $id . "'" . $more . ")";
+    $rows = function ($ids) use ($id) {
+        return implode(', ', array_map(function ($contact_id) use ($id) {
+            return "('" . (int) $contact_id . "', '" . $id . "')";
         }, $ids));
     };
     $list = function ($ids) {
@@ -3444,8 +3490,7 @@ function pg_contact_group_members_write($group, $changes, $add, $opt_in)
         return false;
     }
 
-    if (($opt_in !== null) && ((db_q("DELETE FROM opt_in WHERE contact_group_id = ? AND contact_id IN (" . $list($add) . ")", array($id)) === false)
-        || (db_q("INSERT INTO opt_in (contact_id, contact_group_id, opt_in) VALUES " . $rows($add, ", '" . (int) $opt_in . "'")) === false))) {
+    if (($opt_in !== null) && !pg_contact_group_opt_in_write($id, $add, $opt_in)) {
         return false;
     }
 

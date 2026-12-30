@@ -66,6 +66,7 @@ function test_workspace_link_preview_written_opened_leaves_refused_out()
 		array('source' => 'web', 'name' => 'a.example/one', 'bytes' => 10, 'cut' => false),
 		array('source' => 'web', 'name' => 'b.example/two', 'refused' => 'not_listed'),
 		array('source' => 'mcp', 'name' => 'c.example/three', 'bytes' => 3, 'cut' => false),
+		array('source' => 'search', 'name' => 'e.example/five', 'bytes' => 3, 'cut' => false),
 	) as $values) {
 		$log .= ws_assist_log_line(array('t' => 1, 'kind' => 'source_read', 'values' => $values));
 	}
