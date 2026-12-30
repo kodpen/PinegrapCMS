@@ -511,10 +511,10 @@ $section_header = function ($title, $lead = '', $more_text = '', $more_href = ''
 
 // An icon in a square steel tile, the way the jobs, the bike kinds and the
 // catalog's groups are marked.
-$icon_tile = function ($name, $class = '') use ($el, $icon) {
+$icon_tile = function ($name, $class = '', $extra = array()) use ($el, $icon) {
     return $el('span', trim('d-inline-flex align-items-center justify-content-center text-bg-secondary p-3 lh-1 ' . $class), lang('Icon Box'), array(
         $icon($name, 'fs-4'),
-    ));
+    ), $extra);
 };
 
 // A pill of an icon and its words (a turnaround, a pace, a drop rule):

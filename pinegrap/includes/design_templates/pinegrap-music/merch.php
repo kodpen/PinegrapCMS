@@ -221,8 +221,8 @@ $merch_button = function ($text, $variant, $class = '', $extra = array()) {
 // hidden, the page's script shows it, filled for a product the visitor
 // saved.
 $merch_heart = function () use ($merch_button, $icon, $span) {
-    $node = $merch_button('', 'secondary', 'position-absolute top-0 end-0 m-3 z-2 rounded-circle',
-        array('btnType' => 'button', 'size' => 'sm', 'outline' => true, 'customName' => lang('Favourite'), '_bindings' => array('action' => 'catalog_wishlist')));
+    $node = $merch_button('', 'link', 'position-absolute top-0 end-0 m-3 z-2 rounded-circle bg-body text-body-emphasis border',
+        array('btnType' => 'button', 'size' => 'sm', 'customName' => lang('Favourite'), '_bindings' => array('action' => 'catalog_wishlist')));
     $node['children'] = array(
         $icon('bi-heart', ''),
         $span(lang('Add to favourites'), 'visually-hidden', lang('Screen Reader Text')),
@@ -230,14 +230,22 @@ $merch_heart = function () use ($merch_button, $icon, $span) {
     return $node;
 };
 
-// A product's card of the listings: its icon, the favourite heart, its name
+// A product without a picture shows its icon in its place.
+$no_picture = array('_bindings' => array('show_if' => '__image_url'), '_bindParams' => array('show_if' => array('op' => 'empty')));
+
+// A product's card of the listings: its picture, or its icon without one,
+// the favourite heart, its name
 // (the link to its page), its price with the reference price under it, and
 // Add to cart. A product without a reference price leaves its line out.
-$merch_card = function ($m) use ($el, $link, $span, $col, $bind, $icon_tile, $merch_button, $merch_heart, $money) {
+$merch_card = function ($m) use ($el, $link, $span, $col, $bind, $icon_tile, $merch_button, $merch_heart, $money, $image, $photo, $attr, $show_when, $no_picture) {
     return $col(array(
-        $el('article', 'card h-100 shadow-sm rounded-4 pmu-lift', lang('Product Card'), array(
+        $el('article', 'card h-100 shadow-sm rounded-4 overflow-hidden pmu-lift', lang('Product Card'), array(
+            $el('div', 'ratio ratio-4x3 bg-body-tertiary', lang('Picture Frame'), array(
+                $image($photo('product', 800, 600), $m['title'], 'w-100 h-100 object-fit-cover', array(
+                    '_attrs' => array($attr('loading', 'lazy')), '_bindings' => array('src' => '__image_url', 'alt' => '__short_description'))),
+            ), $show_when('catalog_item_has_image')),
             $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
-                $icon_tile($m['icon'], 'align-self-start mb-3'),
+                $icon_tile($m['icon'], 'align-self-start mb-3', $no_picture),
                 $merch_heart(),
                 $el('h3', 'pmu-display h5 mb-2 position-static', lang('Product Name'), array(
                     $link($m['title'], '#', 'stretched-link link-body-emphasis text-decoration-none', array(),

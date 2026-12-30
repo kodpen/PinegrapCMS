@@ -102,7 +102,7 @@ function test_travel_public_home_widgets()
 			if (isset($n['props']['templateWidget'])) $widgets[$key][] = $n['props']['templateWidget'];
 		}
 	}
-	pg_assert_same(array('home' => array('home_tours', 'home_destinations', 'google_reviews', 'home_posts')), $widgets, 'only the home places widgets');
+	pg_assert_same(array('home' => array('home_tours', 'home_destinations', 'google_reviews', 'home_posts'), 'travel_info' => array('deposit_from'), 'faq' => array('deposit_from')), $widgets, 'the home\'s lists and the deposit of the shop');
 }
 
 // A row of the price table for each sample tour, with its price as the
@@ -139,7 +139,9 @@ function test_travel_public_deposit_reads_one_amount()
 	$d = _test_tvp_load();
 	$pages = _test_tvp_pages();
 	foreach (array('travel_info', 'faq') as $key) {
-		pg_assert_contains($d['deposit_text'], json_encode($pages[$key]['tree'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), "$key names the deposit");
+		$json = json_encode($pages[$key]['tree'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+		pg_assert_contains('"templateWidget":"deposit_from"', $json, "$key draws the deposit from the shop");
+		pg_assert_false(strpos($json, $d['deposit_text']) !== false, "$key: the deposit is not written as text");
 	}
 }
 

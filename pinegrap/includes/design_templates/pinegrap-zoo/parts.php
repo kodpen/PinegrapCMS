@@ -346,10 +346,6 @@ $money = function (array $prices) use ($base_currency) {
     $amount = isset($prices[$base_currency]) ? $prices[$base_currency] : $prices['USD'];
     return pg_money_text($amount, defined('BASE_CURRENCY_SYMBOL') ? (string)BASE_CURRENCY_SYMBOL : '$');
 };
-// An adoption's "… a year" words.
-$adoption_price_text = function ($key) use ($adoption_prices, $money) {
-    return sprintf(lang('%s a year'), $money($adoption_prices[$key]));
-};
 
 // ── School and group visits, and events ─────────────────────────────────
 

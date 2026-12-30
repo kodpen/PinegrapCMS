@@ -125,7 +125,7 @@ function test_coworking_public_home_widgets()
 		}
 	}
 	pg_assert_same(array(
-		'home'     => array('home_spaces', 'home_events', 'google_reviews', 'home_posts'),
+		'home'     => array('day_pass_from', 'resident_from', 'home_spaces', 'home_events', 'google_reviews', 'home_posts'),
 		'plans'    => array('plans_catalog', 'plans_day_pass'),
 		'location' => array('coworking_places'),
 	), $widgets, 'the pages that place widgets');

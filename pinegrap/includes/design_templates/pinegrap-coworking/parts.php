@@ -233,8 +233,11 @@ $per_unit = function (array $prices, $unit) use ($money) {
     $words = array('hour' => lang('%s an hour'), 'day' => lang('%s a day'), 'month' => lang('%s a month'));
     return sprintf($words[$unit], $money($prices));
 };
-// A space's price, by its kind's unit.
+// A space's price, by its kind's unit. A desk is paid with a plan the shop
+// sells, so its record names the plan and no figure: the shop's may change.
 $space_price = function ($key) use ($spaces, $kinds, $per_unit) {
+    if ($spaces[$key]['kind'] === 'hot') return lang('With a day pass or a plan');
+    if ($spaces[$key]['kind'] === 'fixed') return lang('With the Resident Desk plan');
     return $per_unit($spaces[$key]['price'], $kinds[$spaces[$key]['kind']]['unit']);
 };
 

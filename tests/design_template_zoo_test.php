@@ -62,7 +62,6 @@ function _test_zoo_load()
 		'money'             => $money,
 		'query'             => $query,
 		'price_texts'       => array(
-			'adoption'   => $adoption_price_text('keeper'),
 			'visit'      => $visit_price_text('school'),
 		),
 		'words'             => $words,
@@ -251,9 +250,6 @@ function test_zoo_price_is_written_as_the_shop_writes_it()
 	$prices = $d['ticket_prices']['adult'];
 	$amount = isset($prices[$base]) ? $prices[$base] : $prices['USD'];
 	pg_assert_same(pg_money_text($amount, $symbol), call_user_func($d['money'], $prices));
-	$year = $d['adoption_prices']['keeper'];
-	$amount = isset($year[$base]) ? $year[$base] : $year['USD'];
-	pg_assert_same(sprintf(lang('%s a year'), pg_money_text($amount, $symbol)), $d['price_texts']['adoption'], 'the adoption price a year');
 }
 
 // The page shell places the shared parts by key, the band only on pages

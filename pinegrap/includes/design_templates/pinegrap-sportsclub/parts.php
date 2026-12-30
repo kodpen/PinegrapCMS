@@ -619,10 +619,10 @@ $section_header = function ($eyebrow, $title, $more_text = '', $more_href = '') 
 
 // An icon in a soft round tile, the way the teams and the academy's
 // values are marked.
-$icon_tile = function ($name, $class = '') use ($el, $icon) {
+$icon_tile = function ($name, $class = '', $extra = array()) use ($el, $icon) {
     return $el('span', trim('d-inline-flex align-items-center justify-content-center rounded-circle bg-primary-subtle text-primary-emphasis p-3 lh-1 ' . $class), lang('Icon Box'), array(
         $icon($name, 'fs-4'),
-    ));
+    ), $extra);
 };
 
 // Five stars, for what fans say.

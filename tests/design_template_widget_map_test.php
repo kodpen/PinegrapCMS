@@ -71,11 +71,6 @@ function _test_dtwm_not_products()
 		'pinegrap-pharmacy|service_travel_health'  => 'travel clinic services',
 		'pinegrap-salon|services'                  => 'a treatment in the price list',
 		'pinegrap-florist|delivery'                => 'the delivery fee of a zone',
-		'pinegrap-zoo|adopt'                       => 'an adoption, no catalog product',
-		'pinegrap-travel|faq'                      => 'the deposit in a running sentence',
-		'pinegrap-travel|packages'                 => 'the deposit in a running sentence',
-		'pinegrap-wedding|faq'                     => 'the deposit in a running sentence',
-		'pinegrap-wedding|shop'                    => 'the deposit in a running sentence',
 	);
 }
 

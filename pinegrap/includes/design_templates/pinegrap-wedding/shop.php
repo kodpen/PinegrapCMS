@@ -95,6 +95,14 @@ $catalog = array(
             'description' => lang('The deposit that holds your wedding date, and gift cards for a couple you love.'),
             'products'    => $shop_products,
         ),
+        // The deposits alone, for the price the pages' sentences name: the
+        // same products, found again by their SKU.
+        'deposits' => array(
+            'parent'      => 'wedding_shop',
+            'title'       => lang('Deposits'),
+            'description' => lang('The deposit that holds the date with each package.'),
+            'products'    => array_slice($shop_products, 0, count($packages)),
+        ),
     ),
 );
 
@@ -103,7 +111,7 @@ $catalog = array(
 // How paying works, in three steps.
 $shop_steps = array(
     $step(1, lang('Agree to the proposal'), lang('After the consultation we write the proposal under your enquiry, with the date, the package and the price.')),
-    $step(2, lang('Pay the deposit'), sprintf(lang('%s for the package of your proposal, at the checkout as for any order; your date is then yours.'), $money($deposit))),
+    $step(2, lang('Pay the deposit'), lang('For the package of your proposal, at the checkout as for any order; your date is then yours.')),
     $step(3, lang('The rest before the wedding'), lang('The balance is paid in parts before the wedding; we write to you under your enquiry.')),
 );
 
@@ -125,6 +133,7 @@ $shop_pages[] = array(
                     $col(array(
                         $section_header(lang('Holding your date'), lang('How it works')),
                         $el('ol', 'list-unstyled mb-0', lang('Steps'), $shop_steps),
+                        $widget('deposit_from'),
                     ), '', '6'),
                     $col(array(
                         $el('div', 'p-4 rounded-4 bg-body border', lang('Box'), array(
@@ -238,6 +247,14 @@ $shop_total_row = function ($name, $label, $token, $flag = '', $class = '', $sty
 };
 
 $shop_widgets = array(
+
+    // The lowest deposit as the shop has it, beside the sentences that
+    // speak of it (pg_design_template_price_widget()).
+    'deposit_from' => pg_design_template_price_widget(lang('deposit-from'), 'deposits',
+        $el('div', 'small mt-2 mb-0', lang('Deposits'), array(
+            $span(lang('Date-hold deposit, from'), 'me-1', lang('Label')),
+            $span($money($deposit), 'fw-semibold', lang('Price'), $bind('__price_formatted')),
+        ))),
 
     // The products on sale: the Deposits and Gift Cards group's products,
     // every one on one page. The notice after an add links this shop's

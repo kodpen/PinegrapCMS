@@ -506,7 +506,7 @@ $public_pages[] = array(
 // question is a search section of its own ($faq).
 $faq_group = function ($id, $title, $items) use ($el, $heading, $faq) {
     $children = array();
-    foreach ($items as $n => $q) $children[] = $faq($n + 1, $q[0], $q[1], $q[2], $id);
+    foreach ($items as $n => $q) $children[] = $faq($n + 1, $q[0], $q[1], $q[2], $id, isset($q[3]) ? $q[3] : array());
     return $el('div', 'mb-5', $title, array(
         $heading('h2', $title, 'pph-display h4 mb-3'),
         $el('div', 'accordion', lang('Questions'), $children, array('id' => $id)),
@@ -543,7 +543,7 @@ $public_pages[] = array(
                             array(lang('Who can see my gallery?'), lang('Only you, after signing in. If you want to share it with family or guests, ask us and we open it to them too.'), lang('privacy, private gallery, share, password')),
                         )),
                         $faq_group('ph-faq-payments', lang('Payments'), array(
-                            array(lang('Is there a deposit?'), sprintf(lang('Yes: from %1$s for a mini session to %2$s for a wedding, paid once we confirm your date and taken off the price.'), $money($package_deposits['mini']), $money($package_deposits['wedding'])), lang('deposit, down payment, balance')),
+                            array(lang('Is there a deposit?'), lang('Yes: each package has its own, paid once we confirm your date and taken off the price.'), lang('deposit, down payment, balance'), array($widget('deposit_from'))),
                             array(lang('What if I need to cancel?'), lang('Move your date once at no cost. If you cancel more than four weeks before, the deposit is returned; closer to the date it is kept.'), lang('cancel, cancellation, refund, change date')),
                         )),
                     ), '', '8'),

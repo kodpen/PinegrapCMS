@@ -385,14 +385,15 @@ $event_card = function ($sample_key = 'night_walk') use ($el, $para, $span, $lin
     ), '', '6');
 };
 
-// An adoption level (the adopt page): the level, the price a year and what
-// the adopter receives. The animals to adopt are shown beside the levels.
-$adoption_card = function ($key) use ($el, $heading, $span, $col, $check_list, $adoption_levels, $adoption_price_text) {
+// An adoption level (the adopt page): the level, the price a year as the
+// shop has it (adopt_price_<level>) and what the adopter receives. The
+// animals to adopt are shown beside the levels.
+$adoption_card = function ($key) use ($el, $heading, $span, $col, $check_list, $adoption_levels, $widget) {
     $a = $adoption_levels[$key];
     return $col(array(
         $el('article', 'card h-100 shadow-sm rounded-4 p-4', lang('Adoption Card'), array(
             $heading('h3', $a['title'], 'pzo-display h5 mb-1'),
-            $span($adoption_price_text($key), 'pzo-price d-block h4 fw-bold text-primary-emphasis mb-3', lang('Price')),
+            $widget('adopt_price_' . $key),
             $check_list($a['benefits'], 'list-unstyled small mb-0'),
         )),
     ), '', '4');

@@ -26,7 +26,7 @@ description: What the architect saw on the installed Bike Shop template (2026-12
 - Not looked at: an order placed to its end and the order pages, the other palettes on the inner pages. The site stays light when the device asks for dark.
 
 ## What is not a fault?
-- The news cards' pictures (a forest, a dashboard, a sparkler) and the products' icon tiles: the limit of the sample pictures, as long as no sentence names what a picture shows.
+- The news cards' pictures (a forest, a dashboard, a sparkler) and the icon tiles of products without a picture: the limit of the sample pictures, as long as no sentence names what a picture shows.
 - The installer offers Terracotta first while the template file's own palette is Amber: the first of a template's palette list is the one worn (`design-template-theme-suggestions.md`).
 
 Related: docs/memory/designer/design-template-bikeshop.md, docs/memory/designer/design-template-guards.md, docs/memory/workflow/decisions-made-product-265.md

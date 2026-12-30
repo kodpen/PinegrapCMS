@@ -303,7 +303,7 @@ $tour_pages[] = array(
 // Beside the tour's words, kept in view while the itinerary scrolls: the
 // trip at a glance in the Travel (Day by Day) block's list, the price, the
 // way to book this tour or ask for it to be changed, and the deposit.
-$tour_aside = function ($sample_key) use ($el, $heading, $para, $link, $span, $icon, $bind, $tv_page_link, $price_text, $length_text, $tours, $money, $deposit) {
+$tour_aside = function ($sample_key) use ($el, $heading, $para, $link, $span, $icon, $bind, $tv_page_link, $price_text, $length_text, $tours, $widget) {
     $t = $tours[$sample_key];
     $glance = function ($label, $children) use ($el) {
         return $el('div', '', $label, array(
@@ -331,8 +331,9 @@ $tour_aside = function ($sample_key) use ($el, $heading, $para, $link, $span, $i
             $link(lang('Change it to suit you'), '{{page:enquiry}}', 'btn btn-outline-primary w-100 mb-3'),
             $el('p', 'd-flex gap-2 small text-body-secondary mb-0', lang('Note'), array(
                 $icon('bi-info-circle', 'mt-1'),
-                $span(sprintf(lang('A request is not yet a booking: we confirm your places within a day, then a deposit of %s per traveller holds them.'), $money($deposit)), '', lang('Text')),
+                $span(lang('A request is not yet a booking: we confirm your places within a day, then a deposit per traveller holds them.'), '', lang('Text')),
             )),
+            $widget('deposit_from'),
         )),
     ));
 };

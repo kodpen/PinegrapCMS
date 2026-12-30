@@ -70,11 +70,14 @@ function test_variant_sets_list_source()
 }
 
 // The lists left with products alone though they hold more than one: each row
-// is tied to one product (a pin of the picture, a level of the seat plan).
+// is tied to one product (a pin of the picture, a level of the seat plan,
+// the price of one plan beside its words).
 function _test_variant_sets_products_only()
 {
 	return array(
 		'pinegrap-store'   => array('home_look_pins', 'home_look'),
+		'pinegrap-coworking' => array('day_pass_from', 'resident_from'),
+		'pinegrap-zoo'     => array('adopt_price_friend', 'adopt_price_keeper', 'adopt_price_guardian'),
 		'pinegrap-theatre' => array('home_seats', 'production_seats', 'visit_seats'),
 	);
 }

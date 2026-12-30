@@ -18,7 +18,7 @@ description: Events and Conferences template (pinegrap-events): its parts folder
 - The passes are products of a Tickets catalog group (`'catalog'` from `tickets.php`, `shippable => false`). The template has no `requires`: only the listing and the product, cart, checkout, order pages and `email_order` carry `requires => ecommerce`. The tickets page always stands, with the way to register and pay by invoice; its pass cards are the shop's ([[design-template-events-map-news]]).
 
 ## Where do the ticket prices come from? (1.0.3, #4822)
-- One table, `$pass_prices` in `parts.php` (USD, EUR, GBP, TRY), feeds the catalog products and the home's "Passes from"; `$money()` writes a price the way the shop does (`pg_money_text()`, base currency's figure and symbol, USD's figure for an unlisted currency, as `_pg_tpl_catalog()` chooses). The paid sample events use `$money()` too, and the conference reads `Passes from %s` with the Day Pass price. Before, the cards said "$149" and the shop "₺5.999,00".
+- One table, `$pass_prices` in `parts.php` (USD, EUR, GBP, TRY), feeds the catalog products; `$money()` writes a price the way the shop does (`pg_money_text()`, base currency's figure and symbol, USD's figure for an unlisted currency, as `_pg_tpl_catalog()` chooses). The paid sample events use `$money()` too, the conference says "With a conference pass", the home's lowest price is the shop's ([[design-template-prices-beside-text]]). Before, the cards said "$149" and the shop "₺5.999,00".
 
 ## What is deliberately not built?
 - Session collections and seat limits. Calendar, tickets (2.1.0): [[design-template-events-refresh]]; map, programme news (2.2.0): [[design-template-events-map-news]].
