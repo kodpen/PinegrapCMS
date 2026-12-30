@@ -1536,6 +1536,7 @@
     "Eraser size": "Tamaño del borrador",
     "Erasure": "Borrado",
     "Erasure not finished": "Borrado sin terminar",
+    "Erasure request": "Solicitud de borrado",
     "Erasures and retention rule runs are destruction records: their lines stay at least {var:1} years, whatever is set here.": "Los borrados y las ejecuciones de reglas de retención son registros de destrucción: sus líneas se conservan al menos {var:1} años, sea cual sea el valor definido aquí.",
     "Eritrea": "Eritrea",
     "Eritrean Nakfa": "Nakfa eritreo",

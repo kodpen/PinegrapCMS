@@ -1485,6 +1485,7 @@
     "Only an automatic campaign takes a blind copy address.": "Seule une campagne automatique accepte une adresse en copie cachée.",
     "Only an earlier task can be chosen. To wait for a later one, move this task below it with the Drag to change the order button: drag it, or use the arrow keys on it.": "Seule une tâche antérieure peut être choisie. Pour en attendre une ultérieure, placez cette tâche dessous avec le bouton Glissez pour changer l’ordre : faites-le glisser, ou utilisez les flèches dessus.",
     "Only an earlier task can be chosen; drag the task down to wait for a later one.": "Seule une tâche antérieure peut être choisie ; faites glisser la tâche vers le bas pour en attendre une ultérieure.",
+    "Only an erasure request can be opened over the API.": "L’API ne permet d’ouvrir qu’une demande d’effacement.",
     "Only an integration with a key and a secret can be an agent: a connection made by signing in acts as the person.": "Seule une intégration avec une clé et un secret peut être un agent : une connexion par authentification agit au nom de la personne.",
     "Only an invoice can be returned.": "Seule une facture peut être retournée.",
     "Only an issued invoice can repeat.": "Seule une facture émise peut se répéter.",

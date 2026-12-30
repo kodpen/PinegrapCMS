@@ -8,10 +8,11 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
-// The Privacy centre over the API, read only: the personal data inventory
-// with its transfers (includes/fn/privacy_inventory.php) and the request box
-// (includes/fn/privacy_requests.php). Every write stays on the panel, where a
-// person confirms it.
+// The Privacy centre over the API: the personal data inventory with its
+// transfers (includes/fn/privacy_inventory.php) and the request box
+// (includes/fn/privacy_requests.php). The one write opens an erasure request;
+// answering, erasing and refusing stay on the panel, where a person confirms
+// them.
 
 if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 
@@ -363,5 +364,98 @@ function api_privacy_request_read($params) {
 	$history = pg_schema_has('audit_log') ? db_items(api_privacy_request_steps_sql((int)$row['id'])) : array();
 
 	api_ok(api_privacy_request_detail_present(pg_privacy_request_held($row, null, ''), is_array($history) ? $history : array(), time()));
+
+}
+
+// The open erasure request of an address as answered, whatever its source,
+// or null.
+function api_privacy_request_open_one($email) {
+
+	$row = mysqli_fetch_assoc(api_query(pg_privacy_request_open_erasure_query($email)));
+
+	return !is_array($row) ? null : api_privacy_request_present(pg_privacy_request_held($row, null, ''), time());
+
+}
+
+// POST /privacy/requests
+//
+// Opens an erasure request that a person decides in the Privacy centre: it
+// erases, answers and mails nothing. Nobody proved the address, so the
+// request says so until staff checks who asks.
+function api_privacy_request_open($params) {
+
+	api_privacy_requests_require_table();
+
+	$input = array('kind' => isset($params['kind']) ? (string)$params['kind'] : 'erasure');
+
+	if ($input['kind'] !== 'erasure') {
+
+		api_fail_validation(lang('Only an erasure request can be opened over the API.'), 'kind');
+
+	}
+
+	foreach (array('email', 'name', 'message', 'received_on') as $key) {
+
+		$input[$key] = isset($params[$key]) ? (string)$params[$key] : '';
+
+	}
+
+	$checked = pg_privacy_request_from_input($input, time(), 0);
+
+	if (isset($checked['errors']['email'])) {
+
+		api_fail_validation(lang('Enter the address of the person who asks.'), 'email');
+
+	}
+
+	if (isset($checked['errors']['received_on'])) {
+
+		api_fail_validation(lang('Enter the day the request came: today or earlier.'), 'received_on');
+
+	}
+
+	$row = $checked['row'];
+	$open = api_privacy_request_open_one($row['email']);
+
+	// Nothing is written, so a rehearsal gets the same answer as the call.
+	if ($open !== null) {
+
+		api_ok($open);
+
+	}
+
+	api_dry_run_stop('created', 'privacy_request', array('kind' => 'erasure', 'received_at' => api_time($row['received_at']), 'due_at' => api_time($row['due_at'])));
+
+	// A client that timed out may repeat its call while the first one still
+	// runs: one of them opens the request, the other finds it. The
+	// connection's end gives the lock back; GET_LOCK names belong to the whole
+	// database server.
+	if ((int)db_value("SELECT GET_LOCK(CONCAT('pg_api_prv_', MD5(CONCAT(DATABASE(), ':', '" . e($row['email']) . "'))), 10)") !== 1) {
+
+		api_fail(503, 'service_unavailable', lang('Another request for this address is being opened. Try again.'));
+
+	}
+
+	$open = api_privacy_request_open_one($row['email']);
+
+	if ($open !== null) {
+
+		api_ok($open);
+
+	}
+
+	$added = pg_privacy_request_add($input, array('id' => 0), 'api');
+	$request = ($added['id'] > 0) ? pg_privacy_request_get($added['id']) : null;
+
+	if ($request === null) {
+
+		api_fail_server();
+
+	}
+
+	// order_total says where it came from, as an eBay notice's line does.
+	create_notification(array('action' => 'privacy_request', 'type' => 'warning', 'title' => (string)$request['id'], 'order_total' => 'api', 'user' => 'system'));
+
+	api_ok(api_privacy_request_present($request, time()), 201);
 
 }
