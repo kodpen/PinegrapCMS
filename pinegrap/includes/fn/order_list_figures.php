@@ -143,7 +143,7 @@ function pg_order_list_figures_sql(array $filter, $quick, $bucket, $previous = f
 
     // An order still to send is To ship only once it is paid and its goods
     // are out: a question for the few orders at that stage.
-    return "SELECT quick.bucket, quick.in_status, quick.in_type, quick.awaiting, quick.no_certificate,
+    return "SELECT quick.bucket, quick.in_status, quick.in_type, quick.awaiting, quick.no_certificate, quick.hand_over,
             (CASE WHEN quick.facts >= 10 THEN 1 ELSE 0 END) AS proof,
             " . ($settled_stage ? 'quick.facts' : "CASE WHEN quick.facts % 10 = 3 AND EXISTS (SELECT 1 FROM orders WHERE orders.id = quick.id AND " . $condition('to_ship') . ") THEN 4 ELSE quick.facts % 10 END") . " AS stage,
             COUNT(*) AS n, SUM(quick.total) AS total, SUM(quick.refunded) AS refunded, SUM(quick.other_currency) AS other_currency
@@ -155,10 +155,11 @@ function pg_order_list_figures_sql(array $filter, $quick, $bucket, $previous = f
                 " . $foreign . " AS other_currency,
                 " . $asked(array('awaiting_payment'), $one($condition('awaiting_payment')) . ', 0') . " AS awaiting,
                 " . $asked(array('no_certificate'), $one($condition('no_certificate')) . ', 0') . " AS no_certificate,
+                " . $asked(array('hand_over'), $one($condition('hand_over')) . ', 0') . " AS hand_over,
                 " . $asked(array('proof', 'to_ship', 'shipped', 'delivered'), $facts) . " AS facts
             FROM " . $orders . "
             LIMIT 9223372036854775807) AS quick
-        GROUP BY quick.bucket, quick.in_status, quick.in_type, quick.awaiting, quick.no_certificate, proof, stage";
+        GROUP BY quick.bucket, quick.in_status, quick.in_type, quick.awaiting, quick.no_certificate, quick.hand_over, proof, stage";
 }
 
 /**
@@ -326,7 +327,8 @@ function pg_order_list_figures(array $cells, $quick)
     foreach ($cells as $cell) {
         $n = (int) $cell['n'];
         $in = array('awaiting_payment' => (int) $cell['awaiting'] === 1, 'proof' => (int) $cell['proof'] === 1,
-            'no_certificate' => (int) ($cell['no_certificate'] ?? 0) === 1);
+            'no_certificate' => (int) ($cell['no_certificate'] ?? 0) === 1,
+            'hand_over' => (int) ($cell['hand_over'] ?? 0) === 1);
 
         foreach ($stages as $code => $stage) {
             $in[$code] = ((int) $cell['stage'] === $stage);
