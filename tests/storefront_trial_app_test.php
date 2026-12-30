@@ -30,7 +30,7 @@ function test_storefront_trial_origin_reads_an_address_one_way()
 
 function test_storefront_trial_settings_want_https_and_never_answer_the_key()
 {
-	$env = array('STOREFRONT_API' => 'https://shop.example/pinegrap/integration.php/', 'STOREFRONT_KEY' => 'pg_live_key', 'STOREFRONT_SECRET' => 'the-secret', 'STOREFRONT_ADDRESS' => 'https://front.example/');
+	$env = array('STOREFRONT_API' => 'https://shop.example/pinegrap/integration.php/', 'STOREFRONT_KEY' => 'pg_live_key', 'STOREFRONT_SECRET' => 'the-secret', 'STOREFRONT_ADDRESS' => 'https://front.example/', 'STOREFRONT_PASSWORD' => 'a-password-of-24-letters');
 	$settings = storefront_trial_settings($env, '127.0.0.1:8090');
 
 	pg_assert_same(array('api' => 'https://shop.example/pinegrap/integration.php', 'address' => 'https://front.example', 'errors' => array()), $settings);
@@ -42,11 +42,13 @@ function test_storefront_trial_settings_want_https_and_never_answer_the_key()
 		array('STOREFRONT_ADDRESS' => 'http://front.example'),
 		array('STOREFRONT_KEY' => ''),
 		array('STOREFRONT_SECRET' => ''),
+		array('STOREFRONT_PASSWORD' => ''),
+		array('STOREFRONT_PASSWORD' => 'fifteen-letters'),
 	) as $wrong) {
 		$errors = storefront_trial_settings($wrong + $env, '127.0.0.1:8090')['errors'];
 
 		pg_assert_same(1, count($errors), key($wrong));
-		pg_assert_same(false, strpos($errors[0], 'the-secret') || strpos($errors[0], 'pg_live_key'));
+		pg_assert_same(false, strpos($errors[0], 'the-secret') || strpos($errors[0], 'pg_live_key') || strpos($errors[0], 'fifteen-letters'));
 	}
 }
 
@@ -58,6 +60,30 @@ function test_storefront_trial_answers_its_own_host_alone()
 	foreach (array('', null, 'other.example', '127.0.0.1:8090', 'front.example:8443', 'x@front.example', 'front.example/x', 'front.example.other.example') as $host) {
 		pg_assert_same(false, storefront_trial_host_known($host, 'https://front.example'), json_encode($host));
 	}
+}
+
+function test_storefront_trial_password_is_tried_five_times_a_minute()
+{
+	$kept = '';
+
+	foreach (array(1000, 1000, 1010, 1030, 1059) as $now) {
+		list($taken, $kept) = storefront_trial_try($kept, $now);
+		pg_assert_same(true, $taken, $kept);
+	}
+
+	foreach (array(1059, 1059, 1059) as $now) {
+		list($taken, $kept) = storefront_trial_try($kept, $now);
+		pg_assert_same(array(false, '1000,6'), array($taken, $kept));
+	}
+
+	pg_assert_same(array(true, '1060,1'), storefront_trial_try($kept, 1060));
+	pg_assert_same(array(true, '900,1'), storefront_trial_try($kept, 900), 'a clock put back locks nobody out');
+}
+
+function test_storefront_trial_another_password_ends_a_visit()
+{
+	pg_assert_same(storefront_trial_pass('mark', 'one'), storefront_trial_pass('mark', 'one'));
+	pg_assert_same(false, storefront_trial_pass('mark', 'one') === storefront_trial_pass('mark', 'two'));
 }
 
 function test_storefront_trial_state_of_each_answer()

@@ -11,7 +11,7 @@
  *
  * Usage:  STOREFRONT_API=https://shop.example/pinegrap/integration.php \
  *         STOREFRONT_KEY=... STOREFRONT_SECRET=... \
- *         STOREFRONT_ADDRESS=https://front.example \
+ *         STOREFRONT_ADDRESS=https://front.example STOREFRONT_PASSWORD=... \
  *         php tools/storefront_trial_app.php [--listen=127.0.0.1:8090]
  *
  *   STOREFRONT_API      the API's address, as Application Access shows it
@@ -22,8 +22,11 @@
  *                       address of the tunnel or proxy in front of it, whose
  *                       host is written under Return addresses after a
  *                       payment. Without it the address it listens on.
+ *   STOREFRONT_PASSWORD 16 characters or more, typed once at /enter. Every
+ *                       other address answers 404 until then.
  *
- * The key stays in the environment: it is in no page, no log and no message.
+ * The key and the password stay in the environment: they are in no page, no
+ * log and no message.
  * No card number is read, sent or kept here; it is typed into Stripe's own
  * frame. A page is answered only for the host of STOREFRONT_ADDRESS.
  *
@@ -97,6 +100,10 @@ function storefront_trial_settings(array $env, $listen)
 		}
 	}
 
+	if (!isset($env['STOREFRONT_PASSWORD']) || (strlen($env['STOREFRONT_PASSWORD']) < 16)) {
+		$errors[] = 'STOREFRONT_PASSWORD has to have 16 characters or more.';
+	}
+
 	return array('api' => $api, 'address' => $address, 'errors' => $errors);
 }
 
@@ -112,6 +119,96 @@ function storefront_trial_host_known($host, $address)
 	$scheme = (string) substr($address, 0, (int) strpos($address, ':'));
 
 	return is_string($host) && ($host !== '') && (strpbrk($host, '/?@') === false) && (storefront_trial_origin($scheme . '://' . $host) === $address);
+}
+
+/* ----- The password ------------------------------------------------------- */
+
+/**
+ * Counts one more try of the password: five a minute, whoever they are from,
+ * as a tunnel gives every visitor one address.
+ *
+ * @param string $kept what the last try left, 'start of the minute,tries'
+ * @param int    $now
+ * @return array whether it may be compared, what is kept for the next
+ */
+function storefront_trial_try($kept, $now)
+{
+	$last = array_map('intval', explode(',', $kept . ',0'));
+	$fresh = ($last[0] > $now) || (($now - $last[0]) >= 60);
+	$tries = $fresh ? 1 : $last[1] + 1;
+
+	return array($tries <= 5, ($fresh ? $now : $last[0]) . ',' . min($tries, 6));
+}
+
+/** Whether another try is taken now. Without its file none is. */
+function storefront_trial_try_taken()
+{
+	$file = @fopen(storefront_trial_folder() . DIRECTORY_SEPARATOR . 'tries', 'c+');
+
+	if (!$file || !flock($file, LOCK_EX)) {
+		return false;
+	}
+
+	$try = storefront_trial_try((string) stream_get_contents($file), time());
+	$kept = rewind($file) && ftruncate($file, 0) && (fwrite($file, $try[1]) !== false);
+	fclose($file);
+
+	return $try[0] && $kept;
+}
+
+/** What a visit keeps once the password was typed: another password ends it. */
+function storefront_trial_pass($mark, $password)
+{
+	return hash_hmac('sha256', (string) $mark, (string) $password);
+}
+
+/** Opens the visit of the request's cookie; none is made for a stranger. */
+function storefront_trial_visit_open()
+{
+	$id = (isset($_COOKIE['storefront_trial']) && is_string($_COOKIE['storefront_trial'])) ? $_COOKIE['storefront_trial'] : '';
+
+	if ((preg_match('/^[A-Za-z0-9,-]{22,128}$/D', $id) !== 1) || !is_file(storefront_trial_folder() . DIRECTORY_SEPARATOR . 'sess_' . $id)) {
+		return false;
+	}
+
+	session_start();
+
+	return isset($_SESSION['mark'], $_SESSION['pass']) && is_string($_SESSION['pass'])
+		&& hash_equals(storefront_trial_pass($_SESSION['mark'], getenv('STOREFRONT_PASSWORD')), $_SESSION['pass']);
+}
+
+/** The page the password is typed on, and what becomes of one sent. */
+function storefront_trial_enter($posted)
+{
+	$told = '';
+
+	if ($posted) {
+		if (!storefront_trial_try_taken()) {
+			storefront_trial_refuse(429, 'Too many tries. Wait a minute.');
+
+			return;
+		}
+
+		$typed = (isset($_POST['password']) && is_string($_POST['password'])) ? $_POST['password'] : '';
+
+		if (hash_equals(hash('sha256', (string) getenv('STOREFRONT_PASSWORD')), hash('sha256', $typed))) {
+			if (session_status() !== PHP_SESSION_ACTIVE) {
+				session_start();
+			}
+
+			session_regenerate_id(true);
+			$mark = bin2hex(random_bytes(16));
+			$_SESSION = array('mark' => $mark, 'pass' => storefront_trial_pass($mark, getenv('STOREFRONT_PASSWORD')), 'carts' => array());
+			header('Location: /', true, 303);
+
+			return;
+		}
+
+		http_response_code(403);
+		$told = '<div class="told">This is not the password.</div>';
+	}
+
+	storefront_trial_page('Password', $told . '<form method="post" action="/enter"><label>Password<input type="password" name="password" autocomplete="current-password" autofocus></label><button>Go on</button></form>', array(), false);
 }
 
 /* ----- What an answer says ------------------------------------------------ */
@@ -344,8 +441,9 @@ function storefront_trial_confirm(array &$cart)
  * @param string $title
  * @param string $body   HTML
  * @param array  $policy further directives of the Content-Security-Policy
+ * @param bool   $inside whether the visit is open
  */
-function storefront_trial_page($title, $body, array $policy = array())
+function storefront_trial_page($title, $body, array $policy = array(), $inside = true)
 {
 	$policy += array(
 		'default-src'     => "'none'",
@@ -375,7 +473,7 @@ function storefront_trial_page($title, $body, array $policy = array())
 		. 'table{border-collapse:collapse;width:100%;margin:1rem 0}th,td{text-align:left;vertical-align:top;padding:.3rem .5rem;border-bottom:1px solid #d5d9de;overflow-wrap:anywhere}'
 		. '.told{padding:.75rem 1rem;border-left:.3rem solid #b3261e;background:#fbeceb}.done{border-color:#1b7f4b;background:#e9f6ef}'
 		. 'iframe[srcdoc],iframe.bank{width:100%;height:16rem;border:1px solid #d5d9de}iframe.bank{height:36rem}.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(14rem,1fr));gap:0 1rem}'
-		. '</style></head><body><p><a href="/">All carts of this browser</a></p><h1>' . storefront_trial_h($title) . '</h1>' . $body . '</body></html>';
+		. '</style></head><body>' . ($inside ? '<p><a href="/">All carts of this browser</a></p>' : '') . '<h1>' . storefront_trial_h($title) . '</h1>' . $body . '</body></html>';
 }
 
 /** Rows of name => text as a table. */
@@ -792,14 +890,23 @@ function storefront_trial_request()
 	}
 
 	session_name('storefront_trial');
-	session_start();
-
-	if (!isset($_SESSION['mark'])) {
-		$_SESSION = array('mark' => bin2hex(random_bytes(16)), 'carts' => array());
-	}
 
 	$path = (string) parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 	$posted = ($_SERVER['REQUEST_METHOD'] === 'POST');
+	$open = storefront_trial_visit_open();
+
+	if ($path === '/enter') {
+		storefront_trial_enter($posted);
+
+		return;
+	}
+
+	if (!$open) {
+		storefront_trial_refuse(404, 'There is no such page.');
+
+		return;
+	}
+
 	$ref = $posted ? storefront_trial_sent('c') : ((isset($_GET['c']) && is_string($_GET['c'])) ? $_GET['c'] : '');
 
 	if ($posted && !hash_equals($_SESSION['mark'], storefront_trial_sent('mark'))) {
@@ -859,7 +966,7 @@ function storefront_trial_start(array $args)
 	}
 
 	putenv('STOREFRONT_TRIAL_LISTEN=' . $listen);
-	echo 'Open ' . $settings['address'] . "/ and stop with Ctrl+C.\n";
+	echo 'Open ' . $settings['address'] . "/enter, type the password and stop with Ctrl+C.\n";
 	passthru(escapeshellarg(PHP_BINARY) . ' -S ' . $listen . ' ' . escapeshellarg(__FILE__), $code);
 
 	return $code;
