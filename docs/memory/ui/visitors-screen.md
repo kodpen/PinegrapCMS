@@ -20,7 +20,8 @@ module: visitor_periods
 - `pg_visitors_sections()` (same module): name => heading, in screen order: alerts, traffic, conversions, cart_recovery, sources, content, site_search, google, pages, speed, clicks, ai, places; its tab is in `pg_visitors_tabs()`.
 - The file `includes/visitors/<name>.php` (gate `PG_VISITORS_SCREEN`) defines `pg_visitors_section_<name>($period, $user)` returning HTML or `''`. The loader includes it when `pg_visitors_section_exists()`; the screen is not edited.
 - Over a long period of a large site some come after the page: [[visitors-late-sections]].
-- Draw with `includes/visitors/shell.php`: `pg_visitors_section()` (anchor `pg_visitors_anchor()`), `pg_visitors_block()`, `pg_visitors_tile()`, `pg_visitors_change()` (none or 0 before: a dash read out as "No earlier figure", never 0 %), `pg_visitors_change_cell()`, `pg_visitors_bars()`, `pg_visitors_table()` (text escaped, `array('html'=>…)` raw, `limit`, `hide_first`), `pg_visitors_empty()`, `pg_visitors_chart()` (canvas `aria-hidden`, JSON beside it, the figures in a hidden box). The look: `visitors-screen-look.md`.
+- Draw with `includes/visitors/shell.php`: `pg_visitors_section()` (anchor `pg_visitors_anchor()`), `pg_visitors_block()`, `pg_visitors_tile()`, `pg_visitors_change()` (none or 0 before: a dash read out as "No earlier figure", never 0 %), `pg_visitors_change_cell()`, `pg_visitors_bars()`, `pg_visitors_table()` (text escaped, `array('html'=>…)` raw, `limit`, `hide_first`), `pg_visitors_empty()`, `pg_visitors_chart()` (canvas `aria-hidden`, the figures in a hidden box).
+- The look: `visitors-screen-look.md`; cards: [[visitors-tab-cards]].
 - The Overview's chart has two measures, Visitors and Page views; New sessions is left out.
 - Each section edits only its labelled block in `pg_visitors.src.css`.
 
