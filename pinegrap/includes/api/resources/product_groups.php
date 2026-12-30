@@ -572,6 +572,13 @@ function api_product_groups_update($params) {
 
 	if (!empty($set)) {
 
+		// Before the group's own row: a refused write takes no picture away.
+		if ($images !== null) {
+
+			pg_product_group_pictures_save($id, $images, array('api' => true));
+
+		}
+
 		// Every field above feeds the meta half of the SEO score.
 		$set[] = "seo_analysis_current = '0'";
 
@@ -580,12 +587,6 @@ function api_product_groups_update($params) {
 				timestamp = UNIX_TIMESTAMP()
 			WHERE id = '" . $id . "'
 			LIMIT 1");
-
-		if ($images !== null) {
-
-			pg_product_group_pictures_more_save($id, $images, array('api' => true));
-
-		}
 
 	}
 

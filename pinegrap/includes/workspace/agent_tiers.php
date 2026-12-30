@@ -908,6 +908,40 @@ function ws_agent_undo_filled($type, $id)
 }
 
 /**
+ * Why a draft a job wrote (record_new) stays where it is, so that no Undo is
+ * offered for it: it no longer reads as it was written, by a person's edit
+ * or by the Status and the date its publication filled, and
+ * ws_agent_change_undo() would refuse. A record on the site is not asked: its
+ * publication goes back first.
+ *
+ * @param array $viewer
+ * @param array $change a row of ws_ai_changes
+ * @return string the reason, '' where nothing holds it and for another kind
+ */
+function ws_agent_undo_draft_stays($viewer, $change)
+{
+    if (((string) $change['record_type'] !== 'record_new') || ((string) $change['action'] !== 'create')
+        || ((string) db_value("SELECT complete FROM forms WHERE id = '" . (int) $change['record_id'] . "'") !== '0')) {
+        return '';
+    }
+
+    $reverse = ws_agent_undo_reverse($change);
+
+    if ($reverse === null) {
+        return '';
+    }
+
+    $back = array('action' => $reverse['action'], 'fields' => json_encode($reverse['fields'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) + $change;
+    $laid = ws_change_apply_record_check($viewer, $back);
+
+    if ($laid['ok'] && !ws_agent_undo_touched((string) $change['record_type'], (array) $laid['record'], (int) $change['decided_at'])) {
+        return '';
+    }
+
+    return ($laid['ok'] || $laid['stale']) ? lang('The record changed after this change, so it cannot be undone.') : (string) $laid['error'];
+}
+
+/**
  * Is the undo journal there? Files land before the upgrade (11.0.174).
  *
  * @return bool

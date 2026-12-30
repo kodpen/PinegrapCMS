@@ -346,6 +346,7 @@ function ws_roadmap_template_save($viewer, $plan_id, $template_id = 0)
     }
 
     $template_id = (int) $template_id;
+    $made_now = ($template_id <= 0);
     $now = time();
     $t = $made['template'];
     $values = "title = '" . e($t['title']) . "', all_day = '" . (int) $t['all_day'] . "', start_minute = '" . (int) $t['start_minute'] . "',
@@ -359,7 +360,6 @@ function ws_roadmap_template_save($viewer, $plan_id, $template_id = 0)
         }
 
         db("UPDATE ws_roadmap_templates SET " . $values . " WHERE id = '" . $template_id . "' AND user_id = '" . $user_id . "'");
-        db("DELETE FROM ws_roadmap_template_steps WHERE template_id = '" . $template_id . "'");
     } else {
         if ((int) db_value("SELECT COUNT(*) FROM ws_roadmap_templates WHERE user_id = '" . $user_id . "'") >= WS_ROADMAP_TEMPLATE_MAX) {
             return array('error' => lang(array('string' => 'You can keep at most {var:1} templates.', 'vars' => WS_ROADMAP_TEMPLATE_MAX)));
@@ -376,10 +376,20 @@ function ws_roadmap_template_save($viewer, $plan_id, $template_id = 0)
     $rows = array();
 
     foreach ($made['steps'] as $position => $step) {
-        $rows[] = "('" . $template_id . "', '" . (int) $position . "', '" . e($step['title']) . "', '" . (int) $step['day_offset'] . "', '" . (int) $step['has_day'] . "')";
+        $rows[] = array('position' => (string) (int) $position, 'title' => (string) $step['title'], 'day_offset' => (string) (int) $step['day_offset'], 'has_day' => (string) (int) $step['has_day']);
     }
 
-    db("INSERT INTO ws_roadmap_template_steps (template_id, position, title, day_offset, has_day) VALUES " . implode(', ', $rows));
+    // The new steps go in before the old ones go; a new template the database
+    // refused them for is not kept.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_rows_replace.php');
+
+    if (!pg_list_rows_replace('ws_roadmap_template_steps', 'template_id', $template_id, $rows)) {
+        if ($made_now) {
+            db_q("DELETE FROM ws_roadmap_templates WHERE id = ?", array((string) $template_id));
+        }
+
+        return array('error' => lang('The template could not be saved.'));
+    }
 
     return array('ok' => true, 'template_id' => $template_id, 'title' => $t['title']);
 }

@@ -72,6 +72,8 @@ function ws_assist_trial_tool_kinds()
         'find_post_homes'     => 'read',
         'read_posts'          => 'read',
         'read_page_as_visitor' => 'read',
+        'search_web'          => 'read',
+        'read_web_page'       => 'read',
         'read_flow'           => 'read',
         'read_flow_runs'      => 'read',
         'list_mail'           => 'read',

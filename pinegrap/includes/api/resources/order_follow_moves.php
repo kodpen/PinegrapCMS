@@ -413,6 +413,13 @@ function api_orders_send_again($params) {
 
 	}
 
+	// Parts alone come back; what goes again is a line.
+	if ($lines['parts']) {
+
+		api_fail_validation(lang('Each item is an object of order_item_id and quantity.'), 'items');
+
+	}
+
 	$addresses = api_rows("SELECT * FROM ship_tos WHERE order_id = '" . $id . "' ORDER BY id");
 
 	$ship_to_id = (int)($params['ship_to_id'] ?? ((count($addresses) === 1) ? $addresses[0]['id'] : 0));

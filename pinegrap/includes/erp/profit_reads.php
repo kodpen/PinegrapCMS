@@ -147,6 +147,19 @@ function erp_profit_products($product_ids)
 }
 
 /**
+ * Whether a return line is a kept part of its sold line's set, which came
+ * back later (erp_return_part_sql()). Pure.
+ *
+ * @param array $line   product_id of the return's line
+ * @param array $parent product_id of the line it was sold on
+ * @return bool
+ */
+function erp_profit_line_is_part($line, $parent)
+{
+    return ((int) $line['product_id'] > 0) && ((int) ($parent['product_id'] ?? 0) > 0) && ((int) $line['product_id'] !== (int) $parent['product_id']);
+}
+
+/**
  * The products whose cost of today the report may ask for: those of a move
  * without a cost, and those of a sales line no costed move stands for - its
  * components when it kept them. One too many costs nothing. Pure.
@@ -174,14 +187,16 @@ function erp_profit_products_to_cost($lines, $parents, $moves, $contents)
     foreach ($lines as $line) {
         $parent_id = (int) $line['parent_line_id'];
 
-        if (!empty($costed[(int) $line['id']]) || !empty($costed[$parent_id])) {
+        $part = erp_profit_line_is_part($line, $parents[$parent_id] ?? array());
+
+        if (!empty($costed[(int) $line['id']]) || (!$part && !empty($costed[$parent_id]))) {
             continue;
         }
 
         $ids[(int) $line['product_id'] ?: (int) ($parents[$parent_id]['product_id'] ?? 0)] = true;
 
-        foreach ($contents[(int) $line['id']] ?? $contents[$parent_id] ?? array() as $part) {
-            $ids[(int) $part['product_id']] = true;
+        foreach ($contents[(int) $line['id']] ?? ($part ? array() : ($contents[$parent_id] ?? array())) as $held) {
+            $ids[(int) $held['product_id']] = true;
         }
     }
 

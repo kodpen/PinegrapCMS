@@ -580,7 +580,8 @@ function pg_privacy_import_reports(array $scope, array $names, $name)
         return mb_strtolower((string) $email, 'UTF-8');
     }, $scope['plain_emails']));
     $pattern = pg_privacy_names_pattern($names);
-    $mine = _pg_privacy_export_in('item_id', $scope['contact_ids']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_old_numbers.php');
+    $mine = _pg_privacy_export_in('item_id', pg_privacy_scope_contact_numbers($scope));
     $keys = ($mine !== '') ? array_map('strval', (array) db_values("SELECT DISTINCT source_key FROM import_items WHERE kind = 'contact' AND " . $mine)) : array();
 
     foreach (($emails || $keys) ? db_values("SELECT id FROM imports WHERE status <> 'running' AND report <> ''") : array() as $id) {

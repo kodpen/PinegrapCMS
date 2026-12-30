@@ -578,11 +578,7 @@ function pg_products_import_submit_form_write($product_id, $fields, $row)
         return;
     }
 
-    db(
-        "DELETE FROM product_submit_form_fields
-        WHERE
-            (product_id = '" . $product_id . "')
-            AND (form_field_id NOT IN (SELECT id FROM form_fields WHERE page_id = '" . $page_id . "'))");
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_rows_replace.php');
 
     foreach ($fields as $field) {
         $value = trim(pg_products_import_row_value($row, $field['column']));
@@ -615,25 +611,17 @@ function pg_products_import_submit_form_write($product_id, $fields, $row)
                     AND (form_field_id = '" . $field_id . "')"));
         }
 
-        db(
-            "DELETE FROM product_submit_form_fields
-            WHERE
-                (product_id = '" . $product_id . "')
-                AND (action = '" . e($field['action']) . "')
-                AND (form_field_id = '" . $field_id . "')");
-
-        db(
-            "INSERT INTO product_submit_form_fields (
-                product_id,
-                action,
-                form_field_id,
-                value)
-            VALUES (
-                '" . $product_id . "',
-                '" . e($field['action']) . "',
-                '" . $field_id . "',
-                '" . e($value) . "')");
+        pg_list_rows_replace_where('product_submit_form_fields', array(
+            'product_id' => $product_id,
+            'action' => (string) $field['action'],
+            'form_field_id' => $field_id), array(array('value' => $value))) or output_error('Query failed.');
     }
+
+    db(
+        "DELETE FROM product_submit_form_fields
+        WHERE
+            (product_id = '" . $product_id . "')
+            AND (form_field_id NOT IN (SELECT id FROM form_fields WHERE page_id = '" . $page_id . "'))");
 }
 
 // The columns of a row whose cell is only what a spreadsheet left of the

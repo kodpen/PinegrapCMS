@@ -22,7 +22,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values_card.php');
 /**
  * The kinds of read_site and read_module that tell what the shop shows or
  * how it is set up, no person. Read whole, but for a record no visitor opens
- * (ws_contact_values_open()).
+ * (ws_contact_values_open()). The texts of the translation store are not among
+ * them: form records' answers stand there too.
  *
  * @return string[]
  */
@@ -30,7 +31,7 @@ function ws_contact_values_open_kinds()
 {
     return array('pages', 'products', 'product_groups', 'product_attributes', 'offers', 'menus', 'short_links', 'files', 'folders', 'artifacts', 'zones', 'tax_zones',
         'countries', 'ship_date_adjustments', 'forms', 'form_fields', 'form_record_view', 'calendars', 'calendar_events', 'calendar_locations',
-        'translation_strings', 'translation_progress', 'translation_updates', 'glossary');
+        'translation_progress', 'glossary');
 }
 
 /**
@@ -303,7 +304,7 @@ function ws_contact_values_row($row, $form_id = 0, $name = '')
 {
     if (!is_array($row)) {
         // One word is a code or a number of the record, but in a field people write in.
-        $written = preg_match('/\s/', is_string($row) ? trim($row) : '') || preg_match('/note|comment|message|text|description|reason|title|subject|label|value/', $name);
+        $written = preg_match('/\s/', is_string($row) ? trim($row) : '') || preg_match('/note|comment|message|text|description|reason|title|subject|label|value|source|translation|^before$|^after$/', $name);
 
         return is_string($row) ? ws_contact_values_masked($row, !$written) : $row;
     }

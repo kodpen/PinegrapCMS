@@ -85,7 +85,7 @@ $course_lessons = ($course_input !== null) ? $course_input['lessons'] : (($cours
 $course_learners = ($course !== null) ? pg_course_learners($course) : array();
 
 if (($course_view === 'learners') && (($_GET['csv'] ?? '') === '1')) {
-    pg_list_excel_capture(array(2 => 'date', 3 => 'number', 4 => 'number', 5 => 'date', 6 => 'date'), lang('Learners'));
+    pg_list_excel_capture(array(2 => 'date', 3 => 'number', 4 => 'number', 5 => 'date', 6 => 'date'), (lang(array('string' => 'Learners (of a course)', 'if_known' => true)) ?? lang('Learners')));
     pg_csv_download_start('course-' . $course_id . '-learners.csv');
 
     foreach (pg_course_learners_csv_rows($course_learners) as $csv_row) {
@@ -101,7 +101,7 @@ $course_toolbar = array('grow' => '');
 if ($course !== null) {
     $course_toolbar['view'] = '<span class="pg-seg">'
         . '<a class="pg-seg-item' . (($course_view === 'course') ? ' is-active" aria-current="page' : '') . '" href="edit_course.php?id=' . $course_id . '">' . h(lang('Course')) . '</a>'
-        . '<a class="pg-seg-item' . (($course_view === 'learners') ? ' is-active" aria-current="page' : '') . '" href="edit_course.php?id=' . $course_id . '&amp;view=learners">' . h(lang('Learners')) . ' <span class="pg-seg-count">' . count($course_learners) . '</span></a>'
+        . '<a class="pg-seg-item' . (($course_view === 'learners') ? ' is-active" aria-current="page' : '') . '" href="edit_course.php?id=' . $course_id . '&amp;view=learners">' . h((lang(array('string' => 'Learners (of a course)', 'if_known' => true)) ?? lang('Learners'))) . ' <span class="pg-seg-count">' . count($course_learners) . '</span></a>'
         . '</span>';
 }
 
@@ -186,7 +186,7 @@ if ($course_view === 'learners') {
         <div class="col-12">
             ' . $liveform->get_messages() . '
             ' . pg_screen_toolbar($course_toolbar) . '
-            ' . pg_list_table_html($learner_list['source'], $learner_list['page'], lang('Learners')) . '
+            ' . pg_list_table_html($learner_list['source'], $learner_list['page'], (lang(array('string' => 'Learners (of a course)', 'if_known' => true)) ?? lang('Learners'))) . '
             <form method="post" action="edit_course.php" id="course_reset_form" hidden>
                 ' . get_token_field() . '
                 <input type="hidden" name="id" value="' . $course_id . '" />
@@ -282,7 +282,7 @@ if ($course !== null) {
     $course_completed = count(array_filter(array_column($course_learners, 'completed_at')));
     $course_status = '<dl class="row pg-text-2 mb-0">
             <dt class="col-7 fw-normal fg-secondary">' . h(lang('Lessons')) . '</dt><dd class="col-5 text-end pg-tabular">' . count(pg_course_lessons($course_id)) . '</dd>
-            <dt class="col-7 fw-normal fg-secondary">' . h(lang('Learners')) . '</dt><dd class="col-5 text-end pg-tabular"><a href="edit_course.php?id=' . $course_id . '&amp;view=learners">' . count($course_learners) . '</a></dd>
+            <dt class="col-7 fw-normal fg-secondary">' . h((lang(array('string' => 'Learners (of a course)', 'if_known' => true)) ?? lang('Learners'))) . '</dt><dd class="col-5 text-end pg-tabular"><a href="edit_course.php?id=' . $course_id . '&amp;view=learners">' . count($course_learners) . '</a></dd>
             <dt class="col-7 fw-normal fg-secondary">' . h(lang('Completed')) . '</dt><dd class="col-5 text-end pg-tabular">' . $course_completed . '</dd>
         </dl>';
 

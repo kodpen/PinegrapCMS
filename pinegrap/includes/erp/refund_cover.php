@@ -161,7 +161,9 @@ function erp_order_refund_events($order_id, array $source, array $map)
     if (pg_returns_ready() && pg_schema_has('order_returns', 'refund_amount')) {
         foreach ((array) db_items("SELECT id FROM order_returns WHERE order_id = '" . $order_id . "' AND refunded_at > 0 AND refund_amount > 0 ORDER BY refunded_at, id") as $row) {
             $return = pg_return_load((int) $row['id']);
-            $lines = $return ? pg_return_invoice_units($return, $map) : null;
+            // A kept part of a set that came back later is no piece of the line:
+            // its refund and its return invoice are one figure.
+            $lines = $return ? array_filter((array) pg_return_invoice_units($return, $map), 'is_int', ARRAY_FILTER_USE_KEY) : null;
 
             if ($lines) {
                 $events[] = array('lines' => $lines, 'items' => array_diff_key(pg_return_refund_quantities($return), pg_return_kept_of_return($order_id, (int) $row['id'])['whole']));

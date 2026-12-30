@@ -6,6 +6,8 @@
  *
  *   GET  ?pane=security   the cards, as JSON carrying HTML
  *   POST pane=security    saves that category and answers in JSON
+ *   POST ?page=security   the same save, sent from an open drawer of the page
+ *                         settings_security.php
  *
  * The settings are a modal the panel can open from any screen, so there is no
  * page to render and no redirect to follow: the answer is always JSON, even
@@ -414,6 +416,19 @@ $saved_line = pg_settings_saved_line($relocalize);
 
 if ($saved_line !== '') {
     $liveform->add_notice($saved_line);
+}
+
+// Saved from a drawer of a settings page: the page goes where its own post
+// would have sent it, and draws the notices and warnings left in the form.
+$page = pg_settings_page_of(isset($_GET['page']) ? $_GET['page'] : null, $pane);
+
+if ($page !== '') {
+    pg_settings_pane_respond(array(
+        'status' => 'success',
+        'pane'   => $pane,
+        'go'     => (pg_settings_go() !== '') ? pg_settings_go() : ($scheme . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/' . $page),
+        'token'  => (isset($_SESSION['software']['token']) ? $_SESSION['software']['token'] : ''),
+    ));
 }
 
 // The page is reloaded and the dialog asks for the pane again; that read hands

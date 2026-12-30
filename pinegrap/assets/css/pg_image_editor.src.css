@@ -1342,12 +1342,24 @@
 }
 
 .pgie-notice.pgie-error {
+  width: max-content;
+  max-width: calc(100% - 32px);
   color: var(--pgie-danger);
   font-weight: 600;
+  text-align: center;
 }
 
-/* A file that could not be opened: no tool panel, only the message. */
+/* "Try again" under the message */
+.pgie-notice .pgie-btn {
+  display: flex;
+  margin: 12px auto 0;
+  color: var(--pgie-tx);
+}
+
+/* A file that could not be opened: no tool panel, only the message. Both
+   classes of a panel with parts, whose own display would show it. */
 .pgie-failed .pgie-panel,
+.pgie-failed .pgie-panel.pgie-panel-parts,
 .pgie-failed .pgie-mini {
   display: none;
 }

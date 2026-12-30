@@ -4,7 +4,7 @@
  *
  * A product group's pictures as one list: the cover (product_groups.image_name)
  * first, then the further ones (product_groups_images_xref), as Edit Product
- * Group shows and saves them. Read and written here for a Workspace change
+ * Group shows and saves them. Written here for that screen, a Workspace change
  * and the Site API.
  *
  * @author      Erdal Güral (Kodpen)
@@ -44,8 +44,10 @@ function pg_product_group_pictures($group)
 }
 
 /**
- * Gives a group these pictures in place of the ones it has. The names are
- * checked and the group is stamped by the caller.
+ * Gives a group these pictures in place of the ones it has: the further ones
+ * go in first, then the cover is set and the old ones go, so a refused write
+ * takes no picture away. The names are checked and the group is stamped by the
+ * caller, which calls this before it writes the group's own row.
  *
  * @param int      $group_id
  * @param string[] $names the cover first; none takes them all away
@@ -54,24 +56,17 @@ function pg_product_group_pictures($group)
  */
 function pg_product_group_pictures_save($group_id, $names, $opts = array())
 {
-    pg_catalog_query("UPDATE product_groups SET image_name = '" . e((string) (array_values((array) $names)[0] ?? '')) . "' WHERE id = '" . (int) $group_id . "'", 'exec', $opts);
-    pg_product_group_pictures_more_save($group_id, $names, $opts);
-}
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_rows_replace.php');
 
-/**
- * The same without the cover, for a caller that writes the group's own row.
- *
- * @param int      $group_id
- * @param string[] $names the cover first
- * @param array    $opts
- */
-function pg_product_group_pictures_more_save($group_id, $names, $opts = array())
-{
     $group_id = (int) $group_id;
+    $names = array_values(array_map('strval', (array) $names));
+    $held = pg_catalog_query("SELECT file_name FROM product_groups_images_xref WHERE product_group = '" . $group_id . "'", 'rows', $opts);
+    $more = pg_list_rows_statements('product_groups_images_xref', 'product_group', $group_id, array_map(function ($name) {
+        return array('file_name' => $name);
+    }, array_slice($names, 1)), $held);
+    $cover = "UPDATE product_groups SET image_name = '" . e($names[0] ?? '') . "' WHERE id = '" . $group_id . "'";
 
-    pg_catalog_query("DELETE FROM product_groups_images_xref WHERE product_group = '" . $group_id . "'", 'exec', $opts);
-
-    foreach (array_slice(array_values((array) $names), 1) as $name) {
-        pg_catalog_query("INSERT INTO product_groups_images_xref (product_group, file_name) VALUES ('" . $group_id . "', '" . e($name) . "')", 'exec', $opts);
+    foreach (array_merge($more['add'], array($cover), $more['drop']) as $sql) {
+        pg_catalog_query($sql, 'exec', $opts);
     }
 }

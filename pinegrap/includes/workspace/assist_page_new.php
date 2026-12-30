@@ -1228,7 +1228,7 @@ function ws_assist_pn_diff_html($data, $change, $names, $url)
         $body = '<p class="pg-text-2 ws-diff-empty">' . h(lang('You may not read this record, so the values are not shown.')) . '</p>';
     } else {
         $texts = array_values(array_filter(array_map(function ($text) {
-            return trim(html_entity_decode(strip_tags((string) $text), ENT_QUOTES, 'UTF-8'));
+            return ws_change_plain_text($text);
         }, (array) ($values['words'] ?? array())), 'strlen'));
         $content = '';
 

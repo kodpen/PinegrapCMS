@@ -4672,10 +4672,47 @@ body.workspace #header .pg-searchbar-kbd {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+/* While a campaign runs: its name beside the licence's state. The name alone
+   gives way in a narrow row, never the state or the days. */
+#header .pg-lic-named {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+#header .pg-lic-row:has(.pg-lic-named) {
+  gap: 0.5rem;
+}
+#header .pg-lic-named > .pg-lic-label {
+  flex: 0 0 auto;
+}
+#header .pg-lic-gift {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+}
+#header .pg-lic-gift > .pg-pill {
+  min-width: 0;
+}
+#header .pg-lic-gift > .pg-pill::before {
+  content: none;
+}
+#header .pg-lic-gift .text-truncate {
+  line-height: 1.4;
+}
+#header .pg-lic-more {
+  flex: 0 0 auto;
+}
 #header .pg-lic-meta {
   flex: 0 0 auto;
   font-weight: 400;
   opacity: 0.85;
+}
+#header .pg-lic-named + .pg-lic-meta {
+  color: var(--pg-fg-2);
+  opacity: 1;
 }
 #header .pg-lic-chev {
   flex: 0 0 auto;
@@ -16718,6 +16755,9 @@ body.workspace_channels .software-content:not(:has(.ws-home)) > #footer {
 }
 .ws-agent-form:first-child > .ws-agset-section:first-child {
   margin-top: 0;
+}
+.ws-ai-row + .pg-sub-fold {
+  margin-top: 24px;
 }
 .ws-agset-section > .pg-group-label {
   margin: 0 0 8px;
@@ -49358,8 +49398,12 @@ body.workspace.workspace_site_keeper .ws-shell-main {
   [data-ws-keeper-run] .pg-sub-fold-name {
     flex: 1 1 100%;
   }
+  /* The time stays whole; a long result takes the next line. */
   [data-ws-keeper-run] .pg-sub-fold-state {
-    white-space: normal;
+    flex: 1 0 auto;
+  }
+  [data-ws-keeper-run] .pg-sub-fold-chevron {
+    margin-inline-start: auto;
   }
 }
 /* The line a rehearsal speaks in: always there for a screen reader, no room

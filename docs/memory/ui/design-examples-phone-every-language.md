@@ -10,7 +10,7 @@ description: Design examples and the screens copied from it fit 390 and 360 px i
 ## Which rule lets what give way?
 - A row's name in a card (`.pg-card-inner-row > * > .pg-list-row-title`) breaks onto a second line. `.pg-list-row-title` keeps one line and ends in "…", but an ellipsis needs a box: a `<strong>` or `<label>` title inside a plain block is inline, so it ran past the card. Elsewhere such a title takes `d-block`.
 - A gathered line (`.pg-gather-line`): the `<span>` between breaks, the end (`.pg-gather-line-end`) stays whole, the start (`<b>`) breaks only past 60% of the line. An older run in the bell keeps one line with "…".
-- Tabs in one track that may be long carry `pg-list-seg` beside `pg-seg`: they scroll inside their track. `pg-seg-wrap` is for a choice of long labels that may take two lines.
+- Tabs in one track that may be long carry `pg-list-seg` beside `pg-seg`: they scroll inside their track; so do the filter segments of "Segmented control and status" (27 px too wide at 390 in German before #23696). `pg-seg-wrap` is for a choice of long labels that may take two lines.
 - The people picker (`.ws-pp`) and the WhatsApp template's own value (`.pg-wa-own`) are never wider than what holds them.
 - The channel bar's chips lose their words by `fitBar()`; the still example has no script, so a rule hides them under 576 px.
 - The news pill (`.ws-news-pill`) stays inside the conversation: the name shortens first, on a narrow conversation the button's word. `width: fit-content` alone keeps a flex box as wide as its longest words.

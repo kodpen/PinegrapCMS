@@ -333,7 +333,7 @@ function pg_privacy_link_prepare(array $request, array $operator, array $choice 
     if ($built['status'] !== 'ok') {
         $out['status'] = $built['status'];
 
-        return $out + array('accounts_left' => (int) ($built['accounts_left'] ?? 0), 'left' => (int) ($built['left'] ?? 0));
+        return $out + array('accounts_left' => (int) ($built['accounts_left'] ?? 0), 'left' => (int) ($built['left'] ?? 0) + (int) ($built['found']['old']['left'] ?? 0));
     }
 
     $dir = pg_privacy_link_dir();

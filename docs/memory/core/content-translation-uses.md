@@ -27,4 +27,4 @@ description: translation_uses (where a text of the front-end translation is draw
 Before #849 (PR #1018) a deleted page's uses stayed for ever: the whole-site counter never reached 100 %, "Update translations" sent the dead texts to Google / Pinegrap AI / Claude on every run, and Approve all / Clear translations counted them. Page delete paths are many (page editor, bulk edit, designer, File Manager, recycle bin moves), so the store is cleaned where it is read rather than on each of them.
 
 ## What is not pruned here?
-`form_records` of a widget no page places: the Forms group keeps the records of every widget that includes them (`pg_tr_record_forms()`). The external API counts reflect the last prune (screen open or whole-site update).
+`form_records` of a widget no page places: the Forms group keeps the records of every widget that includes them (`pg_tr_record_forms()`). Deleted records: [[translation-record-texts]]. API counts reflect the last prune (screen open, whole-site update).

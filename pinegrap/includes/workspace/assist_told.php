@@ -56,7 +56,7 @@ function ws_assist_told_reads($name, $args, $kinds)
         case 'mark_checks': case 'ask_question': case 'note_for_next_time': case 'keeper_note': case 'hand_over': case 'set_wake': case 'propose_rhythm': case 'load_tools': case 'find_photos': case 'draw_picture': case 'draw_canvas':
         case 'read_3d_guide': case 'draw_3d': case 'find_components': case 'read_recipe':
         case 'make_live_page': case 'write_document': case 'propose_task': case 'add_task_note': case 'propose_scheduled_action': case 'draft_post':
-        case 'name_stuck_cause':
+        case 'name_stuck_cause': case 'search_web': case 'read_web_page':
             return array();
 
         // Worked out from the counts the Visitors screens show.

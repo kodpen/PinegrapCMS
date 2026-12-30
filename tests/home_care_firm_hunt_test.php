@@ -58,7 +58,7 @@ function test_home_care_export_lists_the_visits()
 	pg_assert_contains('`contact_id` IN (7, 9)', $sql, 'by the person\'s contacts');
 	pg_assert_false(strpos($sql, 'note') !== false, 'the team\'s own note is not read');
 	pg_assert_same('', pg_privacy_export_visits_sql(array()), 'nobody, nothing');
-	pg_assert_contains('pg_privacy_export_visits_sql($contact_ids)', pg_test_function_source('pg_privacy_export_collect'));
+	pg_assert_contains('pg_privacy_export_visits_sql($contact_ids, $old)', pg_test_function_source('pg_privacy_export_collect'));
 }
 
 // Before "Erase" the office reads what is still ahead: the visits, which lose

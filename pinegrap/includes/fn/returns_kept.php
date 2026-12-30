@@ -198,7 +198,8 @@ function pg_return_kept_of_values($return_id, $order_item_id, array $values)
 /**
  * Returned sets whose buyer kept something, as pieces of their order lines:
  * those of the order's refunded returns, the oldest refund first, or of one
- * return alone.
+ * return alone. A kept part that came back since is still one of them: what it
+ * gave back is pg_return_later_given().
  *
  * @param int  $order_id
  * @param int  $return_id 0: every refunded return of the order
@@ -221,6 +222,7 @@ function pg_return_kept_pieces($order_id, $return_id = 0, $received = false)
         FROM order_returns
         INNER JOIN order_return_items ON order_return_items.return_id = order_returns.id
         WHERE (order_returns.order_id = '" . (int) $order_id . "')
+            AND (order_return_items.quantity > 0)
             AND " . (((int) $return_id > 0) ? "(order_returns.id = '" . (int) $return_id . "')"
                 : ("((order_returns.refunded_at > 0)" . ($received ? " OR (order_returns.status IN ('received', 'closed') AND (order_returns.received_at > 0))" : "") . ")")) . "
         ORDER BY (order_returns.refunded_at = 0), order_returns.refunded_at, order_returns.id, order_return_items.id");
@@ -433,16 +435,18 @@ function pg_return_rows_parts(array $returns)
 }
 
 /**
- * A line's kept parts named in the language held at the moment, as its own
- * name is (pg_tr_data_text()).
+ * A line's kept parts, and those that come back later, named in the language
+ * held at the moment, as its own name is (pg_tr_data_text()).
  *
  * @param array $line a line of pg_return_rows_parts()
  * @return array the same line
  */
 function pg_return_kept_translated(array $line)
 {
-    foreach ($line['kept'] ?? array() as $index => $part) {
-        $line['kept'][$index]['name'] = (string) pg_tr_data_text((string) $part['name']);
+    foreach (array('kept', 'coming') as $list) {
+        foreach ($line[$list] ?? array() as $index => $part) {
+            $line[$list][$index]['name'] = (string) pg_tr_data_text((string) $part['name']);
+        }
     }
 
     return $line;
@@ -489,7 +493,8 @@ function pg_return_kept_shares($order_id, $return_id)
 }
 
 /**
- * How many units of each order line a return holds. Pure.
+ * How many units of each order line a return holds. A line of which only a
+ * kept part comes back (pg_return_later_items()) has none. Pure.
  *
  * @param array $return pg_return_load()
  * @return array order item id => quantity
@@ -499,6 +504,10 @@ function pg_return_refund_quantities(array $return)
     $quantities = array();
 
     foreach ($return['items'] as $item) {
+        if ((int) $item['quantity'] <= 0) {
+            continue;
+        }
+
         $quantities[(int) $item['order_item_id']] = ($quantities[(int) $item['order_item_id']] ?? 0) + (int) $item['quantity'];
     }
 

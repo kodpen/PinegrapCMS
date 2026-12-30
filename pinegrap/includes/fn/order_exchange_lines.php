@@ -28,18 +28,26 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * of a set they kept stays sold, in proportion. Pure.
  *
  * @param array $row price, sold, tax_total, units, subtotal, discount,
- *                   prices_include_tax, kept_amount (minor units, tax included)
+ *                   prices_include_tax, kept_amount (minor units, tax included),
+ *                   later (what kept parts that came back later gave back, as
+ *                   kept_amount; the line then has no units)
  * @return int[] line, net: minor units of the order's currency
  */
 function pg_order_exchange_line_amounts(array $row)
 {
-    $units = (int) $row['units'];
+    $later = (int) ($row['later'] ?? 0);
+    $units = ($later > 0) ? (int) $row['sold'] : (int) $row['units'];
     $goods = (int) $row['price'] * $units;
     $tax = (int) $row['tax_total'] * $units / max(1, (int) $row['sold']);
     $inside = !empty($row['prices_include_tax']);
     $share = ((int) $row['subtotal'] > 0) ? min(1, max(0, (int) $row['discount']) / (int) $row['subtotal']) : 0;
     $worth = ($goods + ($inside ? 0 : $tax)) * (1 - $share);
     $back = ($worth > 0) ? 1 - min(1, max(0, (int) $row['kept_amount']) / $worth) : 1;
+
+    if ($later > 0) {
+        $back = ($worth > 0) ? min(1, $later / $worth) : 0;
+    }
+
     $line = $goods - ($inside ? $tax : 0);
 
     return array('line' => (int) round($line * $back), 'net' => (int) round($line * (1 - $share) * $back));
@@ -67,7 +75,7 @@ function pg_order_exchange_lines($where)
     $kept = pg_schema_has('order_return_item_parts', 'kept_amount');
     $parts = "FROM order_return_item_parts AS parts WHERE parts.return_item_id = back.id";
     $rows = (array) db_items(
-        "SELECT orders.id AS order_id, orders.order_date, order_items.id AS order_item_id, order_items.product_id,
+        "SELECT orders.id AS order_id, orders.order_date, back.return_id, order_items.id AS order_item_id, order_items.product_id,
             back.quantity AS units, order_items.quantity AS sold, order_items.price, order_items.tax_total,
             sold_order.subtotal, sold_order.discount,
             " . (pg_schema_has('orders', 'prices_include_tax') ? 'sold_order.prices_include_tax' : '0') . " AS prices_include_tax,
@@ -85,8 +93,16 @@ function pg_order_exchange_lines($where)
             AND NOT ((SELECT COALESCE(SUM(parts.quantity), 0) " . $parts . ") > 0
                 AND NOT EXISTS (SELECT 1 " . $parts . " AND parts.kept_quantity < parts.quantity))" : ''));
     $lines = array();
+    $later = array();
+
+    // Kept parts that came back later stand on a line of no units.
+    if ($kept && in_array(0, array_map('intval', array_column($rows, 'units')), true)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_kept_later.php');
+        $later = pg_return_later_amounts(array_column($rows, 'return_id'));
+    }
 
     foreach ($rows as $row) {
+        $row['later'] = $later[(int) $row['return_id']][(int) $row['order_item_id']] ?? 0;
         $amounts = ((int) $row['charged'] === 1) ? pg_order_exchange_line_amounts($row) : array('line' => 0, 'net' => 0);
         $lines[] = array(
             'order_id'      => (int) $row['order_id'],
@@ -105,7 +121,8 @@ function pg_order_exchange_lines($where)
 
 /**
  * How many pieces of a product came back for exchange orders inside sets:
- * what each set held of it (order_item_components) less the pieces kept.
+ * what each set held of it (order_item_components) less the pieces kept, and
+ * those of them that came back later.
  *
  * @param int    $product_id
  * @param string $where      SQL over orders, the exchange order
@@ -121,7 +138,7 @@ function pg_order_exchange_pieces($product_id, $where)
 
     return (int) db_value(
         "SELECT COALESCE(SUM(CAST(held.quantity * back.quantity AS SIGNED)" . (pg_schema_has('order_return_item_parts', 'kept_quantity')
-            ? " - COALESCE((SELECT SUM(parts.kept_quantity) FROM order_return_item_parts AS parts WHERE parts.return_item_id = back.id AND parts.product_id = held.product_id), 0)" : '') . "), 0)
+            ? " + COALESCE((SELECT SUM(CASE WHEN back.quantity = 0 THEN CAST(parts.quantity AS SIGNED) ELSE 0 END - CAST(parts.kept_quantity AS SIGNED)) FROM order_return_item_parts AS parts WHERE parts.return_item_id = back.id AND parts.product_id = held.product_id), 0)" : '') . "), 0)
         FROM order_returns
         INNER JOIN orders ON orders.id = order_returns.exchange_order_id
         INNER JOIN order_return_items AS back ON back.return_id = order_returns.id
