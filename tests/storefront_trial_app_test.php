@@ -31,24 +31,51 @@ function test_storefront_trial_origin_reads_an_address_one_way()
 function test_storefront_trial_settings_want_https_and_never_answer_the_key()
 {
 	$env = array('STOREFRONT_API' => 'https://shop.example/pinegrap/integration.php/', 'STOREFRONT_KEY' => 'pg_live_key', 'STOREFRONT_SECRET' => 'the-secret', 'STOREFRONT_ADDRESS' => 'https://front.example/', 'STOREFRONT_PASSWORD' => 'a-password-of-24-letters');
-	$settings = storefront_trial_settings($env, '127.0.0.1:8090');
+	$settings = storefront_trial_settings($env);
 
 	pg_assert_same(array('api' => 'https://shop.example/pinegrap/integration.php', 'address' => 'https://front.example', 'errors' => array()), $settings);
-	pg_assert_same('http://127.0.0.1:8090', storefront_trial_settings(array('STOREFRONT_ADDRESS' => '') + $env, '127.0.0.1:8090')['address']);
+	pg_assert_same(array(), storefront_trial_settings(array('STOREFRONT_ADDRESS' => 'http://localhost:8099') + $env)['errors']);
 
 	foreach (array(
 		array('STOREFRONT_API' => 'http://shop.example/pinegrap/integration.php'),
 		array('STOREFRONT_API' => 'https://shop.example/integration.php?x=1'),
 		array('STOREFRONT_ADDRESS' => 'http://front.example'),
+		array('STOREFRONT_ADDRESS' => ''),
+		array('STOREFRONT_ADDRESS' => 'http://127.0.0.1:8090'),
 		array('STOREFRONT_KEY' => ''),
+		array('STOREFRONT_KEY' => "pg_live_key\n"),
 		array('STOREFRONT_SECRET' => ''),
 		array('STOREFRONT_PASSWORD' => ''),
 		array('STOREFRONT_PASSWORD' => 'fifteen-letters'),
 	) as $wrong) {
-		$errors = storefront_trial_settings($wrong + $env, '127.0.0.1:8090')['errors'];
+		$errors = storefront_trial_settings($wrong + $env)['errors'];
 
 		pg_assert_same(1, count($errors), key($wrong));
 		pg_assert_same(false, strpos($errors[0], 'the-secret') || strpos($errors[0], 'pg_live_key') || strpos($errors[0], 'fifteen-letters'));
+	}
+}
+
+function test_storefront_trial_check_names_what_is_wrong_and_no_value()
+{
+	$right = array('STOREFRONT_API' => 'https://shop.example/pinegrap/integration.php', 'STOREFRONT_KEY' => 'pg_live_key', 'STOREFRONT_SECRET' => 'the-secret', 'STOREFRONT_ADDRESS' => 'https://front.example', 'STOREFRONT_PASSWORD' => 'a-password-of-24-letters');
+
+	foreach (array(array(0, array()), array(1, array('STOREFRONT_KEY' => 'pg live key', 'STOREFRONT_PASSWORD' => 'short-one'))) as $case) {
+		$command = '';
+
+		foreach ($case[1] + $right as $name => $value) {
+			$command .= $name . '=' . escapeshellarg($value) . ' ';
+		}
+
+		$said = array();
+		exec($command . escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(dirname(__DIR__) . '/tools/storefront_trial_app.php') . ' --check 2>&1', $said, $code);
+		$said = implode("\n", $said);
+
+		pg_assert_same($case[0], $code, $said);
+		pg_assert_same(count($case[1]), substr_count($said, 'STOREFRONT_'), $said);
+
+		foreach ($case[1] + $right as $value) {
+			pg_assert_same(false, strpos($said, $value), $said);
+		}
 	}
 }
 

@@ -12,7 +12,10 @@
  * Usage:  STOREFRONT_API=https://shop.example/pinegrap/integration.php \
  *         STOREFRONT_KEY=... STOREFRONT_SECRET=... \
  *         STOREFRONT_ADDRESS=https://front.example STOREFRONT_PASSWORD=... \
- *         php tools/storefront_trial_app.php [--listen=127.0.0.1:8090]
+ *         php tools/storefront_trial_app.php [--listen=127.0.0.1:8090] [--check]
+ *
+ * --check says what is missing or malformed in the settings, by name alone,
+ * and ends with 0 or 1. It opens no port and calls nobody.
  *
  *   STOREFRONT_API      the API's address, as Application Access shows it
  *   STOREFRONT_KEY      the application's key, with "Storefront cart" and
@@ -21,7 +24,7 @@
  *   STOREFRONT_ADDRESS  where a browser opens this application: the https
  *                       address of the tunnel or proxy in front of it, whose
  *                       host is written under Return addresses after a
- *                       payment. Without it the address it listens on.
+ *                       payment; or, with a test key, http://localhost:8090.
  *   STOREFRONT_PASSWORD 16 characters or more, typed once at /enter. Every
  *                       other address answers 404 until then.
  *
@@ -73,13 +76,12 @@ function storefront_trial_is_local($origin)
  * secret are only looked at, never answered.
  *
  * @param array  $env    name => value
- * @param string $listen host:port it listens on
  * @return array api, address, errors
  */
-function storefront_trial_settings(array $env, $listen)
+function storefront_trial_settings(array $env)
 {
 	$api = isset($env['STOREFRONT_API']) ? rtrim(trim($env['STOREFRONT_API']), '/') : '';
-	$address = storefront_trial_origin(!empty($env['STOREFRONT_ADDRESS']) ? trim($env['STOREFRONT_ADDRESS']) : 'http://' . $listen);
+	$address = storefront_trial_origin(isset($env['STOREFRONT_ADDRESS']) ? trim($env['STOREFRONT_ADDRESS']) : '');
 	$errors = array();
 
 	foreach (array('STOREFRONT_API' => storefront_trial_origin($api), 'STOREFRONT_ADDRESS' => $address) as $name => $origin) {
@@ -90,6 +92,10 @@ function storefront_trial_settings(array $env, $listen)
 		}
 	}
 
+	if (strpos($address, '://127.0.0.1') !== false) {
+		$errors[] = 'STOREFRONT_ADDRESS has to say localhost: the shop sends no buyer back to 127.0.0.1.';
+	}
+
 	if (strpbrk($api, '?#') !== false) {
 		$errors[] = 'STOREFRONT_API ends with integration.php.';
 	}
@@ -97,6 +103,8 @@ function storefront_trial_settings(array $env, $listen)
 	foreach (array('STOREFRONT_KEY', 'STOREFRONT_SECRET') as $name) {
 		if (empty($env[$name])) {
 			$errors[] = $name . ' is not set.';
+		} elseif (preg_match('/^[\x21-\x7e]+$/D', $env[$name]) !== 1) {
+			$errors[] = $name . ' has a space or a sign no key has.';
 		}
 	}
 
@@ -297,7 +305,7 @@ function storefront_trial_arrival(array $dates, $day)
  */
 function storefront_trial_call(array &$cart, $method, $path, array $send = array(), $key = '')
 {
-	$settings = storefront_trial_settings(getenv(), 'none');
+	$settings = storefront_trial_settings(getenv());
 	$headers = array(
 		'Authorization: Basic ' . base64_encode(getenv('STOREFRONT_KEY') . ':' . getenv('STOREFRONT_SECRET')),
 		'Accept: application/json',
@@ -853,7 +861,7 @@ function storefront_trial_post($path, $ref)
 				'method'             => 'Credit/Debit Card',
 				'total'              => (int) storefront_trial_sent('total'),
 				'payment_token'      => $token,
-				'return_url'         => storefront_trial_settings(getenv(), getenv('STOREFRONT_TRIAL_LISTEN'))['address'] . '/cart?c=' . $ref,
+				'return_url'         => storefront_trial_settings(getenv())['address'] . '/cart?c=' . $ref,
 				'accepted_documents' => isset($_POST['accepted']) ? array_values(array_filter((array) $_POST['accepted'], 'is_string')) : array(),
 			));
 		}
@@ -870,9 +878,9 @@ function storefront_trial_post($path, $ref)
 function storefront_trial_request()
 {
 	ini_set('display_errors', '0');
-	$settings = storefront_trial_settings(getenv(), (string) getenv('STOREFRONT_TRIAL_LISTEN'));
+	$settings = storefront_trial_settings(getenv());
 
-	if (!getenv('STOREFRONT_TRIAL_LISTEN') || ($settings['errors'] !== array())) {
+	if ($settings['errors'] !== array()) {
 		storefront_trial_refuse(503, 'Start this application with php tools/storefront_trial_app.php.');
 
 		return;
@@ -937,10 +945,17 @@ function storefront_trial_folder()
 function storefront_trial_start(array $args)
 {
 	$listen = '127.0.0.1:8090';
+	$check = false;
 
 	foreach ($args as $arg) {
+		if ($arg === '--check') {
+			$check = true;
+
+			continue;
+		}
+
 		if (preg_match('/^--listen=([A-Za-z0-9.-]+:[0-9]{1,5})$/D', $arg, $match) !== 1) {
-			fwrite(STDERR, "Usage: php tools/storefront_trial_app.php [--listen=127.0.0.1:8090]\n");
+			fwrite(STDERR, "Usage: php tools/storefront_trial_app.php [--listen=127.0.0.1:8090] [--check]\n");
 
 			return 2;
 		}
@@ -948,7 +963,7 @@ function storefront_trial_start(array $args)
 		$listen = $match[1];
 	}
 
-	$settings = storefront_trial_settings(getenv(), $listen);
+	$settings = storefront_trial_settings(getenv());
 	$folder = storefront_trial_folder();
 
 	if (!is_dir($folder)) {
@@ -959,13 +974,22 @@ function storefront_trial_start(array $args)
 		$settings['errors'][] = 'The folder ' . $folder . ' cannot be used.';
 	}
 
+	if (!extension_loaded('openssl') || !ini_get('allow_url_fopen')) {
+		$settings['errors'][] = 'PHP needs its openssl extension and allow_url_fopen to call the shop.';
+	}
+
 	if ($settings['errors'] !== array()) {
 		fwrite(STDERR, implode("\n", $settings['errors']) . "\n");
 
-		return 2;
+		return $check ? 1 : 2;
 	}
 
-	putenv('STOREFRONT_TRIAL_LISTEN=' . $listen);
+	if ($check) {
+		echo "The settings are in order. The shop and Stripe were not asked.\n";
+
+		return 0;
+	}
+
 	echo 'Open ' . $settings['address'] . "/enter, type the password and stop with Ctrl+C.\n";
 	passthru(escapeshellarg(PHP_BINARY) . ' -S ' . $listen . ' ' . escapeshellarg(__FILE__), $code);
 
