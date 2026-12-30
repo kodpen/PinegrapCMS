@@ -1,0 +1,26 @@
+{
+"slug": "visual-page-editor-cont",
+"meta": "",
+"ops": [
+{
+"op": "part-after",
+"arg": [
+"widgets-more-google-reviews"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"widgets-more-places\">Map of Places</h3><p>For a business with more than one door: branches, dealers, pick-up points. Put the places in a <a href=\"/collections\">collection</a> with an address and two number fields, latitude and longitude. Then drag the block <strong>Locations: Map of Places</strong> from the palette's <strong>Hours &amp; Locations</strong> group onto the page of that collection's list.</p><p>The visitor gets a map beside a list with name, address, opening hours, phone and <strong>Directions</strong>. Clicking a row shows the place on the map, and a search box narrows the list. <strong>Near me</strong> sorts by distance. The visitor's position is used in their own browser and isn't sent to your site.</p><p>An editable address box works too: <em>Address or postcode</em>, then <strong>Find</strong>. That lookup asks the free Photon service, with ten lookups a minute per visitor.</p><p>The block finds its fields by their names. When it guesses wrong, choose them yourself under <strong>Places</strong> in the Options panel. Fields marked for office use are never shown. One map holds up to 500 places.</p>",
+"ids": [
+"widgets-more-places"
+]
+},
+{
+"op": "section-append",
+"arg": [
+"widgets-more"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"widgets-more-search-order\">What the site search shows first</h3><p>The Search Results widget has a setting <strong>Order of results</strong>: products first, which is how it starts, pages first, or everything by how well it matches. Results you <a href=\"/visitors#site-search\">featured for a word</a> stay on top in all three.</p><p><strong>Search only in</strong> keeps the widget to one folder. Useful for a help centre, where somebody who types <em>return</em> wants the return policy and not a film with that word in its title.</p>",
+"ids": [
+"widgets-more-search-order"
+]
+}
+]
+}

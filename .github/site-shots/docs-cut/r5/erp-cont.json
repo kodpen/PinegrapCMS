@@ -1,0 +1,16 @@
+{
+"slug": "erp-cont",
+"meta": "",
+"ops": [
+{
+"op": "part-after",
+"arg": [
+"automatic-receipts"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"held-deposits\">Deposits you hold</h3><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> That version is not released yet.</p></div><p>A tenant pays two months as security. A customer leaves 200 for the borrowed projector. The money is on your account, but it isn't yours and it pays no invoice.</p><p>Tick <strong>Deposit, to be given back</strong> when you record the receipt or the payment. From then on the amount stands on a line of its own on the statement, the aging report, the dashboard and the customer's <strong>My Invoices</strong>. Open invoices stay open in full: reminders, late fees and the credit limit don't look at the deposit.</p><p>When the time comes, open the receipt:</p><ul><li><span><strong>Give back</strong> returns all of it or a part, as a payment.</span></li><li><span><strong>Set against a document</strong> keeps it instead, for example for the broken window, against the invoice you wrote for it.</span></li></ul><p>Recorded one as ordinary money by mistake? <strong>Hold as a deposit</strong> and <strong>Not a deposit</strong> change an older receipt.</p>",
+"ids": [
+"held-deposits"
+]
+}
+]
+}

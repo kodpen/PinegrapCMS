@@ -1,0 +1,26 @@
+{
+"slug": "site-settings",
+"meta": "",
+"ops": [
+{
+"op": "part-replace",
+"arg": [
+"assistants-and-agents-permissions"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"assistants-and-agents-permissions\">What they are allowed to do</h3><p><strong>Permissions</strong> has a line for each assistant with a tile for each of seven areas of the site. <strong>Edit</strong> opens a window with that assistant's name on it. Every area stands on a track with four stops, and so does every single permission inside the area when you open it:</p><ul><li><span><strong>Off</strong>: the assistant doesn't see it.</span></li><li><span><strong>Reads</strong>: it can look and answer.</span></li><li><span><strong>Proposes</strong>: it prepares a change and a person approves. This is where most sites should start.</span></li><li><span><strong>Without asking</strong>: it makes the change itself, and it can be undone for seven days.</span></li></ul><p>Most permissions have a lock where the fourth stop would be, with the reason written on it. Only two kinds of change can stand there today: putting a product on sale, and turning an offer on or off. Deleting for good, moving money, sending to customers and changing users always wait for a person. And an assistant can never do more than the person who asks it.</p><p>Under the tracks you read in three plain lines what the assistant may do, and where it may be asked. Then comes one switch, <strong>Works only on what it is asked</strong>. With it on, the assistant's key reaches only what the request in front of it needs, not everything its permissions would allow. Turning it on can't be undone. A script that uses the same key for something else stops working, so give such a script an application of its own. Pinegrap AI works that way already.</p><p><strong>None</strong> takes everything back at once.</p><p><strong>Content rules</strong> is a text of up to 4,000 characters every assistant reads before it writes something for your site: your tone, words you never use, how a price is written. Three example lines help you start. Only an administrator can change it.</p>",
+"ids": [
+"assistants-and-agents-permissions"
+]
+},
+{
+"op": "part-after",
+"arg": [
+"visitors-and-privacy-consent"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"visitors-and-privacy-video\">Videos and visitors who refuse</h3><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> That version is not released yet.</p></div><p>Two more switches belong to the same question. Both do something only while the cookie notice is on.</p><p><strong>Hold video players until consent</strong>, in the <strong>Cookie consent</strong> row, stops an embedded YouTube or Vimeo player from loading, and from setting its cookies, before the visitor agrees. In its place stands a box with <strong>Play the video</strong>, which loads that one video. YouTube counts as marketing and Vimeo as statistics, so a visitor who has allowed that category sees the player as usual. A new site starts with this on. A site that was running before 2026.11.0 keeps it off until you turn it on.</p><p><strong>Measure visitors who refuse cookies, without cookies</strong> is in <strong>Connections › Google Analytics</strong> and off by default. With it on, Google gets page views of people who said no, without a cookie and without an identifier. Their IP address and browser details still reach Google, and the cookie notice tells them so. Ask whoever advises you on privacy before you turn it on.</p>",
+"ids": [
+"visitors-and-privacy-video"
+]
+}
+]
+}

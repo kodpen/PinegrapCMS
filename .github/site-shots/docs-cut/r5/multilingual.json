@@ -1,0 +1,16 @@
+{
+"slug": "multilingual",
+"meta": "",
+"ops": [
+{
+"op": "part-after",
+"arg": [
+"translations-other"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"translations-automatic-mails\">Automatic e-mails</h3><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> That version is not released yet.</p></div><p>An order confirmation in the wrong language makes a shop look careless. The group <strong>Automatic e-mails</strong> on the Translations screen lists the subject and the text of every enabled <a href=\"/campaigns#create-edit-campaign-profile\">campaign profile</a> that writes about an order, a subscription or access that is about to end. Translate them there, by hand or with the language's engine, and the customer gets the mail in the language they ordered in.</p><ul><li>A profile whose body is a designed page isn't listed with its text. That body is the page, so translate the page.</li><li>Where a translation is missing, the shop's own text goes out. No mail waits for a translation.</li><li>Campaigns you write by hand, mails from flows, and mails that have nothing to do with an order stay in the language you wrote them in.</li></ul>",
+"ids": [
+"translations-automatic-mails"
+]
+}
+]
+}

@@ -1,0 +1,14 @@
+{
+"slug": "contacts",
+"meta": "",
+"ops": [
+{
+"op": "part-append",
+"arg": [
+"create-edit-contact-group-rules"
+],
+"html": "<p>These are all the conditions:</p><div class=\"table-responsive my-6\"><table class=\"table table-sm md:table-stacked align-middle\"><thead><tr><th scope=\"col\">About</th><th scope=\"col\">Conditions</th></tr></thead><tbody><tr><td data-cell=\"About\">The person</td><td data-cell=\"Conditions\"><span><strong>Country</strong>, <strong>City</strong>, <strong>Lead Source</strong>, <strong>Contact field</strong> (any other field, by value), <strong>Accepts e-mail</strong>, <strong>Consent</strong>, <strong>Membership</strong>, <strong>Contact group</strong></span></td></tr><tr><td data-cell=\"About\">What they bought</td><td data-cell=\"Conditions\"><span><strong>Has bought</strong>, <strong>Number of orders</strong>, <strong>Total spent</strong>, <strong>Last order</strong>, <strong>Bought a product</strong>, <strong>Bought from a product group</strong>, <strong>Subscription</strong>, <strong>Asked for a return</strong></span></td></tr><tr><td data-cell=\"About\">What they left or let slide</td><td data-cell=\"Conditions\"><span><strong>Left a cart</strong>, <strong>Rhythm stage</strong> (<a href=\"/store-automation#customer-rhythm\">customer rhythm</a>)</span></td></tr><tr><td data-cell=\"About\">Bookings and visits in person</td><td data-cell=\"Conditions\"><span><strong>Came for a service</strong>, <strong>Has a booking ahead</strong>, <strong>Did not come</strong></span></td></tr><tr><td data-cell=\"About\">Forms and surveys</td><td data-cell=\"Conditions\"><span><strong>Sent a form</strong>, <strong>A form answer</strong>, <strong>Answered a survey</strong>, <strong>Last survey score</strong></span></td></tr><tr><td data-cell=\"About\">On the site</td><td data-cell=\"Conditions\"><span><strong>Last visit</strong>, <strong>Visited the site</strong>, <strong>Landing page</strong>, <strong>UTM source</strong>, <strong>UTM campaign</strong>, <strong>Interest score</strong>, <strong>Interested in a folder</strong>, <strong>Interested in a product group</strong></span></td></tr></tbody></table></div><p>Two examples. <em>Left a cart in the last 7 days</em>, and <em>Accepts e-mail</em>: the list for a friendly reminder. <em>Total spent over 500</em>, <em>Last order more than 120 days ago</em>, and not <em>Asked for a return</em>: good customers who went quiet.</p><p>A level holds up to twenty conditions. A group whose rules are empty has no members, so a half-finished rule never mails everybody.</p>",
+"ids": []
+}
+]
+}

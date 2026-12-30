@@ -1,0 +1,49 @@
+{
+"slug": "visitors",
+"meta": "",
+"ops": [
+{
+"op": "section-intro",
+"arg": [
+"overview"
+],
+"html": "<p class=\"d-flex flex-wrap align-items-center gap-2 text-sm fg-3 mb-6\">Access: <span class=\"chip theme-subtle\">Administrator</span><span class=\"chip theme-subtle\">Designer</span><span class=\"chip theme-subtle\">Manager</span><span class=\"chip theme-subtle\">User with the Visitor Reports right</span></p><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> That version is not released yet.</p></div><p>Open <strong>Visitors</strong> in the main menu. The screen shows how the site is doing in one place: visits, where they come from, what visitors read and what they did, set against the period before. It has six tabs. Each one keeps the period you chose.</p>",
+"ids": []
+},
+{
+"op": "part-replace",
+"arg": [
+"overview-sections"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"overview-sections\">The six tabs</h3><div class=\"table-responsive my-6\"><table class=\"table table-sm md:table-stacked align-middle\"><thead><tr><th scope=\"col\">Tab</th><th scope=\"col\">What it answers</th></tr></thead><tbody><tr><td data-cell=\"Tab\"><span><strong>Overview</strong></span></td><td data-cell=\"What it answers\"><span>Is anything wrong, and how is it going? Five figures with their trend, the traffic chart, the biggest sources and what rose or fell in your content. <strong>What needs attention</strong> lists drops, such as visits down by more than 30 %, or no visit since 10:00 although yesterday had some, which may mean counting is broken.</span></td></tr><tr><td data-cell=\"Tab\"><span><strong>Visitors</strong></span></td><td data-cell=\"What it answers\">How many, from where, on what? Visits, page views, pages per visit and people on the site now, then channels, referring sites, search engines, UTM tags and tracking codes, and countries, cities and devices.</td></tr><tr><td data-cell=\"Tab\"><span><strong><a href=\"/visitors#content\">Content</a></strong></span></td><td data-cell=\"What it answers\">Which articles, products and pages still bring people in?</td></tr><tr><td data-cell=\"Tab\"><span><strong>In search</strong></span></td><td data-cell=\"What it answers\"><span>What do people search? Clicks, impressions and average position from <a href=\"/visitors#google-search-console\">Google Search Console</a>, one row per page that joins Google's figures with visits and orders, the <a href=\"/visitors#site-search\">searches on your own site</a> and <a href=\"/visitors#ai-visibility\">AI visibility</a>.</span></td></tr><tr><td data-cell=\"Tab\"><span><strong>Conversions</strong></span></td><td data-cell=\"What it answers\">What came of it? Forms, and with commerce on orders, revenue, the conversion rate, the order funnel and recovered carts.</td></tr><tr><td data-cell=\"Tab\"><span><strong>Experience</strong></span></td><td data-cell=\"What it answers\"><span>Where does the site itself get in the way? <a href=\"/visitors#clicks\">Clicks and scrolling</a> and <a href=\"/visitors#page-speed\">Page speed</a>.</span></td></tr></tbody></table></div><p>A place comes from the billing address given at checkout, not from the visitor's IP address, so most visits have none.</p><p>Click the name of an article or a product, in any tab, and its own view opens: visits by day, sources and devices, how far people scrolled, what they pressed. Beside it stands the average of its collection or of all products, so you can tell whether 40 % at the end of an article is good. <strong>Show clicks on the page</strong> draws the clicks on the page itself.</p><p>Long lists show five rows, with <strong>Show all</strong> for the rest. A part with nothing to show says why in one line.</p>",
+"ids": [
+"overview-sections"
+]
+},
+{
+"op": "section-append",
+"arg": [
+"clicks"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"clicks-stuck\">Where visitors get stuck</h3><p>Click a page's name to open its view: how many views, how deep half of them came, the elements that were clicked, the scroll curve, and a table called <strong>Where visitors get stuck</strong>. Three things land in that table.</p><div class=\"table-responsive my-6\"><table class=\"table table-sm md:table-stacked align-middle\"><thead><tr><th scope=\"col\">Name</th><th scope=\"col\">What happened</th></tr></thead><tbody><tr><td data-cell=\"Name\"><span><strong>Rage click</strong></span></td><td data-cell=\"What happened\">Three clicks on the same element within a second. Something didn't respond.</td></tr><tr><td data-cell=\"Name\"><span><strong>Dead click</strong></span></td><td data-cell=\"What happened\">A click on something that is no link, button or field, and nothing changed. Often a picture people expect to grow.</td></tr><tr><td data-cell=\"Name\"><span><strong>Form left</strong></span></td><td data-cell=\"What happened\">A form was started and not sent. You see the label of the last field they filled in, never what they wrote.</td></tr></tbody></table></div><p>A page that draws records, like an article page or a product page, opens to its records, the five most viewed first. The filter at the top narrows everything to desktop, mobile or tablet.</p><p>Your own team isn't counted when signed in, nor are crawlers and visitors who refused statistics. The <a href=\"/site-keeper#mend-pages\">Site keeper</a> can work through this table every week, and the <a href=\"/api\">API</a> gives the same figures at <code>GET /reports/page-clicks</code>.</p>",
+"ids": [
+"clicks-stuck"
+]
+},
+{
+"op": "text",
+"old": "Open <strong>Site Search</strong> under <strong>Overview</strong> in the Visitors menu: it is a section of the <a href=\"/visitors#overview\">Visitors overview</a> and uses the period chosen in its period bar.",
+"new": "Site search stands on the <strong>In search</strong> tab of the <a href=\"/visitors#overview\">Visitors screen</a> and uses the period chosen in its period bar."
+},
+{
+"op": "text",
+"old": "Open <strong>Page Speed</strong> under <strong>Overview</strong> in the Visitors menu. This section of the <a href=\"/visitors#overview\">Visitors overview</a> shows",
+"new": "Page speed stands on the <strong>Experience</strong> tab of the <a href=\"/visitors#overview\">Visitors screen</a>. It shows"
+},
+{
+"op": "text",
+"old": "Open <strong>AI Visibility</strong> under <strong>Overview</strong> in the Visitors menu. This section of the <a href=\"/visitors#overview\">Visitors overview</a> shows",
+"new": "AI visibility stands on the <strong>In search</strong> tab of the <a href=\"/visitors#overview\">Visitors screen</a>. It shows"
+}
+]
+}

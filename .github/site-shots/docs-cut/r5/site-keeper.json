@@ -1,0 +1,16 @@
+{
+"slug": "site-keeper",
+"meta": "",
+"ops": [
+{
+"op": "part-after",
+"arg": [
+"set-up-duties"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"mend-pages\">How it mends a page</h3><p><strong>Mend the pages</strong> is the duty people ask about most, because it changes a design. So here is what happens on a Monday morning.</p><p>It reads the week's <a href=\"/visitors#clicks\">clicks</a>, which means <strong>Clicks and scrolling</strong> has to be on. It looks for an element people keep pressing in vain, a link nobody can hit, a form field where they give up. One bad day isn't enough. A page needs about a hundred views a week on that kind of device, and the trouble has to show on several days, or week after week.</p><p>Then it looks for a cause it can point at: a text that looks like a link and isn't one, a button covered by something else, a target too small for a thumb, a link that leads nowhere, a field that refuses an answer without saying why. Without such a cause it writes <em>Not verified</em> and leaves the page as it is.</p><p>One page a run, three at most if you raise it. Before the change it makes a restore point, and <strong>Take back</strong> works for seven days. After five full days it looks at the same figures again. If the page didn't get better, the old version returns and you get a task instead. After two failed attempts on the same spot it stops trying and leaves it to a person.</p><p>Cart, checkout and receipt pages, legal pages, the home page and any page you name are left out.</p>",
+"ids": [
+"mend-pages"
+]
+}
+]
+}

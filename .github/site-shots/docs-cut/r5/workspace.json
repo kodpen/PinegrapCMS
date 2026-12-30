@@ -1,0 +1,23 @@
+{
+"slug": "workspace",
+"meta": "",
+"ops": [
+{
+"op": "section-after",
+"arg": [
+"work-calendar"
+],
+"id": "my-calendar",
+"title": "My Calendar",
+"html": "<section id=\"my-calendar\" class=\"mb-12 nx-off\"><h2 class=\"text-3xl mb-5\">My Calendar</h2><p class=\"d-flex flex-wrap align-items-center gap-2 text-sm fg-3 mb-6\">Access: <span class=\"chip theme-subtle\">Administrator</span><span class=\"chip theme-subtle\">Designer</span><span class=\"chip theme-subtle\">Manager</span><span class=\"chip theme-subtle\">User with the Workspace right</span></p><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> That version is not released yet.</p></div><p>The Work Calendar shows the team. <strong>My calendar</strong> shows you, and nobody else can open it, not even an administrator. Open it from the Workspace menu, right after Work Calendar, or with its button above the list of incoming e-mails.</p><p>On it stand the tasks given to you, the plan items that concern you, your confirmed bookings and, if you connected it, <a href=\"/workspace#work-calendar-own\">your own Google, Outlook or Apple calendar</a>. <strong>Month</strong>, <strong>Week</strong> and <strong>List</strong> are three ways to look at the same days. The week has hours. The list starts today and shows the next thirty days, leaving out the empty ones.</p><p>Drag a task or a plan to another day, or to another hour in the week. On a phone, press it long and choose <strong>Move to…</strong>. <strong>Undo</strong> stays for a few seconds.</p><h3 class=\"text-xl mt-9 mb-3\" id=\"my-calendar-plans\">Plans</h3><p>A plan is something you want to remember that isn't a task: pick up the samples, the talk on the 14th, renew the passport. Right-click a day and choose <strong>New plan</strong>. It takes a title, days, a time, a reminder, a note, a repeat and, if you like, a customer.</p><p><strong>Who can see</strong> starts at <strong>Only me</strong>, and the form says so: <em>Only you see this plan.</em> You can open it to <strong>Chosen team members</strong> or to <strong>The whole team</strong>. A private plan appears nowhere else, not in search, not in reports, not on the planning board, and it takes nothing off your capacity.</p><p>Two shortcuts: type <code>/remind</code> in a channel, or press <strong>Add to my calendar</strong> on an e-mail.</p><h3 class=\"text-xl mt-9 mb-3\" id=\"my-calendar-roadmap\">Roadmaps</h3><p>Give a plan steps and it becomes a roadmap: up to fifty, each with a day. The calendar then writes <em>2/5</em> on it, and the drawer shows how far you are.</p><ul><li><span><strong>Make a task</strong> turns a step into a task of the team. The step ticks itself off when the task is done.</span></li><li><span>Did one step slip? Turn on <strong>Move the following steps too</strong> before you change its day, and everything after it moves by the same number of days.</span></li><li><span><strong>Save as team template</strong> keeps the shape for next time, without dates, names or notes. On a customer's card, <strong>New roadmap</strong> offers your team's templates and starts one from today.</span></li></ul><p>A customer never sees a roadmap on the site. It belongs to your side of the job.</p></section>"
+},
+{
+"op": "part-append",
+"arg": [
+"planning-board-plan-items"
+],
+"html": "<p>Night work is fine: a plan from 22:00 to 06:00 ends the next day, and the board shows it that way. Somebody who is taken off a task or a plan reads it under the bell, so nobody turns up for a job that is no longer theirs.</p>",
+"ids": []
+}
+]
+}

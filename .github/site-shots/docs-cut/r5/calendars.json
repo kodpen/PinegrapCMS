@@ -1,0 +1,24 @@
+{
+"slug": "calendars",
+"meta": "",
+"ops": [
+{
+"op": "part-append",
+"arg": [
+"ticket-check-in-move"
+],
+"html": "<p><strong>Fewer people than booked.</strong> Six tickets reserved, five coming. While the order isn't paid, press <strong>Fewer pieces</strong> beside <strong>Move to another date</strong> on the order's ticket line and enter the new number. The amount follows, and <strong>Tell the buyer the new amount by e-mail</strong> sends it. It isn't offered once money has come in, an invoice stands, a discount was used or one of the tickets has been checked in. Then it is a refund.</p>",
+"ids": []
+},
+{
+"op": "section-append",
+"arg": [
+"ticket-check-in"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"ticket-check-in-report\">Visitors by kind</h3><p>How many adults, children and pensioners came in August? Museums and pools get asked that by their city or their funder. <strong>Visitors by kind</strong> in the Calendars menu, there while Tickets is on, counts it per ticket kind for the month you choose: <strong>Pieces sold</strong>, <strong>Refunded</strong> and <strong>People checked in</strong>. <strong>Export CSV</strong> gives you the table.</p>",
+"ids": [
+"ticket-check-in-report"
+]
+}
+]
+}

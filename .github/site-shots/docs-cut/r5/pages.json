@@ -1,0 +1,24 @@
+{
+"slug": "pages",
+"meta": "",
+"ops": [
+{
+"op": "part-after",
+"arg": [
+"custom-form-properties"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"custom-form-support-request\">Turn submissions into support conversations</h3><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> That version is not released yet.</p></div><p>A contact form usually ends in somebody's inbox, and then nobody knows who answered. With <strong>Support Request</strong> on, each submission becomes a conversation in a <a href=\"/workspace\">team mailbox</a> of the Workspace, where it can be assigned, answered and closed.</p><p>You need the Workspace's e-mail and a mailbox marked for support. Then set, in the form's settings:</p><ul><li><span><strong>Support Box</strong>, the mailbox it goes to,</span></li><li><span><strong>E-mail Address Field</strong>, the field that holds the sender's address,</span></li><li><span><strong>Subject Field</strong>, if the form has one.</span></li></ul><p>The sender gets the box's automatic answer, and when they reply to it the reply joins the same conversation. Uploaded files come along, up to 15 MB together. A form with a fee waits until it is paid. Fields for office use stay out of the conversation, since what is in it may be quoted back to the sender.</p>",
+"ids": [
+"custom-form-support-request"
+]
+},
+{
+"op": "part-append",
+"arg": [
+"edit-custom-form-field-types"
+],
+"html": "<p><strong>Signing without drawing.</strong> Not everybody can draw with a mouse. Under the box of a signature field stands <strong>Type your name instead</strong>: the visitor writes their name and it becomes the signature, in handwriting. <strong>Draw your signature instead</strong> goes back. The name can have up to 100 characters in Latin, Greek, Cyrillic, Armenian or Georgian letters. The evidence kept with the signature says how it was signed. This comes with 2026.11.0.</p>",
+"ids": []
+}
+]
+}

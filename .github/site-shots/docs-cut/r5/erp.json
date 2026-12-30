@@ -1,0 +1,16 @@
+{
+"slug": "erp",
+"meta": "",
+"ops": [
+{
+"op": "part-after",
+"arg": [
+"order-flow-invoice"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"order-flow-outside\">Orders from before, or invoiced elsewhere</h3><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> That version is not released yet.</p></div><p>You switch the module on and it lists four hundred old orders as not invoiced. They were, just not here. Two ways to tell it:</p><ul><li><span><strong>The day the books start</strong>, under <strong>Site Settings › Accounting › Web orders</strong>. Orders before that day leave the to-invoice list, and nobody is reminded of them.</span></li><li><span><strong>Invoiced outside Pinegrap</strong>, for single orders. The button is on the order's <strong>Invoice and delivery documents</strong> card. For many at once, tick them on <strong>Orders without an Invoice</strong>, which you reach from <a href=\"/erp#invoice-order\">Invoice an Order</a>.</span></li></ul><p>A marked order can still get an invoice from its own screen; you're asked first. Keep in mind that such orders have no document here, so the VAT report doesn't know them.</p>",
+"ids": [
+"order-flow-outside"
+]
+}
+]
+}

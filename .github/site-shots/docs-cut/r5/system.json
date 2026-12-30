@@ -1,0 +1,22 @@
+{
+"slug": "system",
+"meta": "",
+"ops": [
+{
+"op": "part-append",
+"arg": [
+"software-update-apply"
+],
+"html": "<p><strong>While it runs.</strong> The upgrade screen counts the seconds and names the step it is on, so a long step doesn't look like a frozen page. If you close the tab, come back and press <strong>Follow the upgrade</strong>. If a step stands still, the screen says why it can, for example <em>The disk of the server is full</em>, and <strong>Continue the upgrade</strong> goes on from there once the cause is gone.</p>",
+"ids": []
+},
+{
+"op": "part-append",
+"arg": [
+"system-status-checks"
+],
+"html": "<p><strong>Post-Quantum Key Exchange.</strong> This tile tells you whether your server offers visitors a key exchange that a future quantum computer can't break, so traffic recorded today stays unreadable later. It isn't scored, since it is set on the web server or by your host and not in Pinegrap: <em>Not offered</em> is no fault, only something to ask your host about.</p>",
+"ids": []
+}
+]
+}

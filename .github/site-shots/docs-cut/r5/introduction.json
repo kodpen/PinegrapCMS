@@ -1,0 +1,26 @@
+{
+"slug": "introduction",
+"meta": "",
+"ops": [
+{
+"op": "part-after",
+"arg": [
+"welcome-new-dashboard-share"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"welcome-goals\">Goals</h3><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> That version is not released yet.</p></div><p>The <strong>Goals</strong> card answers one question: will we make it this month? Add up to twelve goals. They are yours alone; nobody else sees them.</p><ol><li><span>On the card, press the button for a new goal and give it a <strong>Goal name</strong>.</span></li><li><span>Choose <strong>What it counts</strong>: visits, form entries, comments, new subscribers, new members, files uploaded, tasks done, orders, new customers, revenue, average order value or returns. Where it makes sense, <strong>Only for</strong> narrows it to one form, product group or page.</span></li><li><span>Set the <strong>Target value</strong> and the <strong>Period</strong>, from today to this year.</span></li></ol><p>Each goal is a ring that fills up, and its colour tells you whether you are ahead, behind or done. Behind doesn't mean <em>less than the target</em>. On the tenth of the month a third is fine. Open a goal to see its last six periods, change it or delete it. When you reach one, the bell says so, once per period.</p>",
+"ids": [
+"welcome-goals"
+]
+},
+{
+"op": "part-after",
+"arg": [
+"welcome-set-up-path"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"welcome-agency-summary\">Agency summary</h3><p class=\"d-flex flex-wrap align-items-center gap-2 text-sm fg-3 mb-6\">Access: <span class=\"chip theme-subtle\">Administrator</span></p><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> That version is not released yet.</p></div><p>If you build sites for others, you know the mail that begins with \"We're still waiting for…\". The agency summary replaces it with one page your customer can open without an account.</p><p>Open <strong>Agency summary</strong> from the menu of the set-up card, or under <strong>Site Settings › Appearance › Dashboard</strong>. Under <strong>What we need from you</strong>, write what is missing, one line each: the logo as a file, the opening hours as text, ten pictures of the shop. For every line choose how it is answered: <strong>Text</strong>, <strong>One file</strong> or <strong>Several files</strong> (up to 20). Pictures, PDF, ZIP and Office files are taken.</p><p>Then make the link and send it. It works for 7, 14, 30 or 90 days, as you choose. The customer sees which steps are done, what waits for them, and answers on the spot. Their files land in a private folder called <strong>From the customer</strong>, and a line under the bell tells you. No e-mail goes out by itself.</p><p><strong>Make a new link</strong> closes the old one, <strong>Withdraw link</strong> closes it without a new one. You can ask for up to 50 things, though a customer who sees fifty lines will probably answer none.</p>",
+"ids": [
+"welcome-agency-summary"
+]
+}
+]
+}

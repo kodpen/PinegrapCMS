@@ -1,0 +1,58 @@
+{
+"slug": "commerce",
+"meta": "",
+"ops": [
+{
+"op": "part-after",
+"arg": [
+"view-return-refund"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"view-return-period\">Return period and who pays the way back</h3><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> That version is not released yet.</p></div><p>How long may a customer change their mind, and who pays the postage? Both are set in <strong>Site Settings › Ecommerce</strong>.</p><p><strong>Legal return period</strong> follows the country: 14 days in the EU, the United Kingdom and Türkiye, 7 in Brazil, South Korea and China. For other countries you enter your own number. You can offer more than the law asks, thirty days for example, and the longer of the two counts. The days run from the delivery.</p><p><strong>Return shipping within the legal period</strong> and <strong>Return shipping after the legal period</strong> say whether the shop or the customer pays the parcel. When the shop is at fault, a broken or wrong item, the shop always pays. For Türkiye and Brazil the first setting is fixed, because the law decides there.</p><p>The customer reads the result in the order receipt, on the return form and under <strong>How to send it back</strong>. Until you have saved these settings once, nobody is told anything. Two more things to know: the period is one for the whole shop, not per product, and nothing is taken off a refund automatically when the customer owes the postage.</p>",
+"ids": [
+"view-return-period"
+]
+},
+{
+"op": "section-after",
+"arg": [
+"returns"
+],
+"id": "withdrawals",
+"title": "Withdrawal Online",
+"html": "<section id=\"withdrawals\" class=\"mb-12 nx-off\"><h2 class=\"text-3xl mb-5\">Withdrawal Online</h2><p class=\"d-flex flex-wrap align-items-center gap-2 text-sm fg-3 mb-6\">Access: <span class=\"chip theme-subtle\">Administrator</span><span class=\"chip theme-subtle\">Designer</span><span class=\"chip theme-subtle\">Manager</span><span class=\"chip theme-subtle\">User with the Commerce right</span></p><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> That version is not released yet.</p></div><p>Since 19 June 2026 a shop that sells to consumers in the EU has to offer a way to withdraw from a contract on its site, as easy as buying was. This is that way. It is off until you turn it on under <strong>Site Settings › Ecommerce › Withdrawal online</strong>, and it needs a legal return period to be set. <a href=\"/system#system-status\">System status</a> reminds shops in the EU that haven't.</p><p>The customer finds the link <strong>Withdraw from contract here</strong> on their order. They don't need an account: the link in the receipt mail works, and so do an order number and the billing e-mail address. It takes two steps. They choose what they are withdrawing from, press <strong>Confirm withdrawal</strong>, and get a receipt by e-mail with the date and time.</p><p>What arrives stands under <strong>Returns</strong>, tab <strong>Withdrawals</strong>. From there you open a return for it, cancel the order if it hasn't left yet, mark it as handled, or refuse it with a reason. If nobody touches it, the bell reminds you after three days and again after ten.</p><p>Some goods have no right of withdrawal: a cake with a name on it, opened software, food that spoils. Say so on the product, under <strong>After the sale › Right of withdrawal</strong>, with the reason, and the customer is told before they order. Donations have none either. Orders from marketplaces and from the counter are left out, since the marketplace has its own way and a counter sale isn't a distance sale.</p><p>The settings card also has a sentence to paste into your terms. Have a lawyer read your terms anyway. Pinegrap gives you the button, not legal advice.</p></section>"
+},
+{
+"op": "section-after",
+"arg": [
+"returns"
+],
+"id": "proofs",
+"title": "Proofs",
+"html": "<section id=\"proofs\" class=\"mb-12 nx-off\"><h2 class=\"text-3xl mb-5\">Proofs</h2><p class=\"d-flex flex-wrap align-items-center gap-2 text-sm fg-3 mb-6\">Access: <span class=\"chip theme-subtle\">Administrator</span><span class=\"chip theme-subtle\">Designer</span><span class=\"chip theme-subtle\">Manager</span><span class=\"chip theme-subtle\">User with the Commerce right</span></p><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> That version is not released yet.</p></div><p>Engraving, printing, embroidery: things you can't sell to anybody else once they are made. A proof lets the buyer see it first.</p><p>Turn on <strong>Needs a proof before it is made</strong> on the product. An order with such a product gets a <strong>Proof</strong> block on <a href=\"/commerce#view-order\">View Order</a>, and the order list shows it under <em>Waiting for proof approval</em>.</p><ol><li><span>Press <strong>Send a proof</strong> and add the picture or the PDF. The buyer gets a link by e-mail.</span></li><li><span>They open it and choose <strong>Approve</strong> or <strong>Ask for changes</strong>, with a note. No account needed.</span></li><li>Send the next version if they asked for one. Every version keeps its own copy of the file and its own answer, so you can show later what was approved.</li></ol><p>If they told you on the phone, press <strong>Approve for the buyer</strong>; the order remembers who pressed it.</p><p>While a line waits, it isn't shipped. The rest of the order can go. In a hurry you can choose <strong>Ship it all the same</strong> and write why.</p><p>People forget. Under <strong>Site Settings › Ecommerce › Proofs</strong> you set after how many days a reminder goes out (3 at the start) and how many reminders one proof gets at most (2). They are sent between 09:00 and 20:00.</p></section>"
+},
+{
+"op": "part-append",
+"arg": [
+"create-edit-product-main"
+],
+"html": "<h4 class=\"text-lg mt-7 mb-2\" id=\"create-edit-product-unit-price\">Price per kilo or litre</h4><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> That version is not released yet.</p></div><p>In <strong>Name and price</strong>, turn on <strong>Content</strong>, enter the <strong>Content amount</strong> and pick the unit: grams, kilos, millilitres, litres, centimetres, metres, square and cubic metres, or pieces. A 250 g pack at $89.90 then shows <em>$359.60 / kg</em> under its price, on the product page, in lists and in the cart. Many countries require it for food and drinks.</p><p>A product with variants can have an amount for each. Your <a href=\"/commerce#create-edit-product-barcodes\">barcode labels</a> can print both values. Gift cards and donations don't take one.</p>",
+"ids": []
+},
+{
+"op": "part-after",
+"arg": [
+"create-edit-product-order-complete"
+],
+"html": "<h4 class=\"text-lg mt-7 mb-2\" id=\"create-edit-product-access\">More on access that is bought</h4><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> That version is not released yet.</p></div><p>A product can open a private folder: a course, a members' area, a set of downloads. The order screen and the site now take more of that work:</p><ul><li>Somebody without an account gets one with the order, even where automatic registration is off, because access needs an owner.</li><li>The days are multiplied by the quantity. Two of a 30-day pass are 60 days.</li><li><span>If access can't be given by itself, the bell says <em>Access waits</em> with the order's number, and you give it by hand.</span></li><li><span>A visitor who meets the closed page sees <strong>Get access:</strong> with up to three products that open it.</span></li><li><span><strong>My Account</strong> lists what was bought and its last day, and after signing in the customer goes back to the page they came for.</span></li></ul>",
+"ids": []
+},
+{
+"op": "part-append",
+"arg": [
+"create-edit-product-barcodes"
+],
+"html": "<p><strong>The label's layout.</strong> <strong>Edit Template</strong> opens the <strong>Label Designer</strong>; the same window is under <strong>Site Settings › Ecommerce</strong> as <strong>Edit label template</strong>. Drag fields onto the label, move them, set their size in millimetres, and add your own text, a box or your logo. The fields are the barcode, SKU, product name, attributes, product image, <strong>Content</strong> and <strong>Unit price (e.g. per kg)</strong>. The unit price is worked out as a visitor without an account sees it, at the offer price. If you saved a template of your own before 2026.11.0, drag that field in yourself, or press <strong>Reset to Default</strong> and save.</p>",
+"ids": []
+}
+]
+}

@@ -1,0 +1,16 @@
+{
+"slug": "assistant",
+"meta": "",
+"ops": [
+{
+"op": "text",
+"old": "Administrators, designers and managers can give it for the whole site under <strong>Changes without asking</strong>, and take it back there.",
+"new": "Administrators, designers and managers can give it for the whole site under <strong>Permissions</strong>, by setting that product or offer permission to <strong>Without asking</strong>, and take it back there."
+},
+{
+"op": "text",
+"old": "and a level in each: Off, Reads, Proposes, or Does without asking. <strong>Edit</strong> changes it.",
+"new": "and a level in each: Off, Reads, Proposes or Without asking. <strong>Edit</strong> opens <a href=\"/site-settings#assistants-and-agents-permissions\">its permission window</a>."
+}
+]
+}

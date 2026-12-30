@@ -1,0 +1,14 @@
+{
+"slug": "store-automation",
+"meta": "",
+"ops": [
+{
+"op": "part-append",
+"arg": [
+"stock-holds"
+],
+"html": "<p>Something can still go wrong: a marketplace sells the same unit a second earlier, or somebody corrects the count by hand. Then the bell gets an <strong>Oversold</strong> line with the order's number, and the order says <em>Taken from stock 1 of 2</em>, so you know which line to call about.</p>",
+"ids": []
+}
+]
+}
