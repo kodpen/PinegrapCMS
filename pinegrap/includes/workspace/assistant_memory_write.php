@@ -415,7 +415,7 @@ function ws_memory_outside_seen($request_id, $name, $args, $result)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
     $named = in_array((string) $name, array('read_channel', 'read_task', 'search_messages'), true);
 
-    if ($named ? (strpos((string) json_encode($result), 'outside the team') !== false) : ws_outside_words_tool($name, (array) $args)) {
+    if ($named ? (strpos((string) json_encode($result), 'outside the team') !== false) : ws_outside_words_given($name, (array) $args, $result)) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_own_plans.php');
         ws_ai_own_plans_mark_read((int) $request_id, 'outside_words_read');
     }

@@ -24,6 +24,7 @@ if (!defined('PG_VISITORS_SCREEN')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/visitor_pages.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/visitor_records.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/visitors/cards.php');
 
 /**
  * How many pages the table holds.
@@ -165,9 +166,10 @@ function pg_visitors_pages_figure($value, $text)
  * @param string $base      the site's address, ending in '/'
  * @param string $google    pg_visitor_pages_google_heading(): a heading row
  *                          over the Google columns, '' for none
+ * @param array  $parts     pg_visitors_card_table() parts: the sort switch, the note
  * @return string HTML
  */
-function pg_visitors_pages_table(array $rows, $linked, $ecommerce, $base, $google = '')
+function pg_visitors_pages_table(array $rows, $linked, $ecommerce, $base, $google = '', array $parts = array())
 {
     $headings = array(lang('Page'));
 
@@ -228,7 +230,7 @@ function pg_visitors_pages_table(array $rows, $linked, $ecommerce, $base, $googl
         $body[] = $cells;
     }
 
-    $opts = array('caption' => lang('Pages and Google'), 'id' => 'pages_table', 'limit' => PG_VISITORS_PAGES_ROWS);
+    $opts = array('id' => 'pages_table', 'limit' => PG_VISITORS_PAGES_ROWS);
 
     if ($linked && ((string) $google !== '')) {
         $opts['groups'] = array(
@@ -238,7 +240,7 @@ function pg_visitors_pages_table(array $rows, $linked, $ecommerce, $base, $googl
         );
     }
 
-    return pg_visitors_table($headings, $body, $opts);
+    return pg_visitors_card_table(lang('Pages and Google'), $headings, $body, $opts, '', $parts);
 }
 
 /**
@@ -270,9 +272,8 @@ function pg_visitors_pages_sort_links(array $period, $by, $linked)
         $links .= '<a class="pg-seg-item' . ($active ? ' is-active" aria-current="true"' : '"') . ' href="' . h($href) . '">' . h($label) . '</a>';
     }
 
-    return '<div class="pg-visitors-pages-sort">'
-        . '<span class="pg-visitors-pages-sort-label" aria-hidden="true">' . h(lang('Sort by')) . '</span>'
-        . '<div class="pg-seg" role="group" aria-label="' . h(lang('Sort by')) . '">' . $links . '</div></div>';
+    return '<span class="pg-report-frame-note" aria-hidden="true">' . h(lang('Sort by')) . '</span>'
+        . '<div class="pg-seg" role="group" aria-label="' . h(lang('Sort by')) . '">' . $links . '</div>';
 }
 
 /**
@@ -315,7 +316,7 @@ function pg_visitors_section_pages(array $period, array $user)
     $rows = $answer['rows'];
 
     if (!$rows) {
-        return pg_visitors_section('pages', lang('Pages and Google'), pg_visitors_empty());
+        return pg_visitors_cards('pages', lang('Pages and Google'), pg_visitors_card(lang('Pages and Google'), pg_visitors_empty()));
     }
 
     $by = pg_visitors_pages_sort_key(isset($_GET['pages_sort']) ? $_GET['pages_sort'] : '', $google);
@@ -341,11 +342,11 @@ function pg_visitors_section_pages(array $period, array $user)
 
     $base = rtrim($site_url !== '' ? $site_url : ((defined('URL_SCHEME') ? URL_SCHEME : '') . (defined('HOSTNAME_SETTING') ? HOSTNAME_SETTING : '') . (defined('PATH') ? PATH : '/')), '/') . '/';
 
-    $body = pg_visitors_pages_sort_links($period, $by, $google)
-        . pg_visitors_pages_table($top, $google, $ecommerce, $base, $heading)
-        . '<p class="pg-visitors-pages-note">' . h($note)
-        . (!$linked ? ' <a href="search_console.php">' . h(lang('Set up Search Console')) . '</a>' : '')
-        . '</p>';
+    $parts = array(
+        'end'  => pg_visitors_pages_sort_links($period, $by, $google),
+        'foot' => '<p class="pg-visitors-note">' . h($note)
+            . (!$linked ? ' <a class="pg-visitors-link" href="search_console.php">' . h(lang('Set up Search Console')) . '</a>' : '') . '</p>',
+    );
 
-    return pg_visitors_section('pages', lang('Pages and Google'), $body);
+    return pg_visitors_cards('pages', lang('Pages and Google'), pg_visitors_pages_table($top, $google, $ecommerce, $base, $heading, $parts));
 }

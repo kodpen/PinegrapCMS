@@ -17,11 +17,11 @@ description: Decisions made, product part 415 (2026-12-28): a subscription skipp
 
 ## Do record likes come in 2026.11.0? (owner, 2026-12-28, agent channel poll 615, message 11524, #19378)
 - The poll above had not said that #6296 (2026-11-03, `decisions-made-product-24.md`) put them after 2026.11.0, so he was asked again: "Kayıt beğenisi bu sürüme girsin mi?". He chose "Evet, beğeni şimdi; takip sonra". Not chosen: "3 Kasım kararı kalsın".
-- A signed-in member likes a record once, never their own; the count on the record page and in lists, a list ordered by likes; off until a designer switches it on (`plans/record-likes.md`).
+- A signed-in member likes a record once, never their own; the count on the record page and in lists, a list ordered by likes; off until a designer switches it on (`designer/record-likes-rules.md`).
 - Fediverse likes stay a number of their own. Following a member stays in the plan after 2026.11.0.
 
 ## What may the shop do with a subscription? (owner, 2026-12-28, agent channel poll 616, message 11525)
 - Asked "Aboneliği mağaza da değiştirebilsin mi?" with two points the first poll had not named. He chose "İkisi de olsun": the customer gets a mail after a change, and the shop skips a delivery or changes the product for all subscriptions of a product in one move. Not chosen: "Yalnız onay e-postası", "İkisi de olmasın".
 - Architect: staff change one subscription through the customer's own move; the decision of 2026-10-30 (`decisions-made-product-6.md`, #3343) keeps its core, no typed price and no change of period. A change by staff that costs more follows the notice rule of #3311. One skip at a time, so that "Take back" undoes exactly one.
 
-Related: docs/memory/workflow/decisions-made-product-414.md, docs/memory/plans/subscription-skip-change.md, docs/memory/plans/record-likes.md
+Related: docs/memory/workflow/decisions-made-product-414.md, docs/memory/plans/subscription-skip-change.md, docs/memory/designer/record-likes-rules.md

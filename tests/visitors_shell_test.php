@@ -66,12 +66,50 @@ function test_visitors_section_frame_and_escaping()
 	pg_assert_contains('<td class="text-end" data-sort="1"><a href="/">1</a></td>', $table);
 
 	pg_assert_contains('pg-visitors-empty', pg_visitors_table(array('x'), array()));
-	pg_assert_contains('pg-visitors-empty', pg_visitors_bars(array()));
+}
 
-	$bars = pg_visitors_bars(array(array('label' => '<i>', 'value' => 50), array('label' => 'b', 'value' => 100)));
+// The screen loads a section's file alone: one that draws cards loads them.
+function test_visitors_section_files_load_the_cards_they_draw()
+{
+	foreach (array_keys(pg_visitors_sections()) as $name) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/visitors/' . $name . '.php');
+
+		if (strpos($source, 'pg_visitors_cards(') !== false) {
+			pg_assert_contains("require_once(PG_FUNCTIONS_DIR . '/includes/visitors/cards.php');", $source, $name);
+		}
+	}
+}
+
+function test_visitors_cards_name_their_section_and_escape_it()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/visitors/cards.php');
+
+	pg_assert_contains('<h2 class="visually-hidden" id="google_heading">A &amp; B</h2>', pg_visitors_cards('google', 'A & B', ''), 'read out alone while the cards name themselves');
+
+	$shown = pg_visitors_cards('google', 'A & B', '', '<a href="#">x</a>');
+	pg_assert_contains('pg-visitors-cards-title" id="google_heading">A &amp; B</h2>', $shown, 'shown with what rules the cards beside it');
+	pg_assert_contains('<div class="pg-visitors-card-end"><a href="#">x</a></div>', $shown);
+
+	$table = pg_visitors_card_table('<b>T</b>', array('Page'), array(array('a')), array(), '', array('hint' => 'x < y', 'end' => '<i>e</i>', 'foot' => '<p>f</p>'));
+	pg_assert_contains('&lt;b&gt;T&lt;/b&gt;</h3>', $table);
+	pg_assert_contains('aria-label="&lt;b&gt;T&lt;/b&gt;"', $table, 'the title names the table');
+	pg_assert_contains('x &lt; y', $table, 'the hint is text');
+	pg_assert_contains('<i>e</i>', $table);
+	pg_assert_contains('<div class="pg-visitors-frame-foot"><p>f</p></div>', $table);
+
+	$empty = pg_visitors_card_table('T', array('Page'), array(), array(), '', array('empty' => 'None here.', 'foot' => '<p>f</p>'));
+	pg_assert_false(strpos($empty, '<table') !== false);
+	pg_assert_contains('None here.', $empty, 'its own line without a row');
+	pg_assert_contains('<p>f</p>', $empty, 'the note stays without a row');
+
+	$bars = pg_visitors_card_bars(pg_visitors_card_bar_rows(array(
+		array('label' => '<i>', 'value' => 50, 'figure' => '50', 'share' => ''),
+		array('label' => 'b', 'value' => 100, 'figure' => '100', 'share' => ''),
+	)), 'L');
 	pg_assert_contains('&lt;i&gt;', $bars);
 	pg_assert_contains('width:50%', $bars);
 	pg_assert_contains('width:100%', $bars);
+	pg_assert_contains('pg-visitors-empty', pg_visitors_card_bars(array(), 'L'));
 }
 
 function test_visitors_chart_carries_its_data_and_a_text_table()

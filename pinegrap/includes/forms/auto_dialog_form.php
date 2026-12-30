@@ -266,7 +266,7 @@ function pg_auto_dialog_form_open_fields()
             lang('All visitors') => 'all',
             lang('Visitors with a cart') => 'cart',
         )),
-        'place' => array(lang('Place'), array(
+        'place' => array((lang(array('string' => 'Place (on the screen)', 'if_known' => true)) ?? lang('Place')), array(
             lang('In the centre') => 'centre',
             lang('Bar at the top') => 'top',
             lang('Bar at the bottom') => 'bottom',

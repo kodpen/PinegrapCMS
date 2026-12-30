@@ -150,10 +150,12 @@ function pg_tr_style_note()
  *
  * @param array  $string_ids
  * @param string $language
- * @return array string_id => array(owner, owner_type, field, before, after, previous, beside);
+ * @param string $reach      pg_tr_reach_where(): the uses that may be named
+ * @return array string_id => array(owner, owner_type, from_record, field, before, after, previous, beside);
+ *               from_record: whether it is a form record's text, null where that cannot be told;
  *               beside: 'before' / 'after' => array(string_id, text, translation), only the ones there are
  */
-function pg_tr_context($string_ids, $language)
+function pg_tr_context($string_ids, $language, $reach = '')
 {
     $string_ids = array_values(array_unique(array_map('intval', (array) $string_ids)));
     $out = array();
@@ -168,8 +170,8 @@ function pg_tr_context($string_ids, $language)
     // name them (the page before the component it sits in).
     $uses = db_items("SELECT u.string_id, u.owner_type, u.owner_id, u.field, u.position, u.prev_string_id
                       FROM translation_uses u
-                      WHERE u.string_id IN ($list) AND u.string_id > 0
-                      ORDER BY FIELD(u.owner_type, 'page', 'page_seo', 'shared', 'menu', 'product', 'product_picture', 'product_form', 'product_group', 'attribute', 'offer', 'booking_service', 'calendar_event', 'shipping_method', 'contact_group', 'campaign_profile', 'form', 'form_records', 'gallery_album', 'gallery_photo', 'ui'), u.owner_id, u.position");
+                      WHERE u.string_id IN ($list) AND u.string_id > 0" . (($reach !== '') ? ' AND ' . $reach : '') . "
+                      ORDER BY FIELD(u.owner_type, 'page', 'page_seo', 'shared', 'menu', 'product', 'product_picture', 'product_form', 'product_group', 'attribute', 'offer', 'booking_service', 'calendar_event', 'shipping_method', 'contact_group', 'campaign_profile', 'form', 'form_records', 'gallery_album', 'gallery_photo', 'file', 'ui'), u.owner_id, u.position");
 
     $first = array();
 
@@ -244,6 +246,61 @@ function pg_tr_context($string_ids, $language)
         }
     }
 
+    // A text told by a picture is a form record's where any of its uses is: a
+    // record itself, or a picture a record holds.
+    $of_record = array();
+    $files = array();
+
+    foreach (is_array($uses) ? $uses : array() as $use) {
+        $sid = (int) $use['string_id'];
+
+        if ($first[$sid]['owner_type'] !== 'file') {
+            continue;
+        }
+
+        $of_record[$sid] = !empty($of_record[$sid]) || ($use['owner_type'] === 'form_records');
+
+        if ($use['owner_type'] === 'file') {
+            $files[(int) $use['owner_id']][] = $sid;
+        }
+    }
+
+    if ($files) {
+        $rows = db_items("SELECT DISTINCT file_id FROM form_data WHERE file_id IN (" . implode(',', array_keys($files)) . ")");
+
+        // The read failed: whose the pictures are is not known.
+        if (!is_array($rows)) {
+            $of_record = array();
+            $rows = array();
+        }
+
+        foreach ($rows as $row) {
+            foreach ($files[(int) $row['file_id']] as $sid) {
+                $of_record[$sid] = true;
+            }
+        }
+    }
+
+    // An owner the order names after the records tells a text only where no
+    // record uses it. A record's use out of reach is not told of, so whose
+    // the text is stays unknown.
+    $after_records = array('gallery_album', 'gallery_photo', 'file', 'ui');
+    $asked = array();
+
+    foreach (($reach !== '') ? $first : array() as $sid => $use) {
+        if (in_array($use['owner_type'], $after_records, true) && empty($of_record[$sid])) {
+            $asked[] = $sid;
+        }
+    }
+
+    if ($asked) {
+        $rows = db_items("SELECT DISTINCT string_id FROM translation_uses WHERE owner_type = 'form_records' AND string_id IN (" . implode(',', $asked) . ")");
+
+        foreach (is_array($rows) ? array_column($rows, 'string_id') : $asked as $sid) {
+            $of_record[(int) $sid] = null;
+        }
+    }
+
     // The software's wording: one owner for all of it, so no neighbours.
     $names['ui'] = array(0 => lang('Cookie window of the website (the cookie notice and its settings)'));
 
@@ -265,7 +322,7 @@ function pg_tr_context($string_ids, $language)
                           FROM translation_uses u
                           INNER JOIN translation_strings s ON s.id = u.string_id
                           LEFT JOIN translations t ON t.string_id = s.id AND t.language = '" . e($language) . "'
-                          WHERE " . implode(' OR ', $chunk));
+                          WHERE (" . implode(' OR ', $chunk) . ')' . (($reach !== '') ? ' AND ' . $reach : ''));
 
         if (is_array($rows)) {
             foreach ($rows as $row) {
@@ -304,7 +361,7 @@ function pg_tr_context($string_ids, $language)
 
     foreach ($string_ids as $sid) {
         if (!isset($first[$sid])) {
-            $out[$sid] = array('owner' => '', 'owner_type' => '', 'field' => '', 'before' => '', 'after' => '', 'previous' => null, 'beside' => array());
+            $out[$sid] = array('owner' => '', 'owner_type' => '', 'from_record' => null, 'field' => '', 'before' => '', 'after' => '', 'previous' => null, 'beside' => array());
             continue;
         }
 
@@ -324,6 +381,8 @@ function pg_tr_context($string_ids, $language)
         $out[$sid] = array(
             'owner'      => isset($names[$type][(int) $use['owner_id']]) ? $names[$type][(int) $use['owner_id']] : '',
             'owner_type' => (string) $use['owner_type'],
+            // A form record's text; null where that cannot be told.
+            'from_record' => (($use['owner_type'] === 'file') || array_key_exists($sid, $of_record)) ? ($of_record[$sid] ?? null) : ($use['owner_type'] === 'form_records'),
             'field'      => (string) $use['field'],
             'before'     => isset($beside['before']) ? $beside['before']['text'] : '',
             'after'      => isset($beside['after']) ? $beside['after']['text'] : '',
@@ -343,9 +402,10 @@ function pg_tr_context($string_ids, $language)
  *
  * @param array  $strings  translation_strings rows
  * @param string $language target
+ * @param string $reach    pg_tr_reach_where(): the uses that may be named
  * @return array items
  */
-function pg_tr_package_items($strings, $language)
+function pg_tr_package_items($strings, $language, $reach = '')
 {
     $ids = array();
 
@@ -353,7 +413,7 @@ function pg_tr_package_items($strings, $language)
         $ids[] = (int) $string['id'];
     }
 
-    $context = pg_tr_context($ids, $language);
+    $context = pg_tr_context($ids, $language, $reach);
     $glossary = pg_tr_glossary($language);
     $items = array();
 

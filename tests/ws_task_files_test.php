@@ -258,3 +258,12 @@ function test_ws_task_files_drawn_is_told_by_every_drawing()
 		pg_assert_contains('ws_task_files_drawn(', pg_test_function_source($function), $function);
 	}
 }
+
+// ws_channel_board_stamp() reads the newest updated_at: a task tagged and its
+// canvas drawn within one second would leave an open Board on the blank one.
+function test_ws_task_files_drawn_moves_a_task_changed_in_the_same_second()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/ws_task_files.php');
+
+	pg_assert_contains('SET t.updated_at = GREATEST(?, t.updated_at + 1)', $source);
+}

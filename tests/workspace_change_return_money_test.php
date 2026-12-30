@@ -118,7 +118,7 @@ $GLOBALS["pdo"]->exec("INSERT INTO erp_invoices VALUES (90, \'INV-90\', 0, \'inv
 $GLOBALS["pdo"]->exec("CREATE TABLE erp_invoice_items (id INTEGER PRIMARY KEY, invoice_id INT, parent_line_id INT, product_id INT, quantity REAL)");
 $lock = function ($name, $wait = 0) { return 1; };
 method_exists($GLOBALS["pdo"], "createFunction") ? $GLOBALS["pdo"]->createFunction("GET_LOCK", $lock) : $GLOBALS["pdo"]->sqliteCreateFunction("GET_LOCK", $lock);
-function pg_return_load($id) { return db_item("SELECT * FROM order_returns WHERE id = " . (int) $id); }
+function pg_return_load($id) { $row = db_item("SELECT * FROM order_returns WHERE id = " . (int) $id); return $row ? $row + array("items" => array()) : $row; }
 function erp_order_refund_lines($order) { return array("source" => "invoice", "invoice_id" => 90, "lines" => array(array("id" => 1, "product_id" => 3))); }
 function pg_return_erp_line_map($items, $source) { return array(11 => 1); }
 function pg_return_kept_of_return($order, $id) { return array("whole" => array()); }
@@ -154,7 +154,7 @@ $GLOBALS["kinds"] = array("return" => array("label" => "Return", "tag" => "", "a
 $source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . "/includes/fn/returns.php"));
 foreach (array("pg_return_stamp_column", "pg_return_text") as $name) { preg_match("/^function " . $name . "\\(.*?^}$/ms", $source, $code); eval($code[0]); }
 $source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . "/includes/fn/return_invoice_found.php"));
-foreach (array("mine", "units", "found", "paper", "issued") as $name) { preg_match("/^function pg_return_invoice_" . $name . "\\(.*?^}$/ms", $source, $code); eval($code[0]); }
+foreach (array("mine", "key", "units", "found", "paper", "issued") as $name) { preg_match("/^function pg_return_invoice_" . $name . "\\(.*?^}$/ms", $source, $code); eval($code[0]); }
 if (!defined("PG_RETURN_NOTE_MAX")) { define("PG_RETURN_NOTE_MAX", 2000); }
 $refund = array("type" => "return", "id" => 21, "fields" => array("status" => "refunded", "amount" => "5000", "method" => "manual"));
 $paper = array("type" => "return", "action" => "return_inv", "id" => 21);

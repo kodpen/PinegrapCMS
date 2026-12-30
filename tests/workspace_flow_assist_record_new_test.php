@@ -181,6 +181,37 @@ function test_workspace_flow_assist_record_new_product_drawer_values()
 	pg_assert_true(strpos($html['head'], 'TSHIRT-RED') !== false);
 }
 
+// "Publishing:" follows the change, whoever asked for it: a new record is a
+// draft, and the site's next change may publish it without a person.
+function test_workspace_flow_assist_record_new_drawer_says_who_publishes()
+{
+	$data = array(
+		'hidden' => false, 'reason' => '', 'notes' => array(), 'looked' => array(), 'rule' => '', 'warning' => '', 'approvals' => '',
+		'may_apply' => true, 'may_dismiss' => true, 'may_correct' => false, 'title' => '', 'url' => '', 'open' => 'Open',
+	);
+	$body = function ($requested_by, $more = array()) use ($data) {
+		$fields = array_merge(array(array('name' => 'answers', 'from' => null, 'to' => array('title' => 'Mint tea'))), $more);
+
+		return ws_assist_rn_diff_html($data, array('record_type' => 'record_new', 'action' => 'create', 'record_id' => 0, 'status' => 'pending', 'requested_by' => $requested_by, 'fields' => json_encode($fields)), array('title' => 'Title'), 'Blog')['body'];
+	};
+	$draft = 'saved for later; publishing it is a change of its own.';
+	$live = 'goes on the site as soon as it is applied.';
+
+	foreach (array('the keeper' => PG_SITE_KEEPER_ID, 'a flow box' => 5) as $who => $id) {
+		pg_assert_contains($draft, $body($id), $who);
+		pg_assert_same(false, strpos($body($id), 'a person publishes it'), $who);
+	}
+
+	$published = $body(PG_SITE_KEEPER_ID, array(array('name' => 'complete', 'from' => null, 'to' => true)));
+	pg_assert_contains($live, $published);
+	pg_assert_same(false, strpos($published, $draft));
+	pg_assert_contains('SELECT record_type, action,', pg_test_function_source('ws_assist_rn_diff'), 'the row read tells the action too');
+
+	$tool = ws_assist_rn_tool(array('record_new' => array('create')))['function']['description'];
+	pg_assert_contains('who publishes depends on the permission', $tool);
+	pg_assert_same(false, strpos($tool, 'a person publishes it'));
+}
+
 /** The drawer of a new record made as record 7, in the state given. */
 function ws_test_rn_drawer($status)
 {
@@ -188,7 +219,7 @@ function ws_test_rn_drawer($status)
 		'hidden' => false, 'reason' => '', 'notes' => array(), 'looked' => array(), 'rule' => '', 'warning' => '', 'approvals' => '',
 		'may_apply' => false, 'may_dismiss' => false, 'may_correct' => false, 'title' => '', 'url' => 'forms.php?id=7', 'open' => 'Open',
 	);
-	$change = array('record_type' => 'record_new', 'record_id' => 7, 'status' => $status, 'fields' => json_encode(array(
+	$change = array('record_type' => 'record_new', 'action' => 'create', 'record_id' => 7, 'status' => $status, 'fields' => json_encode(array(
 		array('name' => 'answers', 'from' => null, 'to' => array('title' => 'Spring workshop')),
 	)));
 
@@ -222,7 +253,7 @@ function h($text) { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8')
 function ws_change_name_text($text) { return (string) $text; }
 function ws_assist_diff_correct_html() { return ''; }
 function db_value($sql) { return 'Blog'; }
-function db_item($sql) { return array('record_type' => 'record_new', 'record_id' => 0, 'status' => 'pending', 'fields' => ''); }
+function db_item($sql) { return array('record_type' => 'record_new', 'action' => 'create', 'record_id' => 0, 'status' => 'pending', 'fields' => ''); }
 function db_items($sql) { return array(
 	array('name' => 'title', 'label' => '<b>Heading</b>:'), array('name' => 'cover_image', 'label' => 'Cover &amp; <i>picture</i>:'), array('name' => 'plan', 'label' => '')); }
 require($pg_dir . '/includes/workspace/assist_record_new.php');
@@ -374,7 +405,7 @@ function test_workspace_flow_assist_record_new_drawer_names_a_canvas()
 		'hidden' => false, 'reason' => '', 'notes' => array(), 'looked' => array(), 'rule' => '', 'warning' => '', 'approvals' => '',
 		'may_apply' => true, 'may_dismiss' => true, 'may_correct' => false, 'title' => '', 'url' => '', 'open' => 'Open',
 	);
-	$change = array('record_type' => 'record_new', 'record_id' => 0, 'status' => 'pending', 'fields' => json_encode(array(
+	$change = array('record_type' => 'record_new', 'action' => 'create', 'record_id' => 0, 'status' => 'pending', 'fields' => json_encode(array(
 		array('name' => 'answers', 'from' => null, 'to' => array('title' => 'Winter care')),
 		array('name' => 'files', 'from' => null, 'to' => array('cover_image' => array('id' => 0, 'name' => '', 'new' => 1, 'canvas' => 'file:7374'), 'plan' => array('id' => 0, 'name' => '', 'new' => 1))),
 	)));

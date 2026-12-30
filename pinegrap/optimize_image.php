@@ -184,7 +184,7 @@ function optimize_image($file_id, $mode = 'optimize', $limits = array()) {
             image_width = '" . (int) $report['width'] . "',
             image_height = '" . (int) $report['height'] . "',
             optimization_percent = '0',
-            timestamp = UNIX_TIMESTAMP(),
+            timestamp = " . pg_file_next_stamp_sql() . ",
             user = '" . USER_ID . "'
         WHERE id = '" . $file['id'] . "'");
 

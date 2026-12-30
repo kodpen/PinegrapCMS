@@ -388,7 +388,7 @@ function test_sms_campaign_update_landed()
 
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/sms_campaigns.php');
 	$check = strpos($source, 'pg_sms_campaign_update_landed($affected');
-	$delete = strpos($source, 'DELETE FROM contact_groups_sms_campaigns_xref');
+	$delete = strpos($source, 'pg_sms_campaign_groups_save((int) $id, $values)');
 	pg_assert_true(($check !== false) && ($delete !== false) && ($check < $delete), 'the groups are rewritten only after the check');
 
 	$screen = file_get_contents(PG_FUNCTIONS_DIR . '/edit_sms_campaign.php');
@@ -401,4 +401,5 @@ function test_sms_campaign_update_landed()
 function test_sms_campaign_save_checks_its_group_writes()
 {
 	pg_assert_same(array(), sms_campaign_test_dropped_writes(pg_test_function_source('pg_sms_campaign_save')));
+	pg_assert_same(array(), sms_campaign_test_dropped_writes(pg_test_function_source('pg_sms_campaign_groups_save')));
 }

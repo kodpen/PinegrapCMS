@@ -2013,6 +2013,8 @@ if (!$_POST) {
             }
         }
         
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_rows_replace.php');
+        
         // loop through the css properties in order to add them to the database
         foreach($_SESSION['software']['theme_designer'][$id]['preview_properties'] as $area => $objects) {
             // loop through the objects in order to continue to update the database
@@ -2034,113 +2036,32 @@ if (!$_POST) {
                     $object_column = $matches[1];
                 }
                 
-                // loop through the modules, delete all of the rules for each module from the database, and then continue to update the database with the new properties
+                // loop through the modules in order to put each module's new properties in place of its stored ones
                 foreach($modules as $module => $properties) {
                     if ($module == 'base_module') {
                         $module = '';
                     }
                     
-                    // if this is an ad region, then remove the properties from for this module
-                    if ($area == 'ad_region') {
-                        $query = "DELETE FROM system_theme_css_rules WHERE ((file_id = ?) AND (region_type = 'ad') AND (region_name = ?) AND (module = ?))";
-                        $result = db_q($query, array((string) $id, (string) $object, (string) $module)) or output_error('Query failed.');
+                    $place = array('area' => (string) $area, '`row`' => (string) $object_row, 'col' => (string) $object_column);
                     
-                    // else if this is a menu region, then remove the properties from for this module
-                    } elseif ($area == 'menu_region') {
-                        $query = "DELETE FROM system_theme_css_rules WHERE ((file_id = ?) AND (region_type = 'menu') AND (region_name = ?) AND (module = ?))";
-                        $result = db_q($query, array((string) $id, (string) $object, (string) $module)) or output_error('Query failed.');
-                        
-                    // else delete all of the rules from the database for this module
+                    // an ad or menu region's properties are found by the region's name, the others by their place
+                    if (($area == 'ad_region') || ($area == 'menu_region')) {
+                        $where = array('file_id' => (string) $id, 'region_type' => ($area == 'ad_region') ? 'ad' : 'menu', 'region_name' => (string) $object, 'module' => (string) $module);
                     } else {
-                        $query = "DELETE FROM system_theme_css_rules WHERE ((file_id = ?) AND (area = ?) AND (`row` = ?) AND (col = ?) AND (module = ?))";
-                        $result = db_q($query, array((string) $id, (string) $area, (string) $object_row, (string) $object_column, (string) $module)) or output_error('Query failed.');
+                        $where = array('file_id' => (string) $id) + $place + array('module' => (string) $module);
+                        $place = array();
                     }
                     
-                    // if there are properties then loop through each property and add it to the database
-                    if (is_array($properties) == TRUE) {
-                        foreach($properties as $property => $value) {
-                            // if there is a value, then add the property and value to the css rules table
-                            if ($value != '') {
-                                // if this is an ad region property, then insert the property
-                                if ($area == 'ad_region') {
-                                    $query = 
-                                        "INSERT INTO system_theme_css_rules 
-                                        (
-                                            file_id,
-                                            area,
-                                            `row`, # Backticks for reserved word.
-                                            col,
-                                            module,
-                                            region_type,
-                                            region_name,
-                                            property,
-                                            value
-                                        ) VALUES (
-                                            ?,
-                                            ?,
-                                            ?,
-                                            ?,
-                                            ?,
-                                            'ad',
-                                            ?,
-                                            ?,
-                                            ?
-                                        )";
-                                    $result = db_q($query, array((string) $id, (string) $area, (string) $object_row, (string) $object_column, (string) $module, (string) $object, (string) $property, (string) $value)) or output_error('Query failed.');
-                                
-                                // else if this is a menu region property, then insert the property
-                                } elseif ($area == 'menu_region') {
-                                    $query = 
-                                        "INSERT INTO system_theme_css_rules 
-                                        (
-                                            file_id,
-                                            area,
-                                            `row`, # Backticks for reserved word.
-                                            col,
-                                            module,
-                                            region_type,
-                                            region_name,
-                                            property,
-                                            value
-                                        ) VALUES (
-                                            ?,
-                                            ?,
-                                            ?,
-                                            ?,
-                                            ?,
-                                            'menu',
-                                            ?,
-                                            ?,
-                                            ?
-                                        )";
-                                    $result = db_q($query, array((string) $id, (string) $area, (string) $object_row, (string) $object_column, (string) $module, (string) $object, (string) $property, (string) $value)) or output_error('Query failed.');
-                                
-                                // else insert the property as a regular property
-                                } else {
-                                    $query = 
-                                        "INSERT INTO system_theme_css_rules 
-                                        (
-                                            file_id,
-                                            area,
-                                            `row`, # Backticks for reserved word.
-                                            col,
-                                            module,
-                                            property,
-                                            value
-                                        ) VALUES (
-                                            ?,
-                                            ?,
-                                            ?,
-                                            ?,
-                                            ?,
-                                            ?,
-                                            ?
-                                        )";
-                                    $result = db_q($query, array((string) $id, (string) $area, (string) $object_row, (string) $object_column, (string) $module, (string) $property, (string) $value)) or output_error('Query failed.');
-                                }
-                            }
+                    $rules = array();
+                    
+                    // a property without a value is not stored
+                    foreach ((is_array($properties) ? $properties : array()) as $property => $value) {
+                        if ($value != '') {
+                            $rules[] = $place + array('property' => (string) $property, 'value' => (string) $value);
                         }
                     }
+                    
+                    pg_list_rows_replace_where('system_theme_css_rules', $where, $rules) or output_error('Query failed.');
                 }
             }
         }

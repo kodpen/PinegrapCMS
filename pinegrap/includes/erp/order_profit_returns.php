@@ -100,7 +100,7 @@ function erp_order_profit_kept_parts($order_ids)
         FROM order_returns
         INNER JOIN order_return_items ON order_return_items.return_id = order_returns.id
         INNER JOIN order_return_item_parts ON order_return_item_parts.return_item_id = order_return_items.id
-        WHERE order_returns.order_id IN (" . implode(',', array_map('intval', $order_ids)) . ") AND order_return_item_parts.kept_quantity > 0
+        WHERE order_returns.order_id IN (" . implode(',', array_map('intval', $order_ids)) . ") AND order_return_item_parts.kept_quantity > 0 AND order_return_items.quantity > 0
         GROUP BY order_returns.order_id, order_return_items.order_item_id, order_return_item_parts.product_id
         ORDER BY order_return_items.order_item_id, order_return_item_parts.product_id") as $row) {
         $kept[(int) $row['order_id']][(int) $row['order_item_id'] . ':' . (int) $row['product_id']] = (int) $row['units'];
@@ -252,15 +252,19 @@ function erp_order_profit_returns_read_chunk($by_invoice, $items)
                 $sold_id = isset($read['sold'][(int) $line['parent_line_id']]) ? (int) $line['parent_line_id'] : 0;
                 $product_id = ((int) $line['product_id'] > 0) ? (int) $line['product_id'] : ($products[$sold_id] ?? 0);
                 $cost = $costs['sales_return:' . (int) $line['id']] ?? null;
+                // A kept part of a set that came back later stands beside the
+                // set's line: its units are none of it.
+                $part = ($sold_id > 0) && ($products[$sold_id] > 0) && ($product_id !== $products[$sold_id]);
+                $key = $part ? $sold_id . ':' . $product_id : $sold_id;
 
-                if (($cost === null) && isset($costs['sale:' . $sold_id]) && ($read['sold'][$sold_id]['units'] > 0)) {
+                if (($cost === null) && !$part && isset($costs['sale:' . $sold_id]) && ($read['sold'][$sold_id]['units'] > 0)) {
                     $cost = (int) round($costs['sale:' . $sold_id] * (float) $line['quantity'] / $read['sold'][$sold_id]['units']
                         * erp_order_profit_returned_share(array('units' => (float) $line['quantity'], 'gross' => $grosses[$index]), $read['sold'][$sold_id]));
                 }
 
                 $card = isset($cards[$product_id]) || erp_on_behalf_marked($line);
-                $before = $read['lines'][$sold_id] ?? array('units' => 0.0, 'net' => 0, 'gross' => 0, 'cost' => null, 'gift_card' => $card);
-                $read['lines'][$sold_id] = array(
+                $before = $read['lines'][$key] ?? array('units' => 0.0, 'net' => 0, 'gross' => 0, 'cost' => null, 'gift_card' => $card);
+                $read['lines'][$key] = ($part ? array('of' => $sold_id, 'product_id' => $product_id) : array()) + array(
                     'units' => $before['units'] + (float) $line['quantity'],
                     'net' => $before['net'] + ($card ? 0 : $nets[$index]),
                     'gross' => $before['gross'] + $grosses[$index],
@@ -613,7 +617,8 @@ function erp_order_profit_returned_share($line, $sold)
 }
 
 /**
- * What the buyer kept of the sets the return invoices took back. Pure.
+ * What the buyer kept of the sets the return invoices took back and has not
+ * returned since. Pure.
  *
  * @param array $returns  one order of erp_order_profit_returns_read()
  * @param array $pieces   pg_return_kept_pieces()
@@ -631,6 +636,14 @@ function erp_order_profit_returned_kept($returns, $pieces)
             $kept[$item_id] = array_map(function ($part) {
                 return (float) $part['units'];
             }, pg_return_kept_over($pieces[$item_id], 0, $line['units'])['parts']);
+
+            foreach ($returns['lines'] as $later) {
+                if ((($later['of'] ?? 0) === $line_id) && isset($kept[$item_id][$later['product_id']])) {
+                    $kept[$item_id][$later['product_id']] = max(0, $kept[$item_id][$later['product_id']] - $later['units']);
+                }
+            }
+
+            $kept[$item_id] = array_filter($kept[$item_id]);
         }
     }
 
@@ -674,7 +687,8 @@ function erp_order_profit_returned_by_cost($units, $kept, $parts, $cost_of)
  * return of one line name the same units, so their cost comes off once. A set
  * of which the buyer kept a part is taken back by the share of its price that
  * was given back: the rest of it stays sold. Such a line also says how many
- * sets went back (sets) and what was kept of them (kept), for their cost. Pure.
+ * sets went back (sets) and what was kept of them (kept), for their cost. A
+ * kept part that came back later adds its money and its cost to its set. Pure.
  *
  * @param array|null $returns  one order of erp_order_profit_returns_read()
  * @param array      $unsent   order_item_id => units given back before they were sent
@@ -684,8 +698,32 @@ function erp_order_profit_returned_by_cost($units, $kept, $parts, $cost_of)
 function erp_order_profit_returned_units($returns, $unsent = array())
 {
     $out = array();
+    $lines = array();
+    $read = (array) ($returns['lines'] ?? array());
 
-    foreach ((array) ($returns['lines'] ?? array()) as $line_id => $line) {
+    // The sets first: a part's return invoice may be the older one.
+    $parts = array_filter($read, function ($line) {
+        return isset($line['of']);
+    });
+
+    foreach (array_diff_key($read, $parts) + $parts as $line_id => $line) {
+        if (isset($line['of'])) {
+            $sold = $returns['sold'][$line['of']];
+            $line_id = $line['of'];
+            // Beside no other line the part is that much of a set by its price.
+            $before = $lines[$line_id] ?? array('units' => 0.0, 'gross' => 0, 'cost' => null);
+            $gross = $before['gross'] + $line['gross'];
+            $line = array(
+                'units' => isset($returns['lines'][$line_id]) ? $before['units'] : (($sold['gross'] > 0) ? $gross * $sold['units'] / $sold['gross'] : 0.0),
+                'gross' => $gross,
+                'cost'  => ($line['cost'] === null) ? $before['cost'] : (int) $before['cost'] + $line['cost'],
+            ) + $line;
+        }
+
+        $lines[$line_id] = $line;
+    }
+
+    foreach ($lines as $line_id => $line) {
         if ($line['gift_card'] || ($line['units'] <= 0)) {
             continue;
         }

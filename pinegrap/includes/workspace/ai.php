@@ -2911,6 +2911,15 @@ function ws_ai_quota_sentence($reason, $retry_after, $now)
         case 'call_too_large':
             return lang('This request is too large for Pinegrap AI\'s allowance. Ask in fewer words or about fewer records.');
 
+        // Search alone stops for these two; Pinegrap AI goes on (ai_web_search.php).
+        case 'daily_searches_used':
+            return ((int) $retry_after > 0)
+                ? lang(array('string' => 'Today\'s web searches are used up. They renew at {var:1}.', 'vars' => pg_short_time_text($renews, 'time')))
+                : lang('Today\'s web searches are used up.');
+
+        case 'search_off':
+            return lang('Web search is closed for this site for now. Pinegrap AI goes on without it.');
+
         case 'calls_running':
             return lang('Pinegrap AI is answering other requests of this licence. This one is tried again in a moment.');
     }
@@ -3378,7 +3387,7 @@ function ws_ai_tool_names()
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
 
-    return array_merge(array('answer', 'fail', 'load_tools', 'read_channel', 'read_task', 'search_records', 'read_record', 'propose_task', 'propose_change', 'propose_bulk_change', 'propose_scheduled_action', 'propose_flow', 'read_flow', 'add_task_note', 'send_voice_message', 'read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'draw_canvas', 'read_canvas', 'edit_canvas', 'make_live_page', 'read_live_page', 'edit_live_page', 'list_mail', 'read_mail_conversation', 'read_report', 'read_site', 'read_aside', 'read_page_as_visitor', 'read_module', 'search_messages', 'read_flow_runs', 'list_waiting', 'read_talk', 'read_card', 'search_past_talks', 'read_file', 'ask_page_design', 'change_canvas', 'find_photos', 'find_screen', 'find_post_homes', 'read_posts', 'draft_post', 'view_image', 'ask_person', 'ask_to_watch_screen'), ws_ai_channel_tool_names(), ws_ai_screen_tool_names(), ws_ai_own_plans_tool_names(), ws_ai_feedback_tool_names(), ws_ai_allowance_tool_names(), ws_ai_pp_tool_names(), ws_assistant_memory_tool_names());
+    return array_merge(array('answer', 'fail', 'load_tools', 'read_channel', 'read_task', 'search_records', 'read_record', 'propose_task', 'propose_change', 'propose_bulk_change', 'propose_scheduled_action', 'propose_flow', 'read_flow', 'add_task_note', 'send_voice_message', 'read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'draw_canvas', 'read_canvas', 'edit_canvas', 'make_live_page', 'read_live_page', 'edit_live_page', 'list_mail', 'read_mail_conversation', 'read_report', 'read_site', 'read_aside', 'read_page_as_visitor', 'search_web', 'read_web_page', 'read_module', 'search_messages', 'read_flow_runs', 'list_waiting', 'read_talk', 'read_card', 'search_past_talks', 'read_file', 'ask_page_design', 'change_canvas', 'find_photos', 'find_screen', 'find_post_homes', 'read_posts', 'draft_post', 'view_image', 'ask_person', 'ask_to_watch_screen'), ws_ai_channel_tool_names(), ws_ai_screen_tool_names(), ws_ai_own_plans_tool_names(), ws_ai_feedback_tool_names(), ws_ai_allowance_tool_names(), ws_ai_pp_tool_names(), ws_assistant_memory_tool_names());
 }
 
 /**
@@ -7188,6 +7197,8 @@ function ws_ai_tools($row)
         $tools[] = ws_ai_drawn_page_tool($tool);
         // Many records or pages read apart (ai_side_read.php).
         $tools[] = ws_side_read_tool($tool);
+        // The web, where the licence and the site allow it (ai_web_search.php).
+        $tools = array_merge($tools, ws_ai_web_tools($tool, $row));
     }
 
     // A look at the person's screen again, while "Watch my screen" is on (ai_screen.php).
@@ -7449,6 +7460,7 @@ function ws_ai_tool_groups()
         ),
         'site' => ws_ai_reads_group(),
         'visitor_page' => ws_ai_drawn_page_group(),
+        'web' => ws_ai_web_group(),
         'aside' => ws_side_read_group(),
         'allowance' => ws_ai_allowance_group(),
         'screen' => array(
@@ -8258,6 +8270,9 @@ function ws_ai_tool_run($row, &$state, $name, $args)
 
         case 'read_page_as_visitor':
             return ws_ai_drawn_page_tool_run($row, $asker, (array) $args);
+
+        case 'search_web': case 'read_web_page':
+            return ws_ai_web_tool_run($row, $asker, $state, $name, (array) $args);
 
         case 'find_screen':
             return ws_talk_find_screen_run($asker, (array) $args);
@@ -9145,6 +9160,7 @@ function ws_settings_ai_drawer($viewer, $form, $in_dialog)
         return '';
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_web_search.php');
     $config = ws_ai_config(true);
     $claude_app = (int) ws_claude_config()['app_id'];
     $apps = array();
@@ -9198,6 +9214,7 @@ function ws_settings_ai_drawer($viewer, $form, $in_dialog)
         'license'     => array('label' => $license['label'], 'tone' => ws_ai_license_tone($license['tone'])),
         'tokens'      => ws_ai_tokens_ready() ? ws_ai_tokens_line(ws_ai_read_tokens()) : '',
         'quota'       => pg_ai_quota_view(pg_ai_quota(), time()),
+        'web'         => array('daily' => ws_ai_web_daily(pg_ai_quota()), 'on' => ws_ai_web_switch()),
         'last'        => empty($latest)
             ? lang('Nobody has asked Pinegrap AI yet.')
             : lang(array('string' => 'Last request {var:1}', 'vars' => ws_time_label($latest[0]['created_at']))) . ' · ' . ws_ai_request_state($viewer, $latest[0])['label'],
@@ -9220,11 +9237,13 @@ function ws_settings_ai_drawer($viewer, $form, $in_dialog)
  *                 name, status; Claude's left out), app (ws_ai_app()),
  *                 design (ws_assistant_design_permission(), null for none), notices
  *                 (tone, text), license (label, tone: a pg-tone-* class),
- *                 tokens (the tokens line, '' for none), quota, last
+ *                 tokens (the tokens line, '' for none), quota, web (daily, on:
+ *                 the switch "Web search"), last
  * @return string HTML
  */
 function ws_ai_drawer_html($v)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_web_search.php');
     $form = (string) $v['form'];
     $admin = !empty($v['admin']);
     $config = $v['config'];
@@ -9310,7 +9329,7 @@ function ws_ai_drawer_html($v)
                         <div><label class="pg-text-2" for="ws_ai_enabled">' . h(lang('Pinegrap AI can be asked in the channels with @ai')) . '</label>
                         <div class="d-flex flex-wrap align-items-center gap-2"><span class="pg-field-help m-0" id="ws_ai_enabled-help">' . h(ws_assistants_help_line('ws-ai')) . '</span>' . ws_assistants_help_button('ws-ai') . '</div></div>
                     </div>
-                    <div class="ws-agset-section pg-text-meta d-flex flex-wrap align-items-center gap-2 ws-ai-facts">' . $facts . '</div>
+                    <div class="ws-agset-section pg-text-meta d-flex flex-wrap align-items-center gap-2 ws-ai-facts">' . $facts . '</div>' . ws_ai_web_switch_html((int) ($v['web']['daily'] ?? 0), !empty($v['web']['on']), $disabled) . '
                     ' . ($admin ? '' : '<div class="pg-field-help">' . h(lang('Only an administrator can connect Pinegrap AI.')) . '</div>') . $section . '
             </div>';
 }

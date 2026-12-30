@@ -496,7 +496,20 @@
 - decisions-made-product-471.md: Decisions made, product part 471 (2026-12-29, architect): the free space an update asks for, a warning and never a refusal, a table left on MyISAM for lack of room is told openly
 - decisions-made-product-472.md: Decisions made, product part 472 (2026-12-29): Stripe over the storefront API is tried before 2026.11.0 is cut; PayPal, iyzico and PayTR stay not offered; product groups in Visitors' Content tab
 - decisions-made-product-473.md: Decisions made, product part 473 (2026-12-30): the gateway's reading tool opens documentation pages alone; no ceiling on the Site keeper's articles a day; the silence mail ships untried
+- decisions-made-product-474.md: Decisions made, product part 474 (2026-12-30): both Site keeper steps land in 2026.11.0; the licence gem becomes a gift while a campaign runs; a keeper run's default limit is 300,000
+- decisions-made-product-475.md: Decisions made, product part 475 (2026-12-30): a picture's texts are written in the Languages list; a fix is taken up at once; 2026.11.0 is cut on the owner's word, once the fixes are finished
+- decisions-made-product-476.md: Decisions made, product part 476 (2026-12-30, owner poll 13461): two rules of the translation store that the released version lacks come with 2026.11.0 alone, no 2026.4.11
+- decisions-made-product-477.md: Decisions made, product part 477 (2026-12-30, owner's card in the architect's window): panel screens show a browser agent the site's guide and the features easy to miss, in 2026.11.0
+- decisions-made-product-478.md: Decisions made, product part 478 (2026-12-30, owner poll 13474): the record texts that piled up in the translation store stay as they are; no clean-up step, no column, no sweep
+- decisions-made-product-479.md: Decisions made, product part 479 (2026-12-30, owner poll 13483): the open version's migration file stays as it is; no step is moved, joined, deleted or renumbered before the cut
 - decisions-made-product-48.md: Decisions list, product part 48 (2026-11-12 on): Legacy to Bootstrap helper (#8967), the picker's list of everything (#9070), designer canvas samples (#9076), WhatsApp marketing consent (#9087)
+- decisions-made-product-480.md: Decisions made, product part 480 (2026-12-30, owner poll 13495): a field only staff see comes with its translation switch off on a form that is not a collection; collection forms keep it on
+- decisions-made-product-481.md: Decisions made, product part 481 (2026-12-30, owner poll 13513): a connected system may open a personal data erasure request over the API in 2026.11.0; a person decides it in the Privacy centre
+- decisions-made-product-482.md: Decisions made, product part 482 (2026-12-30, architect): a form field's translation switch is recorded in its row's column; the canvas only seeds a new row, and no save writes another page's design
+- decisions-made-product-483.md: Decisions made, product part 483 (2026-12-30, owner poll 13519): the corner box of a site page, seen by signed-in staff, gets an icon that leads to the AI agent guide
+- decisions-made-product-484.md: Decisions made, product part 484 (2026-12-30, owner): every open GitHub issue is finished in 2026.11.0, the enhancement too; the bulk subscription move and one invoice for several orders come forward
+- decisions-made-product-485.md: Decisions made, product part 485 (2026-12-30, owner poll 13553): a new list or record widget of a collection comes with "Include the contents in translation" on; running sites keep theirs
+- decisions-made-product-486.md: Decisions made, product part 486 (2026-12-30, owner poll 13573): one invoice for several orders takes only orders on account on which nothing was received yet
 - decisions-made-product-49.md: Decisions list, product part 49 (2026-11-13 on): a customer's WhatsApp message and SMS land in a channel and are answered as an e-mail is (#9151); the image editor's phone rows approved (#8863)
 - decisions-made-product-5.md: Decisions list, product part 5 (2026-10-29 evening on): the outside-account leftovers all start, subscriptions start with store-run renewals, vendor API client: beta builds, widget 14
 - decisions-made-product-50.md: Decisions list, product part 50 (2026-11-13 on): the site search on a page in another language is developed further, its gaps closed by a plan (#9216)
@@ -602,6 +615,9 @@
 - decisions-made-schema-140.md: Decisions made, schema part 140 (2026-12-28): an account's opening balance stored as several lines, each with the old document's number and due date; the owner's yes to its schema step
 - decisions-made-schema-141.md: Decisions made, schema part 141 (2026-12-28): an order keeps the return period it was sold under, in one column on the order; the owner's yes to it
 - decisions-made-schema-142.md: Decisions made, schema part 142 (2026-12-29, three owner polls): eight new columns the open issues wait for, and twelve wider columns, an order's three sums as bigint among them, in 2026.11.0
+- decisions-made-schema-143.md: Decisions made, schema part 143 (2026-12-30, owner poll 13410): subscription_events.detail is widened to 2048 characters in 2026.11.0, the version that creates the table
+- decisions-made-schema-144.md: Decisions made, schema part 144 (2026-12-30, owner poll 13533): the column that keeps an order's return period enters 2026.11.0, as a new step of the open version
+- decisions-made-schema-145.md: Decisions made, schema part 145 (2026-12-30, owner poll 13562): an invoice line names the order it came from, for one invoice over several orders (#20545)
 - decisions-made-schema-15.md: Decisions list, schema part 15 (2026-11-10 on): ws_messages.via_client_id, ws_ai_requests.claimed_device_id, the Workspace mail screen's columns and ws_mail_reads, the image editor's largest upload
 - decisions-made-schema-16.md: Decisions list, schema part 16 (2026-11-11 on): ws_mail_items.body_html, kind mailbox on ws_channels, ws_agents.seen_at, ws_checks.app_id, ws_ai_requests.held_until for the edit hold
 - decisions-made-schema-17.md: Decisions list, schema part 17 (2026-11-12 on): canvas-one's ws_canvas_parts, ws_canvas_tables, ws_canvas_consents, via_message_id, ws_wtables.channel_id; WhatsApp's tables; ws_agents' role and report
@@ -863,7 +879,7 @@
 - merge-train-wait.md: tools/merge_train.php --wait (#11186), the merging session's waiter: what it reads, when it exits, the --since key, its interval and timeout, failed gh calls, its GitHub calls
 - merge-train.md: Working rule (2026-10-25) for the merging session: one merger, one train at a time, 30-minute windows, rules-only PRs alone, the ready label, one merge commit per PR, one CI run
 - merge-trains-december-hunt.md: Hunt of 2026-12-28 on what the merge trains of 26-28 December joined: how 767 landed PRs were compared with development for lines lost, doubled or back at a seam, what read clean, no fault
-- merger-is-coordinator.md: Since 2026-12-29 the merging is done by a coordinator the owner named, not by a session of its own: what binds it as a merger and as a coordinator, and who takes over [decision: here]
+- merger-is-coordinator.md: When the owner names a coordinator the merger: what binds it as merger and as coordinator, who takes over; so from 2026-12-29, a merging session of its own again since 2026-12-30 [decision: here]
 - merger-takeover.md: A coordinator takes the merging over when the merging session cannot be reached (owner, 2026-12-13): when, the one channel message that claims it, what it does meanwhile, the hand-back [decision: here]
 - merger-wake.md: How the merging session wakes: its waiter merge_train.php --wait (#11186), restarted within the cache hour, and an hourly routine that starts it again; GitHub events are not relied on [decision: here]
 - new-check-read-by-train.md: Before a check on pull requests is added or changed, read how the merge train counts its runs: one failed run left on the head commit keeps a PR out (screen check, 2026-11-29, 17 PRs) [decision: here]
@@ -923,6 +939,7 @@
 - test-sqlite-connection.md: How a test opens an SQLite database with functions of its own (IF, CONCAT, UNIX_TIMESTAMP) so that it runs on every PHP version: tests/helpers/sqlite.php; why a local run hid the fault
 - tools-git-without-shell.md: Why tools/free_work.php and its test run git through free_work_git() (proc_open, no shell) and never with >/dev/null, inline GIT_* variables or rm -rf; the Windows push that it unblocked (#11616)
 - trial-merge-check.md: Checking whether a branch or an open PR still merges into development without touching a checkout: git merge-tree --write-tree lists the conflicts; the merged tree's memory index from an export
+- trial-never-waits-for-a-site.md: Working rule (2026-12-30): a PR's trial never waits for a site another job uses; where dev is taken, a second site is opened beside it and the trial runs there [decision: here]
 - unit-test-copied-functions.md: A test runs product functions beside stand-ins: tests/helpers/function_text.php follows their calls, so no list of copied names breaks in a merge train; which kind a new test uses
 - unit-test-crlf-checkout.md: Unit tests on a checkout with CRLF line endings (core.autocrlf on Windows): reading a source with pg_test_read_source(), which tests still fail there and why, how to try the suite on one
 - unit-test-database-exit.md: A unit test that reaches db() ends the whole tools/test.php run, which is then red and names the test; throw with pg_error_throws(true) or keep queries out

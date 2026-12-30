@@ -393,7 +393,7 @@ function ws_assist_rn_on_sale($type, $action, $fields)
 /**
  * The kinds of a new record and a new product. A new record is one of a
  * collection, written through Add Submitted Form's writer and saved for
- * later, so it is live only once a person publishes it; its answers are
+ * later, so it is live only once another change publishes it; its answers are
  * every field the window of "New post" can fill, by name. A new product is
  * written as the product kind writes one (ws_change_write_product()); put
  * on sale, it waits for a person's Apply (ws_assist_rn_on_sale()), and its
@@ -844,7 +844,7 @@ function ws_assist_rn_tool($changes, $which = 'record')
 
     return array('type' => 'function', 'function' => array(
         'name'        => 'propose_record',
-        'description' => 'Propose one new ' . implode(' or ', $kinds) . '. A new record is saved for later: a person publishes it. A new product is not on sale; one that asks for enabled always waits for a person to approve it. A product\'s price, prices by market, stock tracking and back orders need the box\'s "Changes that cannot be undone". read_record of a collection gives its field names. After an error nothing of it is proposed: correct what the error names and call it again with every value. A record_new\'s cover may come after its text, so propose the text first: then call it with files alone. A picture that fails never holds the text back.',
+        'description' => 'Propose one new ' . implode(' or ', $kinds) . '. A new record is saved for later; publishing it is a change of its own, and who publishes depends on the permission. A new product is not on sale; one that asks for enabled always waits for a person to approve it. A product\'s price, prices by market, stock tracking and back orders need the box\'s "Changes that cannot be undone". read_record of a collection gives its field names. After an error nothing of it is proposed: correct what the error names and call it again with every value. A record_new\'s cover may come after its text, so propose the text first: then call it with files alone. A picture that fails never holds the text back.',
         'parameters'  => array('type' => 'object', 'properties' => (object) array(
             'type'    => array('type' => 'string', 'enum' => array_keys($kinds)),
             'form'    => array('type' => 'integer', 'description' => 'For record_new: the collection\'s form page id.'),
@@ -1621,10 +1621,11 @@ function ws_assist_rn_diff_html($data, $change, $labels, $where)
             $body .= '<div class="ws-fn-fields"><h6 class="pg-field-label">' . h(lang('Pictures')) . '</h6>' . ws_assist_picture_list_html($sides['to']) . '</div>';
         }
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_publish.php');
         $notes = '';
         $lines = array_merge(array(array(lang('Why:'), (string) $data['reason'])), (array) ($data['notes'] ?? array()), array(
             array(lang('Publishing:'), $on_sale ? lang('goes on sale in the shop as soon as it is applied.')
-                : ($product ? lang('made not on sale; a person puts it on sale.') : lang('saved for later; a person publishes it.'))),
+                : ($product ? lang('made not on sale; a person puts it on sale.') : (ws_keeper_change_publishes($change) ? lang('goes on the site as soon as it is applied.') : lang('saved for later; publishing it is a change of its own.')))),
             array(lang('Where it looked:'), implode(' · ', (array) $data['looked'])),
             array(lang('Rule followed:'), ((string) $data['rule'] !== '') ? '"' . $data['rule'] . '"' : ''),
         ));
@@ -1672,7 +1673,7 @@ function ws_assist_rn_diff_html($data, $change, $labels, $where)
  */
 function ws_assist_rn_diff($data)
 {
-    $change = db_item("SELECT record_type, record_id, status, fields FROM ws_ai_changes WHERE id = '" . (int) $data['change_id'] . "' LIMIT 1");
+    $change = db_item("SELECT record_type, action, record_id, status, fields FROM ws_ai_changes WHERE id = '" . (int) $data['change_id'] . "' LIMIT 1");
 
     if (!is_array($change) || !in_array((string) $change['record_type'], array('record_new', 'product_new'), true)) {
         return null;

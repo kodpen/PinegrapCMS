@@ -134,7 +134,7 @@ $features_parts['sharing'] = array('html' => '
                                             </fieldset>
                                         </div>
                                         <div class="col-12" id="social_networking_services_row"' . (($social_networking_type_advanced_checked !== '') ? ' style="display:none"' : '') . '>
-                                            <div class="form-label">' . lang('Services') . '</div>
+                                            <div class="form-label">' . (lang(array('string' => 'Services (networks)', 'if_known' => true)) ?? lang('Services')) . '</div>
                                             <div class="row gy-5">
                                                 <div class="sm:col-6 d-flex align-items-center gap-3"><input type="checkbox" class="pg-checkbox" name="social_networking_facebook" id="social_networking_facebook" value="1"' . $social_networking_facebook_checked . '/><label class="pg-text-2" for="social_networking_facebook">Facebook</label></div>
                                                 <div class="sm:col-6 d-flex align-items-center gap-3"><input type="checkbox" class="pg-checkbox" name="social_networking_twitter" id="social_networking_twitter" value="1"' . $social_networking_twitter_checked . '/><label class="pg-text-2" for="social_networking_twitter">X (Twitter)</label></div>

@@ -35,4 +35,7 @@ module: stock_cost
 - Yes: 40 random shops (689 purchases, sales, returns and cancellations) left the same costs, counts and moves on MariaDB 10.11 before and after (confirmed 1, 2026-12-28).
 - The three kinds are added to 20,000 rows with `ALGORITHM=INSTANT` on MariaDB 10.11; MySQL was not tried.
 
+## What is left out of a make?
+- A recipe, a further cost (labour, energy), typed shares, serials and lots, stock locations, an edit of a saved make (`workflow/decisions-made-product-417.md`).
+
 Tests: `tests/erp_make_ledger_test.php`. Related: docs/memory/erp/erp-stock-moves-and-cost.md

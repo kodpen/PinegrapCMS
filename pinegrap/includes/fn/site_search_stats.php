@@ -653,7 +653,7 @@ function pg_site_search_figures($from, $to, $limit = 100)
 }
 
 /**
- * The site search report: the period's tiles (searches, terms, no results,
+ * The site search report: the period's figures (searches, terms, no results,
  * result clicks, clicks per search), the top terms and the terms that found
  * nothing, each of these with a button that opens the Search Tuning card
  * with a line for it when $may_tune. Each list shows its first
@@ -674,21 +674,13 @@ function pg_site_search_report(array $figures, $may_tune)
         return ($rate === null) ? '-' : lang(array('string' => '{var:1}%', 'vars' => array(pg_format_number($rate, 1))));
     };
 
-    $tiles = '';
-
-    foreach (array(
-        array(lang('Searches'), pg_format_number($searches_total, 0)),
-        array(lang('Search terms'), pg_format_number(isset($summary['terms']) ? (int) $summary['terms'] : 0, 0)),
-        array(lang('No results'), pg_format_number(isset($summary['zero_results']) ? (int) $summary['zero_results'] : 0, 0)),
-        array(lang('Result clicks'), pg_format_number(isset($summary['clicks']) ? (int) $summary['clicks'] : 0, 0)),
-        array(lang('Clicks per search'), $rate_text(isset($summary['clicks']) ? $summary['clicks'] : 0, $searches_total)),
-    ) as $tile) {
-        $tiles .= '
-            <div class="pg-visitors-tile">
-                <div class="pg-visitors-tile-label">' . h($tile[0]) . '</div>
-                <div class="pg-visitors-tile-value">' . h($tile[1]) . '</div>
-            </div>';
-    }
+    $tiles = pg_visitors_overview_figures(array(
+        array('label' => lang('Searches'), 'icon' => 'bi-search', 'tone' => 'blue', 'value' => pg_format_number($searches_total, 0), 'note' => ''),
+        array('label' => lang('Search terms'), 'icon' => 'bi-fonts', 'tone' => 'violet', 'value' => pg_format_number(isset($summary['terms']) ? (int) $summary['terms'] : 0, 0), 'note' => ''),
+        array('label' => lang('No results'), 'icon' => 'bi-slash-circle', 'tone' => 'amber', 'value' => pg_format_number(isset($summary['zero_results']) ? (int) $summary['zero_results'] : 0, 0), 'note' => ''),
+        array('label' => lang('Result clicks'), 'icon' => 'bi-cursor', 'tone' => 'teal', 'value' => pg_format_number(isset($summary['clicks']) ? (int) $summary['clicks'] : 0, 0), 'note' => ''),
+        array('label' => lang('Clicks per search'), 'icon' => 'bi-percent', 'tone' => 'blue', 'value' => $rate_text(isset($summary['clicks']) ? $summary['clicks'] : 0, $searches_total), 'note' => ''),
+    ), array('compare' => false));
 
     $count = function ($value) {
         return array('html' => pg_format_number((int) $value, 0), 'sort' => (int) $value);
@@ -713,18 +705,16 @@ function pg_site_search_report(array $figures, $may_tune)
 
         if ($may_tune) {
             $url = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/settings_features.php?search_promote=' . rawurlencode((string) $row['term']) . '#pgset-search-tuning';
-            $cells[] = array('html' => '<a class="btn btn-sm btn-text theme-primary" href="' . h($url) . '" title="' . h(lang('Promote a result')) . '" aria-label="' . h(lang('Promote a result')) . '"><i class="bi bi-pin-angle" aria-hidden="true"></i></a>');
+            $cells[] = array('html' => '<a class="pg-visitors-row-action" href="' . h($url) . '" title="' . h(lang('Promote a result')) . '" aria-label="' . h(lang('Promote a result')) . '"><i class="bi bi-pin-angle" aria-hidden="true"></i></a>');
         }
 
         $zero_rows[] = $cells;
     }
 
-    // Drawn as the Visitors overview's blocks and tables
-    // (includes/visitors/shell.php), each list cut to its first rows.
-    $block = function ($title, array $headings, array $rows, $empty) {
-        return pg_visitors_block($title, $rows
-            ? pg_visitors_table($headings, $rows, array('caption' => $title, 'limit' => PG_VISITORS_LIST_ROWS))
-            : pg_visitors_empty($empty), 'is-half');
+    // Drawn as the Visitors screen's cards (includes/visitors/cards.php),
+    // each list cut to its first rows.
+    $table = function ($title, array $headings, array $rows, $empty) {
+        return pg_visitors_card_table($title, $headings, $rows, array('limit' => PG_VISITORS_LIST_ROWS), '', array('empty' => $empty));
     };
 
     $zero_headings = array(lang('Term'), array('label' => lang('No results'), 'end' => true), array('label' => lang('Searches'), 'end' => true));
@@ -733,11 +723,11 @@ function pg_site_search_report(array $figures, $may_tune)
         $zero_headings[] = array('label' => lang('Action'), 'end' => true);
     }
 
-    return '<div class="pg-visitors-tiles">' . $tiles . '</div>
-    <div class="pg-visitors-grid is-split">
-            ' . $block(lang('Most searched terms'),
-                array(lang('Term'), array('label' => lang('Searches'), 'end' => true), array('label' => lang('No results'), 'end' => true), array('label' => lang('Result clicks'), 'end' => true), array('label' => lang('Clicks per search'), 'end' => true)),
-                $top_rows, lang('Nothing was searched for in this period.')) . '
-            ' . $block(lang('Searches without results'), $zero_headings, $zero_rows, lang('Every search in this period found something.')) . '
-    </div>';
+    return $tiles . '
+        <div class="pg-visitors-pair is-figures">'
+        . $table(lang('Most searched terms'),
+            array(lang('Term'), array('label' => lang('Searches'), 'end' => true), array('label' => lang('No results'), 'end' => true), array('label' => lang('Result clicks'), 'end' => true), array('label' => lang('Clicks per search'), 'end' => true)),
+            $top_rows, lang('Nothing was searched for in this period.'))
+        . $table(lang('Searches without results'), $zero_headings, $zero_rows, lang('Every search in this period found something.'))
+        . '</div>';
 }

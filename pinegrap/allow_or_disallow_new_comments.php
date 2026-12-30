@@ -94,30 +94,14 @@ if ($item_id === 0) {
     $query = "UPDATE page SET comments_allow_new_comments = ? WHERE page_id = ?";
     $result = db_q($query, array((string) $allow_new_comments, (string) $page_id)) or output_error('Query failed.');
     
-// else this is for an item, so add setting for item
+// else this is for an item, so store whether new comments are allowed or not for this item and page
 } else {
-    // delete any existing records in the database for this page and item
-    $query = 
-        "DELETE FROM allow_new_comments_for_items
-        WHERE
-            (page_id = ?)
-            AND (item_id = ?)
-            AND (item_type = ?)";
-    $result = db_q($query, array((string) $page_id, (string) $item_id, (string) $item_type)) or output_error('Query failed.');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_rows_replace.php');
 
-    // add record in database in order to store whether new comments are allowed or not for this item and page
-    $query = 
-        "INSERT INTO allow_new_comments_for_items (
-            page_id,
-            item_id,
-            item_type,
-            allow_new_comments)
-         VALUES (
-            ?,
-            ?,
-            ?,
-            ?)";
-    $result = db_q($query, array((string) $page_id, (string) $item_id, (string) $item_type, (string) $allow_new_comments)) or output_error('Query failed.');
+    pg_list_row_replace('allow_new_comments_for_items', array(
+        'page_id' => (string) $page_id,
+        'item_id' => (string) $item_id,
+        'item_type' => (string) $item_type), array('allow_new_comments' => (string) $allow_new_comments)) or output_error('Query failed.');
 }
     
 // remove form so that we get fresh values when we take the visitor back to the previous page

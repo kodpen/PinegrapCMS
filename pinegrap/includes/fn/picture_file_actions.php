@@ -139,7 +139,7 @@ function pg_file_rotate_quarter($file, $left, $user_id)
             image_width = ?,
             image_height = ?,
             optimized = '0',
-            timestamp = UNIX_TIMESTAMP(),
+            timestamp = " . pg_file_next_stamp_sql() . ",
             user = ?
         WHERE id = ?",
         array((string) $bytes, (string) (int) $report['width'], (string) (int) $report['height'], (string) (int) $user_id, (string) $file_id));

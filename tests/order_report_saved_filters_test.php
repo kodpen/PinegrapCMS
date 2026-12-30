@@ -162,6 +162,6 @@ function test_order_report_saved_filters_screen_uses_them()
 	pg_assert_contains('$filter_value = pg_order_report_filter_value_kept(', $source, 'the save');
 
 	$read = strpos($source, '$saved_filters = db_items(');
-	$deleted = strrpos($source, 'DELETE FROM order_report_filters');
+	$deleted = strpos($source, "pg_list_rows_replace('order_report_filters'");
 	pg_assert_true(($read !== false) && ($read < $deleted), 'the saved ones are read before they are replaced');
 }

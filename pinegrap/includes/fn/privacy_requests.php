@@ -1105,7 +1105,8 @@ function pg_privacy_request_input(array $request, array $choice = array())
  *                choose | request | link | invoice | address), people (pg_privacy_people(), none
  *                when the address is not shared), choice, left (records left
  *                out as they name nobody), accounts_left (ERP
- *                accounts left out, pg_privacy_person_accounts()), lists (pg_privacy_request_gather_lists()),
+ *                accounts left out, pg_privacy_person_accounts()), old_left
+ *                (pg_privacy_old_left_text()), lists (pg_privacy_request_gather_lists()),
  *                raw and own (what the lists were made of: the answer names
  *                them again in the person's language),
  *                unsure_forms (pg_privacy_unsure_forms()), names_left (for
@@ -1141,7 +1142,7 @@ function pg_privacy_request_gather(array $request, array $operator, array $choic
         $dry['order_places'] = pg_privacy_places_count($dry);
         $dry['status'] = ($dry['status'] === 'unticked') ? 'not_found' : $dry['status'];
 
-        return array('work' => $dry['work'], 'people' => $dry['found']['people'] ?? array(), 'choice' => $choice, 'left' => (int) ($dry['left'] ?? 0), 'accounts_left' => count($dry['scope']['left_account_ids'] ?? array()), 'mode' => $mode, 'status' => $dry['status'], 'lists' => pg_privacy_request_gather_lists($mode, $dry, 1), 'raw' => array('tables' => $dry['tables'] ?? array(), 'order_places' => $dry['order_places']), 'own' => 1, 'requests' => isset($dry['requests']) ? $dry['requests'] : array(), 'links' => isset($dry['links']) ? $dry['links'] : array(),
+        return array('work' => $dry['work'], 'people' => $dry['found']['people'] ?? array(), 'choice' => $choice, 'left' => (int) ($dry['left'] ?? 0), 'accounts_left' => count($dry['scope']['left_account_ids'] ?? array()), 'old_left' => (int) ($dry['found']['old']['left'] ?? 0), 'mode' => $mode, 'status' => $dry['status'], 'lists' => pg_privacy_request_gather_lists($mode, $dry, 1), 'raw' => array('tables' => $dry['tables'] ?? array(), 'order_places' => $dry['order_places']), 'own' => 1, 'requests' => isset($dry['requests']) ? $dry['requests'] : array(), 'links' => isset($dry['links']) ? $dry['links'] : array(),
             'to_invoice' => $dry['to_invoice'] ?? array(),
             'threads' => $dry['threads'], 'bookings' => $dry['bookings'], 'coming' => $dry['coming'], 'unsure_forms' => $dry['unsure_forms'],
             'gifts' => !empty($dry['gifts']) ? pg_privacy_gift_html($dry['gifts'], 'tick') : '',
@@ -1170,6 +1171,7 @@ function pg_privacy_request_gather(array $request, array $operator, array $choic
         $collected = pg_privacy_export_collect($found, (int) ($operator['id'] ?? 0));
         $document = pg_privacy_export_document($found['person'], $collected, array());
         $out['accounts_left'] = (int) ($collected['accounts_left'] ?? 0);
+        $out['old_left'] = (int) ($found['old']['left'] ?? 0);
         $out['unsure_forms'] = $document['unsure_forms'] ?? array();
         $out['raw'] = array('counts' => pg_privacy_export_counts($document));
         $out['lists'] = pg_privacy_request_gather_lists($mode, $out['raw']);
@@ -1189,7 +1191,7 @@ function pg_privacy_request_gather(array $request, array $operator, array $choic
  */
 function pg_privacy_request_unsure($gathered)
 {
-    foreach (array('accounts_left', 'left', 'places', 'gifts', 'unsure_forms') as $key) {
+    foreach (array('accounts_left', 'old_left', 'left', 'places', 'gifts', 'unsure_forms') as $key) {
         if (!empty($gathered[$key])) {
             return true;
         }
@@ -1682,6 +1684,11 @@ function pg_privacy_request_answer_pane(array $request, $gathered, $draft = '')
     if (is_array($gathered) && !empty($gathered['accounts_left'])) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_accounts.php');
         $left .= '<div class="alert theme-warning small py-3">' . h(pg_privacy_accounts_left_text($gathered['accounts_left'])) . '</div>';
+    }
+
+    if (is_array($gathered) && !empty($gathered['old_left'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_old_numbers.php');
+        $left .= '<div class="alert theme-warning small py-3">' . h(pg_privacy_old_left_text($gathered['old_left'])) . '</div>';
     }
 
     // An erasure under way, and the sections that cannot run: said where the

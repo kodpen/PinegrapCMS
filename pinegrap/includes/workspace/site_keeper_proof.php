@@ -7,7 +7,7 @@
  * to an address of the site any visitor opens or to a source the run read,
  * an amount stands in what the run was told, and what comes from the web
  * carries its address. A change that does not hold is refused; a sentence of
- * the report that does not hold becomes "Not verified". Each refusal is a
+ * the report that does not hold is left out, which it says. Each refusal is a
  * line of the run (why "unread").
  *
  * @author      Erdal Güral (Kodpen)
@@ -61,23 +61,187 @@ function ws_keeper_figure_key($number)
 }
 
 /**
- * The figures of a text: dates and times under a key of their own, numbers
- * under ws_keeper_figure_key(), and whether a sign, a code or a percentage
- * makes one an amount. Digits inside a word (3D, A4) are no figure. Pure.
+ * What a magnitude word or its abbreviation multiplies by, as a number of
+ * zeros. "B" is "bin" beside a lira and billion elsewhere, "T" thousand beside
+ * a euro after it (T€, TEUR), "billion" 12 zeros where French counts with it
+ * (billions d'euros). Pure.
+ *
+ * @param string $word
+ * @param string $before the currency before the number, '' for none
+ * @param string $after  the currency after the word with what joins them
+ * @return int
+ */
+function ws_keeper_magnitude_zeros($word, $before, $after)
+{
+    $word = rtrim(mb_strtolower(str_replace(array('İ', '&oacute;'), array('i', 'ó'), $word)), '.');
+
+    if ($word === 'b') {
+        return preg_match('/₺|TL|TRY|l[iİ]ra/ui', $before . $after) ? 3 : 9;
+    }
+
+    if ($word === 't') {
+        return preg_match('/€|EUR/ui', $after) ? 3 : 12;
+    }
+
+    if (preg_match('/^billions?$/', $word)) {
+        return preg_match('/^\W*d(?:e\W|\W)/ui', $after) ? 12 : 9;
+    }
+
+    foreach (array(
+        9  => '/^(?:(?:mil|thousand)\W.+|milyar|milliard.*|millardos?|mlr|mrd|mr|mia|mds?|bn|bln)$/u',
+        12 => '/^(?:trilyon|trillions?|trn|tn|bill.+)$/u',
+        3  => '/^(?:bin|thousand|thsd|tausend|tsd|mil|mille|milliers?|k)$/u',
+    ) as $zeros => $words) {
+        if (preg_match($words, $word)) {
+            return $zeros;
+        }
+    }
+
+    return 6;
+}
+
+/**
+ * The amounts of a text written with a magnitude word (305 bin lira, $1.5
+ * million, 3 millones de euros, 1 milyon 250 bin TL), each under the key of
+ * its value, and the text without them. Turkish, English, German, Spanish and
+ * French. The same words without a currency are no amount: only their keys
+ * are given (bare). Pure.
  *
  * @param string $text
- * @return array[] text, key, amount
+ * @return array found (text, key, amount, worded), text, bare (keys), read
+ *               (false where a pattern gave up: found then may miss one)
  */
-function ws_keeper_figures_in($text)
+function ws_keeper_magnitudes_in($text)
+{
+    // Gaps and digits give nothing back and every repeat has a bound, so that a
+    // long text costs a pattern no more than its length.
+    $gap = '(?:\h|&nbsp;|&#160;|&thinsp;|&#8239;)';
+    $gaps = '(?:\h++|&nbsp;|&#160;|&thinsp;|&#8239;)';
+    $many = '(?:mil|thousand)' . $gaps . '++mill(?:ones|[oó]n|&oacute;n|ion)|b[iİ]n|thousand|thsd|tausend|tsd|mille|milliers?|mil|m[iİ]lyon|mill(?:ion(?:en|s)?|ones|[oó]n|&oacute;n)|mlyn|mln|mio|mill|mn'
+        . '|m[iİ]lyar|milliard(?:en|e|s)?|millardos?|mlr|mrd|bln|bn|tr[iİ]lyon|trillions?|trn|tn|bill(?:ion(?:en|s)?|ones|[oó]n|&oacute;n)';
+    // Letters that are a measure or a name as well: only right between a number and a currency.
+    $letters = 'mds?|mia|mr|mm|k|m|b|t';
+    $end = '(?:(?![\p{L}\p{N}])|(?=(?:TL|TRY|USD|EUR|GBP)(?!\p{L})))\.?';
+    $number = '(?<![\p{L}\p{N}])\d++(?:[.,\x{00A0}\x{202F}]\d++){0,12}+';
+    $small = '\d{1,3}(?:[.,]\d{1,2})?';
+    $money = '(?:[₺$€£¥](?!\d)|&euro;|(?:(?:US|ABD|Türk|Amerikan)(?:-|' . $gap . ')?)?(?:(?:TL|TRY|USD|EUR|GBP)(?!\p{L})|l[iİ]ra|euro|d[oó]lar|dollar))';
+    $after = $gaps . '*+(?:de' . $gaps . '++|d(?:[\'’]|&#0?39;|&rsquo;|&apos;)' . $gaps . '*+)?' . $money;
+    // Not the currency of a number before it (45 TL 3 bin).
+    $before = '(?<!\d)(?<!\d\h)(?:[₺$€£¥]|&euro;|(?<!\p{L})(?:TL|TRY|USD|EUR|GBP|lira|euro|dolar|dollars?)(?!\p{L}))' . $gap . '?';
+    $found = array();
+    $bare = array();
+
+    $value = function ($terms, $before, $after) use ($number, $gaps, $many, $letters, $end) {
+        preg_match_all('/(' . $number . ')' . $gaps . '*+(?:(' . $many . '|' . $letters . ')' . $end . ')?/ui', $terms, $each, PREG_SET_ORDER);
+        $total = 0;
+        $unit = 0;
+
+        if (!$each) {
+            return 'unread';
+        }
+
+        foreach ($each as $one) {
+            $word = $one[2] ?? '';
+            // "$1.125 billion" and "1,125 milyar": three digits after the language's decimal sign.
+            // An abbreviation several languages share tells by a $ or £ before it alone.
+            $shared = (bool) preg_match('/^(?:mn|ml[nr]|mm|mr|[kmbt])$/i', $word);
+            $english = $shared ? (bool) preg_match('/[$£]/u', $before)
+                : (preg_match('/^(?:thousand|million|billions?|trillions?|bn|bln)$/i', $word) && !preg_match('/^\W*d(?:e\W|\W)/ui', $after));
+            $decimal = ($word !== '') && ($english || !$shared) && preg_match($english ? '/^\d{1,3}\.\d{3}$/' : '/^\d{1,3},\d{3}$/', $one[1]);
+            $times = ($word === '') ? 1 : pow(10, ws_keeper_magnitude_zeros($word, $before, $after));
+            $part = (float) ws_keeper_figure_key($one[1] . ($decimal ? '0' : '')) * $times;
+            // A part belongs to the one before it only where it is smaller than its unit.
+            $total = ($part < $unit) ? $total + $part : $part;
+            $unit = $times;
+        }
+
+        return ws_keeper_figure_key(number_format($total, 2, '.', ''));
+    };
+    $read = true;
+    $take = function ($pattern) use (&$text, &$found, &$read, $value) {
+        $new = array();
+        $rest = preg_replace_callback($pattern, function ($m) use (&$new, $value) {
+            $new[] = array('text' => trim($m[0]), 'key' => $value($m[2], $m[1], $m[3] ?? ''), 'amount' => true, 'worded' => true);
+
+            return ' ; ';
+        }, $text);
+
+        if ($rest === null) {
+            $read = false;
+
+            return;
+        }
+
+        $text = $rest;
+        $found = array_merge($found, $new);
+    };
+
+    $take('/(' . $before . ')?(' . $number . $gaps . '*+(?:' . $many . ')' . $end . '(?:' . $gaps . '++' . $small . $gaps . '*+(?:' . $many . ')' . $end . '){0,4}(?:' . $gaps . '++' . $small . '(?!\d))?)(' . $after . ')/ui');
+    $take('/(' . $before . ')?(' . $number . $gap . '?(?:' . $letters . ')' . $end . ')(' . $after . ')(?!\h?\d)/ui');
+    $take('/(' . $before . ')(' . $number . '(?:' . $gaps . '*+(?:' . $many . ')|(?:' . $letters . '))' . $end . ')/ui');
+
+    preg_match_all('/' . $number . $gaps . '*+(?:' . $many . ')' . $end . '(?:' . $gaps . '++' . $small . $gaps . '*+(?:' . $many . ')' . $end . '){0,4}/ui', $text, $words);
+
+    foreach ($words[0] ?? array() as $one) {
+        $bare[] = $value($one, '', '');
+    }
+
+    return array('found' => $found, 'text' => $text, 'bare' => $bare, 'read' => $read);
+}
+
+/**
+ * Does a figure stand in what was read? One with a magnitude word also stands
+ * where the same words were read without the currency. Pure.
+ *
+ * @param array $one  of ws_keeper_figures_in()
+ * @param array $keys ws_keeper_figure_keys()
+ * @return bool
+ */
+function ws_keeper_figure_stands($one, $keys)
+{
+    return isset($keys['k' . $one['key']]) || (!empty($one['worded']) && isset($keys['m' . $one['key']]));
+}
+
+/**
+ * The figures of a text: dates and times under a key of their own, numbers
+ * under ws_keeper_figure_key(), and whether a sign, a code or a percentage
+ * makes one an amount. An amount with a magnitude word (worded) has the key of
+ * its value. Digits inside a word (3D, A4) are no figure. A text no pattern
+ * can finish loses no amount: what is left of it is one more amount under the
+ * key "unread", which nothing read opens. Pure.
+ *
+ * @param string $text
+ * @param bool   $worded false to read every number by itself
+ * @return array[] text, key, amount, worded where it is
+ */
+function ws_keeper_figures_in($text, $worded = true)
 {
     $out = array();
-    $text = (string) preg_replace('/<[@#][a-z_]+:\d+>/', ' ', (string) $text);
-    $take = function ($pattern, $key) use (&$text, &$out) {
-        $text = (string) preg_replace_callback($pattern, function ($found) use ($key, &$out) {
-            $out[] = array('text' => $found[0], 'key' => $key($found), 'amount' => false);
+    $text = (string) $text;
+
+    // A broken letter would stop every pattern below.
+    if (!preg_match('//u', $text)) {
+        $text = (string) mb_convert_encoding($text, 'UTF-8', 'UTF-8');
+    }
+
+    $text = preg_replace('/<[@#][a-z_]+:\d+>/', ' ', $text) ?? $text;
+    $read = true;
+    $take = function ($pattern, $key) use (&$text, &$out, &$read) {
+        $new = array();
+        $rest = preg_replace_callback($pattern, function ($found) use ($key, &$new) {
+            $new[] = array('text' => $found[0], 'key' => $key($found), 'amount' => false);
 
             return ' ';
         }, $text);
+
+        if ($rest === null) {
+            $read = false;
+
+            return;
+        }
+
+        $text = $rest;
+        $out = array_merge($out, $new);
     };
 
     $take('/(?<!\d)(\d{4})-(\d{2})-(\d{2})(?!\d)/', function ($m) {
@@ -90,8 +254,15 @@ function ws_keeper_figures_in($text)
         return 't' . sprintf('%02d%02d', $m[1], $m[2]);
     });
 
+    if ($worded) {
+        $many = ws_keeper_magnitudes_in($text);
+        $text = $many['text'];
+        $out = array_merge($out, $many['found']);
+        $read = $read && $many['read'];
+    }
+
     $sign = '(?:[₺$€£¥%]|(?<!\p{L})(?:TL|TRY|USD|EUR|GBP|lira|euro|dolar|dollars?|percent|yüzde)(?!\p{Ll}))';
-    preg_match_all('/(' . $sign . '[\h]?)?(?<![\p{L}\p{N}])(\d+(?:[.,\x{00A0}\x{202F}]\d+)*)([\h]?(?:[₺$€£¥%]|(?:TL|TRY|USD|EUR|GBP|lira|euro|dolar|dollars?|percent)))?(?!\p{N})(\p{L})?/ui', $text, $found, PREG_SET_ORDER);
+    $each = preg_match_all('/(' . $sign . '[\h]?)?(?<![\p{L}\p{N}])(\d+(?:[.,\x{00A0}\x{202F}]\d+){0,12})([\h]?(?:[₺$€£¥%]|(?:TL|TRY|USD|EUR|GBP|lira|euro|dolar|dollars?|percent)))?(?!\p{N})(\p{L})?/ui', $text, $found, PREG_SET_ORDER);
 
     foreach ($found as $one) {
         $amount = ($one[1] !== '') || (($one[3] ?? '') !== '');
@@ -101,12 +272,18 @@ function ws_keeper_figures_in($text)
         }
     }
 
+    if (!$read || ($each === false)) {
+        $out[] = array('text' => mb_substr(trim($text), 0, 60), 'key' => 'unread', 'amount' => true);
+    }
+
     return $out;
 }
 
 /**
  * The keys a text's figures are known by once it was read; a date also by
- * its parts (p), as a report may write its month as a word. Pure.
+ * its parts (p), as a report may write its month as a word. An amount with a
+ * magnitude word has its value beside its bare number; the words without a
+ * currency open only the same words with one (m). Pure.
  *
  * @param string $text
  * @return array key => 1
@@ -115,7 +292,14 @@ function ws_keeper_figure_keys($text)
 {
     $keys = array();
 
-    foreach (ws_keeper_figures_in($text) as $one) {
+    // A tag may stand between the number, the word and the currency.
+    $many = ws_keeper_magnitudes_in(html_entity_decode(ws_keeper_plain($text), ENT_QUOTES, 'UTF-8'));
+
+    foreach (array_merge(ws_keeper_figures_in($text, false), $many['found']) as $one) {
+        if ($one['key'] === 'unread') {
+            continue;
+        }
+
         $keys['k' . $one['key']] = 1;
 
         if ($one['key'][0] === 'd') {
@@ -123,7 +307,9 @@ function ws_keeper_figure_keys($text)
         }
     }
 
-    return $keys;
+    return $keys + array_fill_keys(array_map(function ($key) {
+        return 'm' . $key;
+    }, $many['bare']), 1);
 }
 
 /**
@@ -136,7 +322,14 @@ function ws_keeper_figure_keys($text)
  */
 function ws_keeper_value_like($text)
 {
-    return (mb_strlen((string) $text) <= 40) && (preg_match_all('/\p{L}/u', (string) $text) <= 4);
+    if (mb_strlen((string) $text) > 40) {
+        return false;
+    }
+
+    // An amount with a magnitude word (12 milyon TL) is a value as well.
+    $letters = preg_match_all('/\p{L}/u', (string) $text);
+
+    return (($letters !== false) && ($letters <= 4)) || (trim(ws_keeper_magnitudes_in($text)['text']) === ';');
 }
 
 /**
@@ -367,7 +560,7 @@ function ws_keeper_told_by($told, $name, $args, $result, $opened)
         return $told;
     }
 
-    $inside = !ws_outside_words_tool($name, $args);
+    $inside = !ws_outside_words_given($name, $args, $result);
     $texts = array();
     array_walk_recursive($result, function ($value) use (&$told, &$texts, $inside) {
         if (is_scalar($value) && !is_bool($value) && ((string) $value !== '')) {
@@ -704,7 +897,8 @@ function ws_keeper_words_change($name, $args)
 /** A text without its tags, what stands in their attributes with them. Pure. */
 function ws_keeper_plain($text)
 {
-    return (string) preg_replace('~<(style|script)\b.*?</\1\s*>|</?[a-z!][^>]*>~is', '', (string) $text);
+    // Read with its tags where the pattern cannot finish it.
+    return preg_replace('~<(style|script)\b.*?</\1\s*>|</?[a-z!][^>]*>~is', '', (string) $text) ?? (string) $text;
 }
 
 /**
@@ -871,13 +1065,11 @@ function ws_keeper_change_unread($job, $told, $opened, $change)
     $web = false;
 
     foreach (ws_keeper_figures_in(ws_keeper_plain($text)) as $one) {
-        $key = 'k' . $one['key'];
-
-        if (!$one['amount'] || isset($told['figures'][$key]) || isset($own['figures'][$key])) {
+        if (!$one['amount'] || ws_keeper_figure_stands($one, $told['figures']) || ws_keeper_figure_stands($one, $own['figures'])) {
             continue;
         }
 
-        if (!isset($told['web'][$key])) {
+        if (!ws_keeper_figure_stands($one, $told['web'])) {
             return array('about' => 'amount', 'what' => $one['text']);
         }
 
@@ -1037,7 +1229,7 @@ function ws_keeper_sentence_unread($said, $told, $kept, $words)
             $number = $number || isset($keys['k' . $one['key']]);
         }
 
-        if (!$did && !$number && !isset($told['figures']['k' . $one['key']])) {
+        if (!$did && !$number && !ws_keeper_figure_stands($one, $told['figures'])) {
             return array('about' => 'amount', 'what' => $one['text']);
         }
     }
@@ -1047,8 +1239,10 @@ function ws_keeper_sentence_unread($said, $told, $kept, $words)
 
 /**
  * The words a run leaves, as they may stand: a sentence that rests on nothing
- * the run read gives way to "Not verified". Judged by what the assistant had
- * been told when it wrote them (from ws_ai_deliver()).
+ * the run read gives way to the mark "[…]", and one line under the text says
+ * why. The mark is no sentence, so the next one does not read as going on
+ * from it, whatever the language. Judged by what the assistant had been told
+ * when it wrote them (from ws_ai_deliver()).
  *
  * @param array  $row  ws_ai_requests as kept: assist_job_id, ai_state
  * @param string $text
@@ -1081,22 +1275,48 @@ function ws_keeper_words_said($row, $text)
         }), $kind);
     }
 
+    $mark = '[…]';
     $out = '';
-    $last = '';
+    $gap = '';
+    $marked = false;
+    $left = false;
 
-    foreach (preg_split('/((?<=[.!?…])\s+|\n+)/u', (string) $text, -1, PREG_SPLIT_DELIM_CAPTURE) as $at => $part) {
-        $unread = (($at % 2) === 0) && (trim($part) !== '') ? ws_keeper_sentence_unread($part, $told, $kept, $words) : null;
+    // The point of an abbreviation before a currency ends no sentence (5 Mio. Euro).
+    $parts = preg_split('/((?<=[.!?…])(?!(?<=\d\h(?:Mio|Mrd|Tsd|Mia)\.|\d\hmill\.)\s+(?:de\s|US-|[₺$€£]|TL|TRY|USD|EUR|GBP|euro|dollar|d[oó]lar))\s+|\n+)/ui', (string) $text, -1, PREG_SPLIT_DELIM_CAPTURE);
+
+    // One that cannot be cut is judged as one sentence.
+    foreach (($parts === false) ? array((string) $text) : $parts as $at => $part) {
+        if (($at % 2) === 1) {
+            $gap = $part;
+            continue;
+        }
+
+        $unread = (trim($part) !== '') ? ws_keeper_sentence_unread($part, $told, $kept, $words) : null;
 
         if ($unread) {
             ws_keeper_unread_log($job, $unread, '', true);
-            $part = ($last === 'unread') ? '' : lang('Not verified') . '.';
+            $left = true;
+
+            // Sentences left out in a row share one mark.
+            if ($marked) {
+                continue;
+            }
+
+            $part = $mark;
         }
 
-        $last = (($at % 2) === 0) ? ($unread ? 'unread' : '') : $last;
-        $out .= $part;
+        $marked = (bool) $unread;
+        $out .= $gap . $part;
+        $gap = '';
     }
 
-    return trim($out);
+    $out = trim($out);
+
+    if (!$left) {
+        return $out;
+    }
+
+    return (($out === $mark) ? '' : $out . "\n\n") . lang('Left out of this report, as it was not read in this run:') . ' ' . $mark;
 }
 
 /**

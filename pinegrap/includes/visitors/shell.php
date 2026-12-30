@@ -221,72 +221,6 @@ function pg_visitors_section_icons()
 }
 
 /**
- * A figure tile: the label, the value (already formatted) and under it the
- * change, or a note.
- *
- * @param string $label
- * @param string $value  formatted text, escaped here
- * @param string $change HTML from pg_visitors_change(), or ''
- * @param string $note   text under the value, escaped here
- * @return string HTML
- */
-function pg_visitors_tile($label, $value, $change = '', $note = '')
-{
-    return '
-        <div class="pg-visitors-tile">
-            <div class="pg-visitors-tile-label">' . h($label) . '</div>
-            <div class="pg-visitors-tile-value">' . h($value) . '</div>
-            ' . ($change !== '' ? '<div class="pg-visitors-tile-change">' . $change . '</div>' : '') . '
-            ' . ($note !== '' ? '<div class="pg-visitors-tile-note">' . h($note) . '</div>' : '') . '
-        </div>';
-}
-
-/**
- * A list of labelled bars, each as long as its share of the largest value.
- *
- * @param array $rows list of array('label' => text, 'value' => number,
- *                    'url' => optional link, 'text' => optional value text)
- * @param array $opts 'label': the list's accessible name
- * @return string HTML; pg_visitors_empty() when there is no row
- */
-function pg_visitors_bars(array $rows, array $opts = array())
-{
-    if (!$rows) {
-        return pg_visitors_empty();
-    }
-
-    $max = 0;
-
-    foreach ($rows as $row) {
-        $max = max($max, (float) $row['value']);
-    }
-
-    $items = '';
-
-    foreach ($rows as $row) {
-        $width = ($max > 0) ? round((float) $row['value'] / $max * 100, 1) : 0;
-        $label = h((string) $row['label']);
-
-        if (!empty($row['url'])) {
-            $label = '<a href="' . h((string) $row['url']) . '">' . $label . '</a>';
-        }
-
-        $text = isset($row['text']) ? (string) $row['text'] : pg_format_number($row['value'], 0);
-
-        $items .= '
-            <li class="pg-visitors-bar">
-                <span class="pg-visitors-bar-label text-break">' . $label . '</span>
-                <span class="pg-visitors-bar-value">' . h($text) . '</span>
-                <span class="pg-visitors-bar-track" aria-hidden="true"><span style="width:' . $width . '%"></span></span>
-            </li>';
-    }
-
-    $name = isset($opts['label']) ? ' aria-label="' . h((string) $opts['label']) . '"' : '';
-
-    return '<ul class="pg-visitors-bars list-unstyled mb-0"' . $name . '>' . $items . '</ul>';
-}
-
-/**
  * The next id of a table drawn without one. A section that comes after the
  * page numbers its tables from 1 again, so it puts its own name in the ids
  * first: the button of a table opens the table of its id.
@@ -309,9 +243,11 @@ function pg_visitors_table_id($part = null)
 }
 
 /**
- * A plain table. A cell is text (escaped here) or array('html' => markup,
- * 'sort' => value for data-sort); a heading is text or array('label' =>
- * text, 'end' => true for a right-aligned figure column).
+ * A table in the look of the report screen's, for the frame of
+ * pg_visitors_card_table(): the first column names the row. A cell is text
+ * (escaped here) or array('html' => markup, 'sort' => value for data-sort);
+ * a heading is text or array('label' => text, 'end' => true for a
+ * right-aligned figure column).
  *
  * Options:
  *   caption     the table's accessible name (text)
@@ -319,9 +255,9 @@ function pg_visitors_table_id($part = null)
  *   limit       rows shown at first; the rest wait behind a "Show all"
  *               button (assets/js/pg_visitors.src.js), 0 for all
  *   hide_first  the first heading is read out but not shown, when the
- *               list's own title already names the column
- *   report      drawn as the report screen's table, for a card of
- *               pg_visitors_card_table(): the first column names the row
+ *               list's own title already names the column; a table of one
+ *               column then draws no heading row
+ *   class       of the table, optional
  *   groups      a heading row above the column headings: a list of
  *               array('label' => text, 'span' => columns); an empty
  *               label leaves its columns blank
@@ -341,7 +277,6 @@ function pg_visitors_table(array $headings, array $rows, array $opts = array())
     $ends = array();
     $head = '';
     $hide_first = !empty($opts['hide_first']);
-    $report = !empty($opts['report']);
 
     foreach (array_values($headings) as $index => $heading) {
         $label = is_array($heading) ? (string) $heading['label'] : (string) $heading;
@@ -381,9 +316,8 @@ function pg_visitors_table(array $headings, array $rows, array $opts = array())
 
         foreach (array_values($row) as $index => $cell) {
             $class = !empty($ends[$index]) ? ' class="text-end"' : '';
-            // The report table's first column names its row.
-            $open = ($report && ($index === 0)) ? 'th scope="row"' : 'td';
-            $close = ($report && ($index === 0)) ? 'th' : 'td';
+            $open = ($index === 0) ? 'th scope="row"' : 'td';
+            $close = ($index === 0) ? 'th' : 'td';
 
             if (is_array($cell)) {
                 $sort = isset($cell['sort']) ? ' data-sort="' . h((string) $cell['sort']) . '"' : '';
@@ -404,27 +338,17 @@ function pg_visitors_table(array $headings, array $rows, array $opts = array())
 
     if ($more) {
         $button = '
-            <button type="button" class="' . ($report ? 'pg-button pg-button-quiet pg-button-sm' : 'btn btn-sm btn-text theme-primary pg-visitors-more') . '" data-pg-more="' . h($id) . '" aria-controls="' . h($id) . '" aria-expanded="false"'
+            <button type="button" class="pg-button pg-button-quiet pg-button-sm" data-pg-more="' . h($id) . '" aria-controls="' . h($id) . '" aria-expanded="false"'
             . ' data-pg-fewer="' . h(lang('Show fewer')) . '">' . h(lang(array('string' => 'Show all ({var:1})', 'vars' => array(pg_format_number(count($rows), 0))))) . '</button>';
     }
 
-    if ($report) {
-        return '
+    return '
         <div class="pg-report-frame-body">
-            <table class="pg-report-table pg-visitors-report-table' . ($more ? ' is-collapsed' : '') . '"' . (($id !== '') ? ' id="' . h($id) . '"' : '') . $label . '>
-                <thead>' . $groups . '<tr>' . $head . '</tr></thead>
+            <table class="pg-report-table pg-visitors-report-table' . ($more ? ' is-collapsed' : '') . (!empty($opts['class']) ? ' ' . h($opts['class']) : '') . '"' . (($id !== '') ? ' id="' . h($id) . '"' : '') . $label . '>
+                <thead' . (($hide_first && (count($ends) === 1)) ? ' class="visually-hidden"' : '') . '>' . $groups . '<tr>' . $head . '</tr></thead>
                 <tbody>' . $body . '</tbody>
             </table>
         </div>' . (($button !== '') ? '<div class="pg-report-frame-foot">' . $button . '</div>' : '');
-    }
-
-    return '
-        <div class="table-responsive">
-            <table class="table table-sm table-hover align-middle mb-0 pg-visitors-table' . ($more ? ' is-collapsed' : '') . '"' . (($id !== '') ? ' id="' . h($id) . '"' : '') . $label . '>
-                <thead>' . $groups . '<tr>' . $head . '</tr></thead>
-                <tbody>' . $body . '</tbody>
-            </table>
-        </div>' . $button;
 }
 
 /**
@@ -545,24 +469,6 @@ function pg_visitors_section($id, $title, $body, $aside = '')
             </header>
             <div class="pg-visitors-section-body">' . $body . '</div>
         </section>';
-}
-
-/**
- * A titled block inside a section: a small heading over a table, a list or
- * a line, without a frame of its own.
- *
- * @param string $title text
- * @param string $body  HTML
- * @param string $class more classes for the block
- * @return string HTML
- */
-function pg_visitors_block($title, $body, $class = '')
-{
-    return '
-        <div class="pg-visitors-block' . (($class !== '') ? ' ' . h($class) : '') . '">
-            <h3 class="pg-visitors-subtitle">' . h($title) . '</h3>
-            ' . $body . '
-        </div>';
 }
 
 /**

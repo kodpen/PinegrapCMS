@@ -29,6 +29,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_alone_list.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_after_web.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_ready.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan_stands.php');
 
 /** The shape of a plan; one of another version is no plan. */
 define('WS_KEEPER_PLAN_VERSION', 1);
@@ -850,6 +851,32 @@ function ws_keeper_tokens_guess($wakes, $kinds, $counts, $most, $least = WS_KEEP
 }
 
 /**
+ * Why the site's lists refuse a tier 3 name for a duty: the code of its note,
+ * '' where they have it. Pure.
+ *
+ * @param string $name
+ * @param array  $scope the duty's
+ * @param array  $lists ws_keeper_lists()
+ * @return string
+ */
+function ws_keeper_tier3_refused($name, $scope, $lists)
+{
+    if (!isset($lists['tier3'][$name])) {
+        return 'unknown';
+    }
+
+    if (!empty($lists['tier3_site'])) {
+        return '';
+    }
+
+    if ($name === WS_KEEPER_PUBLISH_NAME) {
+        return empty($scope[$lists['tier3'][$name]['area']]['forms']) ? 'place' : '';
+    }
+
+    return ($lists['tier3'][$name]['tier'] >= WS_TIER_IRREVERSIBLE) ? 'site' : '';
+}
+
+/**
  * One duty of the answer against the site's lists. Pure.
  *
  * @param array  $entry
@@ -975,12 +1002,8 @@ function ws_keeper_duty_check($entry, $text, $lists, $ready = '')
 
         if ($never !== '') {
             $note('never', $never);
-        } elseif (!isset($lists['tier3'][$name])) {
-            $note('unknown', $name);
-        } elseif (empty($lists['tier3_site']) && ($name === WS_KEEPER_PUBLISH_NAME) && empty($scope[$lists['tier3'][$name]['area']]['forms'])) {
-            $note('place', $name);
-        } elseif (empty($lists['tier3_site']) && ($name !== WS_KEEPER_PUBLISH_NAME) && ($lists['tier3'][$name]['tier'] >= WS_TIER_IRREVERSIBLE)) {
-            $note('site', $name);
+        } elseif (ws_keeper_tier3_refused($name, $scope, $lists) !== '') {
+            $note(ws_keeper_tier3_refused($name, $scope, $lists), $name);
         } elseif (!ws_keeper_words_stand($words, $text)) {
             $note('words', $name);
         } else {
