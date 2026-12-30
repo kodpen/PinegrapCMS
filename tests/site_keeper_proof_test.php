@@ -182,6 +182,48 @@ function test_site_keeper_proof_what_a_read_magnitude_word_opens()
 	pg_assert_same('amount', ws_keeper_sentence_unread('It is 3 bin lira.', $told, $kept, array())['about'] ?? null, 'no count of what the run did');
 }
 
+// A text the reader cannot finish loses no amount.
+function test_site_keeper_proof_a_long_text_loses_no_amount()
+{
+	$jit = ini_get('pcre.jit');
+
+	foreach (array('1', '0') as $on) {
+		ini_set('pcre.jit', $on);
+
+		foreach (array('1 bin ' => 2000, '1 bin' . "\u{00A0}" => 20000, ' ' => 15000, '&nbsp;' => 15000, '1.' => 15000, '1' => 15000, '$1 bin ' => 5000, '1 m ' => 20000, '1,5 milyon 3 ' => 10000) as $piece => $times) {
+			$text = '5' . str_repeat((string) $piece, $times) . ' x 777 TL and 888 bin TL';
+			$name = $piece . ' x ' . $times . ', jit ' . $on;
+			$amounts = array_column(array_filter(ws_keeper_figures_in($text), function ($one) {
+				return $one['amount'];
+			}), 'key');
+			pg_assert_same(array(true, true), array(in_array('777', $amounts, true), in_array('888000', $amounts, true)), $name);
+			$keys = ws_keeper_figure_keys($text);
+			pg_assert_true(isset($keys['k777'], $keys['k888'], $keys['k888000']), $name . ', read');
+		}
+	}
+
+	ini_set('pcre.jit', $jit);
+	pg_assert_contains('777', implode(' ', array_column(ws_keeper_figures_in("\xC3 x 777 TL"), 'key')), 'a broken letter');
+}
+
+// With no room to read at all, the text stands as an amount nothing opens.
+function test_site_keeper_proof_a_text_that_cannot_be_read_does_not_hold()
+{
+	$limit = ini_get('pcre.backtrack_limit');
+	$jit = ini_get('pcre.jit');
+	$told = ws_keeper_told_add(array(), '777 TL, 888 bin TL', true);
+	ini_set('pcre.jit', '0');
+	ini_set('pcre.backtrack_limit', '1');
+	$found = ws_keeper_figures_in('It is 777 TL');
+	$keys = ws_keeper_figure_keys('It is 777 TL');
+	ini_set('pcre.backtrack_limit', $limit);
+	ini_set('pcre.jit', $jit);
+
+	pg_assert_same(array(true), array_values(array_unique(array_column($found, 'amount'))));
+	pg_assert_same(false, ws_keeper_figure_stands($found[0], $told['figures']));
+	pg_assert_same(false, isset($keys['kunread']), 'nor does it open anything');
+}
+
 function test_site_keeper_proof_the_web_needs_its_source()
 {
 	$told = ws_keeper_told_by(array(), 'read_outside_source', array('source' => 'web'), array('source' => 'https://news.example/tea', 'data' => 'Tea grew by 12% and see https://ad.example/buy'), array());
