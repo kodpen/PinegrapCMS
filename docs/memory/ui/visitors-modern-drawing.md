@@ -5,7 +5,7 @@ description: The drawing of the Visitors redraw: three sheets on the look's toke
 
 ## What is drawn?
 - `ui/visitors-modern-drawing/`: `layout.html`, `content.html` and `record.html` on `../look-sheet/sheet.css`, with `drawing.css` (the report screen's parts and this drawing's own) and `drawing.js` (the chart and the trend lines); each sheet as `-dark.jpg` and `-light.jpg`.
-- Approved by the owner on 2026-12-29 (`workflow/decisions-made-product-464.md`); the plan is `plans/visitors-by-record.md`, the screens in words `plans/visitors-by-record-screens.md`.
+- Approved by the owner on 2026-12-29 (`workflow/decisions-made-product-464.md`); what was built from them and where each part is written: `ui/visitors-overview.md`.
 - Each sheet: the screen at 1920 px with numbered pins; under it the numbered list of changes (the part, what it is today, what it becomes, the step that builds it) and the part's other states.
 - `layout.html` also shows which section sits in which tab, the period menu as it opens, and today's screen from `visitors-screen-look/wide-light.webp`.
 - `content.html` also shows the dashboard card and the 390 px width.

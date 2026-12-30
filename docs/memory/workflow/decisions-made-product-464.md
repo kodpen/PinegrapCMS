@@ -10,7 +10,7 @@ description: Decisions made, product part 464 (2026-12-29, owner): Visitors coun
 ## Are clicks counted by article and by product?
 - Owner (2026-12-29): yes. He looked for the clicks inside one blog article and could not see them: every article shares its detail page and the counter is keyed by page.
 - He asked for a view by article and by product, and for a widget and a part of Visitors that show which products and articles are the most popular and which lose popularity. His reason: "makale ler koleksiyon olduğu için artık yol daha anlamlı diğer formlar ile karışmadan ölçülebilir" (articles are a collection now, so they can be measured without mixing with other forms).
-- So clicks and scroll are counted by record beside the page; articles by their collection, products apart, neither mixed with other forms. Plan: `plans/visitors-by-record.md`.
+- So clicks and scroll are counted by record beside the page; articles by their collection, products apart, neither mixed with other forms. Built in 2026.11.0: `ui/visitors-overview.md`.
 
 ## May the click table get two columns and a key?
 - Owner (2026-12-29, approving the plan's drawing, which names the change): yes. `page_click_daily` gets `item_type`, `item_id` and one key, in a migration step of the version open when the step lands. The page's rows are kept as they are.
