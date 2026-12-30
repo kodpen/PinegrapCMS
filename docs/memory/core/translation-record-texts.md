@@ -17,11 +17,9 @@ description: When a form record's texts and their translations leave the transla
 ## What stays?
 - A text another record, a page or anything else uses, with its translations.
 - Texts whose last use was a page, a calendar event or another owner: they are kept on purpose for a page restored from the recycle bin (`content-translation-uses.md`).
-- The records' texts of a widget that is deleted or in the recycle bin: their uses go with the next extraction, the strings stay for its return. Deleting a record later removes them.
 
 ## How is a record without uses found?
 - By its answers: read whatever the field's switch says, cut as the extraction cuts them (`pg_tr_record_value_segments()`), a text area both as rich and as plain text, looked up by hash. Only strings of kind `content` that nothing uses go.
-- A wording that was edited away earlier cannot be found this way, except the one a use still names in `prev_string_id`.
 
 ## Do records have a recycle bin?
 - No: a deleted record is gone at once, and a page that holds submissions is refused by the page delete and by the bin's emptying. So nothing waits for a restore.
