@@ -1206,7 +1206,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-44.md: May a hero video play by itself? (owner, 2026-11-11, #8687)
 - decisions-made-product-44.md: Can a whole design be light, dark or follow the system? (owner, 2026-11-11, #8687)
 - decisions-made-product-440.md: Does an assistant tick a required box that is a person's consent or statement? (architect, 2026-12-28)
-- decisions-made-product-440.md: How does a vote of likes end? (architect, 2026-12-28, plan record-likes)
+- decisions-made-product-440.md: How does a vote of likes end? (architect, 2026-12-28, record likes, #19378)
 - decisions-made-product-440.md: What may lower the file check's red on a site that runs from a git checkout? (architect, 2026-12-28)
 - decisions-made-product-441.md: May an opening balance typed wrong be corrected? (architect, 2026-12-28, hunt #22797)
 - decisions-made-product-441.md: What do the lines of an opening balance hold, and who reads them? (architect, 2026-12-28; the owner's yes: `decisions-made-schema-140.md`)
