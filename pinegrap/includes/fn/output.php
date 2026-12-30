@@ -2894,6 +2894,11 @@ function output_header($properties = false)
         $toolbar = $properties['toolbar'];
     }
 
+    // The guide topic this screen names, for the head's rel="help" link and
+    // for the foot's line; a screen drawn inside a frame has no such line.
+    $agent_guide_topic = isset($properties['agent_guide']) ? (string) $properties['agent_guide'] : '';
+    pg_agent_guide_foot_topic((($toolbar == true) || !empty($properties['hide_menu'])) ? false : $agent_guide_topic);
+
     // The documentation for this screen: the topic the screen names in its
     // 'help' property ("page#anchor"), or the one its script maps to in
     // get_help_url.php. '' on a private-labelled site, where no help control
@@ -3625,7 +3630,7 @@ function output_header($properties = false)
         <meta name="application-name" content="' . $output_application . '">
         <meta name="color-scheme" content="light dark">
         ' . $output_software_metanames . '
-        <link rel="help" type="text/markdown" href="' . h(pg_agent_guide_url(isset($properties['agent_guide']) ? (string) $properties['agent_guide'] : '')) . '">
+        <link rel="help" type="text/markdown" href="' . h(pg_agent_guide_url($agent_guide_topic)) . '">
         ' . $output_favicon . '
         <meta name="theme-color" content="#111111" media="(prefers-color-scheme: light)">
         <meta name="theme-color" content="#222222" media="(prefers-color-scheme: dark)">
@@ -3714,6 +3719,56 @@ function pg_header_phone_name($heading, $breadcrumb, $no_bar = false, $back = ''
 function pg_agent_guide_url($topic = '')
 {
     return PATH . SOFTWARE_DIRECTORY . '/agent_guide.php' . (($topic !== '') ? '?topic=' . rawurlencode($topic) : '');
+}
+
+/**
+ * The guide topic the panel's foot links to. output_header() notes it, and
+ * output_footer() reads it: the foot is printed without the screen's
+ * properties.
+ *
+ * @param string|false|null $topic a topic id ('' for the list), false for a
+ *                                 screen without the line, null to read only
+ * @return string|false false until a header of a panel screen was drawn
+ */
+function pg_agent_guide_foot_topic($topic = null)
+{
+    static $noted = false;
+
+    if ($topic !== null) {
+        $noted = $topic;
+    }
+
+    return $noted;
+}
+
+/**
+ * The line of the panel's foot that names the guide for AI agents: the link
+ * and what it gives, then the documentation's index, which a private label
+ * leaves out. It is text a person reads too: it says what the guide holds and
+ * asks nothing of anybody.
+ *
+ * @param string|false $topic         pg_agent_guide_foot_topic()
+ * @param bool         $signed_in     true in a signed-in session: the guide
+ *                                    answers no other
+ * @param bool         $private_label
+ * @return string the paragraph, or ''
+ */
+function pg_agent_guide_foot($topic, $signed_in, $private_label)
+{
+    if (($topic === false) || !$signed_in) {
+        return '';
+    }
+
+    $guide = '<a href="' . h(pg_agent_guide_url($topic)) . '" target="_blank" rel="noopener"><i class="bi bi-robot me-1" aria-hidden="true"></i>' . lang('AI agent guide') . '</a>';
+
+    $line = lang(array('string' => '{var:1}: what this account can open on this site and the short way to each job, for an assistant working in this browser.', 'vars' => array($guide)));
+
+    if (!$private_label) {
+        $address = 'https://pinegrap.com/llms.txt';
+        $line .= ' ' . lang(array('string' => 'Pinegrap CMS full documentation: {var:1}', 'vars' => array('<a href="' . $address . '" target="_blank" rel="noopener">' . $address . '</a>')));
+    }
+
+    return '<p class="mx-auto small mb-0 fg-secondary text-center">' . $line . '</p>';
 }
 
 /**
@@ -4406,13 +4461,16 @@ function output_footer($properties = false)
             ' - <i class="bi bi-c-circle" aria-hidden="true"></i> ' . date('Y', time()) . '</p>';
     }
 
-    // The foot stands outside <main>: a landmark names it. With a private
-    // label it prints no line, and an empty landmark is not listed.
-    $output_footer_role = ($output_software_labeling !== '') ? ' role="contentinfo"' : '';
+    $output_agent_guide = pg_agent_guide_foot(pg_agent_guide_foot_topic(), defined('USER_LOGGED_IN') && USER_LOGGED_IN, PRIVATE_LABEL == true);
+
+    // The foot stands outside <main>: a landmark names it. An empty landmark
+    // is not listed, and with a private label a screen without the guide's
+    // line prints no line at all.
+    $output_footer_role = (($output_agent_guide . $output_software_labeling) !== '') ? ' role="contentinfo"' : '';
 
     $output = '
         <div id="footer"' . $output_footer_role . ' class="footer p-5 d-flex flex-wrap justify-content-center md:justify-content-between fg-secondary pg-print-none">
-            ' . $output_software_labeling . '
+            ' . $output_agent_guide . $output_software_labeling . '
         </div>
         </div>
         </div>
