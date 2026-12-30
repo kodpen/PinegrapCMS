@@ -1410,7 +1410,8 @@ function pg_mfa_recovery_proof($totp_on, $passkey)
 }
 
 /**
- * Replace the account's recovery codes with a fresh set of ten.
+ * Replace the account's recovery codes with a fresh set of ten. The codes it
+ * had stay valid when the database refuses the new ones.
  *
  * @param int $user_id
  * @return string[] The codes in plain text; only their hashes are stored.
@@ -1419,15 +1420,15 @@ function pg_mfa_recovery_regenerate($user_id)
 {
     $codes = pg_mfa_recovery_codes(10);
 
-    db("DELETE FROM user_mfa_recovery WHERE user_id = '" . (int) $user_id . "'");
-
-    $values = array();
+    $rows = array();
 
     foreach ($codes as $code) {
-        $values[] = "('" . (int) $user_id . "', '" . e(pg_mfa_recovery_hash($code)) . "', 0)";
+        $rows[] = array('code_hash' => pg_mfa_recovery_hash($code), 'used_at' => '0');
     }
 
-    db("INSERT INTO user_mfa_recovery (user_id, code_hash, used_at) VALUES " . implode(', ', $values));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_rows_replace.php');
+
+    pg_list_rows_replace('user_mfa_recovery', 'user_id', $user_id, $rows) or output_error('Query failed.');
 
     return $codes;
 }

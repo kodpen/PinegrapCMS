@@ -959,12 +959,14 @@ if (!$_POST) {
             $sql_seo_analysis_current = "seo_analysis_current = '0',";
         }
 
-        // The first picked image is the cover; the rest are stored apart.
+        // The first picked image is the cover; the rest are rows of their own.
         list($cover_image, $more_group_images) = pg_product_group_form_images(pg_pb_selected_images());
         $sql_imagename = "image_name = '" . escape($cover_image) . "',";
 
         // update product group
         $audit_before = pg_audit_fetch('product_groups', $id);
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_group_pictures.php');
+        pg_product_group_pictures_save($id, array_merge(array($cover_image), $more_group_images));
         db(
             "UPDATE product_groups SET
                 name = '" . e($_POST['name'] ?? '') . "',
@@ -1012,12 +1014,6 @@ if (!$_POST) {
         }
 
         $kept_product_ids = array_map('intval', (array) db_values("SELECT product FROM products_groups_xref WHERE product_group = '" . $id . "'"));
-
-        db("DELETE FROM product_groups_images_xref WHERE product_group = '" . $id . "'");
-
-        foreach ($more_group_images as $value) {
-            db_q("INSERT INTO product_groups_images_xref (product_group, file_name) VALUES (?, ?)", array((string) $id, (string) $value)) or output_error('Query failed');
-        }
 
         pg_product_group_form_link_products($id, $_POST, $kept_product_ids);
 

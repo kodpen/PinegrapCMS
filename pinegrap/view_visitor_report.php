@@ -2002,17 +2002,15 @@ if (!$_POST) {
                     last_modified_timestamp = UNIX_TIMESTAMP()
                 WHERE id = ?";
             $result = db_q($query, array((string) $liveform->get_field_value('name'), (string) $liveform->get_field_value('detail'), (string) $liveform->get_field_value('summarize_by_1'), (string) $liveform->get_field_value('order_by_1'), (string) $liveform->get_field_value('summarize_by_2'), (string) $liveform->get_field_value('order_by_2'), (string) $liveform->get_field_value('summarize_by_3'), (string) $liveform->get_field_value('order_by_3'), (string) $user['id'], (string) $liveform->get_field_value('id'))) or output_error('Query failed.');
-            
-            // delete visitor report filters
-            $query = "DELETE FROM visitor_report_filters WHERE visitor_report_id = ?";
-            $result = db_q($query, array((string) $liveform->get_field_value('id'))) or output_error('Query failed.');
         }
         
         $date_filter_exists = false;
         
-        // loop through all filters in order to insert filters into database
+        $filter_rows = array();
+
+        // loop through all filters in order to collect the rows to store
         for ($i = 1; $i <= $liveform->get_field_value('last_filter_number'); $i++) {
-            // if filter exists and an operator was selected for this filter, then insert filter
+            // if filter exists and an operator was selected for this filter, then store it
             if ($liveform->get_field_value('filter_' . $i . '_operator') != '') {
                 // get field type
                 $field_type = '';
@@ -2047,24 +2045,26 @@ if (!$_POST) {
                     $filter_value = prepare_form_data_for_input($filter_value, $field_type);
                 }
 
-                // insert filter
-                $query =
-                    "INSERT INTO visitor_report_filters (
-                        visitor_report_id,
-                        field,
-                        operator,
-                        value,
-                        dynamic_value,
-                        dynamic_value_attribute)
-                    VALUES (
-                        ?,
-                        ?,
-                        ?,
-                        ?,
-                        ?,
-                        ?)";
-                $result = db_q($query, array((string) $id, (string) $liveform->get_field_value('filter_' . $i . '_field'), (string) $liveform->get_field_value('filter_' . $i . '_operator'), (string) $filter_value, (string) $dynamic_value, (string) (int) $dynamic_value_attribute)) or output_error('Query failed.');
+                $filter_rows[] = array(
+                    'field' => (string) $liveform->get_field_value('filter_' . $i . '_field'),
+                    'operator' => (string) $liveform->get_field_value('filter_' . $i . '_operator'),
+                    'value' => (string) $filter_value,
+                    'dynamic_value' => (string) $dynamic_value,
+                    'dynamic_value_attribute' => (string) (int) $dynamic_value_attribute);
             }
+        }
+
+        // The new filters go in before the old ones go: a report without its
+        // filters counts everything. A new report the database refused them for
+        // is not kept.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_rows_replace.php');
+
+        if (!pg_list_rows_replace('visitor_report_filters', 'visitor_report_id', $id, $filter_rows)) {
+            if ($liveform->field_in_session('id') == false) {
+                db_q("DELETE FROM visitor_reports WHERE id = ?", array((string) $id));
+            }
+
+            output_error('Query failed.');
         }
         
         $date_filter_message = '';

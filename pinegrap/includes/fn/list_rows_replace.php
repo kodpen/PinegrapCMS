@@ -161,6 +161,53 @@ function pg_list_links_replace($table, $key, $id, $column, $values)
 }
 
 /**
+ * The statements that put $rows in place of the rows $key = $id has in a
+ * table without a row id, whose rows are read in the order they were written:
+ * the new ones in one statement, then as many of each old row as there were.
+ * InnoDB finds the row written first before its equal, so the new one stays;
+ * MyISAM may take the new one instead, which changes the order alone. Pure
+ * but for the escaping.
+ *
+ * @param string  $table
+ * @param string  $key
+ * @param int     $id
+ * @param array[] $rows column => value, without $key, all with the same columns
+ * @param array[] $held the rows stored now, with the same columns
+ * @return array  add  string[] to run first
+ *                drop string[] to run once every one of `add` went through
+ */
+function pg_list_rows_statements($table, $key, $id, $rows, $held)
+{
+    $id = (int) $id;
+    $values = array();
+    $times = array();
+    $drop = array();
+
+    foreach ($rows as $row) {
+        $values[] = "('" . $id . "', '" . implode("', '", array_map('e', $row)) . "')";
+    }
+
+    foreach ($held as $row) {
+        $where = "$key = '" . $id . "'";
+
+        foreach ($row as $column => $value) {
+            $where .= " AND $column " . (($value === null) ? 'IS NULL' : "= '" . e($value) . "'");
+        }
+
+        $times[$where] = ($times[$where] ?? 0) + 1;
+    }
+
+    foreach ($times as $where => $count) {
+        $drop[] = "DELETE FROM $table WHERE $where LIMIT " . $count;
+    }
+
+    return array(
+        'add'  => $values ? array("INSERT INTO $table ($key, " . implode(', ', array_keys(reset($rows))) . ") VALUES " . implode(', ', $values)) : array(),
+        'drop' => $drop,
+    );
+}
+
+/**
  * Puts new choices in place of a form field's, each with the choices of
  * another pick list it shows (`target_options`, which name it by its id).
  *
