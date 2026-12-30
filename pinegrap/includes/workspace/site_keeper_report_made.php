@@ -212,12 +212,63 @@ function ws_keeper_made_changes($where, $most = 500, $undone = false)
 }
 
 /**
+ * What the keeper did not manage of an article's cover: why it has none, or
+ * that the logo is not on it. Read from the run that wrote the article, which
+ * may be an earlier one than the run that published it. A page has no cover.
+ *
+ * @param string $type form | page
+ * @param int    $id
+ * @return string[] sentences of the site's own
+ */
+function ws_keeper_made_left($type, $id)
+{
+    $wrote = ($type === 'form') ? db_item("SELECT c.fields, j.config FROM ws_ai_changes c INNER JOIN ws_assist_jobs j ON j.id = c.assist_job_id
+        WHERE j.actor_id = '" . PG_SITE_KEEPER_ID . "' AND c.record_type = 'record_new' AND c.record_id = '" . (int) $id . "' AND c.status = 'applied' ORDER BY c.id DESC LIMIT 1") : null;
+
+    if (!is_array($wrote)) {
+        return array();
+    }
+
+    // Somebody may have given it one since.
+    $covered = ((int) db_value("SELECT file_id FROM form_data WHERE form_id = '" . (int) $id . "' AND file_id > 0 LIMIT 1") > 0);
+
+    return ws_keeper_made_left_said((array) json_decode((string) $wrote['config'], true), (array) json_decode((string) $wrote['fields'], true), $covered);
+}
+
+/**
+ * Pure but for lang().
+ *
+ * @param array   $config  the config of the job that wrote the article
+ * @param array[] $fields  the fields of the change that made it
+ * @param bool    $covered whether the article has a file now
+ * @return string[]
+ */
+function ws_keeper_made_left_said($config, $fields, $covered)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making_server.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_record_new.php');
+    $said = (array) ($config['said'] ?? array());
+
+    if ($covered) {
+        return array_filter(array(ws_assist_making_logo_said($said['no_logo'] ?? false)), 'strlen');
+    }
+
+    // Its own note, where the run wrote more than one.
+    $left = (array) ($config['pictures_left'] ?? array());
+    $answers = array_column($fields, 'to', 'name')['answers'] ?? array();
+    $key = ws_assist_rn_left_key(is_array($answers) ? $answers : array());
+    $one = isset($left[$key]) ? array($left[$key]) : ((count($left) === 1) ? array_values($left) : array());
+
+    return array_values(array_filter(array(ws_assist_rn_left_said($one), ws_assist_making_missing_said($said['undrawn'] ?? '')), 'strlen'));
+}
+
+/**
  * What the mail says of each publication.
  *
  * @param array[] $made   ws_keeper_made_split()
  * @param array   $keeper ws_site_keeper()
  * @param string  $key    the duty's
- * @return array[] ws_keeper_made_item() with state; one whose change is not found has
+ * @return array[] ws_keeper_made_item() with state and left; one whose change is not found has
  *                 its kind and number alone
  */
 function ws_keeper_made_read($made, $keeper, $key)
@@ -229,7 +280,7 @@ function ws_keeper_made_read($made, $keeper, $key)
 
     foreach ($made as $line) {
         $change = ws_keeper_made_changes("c.record_type = '" . (($line['type'] === 'form') ? 'form' : 'page_publish') . "' AND c.record_id = '" . (int) $line['id'] . "'", 20, $line['state'] === 'back')[0] ?? null;
-        $out[] = array('state' => $line['state']) + ($change ? ws_keeper_made_item($change, $duty['web'] ?? array())
+        $out[] = array('state' => $line['state'], 'left' => ws_keeper_made_left($line['type'], $line['id'])) + ($change ? ws_keeper_made_item($change, $duty['web'] ?? array())
             : array('type' => $line['type'], 'id' => (int) $line['id'], 'where' => '', 'title' => '', 'url' => '', 'run' => 0, 'at' => 0, 'sources' => array(), 'unseen' => '', 'alone' => true));
     }
 
@@ -369,6 +420,10 @@ function ws_keeper_made_parts($items)
         if ($one['unseen'] !== '') {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_look_after.php');
             $lines[] = lang(array('string' => 'It could not be checked as a visitor sees it: {var:1}.', 'vars' => ws_keeper_look_why_said($one['unseen'])));
+        }
+
+        foreach ($one['left'] ?? array() as $left) {
+            $lines[] = $left;
         }
 
         if ($one['sources']) {

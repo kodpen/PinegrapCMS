@@ -133,11 +133,7 @@ function ws_assist_making_missed($cause, $words, $changes)
     }
 
     foreach ($changes as $change) {
-        $files = array_filter((array) json_decode((string) ($change['fields'] ?? ''), true), function ($field) {
-            return is_array($field) && (($field['name'] ?? '') === 'files') && !empty($field['to']);
-        });
-
-        if (!$files) {
+        if (!ws_assist_making_covered($change)) {
             return true;
         }
     }
@@ -267,4 +263,128 @@ function ws_assist_making_undrawn($doc, $picture = null, $can = null)
 
     return 'Not drawn, and nothing was saved. ' . ($names ? 'In the layer with ' . implode(', ', $names) . ' this server cannot draw ' : 'This server cannot draw ')
         . ws_assist_making_unable_text($unable['why'], $layer, $can);
+}
+
+/**
+ * Why a new record of a run has no cover though its words ask for one. Pure.
+ *
+ * @param string  $cause   ws_assist_making_cause()
+ * @param array   $config  the job's
+ * @param string  $words   the job's instruction
+ * @param array[] $changes the job's new records, each with its fields
+ * @return string server | closed | spent | failed | none, '' where nothing is missing
+ */
+function ws_assist_making_missing($cause, $config, $words, $changes)
+{
+    // A picture that was given and refused has a reason of its own.
+    if (($cause === '') && !empty($config['pictures_left'])) {
+        return '';
+    }
+
+    // One that was made and never put on the record was no refusal.
+    $why = ($cause !== '') ? 'server' : (empty($config['made']) ? (string) ($config['making_refused'] ?? 'none') : 'none');
+
+    return ws_assist_making_missed($why, $words, $changes) ? $why : '';
+}
+
+/**
+ * Whether a job's words ask for the site's logo, in the languages of the
+ * panel; "no logo" asks for none. Pure.
+ *
+ * @param string $words
+ * @return bool
+ */
+function ws_assist_making_logo_named($words)
+{
+    $words = (string) preg_replace('/(?:\b(?:no|without|ohne|kein|sans|sin)(?:\s+(?:a|the|any|our|le|la|el|das|ein))?\s+logos?\b|\blogosuz)/iu', ' ', (string) $words);
+
+    return (bool) preg_match('/\blogo|\bamblem/iu', $words);
+}
+
+/**
+ * Whether the covers of a run stand without the logo its duty asks for, as
+ * the duty was not given the site's files. Pure.
+ *
+ * @param array|null $duty    ws_keeper_job_duty()
+ * @param string     $words   the job's instruction
+ * @param array[]    $changes the job's new records, each with its fields
+ * @return bool
+ */
+function ws_assist_making_logo_missed($duty, $words, $changes)
+{
+    if (!$duty || ((string) ($duty['areas']['files'] ?? 'off') !== 'off') || !ws_assist_making_logo_named($words)) {
+        return false;
+    }
+
+    return (bool) array_filter((array) $changes, 'ws_assist_making_covered');
+}
+
+/**
+ * Whether a new record was given a file. Pure.
+ *
+ * @param array $change with its fields
+ * @return bool
+ */
+function ws_assist_making_covered($change)
+{
+    return (bool) array_filter((array) json_decode((string) ($change['fields'] ?? ''), true), function ($field) {
+        return is_array($field) && (($field['name'] ?? '') === 'files') && !empty($field['to']);
+    });
+}
+
+/**
+ * What people read of a cover that is missing. Pure but for lang().
+ *
+ * @param mixed $why ws_assist_making_missing(); true of a run kept before the reasons
+ * @return string
+ */
+function ws_assist_making_missing_said($why)
+{
+    switch (($why === true) ? 'server' : (string) $why) {
+        case 'server':
+        case 'closed':
+            return lang('This server drew no cover, so what was written has none.');
+        case 'spent':
+            return lang('No allowance was left to draw a cover, so what was written has none.');
+        case 'failed':
+            return lang('No cover could be drawn, so what was written has none.');
+        case 'none':
+            return lang('No cover was put on what was written.');
+    }
+
+    return '';
+}
+
+/**
+ * What people read of a cover without the logo: the permission that is
+ * missing and where it is given. Pure but for lang().
+ *
+ * @param mixed $missed ws_assist_making_logo_missed()
+ * @return string
+ */
+function ws_assist_making_logo_said($missed)
+{
+    return $missed ? lang('No logo is on the cover: this duty has no permission “Files: read”. To give it, press “Change” beside “Permission” on the Site keeper\'s page, write in the duty that it takes the logo from Files, and allow it again.') : '';
+}
+
+/**
+ * Keeps why the Site keeper's run was made no picture (assist_making.php), for
+ * the sentence of a cover that is missing.
+ *
+ * @param array  $job ws_assist_jobs row
+ * @param string $why closed | spent | failed
+ * @param array  $out what the assistant is answered
+ * @return array $out
+ */
+function ws_assist_making_refused_keep($job, $why, $out)
+{
+    if (isset($out['error']) && pg_user_id_is_keeper($job['actor_id'])) {
+        ws_assist_config_change((int) $job['id'], function ($config) use ($why) {
+            $config['making_refused'] = $why;
+
+            return $config;
+        });
+    }
+
+    return $out;
 }

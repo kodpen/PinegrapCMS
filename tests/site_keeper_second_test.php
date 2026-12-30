@@ -3,7 +3,7 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Tests for the Site keeper's second check, one mail a matter, what the quiet
- * hours hold and the stop for a faulty model version
+ * hours hold, a run that was cut and the stop for a faulty model version
  * (includes/workspace/site_keeper_second.php, _held.php, _model.php).
  *
  * @author      Erdal Güral (Kodpen)
@@ -248,7 +248,7 @@ function pg_config_text($name) { return $GLOBALS['config'][$name] ?? ''; }
 function pg_config_text_save($name, $value) { $GLOBALS['saves']++; $GLOBALS['config'][$name] = $value; return true; }
 function pg_config_text_claim($name, $was, $value) { if (pg_config_text($name) !== $was) { return false; } $GLOBALS['config'][$name] = $value; return true; }
 function ws_model_agent_row($id) { return ($id === 4) ? array('id' => 4, 'model' => $GLOBALS['model']) : null; }
-function ws_assist_job($id) { return array('id' => 1, 'actor_id' => 900, 'status' => $GLOBALS['status'], 'assistant' => $GLOBALS['assistant'] ?? 'ai'); }
+function ws_assist_job($id) { return $GLOBALS['job'] ?? array('id' => 1, 'actor_id' => 900, 'status' => $GLOBALS['status'], 'assistant' => $GLOBALS['assistant'] ?? 'ai'); }
 function ws_model_agent_id_of($agent) { return (strpos($agent, 'model:') === 0) ? (int) substr($agent, 6) : 0; }
 function ws_model_run_as($agent, $work) { $GLOBALS['hand'] = $agent['id'] ?? 0; try { return $work(); } finally { $GLOBALS['hand'] = 'none'; } }
 function ws_ai_viewer() { return array('id' => 900); }
@@ -258,7 +258,7 @@ function ws_assist_job_settle($id) { $GLOBALS['settled'][] = $id; }
 $updating = false; function ws_keeper_updating() { return $GLOBALS['updating']; }
 foreach (array('ws_keeper_mails_customer', 'ws_keeper_mailed_already') as $name) { eval(pg_test_function_text('includes/workspace/site_keeper_second.php', $name)); }
 eval(preg_replace('/^require_once\(.*$/m', '', substr((string) file_get_contents($pg_dir . '/includes/workspace/site_keeper_model.php'), 5)));
-eval(str_replace(array("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_apply.php');", "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_guards.php');"), '', substr((string) file_get_contents($pg_dir . '/includes/workspace/site_keeper_held.php'), 5)));
+eval(preg_replace("/^\s*require_once\(PG_FUNCTIONS_DIR .*$/m", '', substr((string) file_get_contents($pg_dir . '/includes/workspace/site_keeper_held.php'), 5)));
 $out = array();
 PHP
 		. "\n" . $script . "\n" . 'echo json_encode($out);');
@@ -329,4 +329,68 @@ function test_site_keeper_second_a_faulty_version_stops_once()
 	if ($out !== null) {
 		pg_assert_same(array(array(array(), ''), array('gpt-x-1', 0, '', ''), array(true, false, 'gpt-x-1', ''), array('gpt-x-1', false), '', 'gpt-x-1', ''), $out);
 	}
+}
+
+// Every way a run ends after its answer, and the change it goes on from where
+// it was cut on the way.
+function test_site_keeper_second_which_run_was_cut()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_held.php');
+	$line = function ($kind, $values = array()) {
+		return array('kind' => $kind, 'values' => $values);
+	};
+	$began = $line('started');
+	$over = function ($id) use ($line) {
+		return $line('proposed', array('change' => $id));
+	};
+	$said = array('said' => array('text' => 'x'));
+
+	pg_assert_same(7, ws_keeper_cut_from('running', array(), array($began), array(7, 8), array(7, 8)), 'before the first');
+	pg_assert_same(7, ws_keeper_cut_from('waiting', array(), array($began), array(7, 8), array(7, 8)), 'settled by the hourly look since');
+	pg_assert_same(8, ws_keeper_cut_from('running', array(), array($began, $over(7)), array(7, 8), array(8)), 'the first one was written');
+	pg_assert_same(7, ws_keeper_cut_from('running', array(), array($began, $over(7)), array(7, 8), array(7, 8)), 'cut before the write of the first');
+	pg_assert_same(8, ws_keeper_cut_from('running', array(), array($began, $over(7), $over(8)), array(7, 8), array(7, 8)), 'the first one was refused already');
+	pg_assert_same(8, ws_keeper_cut_from('running', $said, array($began, $over(7), $over(8)), array(7, 8), array(8)), 'cut before its check was asked');
+
+	pg_assert_same(0, ws_keeper_cut_from('waiting', $said, array($began, $over(7)), array(7), array(7)), 'it waits for a person');
+	pg_assert_same(0, ws_keeper_cut_from('running', $said + array('keeper_looks' => 1), array($began, $over(7)), array(7), array(7)), 'it looks at what it published');
+	pg_assert_same(0, ws_keeper_cut_from('running', $said, array($began, $over(7), $line('second_asked', array('changes' => array(7)))), array(7), array(7)), 'its check was asked');
+	pg_assert_same(0, ws_keeper_cut_from('running', array(), array($began), array(7), array()), 'all decided');
+	pg_assert_same(0, ws_keeper_cut_from('waiting', $said, array($line('record_read')), array(7), array(7)), 'a long log that lost its first lines');
+}
+
+// Taken up once, with the assistant in hand and without a second question to
+// the model; one that still works, waits or was a rehearsal is left alone.
+function test_site_keeper_second_a_cut_run_is_taken_up_once()
+{
+	$out = site_keeper_second_test_run('
+		$pdo->exec("CREATE TABLE ws_ai_requests (id INTEGER, assist_job_id INTEGER, message_id INTEGER, status TEXT, answered_at INTEGER, note_text TEXT)");
+		$pdo->exec("CREATE TABLE ws_assist_jobs (id INTEGER, actor_id INTEGER, trial INTEGER, status TEXT, updated_at INTEGER, assistant TEXT, config TEXT, log TEXT, summary TEXT)");
+		$pdo->exec("ALTER TABLE ws_ai_changes ADD COLUMN request_id INTEGER");
+		function db_items($sql) { return $GLOBALS["pdo"]->query($sql)->fetchAll(PDO::FETCH_ASSOC); }
+		function db_q($sql, $values) { return $GLOBALS["pdo"]->prepare($sql)->execute($values); }
+		function ws_assist_config_change($id, $change) { $was = json_decode(db_value("SELECT config FROM ws_assist_jobs WHERE id = $id"), true); return db_q("UPDATE ws_assist_jobs SET config = ? WHERE id = ?", array(json_encode($change($was)), $id)); }
+		function ws_assist_log_lines($log) { return json_decode($log, true); }
+		function ws_assist_second_is($row) { return $row["note_text"] === "second"; }
+		function ws_keeper_digest_duty($job) { return $GLOBALS["digest"] ?? null; }
+		function ws_assist_answered($row, $text, $logged) { $GLOBALS["went"][] = array((int) $row["id"], $text, $logged, $GLOBALS["hand"], db_value("SELECT status FROM ws_assist_jobs WHERE id = " . $row["assist_job_id"])); }
+		$world = function ($job = array(), $request = array()) {
+			$GLOBALS["pdo"]->exec("DELETE FROM ws_ai_requests; DELETE FROM ws_assist_jobs; DELETE FROM ws_ai_changes"); $GLOBALS["went"] = array(); $GLOBALS["job"] = $job + array("id" => 1, "actor_id" => 900, "trial" => 0, "status" => "waiting", "updated_at" => 1000, "assistant" => "model:4", "config" => "{}", "log" => json_encode(array(array("kind" => "started"))), "summary" => "");
+			db_q("INSERT INTO ws_assist_jobs VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", array_values(array_merge(array_flip(array("id", "actor_id", "trial", "status", "updated_at", "assistant", "config", "log", "summary")), $GLOBALS["job"])));
+			db_q("INSERT INTO ws_ai_requests VALUES (?, ?, ?, ?, ?, ?)", array_values($request + array("id" => 3, "assist_job_id" => 1, "message_id" => 0, "status" => "answered", "answered_at" => 1000, "note_text" => "")));
+			$GLOBALS["pdo"]->exec("INSERT INTO ws_ai_changes (id, status, assist_job_id, request_id) VALUES (7, \'pending\', 1, 3)");
+		};
+		$world(); $updating = true; $out[] = array(ws_keeper_cut_take_up(2000), $went); $updating = false;
+		$out[] = array(ws_keeper_cut_take_up(1500), $went); $first = ws_keeper_cut_take_up(2000); $out[] = array($first, $went[0][0], $went[0][1] !== "", $went[0][2], $went[0][3], $went[0][4], $hand);
+		$out[] = array(ws_keeper_cut_take_up(9000), count($went));
+		foreach (array(array(array("actor_id" => 5)), array(array("trial" => 1)), array(array("status" => "stopped")), array(array("assistant" => "model:7")), array(array(), array("message_id" => 4)), array(array(), array("status" => "sent")), array(array(), array("note_text" => "second"))) as $case) { $world(...$case); $out[] = ws_keeper_cut_take_up(2000) + count($went); }
+		$world(); $digest = array(1); $out[] = ws_keeper_cut_take_up(2000); $digest = null; $out[] = ws_keeper_cut_take_up(1000 + 86400);
+		$world(array("config" => json_encode(array("said" => array("text" => "Its words.")))), array()); ws_keeper_cut_take_up(2000); $out[] = $went[0][1];');
+
+	if ($out !== null) {
+		pg_assert_same(array(array(0, array()), array(0, array()), array(1, 3, true, 6, 4, 'running', 'none'), array(0, 1), 0, 0, 0, 0, 0, 0, 0, 0, 0, 'Its words.'), $out);
+	}
+
+	$run = pg_test_function_source('ws_scheduled_run');
+	pg_assert_true(strpos($run, 'ws_keeper_cut_take_up(') > strpos($run, 'ws_keeper_held_apply('), 'the tick takes them up');
 }

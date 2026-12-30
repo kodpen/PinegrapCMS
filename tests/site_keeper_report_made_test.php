@@ -175,3 +175,24 @@ function test_site_keeper_report_made_says_what_could_not_be_checked()
 	pg_assert_contains(ws_keeper_look_why_said('shut'), $lines('shut'));
 	pg_assert_same(false, strpos($lines(''), ws_keeper_look_why_said('shut')));
 }
+
+// What it did not manage of the cover goes out with the article.
+function test_site_keeper_report_made_says_what_it_left_out()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_record_new.php');
+	$plain = site_keeper_report_made_test_call('ws_keeper_made_parts', array(site_keeper_report_made_test_item()))[0]['lines'];
+	$told = site_keeper_report_made_test_call('ws_keeper_made_parts', array(site_keeper_report_made_test_item(array('left' => array('No cover.', 'No logo.')))))[0]['lines'];
+	pg_assert_same(array('No cover.', 'No logo.'), array_values(array_diff($told, $plain)));
+
+	$fields = array(array('name' => 'answers', 'to' => array('Title' => 'A')));
+	$note = array(ws_assist_rn_left_key(array('Title' => 'A')) => array('why' => 'Gone.'));
+	$other = array('other' => array('why' => 'Not this one.'), 'more' => array('why' => ''));
+
+	pg_assert_same(array(), ws_keeper_made_left_said(array(), $fields, false));
+	pg_assert_same(array(ws_assist_rn_left_said($note)), ws_keeper_made_left_said(array('pictures_left' => $note + $other), $fields, false), 'its own reason alone');
+	pg_assert_same(array(), ws_keeper_made_left_said(array('pictures_left' => $other), $fields, false), 'the notes of other articles');
+	pg_assert_same(array(ws_assist_making_missing_said('failed')), ws_keeper_made_left_said(array('said' => array('undrawn' => 'failed')), $fields, false));
+	pg_assert_same(array(), ws_keeper_made_left_said(array('pictures_left' => $note, 'said' => array('undrawn' => 'failed')), $fields, true), 'somebody gave it a cover since');
+	pg_assert_same(array(ws_assist_making_logo_said(true)), ws_keeper_made_left_said(array('said' => array('no_logo' => true)), $fields, true));
+	pg_assert_same(array(), ws_keeper_made_left_said(array('said' => array('no_logo' => true)), $fields, false), 'no cover that a logo could be on');
+}
