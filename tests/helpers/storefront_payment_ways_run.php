@@ -32,7 +32,9 @@ require_once __DIR__ . '/function_text.php';
 
 class Refused extends Exception {}
 
-// offline, specific, allowed, texts, handed, recurring, customer
+// offline, specific, allowed, texts, handed, recurring, customer, stripe (the
+// card gateway is Stripe, else iyzico), keys (its keys are stored), later (all
+// that is due is a subscription that starts later)
 class Shop
 {
 	public static $is = array();
@@ -51,8 +53,9 @@ function pg_sms_code_on($what) { return ($what === 'cod') && Shop::$is['texts'];
 function pg_order_hands_over($order_id) { return Shop::$is['handed']; }
 function pg_payment_method_label($method) { return $method; }
 function pg_payment_order_recurring($order_id) { return Shop::$is['recurring']; }
-function pg_payment_hosted_card_driver() { return 'stripe'; }
-function pg_payment_order_driver($method) { return DRIVERS[$method] ?? ''; }
+function pg_payment_hosted_card_driver() { return Shop::$is['stripe'] ? 'stripe' : ''; }
+function pg_payment_driver_ready($driver) { return ($driver === 'stripe') && Shop::$is['keys']; }
+function pg_payment_order_driver($method) { return (($method === 'Credit/Debit Card') && !Shop::$is['stripe']) ? 'iyzico' : (DRIVERS[$method] ?? ''); }
 function pg_payment_can($driver, $what) { return true; }
 function pg_payment_builtin_methods() { return array('Credit/Debit Card', 'PayPal Express Checkout', 'Pay With Iyzico', 'Offline Payment'); }
 function pg_offline_payment_offered($page_always, $order_allowed)
@@ -66,7 +69,7 @@ function pg_payment_checkout_methods($order)
 
 // The two as they are, with the website's rules of what an order is offered.
 \pg_test_functions_define(array(
-	'includes/api/resources/storefront_checkout_pay.php' => array('api_storefront_payment_rows'),
+	'includes/api/resources/storefront_checkout_pay.php' => array('api_storefront_payment_rows', 'api_storefront_card_driver'),
 	'includes/api/storefront_pay.php'                    => array('api_storefront_payment_services'),
 	'includes/api/resources/storefront_confirm.php'      => array('api_storefront_confirm_method'),
 	'includes/fn/payments.php'                           => array('pg_payment_checkout_methods_decide'),
@@ -82,7 +85,7 @@ function confirmed($checkout, $method)
 	}
 }
 
-$names = array('offline', 'specific', 'allowed', 'texts', 'handed', 'recurring', 'customer', 'due');
+$names = array('offline', 'specific', 'allowed', 'texts', 'handed', 'recurring', 'customer', 'stripe', 'keys', 'later', 'due');
 $out = array();
 
 for ($i = 0; $i < (1 << count($names)); $i++) {
@@ -90,7 +93,7 @@ for ($i = 0; $i < (1 << count($names)); $i++) {
 		Shop::$is[$name] = (bool) ($i & (1 << $bit));
 	}
 
-	$checkout = array('payment_required' => Shop::$is['due'], 'totals' => array('total' => Shop::$is['due'] ? 100 : 0, 'card_surcharge' => 0, 'total_with_card' => 100));
+	$checkout = array('payment_required' => Shop::$is['due'], 'totals' => array('total' => (Shop::$is['due'] && !Shop::$is['later']) ? 100 : 0, 'card_surcharge' => 0, 'total_with_card' => 100));
 	$case = array('is' => Shop::$is, 'listed' => array(), 'messages' => array(), 'confirmed' => array());
 
 	foreach (api_storefront_payment_rows(1, $checkout) as $row) {

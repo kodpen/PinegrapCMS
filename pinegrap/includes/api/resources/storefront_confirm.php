@@ -106,7 +106,7 @@ function api_storefront_confirm_unaccepted($required, $accepted) {
 // Whether the order is paid with a card in a payment service's own fields.
 function api_storefront_confirm_by_card($params) {
 
-	return api_storefront_pay_takes_cards(api_storefront_payment_services()) && (($params['method'] ?? '') === 'Credit/Debit Card');
+	return (($params['method'] ?? '') === 'Credit/Debit Card') && (api_storefront_card_driver() !== '');
 
 }
 

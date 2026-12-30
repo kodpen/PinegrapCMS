@@ -92,14 +92,19 @@ function test_storefront_payment_methods_take_no_card_number()
 	}
 }
 
-// No payment service is offered to an application yet; the confirm finds what
-// it takes in the same rows.
-function test_storefront_payment_services_not_offered()
+// Stripe's own fields are the one payment service an application is offered;
+// the confirm finds what it takes in the same rows.
+function test_storefront_payment_services_offer_stripe_alone()
 {
-	pg_assert_same(array(), api_storefront_payment_services());
+	pg_assert_same(array('stripe'), api_storefront_payment_services());
 
-	foreach (array('stripe', 'paytr', 'paypal', 'iyzico') as $driver) {
-		pg_assert_same('', api_storefront_payment_kind('Credit/Debit Card', $driver, $driver, true, api_storefront_payment_services()), $driver . ' for a card');
+	foreach (array('stripe', 'paytr', 'paypal', 'iyzico', 'pay_with_iyzico') as $driver) {
+		pg_assert_same(($driver === 'stripe') ? 'card_fields' : '', api_storefront_payment_kind('Credit/Debit Card', $driver, $driver, true, api_storefront_payment_services()), $driver . ' for a card');
+
+		if ($driver === 'stripe') {
+			continue;
+		}
+
 		pg_assert_same('', api_storefront_payment_kind('Another method', '', $driver, true, api_storefront_payment_services()), $driver . '\'s page');
 	}
 
@@ -118,9 +123,10 @@ function test_storefront_payment_list_and_confirm_are_one_answer()
 {
 	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/storefront_payment_ways_run.php') . ' 2>&1', $lines);
 	$cases = json_decode(implode("\n", $lines), true);
-	pg_assert_true(is_array($cases) && (count($cases) === 256), substr(implode("\n", $lines), 0, 500));
+	pg_assert_true(is_array($cases) && (count($cases) === 2048), substr(implode("\n", $lines), 0, 500));
 
 	$met = array();
+	$cards = 0;
 
 	foreach ((array) $cases as $case) {
 		$is = implode(' ', array_keys(array_filter($case['is'])));
@@ -132,7 +138,7 @@ function test_storefront_payment_list_and_confirm_are_one_answer()
 			} elseif ($method === '') {
 				$expected = '422 method';
 			} else {
-				$expected = (($case['listed'][$method] ?? '') === 'offline') ? 'taken ' . $method : '409 payment_method_unavailable';
+				$expected = in_array($case['listed'][$method] ?? '', array('offline', 'card_fields'), true) ? 'taken ' . $method : '409 payment_method_unavailable';
 			}
 
 			pg_assert_same($expected, $answer, $is . ': ' . $method);
@@ -142,16 +148,27 @@ function test_storefront_payment_list_and_confirm_are_one_answer()
 		pg_assert_true($case['is']['due'] || ($case['listed'] === array()), $is . ': nothing is due');
 
 		foreach ($case['listed'] as $method => $kind) {
-			pg_assert_true(($kind === 'offline') || (($kind === 'website') && ($case['messages'][$method] !== '')), $is . ': ' . $method . ' ' . $kind);
+			pg_assert_true(($kind === 'offline') || ($method . ' ' . $kind === 'Credit/Debit Card card_fields') || (($kind === 'website') && ($case['messages'][$method] !== '')), $is . ': ' . $method . ' ' . $kind);
 		}
 
 		// Offline payment by the shop's settings as they are now.
 		$offered = $case['is']['due'] && $case['is']['offline'] && (!$case['is']['specific'] || $case['is']['allowed']);
 		$kind = ($case['is']['texts'] && $case['is']['handed']) ? 'website' : 'offline';
 		pg_assert_same($offered ? $kind : '', $case['listed']['Offline Payment'] ?? '', $is);
+
+		// A card where the shop's card gateway is Stripe with its keys stored;
+		// one that is only saved for a subscription is the website's.
+		$card = ($case['is']['due'] && $case['is']['stripe'] && $case['is']['keys']) ? ($case['is']['later'] ? 'website' : 'card_fields') : '';
+		pg_assert_same($card, $case['listed']['Credit/Debit Card'] ?? '', $is . ': card');
+		$cards += ($card === 'card_fields') ? 1 : 0;
+
+		foreach (array('PayPal Express Checkout', 'Pay With Iyzico', 'PayPal Checkout', 'PayTR') as $method) {
+			pg_assert_same(false, isset($case['listed'][$method]), $is . ': ' . $method);
+		}
 	}
 
-	pg_assert_same(4, count($met), 'each answer was met');
+	pg_assert_same(5, count($met), 'each answer was met');
+	pg_assert_same(128, $cards);
 }
 
 function test_storefront_payment_method_tells_its_own_total()

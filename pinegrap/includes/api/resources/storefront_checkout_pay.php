@@ -81,6 +81,17 @@ function api_storefront_payment_texts_code($order_id) {
 
 }
 
+// The driver whose own fields take the card on an application's page, '' for
+// none: the service is offered to applications, the shop's cards go through it
+// and its keys are stored.
+function api_storefront_card_driver() {
+
+	$driver = pg_payment_hosted_card_driver();
+
+	return (in_array($driver, api_storefront_payment_services(), true) && pg_payment_driver_ready($driver)) ? $driver : '';
+
+}
+
 // The ways to pay an order, with those the website alone can take (kind
 // website, message says why). Under pg_storefront_with_cart().
 function api_storefront_payment_rows($order_id, $checkout) {
@@ -99,7 +110,7 @@ function api_storefront_payment_rows($order_id, $checkout) {
 		foreach ($methods as $method) {
 
 			$driver = pg_payment_order_driver($method);
-			$kind = api_storefront_payment_kind($method, pg_payment_hosted_card_driver(), $driver, ($driver !== '') && pg_payment_can($driver, 'authorize'), api_storefront_payment_services());
+			$kind = api_storefront_payment_kind($method, api_storefront_card_driver(), $driver, ($driver !== '') && pg_payment_can($driver, 'authorize'), api_storefront_payment_services());
 
 			$message = null;
 

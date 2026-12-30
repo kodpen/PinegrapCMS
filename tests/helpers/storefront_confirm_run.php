@@ -129,7 +129,7 @@ function api_storefront_payment_rows($order_id, $checkout)
 
 // A card in the payment service's own fields.
 function api_storefront_payment_services() { return S::$says['services'] ?? array(); }
-function api_storefront_pay_takes_cards($services) { return in_array('stripe', $services, true); }
+function api_storefront_card_driver() { return in_array('stripe', api_storefront_payment_services(), true) ? (S::$says['hosted'] ?? 'stripe') : ''; }
 function api_storefront_checkout_read($params, $answer) { $answer(1, api_storefront_checkout_state(1)); }
 function api_storefront_pay_intent_shape() { return \api_storefront_pay_intent_shape(); }
 function api_idempotency_key() { return S::$says['key'] ?? 'k'; }
@@ -319,6 +319,7 @@ $out['card'] = array(
 	'odd token'     => asked($on, array('payment_token' => "ctoken_1\n") + $card),
 	'other host'    => asked($on, array('return_url' => 'https://other.example/') + $card),
 	'website'       => asked($on + array('card' => 'website'), $card),
+	'other gateway' => asked($on + array('hosted' => '', 'card' => '', 'key' => ''), array('total' => 100, 'payment_token' => null) + $card),
 	'nothing due'   => asked($on + array('total' => 0), array('total' => 0) + $card),
 	'offline'       => asked($on),
 );
