@@ -30,6 +30,7 @@ if (!defined('PG_INIT_LOADED')) {
 }
 
 require_once(__DIR__ . '/helpers/language_map.php');
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/agent_guide.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/openapi.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/scopes.php');
@@ -138,8 +139,12 @@ function test_agent_guide_content_recipes_set_a_cover_by_a_proposal()
 	pg_assert_contains('workspace_changes_propose', agent_guide_content_recipes_test_text('content/translated-picture'));
 	pg_assert_same(false, strpos($without, 'workspace_changes_propose'));
 
+	// ws_change_types() keeps its first answer for the process: read instead.
+	$types = pg_test_ws_change_types();
+	$types += ws_assist_rn_kinds($types);
+
 	foreach (array('form' => 'update', 'record_new' => 'create') as $type => $action) {
-		$kind = ws_change_types()[$type];
+		$kind = $types[$type];
 
 		pg_assert_true(in_array($action, $kind['actions'], true), $type . ' takes ' . $action);
 		pg_assert_same('record_files', $kind['fields']['files'][0]);
