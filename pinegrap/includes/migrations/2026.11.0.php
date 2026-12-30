@@ -448,6 +448,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_waited_columns();         // 11.0.460
 	upgrade_2026_11_0_order_amounts();          // 11.0.461
 	upgrade_2026_11_0_subscription_link_room(); // 11.0.462
+	upgrade_2026_11_0_order_return_period();    // 11.0.463
 	upgrade_2026_11_0_version_end();            // 11.0.457
 
 }
@@ -16725,6 +16726,33 @@ function upgrade_2026_11_0_subscription_link_room() {
 	}
 
 	install_note(lang('Subscriptions: the link on which a buyer confirms the payment of a renewal is kept whole, up to 2,048 characters. No record is changed.'));
+
+}
+
+// 11.0.463 - The return period an order was sold under:
+// orders.return_period_days, the shop's own period in days on the day the order
+// was completed (pg_return_period_keep(), includes/fn/return_period.php). NULL
+// is not kept: no period of its own that day, or an order from before the
+// column, which follows the setting as it is now; no row is filled. The column
+// goes in place where the server can, else it copies the table, as 11.0.380
+// does.
+function upgrade_2026_11_0_order_return_period() {
+
+	$definition = "SMALLINT UNSIGNED NULL DEFAULT NULL";
+
+	if (!install_add_columns_instant('orders', array('return_period_days' => $definition))) {
+
+		if (install_pass_spent() && !install_column_exists('orders', 'return_period_days')) {
+
+			install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => 'orders.return_period_days')));
+
+		}
+
+		install_add_column('orders', 'return_period_days', $definition);
+
+	}
+
+	install_note(lang('Returns: an order keeps the return period of the day it was placed, so a shorter period no longer applies to it. The orders already there follow the setting.'));
 
 }
 

@@ -4906,6 +4906,7 @@ CREATE TABLE `orders` (
   `tax_office` varchar(100) NOT NULL DEFAULT '',
   `staff_note` text DEFAULT NULL,
   `return_paid` bigint(20) unsigned NOT NULL DEFAULT 0,
+  `return_period_days` smallint(5) unsigned DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `reference_code` (`reference_code`),
   KEY `order_date` (`order_date`),

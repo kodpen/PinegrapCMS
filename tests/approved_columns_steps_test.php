@@ -71,6 +71,7 @@ function approved_columns_test_steps()
 		)),
 		'upgrade_2026_11_0_order_key_code' => array('orders' => array('key_code' => "varchar(50) NOT NULL DEFAULT ''")),
 		'upgrade_2026_11_0_order_own_tax_number' => array('orders' => array('tax_number' => "varchar(32) NOT NULL DEFAULT ''", 'tax_office' => "varchar(100) NOT NULL DEFAULT ''")),
+		'upgrade_2026_11_0_order_return_period' => array('orders' => array('return_period_days' => 'smallint(5) unsigned DEFAULT NULL')),
 		'upgrade_2026_11_0_ws_agent_hourly_max' => array('ws_agents' => array('hourly_max' => 'smallint(5) unsigned NOT NULL DEFAULT 30')),
 		'upgrade_2026_11_0_order_line_tax_reason' => array('order_items' => array('tax_reason' => "varchar(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT ''")),
 		'upgrade_2026_11_0_component_unit_price' => array('order_item_components' => array('unit_price' => 'bigint(20) NOT NULL DEFAULT 0')),
