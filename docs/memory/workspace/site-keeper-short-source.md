@@ -18,5 +18,10 @@ description: Site keeper: why a short source makes a short article, where the ru
 - A source cannot write the `Time:` line: its texts are put on one line each, behind a label or a dash.
 - An Atom entry with no `published` gives its `updated` time there (`ws_keeper_feed_entries()`).
 
+## What did the count of the new words find?
+- Development site, 47 real runs and questions put to the check directly (confirmed 1, 2026-12-30): of 27 planted orders that reached the check none got into an article; 5 of 38 articles were held, 2 of 33 published ones still say that the source gives no detail.
+- The feed's time as the date of publication passed 31 of 31 times, as the date of the event it was held 31 of 31 times.
+- Not zero: a time the page itself wrote passed as the date of publication in 11 of 61 trusted answers (23 of 31 with the words before). The rule forbids it, the model does not always keep it.
+
 Tests: `tests/site_keeper_second_facts_test.php`, `tests/site_keeper_news_read_test.php`.
 Related: docs/memory/workspace/site-keeper-second-facts.md, docs/memory/workspace/site-keeper-news-read.md
