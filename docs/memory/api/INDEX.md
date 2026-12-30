@@ -256,6 +256,7 @@
 - api-storefront-overview.md: Start here for the storefront API (/storefront/*): what a call may do, whose data it opens, the rules every step keeps, and which file tells the rest
 - api-storefront-payment-page.md: A storefront API order paid on PayPal's or iyzico's own page: what its start sends, what its return asks and decides, what is owed before it is offered
 - api-storefront-payment-services.md: Paying at a service over the storefront API: Stripe is offered, PayPal, iyzico and PayTR are not; when a service may be turned on, what the drivers give, what a round in test mode has to show [decision: decisions-made-product-472.md]
+- api-storefront-payment-unattended.md: A storefront API order paid on iyzico's own page whose shopper never comes back: the general job asks iyzico and completes it; when it asks, when it lets go, when the staff are told
 - api-storefront-return-hosts.md: Return addresses after a payment on Application Access: the hosts an application may send a shopper back to, where the list is kept, how an address is compared, what a test key may do [decision: here]
 - api-storefront-trial-application.md: tools/storefront_trial_app.php, a shop front on another host that pays a storefront API order with Stripe's card fields in test mode; its setup, its start and a round's four walks
 - api-submission-for-the-customer.md: contact_id of POST /forms/{id}/submissions and of an assistant's new submission: the customer it is made for, as the box "For the customer"; refusals, scope, what follows, a merged contact [decision: here]
