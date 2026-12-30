@@ -885,6 +885,32 @@ function pg_tr_auto_languages()
 }
 
 /**
+ * Whether a save sends texts to a translation service by itself: a target
+ * language is set to translate on save and its engine is ready, as
+ * pg_tr_auto_update() asks before it opens a job.
+ *
+ * @return bool
+ */
+function pg_tr_auto_sends()
+{
+    $auto = pg_tr_auto_languages();
+
+    if (!$auto) {
+        return false;
+    }
+
+    pg_tr_load();
+
+    foreach ($auto as $row) {
+        if (!empty(pg_tr_engine((string) $row['engine'])['ready'])) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
  * After a record of a custom form was created or changed: when a translated
  * page draws the form's records (a list or record view widget that includes
  * them in the translation), each language set to translate on save whose
@@ -1096,9 +1122,93 @@ function pg_tr_editor_config($user)
     return array(
         'source'    => $source,
         'languages' => $languages,
+        // Whether a save sends its texts to a translation service by itself.
+        'auto'      => pg_tr_auto_sends(),
         'actionUrl' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/translations_action.php',
         'screenUrl' => ((int) $user['role'] <= 2) ? OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/translations.php' : '',
     );
+}
+
+/**
+ * The "Include in translation" switches of forms' fields a design save
+ * carries: form page id => (field id => 1 or 0). Anything that is not a
+ * positive id is left out; at most 1000 fields.
+ *
+ * @param mixed $raw the posted JSON object (or an array already decoded)
+ * @return array<int,array<int,int>>
+ */
+function pg_tr_field_switch_flags($raw)
+{
+    if (is_string($raw)) {
+        $raw = json_decode($raw, true);
+    }
+
+    $out = array();
+    $taken = 0;
+
+    foreach (is_array($raw) ? $raw : array() as $page_id => $fields) {
+        if (((int) $page_id <= 0) || !ctype_digit((string) $page_id) || !is_array($fields)) {
+            continue;
+        }
+
+        foreach ($fields as $field_id => $on) {
+            if (((int) $field_id <= 0) || !ctype_digit((string) $field_id) || is_array($on)) {
+                continue;
+            }
+
+            if ($taken++ >= 1000) {
+                return $out;
+            }
+
+            $out[(int) $page_id][(int) $field_id] = !empty($on) ? 1 : 0;
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * Write the "Include in translation" switches of the custom form on
+ * $page_id for $user: only form_fields.translate_values, only of the form's
+ * text boxes and text areas, and only when the person may change the form.
+ * The page's design, draft and versions are left as they are: the row is
+ * the record (pg_cf_translate_flag()). The texts of a field switched out
+ * leave the store.
+ *
+ * @param array         $user   validate_user()'s row (id, role)
+ * @param int           $page_id
+ * @param array<int,int> $fields field id => 1 or 0
+ * @return array<int,int> the switches written
+ */
+function pg_tr_field_switch_set($user, $page_id, $fields)
+{
+    $page_id = (int) $page_id;
+
+    if (!$fields || !pg_schema_has('form_fields', 'translate_values') || !pg_form_person_may_change($user, $page_id)) {
+        return array();
+    }
+
+    $ids = db_values("SELECT id FROM form_fields
+                      WHERE page_id = '$page_id' AND form_type = 'custom' AND type IN ('text box', 'text area')
+                        AND id IN (" . implode(',', array_map('intval', array_keys($fields))) . ")
+                      ORDER BY id");
+    $written = array();
+
+    foreach ((array) $ids as $id) {
+        $id = (int) $id;
+        $on = !empty($fields[$id]) ? 1 : 0;
+
+        if (db("UPDATE form_fields SET translate_values = '$on', user = '" . (int) $user['id'] . "', timestamp = UNIX_TIMESTAMP() WHERE id = '$id'")) {
+            $written[$id] = $on;
+        }
+    }
+
+    if ($written) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/translate/record_texts.php');
+        pg_tr_form_fields_saved($page_id);
+    }
+
+    return $written;
 }
 
 /**

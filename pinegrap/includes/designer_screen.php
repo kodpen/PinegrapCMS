@@ -4614,6 +4614,19 @@ function pg_designer_screen_post($ctx)
         }
     }
 
+    // The "Include in translation" switches of form fields, turned in a
+    // field's own panel or in the list of a widget that shows the form:
+    // written to the form's rows alone, for a person who may change the form
+    // (pg_tr_field_switch_set()). After the forms above, which leave a row's
+    // switch as it is.
+    $field_switches = array();
+    if (isset($_POST['form_translate_fields'])) {
+        foreach (pg_tr_field_switch_flags((string)$_POST['form_translate_fields']) as $switch_page_id => $switch_fields) {
+            $switch_done = pg_tr_field_switch_set($user, $switch_page_id, $switch_fields);
+            if ($switch_done) $field_switches[$switch_page_id] = $switch_done;
+        }
+    }
+
     // The feature pages the site is missing (sign-in, account, search; the
     // shop's with the shop), from hello-pinegrap into this design: every
     // start but a whole template leaves them out (pg_feature_pages_write()).
@@ -4773,6 +4786,8 @@ function pg_designer_screen_post($ctx)
             // The collection switches written for forms shown by list and
             // detail widgets (form page id => 1 or 0); an object, never a list.
             'form_collections' => (object)$coll_written,
+            // The field switches written: form page id => (field id => 1 or 0).
+            'form_translate_fields' => (object)array_map(function ($fields) { return (object)$fields; }, $field_switches),
             'warnings'   => $warnings,
             'notes'      => $notes,
             // The run is open to managers and above; for a content editor's

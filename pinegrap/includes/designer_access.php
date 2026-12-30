@@ -578,6 +578,7 @@ function pg_designer_form_fields_seen($fields)
             'rss_field'       => in_array($role, array('title', 'description'), true) ? $role : '',
             'collection_kind' => ($kind === 'number') ? $kind : '',
         );
+        if (isset($field['translate_values'])) $seen['translate_values'] = $field['translate_values'];
         if ($seen['type'] === 'information') $seen['information'] = (string)$field['information'];
         if (isset($field['options'])) $seen['options'] = in_array($kind, array('reference', 'product', 'page', 'rows'), true) ? array() : $field['options'];
         $out[] = $seen;

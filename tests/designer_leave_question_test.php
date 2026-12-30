@@ -42,7 +42,7 @@ function designer_leave_question_run($script)
 	$js = 'var _sdEditEpoch = 1, _activeKey = "new1", tree = { type: "root", children: [] };'
 		. 'var _design = { styleId: 0 }, componentOnly = false, sketch = false, flushed = 0;'
 		. 'var _pages = [{ key: "new1", page_id: 0, page_name: "", tree: tree, baseline: null }];'
-		. 'var _pgTabGroups = {}, _pgTabProto = {}, _pgTabFlows = [], _swFormColl = {};'
+		. 'var _pgTabGroups = {}, _pgTabProto = {}, _pgTabFlows = [], _swFormColl = {}, _swTrField = {};'
 		. 'var _sharedCache = {}, _sharedDirty = {}, _sharedSnapshots = {};'
 		. 'var style = { name: "" }, _styleBaseline = null;'
 		. 'function _sdComponentOnly() { return componentOnly; }'
@@ -90,7 +90,8 @@ function test_designer_leave_question_new_design()
 		. ' tab: tried(function () { _pages.push({ key: "new2", page_id: 0, tree: {} }); }, function () { _pages.pop(); }),'
 		. ' group: tried(function () { _pgTabGroups.g1 = { name: "A" }; }, function () { delete _pgTabGroups.g1; }),'
 		. ' sketch: tried(function () { sketch = true; }, function () { sketch = false; }),'
-		. ' coll: tried(function () { _swFormColl[4] = 1; }, function () { delete _swFormColl[4]; }) });'
+		. ' coll: tried(function () { _swFormColl[4] = 1; }, function () { delete _swFormColl[4]; }),'
+		. ' field: tried(function () { _swTrField[4] = { 9: 0 }; }, function () { delete _swTrField[4]; }) });'
 	);
 
 	if ($answer === null) {
@@ -101,7 +102,7 @@ function test_designer_leave_question_new_design()
 	pg_assert_same(true, $answer['unsaved'], 'and still counts as unsaved for a save');
 	pg_assert_same(true, $answer['flushed'], 'what the code view holds goes into the tree first');
 
-	foreach (array('block', 'page', 'setting', 'name', 'tab', 'group', 'sketch', 'coll') as $edit) {
+	foreach (array('block', 'page', 'setting', 'name', 'tab', 'group', 'sketch', 'coll', 'field') as $edit) {
 		pg_assert_same(array(true, false), $answer[$edit], 'an edit asks, taken back it does not: ' . $edit);
 	}
 }
