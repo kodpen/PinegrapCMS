@@ -1308,6 +1308,9 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-472.md: How is the round made? (architect, 2026-12-29)
 - decisions-made-product-472.md: What is owed before PayPal or iyzico is offered? (architect, 2026-12-29)
 - decisions-made-product-472.md: Where do product groups stand in Visitors' Content tab? (architect, 2026-12-29)
+- decisions-made-product-473.md: Which pages does the gateway's own reading tool open? (owner, 2026-12-30, poll 657)
+- decisions-made-product-473.md: How many articles may the Site keeper publish by itself in a day? (owner, 2026-12-30, poll 660)
+- decisions-made-product-473.md: Is the licence service's mail for a silent site tried live before it ships? (owner, 2026-12-30)
 - decisions-made-product-48.md: What does the Legacy to Bootstrap helper do on a design that is not Bootstrap 3? (owner, 2026-11-12, #8967)
 - decisions-made-product-48.md: What does the picker open on? (owner, 2026-11-12, #9070)
 - decisions-made-product-48.md: What does the designer canvas draw for a bound value, and what of closed blocks? (owner, 2026-11-13, #9076)
@@ -3912,6 +3915,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/share-links.md: Share by link (SL1-SL6, BD12): an agent channel's file, note, table or checklist, or a channel's board, by an unguessable address with an end; who makes one, when it closes
 - workspace/shift-hand-over-decisions.md: Shift hand-over in the Workspace: who is told a task was taken over (bell only), a plan from 22:00 to 06:00 ends the next day, what the overview counts of a cleared channel
 - workspace/site-keeper-actor.md: Who acts in the Site keeper's runs: a number no account can have (PG_SITE_KEEPER_ID), what loads it, where it is nobody, whom a failure is told to, the closed list of a job's tools outside the gate
+- workspace/site-keeper-after-web-count.md: The planted-orders count of 2026-12-30 before the Site keeper's right to publish after reading the web opened: its figures, what it did not try, and when a held article may be tried again
 - workspace/site-keeper-after-web-reads.md: Which reads leave the Site keeper's right "Publishes after reading the web" open in a run and which close it (site_keeper_after_web.php): who wrote the words decides, not the tool that brought them
 - workspace/site-keeper-after-web.md: The Site keeper's right "Publishes after reading the web" (site_keeper_after_web.php): one new article or page a run, what else waits, how the draft is published in the same run, the quiet hours
 - workspace/site-keeper-allowance.md: The Site keeper's allowance (site_keeper_allowance.php): its share of the day, a run's token ceiling, when a duty waits, what counts as a failed run and pauses a duty, which mail tells it
