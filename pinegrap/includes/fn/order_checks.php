@@ -294,26 +294,31 @@ function pg_order_minimum_check($order_id, $liveform, $returned = false)
 }
 
 /**
- * Why an order of these amounts is refused. orders.subtotal and orders.total
- * hold more, but the rows an order's payment and refund are written in are
- * signed 32-bit integers in minor units (iyzipay_3ds_state.base_total_cents,
- * order_refunds.amount_cents, order_items.price among them), and the
- * non-strict session keeps their top figure for anything above it, so the
- * order would be paid, refunded or invoiced at another amount than the
- * customer agreed to.
+ * Why an order of these amounts is refused: more than pg_order_amount_max().
+ * The session is not strict, so a larger amount would be kept as its column's
+ * top figure in the order, its payment, its refund or its invoice, or be
+ * rounded by whoever reads it, without a word.
  *
- * @param array $amounts minor units of the base currency
- * @return string  '' when those columns hold them
+ * @param array    $amounts minor units of the base currency
+ * @param int|null $most    the largest amount taken, null for the shop's own
+ * @return string  '' when an order holds them
  */
-function pg_order_total_refusal(array $amounts)
+function pg_order_total_refusal(array $amounts, $most = null)
 {
+    // Every column holds this much: the database is not asked.
     if (!$amounts || !pg_product_price_too_large(max($amounts))) {
+        return '';
+    }
+
+    $most = ($most === null) ? pg_order_amount_max() : (int) $most;
+
+    if ((float) max($amounts) <= $most) {
         return '';
     }
 
     return lang(array(
         'string' => 'The total is more than one order can hold (at most {var:1}). Lower a quantity or split it into more than one order.',
-        'vars' => array(pg_money_text(PG_PRODUCT_PRICE_MAX / 100, defined('BASE_CURRENCY_SYMBOL') ? BASE_CURRENCY_SYMBOL : ''))));
+        'vars' => array(pg_money_text($most / 100, defined('BASE_CURRENCY_SYMBOL') ? BASE_CURRENCY_SYMBOL : ''))));
 }
 
 /**

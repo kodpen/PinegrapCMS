@@ -8,7 +8,7 @@ description: Bug hunt of values a column cannot hold (2026-12-29), too long text
 
 ## What was found and fixed? (PR #23476)
 - Product import: a long title, meta description, keywords, part number, brand or custom field was cut; the row is left out and named (`product-import-row-refusals.md`).
-- An order over 21,474,836.47 was stored as exactly that; it is refused before the payment, on the site, at the storefront API and at the counter (`submit-order-checks-split.md`).
+- An order over 21,474,836.47 was stored as exactly that. The columns are bigint since 2026.11.0; above the largest an order holds (`commerce/order-largest-total.md`) it is refused before the payment, on the site, at the storefront API and at the counter.
 - Affiliate sign-up: a postcode longer than its column lost its end; the form refuses it and keeps what was typed.
 - Checkout: the contact got the first characters of a postcode longer than its column (`address-text-lengths.md`).
 - Classic field screen: a choice's notification addresses, label and value longer than their columns lost their end, now `pg_cf_choice_lengths()` (`custom-form-choice-mail.md`).

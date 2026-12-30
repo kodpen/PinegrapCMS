@@ -55,7 +55,7 @@ function pg_base_move_sums_tables($at)
  */
 function pg_base_move_sums_max($table)
 {
-    return ($table === 'visitors') ? 2147483647 : 9007199254740991;
+    return (($table === 'visitors') && (pg_order_amount_max() <= PG_PRODUCT_PRICE_MAX)) ? 2147483647 : 9007199254740991;
 }
 
 /**

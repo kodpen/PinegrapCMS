@@ -63,7 +63,7 @@ function pg_base_move_catalogue_tables($at = 0)
         // Every other line is priced again when its cart is read. A cart in
         // a market's currency names it, and one with a payment started stays
         // in the old base: the orders' part gives it the code.
-        'order_items' => array('amounts' => array('price'), 'max' => 2147483647,
+        'order_items' => array('amounts' => array('price'), 'max' => pg_order_amount_max(),
             'from' => 'order_items INNER JOIN orders ON orders.id = order_items.order_id LEFT JOIN products ON products.id = order_items.product_id',
             'where' => "orders.status = 'incomplete' AND orders.charged_currency = '' AND (order_items.offer_id <> 0 OR products.selection_type = 'donation')
                 AND NOT (orders.type <> 'local' AND " . pg_base_move_orders_paying_sql((int) $at) . ")"),

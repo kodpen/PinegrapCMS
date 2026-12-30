@@ -186,7 +186,7 @@ function test_customer_rhythm_tell_pass_hand_over()
 	$store = array('median' => 30.0, 'curve' => array('fixed' => true, 'bands' => array()), 'products' => array(11 => array('days_per_unit' => 10.0, 'pairs' => 12, 'customers' => 6, 'from' => 'product')));
 	$time = _crt_test_now() - (86400 * 5);
 	$lines = pg_customer_rhythm_pass_lines('eabc', pack('VVVC', 11, 1, $time, 0));
-	$orders = pg_customer_rhythm_pass_orders(pack('VVVVC', $time, 5000, 1, 0, 0));
+	$orders = pg_customer_rhythm_pass_orders(pack('VeVVC', $time, 5000, 1, 0, 0));
 
 	$made = pg_customer_rhythm_pass_row('eabc', $orders, $lines, null, $store, array(), _crt_test_now());
 	pg_assert_same(array(), $made['due'], 'due in 5 days: the window opens in 2');

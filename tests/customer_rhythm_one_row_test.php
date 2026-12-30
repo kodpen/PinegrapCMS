@@ -290,7 +290,7 @@ function test_customer_rhythm_one_row_other_address_row_left()
 {
 	$own = _cror_stored('eabc', 'regular', 30, 20, 4);
 	$other = _cror_stored('c5', 'lost', 30, 200, 99);
-	$orders = pg_customer_rhythm_pass_orders(pack('VVVVC', 1, 1, 4, 5, 0));
+	$orders = pg_customer_rhythm_pass_orders(pack('VeVVC', 1, 1, 4, 5, 0));
 
 	pg_assert_same($own + array('joined' => true, 'carry' => false), pg_customer_rhythm_pass_fold($own, array($other), $orders));
 	pg_assert_same($own, pg_customer_rhythm_pass_fold($own, array(), $orders), 'nothing joined since');
