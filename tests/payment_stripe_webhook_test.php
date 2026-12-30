@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/payment_stripe_test.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/payments/stripe.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/payments/callback.php');
 require_once(PG_FUNCTIONS_DIR . '/waf.php');
@@ -590,6 +591,93 @@ function test_payment_stripe_webhook_receiver_completes_once()
 	$nothing = substr($receive, strpos($receive, "} elseif (\$completion['status'] === 'nothing') {"), 200);
 	pg_assert_contains("\$outcome['status'] = 'nothing';", $nothing);
 	pg_assert_contains("\$outcome['log'] = array();", $nothing);
+}
+
+// What the callback hands to the order's completion: the verified message's
+// answer with the details read of the payment.
+function payment_stripe_webhook_test_with_details($answers, $settings = array(), $message = array())
+{
+	$answer = payment_stripe_webhook_test_notify(payment_stripe_webhook_test_event('payment_intent.succeeded', payment_stripe_webhook_test_intent($message)));
+	$details = pg_payment_answer('paid_details', pg_payment_stripe_paid_details_with(payment_stripe_webhook_test_incomplete_order(), $answer['amount'], $answer['transaction_id'], payment_stripe_webhook_test_settings($settings), payment_stripe_test_http($answers)));
+
+	return pg_payment_notify_add_details($answer, $details);
+}
+
+function test_payment_stripe_webhook_completed_order_gets_the_card()
+{
+	// Figures that differ from the message's: none of them is taken over.
+	$read = payment_stripe_test_intent(array(
+		'amount'        => 99,
+		'metadata'      => array('order_id' => '999'),
+		'latest_charge' => array('balance_transaction' => array('currency' => 'try', 'amount' => 4714, 'fee' => 137)),
+	));
+	$plain = payment_stripe_webhook_test_notify(payment_stripe_webhook_test_event('payment_intent.succeeded', payment_stripe_webhook_test_intent()));
+	$answer = payment_stripe_webhook_test_with_details(array('GET /v1/payment_intents/pi_3Abc' => array(200, $read)));
+
+	pg_assert_same(array('Visa', '4242', '12', '2030', 137), array($answer['card_brand'], $answer['card_last4'], $answer['card_exp_month'], $answer['card_exp_year'], $answer['fee']));
+
+	$calls = payment_stripe_test_calls();
+	pg_assert_same(1, count($calls), 'read once');
+	pg_assert_same(array('GET', array('payment_method', 'latest_charge.balance_transaction')), array($calls[0]['method'], $calls[0]['params']['expand']));
+
+	foreach (array('success', 'status', 'amount', 'order_reference', 'transaction_id', 'card_ref', 'log', 'raw') as $key) {
+		pg_assert_same($plain[$key], $answer[$key], $key . ' stays the message\'s');
+	}
+}
+
+function test_payment_stripe_webhook_order_completes_without_the_card_when_it_cannot_be_read()
+{
+	foreach (array(
+		'not reached'     => array(array(), array()),
+		'refused'         => array(array('GET /v1/payment_intents/pi_3Abc' => array(401, array('error' => array('message' => 'Invalid API Key provided')))), array()),
+		'server error'    => array(array('GET /v1/payment_intents/pi_3Abc' => array(500, null)), array()),
+		'another payment' => array(array('GET /v1/payment_intents/pi_3Abc' => array(200, payment_stripe_test_intent(array('id' => 'pi_other')))), array()),
+		'no key'          => array(array(), array('secret_key' => '')),
+	) as $label => $case) {
+		$answer = payment_stripe_webhook_test_with_details($case[0], $case[1]);
+
+		pg_assert_same(array(true, 'paid', 4714, 'pi_3Abc'), array($answer['success'], $answer['status'], $answer['amount'], $answer['transaction_id']), $label);
+		pg_assert_same(array('', '', '', '', null), array($answer['card_brand'], $answer['card_last4'], $answer['card_exp_month'], $answer['card_exp_year'], $answer['fee']), $label);
+		pg_assert_same(2, count($answer['log']), $label . ': said in the log');
+		pg_assert_contains('pi_3Abc', $answer['log'][1], $label);
+		pg_assert_true(count(payment_stripe_test_calls()) <= 1, $label . ': asked once');
+
+		$outcome = pg_payment_notify_outcome('stripe', $answer, payment_stripe_webhook_test_incomplete_order(), 'TRY');
+		pg_assert_same(array(200, 'complete', true), array($outcome['http'], $outcome['status'], $outcome['complete']), $label);
+	}
+}
+
+function test_payment_stripe_webhook_named_method_keeps_its_name()
+{
+	$answer = payment_stripe_webhook_test_with_details(
+		array('GET /v1/payment_intents/pi_3Abc' => array(200, payment_stripe_test_intent())),
+		array(),
+		array('payment_method' => 'pm_1', 'payment_method_types' => array('blik')));
+
+	pg_assert_same(array('BLIK', '', ''), array($answer['card_brand'], $answer['card_last4'], $answer['card_exp_month']));
+}
+
+function test_payment_stripe_webhook_reads_the_payment_only_for_an_order_it_completes()
+{
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/payments/callback.php');
+	$receive = substr($source, strpos($source, 'function pg_payment_callback_receive('));
+	$read = strpos($receive, "pg_payment_call(\$key, 'paid_details', array(\$order, \$answer['amount'], \$answer['transaction_id']))");
+
+	pg_assert_same(1, substr_count($source, "pg_payment_call(\$key, 'paid_details'"), 'one place asks');
+	pg_assert_true(strpos($receive, 'pg_payment_order_lock(') < strpos($receive, "if (\$outcome['complete']) {"));
+	pg_assert_true(strpos($receive, "if (\$outcome['complete']) {") < $read, 'with the order locked, once it is known to be completed');
+	pg_assert_true($read < strpos($receive, 'pg_order_complete_from_payment('), 'before the order is written');
+	pg_assert_contains("pg_payment_fee_record((int) \$order['id'], \$answer)", $receive);
+
+	// The verified message itself asks nothing about a payment.
+	foreach (array(array(), array('metadata' => array('subscription_id' => '7')), array('metadata' => array())) as $changes) {
+		$body = payment_stripe_webhook_test_event('payment_intent.succeeded', payment_stripe_webhook_test_intent($changes));
+		pg_payment_stripe_notify_with(array('stripe-signature' => payment_stripe_webhook_test_header($body, 1760950000)), $body, payment_stripe_webhook_test_settings(), 1760950000, payment_stripe_test_http());
+		pg_assert_same(0, count(payment_stripe_test_calls()));
+	}
+
+	pg_assert_true(pg_payment_can('stripe', 'paid_details'));
+	pg_assert_false(pg_payment_can('paypal', 'paid_details'));
 }
 
 function test_payment_stripe_webhook_renewal_failure_names_its_subscription()

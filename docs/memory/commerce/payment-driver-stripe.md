@@ -24,10 +24,10 @@ description: Stripe on PaymentIntents (gateway 'Stripe PaymentIntents', 11.0.24,
 - A definition may list `csp` hosts (script-src, frame-src, connect-src; https origins, `https://*.` allowed). `waf_csp_add_payment_sources()` adds the card gateway's to the built-in policy (read from the config row). Stripe's: script `js.stripe.com`, `*.js.stripe.com`; frame those, `hooks.stripe.com`, `link.com`, `*.link.com`; connect `api.stripe.com`, `link.com`, `*.link.com` (Link hosts always listed). A custom policy adds them itself.
 
 ## Webhook?
-- `notify()` (PR #2143): `Stripe-Signature` checked (HMAC-SHA256 of `t.body`, any `v1`, 300 s; no secret = refused). `payment_intent.succeeded` (metadata `order_id`) → `paid`; `payment_intent.payment_failed` → `cancelled` (pending orders: `payment-stripe-later-result.md`); `charge.refunded` → `refunded`; `charge.dispute.created` → `pending`; `setup_intent.succeeded`: `subscriptions-save-card-stripe.md`; else `raw.ignored`. Outcome: `payment-callback.md`.
+- `notify()` (PR #2143): `Stripe-Signature` checked (HMAC-SHA256 of `t.body`, any `v1`, 300 s; no secret = refused). `payment_intent.succeeded` (metadata `order_id`) → `paid` (card: `card-kept-by-order.md`); `payment_intent.payment_failed` → `cancelled` (pending orders: `payment-stripe-later-result.md`); `charge.refunded` → `refunded`; `charge.dispute.created` → `pending`; `setup_intent.succeeded`: `subscriptions-save-card-stripe.md`; else `raw.ignored`. Outcome: `payment-callback.md`.
 
 ## What else?
-- Webhook completing an incomplete order: `order-completion-from-payment.md`. Apple Pay: domain in the Dashboard.
+- Completing from it: `order-completion-from-payment.md`. Apple Pay: domain in the Dashboard.
 
 ## How was it verified?
 - `tests/payment_stripe*_test.php`, `payment_hosted_classic_test.php`; no account.

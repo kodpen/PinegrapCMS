@@ -85,6 +85,15 @@
  *   pg_payment_<key>_notify($headers, $body)    a message the service sends on its
  *                                               own (webhook, server callback); the
  *                                               driver checks its signature
+ *   pg_payment_<key>_paid_details($order, $amount, $transaction_id)
+ *                                               what the order keeps of a payment
+ *                                               whose message does not carry it: the
+ *                                               card_* keys and the fee keys. Asks
+ *                                               only, and gives up soon, as the
+ *                                               service waits for the answer to its
+ *                                               message. Asked by the callback right
+ *                                               before a message completes an order;
+ *                                               a failure stops nothing
  *
  * A driver that declares 'recurring' gives its mode with it
  * ('recurring' => 'store' or 'psp', pg_payment_recurring_mode()). In store
@@ -297,6 +306,7 @@ function pg_payment_operations()
         'refund_result' => 2,
         'cancel'    => 2,
         'notify'    => 2,
+        'paid_details' => 3,
 
         // Store-run subscriptions (recurring mode 'store').
         'charge_renewal'      => 1,
@@ -418,6 +428,9 @@ function pg_payment_operation_statuses($operation)
 
         case 'renewal_payment':
             return array('paid');
+
+        case 'paid_details':
+            return array('paid', 'authorized');
 
         case 'update_card':
             return array('redirect');

@@ -19,7 +19,7 @@ module: ecommerce, order_completion
 - An order with nothing to pay and no recurring line asks for no card and keeps none.
 
 ## Where do the digits come from when Stripe's message completes the order?
-- `payment_intent.succeeded` names the payment method by its id alone. Once the message is found to complete the order, the callback reads the payment once (operation `paid_details`, `GET /v1/payment_intents/{id}` with the method expanded, given up after 8 seconds) and the order gets the card's type, last four digits and expiry, as on the visitor's return. Before, such an order and its receipt named no card.
+- `payment_intent.succeeded` names the payment method by its id alone. Once the message is found to complete the order, the callback reads the payment once (operation `paid_details`, `GET /v1/payment_intents/{id}` with the method expanded, given up after 8 seconds) and the order gets the card's type, last four digits and expiry, as on the visitor's return. Before #23703 such an order and its receipt named no card.
 - The read is made in `pg_payment_callback_receive()` under the order's lock, not in `notify()`: a message refused, ignored, a renewal's, repeated or for a completed order asks nothing.
 - Amount, order and transaction id stay the message's (`pg_payment_notify_add_details()`); a method the message names itself (BLIK) keeps its name.
 - A read that fails completes the order all the same, without the card; the Site Log has "The card of payment … could not be read from Stripe (…). The order is completed without it."
@@ -29,6 +29,6 @@ module: ecommerce, order_completion
 - Link gives no digits: the order keeps "Link" as the card's type, and nothing is logged.
 
 ## Tested?
-- `tests/card_data_test.php`, `tests/order_completion_test.php`, `tests/payment_stripe_save_card_test.php`; on a sandbox with stand-ins for Stripe and iyzico, never the real services.
+- `tests/card_data_test.php`, `tests/order_completion_test.php`, `tests/payment_stripe_save_card_test.php`, `tests/payment_stripe_webhook_test.php`; on a sandbox with stand-ins for Stripe and iyzico, never the real services.
 
 Related: docs/memory/commerce/subscriptions-save-card-checkout.md, docs/memory/commerce/card-data-manual-processing.md

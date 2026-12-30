@@ -1108,6 +1108,36 @@ function pg_payment_callback_renewal_failed($key, $answer)
 }
 
 /**
+ * A paid message's answer with what the service says of the payment when it
+ * is asked (paid_details()): the card and the fee, never the amount, the
+ * order or the payment's number, which stay those of the verified message.
+ * A method the message names itself keeps its name, and the order then keeps
+ * no card. The lines for the log follow the message's own. Pure.
+ *
+ * @param array $answer  pg_payment_answer() of notify()
+ * @param array $details pg_payment_answer() of paid_details()
+ * @return array the answer
+ */
+function pg_payment_notify_add_details($answer, $details)
+{
+    if ($details['success']) {
+        $keys = array('fee', 'fee_currency', 'fee_rate');
+
+        if ($answer['card_brand'] === '') {
+            $keys = array_merge($keys, array('card_brand', 'card_last4', 'card_exp_month', 'card_exp_year'));
+        }
+
+        foreach ($keys as $key) {
+            $answer[$key] = $details[$key];
+        }
+    }
+
+    $answer['log'] = array_merge($answer['log'], $details['log']);
+
+    return $answer;
+}
+
+/**
  * Answers one message: payment_callback.php?driver=<key>.
  *
  * @return void
@@ -1232,6 +1262,11 @@ function pg_payment_callback_receive()
         // is still 0 when the completion reads it.
         if ($answer['status'] === 'saved') {
             $answer['amount'] = 0;
+        } elseif (pg_payment_can($key, 'paid_details')) {
+            // Asked here, with the order locked and found to be completed by
+            // this message: no other message costs a call, and a repeated one
+            // finds the order complete.
+            $answer = pg_payment_notify_add_details($answer, pg_payment_call($key, 'paid_details', array($order, $answer['amount'], $answer['transaction_id'])));
         }
 
         $completion = pg_order_complete_from_payment((int) $order['id'], (string) $answer['status'], array('amount' => $answer['amount'], 'installments' => $answer['installments'], 'card_brand' => $answer['card_brand'], 'card_last4' => $answer['card_last4'], 'card_exp_month' => $answer['card_exp_month'], 'card_exp_year' => $answer['card_exp_year'], 'transaction_id' => $answer['transaction_id'], 'saved' => ($answer['status'] === 'saved')), $key);
@@ -1241,9 +1276,15 @@ function pg_payment_callback_receive()
             // subscriptions of the order's paid recurring lines are made from
             // the card the message carries.
             pg_subscription_checkout_record((int) $order['id'], $key, $answer);
+
+            // The fee the service kept, as on the visitor's return.
+            if ($answer['fee'] !== null) {
+                pg_payment_fee_record((int) $order['id'], $answer);
+            }
+
             $outcome['status'] = 'completed';
-            // The driver's further lines (a saved card whose digits could not
-            // be read) go with it.
+            // The driver's further lines (a card whose digits could not be
+            // read) go with it.
             $outcome['log'] = array_merge(
                 array(pg_payment_notify_line($key, $outcome['source'], (int) $order['id'], 'completed', array('number' => $completion['order_number']))),
                 array_slice($answer['log'], 1));
