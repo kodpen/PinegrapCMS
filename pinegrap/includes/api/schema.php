@@ -2145,7 +2145,7 @@ function api_schema() {
 			'dry_run' => true,
 			'returns' => array('id' => 'integer', 'deleted' => 'boolean'),
 			'summary' => 'Delete a customer',
-			'description' => 'Removes the address-book record with its contact groups, opt-in rows and tax exemption certificates, as the contact screen does. It cannot be undone. What stays: the forms they submitted, the order\'s own copy of the billing and shipping details, site chats and the line in the audit trail. For an erasure request use POST /privacy/requests instead: a person decides it in the panel. Refused with 409: a user account\'s own contact (customer_has_account), one linked to an ERP account (customer_has_erp_account), one whose finished order has no invoice yet (customer_has_order_to_invoice).',
+			'description' => 'Removes the address-book record with its contact groups, opt-in rows and tax exemption certificates. It cannot be undone. What stays: the forms they submitted, the order\'s own copy of the billing and shipping details, site chats and the line in the audit trail. An erasure request (open it with POST /privacy/requests) is finished in the panel, under Personal data erasure. Refused with 409: a user account\'s own contact (customer_has_account), one linked to an ERP account (customer_has_erp_account), a finished order without an invoice (customer_has_order_to_invoice).',
 			'details' => 'An order without an invoice holds its contact only while accounting is on; invoice or cancel the order first. Sends customer.deleted. POST /customers/{id}/delete does the same for servers that refuse DELETE.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
