@@ -77,6 +77,9 @@ function pg_privacy_webhook_fields($event)
  */
 function pg_privacy_event_names_record(array $data, array $scope, array $record = array('', 0))
 {
+    // An event has no day beside the number: only one nobody else had.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_old_numbers.php');
+    $scope['contact_ids'] = pg_privacy_scope_contact_numbers($scope);
     $lists = array('contact' => 'contact_ids', 'order' => 'order_ids', 'form' => 'form_ids');
     $holds = function ($list, $id) use ($scope) {
         return ((int) $id > 0) && in_array((int) $id, array_map('intval', (array) ($scope[$list] ?? array())), true);

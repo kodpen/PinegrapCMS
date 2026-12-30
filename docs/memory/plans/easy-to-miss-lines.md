@@ -28,7 +28,7 @@ The plan's holder marks lines `free`; a line without the word waits. They follow
 
 - ETM1 (S) `free` The foot's line on every panel screen, the sentence in the guide's start topic, the count. Screen check.
 
-- ETM2 (M) after ETM1: the register, its first row, the guide's topic, the row's two places, the count. Tests first. Screen check.
+- ETM2 (M) `free` after ETM1: the register, its first row, the guide's topic, the row's two places, the count. Tests first. Screen check.
 
 - ETM3 (S) waits for a yes of the owner's own: the guide's link as an icon in the site page's button box.
 
