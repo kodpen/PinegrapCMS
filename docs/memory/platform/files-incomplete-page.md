@@ -13,7 +13,7 @@ module: errors
 - `functions.php` registers one shutdown function before its first module; it loads `includes/files_incomplete.php` only after a fatal error. No `file_exists()`, nothing looked up on a request that works.
 - The file uses no database, no `lang()` and no other module; it asks before it calls one.
 - While `functions.php` loads, `display_errors` is off: on a host that shows errors PHP printed the path and sent the headers before the page.
-- A cut file that is loaded later is an exception, which `pg_error_uncaught()` hands to the same page.
+- A missing or cut file that is loaded later is an exception, which `pg_error_uncaught()` hands to the same page.
 
 ## Which errors are answered so?
 - "Failed opening required" of a file of the software, and a parse error in one (`pg_files_incomplete_file()`). Not a file in `data/`, not code run with `eval()`: those are the site's own.

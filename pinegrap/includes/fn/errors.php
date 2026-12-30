@@ -243,6 +243,12 @@ function pg_error_uncaught($throwable)
             @fwrite($stream, 'PHP Fatal error:  ' . $detail . PHP_EOL);
         }
     } elseif (!($throwable instanceof Error) || !function_exists('pg_update_fault_answer') || !pg_update_fault_answer()) {
+        // A file of the software that is missing or cut, loaded late.
+        if (($throwable instanceof Error) && (@include_once(PG_FUNCTIONS_DIR . '/includes/files_incomplete.php'))
+            && pg_files_incomplete_answer(array('type' => ($throwable instanceof ParseError) ? E_PARSE : E_ERROR, 'message' => $throwable->getMessage(), 'file' => $throwable->getFile()))) {
+            exit(255);
+        }
+
         if (!headers_sent()) {
             http_response_code(500);
         }
