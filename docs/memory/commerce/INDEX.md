@@ -921,7 +921,7 @@
 - order-returns-scope.md: What customer returns cover and leave out (staff make an exchange's order; any quantity per line), the Turkish rules they follow, who decided what, and the PRs of the finished returns plan [decision: here]
 - order-returns-send-address.md: Send it to: the address a buyer of an approved return without a return code reads, the approval form sentence, the note asked for when the site has no address [decision: here]
 - order-returns-set-kept-amount.md: What a set's part the buyer kept takes off the suggested refund and the return invoice (order_return_item_parts.kept_amount): the share, who writes and reads it, the last return, points, profit
-- order-returns-set-kept-part-refused.md: A set's part the buyer kept cannot be returned later: why the second return is refused, what staff and the buyer read, where the line's kept_part comes from
+- order-returns-set-kept-part-later.md: A set's part the buyer kept can be returned later: up to the kept units, for the share taken off the first refund; how its rows, money and return invoice are counted [decision: decisions-made-product-461.md]
 - order-returns-set-kept-told.md: Who is told which parts of a returned set the buyer kept ("Kept by the buyer: 1 × Mug"): return e-mails, My Account, storefront API, order.return.* webhooks and flows, return invoice
 - order-returns-set-parts.md: What came back of a returned set, part by part: units, "Kept by the buyer" and fit for sale (order_return_item_parts), who writes and reads the rows, a part's price at the sale
 - order-returns-staff-request.md: Staff record a return request on the panel (add_return.php, source panel, PR #1616): entry points, form, timing warnings, what follows (audit, log, opt-in mail, no bell), repeat, refusals
