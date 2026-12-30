@@ -88,6 +88,7 @@ function ws_assistant_abilities()
         'site'         => array('read_site'),
         'visitor_page' => array('read_page_as_visitor'),
         'aside'        => array('read_aside'),
+        'web'          => array('search_web', 'read_web_page'),
         'post_read'    => array('find_post_homes', 'read_posts'),
         'post_draft'   => array('draft_post'),
         'messages'     => array('search_messages'),

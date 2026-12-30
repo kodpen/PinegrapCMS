@@ -176,6 +176,12 @@ function ws_assist_reading_groups()
             'words' => array('ziyaretçi gözüyle', 'ziyaretçi olarak', 'ziyaretçinin gördüğü', 'as a visitor', 'visitors see', 'visitor sees',
                 'envanter', 'inventory', 'hediye kart', 'gift card', 'komisyon', 'commission', 'kısa link', 'short link', 'kargo yöntem', 'shipping method'),
         ),
+        'web' => array(
+            'tools' => array('search_web', 'read_web_page'),
+            'named' => array('search_web'),
+            'about' => 'the web',
+            'words' => array('internet', 'web\'de', 'webde', 'araştır', 'search the web', 'on the web', 'research', 'haberler', 'the news', 'güncel', 'latest'),
+        ),
         'watch' => array(
             'tools' => array('read_watch'),
             'about' => 'the site\'s health',

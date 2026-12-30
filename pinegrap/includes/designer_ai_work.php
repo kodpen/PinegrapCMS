@@ -262,6 +262,11 @@ function pg_design_ai_work_line_of($name, $args, $result, $where = '')
                 if (($name === 'read_page_as_visitor') && $ok) {
                     $line['of'] = mb_substr((string) ($result['page'] ?? ''), 0, 100);
                 }
+
+                if (in_array($name, array('search_web', 'read_web_page'), true)) {
+                    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_web_search.php');
+                    $line['of'] = ws_ai_web_work_of($name, (array) $args, $result);
+                }
             }
     }
 
