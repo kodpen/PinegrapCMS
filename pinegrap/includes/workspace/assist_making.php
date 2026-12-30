@@ -874,7 +874,9 @@ function ws_assist_making_files($job, $config, $actor)
     };
     $row = function ($id) {
         $name = (string) db_value("SELECT name FROM files WHERE id = '" . (int) $id . "'");
-        $size = ($name !== '') ? @getimagesize(pg_file_local_copy((int) $id)) : false;
+        $path = ($name !== '') ? pg_file_local_copy((int) $id) : '';
+        // getimagesize('') throws from PHP 8 on, which @ does not hold back.
+        $size = is_file($path) ? @getimagesize($path) : false;
 
         return $size ? array('id' => (int) $id, 'url' => PATH . encode_url_path($name), 'width' => (int) $size[0], 'height' => (int) $size[1]) : null;
     };

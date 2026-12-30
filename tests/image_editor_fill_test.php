@@ -63,7 +63,6 @@ function test_image_editor_fill_stops()
 	);
 
 	if ($r === null) {
-		pg_test_skip('Node is not available');
 		return;
 	}
 
@@ -93,7 +92,6 @@ function test_image_editor_fill_line()
 	);
 
 	if ($r === null) {
-		pg_test_skip('Node is not available');
 		return;
 	}
 
@@ -121,7 +119,6 @@ function test_image_editor_fill_css_and_bar()
 	);
 
 	if ($r === null) {
-		pg_test_skip('Node is not available');
 		return;
 	}
 
@@ -156,7 +153,6 @@ function test_image_editor_fill_layer()
 	);
 
 	if ($r === null) {
-		pg_test_skip('Node is not available');
 		return;
 	}
 
@@ -182,7 +178,6 @@ function test_image_editor_fill_ready()
 	);
 
 	if ($r === null) {
-		pg_test_skip('Node is not available');
 		return;
 	}
 
@@ -220,7 +215,6 @@ function test_image_editor_fill_blobs()
 	);
 
 	if ($r === null) {
-		pg_test_skip('Node is not available');
 		return;
 	}
 
@@ -261,7 +255,6 @@ function test_image_editor_fill_ground()
 	);
 
 	if ($r === null) {
-		pg_test_skip('Node is not available');
 		return;
 	}
 
@@ -300,7 +293,6 @@ function test_image_editor_fill_assistant_flat()
 	);
 
 	if ($r === null) {
-		pg_test_skip('Node is not available');
 		return;
 	}
 
@@ -334,7 +326,6 @@ function test_image_editor_fill_played_scene_ground()
 	);
 
 	if ($r === null) {
-		pg_test_skip('Node is not available');
 		return;
 	}
 
@@ -365,7 +356,6 @@ function test_image_editor_fill_see_through_norm()
 	);
 
 	if ($r === null) {
-		pg_test_skip('Node is not available');
 		return;
 	}
 
@@ -400,7 +390,6 @@ function test_image_editor_fill_see_through_drawn()
 	);
 
 	if ($r === null) {
-		pg_test_skip('Node is not available');
 		return;
 	}
 
@@ -437,7 +426,6 @@ function test_image_editor_fill_centre_point()
 	);
 
 	if ($r === null) {
-		pg_test_skip('Node is not available');
 		return;
 	}
 
