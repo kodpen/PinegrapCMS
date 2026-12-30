@@ -391,10 +391,10 @@ function ws_settings_defaults_save($day_hours, $workdays, $default_task_hours)
 
 /**
  * A day off's name and days, checked: the last day is the first when left
- * empty. Needs no database, so the Site Settings dialog asks it before it
+ * empty, and the name may be left empty for one person's leave. Needs no database, so the Site Settings dialog asks it before it
  * writes anything (ws_holidays_settings_refused()).
  *
- * @param array $data name, from, to
+ * @param array $data name, from, to, person_id ('' for a day off of the company or a department)
  * @return array name, from, to, error ('' when accepted), field (the one refused)
  */
 function ws_holiday_input($data)
@@ -406,7 +406,8 @@ function ws_holiday_input($data)
     $from = ws_date_or_null($text('from'));
     $to = ($text('to') !== '') ? ws_date_or_null($text('to')) : $from;
     $out = array('name' => $name, 'from' => $from, 'to' => $to, 'error' => '', 'field' => '');
-    $missing = ($name === '') ? 'name' : (!$from ? 'from' : (!$to ? 'to' : ''));
+    $leave = ($text('person_id') !== '');
+    $missing = (($name === '') && !$leave) ? 'name' : (!$from ? 'from' : (!$to ? 'to' : ''));
 
     if ($missing !== '') {
         // A day typed but not read (ws_date_or_null() gives false, an empty
@@ -414,7 +415,9 @@ function ws_holiday_input($data)
         // operator has given.
         $unread = (($missing === 'from') && ($from === false)) || ($missing === 'to');
 
-        return array_merge($out, array('error' => $unread ? lang('Write the date as day.month.year.') : lang('A holiday needs a name and a first day.'), 'field' => $missing));
+        $asked = $leave ? lang('Choose the first day of the leave.') : lang('A holiday needs a name and a first day.');
+
+        return array_merge($out, array('error' => $unread ? lang('Write the date as day.month.year.') : $asked, 'field' => $missing));
     }
 
     if ($to < $from) {
@@ -425,10 +428,73 @@ function ws_holiday_input($data)
 }
 
 /**
- * Adds a day off, or a run of them.
+ * The team members one person's leave may be written for by this viewer: the
+ * rule ws_event_save_check() keeps, over the team.
  *
  * @param array $viewer
- * @param array $data name, from, to (empty for one day), department_id (0 for the company), yearly
+ * @return array[] ws_team_members() entries by id, in the team's order
+ */
+function ws_leave_people($viewer)
+{
+    $allowed = array_flip(ws_assignable_ids($viewer, ws_team_ids()));
+    $people = array();
+
+    foreach (ws_team_members() as $person) {
+        if (isset($allowed[(int) $person['id']])) {
+            $people[(int) $person['id']] = $person;
+        }
+    }
+
+    return $people;
+}
+
+/**
+ * Why a leave cannot be written for this person by this viewer. Somebody not
+ * in the team is refused here: ws_event_save() leaves such an id out and
+ * would write the leave for the viewer.
+ *
+ * @param array      $viewer
+ * @param int|string $person_id
+ * @return string a sentence, '' when it can
+ */
+function ws_leave_person_refused($viewer, $person_id)
+{
+    $person_id = (int) $person_id;
+
+    if (!in_array($person_id, ws_team_ids(), true)) {
+        return lang('That person is not in the team.');
+    }
+
+    return ws_can_assign_to($viewer, array($person_id)) ? '' : lang('You may only plan for yourself or for the people in the departments you lead.');
+}
+
+/**
+ * The plan item an accepted add form writes: a day off of the company or a
+ * department, or with a person their leave, the record "Mark the day as
+ * leave" writes. Pure.
+ *
+ * @param array $checked       ws_holiday_input()
+ * @param int   $department_id 0 for the company
+ * @param int   $person_id     0 for a day off
+ * @return array ws_event_save()'s data
+ */
+function ws_holiday_item($checked, $department_id, $person_id)
+{
+    $item = array('title' => $checked['name'], 'start' => $checked['from'], 'end' => $checked['to'], 'all_day' => 1);
+
+    if ((int) $person_id > 0) {
+        return array('kind' => 'leave', 'scope' => 'people', 'people' => array((int) $person_id)) + $item;
+    }
+
+    return array('kind' => 'holiday', 'scope' => ((int) $department_id > 0) ? 'department' : 'company', 'department_id' => (int) $department_id) + $item;
+}
+
+/**
+ * Adds a day off, or a run of them: for the company, a department, or one
+ * person, whose leave it then is.
+ *
+ * @param array $viewer
+ * @param array $data name, from, to (empty for one day), department_id (0 for the company), person_id ('' for a day off), yearly (not for a person)
  * @return array ok, error, event_id
  */
 function ws_holiday_add($viewer, $data)
@@ -439,9 +505,13 @@ function ws_holiday_add($viewer, $data)
         return array('ok' => false, 'error' => $checked['error'], 'event_id' => 0);
     }
 
-    $name = $checked['name'];
-    $from = $checked['from'];
-    $to = $checked['to'];
+    $leave = ((string) ($data['person_id'] ?? '') !== '');
+    $person_id = $leave ? (int) $data['person_id'] : 0;
+    $refused = $leave ? ws_leave_person_refused($viewer, $person_id) : '';
+
+    if ($refused !== '') {
+        return array('ok' => false, 'error' => $refused, 'event_id' => 0);
+    }
 
     $department_id = (int) ($data['department_id'] ?? 0);
 
@@ -449,21 +519,13 @@ function ws_holiday_add($viewer, $data)
         $department_id = 0;
     }
 
-    $saved = ws_event_save($viewer, array(
-        'kind'          => 'holiday',
-        'scope'         => ($department_id > 0) ? 'department' : 'company',
-        'department_id' => $department_id,
-        'title'         => $name,
-        'start'         => $from,
-        'end'           => $to,
-        'all_day'       => 1,
-    ));
+    $saved = ws_event_save($viewer, ws_holiday_item($checked, $department_id, $person_id));
 
     if (!$saved['ok']) {
         return array('ok' => false, 'error' => $saved['error'], 'event_id' => 0);
     }
 
-    if (!empty($data['yearly'])) {
+    if (!empty($data['yearly']) && !$leave) {
         db("UPDATE ws_events SET yearly = 1 WHERE id = '" . (int) $saved['event_id'] . "'");
     }
 
@@ -483,6 +545,84 @@ function ws_holidays_kept()
         AND (yearly = 1 OR ends_at >= '" . (strtotime('today') - (30 * 86400)) . "')
         ORDER BY yearly DESC, starts_at
         LIMIT 300");
+}
+
+/**
+ * People's leaves still to come or ended in the last month, whoever wrote
+ * them and wherever, those ahead first. Only the people whose plan the
+ * viewer may see are named, and a leave of nobody else's is left out. Its
+ * title is not read: it may be a reason the person wrote.
+ *
+ * @param array $viewer
+ * @param int   $event_id one leave alone, whatever its days
+ * @return array[] id, starts_at, ends_at, people (user ids) by the leave's id
+ */
+function ws_leaves_kept($viewer, $event_id = 0)
+{
+    $scope = ws_board_scope($viewer);
+
+    if (($scope !== true) && !$scope) {
+        return array();
+    }
+
+    $today = strtotime('today');
+    $rows = (array) db_items("SELECT ws_events.id, ws_events.starts_at, ws_events.ends_at, ws_event_people.user_id
+        FROM ws_events
+        INNER JOIN ws_event_people ON ws_event_people.event_id = ws_events.id
+        WHERE ws_events.kind = 'leave' AND ws_events.scope = 'people' AND ws_events.feed_id = 0
+        AND " . (((int) $event_id > 0) ? "ws_events.id = '" . (int) $event_id . "'" : "ws_events.ends_at >= '" . ($today - (30 * 86400)) . "'")
+        . (($scope !== true) ? " AND ws_event_people.user_id IN (" . implode(',', array_map('intval', $scope)) . ")" : '') . "
+        ORDER BY (ws_events.ends_at < '" . $today . "'), ws_events.starts_at, ws_events.id
+        LIMIT 1000");
+    $leaves = array();
+
+    foreach ($rows as $row) {
+        $id = (int) $row['id'];
+        $leaves[$id] = $leaves[$id] ?? array('id' => $id, 'starts_at' => (int) $row['starts_at'], 'ends_at' => (int) $row['ends_at'], 'people' => array());
+        $leaves[$id]['people'][] = (int) $row['user_id'];
+    }
+
+    return $leaves;
+}
+
+/**
+ * Whose leave it is, by name.
+ *
+ * @param array $leave  ws_leaves_kept() entry
+ * @param array $people ws_people() by id
+ * @return string
+ */
+function ws_leave_names($leave, $people)
+{
+    $names = array();
+
+    foreach ($leave['people'] as $user_id) {
+        $names[] = isset($people[$user_id]) ? (string) $people[$user_id]['name'] : lang('A person');
+    }
+
+    return implode(', ', $names);
+}
+
+/**
+ * The order of the card's list, days off and leaves together: what is still
+ * to come by its first day, then the yearly days off, then what is over.
+ * Pure.
+ *
+ * @param array[] $items starts_at, ends_at, yearly
+ * @param int     $today the day's first second
+ * @return array[] the same items, their keys kept
+ */
+function ws_holidays_order($items, $today)
+{
+    $rank = function ($item) use ($today) {
+        return !empty($item['yearly']) ? 1 : (((int) $item['ends_at'] >= $today) ? 0 : 2);
+    };
+
+    uksort($items, function ($a, $b) use ($items, $rank) {
+        return array($rank($items[$a]), (int) $items[$a]['starts_at'], (int) $a) <=> array($rank($items[$b]), (int) $items[$b]['starts_at'], (int) $b);
+    });
+
+    return $items;
 }
 
 /**
@@ -1467,6 +1607,7 @@ function ws_holidays_settings_post($viewer, $action, $liveform, $input, $after_s
                 'from'          => $input['from'] ?? '',
                 'to'            => $input['to'] ?? '',
                 'department_id' => $input['department_id'] ?? 0,
+                'person_id'     => $input['person_id'] ?? '',
                 'yearly'        => !empty($input['yearly']),
             ));
 
@@ -1475,8 +1616,16 @@ function ws_holidays_settings_post($viewer, $action, $liveform, $input, $after_s
                 return;
             }
 
-            log_activity(lang(array('string' => 'workspace holiday ({var:1}) was added', 'vars' => trim((string) ($input['name'] ?? '')))), $username);
-            $liveform->add_notice(lang(array('string' => 'The holiday was added: {var:1}.', 'vars' => h(trim((string) ($input['name'] ?? ''))))));
+            // A leave is told by whose it is: its title may be a reason.
+            if ((string) ($input['person_id'] ?? '') !== '') {
+                $person_id = (int) $input['person_id'];
+                $name = ws_leave_names(array('people' => array($person_id)), ws_people(array($person_id)));
+                log_activity(lang(array('string' => 'a leave of {var:1} was added to the working calendar', 'vars' => $name)), $username);
+                $liveform->add_notice(lang(array('string' => 'The leave was added: {var:1}.', 'vars' => h($name))));
+            } else {
+                log_activity(lang(array('string' => 'workspace holiday ({var:1}) was added', 'vars' => trim((string) ($input['name'] ?? '')))), $username);
+                $liveform->add_notice(lang(array('string' => 'The holiday was added: {var:1}.', 'vars' => h(trim((string) ($input['name'] ?? ''))))));
+            }
 
             // Bookings already made on those days, when the person may see them.
             // The sentence alone: the settings dialog draws a message as text.
@@ -1490,6 +1639,21 @@ function ws_holidays_settings_post($viewer, $action, $liveform, $input, $after_s
             return;
 
         case 'holiday_remove':
+            // A leave on the card's list: one of somebody the viewer sees.
+            foreach (ws_leaves_kept($viewer, max(1, (int) ($input['event_id'] ?? 0))) as $leave) {
+                $removed = ws_event_delete($viewer, $leave['id']);
+
+                if (!$removed['ok']) {
+                    $liveform->$refuse($removed['error']);
+                    return;
+                }
+
+                $name = ws_leave_names($leave, ws_people($leave['people']));
+                log_activity(lang(array('string' => 'a leave of {var:1} was removed from the working calendar', 'vars' => $name)), $username);
+                $liveform->add_notice(lang(array('string' => 'The leave was removed: {var:1}.', 'vars' => h($name))));
+                return;
+            }
+
             $event = db_item("SELECT * FROM ws_events WHERE id = '" . (int) ($input['event_id'] ?? 0) . "' AND kind = 'holiday' AND feed_id = 0");
 
             if (is_array($event) && ws_event_delete($viewer, $event['id'])['ok']) {
@@ -1574,6 +1738,8 @@ function ws_holidays_settings_post($viewer, $action, $liveform, $input, $after_s
 /**
  * The fields an action of the card reads, from a request in the field names
  * of the Workspace Settings screen. A field posted as a list reads as empty.
+ * "Who it is for" of a day off is one list: a person's value there
+ * (ws_leave_person_value()) reads as person_id, with no department.
  *
  * @param string $action holiday_add | holiday_remove | feed_add | feed_sync | feed_remove | feed_day
  * @param array  $source
@@ -1582,7 +1748,7 @@ function ws_holidays_settings_post($viewer, $action, $liveform, $input, $after_s
 function ws_holidays_settings_input($action, $source)
 {
     $fields = array(
-        'holiday_add'    => array('name', 'from', 'to', 'department_id', 'yearly'),
+        'holiday_add'    => array('name', 'from', 'to', 'department_id', 'person_id', 'yearly'),
         'holiday_remove' => array('event_id'),
         'feed_add'       => array('url', 'name', 'department_id', 'public_only'),
         'feed_sync'      => array('feed_id'),
@@ -1597,7 +1763,25 @@ function ws_holidays_settings_input($action, $source)
         $input[$field] = is_scalar($value) ? (string) $value : '';
     }
 
+    // Anything that begins as a person's value is a person's: read as a
+    // department it would be 0, the whole company.
+    if (isset($input['person_id']) && (strpos($input['department_id'], 'person-') === 0)) {
+        $input['person_id'] = (string) (int) substr($input['department_id'], 7);
+        $input['department_id'] = '';
+    }
+
     return $input;
+}
+
+/**
+ * A person's value in "Who it is for", beside the departments' plain ids.
+ *
+ * @param int $person_id
+ * @return string
+ */
+function ws_leave_person_value($person_id)
+{
+    return 'person-' . (int) $person_id;
 }
 
 /**
@@ -1747,18 +1931,58 @@ function ws_holidays_settings_intro_html()
 }
 
 /**
- * The days off kept by hand, one list row each: the name, the pill "Every
- * year" on a yearly one, the dates and whom it is for, and Remove.
+ * A leave's list row: whose it is, the pill "Leave", its days and Remove.
+ * The leave's own title is never drawn.
+ *
+ * @param array    $leave  ws_leaves_kept() entry
+ * @param string   $names  ws_leave_names()
+ * @param callable $button see ws_holidays_button()
+ * @return string
+ */
+function ws_leave_row_html($leave, $names, $button)
+{
+    $when = ws_team_fold_holiday_when($leave['starts_at'], $leave['ends_at'], false);
+
+    return '
+            <div class="pg-list-row ws-settings-row">
+                <span class="pg-icon-tile pg-tone-teal" aria-hidden="true"><i class="bi bi-airplane"></i></span>
+                <div class="pg-list-row-main">
+                    <div class="pg-list-row-head pg-list-row-head-wrap"><span class="pg-list-row-title">' . h($names) . '</span><span class="pg-pill pg-tone-gray">' . h(lang('Leave')) . '</span></div>
+                    <div class="pg-list-row-text">' . h($when) . '</div>
+                </div>
+                <div class="d-flex align-items-center align-self-center">
+                    ' . ws_holidays_button($button, 'holiday_remove', array('event_id' => (int) $leave['id']), 'pg-icon-button pg-icon-button-sm', '<i class="bi bi-trash" aria-hidden="true"></i>', lang(array('string' => '{var:1}: {var:2}', 'vars' => array(lang('Remove'), $names . ', ' . $when)))) . '
+                </div>
+            </div>';
+}
+
+/**
+ * The days off kept by hand and people's leaves, one list row each. A day
+ * off: the name, the pill "Every year" on a yearly one, the dates and whom
+ * it is for, and Remove; a leave: ws_leave_row_html().
  *
  * @param array    $departments
  * @param callable $button see ws_holidays_button()
- * @return string[] row markup by the day off's id, in the list's order
+ * @param array    $leaves ws_leaves_kept()
+ * @return string[] row markup by the plan item's id, in the list's order
  */
-function ws_holidays_list_rows($departments, $button)
+function ws_holidays_list_rows($departments, $button, $leaves = array())
 {
     $rows = array();
+    $items = $leaves;
 
     foreach (ws_holidays_kept() as $event) {
+        $items[(int) $event['id']] = $event;
+    }
+
+    $people = $leaves ? ws_people(array_unique(array_merge(...array_values(array_column($leaves, 'people'))))) : array();
+
+    foreach (ws_holidays_order($items, strtotime('today')) as $id => $event) {
+        if (isset($leaves[$id])) {
+            $rows[$id] = ws_leave_row_html($event, ws_leave_names($event, $people), $button);
+            continue;
+        }
+
         $yearly = ((int) $event['yearly'] === 1);
 
         $rows[(int) $event['id']] = '
@@ -1899,6 +2123,24 @@ function ws_holidays_department_options($departments)
 }
 
 /**
+ * The people a leave is given to, as a group of "Who it is for" after the
+ * departments; '' for nobody.
+ *
+ * @param array[] $people ws_leave_people()
+ * @return string
+ */
+function ws_leave_people_options($people)
+{
+    $options = '';
+
+    foreach ($people as $person) {
+        $options .= '<option value="' . h(ws_leave_person_value($person['id'])) . '">' . h($person['name']) . '</option>';
+    }
+
+    return ($options !== '') ? '<optgroup label="' . h(lang('A person')) . '">' . $options . '</optgroup>' : '';
+}
+
+/**
  * The fields of an add form. The Workspace Settings screen names them as
  * posted there and marks the needed ones required; the dialog names them
  * through ws_holidays_settings_field(), joins them to the settings form and
@@ -1910,9 +2152,10 @@ function ws_holidays_department_options($departments)
  * @param callable    $name    function ($field) the field's name
  * @param string      $prefix  the ids' prefix
  * @param string|null $form    the settings form's id, null on the old screen
+ * @param array[]     $people  ws_leave_people(), offered by holiday_add alone
  * @return string
  */
-function ws_holidays_add_fields_html($action, $departments, $name, $prefix, $form = null)
+function ws_holidays_add_fields_html($action, $departments, $name, $prefix, $form = null, $people = array())
 {
     $join = ($form !== null) ? ' form="' . h($form) . '"' : '';
     $required = ($form === null) ? ' required' : '';
@@ -1947,8 +2190,9 @@ function ws_holidays_add_fields_html($action, $departments, $name, $prefix, $for
     return '
                             <div class="row g-3' . (($form === null) ? ' align-items-end' : '') . '">
                                 <div class="sm:col-12">
-                                    <label class="pg-field-label" for="' . $prefix . 'name">' . h(($form === null) ? lang('Add a holiday') : lang('Name')) . '</label>
-                                    <input class="pg-input pg-input-sm" type="text" name="' . $field('name') . '" id="' . $prefix . 'name"' . $join . ' maxlength="255"' . $required . (($form === null) ? ' placeholder="' . h(lang('Name')) . '"' : '') . '>
+                                    <label class="pg-field-label" for="' . $prefix . 'name">' . h(($form === null) ? lang('Add a holiday or a leave') : lang('Name')) . '</label>
+                                    <input class="pg-input pg-input-sm" type="text" name="' . $field('name') . '" id="' . $prefix . 'name"' . $join . ' maxlength="255"' . $required . (($form === null) ? ' placeholder="' . h(lang('Name')) . '"' : '') . ' aria-describedby="' . $prefix . 'name_hint">
+                                    <div class="pg-field-help d-none" id="' . $prefix . 'name_hint" data-pg-ws-leave-only>' . h(lang('Optional. Left empty, it is written as "Leave".')) . '</div>
                                 </div>
                                 <div class="col-6' . (($form === null) ? ' sm:col-4' : '') . '">
                                     <label class="pg-field-label" for="' . $prefix . 'from">' . h(lang('First day')) . '</label>
@@ -1961,9 +2205,9 @@ function ws_holidays_add_fields_html($action, $departments, $name, $prefix, $for
                                 </div>
                                 <div class="' . (($form === null) ? 'sm:col-4' : 'col-12') . '">
                                     <label class="pg-field-label" for="' . $prefix . 'for">' . h(lang('Who it is for')) . '</label>
-                                    <select class="pg-input pg-input-sm" name="' . $field('department_id') . '" id="' . $prefix . 'for"' . $join . '>' . $options . '</select>
+                                    <select class="pg-input pg-input-sm" name="' . $field('department_id') . '" id="' . $prefix . 'for"' . $join . ' data-pg-ws-whom>' . $options . ws_leave_people_options($people) . '</select>
                                 </div>
-                                <div class="' . (($form === null) ? 'sm:col-8' : 'col-12') . '">
+                                <div class="' . (($form === null) ? 'sm:col-8' : 'col-12') . '" data-pg-ws-day-off-only>
                                     <div class="form-field mb-0">
                                         <input class="check" type="checkbox" name="' . $field('yearly') . '" value="1" id="' . $prefix . 'yearly"' . $join . '>
                                         <label class="small" for="' . $prefix . 'yearly">' . h(lang('Every year on the same day')) . '</label>

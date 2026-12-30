@@ -93,7 +93,8 @@ function test_workspace_lead_departments_two_readings()
 	pg_assert_false(strpos($body('ws_lead_task_departments'), 'archived'), 'the department\'s own tasks: archived ones too');
 	pg_assert_contains('ws_lead_task_departments(', $body('ws_can_see_task'));
 	pg_assert_contains('ws_lead_task_departments(', $body('ws_can_edit_task'));
-	pg_assert_contains('ws_led_people(', $body('ws_can_assign_to'), 'editing such a task gives nobody new to put on it');
+	pg_assert_contains('ws_assignable_ids(', $body('ws_can_assign_to'));
+	pg_assert_contains('ws_led_people(', $body('ws_assignable_ids'), 'editing such a task gives nobody new to put on it');
 }
 
 function test_workspace_lead_departments_said_at_the_archive()

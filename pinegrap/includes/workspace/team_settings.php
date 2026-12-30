@@ -142,14 +142,16 @@ function ws_settings_people_write($writes, $actor_id = 0)
 /**
  * A team member's row in the Team members list: the avatar, the name, the
  * line ws_team_fold_person_line() gives, the pill "Not in the team" on one
- * taken out, and Edit, which opens the member's drawer
- * (ws_settings_person_drawer()). The row holds no field: the drawer does.
+ * taken out, "Give leave", which opens the Working calendar's add drawer with
+ * the member chosen, and Edit, which opens the member's drawer
+ * (ws_settings_person_drawer()). The row holds no field: the drawers do.
  *
- * @param array  $person ws_settings_candidates() entry
+ * @param array  $person     ws_settings_candidates() entry
  * @param string $line
+ * @param bool   $give_leave the viewer may write a leave for them (ws_leave_people())
  * @return string HTML
  */
-function ws_settings_person_row_html($person, $line)
+function ws_settings_person_row_html($person, $line, $give_leave = false)
 {
     $drawer = 'pgset-ws-person-' . (int) $person['id'];
 
@@ -161,7 +163,8 @@ function ws_settings_person_row_html($person, $line)
                         . (!empty($person['excluded']) ? '<span class="pg-pill pg-tone-gray">' . h(lang('Not in the team')) . '</span>' : '') . '</div>
                     <div class="pg-list-row-text">' . h($line) . '</div>
                 </div>
-                <div class="d-flex align-items-center align-self-center">
+                <div class="d-flex align-items-center align-self-center gap-2">
+                    ' . ($give_leave ? '<button type="button" class="pg-button pg-button-quiet pg-button-sm" data-bs-toggle="drawer" data-bs-target="#pgset-ws-holiday-new" aria-controls="pgset-ws-holiday-new" data-pg-ws-give-leave="' . h(ws_leave_person_value($person['id'])) . '" title="' . h(lang('Give leave')) . '" aria-label="' . h(lang(array('string' => '{var:1}: {var:2}', 'vars' => array(lang('Give leave'), $person['name'])))) . '"><i class="bi bi-airplane" aria-hidden="true"></i><span class="pg-btn-label">' . h(lang('Give leave')) . '</span></button>' : '') . '
                     <button type="button" class="pg-button pg-button-quiet pg-button-sm" data-bs-toggle="drawer" data-bs-target="#' . $drawer . '" aria-controls="' . $drawer . '" title="' . h(lang('Edit')) . '" aria-label="' . h(lang(array('string' => '{var:1}: {var:2}', 'vars' => array(lang('Edit'), $person['name'])))) . '"><i class="bi bi-pencil" aria-hidden="true"></i><span class="pg-btn-label">' . h(lang('Edit')) . '</span></button>
                 </div>
             </div>';

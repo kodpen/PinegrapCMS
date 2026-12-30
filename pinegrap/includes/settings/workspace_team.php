@@ -112,10 +112,11 @@ $ws_parts['ws-departments'] = array('html' => '
 $ws_decimal = pg_number_separators()['decimal'];
 $ws_week = array('day_minutes' => (int) WS_DAY_MINUTES, 'workdays' => ws_workweek());
 $ws_person_rows = array();
+$ws_leave_people = ws_workdays_ready() ? ws_leave_people($ws_viewer) : array();
 
 foreach ($ws_candidates as $ws_person) {
     $ws_person_id = (int) $ws_person['id'];
-    $ws_person_rows[$ws_person_id] = ws_settings_person_row_html($ws_person, ws_team_fold_person_line($ws_person, $ws_week, $ws_decimal));
+    $ws_person_rows[$ws_person_id] = ws_settings_person_row_html($ws_person, ws_team_fold_person_line($ws_person, $ws_week, $ws_decimal), isset($ws_leave_people[$ws_person_id]));
     $pg_settings_modals[] = ws_settings_person_drawer($ws_person, $ws_viewer, function ($field) use ($ws_person_id) {
         return 'ws_people[' . $ws_person_id . '][' . $field . ']';
     }, $ws_form, !empty($pg_settings_in_dialog));
@@ -217,8 +218,8 @@ if (ws_workdays_ready()) {
         return '<button type="submit" name="' . h($name) . '" value="' . (int) $value . '" form="' . h($ws_form) . '" class="' . h($class) . '"'
             . (($label !== '') ? ' title="' . h(lang('Remove')) . '" aria-label="' . h($label) . '"' : '') . '>' . $inner . '</button>';
     };
-    $ws_drawer_button = function ($id, $class, $inner, $label = '') {
-        return '<button type="button" class="' . $class . '" data-bs-toggle="drawer" data-bs-target="#' . $id . '" aria-controls="' . $id . '"'
+    $ws_drawer_button = function ($id, $class, $inner, $label = '', $attr = '') {
+        return '<button type="button" class="' . $class . '" data-bs-toggle="drawer" data-bs-target="#' . $id . '" aria-controls="' . $id . '"' . $attr
             . (($label !== '') ? ' aria-label="' . h($label) . '"' : '') . '>' . $inner . '</button>';
     };
     $ws_calendar_departments = ws_departments();
@@ -239,10 +240,10 @@ if (ws_workdays_ready()) {
         }
     }
 
-    $ws_holiday_rows = ws_holidays_list_rows($ws_departments, $ws_button);
+    $ws_holiday_rows = ws_holidays_list_rows($ws_departments, $ws_button, ws_leaves_kept($ws_viewer));
     $ws_holidays_html = $ws_holiday_rows
         ? $ws_list('ws-holidays', $ws_holiday_rows, lang('Days off'))
-        : '<p class="pg-text-meta mb-0">' . h(lang('No holidays kept by hand yet.')) . '</p>';
+        : '<p class="pg-text-meta mb-0">' . h(lang('No holiday or leave written yet.')) . '</p>';
     $ws_feeds_html = $ws_feeds
         ? $ws_list('ws-feeds', $ws_feeds, lang('Calendar addresses'))
         : '<p class="pg-text-meta mb-0">' . h(lang('No calendar address yet. A public holiday calendar adds the country\'s days off by itself.')) . '</p>';
@@ -253,7 +254,7 @@ if (ws_workdays_ready()) {
         };
     };
 
-    $pg_settings_modals[] = pg_settings_drawer('pgset-ws-holiday-new', h(lang('Add a holiday')), ws_holidays_add_fields_html('holiday_add', $ws_calendar_departments, $ws_name('holiday_add'), 'pgset_ws_hol_', $ws_form) . '
+    $pg_settings_modals[] = pg_settings_drawer('pgset-ws-holiday-new', h(lang('Add a holiday or a leave')), ws_holidays_add_fields_html('holiday_add', $ws_calendar_departments, $ws_name('holiday_add'), 'pgset_ws_hol_', $ws_form, $ws_leave_people) . '
                             </div>
             <button type="submit" name="ws_holiday_add" value="1" form="' . h($ws_form) . '" class="pg-button pg-button-fill mt-5">' . h(lang('Add')) . '</button>', !empty($pg_settings_in_dialog));
 
@@ -271,7 +272,7 @@ if (ws_workdays_ready()) {
                 ' . ws_holidays_settings_intro_html() . '
                 <div class="d-flex flex-wrap align-items-center gap-3 mb-2">
                     <h3 class="pg-group-label mb-0 ws-grow">' . h(lang('Days off')) . '</h3>
-                    ' . $ws_drawer_button('pgset-ws-holiday-new', 'pg-button pg-button-quiet pg-button-sm', '<i class="bi bi-plus-lg" aria-hidden="true"></i>' . h(lang('Add a holiday'))) . '
+                    ' . $ws_drawer_button('pgset-ws-holiday-new', 'pg-button pg-button-quiet pg-button-sm', '<i class="bi bi-plus-lg" aria-hidden="true"></i>' . h(lang('Add a holiday or a leave')), '', ' data-pg-ws-give-leave=""') . '
                 </div>
                 ' . $ws_holidays_html . '
                 <div class="mt-5">' . ws_holidays_next_html($ws_departments) . '</div>
@@ -283,6 +284,82 @@ if (ws_workdays_ready()) {
             </div>
         </div>
     </div>' . get_date_picker_format() . pg_fields_script()) + ws_team_fold_calendar(ws_team_fold_facts_calendar(ws_holiday_year((int) date('Y')), $ws_feed_rows));
+}
+
+// "Give leave" on a member's row chooses that member in the add drawer, and
+// the add button takes such a choice back; with a person chosen the drawer
+// says the name is optional and offers no "Every year". Bound once on the
+// document, before the drawer opens: the pane's markup is replaced on every
+// visit.
+if (ws_workdays_ready()) {
+    $pg_settings_scripts[] = '
+    <script>
+        (function () {
+            if (window.pgWsGiveLeaveBound) {
+                return;
+            }
+
+            window.pgWsGiveLeaveBound = true;
+
+            function follow(whom) {
+                var drawer = whom.closest("#pgset-ws-holiday-new");
+                var leave = whom.value.indexOf("person-") === 0;
+
+                if (!drawer) {
+                    return;
+                }
+
+                drawer.querySelectorAll("[data-pg-ws-leave-only]").forEach(function (el) {
+                    el.classList.toggle("d-none", !leave);
+                });
+                drawer.querySelectorAll("[data-pg-ws-day-off-only]").forEach(function (el) {
+                    var box = el.querySelector("input[type=checkbox]");
+
+                    el.classList.toggle("d-none", leave);
+
+                    if (leave && box && box.checked) {
+                        box.checked = false;
+                        box.dispatchEvent(new Event("change", {bubbles: true}));
+                    }
+                });
+            }
+
+            function choose(whom, value) {
+                if (whom.value !== value) {
+                    whom.value = value;
+                    whom.dispatchEvent(new Event("change", {bubbles: true}));
+                }
+
+                follow(whom);
+            }
+
+            document.addEventListener("change", function (event) {
+                if (event.target.matches("[data-pg-ws-whom]")) {
+                    follow(event.target);
+                }
+            });
+
+            document.addEventListener("click", function (event) {
+                var button = event.target.closest("[data-pg-ws-give-leave]");
+                var whom = button ? document.querySelector("#pgset-ws-holiday-new [data-pg-ws-whom]") : null;
+                var person = button ? button.getAttribute("data-pg-ws-give-leave") : "";
+
+                if (!whom) {
+                    return;
+                }
+
+                if (person !== "") {
+                    choose(whom, person);
+                    whom.setAttribute("data-pg-ws-given", person);
+                } else if (whom.getAttribute("data-pg-ws-given") === whom.value) {
+                    choose(whom, "0");
+                    whom.removeAttribute("data-pg-ws-given");
+                } else {
+                    follow(whom);
+                }
+            }, true);
+        })();
+    </script>';
 }
 
 // ── The rows ──
