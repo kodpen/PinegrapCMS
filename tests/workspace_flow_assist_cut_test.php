@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(__DIR__ . '/helpers/function_text.php');
 
@@ -72,13 +73,17 @@ function workspace_flow_assist_cut_test_item()
 	}
 
 	$own = '
-		class S { public static $may = true; public static $gate = "apply"; public static $log = array(); public static $items = array(); }
+		class S { public static $may = true; public static $gate = "apply"; public static $log = array(); public static $items = array(); public static $rows = 1; public static $marked = 0; public static $asked = 0; }
+		function db_value() { return S::$rows; }
+		function ws_ai_viewer() { return array(); }
+		function ws_ai_readable_types() { return array(); }
 		function ws_change_types() { return array("comment" => array("tag" => ""), "redirect" => array("tag" => ""), "page" => array("tag" => "page")); }
 		function ws_change_allowed() { return S::$may; }
 		function ws_ai_record_present($asker, $type, $id) {
 			return ($type === "page") ? array("tag" => "<#page:" . $id . ">", "name" => "Page " . $id, "fields" => array("read" => $type . $id)) : array("error" => "There is no such record, or the person who asked may not see it.");
 		}
 		function ws_assist_sources() {
+			S::$asked++;
 			$one = function ($type, $title, $fields) {
 				return array("type" => $type, "title" => function ($asker, $id) use ($title) { return $title; },
 					"fields" => function ($asker, $id) use ($fields) { return ($id === 4) ? $fields : null; });
@@ -90,7 +95,7 @@ function workspace_flow_assist_cut_test_item()
 		function ws_assist_gate() { return S::$gate; }
 		function ws_assist_held() { return array(); }
 		function ws_assist_log($job, $kind, $values, $item = 0) { S::$log[] = array($kind, $values["record_type"], $values["record_id"], $values["title"] ?? ""); }
-		function ws_outside_words_mark() {}
+		function ws_outside_words_mark() { S::$marked++; }
 		function ws_assist_told_keep() {}
 		function ws_ai_answer_place() { return array(); }
 		function ws_assist_reads_of() { return array(); }
@@ -102,7 +107,7 @@ function workspace_flow_assist_cut_test_item()
 		function ws_ai_record_noted($present) { return $present; }
 		function ws_ai_seen_record(&$state, $type, $id) { \\ws_ai_seen_record($state, $type, $id); }
 	';
-	eval('namespace PgTestAssistItem;' . $own . implode("\n", pg_test_functions_followed(array('ws_assist_item_present', 'ws_assist_tool_run'), $own)));
+	eval('namespace PgTestAssistItem;' . $own . implode("\n", pg_test_functions_followed(array('ws_assist_item_present', 'ws_assist_tool_run', 'ws_outside_words_missing', 'ws_outside_words_missing_said'), $own)));
 }
 
 // A comment's turn is given the fields its list reads, for whoever may
@@ -119,6 +124,27 @@ function test_workspace_flow_assist_cut_comment_is_handed_over()
 	\PgTestAssistItem\S::$may = false;
 	pg_assert_same($none, \PgTestAssistItem\ws_assist_item_present(array('id' => 1), 'comment', 4), 'refused to whoever may not change it');
 	\PgTestAssistItem\S::$may = true;
+}
+
+// A record that does not exist is answered without a read and marks nothing;
+// one that is there, or may be, is read under the mark.
+function test_workspace_flow_assist_cut_a_missing_record_is_neither_read_nor_marked()
+{
+	workspace_flow_assist_cut_test_item();
+	$read = function ($rows) {
+		\PgTestAssistItem\S::$rows = $rows;
+		\PgTestAssistItem\S::$marked = \PgTestAssistItem\S::$asked = 0;
+		$state = array('seen' => array());
+		$told = \PgTestAssistItem\ws_assist_tool_run(array('assist_job_id' => 1), $state, 'read_record', array('type' => 'comment', 'id' => 4));
+		\PgTestAssistItem\S::$rows = 1;
+
+		return array(isset($told['error']), \PgTestAssistItem\S::$marked, \PgTestAssistItem\S::$asked);
+	};
+
+	// The reader would find comment 4: written since the count, it is not handed over.
+	pg_assert_same(array(true, 0, 0), $read(0));
+	pg_assert_same(array(false, 1, 1), $read(1));
+	pg_assert_same(array(false, 1, 1), $read(null), 'no answer of the database');
 }
 
 // read_record gives what the brief gave, and the log and the item a name.
