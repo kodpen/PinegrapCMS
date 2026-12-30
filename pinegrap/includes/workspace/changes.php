@@ -5869,7 +5869,30 @@ function ws_change_show($type, $name, $value, $limit = 300, $record_id = 0)
  */
 function ws_change_plain_text($value)
 {
-    return trim((string) preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags((string) $value), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
+    return trim((string) preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags(ws_change_blocks_apart($value)), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
+}
+
+/**
+ * A text whose blocks stay apart when its tags go: a new line before each
+ * tag that begins or ends a block (a paragraph, a heading, a list and its
+ * items, a table's row) and before a line break, a space around a table's
+ * cell, however the source breaks its lines there. The tags stay, and one
+ * inside a word (<strong>, <a>) adds nothing. Pure.
+ *
+ * @param mixed $html
+ * @return string
+ */
+function ws_change_blocks_apart($html)
+{
+    $html = (string) $html;
+    $cell = '<\s*/?\s*t[dh](?=[\s/>])[^<>]*>';
+    $block = '<\s*/?\s*(?:p|div|br|hr|h[1-6]|ul|ol|li|dl|dt|dd|table|caption|thead|tbody|tfoot|tr|blockquote|pre|section|article|aside|header|footer|main|nav|figure|figcaption|address|details|summary)(?=[\s/>])[^<>]*>';
+
+    return preg_replace(
+        array('~(' . $cell . ')\s+~i', '~(?<!\s)\s*+(?=' . $cell . ')~i', '~(?=' . $block . ')~i'),
+        array('$1 ', ' ', "\n"),
+        $html
+    ) ?? $html;
 }
 
 /**
