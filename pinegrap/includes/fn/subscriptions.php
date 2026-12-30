@@ -837,7 +837,8 @@ function pg_subscription_together(array $io, $write)
 
 /**
  * The 'together' of the database: one transaction. On a table still on MyISAM
- * the writes stand one by one, as without it.
+ * the writes stand one by one, as without it. Never called inside another
+ * transaction: beginning one commits what is open.
  *
  * @param callable $write
  * @return mixed what $write answers

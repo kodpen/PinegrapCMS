@@ -25,6 +25,7 @@ module: subscription_bulk
 ## What if it breaks off?
 - The page closed: the step under way ends, the run waits, Continue takes it up. A killed request: a subscription begun and not finished is looked up in `subscription_events` first; the run's own event there counts as done. Cut off at the same one twice, it is refused and named.
 - The row and its history are written in one transaction (`pg_subscription_transaction()`), for the single action too. Before, a request killed between them left a changed line with no history and no price notice, and the run read it as someone else's change.
+- A skip or change is never called inside another transaction: its START TRANSACTION would commit that one. No caller does (panel, My Account, Site API, Workspace; read in the query log, #23770).
 - 90 kills in two runs of 672 left each moved subscription with exactly one event (#23770).
 - A request killed after the transaction and before the mail loses that one mail, as the single action does.
 
