@@ -470,12 +470,15 @@ function test_designer_ai_bind_list_studio_config()
 	}
 
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
-	$from = strpos($source, "\n    function _swBoundListConfig(");
-	pg_assert_true($from !== false, 'the designer has _swBoundListConfig()');
-	$to = strpos($source, "\n    }\n", $from + 1);
-	$script = 'function _swTypeDefaults(c, t) { return { regionType: t }; }'
-		. substr($source, $from, $to + 7 - $from)
-		. 'console.log(JSON.stringify(_swBoundListConfig(12, { detail_page_id: 40, max_results: 6, regionType: "x" })));';
+	$script = 'function _swTypeDefaults(c, t) { return { regionType: t }; }';
+
+	foreach (array('_swBoundListConfig', '_swNewRecordWidget') as $name) {
+		$from = strpos($source, "\n    function " . $name . '(');
+		pg_assert_true($from !== false, 'the designer has ' . $name . '()');
+		$script .= substr($source, $from, strpos($source, "\n    }\n", $from + 1) + 7 - $from);
+	}
+
+	$script .= 'console.log(JSON.stringify(_swBoundListConfig(12, { detail_page_id: 40, max_results: 6, regionType: "x" })));';
 	$file = tempnam(sys_get_temp_dir(), 'pgbindcfg');
 	file_put_contents($file, $script);
 	$out = array();
@@ -483,5 +486,5 @@ function test_designer_ai_bind_list_studio_config()
 	unlink($file);
 
 	pg_assert_same(0, $code, implode("\n", $out));
-	pg_assert_same(array('regionType' => 'form_list_view', 'custom_form_page_id' => 12, 'max_results' => 6, 'detail_page_id' => 40), json_decode(implode("\n", $out), true));
+	pg_assert_same(array('regionType' => 'form_list_view', 'custom_form_page_id' => 12, 'max_results' => 6, 'detail_page_id' => 40, 'translate_records' => true), json_decode(implode("\n", $out), true));
 }

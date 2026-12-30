@@ -102,6 +102,13 @@ function pg_coll_pages_check($req)
         return $fail(lang('Invalid system region config.'), 'widget_config');
     }
 
+    // The list and the record page show a collection's records: they come
+    // included in the translation.
+    if ($what !== 'collection') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/translate/content.php');
+        $config = pg_tr_new_record_widget($config, true);
+    }
+
     return array('ok' => true, 'error' => '', 'field' => '', 'tree' => $tree, 'config' => $config);
 }
 
