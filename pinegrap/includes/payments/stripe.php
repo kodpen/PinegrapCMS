@@ -1030,6 +1030,40 @@ function pg_payment_stripe_visitor_error($code, $message)
 }
 
 /**
+ * The sentence the visitor reads for a call Stripe refused. A refusal of the
+ * shop's key, which no card or second try helps, is told without Stripe's
+ * words: those are the shop's, in the log and in raw. Pure.
+ *
+ * @param array $call  pg_payment_stripe_call() or pg_payment_stripe_customer_with()
+ * @param bool  $setup a card was to be kept, not a payment made
+ * @return string '' only for $setup, as pg_payment_stripe_setup_error()
+ */
+function pg_payment_stripe_call_error($call, $setup = false)
+{
+    if (pg_payment_stripe_key_fault($call)) {
+        return lang('This payment method is not available.');
+    }
+
+    return $setup
+        ? pg_payment_stripe_setup_error($call['code'], $call['message'])
+        : pg_payment_stripe_visitor_error($call['code'], $call['message']);
+}
+
+/**
+ * Whether Stripe refused a call over the shop's key: pg_payment_stripe_keys_raw(),
+ * or a live key asked about an object of test mode, which a renewal does not
+ * count as the key's fault but which names the key all the same. Pure.
+ *
+ * @param array $call
+ * @return bool
+ */
+function pg_payment_stripe_key_fault($call)
+{
+    return (pg_payment_stripe_keys_raw($call) !== array())
+        || (($call['code'] === 'resource_missing') && (stripos($call['message'], 'exists in test mode, but a live mode key') !== false));
+}
+
+/**
  * A refused payment's answer, with the line the activity log keeps.
  *
  * @param array  $order
@@ -1522,7 +1556,7 @@ function pg_payment_stripe_charge_with($order, $amount, $payment, $settings, $ht
         $customer = pg_payment_stripe_customer_with($order, $payment, $token, $settings, $http);
 
         if (!$customer['ok']) {
-            return pg_payment_stripe_refused($order, pg_payment_stripe_visitor_error($customer['code'], $customer['message']), $customer['message'], $customer['code']);
+            return pg_payment_stripe_refused($order, pg_payment_stripe_call_error($customer), $customer['message'], $customer['code']);
         }
 
         $params['customer'] = $customer['id'];
@@ -1541,7 +1575,7 @@ function pg_payment_stripe_charge_with($order, $amount, $payment, $settings, $ht
     }
 
     if (!$call['ok']) {
-        return pg_payment_stripe_refused($order, pg_payment_stripe_visitor_error($call['code'], $call['message']), $call['message'], $call['code']);
+        return pg_payment_stripe_refused($order, pg_payment_stripe_call_error($call), $call['message'], $call['code']);
     }
 
     return pg_payment_stripe_intent_answer($order, $amount, $call['body'], $settings, $http, true);
@@ -1625,7 +1659,7 @@ function pg_payment_stripe_blik_authorize_with($order, $amount, $payment, $setti
         // keeps the general sentence.
         $error = (($call['status'] === 402) || in_array($call['code'], array('code_invalid', 'code_expired'), true))
             ? pg_payment_stripe_blik_error($call['code'], $call['code'])
-            : pg_payment_stripe_visitor_error($call['code'], $call['message']);
+            : pg_payment_stripe_call_error($call);
 
         return pg_payment_stripe_refused($order, $error, $call['message'], $call['code']);
     }
@@ -2387,7 +2421,7 @@ function pg_payment_stripe_setup_confirm_with($order, $payment, $token, $setting
     $customer = pg_payment_stripe_customer_with($order, $payment, $token, $settings, $http);
 
     if (!$customer['ok']) {
-        return pg_payment_stripe_setup_refused($order, pg_payment_stripe_setup_error($customer['code'], $customer['message']), $customer['message'], $customer['code']);
+        return pg_payment_stripe_setup_refused($order, pg_payment_stripe_call_error($customer, true), $customer['message'], $customer['code']);
     }
 
     $params = array(
@@ -2423,7 +2457,7 @@ function pg_payment_stripe_setup_confirm_with($order, $payment, $token, $setting
     }
 
     if (!$call['ok']) {
-        return pg_payment_stripe_setup_refused($order, pg_payment_stripe_setup_error($call['code'], $call['message']), $call['message'], $call['code']);
+        return pg_payment_stripe_setup_refused($order, pg_payment_stripe_call_error($call, true), $call['message'], $call['code']);
     }
 
     return pg_payment_stripe_setup_answer($order, $call['body'], $settings, $http, true);
@@ -2603,7 +2637,8 @@ function pg_payment_stripe_setup_refused($order, $error, $message, $code, $state
  * @param string   $token    the ConfirmationToken's id
  * @param array    $settings
  * @param callable $http
- * @return array ok, id (cus_...), message, code
+ * @return array ok, id (cus_...), message, code, status and body as
+ *               pg_payment_stripe_call() gives them
  */
 function pg_payment_stripe_customer_with($order, $payment, $token, $settings, $http)
 {
@@ -2632,10 +2667,10 @@ function pg_payment_stripe_customer_with($order, $payment, $token, $settings, $h
     $id = (isset($call['body']['id']) && is_string($call['body']['id'])) ? $call['body']['id'] : '';
 
     if ($call['ok'] && (preg_match('/^cus_[A-Za-z0-9]{1,100}$/', $id) !== 1)) {
-        return array('ok' => false, 'id' => '', 'message' => 'Customer ' . ($id !== '' ? $id : '(none)') . ' cannot be read', 'code' => '');
+        return array('ok' => false, 'id' => '', 'message' => 'Customer ' . ($id !== '' ? $id : '(none)') . ' cannot be read', 'code' => '', 'status' => $call['status'], 'body' => $call['body']);
     }
 
-    return array('ok' => $call['ok'], 'id' => $id, 'message' => $call['message'], 'code' => $call['code']);
+    return array('ok' => $call['ok'], 'id' => $id, 'message' => $call['message'], 'code' => $call['code'], 'status' => $call['status'], 'body' => $call['body']);
 }
 
 /**
