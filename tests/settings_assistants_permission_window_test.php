@@ -177,6 +177,7 @@ $out = array(); $ran = array(); $hits = array(); $stored = '["offers:write","ord
 $groups = array('products' => array('read' => 'products:read', 'write' => 'products:write'), 'offers' => array('read' => 'offers:read', 'write' => 'offers:write'), 'orders' => array('read' => 'orders:read', 'write' => 'orders:write'));
 $subject = array('key' => 'claude', 'name' => 'Claude', 'agent' => null, 'leave_key' => 'claude', 'app' => array('id' => 2, 'name' => 'App', 'api_key' => 'k', 'owner_role' => 0));
 $admin = array('id' => 1, 'role' => 0, 'can' => array('product', 'offer')); $manager = array('id' => 2, 'role' => 2, 'can' => array('product'));
+function pg_api_panel_require($name) { return true; }
 function lang($text) { return is_array($text) ? $text['string'] : $text; }
 function e($text) { return addslashes((string) $text); }
 function db($sql) { $GLOBALS['ran'][] = $sql; return true; }

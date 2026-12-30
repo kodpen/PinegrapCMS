@@ -28,7 +28,6 @@ pg_api_panel_require('scopes');
 pg_api_panel_require('keys');
 pg_api_panel_require('app_access');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/schema.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/api/keys.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/app_templates.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/app_permissions_view.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/api_app_reach.php');
@@ -221,6 +220,8 @@ function ws_permission_window_subject($key)
  */
 function ws_permission_window_may($viewer, $owner_role)
 {
+    pg_api_panel_require('keys');
+
     return ((int) ($viewer['id'] ?? 0) > 0) && ((int) ($viewer['role'] ?? 3) < 3) && !api_app_row_locked($owner_role, (int) $viewer['role']);
 }
 

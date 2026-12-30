@@ -150,7 +150,7 @@ $ws_permission_key = post_value('ws_permission_save');
 $ws_permission = null;
 
 if (is_string($ws_permission_key)) {
-    require_once(PG_FUNCTIONS_DIR . '/includes/api/scopes.php');
+    pg_api_panel_require('scopes');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistants_permission_save.php');
 
     $ws_permission_of = function ($field) use ($ws_permission_key) {
@@ -333,7 +333,7 @@ if ($ws_admin && (post_value('ws_assist_stop_all') !== null) && function_exists(
 }
 
 if ($ws_permission !== null) {
-    require_once(PG_FUNCTIONS_DIR . '/includes/api/scopes.php');
+    pg_api_panel_require('scopes');
     ws_permission_window_save($ws_viewer, $ws_permission_subject, $ws_permission, api_scope_groups(), $liveform, $ws_warn);
 }
 
