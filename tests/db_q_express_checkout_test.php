@@ -61,7 +61,7 @@ function db_q_express_checkout_test_calls($path)
 			continue;
 		}
 
-		if ($token[0] !== T_STRING || !in_array($token[1], array('mysqli_query', 'db_q', 'db_q_rows'), true)) {
+		if ($token[0] !== T_STRING || !in_array($token[1], array('mysqli_query', 'db_q', 'db_q_rows', 'pg_contact_insert'), true)) {
 			continue;
 		}
 
@@ -111,7 +111,8 @@ function db_q_express_checkout_test_calls($path)
 
 		$calls[] = array(
 			'line' => $token[2],
-			'call' => ($token[1] === 'db_q_rows') ? 'db_q' : $token[1],
+			// A contact written with values goes to db_q() inside pg_contact_insert().
+			'call' => in_array($token[1], array('db_q_rows', 'pg_contact_insert'), true) ? 'db_q' : $token[1],
 			'text' => $sql,
 			'sql' => ($token[1] !== 'mysqli_query' && $arguments[0] === '$query') ? $query : $arguments[0],
 			'values' => isset($arguments[1]) ? $arguments[1] : '',

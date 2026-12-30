@@ -2441,6 +2441,7 @@
     "A new consultation request": "Una nueva solicitud de consulta",
     "A new contact": "Un contacto nuevo",
     "A new contact is added": "Se añade un contacto nuevo",
+    "A new contact never takes a number used before. No contact is changed.": "Un contacto nuevo nunca toma un número ya usado. No se cambia ningún contacto.",
     "A new contact who has not been asked about campaign e-mail no longer counts as a refusal of its address. The contacts already there are not changed.": "Un contacto nuevo al que no se ha preguntado por los correos de campaña ya no cuenta como un rechazo de su dirección. Los contactos que ya existen no se cambian.",
     "A new conversation in a support box is checked against its rules in order; the first that fits gives it to a person or closes it.": "Una conversación nueva en un buzón de soporte se compara con sus reglas en orden; la primera que coincide la asigna a una persona o la cierra.",
     "A new conversation was started here since. Open Conversations again to find this one.": "Desde entonces se inició aquí una conversación nueva. Vuelva a abrir Conversaciones para encontrar esta.",

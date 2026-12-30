@@ -115,6 +115,7 @@ require(PG_FUNCTIONS_DIR . '/includes/fn/marketing_refusal.php');
 
 // The other writers, out of the modules they are in.
 require_once(__DIR__ . '/function_text.php');
+require_once(__DIR__ . '/contact_insert_stand_in.php');
 pg_test_functions_define(array(
 	'includes/fn/privacy.php' => array('pg_consent_contact_opt_in'),
 	'includes/fn/core.php' => array('pg_csv_formula_starts', 'pg_csv_formula_unguard'),
@@ -132,7 +133,7 @@ pg_test_functions_define(array(
 	'includes/workspace/changes.php' => array('ws_change_contact_address_kept'),
 	'includes/workspace/contact_opt_in_undo.php' => array('ws_contact_opt_in_set_sql', 'ws_contact_opt_in_others_back'),
 ), '', function ($code) {
-	return str_replace(array('mysqli_fetch_assoc(', 'mysqli_insert_id(db::$con)'), array('fetch(', 'insert_id()'), $code);
+	return str_replace(array('mysqli_fetch_assoc(', 'mysqli_insert_id(db::$con)', PG_TEST_CONTACT_NUMBER_LOAD), array('fetch(', 'insert_id()', ''), $code);
 });
 
 require(PG_FUNCTIONS_DIR . '/includes/import/shopify.php');

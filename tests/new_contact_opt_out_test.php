@@ -32,8 +32,8 @@ function _new_contact_part($file, $from, $to)
 // new contact's own 0 would read as an opt-out of theirs.
 function _new_contact_starts_off($part)
 {
-	pg_assert_same(1, substr_count($part, 'INSERT INTO contacts SET '), 'one INSERT');
-	pg_assert_same(1, preg_match('/INSERT INTO contacts SET [^;]*" \. pg_contact_opt_in_sql\(false, true, 0\) \. "/', $part), 'the row takes the value of a question nobody asked, with its mark');
+	pg_assert_same(1, substr_count($part, 'pg_contact_insert('), 'one insert');
+	pg_assert_same(1, preg_match('/pg_contact_insert\([^;]*" \. pg_contact_opt_in_sql\(false, true, 0\) \. "/', $part), 'the row takes the value of a question nobody asked, with its mark');
 	pg_assert_false(strpos($part, 'pg_email_keep_opt_out('), 'no other contact of the address is written');
 }
 
@@ -45,7 +45,7 @@ function test_create_contact_on_edit_user_starts_off()
 
 	$part = _new_contact_part('includes/fn/user_own_contact.php', 'function pg_user_contact_make(', "\n}");
 	$asked = strpos($part, 'pg_contact_form_address_refused($email)');
-	$made = strpos($part, 'INSERT INTO contacts');
+	$made = strpos($part, 'pg_contact_insert(');
 	$kept = strpos($part, "pg_contact_form_new_opt_in_keep(\$contact_id, \$email, '')");
 
 	pg_assert_contains("pg_contact_form_new_opt_in_columns('', \$address_refused)", $part, 'a question nobody asked');
@@ -64,7 +64,7 @@ function test_email_preferences_new_contact_starts_off()
 	_new_contact_starts_off(_new_contact_part('email_preferences.php', 'if a contact was not found, create contact', '// if e-mail address has changed'));
 
 	$part = _new_contact_part('email_preferences.php', 'if a contact was not found, create contact', '$address_opted_out = false;');
-	$made = strpos($part, 'INSERT INTO contacts');
+	$made = strpos($part, 'pg_contact_insert(');
 	$answer = strpos($part, '(($opt_in_saved !== null) ? "opt_in = ?" . pg_contact_answered_sql()');
 
 	pg_assert_true(($made !== false) && ($answer !== false) && ($made < $answer), 'the answer comes after the row');
