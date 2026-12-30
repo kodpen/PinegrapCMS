@@ -77,7 +77,7 @@ function pg_stock_give_waiting($product_id, $before) { return 0; }
 // function_exists() asks for the global name.
 eval('function pg_schema_has($table, $column = "") { return PgOrderCancelStock\\pg_schema_has($table, $column); }');
 
-foreach (array('stock_sales', 'stock_locations', 'bundles', 'returns_stock', 'stock_put_back_note', 'units_to_send', 'order_cancel_stock', 'order_refund_stock', 'return_refund_unsent') as $module) {
+foreach (array('stock_sales', 'stock_locations', 'bundles', 'returns_stock', 'returns_kept_later', 'stock_put_back_note', 'units_to_send', 'order_cancel_stock', 'order_refund_stock', 'return_refund_unsent') as $module) {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php');
 	$source = preg_replace('/^\s*require_once\(.*\);\s*$/m', '', $source);
 	eval('namespace PgOrderCancelStock; ?>' . $source);

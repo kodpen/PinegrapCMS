@@ -1191,6 +1191,35 @@ function pg_credit_points_without_kept(array $lines, array $units, array $shares
 }
 
 /**
+ * The points a refund of a returned set left with the buyer for the parts
+ * they kept, that go back now that a later return brings the parts.
+ *
+ * @param int   $order_id
+ * @param int   $return_id the later return
+ * @param array $lines     pg_credit_points_order_lines()
+ * @return int
+ */
+function pg_credit_points_kept_back($order_id, $return_id, array $lines)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_kept_later.php');
+    $points = 0;
+
+    foreach (pg_return_later_steps($order_id, $return_id) as $item_id => $step) {
+        $left = 0;
+
+        foreach (array_keys($step['sources']) as $source_id) {
+            $units = (int) db_value("SELECT SUM(quantity) FROM order_return_items WHERE return_id = '" . (int) $source_id . "' AND order_item_id = '" . (int) $item_id . "'");
+            $share = pg_return_kept_shares($order_id, $source_id)[$item_id] ?? 0;
+            $left += (int) round(pg_credit_points_of_lines($lines, array($item_id => $units), true) * min(1, max(0, (float) $share)));
+        }
+
+        $points += (int) round($left * $step['upto']) - (int) round($left * $step['from']);
+    }
+
+    return $points;
+}
+
+/**
  * A refund of some of an order's lines (a return, the order screen's refund
  * by lines) takes back those lines' reward points, each unit once
  * (pg_credit_points_units_to_take()): a return recorded as refunded with 0
@@ -1238,7 +1267,8 @@ function pg_credit_points_lines_refunded($order_id, array $quantities, $return =
         $shares = pg_return_kept_shares($order['id'], (int) ($return['id'] ?? 0));
     }
 
-    $points = pg_credit_points_without_kept($lines, pg_credit_points_units_to_take($lines, $before, $add), $shares);
+    $points = pg_credit_points_without_kept($lines, pg_credit_points_units_to_take($lines, $before, $add), $shares)
+        + (is_array($return) ? pg_credit_points_kept_back((int) $order['id'], (int) ($return['id'] ?? 0), $lines) : 0);
 
     return pg_credit_points_take_back($user_id, $points, pg_order_log_number($order));
 }

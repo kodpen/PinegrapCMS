@@ -211,6 +211,24 @@ function test_site_keeper_run_takes_nothing_away_after_a_reading()
 	pg_assert_contains("=== 'away'", file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/assist_record.php'));
 }
 
+// What was left out stands in the run's record once, by its record.
+function test_site_keeper_run_names_what_it_left_out()
+{
+	eval('namespace PgKeeperAwayToldTest; class S { public static $log = ""; } ' . pg_test_function_source('ws_keeper_away_told') . '
+		function db_value($sql) { return S::$log; }
+		function ws_assist_log($id, $kind, $values) { S::$log .= json_encode(array("t" => 1, "kind" => $kind, "values" => $values)) . "\n"; }');
+
+	foreach (array(5, 5, 6) as $id) {
+		\PgKeeperAwayToldTest\ws_keeper_away_told(array('id' => 1), 'form', 'update', $id);
+	}
+
+	$lines = ws_assist_log_lines(\PgKeeperAwayToldTest\S::$log);
+	pg_assert_same(array(5, 6), array_map(function ($line) { return $line['values']['record_id']; }, $lines));
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_record.php');
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/assist_record.php');
+	pg_assert_contains("\$title(\$values['record_type'] ?? '', \$values['record_id'] ?? 0)", substr($source, strpos($source, "=== 'away'"), 400));
+}
+
 function test_site_keeper_run_is_told_what_waits_by_names_alone()
 {
 	pg_assert_same('', ws_keeper_waiting_brief(array(), 'd_care', 20));
@@ -223,7 +241,10 @@ function test_site_keeper_run_is_told_what_waits_by_names_alone()
 	pg_assert_contains('a new task: title', $told);
 	pg_assert_same(false, strpos($told, 'Ignore'), 'a value may hold words from outside');
 	pg_assert_same(false, strpos($told, 'Send it'));
-	pg_assert_same(false, strpos($told, 'propose nothing more'));
-	pg_assert_contains('propose nothing more', ws_keeper_waiting_brief($waiting, 'd_care', 2));
-	pg_assert_same(false, strpos(ws_keeper_waiting_brief($waiting, 'd_other', 2), 'propose nothing more'), 'the most is a duty\'s own');
+	pg_assert_same(false, strpos($told, 'is not kept in this run'), 'below the most');
+	$full = ws_keeper_waiting_brief($waiting, 'd_care', 2);
+	pg_assert_contains('what would have to wait for a person is not kept in this run', $full);
+	pg_assert_contains('Send what you can write by yourself as always', $full, 'a full duty goes on writing');
+	pg_assert_same(false, strpos($full, 'propose nothing more'));
+	pg_assert_same(false, strpos(ws_keeper_waiting_brief($waiting, 'd_other', 2), 'is not kept in this run'), 'the most is a duty\'s own');
 }

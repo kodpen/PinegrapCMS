@@ -23,6 +23,9 @@ description: Translation updates over the API (TS7): start, list, read with fail
 - Data: id, language, scope, engine, status (done/failed/cancelled), total, translated, failed, error, `fallback_update_id` (the update opened on the fallback engine for the failed texts, null for none). No stored value was added.
 - The catalogue and scope come through the module seam (`translate_webhook_events()`, `translate_webhook_event_scopes()`), fields and sample in `includes/translate/webhook_payloads.php`.
 
+## Does every application read every text of an update?
+- A record's texts ask for `forms:read` as well: docs/memory/api/translations-api-record-texts.md.
+
 ## Where is it tested?
 - `tests/translate_api_updates_test.php`; the event in `webhook_event_payloads_test.php` and `webhook_event_scopes_test.php`, whose catalogues now take the translation module.
 

@@ -228,13 +228,15 @@ function test_site_brief_page_names_read_as_pages()
 	$keys = array();
 	$file = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/site_brief.php');
 	preg_match('/function pg_site_brief_page_names\(\).*?\n}/s', $file, $body);
-	preg_match_all("/'([a-z]+)'\s*=>\s*lang\('([^']+)'\)/", $body[0], $m, PREG_SET_ORDER);
+	// A name is lang('…'), or a key of its own read with if_known first.
+	preg_match_all("/'([a-z]+)'\s*=>\s*\(?lang\((?:array\('string' => )?'([^']+)'/", $body[0], $m, PREG_SET_ORDER);
 	foreach ($m as $row) {
 		$keys[$row[1]] = $row[2];
 	}
 	pg_assert_same(pg_site_brief_page_keys(), array_keys($keys), 'a key a chip, read from its lang()');
 	pg_assert_same('Ana sayfa', isset($tr[$keys['home']]) ? $tr[$keys['home']] : '', 'Home reads as the home page');
 	pg_assert_same('İletişim', isset($tr[$keys['contact']]) ? $tr[$keys['contact']] : '', 'Contact reads as the contact page');
+	pg_assert_same('Hizmetler', isset($tr[$keys['services']]) ? $tr[$keys['services']] : '', 'Services reads as what the business offers');
 	foreach ($keys as $key => $english) {
 		pg_assert_true(isset($tr[$english]) && $tr[$english] !== '', $key . ': translated');
 	}

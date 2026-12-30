@@ -57,14 +57,14 @@ function test_visitors_clicks_section_prints_labels_as_text()
 	$element = visitors_clicks_test_element();
 	$period = visitors_clicks_test_period();
 
-	$list = pg_visitors_table(
-		array('Page', 'Views', 'Half', 'Most clicked', 'Share'),
-		pg_visitors_clicks_page_rows(array(array('page_id' => 4, 'page_name' => '<b>Home</b>', 'views' => 20, 'half_tenth' => 6, 'top' => $element)), $period, '')
-	);
+	$list = pg_visitors_clicks_page_rows(array(array('page_id' => 4, 'page_name' => '<b>Home</b>', 'views' => 20, 'clicks' => 7, 'records' => array(
+		'rows' => array(array('label' => $element['label'], 'url' => 'visitors.php?a=1&b="', 'views' => 5, 'clicks' => 2)), 'rest' => '<i>rest</i>'))), $period, '');
 
-	pg_assert_true(strpos($list, '<script>') === false, 'no script tag from a label in the pages list');
-	pg_assert_contains('&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt; Buy', $list, 'the label as text');
+	pg_assert_true(strpos($list, '<script>') === false, 'no script tag from a record\'s name');
+	pg_assert_contains('&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt; Buy', $list, 'the name as text');
 	pg_assert_contains('&lt;b&gt;Home&lt;/b&gt;', $list, 'the page name as text');
+	pg_assert_contains('&lt;i&gt;rest&lt;/i&gt;', $list);
+	pg_assert_contains('visitors.php?a=1&amp;b=&quot;', $list, 'the address escaped');
 
 	$page = pg_visitors_table(
 		array('Part', 'Kind', 'Label', 'Address', 'Clicks', 'Share'),
@@ -104,8 +104,40 @@ function test_visitors_clicks_rows_name_an_address_once_and_break()
 	$rows = pg_visitors_clicks_element_rows(array('views' => 50, 'elements' => array($labelled), 'other' => 0, 'reach' => array()));
 	pg_assert_contains(h(pg_visitors_clicks_area('nav') . ' · ' . lang('Link') . ' · /contact'), $rows[0][0]['html'], 'a labelled element keeps its address in the note');
 
-	$pages = pg_visitors_clicks_page_rows(array(array('page_id' => 4, 'page_name' => 'averyveryverylongpagenamewithoutanyspace', 'views' => 20, 'half_tenth' => 6, 'top' => null)), visitors_clicks_test_period(), '');
-	pg_assert_contains('class="text-break"', $pages[0][0]['html'], 'a page name breaks');
+	$pages = pg_visitors_clicks_page_rows(array(array('page_id' => 4, 'page_name' => 'averyveryverylongpagenamewithoutanyspace', 'views' => 20, 'clicks' => 3)), visitors_clicks_test_period(), '');
+	pg_assert_contains('class="text-break"', $pages, 'a page name breaks');
+}
+
+// Each page with its records under it: the first page that has any is open,
+// the last row holds what the page counted beside the records shown.
+function test_visitors_clicks_list_opens_the_first_page_with_records()
+{
+	$record = array('label' => 'One', 'url' => 'visitors.php?record=form.1', 'views' => 6, 'clicks' => 2);
+	$page = array('page_name' => 'p', 'views' => 20, 'clicks' => 7);
+	$list = pg_visitors_clicks_page_rows(array(
+		array('page_id' => 1) + $page,
+		array('page_id' => 2, 'records' => array('rows' => array($record), 'rest' => 'Rest')) + $page,
+		array('page_id' => 3, 'records' => array('rows' => array($record), 'rest' => '')) + $page,
+	), visitors_clicks_test_period(), 'mobile');
+
+	pg_assert_same(2, substr_count($list, 'data-pg-unfold'), 'a button only where there are records');
+	pg_assert_contains('id="pg_visitors_clicks_records_2">', $list, 'the first with records is shown');
+	pg_assert_contains('id="pg_visitors_clicks_records_3" hidden>', $list, 'the next is folded');
+	pg_assert_same(1, substr_count($list, 'aria-expanded="true"'));
+	pg_assert_contains('<tr class="is-rest"><th scope="row">Rest</th><td class="text-end">14</td><td class="text-end">5</td></tr>', $list);
+	pg_assert_same(1, substr_count($list, 'is-rest'), 'no last row without others');
+	pg_assert_contains('clicks_device=mobile&amp;clicks_page=1#clicks', $list, 'a page opens its own view, the device kept');
+
+	$less = pg_visitors_clicks_page_rows(array(array('page_id' => 2, 'page_name' => 'p', 'views' => 3, 'clicks' => 0, 'records' => array('rows' => array($record), 'rest' => 'Rest'))), visitors_clicks_test_period(), '');
+	pg_assert_contains('Rest</th><td class="text-end">0</td><td class="text-end">0</td>', $less, 'never less than none');
+}
+
+function test_visitors_clicks_rest_names_what_is_not_listed()
+{
+	pg_assert_same('', pg_visitors_clicks_rest('article', 0));
+	pg_assert_same(lang(array('string' => 'Other articles: {var:1}', 'vars' => array('62'))), pg_visitors_clicks_rest('article', 62));
+	pg_assert_same(lang(array('string' => 'Other products: {var:1}', 'vars' => array('2'))), pg_visitors_clicks_rest('product', 2));
+	pg_assert_same(lang('Other records'), pg_visitors_clicks_rest('product', 2, true), 'no number when not all were read');
 }
 
 function test_visitors_clicks_route_gives_labels_as_text()

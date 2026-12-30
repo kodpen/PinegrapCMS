@@ -277,13 +277,26 @@ function pg_theme_keep_page_styles($theme_id, $device_type)
         return;
     }
 
-    db("DELETE FROM preview_styles WHERE (theme_id = '" . $theme_id . "') AND (device_type = '" . $device_type . "')");
+    // The pages without a row get one before a stored row is changed or goes,
+    // so a refused row leaves the theme the styles it had.
+    $rows = "(theme_id = '" . $theme_id . "') AND (device_type = '" . $device_type . "')";
+    $styled = "SELECT page_id FROM page WHERE (" . $column . " != '0') AND (" . $column . " IS NOT NULL)";
 
     db(
         "INSERT INTO preview_styles (page_id, theme_id, style_id, device_type)
         SELECT page_id, '" . $theme_id . "', " . $column . ", '" . $device_type . "'
         FROM page
-        WHERE (" . $column . " != '0') AND (" . $column . " IS NOT NULL)");
+        WHERE
+            (" . $column . " != '0')
+            AND (" . $column . " IS NOT NULL)
+            AND (page_id NOT IN (SELECT page_id FROM preview_styles WHERE " . $rows . "))");
+
+    db(
+        "UPDATE preview_styles
+        SET style_id = (SELECT " . $column . " FROM page WHERE page.page_id = preview_styles.page_id)
+        WHERE " . $rows . " AND (page_id IN (" . $styled . "))");
+
+    db("DELETE FROM preview_styles WHERE " . $rows . " AND (page_id NOT IN (" . $styled . "))");
 }
 
 /**

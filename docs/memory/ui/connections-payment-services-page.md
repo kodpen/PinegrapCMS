@@ -28,7 +28,7 @@ module: payments, connections_screen
 
 ## Who may change them, and the registry?
 - Who may open Site Settings › Ecommerce (`connections_commerce_may_manage()`; `pg_connections_screen_commerce_pages()`).
-- Registry: `place` `connections.php`, `found_at` the card (`pgset-payments`, Givex `pgset-giftcards`), state `pg_payment_connection_ready()`: taking payments with the required keys stored (on PayPal's page either of the two).
+- Registry: `place` `connections.php`, `found_at` the card (`pgset-payments`, Givex `pgset-giftcards`), state `pg_payment_connection_ready()`: taking payments with the required keys stored (on PayPal's page either of the two). Keys stored and not in use: `connections-keys-not-in-use.md`.
 - No data step, table or column: the same `connect_apps` rows and `config` columns.
 
 Stripe's page (field order, labels, webhook events, mode links): `connections-stripe-page.md`.

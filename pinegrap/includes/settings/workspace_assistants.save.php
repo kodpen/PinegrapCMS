@@ -274,6 +274,12 @@ if ($ws_ai !== null) {
     ws_ai_settings_write($ws_ai, $liveform, $ws_warn);
 }
 
+// Its switch "Web search", apart from the connection: it checks no licence.
+if ($ws_admin && function_exists('ws_ai_schema_ready') && ws_ai_schema_ready()) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
+    ws_ai_web_switch_save(ws_ai_web_switch_sent($_POST));
+}
+
 if ($ws_voice !== null) {
     ws_voice_settings_write($ws_voice, $liveform, $ws_warn);
 }

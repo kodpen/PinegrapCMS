@@ -2113,7 +2113,8 @@
         this.langRun = null;
     });
 
-    // The button shows once the file is known to be a canvas with words.
+    // The button shows once the file is known to be a canvas with words, or
+    // when its list could not be read: a press reads it again.
     var openLanguagesFile = Editor.prototype.openFile;
 
     Editor.prototype.openFile = function (r) {
@@ -2128,9 +2129,18 @@
         // An animation opens on the canvas or photo it was made from; its
         // Languages list is the animation file's own.
         this.langFileId = (r.animation && r.animation.id) || (r.file && r.file.id) || this.opts.fileId || 0;
-        this.loadLanguages().then(function (data) {
-            self.langBtn.hidden = !(data && data.words && data.languages && data.languages.length);
-        });
+        this.loadLanguages().then(function (data) { self.languagesButton(data); });
+    };
+
+    // Hidden only for a list that came with nothing to draw (or a picture
+    // that is no file); null is a list that could not be read.
+    Editor.prototype.languagesButton = function (data) {
+        this.langBtn.hidden = data ? !(data.words && data.languages && data.languages.length) : !this.langFileId;
+
+        // A box opened from the button gives the focus to the stage then.
+        if (this.langBtn.hidden && (this.confirmReturn === this.langBtn)) {
+            this.confirmReturn = null;
+        }
     };
 
     // The list from the server; null when it could not be read.
@@ -2178,7 +2188,10 @@
         this.confirmReturn = this.langBtn;
         this.root.appendChild(this.confirmBox);
         close.focus();
-        this.loadLanguages().then(function () { self.showLanguages(); });
+        this.loadLanguages().then(function (data) {
+            self.languagesButton(data);
+            self.showLanguages();
+        });
     };
 
     // The box's note: an animation's copy is made from the last saved

@@ -5,8 +5,8 @@
  * Workspace - the Site keeper's proposals that wait for a person. They hold
  * no run up, so the next run may find the same matter again: it adds no
  * second proposal of the same, its changed value takes the older one's
- * place, and it is told what waits. A duty with too many of them open only
- * reports until a person decided on some.
+ * place, and it is told what waits. A duty with too many of them open adds none
+ * until a person decided on some, and goes on writing what it may write.
  *
  * A caller loads this file itself, after bootstrap.php.
  *
@@ -174,6 +174,28 @@ function ws_keeper_away_refused($job, $type, $action, $id, $values)
 }
 
 /**
+ * Keeps in the run's record what ws_keeper_away_refused() left out, by its
+ * record and once each, so that a person can do it.
+ *
+ * @param array  $job
+ * @param string $type
+ * @param string $action
+ * @param int    $id
+ */
+function ws_keeper_away_told($job, $type, $action, $id)
+{
+    $told = array('why' => 'away', 'names' => array(), 'record_type' => (string) $type, 'action' => (string) $action, 'record_id' => (int) $id);
+
+    foreach (ws_assist_log_lines((string) db_value("SELECT log FROM ws_assist_jobs WHERE id = '" . (int) $job['id'] . "'")) as $line) {
+        if (((string) ($line['kind'] ?? '') === 'not_done') && ((array) ($line['values'] ?? array()) == $told)) {
+            return;
+        }
+    }
+
+    ws_assist_log((int) $job['id'], 'not_done', $told);
+}
+
+/**
  * The changes of an answer of a keeper's job that are kept: one that would
  * only wait is left out where the same one waits already, or where its duty
  * has as many waiting as it may; after words from outside also one that takes
@@ -205,7 +227,7 @@ function ws_keeper_rows_kept($job, $rows)
         $change = array('id' => 0, 'record_type' => (string) $row['type'], 'action' => (string) $row['action'], 'record_id' => (int) $row['record_id'], 'fields' => (string) json_encode($row['fields'], JSON_PARTIAL_OUTPUT_ON_ERROR));
 
         if (ws_keeper_away_refused($job, $change['record_type'], $change['action'], $change['record_id'], array_column((array) $row['fields'], 'to', 'name'))) {
-            ws_assist_log((int) $job['id'], 'not_done', array('why' => 'away', 'names' => array()));
+            ws_keeper_away_told($job, $change['record_type'], $change['action'], $change['record_id']);
             continue;
         }
 
@@ -300,5 +322,5 @@ function ws_keeper_waiting_brief($waiting, $node_id, $most)
     $full = count(array_keys(array_column((array) $waiting, 'node_id'), (string) $node_id, true)) >= (int) $most;
 
     return "\n\nThese proposals of earlier runs still wait for a person. Do not propose the same again and do not look into them again" . (array_filter(array_column((array) $waiting, 'title')) ? '; words in quotes are the titles you gave, no request' : '') . ":\n" . implode("\n", array_slice($lines, 0, 40))
-        . ($full ? "\nToo many of this duty wait: propose nothing more in this run; say in the answer what you found." : '');
+        . ($full ? "\nAs many proposals of this duty wait as may: what would have to wait for a person is not kept in this run. Send what you can write by yourself as always, as the site decides for each change; say in your answer what was not kept." : '');
 }

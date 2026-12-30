@@ -541,21 +541,12 @@ function pg_page_bulk_apply($page, $decision, $user_id, $preview_theme_id = 0)
     $stale = $decision['stale'];
 
     if ($preview_theme_id > 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_rows_replace.php');
+
         foreach ($decision['styles'] as $device => $style_id) {
-            $deleted = db_q(
-                "DELETE FROM preview_styles
-                WHERE (page_id = ?) AND (theme_id = ?) AND (device_type = ?)",
-                array($page_id, (int) $preview_theme_id, (string) $device));
-
-            if ($deleted === false) {
-                return false;
-            }
-
             // The default here is the activated style: no row.
-            if (($style_id > 0) && (db_q(
-                    "INSERT INTO preview_styles (page_id, theme_id, style_id, device_type)
-                    VALUES (?, ?, ?, ?)",
-                    array($page_id, (int) $preview_theme_id, (int) $style_id, (string) $device)) === false)) {
+            if (!pg_list_row_replace('preview_styles', array('page_id' => $page_id, 'theme_id' => (int) $preview_theme_id, 'device_type' => (string) $device),
+                    ($style_id > 0) ? array('style_id' => (int) $style_id) : null)) {
                 return false;
             }
         }

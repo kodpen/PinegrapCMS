@@ -68,7 +68,7 @@ function test_settings_assistants_groups_five_labels_and_their_rows()
 
 	pg_assert_same(array(
 		array('ws-agents'),
-		array('ws-standing', 'ws-content-rules'),
+		array('ws-permissions', 'ws-standing', 'ws-content-rules'),
 		array('ws-keeper', 'ws-digest', 'ws-assist'),
 		array('ws-mcp', 'ws-voice', 'ws-canvas-templates'),
 		array('ws-use'),

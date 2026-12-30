@@ -53,6 +53,7 @@ function db($sql)
 		preg_match_all("/(\w+) = ('(?:[^']|'')*')/", $found[2], $sets);
 		$sql = 'INSERT OR IGNORE INTO ' . $found[1] . ' (' . implode(',', $sets[1]) . ') VALUES (' . implode(',', $sets[2]) . ')';
 	}
+	if (strpos($sql, 'ON DUPLICATE KEY UPDATE') !== false) { $sql = preg_replace('/^INSERT /', 'INSERT OR REPLACE ', trim(preg_replace('/ON DUPLICATE KEY UPDATE.*$/s', '', $sql))); }
 	$asked[] = $sql;
 	$result = $pdo->query($sql);
 	$affected = $result->rowCount();

@@ -108,7 +108,7 @@ function pg_payment_stripe_fields()
             'name'  => 'link',
             'type'  => 'switch',
             'label' => lang('Offer Link'),
-            'help'  => lang('Stripe\'s one-click checkout beside the card. Turn Link on in the Stripe Dashboard first.'),
+            'help'  => lang('On: Stripe\'s one-click checkout (Link) is shown beside the card; turn it on in Stripe too: Settings › Payments › Payment methods. Off: Link is not shown.'),
         ),
     ), pg_payment_stripe_method_fields(pg_payment_stripe_store_currencies()));
 }
@@ -187,8 +187,9 @@ function pg_payment_stripe_guide($settings)
             array('label' => 'Webhooks', 'url' => pg_payment_stripe_dashboard_url($mode, '/workbench/webhooks')),
         ),
         'webhook' => array(
-            'steps'  => lang('In Stripe: Developers › Workbench › Webhooks › Add destination. Tick these events, choose Webhook endpoint, and paste this address as the Endpoint URL.'),
+            'steps'  => lang('In Stripe: Developers › Workbench › Webhooks › Add destination. Tick these events and press Continue, choose Webhook endpoint and press Continue, paste this address as the Endpoint URL and press Create destination.'),
             'events' => $events,
+            'existing' => lang('Already have a destination for this address? Open it in Webhooks, choose Edit destination, tick the missing events under All events and press Save destination.'),
             'link'   => array(
                 'label' => lang('Open the form with the events ticked'),
                 'url'   => pg_payment_stripe_dashboard_url($mode, '/workbench/webhooks/create') . '?events=' . implode(',', $events),
@@ -260,13 +261,28 @@ function pg_payment_stripe_cancel($order, $transaction_id)
 
 function pg_payment_stripe_notify($headers, $body)
 {
-    // Stripe waits for the answer to its message: a read made for it is
-    // given up soon.
-    $http = function ($secret_key, $method, $path, $params, $idempotency_key) {
-        return pg_payment_stripe_request($secret_key, $method, $path, $params, $idempotency_key, 8);
-    };
+    return pg_payment_stripe_notify_with($headers, $body, pg_payment_stripe_settings(), time(), 'pg_payment_stripe_message_request');
+}
 
-    return pg_payment_stripe_notify_with($headers, $body, pg_payment_stripe_settings(), time(), $http);
+function pg_payment_stripe_paid_details($order, $amount, $transaction_id)
+{
+    return pg_payment_stripe_paid_details_with($order, $amount, $transaction_id, pg_payment_stripe_settings(), 'pg_payment_stripe_message_request');
+}
+
+/**
+ * pg_payment_stripe_request() for a read made while Stripe waits for the
+ * answer to its message: given up soon.
+ *
+ * @param string $secret_key
+ * @param string $method
+ * @param string $path
+ * @param array  $params
+ * @param string $idempotency_key
+ * @return array
+ */
+function pg_payment_stripe_message_request($secret_key, $method, $path, $params, $idempotency_key)
+{
+    return pg_payment_stripe_request($secret_key, $method, $path, $params, $idempotency_key, 8);
 }
 
 function pg_payment_stripe_charge_renewal($subscription)
@@ -871,7 +887,8 @@ function pg_payment_stripe_request($secret_key, $method, $path, $params, $idempo
  * @return array ok (bool: a 2xx answer with a body), status, body (array),
  *               message (Stripe's or the transport's words), code
  *               (error.decline_code or error.code; 'unreached' when Stripe
- *               did not answer), unsent (bool: the request never left)
+ *               did not answer), type (error.type, '' without one), unsent
+ *               (bool: the request never left)
  */
 function pg_payment_stripe_call($http, $settings, $method, $path, $params = array(), $idempotency_key = '')
 {
@@ -904,8 +921,21 @@ function pg_payment_stripe_call($http, $settings, $method, $path, $params = arra
         'body'    => $body,
         'message' => $message,
         'code'    => $code,
+        'type'    => pg_payment_stripe_error_type($error),
         'unsent'  => ($status === 0) && !empty($response['unsent']),
     );
+}
+
+/**
+ * The type of an error of Stripe: card_error, invalid_request_error,
+ * api_error, idempotency_error. Pure.
+ *
+ * @param array $error error, last_payment_error or last_setup_error
+ * @return string '' without one
+ */
+function pg_payment_stripe_error_type($error)
+{
+    return (isset($error['type']) && is_string($error['type'])) ? trim($error['type']) : '';
 }
 
 /**
@@ -970,13 +1000,34 @@ function pg_payment_stripe_charge_unanswered($order, $call)
 
 /**
  * The sentence the visitor reads for a refused payment: one of the site's own
- * for the common reasons, Stripe's words otherwise.
+ * for the common reasons, Stripe's words for any other card error, which are
+ * written for the card's owner. The words of every other type are about the
+ * request or the shop's account, so the visitor reads the general sentence.
+ * Pure.
  *
  * @param string $code    a decline code or error code
  * @param string $message Stripe's message
+ * @param string $type    the error's type, '' without one
  * @return string
  */
-function pg_payment_stripe_visitor_error($code, $message)
+function pg_payment_stripe_visitor_error($code, $message, $type)
+{
+    $known = pg_payment_stripe_known_error($code);
+
+    if ($known !== '') {
+        return $known;
+    }
+
+    return (($type === 'card_error') && ($message !== '')) ? $message : lang('The payment was not accepted.');
+}
+
+/**
+ * The site's own sentence for a common reason. Pure.
+ *
+ * @param string $code a decline code or error code
+ * @return string '' for any other code
+ */
+function pg_payment_stripe_known_error($code)
 {
     switch ((string) $code) {
         case 'unreached':
@@ -1010,7 +1061,83 @@ function pg_payment_stripe_visitor_error($code, $message)
             return lang('Your card was declined.');
     }
 
-    return ($message !== '') ? $message : lang('The payment was not accepted.');
+    return '';
+}
+
+/**
+ * What stands in the brackets of a log line: the error's code, else its type.
+ * Pure.
+ *
+ * @param string $code
+ * @param string $type
+ * @return string '' when there is neither
+ */
+function pg_payment_stripe_log_code($code, $type)
+{
+    $code = ($code !== '') ? $code : $type;
+
+    return ($code !== '') ? ' (' . $code . ')' : '';
+}
+
+/**
+ * The sentence the visitor reads for a call Stripe refused. A refusal of the
+ * shop's key, which no card or second try helps, is told without Stripe's
+ * words: those are the shop's, in the log and in raw. Pure.
+ *
+ * @param array $call  pg_payment_stripe_call() or pg_payment_stripe_customer_with()
+ * @param bool  $setup a card was to be kept, not a payment made
+ * @return string '' only for $setup, as pg_payment_stripe_setup_error()
+ */
+function pg_payment_stripe_call_error($call, $setup = false)
+{
+    if (pg_payment_stripe_key_fault($call)) {
+        return lang('This payment method is not available.');
+    }
+
+    return $setup
+        ? pg_payment_stripe_setup_error($call['code'], $call['message'], $call['type'])
+        : pg_payment_stripe_visitor_error($call['code'], $call['message'], $call['type']);
+}
+
+/**
+ * The sentence the visitor reads for an exception of the bundled Stripe
+ * library (Stripe (classic)), by the same rule as a call of this driver. Pure.
+ *
+ * @param Exception $exception
+ * @return string
+ */
+function pg_payment_stripe_classic_error($exception)
+{
+    if ($exception instanceof Stripe_ApiConnectionError) {
+        return pg_payment_stripe_known_error('unreached');
+    }
+
+    $status = ($exception instanceof Stripe_Error) ? (int) $exception->getHttpStatus() : 0;
+
+    // Without an answer the words are the library's own (no key, for one).
+    if ($status === 0) {
+        return lang('The payment was not accepted.');
+    }
+
+    $answer = array('status' => $status, 'body' => $exception->getJsonBody());
+
+    return pg_payment_stripe_call_error(pg_payment_stripe_call(function () use ($answer) {
+        return $answer;
+    }, array('secret_key' => ''), '', ''));
+}
+
+/**
+ * Whether Stripe refused a call over the shop's key: pg_payment_stripe_keys_raw(),
+ * or a live key asked about an object of test mode, which a renewal does not
+ * count as the key's fault but which names the key all the same. Pure.
+ *
+ * @param array $call
+ * @return bool
+ */
+function pg_payment_stripe_key_fault($call)
+{
+    return (pg_payment_stripe_keys_raw($call) !== array())
+        || (($call['code'] === 'resource_missing') && (stripos($call['message'], 'exists in test mode, but a live mode key') !== false));
 }
 
 /**
@@ -1021,9 +1148,10 @@ function pg_payment_stripe_visitor_error($code, $message)
  * @param string $message Stripe's words, for the log
  * @param string $code
  * @param array  $state   what to keep waiting with (empty ends the wait)
+ * @param string $type    the error's type, for the log when it has no code
  * @return array
  */
-function pg_payment_stripe_refused($order, $error, $message, $code, $state = array())
+function pg_payment_stripe_refused($order, $error, $message, $code, $state = array(), $type = '')
 {
     $order_id = (int) pg_payment_stripe_order_value($order, 'id');
     $detail = ($message !== '') ? $message : $error;
@@ -1032,7 +1160,7 @@ function pg_payment_stripe_refused($order, $error, $message, $code, $state = arr
         'success' => false,
         'error'   => $error,
         'state'   => $state,
-        'log'     => array(pg_log_lang(array('string' => 'Stripe payment for order #{var:1} was not accepted: {var:2}{var:3}.', 'vars' => array($order_id, $detail, (($code !== '') ? ' (' . $code . ')' : ''))))),
+        'log'     => array(pg_log_lang(array('string' => 'Stripe payment for order #{var:1} was not accepted: {var:2}{var:3}.', 'vars' => array($order_id, $detail, pg_payment_stripe_log_code($code, $type))))),
         'raw'     => array('message' => $message, 'code' => $code),
     );
 }
@@ -1320,7 +1448,7 @@ function pg_payment_stripe_earlier_with($order, $amount, $settings, $http)
             'payment_intent' => $intent_id,
             'order_id'       => $order_id,
             'amount'         => (int) pg_payment_stripe_order_value($order, 'total'),
-        )), 'log' => array());
+        ), $call['type']), 'log' => array());
     }
 
     $intent = $call['body'];
@@ -1477,6 +1605,9 @@ function pg_payment_stripe_charge_with($order, $amount, $payment, $settings, $ht
         'confirm'              => true,
         'confirmation_token'   => $token,
         'payment_method_types' => pg_payment_stripe_method_types($settings['currency'], $settings, !empty($payment['recurring'])),
+        // The checkout follows an address (redirect_to_url), never a step
+        // Stripe.js would have to show in the page.
+        'use_stripe_sdk'       => false,
         'capture_method'       => $settings['capture'],
         'metadata'             => array(
             'order_id'       => $order_id,
@@ -1503,7 +1634,7 @@ function pg_payment_stripe_charge_with($order, $amount, $payment, $settings, $ht
         $customer = pg_payment_stripe_customer_with($order, $payment, $token, $settings, $http);
 
         if (!$customer['ok']) {
-            return pg_payment_stripe_refused($order, pg_payment_stripe_visitor_error($customer['code'], $customer['message']), $customer['message'], $customer['code']);
+            return pg_payment_stripe_refused($order, pg_payment_stripe_call_error($customer), $customer['message'], $customer['code'], array(), $customer['type']);
         }
 
         $params['customer'] = $customer['id'];
@@ -1522,7 +1653,7 @@ function pg_payment_stripe_charge_with($order, $amount, $payment, $settings, $ht
     }
 
     if (!$call['ok']) {
-        return pg_payment_stripe_refused($order, pg_payment_stripe_visitor_error($call['code'], $call['message']), $call['message'], $call['code']);
+        return pg_payment_stripe_refused($order, pg_payment_stripe_call_error($call), $call['message'], $call['code'], array(), $call['type']);
     }
 
     return pg_payment_stripe_intent_answer($order, $amount, $call['body'], $settings, $http, true);
@@ -1606,9 +1737,9 @@ function pg_payment_stripe_blik_authorize_with($order, $amount, $payment, $setti
         // keeps the general sentence.
         $error = (($call['status'] === 402) || in_array($call['code'], array('code_invalid', 'code_expired'), true))
             ? pg_payment_stripe_blik_error($call['code'], $call['code'])
-            : pg_payment_stripe_visitor_error($call['code'], $call['message']);
+            : pg_payment_stripe_call_error($call);
 
-        return pg_payment_stripe_refused($order, $error, $call['message'], $call['code']);
+        return pg_payment_stripe_refused($order, $error, $call['message'], $call['code'], array(), $call['type']);
     }
 
     return pg_payment_stripe_intent_answer($order, $amount, $call['body'], $settings, $http, true, array(
@@ -1659,7 +1790,7 @@ function pg_payment_stripe_complete_with($order, $amount, $return, $state, $sett
         return pg_payment_return_unanswered('Stripe', $order_id, pg_payment_no_keys_message(), $state);
     }
 
-    $call = pg_payment_stripe_call($http, $settings, 'GET', '/v1/payment_intents/' . $intent_id, array('expand' => array('payment_method', 'latest_charge.balance_transaction')));
+    $call = pg_payment_stripe_read_intent($intent_id, $settings, $http);
 
     // Only "no such payment" says something of it. No answer, a server error,
     // a refused key or too many requests leave open whether it was paid.
@@ -1668,7 +1799,7 @@ function pg_payment_stripe_complete_with($order, $amount, $return, $state, $sett
     }
 
     if (!$call['ok']) {
-        return pg_payment_stripe_refused($order, lang('The payment could not be verified. Please try again.'), $call['message'], $call['code'], $state);
+        return pg_payment_stripe_refused($order, lang('The payment could not be verified. Please try again.'), $call['message'], $call['code'], $state, $call['type']);
     }
 
     $intent = $call['body'];
@@ -1699,6 +1830,63 @@ function pg_payment_stripe_complete_with($order, $amount, $return, $state, $sett
     }
 
     return pg_payment_stripe_intent_answer($order, $amount, $intent, $settings, $http, false);
+}
+
+/**
+ * Asks Stripe for a PaymentIntent with what an order keeps of it: the payment
+ * method and the charge's balance transaction, which names the fee.
+ *
+ * @param string   $intent_id
+ * @param array    $settings
+ * @param callable $http
+ * @return array pg_payment_stripe_call()
+ */
+function pg_payment_stripe_read_intent($intent_id, $settings, $http)
+{
+    return pg_payment_stripe_call($http, $settings, 'GET', '/v1/payment_intents/' . $intent_id, array('expand' => array('payment_method', 'latest_charge.balance_transaction')));
+}
+
+/**
+ * What an order completed by Stripe's message keeps of its payment. The
+ * message names the payment method and the charge by their ids alone, so the
+ * payment is read once. A read that fails gives a line for the log; the order
+ * is completed without the card.
+ *
+ * @param array    $order
+ * @param int      $amount         hundredths the verified message names
+ * @param string   $transaction_id the PaymentIntent's id
+ * @param array    $settings
+ * @param callable $http
+ * @return array an answer: the card_* and fee keys only
+ */
+function pg_payment_stripe_paid_details_with($order, $amount, $transaction_id, $settings, $http)
+{
+    // The order's own currency: its amounts are kept in it (order_currency.php).
+    $settings = pg_payment_stripe_order_settings($settings, $order);
+    $transaction_id = (string) $transaction_id;
+
+    if (preg_match('/^pi_[A-Za-z0-9]{1,250}$/', $transaction_id) !== 1) {
+        return pg_payment_failure(lang('The payment could not be verified. Please try again.'));
+    }
+
+    $reason = pg_payment_no_keys_message();
+
+    if ($settings['secret_key'] !== '') {
+        $call = pg_payment_stripe_read_intent($transaction_id, $settings, $http);
+
+        if ($call['ok'] && isset($call['body']['id']) && ($call['body']['id'] === $transaction_id)) {
+            return array_merge(
+                pg_payment_stripe_card_details($call['body']),
+                array('success' => true, 'status' => 'paid'),
+                pg_payment_stripe_fee($call['body'], $amount, $settings));
+        }
+
+        $reason = ($call['message'] !== '') ? $call['message'] : 'HTTP ' . $call['status'];
+    }
+
+    return pg_payment_failure_logged(lang('The payment could not be verified. Please try again.'), array(pg_log_lang(array(
+        'string' => 'The card of payment {var:1} could not be read from Stripe ({var:2}). The order is completed without it.',
+        'vars'   => array($transaction_id, $reason)))));
 }
 
 /**
@@ -1813,6 +2001,7 @@ function pg_payment_stripe_intent_answer($order, $amount, $intent, $settings, $h
                 }
             }
 
+            $error_type = pg_payment_stripe_error_type($error);
             $type = pg_payment_stripe_intent_method_type($intent);
             $error_code = (isset($error['code']) && is_scalar($error['code'])) ? (string) $error['code'] : '';
 
@@ -1823,10 +2012,10 @@ function pg_payment_stripe_intent_answer($order, $amount, $intent, $settings, $h
                 // the service refused) is not a card: the card sentences
                 // would send them looking for a card problem.
                 $visitor = pg_payment_stripe_method_refused($type);
-                $visitor = ($visitor !== '') ? $visitor : pg_payment_stripe_visitor_error($code, $message);
+                $visitor = ($visitor !== '') ? $visitor : pg_payment_stripe_visitor_error($code, $message, $error_type);
             }
 
-            return pg_payment_stripe_refused($order, $visitor, $message, $code);
+            return pg_payment_stripe_refused($order, $visitor, $message, $code, array(), $error_type);
 
         case 'canceled':
             return pg_payment_stripe_refused($order, lang('The payment was cancelled.'), 'PaymentIntent ' . $intent_id . ' was canceled', '');
@@ -2311,7 +2500,7 @@ function pg_payment_stripe_setup_confirm_with($order, $payment, $token, $setting
     $customer = pg_payment_stripe_customer_with($order, $payment, $token, $settings, $http);
 
     if (!$customer['ok']) {
-        return pg_payment_stripe_setup_refused($order, pg_payment_stripe_setup_error($customer['code'], $customer['message']), $customer['message'], $customer['code']);
+        return pg_payment_stripe_setup_refused($order, pg_payment_stripe_call_error($customer, true), $customer['message'], $customer['code'], array(), $customer['type']);
     }
 
     $params = array(
@@ -2347,7 +2536,7 @@ function pg_payment_stripe_setup_confirm_with($order, $payment, $token, $setting
     }
 
     if (!$call['ok']) {
-        return pg_payment_stripe_setup_refused($order, pg_payment_stripe_setup_error($call['code'], $call['message']), $call['message'], $call['code']);
+        return pg_payment_stripe_setup_refused($order, pg_payment_stripe_call_error($call, true), $call['message'], $call['code'], array(), $call['type']);
     }
 
     return pg_payment_stripe_setup_answer($order, $call['body'], $settings, $http, true);
@@ -2377,7 +2566,7 @@ function pg_payment_stripe_setup_complete_with($order, $state, $settings, $http)
     $call = pg_payment_stripe_call($http, $settings, 'GET', '/v1/setup_intents/' . $intent_id, array('expand' => array('payment_method')));
 
     if (!$call['ok']) {
-        return pg_payment_stripe_setup_refused($order, '', $call['message'], $call['code'], $state);
+        return pg_payment_stripe_setup_refused($order, '', $call['message'], $call['code'], $state, $call['type']);
     }
 
     // Another SetupIntent than the one asked for says nothing of this order.
@@ -2472,7 +2661,9 @@ function pg_payment_stripe_setup_answer($order, $intent, $settings, $http, $can_
             }
         }
 
-        return pg_payment_stripe_setup_refused($order, pg_payment_stripe_setup_error($code, $message), $message, $code);
+        $type = pg_payment_stripe_error_type($error);
+
+        return pg_payment_stripe_setup_refused($order, pg_payment_stripe_setup_error($code, $message, $type), $message, $code, array(), $type);
     }
 
     return pg_payment_stripe_setup_refused($order, '', 'SetupIntent ' . $intent_id . ' is ' . ($status !== '' ? $status : '(no status)'), '');
@@ -2485,11 +2676,12 @@ function pg_payment_stripe_setup_answer($order, $intent, $settings, $http, $can_
  *
  * @param string $code
  * @param string $message
+ * @param string $type
  * @return string
  */
-function pg_payment_stripe_setup_error($code, $message)
+function pg_payment_stripe_setup_error($code, $message, $type)
 {
-    return (($code === '') && ($message === '')) ? '' : pg_payment_stripe_visitor_error($code, $message);
+    return (($code === '') && ($message === '')) ? '' : pg_payment_stripe_visitor_error($code, $message, $type);
 }
 
 /**
@@ -2501,12 +2693,13 @@ function pg_payment_stripe_setup_error($code, $message)
  * @param string $message Stripe's words, for the log
  * @param string $code
  * @param array  $state   what to keep waiting with (empty ends the wait)
+ * @param string $type    the error's type, for the log when it has no code
  * @return array
  */
-function pg_payment_stripe_setup_refused($order, $error, $message, $code, $state = array())
+function pg_payment_stripe_setup_refused($order, $error, $message, $code, $state = array(), $type = '')
 {
     $error = ($error !== '') ? $error : lang('Your card could not be saved. Please try again or use another card.');
-    $detail = (($message !== '') ? $message : $error) . (($code !== '') ? ' (' . $code . ')' : '');
+    $detail = (($message !== '') ? $message : $error) . pg_payment_stripe_log_code($code, $type);
 
     return array(
         'success' => false,
@@ -2527,7 +2720,8 @@ function pg_payment_stripe_setup_refused($order, $error, $message, $code, $state
  * @param string   $token    the ConfirmationToken's id
  * @param array    $settings
  * @param callable $http
- * @return array ok, id (cus_...), message, code
+ * @return array ok, id (cus_...), message, code, type, status and body as
+ *               pg_payment_stripe_call() gives them
  */
 function pg_payment_stripe_customer_with($order, $payment, $token, $settings, $http)
 {
@@ -2556,10 +2750,10 @@ function pg_payment_stripe_customer_with($order, $payment, $token, $settings, $h
     $id = (isset($call['body']['id']) && is_string($call['body']['id'])) ? $call['body']['id'] : '';
 
     if ($call['ok'] && (preg_match('/^cus_[A-Za-z0-9]{1,100}$/', $id) !== 1)) {
-        return array('ok' => false, 'id' => '', 'message' => 'Customer ' . ($id !== '' ? $id : '(none)') . ' cannot be read', 'code' => '');
+        return array('ok' => false, 'id' => '', 'message' => 'Customer ' . ($id !== '' ? $id : '(none)') . ' cannot be read', 'code' => '', 'type' => '', 'status' => $call['status'], 'body' => $call['body']);
     }
 
-    return array('ok' => $call['ok'], 'id' => $id, 'message' => $call['message'], 'code' => $call['code']);
+    return array('ok' => $call['ok'], 'id' => $id, 'message' => $call['message'], 'code' => $call['code'], 'type' => $call['type'], 'status' => $call['status'], 'body' => $call['body']);
 }
 
 /**
@@ -2656,20 +2850,28 @@ function pg_payment_stripe_renewal_charge($call)
 }
 
 /**
- * A renewal Stripe refused.
+ * A renewal Stripe refused. Its error is read by the staff, in the
+ * subscription's history, so it keeps Stripe's words whatever the type.
  *
  * @param int    $id
  * @param string $message
  * @param string $code
+ * @param string $type    the error's type, for the log when it has no code
  * @return array
  */
-function pg_payment_stripe_renewal_refused($id, $message, $code)
+function pg_payment_stripe_renewal_refused($id, $message, $code, $type = '')
 {
+    $error = pg_payment_stripe_known_error($code);
+
+    if ($error === '') {
+        $error = ($message !== '') ? $message : lang('The payment was not accepted.');
+    }
+
     return array(
         'success' => false,
         'charge'  => 'refused',
-        'error'   => pg_payment_stripe_visitor_error($code, $message),
-        'log'     => array(pg_log_lang(array('string' => 'Stripe renewal of subscription #{var:1} was not accepted: {var:2}{var:3}.', 'vars' => array((int) $id, (($message !== '') ? $message : pg_log_lang(array('string' => '(no message)'))), (($code !== '') ? ' (' . $code . ')' : ''))))),
+        'error'   => $error,
+        'log'     => array(pg_log_lang(array('string' => 'Stripe renewal of subscription #{var:1} was not accepted: {var:2}{var:3}.', 'vars' => array((int) $id, (($message !== '') ? $message : pg_log_lang(array('string' => '(no message)'))), pg_payment_stripe_log_code($code, $type))))),
         'raw'     => array('message' => $message, 'code' => $code),
     );
 }
@@ -2798,7 +3000,7 @@ function pg_payment_stripe_charge_renewal_steps($subscription, $settings, $http,
     $cards = pg_payment_stripe_customer_cards_with($card[0], $settings, $http, $listed);
 
     if (pg_payment_stripe_account_raw($listed) !== array()) {
-        $refused = pg_payment_stripe_renewal_refused($id, $listed['message'], $listed['code']);
+        $refused = pg_payment_stripe_renewal_refused($id, $listed['message'], $listed['code'], $listed['type']);
         $refused['charge'] = 'unsent';
         $refused['raw'] += pg_payment_stripe_account_raw($listed);
 
@@ -2862,7 +3064,7 @@ function pg_payment_stripe_charge_renewal_steps($subscription, $settings, $http,
             return pg_payment_stripe_renewal_confirmation($id, $call, $payment_method, $subscription, $settings, $http);
         }
 
-        $refused = pg_payment_stripe_renewal_refused($id, $call['message'], $call['code']);
+        $refused = pg_payment_stripe_renewal_refused($id, $call['message'], $call['code'], $call['type']);
         $refused['charge'] = pg_payment_stripe_renewal_charge($call);
         $refused['raw'] += pg_payment_stripe_keys_raw($call) + pg_payment_stripe_account_raw($call);
 
@@ -2919,7 +3121,7 @@ function pg_payment_stripe_renewal_intent_answer($intent, $id, $units, $currency
         // Only an intent back at asking for a card was refused; one that waits
         // for anything else has no outcome yet.
         return ($status === 'requires_payment_method')
-            ? pg_payment_stripe_renewal_refused($id, $message, $code)
+            ? pg_payment_stripe_renewal_refused($id, $message, $code, pg_payment_stripe_error_type($error))
             : pg_payment_stripe_renewal_unclear($id, $message, $code);
     }
 

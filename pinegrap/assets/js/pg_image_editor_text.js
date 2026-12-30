@@ -1594,8 +1594,15 @@
     Editor.prototype.textPanel = function (body) {
         var texts = this.selectedTexts();
 
+        var translated = M.textsTranslated({
+            languages: X.config().textLanguages, mode: this.saveMode, kind: this.saveKind(this.saveMode), artboard: !!this.doc.artboard, svg: !!this.svgFileId
+        });
+
         body.classList.add('pgie-parts');
-        body.appendChild(el('div', { class: 'pgie-part pgie-flush pgie-textadd' }, [el('p', { class: 'pgie-note', text: t(texts.length ? 'textNoteEdit' : 'textNoteAdd') })]));
+        body.appendChild(el('div', { class: 'pgie-part pgie-flush pgie-textadd' }, [
+            el('p', { class: 'pgie-note', text: t(texts.length ? 'textNoteEdit' : 'textNoteAdd') }),
+            translated ? el('p', { class: 'pgie-note', text: t('textNoteLanguages') }) : null
+        ]));
         this.textControls(body, texts.length ? texts : null);
     };
 

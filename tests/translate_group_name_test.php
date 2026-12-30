@@ -97,8 +97,10 @@ function db_items($sql)
 	return array();
 }
 
-function db_value($sql) { global $sql_log; $sql_log[] = $sql; return (strpos($sql, 'information_schema') !== false) ? 1 : ''; }
+function db_value($sql) { global $sql_log, $uses; $sql_log[] = $sql; if (strpos($sql, 'MAX(id) FROM translation_uses') !== false) { return count($uses); } return (strpos($sql, 'information_schema') !== false) ? 1 : ''; }
 function db_values($sql) { global $sql_log; $sql_log[] = $sql; return array(); }
+
+function db_q($sql, $values = array()) { return db($sql); }
 
 function db($sql)
 {
@@ -114,8 +116,9 @@ function db($sql)
 		}
 	}
 
-	if (strpos($sql, 'DELETE FROM translation_uses') === 0) {
-		$uses = array();
+	// The rows held before the new ones went in.
+	if (preg_match('/^DELETE FROM translation_uses .* AND id <= (\d+)$/', $sql, $m)) {
+		$uses = array_slice($uses, (int) $m[1]);
 	}
 
 	if (strpos($sql, 'INSERT INTO translation_uses') === 0) {

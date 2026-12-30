@@ -24,6 +24,7 @@
 - ad-conversions-visitor-events.md: Ad events besides the purchase (#10868): Lead for picked forms, CompleteRegistration, add to cart (20 a cart), begin checkout once per order, only with consent; the receipt's data-pg-event-id
 - ad-conversions.md: Server-side ad events to Meta CAPI, GA4 MP and TikTok Events API: the start file, which file holds each part, the rules every change keeps, C1 to C12 with PRs, what is not built [decision: decisions-made-product-87.md, decisions-made-schema-35.md]
 - agent-guide-areas.md: The guide's content, forms and store topics (agent_guide_content/forms/store.php): sections, which tools each names, values read from their registries, money tools named, the store prefixes, bytes
+- agent-guide-content-recipes.md: The guide's recipe content/translated-picture: a banner or cover with words shown translated, for a person and with the tools; the proposal that sets a cover, what no tool does
 - agent-guide-designer-hunt.md: The bug hunt in the agent guide's designer topic (agent_guide_designer.php), PR #14623: set_props sent to parts that refuse it, stale content kinds, what was read clean and left
 - agent-guide-designer.md: The guide's designer topic: lines shared with the built-in assistant, <pg-keep> kinds, worked lists the test applies, colours and fonts on design_designs_list, the design_change prompt
 - agent-guide-engine.md: The guide for AI agents (agent_guide.php): topic registry, topic files, GET /guide (guide.read, no scope), MCP guide_read, pinegrap://guide resources, "Guide: <topic>." on tools, size limits
@@ -405,6 +406,7 @@
 - tiktok-events-hunt.md: The bug hunt in the TikTok Events API sender (2026-12-06): what was read, the two faults fixed, what was left and why
 - time-zone-window-last-second.md: getTransitions($from, $to) leaves out a clock change on $to itself; the sales report asks to $to + 1, quiet hours need no change; the symptom and the tests
 - translations-api-dry-run.md: The translation API writes take X-Dry-Run (PR #1911, TS7): where each stops, the batch counts, translate_api_write_check(), pg_tr_result_judge(), pg_tr_reviewed_kept()
+- translations-api-record-texts.md: A form record's texts in the translation store are read by whoever may read the record: forms:read and the form's own rules; counts, writes, updates and Claude's jobs without it
 - translations-api-updates.md: Translation updates over the API (TS7): start, list, read with failed texts; the glossary delete; the Images and Cookie window groups; translation.update_finished
 - webhook-delivery-hunt.md: Bug hunt of outbound webhook delivery: expired application keys and scopes taken away after queueing are now refused at send time; what read clean (claim, retries, signature, SSRF guard, log address)
 - webhook-record-numbers.md: Every webhook event that names an order, invoice or quote by its id gives the number beside it (order_number, invoice_number, quote_number), null for none; where each is read, what a flow offers

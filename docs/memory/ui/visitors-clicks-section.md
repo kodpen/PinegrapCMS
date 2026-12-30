@@ -5,10 +5,12 @@ description: The Clicks and scrolling section of the Visitors overview (includes
 
 ## What does the section show?
 - (#9913) `includes/visitors/clicks.php`, after Page Speed in `pg_visitors_sections()`, icon `bi-hand-index`. Figures only through `includes/fn/page_clicks.php` (`visitors/page-clicks.md`).
-- The list: the period's pages with counted views, at most 20 (`PG_VISITORS_CLICKS_PAGES`), most viewed first: the page with "Most clicked: label (share)" as its quiet line (`.pg-visitors-cell-note`), views, half depth. Ten rows, the rest behind "Show all". Each page's top element is `pg_page_clicks_page(…, 1)`: one read a page, no query of its own.
+- The list "Page / Record": the period's pages with counted views, at most 20 (`PG_VISITORS_CLICKS_PAGES`), most viewed first, with views and clicks. A page that draws records unfolds to its five most viewed ones and a last row "Other articles: n" with what is left of the page; the first such page is open. Ten pages, the rest behind "Show all". A page's name opens its view below, a record's name its own view (`visitors-record-view.md`).
+- The records come from one read of the rollup (`pg_visitors_clicks_records()`) and one of the counter, never one a page; a record the person is not told is only in the last row, which then has no number when not all were read.
+- Half depth, the most clicked element and where visitors get stuck are not in the list: a page's view has them.
 - A page's view (`clicks_page=<id>`): "All pages", the name, tiles (views, half depth, elements clicked), the elements table (the label with part, kind and address as its quiet line; an element with no label is named by its address, then not repeated in the line; clicks; share), "Other elements: n clicks (share)" as a line under it (never behind "Show all"), and "Scroll depth": one bar a tenth ("%10 derinlik").
-- Architect (2026-11-16, message 6197): second facts sit as a quiet line under the first so both tables fit 390 px without scrolling sideways; Turkish takes forms that need no suffix on a number.
-- Where visitors get stuck (`visitors/page-trouble-counts.md`): in the list a second quiet line with the kinds that were counted; in a page's view a table under the depth, "Times" and share, what happened first in the quiet line. One read each. A field sent by its number shows its label (`visitors/page-trouble-field-names.md`).
+- Architect (2026-11-16, message 6197): second facts sit as a quiet line under the first so a page's tables fit 390 px without scrolling sideways; Turkish takes forms that need no suffix on a number.
+- Where visitors get stuck (`visitors/page-trouble-counts.md`): in a page's view a table under the depth, "Times" and share, what happened first in the quiet line. One read each. A field sent by its number shows its label (`visitors/page-trouble-field-names.md`).
 - The device filter `clicks_device` (all, desktop, mobile, tablet) sits at the heading's end and is kept by both views; links keep the period (`pg_visitors_clicks_url()`).
 
 ## What while the switch is off or nothing is there?
@@ -17,7 +19,7 @@ description: The Clicks and scrolling section of the Visitors overview (includes
 - The switch is read and saved only through `includes/fn/page_clicks.php` (`visitors/page-clicks.md`; architect, messages 6197 and 6222).
 
 ## How are visitors' words printed?
-- Labels and addresses come from browsers: only as text cells of `pg_visitors_table()` (escaped there), never as markup; the page name through `h()` (C7, `tests/visitors_clicks_test.php`).
+- Labels and addresses come from browsers: only as text cells of `pg_visitors_table()` (escaped there), never as markup; the list's names through `h()` in `pg_visitors_clicks_page_rows()` (C7, `tests/visitors_clicks_test.php`).
 - The element's name and the page name carry `text-break`: an address or a word with no space would push the share column past 390 px (#16504).
 
 ## What does the API give?

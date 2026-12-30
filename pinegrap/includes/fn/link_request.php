@@ -142,6 +142,35 @@ function pg_link_request_claim($table, $id, $token)
 }
 
 /**
+ * Keeps a request in place of the one $where names. The earlier row is
+ * changed in one statement, so its links work until the new ones do; without
+ * one a row is added. A row the unique keys hold but $where leaves out stays.
+ *
+ * @param string $table  a pg_link_request_tables() key
+ * @param string $where  SQL with placeholders
+ * @param array  $values for $where
+ * @param array  $row    column => value
+ * @return bool false when nothing was kept
+ */
+function pg_link_request_keep($table, $where, array $values, array $row)
+{
+    $columns = array_keys($row);
+
+    // IGNORE cuts a value longer than its column, whatever the server's mode.
+    if (db_q("UPDATE IGNORE " . $table . " SET " . implode(' = ?, ', $columns) . " = ? WHERE " . $where, array_merge(array_values($row), $values)) === false) {
+        return false;
+    }
+
+    if (mysqli_affected_rows(db::$con) > 0) {
+        return true;
+    }
+
+    $added = db_q("INSERT IGNORE INTO " . $table . " (" . implode(', ', $columns) . ") VALUES (" . implode(', ', array_fill(0, count($row), '?')) . ")", array_values($row));
+
+    return ($added !== false) && (mysqli_affected_rows(db::$con) === 1);
+}
+
+/**
  * @param string $table a pg_link_request_tables() key
  * @param int    $id
  * @return void

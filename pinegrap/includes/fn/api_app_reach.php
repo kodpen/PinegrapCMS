@@ -137,13 +137,15 @@ function api_app_reach_count_text($reach)
  * One area tile.
  *
  * @param string $icon  a Bootstrap icon's class
- * @param string $level 'write', 'read' or ''
+ * @param string $level 'write', 'read' or ''; 'outline' for a read drawn as an
+ *                      outline (an assistant's permissions)
  * @param bool   $money draws the dot on the corner
+ * @param string $title the tile's tooltip, plain text
  * @return string HTML
  */
-function api_app_reach_tile_html($icon, $level, $money = false)
+function api_app_reach_tile_html($icon, $level, $money = false, $title = '')
 {
-    return '<span class="pg-area-tile' . (($level !== '') ? ' is-' . $level : '') . ($money ? ' has-money' : '') . '"><i class="bi ' . $icon . '" aria-hidden="true"></i></span>';
+    return '<span class="pg-area-tile' . (($level !== '') ? ' is-' . $level : '') . ($money ? ' has-money' : '') . '"' . (($title !== '') ? ' title="' . h($title) . '"' : '') . '><i class="bi ' . $icon . '" aria-hidden="true"></i></span>';
 }
 
 /**

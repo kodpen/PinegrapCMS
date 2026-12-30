@@ -18,6 +18,7 @@ description: Bug hunt on a sandbox of what two hunts of 2026-12-29 only read: re
 
 ## What was mended in the image editor?
 - A failed read was kept as the answer until the editor was opened again: a data layer's rows, a clip, a sound, the base picture of a language. It is let go and asked again.
+- The Languages button after a failed read: docs/memory/ui/image-editor-languages-failed-read.md.
 - "Save as template" and an upload that got no answer say so in the product's words.
 
 ## What was mended in bulk cards?
@@ -33,7 +34,6 @@ description: Bug hunt on a sandbox of what two hunts of 2026-12-29 only read: re
 - After "Close" of a card with rows waiting, the heading keeps the number proposed; the line under it says how many were written and left out.
 
 ## What was left?
-- The Languages button of the image editor stays hidden when the languages did not come at opening, until it is opened again.
 - Tried in tests only, not in a browser: the replies drawer, the difference, the earlier talk, a long upload, a late answer of the scheduled list.
 
 Tests: `failed_read_told_test.php`, `workspace_bulk_undo_test.php`.

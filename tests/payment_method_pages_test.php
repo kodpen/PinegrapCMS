@@ -69,5 +69,5 @@ function test_payment_method_pages_connections_asks_the_pages()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/connections.php');
 	pg_assert_true(strpos($source, "lang('It is offered at checkout.')") === false);
-	pg_assert_same(3, substr_count($source, 'connections_method_use_line('), 'the drivers\' pages and the config services\'');
+	pg_assert_same(4, substr_count($source, 'connections_method_use_line('), 'the drivers\' pages, the config services\' and Pay with iyzico\'s row');
 }

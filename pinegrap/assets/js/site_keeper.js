@@ -502,9 +502,10 @@
                     }
                 });
 
-                // The person's own figure, sent beside what is taken.
+                // The person's own figure, sent beside what is taken and as
+                // written: a Number is rounded once it is over 2^53.
                 if (card.querySelector('[data-ws-keeper-day]')) {
-                    off[key].publish_day = Number(card.querySelector('[data-ws-keeper-day]').value) || 0;
+                    off[key].publish_day = card.querySelector('[data-ws-keeper-day]').value;
                 }
 
                 card.querySelectorAll('[data-off]:not(:checked)').forEach(function (box) {

@@ -1620,17 +1620,15 @@ if (!$_POST) {
             
             // A value drawn as the person may see it stands for the saved one.
             $saved_filters = db_items("SELECT id, field, value FROM order_report_filters WHERE order_report_id = '" . (int) $liveform->get_field_value('id') . "' ORDER BY id");
-
-            // delete order report filters
-            $query = "DELETE FROM order_report_filters WHERE order_report_id = ?";
-            $result = db_q($query, array((string) $liveform->get_field_value('id'))) or output_error('Query failed.');
         }
         
         $order_date_filter_exists = false;
         
-        // loop through all filters in order to insert filters into database
+        $filter_rows = array();
+
+        // loop through all filters in order to collect the rows to store
         for ($i = 1; $i <= $liveform->get_field_value('last_filter_number'); $i++) {
-            // if filter exists and an operator was selected for this filter, then insert filter
+            // if filter exists and an operator was selected for this filter, then store it
             if ($liveform->get_field_value('filter_' . $i . '_operator') != '') {
                 // get field type
                 $field_type = '';
@@ -1670,24 +1668,29 @@ if (!$_POST) {
                     $filter_value = prepare_form_data_for_input($filter_value, $field_type);
                 }
 
-                // insert filter
-                $query =
-                    "INSERT INTO order_report_filters (
-                        order_report_id,
-                        field,
-                        operator,
-                        value,
-                        dynamic_value,
-                        dynamic_value_attribute)
-                    VALUES (
-                        ?,
-                        ?,
-                        ?,
-                        ?,
-                        ?,
-                        ?)";
-                $result = db_q($query, array((string) $id, (string) $liveform->get_field_value('filter_' . $i . '_field'), (string) $liveform->get_field_value('filter_' . $i . '_operator'), (string) $filter_value, (string) $dynamic_value, (string) (int) $dynamic_value_attribute)) or output_error('Query failed.');
+                $filter_rows[] = array(
+                    'field' => (string) $liveform->get_field_value('filter_' . $i . '_field'),
+                    'operator' => (string) $liveform->get_field_value('filter_' . $i . '_operator'),
+                    'value' => (string) $filter_value,
+                    'dynamic_value' => (string) $dynamic_value,
+                    'dynamic_value_attribute' => (string) (int) $dynamic_value_attribute);
             }
+        }
+
+        // The new filters go in before the old ones go: a report without its
+        // filters counts everything. A new report the database refused them for
+        // is not kept. A stored report keeps its filters when the form came
+        // without them; one that says there are none empties them.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_rows_replace.php');
+
+        if (!isset($_POST['last_filter_number']) && $liveform->field_in_session('id')) {
+            $order_date_filter_exists = (db_value("SELECT COUNT(*) FROM order_report_filters WHERE (order_report_id = '" . (int) $id . "') AND (field = 'order_date')") > 0);
+        } elseif (!pg_list_rows_replace('order_report_filters', 'order_report_id', $id, $filter_rows)) {
+            if ($liveform->field_in_session('id') == false) {
+                db_q("DELETE FROM order_reports WHERE id = ?", array((string) $id));
+            }
+
+            output_error('Query failed.');
         }
         
         $order_date_filter_message = '';

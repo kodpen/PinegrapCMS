@@ -255,10 +255,6 @@ function ws_return_invoice_read($viewer, $record)
 
     $lines = erp_returnable_lines((int) $source['invoice_id']);
 
-    if (!erp_return_lines_left($lines)) {
-        return $no(lang('Everything on this invoice has already been returned.'));
-    }
-
     $plan = pg_return_refund_plan($out['return']);
     $out['quantities'] = (array) ($plan['erp']['quantities'] ?? array());
 
@@ -272,6 +268,10 @@ function ws_return_invoice_read($viewer, $record)
         if ($why !== '') {
             return $no($why);
         }
+    }
+
+    if (!erp_return_lines_left($lines) && !erp_return_later_parts($out['invoice'], $lines, (int) $out['return']['id'])) {
+        return $no(lang('Everything on this invoice has already been returned.'));
     }
 
     $built = erp_return_build_kept($out['invoice'], $lines, $out['quantities'], (int) $out['return']['id']);

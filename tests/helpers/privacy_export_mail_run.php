@@ -47,6 +47,7 @@ foreach (array(
 	'includes/fn/privacy_export.php'      => array('_pg_privacy_export_in', '_pg_privacy_export_any', '_pg_privacy_export_ids', '_pg_privacy_export_column'),
 	'includes/workspace/frame.php'        => array('ws_mail_box_is_support'),
 	'includes/fn/privacy_export_mail.php' => null,
+	'includes/fn/privacy_old_numbers.php' => null,
 ) as $file => $names) {
 	$source = str_replace("\r\n", "\n", (string) file_get_contents($root . '/' . $file));
 

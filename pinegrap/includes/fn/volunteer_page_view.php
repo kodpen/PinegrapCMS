@@ -415,6 +415,7 @@ function pg_volunteer_answer_text($answer)
     );
     $refusals = array(
         'already_paused' => lang('Your volunteering is already paused.'),
+        'calls_channel' => lang('Your shift calls choice was saved, but the channel was not changed: the programme no longer offers it.'),
         'doc_kind'    => lang('Please choose one of the documents listed.'),
         'doc_date'    => lang('Please enter the date the document is valid until, today or later.'),
         'doc_missing' => lang('Please choose the file to upload.'),

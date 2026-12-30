@@ -23,7 +23,7 @@ module: security_settings_fold
 - With both switches one sentence for each and no pill, as one word cannot stand for two answers; with the first alone its own line and pill: `pg_security_fold_deletion($on, $assistants)`.
 
 ## What leads here from Assistants and agents?
-- One line under its rows (`ws_assistants_fold_bulk_line()`), a link for whoever may open the category. Anchors `ws-bulk` and `pgset-ws-bulk` open this row, also when the address names the old category: `open()` of `backend.src.js` follows a card that moved to another one.
+- One line in its row "Permissions" (`ws_assistants_fold_bulk_line()`), a link for whoever may open the category. Anchors `ws-bulk` and `pgset-ws-bulk` open this row, also when the address names the old category: `open()` of `backend.src.js` follows a card that moved to another one.
 
 Tests: `tests/settings_deletion_gates_test.php`, `tests/settings_assistants_fold_test.php`.
 

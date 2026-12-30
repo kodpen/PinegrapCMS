@@ -37,7 +37,7 @@ function workspace_undo_new_page_test_run($scenario)
 
 	foreach (array(
 		'change_made_undo.php' => array('ws_made_undo_is'),
-		'agent_tiers.php'     => array('ws_agent_undo_reverse', 'ws_agent_undo_compares_nothing', 'ws_agent_undo_kinds', 'ws_agent_undo_stamps', 'ws_agent_undo_touched', 'ws_agent_undo_filled', 'ws_agent_undo_open', 'ws_agent_change_undo_check', 'ws_agent_change_undo'),
+		'agent_tiers.php'     => array('ws_agent_undo_reverse', 'ws_agent_undo_compares_nothing', 'ws_agent_undo_kinds', 'ws_agent_undo_stamps', 'ws_agent_undo_touched', 'ws_agent_undo_filled', 'ws_agent_undo_draft_stays', 'ws_agent_undo_open', 'ws_agent_change_undo_check', 'ws_agent_change_undo'),
 		'assist_page_new.php' => array('ws_assist_pn_check', 'ws_assist_pn_own_publishing', 'ws_assist_pn_undo_held', 'ws_assist_pn_record_of', 'ws_assist_pn_undo_publishing', 'ws_change_write_page_new', 'ws_change_write_page_publish'),
 		'assist_card.php'     => array('ws_assist_undo_run', 'ws_assist_undo_run_offered', 'ws_assist_undo_run_text', 'ws_assist_card_plural'),
 	) as $file => $names) {
@@ -168,6 +168,37 @@ PHP
 	pg_assert_same(array('own' => array('', 3), 'draft' => array('', 3), 'binned' => array('This page is in the Recycle Bin.', 2), 'by a person' => array($live, 1)), $run['done']);
 	pg_assert_same($live, $run['error'], 'the undo says the same');
 	pg_assert_contains('$can_undo ? ws_assist_pn_undo_held($row) : \'\'', pg_test_function_text('includes/workspace/changes.php', 'ws_changes_map'));
+}
+
+// A draft a run wrote is offered its Undo while it reads as it was written;
+// once its publication was taken back, or a person edited it, it stays and
+// nothing is left to undo.
+function test_workspace_undo_of_a_draft_that_changed_is_not_offered()
+{
+	$run = pg_test_php_run('$code = ' . var_export(pg_test_function_text('includes/workspace/agent_tiers.php', 'ws_agent_undo_draft_stays') . "\n"
+		. pg_test_function_text('includes/workspace/agent_tiers.php', 'ws_agent_undo_touched') . "\n" . pg_test_function_text('includes/workspace/agent_tiers.php', 'ws_agent_undo_stamps'), true) . ";\n" . <<<'PHP'
+define('WS_AGENT_UNDO_WRITE_SECONDS', 10);
+function lang($text) { return $text; }
+function db_value($sql) { return $GLOBALS['complete']; }
+function ws_agent_undo_reverse($change) { return array('action' => 'delete', 'fields' => array(array('name' => 'answers', 'from' => 'A', 'to' => ''))); }
+function ws_change_apply_record_check($viewer, $change) { $GLOBALS['asked'] = $change['action']; return $GLOBALS['laid']; }
+eval($code);
+$change = array('record_type' => 'record_new', 'action' => 'create', 'record_id' => 7, 'decided_at' => 1000);
+$ask = function ($complete, $laid, $more = array()) use ($change) { $GLOBALS['complete'] = $complete; $GLOBALS['laid'] = $laid + array('error' => '', 'stale' => false); return ws_agent_undo_draft_stays(array('id' => 5), $more + $change); };
+$as_made = array('ok' => true, 'record' => array('last_modified_timestamp' => 1004));
+$edited = array('ok' => true, 'record' => array('last_modified_timestamp' => 1300));
+echo json_encode(array($ask('0', $as_made), $asked, $ask('0', $edited), $ask('0', array('ok' => false, 'stale' => true)), $ask('0', array('ok' => false, 'error' => 'No right')), $ask('1', $edited), $ask('0', $edited, array('record_type' => 'task'))));
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	$stays = 'The record changed after this change, so it cannot be undone.';
+	pg_assert_same(array('', 'delete', $stays, $stays, 'No right', '', ''), $run);
+	pg_assert_contains('ws_agent_undo_draft_stays($viewer, $change) === \'\'', pg_test_function_text('includes/workspace/assist_card.php', 'ws_assist_undo_run_offered'));
+	pg_assert_contains('ws_agent_undo_draft_stays($viewer, $row)', pg_test_function_text('includes/workspace/changes.php', 'ws_changes_map'));
 }
 
 // "Undo this run": the publishing goes first though it carries the older

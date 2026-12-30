@@ -155,6 +155,6 @@ function test_workspace_personal_plan_export_lists_whole_team_plans_alone()
 	pg_assert_false(strpos($body, "'me'") !== false || strpos($body, "'people'") !== false, 'no other visibility is named');
 
 	$export = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/privacy_export.php');
-	pg_assert_contains('ws_personal_plans_export($contact_ids, $limit)', $export, 'the export lists plans by the contact');
+	pg_assert_contains('ws_personal_plans_export($contact_ids, $limit, $old)', $export, 'the export lists plans by the contact');
 	pg_assert_false((bool) preg_match('/ws_personal_plan(s|_steps|_people)\b[^(_]/', $export), 'and never reads the plan tables itself');
 }
