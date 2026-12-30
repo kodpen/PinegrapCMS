@@ -320,6 +320,8 @@ function pg_visitors_table_id($part = null)
  *               button (assets/js/pg_visitors.src.js), 0 for all
  *   hide_first  the first heading is read out but not shown, when the
  *               list's own title already names the column
+ *   report      drawn as the report screen's table, for a card of
+ *               pg_visitors_card_table(): the first column names the row
  *   groups      a heading row above the column headings: a list of
  *               array('label' => text, 'span' => columns); an empty
  *               label leaves its columns blank
@@ -339,6 +341,7 @@ function pg_visitors_table(array $headings, array $rows, array $opts = array())
     $ends = array();
     $head = '';
     $hide_first = !empty($opts['hide_first']);
+    $report = !empty($opts['report']);
 
     foreach (array_values($headings) as $index => $heading) {
         $label = is_array($heading) ? (string) $heading['label'] : (string) $heading;
@@ -378,12 +381,15 @@ function pg_visitors_table(array $headings, array $rows, array $opts = array())
 
         foreach (array_values($row) as $index => $cell) {
             $class = !empty($ends[$index]) ? ' class="text-end"' : '';
+            // The report table's first column names its row.
+            $open = ($report && ($index === 0)) ? 'th scope="row"' : 'td';
+            $close = ($report && ($index === 0)) ? 'th' : 'td';
 
             if (is_array($cell)) {
                 $sort = isset($cell['sort']) ? ' data-sort="' . h((string) $cell['sort']) . '"' : '';
-                $body .= '<td' . $class . $sort . '>' . (isset($cell['html']) ? $cell['html'] : '') . '</td>';
+                $body .= '<' . $open . $class . $sort . '>' . (isset($cell['html']) ? $cell['html'] : '') . '</' . $close . '>';
             } else {
-                $body .= '<td' . $class . '>' . h((string) $cell) . '</td>';
+                $body .= '<' . $open . $class . '>' . h((string) $cell) . '</' . $close . '>';
             }
         }
 
@@ -398,8 +404,18 @@ function pg_visitors_table(array $headings, array $rows, array $opts = array())
 
     if ($more) {
         $button = '
-            <button type="button" class="btn btn-sm btn-text theme-primary pg-visitors-more" data-pg-more="' . h($id) . '" aria-controls="' . h($id) . '" aria-expanded="false"'
+            <button type="button" class="' . ($report ? 'pg-button pg-button-quiet pg-button-sm' : 'btn btn-sm btn-text theme-primary pg-visitors-more') . '" data-pg-more="' . h($id) . '" aria-controls="' . h($id) . '" aria-expanded="false"'
             . ' data-pg-fewer="' . h(lang('Show fewer')) . '">' . h(lang(array('string' => 'Show all ({var:1})', 'vars' => array(pg_format_number(count($rows), 0))))) . '</button>';
+    }
+
+    if ($report) {
+        return '
+        <div class="pg-report-frame-body">
+            <table class="pg-report-table pg-visitors-report-table' . ($more ? ' is-collapsed' : '') . '"' . (($id !== '') ? ' id="' . h($id) . '"' : '') . $label . '>
+                <thead>' . $groups . '<tr>' . $head . '</tr></thead>
+                <tbody>' . $body . '</tbody>
+            </table>
+        </div>' . (($button !== '') ? '<div class="pg-report-frame-foot">' . $button . '</div>' : '');
     }
 
     return '

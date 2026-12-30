@@ -3,8 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * The traffic section of the Visitors overview (visitors.php): the headline
- * tiles (visits, page views, pages a visit, people on the site now), each
- * against the earlier period, and the line of visits and page views by the
+ * figures (visits, page views, pages a visit, people on the site now), each
+ * against the earlier period, and the line of visits or page views by the
  * period's grain with the earlier period dashed. The tooltip names the most
  * viewed content of the hour or the day. Totals come from the figures module
  * (includes/fn/visitor_figures.php), the line from the hourly rollup.
@@ -20,6 +20,7 @@ if (!defined('PG_VISITORS_SCREEN')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/visitor_records.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/visitors/cards.php');
 
 // Above this many buckets the line's tooltip names no content: one rollup
 // query a bucket would cost more than the note is worth.
@@ -91,26 +92,24 @@ function pg_visitors_traffic_render(array $period, array $figures)
     $views = (int) $now['page_views'];
     $ratio = pg_visitors_traffic_ratio($views, $visits);
 
-    $change = function ($current, $figure, $previous = null) use ($before) {
-        if ($before === null) {
-            return '';
-        }
-
-        return pg_visitors_change($current, ($previous !== null) ? $previous : (int) $before[$figure]);
-    };
-
-    $before_ratio = ($before !== null) ? pg_visitors_traffic_ratio((int) $before['page_views'], (int) $before['visits']) : null;
-
-    $tiles = '<div class="pg-visitors-tiles pg-visitors-traffic-tiles">'
-        . pg_visitors_tile(lang('Visits'), pg_format_number($visits, 0), $change($visits, 'visits'), pg_visitor_no_page_line((int) ($figures['no_page'] ?? 0)))
-        . pg_visitors_tile(lang('Page views'), pg_format_number($views, 0), $change($views, 'page_views'))
-        . pg_visitors_tile(
-            lang('Pages a visit'),
-            ($ratio === null) ? '–' : pg_format_number($ratio, 1),
-            ($before === null) ? '' : pg_visitors_change($ratio, $before_ratio)
-        )
-        . pg_visitors_tile(lang('On the site now'), pg_format_number((int) $figures['online'], 0), '', lang('In the last 20 minutes'))
-        . '</div>';
+    $cards = pg_visitors_overview_figures(array(
+        array(
+            'label' => lang('Visits'), 'icon' => 'bi-people', 'tone' => 'blue', 'value' => pg_format_number($visits, 0),
+            'now' => $visits, 'before' => ($before !== null) ? (int) $before['visits'] : null, 'under' => pg_visitor_no_page_line((int) ($figures['no_page'] ?? 0)),
+        ),
+        array(
+            'label' => lang('Page views'), 'icon' => 'bi-eye', 'tone' => 'violet', 'value' => pg_format_number($views, 0),
+            'now' => $views, 'before' => ($before !== null) ? (int) $before['page_views'] : null,
+        ),
+        array(
+            'label' => lang('Pages a visit'), 'icon' => 'bi-files', 'tone' => 'teal', 'value' => ($ratio === null) ? '–' : pg_format_number($ratio, 1),
+            'now' => $ratio, 'before' => ($before !== null) ? pg_visitors_traffic_ratio((int) $before['page_views'], (int) $before['visits']) : null,
+        ),
+        array(
+            'label' => lang('On the site now'), 'icon' => 'bi-broadcast', 'tone' => 'amber', 'value' => pg_format_number((int) $figures['online'], 0),
+            'note' => h(lang('In the last 20 minutes')),
+        ),
+    ), array('compare' => ($before !== null)) + $period);
 
     $series = $figures['series'];
     $has_line = false;
@@ -122,57 +121,28 @@ function pg_visitors_traffic_render(array $period, array $figures)
         }
     }
 
-    if (($visits === 0) && ($views === 0) && !$has_line) {
-        $line = pg_visitors_empty($figures['backfill']
-            ? lang('The figures are still being built from the visit history; this section fills in as that finishes.')
-            : '');
-    } else {
-        $line = pg_visitors_traffic_chart($period, $figures)
-            . (!empty($figures['notes_later'])
-                ? pg_visitors_later_wait('traffic', $figures['notes_later'], '', lang('Reading the most viewed content of each point…'))
-                : '');
-    }
-
-    $aside = $figures['backfill']
-        ? '<span class="small fg-secondary">' . h(lang('The visit history is still being added to the line.')) . '</span>'
+    $backfill = $figures['backfill']
+        ? '<p class="pg-visitors-note">' . h(lang('The visit history is still being added to the line.')) . '</p>'
         : '';
 
-    return pg_visitors_section('traffic', lang('Traffic'), $tiles . '<div class="pg-visitors-traffic-line">' . $line . '</div>', $aside);
-}
-
-/**
- * The line of the section: visits and page views, and with comparing on the
- * earlier period's visits dashed, set bucket against bucket.
- *
- * @param array $period  pg_visitor_period()
- * @param array $figures see pg_visitors_traffic_render()
- * @return string HTML
- */
-function pg_visitors_traffic_chart(array $period, array $figures)
-{
-    $keys = array_keys($figures['series']);
-    $count = count($keys);
-    $cut = pg_visitors_traffic_cut($period);
-
-    $chart = array(
-        'labels'  => pg_visitors_traffic_labels($keys, $period['grain']),
-        'series'  => array(
-            array('label' => lang('Visits'), 'data' => pg_visitors_traffic_values($figures['series'], 'visits', $count, $cut)),
-            array('label' => lang('Page views'), 'data' => pg_visitors_traffic_values($figures['series'], 'page_views', $count, $cut)),
-        ),
-        'notes'   => $figures['notes'],
-        'caption' => lang('Visits and page views'),
-    );
-
-    if (!empty($figures['previous_series'])) {
-        $chart['series'][] = array(
-            'label'  => lang('Visits, earlier period'),
-            'data'   => pg_visitors_traffic_values($figures['previous_series'], 'visits', $count, null),
-            'dashed' => true,
-        );
+    if (($visits === 0) && ($views === 0) && !$has_line) {
+        $cards .= pg_visitors_card(lang('Traffic'), pg_visitors_empty($figures['backfill']
+            ? lang('The figures are still being built from the visit history; this section fills in as that finishes.')
+            : '') . $backfill);
+    } else {
+        $cards .= pg_visitors_overview_traffic($period, $series, $figures['previous_series'], array(
+            'id'     => 'pg_visitors_traffic_chart',
+            'visits' => lang('Visits'),
+            'level'  => 3,
+            'height' => '232px',
+            'notes'  => $figures['notes'],
+            'after'  => (!empty($figures['notes_later'])
+                ? pg_visitors_later_wait('traffic', $figures['notes_later'], '', lang('Reading the most viewed content of each point…'))
+                : '') . $backfill,
+        ));
     }
 
-    return pg_visitors_chart('pg_visitors_traffic_chart', $chart);
+    return pg_visitors_cards('traffic', lang('Traffic'), $cards);
 }
 
 /**
