@@ -64,7 +64,7 @@ function test_panel_date_fields_excluded_dates_picked_into_chips()
 {
 	$source = panel_date_fields_test_source('includes/forms/shipping_method_form.php');
 
-	pg_assert_contains('id="excluded_transit_dates" class="form-control tagin min-height-tagin" data-pg-chips', $source, 'the chips stay the posted field');
+	pg_assert_contains('id="excluded_transit_dates" class="form-control tagin min-height-tagin\' . $bad(\'excluded_transit_dates\') . \'" data-pg-chips', $source, 'the chips stay the posted field');
 	pg_assert_contains('<input type="text" id="excluded_transit_date_pick" class="form-control mt-2" data-pg-date data-pg-add-to-chips="excluded_transit_dates" autocomplete="off" placeholder="\' . h(lang(\'Add Date\')) . \'" aria-label="\' . h(lang(\'Add Date\')) . \'"/>', $source, 'a calendar box beside them, not posted');
 
 	$js = panel_date_fields_test_source('assets/js/backend.src.js');

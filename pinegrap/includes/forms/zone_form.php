@@ -28,7 +28,8 @@ if (!defined('PG_ZONE_FORM_RATE_MAX')) {
 
 /**
  * A posted rate in minor units: the amount as typed (group separators and
- * spaces allowed) times 100, rounded. Anything that is not a number is 0.
+ * spaces allowed) times 100, rounded. Anything that is not a number is 0; one
+ * no integer holds stays above the column's top instead of wrapping around.
  *
  * @param mixed $value
  * @return int
@@ -41,7 +42,7 @@ function pg_zone_form_rate($value)
         return 0;
     }
 
-    return (int) round($amount * 100);
+    return (int) min(1.0e15, round($amount * 100));
 }
 
 /**
@@ -555,7 +556,7 @@ function pg_zone_form_cards($values, $country_options, $state_options, $errors =
                                             <label for="' . $rate . '" class="form-label">' . $label . '</label>
                                             <label class="form-control form-adorn form-adorn-end' . (($rate_error !== '') ? ' is-invalid' : '') . '">
                                                 <span class="form-adorn-text" aria-hidden="true">' . BASE_CURRENCY_SYMBOL . '</span>
-                                                <input value="' . h($values[$rate]) . '" type="text" name="' . $rate . '" id="' . $rate . '" class="form-ghost text-end" inputmode="decimal"' . pg_money_box_mask_html(pg_shop_currency_code()) . ' data-inputmask-allowMinus="false" data-inputmask-max="' . h(PG_ZONE_FORM_RATE_MAX / 100) . '"' . (($rate_error !== '') ? ' aria-invalid="true" aria-describedby="' . $rate . '-error ' . $rate . '_help"' : ' aria-describedby="' . $rate . '_help"') . ' />
+                                                <input value="' . h($values[$rate]) . '" type="text" name="' . $rate . '" id="' . $rate . '" class="form-ghost text-end" inputmode="decimal"' . pg_money_box_mask_html(pg_shop_currency_code()) . ' data-inputmask-allowMinus="false"' . (($rate_error !== '') ? ' aria-invalid="true" aria-describedby="' . $rate . '-error ' . $rate . '_help"' : ' aria-describedby="' . $rate . '_help"') . ' />
                                             </label>' . (($rate_error !== '') ? '
                                             <div id="' . $rate . '-error" class="invalid-feedback d-block">' . h($rate_error) . '</div>' : '') . '
                                             <div class="form-text" id="' . $rate . '_help">' . h($fee_help[$rate]) . '</div>

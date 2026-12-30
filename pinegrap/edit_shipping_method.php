@@ -44,9 +44,34 @@ $values = pg_shipping_method_form_row_values($shipping_method, implode(',', $exc
 $now = pg_shipping_method_form_now($values, pg_shipping_method_stored_zone_ids($id), pg_shipping_method_label_drivers());
 $money = pg_shipping_method_form_money();
 
-if (!$_POST) {
+// A save that cannot be kept draws the form again with what was typed and
+// each message under its field; nothing is written. A delete is never held
+// back by it.
+$zones = null;
+$errors = array();
+
+if ($_POST) {
+    validate_token_field();
+
+    if (($_POST['submit_delete'] ?? '') != 'Delete') {
+        $_POST = pg_form_opened_post($_POST, $now, $money, array(
+            // The rates by subtotal are one table; a carrier and its service one choice.
+            array_merge(array('variable_base_rate'), preg_grep('/^base_rate_/', array_keys($now))),
+            array('label_link', 'label_service_code'),
+        ));
+        $errors = pg_shipping_method_form_errors($_POST, $shipping_method);
+    }
+
+    if ($errors) {
+        $values = pg_shipping_method_form_post_values($_POST, $values, pg_shipping_method_label_link_decide($_POST['label_link'] ?? '', $_POST['label_service_code'] ?? '', pg_shipping_method_label_drivers(), array_keys(pg_label_drivers())));
+        $zones = (array) ($_POST['allowed_zones'] ?? array());
+    }
+}
+
+if (!$_POST || $errors) {
     // Another name shows on the orders that used the method: the name says so.
     $values['has_orders'] = pg_shipping_method_has_orders($id);
+    $values['stored_name'] = (string) $shipping_method['name'];
 
     // The line under the transit days when the carrier's measured days
     // differ from them by a day or more.
@@ -70,11 +95,11 @@ if (!$_POST) {
         ]) . '
 <main id="content" class="container-fluid">
     ' . get_date_picker_format() . get_date_time_picker_format() . get_time_picker_format() . pg_fields_script() . '
-    <form name="form" action="edit_shipping_method.php" method="post"' . pg_record_form_attributes('shipping_method', $id) . '>
-        ' . get_token_field() . pg_form_opened_fields($now, $money) . '
+    <form name="form" action="edit_shipping_method.php" method="post"' . pg_record_form_attributes('shipping_method', $id, (bool) $errors) . '>
+        ' . get_token_field() . pg_form_opened_fields($now, $money, $_POST['opened_values'] ?? '') . '
         <input type="hidden" name="id" value="' . $id . '">
         <div class="row">
-            ' . pg_shipping_method_form_cards($values, pg_shipping_method_zone_options_for($id), pg_settings_calendar_line($user)) . '
+            ' . pg_shipping_method_form_cards($values, pg_shipping_method_zone_options_for($id, $zones), pg_settings_calendar_line($user), $errors) . '
             <div class="col-12 order-3 position-sticky" style="bottom:0; z-index:3;">
                 <nav class="buttons navigation text-center mb-7" aria-label="' . h(lang('data edit buttons')) . '">
                     <div class="container">
@@ -95,8 +120,6 @@ if (!$_POST) {
 
 } else {
 
-    validate_token_field();
-
     $unserved = pg_zone_unserved();
 
     // if shipping method was selected for delete
@@ -110,11 +133,6 @@ if (!$_POST) {
     // else shipping method was not selected for delete
     } else {
         $stored = $shipping_method;
-        $_POST = pg_form_opened_post($_POST, $now, $money, array(
-            // The rates by subtotal are one table; a carrier and its service one choice.
-            array_merge(array('variable_base_rate'), preg_grep('/^base_rate_/', array_keys($now))),
-            array('label_link', 'label_service_code'),
-        ));
         $columns = pg_shipping_method_form_columns($_POST, $stored);
 
         $saved_id = pg_shipping_method_save($id, $columns, (array) ($_POST['allowed_zones'] ?? array()), pg_shipping_method_excluded_dates($_POST['excluded_transit_dates'] ?? ''), (int) $user['id']) or output_error('Query failed.');
