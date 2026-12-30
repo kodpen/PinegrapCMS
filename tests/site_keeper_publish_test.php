@@ -193,6 +193,19 @@ function test_site_keeper_publish_one_press_takes_it_back()
 	pg_assert_true((strpos($said, 'ws_keeper_lesson(') !== false) && (strpos($said, 'ws_keeper_publication_undone($change, time())') !== false), 'the press leaves its lesson and pauses the duty');
 }
 
+// What a publication filled in for its page stays on the draft: a date somebody corrected since does not hold the post on the site.
+function test_site_keeper_publish_taken_back_keeps_the_status_and_the_date()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_fields.php');
+	$laid = ws_publish_lay(array(array('name' => 'complete', 'from' => false, 'to' => true)), array('title' => 'Spring', 'status' => 'Waits', 'publish_date' => ''),
+		array('live' => array('status' => 'Live'), 'dates' => array('publish_date' => 'date and time')), 1798443720, 'UTC');
+	pg_assert_same(array('status', 'publish_date'), array_keys($laid['set']));
+
+	$change = array('id' => 5, 'record_type' => 'form', 'action' => 'update', 'record_id' => 9, 'requested_by' => (string) PG_SITE_KEEPER_ID, 'applied_by_kind' => 'assist', 'assist_job_id' => '7',
+		'status' => 'applied', 'decided_at' => '1000', 'fields' => (string) json_encode($laid['fields']));
+	pg_assert_same(array('action' => 'update', 'fields' => array(array('name' => 'complete', 'from' => true, 'to' => false))), ws_agent_undo_reverse($change));
+}
+
 /** ws_keeper_publication_told() with the run and the duty answered. */
 function site_keeper_publish_test_told($outside, $report, $change = array(), $state = 'live')
 {
