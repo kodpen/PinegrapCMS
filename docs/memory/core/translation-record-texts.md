@@ -16,7 +16,8 @@ description: When a form record's texts and their translations leave the transla
 
 ## What stays?
 - A text another record, a page or anything else uses, with its translations.
-- Texts whose last use was a page, a calendar event or another owner: they are kept on purpose for a page restored from the recycle bin (`content-translation-uses.md`); one that is word for word an answer of the deleted record goes with the record.
+- Texts whose last use was a page, a calendar event or another owner: they are kept on purpose for a page restored from the recycle bin (`content-translation-uses.md`).
+- Architect (2026-12-30): a text without a use that is the same as a deleted record's answer goes too, and that stays so. On a page that comes back from the recycle bin that text is translated again, and a translation corrected by hand is not kept.
 
 ## How is a record without uses found?
 - By its answers: read whatever the field's switch says, cut as the extraction cuts them (`pg_tr_record_value_segments()`), a text area both as rich and as plain text, looked up by hash. Only strings of kind `content` that nothing uses go.

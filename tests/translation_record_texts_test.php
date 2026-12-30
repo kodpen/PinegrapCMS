@@ -83,6 +83,13 @@ function test_translation_record_texts_other_kind_stays()
 	translation_record_texts_test_gone('other_kind', translation_record_texts_test_uses(array(11)), array('First of eleven', 'Second of eleven'));
 }
 
+// A text without a use that is the same as an answer goes with the record, also
+// one a page in the recycle bin left; the page's other texts stay.
+function test_translation_record_texts_same_as_a_binned_page_text()
+{
+	translation_record_texts_test_gone('binned_page_text', translation_record_texts_test_uses(array(11)), array('First of eleven', 'Second of eleven', 'Of a page once'));
+}
+
 // Several at once: the form's uses are read once, not for each record.
 function test_translation_record_texts_several_deleted()
 {

@@ -180,6 +180,12 @@ if ($argv[1] === 'other_kind') {
 	db("UPDATE translation_strings SET kind = 'ui' WHERE id = " . pg_rt_string('Note of eleven'));
 }
 
+// Two texts of a page in the recycle bin; 11's answer reads like the first.
+if ($argv[1] === 'binned_page_text') {
+	pg_rt_string('Second line of a page once');
+	db("UPDATE form_data SET data = 'Of a page once' WHERE form_id = 11 AND form_field_id = 3");
+}
+
 $pg_rt_widget = json_encode(array('regionType' => 'form_list_view', 'custom_form_page_id' => 7, 'translate_records' => 1));
 $pg_rt_off = json_encode(array('regionType' => 'form_list_view', 'custom_form_page_id' => 7, 'translate_records' => 0));
 
@@ -206,6 +212,7 @@ pg_rt_load('includes/fn/submitted_form_writes.php', array('pg_submitted_form_del
 
 switch ($argv[1]) {
 	case 'other_kind':
+	case 'binned_page_text':
 	case 'delete_one':
 		pg_submitted_form_delete(11);
 		break;
