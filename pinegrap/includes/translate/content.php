@@ -2186,7 +2186,10 @@ function pg_tr_new_record_widget($config, $collection)
 
 /**
  * A ready design with the rule of pg_tr_new_record_widget() applied to its
- * widgets, which name their form as '{{tab:<page key>}}'.
+ * widgets, which name their form as '{{tab:<page key>}}'. The staff
+ * directory's form, 'staff_entry' in every design, is left out: it is a
+ * contact list, whose names and phone numbers go to a translation engine
+ * only once a person turns the switch on.
  *
  * @param array $tpl a design as its file returns it
  * @return array
@@ -2200,7 +2203,7 @@ function pg_tr_template_record_widgets($tpl)
     $collections = array();
 
     foreach ($tpl['pages'] as $page) {
-        if (isset($page['key']) && !empty($page['form']['collection'])) {
+        if (isset($page['key']) && $page['key'] !== 'staff_entry' && !empty($page['form']['collection'])) {
             $collections['{{tab:' . $page['key'] . '}}'] = true;
         }
     }

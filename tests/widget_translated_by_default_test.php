@@ -156,16 +156,65 @@ function test_widget_translated_by_default_collection_pages()
 	}
 }
 
+// The names of the fields in a form widget's tree.
+function widget_translated_by_default_field_names($node)
+{
+	$names = array();
+
+	foreach ($node as $child) {
+		if (!is_array($child)) {
+			continue;
+		}
+
+		if (isset($child['name'], $child['value']) && $child['name'] === 'name') {
+			$names[] = $child['value'];
+		}
+
+		$names = array_merge($names, widget_translated_by_default_field_names($child));
+	}
+
+	return $names;
+}
+
+// A design's own value wins over the rule, for the directory too.
+function test_widget_translated_by_default_design_value_wins()
+{
+	$widget = function ($form, $more = array()) {
+		return array('config' => array('regionType' => 'form_list_view', 'custom_form_page_id' => '{{tab:' . $form . '}}') + $more);
+	};
+	$tpl = pg_tr_template_record_widgets(array(
+		'pages'   => array(
+			array('key' => 'staff_entry', 'form' => array('collection' => true)),
+			array('key' => 'trainer_new', 'form' => array('collection' => true)),
+		),
+		'widgets' => array(
+			'directory'     => $widget('staff_entry'),
+			'directory_on'  => $widget('staff_entry', array('translate_records' => true)),
+			'trainers'      => $widget('trainer_new'),
+			'trainers_off'  => $widget('trainer_new', array('translate_records' => false)),
+		),
+	));
+	$keys = array_map(function ($one) {
+		return isset($one['config']['translate_records']) ? $one['config']['translate_records'] : null;
+	}, $tpl['widgets']);
+	pg_assert_same(array('directory' => null, 'directory_on' => true, 'trainers' => true, 'trainers_off' => false), $keys);
+}
+
 // Of every ready design: the widgets of a collection form that do not show
-// each person their own records carry the key, no other widget does.
+// each person their own records carry the key, no other widget does. The
+// staff directory, whose form is 'staff_entry' in every design, is left out
+// wherever it is shown.
 function test_widget_translated_by_default_ready_designs()
 {
-	$count = array('on' => 0, 'own' => 0, 'no collection' => 0);
+	$count = array('on' => 0, 'own' => 0, 'no collection' => 0, 'directory' => 0);
+	$designs = 0;
+	$directories = 0;
 
 	foreach (glob(PG_FUNCTIONS_DIR . '/includes/design_templates/*.php') as $file) {
 		$id = basename($file, '.php');
 		$tpl = pg_tr_template_record_widgets(_pg_tpl_include($file));
 		$forms = array();
+		$designs++;
 
 		foreach ($tpl['pages'] as $page) {
 			$forms['{{tab:' . $page['key'] . '}}'] = !empty($page['form']['collection']);
@@ -173,6 +222,15 @@ function test_widget_translated_by_default_ready_designs()
 
 		foreach (isset($tpl['widgets']) ? $tpl['widgets'] : array() as $key => $widget) {
 			$config = isset($widget['config']) ? $widget['config'] : array();
+
+			// The directory is the one collection that asks for a person's
+			// e-mail address, phone number and a few words about them.
+			if (isset($config['regionType'], $widget['page']) && $config['regionType'] === 'custom_form' && !empty($forms['{{tab:' . $widget['page'] . '}}'])
+				&& !array_diff(array('email', 'phone', 'bio'), widget_translated_by_default_field_names($widget['tree']))) {
+				pg_assert_same('staff_entry', $widget['page'], $id . ' keeps its directory under the fixed key');
+				$directories++;
+			}
+
 			$has = isset($config['translate_records']);
 
 			if (!in_array(isset($config['regionType']) ? $config['regionType'] : '', array('form_list_view', 'form_item_view'), true)) {
@@ -182,7 +240,7 @@ function test_widget_translated_by_default_ready_designs()
 
 			$form = $config['custom_form_page_id'];
 			pg_assert_true(isset($forms[$form]), $id . '/' . $key . ' names a form of the design');
-			$kind = !$forms[$form] ? 'no collection' : ((isset($config['access_control']) && $config['access_control'] === 'submitter_only') ? 'own' : 'on');
+			$kind = ($form === '{{tab:staff_entry}}') ? 'directory' : (!$forms[$form] ? 'no collection' : ((isset($config['access_control']) && $config['access_control'] === 'submitter_only') ? 'own' : 'on'));
 			$count[$kind]++;
 			pg_assert_same($kind === 'on', $has && $config['translate_records'] === true, $id . '/' . $key . ' (' . $kind . ')');
 		}
@@ -191,7 +249,9 @@ function test_widget_translated_by_default_ready_designs()
 		gc_collect_cycles();
 	}
 
-	pg_assert_true($count['on'] >= 500, $count['on'] . ' widgets carry the key');
+	pg_assert_same($designs, $directories, 'every design has its directory');
+	pg_assert_true($count['directory'] >= $designs, $count['directory'] . ' widgets show a directory');
+	pg_assert_same(522, $count['on'], 'the widgets that carry the key; a design that adds or drops one changes this number');
 	pg_assert_true($count['own'] >= 6, $count['own'] . ' show each person their own');
 	pg_assert_true($count['no collection'] > 0);
 
