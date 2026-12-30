@@ -1047,6 +1047,7 @@
 - payment-step-payer-fields.md: The payment step of a deposit and a form's fee has its own list of ways and asks for what a way needs and the order lacks: iyzico's and PayTR's payer fields, prefill, no scripts [decision] [decision: here]
 - payment-stripe-blik-deferred.md: BLIK on the Stripe checkout: not in the deferred Payment Element, so the checkout draws its own code field, authorize() confirms with the code and a waiting page follows (PR #12123) [decision: here]
 - payment-stripe-later-result.md: A Stripe PaymentIntent still processing places the order awaiting payment (card + pi_ id + paid_at 0); payment_intent.succeeded records it, payment_failed alerts; SEPA Direct Debit uses it (PR #12087)
+- payment-stripe-link-wallet-off.md: Stripe's payment box shows "Link", "Bank" and "Klarna" though Link is off and only the card is sent: wallets link never on the Payment Element, on the checkout and in the trial application
 - payment-stripe-local-methods.md: Start file for Stripe local payment methods and pay-later (iDEAL, Klarna, SEPA Direct Debit, BLIK...): what binds them, which file holds what, how a method is added [decision: here]
 - payment-stripe-method-list.md: Stripe methods beside the card: list pg_payment_stripe_methods(), pure pg_payment_stripe_method_types() for page and intent, method_<type> switches in connect_apps
 - payment-stripe-method-named.md: The Stripe method that paid (iDEAL, Klarna, SEPA, BLIK, Link) kept in orders.card_type; View Order, the order mail and API payment.paid_with show it

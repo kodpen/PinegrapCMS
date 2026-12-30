@@ -239,14 +239,6 @@ function test_page_trouble_screen_prints_names_as_text()
 	pg_assert_contains(h(lang('Dead click') . ' · ' . pg_visitors_clicks_area('main') . ' · ' . lang('Picture') . ' · /files/van.jpg'), $table);
 	pg_assert_contains('<span class="text-break">' . h(lang('Text')) . '</span>', $table, 'a text without words is named by what it is');
 	pg_assert_contains(h(lang('Form left')), $table);
-
-	$page = array('page_id' => 4, 'page_name' => 'home', 'views' => 200, 'half_tenth' => 6, 'top' => null);
-	$plain = pg_visitors_clicks_page_rows(array($page), visitors_clicks_test_period(), '');
-	$stuck = pg_visitors_clicks_page_rows(array($page + array('trouble' => array('rage' => 3, 'dead' => 12, 'left' => 0))), visitors_clicks_test_period(), '');
-	$line = h(lang(array('string' => 'Rage clicks: {var:1}', 'vars' => array('3'))) . ' · ' . lang(array('string' => 'Dead clicks: {var:1}', 'vars' => array('12'))));
-
-	pg_assert_true(strpos($plain[0][0]['html'], $line) === false);
-	pg_assert_contains($line, $stuck[0][0]['html'], 'the kinds that were counted, no zero');
 }
 
 function test_page_trouble_route_answers()

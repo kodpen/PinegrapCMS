@@ -428,6 +428,23 @@ function pg_visitors_table(array $headings, array $rows, array $opts = array())
 }
 
 /**
+ * The address of a record's own view (includes/visitors/record.php), the
+ * period kept. Pure.
+ *
+ * @param array  $period pg_visitor_period()
+ * @param string $type   form, product or product_group
+ * @param int    $id
+ * @param string $device '' for all
+ * @return string
+ */
+function pg_visitors_record_url(array $period, $type, $id, $device = '')
+{
+    $query = array('record' => $type . '.' . (int) $id) + (($device !== '') ? array('record_device' => $device) : array());
+
+    return pg_visitors_tab_url('content', pg_visitor_period_query($period) . '&' . http_build_query($query, '', '&'));
+}
+
+/**
  * What a change is told against: the days of a ready period, the day before
  * for a single day, the previous period for any other. Pure but for lang().
  *
@@ -478,7 +495,7 @@ function pg_visitors_moves_list(array $rows)
         $name = '<b title="' . h($row['text']) . '">' . h($row['text']) . '</b>' . (($row['note'] !== '') ? '<small>' . h($row['note']) . '</small>' : '');
 
         if (!empty($row['url'])) {
-            $name = '<a href="' . h($row['url']) . '" target="_blank" rel="noopener">' . $name . '</a>';
+            $name = '<a href="' . h($row['url']) . '">' . $name . '</a>';
         }
 
         $change = ($row['move'] === 'new')
@@ -624,6 +641,7 @@ function pg_visitors_chart($id, array $config)
         'labels' => array_map('strval', $labels),
         'series' => $series,
         'notes'  => isset($config['notes']) ? array_map('strval', array_values($config['notes'])) : array(),
+        'headed' => !empty($config['headed']),
     );
 
     $height = isset($config['height']) && preg_match('/^\d+(\.\d+)?(rem|px)$/', (string) $config['height']) ? $config['height'] : '16rem';

@@ -85,6 +85,15 @@
  *   pg_payment_<key>_notify($headers, $body)    a message the service sends on its
  *                                               own (webhook, server callback); the
  *                                               driver checks its signature
+ *   pg_payment_<key>_paid_details($order, $amount, $transaction_id)
+ *                                               what the order keeps of a payment
+ *                                               whose message does not carry it: the
+ *                                               card_* keys and the fee keys. Asks
+ *                                               only, and gives up soon, as the
+ *                                               service waits for the answer to its
+ *                                               message. Asked by the callback right
+ *                                               before a message completes an order;
+ *                                               a failure stops nothing
  *
  * A driver that declares 'recurring' gives its mode with it
  * ('recurring' => 'store' or 'psp', pg_payment_recurring_mode()). In store
@@ -297,6 +306,7 @@ function pg_payment_operations()
         'refund_result' => 2,
         'cancel'    => 2,
         'notify'    => 2,
+        'paid_details' => 3,
 
         // Store-run subscriptions (recurring mode 'store').
         'charge_renewal'      => 1,
@@ -418,6 +428,9 @@ function pg_payment_operation_statuses($operation)
 
         case 'renewal_payment':
             return array('paid');
+
+        case 'paid_details':
+            return array('paid', 'authorized');
 
         case 'update_card':
             return array('redirect');
@@ -1133,7 +1146,7 @@ function pg_payment_driver_currencies($key)
  */
 function pg_payment_driver_guide($key, $settings)
 {
-    $guide = array('note' => '', 'portals' => array(), 'webhook' => array('steps' => '', 'events' => array(), 'link' => null));
+    $guide = array('note' => '', 'portals' => array(), 'webhook' => array('steps' => '', 'events' => array(), 'existing' => '', 'link' => null));
 
     if (!pg_payment_load($key) || !function_exists(pg_payment_function_name($key, 'guide'))) {
         return $guide;
@@ -1171,7 +1184,7 @@ function pg_payment_driver_guide_normalize($given)
         return (($label !== '') && (preg_match('#^https://[^\s/"\'<>]+[^\s"\'<>]*$#i', $url) === 1)) ? array('label' => $label, 'url' => $url) : null;
     };
 
-    $guide = array('note' => '', 'portals' => array(), 'webhook' => array('steps' => '', 'events' => array(), 'link' => null));
+    $guide = array('note' => '', 'portals' => array(), 'webhook' => array('steps' => '', 'events' => array(), 'existing' => '', 'link' => null));
 
     if (!is_array($given)) {
         return $guide;
@@ -1193,6 +1206,7 @@ function pg_payment_driver_guide_normalize($given)
     if (isset($given['webhook']) && is_array($given['webhook'])) {
         $webhook = $given['webhook'];
         $guide['webhook']['steps'] = $text(isset($webhook['steps']) ? $webhook['steps'] : '');
+        $guide['webhook']['existing'] = $text(isset($webhook['existing']) ? $webhook['existing'] : '');
         $guide['webhook']['link'] = $link(isset($webhook['link']) ? $webhook['link'] : null);
 
         foreach ((isset($webhook['events']) && is_array($webhook['events'])) ? $webhook['events'] : array() as $event) {

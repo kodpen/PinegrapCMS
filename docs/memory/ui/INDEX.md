@@ -203,6 +203,7 @@
 - connections-google-reviews-page.md: Google reviews' page on Connections (CX11i): the Places API key and Place ID typed there under the Integrations gate; the Google Reviews card shows the connection
 - connections-google-translate-page.md: Google Cloud Translation's page on Connections (CX11c): the API key typed there under the Languages and Translation gate; the Translation Engines card shows the connection [decision: here]
 - connections-indexnow-page.md: IndexNow's page on Connections (CX11a): its key typed or generated there under the SEO gate, the key file, Disconnect; the SEO card shows the connection; what of SEO stayed and why
+- connections-keys-not-in-use.md: Connections state "Keys saved, not in use" of a payment service: keys complete, nothing takes payments with them; what the page and the save notice tell to do next
 - connections-lead-keeps-pane.md: A lead from the Site Settings dialog to a Connections service page keeps the pane's unsaved fields and open drawers in sessionStorage and puts them back when the pane comes again (#11880)
 - connections-list-opens-card.md: The Connections list opens the Site Settings card (or screen) of a service whose page would only show its state; the page's address still answers (#11911)
 - connections-mailboxes-accounts.md: Accounts that read mailboxes (CX11e): Connect an account for mailboxes on Google's and Microsoft's pages, the return to Site Settings, the card without a Connect button [decision: here]
@@ -672,6 +673,7 @@
 - image-editor-keyframes.md: The Animate tool's keyframes (AN9): anim.keys and M.keyAt() composed in M.motionAt(), the Path tab, dragging a layer at the playhead, diamonds on the tracks, the path on the stage [decision: decisions-made-product-340.md]
 - image-editor-keys-behind.md: The Artifact Canvas open over a screen: its keys never reach the listing or the design behind it, where the focus goes when Undo or Redo switches off, which fields keep Ctrl+Z
 - image-editor-keys.md: The Artifact Canvas's keys: shortcuts, Escape on keydown, Cancel in the file chooser, Enter and Space to focused buttons, arrows to sliders (ownsKey), focus kept after a panel redraw, panning
+- image-editor-languages-failed-read.md: The Artifact Canvas's Languages button when the list of languages could not be read at opening: it stays there, its press reads again and says a failure; a picture with no words has none (#23672)
 - image-editor-layers-loaded.md: Artifact Canvas: a frame drawn outside a save waits for layersLoaded(), else a canvas opened again lacks its photo layers (assistant's picture, eyedropper, transitions, animation preview)
 - image-editor-layers.md: The Artifact Canvas's layers and the Select tool: the layer box model, selection and handles, snapping, align, distribute, order, the layers list, keys, pasting a picture, and the overlay a save draws [decision: decisions-made-product-30.md, decisions-made-product-419.md]
 - image-editor-layouts-relaid.md: Artifact Canvas layout grids laid again after a turn, in a small group or with a locked frame: layoutInner() un-turns, layoutHeld() holds Gap and Margin, layoutPicked() refuses a locked frame
@@ -1337,6 +1339,7 @@
 - settings-assistants-help-lines.md: Site Settings › Assistants and agents, the help (AT3): one line per part with "How does this work?" opening a drawer of numbered steps [decision: here]
 - settings-assistants-list.md: Site Settings › Assistants and agents, the one list "Assistants and agents" (Pinegrap AI, Claude, agents, named MCP servers): rows, state pills, "+ Add", "Try", old anchors, reads [decision: here]
 - settings-assistants-long-lists.md: Site Settings › Assistants and agents, the long lists (AT6): MCP servers, Assistants and agents and Canvas templates show at most five rows, then "Show all N" and the part's drawer [decision: here]
+- settings-assistants-permissions.md: Site Settings › Assistants and agents, the row "Permissions": a line an assistant with seven area tiles (Off, Reads, Proposes, Does without asking), what each level is read from, the legend
 - settings-card-chrome.md: Settings dialog visual details: no acrylic glass on it, the pg-alert-dismissible padding rule and the gap between cards.
 - settings-card-field-widths.md: Settings card control width classes pg-f-xs/sm/md/lg, how to pick one from field attributes, and why not to write style width or malformed col classes.
 - settings-card-layout-pitfalls.md: CSS pitfalls of the settings card row layout: no nested :has(), specificity of :has() rules, tagin and form-label predicates, divider alignment with text.
@@ -1618,6 +1621,7 @@
 - visitors-clicks-section.md: The Clicks and scrolling section of the Visitors overview (includes/visitors/clicks.php, CM3): the switch-off empty state, the pages list, a page's own view, the device filter, labels as text [decision: here]
 - visitors-content-tab.md: The Content tab of Visitors (PR #23632): rising and falling cards of the chosen period, the rule line, the records table with its kind, collection, search and export in its own head
 - visitors-modern-drawing.md: The drawing of the Visitors redraw: three sheets on the look's tokens (the frame and Overview, the Content tab, a record's own view), what each board holds and how the pictures are made [decision: decisions-made-product-464.md]
+- visitors-record-view.md: A record's own view in Visitors (visitors.php?tab=content&record=form.55, PR #23683): its figures, who may open it, which rows lead to it, its cost
 - visitors-screen-look.md: How the Visitors overview is drawn: reference pictures, frames and blocks, one change column, folding lists, quiet dashes, anchors, calm charts, the menu's tab links, the traps [decision: here]
 - visitors-screen.md: The Visitors screen (visitors.php): the period and its query string, the section loader and contract, the shell helpers, its CSS/JS bundles, the Visitors menu and panel search [decision: decisions-made-product-24.md]
 - visitors-section-rules.md: Rules for a Visitors overview section (includes/visitors/<name>.php): what it owns, where its figures come from, texts and formats, access, files never touched

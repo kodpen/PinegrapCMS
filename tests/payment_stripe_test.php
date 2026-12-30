@@ -393,6 +393,7 @@ function test_payment_stripe_authorize_creates_and_confirms_the_intent()
 		'confirm'              => true,
 		'confirmation_token'   => 'ctoken_1Xyz',
 		'payment_method_types' => array('card'),
+		'use_stripe_sdk'       => false,
 		'capture_method'       => 'automatic',
 		'metadata'             => array('order_id' => '438', 'reference_code' => 'AB12CD34EF'),
 		'expand'               => array('payment_method', 'latest_charge.balance_transaction'),
@@ -419,6 +420,16 @@ function test_payment_stripe_authorize_creates_and_confirms_the_intent()
 
 	$settling = payment_stripe_test_authorize(array('POST /v1/payment_intents' => array(200, payment_stripe_test_intent(array('status' => 'processing')))));
 	pg_assert_same('pending', $settling['status']);
+}
+
+function test_payment_stripe_authorize_asks_for_an_address_not_a_script_step()
+{
+	payment_stripe_test_authorize(array('POST /v1/payment_intents' => array(200, payment_stripe_test_intent())));
+	$call = payment_stripe_test_calls()[0];
+	$request = pg_payment_stripe_request_options($call['key'], $call['method'], $call['path'], $call['params'], $call['idempotency']);
+
+	pg_assert_same('https://api.stripe.com/v1/payment_intents', $request['url']);
+	pg_assert_true(in_array('use_stripe_sdk=false', explode('&', $request['options']['body']), true), 'the body says use_stripe_sdk=false');
 }
 
 function test_payment_stripe_authorize_sends_the_visitor_to_3d_secure()

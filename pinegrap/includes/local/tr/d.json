@@ -1595,6 +1595,7 @@
     "Does this to the record.": "Bunu kayda uygular.",
     "Does this to the record. This cannot be undone.": "Bunu kayda uygular. Bu işlem geri alınamaz.",
     "Does this to {var:1} records at once.": "Bunu {var:1} kayda tek seferde uygular.",
+    "Does without asking": "Sormadan yapar",
     "Dog": "Köpek",
     "Dogs": "Köpekler",
     "Dogs are welcome on every route, on a lead on the open decks and in the pet area of the lounge.": "Köpekler her hatta, açık güvertelerde tasmalı olarak ve salonun evcil hayvan alanında kabul edilir.",

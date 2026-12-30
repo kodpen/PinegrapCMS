@@ -27,7 +27,7 @@ require_once(__DIR__ . '/helpers/source_reader.php');
 
 function site_keeper_after_web_test_checked($entry, $text = 'Research the web every morning, write an article and publish it without asking.', $open = true, $switch = true)
 {
-	$lists = array('areas' => array_fill_keys(array_keys(ws_assist_area_rows()), 'apply'), 'tier3' => array(), 'tier3_site' => $switch, 'after_web' => function () use ($open) { return $open; }, 'reads' => array(), 'events' => array(), 'forms' => array(12 => 'Blog'),
+	$lists = array('areas' => array_fill_keys(array_keys(ws_assist_area_rows()), 'apply'), 'tier3' => array('product.update.price' => array('area' => 'products', 'tier' => WS_TIER_IRREVERSIBLE)), 'tier3_site' => $switch, 'after_web' => function () use ($open) { return $open; }, 'reads' => array(), 'events' => array(), 'forms' => array(12 => 'Blog'),
 		'folders' => array(), 'languages' => array(), 'channels' => array(), 'mcp' => array(), 'search' => true, 'counts' => array(), 'run' => array());
 
 	return ws_keeper_plan_check(array('duties' => array($entry + array('duty' => 1, 'wakes' => array(array('type' => 'at', 'repeat' => 'daily')),
@@ -65,10 +65,18 @@ function test_site_keeper_after_web_is_asked_for_in_the_duties_own_words()
 	pg_assert_true(ws_keeper_note_text(array('code' => 'later', 'about' => 'after_web')) !== '');
 	pg_assert_false(ws_keeper_after_web_apart(array('ready' => 'write_post')), 'no duty but one that reads so');
 	pg_assert_false(ws_keeper_after_web_apart(null));
-	pg_assert_false(WS_KEEPER_AFTER_WEB_OPEN, 'opened by one line of its own, never by a reader that comes');
+	pg_assert_true(WS_KEEPER_AFTER_WEB_OPEN, 'open, for a duty that reads its sources apart');
+	pg_assert_true(ws_keeper_after_web_apart(array('ready' => 'news')));
 	pg_assert_contains('!WS_KEEPER_AFTER_WEB_OPEN', pg_test_function_source('ws_keeper_after_web_apart'));
 	pg_assert_contains('!ws_keeper_after_web_apart($duty)', pg_test_function_source('ws_keeper_after_web_lists'), 'nor used');
 	pg_assert_contains('!ws_keeper_after_web_apart($duty)', pg_test_function_source('ws_keeper_after_web_publishes'));
+
+	// The site's switch for what cannot be undone is not asked for it, and
+	// for every other change of that weight it is.
+	$text = 'Research the web every morning, write an article and publish it without asking. Lower the price.';
+	$duty = site_keeper_after_web_test_checked(array('tier3' => array(array('name' => 'product.update.price', 'words' => 'Lower the price'))), $text, true, false);
+	pg_assert_same(array(true, array()), array($duty['after_web'], $duty['tier3']));
+	pg_assert_true(in_array(array('code' => 'site', 'about' => 'product.update.price'), $duty['notes'], true));
 	$duty = site_keeper_after_web_test_checked(array('scope' => array()));
 	pg_assert_false($duty['after_web'], 'no collection named');
 	pg_assert_true(in_array(array('code' => 'place', 'about' => 'after_web'), $duty['notes'], true));
@@ -90,6 +98,14 @@ function test_site_keeper_after_web_is_given_shown_and_taken_like_any_right()
 	pg_assert_true(ws_keeper_plan_cut($plan, array('publish' => true, 'after_web' => true) + $holder)['duties'][0]['after_web']);
 	pg_assert_true(ws_keeper_plan_cut_new($plan, $plan, $holder)['duties'][0]['after_web'], 'one that stood stays');
 	pg_assert_false(ws_keeper_plan_cut_new($without, $plan, $holder)['duties'][0]['after_web'], 'a new one needs the right');
+
+	// Only who holds everything the duty applies gives it.
+	$more = $plan;
+	$more['duties'][0]['areas']['products'] = 'apply';
+	$cut = ws_keeper_plan_cut($more, array('publish' => true, 'after_web' => true) + $holder)['duties'][0];
+	pg_assert_same(array(false, true), array($cut['after_web'], in_array(array('code' => 'right', 'about' => 'after_web'), $cut['notes'], true)));
+	$whole = array('areas' => array('records' => 'apply', 'products' => 'apply')) + $holder;
+	pg_assert_true(ws_keeper_plan_cut($more, array('publish' => true, 'after_web' => true) + $whole)['duties'][0]['after_web']);
 
 	$card = ws_keeper_allow_changes_html($plan['duties'][0]);
 	pg_assert_contains(' checked data-off="after_web"', $card);
@@ -343,6 +359,7 @@ function site_keeper_after_web_test_calls($script)
 		$pdo->exec("UPDATE ws_assist_jobs SET config = \'{}\'"); $texts = array(50 => true, 51 => true); $clean = true; $GLOBALS["asked"] = array();
 		$pdo->exec("ALTER TABLE forms ADD COLUMN address_name TEXT DEFAULT \'\'"); $pdo->exec("ALTER TABLE forms ADD COLUMN reference_code TEXT DEFAULT \'R\'"); $pdo->exec("ALTER TABLE forms ADD COLUMN complete INTEGER DEFAULT 1"); $pdo->exec("ALTER TABLE forms ADD COLUMN submitted_timestamp INTEGER DEFAULT 86400");
 		$pdo->exec("INSERT INTO forms (id, page_id, contact_id) VALUES (53, 12, 0)");
+		foreach (array("orders", "contacts", "comments") as $table) { $pdo->exec("CREATE TABLE " . $table . " (id INTEGER)"); $pdo->exec("INSERT INTO " . $table . " VALUES (5)"); }
 		function ws_assist_config_change($id, $change) { $now = json_decode(db_value("SELECT config FROM ws_assist_jobs"), true); $GLOBALS["knows"]($change($now)); }
 		function ws_keeper_job_duty($job) { return $GLOBALS["duty"]; }
 		function ws_assist_gate() { return "apply"; }
@@ -457,6 +474,52 @@ function test_site_keeper_after_web_each_other_reading_closes_it()
 	pg_assert_same(false, $out['names a server'], 'a list with a server\'s own words');
 	pg_assert_same(true, $out['waits'], 'a server without its tick is not in the list');
 	pg_assert_same(null, $out['no right'], 'a duty without the right reads as before');
+}
+
+// A record that does not exist holds no words: the right stays and the job is
+// not marked. One that is there marks it, and so does an unknown answer.
+function test_site_keeper_after_web_a_record_that_is_not_there_closes_nothing()
+{
+	$missing = array(
+		'a collection\'s number'  => array('read_record', array('type' => 'form', 'id' => 12)),
+		'a number of nothing'     => array('read_record', array('type' => ' Form ', 'id' => '999')),
+		'no such comment'         => array('read_record', array('type' => 'comment', 'id' => 6)),
+		'no such order'           => array('read_record', array('type' => 'order', 'id' => 6)),
+		'no such contact'         => array('read_record', array('type' => 'contact', 'id' => 6)),
+		'a module\'s record'      => array('read_module', array('kind' => 'form_submissions', 'of_id' => 12, 'id' => 12)),
+		'a record of another form' => array('read_module', array('kind' => 'form_submissions', 'of_id' => 12, 'id' => 52)),
+	);
+	$there = array(
+		'a visitor\'s record'     => array('read_record', array('type' => 'form', 'id' => 52)),
+		'a contact'               => array('read_record', array('type' => 'contact', 'id' => 5)),
+		'by its module'           => array('read_module', array('kind' => 'form_submissions', 'of_id' => 13, 'id' => 52)),
+		'by its module, no form'  => array('read_module', array('kind' => 'form_submissions', 'id' => 52)),
+		'a module\'s list'        => array('read_module', array('kind' => 'form_submissions', 'of_id' => 12)),
+		'a list with id 0'        => array('read_module', array('kind' => 'form_submissions', 'of_id' => 12, 'id' => 0)),
+		'another module'          => array('read_module', array('kind' => 'a_new_kind', 'id' => 999)),
+		'no number'               => array('read_record', array('type' => 'form')),
+		'a kind not named'        => array('read_record', array('type' => 'task', 'id' => 999)),
+	);
+	$out = site_keeper_after_web_test_calls('
+		$pdo->exec("INSERT INTO page VALUES (13, 299, \'Binned form\', 1)");
+		foreach (json_decode(' . var_export(json_encode($missing + $there), true) . ', true) as $name => $one) { $knows(array()); $source(); $before = $open(); $call($one[0], $one[1]); $now = json_decode(db_value("SELECT config FROM ws_assist_jobs"), true); $out[$name] = array($before, $open(), !empty($now["outside_else"])); }
+		$knows(array()); $source(); $call("read_record", array("type" => "form", "id" => 52)); $call("read_record", array("type" => "form", "id" => 999)); $out["after a visitor\'s"] = $open();
+		$knows(array()); $source(); $pdo->exec("DELETE FROM forms WHERE id = 52"); $call("read_record", array("type" => "form", "id" => 52)); $out["deleted for good"] = $open();');
+
+	if ($out === null) {
+		return;
+	}
+
+	foreach (array_keys($missing) as $name) {
+		pg_assert_same(array(true, true, false), $out[$name], $name);
+	}
+
+	foreach (array_keys($there) as $name) {
+		pg_assert_same(array(true, false, true), $out[$name], $name);
+	}
+
+	pg_assert_same(false, $out["after a visitor's"], 'a missing one takes no mark away');
+	pg_assert_same(true, $out['deleted for good']);
 }
 
 // A draft whose publication is refused says on its row and in the record

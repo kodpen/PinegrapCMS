@@ -9,6 +9,7 @@ description: The Content tab of Visitors (PR #23632): rising and falling cards o
 - It opens on Articles when one was viewed in the period, else on Pages.
 - Columns: the record with its collection or group and address, trend, Views, Change, Clicks, Scrolled to the end; 25 rows of 44 px a page. A dash where nothing was measured. Landing pages keep visits, forms, orders and the change.
 - No products cards without commerce; no articles cards on a site with neither a blog form nor a collection.
+- A record's name, in the cards and the table, opens its own view (`visitors-record-view.md`); a page's and a landing page's name opens the page.
 
 ## Which rule says rising or falling?
 - The dashboard card's (`dashboard-v2-moves-card.md`), over the chosen period: `pg_content_moves_candidates()`, `pg_content_moves_articles()` / `_products()`, `pg_content_moves_pick()`. No second copy.

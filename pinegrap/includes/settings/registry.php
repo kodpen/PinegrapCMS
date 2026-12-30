@@ -598,6 +598,7 @@ function pg_settings_categories()
             'description' => lang('Who works on the site, what they may do and what runs by itself.'),
             'sections' => array(
                 'pgset-ws-agents'            => lang('Assistants and agents'),
+                'pgset-ws-permissions'       => lang('Permissions'),
                 'pgset-ws-standing'          => lang('Changes without asking'),
                 'pgset-ws-content-rules'     => lang('Content rules'),
                 'pgset-ws-keeper'            => lang('Site keeper'),
@@ -614,6 +615,7 @@ function pg_settings_categories()
                     . lang('workspace, claude, assistant, routine, key, secret, daily summary, connection') . ', '
                     . lang('add an assistant, new agent, add an agent, new application, key and secret, add a server') . ', '
                     . lang('workspace, pinegrap ai, assistant, licence, subscription key, key, connection')),
+                'pgset-ws-permissions'       => pg_settings_keywords(lang('workspace, assistant, agent, permission, permissions, access, scope, reads, proposes, without asking, off')),
                 'pgset-ws-standing'          => pg_settings_keywords(lang('workspace, assistant, without asking, allow for good, permission, product on sale, offer')),
                 'pgset-ws-content-rules'     => pg_settings_keywords(lang('workspace, assistant, content rules, blog, post, page text, product description, cover, style')),
                 'pgset-ws-keeper'            => pg_settings_keywords(lang('workspace, site keeper, assistant, duty, duties, permission, trial week')),

@@ -314,6 +314,64 @@ JS
 	}
 }
 
+// The Languages button and its box: the reads get $answers in turn, the
+// first at opening, the others at a press; what the button, the box and the
+// focus say after each.
+function failed_read_languages($answers)
+{
+	return failed_read_run('var M = {}, langNote = function () { return ""; }, button = function () { return { focus: function () {} }; }; el = function (tag, attrs, kids) { var node = new El("", attrs && attrs.text); node.contains = function () { return true; }; Object.defineProperty(node, "textContent", { set: function (text) { node.text = text; node.kids = []; } }); (kids || []).forEach(function (kid) { if (kid && kid.kids) { node.appendChild(kid); } }); return node; };'
+		. 'function Editor() { this.opts = {}; this.langBtn = { hidden: true }; this.root = el("div"); this.confirmBox = null; this.langAsk = "de"; } Editor.prototype.openFile = Editor.prototype.save = Editor.prototype.requestClose = function () {}; Editor.prototype.request = function (data) { return api(data.action, data); };'
+		. failed_read_part('pg_image_editor_artboard.js', 'var openLanguagesFile = ', "\n    };")
+		. failed_read_method('pg_image_editor_artboard.js', 'languagesButton')
+		. failed_read_method('pg_image_editor_artboard.js', 'loadLanguages')
+		. failed_read_method('pg_image_editor_artboard.js', 'openLanguages')
+		. failed_read_part('pg_image_editor_artboard.js', 'Editor.prototype.showLanguages = function', "this.langAll.disabled = true;\n") . '} };'
+		. failed_read_part('pg_image_editor_langview.js', "['save', 'requestClose', 'openLanguages'].forEach(", "\n    });"), 'var answers = ' . json_encode($answers) . ';' . <<<'JS'
+var e = new Editor();
+e.openFile({ canvas: true, file: { id: 3 } });
+for (var i = 0; i < answers.length; i++) {
+	if (i) { e.openLanguages(); }
+	if (answers[i] === 'lost') { asked[i].no(lost); } else { asked[i].yes(answers[i]); }
+	await wait();
+	out.push([e.langBtn.hidden, i ? words(e.langList) : '', i ? (e.confirmReturn === e.langBtn) : null, e.langAsk]);
+}
+JS
+	);
+}
+
+function test_failed_read_of_the_languages_keeps_the_button()
+{
+	$none = array('status' => 'success', 'words' => 0, 'languages' => array());
+	$error = array('status' => 'error', 'message' => 'x');
+
+	foreach (array('lost', null, $error) as $failed) {
+		$out = failed_read_languages(array($failed, $failed, $none));
+
+		if ($out !== null) {
+			pg_assert_same(array(
+				array(false, '', null, 'de'),
+				array(false, 'langError', true, ''),
+				array(true, 'langNone', false, ''),
+			), $out, 'the press reads again and says a failure; a list with no words takes the button away');
+		}
+	}
+}
+
+function test_failed_read_a_picture_with_no_words_has_no_languages_button()
+{
+	$out = failed_read_languages(array(array('status' => 'success', 'words' => 0, 'languages' => array())));
+
+	if ($out !== null) {
+		pg_assert_same(array(array(true, '', null, 'de')), $out);
+	}
+
+	$out = failed_read_languages(array(array('status' => 'success', 'words' => 2, 'languages' => array(array('code' => 'de')))));
+
+	if ($out !== null) {
+		pg_assert_same(array(array(false, '', null, 'de')), $out);
+	}
+}
+
 function test_failed_read_of_a_photos_base_is_not_kept()
 {
 	$out = failed_read_run('var X = { post: function (data) { return api(data.action, data); } }; function Editor() { this.langFileId = 3; }'

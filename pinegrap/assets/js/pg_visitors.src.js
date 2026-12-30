@@ -126,6 +126,19 @@
         });
     }
 
+    // A page's records in the Clicks list: the button of its row shows them.
+    function unfoldButtons() {
+        document.addEventListener('click', function (event) {
+            var button = event.target.closest ? event.target.closest('[data-pg-unfold]') : null;
+            var rows = button ? document.getElementById(button.getAttribute('aria-controls')) : null;
+
+            if (rows) {
+                rows.hidden = !rows.hidden;
+                button.setAttribute('aria-expanded', rows.hidden ? 'false' : 'true');
+            }
+        });
+    }
+
     // ── Charts ────────────────────────────────────────────────────────────
 
     // A colour of the theme with some transparency, for an area under a line.
@@ -196,6 +209,8 @@
                 });
             }
 
+            // A card whose head names the lines needs no legend under them.
+            var headed = !!group || !!data.headed;
             var right = false;
             // An axis is written in the unit of its first series.
             var units = { left: null, right: null };
@@ -204,7 +219,7 @@
             // only, unless the line has a handful of them.
             var points = (data.labels.length <= 14) ? 2 : 0;
             var datasets = data.series.map(function (series, index) {
-                var colour = (group && series.dashed) ? colours.text : colours.series[index % colours.series.length];
+                var colour = (headed && series.dashed) ? colours.text : colours.series[index % colours.series.length];
 
                 right = right || (series.axis === 'right');
 
@@ -251,7 +266,7 @@
                     animation: false,
                     interaction: { mode: 'index', intersect: false },
                     plugins: {
-                        legend: { display: !group && (datasets.length > 1), position: 'bottom', align: 'start', labels: { color: colours.text, usePointStyle: true, boxWidth: 8, boxHeight: 8, padding: 16 } },
+                        legend: { display: !headed && (datasets.length > 1), position: 'bottom', align: 'start', labels: { color: colours.text, usePointStyle: true, boxWidth: 8, boxHeight: 8, padding: 16 } },
                         tooltip: {
                             callbacks: {
                                 label: function (ctx) { return ctx.dataset.label + ': ' + withUnit(ctx.parsed.y, ctx.dataset.unit); },
@@ -514,6 +529,7 @@
         periodField();
         measures();
         moreButtons();
+        unfoldButtons();
         laterParts();
 
         if (document.querySelector('canvas[data-pg-chart], [data-pg-visitors-later]')) {

@@ -720,6 +720,7 @@
 - interior-designer-other-half-hunt.md: "Bug hunt (#23087) of an interior designer's flat: enquiry with phone photos, mood board on the canvas, two people's hours billed, later invoices, the finished flat's page"
 - job-outside-words-kinds.md: The one named list of the kinds of change somebody outside the team reads (ws_outside_texts_kinds()), which of them wait for a person after words from outside, and why the others do not [decision: here]
 - job-outside-words-mark.md: The mark of an assistant's job that knows words from outside the team (outside_words.php): what sets it, what counts as inside, who asks it; such a job never publishes by itself [decision: decisions-made-product-435.md, decisions-made-product-449.md, decisions-made-product-451.md]
+- job-outside-words-missing-record.md: A read by a number no record has does not mark an assistant's job as knowing outside words (ws_outside_words_missing): what is asked, what still marks, what the answer says of a collection's number [decision: here]
 - job-outside-words-switch.md: After words from outside, what a job writes or publishes for people outside the team waits for a person unless the box's own switch (outside_texts) lets it; what the switch is and who turns it on
 - job-post-with-cover.md: A job (the Site keeper's too) makes a post with its cover in one change: a cover that fails, the text first, two posts in one run, the alt text, what Undo takes (#22576)
 - keeper-asks-on-screen.md: "Run now" and "Tell the keeper" on the Site keeper's screen: when they are offered, why the answer says only that it started, one token for one press
@@ -754,6 +755,7 @@
 - leave-corrected-and-told.md: Who changes or removes a leave on the Workspace plan, which of the two people concerned hears of it in the inbox, and days in a row read as a range in the warnings [decision: here]
 - leave-names-bookings.md: A leave or day off saved on the Work Calendar, My calendar or the Planning Board over bookings already made: the notice with their number and its link, who gets it, where the count comes from
 - let-people-know-record-tags.md: A "Let people know" line draws the # tags of its text for its reader in the bell, the phone's notice, the Workspace inbox and the API's inbox (notice_words.php, PR #21448)
+- licence-card-campaigns.md: How the account menu's licence card shows a Pinegrap AI campaign, the Site keeper's extra allowance and the advisor's tokens of the day; what the settings row says of the advisor; what is left out
 - lift-maintenance-hunt.md: Bug hunt of a firm that looks after sixty lifts (2026-12-29, #23222): the round, a night breakdown, one payer for nine blocks, a new manager; what was fixed, read clean and left
 - link-preview-written.md: Which message gets a link preview for which address (link_preview_written.php): a message an assistant or a flow wrote only for an address of the site, one a person listed or one the run opened [decision: here]
 - mail-add-sheet.md: Add a mailbox as the three-step sheet (EM5 #11175): Choose, Sign in, Details; the provider buttons on the site's own applications, the return, Test connection before the box is stored, Finish
@@ -1091,6 +1093,7 @@
 - site-keeper-plan.md: The Site keeper's plan (site_keeper_plan.php): what one duty's entry holds, how the assistant's answer is checked against the site's own lists, the cut to the rights of who allows it, the estimate [decision: here]
 - site-keeper-posts.md: The Site keeper's posts over more than one run (site_keeper_posts.php): what the next run is told of its drafts and unlinked articles, the mark "Written with the help of AI."
 - site-keeper-proofs.md: Tried on a sandbox: what the box "Complete with an assistant" does with nobody signed in - starts, Applies, Undo, the allowance, a job cut by its ceiling, what the gate refuses
+- site-keeper-publish-day.md: The number of articles a duty of the Site keeper publishes by itself in a day (publish_day): no ceiling, starts at 1, how it is stored, what an unreadable or a too large number does [decision: here]
 - site-keeper-publish-told.md: A publication of the Site keeper's once it stands: who is told of it and when, and what taking it back does (the post goes off the site, the duty pauses until "Go on") [decision: decisions-made-product-451.md]
 - site-keeper-publish.md: What a duty of the Site keeper puts on the site by itself (site_keeper_publish.php): how many a day, the site's switch, mail, a new page, the quiet hours [decision: decisions-made-product-473.md]
 - site-keeper-readers.md: Which report addresses get the Site keeper's mails (site_keeper_readers.php): an open account's that may see its screen, an outsider's, a gone account's after a yes [decision: here]

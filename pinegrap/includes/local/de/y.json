@@ -1721,6 +1721,7 @@
     "Your session has expired. Please sign in again.": "Ihre Sitzung ist abgelaufen. Bitte melden Sie sich erneut an.",
     "Your session has expired. Reload the page and sign in again.": "Ihre Sitzung ist abgelaufen. Laden Sie die Seite neu und melden Sie sich erneut an.",
     "Your session has expired. Reload the page and try again.": "Ihre Sitzung ist abgelaufen. Laden Sie die Seite neu und versuchen Sie es erneut.",
+    "Your shift calls choice was saved, but the channel was not changed: the programme no longer offers it.": "Ihre Wahl zu Schichtaufrufen wurde gespeichert, aber der Kanal wurde nicht geändert: Das Programm bietet ihn nicht mehr an.",
     "Your shift calls choice was saved.": "Ihre Wahl zu Schichtaufrufen wurde gespeichert.",
     "Your shift: {{trigger.programme}}": "Ihre Schicht: {{trigger.programme}}",
     "Your shifts are in your account": "Ihre Schichten stehen in Ihrem Konto",

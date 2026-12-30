@@ -4,7 +4,7 @@ description: What a duty of the Site keeper puts on the site by itself (site_kee
 ---
 
 ## How many does a duty publish in a day?
-- Its own figure in the permission, `publish_day`: 1 unless a person changes it, 20 at most (`WS_KEEPER_PUBLISH_DAY_MAX`). `ws_keeper_published_today()` counts from the journal what the duty applied by itself since the site's day began; one taken back still counts.
+- Its own figure, `publish_day`: 1 until a person changes it, no ceiling (`site-keeper-publish-day.md`). `ws_keeper_published_today()` counts from the journal what the duty applied by itself since the site's day began; one taken back still counts.
 - A publication (`ws_keeper_publication()`) is `complete` turned on in a record of a form, a new record made live, or `page_publish`.
 
 ## Is it offered while "Jobs that cannot be undone" is off?
@@ -27,7 +27,7 @@ description: What a duty of the Site keeper puts on the site by itself (site_kee
 - Right before the write the figure is asked once more (`ws_keeper_held_more()`, code `day`); one over it then stays on its card for a person.
 
 ## Who changes the figure?
-- The person who gives the permission, under the duty's switches ("How many I publish by myself in a day"), shown for a duty that may publish by itself (`ws_keeper_duty_publishes()`). It is sent beside what is taken (`off.duties[key].publish_day`) and set by `ws_keeper_plan_figures()`.
+- Who gives the permission, under the duty's switches ("How many I publish by myself in a day"), shown for a duty that may publish by itself (`ws_keeper_duty_publishes()`, after the web too). Sent beside what is taken (`off.duties[key].publish_day`), set by `ws_keeper_plan_figures()`.
 - Below it, on a site with an application, a writing duty says that a post one of them may have written makes what it publishes wait (`site-keeper-site-text.md`).
 
 ## Tried?

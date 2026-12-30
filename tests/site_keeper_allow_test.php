@@ -170,6 +170,7 @@ function ws_site_keeper_channel_refusal($viewer, $id) { return ($id > 0) ? '' : 
 function ws_site_keeper_channel_assistant_refusal($assistant, $id) { return ($id === 9) ? 'not in it' : ''; }
 function ws_keeper_propose($viewer, $plan, $now) { say('propose', array($plan['report_to'], $plan['report_channel'], count($plan['duties']))); return array('ok' => true, 'error' => '', 'mark' => 'm2'); }
 function ws_model_agent_id_of($key) { return 0; }
+function ws_keeper_publish_day_large($value) { return $value === '99999999999999999999'; }
 function ws_keeper_lists($viewer, $assistant, $model) { return array(); }
 function ws_keeper_allow($viewer, $mark, $off, $lists, $now, $trial, $on, $whole) { $GLOBALS['whole'][] = $whole; say('allow', array($mark, $off, $trial, $on)); return $GLOBALS['answer']; }
 function ws_keeper_setup_card_html($title, $help, $body, $foot) { return $body; }
@@ -188,6 +189,8 @@ echo json_encode(array(
 	'channel' => $run(array('channel_id' => 0) + $good, $fine),
 	'not_in'  => $run(array('channel_id' => 9) + $good, $fine),
 	'good'    => $run($good, $fine),
+	'large'   => $run(array('off' => array('duties' => array('a1' => array('publish_day' => '99999999999999999999')))) + $good, $fine),
+	'large_off' => $run(array('off' => array('duties' => array('b2' => array('publish_day' => '99999999999999999999')))) + $good, $fine),
 	'page'    => $run(array('pages' => 'bad') + $good, $fine),
 	'chosen'  => $run(array('pages' => 'one') + $good, $fine),
 	'moved'   => $run(array('report_to' => 'a@example.test, c@example.test', 'channel_id' => 6) + $good, array('ok' => false, 'error' => 'later')),
@@ -203,11 +206,12 @@ PHP
 
 	pg_assert_true(isset($ran['good']), substr((string) json_encode($ran), 0, 600));
 
-	foreach (array('old', 'shape', 'none', 'typo', 'nobody', 'channel', 'not_in', 'page') as $case) {
+	foreach (array('old', 'shape', 'none', 'typo', 'nobody', 'channel', 'not_in', 'large', 'page') as $case) {
 		pg_assert_true(isset($ran[$case][0]['error']), $case);
 		pg_assert_same(array(), $ran[$case][1], $case . ': nothing is proposed or allowed');
 	}
 
+	pg_assert_true(isset($ran['large_off'][0]['ok']), 'a number of a duty that is not started holds nothing up');
 	pg_assert_same('Leave at least one duty on.', $ran['none'][0]['error'], 'one that cannot be done is no duty left on');
 	pg_assert_same(array(array('ok' => array('url' => 'site_keeper.php')), array(array('allow', array('m1', array('duties' => array('a1' => array('publish' => true))), true, array('a1'))))), $ran['good']);
 	pg_assert_same(array(array('propose', array(array('a@example.test', 'c@example.test'), 6, 2)), array('allow', array('m2', array('duties' => array('a1' => array('publish' => true))), true, array('a1')))), $ran['moved'][1], 'a new address is under the mark before it is allowed');

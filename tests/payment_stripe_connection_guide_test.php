@@ -103,6 +103,19 @@ function test_payment_stripe_connection_guide_webhook_link_carries_the_events()
 	pg_assert_same('https://dashboard.stripe.com/test/workbench/webhooks/create?events=payment_intent.succeeded,payment_intent.payment_failed,setup_intent.succeeded,charge.refunded,charge.dispute.created,refund.failed', $test['webhook']['link']['url']);
 	pg_assert_contains('Add destination', $test['webhook']['steps']);
 
+	// The buttons in the order Stripe's form shows them, and the way back into
+	// a destination that misses an event.
+	$at = 0;
+
+	foreach (array('press Continue, choose Webhook endpoint and press Continue', 'Endpoint URL', 'Create destination') as $part) {
+		$found = strpos($test['webhook']['steps'], $part);
+		pg_assert_true(($found !== false) && ($found > $at), $part . ' stands in its place');
+		$at = (int) $found;
+	}
+
+	pg_assert_contains('Edit destination', $test['webhook']['existing']);
+	pg_assert_contains('Save destination', pg_payment_driver_guide('stripe', payment_stripe_connection_guide_test_settings('', ''))['webhook']['existing'], 'the hook hands it on');
+
 	$live = pg_payment_stripe_guide(payment_stripe_connection_guide_test_settings('pk_live_1', ''));
 	pg_assert_same('https://dashboard.stripe.com/workbench/webhooks/create?events=' . implode(',', $events), $live['webhook']['link']['url']);
 }
@@ -143,6 +156,7 @@ function test_payment_stripe_connection_guide_driver_hook()
 	pg_assert_same(array(), $paypal['portals']);
 	pg_assert_same('', $paypal['note']);
 	pg_assert_same(null, $paypal['webhook']['link']);
+	pg_assert_same('', $paypal['webhook']['existing']);
 }
 
 function test_payment_stripe_connection_guide_normalize()

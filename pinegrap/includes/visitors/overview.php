@@ -203,6 +203,7 @@ function pg_visitors_overview_figures(array $figures, array $period)
  * Visitors tab draws the same card with its own words and tooltip lines:
  *
  *   id, title, visits  the canvas, the heading, the name of the visits
+ *   measures           other names than visits and page views, or fewer
  *   level, height      the heading's level, the plot's height
  *   notes              a tooltip line a point
  *   after              HTML under the plot
@@ -215,14 +216,14 @@ function pg_visitors_overview_figures(array $figures, array $period)
  */
 function pg_visitors_overview_traffic(array $period, array $series, array $previous, array $own = array())
 {
-    $own += array('id' => 'pg_visitors_overview_chart', 'title' => lang('Traffic'), 'visits' => lang('Visitors'), 'level' => 2, 'height' => '176px', 'notes' => array(), 'after' => '');
+    $own += array('id' => 'pg_visitors_overview_chart', 'title' => lang('Traffic'), 'visits' => lang('Visitors'), 'level' => 2, 'height' => '176px', 'notes' => array(), 'after' => '', 'measures' => null);
     $keys = array_keys($series);
-    $measures = array('visits' => $own['visits'], 'page_views' => lang('Page views'));
+    $measures = $own['measures'] ? $own['measures'] : array('visits' => $own['visits'], 'page_views' => lang('Page views'));
     $grains = array('hour' => lang('by hour'), 'day' => lang('by day'), 'week' => lang('by week'), 'month' => lang('by month'));
     $labels = ($period['grain'] !== 'day') ? pg_visitors_traffic_labels($keys, $period['grain']) : array_map(function ($date) {
         return pg_visitors_day_text($date, false);
     }, $keys);
-    $chart = array('labels' => $labels, 'series' => array(), 'notes' => $own['notes'], 'caption' => $own['title'], 'height' => $own['height']);
+    $chart = array('labels' => $labels, 'series' => array(), 'notes' => $own['notes'], 'caption' => $own['title'], 'height' => $own['height'], 'headed' => true);
     $buttons = '';
 
     foreach ($measures as $figure => $label) {
@@ -246,7 +247,7 @@ function pg_visitors_overview_traffic(array $period, array $series, array $previ
 
     return '
         <section class="pg-card pg-visitors-card" aria-labelledby="' . $own['id'] . '_heading">
-            ' . pg_visitors_card_head($own['id'] . '_heading', $own['title'], $grains[$period['grain']], $legend . '<div class="pg-seg" role="group" aria-label="' . h(lang('Measure')) . '" data-pg-chart-switch="' . $own['id'] . '">' . $buttons . '</div>', '', $own['level']) . '
+            ' . pg_visitors_card_head($own['id'] . '_heading', $own['title'], $grains[$period['grain']], $legend . ((count($measures) > 1) ? '<div class="pg-seg" role="group" aria-label="' . h(lang('Measure')) . '" data-pg-chart-switch="' . $own['id'] . '">' . $buttons . '</div>' : ''), '', $own['level']) . '
             ' . pg_visitors_chart($own['id'], $chart) . $own['after'] . '
         </section>';
 }

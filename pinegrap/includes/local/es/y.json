@@ -1721,6 +1721,7 @@
     "Your session has expired. Please sign in again.": "Su sesión ha caducado. Inicie sesión de nuevo.",
     "Your session has expired. Reload the page and sign in again.": "Su sesión ha caducado. Recargue la página e inicie sesión de nuevo.",
     "Your session has expired. Reload the page and try again.": "Su sesión ha caducado. Recargue la página e inténtelo de nuevo.",
+    "Your shift calls choice was saved, but the channel was not changed: the programme no longer offers it.": "Se guardó su elección sobre las llamadas a turnos, pero el canal no se cambió: el programa ya no lo ofrece.",
     "Your shift calls choice was saved.": "Se guardó su elección sobre las llamadas a turnos.",
     "Your shift: {{trigger.programme}}": "Su turno: {{trigger.programme}}",
     "Your shifts are in your account": "Sus turnos están en su cuenta",

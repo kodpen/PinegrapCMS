@@ -6,7 +6,7 @@ module: connections_registry
 
 ## Where is each set, and how is its state read?
 - The rule and the reader kinds: `connections-registry.md`. Cards are `#settings/<category>/<card>`; the code is the source, this file its map.
-- Payments (`commerce/pgset-payments`): the eight card gateways (`connections.php`) by `pg_payment_gateway_ready()`; Stripe, PayPal, PayTR, Givex (`connections.php`) by `pg_payment_connection_ready()`.
+- Payments (`commerce/pgset-payments`): the eight card gateways (`connections.php`) by `pg_payment_gateway_ready()`; Stripe, PayPal, PayTR, Givex (`connections.php`) by `pg_payment_connection_ready()`. `ui/connections-keys-not-in-use.md`.
 - Shipping (`connections.php` since CX11g3, found at `pgset-shipping`): Geliver, Basit Kargo, Kargonomi, Aras Kargo, Shippo, Sendcloud by `pg_label_ready()`; UPS, FedEx, USPS by `pg_carrier_api_connected()`; ShipWorks (the card) none.
 - Marketplaces and feeds: n11, Trendyol, eBay (`marketplace_settings.php`) by their account; Google Merchant Center (its page, found at `pgset-feeds`) by the Google account for `merchant_center`; OpenAI product feed none.
 - E-documents: Paraşüt, Logo İşbaşı (`connections.php` since CX11h, found at `accounting/pgset-invoice`) by the active e-document provider; VIES (`pgset-store`) none.

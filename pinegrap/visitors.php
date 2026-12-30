@@ -64,7 +64,14 @@ if (($_GET['content_export'] ?? '') === '1') {
 $tabs = pg_visitors_open_tabs();
 $tab = pg_visitors_tab_asked($_GET, $tabs);
 
-if ($tab === 'overview') {
+// A record's own view stands in the place of the tabs.
+require_once(PG_FUNCTIONS_DIR . '/includes/visitors/record.php');
+$record = pg_visitors_record_asked($_GET);
+
+if ($record) {
+    $record = pg_visitors_record($period, $user, $record);
+    $sections = $record['body'];
+} elseif ($tab === 'overview') {
     require_once(PG_FUNCTIONS_DIR . '/includes/visitors/overview.php');
     $sections = pg_visitors_overview($period, $user);
 } else {
@@ -77,8 +84,16 @@ $base = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY;
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
 pg_assistant_panel_view(lang('Visitors'), array(
     lang('Tab') => $tabs[$tab]['label'],
+) + (($record && ($record['name'] !== '')) ? array(lang('Record') => $record['name']) : array()) + array(
     lang('Period') => $period['label'] . ' (' . pg_assistant_panel_view_dates($period['from'], $period['to']) . ')',
 ));
+
+$head = $record ? $record['head'] : pg_screen_toolbar(array(
+        'grow' => '<h2 class="pg-title-screen">' . h(lang('Visitors')) . '</h2>',
+        'view' => '<a class="pg-button pg-button-quiet" href="' . h($base . '/view_visitor_reports.php') . '"><i class="bi bi-bookmark" aria-hidden="true"></i>' . h(lang('Saved reports')) . '</a>',
+    ), array('class' => 'pg-report-head')) . '
+    <div class="pg-report-strip pg-visitors-head">' . pg_visitors_tab_strip($tabs, $tab, $period) . pg_visitors_period_field($period, $tab, $_GET) . '
+    </div>';
 
 echo pg_page_shell(array(
     'title'               => lang('Visitors'),
@@ -89,12 +104,7 @@ echo pg_page_shell(array(
     'head'                => '<link rel="stylesheet" href="' . h(pg_visitors_style_url()) . '">',
 )) . '
 <main id="content" class="container-fluid pg-visitors" data-pg-visitors-anchors="' . h((string) json_encode(pg_visitors_anchor_map($tabs, $tab, pg_visitor_period_query($period)))) . '">
-    ' . pg_screen_toolbar(array(
-        'grow' => '<h2 class="pg-title-screen">' . h(lang('Visitors')) . '</h2>',
-        'view' => '<a class="pg-button pg-button-quiet" href="' . h($base . '/view_visitor_reports.php') . '"><i class="bi bi-bookmark" aria-hidden="true"></i>' . h(lang('Saved reports')) . '</a>',
-    ), array('class' => 'pg-report-head')) . '
-    <div class="pg-report-strip pg-visitors-head">' . pg_visitors_tab_strip($tabs, $tab, $period) . pg_visitors_period_field($period, $tab, $_GET) . '
-    </div>
+    ' . $head . '
     ' . $sections . '
 </main>
 ' . pg_fields_script() . '

@@ -16659,6 +16659,14 @@ body.workspace_channels .software-content:not(:has(.ws-home)) > #footer {
   flex: none;
   overflow: hidden;
 }
+/* The Site keeper's icon among the assistants' pictures: as large, so that
+   the names stand under each other. */
+[data-ws-permission-row] > .pg-icon-tile.ws-agset-face {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  font-size: 18px;
+}
 /* At a drawer's or a starting card's head, as large as .pg-icon-tile-lg. */
 .ws-agset-face-head {
   --bs-avatar-size: 34px;
@@ -53194,7 +53202,9 @@ main#content.pg-install {
    tiles", api_app_reach_html()): a tile an area, grey for nothing, tinted
    where it reads, filled where it writes, a dot on the corner where a granted
    permission moves money; the counts line beside them; the details over
-   them, an area a line; the legend under the list.
+   them, an area a line; the legend under the list. An assistant's permissions
+   (ws_assistants_permissions_tiles_html()): an outline where it reads, filled
+   where it proposes, the dot where it does something without asking.
    ========================================================================== */
 @layer custom {
 
@@ -53234,6 +53244,10 @@ main#content.pg-install {
 .pg-area-tile.is-read {
   background: color-mix(in srgb, var(--pg-accent) var(--pg-tint-from), transparent);
   box-shadow: none;
+  color: var(--pg-accent);
+}
+.pg-area-tile.is-outline {
+  box-shadow: inset 0 0 0 1.5px var(--pg-accent);
   color: var(--pg-accent);
 }
 .pg-area-tile.is-write {

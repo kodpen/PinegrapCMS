@@ -1,0 +1,134 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for what the licence card shows beside Pinegrap AI's count of the day
+ * (includes/workspace/ai_quota_card.php): the advisor, the campaigns with the
+ * licence's own allowance, and the Site keeper's extra allowance.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_quota_card.php');
+
+// A campaign as it is kept.
+function ai_quota_card_test_campaign($overrides = array())
+{
+	return array_merge(array(
+		'id'         => 1,
+		'multiplier' => 5,
+		'applies_to' => 'all',
+		'starts_on'  => '2026-12-30',
+		'ends_on'    => '2027-01-19',
+		'title'      => array('tr' => 'Kampanya', 'en' => 'Campaign'),
+		'terms'      => array('tr' => 'Kosullar', 'en' => 'Terms of it'),
+	), $overrides);
+}
+
+// The view of a kept counter with the given fields beside the day's count.
+function ai_quota_card_test_view($more, $now = 1000)
+{
+	return pg_ai_quota_view(array('enabled' => true, 'limit' => 5000, 'used' => 1200, 'resets_at' => 2000, 'checked' => 900) + $more, $now);
+}
+
+function test_ai_quota_card_without_the_fields_is_as_before()
+{
+	$view = ai_quota_card_test_view(array());
+
+	pg_assert_same(array('used', 'limit', 'percent', 'tone', 'resets_at', 'used_cached'), array_keys($view), 'no part of its own');
+	$html = pg_ai_quota_card_html($view);
+	pg_assert_same(false, strpos($html, 'pg-lic-campaigns'), 'no campaign');
+	pg_assert_same(false, strpos($html, h(lang('Advisor today'))), 'no advisor');
+
+	// No campaign in force: the own allowance is the day's limit itself.
+	$view = ai_quota_card_test_view(array('base_daily_tokens' => 5000, 'campaigns' => array()));
+	pg_assert_false(isset($view['base_daily_tokens']), 'the own allowance needs a campaign');
+	pg_assert_same($html, pg_ai_quota_card_html($view), 'the card with none is the same');
+}
+
+function test_ai_quota_card_advisor()
+{
+	$view = ai_quota_card_test_view(array('advisor_tokens' => 1234));
+	pg_assert_same(array('tokens' => 1234, 'limited' => false, 'percent' => 0, 'tone' => 'success'), $view['advisor'], 'no limit named');
+	$html = pg_ai_quota_card_html($view);
+	pg_assert_contains(h(lang('Advisor today')), $html, 'its name');
+	pg_assert_contains(h(pg_ai_quota_advisor_line($view['advisor'])), $html, 'its tokens');
+	pg_assert_same(1, substr_count($html, 'role="progressbar"'), 'only the day\'s bar');
+
+	$view = ai_quota_card_test_view(array('advisor_tokens' => 1234, 'advisor_daily' => 20, 'advisor_used' => 17));
+	pg_assert_same(array(85, 'warning'), array($view['advisor']['percent'], $view['advisor']['tone']), 'amber from 80%');
+	pg_assert_same(2, substr_count(pg_ai_quota_card_html($view), 'role="progressbar"'), 'a bar of its own');
+
+	$view = ai_quota_card_test_view(array('advisor_tokens' => 1234, 'advisor_daily' => 20, 'advisor_used' => 20));
+	pg_assert_same('danger', $view['advisor']['tone'], 'red at the limit');
+
+	pg_assert_false(ai_quota_card_test_view(array('advisor_tokens' => 5, 'advisor_daily' => 20))['advisor']['limited'], 'a limit without its use draws no bar');
+	pg_assert_false(isset(ai_quota_card_test_view(array('advisor_daily' => 20, 'advisor_used' => 3))['advisor']), 'no tokens, no line');
+}
+
+function test_ai_quota_card_day_ended()
+{
+	$view = ai_quota_card_test_view(array('advisor_tokens' => 9, 'advisor_daily' => 2, 'advisor_used' => 2,
+		'site_keeper' => array('extra_tokens' => 700, 'extra_used' => 600)), 2000);
+
+	pg_assert_same(array('tokens' => 0, 'limited' => true, 'percent' => 0, 'tone' => 'success'), $view['advisor'], 'the advisor starts again');
+	pg_assert_same(array('extra_tokens' => 700, 'extra_used' => 0), $view['site_keeper'], 'the extra allowance starts again');
+}
+
+function test_ai_quota_card_campaign_rows()
+{
+	$view = ai_quota_card_test_view(array('base_daily_tokens' => 1000, 'campaigns' => array(
+		ai_quota_card_test_campaign(),
+		ai_quota_card_test_campaign(array('id' => 2, 'applies_to' => 'site_keeper', 'ends_on' => null, 'title' => array('tr' => '', 'en' => 'For the keeper'), 'terms' => array('tr' => '', 'en' => ''))),
+	), 'site_keeper' => array('extra_tokens' => 700, 'extra_used' => 60)));
+	$html = pg_ai_quota_campaigns_html($view, 'tr');
+
+	pg_assert_same(4, substr_count($html, 'role="listitem"'), 'own allowance, two campaigns, the extra');
+	pg_assert_contains(h(lang('Licence\'s own allowance')), $html, 'the own allowance');
+	pg_assert_contains(h(pg_ai_quota_line(array('used' => 60, 'limit' => 700))), $html, 'the extra used of the whole');
+	pg_assert_contains('Kosullar', $html, 'Turkish terms');
+	pg_assert_contains('For the keeper', $html, 'English where the Turkish is empty');
+	pg_assert_same(1, substr_count($html, 'pg-pill'), 'the badge on the keeper\'s alone');
+	pg_assert_same(1, substr_count($html, h(pg_ai_campaign_until('2027-01-19'))), 'no end, no day');
+	pg_assert_contains('Terms of it', pg_ai_quota_campaigns_html($view, 'de'), 'English on every other panel');
+	pg_assert_same('', pg_ai_quota_campaigns_html(ai_quota_card_test_view(array()), 'tr'), 'nothing to show');
+}
+
+function test_ai_quota_card_language_falls_back()
+{
+	pg_assert_same('T', pg_ai_campaign_said(array('tr' => 'T', 'en' => 'E'), 'tr'), 'Turkish');
+	pg_assert_same('E', pg_ai_campaign_said(array('tr' => 'T', 'en' => 'E'), 'en'), 'English');
+	pg_assert_same('T', pg_ai_campaign_said(array('tr' => 'T', 'en' => ''), 'en'), 'Turkish where the English is empty');
+	pg_assert_same('', pg_ai_campaign_said(array(), 'tr'), 'neither');
+}
+
+function test_ai_quota_card_until_in_the_site_order()
+{
+	$said = function ($day) {
+		return lang(array('string' => 'until {var:1}', 'vars' => $day));
+	};
+
+	pg_assert_same($said(date(pg_short_time_pattern('date', 'day_month'), mktime(12, 0, 0, 1, 19, 2027))), pg_ai_campaign_until('2027-01-19', 'day_month'), 'day first');
+	pg_assert_same($said('01/19/2027'), pg_ai_campaign_until('2027-01-19', 'month_day'), 'month first');
+	pg_assert_same('', pg_ai_campaign_until(null, 'day_month'), 'no end');
+	pg_assert_same('', pg_ai_campaign_until('soon', 'day_month'), 'not a day');
+}
+
+function test_ai_quota_card_prints_the_texts_as_letters()
+{
+	$bad = '<img src=x onerror="alert(1)">';
+	$view = ai_quota_card_test_view(array('campaigns' => array(ai_quota_card_test_campaign(array(
+		'title' => array('tr' => $bad, 'en' => $bad), 'terms' => array('tr' => $bad . ' https://example.com', 'en' => $bad))))));
+	$html = pg_ai_quota_campaigns_html($view, 'tr');
+
+	pg_assert_same(false, strpos($html, '<img'), 'no tag of it');
+	pg_assert_same(2, substr_count($html, h($bad)), 'escaped in the title and the terms');
+	pg_assert_same(false, strpos($html, '<a '), 'an address is no link');
+}

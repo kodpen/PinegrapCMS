@@ -108,7 +108,7 @@ function pg_payment_stripe_fields()
             'name'  => 'link',
             'type'  => 'switch',
             'label' => lang('Offer Link'),
-            'help'  => lang('Stripe\'s one-click checkout beside the card. Turn Link on in the Stripe Dashboard first.'),
+            'help'  => lang('On: Stripe\'s one-click checkout (Link) is shown beside the card; turn it on in Stripe too: Settings › Payments › Payment methods. Off: Link is not shown.'),
         ),
     ), pg_payment_stripe_method_fields(pg_payment_stripe_store_currencies()));
 }
@@ -187,8 +187,9 @@ function pg_payment_stripe_guide($settings)
             array('label' => 'Webhooks', 'url' => pg_payment_stripe_dashboard_url($mode, '/workbench/webhooks')),
         ),
         'webhook' => array(
-            'steps'  => lang('In Stripe: Developers › Workbench › Webhooks › Add destination. Tick these events, choose Webhook endpoint, and paste this address as the Endpoint URL.'),
+            'steps'  => lang('In Stripe: Developers › Workbench › Webhooks › Add destination. Tick these events and press Continue, choose Webhook endpoint and press Continue, paste this address as the Endpoint URL and press Create destination.'),
             'events' => $events,
+            'existing' => lang('Already have a destination for this address? Open it in Webhooks, choose Edit destination, tick the missing events under All events and press Save destination.'),
             'link'   => array(
                 'label' => lang('Open the form with the events ticked'),
                 'url'   => pg_payment_stripe_dashboard_url($mode, '/workbench/webhooks/create') . '?events=' . implode(',', $events),
@@ -260,13 +261,28 @@ function pg_payment_stripe_cancel($order, $transaction_id)
 
 function pg_payment_stripe_notify($headers, $body)
 {
-    // Stripe waits for the answer to its message: a read made for it is
-    // given up soon.
-    $http = function ($secret_key, $method, $path, $params, $idempotency_key) {
-        return pg_payment_stripe_request($secret_key, $method, $path, $params, $idempotency_key, 8);
-    };
+    return pg_payment_stripe_notify_with($headers, $body, pg_payment_stripe_settings(), time(), 'pg_payment_stripe_message_request');
+}
 
-    return pg_payment_stripe_notify_with($headers, $body, pg_payment_stripe_settings(), time(), $http);
+function pg_payment_stripe_paid_details($order, $amount, $transaction_id)
+{
+    return pg_payment_stripe_paid_details_with($order, $amount, $transaction_id, pg_payment_stripe_settings(), 'pg_payment_stripe_message_request');
+}
+
+/**
+ * pg_payment_stripe_request() for a read made while Stripe waits for the
+ * answer to its message: given up soon.
+ *
+ * @param string $secret_key
+ * @param string $method
+ * @param string $path
+ * @param array  $params
+ * @param string $idempotency_key
+ * @return array
+ */
+function pg_payment_stripe_message_request($secret_key, $method, $path, $params, $idempotency_key)
+{
+    return pg_payment_stripe_request($secret_key, $method, $path, $params, $idempotency_key, 8);
 }
 
 function pg_payment_stripe_charge_renewal($subscription)
@@ -1477,6 +1493,9 @@ function pg_payment_stripe_charge_with($order, $amount, $payment, $settings, $ht
         'confirm'              => true,
         'confirmation_token'   => $token,
         'payment_method_types' => pg_payment_stripe_method_types($settings['currency'], $settings, !empty($payment['recurring'])),
+        // The checkout follows an address (redirect_to_url), never a step
+        // Stripe.js would have to show in the page.
+        'use_stripe_sdk'       => false,
         'capture_method'       => $settings['capture'],
         'metadata'             => array(
             'order_id'       => $order_id,
@@ -1659,7 +1678,7 @@ function pg_payment_stripe_complete_with($order, $amount, $return, $state, $sett
         return pg_payment_return_unanswered('Stripe', $order_id, pg_payment_no_keys_message(), $state);
     }
 
-    $call = pg_payment_stripe_call($http, $settings, 'GET', '/v1/payment_intents/' . $intent_id, array('expand' => array('payment_method', 'latest_charge.balance_transaction')));
+    $call = pg_payment_stripe_read_intent($intent_id, $settings, $http);
 
     // Only "no such payment" says something of it. No answer, a server error,
     // a refused key or too many requests leave open whether it was paid.
@@ -1699,6 +1718,63 @@ function pg_payment_stripe_complete_with($order, $amount, $return, $state, $sett
     }
 
     return pg_payment_stripe_intent_answer($order, $amount, $intent, $settings, $http, false);
+}
+
+/**
+ * Asks Stripe for a PaymentIntent with what an order keeps of it: the payment
+ * method and the charge's balance transaction, which names the fee.
+ *
+ * @param string   $intent_id
+ * @param array    $settings
+ * @param callable $http
+ * @return array pg_payment_stripe_call()
+ */
+function pg_payment_stripe_read_intent($intent_id, $settings, $http)
+{
+    return pg_payment_stripe_call($http, $settings, 'GET', '/v1/payment_intents/' . $intent_id, array('expand' => array('payment_method', 'latest_charge.balance_transaction')));
+}
+
+/**
+ * What an order completed by Stripe's message keeps of its payment. The
+ * message names the payment method and the charge by their ids alone, so the
+ * payment is read once. A read that fails gives a line for the log; the order
+ * is completed without the card.
+ *
+ * @param array    $order
+ * @param int      $amount         hundredths the verified message names
+ * @param string   $transaction_id the PaymentIntent's id
+ * @param array    $settings
+ * @param callable $http
+ * @return array an answer: the card_* and fee keys only
+ */
+function pg_payment_stripe_paid_details_with($order, $amount, $transaction_id, $settings, $http)
+{
+    // The order's own currency: its amounts are kept in it (order_currency.php).
+    $settings = pg_payment_stripe_order_settings($settings, $order);
+    $transaction_id = (string) $transaction_id;
+
+    if (preg_match('/^pi_[A-Za-z0-9]{1,250}$/', $transaction_id) !== 1) {
+        return pg_payment_failure(lang('The payment could not be verified. Please try again.'));
+    }
+
+    $reason = pg_payment_no_keys_message();
+
+    if ($settings['secret_key'] !== '') {
+        $call = pg_payment_stripe_read_intent($transaction_id, $settings, $http);
+
+        if ($call['ok'] && isset($call['body']['id']) && ($call['body']['id'] === $transaction_id)) {
+            return array_merge(
+                pg_payment_stripe_card_details($call['body']),
+                array('success' => true, 'status' => 'paid'),
+                pg_payment_stripe_fee($call['body'], $amount, $settings));
+        }
+
+        $reason = ($call['message'] !== '') ? $call['message'] : 'HTTP ' . $call['status'];
+    }
+
+    return pg_payment_failure_logged(lang('The payment could not be verified. Please try again.'), array(pg_log_lang(array(
+        'string' => 'The card of payment {var:1} could not be read from Stripe ({var:2}). The order is completed without it.',
+        'vars'   => array($transaction_id, $reason)))));
 }
 
 /**

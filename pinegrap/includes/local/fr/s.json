@@ -7203,8 +7203,6 @@
     "Stripe reports that payment {var:1} of {var:2} succeeded": "Stripe signale que le paiement {var:1} de {var:2} a réussi",
     "Stripe reports that refund {var:1} of payment {var:2} failed": "Stripe signale l’échec du remboursement {var:1} du paiement {var:2}",
     "Stripe reports that {var:1} of payment {var:2} was refunded on Stripe": "Stripe signale que {var:1} du paiement {var:2} ont été remboursés chez Stripe",
-    "Stripe's one-click checkout beside the card. Turn Link on in the Stripe Dashboard first.": "Le paiement en un clic de Stripe à côté de la carte. Activez d’abord Link dans le Stripe Dashboard.",
-    "Stripe: add the event refund.failed to your webhook if it does not have it yet. Without it the shop is not told when a refund fails later.": "Stripe : ajoutez l’événement refund.failed à votre webhook s’il ne l’a pas encore. Sans lui, la boutique n’est pas informée quand un remboursement échoue plus tard.",
     "Striped": "Rayé",
     "Striped Col": "Colonne rayée",
     "Stripped to the frame and cleaned": "Démonté jusqu’au cadre et nettoyé",

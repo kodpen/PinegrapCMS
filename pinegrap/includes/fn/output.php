@@ -7494,16 +7494,16 @@ function license_check($properties = false)
             // other the parameter is ignored and the button did nothing.
             if ($output_check_license_button && isset($user['role']) && ((int) $user['role'] <= 2)) {
                 $bar_btn_check = '
-                <a href="' . h(pg_license_check_again_url($_GET)) . '" class="btn btn-sm btn-outline theme-secondary w-100">
-                    <i class="bi bi-arrow-clockwise me-1"></i>' . lang('Check License') . '
+                <a href="' . h(pg_license_check_again_url($_GET)) . '" class="pg-button pg-button-quiet w-100">
+                    <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>' . lang('Check License') . '
                 </a>';
             }
             if ($output_extend_license_button) {
                 $btn_label = ($status === 'success') ? lang('Extend License') : lang('Buy License');
                 $bar_btn_extend = '
                 <a href="https://www.kodpen.com/iletisim" target="_blank"
-                   class="btn btn-sm btn-outline theme-primary w-100">
-                    <i class="bi bi-gem me-1"></i>' . $btn_label . '
+                   class="pg-button pg-button-quiet w-100">
+                    <i class="bi bi-gem" aria-hidden="true"></i>' . $btn_label . '
                 </a>';
             }
             if ($bar_btn_check || $bar_btn_extend) {

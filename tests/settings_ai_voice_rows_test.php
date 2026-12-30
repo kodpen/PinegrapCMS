@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_quota_card.php');
+
 if (!defined('PG_SETTINGS_ENTRY')) {
 	define('PG_SETTINGS_ENTRY', true);
 }
@@ -170,6 +172,11 @@ function test_settings_ai_voice_rows_ai_parts_in_order()
 	$quota['used_cached'] = 1234567;
 	preg_match('/<div class="[^"]*ws-ai-facts[^"]*">(.*?)<\/div>/s', settings_ai_voice_rows_test_ai_html(settings_ai_voice_rows_test_ai(array('quota' => $quota))), $facts);
 	pg_assert_contains(h(pg_ai_quota_line($quota)) . '</span><span aria-hidden="true">·</span><span>' . h(lang(array('string' => 'Read from the cache: {var:1}', 'vars' => pg_ai_quota_number(1234567)))) . '</span>', $facts[1], 'the cached figure after it, in no tone');
+	pg_assert_false(strpos($facts[1], h(lang(array('string' => 'Advisor today: {var:1}', 'vars' => '')))) !== false, 'no advisor while none was sent');
+
+	$quota['advisor'] = array('tokens' => 1234, 'limited' => true, 'percent' => 85, 'tone' => 'warning');
+	preg_match('/<div class="[^"]*ws-ai-facts[^"]*">(.*?)<\/div>/s', settings_ai_voice_rows_test_ai_html(settings_ai_voice_rows_test_ai(array('quota' => $quota))), $facts);
+	pg_assert_contains('<span class="fg-warning">' . h(lang(array('string' => 'Advisor today: {var:1}', 'vars' => pg_ai_quota_advisor_line($quota['advisor'])))) . '</span>', $facts[1], 'the advisor\'s tokens in their tone');
 
 	pg_assert_contains(h(lang('Nobody has asked Pinegrap AI yet.')), settings_ai_voice_rows_test_ai_html(settings_ai_voice_rows_test_ai(array('last' => lang('Nobody has asked Pinegrap AI yet.')))), 'none yet');
 	pg_assert_false(strpos(settings_ai_voice_rows_test_ai_html(settings_ai_voice_rows_test_ai(array('config' => array('enabled' => true, 'app_id' => 7, 'model' => '', 'license_set' => false)))), 'ws_ai_test') !== false, 'no test without a licence key');

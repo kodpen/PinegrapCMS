@@ -76,6 +76,72 @@ function test_workspace_outside_words_the_list_by_name()
 	}
 }
 
+// ws_outside_words_missing() and what it is answered with, the database played:
+// $count is what the count comes back as, $form the row of the form's page.
+function workspace_outside_words_missing($count, $args, $form = null, $types = array('form' => 'x'), $blog = 0)
+{
+	static $made = 0;
+	$space = 'PgTestMissing' . (++$made);
+	$GLOBALS['pg_missing'] = array('count' => $count, 'form' => $form, 'types' => $types, 'blog' => $blog, 'sql' => array());
+	$code = '';
+
+	foreach (array('ws_outside_words_missing', 'ws_outside_words_missing_said') as $function) {
+		$code .= preg_replace('~require_once\([^;]*\);~', '', pg_test_function_source($function)) . "\n";
+	}
+
+	eval('namespace ' . $space . '; function db_value($sql) { $GLOBALS["pg_missing"]["sql"][] = $sql; return $GLOBALS["pg_missing"]["count"]; }
+		function db_item($sql) { $GLOBALS["pg_missing"]["sql"][] = $sql; return $GLOBALS["pg_missing"]["form"]; }
+		function ws_ai_viewer($id) { return array("id" => $id); } function ws_ai_readable_types($viewer) { return $GLOBALS["pg_missing"]["types"]; }
+		function pg_coll_ready() { return true; } function pg_form_page_sql($page) { return "FORM"; } function pg_designer_not_binned_sql($column) { return " AND NOT BINNED"; }
+		function pg_blog_form_page_id() { return $GLOBALS["pg_missing"]["blog"]; } ' . str_replace("function_exists('pg_coll_ready')", 'true', $code));
+
+	return array(call_user_func($space . '\\ws_outside_words_missing', 'read_record', $args), call_user_func($space . '\\ws_outside_words_missing_said', array('actor_id' => 3), 'read_record', $args));
+}
+
+function test_workspace_outside_words_only_a_count_of_none_is_missing()
+{
+	$form = array('type' => 'form', 'id' => 12);
+
+	foreach (array('0', 0) as $none) {
+		pg_assert_true(workspace_outside_words_missing($none, $form)[0]);
+	}
+
+	foreach (array('1', 1, null, false, '', 'x', array()) as $count) {
+		pg_assert_false(workspace_outside_words_missing($count, $form)[0], 'an answer of ' . json_encode($count));
+	}
+
+	workspace_outside_words_missing('0', $form);
+	pg_assert_same("SELECT COUNT(*) FROM forms WHERE id = '12'", $GLOBALS['pg_missing']['sql'][0], 'a record of a form in the Recycle Bin is counted too');
+}
+
+function test_workspace_outside_words_a_collections_number_is_told()
+{
+	$form = array('type' => 'form', 'id' => 12);
+	$plain = 'There is no such record, or the person who asked may not see it.';
+
+	pg_assert_same($plain, workspace_outside_words_missing('0', $form)[1], 'the number of nothing');
+	pg_assert_contains('NOT BINNED', $GLOBALS['pg_missing']['sql'][1], 'a form in the Recycle Bin is not named');
+	pg_assert_same($plain . ' 12 is the number of a collection, not of a record: its records are read with read_posts (home 12) or search_records (type form).', workspace_outside_words_missing('0', $form, array('page_id' => 12, 'collection' => 1))[1]);
+	pg_assert_contains('of a collection, not of a record', workspace_outside_words_missing('0', $form, array('page_id' => 12, 'collection' => 0), array('form' => 'x'), 12)[1], 'the blog form');
+	pg_assert_same($plain . ' 12 is the number of a form, not of a record: its records are read with search_records (type form).', workspace_outside_words_missing('0', $form, array('page_id' => 12, 'collection' => 0))[1]);
+	pg_assert_same($plain, workspace_outside_words_missing('0', $form, array('page_id' => 12, 'collection' => 1), array())[1], 'who may read no form records is told nothing of it');
+	pg_assert_same($plain, workspace_outside_words_missing('0', array('type' => 'order', 'id' => 12), array('page_id' => 12, 'collection' => 1))[1]);
+	pg_assert_contains($plain, pg_test_function_source('ws_assist_item_present'), 'the same sentence as for a record that may not be seen');
+}
+
+// The call is answered after its gate and before anything is read.
+function test_workspace_outside_words_a_missing_record_is_never_read()
+{
+	$run = pg_test_function_source('ws_assist_tool_run');
+	$case = substr($run, strpos($run, "case 'read_record':"));
+	$order = array(strpos($case, 'return $refused(\'read\')'), strpos($case, 'if ($missing)'), strpos($case, 'ws_assist_item_present('));
+	$sorted = $order;
+	sort($sorted);
+	pg_assert_false(in_array(false, $order, true));
+	pg_assert_same($sorted, $order);
+	pg_assert_contains('ws_assist_reading_run($row, $state, $job, $name, $args, $missing)', $run);
+}
+
 function test_workspace_outside_words_what_started_and_filled_it()
 {
 	$graph = array('nodes' => array(array('id' => 'n1', 'kind' => 'schedule'), array('id' => 'n2', 'kind' => 'ai'), array('id' => 'n3', 'kind' => 'constants')));

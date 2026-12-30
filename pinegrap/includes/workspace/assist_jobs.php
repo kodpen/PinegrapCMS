@@ -1783,7 +1783,9 @@ function ws_assist_job_start($run, $step, $node, $actor, $action, $values)
     // single wake (site_keeper_single_wakes.php).
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_single_wakes.php');
-    $woken = (strpos((string) ($run['start_key'] ?? ''), 'wake:') === 0) && ws_site_keeper_wake_marks((int) $run['id']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
+    $woken = (strpos((string) ($run['start_key'] ?? ''), 'wake:') === 0) && ws_site_keeper_wake_marks((int) $run['id'],
+        !empty(ws_keeper_duty_of(ws_site_keeper(), array('actor_id' => $actor['id'], 'node_id' => (string) $node['id']))['after_web']));
     $graph = ws_flow_run_graph($run);
     $tried = (array) json_decode((string) $before['config'], true);
     $config += array_filter(array('outside_words' => (!empty($tried['outside_words']) || $woken
@@ -2527,8 +2529,10 @@ function ws_assist_tool_run($row, &$state, $name, $args)
     }
 
     $judged = false;
+    // A record that does not exist holds no words; it is answered below, never read.
+    $missing = ws_outside_words_missing($name, (array) $args);
 
-    if (ws_outside_words_tool($name, (array) $args)) {
+    if (!$missing && ws_outside_words_tool($name, (array) $args)) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_own_draft.php');
 
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_site_text.php');
@@ -2613,6 +2617,10 @@ function ws_assist_tool_run($row, &$state, $name, $args)
                 return $refused('read');
             }
 
+            if ($missing) {
+                return array('error' => ws_outside_words_missing_said($job, $name, (array) $args));
+            }
+
             // A page's or a record's texts, where translations are not off.
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_money.php');
             $present = ws_assist_tr_read(ws_ai_money_record($type, ws_assist_item_present(ws_ai_asker($row), $type, $id)), $job, $type, $id);
@@ -2674,7 +2682,7 @@ function ws_assist_tool_run($row, &$state, $name, $args)
                 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_waiting.php');
 
                 if (ws_keeper_away_refused($job, $type, $action, $id, $fields)) {
-                    ws_assist_log((int) $job['id'], 'not_done', array('why' => 'away', 'names' => array()));
+                    ws_keeper_away_told($job, $type, $action, $id);
 
                     return array('error' => 'Refused: this run read words from outside the team, so it does not propose to delete, unpublish, switch off or move away what visitors see. Name it in your answer instead, and go on.');
                 }
@@ -2908,7 +2916,7 @@ function ws_assist_tool_run($row, &$state, $name, $args)
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_site_text.php');
 
             try {
-                $read = ws_assist_reading_run($row, $state, $job, $name, $args);
+                $read = ws_assist_reading_run($row, $state, $job, $name, $args, $missing);
             } finally {
                 // Set for this one reading (ws_keeper_site_read()).
                 $narrowed = (pg_site_content_narrow() !== null);
