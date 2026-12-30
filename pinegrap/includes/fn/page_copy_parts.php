@@ -361,6 +361,37 @@ function pg_page_copy_form_fields($drawn, $fields, $beside)
 }
 
 /**
+ * The fields a live page's form is written with, a new one with the
+ * "Include in translation" switch of the draft's own row. The control in the
+ * draft's design holds only the value the row began with. A field the live
+ * page has keeps its row's switch (pg_cf_translate_flag()). Pure.
+ *
+ * @param array[] $fields pg_page_copy_form_fields()
+ * @param array[] $rows   pg_cf_load_page_fields() of the draft
+ * @return array[]
+ */
+function pg_page_copy_form_switches($fields, $rows)
+{
+    $switches = array();
+
+    foreach ((array) $rows as $row) {
+        if (isset($row['translate'])) {
+            $switches[mb_strtolower(trim((string) $row['name']), 'UTF-8')] = $row['translate'];
+        }
+    }
+
+    foreach ($fields as $i => $field) {
+        $name = mb_strtolower(trim((string) $field['name']), 'UTF-8');
+
+        if (empty($field['id']) && isset($switches[$name])) {
+            $fields[$i]['translate'] = $switches[$name];
+        }
+    }
+
+    return $fields;
+}
+
+/**
  * Gives a live page the form of the draft whose layout visitors get under
  * its address: a draft written onto it, or an experiment's variant. A form's
  * fields and settings belong to a page, not to the form widget, so a form
@@ -410,6 +441,10 @@ function pg_page_copy_form_onto($draft_page_id, $live_page_id, $user_id, $beside
 
     if (!$fields) {
         return false;
+    }
+
+    if ($draft !== $live) {
+        $fields = pg_page_copy_form_switches($fields, pg_cf_load_page_fields($draft));
     }
 
     $live_name = (string) db_value("SELECT form_name FROM custom_form_pages WHERE page_id = '$live' LIMIT 1");

@@ -110,6 +110,32 @@ function test_page_copy_form_fields_beside_the_page_own_form()
 	pg_assert_same(array('x' => 1), $out[0]['rules'], 'own rules kept');
 }
 
+// "Include in translation" of a field new on the live page: the draft's row
+// has the person's last word, the control only the first one.
+function test_page_copy_form_new_field_takes_the_switch_of_the_draft_row()
+{
+	$fields = array(
+		_test_page_copy_field('Icon ', array('translate' => true)),
+		_test_page_copy_field('note', array('translate' => false)),
+		_test_page_copy_field('unsaved', array('translate' => false)),
+		_test_page_copy_field('email', array('id' => 5, 'translate' => true)),
+	);
+	$rows = array(
+		_test_page_copy_field('icon', array('id' => 900, 'translate' => false)),
+		_test_page_copy_field('note', array('id' => 901, 'translate' => true)),
+		_test_page_copy_field('email', array('id' => 902, 'translate' => false)),
+	);
+	$out = pg_page_copy_form_switches($fields, $rows);
+
+	pg_assert_same(array(false, true, false, true), array_column($out, 'translate'), 'the row\'s, the row\'s, the control\'s, the live field\'s own');
+	pg_assert_same(array(0, 0, 0, 5), array_column($out, 'id'), 'nothing else is taken');
+	pg_assert_same($fields, pg_page_copy_form_switches($fields, array()), 'a draft with no rows');
+
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/page_copy_parts.php');
+	$taken = strpos($source, '$fields = pg_page_copy_form_switches($fields, pg_cf_load_page_fields($draft));');
+	pg_assert_true(($taken !== false) && ($taken < strpos($source, 'pg_cf_sync_page_form($live, $fields')), 'taken before the live form is written');
+}
+
 // Every path that shows a draft's layout under a live page's address.
 function test_page_copy_onto_live_is_called_where_a_draft_goes_live()
 {

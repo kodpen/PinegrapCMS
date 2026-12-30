@@ -10,10 +10,10 @@ description: Per-field "Include in translation" switch of custom forms (form_fie
 
 ## Where is it set?
 - Architect (2026-12-30): for a field that has a row the record is the column. `_cf.translate` in the canvas is only the first value of a new row (template, copy, new control), and the save of one page never writes into another page's design.
-- So `pg_cf_translate_flag()` keeps a stored row's flag whatever the design says: an open tab that did not touch the switch, or an older version of the form's page put back, changes nothing. Any type but text box / text area is written as 1, so a field changed to another type and back returns included.
+- So `pg_cf_translate_flag()` keeps a stored row's flag whatever the design says: an open tab or a restored older version changes nothing. Any type but text box / text area is written as 1, so a field changed to another type and back returns included.
 - Designer, two places: the Form Field panel switch "Include in translation" (`sd-cf-translate`) and the list under a record widget's "Include the contents in translation" (`widget-translated-fields-list.md`). Both put a touched switch in `_swTrField` and show `_swTrFieldOn()`: touched, else the row. A control with no row writes `_cf.translate`.
 - The design save sends only touched switches as `form_translate_fields`. `includes/designer_screen.php` writes them after the page forms are reconciled with `pg_tr_field_switch_set()`: the right to the form's page is asked again (`pg_form_person_may_change()`), only text boxes and text areas of a custom form, then `pg_tr_form_fields_saved()`. A refused switch goes back to the row's value; without the right both places show it closed, with the reason.
-- A draft page written onto its live page (`pg_page_copy_form_onto()`) reads the draft's canvas, not its rows: a switch turned on the draft does not reach the live form.
+- A draft page written onto its live page (`pg_page_copy_form_onto()`): a field new there takes the switch of the draft's row (`pg_page_copy_form_switches()`); a field both pages have keeps the live switch.
 - Duplicate page (`duplicate_page_f.php`) copies the column when the `SELECT *` row has it.
 - Classic screens (`add_field.php`, `edit_field.php`): a "Include in translation" row for custom forms, shown for text box / text area by `change_field_type()` (`backend.src.js`). Product, shipping and billing forms never write the column.
 
