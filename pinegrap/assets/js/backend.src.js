@@ -3730,6 +3730,7 @@ $(document).ready(function () {
     pg_contact_quick_init();
 
     pg_account_menu_init();
+    pg_licence_campaign_init();
 
     pg_shortcuts_init();
 
@@ -4695,6 +4696,60 @@ function pg_account_menu_init() {
 
         pgUI.menu.hide(toggle);
         toggle.focus();
+    });
+}
+
+// A campaign this browser has not shown this person: the licence card stands
+// open the first time the account menu opens. The row carries the campaigns'
+// ids (license_check(), includes/fn/output.php). They are kept before the
+// card opens, so a browser that refuses storage never opens it by itself.
+function pg_licence_campaign_init() {
+
+    var toggle = document.getElementById('user_menu_toggle');
+    var row = document.querySelector('.pg-lic-row[data-pg-campaigns]');
+    var panel = document.getElementById('pg_license_panel');
+
+    if (!toggle || !row || !panel || !window.pgUI) {
+        return;
+    }
+
+    var key = 'pg.licence.campaigns:' + ((typeof path !== 'undefined') ? path : '') + ((typeof software_directory !== 'undefined') ? software_directory : '') + ':' + String(window.software_user || 0);
+
+    pgUI.menu.on(toggle, 'show', function () {
+        var ids, seen, fresh;
+
+        try {
+            ids = JSON.parse(row.getAttribute('data-pg-campaigns'));
+            seen = JSON.parse(window.localStorage.getItem(key) || '[]');
+        } catch (error) {
+            seen = [];
+        }
+
+        if (!Array.isArray(ids)) {
+            return;
+        }
+
+        if (!Array.isArray(seen)) {
+            seen = [];
+        }
+
+        fresh = ids.filter(function (id) {
+            return seen.indexOf(id) < 0;
+        });
+
+        if (!fresh.length) {
+            return;
+        }
+
+        try {
+            window.localStorage.setItem(key, JSON.stringify(seen.concat(fresh).slice(-50)));
+        } catch (error) {
+            return;
+        }
+
+        panel.classList.add('show');
+        row.classList.remove('collapsed');
+        row.setAttribute('aria-expanded', 'true');
     });
 }
 

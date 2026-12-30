@@ -13,9 +13,9 @@ module: ai_quota
 
 ## How is a campaign noticed before the card is opened?
 - Owner (2026-12-30): while a campaign runs the licence's gem becomes a gift, so that a person notices it.
-- With a valid licence and a campaign on the card: `bi-gift` for `bi-gem` on the profile picture's badge and on the licence row, the badge's title names the campaign, and the row carries the first one's name as a pill under the licence's name, "+N" for the others. The colours still tell the licence's state. Without one the markup is the one before.
+- With a valid licence and a campaign on the card: `bi-gift` for `bi-gem` on the profile picture's badge and on the licence row, the badge's title names the campaign, and the row carries the first one's name as a pill beside the licence's state, "+N" for the others. The colours still tell the licence's state. Without one the markup is the one before.
 - `license_check(array('output' => 'campaign'))` gives it (`pg_ai_quota_campaign()`, null for none); it reads the counter only where the card does, so a page asks nothing more.
-- The pill stands on a second line: beside the state and the days a 20rem menu has no room for it.
+- The row stays one line: icon, state, pill, days, chevron. Only the pill is cut, never the state or the days; to leave it room the row drops "Pinegrap" from the licence's name while a campaign runs.
 
 ## When does the card open by itself?
 - The first time the account menu is opened while a campaign's id is not among those this browser has seen for this person (`pg_licence_campaign_init()`, `backend.src.js`; localStorage `pg.licence.campaigns:<path>:<user id>`). An ended campaign opens nothing.

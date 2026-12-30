@@ -152,6 +152,8 @@ function test_license_v1_card_title_names_the_type()
 	pg_assert_same(false, strpos(pg_license_card_title('demo', 'x'), 'Premium'), 'a demo licence is not called Premium');
 	pg_assert_same(false, strpos(pg_license_card_title('enterprise', 'x'), 'Premium'), 'an enterprise licence is not called Premium');
 	pg_assert_same('Pinegrap Premium™ · x', pg_license_card_title('', 'x'), 'no type: the name as before');
+	pg_assert_same(lang('Enterprise') . ' · x', pg_license_card_title('enterprise', 'x', true), 'short: without the product name');
+	pg_assert_same('Premium · &lt;s&gt;', pg_license_card_title('', '<s>', true), 'short, no type');
 	pg_assert_same('Pinegrap &lt;i&gt; · &lt;s&gt;', pg_license_card_title('<i>', '<s>'), 'escaped');
 }
 

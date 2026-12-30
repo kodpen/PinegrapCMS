@@ -4672,10 +4672,47 @@ body.workspace #header .pg-searchbar-kbd {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+/* While a campaign runs: its name beside the licence's state. The name alone
+   gives way in a narrow row, never the state or the days. */
+#header .pg-lic-named {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+#header .pg-lic-row:has(.pg-lic-named) {
+  gap: 0.5rem;
+}
+#header .pg-lic-named > .pg-lic-label {
+  flex: 0 0 auto;
+}
+#header .pg-lic-gift {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+}
+#header .pg-lic-gift > .pg-pill {
+  min-width: 0;
+}
+#header .pg-lic-gift > .pg-pill::before {
+  content: none;
+}
+#header .pg-lic-gift .text-truncate {
+  line-height: 1.4;
+}
+#header .pg-lic-more {
+  flex: 0 0 auto;
+}
 #header .pg-lic-meta {
   flex: 0 0 auto;
   font-weight: 400;
   opacity: 0.85;
+}
+#header .pg-lic-named + .pg-lic-meta {
+  color: var(--pg-fg-2);
+  opacity: 1;
 }
 #header .pg-lic-chev {
   flex: 0 0 auto;
