@@ -16,7 +16,7 @@ description: Sentences the open version's release notes must carry, collected by
 - A shop ticks the new events at its payment webhook (a refund's event among them).
 - A site whose express order page uses the generated or the system layout, with Pay with iyzico on and its keys stored, begins to offer it there.
 - After a move of the base currency the stored rates stay and fill nothing.
-- A site that works with Claude: its application's key stays as it was. System Status names it, and one press in Site Settings sets it to work for Claude's requests alone, for good. A script that uses this key outside Claude's requests then stops reaching what is not open to everyone, and changes no record of the site: use another application for your scripts. The agents of applications that were there have a press of their own.
+- A site that works with Claude: its application's key stays as it was. System Status names it, and the switch "Works only on what it is asked" in its permissions in Site Settings sets it to work for Claude's requests alone, for good. A script that uses this key outside Claude's requests then stops reaching what is not open to everyone, and changes no record of the site: use another application for your scripts. The agents of applications that were there have the same switch.
 
 ## What changes in behaviour does an owner read?
 - An application newly chosen for Claude works for Claude's requests alone from then on; choosing another one is a new choice.

@@ -115,6 +115,15 @@ function test_settings_claude_row_counts_outside_the_fold()
 	pg_assert_contains('data-bs-target="#pgset-ws-agent-3"', ws_claude_drawer_html(settings_claude_row_test_values(array('agent' => array('id' => 3)))), 'one press to its name and waking');
 }
 
+// A key that reaches more than Claude's requests: told here, switched in the permission window alone.
+function test_settings_claude_row_leads_to_its_permissions()
+{
+	$html = ws_claude_drawer_html(settings_claude_row_test_values(array('notices' => array(array('tone' => 'info', 'text' => 'A line', 'prompt' => false, 'open' => 'pgset-ws-permission-claude')))));
+
+	pg_assert_contains('data-bs-target="#pgset-ws-permission-claude"', $html);
+	pg_assert_false(strpos($html, 'claude_key_narrow') !== false, 'no switch of its own');
+}
+
 function test_settings_claude_row_help_lines_are_short()
 {
 	$rows = array(

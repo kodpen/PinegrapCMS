@@ -30,7 +30,7 @@ function pg_key_reach_status_of($claude, $handles, $url)
     $rows = array();
 
     if ($claude) {
-        $rows[] = array('label' => lang('Claude\'s key'), 'state' => 'info', 'when' => '', 'href' => $url . '#pgset-ws-claude');
+        $rows[] = array('label' => lang('Claude\'s key'), 'state' => 'info', 'when' => '', 'href' => $url . '#pgset-ws-permissions');
     }
 
     foreach ((array) $handles as $handle) {
