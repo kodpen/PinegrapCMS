@@ -26,6 +26,8 @@ if (!defined('PG_VISITORS_SCREEN')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/visitors/cards.php');
+
 // Pages the section lists; each one's most clicked element is one more read.
 const PG_VISITORS_CLICKS_PAGES = 20;
 
@@ -239,7 +241,7 @@ function pg_visitors_clicks_off(array $user, array $period = array())
         ? '<form method="post" action="visitors_clicks_switch.php" class="pg-visitors-clicks-on">'
             . get_token_field()
             . ($period ? '<input type="hidden" name="back" value="' . h(pg_visitor_period_query($period)) . '">' : '')
-            . '<button type="submit" class="btn btn-sm btn-solid theme-primary"><i class="bi bi-toggle-on me-1" aria-hidden="true"></i>' . h(lang('Turn on')) . '</button>'
+            . '<button type="submit" class="pg-button pg-button-fill pg-button-sm"><i class="bi bi-toggle-on" aria-hidden="true"></i>' . h(lang('Turn on')) . '</button>'
             . '</form>'
         : '<p class="pg-visitors-note">' . h(lang('A manager can turn it on in Site Settings, Features.')) . '</p>';
 
@@ -480,7 +482,7 @@ function pg_visitors_clicks_other(array $figures)
  * The bars of the share of views reaching each tenth, the top first. Pure.
  *
  * @param array $reach pg_page_clicks_reach()
- * @return array pg_visitors_bars() rows
+ * @return array pg_visitors_card_bar_rows() rows
  */
 function pg_visitors_clicks_reach_rows(array $reach)
 {
@@ -496,7 +498,9 @@ function pg_visitors_clicks_reach_rows(array $reach)
         $rows[] = array(
             'label' => lang(array('string' => '{var:1} depth', 'vars' => array(pg_visitors_clicks_tenth($tenth)))),
             'value' => round((float) $share * 100, 1),
-            'text'  => pg_visitors_clicks_share($share),
+            'figure' => pg_visitors_clicks_share($share),
+            'share'  => '',
+            'width'  => round((float) $share * 100, 1),
         );
     }
 
@@ -504,15 +508,18 @@ function pg_visitors_clicks_reach_rows(array $reach)
 }
 
 /**
- * The list of the period's pages, each with its records under it.
+ * The list of the period's pages, each with its records under it, as one card.
  *
  * @param array  $period
  * @param string $device
  * @param array  $user   validate_user()
+ * @param string $filter HTML of the device filter
  * @return string HTML
  */
-function pg_visitors_clicks_list(array $period, $device, array $user)
+function pg_visitors_clicks_list(array $period, $device, array $user, $filter = '')
 {
+    $sections = pg_visitors_sections();
+    $title = $sections['clicks'];
     $pages = pg_page_clicks_pages($period['from'], $period['to'], $device, PG_VISITORS_CLICKS_PAGES);
 
     if (!$pages) {
@@ -520,9 +527,9 @@ function pg_visitors_clicks_list(array $period, $device, array $user)
         // turned on, or no visitor has come since.
         $ever = pg_page_clicks_pages(date('Y-m-d', strtotime('-' . PG_PAGE_CLICKS_DAYS . ' days')), date('Y-m-d'), '', 1);
 
-        return $ever
-            ? pg_visitors_empty(lang('No page views were counted in this period.'))
-            : pg_visitors_empty(lang('Counting is on. The first figures appear here after the next visits to the site\'s pages.'));
+        return pg_visitors_card($title, pg_visitors_empty($ever
+            ? lang('No page views were counted in this period.')
+            : lang('Counting is on. The first figures appear here after the next visits to the site\'s pages.')), '', 3, $filter);
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_clicks_record.php');
@@ -538,19 +545,22 @@ function pg_visitors_clicks_list(array $period, $device, array $user)
     $more = (count($pages) > PG_VISITORS_LIST_ROWS * 2);
 
     return '
-        <p class="pg-visitors-note">' . h($records ? lang('A page\'s row opens to its records. A name opens its own view.') : lang('A name opens the page\'s own view.')) . '</p>
+        <div class="pg-card pg-report-frame">
+        <div class="pg-report-frame-head"><h3 class="pg-report-frame-title">' . h($title) . '</h3>' . (($filter !== '') ? '<div class="pg-visitors-card-end">' . $filter . '</div>' : '') . '</div>
+        <p class="pg-visitors-frame-hint">' . h($records ? lang('A page\'s row opens to its records. A name opens its own view.') : lang('A name opens the page\'s own view.')) . '</p>
         <div class="pg-report-frame-body pg-visitors-clicks-list">
             <table class="pg-report-table pg-visitors-report-table' . ($more ? ' is-collapsed' : '') . '" id="' . h($id) . '" aria-label="' . h(lang('Clicks by page and record')) . '">
                 <thead><tr><th scope="col">' . h(lang('Page / record')) . '</th><th scope="col" class="text-end">' . h(lang('Views')) . '</th><th scope="col" class="text-end">' . h(lang('Clicks')) . '</th></tr></thead>'
         . pg_visitors_clicks_page_rows($pages, $period, $device) . '
             </table>
         </div>' . ($more ? '
-        <button type="button" class="pg-button pg-button-quiet pg-button-sm" data-pg-more="' . h($id) . '" aria-controls="' . h($id) . '" aria-expanded="false" data-pg-fewer="' . h(lang('Show fewer')) . '">'
-            . h(lang(array('string' => 'Show all ({var:1})', 'vars' => array(pg_format_number(count($pages), 0))))) . '</button>' : '');
+        <div class="pg-report-frame-foot"><button type="button" class="pg-button pg-button-quiet pg-button-sm" data-pg-more="' . h($id) . '" aria-controls="' . h($id) . '" aria-expanded="false" data-pg-fewer="' . h(lang('Show fewer')) . '">'
+            . h(lang(array('string' => 'Show all ({var:1})', 'vars' => array(pg_format_number(count($pages), 0))))) . '</button></div>' : '') . '
+        </div>';
 }
 
 /**
- * One page's view.
+ * One page's view: the way back and the page's name over its cards.
  *
  * @param array  $period
  * @param int    $page_id
@@ -560,60 +570,51 @@ function pg_visitors_clicks_list(array $period, $device, array $user)
 function pg_visitors_clicks_page(array $period, $page_id, $device)
 {
     $name = (string) db_value("SELECT page_name FROM page WHERE page_id = '" . (int) $page_id . "'");
-    $back = '<p class="pg-visitors-clicks-back"><a href="' . h(pg_visitors_clicks_url($period, 0, $device)) . '">'
-        . '<i class="bi bi-arrow-left me-1" aria-hidden="true"></i>' . h(lang('All pages')) . '</a></p>';
+    $back = '<a class="pg-visitors-link pg-visitors-clicks-back" href="' . h(pg_visitors_clicks_url($period, 0, $device)) . '">'
+        . '<i class="bi bi-arrow-left" aria-hidden="true"></i>' . h(lang('All pages')) . '</a>';
 
     if ($name === '') {
-        return $back . pg_visitors_empty(lang('This page is no longer there.'));
+        return $back . pg_visitors_card(lang('Page'), pg_visitors_empty(lang('This page is no longer there.')));
     }
 
     $figures = pg_page_clicks_page($page_id, $period['from'], $period['to'], $device);
-    $title = '<h3 class="pg-visitors-subtitle pg-visitors-clicks-page">' . h(pg_row_own_name($name, $page_id)) . '</h3>';
+    $page = pg_row_own_name($name, $page_id);
 
     if ($figures['views'] <= 0) {
-        return $back . $title . pg_visitors_empty(lang('No page views were counted on this page in this period.'));
+        return $back . pg_visitors_card($page, pg_visitors_empty(lang('No page views were counted on this page in this period.')));
     }
 
     $half = pg_page_clicks_half_tenth($figures['reach']);
-    $tiles = '<div class="pg-visitors-tiles">'
-        . pg_visitors_tile(lang('Views'), pg_format_number($figures['views'], 0))
-        . pg_visitors_tile(lang('Half the views reach'), ($half === null) ? '–' : pg_visitors_clicks_tenth($half))
-        . pg_visitors_tile(lang('Elements clicked'), pg_format_number(count($figures['elements']), 0))
-        . '</div>';
+    $cards = pg_visitors_overview_figures(array(
+        array('label' => lang('Views'), 'icon' => 'bi-eye', 'tone' => 'violet', 'value' => pg_format_number($figures['views'], 0), 'note' => ''),
+        array('label' => lang('Half the views reach'), 'icon' => 'bi-arrow-down-square', 'tone' => 'teal', 'value' => ($half === null) ? '–' : pg_visitors_clicks_tenth($half), 'note' => ''),
+        array('label' => lang('Elements clicked'), 'icon' => 'bi-cursor', 'tone' => 'blue', 'value' => pg_format_number(count($figures['elements']), 0), 'note' => ''),
+    ), array('compare' => false));
 
-    $elements = pg_visitors_table(
-        array(
-            lang('Element'),
-            array('label' => lang('Clicks'), 'end' => true),
-            array('label' => lang('Share of views'), 'end' => true),
-        ),
-        pg_visitors_clicks_element_rows($figures),
-        array('caption' => lang('Elements clicked'), 'limit' => PG_VISITORS_LIST_ROWS * 2)
-    );
+    $table = function ($title, $count, array $rows, array $parts) {
+        return pg_visitors_card_table(
+            $title,
+            array(lang('Element'), array('label' => $count, 'end' => true), array('label' => lang('Share of views'), 'end' => true)),
+            $rows,
+            array('limit' => PG_VISITORS_LIST_ROWS * 2),
+            '',
+            $parts
+        );
+    };
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_trouble.php');
     $trouble = pg_page_trouble_page($page_id, $period['from'], $period['to'], $device, $figures['views']);
-    $stuck = $trouble
-        ? pg_visitors_table(
-            array(
-                lang('Element'),
-                array('label' => lang('Times'), 'end' => true),
-                array('label' => lang('Share of views'), 'end' => true),
-            ),
-            pg_visitors_trouble_rows($trouble),
-            array('caption' => lang('Where visitors get stuck'), 'limit' => PG_VISITORS_LIST_ROWS * 2))
-        : pg_visitors_empty(lang('No rage click, dead click or form left was counted in this period.'));
 
-    return $back . $title . $tiles . '
-        <div class="pg-visitors-grid is-split">
-            ' . pg_visitors_block(lang('Elements clicked'), $elements . pg_visitors_clicks_other($figures)) . '
-            ' . pg_visitors_block(lang('Scroll depth'), '<p class="pg-visitors-note mt-0 mb-3">' . h(lang('The share of views that came down at least this far on the page.')) . '</p>'
-                . pg_visitors_bars(pg_visitors_clicks_reach_rows($figures['reach']), array('label' => lang('Scroll depth')))) . '
-        </div>
-        <div class="pg-visitors-grid">
-            ' . pg_visitors_block(lang('Where visitors get stuck'), '<p class="pg-visitors-note mt-0 mb-3">'
-            . h(lang('Rage click: three clicks on one element within a second. Dead click: a click on something that is no link, button or field and that changed nothing. Form left: the last field filled of a form that was not sent; its name, never what was typed.')) . '</p>' . $stuck) . '
-        </div>';
+    return $back . '<h3 class="pg-visitors-clicks-page">' . h($page) . '</h3>' . $cards . '
+        <div class="pg-visitors-pair is-wide">'
+        . $table(lang('Elements clicked'), lang('Clicks'), pg_visitors_clicks_element_rows($figures), array('foot' => pg_visitors_clicks_other($figures)))
+        . pg_visitors_card(lang('Scroll depth'), pg_visitors_card_bars(pg_visitors_clicks_reach_rows($figures['reach']), lang('Scroll depth'))
+            . '<p class="pg-visitors-note">' . h(lang('The share of views that came down at least this far on the page.')) . '</p>')
+        . '</div>'
+        . $table(lang('Where visitors get stuck'), lang('Times'), pg_visitors_trouble_rows($trouble), array(
+            'hint'  => lang('Rage click: three clicks on one element within a second. Dead click: a click on something that is no link, button or field and that changed nothing. Form left: the last field filled of a form that was not sent; its name, never what was typed.'),
+            'empty' => lang('No rage click, dead click or form left was counted in this period.'),
+        ));
 }
 
 /**
@@ -629,16 +630,16 @@ function pg_visitors_section_clicks(array $period, array $user)
     $title = $sections['clicks'];
 
     if (!pg_page_clicks_switch_on()) {
-        return pg_visitors_section('clicks', $title, pg_visitors_clicks_off($user, $period));
+        return pg_visitors_cards('clicks', $title, pg_visitors_card($title, pg_visitors_clicks_off($user, $period)));
     }
 
     if (!function_exists('pg_page_clicks_ready') || !pg_page_clicks_ready()) {
-        return pg_visitors_section('clicks', $title, pg_visitors_empty(lang('The database has not been upgraded yet. Run the software update first.')));
+        return pg_visitors_cards('clicks', $title, pg_visitors_card($title, pg_visitors_empty(lang('The database has not been upgraded yet. Run the software update first.'))));
     }
 
     $asked = pg_visitors_clicks_request($_GET);
     $keep = array('tab', 'p', 'from', 'to', 'compare', 'clicks_device', 'clicks_page');
-    $aside = pg_filter_select('clicks_device', pg_visitors_clicks_devices(), $asked['device'], array(
+    $filter = pg_filter_select('clicks_device', pg_visitors_clicks_devices(), $asked['device'], array(
         'label'  => lang('Device'),
         'icon'   => 'phone',
         'action' => 'visitors.php#' . pg_visitors_anchor('clicks'),
@@ -646,9 +647,9 @@ function pg_visitors_section_clicks(array $period, array $user)
         'id'     => 'pg_visitors_clicks_device',
     ));
 
-    $body = ($asked['page_id'] > 0)
-        ? pg_visitors_clicks_page($period, $asked['page_id'], $asked['device'])
-        : pg_visitors_clicks_list($period, $asked['device'], $user);
+    if ($asked['page_id'] > 0) {
+        return pg_visitors_cards('clicks', $title, pg_visitors_clicks_page($period, $asked['page_id'], $asked['device']), $filter);
+    }
 
-    return pg_visitors_section('clicks', $title, $body, $aside);
+    return pg_visitors_cards('clicks', $title, pg_visitors_clicks_list($period, $asked['device'], $user, $filter));
 }
