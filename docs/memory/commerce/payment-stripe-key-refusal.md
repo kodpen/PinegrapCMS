@@ -1,6 +1,6 @@
 ---
 name: payment-stripe-key-refusal
-description: Which Stripe error a visitor reads in Stripe's own words (type card_error only) and which in the site's; a refused key (401, 403, other mode); log and raw keep Stripe's words
+description: Which Stripe error a visitor reads in Stripe's own words (card_error; in the browser validation_error too), which in the site's; a refused key (401, 403, other mode); the log keeps Stripe's words
 module: payments
 ---
 
@@ -16,6 +16,11 @@ module: payments
 - Stripe (classic), `submit_order.php`: `pg_payment_stripe_classic_error($exception)` reads the bundled library's exception and follows the same rule, a refused key included.
 - The activity log shows the code in brackets, or the type when Stripe gave no code: "(invalid_request_error)". `raw.code` stays empty then.
 
+## And when Stripe.js fails in the browser, before a payment is tried?
+- Architect (2026-12-30): Stripe.js's words only for `card_error` and `validation_error` (an incomplete card field). Any other type, or none (the browser's own error), reads "Card payments are not available right now. Please choose another payment method."; before, any error's `message` was shown (#23749).
+- `assets/js/payment_hosted.js`: the Stripe adapter's `token()` decides by the type and rejects with `visitorText`; the shared submit handler reads that mark alone, never `message`. Another service's adapter decides for itself.
+- `visitorText` '' (either type without a text) reads "The card details could not be read. Please check them and try again."
+
 ## What counts as the key's fault there?
 - `pg_payment_stripe_key_fault()`: what `pg_payment_stripe_keys_raw()` answers (401 and 403 in Stripe's own body, a test key asked about a live object), and also a live key asked about a test object: keys of two modes. A renewal does not count that last one (`subscriptions-provider-keys.md`), so `raw.keys` is unchanged.
 
@@ -23,6 +28,6 @@ module: payments
 - The activity log line ("Stripe payment for order #… was not accepted: …") and `raw` (message, code) keep Stripe's words.
 - A renewal's `error` keeps Stripe's sentence whatever the type: only the staff read it (the subscription's history), and a refused key makes the row wait. "Update card" answers it too, but My Account shows its own sentence (result `shop`).
 
-Tests: `tests/payment_stripe_key_refusal_test.php`, `tests/payment_stripe_test.php`.
+Tests: `tests/payment_stripe_key_refusal_test.php`, `tests/payment_stripe_test.php`, `tests/payment_hosted_visitor_text_test.php`.
 
 Related: docs/memory/commerce/payment-driver-stripe.md, docs/memory/commerce/subscriptions-provider-keys.md
