@@ -1721,6 +1721,7 @@
     "Your session has expired. Please sign in again.": "Oturumunuzun süresi doldu. Lütfen tekrar giriş yapın.",
     "Your session has expired. Reload the page and sign in again.": "Oturumunuz sona erdi. Sayfayı yenileyip yeniden oturum açın.",
     "Your session has expired. Reload the page and try again.": "Oturumunuzun süresi doldu. Sayfayı yenileyip tekrar deneyin.",
+    "Your shift calls choice was saved, but the channel was not changed: the programme no longer offers it.": "Vardiya çağrıları tercihiniz kaydedildi ama kanal değiştirilmedi: program onu artık sunmuyor.",
     "Your shift calls choice was saved.": "Vardiya çağrıları tercihiniz kaydedildi.",
     "Your shift: {{trigger.programme}}": "Vardiyanız: {{trigger.programme}}",
     "Your shifts are in your account": "Vardiyalarınız hesabınızda",

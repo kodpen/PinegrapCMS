@@ -1718,6 +1718,7 @@
     "Your session has expired. Please sign in again.": "Votre session a expiré. Veuillez vous reconnecter.",
     "Your session has expired. Reload the page and sign in again.": "Votre session a expiré. Rechargez la page et reconnectez-vous.",
     "Your session has expired. Reload the page and try again.": "Votre session a expiré. Rechargez la page et réessayez.",
+    "Your shift calls choice was saved, but the channel was not changed: the programme no longer offers it.": "Votre choix sur les appels de créneaux a été enregistré, mais le canal n’a pas été modifié : le programme ne le propose plus.",
     "Your shift calls choice was saved.": "Votre choix sur les appels de créneaux a été enregistré.",
     "Your shift: {{trigger.programme}}": "Votre créneau : {{trigger.programme}}",
     "Your shifts are in your account": "Vos créneaux sont dans votre compte",
