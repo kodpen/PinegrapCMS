@@ -18,6 +18,7 @@ description: Which numbers and plain-text addresses of a Site keeper's text are 
 
 ## Which addresses in plain text?
 - `ws_keeper_paths_in()`: `/no-such-page`, also in backticks, and an address without its scheme (`www.nope.example`, `nope.com/a`), asked about like a link.
+- A number, address or link of a text the reader cannot finish is not lost either: an entry `unread` (a number) or the text's beginning is asked about.
 - Free: "24/7", "and/or", "50 € /month", a `code`, `pre`, `style` or `script` element, a fenced block, one plain word after a space ("Red /blue", and so "See /nope" too).
 - The report may also name one a tool gave it, such as a missing page.
 

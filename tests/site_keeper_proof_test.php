@@ -206,6 +206,94 @@ function test_site_keeper_proof_a_long_text_loses_no_amount()
 	pg_assert_contains('777', implode(' ', array_column(ws_keeper_figures_in("\xC3 x 777 TL"), 'key')), 'a broken letter');
 }
 
+// Nor a record's number or an address, whatever stands before it.
+function test_site_keeper_proof_a_long_text_loses_no_number_and_no_address()
+{
+	$jit = ini_get('pcre.jit');
+	$numbers = array(array('order', ' ', 5000), array('0', '12-', 1700), array('0', '12-', 20000), array('0', '012 345 ', 10000), array('0', '(1', 20000), array('(', '1(', 20000), array('order 1111', ',2222', 10000),
+		array('order 1111', ';2222', 10000), array("order'", 'a', 30000), array('', 'order ', 10000), array('', '<script>', 5000), array('', '<a ', 20000), array('', '&nbsp;', 10000));
+	$addresses = array(array('', 'a.', 10000), array('', 'a.', 30000), array('www.', 'a.', 30000), array('www.a', 'bb.', 20000), array('', '](', 30000), array('', '<b ', 20000), array('', '<code>', 10000), array('', '```x', 10001), array('1', ' ', 30000));
+
+	foreach (array('1', '0') as $on) {
+		ini_set('pcre.jit', $on);
+
+		foreach ($numbers as list($start, $piece, $times)) {
+			$found = array_column(ws_keeper_record_numbers_in($start . str_repeat($piece, $times) . ' ; x order no 777777 x'), 'key');
+			pg_assert_same(array(true, false), array(in_array('777777', $found, true), in_array('unread', $found, true)), $start . $piece . ' x ' . $times . ', jit ' . $on);
+		}
+
+		foreach ($addresses as list($start, $piece, $times)) {
+			$read = true;
+			$found = ws_keeper_paths_in($start . str_repeat($piece, $times) . ' > ) see /real-page now', $read);
+			pg_assert_same(array(true, true), array(in_array('/real-page', $found, true), $read), $start . $piece . ' x ' . $times . ', jit ' . $on);
+		}
+	}
+
+	ini_set('pcre.jit', $jit);
+	pg_assert_same('777777', implode(' ', array_column(ws_keeper_record_numbers_in('order' . str_repeat(' ', 5000) . '777777'), 'key')), 'the number after the blanks themselves');
+	pg_assert_same('777777', implode(' ', array_column(ws_keeper_record_numbers_in("\xC3 x order 777777"), 'key')), 'a broken letter');
+	pg_assert_same(array('/real-page'), ws_keeper_paths_in("\xC3 x /real-page"), 'a broken letter before an address');
+}
+
+// Nor a link, or a record's number in a sentence of the report.
+function test_site_keeper_proof_a_long_text_loses_no_link_and_no_numbered_record()
+{
+	$jit = ini_get('pcre.jit');
+	$words = array('order' => 'order');
+	$told = ws_keeper_told_add(array(), '', false);
+	$kept = array('calls' => 0, 'opened' => array());
+	$out = array();
+
+	foreach (array('1', '0') as $on) {
+		ini_set('pcre.jit', $on);
+
+		foreach (array(5000, 60000) as $times) {
+			$out['order ' . $times . ', jit ' . $on] = array('record order:777777', ws_keeper_sentence_unread('order' . str_repeat(' ', $times) . '. x order no 777777 x', $told, $kept, $words));
+		}
+
+		foreach (array(array('a@', 'a.', 10000), array('a@', 'a-', 10000), array('', 'a', 60000), array('href', ' ', 60000), array('](', ' ', 60000), array('', 'http://a', 10000)) as list($start, $piece, $times)) {
+			$read = true;
+			$links = ws_keeper_links_in($start . str_repeat($piece, $times) . ') "> [x](/real-page) b@shop.example', $read);
+			$found = in_array('/real-page', $links, true) && in_array('b@shop.example', $links, true) && $read;
+			$out[$start . $piece . ' x ' . $times . ', jit ' . $on] = array('found', array('about' => $found ? 'found' : 'lost'));
+		}
+	}
+
+	ini_set('pcre.jit', $jit);
+
+	foreach ($out as $name => list($due, $found)) {
+		pg_assert_same($due, trim(($found['about'] ?? '') . ' ' . ($found['what'] ?? '')), $name);
+	}
+
+	pg_assert_true(in_array('https://shop.example/a', ws_keeper_links_in("\xC3 x https://shop.example/a"), true), 'a broken letter');
+	pg_assert_same('record', ws_keeper_sentence_unread("\xC3 x order no 777777", $told, $kept, $words)['about'] ?? null, 'a broken letter before a number');
+}
+
+// What the link patterns take and leave where one of the parts could be read two ways.
+function test_site_keeper_proof_links_keep_their_ends()
+{
+	foreach (array('a@b.com.x1' => 'a@b.com', 'a@b.c' => '', 'a@b.co.uk.' => 'a@b.co.uk', 'a@b.comc@d.net' => 'a@b.comc', 'a@b.com-x@d.net' => 'a@b.com -x@d.net', 'a@b@c.net' => 'b@c.net', '](<>)' => '<', 'href=">' => '', '] (/x)' => '') as $text => $links) {
+		pg_assert_same($links, implode(' ', ws_keeper_links_in($text)), $text);
+	}
+}
+
+// What the bounded patterns take and leave where one of the parts could be read two ways.
+function test_site_keeper_proof_numbers_and_addresses_keep_their_ends()
+{
+	foreach (array('order 1111, 2222x' => '1111', 'order 1111,2222x' => '', 'order 1111,2222,33' => '', 'order 1111,2222;3333x' => '1111 2222', "order'sno.45" => '45', "order's 45" => '', '0(12)(345) order 7777' => '7777',
+		'0(1)(345)(67)(1) 1234 order' => '1234', '0 12 34 5678 order' => '5678', '012 34 5678 order' => '', '012 5678 order' => '5678') as $text => $keys) {
+		pg_assert_same($keys, implode(' ', array_column(ws_keeper_record_numbers_in($text), 'key')), $text);
+	}
+
+	foreach (array('www.a.bc.d' => 'www.a.bc', 'www.a.bc2/x' => 'www.a.bc', 'a.com.net/x' => 'a.com.net/x', 'a.com.zzz/x' => '', 'www.a.b' => '', '<pre>/a1</pre ><code>/b1' => '/b1', '```/a1``` /b-1 ```' => '/b-1') as $text => $paths) {
+		pg_assert_same($paths, implode(' ', ws_keeper_paths_in($text)), $text);
+	}
+
+	foreach (array('a<SCRIPT x>b</script >c' => 'ac', '<a title="<script>">x</script>y' => '">xy', '<script>x' => 'x', '<scripts>x</scripts>' => 'x', '1 < 2 <b>x' => '1 < 2 x', '<b' => '<b') as $text => $plain) {
+		pg_assert_same($plain, ws_keeper_plain($text), $text);
+	}
+}
+
 // With no room to read at all, the text stands as an amount nothing opens.
 function test_site_keeper_proof_a_text_that_cannot_be_read_does_not_hold()
 {
@@ -216,12 +304,28 @@ function test_site_keeper_proof_a_text_that_cannot_be_read_does_not_hold()
 	ini_set('pcre.backtrack_limit', '1');
 	$found = ws_keeper_figures_in('It is 777 TL');
 	$keys = ws_keeper_figure_keys('It is 777 TL');
+	$number = ws_keeper_number_unread('Order 777', $told);
+	$path = ws_keeper_path_unread('See /nope', $told, array());
+	$paths = ws_keeper_path_keys('See /nope');
+	$links = ws_keeper_links_in('See https://nope.example', $read);
+	$said = ws_keeper_sentence_unread('See https://nope.example', $told, array('calls' => 0, 'opened' => array()), array());
+	$wrong = ws_keeper_article_links_wrong('See https://nope.example', array());
+	$opened = ws_keeper_told_add(array(), 'See https://nope.example', true)['links'];
+	$web = ws_keeper_told_by(array(), 'read_outside_source', array('source' => 'web'), array('data' => "x\nhttps://nope.example"), array())['sources'];
 	ini_set('pcre.backtrack_limit', $limit);
 	ini_set('pcre.jit', $jit);
 
 	pg_assert_same(array(true), array_values(array_unique(array_column($found, 'amount'))));
 	pg_assert_same(false, ws_keeper_figure_stands($found[0], $told['figures']));
 	pg_assert_same(false, isset($keys['kunread']), 'nor does it open anything');
+	pg_assert_same('unread', $number['key'] ?? null, 'a number');
+	pg_assert_same('See /nope…', $path, 'an address');
+	pg_assert_same(array(), $paths, 'an address opens nothing either');
+	pg_assert_same(array(array(), false), array($links, $read), 'a link');
+	pg_assert_same('See https://nope.example…', $said['what'] ?? null, 'a sentence');
+	pg_assert_same('link', $wrong['about'] ?? null, 'an article');
+	pg_assert_same(array(), $opened, 'a link opens nothing either');
+	pg_assert_same(array('…' => 'found'), $web, 'sources that could not be read are still to be named');
 }
 
 function test_site_keeper_proof_the_web_needs_its_source()
