@@ -1,6 +1,6 @@
 ---
 name: keeper-run-cut-taken-up
-description: A Site keeper's run that is cut between the model's answer and the check of its changes is taken up once by a later tick, without asking the model again (ws_keeper_cut_take_up(), #PRNUM)
+description: A Site keeper's run that is cut between the model's answer and the check of its changes is taken up once by a later tick, without asking the model again (ws_keeper_cut_take_up(), #23661)
 ---
 
 ## What happened to a run that was cut after its answer?

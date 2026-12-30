@@ -1,6 +1,6 @@
 ---
 name: keeper-cover-left-told
-description: What the Site keeper says when an article has no cover, or its cover has no logo: the reasons, where they are kept, the run's sentence and the mail of a published article (#PRNUM)
+description: What the Site keeper says when an article has no cover, or its cover has no logo: the reasons, where they are kept, the run's sentence and the mail of a published article (#23661)
 ---
 
 ## Where does the keeper say that an article has no cover?
