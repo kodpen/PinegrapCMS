@@ -234,6 +234,14 @@ if (!$_POST) {
         $pg_settings_marked[$pg_settings_name] = trim(html_entity_decode(strip_tags($pg_settings_sentence), ENT_QUOTES, 'UTF-8'));
     }
 
+    // Every sentence of the refusal: a drawer opened again over the page says
+    // those no field of its own says.
+    $pg_settings_sentences = array();
+
+    foreach ($liveform->get_errors() as $pg_settings_sentence) {
+        $pg_settings_sentences[] = trim(html_entity_decode(strip_tags((string) $pg_settings_sentence), ENT_QUOTES, 'UTF-8'));
+    }
+
     $pg_settings_restore = '';
 
     if (is_array($pg_settings_typed) || $pg_settings_marked) {
@@ -245,6 +253,7 @@ if (!$_POST) {
             pgSettingsRestore(document.getElementById("pg_settings_sections").closest("form"), ' . json_encode(array(
                 'values' => is_array($pg_settings_typed) ? (object) pg_settings_typed_restorable($pg_settings_typed, $pg_settings_body . $pg_settings_modals_html) : null,
                 'fields' => (object) $pg_settings_marked,
+                'errors' => $pg_settings_sentences,
             ), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_PARTIAL_OUTPUT_ON_ERROR) . ');
         });
     </script>';
@@ -295,7 +304,7 @@ if (!$_POST) {
                 <div class="d-flex gap-1">' . $pg_settings_step_links . '</div>
             </div>
 
-            <form name="form" id="pg_settings_page_form" action="' . h($pg_settings_self) . '" method="post" autocomplete="off" data-pgfilled="' . h(lang('A password manager filled in a field nobody was editing, so it has been put back.')) . '" data-pgfilledlist="' . h(lang('Put back: {var:1}.')) . '">
+            <form name="form" id="pg_settings_page_form" action="' . h($pg_settings_self) . '" method="post" autocomplete="off" data-pgfilled="' . h(lang('A password manager filled in a field nobody was editing, so it has been put back.')) . '" data-pgfilledlist="' . h(lang('Put back: {var:1}.')) . '" data-pgsave="settings_pane.php?' . h(http_build_query(array('pane' => $pg_settings_key, 'page' => (string) PG_SETTINGS_KEY), '', '&')) . '" data-pgfailed="' . h(lang('The request could not be completed. Please try again.')) . '" data-pgclose="' . h(lang('Close')) . '">
                 <!--
                     Return in a text field presses the first submit button of
                     the form. This one stands first and has no name, so Return

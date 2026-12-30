@@ -1109,7 +1109,7 @@ function pg_design_look_controls()
             ),
         ),
         'border' => array(
-            'label'   => lang('Lines'),
+            'label'   => (lang(array('string' => 'Lines (drawn)', 'if_known' => true)) ?? lang('Lines')),
             'options' => array(
                 '0' => array('label' => lang('No card outline'), 'value' => '0'),
                 '1' => array('label' => lang('Thin'),            'value' => '1'),

@@ -35,7 +35,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function ws_assist_work_names()
 {
-    return array('propose_task', 'add_task_note', 'propose_scheduled_action', 'draft_post');
+    return array('propose_task', 'add_task_note', 'propose_scheduled_action', 'draft_post', 'search_web', 'read_web_page');
 }
 
 /**
@@ -79,6 +79,11 @@ function ws_assist_work_tools($row, $job, $actor)
                 $tools[] = $one;
             }
         }
+    }
+
+    // The box's switch "Web search" (ai_web_search.php).
+    if (ws_ai_web_job_may($job)) {
+        $tools = array_merge($tools, ws_ai_web_tool_list($tool));
     }
 
     return $tools;
@@ -136,6 +141,11 @@ function ws_assist_work_run($row, &$state, $job, $name, $args)
     // Loaded here too: a step may run a tool without drawing the list up.
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_reading.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
+
+    if (in_array($name, ws_ai_web_tool_names(), true)) {
+        return ws_ai_web_job_run($state, $job, $name, (array) $args);
+    }
+
     ws_person_ask_again((int) $job['actor_id']);
     $actor = ws_ai_viewer((int) $job['actor_id']);
 

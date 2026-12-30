@@ -8358,6 +8358,17 @@
         });
     }
 
+    // Whether the values offered hold a box's own sentence ("What it did"),
+    // which may name a record or a channel the text's readers cannot open. A
+    // start's field or a constant that is only keyed "text" is not one.
+    function offersResult(groups) {
+        return groups.some(function (group) {
+            var kind = kindOf(group.node);
+
+            return !!kind.into && !kind.pure && group.values.some(function (one) { return one.key === 'text'; });
+        });
+    }
+
     // A field of a box's text with "Add value", a small button inside the
     // field: the list says what a value is, then an e-mail's recipient
     // words, what started the run and the boxes before it (each value a chip
@@ -8423,6 +8434,10 @@
 
             K.clear(list);
             list.appendChild(el('p', 'small fg-secondary mb-1 px-1', t('fl_values_what')));
+
+            if (offersResult(groups)) {
+                list.appendChild(el('p', 'small fg-secondary mb-1 px-1', t('fl_values_result')));
+            }
 
             if (!takes && Object.keys(words).length) {
                 valuesListGroup(list, t('fl_values_recipient'), t('fl_values_each'), Object.keys(words).map(function (token) {

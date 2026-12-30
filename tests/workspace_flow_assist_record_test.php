@@ -389,3 +389,35 @@ function test_workspace_flow_assist_record_source_not_read_reason()
 		array('title' => function () { return ''; }, 'place' => function () { return ''; }));
 	pg_assert_same('Source not read', $mcp['text']);
 }
+
+// A search of the web is kept as a source_read line whose source is "search":
+// it is drawn as a search, a page or a service really read as a source.
+function test_workspace_flow_assist_record_search_is_no_source()
+{
+	$line = function ($values) {
+		return ws_assist_log_line(array('t' => 1000, 'kind' => 'source_read', 'values' => $values, 'tokens' => 0, 'item' => 0));
+	};
+	$job = array('id' => 9, 'mode' => 'one', 'status' => 'done', 'outcome' => 'nothing', 'started_at' => 1000, 'finished_at' => 1010, 'log' => ws_assist_log_line(array('t' => 1000, 'kind' => 'started', 'values' => array(), 'tokens' => 0, 'item' => 0))
+		. $line(array('source' => 'search', 'name' => 'olive <b>harvest</b> & "dates"', 'bytes' => 2150, 'cut' => false))
+		. $line(array('source' => 'search', 'name' => 'olive prices', 'refused' => 'failed'))
+		. $line(array('source' => 'web', 'name' => 'olives.example/harvest', 'bytes' => 2150, 'cut' => false))
+		. $line(array('source' => 'mcp', 'name' => 'depo · search', 'bytes' => 2150, 'cut' => false))
+		. $line(array('name' => 'old.example/page', 'bytes' => 2150)));
+	$record = ws_assist_record_data($job, array(), array(), array('assistant' => 'Pinegrap AI'), 1010);
+	$rows = array_map(function ($row) {
+		return array($row['kind'], $row['icon'], $row['text'], $row['detail']);
+	}, array_slice($record['lines'], 1));
+
+	pg_assert_same(array(
+		array('web_searched', 'bi-globe', 'Searched the web', 'olive <b>harvest</b> & "dates"'),
+		array('web_searched', 'bi-globe', 'The web was not searched', 'olive prices'),
+		array('source_read', 'bi-link-45deg', 'Source read', 'olives.example/harvest · 2.1 KB · untrusted data'),
+		array('source_read', 'bi-link-45deg', 'Source read', 'depo · search · 2.1 KB · untrusted data'),
+		array('source_read', 'bi-link-45deg', 'Source read', 'old.example/page · 2.1 KB · untrusted data'),
+	), $rows);
+
+	$html = ws_assist_record_html($record, 'Job record');
+	pg_assert_contains('olive &lt;b&gt;harvest&lt;/b&gt; &amp; ', $html);
+	pg_assert_false(strpos($html, '<b>harvest') !== false, 'the words are drawn as text');
+	pg_assert_same(3, substr_count($html, 'Source read'), 'a search is counted among no sources');
+}

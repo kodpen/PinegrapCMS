@@ -348,9 +348,9 @@ text tone. Every value is a theme colour.
 
 @@ includes/fn/output.php
 <<<
-        $badge = '<span class="pg-lic-badge no-popover text-bg-' . h($badge_color) . '" title="' . h(lang('Premium features access status')) . '"><i class="bi bi-gem" aria-hidden="true"></i></span>';
+        $badge = '<span class="pg-lic-badge no-popover text-bg-' . h($badge_color) . '"
 ===
-        $badge = '<span class="pg-lic-badge no-popover bg-' . h($badge_color) . ' fg-contrast-' . h($badge_color) . '" title="' . h(lang('Premium features access status')) . '"><i class="bi bi-gem" aria-hidden="true"></i></span>';
+        $badge = '<span class="pg-lic-badge no-popover bg-' . h($badge_color) . ' fg-contrast-' . h($badge_color) . '"
 >>>
 
 @@ erp_dashboard.php

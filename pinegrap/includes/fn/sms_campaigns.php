@@ -1168,27 +1168,50 @@ function pg_sms_campaign_save($id, $values, $user_id, $read_as = '')
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_hold.php');
     pg_campaign_held_clear('sms', (int) $id);
 
-    $written = (db_q("DELETE FROM contact_groups_sms_campaigns_xref WHERE sms_campaign_id = ?", array((string) (int) $id)) !== false);
-
-    foreach (array('included', 'excluded') as $type) {
-        foreach ($values[$type] as $group_id) {
-            $written = $written && (db_q(
-                "INSERT INTO contact_groups_sms_campaigns_xref (contact_group_id, sms_campaign_id, type) VALUES (?, ?, ?)",
-                array((string) (int) $group_id, (string) (int) $id, $type)) !== false);
-        }
-    }
-
-    // The groups are the audience: with some of them missing the job would
-    // send to fewer contacts than the screen showed, or, without an
-    // excluded group, to contacts it should leave out. The campaign is kept
-    // as a draft and the save reported as failed.
-    if (!$written) {
+    // The new groups go in before the old ones go: a refused write leaves the
+    // campaign with the groups it had. They are still not the ones the screen
+    // showed, and the job would send to them: the campaign is kept as a draft
+    // and the save reported as failed.
+    if (!pg_sms_campaign_groups_save((int) $id, $values)) {
         db_q("UPDATE sms_campaigns SET status = 'draft', start_at = 0 WHERE id = ? AND status = 'ready'", array((string) (int) $id)) or output_error('Query failed.');
 
         return 0;
     }
 
     return (int) $id;
+}
+
+/**
+ * Puts the groups of $values in place of the ones the campaign has.
+ *
+ * @param int   $id
+ * @param array $values `included` and `excluded`, contact group ids
+ * @return bool false when the database refused; no old group is lost then
+ */
+function pg_sms_campaign_groups_save($id, $values)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_rows_replace.php');
+
+    $rows = array();
+
+    foreach (array('included', 'excluded') as $type) {
+        foreach ($values[$type] as $group_id) {
+            $rows[] = array('contact_group_id' => (string) (int) $group_id, 'type' => $type);
+        }
+    }
+
+    $held = (array) db_items("SELECT contact_group_id, type FROM contact_groups_sms_campaigns_xref WHERE sms_campaign_id = '" . (int) $id . "'");
+    $sql = pg_list_rows_statements('contact_groups_sms_campaigns_xref', 'sms_campaign_id', $id, $rows, $held);
+
+    foreach (array_merge($sql['add'], $sql['drop']) as $statement) {
+        if (db_q($statement) === false) {
+            pg_list_rows_refused();
+
+            return false;
+        }
+    }
+
+    return true;
 }
 
 /**

@@ -141,6 +141,9 @@
 - named-tax-parts.md: Plan (owner 2026-12-24, poll 477): a tax zone holds any number of named taxes (GST + QST, CGST + SGST), an order keeps each one's amount, every paper and report names them; steps NT1-NT8
 - open-version-schema-census.md: Plan (owner 2026-12-15): before the launch, every table, column, index and row that only 2026.11.0's migration adds and nothing uses any more leaves the step that adds it
 - panel-fluent-drawing.md: Plan (2026-12-21): the panel stays fluent in a browser without graphics acceleration; steps FL1 a covered page stands still, FL2 the light drawing, FL3 the census and its test
+- picture-texts-in-place-screen.md: Plan picture-texts-in-place, PLT2: the Languages list's "Texts" button and the open row in words: buttons, source beside translation, "Same", the save, keys, a phone
+- picture-texts-in-place-server.md: Plan picture-texts-in-place, PLT1: the one function of a translation's hand save, the fields the Languages list gets, the editor action picture_language_texts and its tests
+- picture-texts-in-place.md: Plan (owner 2026-12-30): a picture's texts are translated in the Artifact Canvas's Languages list, a language's row opened with source and translation side by side; steps PLT1-PLT4
 - pinegrap-ai-campaigns.md: Plan pinegrap-ai-campaigns (PC1, PC2): the Site keeper's gateway calls are marked and its day counts the extra allowance; the licence card shows a campaign apart from the licence's own allowance
 - pinegrap-ai-claude-parity-census.md: Plan pinegrap-ai-claude-parity: each family of what Claude and an app agent reach (API route groups, inputs, channel tools) against Pinegrap AI today, and its step or reason
 - pinegrap-ai-claude-parity-steps-2.md: Steps PP4-PP8 of plans/pinegrap-ai-claude-parity.md: writing in the store and content, writing in the Workspace, channel tools, model and gateway, the parity trial

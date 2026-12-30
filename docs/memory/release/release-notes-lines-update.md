@@ -17,3 +17,6 @@ description: Sentences the 2026.11.0 release notes must carry about the update i
 
 ## What does an owner do when the bar stays at 40 %?
 - The site is whole and still opens: reload the page and press Update again. If it stays again, go by one of the two ways by hand of `decisions-made-product-386.md`: the new `download_assistant.php` copied over the old one and opened, or steps 2 to 4 of the line above. Why the bar stays: `update-package-size.md`.
+
+## Which switches does the Site keeper have?
+- The Site keeper's three switches are constants a site may define in data/config.php: WS_SITE_KEEPER_OPEN (false: the keeper is not offered and one that was set up runs nothing), WS_SITE_KEEPER_ALONE (false: every change waits on its card), WS_KEEPER_AFTER_WEB_OPEN (false: no duty publishes after reading the web). All three are true in 2026.11.0.

@@ -77,7 +77,7 @@ function waf_rate_record($subject, $scope, $seconds) { S::$held[$subject . $scop
 function email($mail) { S::$done[] = 'mail ' . $mail['to'] . ' ' . $mail['subject']; S::$bodies[] = $mail['body']; return true; }
 function db_q($sql, $values = array())
 {
-	$done = S::$pdo->prepare(str_replace('INSERT IGNORE', 'INSERT OR IGNORE', $sql));
+	$done = S::$pdo->prepare(str_replace(array('INSERT IGNORE', 'UPDATE IGNORE'), array('INSERT OR IGNORE', 'UPDATE OR IGNORE'), $sql));
 	$ok = $done->execute($values);
 	S::$changed = $done->rowCount();
 

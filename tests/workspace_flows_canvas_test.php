@@ -3003,6 +3003,58 @@ JS
 	pg_assert_contains("list.appendChild(el('div', 'small fg-secondary px-1', valuesNone(node)));", ws_flows_canvas_test_script_function($source, 'valueField'));
 }
 
+// "Add value" says once that a box's sentence may name what the text's readers
+// cannot open, and only where such a sentence is offered: not behind a start
+// alone, nor for a start's field or a constant that is only keyed "text", nor
+// in a field that takes numbers only.
+function test_workspace_flows_canvas_values_say_what_a_result_may_name()
+{
+	$result = ws_flows_canvas_test_node(
+		array('nodeById', 'kindOf', 'rawTitle', 'titleOf', 'namedTitle', 'nameOf', 'orderedNodes', 'stepLists', 'arrowMaps', 'boxesBefore', 'sureBefore', 'boxValues', 'taskFieldValues', 'valueGroups', 'offersResult', 'flowLoops', 'loopOf'),
+		<<<'JS'
+var KINDS = {
+    web: { name: 'Web', into: false, out: ['next'] },
+    constants: { name: 'Constants', into: false, pure: true, out: [] },
+    post: { name: 'Post', into: true, out: ['done', 'failed'] },
+    email: { name: 'Email', into: true, out: ['done', 'failed'] }
+};
+var FL = { outputs: { post: [{ key: 'message_id', label: 'Message', type: 'number' }], email: [] }, trigger_outputs: { kinds: {}, events: {} } };
+function box(id, kind, config, y) { return { id: id, kind: kind, label: '', config: config, x: 0, y: y }; }
+state = { graph: { nodes: [
+    box('web_1', 'web', { fields: [{ key: 'text', type: 'text' }] }, 0),
+    box('constants_1', 'constants', { rows: [{ key: 'text', type: 'text', value: 'a' }] }, 1),
+    box('post_1', 'post', {}, 2),
+    box('email_1', 'email', {}, 3)
+], edges: [{ from: 'web_1', to: 'post_1', on: 'next' }, { from: 'post_1', to: 'email_1', on: 'done' }] } };
+var first = valueGroups(nodeById('post_1'));
+var later = valueGroups(nodeById('email_1'));
+console.log(JSON.stringify({
+    keyed: first.map(function (group) { return group.node.id + ':' + group.values[0].key; }),
+    first: offersResult(first),
+    later: offersResult(later),
+    numbers: offersResult(later.map(function (group) {
+        return { node: group.node, values: group.values.filter(function (one) { return one.type === 'number'; }) };
+    })),
+    none: offersResult([])
+}));
+JS
+	);
+
+	if ($result !== null) {
+		pg_assert_same(array('web_1:text', 'constants_1:text'), $result['keyed'], 'the first box is offered two fields keyed "text"');
+		pg_assert_same(false, $result['first'], 'neither is a box\'s sentence');
+		pg_assert_same(true, $result['later'], 'the box after a post is offered its sentence');
+		pg_assert_same(false, $result['numbers'], 'a field of numbers is not');
+		pg_assert_same(false, $result['none'], 'an empty list neither');
+	}
+
+	$field = ws_flows_canvas_test_script_function((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js'), 'valueField');
+
+	pg_assert_same(1, substr_count($field, "t('fl_values_result')"), 'the line stands once in the list');
+	pg_assert_true((bool) preg_match("/if \(offersResult\(groups\)\) \{\s*list\.appendChild\([^\n]*t\('fl_values_result'\)/", $field), 'under its condition');
+	pg_assert_contains("'fl_values_result'    => lang(", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/flows.php'), 'its words reach the canvas');
+}
+
 // The groups of the flow boxes and their colours (dark theme as the visual
 // spec gives them; workspace-flows-visual-spec.md), in their listing order.
 function ws_flows_canvas_test_groups()

@@ -375,7 +375,7 @@ function ws_assist_pt_show($value, $limit = 300)
     $texts = array();
 
     foreach (ws_assist_pt_map($value) as $text) {
-        $text = trim((string) preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags(pg_year_live($text)), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
+        $text = trim((string) preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags(ws_change_blocks_apart(pg_year_live($text))), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
 
         if ($text !== '') {
             $texts[] = $text;

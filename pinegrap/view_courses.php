@@ -34,7 +34,7 @@ $courses_sort_columns = array(
     'name'        => lang('Course'),
     'folder'      => lang('Folder'),
     'lessons'     => lang('Lessons'),
-    'learners'    => lang('Learners'),
+    'learners'    => (lang(array('string' => 'Learners (of a course)', 'if_known' => true)) ?? lang('Learners')),
     'completions' => lang('Completed'),
     'state'       => lang('Status'),
 );
@@ -95,7 +95,7 @@ $courses_list = pg_list_table_printed(array(
         'name' => array('heading' => lang('Course')),
         'folder' => array('heading' => lang('Folder')),
         'lessons' => array('heading' => lang('Lessons'), 'kind' => 'number'),
-        'learners' => array('heading' => lang('Learners'), 'kind' => 'number'),
+        'learners' => array('heading' => (lang(array('string' => 'Learners (of a course)', 'if_known' => true)) ?? lang('Learners')), 'kind' => 'number'),
         'completions' => array('heading' => lang('Completed'), 'kind' => 'number'),
         'state' => array('heading' => lang('Status')),
     ),

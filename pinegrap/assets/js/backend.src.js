@@ -3730,6 +3730,7 @@ $(document).ready(function () {
     pg_contact_quick_init();
 
     pg_account_menu_init();
+    pg_licence_campaign_init();
 
     pg_shortcuts_init();
 
@@ -4695,6 +4696,60 @@ function pg_account_menu_init() {
 
         pgUI.menu.hide(toggle);
         toggle.focus();
+    });
+}
+
+// A campaign this browser has not shown this person: the licence card stands
+// open the first time the account menu opens. The row carries the campaigns'
+// ids (license_check(), includes/fn/output.php). They are kept before the
+// card opens, so a browser that refuses storage never opens it by itself.
+function pg_licence_campaign_init() {
+
+    var toggle = document.getElementById('user_menu_toggle');
+    var row = document.querySelector('.pg-lic-row[data-pg-campaigns]');
+    var panel = document.getElementById('pg_license_panel');
+
+    if (!toggle || !row || !panel || !window.pgUI) {
+        return;
+    }
+
+    var key = 'pg.licence.campaigns:' + ((typeof path !== 'undefined') ? path : '') + ((typeof software_directory !== 'undefined') ? software_directory : '') + ':' + String(window.software_user || 0);
+
+    pgUI.menu.on(toggle, 'show', function () {
+        var ids, seen, fresh;
+
+        try {
+            ids = JSON.parse(row.getAttribute('data-pg-campaigns'));
+            seen = JSON.parse(window.localStorage.getItem(key) || '[]');
+        } catch (error) {
+            seen = [];
+        }
+
+        if (!Array.isArray(ids)) {
+            return;
+        }
+
+        if (!Array.isArray(seen)) {
+            seen = [];
+        }
+
+        fresh = ids.filter(function (id) {
+            return seen.indexOf(id) < 0;
+        });
+
+        if (!fresh.length) {
+            return;
+        }
+
+        try {
+            window.localStorage.setItem(key, JSON.stringify(seen.concat(fresh).slice(-50)));
+        } catch (error) {
+            return;
+        }
+
+        panel.classList.add('show');
+        row.classList.remove('collapsed');
+        row.setAttribute('aria-expanded', 'true');
     });
 }
 
@@ -16560,24 +16615,16 @@ var pgSettingsModal = (function () {
 
 
     function alertBox(text, tone) {
+        return window.pgSettingsAlert(text, tone, say('close'));
+    }
 
-        // No py-* here. .alert-dismissible parks the close button absolutely at
-        // the top right with a padding of its own, so a shortened alert cannot
-        // contain it and the button hangs out of the box.
-        var alert = $('<div class="alert pg-alert-dismissible show mb-5" role="alert"></div>')
-            .addClass(tone);
 
-        // A save can say several things (words() keeps them on their own
-        // lines): each stands on its own line, not in one run of text.
-        String(text).split('\n').forEach(function (line, index) {
-            $('<div></div>').addClass(index ? 'mt-2' : '').text(line).appendTo(alert);
-        });
-
-        $('<button type="button" class="btn-close no-popover" data-bs-dismiss="alert"></button>')
-            .attr('aria-label', say('close'))
-            .appendTo(alert);
-
-        return alert;
+    /**
+     * Says in the open drawer why its save was refused: the pane's notice lies
+     * behind it. '' takes the last refusal away.
+     */
+    function sayInside(text) {
+        window.pgSettingsDrawerSays(cardDrawer(), text, say('close'));
     }
 
 
@@ -16615,12 +16662,18 @@ var pgSettingsModal = (function () {
 
 
     /**
-     * The id of the card's drawer holding the first field a refused save
-     * named; null when that field is in the pane or is not found.
+     * The id of the card's drawer to show a refused save in: the open one
+     * when it holds a field the save named, else the one holding the first
+     * such field; null when that field is in the pane or is not found.
      */
     function refusedDrawer(fields) {
 
         var names = Object.keys(fields || {});
+        var open = cardDrawer();
+
+        if (open && names.some(function (name) { return open.contains(markable(name)); })) {
+            return open.id;
+        }
 
         for (var i = 0; i < names.length; i++) {
 
@@ -16659,10 +16712,13 @@ var pgSettingsModal = (function () {
      * drawer holding a marked field (pg_settings_drawer_refused()) opens it,
      * and its first marked field takes the focus: a shut drawer's field can
      * be neither seen nor fixed.
+     *
+     * @return {string[]} the names whose sentence is seen in the open drawer
      */
     function refused(fields, drawer) {
 
         var first = null;
+        var seen = [];
 
         // A save module that names no drawer still has its first refused
         // field shown where it was typed: the drawer holding it opens.
@@ -16687,6 +16743,16 @@ var pgSettingsModal = (function () {
             control.setAttribute('data-pg-sm-marked', '');
             window.pgFieldInvalid(control, true, fields[name]);
 
+            // A field folded under a heading in the drawer (a language's
+            // number and date format) is unfolded.
+            if (holder && holder.contains(control)) {
+                window.pgSettingsUnfold(control, holder);
+
+                if (window.pgSettingsFieldShown(control)) {
+                    seen.push(name);
+                }
+            }
+
             if (!first && !control.disabled) {
                 // The first marked field's folded row opens, so the field
                 // can be seen and take focus.
@@ -16702,27 +16768,17 @@ var pgSettingsModal = (function () {
 
         var inside = holder ? holder.querySelector('[data-pg-sm-marked]:not(:disabled)') : null;
 
-        // A field folded under a heading in the drawer (a language's number
-        // and date format) is unfolded first.
-        if (inside) {
-            window.pgSettingsUnfold(inside, holder);
-        }
-
         // In the drawer, which may still be sliding in: a plain focus would
         // scroll the dialog sideways to reach it, so the drawer's own body is
         // scrolled to the field instead.
         if (inside) {
-            var body = holder.querySelector('.pg-sm-drawer-body');
-            var top = (inside.labels && inside.labels.length) ? inside.labels[0] : inside;
-
             inside.focus({ preventScroll: true });
-
-            if (body) {
-                body.scrollTop += top.getBoundingClientRect().top - body.getBoundingClientRect().top - 16;
-            }
+            window.pgSettingsDrawerField(holder, inside);
         } else if (first) {
             first.focus();
         }
+
+        return seen;
     }
 
 
@@ -17361,6 +17417,8 @@ window.pgCodeEditorReady = function (markup, done) {
             return;
         }
 
+        sayInside('');
+
         // A ticked box that deletes something (Remove on a language) asks
         // first; Cancel leaves the dialog as it is, nothing posted.
         var asking = window.pgConfirmTicked ? window.pgConfirmTicked(form) : null;
@@ -17393,7 +17451,7 @@ window.pgCodeEditorReady = function (markup, done) {
         busy++;
         setDirty(dirty);
 
-        window.pgFormKeeper.maySend(function () { save(button); }).then(function (yes) {
+        window.pgFormKeeper.maySend(function () { save(button); }, sayInside).then(function (yes) {
             busy--;
             setDirty(dirty);
 
@@ -17495,13 +17553,16 @@ window.pgCodeEditorReady = function (markup, done) {
                     ? response.errors.join(' ')
                     : say('failed'), true);
 
-                refused(response.fields || {}, response.drawer || '');
+                var seen = refused(response.fields || {}, response.drawer || '');
+
+                sayInside(window.pgSettingsUnsaid(response.errors, response.fields, seen).join('\n') || (seen.length ? '' : say('failed')));
 
                 return;
             }
 
             if (!response || (response.status !== 'success')) {
                 notice((response && response.message) ? response.message : say('failed'), true);
+                sayInside((response && response.message) ? response.message : say('failed'));
                 return;
             }
 
@@ -17572,6 +17633,7 @@ window.pgCodeEditorReady = function (markup, done) {
             // What was typed is only in this pane: the page is not loaded
             // again over it.
             notice(complaint(xhr), true);
+            sayInside(complaint(xhr));
 
         }).always(function () {
 
@@ -18694,17 +18756,149 @@ window.pgConfirmClick = function (el, event) {
 };
 
 
+/* ---------------------------------------------------------------------------
+ * A save refused from a settings drawer.
+ *
+ * The drawer stays open with what was chosen in it and says why inside it, in
+ * the settings dialog and on a settings page alike: a sentence that belongs to
+ * a field stands under the field, any other at the top of the drawer's body.
+ * -------------------------------------------------------------------------- */
+
+/**
+ * The settings' alert box.
+ *
+ * No py-* here. .alert-dismissible parks the close button absolutely at the
+ * top right with a padding of its own, so a shortened alert cannot contain it
+ * and the button hangs out of the box.
+ *
+ * @param {string} text one sentence a line
+ * @param {string} tone theme-danger, theme-warning or theme-success
+ * @param {string} close the close button's label
+ * @return {jQuery}
+ */
+window.pgSettingsAlert = function (text, tone, close) {
+
+    var alert = $('<div class="alert pg-alert-dismissible show mb-5" role="alert"></div>')
+        .addClass(tone);
+
+    // A save can say several things: each stands on its own line, not in one
+    // run of text.
+    String(text).split('\n').forEach(function (line, index) {
+        $('<div></div>').addClass(index ? 'mt-2' : '').text(line).appendTo(alert);
+    });
+
+    $('<button type="button" class="btn-close no-popover" data-bs-dismiss="alert"></button>')
+        .attr('aria-label', close)
+        .appendTo(alert);
+
+    return alert;
+};
+
+
+/**
+ * Scrolls a drawer's body to a field, its label on top: focus alone brings
+ * the field in at the lower edge, with the sentence under it out of view.
+ */
+window.pgSettingsDrawerField = function (drawer, control) {
+
+    var body = drawer.querySelector('.pg-sm-drawer-body, .drawer-body');
+    var top = (control.labels && control.labels.length) ? control.labels[0] : control;
+
+    if (body) {
+        body.scrollTop += top.getBoundingClientRect().top - body.getBoundingClientRect().top - 16;
+    }
+};
+
+
+/**
+ * Puts the reason of a refused save at the top of a drawer's body, in view and
+ * in place of the last one; '' only takes the last one away. role="alert"
+ * reads it out. The focus stays on the pressed button, or on the field the
+ * refusal marked; when neither is in the drawer it goes to the reason.
+ *
+ * @param {?Element} drawer
+ * @param {string} text one sentence a line
+ * @param {string} close the close button's label
+ */
+window.pgSettingsDrawerSays = function (drawer, text, close) {
+
+    var body = drawer ? drawer.querySelector('.pg-sm-drawer-body, .drawer-body') : null;
+
+    if (!body) {
+        return;
+    }
+
+    $(body).children('[data-pg-drawer-refusal]').remove();
+
+    if (!text) {
+        return;
+    }
+
+    var box = window.pgSettingsAlert(text, 'theme-danger', close).attr({ 'data-pg-drawer-refusal': '', tabindex: '-1' });
+    var at = document.activeElement;
+
+    $(body).prepend(box);
+
+    // A marked field has been scrolled to; the reason comes into view as far
+    // as the field stays there with it, the sentence under it (up to four
+    // lines) included.
+    var last = (at && body.contains(at) && at.classList.contains('is-invalid')) ? at : null;
+    var held = body.scrollTop;
+
+    body.scrollTop = 0;
+
+    if (last && (last.getBoundingClientRect().bottom + 80 > body.getBoundingClientRect().bottom)) {
+        body.scrollTop = held;
+    }
+
+    if (!at || (at === drawer) || !drawer.contains(at)) {
+        box[0].focus({ preventScroll: true });
+    }
+};
+
+
+/**
+ * The sentences of a refused save that no field in view says. Pure.
+ *
+ * @param {string[]} errors every sentence of the refusal
+ * @param {Object<string, string>} fields the marked fields' sentences by name
+ * @param {string[]} seen the names whose sentence is in view
+ * @return {string[]}
+ */
+window.pgSettingsUnsaid = function (errors, fields, seen) {
+
+    var said = (seen || []).map(function (name) { return (fields || {})[name]; });
+
+    return (errors || []).filter(function (sentence, index, all) {
+        return sentence && (said.indexOf(sentence) === -1) && (all.indexOf(sentence) === index);
+    });
+};
+
+
+/**
+ * Whether a field, or the box drawn in its place (chips, a picked list), is
+ * drawn: one in a hidden tab or step is not, nor is its sentence.
+ */
+window.pgSettingsFieldShown = function (control) {
+    return [control, control.pgChipsBox, control.pgComboboxToggle].some(function (part) {
+        return !!part && (part.getClientRects().length > 0);
+    });
+};
+
+
 /**
  * A settings page after a save the server refused: what was typed is put back
  * over the cards, which were drawn from storage, and the refused fields are
  * marked with their sentence, the first one focused, its drawer opened when
- * it sits in one. The settings dialog never redraws a refused pane, so only
- * the page needs this.
+ * it sits in one. A save sent from an open drawer is answered without a new
+ * page and shown by this too, with no values: what was typed is still there.
  *
  * @param {HTMLFormElement} form
- * @param {{values: ?Object<string, string[]>, fields: Object<string, string>}} data
- *     values by control name (pg_settings_typed_values()); null when the
- *     typed values are gone, and the marks alone are shown
+ * @param {{values: ?Object<string, string[]>, fields: Object<string, string>, errors: string[], drawer: string}} data
+ *     values by control name (pg_settings_typed_values()), null when the
+ *     typed values are gone or still there, and the marks alone are shown;
+ *     errors: every sentence, those no field says stand in the drawer;
+ *     drawer: the id of the drawer the save was made from or the save named
  */
 window.pgSettingsRestore = function (form, data) {
 
@@ -18793,6 +18987,8 @@ window.pgSettingsRestore = function (form, data) {
 
     var fields = data.fields || {};
     var first = null;
+    var marked = [];
+    var named = data.drawer ? document.getElementById(data.drawer) : null;
 
     // form.elements, not the form's descendants: a card's drawer (a mailbox,
     // a department) sits outside the form and joins its fields to it by
@@ -18808,6 +19004,13 @@ window.pgSettingsRestore = function (form, data) {
 
         return (drawer && !drawer.open) ? drawer : null;
     };
+
+    controls.forEach(function (control) {
+        if (control.hasAttribute('data-pg-set-marked')) {
+            control.removeAttribute('data-pg-set-marked');
+            window.pgFieldInvalid(control, false);
+        }
+    });
 
     Object.keys(fields).forEach(function (name) {
 
@@ -18825,14 +19028,17 @@ window.pgSettingsRestore = function (form, data) {
                 window.pgFieldInvalid(controls[i], true, fields[name]);
             }
 
+            marked.push({ name: name, control: controls[i] });
+
+            // One in a drawer has its fold in the drawer opened, the drawer
+            // itself below.
+            window.pgSettingsUnfold(controls[i], controls[i].closest('dialog.drawer'));
+
             if (!first && !controls[i].disabled) {
-                // A field in the pane opens its folded row; one in a drawer
-                // has its fold in the drawer opened, the drawer itself below.
+                // A field in the pane opens its folded row.
                 if (!shutDrawer(controls[i])) {
                     window.pgSettingsFoldReveal(controls[i]);
                 }
-
-                window.pgSettingsUnfold(controls[i], controls[i].closest('dialog.drawer'));
 
                 if (controls[i].getClientRects().length || shutDrawer(controls[i])) {
                     first = controls[i];
@@ -18845,6 +19051,7 @@ window.pgSettingsRestore = function (form, data) {
 
     // A marked field loses the mark once it is edited; listened for on the
     // document, as a drawer's field is outside the form.
+    $(document).off('change input', '[data-pg-set-marked]');
     $(document).on('change input', '[data-pg-set-marked]', function () {
         this.removeAttribute('data-pg-set-marked');
         window.pgFieldInvalid(this, false);
@@ -18852,18 +19059,209 @@ window.pgSettingsRestore = function (form, data) {
 
     // The page loads with every drawer shut: one holding the refused field
     // opens again, so the mark and its sentence are seen where it was typed.
+    // The drawer the save was made from comes before the others.
+    marked.forEach(function (mark) {
+        if (named && named.contains(mark.control) && !mark.control.disabled && !(first && named.contains(first))) {
+            first = mark.control;
+        }
+    });
+
     var drawer = first ? shutDrawer(first) : null;
+
+    if (!drawer && named && !named.open) {
+        drawer = named;
+    }
+
+    // Focuses the field and says in its drawer what no field there says.
+    var land = function (box) {
+
+        if (first && box && box.contains(first)) {
+            first.focus({ preventScroll: true });
+            window.pgSettingsDrawerField(box, first);
+        } else if (first) {
+            first.focus();
+        }
+
+        if (!box) {
+            return;
+        }
+
+        var seen = marked.filter(function (mark) {
+            return box.contains(mark.control) && window.pgSettingsFieldShown(mark.control);
+        }).map(function (mark) { return mark.name; });
+        var left = window.pgSettingsUnsaid(data.errors, fields, seen).join('\n');
+
+        window.pgSettingsDrawerSays(box, left || (seen.length ? '' : form.getAttribute('data-pgfailed')), form.getAttribute('data-pgclose'));
+    };
 
     if (drawer && window.pgUI && window.pgUI.drawer) {
         window.pgUI.ready(function () {
             window.pgUI.drawer.show(drawer).then(function () {
-                first.focus();
+                land(drawer);
             });
         });
-    } else if (first) {
-        first.focus();
+    } else {
+        land((first && first.closest('dialog.drawer')) || named);
     }
 };
+
+
+/* ---------------------------------------------------------------------------
+ * A settings page's save from an open drawer.
+ *
+ * settings_<key>.php posts its form natively and is drawn again, every drawer
+ * shut: a refused save threw away the drawer and the secrets typed in it. So
+ * a save pressed while a drawer is open goes to the settings dialog's
+ * endpoint (settings_pane.php), and the page moves on only once it is saved.
+ * Any other save of the page is still posted by the browser.
+ *
+ * Listened for on window: every handler of the screen (a question before a
+ * removal, the password manager's guard) has run by then, and it stands before
+ * the double-press guard and the form keeper, which leave it alone.
+ * -------------------------------------------------------------------------- */
+(function () {
+
+    var sending = false;
+
+    window.addEventListener('pageshow', function () { sending = false; });
+
+    // The open drawer the save was pressed in; the last one when it was
+    // pressed in none (Ctrl+S).
+    function openDrawer(button) {
+        var open = document.querySelectorAll('dialog.drawer[open]');
+        var own = (button && button.closest) ? button.closest('dialog.drawer[open]') : null;
+
+        return own || open[open.length - 1] || null;
+    }
+
+    // As the browser would post it: a file by its name, lines ending in CRLF.
+    function bodyOf(form, button) {
+        var body = new URLSearchParams();
+
+        new FormData(form).forEach(function (value, name) {
+            body.append(name, (typeof value === 'string') ? value.replace(/\r?\n/g, '\r\n') : value.name);
+        });
+
+        if (button && button.name) {
+            body.append(button.name, button.value);
+        }
+
+        return body;
+    }
+
+    window.addEventListener('submit', function (event) {
+
+        var form = event.target;
+        var button = event.submitter || null;
+
+        if (event.defaultPrevented || !form || !form.getAttribute || (form.getAttribute('id') !== 'pg_settings_page_form')
+            || !form.getAttribute('data-pgsave') || (button && (button.hasAttribute('formaction') || button.hasAttribute('formtarget')))) {
+            return;
+        }
+
+        var drawer = openDrawer(button);
+
+        if (sending) {
+            event.preventDefault();
+            return;
+        }
+
+        if (!drawer) {
+            return;
+        }
+
+        event.preventDefault();
+
+        var keeper = window.pgFormKeeper;
+        var says = function (text) {
+            window.pgSettingsDrawerSays(drawer, text, form.getAttribute('data-pgclose'));
+        };
+
+        // Nothing was stored: what is in the form is still unsaved work.
+        var back = function () {
+            sending = false;
+            drawer.removeAttribute('aria-busy');
+
+            if (keeper) {
+                keeper.refused(form);
+            }
+        };
+
+        var refuse = function (answer) {
+
+            back();
+
+            if (answer && (answer.status === 'invalid')) {
+                window.pgSettingsRestore(form, {
+                    values: null,
+                    fields: answer.fields || {},
+                    errors: answer.errors || [],
+                    drawer: answer.drawer || drawer.id
+                });
+                return;
+            }
+
+            var why = (answer && answer.message) ? answer.message : form.getAttribute('data-pgfailed');
+
+            if (!drawer.open && window.pgUI && window.pgUI.drawer) {
+                window.pgUI.drawer.show(drawer).then(function () { says(why); });
+            } else {
+                says(why);
+            }
+        };
+
+        sending = true;
+        says('');
+        drawer.setAttribute('aria-busy', 'true');
+
+        (keeper ? keeper.maySend(function () { window.pgSubmitConfirmed(form, button); }, says) : Promise.resolve(true)).then(function (yes) {
+
+            if (!yes) {
+                back();
+                return;
+            }
+
+            window.fetch(form.getAttribute('data-pgsave'), {
+                method: 'POST',
+                credentials: 'same-origin',
+                cache: 'no-store',
+                headers: { 'Accept': 'application/json' },
+                body: bodyOf(form, button)
+            }).then(function (response) {
+                // A page in place of the answer (a server error, a sign-in
+                // screen) is no answer.
+                return response.json().catch(function () { return null; });
+            }, function () {
+                return null;
+            }).then(function (answer) {
+
+                var token = form.querySelector('input[type="hidden"][name="token"]');
+
+                if (token && answer && answer.token) {
+                    token.value = answer.token;
+                }
+
+                if (!answer || (answer.status !== 'success') || !answer.go) {
+                    refuse(answer);
+                    return;
+                }
+
+                if (keeper) {
+                    keeper.leaving(form);
+                }
+
+                var here = window.location.href.split('#')[0];
+
+                window.location.assign(answer.go);
+
+                // An address with a # of this very page only scrolls it.
+                if ((answer.go.indexOf('#') !== -1) && (new URL(answer.go, here).href.split('#')[0] === here)) {
+                    window.location.reload();
+                }
+            });
+        });
+    });
+}());
 
 
 /* ---------------------------------------------------------------------------

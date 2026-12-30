@@ -105,7 +105,7 @@ function pg_dashboard_v2_card_perf($user, $period, $compare)
     }
 
     $tiles[] = array('label' => lang('Slow requests'), 'text' => pg_format_number($slow, 0), 'note' => lang(array('string' => 'over {var:1} ms', 'vars' => pg_format_number($slow_ms, 0))), 'tone' => ($slow > 0) ? 'warn' : 'good');
-    $tiles[] = array('label' => lang('Requests'), 'text' => pg_format_number($hits, 0), 'note' => lang('Front end'), 'tone' => '');
+    $tiles[] = array('label' => (lang(array('string' => 'Requests (to the server)', 'if_known' => true)) ?? lang('Requests')), 'text' => pg_format_number($hits, 0), 'note' => lang('Front end'), 'tone' => '');
 
     $rows = array();
 
