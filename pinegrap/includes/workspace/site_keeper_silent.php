@@ -69,7 +69,9 @@ function ws_keeper_unanswered($job)
     if ($assistant === 'ai') {
         $config = ws_ai_config(true);
 
-        return ((int) ($config['hold_until'] ?? 0) > 0) && !ws_keeper_service_answered($config['error'] ?? '');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gateway.php');
+
+        return (ws_keeper_failed_until($config['hold_until'] ?? 0) > 0) && !ws_keeper_service_answered($config['error'] ?? '');
     }
 
     $model = ws_model_agent_id_of($assistant);
@@ -106,10 +108,11 @@ function ws_keeper_server_cut($row, $job, $reason, $late)
 
     // Pinegrap AI's hold is kept by its end, always after the call that set
     // it; a model assistant's by the moment its call failed.
-    $config = $model ? array() : ws_ai_config(true);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gateway.php');
+    $held = $model ? 0 : ws_keeper_failed_until(ws_ai_config(true)['hold_until'] ?? 0);
     $sent = (int) ($row['sent_at'] ?? 0);
 
-    if ($model ? (((int) $agent['door_failures'] > 0) && ((int) $agent['door_last_knock'] >= $sent)) : ((int) ($config['hold_until'] ?? 0) > $sent)) {
+    if ($model ? (((int) $agent['door_failures'] > 0) && ((int) $agent['door_last_knock'] >= $sent)) : ($held > $sent)) {
         return false;
     }
 

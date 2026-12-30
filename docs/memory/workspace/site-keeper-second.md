@@ -9,10 +9,11 @@ description: The Site keeper's second check before a write (site_keeper_second.p
 
 ## What does the check see?
 - It is a review of the box's "Second pair of eyes" (`workspace-flows-assist-second.md`): the same request and card, with a hand-over (`ws_keeper_second_text()`) and an answer by item of its own (`site-keeper-second-control.md`).
-- The duty's text, the change field by field (kind, before, after), the kinds and numbers of the records the run opened. Not the assistant's reason, not a visitor's words (the "before" of a comment or a submission), and no tool that reads. A customer's data is "changed" without its text, and waits for a person (`site-keeper-shown.md`).
+- The duty's text, the change field by field (kind, before, after), the kinds and numbers of the records the run opened. Not the assistant's reason, nor a visitor's words (the "before" of a comment or a submission), and no tool that reads. A customer's data is "changed" without its text, and waits for a person (`site-keeper-shown.md`).
 - The site's Content rules (`ws_content_rules()`), which are the keeper's voice: one text and no second one.
 - Of a publication the stored article (`ws_keeper_second_article()`), while the record holds what the keeper wrote: "complete: true" alone told nothing and was held.
 - A change of more than 40,000 characters is not shown in part: it is held.
+- All of it but the duty and the Content rules reaches it as a tool's answer (`site-keeper-brief-apart.md`).
 - The words of its pictures: `site-keeper-second-pictures.md`.
 - After a reading from the web the facts of the run with their quotes: `site-keeper-second-facts.md`.
 
@@ -25,7 +26,7 @@ description: The Site keeper's second check before a write (site_keeper_second.p
 - An outside agent (`agent:<id>`) never checks its own work, which nobody could rely on: the one the setting names does, else Pinegrap AI, else the first connected assistant that can answer (`ws_keeper_second_assistant()`). With none of them the change waits for a person with that reason (`unchecked`), and no check is asked.
 
 ## Does a customer hear twice?
-- `ws_keeper_mailed_already()`: the same act on the same record, read from the keeper's own changes, is not done again. No area of a duty holds an act that mails a customer; a test is red once one does. The step that brings it also brings "a follow-up after N days", a new right of the plan.
+- `ws_keeper_mailed_already()`: the same act on the same record, read from the keeper's own changes, is not done again. No area of a duty holds an act that mails a customer; a test is red once one does.
 
 ## What do the quiet hours hold?
 - A publication (`page_publish`, a new record, a new page that publishes) and a customer's mail (`ws_keeper_held_act()`). A change of a text that is online already is not held.

@@ -397,6 +397,11 @@ function ws_ai_http($method, $path, $payload = null, $timeout = 15)
         $headers = array_merge($headers, ws_ai_think_headers(ws_ai_thinking()));
     }
 
+    // The Site keeper's own job draws from its extra allowance
+    // (site_keeper_gateway.php, loaded only for a step of such a job).
+    $keeper = function_exists('ws_keeper_gateway_headers') ? ws_keeper_gateway_headers($method, $path) : array();
+    $headers = array_merge($headers, $keeper);
+
     $options = array(
         'response_headers' => true,
         'connect_timeout'  => 8,
@@ -441,7 +446,9 @@ function ws_ai_http($method, $path, $payload = null, $timeout = 15)
         // An answer, or the day's limit reached: the licence's count of the
         // day has moved, so the figure under the licence card follows it.
         if (in_array((int) $out['http'], array(200, 429), true)) {
-            ws_ai_quota_refresh(false, (int) $out['http'] === 429);
+            // The shared count can be at its limit while the keeper's own
+            // allowance moves, so its refusal always asks.
+            ws_ai_quota_refresh($keeper && ((int) $out['http'] === 429), (int) $out['http'] === 429);
         }
     }
 
@@ -1313,6 +1320,25 @@ function ws_ai_react($message_id, $emoji, $on)
 }
 
 /**
+ * The hold a request of Pinegrap AI waits for: the site's, and none for one
+ * of the Site keeper that goes on with its extra allowance under the day's.
+ *
+ * @param array $row  ws_ai_requests
+ * @param int   $hold config.ws_ai_hold_until
+ * @return int
+ */
+function ws_ai_hold_of($row, $hold)
+{
+    if (((int) $hold <= time()) || !isset(pg_ai_quota()['site_keeper']) || !pg_user_id_is_keeper($row['requested_by'] ?? 0)) {
+        return (int) $hold;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gateway.php');
+
+    return (ws_keeper_goes_on($hold) && ws_keeper_gateway_is($row)) ? 0 : (int) $hold;
+}
+
+/**
  * Where a request stands, as the line under it says it.
  *
  * @param array $viewer
@@ -1323,7 +1349,7 @@ function ws_ai_request_state($viewer, $row)
 {
     $status = (string) $row['status'];
     $config = ws_ai_config();
-    $hold = $config['hold_until'];
+    $hold = ws_ai_hold_of($row, $config['hold_until']);
     $label = null;
 
     // While every request is held, a waiting one says why, the one taken
@@ -1391,7 +1417,7 @@ function ws_request_waits_line($viewer, $row)
 
     if ($agent === 'ai') {
         $open = array('queued', 'sent', 'running');
-        $hold = ws_ai_config()['hold_until'];
+        $hold = ws_ai_hold_of($row, ws_ai_config()['hold_until']);
     } elseif (ws_claude_request_is_claudes($agent)) {
         $hold = ws_claude_config()['hold_until'];
     }
@@ -1575,13 +1601,30 @@ function ws_ai_kick($budget = WS_AI_BUDGET)
     }
 
     $hold = ws_ai_config(true)['hold_until'];
+    // Which requests are taken: all of them, or under the day's hold those
+    // of the Site keeper, which has an allowance of its own.
+    $own = '';
 
     if ($hold > time()) {
         // The day's allowance may have been raised since (ai_allowance.php).
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_allowance.php');
 
-        if (!ws_ai_allowance_holds($hold) || !ws_ai_allowance_ask()) {
+        if (!ws_ai_allowance_holds($hold)) {
             return array('status' => 'held');
+        }
+
+        if (!ws_ai_allowance_ask()) {
+            if (!isset(pg_ai_quota()['site_keeper'])) {
+                return array('status' => 'held');
+            }
+
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gateway.php');
+            $own = ws_keeper_gateway_sql();
+
+            if (!ws_keeper_goes_on($hold)
+                || !db_value("SELECT id FROM ws_ai_requests WHERE agent = 'ai' AND status IN ('queued', 'sent', 'running')" . $own . " LIMIT 1")) {
+                return array('status' => 'held');
+            }
         }
     }
 
@@ -1617,8 +1660,18 @@ function ws_ai_kick($budget = WS_AI_BUDGET)
     $guard = 0;
 
     do {
+        if ($own !== '') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gateway.php');
+
+            // Its allowance ended, or a call of its own failed.
+            if (!ws_keeper_goes_on($hold)) {
+                $status = 'held';
+                break;
+            }
+        }
+
         // A request whose message is being edited waits (edit_hold.php).
-        $free = (function_exists('ws_edit_hold_free_sql') ? ws_edit_hold_free_sql() : '');
+        $free = (function_exists('ws_edit_hold_free_sql') ? ws_edit_hold_free_sql() : '') . $own;
         $row = db_item("SELECT * FROM ws_ai_requests WHERE agent = 'ai' AND status IN ('sent', 'running')" . $free . " ORDER BY id LIMIT 1");
 
         if (!is_array($row)) {
@@ -1646,7 +1699,7 @@ function ws_ai_kick($budget = WS_AI_BUDGET)
         // (assistant_talk_think.php).
         ws_ai_thinking(ws_talk_think_of($row));
         $step = ws_request_carry(function () use ($row) {
-            return ws_ai_step($row);
+            return ws_ai_step_as_own($row);
         });
         ws_ai_thinking(false);
         ws_request_worked($row, time() - $began);
@@ -1671,6 +1724,26 @@ function ws_ai_kick($budget = WS_AI_BUDGET)
     ws_run_lock_leave('ai');
 
     return array('status' => $status);
+}
+
+/**
+ * ws_ai_step(), with the mark of the Site keeper's own calls while the
+ * request and its job are the keeper's (site_keeper_gateway.php).
+ *
+ * @param array $row ws_ai_requests
+ * @return string ws_ai_step()
+ */
+function ws_ai_step_as_own($row)
+{
+    if (((int) ($row['assist_job_id'] ?? 0) <= 0) || !pg_user_id_is_keeper($row['requested_by'] ?? 0)) {
+        return ws_ai_step($row);
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gateway.php');
+
+    return ws_keeper_gateway_run(ws_keeper_gateway_is($row), function () use ($row) {
+        return ws_ai_step($row);
+    });
 }
 
 /**
@@ -1714,13 +1787,20 @@ function ws_ai_claim($row)
  *
  * @param int    $seconds
  * @param string $error
+ * @param bool   $allowance the licence's allowance is used up, not a failed call
  */
-function ws_ai_hold($seconds, $error)
+function ws_ai_hold($seconds, $error, $allowance = false)
 {
     $running = function_exists('ws_model_running') ? ws_model_running() : null;
 
     if ($running) {
         ws_model_hold($running, $error);
+        return;
+    }
+
+    // A call of the Site keeper that failed under the day's hold makes the
+    // keeper wait, and leaves the hold of everybody else as it is.
+    if (!$allowance && function_exists('ws_keeper_wait') && ws_keeper_wait($seconds)) {
         return;
     }
 
@@ -2609,7 +2689,8 @@ function ws_ai_response_problem($response)
     }
 
     if (($response['http'] === 200) && isset($response['json']['choices'][0]['message']) && is_array($response['json']['choices'][0]['message'])) {
-        if (ws_ai_config()['error'] !== '') {
+        // An answer to the Site keeper says nothing of the shared day.
+        if ((ws_ai_config()['error'] !== '') && !(function_exists('ws_keeper_wait') && ws_keeper_wait(0))) {
             db("UPDATE config SET ws_ai_error = '', ws_ai_hold_until = 0");
             ws_ai_config(true);
         }
@@ -2742,14 +2823,28 @@ function ws_ai_quota_problem($response, $refusal)
         return 'too_large';
     }
 
-    ws_ai_hold(($refusal['retry_after'] > 0) ? $refusal['retry_after'] : 3600, $sentence);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_allowance.php');
+    $day = ($refusal['reason'] === 'daily_tokens_used');
+    $extra = 0;
+    $which = '';
 
-    if ($refusal['reason'] === 'daily_tokens_used') {
-        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_allowance.php');
-        ws_ai_allowance_hold_keep(ws_ai_config()['hold_until'], time());
+    if ($day && isset(pg_ai_quota()['site_keeper'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gateway.php');
+        $which = ws_keeper_refused_sql();
+        $extra = ws_keeper_gateway_mark() ? ws_keeper_extra_left(pg_ai_quota(), time()) : 0;
     }
 
-    ws_ai_quota_close_waiting($sentence);
+    ws_ai_hold(($refusal['retry_after'] > 0) ? $refusal['retry_after'] : 3600, $sentence, true);
+
+    if ($day) {
+        ws_ai_allowance_hold_keep(ws_ai_config()['hold_until'], time(), $extra);
+    } elseif (ws_ai_allowance_hold_text() !== '') {
+        // Both can end at the same midnight, and the month's is lifted by no
+        // raised day and passed by no extra allowance.
+        pg_config_text_save('ws_ai_allowance_hold', '');
+    }
+
+    ws_ai_quota_close_waiting($sentence, $which);
 
     return 'quota';
 }
@@ -2809,10 +2904,9 @@ function ws_ai_quota_sentence($reason, $retry_after, $now)
                 ? lang(array('string' => 'Today\'s Pinegrap AI allowance is used up. It renews at {var:1}.', 'vars' => pg_short_time_text($renews, 'time')))
                 : lang('Today\'s Pinegrap AI allowance is used up.');
 
+        // Its Retry-After is when to ask again, not when the budget renews.
         case 'month_budget':
-            return ((int) $retry_after > 0)
-                ? lang(array('string' => 'This month\'s Pinegrap AI budget is used up. It renews on {var:1}.', 'vars' => pg_short_time_text($renews)))
-                : lang('This month\'s Pinegrap AI budget is used up.');
+            return lang('This month\'s Pinegrap AI budget is used up.');
 
         case 'call_too_large':
             return lang('This request is too large for Pinegrap AI\'s allowance. Ask in fewer words or about fewer records.');
@@ -2859,10 +2953,11 @@ function ws_ai_written_answer($state)
  * reason.
  *
  * @param string $reason ws_ai_quota_sentence()
+ * @param string $which  a further condition (ws_keeper_refused_sql()), '' for all
  */
-function ws_ai_quota_close_waiting($reason)
+function ws_ai_quota_close_waiting($reason, $which = '')
 {
-    foreach ((array) db_items("SELECT * FROM ws_ai_requests WHERE agent = 'ai' AND status IN ('queued', 'sent', 'running') LIMIT 100") as $row) {
+    foreach ((array) db_items("SELECT * FROM ws_ai_requests WHERE agent = 'ai' AND status IN ('queued', 'sent', 'running')" . $which . " LIMIT 100") as $row) {
         ws_ai_quota_close($row, $reason);
     }
 }
@@ -6735,9 +6830,17 @@ function ws_ai_start($row)
     if ((int) ($row['assist_job_id'] ?? 0) > 0) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_words.php');
 
-        return function_exists('ws_assist_start')
+        $start = function_exists('ws_assist_start')
             ? ws_assist_words_started($row, ws_assist_start($row, $asker))
             : array('ok' => false, 'error' => lang('The job is no longer open.'), 'state' => null);
+
+        // The Site keeper reads what others wrote as a tool's answer.
+        if (pg_user_id_is_keeper($row['requested_by'] ?? 0)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_brief_apart.php');
+            $start = ws_keeper_brief_apart($start);
+        }
+
+        return $start;
     }
 
     // Written to an MCP server's alias: the request and what it answers,

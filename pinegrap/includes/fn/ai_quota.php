@@ -59,6 +59,18 @@ function pg_ai_quota_cached_part($data)
 }
 
 /**
+ * The names of what a newer gateway tells beside the day's count: campaigns,
+ * the licence's own allowance, the Site keeper's extra one, searches and the
+ * advisor. Pure.
+ *
+ * @return string[]
+ */
+function pg_ai_quota_more_names()
+{
+    return array('base_daily_tokens', 'campaigns', 'site_keeper', 'searches_daily', 'searches_used', 'advisor_daily', 'advisor_used', 'advisor_tokens', 'strong_daily_cents', 'strong_used_cents');
+}
+
+/**
  * The counter a gateway licence answer gives (its ai block: enabled,
  * daily_tokens with 0 for no limit, used, used_cached, resets_at). An answer without the
  * block, or with AI off, gives a counter that is not shown, so the gateway is
@@ -66,12 +78,18 @@ function pg_ai_quota_cached_part($data)
  *
  * @param mixed $json the decoded answer
  * @param int   $now  when it was read
- * @return array enabled, limit, used, resets_at, checked; used_cached when
- *               the answer carries it
+ * @return array enabled, limit, used, resets_at, checked; used_cached and
+ *               those of pg_ai_quota_more_names() the answer carries
  */
 function pg_ai_quota_from($json, $now)
 {
     $ai = (is_array($json) && isset($json['ai']) && is_array($json['ai'])) ? $json['ai'] : array();
+    $more = array_intersect_key($ai, array_flip(pg_ai_quota_more_names()));
+
+    if ($more) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_quota_more.php');
+        $more = pg_ai_quota_more($more);
+    }
 
     return array(
         'enabled'   => !empty($ai['enabled']),
@@ -79,7 +97,7 @@ function pg_ai_quota_from($json, $now)
         'used'      => max(0, (int) ($ai['used'] ?? 0)),
         'resets_at' => pg_ai_quota_time($ai['resets_at'] ?? 0),
         'checked'   => (int) $now,
-    ) + pg_ai_quota_cached_part($ai);
+    ) + pg_ai_quota_cached_part($ai) + $more;
 }
 
 /**
@@ -102,7 +120,8 @@ function pg_ai_quota_decode($text)
         'used'      => max(0, (int) ($data['used'] ?? 0)),
         'resets_at' => max(0, (int) ($data['resets_at'] ?? 0)),
         'checked'   => max(0, (int) $data['checked']),
-    ) + pg_ai_quota_cached_part($data);
+        // The rest was read through pg_ai_quota_more() before it was kept.
+    ) + pg_ai_quota_cached_part($data) + array_intersect_key($data, array_flip(pg_ai_quota_more_names()));
 }
 
 /**

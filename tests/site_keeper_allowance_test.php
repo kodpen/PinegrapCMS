@@ -331,6 +331,24 @@ function test_site_keeper_allowance_names_what_stands_first_in_the_way()
 	}
 }
 
+// The licence's extra allowance for the keeper: its share is made larger by
+// it, and a day everybody has spent stops it only when that is gone too.
+function test_site_keeper_allowance_with_the_licences_extra()
+{
+	$out = site_keeper_allowance_test_run('
+		$ask = function ($extra, $used = 1000, $estimate = 0) use ($noon) {
+			pg_ai_quota_kept(array("enabled" => true, "limit" => 1000, "used" => $used, "resets_at" => $noon + 3600, "checked" => $noon) + ($extra ? array("site_keeper" => array("extra_tokens" => $extra[0], "extra_used" => $extra[1])) : array()));
+			$allowance = ws_keeper_allowance(ws_site_keeper(), $noon);
+			return array($allowance["day"], ws_keeper_start_code(ws_site_keeper(), $allowance, $estimate, $noon));
+		};
+		$out = array($ask(null, 5), $ask(null), $ask(array(500, 0)), $ask(array(500, 499)), $ask(array(500, 500)), $ask(array(500, 500), 5), $ask(array(500, 400), 1000, 200));
+		keeper(array("assistant" => "model:4")); $out[] = $ask(array(500, 0))[0] === $ask(null)[0];');
+
+	if ($out !== null) {
+		pg_assert_same(array(array(300, ''), array(300, 'allowance_spent'), array(800, ''), array(800, ''), array(800, 'allowance_spent'), array(800, ''), array(800, 'allowance_spent'), true), $out);
+	}
+}
+
 // A run past its ceiling writes where it stands and ends with the proposals
 // it has; the next wake reads the line. A person's job beside it goes on.
 function test_site_keeper_allowance_run_ends_at_its_ceiling()
