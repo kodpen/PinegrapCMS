@@ -87,12 +87,12 @@ function test_panel_zoom_the_two_navigation_regions_have_names()
 	pg_assert_same(1, preg_match('/<nav id="header"[^>]*? aria-label="\' \. h\(lang\(\'Top Bar\'\)\) \. \'"/', $header), 'the top bar');
 }
 
-// The foot's lines stand outside <main>; with a private label it prints no
-// line, and an empty landmark is not listed.
+// The foot's lines stand outside <main>. A screen without the guide's line
+// prints none under a private label, and an empty landmark is not listed.
 function test_panel_zoom_the_foot_is_a_landmark_when_it_says_something()
 {
 	$footer = pg_test_function_source('output_footer');
 
-	pg_assert_contains("\$output_footer_role = (\$output_software_labeling !== '') ? ' role=\"contentinfo\"' : '';", $footer);
+	pg_assert_contains("\$output_footer_role = ((\$output_agent_guide . \$output_software_labeling) !== '') ? ' role=\"contentinfo\"' : '';", $footer);
 	pg_assert_contains("<div id=\"footer\"' . \$output_footer_role . ' class=\"footer ", $footer);
 }

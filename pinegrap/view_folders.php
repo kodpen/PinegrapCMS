@@ -1183,7 +1183,7 @@ pg_office_load();
 /* Edge to edge: the shell already frames the page, a second frame around
    the app just wastes pixels. */
 #content { padding: 0 !important; }
-#explorer_app { display: flex; flex-direction: column; height: calc(100vh - 150px); min-height: 480px; border: unset; border-radius: 0; background: var(--pg-bg-body); overflow: hidden; user-select: none; -webkit-user-select: none; }
+#explorer_app { display: flex; flex-direction: column; height: calc(100vh - 166px); min-height: 480px; border: unset; border-radius: 0; background: var(--pg-bg-body); overflow: hidden; user-select: none; -webkit-user-select: none; }
 /* The bar itself, the element that takes the slack and the search box all wear
    the house classes now (.pg-toolbar / .pg-toolbar-grow / .pg-toolbar-search in
    backend.src.css) -- this screen is where that pattern was first built, and it

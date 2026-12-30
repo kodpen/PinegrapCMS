@@ -4040,6 +4040,7 @@
     "{var:1}: waiting for the ALTER TABLE on {var:2} that is still running": "{var:1}: a la espera del ALTER TABLE en {var:2}, que sigue en ejecución",
     "{var:1}: waiting for the instructor. {var:2}: read the feedback and send a new version. {var:3}: well done.": "{var:1}: a la espera del instructor. {var:2}: lea los comentarios y envíe una nueva versión. {var:3}: bien hecho.",
     "{var:1}: what the chosen size or colour costs in the currency of this order is not known.": "{var:1}: no se sabe cuánto cuesta la talla o el color elegido en la moneda de este pedido.",
+    "{var:1}: what this account can open on this site and the short way to each job, for an assistant working in this browser.": "{var:1}: lo que esta cuenta puede abrir en este sitio y el camino corto para cada tarea, para un asistente que trabaja en este navegador.",
     "{var:1}: writes": "{var:1}: escribe",
     "{var:1}: writes, moves money": "{var:1}: escribe, mueve dinero",
     "{var:1}: written by Pinegrap AI for each of {var:2} record{suffix:2} ({var:3}) - {var:4}": "{var:1}: escrito por Pinegrap AI para cada uno de {var:2} registros ({var:3}) - {var:4}",

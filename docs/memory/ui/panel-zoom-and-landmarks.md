@@ -27,7 +27,7 @@ description: The panel can be pinch zoomed except the Page Design Studio: what e
 
 ## What are the shell's landmarks?
 - `nav#menu` is "Main menu", `nav#header` is "Top Bar" (`aria-label`, translated).
-- `#footer` has `role="contentinfo"`, only when it prints its lines (not with a private label). It stays a `div`: styles target `#footer`.
+- `#footer` has `role="contentinfo"`, only when it prints a line: the product's (not with a private label) or the AI agent guide's (every signed-in screen with a menu). It stays a `div`: styles target `#footer`.
 
 ## How is a pinch tried without a phone?
 - Headless Chrome with a throwaway profile, driven over its debugging port: two points in `Input.dispatchTouchEvent`, then read `visualViewport.scale` and the surface's own size (2026-12-29: all five surfaces held, plain areas zoomed).

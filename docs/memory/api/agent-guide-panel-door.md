@@ -16,5 +16,6 @@ module: output
 ## Where does the panel point at it?
 - `output_header()` prints `<link rel="help" type="text/markdown">` on every panel page, to `pg_agent_guide_url()` (`includes/fn/output.php`); the property `agent_guide` names a topic. The Visual Page Editor (`includes/designer_screen.php`) passes `designer`.
 - `pg_account_menu()`: "AI agent guide" (`bi-robot`, new tab) under Help & Support after Interface tour, also under a private label: it is the site's own text, not a Kodpen link.
+- The foot of every panel screen says it in seen text, which an agent reading the page meets: `agent-guide-panel-foot.md`.
 - `output_header_secure()` (the sign-in pages) has no link: the door needs a session.
 - Test: `tests/agent_guide_door_test.php`.
