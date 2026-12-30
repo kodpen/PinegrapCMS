@@ -7205,7 +7205,6 @@
     "Stripe reports that payment {var:1} of {var:2} succeeded": "Stripe, {var:2} tutarındaki {var:1} ödemesinin başarılı olduğunu bildiriyor",
     "Stripe reports that refund {var:1} of payment {var:2} failed": "Stripe, {var:2} ödemesinin {var:1} iadesinin başarısız olduğunu bildirdi",
     "Stripe reports that {var:1} of payment {var:2} was refunded on Stripe": "Stripe, {var:2} ödemesinin {var:1} tutarının Stripe'ta iade edildiğini bildiriyor",
-    "Stripe's one-click checkout beside the card. Turn Link on in the Stripe Dashboard first.": "Kartın yanında Stripe'ın tek tıkla ödemesi. Önce Stripe Dashboard'da Link'i açın.",
     "Stripe: add the event refund.failed to your webhook if it does not have it yet. Without it the shop is not told when a refund fails later.": "Stripe: webhook'unuzda yoksa refund.failed olayını ekleyin. Bu olay olmadan mağaza, sonradan başarısız olan bir iadeyi öğrenemez.",
     "Striped": "Şeritli",
     "Striped Col": "Şeritli Sütun",

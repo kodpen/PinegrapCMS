@@ -697,6 +697,7 @@
     "On, {var:1} {var:2} for each friend": "Açık, her arkadaş için {var:1} {var:2}",
     "On, {var:1}% commission": "Açık, %{var:1} komisyon",
     "On-site": "Yerinde",
+    "On: Stripe's one-click checkout (Link) is shown beside the card; turn it on in Stripe too: Settings › Payments › Payment methods. Off: Link is not shown.": "Açıkken: Stripe'ın tek tıkla ödemesi (Link) kartın yanında gösterilir; Stripe'ta da açın: Settings › Payments › Payment methods. Kapalıyken: Link gösterilmez.",
     "On: its visitors see its prices": "Açık: ziyaretçileri bu pazarın fiyatlarını görür",
     "On: live at once, read by nobody first. Off: the post is saved as a draft.": "Açık: kimse okumadan hemen yayına girer. Kapalı: yazı taslak olarak kaydedilir.",
     "On: managers and the users given access to it can change its text and images, and everything inside its editable areas, on every page that shows it.": "Açıkken yöneticiler ve erişim verilen kullanıcılar bileşenin metinlerini, görsellerini ve düzenlenebilir alanlarının içindeki her şeyi değiştirebilir; değişiklik bileşeni gösteren her sayfaya yansır.",

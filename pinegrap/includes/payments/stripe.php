@@ -108,7 +108,7 @@ function pg_payment_stripe_fields()
             'name'  => 'link',
             'type'  => 'switch',
             'label' => lang('Offer Link'),
-            'help'  => lang('Stripe\'s one-click checkout beside the card. Turn Link on in the Stripe Dashboard first.'),
+            'help'  => lang('On: Stripe\'s one-click checkout (Link) is shown beside the card; turn it on in Stripe too: Settings › Payments › Payment methods. Off: Link is not shown.'),
         ),
     ), pg_payment_stripe_method_fields(pg_payment_stripe_store_currencies()));
 }

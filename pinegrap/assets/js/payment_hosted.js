@@ -97,7 +97,12 @@
                 }
 
                 elements = stripe.elements(options);
-                payment = elements.create('payment');
+                // The type list alone does not keep Link's wallet, and the bank
+                // and Klarna choices it brings, out of the box: where the list
+                // has no link, the shop's switch is off and the wallet is too.
+                payment = (client.payment_method_types || []).indexOf('link') === -1
+                    ? elements.create('payment', { wallets: { link: 'never' } })
+                    : elements.create('payment');
                 payment.mount(mount);
             };
 
