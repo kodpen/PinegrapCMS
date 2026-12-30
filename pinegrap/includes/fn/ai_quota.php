@@ -395,15 +395,23 @@ function pg_ai_quota_card_html($view)
 
     $cached = pg_ai_quota_cached_line($view);
     $reset = pg_ai_quota_reset_text($view);
+    $advisor = '';
+    $campaigns = '';
+
+    if (array_intersect_key($view, array('advisor' => 1, 'campaigns' => 1, 'site_keeper' => 1))) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_quota_card.php');
+        $campaigns = pg_ai_quota_campaigns_html($view, lang(array('info' => true)));
+        $advisor = isset($view['advisor']) ? '
+                    <div class="mt-2">' . pg_ai_quota_figure_html(lang('Advisor today'), pg_ai_quota_advisor_line($view['advisor']), $view['advisor'], $view['advisor']['limited']) . '
+                    </div>' : '';
+    }
 
     return '
                 <div class="px-5 pb-3 text-center pg-lic-ai">' . pg_ai_quota_figure_html(lang('Pinegrap AI today'), pg_ai_quota_line($view), $view, (int) $view['limit'] > 0)
                     . (($cached !== '') ? '
                     <div class="fg-secondary mt-1" style="font-size:.7rem;letter-spacing:.02em">' . h($cached) . '</div>' : '')
-                    . (isset($view['advisor']) ? '
-                    <div class="mt-2">' . pg_ai_quota_figure_html(lang('Advisor today'), pg_ai_quota_advisor_line($view['advisor']), $view['advisor'], $view['advisor']['limited']) . '
-                    </div>' : '')
+                    . $advisor
                     . (($reset !== '') ? '
                     <div class="fg-secondary mt-1" style="font-size:.7rem;letter-spacing:.02em">' . h($reset) . '</div>' : '') . '
-                </div>' . (array_intersect_key($view, array('campaigns' => 1, 'site_keeper' => 1)) ? pg_ai_quota_campaigns_html($view, lang(array('info' => true))) : '');
+                </div>' . $campaigns;
 }

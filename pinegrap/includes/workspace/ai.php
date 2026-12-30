@@ -9262,6 +9262,7 @@ function ws_ai_drawer_html($v)
         $facts .= ($cached !== '') ? '<span aria-hidden="true">·</span><span>' . h($cached) . '</span>' : '';
 
         if (isset($v['quota']['advisor'])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_quota_card.php');
             $facts .= '<span aria-hidden="true">·</span><span' . (($v['quota']['advisor']['tone'] !== 'success') ? ' class="fg-' . h($v['quota']['advisor']['tone']) . '"' : '') . '>'
                 . h(lang(array('string' => 'Advisor today: {var:1}', 'vars' => pg_ai_quota_advisor_line($v['quota']['advisor'])))) . '</span>';
         }
