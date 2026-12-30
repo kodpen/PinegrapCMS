@@ -2249,32 +2249,36 @@ function pg_tr_form_record_segments($form_page_id, $record_id = 0, $position = 0
         $field = 'r' . (int) $row['form_id'] . ':' . (int) $row['form_field_id'];
         $value = (string) $row['data'];
 
-        // Written in the rich-text editor: HTML, split like a description.
-        if (($row['type'] === 'text area') && !empty($row['wysiwyg'])) {
-            foreach (pg_tr_field_segments($field, $value, $position) as $segment) {
-                $segment['node_id'] = 'record';
-                $segments[] = $segment;
-            }
-
-            continue;
+        foreach (pg_tr_record_value_segments($field, $value, ($row['type'] === 'text area') && !empty($row['wysiwyg']), $position) as $segment) {
+            $segments[] = $segment;
         }
+    }
 
-        // Plain text, line breaks included: the widget escapes it and turns
-        // the breaks into <br>, after the translation (pg_tr_record_fields()).
-        $normalized = pg_tr_normalize($value, 'text');
+    return $segments;
+}
 
-        if (($normalized === '') || !pg_tr_translatable($normalized)) {
-            continue;
-        }
+/**
+ * The segments of one answer of a record: one written in the rich-text
+ * editor is HTML, split like a description. A plain one is kept whole, line
+ * breaks included: the widget escapes it and turns the breaks into <br>,
+ * after the translation (pg_tr_record_fields()).
+ *
+ * @param string $field    r<record>:<form field>
+ * @param string $value
+ * @param bool   $rich     written in the rich-text editor
+ * @param int    $position running counter
+ * @return array segments
+ */
+function pg_tr_record_value_segments($field, $value, $rich, &$position)
+{
+    if (!$rich) {
+        return pg_tr_plain_segments($field, $value, $position, 'record');
+    }
 
-        $segments[] = array(
-            'hash'     => pg_tr_hash($normalized, 'text'),
-            'text'     => $normalized,
-            'format'   => 'text',
-            'node_id'  => 'record',
-            'field'    => $field,
-            'position' => $position++,
-        );
+    $segments = pg_tr_field_segments($field, $value, $position);
+
+    foreach ($segments as $i => $segment) {
+        $segments[$i]['node_id'] = 'record';
     }
 
     return $segments;

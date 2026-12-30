@@ -27,7 +27,9 @@ description: When a form record's texts and their translations leave the transla
 - No: a deleted record is gone at once, and a page that holds submissions is refused by the page delete and by the bin's emptying. So nothing waits for a restore.
 
 ## What does it cost?
-- A site whose store is empty asks one question per delete. `prev_string_id` has no index: only the erasure clears it in other rows (`$previous`), once per call; readers pass over a string that is gone.
+- A site whose store is empty asks one question per delete; otherwise a record costs about 9 queries more, all through an index.
+- The uses have no index on the record: finding a record's reads every use of its form. A road that deletes several names them first with `pg_tr_records_ahead($ids)`, and 200 are read at once (100 records on a form with 30,000 uses: one read, 0.6 s for the whole delete, sandbox 2026-12-30).
+- `prev_string_id` has no index: only the erasure clears it in other rows (`$previous`), once per call; readers pass over a string that is gone.
 
 ## How is it tested?
 - `tests/translation_record_texts_test.php`, one test a road.
