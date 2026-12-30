@@ -877,7 +877,7 @@ print pg_page_shell([
       </div>
       <div class="pg-figures" style="--pg-figures: 5;">
         <div class="pg-card pg-figure">
-          <div class="pg-figure-label">' . lang('Requests') . '</div>
+          <div class="pg-figure-label">' . (lang(array('string' => 'Requests (to the server)', 'if_known' => true)) ?? lang('Requests')) . '</div>
           <div class="pg-figure-value">'.pg_cloudflare_analytics_card($analytics, 'requests').'</div>
         </div>
         <div class="pg-card pg-figure">

@@ -39,7 +39,7 @@ $rate = ($euro !== false) ? $euro['rate'] : 1.0;
 $stored = pg_oss_report_rows($report['stored'], $rate);
 $apart = pg_oss_report_rows($report['apart'], $rate);
 $names = pg_report_view_country_names();
-$supplies = array('goods' => lang('Goods'), 'services' => lang('Services'));
+$supplies = array('goods' => lang('Goods'), 'services' => (lang(array('string' => 'Services (booked)', 'if_known' => true)) ?? lang('Services')));
 
 // ------------------------------------------------------------------ export
 if (($_GET['export'] ?? '') === 'csv') {

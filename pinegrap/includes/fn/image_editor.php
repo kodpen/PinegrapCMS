@@ -9311,7 +9311,7 @@ function pg_image_editor_strings_elements()
         'elementsError'          => lang('The elements could not be loaded.'),
         'elementColor'           => lang('Color'),
         'elementWidth'           => lang('Width'),
-        'elementSet_lines'       => lang('Lines'),
+        'elementSet_lines'       => (lang(array('string' => 'Lines (drawn)', 'if_known' => true)) ?? lang('Lines')),
         'elementSet_badges'      => lang('Badges'),
         'elementSet_ribbons'     => lang('Ribbons'),
         'elementSet_blobs'       => lang('Blobs'),

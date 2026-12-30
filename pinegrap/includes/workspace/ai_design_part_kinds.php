@@ -71,7 +71,7 @@ function ws_ai_dp_kinds()
             'open_on'      => array('enum', array('delay', 'scroll', 'leave'), lang('Opens'), 'open_on'),
             'open_scroll'  => array('int', array(1, 100), lang('Scrolled'), 'open_scroll'),
             'audience'     => array('enum', array('all', 'cart'), lang('Shown To'), 'audience'),
-            'place'        => array('enum', array('centre', 'top', 'bottom', 'corner'), lang('Place'), 'place'),
+            'place'        => array('enum', array('centre', 'top', 'bottom', 'corner'), (lang(array('string' => 'Place (on the screen)', 'if_known' => true)) ?? lang('Place')), 'place'),
         ), 'A pop-up that opens for visitors by itself, off until enabled is true. A new one names name and url (http, https or a path on this site), or content component with component_id. width and height in pixels (0 fits its content), delay in seconds, frequency in hours (0 opens once a visitor), page the name of the only page it opens on. audience cart: only visitors with a product in the cart', array('hint' => 'pop-up')),
 
         'common_region' => $kind(lang('Common Region'), 'cregion', array(
