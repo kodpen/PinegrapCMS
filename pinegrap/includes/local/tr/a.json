@@ -3846,6 +3846,7 @@
     "A restore does not run this statement, because it could change the tables of the site before the backup is in place.": "Geri yükleme bu ifadeyi çalıştırmaz, çünkü yedek yerine konmadan sitenin tablolarını değiştirebilir.",
     "A restore of the backup {var:1} is unfinished (last step {var:2}). The database is already the one of the backup, but the last steps are missing.": "{var:1} yedeğinin geri yüklemesi tamamlanmadı (son adım {var:2}). Veritabanı artık yedeğin veritabanı, ancak son adımlar eksik.",
     "A restore of the backup {var:1} is unfinished ({var:2}, last step {var:3}). The site runs on its own tables until it is finished.": "{var:1} yedeğinin geri yüklemesi yarım kaldı ({var:2}, son adım {var:3}). Bitene kadar site kendi tablolarıyla çalışır.",
+    "A restricted key needs these permissions; paste each code into the permission search in Stripe: {var:1}. For subscriptions also: {var:2}.": "Kısıtlı anahtara şu izinler gerekir; her kodu Stripe'taki izin aramasına yapıştırın: {var:1}. Abonelikler için ayrıca: {var:2}.",
     "A retired schoolteacher has volunteered to read them all. She comes in three days a week, opens the next book where she left off, and copies anything interesting onto index cards.": "Emekli bir öğretmen hepsini okumaya gönüllü oldu. Haftada üç gün geliyor, sıradaki defteri kaldığı yerden açıyor ve ilginç bulduğu her şeyi fiş kartlarına geçiriyor.",
     "A return arrives back": "Bir iade geri ulaşır",
     "A return arrives: check it, tell the customer": "İade geldi: kontrol et, müşteriye haber ver",
