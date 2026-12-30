@@ -500,6 +500,7 @@
 - picture-text-record-rows.md: A saved record, product or group writes the waiting rows of the pictures in its rich texts and upload fields and sends their words to translation, as a page save does; which texts are read
 - picture-text-server-layers.md: A translated cover with a picture layer (a 3D drawing, a photo) drawn by the server with nobody there: which files, what waits for a panel, time and size, how near to a browser [decision: here]
 - picture-text-server-makes.md: What the server makes of a translated picture on this host (#14726): pg_picture_tr_server_makes(), the System Status rows Animations, Videos and Video clips, the Pictures group's note
+- picture-text-tool-note.md: The Text tool's note "Text layers are translated into the site's other languages.": when the Artifact Canvas shows it, when it does not and why, where the target languages are read
 - picture-text-translation-doors.md: The file doors of a language's picture: it follows its source on a move, goes with it on a delete, is never swapped while the source is binned, counts in Disk Usage, the daily sweep's catch-up
 - picture-text-translation-draw-photo.md: A photo with text layers drawn per language from the Artifact Canvas Languages list (PT4b): the browser's overlay and parts, the server drawing on the base row as a save does, format kept
 - picture-text-translation-draw-server.md: The Artifact Canvas Languages list's server side (#10208): what a language's draw is checked by, where its picture is kept, how it is hidden from file lists, tests
