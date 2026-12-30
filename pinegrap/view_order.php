@@ -1957,6 +1957,7 @@ if (!$_POST) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_line_state.php');
         $counter_preorders = pg_order_view_preorders($id, true);
         $counter_waiting = ($order_type === 'local') ? pg_counter_handover_lines($id) : array();
+        $counter_handed = ($order_type === 'local') ? pg_counter_handed_lines($id) : array();
 
         foreach ($order_items as $order_item) {
             $order_item_id = $order_item['id'];
@@ -2173,7 +2174,7 @@ if (!$_POST) {
                 )),
                 'amount_html' => (int) $quantity . ' × ' . $order_amount($product_price),
                 'total_html' => $order_amount($product_total),
-                'parts_html' => $output_gift_cards . $output_forms . pg_counter_handover_button($counter_waiting[(int) $order_item_id] ?? null) . pg_event_ticket_move_button($order_item_id, $calendar_event_id, $status, $user, pg_order_proof_line_name($order_item)) . pg_event_ticket_fewer_button($order_item_id, $calendar_event_id, $quantity, $order_awaiting_payment, pg_order_proof_line_name($order_item)) . pg_order_proof_block($id, $order_item_id, pg_order_proof_line_name($order_item)),
+                'parts_html' => $output_gift_cards . $output_forms . pg_counter_handover_button($counter_waiting[(int) $order_item_id] ?? null) . pg_counter_take_back_button($counter_handed[(int) $order_item_id] ?? null) . pg_event_ticket_move_button($order_item_id, $calendar_event_id, $status, $user, pg_order_proof_line_name($order_item)) . pg_event_ticket_fewer_button($order_item_id, $calendar_event_id, $quantity, $order_awaiting_payment, pg_order_proof_line_name($order_item)) . pg_order_proof_block($id, $order_item_id, pg_order_proof_line_name($order_item)),
             ));
         }
     }
