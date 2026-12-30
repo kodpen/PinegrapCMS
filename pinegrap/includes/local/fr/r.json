@@ -907,6 +907,7 @@
     "Records of the selected people still shown on the site, which stay there: {var:1}.": "Enregistrements des personnes sélectionnées encore affichés sur le site, qui y restent : {var:1}.",
     "Records of these forms": "Enregistrements de ces formulaires",
     "Records of this person still shown on the site, which stay there: {var:1}.": "Enregistrements de cette personne encore affichés sur le site, qui y restent : {var:1}.",
+    "Records of {var:1}": "Enregistrements : {var:1}",
     "Records of {var:1} form{suffix:1}": "Enregistrements de {var:1} formulaire(s)",
     "Records older than {var:1} days": "Enregistrements de plus de {var:1} jours",
     "Records older than {var:1} days are removed a little at a time by the general job.": "Les enregistrements de plus de {var:1} jours sont retirés peu à peu par la tâche générale.",

@@ -1595,6 +1595,7 @@
     "Does this to the record.": "Hace esto en el registro.",
     "Does this to the record. This cannot be undone.": "Hace esto en el registro. Esto no se puede deshacer.",
     "Does this to {var:1} records at once.": "Hace esto en {var:1} registros a la vez.",
+    "Does without asking": "Lo hace sin preguntar",
     "Dog": "Perro",
     "Dogs": "Perros",
     "Dogs are welcome on every route, on a lead on the open decks and in the pet area of the lounge.": "Los perros son bienvenidos en todas las rutas, con correa en las cubiertas abiertas y en la zona de mascotas del salón.",

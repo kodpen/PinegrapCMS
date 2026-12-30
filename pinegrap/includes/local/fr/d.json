@@ -1595,6 +1595,7 @@
     "Does this to the record.": "Applique ceci à l’enregistrement.",
     "Does this to the record. This cannot be undone.": "Applique ceci à l’enregistrement. Cette action est irréversible.",
     "Does this to {var:1} records at once.": "Applique ceci à {var:1} enregistrements d’un coup.",
+    "Does without asking": "Agit sans demander",
     "Dog": "Chien",
     "Dogs": "Chiens",
     "Dogs are welcome on every route, on a lead on the open decks and in the pet area of the lounge.": "Les chiens sont les bienvenus sur toutes les liaisons, en laisse sur les ponts ouverts et dans l’espace animaux du salon.",
