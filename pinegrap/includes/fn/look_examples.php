@@ -946,7 +946,7 @@ function pg_look_examples_talk_samples($now)
     // of them decided.
     require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
     $asked = $line(8, false, lang('The home page, one setting, the reminder and the task are ready for your yes.'), 20);
-    $page = array('id' => 1, 'page_name' => lang('Home'), 'summary' => lang('A calmer top: one picture, one sentence and one button.'), 'ops_count' => 3, 'details' => array());
+    $page = array('id' => 1, 'page_name' => lang('Home page'), 'summary' => lang('A calmer top: one picture, one sentence and one button.'), 'ops_count' => 3, 'details' => array());
     $task = array('id' => 1, 'title' => lang('Photograph the winter mugs'), 'description' => '', 'people' => array(), 'due' => '', 'priority' => 'high', 'status' => 'pending', 'can_decide' => true, 'decided_by' => '', 'task_id' => 0, 'task_number' => '');
     $asked['cards'] = array(
         pg_design_ai_talk_card($page, false, '', $base . 'design_examples.php') + array('asks' => ''),

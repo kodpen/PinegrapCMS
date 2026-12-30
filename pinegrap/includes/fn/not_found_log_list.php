@@ -93,7 +93,7 @@ function pg_not_found_log_list_sort()
 {
     $sort_columns = array(
         'path'       => lang('Address'),
-        'hits'       => lang('Requests'),
+        'hits'       => (lang(array('string' => 'Requests (to the server)', 'if_known' => true)) ?? lang('Requests')),
         'crawlers'   => lang('Search engines'),
         'first_seen' => lang('First asked for'),
         'last_seen'  => lang('Last asked for'),
@@ -118,7 +118,7 @@ function pg_not_found_log_list_columns()
 {
     return array(
         'path' => array('heading' => lang('Address'), 'sort' => 'path'),
-        'hits' => array('heading' => lang('Requests'), 'kind' => 'number', 'sort' => 'hit_count'),
+        'hits' => array('heading' => (lang(array('string' => 'Requests (to the server)', 'if_known' => true)) ?? lang('Requests')), 'kind' => 'number', 'sort' => 'hit_count'),
         'crawlers' => array('heading' => lang('Search engines'), 'kind' => 'number', 'sort' => 'crawler_hits'),
         'referrer' => array('heading' => lang('Referrer')),
         'first_seen' => array('heading' => lang('First asked for'), 'kind' => 'date', 'sort' => 'first_seen'),
