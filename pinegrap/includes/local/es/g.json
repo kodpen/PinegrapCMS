@@ -1346,6 +1346,7 @@
     "go to the programmes in the field; see where the rest goes.": "va a los programas sobre el terreno; vea adónde va el resto.",
     "goes on sale": "sale a la venta",
     "goes on sale in the shop as soon as it is applied.": "sale a la venta en la tienda en cuanto se aplica.",
+    "goes on the site as soon as it is applied.": "sale en el sitio en cuanto se aplica.",
     "gone": "eliminado",
     "goods of order ({var:1}) were sent again with order ({var:2}); reason: {var:3}": "la mercancía del pedido ({var:1}) se envió de nuevo con el pedido ({var:2}); motivo: {var:3}",
     "google client secret was deleted": "se eliminó el secreto de cliente de google",

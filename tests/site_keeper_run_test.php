@@ -241,7 +241,10 @@ function test_site_keeper_run_is_told_what_waits_by_names_alone()
 	pg_assert_contains('a new task: title', $told);
 	pg_assert_same(false, strpos($told, 'Ignore'), 'a value may hold words from outside');
 	pg_assert_same(false, strpos($told, 'Send it'));
-	pg_assert_same(false, strpos($told, 'propose nothing more'));
-	pg_assert_contains('propose nothing more', ws_keeper_waiting_brief($waiting, 'd_care', 2));
-	pg_assert_same(false, strpos(ws_keeper_waiting_brief($waiting, 'd_other', 2), 'propose nothing more'), 'the most is a duty\'s own');
+	pg_assert_same(false, strpos($told, 'is not kept in this run'), 'below the most');
+	$full = ws_keeper_waiting_brief($waiting, 'd_care', 2);
+	pg_assert_contains('what would have to wait for a person is not kept in this run', $full);
+	pg_assert_contains('Send what you can write by yourself as always', $full, 'a full duty goes on writing');
+	pg_assert_same(false, strpos($full, 'propose nothing more'));
+	pg_assert_same(false, strpos(ws_keeper_waiting_brief($waiting, 'd_other', 2), 'is not kept in this run'), 'the most is a duty\'s own');
 }
