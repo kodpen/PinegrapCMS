@@ -15,6 +15,9 @@ module: privacy_old_numbers
 - Left-out rows are counted (`left`) and told as a warning on the erasure, the export and the Answer tab. The erasure's notice then does not say that the person has been erased; its status stays `ok`, so a request can be answered. The erasure's audit line holds the count alone as `old_number_left`; `left` there is a shared address's.
 - Texts and cells that name a contact by number use only numbers nobody else had (`old_contact_ids`); what they leave is not counted.
 
+## What of the person who holds the number today?
+- Architect (2026-12-30): a record belongs to whoever held the number on the day it was made. A search for today's holder takes no record made before a `delete` line of the same number: export, erasure, a request's Answer tab and the retention rules alike.
+
 ## What about a shared address?
 - The deleted contact's name counts when the names on the address are counted: another name asks "Who is meant?". A contact merged into another is not a second person.
 - The old number's records stand with those that carry only the address; that tick is never set by itself.
