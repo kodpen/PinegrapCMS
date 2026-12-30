@@ -181,8 +181,10 @@ function ws_keeper_articles_read($job, $rows, $chat = null)
             $by[$parts[$item['part']]['id']][] = $item;
         }
 
-        ws_assist_config_change((int) $job['id'], function ($config) use ($parts, $by) {
-            return array('articles_from' => array_values(array_column($parts, 'id')), 'articles_facts' => array_map('ws_keeper_source_text', $by)) + $config;
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_own_quotes.php');
+        $quotes = ws_keeper_own_quotes_read($by);
+        ws_assist_config_change((int) $job['id'], function ($config) use ($parts, $by, $quotes) {
+            return array('own_quotes' => $quotes, 'articles_from' => array_values(array_column($parts, 'id')), 'articles_facts' => array_map('ws_keeper_source_text', $by)) + $config;
         });
     }
 
