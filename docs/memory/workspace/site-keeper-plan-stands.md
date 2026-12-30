@@ -17,6 +17,7 @@ description: A duty of the Site keeper asked about again ("Change", then "Contin
 ## Can a right come back that a person turned off?
 - Not by itself. An act the allowed duty lacks, asked for with words that stood in it already, is drawn with its switch off and "Not allowed until now, so it is off." (`ws_keeper_plan_unticked()`); the person may turn it on. Asked for with new words it is on, as in a first plan.
 - Publishing turned on so makes the duty report at once (`ws_keeper_permission_allow()`).
+- Architect (2026-12-30): the two cases are not told apart; with the same words a reading alone neither adds nor drops a right.
 
 ## What if the words did change and a right goes?
 - The new reading holds, and the card says it in the open under "Allowed now, and gone with this plan" (`ws_keeper_plan_lost()`, `ws_keeper_allow_lost_html()`): "Until now it publishes by itself; once you allow this plan, it does not any more.", a level from and to, one line for a duty that can no longer be done.
