@@ -82,7 +82,7 @@
 [NEW] Added Google Merchant Center: the product feed is registered as a daily-fetched data source and Merchant Center's product issues show on System Status.
 [NEW] Added layout starters for system widgets in the widget gallery
 [NEW] Added picking files from Google Drive, OneDrive and Dropbox in the File Manager's Upload window; the server downloads them and stores them through the normal upload rules.
-[NEW] Added subscriptions charged by the store through iyzico's and Stripe's stored cards (renewal, card update, pause and cancel from My Account, a panel Subscriptions screen where staff pause, resume or cancel them, and price changes told to the customer 14 days before they are charged).
+[NEW] Added subscriptions charged by the store through iyzico's and Stripe's stored cards (renewal, card update, pause and cancel from My Account, a panel Subscriptions screen where staff pause, resume or cancel them, skip a delivery and change the product, quantity and form answers, and price changes told to the customer 14 days before they are charged).
 [NEW] Added a Google Analytics card on the dashboard: the GA4 figures of the last 28 days against the 28 before, with top pages and sources, through a connected Google account.
 [NEW] Added a Google Reviews widget to the Page Design Studio showing the business's Google rating and up to five reviews.
 [NEW] Added a redrawn Workspace list in the main menu (one search field, the places, one Channels section with its groups, the Workspace's tools as tiles) and the bell as the panel's one inbox, with filters for the site's notices and the Workspace, and the runs of a flow folded into one line.
@@ -113,7 +113,8 @@
 [NEW] Added the Social Community design template
 [NEW] Added stock per location: warehouses and shops with transfers, stock history and pickup at a location
 [NEW] Added conditional fields, multi-step forms and a payment step to the Page Design Studio's forms
-[NEW] Added the Visitors overview: one screen with a period bar and sections for alerts, traffic, conversions, sources, content, site search, Google search, pages joined with Google, page speed, AI visibility, places and devices.
+[NEW] Added the Visitors overview: six tabs (Overview, Visitors, Content, Search, Conversions, Experience) that keep one period field with a comparison to the previous period, and sections for alerts, traffic, conversions, sources, content, site search, Google search, pages joined with Google, page speed, AI visibility, places and devices.
+[NEW] Added the Content tab of Visitors: rising and falling articles and products, and one table of pages, articles, products and landing pages with trend, clicks and scroll depth. Clicks are counted by article and product, a record has its own view, the Clicks layer of the Page Design Studio takes one record, and a dashboard card "Content moves" names what rose and fell in the last 30 days.
 [NEW] Added user account writes to the external API (create, change, delete under users:write).
 [NEW] Added A/B experiments on designed pages and audience conditions on elements
 [NEW] Added ActivityPub, switched on in Site Settings, Fediverse: the site can be followed from Mastodon and other Fediverse services, posts reach followers and their replies become comments
@@ -244,8 +245,9 @@
 [NEW] Added exchange orders: a return's screen makes the order of the other size or colour, and the return pays for it
 [NEW] Added likes for form records: with the Likes setting of a Form Item View on, signed-in members like the record on its page, and the page shows how many do.
 [NEW] Added opening balances in lines to the ERP's accounts: each old open document with its number and due date, aged, paid and corrected by itself.
-[NEW] Added skipping a delivery and changing the product, quantity and form answers of a subscription in My Account.
-[NEW] Added the Site keeper: one assistant that does the daily work you give it inside the permission you allow, and writes to you about what it did.
+[NEW] Added skipping a delivery and changing the product, quantity and form answers of a subscription: by the customer in My Account, and by the shop on the Subscriptions screen, over the API and by an assistant's proposal that a person approves. A campaign profile on the new action "Subscription Changed" mails the customer after a change; when the shop changes to goods that cost more, they go out at the old amount until the new one was told 14 days ahead.
+[NEW] Added the Site keeper: one assistant that does the daily work you give it inside the permission you allow, and writes to you about what it did. After a trial week in which every change waits for your press, it makes by itself the changes the permission covers: a second check reads every change but a stock count and a message to the team before it is written, a duty publishes one article a day until you change the number, a publication asked for in the site's quiet hours waits for their end, and each run's changes are told in one e-mail with a way to take them back and to pause the duty.
+[NEW] Added the Site keeper's right "Publishes after reading the web": given by a person's tick alone, it lets a duty that read its listed sources publish one new article or page a run by itself, in the collection or folder the permission names, with its pictures and languages. It changes no older text and no other record, sends no e-mail and links only to its sources and the site, and the second check reads the article against the sources' quotes.
 [NEW] Added saved replies in the Workspace: a person's own texts put into a message with ; and a shortcut, with the channel's customer and latest order filled in.
 [NEW] Added Run from table to automation flows: a Data table's rows become a draft flow.
 [NEW] Added an accessibility statement widget filled from the nightly accessibility report.
