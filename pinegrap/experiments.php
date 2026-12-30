@@ -35,7 +35,7 @@ $shell = function () use (&$heading, &$crumbs) {
         'icon' => 'page',
         'heading' => $heading,
         'heading_description' => lang('Every A/B experiment of the site\'s pages: how often each version reached the goal, and whether the difference is more than chance.'),
-        'help' => 'visual-page-editor#editor',
+        'help' => 'visual-page-editor#publish-experiments',
         'breadcrumb' => $crumbs,
     ));
 };

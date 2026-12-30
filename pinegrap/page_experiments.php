@@ -35,7 +35,7 @@ $shell = function () use (&$heading, &$crumb) {
         'icon' => 'page',
         'heading' => $heading,
         'heading_description' => lang('Show part of the visitors a variant of this page and count which one reaches the goal more often. The variant is a draft you edit in the Page Design Studio; search engines and signed-in staff always see the live page.'),
-        'help' => 'visual-page-editor#editor',
+        'help' => 'visual-page-editor#publish-experiments',
         'breadcrumb' => array(
             array('label' => lang('Pages'), 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_pages.php'),
             array('label' => $crumb),
