@@ -86,7 +86,7 @@ function file_open_test_answers()
 			$ask->memo["team"] = ($p[0] > 0) && ($p[1] < 3);
 			$ask->memo["channel 3"] = ($p[0] === 1);
 			$ask->facts = array(
-				"sources" => array(), "erp" => array(17 => true), "channels" => array(60 => array("channel_id" => 3, "kind" => "private")), "channel_names" => array(), "notes" => array(), "note_locks" => array(),
+				"comments" => array(), "submitted" => array(), "sources" => array(), "erp" => array(17 => true), "channels" => array(60 => array("channel_id" => 3, "kind" => "private")), "channel_names" => array(), "notes" => array(), "note_locks" => array(),
 				"chat" => array(15 => array(array("initiator_user_id" => "9", "target_user_id" => "8"))),
 				"product_form" => array(12 => array(array("order_id" => 4, "order_user_id" => 9))),
 				"order_proof" => array(19 => array(array("id" => 31, "order_id" => 4, "order_user_id" => 9, "order_status" => "complete", "reference_code" => "R"))),

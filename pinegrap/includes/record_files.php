@@ -878,16 +878,39 @@ function pg_record_file_open_page($pages)
  * request.
  *
  * @param string $query
+ * @param bool   $failed set to whether it failed
  * @return array
  */
-function pg_record_file_rows($query)
+function pg_record_file_rows($query, &$failed = false)
 {
+    $failed = true;
     if (!class_exists('db', false) || !isset(db::$con) || !db::$con) return array();
     $result = @mysqli_query(db::$con, $query);
     if (!$result || $result === true) return array();
+    $failed = false;
     $rows = array();
     while ($row = mysqli_fetch_assoc($result)) $rows[] = $row;
     return $rows;
+}
+
+/**
+ * Which of these records a query lets through, 500 of them asked at a time.
+ * Null when it failed for any of them: then none is known to pass.
+ *
+ * @param int[]    $form_ids forms.id
+ * @param callable $query    the ids as SQL => the query, whose rows hold the
+ *                           id of each record that passes
+ * @return array|null form id => true
+ */
+function pg_record_file_records_passing($form_ids, $query)
+{
+    $passing = array();
+    foreach (array_chunk(array_unique(array_map('intval', $form_ids)), 500) as $some) {
+        $rows = pg_record_file_rows($query(implode(',', $some)), $failed);
+        if ($failed) return null;
+        foreach ($rows as $row) $passing[(int)$row['id']] = true;
+    }
+    return $passing;
 }
 
 /**
@@ -1190,25 +1213,26 @@ function pg_record_file_site_zone()
 }
 
 /**
- * Whether a record view's filters, and its rule on records that are not
- * complete, let one record of its form through for one reader. Its access
- * setting is the caller's to ask.
+ * The records of its form a record view's filters, and its rule on records
+ * that are not complete, let through for one reader. Its access setting is
+ * the caller's to ask.
  *
- * @param array $cfg     the widget's config (pg_record_file_page_view())
- * @param int   $page_id the page it is on, whose counters a standard field reads
- * @param int   $form_id the record (forms.id)
- * @param array $viewer  username and email_address (proven), blank for a
- *                       reader who is not known
- * @return bool
+ * @param array $cfg      the widget's config (pg_record_file_page_view())
+ * @param int   $page_id  the page it is on, whose counters a standard field reads
+ * @param int[] $form_ids the records asked about (forms.id)
+ * @param array $viewer   username and email_address (proven), blank for a
+ *                        reader who is not known
+ * @return array|null form id => true, null when the query failed
  */
-function pg_record_file_page_view_passes($cfg, $page_id, $form_id, $viewer)
+function pg_record_file_page_view_records($cfg, $page_id, $form_ids, $viewer)
 {
     $form_page_id  = pg_record_file_page_view_form($cfg);
     $filters       = pg_record_file_merge_filters(array(), $cfg);
     $complete_only = pg_record_file_view_complete_only($cfg);
-    if ($form_page_id <= 0 || (int)$form_id <= 0) return false;
+    $form_ids      = array_filter(array_map('intval', $form_ids), function ($id) { return $id > 0; });
+    if ($form_page_id <= 0 || !$form_ids) return array();
     if (!$filters) {
-        if (!$complete_only) return true;
+        if (!$complete_only) return array_fill_keys($form_ids, true);
         $clause = array('where' => '');
     } else {
         pg_record_file_site_zone();
@@ -1216,20 +1240,20 @@ function pg_record_file_page_view_passes($cfg, $page_id, $form_id, $viewer)
             'viewer'       => $viewer,
             'form_page_id' => $form_page_id,
         ));
-        if ($clause['closed']) return false;
-        if ($clause['where'] === '' && !$complete_only) return true;
+        if ($clause['closed']) return array();
+        if ($clause['where'] === '' && !$complete_only) return array_fill_keys($form_ids, true);
     }
-    $matches = pg_record_file_rows(
-        "SELECT COUNT(*) AS matches FROM forms" . ($clause['where'] === '' ? '' : "
+    return pg_record_file_records_passing($form_ids, function ($ids) use ($clause, $page_id, $form_page_id, $complete_only) {
+        return "SELECT forms.id FROM forms" . ($clause['where'] === '' ? '' : "
          LEFT JOIN user AS submitter ON forms.user_id = submitter.user_id
          LEFT JOIN user AS last_modifier ON forms.last_modified_user_id = last_modifier.user_id
          LEFT JOIN contacts AS submitter_contact ON (forms.contact_id = submitter_contact.id) AND (forms.contact_id > 0)
          LEFT JOIN submitted_form_info ON ((forms.id = submitted_form_info.submitted_form_id) AND (submitted_form_info.page_id = '" . (int)$page_id . "'))
          LEFT JOIN comments AS newest_comment ON submitted_form_info.newest_comment_id = newest_comment.id") . "
-         WHERE (forms.id = '" . (int)$form_id . "')
+         WHERE (forms.id IN (" . $ids . "))
            AND (forms.page_id = '" . $form_page_id . "')" . ($complete_only ? '
-           AND (forms.complete = 1)' : '') . $clause['where']);
-    return $matches && (int)$matches[0]['matches'] > 0;
+           AND (forms.complete = 1)' : '') . $clause['where'];
+    });
 }
 
 /**
@@ -1248,30 +1272,28 @@ function pg_record_file_view_compares_reader($cfg)
 }
 
 /**
- * Whether a record view keeps one record of its form out for everybody: its
- * filters can be read, none compares the person reading, and the record does
- * not pass them. The twin of pg_comment_record_refuses().
+ * Whether a record view can keep a record of its form out for everybody: it
+ * is not for the records' own people, its filters can be read, and none
+ * compares the person reading. A record that then does not pass for a reader
+ * who is not known (pg_record_file_page_view_records()) is refused; the twin
+ * of pg_comment_record_refuses().
  *
  * @param array $cfg
- * @param int   $page_id
- * @param int   $form_id
  * @return bool
  */
-function pg_record_file_page_view_refuses($cfg, $page_id, $form_id)
+function pg_record_file_page_view_refuses($cfg)
 {
     if (pg_record_file_page_view_access($cfg) === 'submitter_only') return false;
     if (pg_record_file_view_compares_reader($cfg)) return false;
     $filters = pg_record_file_merge_filters(array(), $cfg);
+    if (!$filters) return true;
     $form_page_id = pg_record_file_page_view_form($cfg);
-    if ($filters) {
-        pg_record_file_site_zone();
-        $clause = pg_record_file_filter_sql($filters, pg_record_file_form_fields($form_page_id), true, array(
-            'viewer'       => array('username' => '', 'email_address' => ''),
-            'form_page_id' => $form_page_id,
-        ));
-        if ($clause['closed']) return false;
-    }
-    return !pg_record_file_page_view_passes($cfg, $page_id, $form_id, array('username' => '', 'email_address' => ''));
+    pg_record_file_site_zone();
+    $clause = pg_record_file_filter_sql($filters, pg_record_file_form_fields($form_page_id), true, array(
+        'viewer'       => array('username' => '', 'email_address' => ''),
+        'form_page_id' => $form_page_id,
+    ));
+    return !$clause['closed'];
 }
 
 /**
@@ -1345,7 +1367,7 @@ function pg_record_file_form_fields($form_page_id)
 }
 
 /**
- * The query that tells whether the record passes a widget's filter clause
+ * The query that tells which records pass a widget's filter clause
  * (pg_record_file_filter_sql()), or '' when nothing needs asking. A list and
  * a public record view show Complete records only, so they always ask; a
  * record view where people read their own records
@@ -1354,15 +1376,15 @@ function pg_record_file_form_fields($form_page_id)
  * @param bool  $complete_only
  * @param array $clause       where (string), closed (bool)
  * @param int   $form_page_id
- * @param int   $form_id
+ * @param int[] $form_ids
  * @return string
  */
-function pg_record_file_filter_count_sql($complete_only, $clause, $form_page_id, $form_id)
+function pg_record_file_filter_records_sql($complete_only, $clause, $form_page_id, $form_ids)
 {
     $where = (is_array($clause) && isset($clause['where'])) ? (string)$clause['where'] : '';
     if (!$complete_only && $where === '') return '';
-    return "SELECT COUNT(*) AS matches FROM forms
-         WHERE forms.id = '" . (int)$form_id . "'
+    return "SELECT forms.id FROM forms
+         WHERE forms.id IN (" . implode(',', array_map('intval', $form_ids)) . ")
            AND forms.page_id = '" . (int)$form_page_id . "'"
            . ($complete_only ? "
            AND forms.complete = 1" : '') . "
@@ -1376,26 +1398,33 @@ function pg_record_file_filter_count_sql($complete_only, $clause, $form_page_id,
  * detail view's strictly first, then those together with its own, its address filters left
  * out (pg_sw_list_record_filter_clause() with no request), and shows only
  * complete records. A failed query counts as 'fail'. Widgets with the same
- * filters share one answer for the request.
+ * filters share one answer for the request. The records of $together not
+ * answered yet are asked with this one.
  *
  * @param array  $cfg
  * @param int    $form_page_id
  * @param string $form_page_name
  * @param int    $form_id
  * @param array  $fields pg_record_file_filter_sql()'s $fields
+ * @param int[]  $together
  * @return string
  */
-function pg_record_file_filter_verdict($cfg, $form_page_id, $form_page_name, $form_id, $fields)
+function pg_record_file_filter_verdict($cfg, $form_page_id, $form_page_name, $form_id, $fields, $together = array())
 {
     static $cache = array();
     $is_list = !(isset($cfg['regionType']) && $cfg['regionType'] === 'form_item_view');
     $complete_only = $is_list || pg_record_file_view_complete_only($cfg);
     $key = json_encode(array(
-        (int)$form_page_id, (int)$form_id, $is_list, $complete_only,
+        (int)$form_page_id, $is_list, $complete_only,
         isset($cfg['filters']) ? $cfg['filters'] : null,
         ($is_list && isset($cfg['detail_page_id'])) ? (int)$cfg['detail_page_id'] : 0,
     ));
-    if ($key !== false && isset($cache[$key])) return $cache[$key];
+    if ($key !== false && isset($cache[$key][(int)$form_id])) return $cache[$key][(int)$form_id];
+    $asked = array((int)$form_id);
+    foreach ($key !== false ? $together : array() as $id) {
+        if (!isset($cache[$key][(int)$id])) $asked[] = (int)$id;
+    }
+    $asked = array_unique($asked);
 
     // A filter on a moment of the record reads it in the site's time zone.
     $page = array('form_page_id' => (int)$form_page_id);
@@ -1411,18 +1440,18 @@ function pg_record_file_filter_verdict($cfg, $form_page_id, $form_page_name, $fo
         }
     }
     if ($clause['closed']) {
-        $verdict = 'closed';
+        $verdicts = array_fill_keys($asked, 'closed');
+    } elseif (pg_record_file_filter_records_sql($complete_only, $clause, $form_page_id, $asked) === '') {
+        $verdicts = array_fill_keys($asked, 'pass');
     } else {
-        $sql = pg_record_file_filter_count_sql($complete_only, $clause, $form_page_id, $form_id);
-        if ($sql === '') {
-            $verdict = 'pass';
-        } else {
-            $count   = pg_record_file_rows($sql);
-            $verdict = ($count && (int)$count[0]['matches'] > 0) ? 'pass' : 'fail';
-        }
+        $passing  = pg_record_file_records_passing($asked, function ($ids) use ($complete_only, $clause, $form_page_id) {
+            return pg_record_file_filter_records_sql($complete_only, $clause, $form_page_id, explode(',', $ids));
+        });
+        $verdicts = array();
+        foreach ($asked as $id) $verdicts[$id] = isset($passing[$id]) ? 'pass' : 'fail';
     }
-    if ($key !== false) $cache[$key] = $verdict;
-    return $verdict;
+    if ($key !== false) $cache[$key] = $verdicts + (isset($cache[$key]) ? $cache[$key] : array());
+    return $verdicts[(int)$form_id];
 }
 
 /**
@@ -1443,7 +1472,9 @@ function pg_record_file_filter_verdict($cfg, $form_page_id, $form_page_name, $fo
  * for a widget on such a page, so how long a refusal takes never tells
  * whether a record on a page closed to the visitor passes its filters. The
  * first widget that shows the file ends the search; the answer is kept for
- * the request.
+ * the request. The records of $together are answered with this one, so a
+ * caller with many files reads the widgets, the pages and the filters once a
+ * form and field.
  *
  * A file opened here depends on the visitor (the page's folder) and on the
  * record as it is now (its filters), so get_file.php sends it as private:
@@ -1457,9 +1488,10 @@ function pg_record_file_filter_verdict($cfg, $form_page_id, $form_page_name, $fo
  *                                    widgets that show it to its sender
  *                                    count, and the field has to be printed,
  *                                    the RSS media field too
+ * @param int[]  $together            the records of the other files asked about
  * @return bool
  */
-function pg_record_file_designed_access($custom_form_page_id, $form_id, $field_name, $anonymous = false, $own = false)
+function pg_record_file_designed_access($custom_form_page_id, $form_id, $field_name, $anonymous = false, $own = false, $together = array())
 {
     static $cache = array();
     $custom_form_page_id = (int)$custom_form_page_id;
@@ -1468,9 +1500,17 @@ function pg_record_file_designed_access($custom_form_page_id, $form_id, $field_n
     $anonymous           = (bool)$anonymous;
     $own                 = (bool)$own && !$anonymous;
     if ($custom_form_page_id <= 0 || $form_id <= 0 || $field_name === '') return false;
-    $key = ($anonymous ? 'a' : ($own ? 'o' : 'v')) . '|' . $custom_form_page_id . '|' . $form_id . '|' . $field_name;
-    if (isset($cache[$key])) return $cache[$key];
-    $cache[$key] = false;
+    $key = ($anonymous ? 'a' : ($own ? 'o' : 'v')) . '|' . $custom_form_page_id . '|' . $field_name;
+    if (isset($cache[$key][$form_id])) return $cache[$key][$form_id];
+    // The records not shown yet: closed until a widget shows them.
+    $left = array($form_id => $form_id);
+    $cache[$key][$form_id] = false;
+    foreach ($together as $id) {
+        $id = (int)$id;
+        if ($id <= 0 || isset($cache[$key][$id])) continue;
+        $left[$id] = $id;
+        $cache[$key][$id] = false;
+    }
 
     $form = pg_record_file_rows(
         "SELECT page.page_name, form_fields.label, form_fields.type, form_fields.office_use_only, form_fields.rss_field
@@ -1547,19 +1587,22 @@ function pg_record_file_designed_access($custom_form_page_id, $form_id, $field_n
     // such a page.
     $rest = $candidates;
     foreach (array(pg_record_file_unique_ids($known), null) as $page_ids) {
-        if (!$rest) break;
+        if (!$rest || !$left) break;
         $pages = pg_record_file_widget_pages(array_keys($rest), $page_ids, $anonymous);
         foreach ($rest as $sid => $facts) {
             $facts['pages'] = isset($pages[$sid]) ? $pages[$sid] : array();
             if (!pg_record_file_open_page($facts['pages'])) continue;
             unset($rest[$sid]);
-            $facts['filters'] = pg_record_file_filter_verdict($facts['cfg'], $custom_form_page_id, $form_page_name, $form_id, $fields);
-            if (pg_record_file_view_grants($facts)) {
-                return $cache[$key] = true;
+            foreach ($left as $id) {
+                $facts['filters'] = pg_record_file_filter_verdict($facts['cfg'], $custom_form_page_id, $form_page_name, $id, $fields, $left);
+                if (!pg_record_file_view_grants($facts)) continue;
+                $cache[$key][$id] = true;
+                unset($left[$id]);
             }
+            if (!$left) break;
         }
     }
-    return false;
+    return $cache[$key][$form_id];
 }
 
 /**
@@ -1597,15 +1640,19 @@ function pg_record_file_own_records($rows, $user_id, $closed)
  * a widget showing that record to its sender prints the field on a page they
  * may view (pg_record_file_designed_access()). get_file.php asks where it
  * would refuse the file, so it answers also for a private upload folder the
- * user has no access to. The answer is kept for the request.
+ * user has no access to. The answer is kept for the request. The records of
+ * the files of $together are read with this one's.
  *
- * @param int $file_id files.id
- * @param int $user_id the signed-in user, 0 for none
+ * @param int   $file_id  files.id
+ * @param int   $user_id  the signed-in user, 0 for none
+ * @param int[] $together the other files asked about
  * @return bool
  */
-function pg_record_file_own_access($file_id, $user_id)
+function pg_record_file_own_access($file_id, $user_id, $together = array())
 {
     static $cache = array();
+    static $sent = array();
+    static $records = array();
     $file_id = (int)$file_id;
     $user_id = (int)$user_id;
     if ($file_id <= 0 || $user_id <= 0) return false;
@@ -1613,20 +1660,33 @@ function pg_record_file_own_access($file_id, $user_id)
     if (isset($cache[$key])) return $cache[$key];
     $cache[$key] = false;
 
-    $rows = pg_record_file_rows(
-        "SELECT forms.id, forms.user_id, forms.page_id AS custom_form_page_id, page.page_folder AS folder_id,
-                form_fields.name AS field_name, form_fields.office_use_only
-         FROM form_data
-         INNER JOIN files ON form_data.file_id = files.id
-         INNER JOIN forms ON form_data.form_id = forms.id
-         INNER JOIN form_fields ON form_data.form_field_id = form_fields.id
-         LEFT JOIN page ON forms.page_id = page.page_id
-         WHERE form_data.file_id = '" . $file_id . "'
-           AND files.attachment = '1'
-           AND forms.user_id = '" . $user_id . "'");
+    if (!isset($sent[$user_id][$file_id])) {
+        $asked = array($file_id => $file_id);
+        foreach ($together as $id) {
+            if ((int)$id > 0 && !isset($sent[$user_id][(int)$id])) $asked[(int)$id] = (int)$id;
+        }
+        foreach (array_chunk($asked, 500) as $some) {
+            foreach ($some as $id) $sent[$user_id][$id] = array();
+            foreach (pg_record_file_rows(
+                "SELECT form_data.file_id, forms.id, forms.user_id, forms.page_id AS custom_form_page_id, page.page_folder AS folder_id,
+                        form_fields.name AS field_name, form_fields.office_use_only
+                 FROM form_data
+                 INNER JOIN files ON form_data.file_id = files.id
+                 INNER JOIN forms ON form_data.form_id = forms.id
+                 INNER JOIN form_fields ON form_data.form_field_id = form_fields.id
+                 LEFT JOIN page ON forms.page_id = page.page_id
+                 WHERE form_data.file_id IN (" . implode(',', $some) . ")
+                   AND files.attachment = '1'
+                   AND forms.user_id = '" . $user_id . "'") as $row) {
+                $sent[$user_id][(int)$row['file_id']][] = $row;
+                $records[$user_id][(int)$row['id']] = (int)$row['id'];
+            }
+        }
+    }
+    $rows = $sent[$user_id][$file_id];
     if (!$rows) return false;
     foreach (pg_record_file_own_records($rows, $user_id, pg_record_file_closed_folders()) as $row) {
-        if (pg_record_file_designed_access($row['custom_form_page_id'], $row['id'], $row['field_name'], false, true)) {
+        if (pg_record_file_designed_access($row['custom_form_page_id'], $row['id'], $row['field_name'], false, true, $records[$user_id])) {
             return $cache[$key] = true;
         }
     }
@@ -1850,30 +1910,47 @@ function pg_record_file_classic_filter_sql($filters, $fields, $standard, $viewer
 }
 
 /**
- * Whether a classic form list view shows the record: it passes the view's
- * stored filters and, unless the list is filtered by the viewer, is complete
- * (pg_form_list_view_complete_sql()). The viewer filter itself is the
- * caller's. What a visitor narrows the list by (search, browse) and how many
- * records it holds are not asked. A failed query counts as not shown.
+ * Whether a classic form list view shows the record
+ * (pg_record_file_classic_list_records()).
  *
- * @param array $list         page_id, form_item_view_page_id, viewer_filter
- * @param int   $form_page_id the record's custom form
- * @param int   $form_id      the record (forms.id)
- * @param array $viewer       pg_record_file_classic_filter_sql()'s, empty for
- *                            a visitor who is not signed in
+ * @param array $list
+ * @param int   $form_page_id
+ * @param int   $form_id
+ * @param array $viewer
  * @return bool
  */
 function pg_record_file_classic_list_shows($list, $form_page_id, $form_id, $viewer = array())
 {
+    $shown = pg_record_file_classic_list_records($list, $form_page_id, array($form_id), $viewer);
+    return isset($shown[(int)$form_id]);
+}
+
+/**
+ * The records a classic form list view shows: each passes the view's
+ * stored filters and, unless the list is filtered by the viewer, is complete
+ * (pg_form_list_view_complete_sql()). The viewer filter itself is the
+ * caller's. What a visitor narrows the list by (search, browse) and how many
+ * records it holds are not asked. A failed query shows none.
+ *
+ * @param array $list         page_id, form_item_view_page_id, viewer_filter
+ * @param int   $form_page_id the records' custom form
+ * @param int[] $form_ids     the records asked about (forms.id)
+ * @param array $viewer       pg_record_file_classic_filter_sql()'s, empty for
+ *                            a visitor who is not signed in
+ * @return array|null form id => true, null when a query failed
+ */
+function pg_record_file_classic_list_records($list, $form_page_id, $form_ids, $viewer = array())
+{
     $list_page_id = (int)$list['page_id'];
     $form_page_id = (int)$form_page_id;
-    if ($list_page_id <= 0 || $form_page_id <= 0 || (int)$form_id <= 0) return false;
+    $form_ids     = array_filter(array_map('intval', $form_ids), function ($id) { return $id > 0; });
+    if ($list_page_id <= 0 || $form_page_id <= 0 || !$form_ids) return array();
 
     if (function_exists('initialize_timezone')) pg_record_file_site_zone();
 
     // The count tells no filters from a query that failed.
     $count = pg_record_file_rows("SELECT COUNT(*) AS filters FROM form_list_view_filters WHERE page_id = '" . $list_page_id . "'");
-    if (!$count) return false;
+    if (!$count) return null;
     $where = '';
     if ((int)$count[0]['filters'] > 0) {
         $filters = pg_record_file_rows(
@@ -1881,26 +1958,26 @@ function pg_record_file_classic_list_shows($list, $form_page_id, $form_id, $view
              FROM form_list_view_filters
              WHERE page_id = '" . $list_page_id . "'
              ORDER BY form_field_id ASC");
-        if (!$filters) return false;
+        if (!$filters) return null;
         $fields = array();
         foreach (pg_record_file_rows("SELECT id, type, multiple FROM form_fields WHERE page_id = '" . $form_page_id . "'") as $row) {
             $fields[(int)$row['id']] = $row;
         }
         $clause = pg_record_file_classic_filter_sql($filters, $fields, pg_record_file_classic_standard_sql(), $viewer);
-        if ($clause['closed']) return false;
+        if ($clause['closed']) return array();
         $where = $clause['where'];
     }
     if ((int)$list['viewer_filter'] !== 1) $where = ' AND (forms.complete = 1)' . $where;
 
-    $matches = pg_record_file_rows(
-        "SELECT COUNT(*) AS matches FROM forms
+    return pg_record_file_records_passing($form_ids, function ($ids) use ($list, $form_page_id, $where) {
+        return "SELECT forms.id FROM forms
          LEFT JOIN user AS submitter ON forms.user_id = submitter.user_id
          LEFT JOIN user AS last_modifier ON forms.last_modified_user_id = last_modifier.user_id
          LEFT JOIN submitted_form_info ON ((forms.id = submitted_form_info.submitted_form_id) AND (submitted_form_info.page_id = '" . (int)$list['form_item_view_page_id'] . "'))
          LEFT JOIN comments AS newest_comment ON submitted_form_info.newest_comment_id = newest_comment.id
-         WHERE (forms.id = '" . (int)$form_id . "')
-           AND (forms.page_id = '" . $form_page_id . "')" . $where);
-    return $matches && (int)$matches[0]['matches'] > 0;
+         WHERE (forms.id IN (" . $ids . "))
+           AND (forms.page_id = '" . $form_page_id . "')" . $where;
+    });
 }
 
 /**
