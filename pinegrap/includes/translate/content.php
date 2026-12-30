@@ -2157,6 +2157,65 @@ function pg_tr_widget_record_form($config_json, $included = true)
 }
 
 /**
+ * The settings of a new widget, or of one just given another form, with
+ * "Include the contents in translation" on where it comes on: the widget
+ * shows the records of a form used as a collection, and not to each person
+ * only their own. Everywhere else the setting is not written, and a widget
+ * without it reads as off. A setting already there stays. The visual
+ * designer's twin is _swNewRecordWidget().
+ *
+ * @param array $config     system_region_config, decoded
+ * @param bool  $collection whether the widget's form is used as a collection
+ * @return array
+ */
+function pg_tr_new_record_widget($config, $collection)
+{
+    $type = isset($config['regionType']) ? (string) $config['regionType'] : '';
+    $access = isset($config['access_control']) ? (string) $config['access_control'] : '';
+
+    if ($collection
+        && !isset($config['translate_records'])
+        && in_array($type, pg_tr_record_widget_types(), true)
+        && ($access !== 'submitter_only')
+    ) {
+        $config['translate_records'] = true;
+    }
+
+    return $config;
+}
+
+/**
+ * A ready design with the rule of pg_tr_new_record_widget() applied to its
+ * widgets, which name their form as '{{tab:<page key>}}'.
+ *
+ * @param array $tpl a design as its file returns it
+ * @return array
+ */
+function pg_tr_template_record_widgets($tpl)
+{
+    if (empty($tpl['widgets']) || !is_array($tpl['widgets'])) {
+        return $tpl;
+    }
+
+    $collections = array();
+
+    foreach ($tpl['pages'] as $page) {
+        if (isset($page['key']) && !empty($page['form']['collection'])) {
+            $collections['{{tab:' . $page['key'] . '}}'] = true;
+        }
+    }
+
+    foreach ($tpl['widgets'] as $key => $widget) {
+        if (isset($widget['config']['custom_form_page_id'])) {
+            $form = (string) $widget['config']['custom_form_page_id'];
+            $tpl['widgets'][$key]['config'] = pg_tr_new_record_widget($widget['config'], isset($collections[$form]));
+        }
+    }
+
+    return $tpl;
+}
+
+/**
  * Every custom form whose records a list or detail widget includes in the
  * translation. Read once a request: an extraction asks for every widget of
  * every page and changes no widget on the way.

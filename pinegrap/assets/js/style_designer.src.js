@@ -5779,17 +5779,19 @@ const StyleDesigner = (function () {
 
     function _swFormCollOn(formId) {
         if (Object.prototype.hasOwnProperty.call(_swFormColl, formId)) return !!_swFormColl[formId];
-        var tab = _swFormCollTab(formId);
+        // A form on a page not saved yet is named by its tab.
+        var tab = /^tab:/.test(formId) ? _pgPageByKey(String(formId).slice(4)) : _swFormCollTab(formId);
         if (tab && tab.formSettings && tab.formSettings.collection !== undefined) return _cfFlagOn(tab.formSettings.collection);
         var f = _swFormCollRow(formId);
         return !!(f && parseInt(f.collection || 0, 10) > 0);
     }
 
     // The switch itself, as the Custom Form widget's Collection row draws it.
-    // `hint`: the line under it, else the Custom Form widget's.
-    function _swFormCollSwitchHtml(formId, hint) {
+    // `hint`: the line under it, else the Custom Form widget's. `sid`: the
+    // widget whose own row it is.
+    function _swFormCollSwitchHtml(formId, hint, sid) {
         return '<div class="form-field">' +
-                '<div class="switch"><input class="sd-sw-form-coll" data-form="' + formId + '" type="checkbox" id="sd-sw-fc-collection"' + (_swFormCollOn(formId) ? ' checked' : '') + '></div>' +
+                '<div class="switch"><input class="sd-sw-form-coll" data-form="' + formId + '"' + (sid ? ' data-sw-id="' + sid + '"' : '') + ' type="checkbox" id="sd-sw-fc-collection"' + (_swFormCollOn(formId) ? ' checked' : '') + '></div>' +
                 '<label for="sd-sw-fc-collection" style="font-size:.72rem">' + esc(_sdT('Use as a collection')) + '</label>' +
             '</div>' +
             '<div style="font-size:.66rem;color:#888;margin-top:3px;line-height:1.45">' +
@@ -48601,7 +48603,7 @@ const StyleDesigner = (function () {
                 // change that form (`may_collection`, list_custom_forms).
                 var _fcForm = _curFormId ? _swFormCollRow(_curFormId) : null;
                 if (_fcForm && parseInt(_fcForm.may_collection || 0, 10) === 1) {
-                    _sourceRowsHtml += row(_sdT('Collection'), _swFormCollSwitchHtml(_curFormId));
+                    _sourceRowsHtml += row(_sdT('Collection'), _swFormCollSwitchHtml(_curFormId, null, sid));
                 }
                 if (!_curFormId && !_formTabRef) {
                     _sourceWarningHtml =
@@ -49515,9 +49517,11 @@ const StyleDesigner = (function () {
             }
 
             // ── Records in the translation (form list / detail) ───────────
-            // Only on a site with other languages. Off by default: the
-            // records are what visitors wrote as often as what the site
-            // publishes, and an engine should only be sent the second kind.
+            // Only on a site with other languages. A new widget of a form used
+            // as a collection comes with it on (_swNewRecordWidget()): its
+            // records are what the site publishes. Without the setting it is
+            // off: other records are what visitors wrote, and an engine should
+            // not be sent those.
             if ((_isFormListView || _isFormItemView) && _curFormId > 0 && _sdTrConfig()) {
                 systemSection += sect('bi-translate', _sdT('Translation'),
                     row(_sdT('Include the contents in translation'),
@@ -49525,7 +49529,7 @@ const StyleDesigner = (function () {
                             '<input type="checkbox" class="sd-sw-inp" id="sd-sw-translate-records" data-sw-id="' + sid + '"' + (_cfg.translate_records ? ' checked' : '') + '>' +
                             '<span class="sd-sw-track"><span class="sd-sw-thumb"></span></span>' +
                         '</label>' +
-                        '<div style="font-size:.66rem;color:#888;margin-top:3px">' + esc(_sdT('While on, the texts of the form\'s records (a blog post\'s title, summary and body) join the Translations screen under Forms and are shown translated on the language pages. Off: they stay in the language they were written in.')) + '</div>'
+                        '<div style="font-size:.66rem;color:#888;margin-top:3px">' + esc(_sdT('While on, the texts of the form\'s records (a blog post\'s title, summary and body) join the Translations screen under Forms and are shown translated on the language pages. Off: they stay in the language they were written in. A new widget of a form used as a collection comes with it on, unless it shows each record to its submitter only.')) + '</div>'
                     )
                 );
             }
@@ -51416,7 +51420,7 @@ const StyleDesigner = (function () {
             var sid = parseInt(this.dataset.swId, 10);
             if (!sid || !_sharedCache[sid]) return;
             var newFormId = /^tab:/.test(this.value) ? this.value : (parseInt(this.value, 10) || 0);
-            _patchSysCfg(sid, function (cfg) { _swFormBound(cfg, newFormId); }, {
+            _patchSysCfg(sid, function (cfg) { _swFormBound(cfg, newFormId, _swFormCollOn(newFormId)); }, {
                 silent: true,
                 afterSave: function () {
                     // Fetch the new form's fields (fresh — the form may have
@@ -52387,6 +52391,17 @@ const StyleDesigner = (function () {
                 if (!sid) return;
                 var on = !!this.checked;
                 _patchSysCfg(sid, function (cfg) { cfg.translate_records = on; });
+            });
+        }
+
+        // The form made a collection from this widget's own row: its records
+        // join the translation in this widget, in no other one.
+        var swOwnCollEl = document.querySelector('.sd-sw-form-coll[data-sw-id]');
+        if (swOwnCollEl) {
+            swOwnCollEl.addEventListener('change', function () {
+                var sid = parseInt(this.dataset.swId, 10);
+                if (!sid || !this.checked) return;
+                _patchSysCfg(sid, function (cfg) { _swNewRecordWidget(cfg, true); }, { afterSave: function () { renderProperties(); } });
             });
         }
 
@@ -79145,7 +79160,8 @@ const StyleDesigner = (function () {
         ['filters', 'order_by_field', 'order_by_direction', 'max_results', 'detail_page_id'].forEach(function (k) {
             if (extra && extra[k] !== undefined) cfg[k] = extra[k];
         });
-        return cfg;
+        // The Assistant is offered collections only.
+        return _swNewRecordWidget(cfg, true);
     }
     // Makes the widget and puts it in the list's place; answers (a promise)
     // whether it was made.
@@ -79281,7 +79297,7 @@ const StyleDesigner = (function () {
         var cfg = _swTypeDefaults({}, 'form_list_view');
         cfg.custom_form_page_id = childPageId;
         cfg.filters = [{ field: 'reference_code', operator: 'is equal to', value: '', dynamic_value: 'shown record rows', dynamic_value_attribute: fieldName }];
-        return cfg;
+        return _swNewRecordWidget(cfg, _swFormCollOn(childPageId));
     }
     // "Rows of this record" on a record view's panel: a new list widget set
     // up by _swRowsListConfig(), with the list's starter layout, placed right
@@ -79921,9 +79937,12 @@ const StyleDesigner = (function () {
     // The settings of a form widget bound to another form: the detail page
     // goes, since a form_item_view page belongs to one form and every detail
     // link would answer 404; nothing else does. A form another window bound
-    // already keeps the detail page picked for it.
-    function _swFormBound(cfg, formId) {
-        if (String(cfg.custom_form_page_id || cfg.form_page_id || 0) !== String(formId)) delete cfg.detail_page_id;
+    // already keeps the detail page picked for it. Whether the records join
+    // the translation follows the new form too (`collection`: whether it is
+    // used as one).
+    function _swFormBound(cfg, formId, collection) {
+        var changed = String(cfg.custom_form_page_id || cfg.form_page_id || 0) !== String(formId);
+        if (changed) { delete cfg.detail_page_id; delete cfg.translate_records; }
         cfg.custom_form_page_id = formId;
         // The older name of the same setting.
         delete cfg.form_page_id;
@@ -79932,6 +79951,18 @@ const StyleDesigner = (function () {
         if (!cfg.regionType || cfg.regionType === 'submitted_forms_list' ||
             cfg.regionType === 'form_list' || cfg.regionType === 'blog_list') {
             cfg.regionType = 'form_list_view';
+        }
+        return changed ? _swNewRecordWidget(cfg, collection) : cfg;
+    }
+    // The settings of a new widget with 'Include the contents in translation'
+    // on where it comes on: the records of a form used as a collection, not
+    // shown to each person only as their own. A setting already there stays.
+    // The PHP twin: pg_tr_new_record_widget().
+    function _swNewRecordWidget(cfg, collection) {
+        var kinds = ['form_item_view', 'form_list_view', 'submitted_forms_list', 'form_list', 'blog_list'];
+        if (collection && cfg.translate_records === undefined &&
+            kinds.indexOf(cfg.regionType) !== -1 && cfg.access_control !== 'submitter_only') {
+            cfg.translate_records = true;
         }
         return cfg;
     }
