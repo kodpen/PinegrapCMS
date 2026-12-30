@@ -101,6 +101,87 @@ function test_site_keeper_proof_a_made_up_amount_in_a_text()
 	pg_assert_same('amount', _site_keeper_proof_unread(array('type' => 'note', 'action' => 'create', 'fields' => array('body' => '15 TL')), $own)['about'] ?? null, 'another text does not take them');
 }
 
+// A magnitude word between the number and the currency: refused where nothing
+// read has the amount, free where it was read in digits.
+function test_site_keeper_proof_an_amount_with_a_magnitude_word()
+{
+	$new = function ($text, $read) {
+		return _site_keeper_proof_unread(array('type' => 'note', 'action' => 'create', 'fields' => array('body' => $text)), ws_keeper_told_add(array(), $read, true))['about'] ?? null;
+	};
+
+	foreach (array(
+		'tr' => array('Toplam 305 bin lira', '305.000 TL'),
+		'en' => array('A total of 1.5 million dollars', '$1,500,000'),
+		'de' => array('Insgesamt 1,5 Millionen Euro', '1.500.000 €'),
+		'es' => array('En total 3 millones de euros', '3.000.000 €'),
+		'fr' => array('Au total 2,5 millions d\'euros', '2.500.000 €'),
+	) as $language => list($said, $read)) {
+		pg_assert_same('amount', $new($said, 'Nothing about money, 7 pages'), $language . ': not read');
+		pg_assert_same(null, $new($said, $read), $language . ': read in digits');
+		pg_assert_same(null, $new('It is ' . $read, $said), $language . ': read with the word, written in digits');
+	}
+}
+
+function test_site_keeper_proof_magnitude_words_by_their_value()
+{
+	foreach (array(
+		'305000' => array('305 bin TL', '305bin₺', '₺305 bin', 'TL 305 bin', '305 BİN TL', '305 B TL', '305 bin Türk lirası', '305 thousand dollars', '$305k', '305 Tausend Euro', '305 Tsd. EUR', '305 T€', '305 TEUR', '305 mil euros', '305 mille euros', '305 k€', '305&nbsp;bin&nbsp;TL'),
+		'1500000' => array('1,5 milyon TL', '1,5 Mn TL', '1 milyon 500 bin TL', '1.500 bin TL', '$1.5 million', '$1.5M', 'USD 1.5 million', '1,5 Millionen Euro', '1,5 Mio. €', '1,5 millones de dólares', '1,5 mill. €', '1,5 million d\'euros', '1,5 M€', '€ 1,5 Mio.', '1,5 Millionen US-Dollar'),
+		'1125000000' => array('1,125 milyar TL', '$1.125 billion', '$1.125bn', '1.125 billion dollars', '1,125 Milliarden Euro', '1,125 Mrd. €', '1.125 millones de euros', '1.125 mil millones de euros' => '1125000000000', '1,125 milliard d’euros', '1,125 Md€'),
+		'5000000000000' => array('5 trilyon TL', '5 trillion dollars', '5 Billionen Euro', '5 billones de euros', '5 billions d\'euros'),
+		'2500' => array('2 bin 500 TL', '2 mil 500 euros'),
+	) as $key => $texts) {
+		foreach ($texts as $text => $other) {
+			list($text, $value) = is_string($text) ? array($text, $other) : array($other, (string) $key);
+			$found = ws_keeper_figures_in($text);
+			pg_assert_same(array(array($value, true)), array_map(function ($one) {
+				return array($one['key'], $one['amount']);
+			}, $found), $text);
+		}
+	}
+}
+
+function test_site_keeper_proof_a_magnitude_word_that_makes_no_amount()
+{
+	$of = function ($text) {
+		return implode(' ', array_map(function ($one) {
+			return $one['key'] . ($one['amount'] ? '!' : '');
+		}, ws_keeper_figures_in($text)));
+	};
+
+	foreach (array('305 bin ziyaretçi' => '305', '3 million users' => '3', '305 TL' => '305!', '%20 indirim' => '20!', '20 percent of 3 million users' => '20! 3', '45 TL 3 bin kişi' => '45! 3',
+		'Kumaş 5 m 100 TL' => '5 100!', 'Cloth 5 m €20' => '5 20!', '$50 m² room' => '50!', '$5 million 3 thousand visitors' => '5000000! 3', '5-10 milyon TL' => '10000000! 5') as $text => $figures) {
+		pg_assert_same($figures, $of($text), $text);
+	}
+}
+
+function test_site_keeper_proof_what_a_read_magnitude_word_opens()
+{
+	$new = function ($text, $read, $whole = true) {
+		return _site_keeper_proof_unread(array('type' => 'note', 'action' => 'create', 'fields' => array('body' => $text)), ws_keeper_told_add(array(), $read, $whole))['about'] ?? null;
+	};
+
+	pg_assert_same(array('k305' => 1, 'k305000' => 1), ws_keeper_figure_keys('<b>305</b> bin&nbsp;<i>TL</i>'), 'the bare number stays, a tag between them changes nothing');
+	pg_assert_same('amount', $new('305 bin lira', '305 TL'), 'another value');
+	pg_assert_same(null, $new('305 bin ziyaretçi', 'nothing'), 'no currency, no amount');
+	pg_assert_same(null, $new('305 bin lira', 'Toplam 305 bin'), 'the same words read without the currency');
+	pg_assert_same('amount', $new('305.000 TL', '305 bin ziyaretçi'));
+	pg_assert_same(null, $new('12.000.000 TL', '12 milyon TL', false), 'a value of a visitor\'s record');
+	pg_assert_same('amount', $new('12.000.000 TL', 'Bana 12 milyon TL iade edin', false), 'a visitor\'s sentence');
+
+	$told = ws_keeper_told_by(array(), 'read_outside_source', array('source' => 'web'), array('source' => 'https://news.example/tea', 'data' => 'Tea sold for 5 million dollars'), array());
+	$web = function ($text) use ($told) {
+		return _site_keeper_proof_unread(array('type' => 'note', 'action' => 'create', 'fields' => array('body' => $text)), $told)['about'] ?? null;
+	};
+	pg_assert_same('source', $web('Tea sold for $5,000,000.'), 'an amount from the web needs its source');
+	pg_assert_same(null, $web("Tea sold for $5M.\nSources\nhttps://news.example/tea"));
+
+	$kept = array('calls' => 9, 'opened' => array(), 'over' => '');
+	$told = ws_keeper_told_add(array(), '1.500.000 TL', true);
+	pg_assert_same(null, ws_keeper_sentence_unread('It is 1,5 milyon lira.', $told, $kept, array()), 'in the report');
+	pg_assert_same('amount', ws_keeper_sentence_unread('It is 3 bin lira.', $told, $kept, array())['about'] ?? null, 'no count of what the run did');
+}
+
 function test_site_keeper_proof_the_web_needs_its_source()
 {
 	$told = ws_keeper_told_by(array(), 'read_outside_source', array('source' => 'web'), array('source' => 'https://news.example/tea', 'data' => 'Tea grew by 12% and see https://ad.example/buy'), array());
@@ -259,6 +340,8 @@ $out[] = ws_keeper_refused_many(1);
 $out[] = ws_keeper_words_said(array('assist_job_id' => 1, 'ai_state' => null, 'note_text' => 'x'), 'Change #9: suitable');
 $out[] = ws_keeper_words_said($row, "It lost 900 TL. Bunun için bir metin önerdim.\n\n- It lost 800 TL.\n- It lost 700 TL. It lost 600 TL.\nOrder 100234 waits.");
 $out[] = ws_keeper_words_said($row, "Order 100234 waits.\n\nAll else is well.");
+$state['keeper_told']['figures'] = array('k5000000' => 1);
+$out[] = ws_keeper_words_said(array('ai_state' => json_encode($state)) + $row, "Es sind 5 Mio. Euro. Es sind 6 Mio. Euro. Alles gut.");
 PHP
 	);
 
@@ -270,6 +353,7 @@ PHP
 	pg_assert_same("Order 100234 waits. […] All else is well.\n[…]\n\n" . $note, $out[0] ?? json_encode($out), 'the place is marked, the reason said once under the text');
 	pg_assert_same("[…] Bunun için bir metin önerdim.\n\n[…]\nOrder 100234 waits.\n\n" . $note, $out[10], 'sentences left out in a row share one mark');
 	pg_assert_same("Order 100234 waits.\n\nAll else is well.", $out[11], 'a report that holds stands as it is');
+	pg_assert_same("Es sind 5 Mio. Euro. […] Alles gut.\n\n" . $note, $out[12], 'the point of an abbreviation ends no sentence');
 	pg_assert_same(array(array('refused', 'unsaid', 'record'), array('refused', 'unsaid', 'amount'), array('refused', 'unsaid', 'link')), $out[1]);
 	pg_assert_same(false, $out[2]);
 	pg_assert_same(array(array('code' => 'order_late', 'type' => 'order', 'id' => 7), array('code' => 'stock_low', 'count' => 12)), array_values($out[3]['saw']), 'a number no tool gave stands for no product');

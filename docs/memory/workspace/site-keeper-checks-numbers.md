@@ -9,7 +9,7 @@ description: Which numbers and plain-text addresses of a Site keeper's text are 
 - Free: "3 steps", "order 3 or more", "order 1000 TL", "5000 orders", "#1 choice", a year beside such a word (so an order numbered 2026 is asked about only with "#" or "no"), phone numbers, dates.
 
 ## An amount with a magnitude word ("305 bin lira", "$1.5 million")?
-- Architect (2026-12-30): number, magnitude word and currency together are one amount, compared by its value, so "305 bin lira" stands where 305.000 TL was read and the other way round. `ws_keeper_magnitudes_take()`, before the plain numbers.
+- Architect (2026-12-30): number, magnitude word and currency together are one amount, compared by its value, so "305 bin lira" stands where 305.000 TL was read and the other way round. `ws_keeper_magnitudes_in()`, before the plain numbers.
 - Turkish, English, German, Spanish, French, with abbreviations (Mn, Mio., Mrd., k€, Md€, $5M), the currency on either side, and in parts ("1 milyon 250 bin TL"). "B" is thousand beside lira, billion elsewhere.
 - Without a currency nothing changes: "305 bin ziyaretçi" is no amount. Read so, it opens the same words with a currency (key `m…`), not the digits.
 - What was read keeps the key of its bare number too ("305 bin TL" also opens 305).
