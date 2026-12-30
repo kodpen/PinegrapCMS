@@ -28,6 +28,7 @@ pg_api_panel_require('scopes');
 pg_api_panel_require('keys');
 pg_api_panel_require('app_access');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/schema.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/keys.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/app_templates.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/app_permissions_view.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/api_app_reach.php');

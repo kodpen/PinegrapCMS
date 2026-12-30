@@ -217,11 +217,13 @@ function ws_permission_window_save($viewer, $subject, $checked, $groups, $livefo
     }
 
     if ($subject['key'] === 'claude') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/claude_key_reach.php');
         ws_claude_key_narrow_post($liveform, $username, $warn);
     } elseif ($checked['asked']) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agents_settings.php');
         ws_agents_settings_act($viewer, 'agent_asked_on', (int) $subject['agent']['id'], $liveform, $warn);
     } else {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_agent_asked.php');
         $error = ws_agent_asked_only_set($subject['agent'], false);
 
         if ($error !== '') {
