@@ -118,6 +118,7 @@ function pg_privacy_flow_scope(array $scope)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_old_numbers.php');
 
     $subjects = array('contact' => 'contact_ids', 'order' => 'order_ids', 'form' => 'form_ids');
     // 2: theirs, 1: somebody else's that mentions them, 0: neither.
@@ -159,7 +160,8 @@ function pg_privacy_flow_scope(array $scope)
             $children[(int) $match[1]][(int) $row['id']] = $open;
         }
 
-        $is = (($list !== '') && in_array((int) $row['subject_id'], array_map('intval', (array) $scope[$list]), true))
+        $ids = ($list === 'contact_ids') ? pg_privacy_scope_contact_numbers($scope) : (array) ($scope[$list] ?? array());
+        $is = (($list !== '') && in_array((int) $row['subject_id'], array_map('intval', $ids), true))
             ? 2 : max($about('', $context['customer'] ?? null), $about($context['event'] ?? '', $context['event_payload'] ?? null));
 
         if ($is === 2) {

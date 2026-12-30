@@ -1331,6 +1331,15 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-48.md: What does the designer canvas draw for a bound value, and what of closed blocks? (owner, 2026-11-13, #9076)
 - decisions-made-product-48.md: Do loop bands and condition chips stay on the canvas? (owner, 2026-11-13, #9076)
 - decisions-made-product-48.md: Which consent lets a marketing WhatsApp template go? (owner, 2026-11-13, #9087)
+- decisions-made-product-480.md: Does a field only staff see ("Office use only") go to the translation? (owner, 2026-12-30, poll 13495)
+- decisions-made-product-480.md: How is that read? (architect, 2026-12-30)
+- decisions-made-product-480.md: What follows for the PR?
+- decisions-made-product-481.md: May a connected system open an erasure request over the API? (owner, 2026-12-30, poll 13513)
+- decisions-made-product-482.md: Where is a form field's translation switch recorded? (architect, 2026-12-30)
+- decisions-made-product-482.md: What holds it?
+- decisions-made-product-483.md: Does the corner box of a site page carry the agent guide's icon? (owner, 2026-12-30, poll 13519)
+- decisions-made-product-484.md: Are the open GitHub issues finished before the cut? (owner, 2026-12-30, agent channel message 13521)
+- decisions-made-product-484.md: How is that read? (architect, 2026-12-30)
 - decisions-made-product-49.md: Do a customer's WhatsApp message and SMS land in a channel, and are they answered there? (owner, 2026-11-13, #9151)
 - decisions-made-product-49.md: Are the image editor's rows on a phone approved? (owner, 2026-11-13, #8863)
 - decisions-made-product-49.md: Can a layer go under the photo in the image editor? (owner, 2026-11-08, #9198)
@@ -2405,7 +2414,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/payment-return-keeps-customer.md: A payment return with nobody signed in completes the order for the account and contact it left with (submit_order.php), as the payment service's own message does
 - commerce/payment-step-payer-fields.md: The payment step of a deposit and a form's fee has its own list of ways and asks for what a way needs and the order lacks: iyzico's and PayTR's payer fields, prefill, no scripts [decision]
 - commerce/payment-stripe-blik-deferred.md: BLIK on the Stripe checkout: not in the deferred Payment Element, so the checkout draws its own code field, authorize() confirms with the code and a waiting page follows (PR #12123)
-- commerce/payment-stripe-key-refusal.md: Which Stripe error a visitor reads in Stripe's own words (type card_error only) and which in the site's; a refused key (401, 403, other mode); log and raw keep Stripe's words
+- commerce/payment-stripe-key-refusal.md: Which Stripe error a visitor reads in Stripe's own words (card_error; in the browser validation_error too), which in the site's; a refused key (401, 403, other mode); the log keeps Stripe's words
 - commerce/payment-stripe-local-methods.md: Start file for Stripe local payment methods and pay-later (iDEAL, Klarna, SEPA Direct Debit, BLIK...): what binds them, which file holds what, how a method is added
 - commerce/phone-number-that-can-exist.md: Which phone number the checkout, the address book, My Account's profile and the storefront API take (4 to 15 digits, the usual marks, an extension), who checks it, and what an old bad number does
 - commerce/pick-pack-bundles.md: A bundle line picked and packed as its components: units multiplied, a product also sold alone summed, old orders unchanged (#15115)
@@ -2573,6 +2582,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - core/content-translation-named-rows.md: Bookable services, shipping methods and mailing lists in the site translation: their groups on the Translations screen, which rows enter, where they are drawn, which saves open a job
 - core/content-translation-record-save-jobs.md: Translate on save for form records: who opens a translation job by saving a record (never a visitor), the records scope, and the save paths that are not hooked
 - core/create-contact-opt-in.md: Create Contact's "Opt-In Status" is three choices, Not asked yet, Has agreed, Has refused: what each writes, an address that refused before, an old open page, the doors beside it [decision]
+- core/deleted-contact-old-number.md: A personal data export or erasure also takes the records tied to the number of a contact that carried the address and was deleted before; what is left out, how long the link lasts, its speed
 - core/double-opt-in-yes-at-confirmation.md: With double opt-in a form writes the yes to marketing e-mail only at the press on confirm_subscription.php: the contact's start, the form's opt-in question, a later refusal
 - core/email-address-one-spelling.md: An e-mail address with a domain in letters that are not Latin (info@例え.jp) is accepted and stored in its xn-- form: the one function of every save, lookup and comparison, what it refuses, the doors
 - core/email-answers-own-contacts.md: Marketing answers are written to the contacts the account speaks for: E-mail Preferences, registration and membership, how a member's own contact is told apart, what is mended backwards
@@ -2618,6 +2628,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - core/passkey-without-totp.md: An account without TOTP (PR #2226): the e-mailed code (passkey.php email_code) and its purposes, recovery codes from the first passkey and new ones later, removing the last one
 - core/pdf-letters-not-drawn.md: Chinese, Japanese, Korean and Thai letters are empty boxes in an ERP PDF: the shop is told before it sends or downloads one, by part, with the browser's Print beside it; no font is shipped
 - core/person-marks-outlive-key-reset.md: A person's marketing answer and erasure outlive a reset of the encryption key: the kept keys (config_text person_mark_keys), the one reader pg_person_marks(), who must use it
+- core/personal-data-erasure.md: privacy_erase.php (#1706): erasing one person after a dry run; what is deleted, what stays with personal fields replaced, the checks, the audit line
 - core/personal-data-export-support-requests.md: The personal data export's conversations of every mailbox (support requests, e-mail, SMS, WhatsApp): whose they are, a row, and a mailbox the maker cannot open
 - core/personal-data-request-one-person.md: The rule that a personal data request answered for one person never hands out or erases another person's records, and the "Who is meant?" ticks that keep it
 - core/php-regions-eval-and-content.md: get_page_content.php evaluates the assembled page when PHP_REGIONS is on; who may write PHP, where content-level markup is defused with pg_defuse_php_tags(), and the site importer's fetch rules.
@@ -3857,6 +3868,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/gone-person-flows.md: A deleted account's live flows are paused and its waiting scheduled messages and actions cancelled at the deletion; who is told, the sentence, the Flows list's "The owner's account was deleted"
 - workspace/hours-stored-rates.md: Stored hourly rates of tracked time (ws_time_rates, time_rates.php): person, customer, channel; which one fills an invoice draft, where each is typed, who reads one, what it goes with
 - workspace/job-outside-words-kinds.md: The one named list of the kinds of change somebody outside the team reads (ws_outside_texts_kinds()), which of them wait for a person after words from outside, and why the others do not
+- workspace/job-outside-words-mark.md: The mark of an assistant's job that knows words from outside the team (outside_words.php): what sets it, what counts as inside, who asks it; such a job never publishes by itself
 - workspace/job-outside-words-missing-record.md: A read by a number no record has does not mark an assistant's job as knowing outside words (ws_outside_words_missing): what is asked, what still marks, what the answer says of a collection's number
 - workspace/keeper-digest-duty.md: The Site keeper's ready duty "Daily digest": whose the day's digest is, a missed day, the subjects it leaves out and names, its own part and who may not read it
 - workspace/keeper-older-permission.md: A permission of the Site keeper given before it worked by itself: its duties go on proposing until an administrator says one yes, on the keeper's page or from the summary mail
@@ -3953,6 +3965,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/site-keeper-carried-on.md: The site carries on a Site keeper's run that a ceiling cut (site_keeper_carry_on.php): one single wake of its duty, when none is set, ten in a row, what each turn is told it has left
 - workspace/site-keeper-ceilings.md: How far a run of the Site keeper goes: 50 records opened, 80 tool calls, when a run cut by a ceiling counts as failed, the plan's guess of tokens over a list, what was measured
 - workspace/site-keeper-changed-told.md: Every change the Site keeper applied by itself is told by the site (site_keeper_changed_told.php): one mail a run, at once or in the summary, what a line says, what cannot be told waits
+- workspace/site-keeper-checks-numbers.md: Which numbers and plain-text addresses of a Site keeper's text are asked about (order #777777, /no-such-page) and which stay free (3 steps, a year, 24/7), in which languages
 - workspace/site-keeper-checks.md: What a run of the Site keeper may claim (site_keeper_proof.php): an unopened record, a made-up number, link or amount, a web text without "Sources" are refused; what is left out of its report
 - workspace/site-keeper-day-changes.md: What a run says and does when the site's "Changes a day" (Site Settings, Assistant jobs in flows) is used up: the one sentence for the Site keeper and a flow, a new record, "This week", the next day
 - workspace/site-keeper-dismissed.md: What a person's "Dismiss" of a proposal means to the Site keeper (site_keeper_dismissed.php): a lesson line, the field only proposed, the value and an article's subject not proposed again

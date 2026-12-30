@@ -203,7 +203,7 @@
 - api-php-during-update.md: A request to api.php that fails because an update, Repair Software or a rollback replaced files under it answers 503 "updating", not 500 (#23595)
 - api-pick-pack-routes.md: GET /pick-waves, GET /pick-waves/{id} (the pick list), GET /orders/{id}/packs and POST /products/{id}/shelf (PUT too): scopes, fields, status words, MCP tools, what is not built [decision: decisions-made-product-311.md]
 - api-plugin-scopes.md: The 'moves_money' route mark and its per-path form: no money move for an OAuth connection over MCP, own-name only on the compact address, kept out of api_plugin_scopes(); the tests [decision: decisions-made-product-202.md, decisions-made-product-210.md]
-- api-privacy-routes.md: The read-only privacy API (KV6, #10897): GET /privacy/inventory, /privacy/requests and /privacy/requests/{id}, the privacy:read scope, views, cursor, steps [decision: here]
+- api-privacy-routes.md: The read-only privacy API (KV6, #10897): GET /privacy/inventory, /privacy/requests and /privacy/requests/{id}, the privacy:read scope, views, cursor, steps [decision: decisions-made-product-481.md]
 - api-product-attributes-hunt.md: Bug hunt of the Site API product attribute routes (/product-attributes): what was fixed, what read clean against the attribute screens, what was left
 - api-product-bundles.md: Product bundles in the external API: the bundle block on Product, the bundle fields POST /products/{id} writes, what it refuses, the price batch and inventory answers for a bundle
 - api-product-fields.md: Product fields POST and PATCH /products take beside name, price and stock (shipping cost, quantities, messages, market prices, slug, rate class): what each refuses and which setting it needs

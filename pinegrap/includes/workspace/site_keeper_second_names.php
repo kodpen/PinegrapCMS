@@ -39,7 +39,7 @@ function ws_keeper_names_in($name, $args, $result)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
     $out = array();
 
-    if (!is_array($result) || ws_outside_words_tool($name, $args)) {
+    if (!is_array($result) || ws_outside_words_given($name, $args, $result)) {
         return $out;
     }
 

@@ -165,6 +165,7 @@
 - pinegrap-ai-research-writing-platform.md: RW0 of the plan pinegrap-ai-research-writing: what the gateway ai.pinegrap.com answered on 2026-12-30 (search, the advisor's fields, the running code) and what is still open
 - pinegrap-ai-research-writing-steps.md: Steps RW2-RW4 of the plan pinegrap-ai-research-writing in words: the advisor's line on the licence card and the settings row, the writing duty's three passes and its source sheet, its ceiling
 - pinegrap-ai-research-writing.md: Plan pinegrap-ai-research-writing (RW0-RW4), open: Pinegrap AI reaches the internet through the gateway, an advisor counted apart, an article written from a source sheet in three passes
+- privacy-request-by-api.md: Plan (owner 2026-12-30, poll 13513): a connected system opens a personal data erasure request over the API and a person decides it in the Privacy centre; the route's rules, steps PRA1-PRA2
 - product-attribute-kinds-rules.md: Rules every step of the plan product-attribute-kinds keeps: the columns of poll 519, what a kind, a use and a meaning may change, one reader, what is refused
 - product-attribute-kinds-screens.md: How the panel screens of the plan product-attribute-kinds are put together: the Product Attributes list, Create and Edit Product Attribute, the attribute and picture cards of Edit Product
 - product-attribute-kinds-shop.md: What the shop's pages do in the plan product-attribute-kinds: selectors by kind on the product page, dots on a list's cards and filter, the view switch, what leaves the shop

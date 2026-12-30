@@ -38,7 +38,8 @@ function pg_privacy_public_addresses(array $scope)
 {
     $open = array('invoices' => array(), 'quotes' => array(), 'cart_quotes' => array(), 'approvals' => array(), 'tickets' => array(), 'proofs' => array());
     $account = _pg_privacy_export_in('account_id', $scope['account_ids']);
-    $contact = _pg_privacy_export_in('contact_id', $scope['contact_ids']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_old_numbers.php');
+    $contact = pg_privacy_scope_contact_rows('cart_quotes', $scope);
     $order = _pg_privacy_export_in('order_id', $scope['order_ids']);
 
     if (($account !== '') && pg_schema_has('erp_invoices', 'public_token_hash')) {

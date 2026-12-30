@@ -133,7 +133,10 @@ $privacy_erase_done = $privacy_erase_apply && is_array($privacy_erase_result) &&
 
 if ($privacy_erase_done) {
     log_activity(lang('personal data of a person was erased'), $_SESSION['sessionusername']);
-    $liveform->add_notice(lang('The person has been erased. The records below were deleted or kept with their personal fields replaced.'));
+    // Not called done while records are left out.
+    $liveform->add_notice(empty($privacy_erase_result['found']['old']['left'])
+        ? lang('The person has been erased. The records below were deleted or kept with their personal fields replaced.')
+        : lang('The records below were deleted or kept with their personal fields replaced. Some records are left out.'));
 }
 
 $privacy_erase_fediverse = is_array($privacy_erase_result)
@@ -209,7 +212,7 @@ if (is_array($privacy_erase_result) && in_array($privacy_erase_result['status'],
 } elseif (is_array($privacy_erase_result) && ($privacy_erase_result['status'] === 'not_found')) {
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_accounts.php');
-    $privacy_erase_body = pg_privacy_accounts_none_html(count($privacy_erase_result['scope']['left_account_ids'] ?? array()));
+    $privacy_erase_body = pg_privacy_accounts_none_html(count($privacy_erase_result['scope']['left_account_ids'] ?? array()), (int) ($privacy_erase_result['found']['old']['left'] ?? 0));
 
 } elseif (is_array($privacy_erase_result) && in_array($privacy_erase_result['status'], array('ok', 'unticked'), true)) {
 
@@ -226,6 +229,10 @@ if (is_array($privacy_erase_result) && in_array($privacy_erase_result['status'],
         . ($privacy_erase_done ? '' : pg_privacy_erase_cannot_html($privacy_erase_result['work']->cannot));
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_accounts.php');
     $privacy_erase_said = pg_privacy_accounts_left_text(count($privacy_erase_result['scope']['left_account_ids'] ?? array()));
+    $privacy_erase_body .= ($privacy_erase_said !== '') ? '
+            <div class="alert theme-warning">' . h($privacy_erase_said) . '</div>' : '';
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_old_numbers.php');
+    $privacy_erase_said = pg_privacy_old_left_text($privacy_erase_result['found']['old']['left'] ?? 0);
     $privacy_erase_body .= ($privacy_erase_said !== '') ? '
             <div class="alert theme-warning">' . h($privacy_erase_said) . '</div>' : '';
 
