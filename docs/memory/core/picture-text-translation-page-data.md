@@ -7,7 +7,8 @@ module: picture_translation
 ## Which picture does a translated page's structured data name?
 - The one the page itself shows (architect, 2026-12-30): the language's picture when its row is drawn (`pg_picture_tr_shown()`), else the source's. A waiting or out of date row, a copy in another folder and a binned source keep the source. Before, the JSON-LD named the source's cover on every `/tr/` page.
 - `pg_picture_tr_data_walk()` in the page pass (`pg_picture_tr_page_apply()`, `picture-text-translation-page.md`): `image` and `primaryImageOfPage` of the JSON-LD Pinegrap writes in the head (a record's block, a product's), as an address, an ImageObject or a list of either.
-- Left alone: the custom JSON-LD of a page or the site, JSON-LD in the page's body, an Organization's or publisher's `logo`. An ItemList carries no picture.
+- Left alone: the custom JSON-LD of a page or the site, a block not written byte for byte as `pg_jsonld_script_json()` writes it (a design's own), JSON-LD in the page's body, an Organization's or publisher's `logo`. An ItemList carries no picture.
+- A cover taken from a rich text goes out as `https://host//name.jpg` (its `{path}` made absolute, `pg_first_image_url_from_html()`); `pg_picture_tr_url_name()` reads it as the same file. Before, neither og:image nor the JSON-LD of such an article followed the language.
 - A copy opens to whoever may open its source (`platform/language-copy-asks-its-source.md`), and only a source already named is replaced, so no closed address is added and nothing is asked again.
 
 ## Which size goes with it?
