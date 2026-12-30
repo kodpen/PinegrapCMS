@@ -110,7 +110,7 @@ function test_settings_refused_field_in_a_drawer_opens_it()
 	$refused = substr($js, $start, strpos($js, "\n    }\n", $start) - $start);
 
 	pg_assert_contains('drawer = drawer || refusedDrawer(fields);', $refused, 'the drawer is found from the field');
-	pg_assert_contains('window.pgSettingsUnfold(inside, holder);', $refused, 'a folded field in the drawer is unfolded');
+	pg_assert_contains('window.pgSettingsUnfold(control, holder);', $refused, 'a folded field in the drawer is unfolded');
 	pg_assert_contains("control.closest('#pg_settings_modal_drawers > .pg-sm-drawer')", $js, 'the drawer holding the first refused field');
 
 	// The dialog sees a drawer's fields: they count for Save and are watched.
