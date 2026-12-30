@@ -26,9 +26,23 @@
 if (!defined('PG_FUNCTIONS_DIR')) {
     define('PG_FUNCTIONS_DIR', dirname(__FILE__));
 }
+// A file that is missing or cut ends the request: a 503 page instead of an
+// empty 500. The error is taken before another function's silenced one takes
+// its place, and answered after what logs it.
+register_shutdown_function(function () {
+    if (is_array($error = error_get_last()) && ($error['type'] & (E_ERROR | E_PARSE | E_COMPILE_ERROR))) {
+        register_shutdown_function(function () use ($error) {
+            if (@include_once(PG_FUNCTIONS_DIR . '/includes/files_incomplete.php')) {
+                pg_files_incomplete_answer($error);
+            }
+        });
+    }
+});
 // A PHP setting and the time limit, where the host disabled the function, and
 // what the bundled libraries call without asking.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/ini_set.php');
+// A shown error would send the path and the headers before that page.
+$pg_display_errors = pg_ini_set('display_errors', '0');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/library_functions.php');
 // The sign-in primitives (token verify / revoke, user row load) are shared
 // with get_file.php, which never loads this file - see the header of:
@@ -488,3 +502,6 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/membership.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/panel_entry.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/donation_amount.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/print_paper.php');
+if ($pg_display_errors !== false) {
+    pg_ini_set('display_errors', $pg_display_errors);
+}
