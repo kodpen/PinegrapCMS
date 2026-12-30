@@ -1311,6 +1311,12 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-473.md: Which pages does the gateway's own reading tool open? (owner, 2026-12-30, poll 657)
 - decisions-made-product-473.md: How many articles may the Site keeper publish by itself in a day? (owner, 2026-12-30, poll 660)
 - decisions-made-product-473.md: Is the licence service's mail for a silent site tried live before it ships? (owner, 2026-12-30)
+- decisions-made-product-474.md: Do the Site keeper's working by itself and its publishing after reading the web both land in 2026.11.0? (owner, 2026-12-30, poll 661)
+- decisions-made-product-474.md: How does a person notice a Pinegrap AI campaign? (owner, 2026-12-30, poll 666)
+- decisions-made-product-474.md: What is the default limit of one run of the Site keeper? (owner, 2026-12-30, poll 13355)
+- decisions-made-product-475.md: Where are a picture's texts translated? (owner, 2026-12-30, poll 13371)
+- decisions-made-product-475.md: Is a fix kept for after 1 January? (owner, 2026-12-30, poll 667)
+- decisions-made-product-475.md: When is 2026.11.0 cut? (owner, 2026-12-30, poll 13376)
 - decisions-made-product-48.md: What does the Legacy to Bootstrap helper do on a design that is not Bootstrap 3? (owner, 2026-11-12, #8967)
 - decisions-made-product-48.md: What does the picker open on? (owner, 2026-11-12, #9070)
 - decisions-made-product-48.md: What does the designer canvas draw for a bound value, and what of closed blocks? (owner, 2026-11-13, #9076)
@@ -3430,6 +3436,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/notifications-menu.md: The bell's drawer #notifications at the right edge: opened by the bell, Ctrl+Q, pgBellOpen(); head, events, focus; only the list scrolls; the poll redraws when the count moves
 - ui/notifications-one-inbox.md: The bell as the one inbox (#3817): filters in bell-filters.md, a flow's runs folded, pgBellOpen(), the bell's count and the menu's Workspace count
 - ui/open-screen-follows-assistant.md: An open panel list or edit screen shows what an assistant just changed: the event of kind and id, rows drawn again in place, a form's fields filled or the line "This record has changed." with "Reload"
+- ui/order-report-totals.md: Order Report figures: gift card, card surcharge and installment charge columns so every row adds up to Total; carts read from their active lines in every summarize-by
 - ui/page-form-number-ranges.md: Page form Page Type Settings number boxes refused out of range by pg_page_form_number_errors() instead of cut by their columns; whole-number boxes use the integer mask
 - ui/panel-account-button-phone.md: Account button of the panel top bar on a phone: the 34px avatar is the button, no second disc at rest, and the licence gem on its rim clear of the initials, at every width
 - ui/panel-covered-page-still.md: While the Settings window, a drawer or a dialog is open, <html> carries pg-page-covered; the page behind pauses its endless animations and draws no backdrop-filter
@@ -3618,7 +3625,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workflow/memory-long-lines.md: The memory index tool refuses a memory line over 500 characters that a branch adds or rewrites; old lines pass; the base from pre_push, CI (PR base or push before) or merge-base; no base
 - workflow/memory-names-no-agent.md: Memory never names a coordinator, an agent or a session by its name, number or @handle: it says "the coordinators", "a coordinator", "the architect", "the merging session"; owner 2026-12-04
 - workflow/merge-review.md: Rule (2026-10-25): the merging session reviews each PR once, fixes only blocking findings, digs deeper for access, payments, SQL, schema; an architect decision counts as the owner's
-- workflow/merger-is-coordinator.md: Since 2026-12-29 the merging is done by a coordinator the owner named, not by a session of its own: what binds it as a merger and as a coordinator, and who takes over
+- workflow/merger-is-coordinator.md: When the owner names a coordinator the merger: what binds it as merger and as coordinator, who takes over; so from 2026-12-29, a merging session of its own again since 2026-12-30
 - workflow/merger-takeover.md: A coordinator takes the merging over when the merging session cannot be reached (owner, 2026-12-13): when, the one channel message that claims it, what it does meanwhile, the hand-back
 - workflow/merger-wake.md: How the merging session wakes: its waiter merge_train.php --wait (#11186), restarted within the cache hour, and an hourly routine that starts it again; GitHub events are not relied on
 - workflow/new-check-read-by-train.md: Before a check on pull requests is added or changed, read how the merge train counts its runs: one failed run left on the head commit keeps a PR out (screen check, 2026-11-29, 17 PRs)
