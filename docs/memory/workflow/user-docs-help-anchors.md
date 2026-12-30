@@ -1,6 +1,6 @@
 ---
 name: user-docs-help-anchors
-description: Help anchors of get_help_url.php on pinegrap.com: commerce-cont#markets to write, the Artifact Canvas anchors waiting for a help button (#11185), two rows corrected, how to recheck
+description: Help anchors of get_help_url.php on pinegrap.com: commerce-cont#markets to write, where the Artifact Canvas anchors are used, two rows corrected, how to recheck
 ---
 
 ## What is a missing help anchor?
@@ -10,10 +10,9 @@ description: Help anchors of get_help_url.php on pinegrap.com: commerce-cont#mar
 ## Which sections are still to write?
 - `commerce-cont#markets`: the Markets screen (`view_markets.php`, 11.0.286), new and not written yet.
 - Before it, none since 2026-11-23: the 27 missing anchors (the 25 of 2026-11-10 plus `calendars#ticket-check-in` and `erp#profitability`) were written in the 2026.11.0 round (`plans/user-docs-2026-11.md`), each section under its anchor.
-- `/workspace-cont#flows` and `#workflow-tables` are short sections there, as Flows and Workflow Tables have no page of their own.
 
 ## Which anchors wait for a row?
-- `/artifact-canvas` has no row: the canvas is an overlay without the header's help button. Issue #11185 asks for a help button in its top bar that opens the section of the open tool (`#opening`, `#photo-crop`, `#redact`, `#select-area`, `#text-and-shapes-text`, `#vector`, `#layers`, `#blank-canvas`, `#animate`, `#export`, `#saving`, `#saving-versions`). The docs keep these ids.
+- None. `/artifact-canvas` has no row and needs none: the canvas is an overlay, and the Help button of its own top bar opens the section of the open tool (`ui/image-editor-help.md`). The docs keep its ids.
 
 ## Which rows point beside a section that exists?
 - None since #8551. Until then two help buttons opened the top of their page although the section was written.
