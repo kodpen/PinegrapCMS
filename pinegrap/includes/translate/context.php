@@ -151,7 +151,8 @@ function pg_tr_style_note()
  * @param array  $string_ids
  * @param string $language
  * @param string $reach      pg_tr_reach_where(): the uses that may be named
- * @return array string_id => array(owner, owner_type, field, before, after, previous, beside);
+ * @return array string_id => array(owner, owner_type, from_record, field, before, after, previous, beside);
+ *               from_record: whether it is a form record's text, null where that cannot be told;
  *               beside: 'before' / 'after' => array(string_id, text, translation), only the ones there are
  */
 function pg_tr_context($string_ids, $language, $reach = '')
@@ -170,7 +171,7 @@ function pg_tr_context($string_ids, $language, $reach = '')
     $uses = db_items("SELECT u.string_id, u.owner_type, u.owner_id, u.field, u.position, u.prev_string_id
                       FROM translation_uses u
                       WHERE u.string_id IN ($list) AND u.string_id > 0" . (($reach !== '') ? ' AND ' . $reach : '') . "
-                      ORDER BY FIELD(u.owner_type, 'page', 'page_seo', 'shared', 'menu', 'product', 'product_picture', 'product_form', 'product_group', 'attribute', 'offer', 'booking_service', 'calendar_event', 'shipping_method', 'contact_group', 'campaign_profile', 'form', 'form_records', 'gallery_album', 'gallery_photo', 'ui'), u.owner_id, u.position");
+                      ORDER BY FIELD(u.owner_type, 'page', 'page_seo', 'shared', 'menu', 'product', 'product_picture', 'product_form', 'product_group', 'attribute', 'offer', 'booking_service', 'calendar_event', 'shipping_method', 'contact_group', 'campaign_profile', 'form', 'form_records', 'gallery_album', 'gallery_photo', 'file', 'ui'), u.owner_id, u.position");
 
     $first = array();
 
@@ -280,6 +281,26 @@ function pg_tr_context($string_ids, $language, $reach = '')
         }
     }
 
+    // An owner the order names after the records tells a text only where no
+    // record uses it. A record's use out of reach is not told of, so whose
+    // the text is stays unknown.
+    $after_records = array('gallery_album', 'gallery_photo', 'file', 'ui');
+    $asked = array();
+
+    foreach (($reach !== '') ? $first : array() as $sid => $use) {
+        if (in_array($use['owner_type'], $after_records, true) && empty($of_record[$sid])) {
+            $asked[] = $sid;
+        }
+    }
+
+    if ($asked) {
+        $rows = db_items("SELECT DISTINCT string_id FROM translation_uses WHERE owner_type = 'form_records' AND string_id IN (" . implode(',', $asked) . ")");
+
+        foreach (is_array($rows) ? array_column($rows, 'string_id') : $asked as $sid) {
+            $of_record[(int) $sid] = null;
+        }
+    }
+
     // The software's wording: one owner for all of it, so no neighbours.
     $names['ui'] = array(0 => lang('Cookie window of the website (the cookie notice and its settings)'));
 
@@ -360,8 +381,8 @@ function pg_tr_context($string_ids, $language, $reach = '')
         $out[$sid] = array(
             'owner'      => isset($names[$type][(int) $use['owner_id']]) ? $names[$type][(int) $use['owner_id']] : '',
             'owner_type' => (string) $use['owner_type'],
-            // A form record's text; null where a picture's record cannot be told.
-            'from_record' => ($use['owner_type'] === 'file') ? ($of_record[$sid] ?? null) : ($use['owner_type'] === 'form_records'),
+            // A form record's text; null where that cannot be told.
+            'from_record' => (($use['owner_type'] === 'file') || array_key_exists($sid, $of_record)) ? ($of_record[$sid] ?? null) : ($use['owner_type'] === 'form_records'),
             'field'      => (string) $use['field'],
             'before'     => isset($beside['before']) ? $beside['before']['text'] : '',
             'after'      => isset($beside['after']) ? $beside['after']['text'] : '',

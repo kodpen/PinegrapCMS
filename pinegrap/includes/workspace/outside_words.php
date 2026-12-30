@@ -98,8 +98,8 @@ function ws_outside_words_team_texts()
  * ws_outside_words_tool(), and for the texts of the translation store whose
  * they are. A row names the owner its neighbours and its earlier wording are
  * read from too (pg_tr_context()), so that owner says it for the whole row; a
- * text the team also uses is told by the team's owner. A picture's row is the
- * team's only where it says no form record holds the picture. Asked before the
+ * text the team also uses is told by the team's owner. A row is the team's
+ * only where it says it is no form record's (from_record). Asked before the
  * answer is handed over. Pure.
  *
  * @param string $name
@@ -124,9 +124,7 @@ function ws_outside_words_given($name, $args, $result)
     $rows = is_array($result) ? ($result['read']['data'] ?? null) : null;
 
     foreach (is_array($rows) ? $rows : array(null) as $row) {
-        $owner = $row['where']['owner_type'] ?? '';
-
-        if (!in_array($owner, ws_outside_words_team_texts(), true) || (($owner === 'file') && (($row['where']['from_record'] ?? null) !== false))) {
+        if (!in_array($row['where']['owner_type'] ?? '', ws_outside_words_team_texts(), true) || (($row['where']['from_record'] ?? null) !== false)) {
             return true;
         }
     }

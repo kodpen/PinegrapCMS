@@ -171,7 +171,7 @@ function test_workspace_outside_words_translations_every_caller_asks_the_answer(
 	$args = array('kind' => 'translation_strings');
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second_names.php');
 	pg_assert_same(array(), ws_keeper_names_in('read_module', $args, $answer));
-	$answer['read']['data'][0]['where']['owner_type'] = 'page';
+	$answer['read']['data'][0]['where'] = array('owner_type' => 'page', 'from_record' => false);
 	pg_assert_same(array('Five words of a title'), ws_keeper_names_in('read_module', $args, $answer));
 
 	foreach (array('ws_keeper_names_in', 'ws_keeper_told_by', 'ws_keeper_answer_of', 'ws_memory_outside_seen') as $caller) {
