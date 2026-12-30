@@ -456,6 +456,7 @@ function ws_keeper_allow_duty_html($viewer, $duty, $assistant, $job = null, $pro
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_services.php');
     $id = 'ws-keeper-allow-' . $duty['key'];
+    $duty['notes'] = ws_keeper_notes_left($duty);
     $name = ($duty['name'] !== '') ? $duty['name'] : mb_substr($duty['text'], 0, 80);
     $shown = $proposes ? ws_keeper_duty_proposing($duty) : $duty;
     $changes = $proposes ? '' : ws_keeper_allow_changes_html($duty, $off);

@@ -21,6 +21,10 @@ description: A duty of the Site keeper asked about again ("Change", then "Contin
 ## What if the words did change and a right goes?
 - The new reading holds, and the card says it in the open under "Allowed now, and gone with this plan" (`ws_keeper_plan_lost()`, `ws_keeper_allow_lost_html()`): "Until now it publishes by itself; once you allow this plan, it does not any more.", a level from and to, one line for a duty that can no longer be done.
 
+## Why did a note say "Publishing: left out" under a publishing switch that was on?
+- The note was wrong, not the switch. A page the duty made (`publish`) and an article (`form.update.complete`) are two ways to publish with one name on the screen; the answer often names both, and the one with no area behind it is dropped with a note.
+- `ws_keeper_notes_left()` draws no note that calls a right left out while the duty holds it, for every code. A new code that says so gets its line there and in the test.
+
 Tests: `tests/site_keeper_plan_stands_test.php`.
 
 Related: docs/memory/workspace/site-keeper-plan.md, docs/memory/workspace/site-keeper-permission-kept.md, docs/memory/workspace/keeper-permission-step.md, docs/memory/workspace/site-keeper-publish-day.md

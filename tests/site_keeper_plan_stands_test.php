@@ -254,3 +254,54 @@ function test_site_keeper_stands_the_box_holds_the_daily_number()
 
 	pg_assert_contains('Do not write how many publications a day are made', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan_ask.php'));
 }
+
+// With the switch on no line says that publishing was left out.
+function test_site_keeper_stands_no_note_against_publishing()
+{
+	$answer = site_keeper_stands_answer();
+	unset($answer['areas']['page_new']);
+	$duty = site_keeper_stands_read($answer)['duties'][0];
+	$note = array('code' => 'idle', 'about' => 'publish');
+	site_keeper_plan_test_has($duty, 'idle', 'publish', 'the answer named both ways of publishing');
+	pg_assert_same(array('form.update.complete'), $duty['tier3'], 'the switch was right');
+
+	$html = site_keeper_stands_drawn('ws_keeper_allow_duty_html', array('id' => 1), $duty, 'W');
+	pg_assert_contains('data-off="tier3" data-name="form.update.complete"', $html);
+	pg_assert_same(false, strpos($html, h(ws_keeper_note_text($note))));
+
+	$without = array('tier3' => array()) + $duty;
+	pg_assert_contains(h(ws_keeper_note_text($note)), site_keeper_stands_drawn('ws_keeper_allow_duty_html', array('id' => 1), $without, 'W'), 'a duty that publishes nothing still says it');
+}
+
+// Every code there is, against a duty that holds the right and one that does not.
+function test_site_keeper_stands_no_code_speaks_against_the_entry()
+{
+	$rights = array('page_new', 'records', 'files', 'publish', 'after_web', 'at_night', 'outside_texts', 'web_search', 'form.update.complete', 'order', 'order.created', 'order.update.status', 'Calendar', 'Calendar: today', 'example.com');
+	// What each code says of the right it names.
+	$left = array('unknown', 'duty', 'hand', 'place', 'words', 'right', 'person', 'later', 'idle', 'unread', 'web', 'site');
+	$lower = array('words_apply', 'scope');
+	$alone = array('alone', 'alone_range', 'alone_idle');
+	$whole = array('silent', 'nothing', 'no_wake', 'search');
+	$other = array('never', 'right_words', 'needs', 'untranslated', 'wake', 'every', 'wakes');
+
+	preg_match_all("/case '([a-z_]+)':/", pg_test_function_source('ws_keeper_note_text'), $match);
+	pg_assert_same(array(), array_values(array_diff($match[1], $left, $lower, $alone, $whole, $other)), 'a new code says here what it means');
+
+	$empty = ws_keeper_duty(array('key' => 'a1', 'text' => 'Words.', 'can' => true));
+	$full = array('areas' => array('page_new' => 'apply', 'records' => 'apply', 'files' => 'apply'), 'publish' => true, 'after_web' => true, 'at_night' => true, 'outside_texts' => true, 'web_search' => true,
+		'tier3' => array('form.update.complete'), 'reads' => array('order'), 'wakes' => array(array('type' => 'event', 'event' => 'order.created')), 'alone' => array(array('name' => 'order.update.status', 'words' => '')),
+		'mcp' => array(array('id' => 2, 'name' => 'Calendar', 'tools' => array('today' => 'x'))), 'web' => array('https://example.com/')) + $empty;
+
+	foreach (array_merge($left, $lower, $alone, $whole, $other) as $code) {
+		foreach (array_merge($rights, array('')) as $about) {
+			$note = array('code' => $code, 'about' => $about);
+			$says = in_array($code, $whole, true) || (in_array($code, $left, true) && ($about !== ''))
+				|| (in_array($code, $lower, true) && isset($full['areas'][$about])) || (in_array($code, $alone, true) && ($about === 'order.update.status'));
+			pg_assert_same($says ? array() : array($note), ws_keeper_notes_left(array('notes' => array($note)) + $full), "held: $code $about");
+			pg_assert_same(array($note), ws_keeper_notes_left(array('notes' => array($note), 'can' => false) + $empty), "not held: $code $about");
+		}
+	}
+
+	$note = array('code' => 'idle', 'about' => 'files');
+	pg_assert_same(array($note), ws_keeper_notes_left(array('notes' => array($note), 'areas' => array('files' => 'read')) + $empty), 'only read, nothing is changed there');
+}

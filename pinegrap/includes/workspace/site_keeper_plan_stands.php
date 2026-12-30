@@ -379,3 +379,80 @@ function ws_keeper_lost_text($viewer, $item, $duty)
 
     return lang(array('string' => '{var:1}: allowed until now, not any more', 'vars' => $about));
 }
+
+/**
+ * The notes of a duty that do not speak against what it holds: one that calls
+ * a right left out goes where the duty has that right. A page's publication
+ * and an article's bear the same name on the screen, so either stands for
+ * both. Pure.
+ *
+ * @param array $duty ws_keeper_duty()
+ * @return array[] code, about
+ */
+function ws_keeper_notes_left($duty)
+{
+    $held = array_merge($duty['tier3'], $duty['reads'], array_column($duty['alone'], 'name'), array_column($duty['mcp'], 'name'), array_map('ws_assist_outside_address_label', $duty['web']),
+        array_column(array_filter($duty['wakes'], function ($wake) {
+            return $wake['type'] === 'event';
+        }), 'event'));
+
+    foreach (array('publish', 'after_web', 'at_night', 'outside_texts', 'web_search') as $key) {
+        $held = array_merge($held, $duty[$key] ? array($key) : array());
+    }
+
+    foreach ($duty['mcp'] as $server) {
+        foreach (array_keys($server['tools']) as $tool) {
+            $held[] = $server['name'] . ': ' . $tool;
+        }
+    }
+
+    if (array_intersect(array('publish', WS_KEEPER_PUBLISH_NAME), $held)) {
+        $held = array_merge($held, array('publish', WS_KEEPER_PUBLISH_NAME));
+    }
+
+    return array_values(array_filter($duty['notes'], function ($note) use ($duty, $held) {
+        $level = $duty['areas'][$note['about']] ?? 'off';
+
+        switch ($note['code']) {
+            case 'unknown':
+            case 'duty':
+            case 'hand':
+            case 'unread':
+            case 'place':
+            case 'words':
+            case 'person':
+            case 'later':
+            case 'web':
+                return ($level === 'off') && !in_array($note['about'], $held, true);
+
+            case 'site':
+            case 'right':
+                return ($level !== 'apply') && !in_array($note['about'], $held, true);
+
+            case 'words_apply':
+                return $level !== 'apply';
+
+            // An area that is only read changes nothing.
+            case 'idle':
+                return !in_array($level, array('propose', 'apply'), true) && !in_array($note['about'], $held, true);
+
+            case 'scope':
+                return !in_array($level, array('propose', 'apply'), true);
+
+            case 'alone':
+            case 'alone_range':
+            case 'alone_idle':
+                return !in_array($note['about'], array_column($duty['alone'], 'name'), true);
+
+            case 'search':
+                return !$duty['web_search'];
+
+            case 'silent':
+            case 'nothing':
+            case 'no_wake':
+                return !$duty['can'];
+        }
+
+        return true;
+    }));
+}
