@@ -8,6 +8,11 @@ module: translate
 - Whoever may read that record. A text used by form records (`translation_uses.owner_type = 'form_records'`, `owner_id` the form page) asks for `forms:read` and the per-form rule of the submissions endpoint beside `translations:read`.
 - One condition on the uses: `pg_tr_reach_where()` in `includes/translate/reach.php`; the per-form part is `api_form_owner_filter()` of `includes/api/resources/forms.php`, never a copy. A new reader of the store asks it.
 
+## And a text whose owner cannot be told?
+- It is given to nobody over the API, MCP and Claude's queue, a reader of every record included: a text without a use, and one whose use names a page or a record that is gone (`pg_tr_reach_known()`). `pg_tr_reach_where()` always holds this condition, so it is never `''`.
+- A reader of every record (`pg_tr_reach_every()`) still sees every update with the update's own counts; its failed texts leave such a text out, and Claude's queue closes it as skipped.
+- Uses of other owners (a product, a shared component) are not asked whether the owner still stands.
+
 ## What does a caller without that right see?
 - The text is not there: not in `GET /translations/strings`, its counts, the languages' counts, a refresh's `pending` and `segments`, nor an update's counts and failed texts.
 - A hash of it is `stale` in `POST /translations` and `/translations/status`, as one the site never had; `all: true` leaves it out.

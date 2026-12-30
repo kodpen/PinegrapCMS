@@ -47,6 +47,7 @@ function pg_tr_load()
     $loaded = true;
 
     require_once(PG_FUNCTIONS_DIR . '/includes/translate/store.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/translate/reach.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/translate/extract.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/translate/render.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/translate/engines.php');
