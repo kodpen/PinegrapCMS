@@ -199,3 +199,52 @@ PHP
 		pg_assert_same(array(array(false, false), array(true, false), array(false, true), array(true, false), array(false, true)), $run, 'change, price');
 	}
 }
+
+// A flow that mails only some customers, and no profile: the panel says that
+// no e-mail tells the customer.
+function test_workspace_profile_start_events_sure_flow_in_the_panel()
+{
+	require_once(__DIR__ . '/helpers/php_run.php');
+
+	$run = pg_test_php_run(<<<'PHP'
+define('PG_FUNCTIONS_DIR', $pg_dir);
+$graph = null;
+function e($text) { return addslashes((string) $text); }
+function db_value($sql) { return '0'; }
+function lang($text) { return $text; }
+
+foreach (array(
+	'subscription_customer_price' => array('pg_subscription_price_mail_on', 'pg_subscription_told_by_mail'),
+	'subscription_change'         => array('pg_subscription_change_mails'),
+	'subscription_change_shop'    => array('pg_subscription_change_shop_mail_text'),
+	'order_ship_mark'             => array('pg_event_flow_mail_pages', 'pg_event_flow_box_sure', 'pg_event_flow_mails_of'),
+) as $file => $names) {
+	preg_match_all('/^function (\w+)\(.*?^\}/ms', str_replace("\r\n", "\n", file_get_contents($pg_dir . '/includes/fn/' . $file . '.php')), $found, PREG_SET_ORDER);
+
+	foreach ($found as $function) {
+		if (in_array($function[1], $names, true)) {
+			eval(preg_replace('/^\s*require_once\(.*$/m', '', $function[0]));
+		}
+	}
+}
+
+function pg_event_flow_mails($event, $surely = false) { return pg_event_flow_mails_of($GLOBALS['graph'], $event, array(), $surely); }
+$out = array();
+
+foreach (array('condition', 'start') as $before) {
+	$graph = array('nodes' => array(
+		array('id' => 'start', 'kind' => 'event', 'config' => array('event' => 'subscription.updated')),
+		array('id' => 'condition', 'kind' => 'condition', 'config' => array()),
+		array('id' => 'mail', 'kind' => 'email', 'config' => array('recipient' => 'record_person', 'page_id' => 0)),
+	), 'edges' => array(array('from' => 'start', 'to' => 'condition', 'on' => 'next'), array('from' => $before, 'to' => 'mail', 'on' => 'yes')));
+	$out[] = pg_subscription_change_shop_mail_text(false);
+}
+
+echo json_encode($out);
+PHP
+	);
+
+	if ($run !== null) {
+		pg_assert_same(array('No e-mail tells the customer: no campaign profile with the action Subscription Changed is on.', 'The customer is e-mailed.'), $run, 'behind a condition, straight from the start');
+	}
+}

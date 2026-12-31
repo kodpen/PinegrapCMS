@@ -61,7 +61,7 @@ function test_price_subscriptions_says_when_nobody_is_mailed()
 {
 	$rows = price_subscriptions_test_rows(array(4 => 'Tea'));
 
-	pg_assert_contains('no e-mail tells the customers of a changed price unless a flow sends one', pg_product_price_sentence($rows, price_subscriptions_test_say(array('mailed' => false)), false));
+	pg_assert_contains('No e-mail tells the customers of a changed price', pg_product_price_sentence($rows, price_subscriptions_test_say(array('mailed' => false)), false));
 	pg_assert_contains('view_email_campaign_profiles.php', pg_product_price_sentence($rows, price_subscriptions_test_say(array('mailed' => false))));
 	pg_assert_same(false, strpos(pg_product_price_sentence($rows, price_subscriptions_test_say(array('mailed' => false, 'link' => false))), 'view_email_campaign_profiles.php'), 'no link without the e-mail right');
 }

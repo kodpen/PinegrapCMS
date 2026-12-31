@@ -157,7 +157,7 @@ function pg_product_price_sentence($rows, $say, $html = true)
     } else {
         $mail = $html
             ? pg_subscription_price_unmailed_html(!empty($say['link']))
-            : lang('No campaign profile with the action Subscription Price Changed is on, so no e-mail tells the customers of a changed price unless a flow sends one.');
+            : lang('No e-mail tells the customers of a changed price: no campaign profile with the action Subscription Price Changed is on.');
     }
 
     return pg_product_off_sale_sentence($facts, $html) . ($html ? '<br>' : ' ') . ($html ? h($when) : $when) . ' ' . $mail;

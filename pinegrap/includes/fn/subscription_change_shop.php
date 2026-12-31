@@ -97,7 +97,7 @@ function pg_subscription_change_shop_mail_text($rise)
         return lang('The customer is e-mailed.');
     }
 
-    return lang('No campaign profile with the action Subscription Changed is on, so no e-mail tells the customer unless a flow sends one.');
+    return lang('No e-mail tells the customer: no campaign profile with the action Subscription Changed is on.');
 }
 
 /**

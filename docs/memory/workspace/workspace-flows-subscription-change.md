@@ -20,6 +20,6 @@ module: subscription_renewal
 ## A change that brings a dearer price: which mail?
 - One, where a campaign profile on "changed" is on or a live flow mails the customer at every run (`pg_subscription_told_by_mail()`): that mail tells the rise too. Else the price mail goes, and `changed` is told as well, for a flow that mails nobody or only some. A customer may then get two mails, which is better than none.
 - "At every run" is `pg_event_flow_box_sure()` ([[flow-mails-the-customer]]). A mail box behind a Condition, a Split, an approval or a Wait does not count: with such a flow a customer was told of a rise by nobody.
-- The panel's lines ask the same function; without a profile or a sure flow they say that no e-mail tells the customer "unless a flow sends one".
+- The panel's lines ask the same function; with a flow that mails only some and no profile they say that no e-mail tells the customer.
 
 Tests: `tests/subscription_mails_language_test.php`, `tests/workspace_flow_mail_fields_test.php`, `tests/workspace_profile_start_events_test.php`.

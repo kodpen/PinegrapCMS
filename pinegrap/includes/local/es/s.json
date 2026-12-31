@@ -7444,7 +7444,7 @@
     "Subscription number of payments": "Cantidad de pagos de la suscripción",
     "Subscription payment period": "Periodo de pago de la suscripción",
     "Subscription price changes: {var:1} customers were told of a new amount.": "Cambios de precio de suscripción: se avisó a {var:1} clientes de un importe nuevo.",
-    "Subscription price changes: {var:1} subscriptions get a new amount. No campaign profile with the action Subscription Price Changed is on, so no e-mail told the customers unless a flow sent one.": "Cambios de precio de suscripción: {var:1} suscripciones reciben un importe nuevo. No hay activado ningún perfil de campaña con la acción Precio de la suscripción cambiado, así que ningún correo avisó a los clientes, salvo que lo enviara un flujo.",
+    "Subscription price changes: {var:1} subscriptions get a new amount, and no e-mail told the customers: no campaign profile with the action Subscription Price Changed is on.": "Cambios de precio de suscripción: {var:1} suscripciones reciben un importe nuevo y ningún correo avisó a los clientes: no hay activado ningún perfil de campaña con la acción Precio de la suscripción cambiado.",
     "Subscription renewals are waiting": "Hay renovaciones de suscripciones en espera",
     "Subscription renewals: {var:1} paid, {var:2} failed, {var:3} waiting for the customer, {var:4} waiting for the payment service.": "Renovaciones de suscripción: {var:1} pagadas, {var:2} fallidas, {var:3} a la espera del cliente, {var:4} a la espera del servicio de pago.",
     "Subscription request not found": "Solicitud de suscripción no encontrada",

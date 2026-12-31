@@ -189,7 +189,7 @@ function pg_subscription_price_notices_log($noticed, $mailed)
     return array(
         'string' => $mailed
             ? 'Subscription price changes: {var:1} customers were told of a new amount.'
-            : 'Subscription price changes: {var:1} subscriptions get a new amount. No campaign profile with the action Subscription Price Changed is on, so no e-mail told the customers unless a flow sent one.',
+            : 'Subscription price changes: {var:1} subscriptions get a new amount, and no e-mail told the customers: no campaign profile with the action Subscription Price Changed is on.',
         'vars'   => array((int) $noticed),
     );
 }
@@ -203,7 +203,7 @@ function pg_subscription_price_notices_log($noticed, $mailed)
  */
 function pg_subscription_price_unmailed_html($link)
 {
-    return h(lang('No campaign profile with the action Subscription Price Changed is on, so no e-mail tells the customers of a changed price unless a flow sends one.'))
+    return h(lang('No e-mail tells the customers of a changed price: no campaign profile with the action Subscription Price Changed is on.'))
         . ($link ? ' <a href="' . h(pg_product_picture_panel_url()) . 'view_email_campaign_profiles.php">' . h(lang('My Campaign Profiles')) . '</a>' : '');
 }
 
