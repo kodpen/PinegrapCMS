@@ -91,7 +91,7 @@ function ws_change_list_over($value, $most, $label)
 function ws_change_texts_refusal($field, $value, $label)
 {
     // As each kind divides one text (a checklist's items may hold commas).
-    $entries = is_scalar($value) ? preg_split(($field[0] === 'task_items') ? '/[\r\n]+/' : '/[\r\n,]+/', (string) $value) : $value;
+    $entries = is_scalar($value) ? preg_split(($field[0] === 'task_items') ? '/[\r\n]+/' : ws_change_lines_ends($field), (string) $value) : $value;
 
     if (!is_array($entries)) {
         return lang(array('string' => '{var:1} is a list of texts.', 'vars' => $label));

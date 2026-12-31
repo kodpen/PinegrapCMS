@@ -83,13 +83,14 @@ function ws_api_plan_item_present($viewer, $event, $contacts = null)
  * @param array $event    ws_events row
  * @param array $contacts ws_api_plan_item_contacts()
  * @return array|null id, label, hidden; null for an item about nobody, or
- *                    whose contact was deleted
+ *                    whose contact was deleted, its number given again or not
  */
 function ws_api_plan_item_contact($event, $contacts)
 {
     $id = (int) ($event['contact_id'] ?? 0);
 
-    if ((($event['kind'] ?? '') !== 'visit') || ($id <= 0) || !array_key_exists($id, $contacts)) {
+    if ((($event['kind'] ?? '') !== 'visit') || ($id <= 0) || !array_key_exists($id, $contacts)
+        || !pg_contact_since_holds($id, (int) ($event['created_at'] ?? 0))) {
         return null;
     }
 

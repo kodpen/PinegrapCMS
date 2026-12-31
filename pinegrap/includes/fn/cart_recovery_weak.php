@@ -471,7 +471,7 @@ function pg_cart_recovery_weak_orders(array $order_ids)
                         AND (" . pg_stock_web_sql('products', 'public') . " <= 0)
                         AND (products.backorder = 0)) AS stock_out
             FROM orders
-            LEFT JOIN contacts ON (contacts.id = orders.contact_id) AND (orders.contact_id <> 0)
+            LEFT JOIN contacts ON (contacts.id = orders.contact_id) AND (orders.contact_id <> 0)" . pg_contact_since_sql('orders', null) . "
             WHERE orders.id IN (" . implode(',', array_fill(0, count($ids), '?')) . ")",
             array_map('strval', $ids));
 

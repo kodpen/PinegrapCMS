@@ -42,9 +42,17 @@ $payables = erp_aging_summary('purchase', $today, 5, $open_rows);
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_openings.php');
 $receivables_opened = erp_openings_left('sales', $today, 0, $open_documents);
 $payables_opened = erp_openings_left('purchase', $today, 0, $open_documents);
-unset($open_documents, $open_rows);
 $cash = erp_aging_cash_total();
 $buckets = erp_aging_buckets();
+// The invoice list does not show a line of an opening balance.
+$due_soon_url = erp_opening_lines_list_url($open_rows, 'due_soon', 'erp_invoices.php?filter=due_week&direction=sales');
+$bucket_urls = array();
+
+foreach (array_keys($buckets) as $key) {
+    $bucket_urls[$key] = erp_opening_lines_list_url($open_rows, $key, 'erp_invoices.php?filter=open&direction=sales&bucket=' . $key);
+}
+
+unset($open_documents, $open_rows);
 
 // Cash is a right of its own (manage_erp_cash): someone who may read the
 // accounts need not see what the tills hold. The till card, today's figures
@@ -57,7 +65,6 @@ $card = function ($label, $figure, $note, $icon, $url, $figure_class = '', $tint
     return pg_report_view_figure($label, $figure, $icon, $tint, $note) + array('url' => $url, 'class' => $figure_class);
 };
 
-// The invoice list does not show a line of an opening balance.
 $overdue_url = pg_erp_overdue_list_url();
 
 $output_cards = array(
@@ -73,7 +80,7 @@ $output_cards = array(
         ($receivables['overdue_count'] > 0) ? 'fg-danger' : '', 'amber'),
     $card(lang('Due within 7 days'), erp_money_out($receivables['due_soon_base']),
         lang(array('string' => '{var:1} document(s) fall due', 'vars' => $receivables['due_soon_count'])),
-        'bi-calendar-week', 'erp_invoices.php?filter=due_week&direction=sales', '', 'blue'),
+        'bi-calendar-week', $due_soon_url, '', 'blue'),
 );
 
 // This month's result and what is spent: the profit report for the month so
@@ -229,7 +236,7 @@ foreach ($buckets as $key => $label) {
                             <th scope="row"><span class="pg-unread-dot d-inline-block ' . $bucket_classes[$key] . ' me-3"></span>' . h($label) . '</th>
                             <td class="text-end fg-secondary">' . (($amount > 0 && $share === 0) ? '&lt;' . erp_percent_text(1) : erp_percent_text($share)) . '</td>
                             <td class="text-end">' . (($amount > 0)
-                                ? '<a href="erp_invoices.php?filter=open&amp;direction=sales&amp;bucket=' . h($key) . '" class="pg-link-body-emphasis">' . h(erp_money_out($amount)) . '</a>'
+                                ? '<a href="' . h($bucket_urls[$key]) . '" class="pg-link-body-emphasis">' . h(erp_money_out($amount)) . '</a>'
                                 : '<span class="fg-secondary">' . h(erp_money_out(0)) . '</span>') . '</td>
                         </tr>';
 }
