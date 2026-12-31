@@ -101,7 +101,8 @@ echo json_encode(array(
 	'window'      => ws_channel_activity_windows(array($agent))[0]['words'],
 	'claude_today' => ws_assistants_list_claude($facts, $at + 60)['line'],
 	'claude_older' => ws_assistants_list_claude($facts, $at + 5 * 86400)['line'],
-	'decide_by'   => implode(' ', ws_assist_record_sentence(array('kind' => 'waiting', 'values' => array('pending' => 1, 'until' => $at)), $context)['detail']),
+	'decide_by'   => array(implode(' ', ws_assist_record_sentence(array('kind' => 'waiting', 'values' => array('pending' => 1, 'until' => $at)), $context)['detail']), date('Y', $at) === date('Y')),
+	'decide_soon' => array(implode(' ', ws_assist_record_sentence(array('kind' => 'waiting', 'values' => array('pending' => 1, 'until' => $soon = time())), $context)['detail']), pg_short_time_text($soon, 'day_and_time')),
 	'record_time' => ws_assist_record_rows(array(array('t' => $at, 'kind' => 'waiting', 'values' => array('pending' => 1))), array(), 0, $context, array())[0]['time'],
 	'model_due'   => ws_status_ai_tasks(array(array('id' => 1, 'title' => 't', 'due' => 'x', 'due_date' => '2026-12-24', 'days' => 0)))[0],
 	'at_once'     => ws_scheduled_rule_text(array(), array('type' => 'at', 'date' => '2026-12-24', 'time' => '16:05', 'repeat' => 'none')),
@@ -204,7 +205,9 @@ function workspace_dates_site_format_check($date_format, $time_format, $date_tim
 	pg_assert_contains('resets ' . $day . ' ' . $time, $result['window']);
 	pg_assert_contains('last run ' . $time, $result['claude_today']);
 	pg_assert_contains('last run ' . $date_time, $result['claude_older']);
-	pg_assert_contains('decide by ' . $day . ' ' . $time, $result['decide_by']);
+	// The year stands only in a date of another year than today's.
+	pg_assert_contains('decide by ' . ($result['decide_by'][1] ? $day . ' ' . $time : $date_time), $result['decide_by'][0]);
+	pg_assert_contains('decide by ' . $result['decide_soon'][1], $result['decide_soon'][0], 'this year');
 	pg_assert_same($clock, $result['record_time']);
 
 	// Scheduled actions: when one runs, as its card, list and preview say it.
