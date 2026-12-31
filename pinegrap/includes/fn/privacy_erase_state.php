@@ -395,6 +395,10 @@ function pg_privacy_erase_empty_scope(array $scope)
 
     $scope['meant'] = null;
 
+    if (isset($scope['number_meant'])) {
+        $scope['number_meant'] = null;
+    }
+
     return $scope;
 }
 

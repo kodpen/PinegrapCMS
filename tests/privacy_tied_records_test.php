@@ -158,6 +158,20 @@ function test_privacy_tied_records_what_a_message_is_about()
 	}
 }
 
+// A scope emptied for a trial run asks for nobody, by a number either.
+function test_privacy_tied_records_an_emptied_scope()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_tied_records.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_erase_state.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_sent_copies.php');
+
+	$whose = pg_privacy_whose(array('person' => array('contact_ids' => array(2), 'user_ids' => array(), 'emails' => array('a@example.com')), 'contacts' => array()));
+	$empty = pg_privacy_erase_empty_scope(array('meant' => $whose, 'number_meant' => $whose, 'phones' => array('491711234567'), 'emails' => array('a@example.com')));
+	pg_assert_same(array(null, null), array($empty['meant'], $empty['number_meant']));
+	pg_assert_same(array(), pg_privacy_note_numbers($empty), 'no number to look for');
+	pg_assert_same('', pg_privacy_erase_where(array('recipient' => 'phones'), $empty, 'sms_outbox'));
+}
+
 // Every lookup of the copy and of the erasure says whose the records are.
 function test_privacy_tied_records_every_reader_asks()
 {
