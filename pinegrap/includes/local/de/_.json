@@ -4070,6 +4070,7 @@
     "{var:1}: {var:2} anonymised": "{var:1}: {var:2} anonymisiert",
     "{var:1}: {var:2} are removed": "{var:1}: {var:2} werden entfernt",
     "{var:1}: {var:2} arrows out, {var:3} in": "{var:1}: {var:2} Pfeile hinaus, {var:3} hinein",
+    "{var:1}: {var:2} asked, {var:3} free at the restore.": "{var:1}: {var:2} angefragt, {var:3} beim Wiederherstellen frei.",
     "{var:1}: {var:2} asked, {var:3} free now.": "{var:1}: {var:2} angefragt, {var:3} jetzt frei.",
     "{var:1}: {var:2} by {var:3}% on {var:4} record{suffix:4} ({var:5})": "{var:1}: {var:2} um {var:3} % bei {var:4} Datensätzen ({var:5})",
     "{var:1}: {var:2} counted.": "{var:1}: {var:2} gezählt.",
