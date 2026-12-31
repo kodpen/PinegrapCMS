@@ -236,8 +236,10 @@ function pg_privacy_people_own(array $mine, array $others)
 /**
  * The tables a person is looked up in by address, number or a key of them,
  * and how each says whose a record is: email (the address column), contact,
- * user, name (columns, or SQL where a column alone would mislead). A table
- * that is not here says nothing of the person.
+ * user, name (columns, or SQL where a column alone would mislead), about (the
+ * column that names the record a message was sent about). One person's
+ * address alone takes every row of a table with by_address. A table that is
+ * not here says nothing of the person.
  *
  * @return array
  */
@@ -250,9 +252,10 @@ function pg_privacy_address_owners()
         'bookings'              => array('email' => 'email', 'user' => 'user_id', 'name' => array('name'), 'name_first' => true),
         'order_withdrawals'     => array('email' => 'email', 'user' => 'user_id', 'name' => array('name')),
         'waiting_tickets'       => array('email' => 'email', 'contact' => 'contact_id', 'name' => array('name')),
-        'erp_accounts'          => array('email' => 'email', 'contact' => 'contact_id', 'name' => array('title')),
-        'chat_conversations'    => array('email' => 'party_email', 'user' => 'initiator_user_id', 'name' => array('party_name')),
-        'ws_mail_conversations' => array('email' => 'customer_email', 'contact' => 'contact_id', 'user' => 'user_id', 'name' => array('customer_name')),
+        // pg_privacy_person_accounts() says whose each account found is.
+        'erp_accounts'          => array('email' => 'email', 'contact' => 'contact_id', 'name' => array('title'), 'by_address' => true),
+        'chat_conversations'    => array('by_address' => true, 'email' => 'party_email', 'user' => 'initiator_user_id', 'name' => array('party_name')),
+        'ws_mail_conversations' => array('by_address' => true, 'email' => 'customer_email', 'contact' => 'contact_id', 'user' => 'user_id', 'name' => array('customer_name')),
         'ws_approval_guests'    => array('email' => 'email', 'name' => array('name')),
         'prototype_links'       => array('email' => 'approver_email', 'name' => array('approver_name')),
         'application_reviewers' => array('email' => 'email', 'user' => 'user_id', 'name' => array('name')),
@@ -268,14 +271,19 @@ function pg_privacy_address_owners()
         'consent_log'           => array('contact' => 'contact_id', 'user' => 'user_id'),
         'email_recipients'      => array('contact' => 'contact_id'),
         'feedback_responses'    => array('contact' => 'contact_id'),
-        'whatsapp_outbox'       => array('contact' => 'contact_id'),
+        'whatsapp_outbox'       => array('contact' => 'contact_id', 'about' => 'reference'),
         'whatsapp_inbox'        => array('contact' => 'contact_id'),
+        'sms_outbox'            => array('about' => 'reference'),
+        'mail_outbox'           => array('about' => 'properties'),
+        'membership_activations' => array('contact' => 'contact_id', 'user' => 'user_id'),
+        'customer_rhythm'       => array('contact' => 'contact_id'),
+        'volunteers'            => array('contact' => 'contact_id'),
     );
 }
 
 /**
- * The records of a shared address left out because nobody can be told from
- * them, counted once each: what the screens say beside a pack or an erasure.
+ * The records of a shared address left out because they name nobody, or
+ * somebody not ticked who has no contact and no account, counted once each: what the screens say beside a pack or an erasure.
  *
  * @param string|null $table  null to read the count
  * @param int[]       $ids
@@ -462,9 +470,10 @@ function _pg_privacy_people_live($table, $column, array $ids)
  * @param string $table
  * @param string $column
  * @param array  $values
+ * @param string $only    a further condition, '' for none
  * @return array[]
  */
-function _pg_privacy_address_rows($table, $column, array $values)
+function _pg_privacy_address_rows($table, $column, array $values, $only = '')
 {
     $where = _pg_privacy_export_in($column, $values);
 
@@ -484,17 +493,33 @@ function _pg_privacy_address_rows($table, $column, array $values)
         }
     }
 
-    return (array) db_items("SELECT id, " . $column . " AS value,
+    // The source stands in an e-mail's properties as they are written: a quote
+    // inside the message's own text is escaped there.
+    $about = $owners['about'] ?? '';
+    $about = (($about !== '') && $has($about))
+        ? (($about === 'properties') ? "CASE WHEN LOCATE('\"source\":\"', properties) > 0 THEN SUBSTRING_INDEX(SUBSTRING_INDEX(properties, '\"source\":\"', -1), '\"', 1) ELSE '' END" : $about) : '';
+
+    $rows = (array) db_items("SELECT id, " . $column . " AS value,
             " . ((isset($owners['contact']) && $has($owners['contact'])) ? $owners['contact'] : '0') . " AS contact_id,
             " . ((isset($owners['user']) && $has($owners['user'])) ? $owners['user'] : '0') . " AS user_id,
-            " . ($names ? "CONCAT_WS(' ', " . implode(', ', $names) . ")" : "''") . " AS name
+            " . ($names ? "CONCAT_WS(' ', " . implode(', ', $names) . ")" : "''") . " AS name" . (($about !== '') ? ", created_at AS made, " . $about . " AS about" : '') . "
         FROM `" . $table . "`
-        WHERE " . $where);
+        WHERE " . $where . (($only !== '') ? ' AND ' . $only : ''));
+
+    if (($about === '') || !$rows) {
+        return $rows;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_tied_records.php');
+
+    return pg_privacy_message_owners($rows);
 }
 
 /**
  * Of records with whose they are, the ids about the people meant. One of
- * nobody that was found by a value only they have is theirs.
+ * nobody that was found by a value only they have is theirs. One without a
+ * contact and an account that is not taken is counted as left out, unless
+ * only those without a name are asked for (nameless).
  *
  * @param string  $table
  * @param array[] $rows   _pg_privacy_address_rows()
@@ -505,18 +530,25 @@ function _pg_privacy_address_rows($table, $column, array $values)
  */
 function _pg_privacy_address_ids($table, array $rows, array $meant, array $at = array())
 {
+    if (!empty($meant['one'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_tied_records.php');
+
+        return _pg_privacy_export_ids(array_diff(_pg_privacy_export_column($rows, 'id'), pg_privacy_tied_ids($table, $rows, $meant)));
+    }
+
     $live = array(
         'contacts' => _pg_privacy_people_live('contacts', 'id', array_column($rows, 'contact_id')),
         'users'    => _pg_privacy_people_live('user', 'user_id', array_column($rows, 'user_id')),
     );
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_old_numbers.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_tied_records.php');
     $own = pg_email_spellings($meant['own'] ?? array());
     $name_first = !empty(pg_privacy_address_owners()[$table]['name_first']);
     $ids = array();
     $left = array();
     $by = array();
 
-    foreach ($rows as $row) {
+    foreach (pg_privacy_tied_since($table, $rows) as $row) {
         $by_name = $name_first && (pg_privacy_name_fold($row['name']) !== '');
         $is = pg_privacy_row_is_meant($by_name ? 0 : pg_privacy_held_contact($table, $row, $meant), $by_name ? 0 : (int) $row['user_id'], $row['name'], $meant, $live);
 
@@ -524,9 +556,13 @@ function _pg_privacy_address_ids($table, array $rows, array $meant, array $at = 
             $is = true;
         }
 
+        // One in the name of somebody not ticked, with nobody behind it, is
+        // left out as well as one that names nobody.
+        $named = ($is === false) && empty($meant['nameless']) && !in_array((int) $row['contact_id'], $live['contacts'], true) && !in_array((int) $row['user_id'], $live['users'], true);
+
         if ($is) {
             $ids[] = (int) $row['id'];
-        } elseif ($is === null) {
+        } elseif (($is === null) || $named) {
             $left[] = (int) $row['id'];
             $by = array_merge($by, $at[(int) $row['id']] ?? array($row['value']));
         }
@@ -543,14 +579,15 @@ function _pg_privacy_address_ids($table, array $rows, array $meant, array $at = 
 
 /**
  * The condition finding a person's records in a table by an address, a
- * number or a key of them. Without a choice to make it is the plain "column
- * IN (…)"; with one, the ids of the records about the people meant.
+ * number or a key of them. For one person it is "column IN (…)" without the
+ * records tied to somebody else; with a choice made, the ids of the records
+ * about the people meant.
  *
  * @param string     $table
  * @param string     $column
  * @param array      $values
- * @param array|null $meant   pg_privacy_people_choice() with own; null when
- *                            the address is not shared
+ * @param array|null $meant   pg_privacy_whose(); null asks nobody whose a
+ *                            record is
  * @param string     $alias   the table's alias in the query, with its dot
  * @return string  '' when there is nothing to find
  */
@@ -562,6 +599,14 @@ function pg_privacy_address_where($table, $column, array $values, $meant, $alias
 
     if (!$values || !pg_schema_has($table, $column)) {
         return '';
+    }
+
+    if (!empty($meant['one'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_tied_records.php');
+        $found = _pg_privacy_export_in($alias . $column, $values);
+        $tied = _pg_privacy_export_in($alias . 'id', pg_privacy_tied_by_value($table, $column, $values, $meant));
+
+        return ($tied === '') ? $found : '(' . $found . ' AND NOT ' . $tied . ')';
     }
 
     return _pg_privacy_export_in($alias . 'id', _pg_privacy_address_ids($table, _pg_privacy_address_rows($table, $column, $values), $meant));
@@ -606,8 +651,9 @@ function _pg_privacy_form_rows(array $form_ids)
 }
 
 /**
- * Of form submissions that hold an address in a field, those about the
- * people meant; all of them when the address is not shared.
+ * Of form submissions an earlier revision of which held an address in a
+ * field, those about the people meant (pg_privacy_revised_not_tied() for one
+ * person).
  *
  * @param int[]      $form_ids
  * @param array|null $meant
@@ -616,12 +662,18 @@ function _pg_privacy_form_rows(array $form_ids)
  */
 function pg_privacy_address_form_ids(array $form_ids, $meant, array $at = array())
 {
+    if (!empty($meant['one'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_tied_records.php');
+
+        return pg_privacy_revised_not_tied($form_ids, $meant);
+    }
+
     return is_array($meant) ? _pg_privacy_address_ids('forms', _pg_privacy_form_rows($form_ids), $meant, $at) : $form_ids;
 }
 
 /**
  * Of form fields that hold an address, those in a submission or an order
- * about the people meant; all of them when the address is not shared.
+ * about the people meant (pg_privacy_cells_not_tied() for one person).
  *
  * @param int[]      $cell_ids  form_data ids
  * @param array|null $meant
@@ -633,7 +685,14 @@ function pg_privacy_address_cell_ids(array $cell_ids, $meant)
         return $cell_ids;
     }
 
-    $cells = (array) db_items("SELECT id, form_id, order_id, data FROM form_data WHERE " . _pg_privacy_export_in('id', $cell_ids));
+    $cells = (array) db_items("SELECT id, form_id, order_id, form_field_id, data FROM form_data WHERE " . _pg_privacy_export_in('id', $cell_ids));
+
+    if (!empty($meant['one'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_tied_records.php');
+
+        return pg_privacy_cells_not_tied($cells, $meant);
+    }
+
     $at = array('form_id' => array(), 'order_id' => array());
 
     foreach ($cells as $cell) {
@@ -655,18 +714,22 @@ function pg_privacy_address_cell_ids(array $cell_ids, $meant)
  * holds: people staff can tick though they have no contact.
  *
  * @param string[] $emails
- * @return string[]
+ * @return array[]  folded name => name, emails (those its records carry), and
+ *                  counts: false when only tables one person's address alone
+ *                  takes (by_address) carry it, which do not make the address
+ *                  shared
  */
 function pg_privacy_address_names(array $emails)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_erase_state.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_tied_records.php');
 
     $names = array();
     $rows = array();
 
     foreach (pg_privacy_address_owners() as $table => $owners) {
         if (isset($owners['email'], $owners['name']) && pg_schema_has($table, $owners['email'])) {
-            $found = _pg_privacy_address_rows($table, $owners['email'], $emails);
+            $found = pg_privacy_tied_since($table, _pg_privacy_address_rows($table, $owners['email'], $emails));
 
             // One whose person is erased names nobody.
             if ($found && ($table === 'privacy_requests')) {
@@ -683,14 +746,16 @@ function pg_privacy_address_names(array $emails)
                 });
             }
 
-            $rows = array_merge($rows, array_values($found));
+            foreach ($found as $row) {
+                $rows[] = array('counts' => empty($owners['by_address'])) + $row;
+            }
         }
     }
 
     $by_address = _pg_privacy_export_in('data', $emails);
 
     if ($by_address !== '') {
-        $rows = array_merge($rows, _pg_privacy_form_rows((array) db_values("SELECT DISTINCT form_id FROM form_data WHERE (form_id > 0) AND " . $by_address . " LIMIT 5000")));
+        $rows = array_merge($rows, pg_privacy_tied_since('forms', _pg_privacy_form_rows((array) db_values("SELECT DISTINCT form_id FROM form_data WHERE (form_id > 0) AND " . $by_address . " LIMIT 5000"))));
     }
 
     $contacts = _pg_privacy_people_live('contacts', 'id', array_column($rows, 'contact_id'));
@@ -698,11 +763,16 @@ function pg_privacy_address_names(array $emails)
 
     foreach ($rows as $row) {
         if (!in_array((int) $row['contact_id'], $contacts, true) && !in_array((int) $row['user_id'], $users, true) && (pg_privacy_name_fold($row['name']) !== '')) {
-            $names[pg_privacy_name_fold($row['name'])] = $row['name'];
+            $name = pg_privacy_name_fold($row['name']);
+            $one = $names[$name] ?? array('emails' => array(), 'counts' => false);
+            $counts = !empty($row['counts'] ?? true);
+            // A form does not say which of the addresses it was found by.
+            $at = !$counts ? array() : (((string) $row['value'] === '') ? $emails : array(pg_privacy_normalize_email($row['value'])));
+            $names[$name] = array('name' => $row['name'], 'emails' => array_values(array_unique(array_merge($one['emails'], $at))), 'counts' => $one['counts'] || $counts);
         }
     }
 
-    return array_values($names);
+    return $names;
 }
 
 /**
@@ -714,11 +784,12 @@ function pg_privacy_address_names(array $emails)
  * @param array      $seed   pg_privacy_export_seed()
  * @param array      $input  people (the ticked keys), address_only
  * @param array|null $kept   pg_privacy_address_kept()
+ * @param array[]    $names  pg_privacy_address_names()
  * @return array  found with people (and in it kept), choose (bool), meant
  */
-function pg_privacy_people_narrow(array $found, array $seed, array $input, $kept = null)
+function pg_privacy_people_narrow(array $found, array $seed, array $input, $kept = null, array $names = array())
 {
-    $people = pg_privacy_people(array_values($found['contacts']), array_values($found['users']), pg_privacy_address_names($found['person']['emails'])) + array('kept' => $kept);
+    $people = pg_privacy_people(array_values($found['contacts']), array_values($found['users']), array_column($names, 'name')) + array('kept' => $kept);
     $meant = pg_privacy_people_choice($people, $input['people'] ?? null, !empty($input['address_only']));
     $choose = ($meant === null);
 
@@ -743,10 +814,12 @@ function pg_privacy_people_narrow(array $found, array $seed, array $input, $kept
     $person['contact_ids'] = _pg_privacy_export_ids($meant['contact_ids']);
 
     // What somebody of the address who is not meant has too says nothing,
+    // nor does one with the name of such a person on a record of it,
     // nor does an address an earlier erasure found shared.
     $others = pg_privacy_export_merge(array(), array_diff_key($found['users'], $users), array_diff_key($found['contacts'], $contacts));
     $meant['others_phones'] = pg_privacy_export_phones(array_values(array_diff_key($found['contacts'], $contacts)));
-    $meant['own'] = pg_privacy_people_own($person['emails'], array_merge($others['emails'], $seed['emails'], $kept['emails'] ?? array()));
+    $named = array_column(array_diff_key($names, array_flip($meant['names'])), 'emails');
+    $meant['own'] = pg_privacy_people_own($person['emails'], array_merge($others['emails'], $seed['emails'], $kept['emails'] ?? array(), ...array_values($named)));
 
     return array('person' => $person, 'users' => $users, 'contacts' => $contacts, 'people' => $people, 'choose' => $choose, 'meant' => $meant);
 }
@@ -866,7 +939,7 @@ function pg_privacy_people_input(array $post)
 }
 
 /**
- * The sentence for the records left out because they name nobody; '' for
+ * The sentence for the records pg_privacy_address_left() counts; '' for
  * none. Pure but for lang().
  *
  * @param int $count
@@ -879,8 +952,8 @@ function pg_privacy_address_left_text($count)
     }
 
     return ((int) $count === 1)
-        ? lang('1 record carries only the address and is left out: it cannot be told whose it is.')
-        : lang(array('string' => '{var:1} records carry only the address and are left out: it cannot be told whose they are.', 'vars' => array(pg_format_number((int) $count, 0))));
+        ? lang('1 record of this address is left out: it carries only the address, or the name of somebody who is not ticked.')
+        : lang(array('string' => '{var:1} records of this address are left out: they carry only the address, or the name of somebody who is not ticked.', 'vars' => array(pg_format_number((int) $count, 0))));
 }
 
 /**

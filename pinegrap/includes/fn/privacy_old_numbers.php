@@ -483,7 +483,8 @@ function pg_privacy_old_records(array $lines, array $held = array(), array $emai
  * the records of the old numbers stand with those that carry only it. Pure.
  *
  * @param array[]    $lines     pg_privacy_old_lines()
- * @param array[]    $contacts  everybody who has the address now
+ * @param array[]    $contacts  everybody who has the address now, and the
+ *                              names its records carry
  * @param array|null $kept      pg_privacy_address_kept()
  * @return array|null  the mark, null when the address is one person's
  */

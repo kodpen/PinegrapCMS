@@ -6,9 +6,10 @@ module: privacy_people, privacy_own_forms
 
 ## Whose records does a personal data request take?
 - A personal data request answered for one person never hands out or erases another person's records (architect, 2026-12-23).
-- When the contacts of an address carry different names, "Who is meant?" lists the people and staff tick them; nobody ticked is refused. With one name there is no extra step, unless an earlier erasure found the address shared (`address-shared-once.md`).
+- When the contacts of an address, or its records without a contact (`address-names-counted.md`), carry different names, "Who is meant?" lists the people and staff tick them; nobody ticked is refused. With one name there is no extra step, unless an earlier erasure found the address shared (`address-shared-once.md`).
 - Records that carry only the address have a tick of their own; without it they are left out and the screen says how many.
 - Records that carry only a shared phone number have their own: `shared-phone-number-tick.md`.
+- With one name at the address, a record tied to another contact or account stays that one's: `tied-record-goes-by-owner.md`.
 - What a pack holds is unchanged (owner, 2026-10-28).
 
 ## Which form submissions carry only the address?
