@@ -609,13 +609,20 @@ function pg_sw_apply_tokens($template, $row, $custom = array(), $extra = array()
 
 // What a signature field prints: $names is the drawing's file name, several
 // joined with ', ' (pg_sw_index_form_data()). In text the pictures, as a
-// written layout prints them; with $as_text the first one's address, escaped.
+// written layout prints them, and in an e-mail, where no picture loads, the
+// words that say it was signed; with $as_text the first one's address, escaped.
 function pg_sw_signature_output($names, $as_text)
 {
     $names = explode(', ', (string)$names);
     if ($as_text) return h((defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . encode_url_path($names[0]));
     $out = array();
-    foreach ($names as $name) $out[] = prepare_form_data_for_output($name, 'signature');
+    $email = !empty(pg_sw_render_context()['email']);
+    if ($email) require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_view_signature.php');
+    foreach ($names as $name) {
+        $out[] = $email
+            ? h(pg_form_view_signature_words(true, false, pg_signature_file_method_note($name)))
+            : prepare_form_data_for_output($name, 'signature');
+    }
     return implode(' ', $out);
 }
 

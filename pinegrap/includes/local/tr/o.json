@@ -917,6 +917,7 @@
     "One invoice can stand for {var:1} orders at most.": "Bir faturaya en çok {var:1} sipariş girebilir.",
     "One invoice for all your temporary staff": "Tüm geçici personeliniz için tek fatura",
     "One invoice for several orders comes with the software update; run the update to use it.": "Birden çok sipariş için tek fatura yazılım güncellemesiyle gelir; kullanmak için güncellemeyi çalıştırın.",
+    "One invoice for the selected orders": "Seçili siparişlere tek fatura",
     "One invoice for the whole team": "Tüm ekip için tek fatura",
     "One is enough": "Biri yeter",
     "One item a line, or a list a box before gave.": "Her satıra bir öğe ya da önceki bir kutunun verdiği liste.",

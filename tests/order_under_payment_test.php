@@ -99,7 +99,9 @@ function test_order_under_payment_stripe_answers()
 		'voucher'              => array(array('status' => 'requires_action', 'next_action' => array('type' => 'multibanco_display_details')), 3 * 86400, 'waiting'),
 		'transfer'             => array(array('status' => 'requires_action', 'next_action' => array('type' => 'display_bank_transfer_instructions')), 9 * 86400, 'waiting'),
 		'a step not known yet' => array(array('status' => 'requires_action', 'next_action' => array('type' => 'something_new')), 86400, 'waiting'),
-		'refused'              => array(array('status' => 'requires_payment_method'), 60, 'none'),
+		'refused'              => array(array('status' => 'requires_payment_method', 'last_payment_error' => array('code' => 'card_declined')), 60, 'none'),
+		'card not confirmed'   => array(array('status' => 'requires_payment_method'), 60, 'none'),
+		'a state not known yet' => array(array('status' => 'something_new'), 60, ''),
 		'cancelled'            => array(array('status' => 'canceled'), 60, 'none'),
 		'paid'                 => array(array('status' => 'succeeded'), 86400, 'paid'),
 		'held'                 => array(array('status' => 'requires_capture'), 86400, 'authorized'),
@@ -110,7 +112,7 @@ function test_order_under_payment_stripe_answers()
 		$answer = order_under_payment_test_stripe($case[0], $case[1], $asked);
 		pg_assert_same($case[2], $answer['status'], $label);
 		pg_assert_same(array(), array_values(preg_grep('/^GET /', $asked, PREG_GREP_INVERT)), $label . ': only read');
-		pg_assert_same($label === 'left at the bank', !empty($answer['raw']['withdraw']), $label);
+		pg_assert_same(in_array($label, array('left at the bank', 'card not confirmed'), true), !empty($answer['raw']['withdraw']), $label);
 	}
 
 	pg_assert_same('none', order_under_payment_test_stripe(null, 60, $asked, 404)['status'], 'not on this account');
@@ -392,7 +394,7 @@ function test_order_under_payment_every_door_asks()
 	foreach (array(
 		array('includes/fn/cart_link_owner.php', 'function pg_cart_link_open(', 'pg_order_under_payment_door(', "['order_id'] = \$order_id"),
 		array('includes/fn/cart_saved.php', 'function pg_cart_saved_open_own(', 'pg_order_under_payment_door(', "['order_id'] = \$order_id"),
-		array('includes/fn/cart_saved.php', 'function pg_cart_saved_open()', 'if (!$opened)', 'pg_stock_hold_release('),
+		array('includes/fn/cart_saved.php', 'function pg_cart_saved_open()', 'if (!$opened)', 'pg_stock_hold_release_left('),
 		array('includes/fn/widgets_express_order.php', 'function _eo_restore_cart_from_reference_code(', 'pg_order_under_payment_door(', "['order_id'] = \$new_oid"),
 		array('order_history_retrieve_order.php', '', 'pg_order_under_payment_door(', 'UPDATE ship_tos'),
 		array('connect_user_to_order.php', '', 'pg_order_under_payment_may_bind(', '"UPDATE orders'),

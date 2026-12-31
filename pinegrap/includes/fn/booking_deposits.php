@@ -370,6 +370,22 @@ function pg_booking_deposit_time_free($row, $now)
 }
 
 /**
+ * Whether a payment that changed no booking is written again (pure): the
+ * booking was cancelled or confirmed between the read and the write, which
+ * names the status read. Without it the payment stood on the order alone and
+ * the booking read "Deposit not paid" for good. An order not paid yet leaves
+ * the status as it was read, and is not tried again.
+ *
+ * @param array|null $before the bookings row the write was made from
+ * @param string     $status its status now, '' when it is marked paid or gone
+ * @return bool
+ */
+function pg_booking_deposit_mark_again($before, $status)
+{
+    return $before && ((string) $status !== '') && ((string) $status !== (string) $before['status']);
+}
+
+/**
  * Marks the booking a paid order paid for, called by pg_order_complete()
  * for every order it completes with a payment and by pg_order_mark_paid()
  * when staff record one. An order no booking points at, or one not yet
@@ -477,7 +493,9 @@ function pg_booking_deposit_mark_paid($order_id, $now = null)
     }
 
     if ($changed <= 0) {
-        return false;
+        $status = $before ? (string) db_value("SELECT status FROM bookings WHERE id = '" . (int) $before['id'] . "' AND paid_at = 0") : '';
+
+        return pg_booking_deposit_mark_again($before, $status) && pg_booking_deposit_mark_paid($order_id, $now);
     }
 
     $id = (int) $before['id'];

@@ -78,6 +78,7 @@ foreach (array(
 	"erp_accounts (id INT, contact_id INT, created_at INT)",
 	"ws_refs (id INT, ref_type TEXT, ref_id INT, created_at INT)",
 	"ws_channels (id INT, contact_id INT, customer_type TEXT, customer_id INT, created_at INT)",
+	"ws_messages (id INT, channel_id INT, kind TEXT, sender_kind TEXT, body TEXT, created_at INT)",
 	"ws_flow_runs (id INT, subject_type TEXT, subject_id INT, status TEXT, context TEXT, started_at INT)",
 	"ws_flow_run_steps (id INT, run_id INT, status TEXT, result TEXT)",
 	"ws_events_in (id INT, event TEXT, payload TEXT, taken_at INT, created_at INT)",

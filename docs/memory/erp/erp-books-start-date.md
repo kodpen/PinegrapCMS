@@ -13,7 +13,7 @@ description: Accounting switched on in a shop that sold for years: the day the b
 
 ## What is the mark?
 - `orders.erp_invoiced_outside` (0 or 1). Set and taken back on the order's Invoice and delivery documents card, and for many orders on `erp_orders_to_invoice.php` ("Orders without an Invoice", reached from Invoice an Order). `erp_orders_mark_outside()` writes it and logs the order numbers, fifty a line, in the site log and the ERP audit trail.
-- Only a finished order with no invoice here takes it.
+- Only a finished order with no invoice here takes it. The same list writes one invoice for several orders: `invoice-several-orders-door.md`.
 
 ## Can such an order still be invoiced?
 - One before the day: yes, from its order screen, unasked. A marked one: from its order screen only, after a question (action `invoice:outside`, so a page drawn before the mark cannot issue it); the invoice takes the mark off.

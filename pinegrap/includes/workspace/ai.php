@@ -9212,8 +9212,11 @@ function ws_settings_ai_drawer($viewer, $form, $in_dialog)
         $notices[] = array('tone' => $config['license_set'] ? 'danger' : 'warning', 'text' => $problem);
     }
 
-    if ($config['error'] !== '') {
-        $notices[] = array('tone' => 'danger', 'text' => $config['error']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_allowance.php');
+    $error = ws_ai_error_now($config, time());
+
+    if ($error !== '') {
+        $notices[] = array('tone' => 'danger', 'text' => $error);
     }
 
     if ($config['hold_until'] > time()) {

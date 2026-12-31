@@ -50,6 +50,7 @@ $GLOBALS['ledger'] = array();
 $GLOBALS['settled'] = array();
 $GLOBALS['log'] = array();
 $GLOBALS['rolled'] = 0;
+$GLOBALS['now'] = 1000;
 foreach ($case['paid'] as $key => $amount) {
 	$GLOBALS['settled'][$key + 1] = array('id' => $key + 1, 'amount' => $amount, 'amount_base' => $case['paid_base'][$key], 'txn' => 0);
 }
@@ -91,11 +92,19 @@ function erp_account_refresh_balance($id) { return true; }
 function db_value($sql)
 {
 	if (strpos($sql, 'SELECT account_id FROM erp_invoices') !== false) { return 3; }
+	if (strpos($sql, 'created_by = 0 AND created_at >=') !== false) {
+		preg_match("/created_at >= '(\d+)'/", $sql, $since);
+		return count(array_filter($GLOBALS['ledger'], function ($m) use ($since) { return ($m['doc_type'] === 'remainder') && ((int) $m['created_by'] === 0) && ($GLOBALS['now'] >= (int) $since[1]); }));
+	}
 	if (strpos($sql, 'SELECT exchange_rate FROM erp_invoices') !== false) { return $GLOBALS['case']['rate']; }
 	return 0;
 }
 function db_items($sql)
 {
+	if (strpos($sql, 'FROM erp_invoice_items') !== false) {
+		$lines = $GLOBALS['case']['lines'] ?? array();
+		return (strpos($sql, 'GROUP BY order_id') !== false) ? array_values(array_column($lines, null, 'order_id')) : $lines;
+	}
 	if (strpos($sql, 'UNION ALL') !== false) { return array_map(function ($row) { return $row + array('doc_date' => $row['txn'] ? date('Y-m-d') : '2026-01-20'); }, array_values($GLOBALS['settled'])); }
 	return (strpos($sql, 'SELECT s.amount FROM (SELECT') !== false) ? array_values($GLOBALS['settled']) : array();
 }
@@ -104,6 +113,7 @@ function db_item($sql)
 	$case = $GLOBALS['case'];
 	if (strpos($sql, "t.doc_type = 'remainder'") !== false) {
 		if (!isset($GLOBALS['settled'][9])) { return null; }
+		if ((strpos($sql, 't.created_by = 0') !== false) && ((int) $GLOBALS['ledger'][0]['created_by'] !== 0)) { return null; }
 		return array('id' => 101, 'invoice_id' => 5, 'full_number' => 'INV-5', 'invoice_currency' => $case['currency'], 'settlement_id' => 9) + $GLOBALS['ledger'][0];
 	}
 	if (strpos($sql, 'SELECT id FROM erp_settlements') !== false) { return isset($GLOBALS['settled'][9]) ? array('id' => 9) : null; }
@@ -111,7 +121,7 @@ function db_item($sql)
 		return array('amount' => paid(), 'base' => array_sum(array_column($GLOBALS['settled'], 'amount_base')));
 	}
 	if (strpos($sql, 'AS returned') !== false || strpos($sql, 'parent_invoice_id') !== false) { return array('amount' => 0, 'base' => 0); }
-	return array('id' => 5, 'account_id' => 3, 'direction' => $case['direction'], 'doc_type' => 'invoice', 'full_number' => 'INV-5', 'status' => status(), 'issue_date' => '2026-01-05',
+	return ($case['edoc'] ?? array()) + array('id' => 5, 'order_id' => 0, 'account_id' => 3, 'direction' => $case['direction'], 'doc_type' => 'invoice', 'full_number' => 'INV-5', 'status' => status(), 'issue_date' => '2026-01-05',
 		'currency' => $case['currency'], 'exchange_rate' => $case['rate'], 'exchange_rate_date' => '2026-01-05', 'exchange_rate_source' => 'manual',
 		'grand_total' => $case['total'], 'grand_total_base' => $case['total_base'], 'paid_total' => paid());
 }
@@ -119,6 +129,7 @@ require $pg_dir . '/includes/fn/order_currency.php';
 require $pg_dir . '/includes/erp/money.php';
 require $pg_dir . '/includes/erp/fx.php';
 require $pg_dir . '/includes/erp/remainder.php';
+require $pg_dir . '/includes/erp/edoc/parasut.php';
 $answers = array();
 
 PHP
@@ -305,4 +316,131 @@ function test_erp_remainder_earns_no_late_fee()
 
 	$gone = array(array('date' => '2026-01-10', 'amount' => 99500), array('date' => '1000-01-01', 'amount' => 500));
 	pg_assert_same(0, erp_late_fee_for_invoice(100000, '2026-01-15', $gone, '', '2026-06-15', 5.0)['fee'], '5.00 given up in June costs nothing for the days before');
+}
+
+function test_erp_remainder_of_an_e_document_is_only_what_it_was_issued_lower()
+{
+	$unpaid = array('paid' => array(), 'paid_base' => array(), 'limit' => 0);
+
+	$run = erp_remainder_test_run($unpaid, '$answers[] = erp_remainder_lowered(5, 2, 500);');
+	pg_assert_same(array('writeoff remainder 5 credit 2 USD 2 today 0'), $run['ledger'], 'without a limit of the shop, and not the whole open amount');
+	pg_assert_same(2, $run['settled']);
+	pg_assert_same(1, $run['log']);
+
+	$capped = erp_remainder_test_run(array('paid' => array(49994), 'paid_base' => array(49994)), '$answers[] = erp_remainder_lowered(5, 2, 500);');
+	pg_assert_same(array('writeoff remainder 5 credit 1 USD 1 today 0'), $capped['ledger'], 'no more than is open');
+
+	$paid = erp_remainder_test_run(array('paid' => array(49995), 'paid_base' => array(49995)), '$answers[] = erp_remainder_lowered(5, 2, 500);');
+	pg_assert_true($paid['answers'][0]['success']);
+	pg_assert_same(array(), $paid['ledger'], 'paid in full: nothing is given up');
+
+	$foreign = erp_remainder_test_run(array('currency' => 'EUR', 'rate' => '40.00000000', 'total_base' => 1999800) + $unpaid, '$answers[] = erp_remainder_lowered(5, 2, 500);');
+	pg_assert_same(array('writeoff remainder 5 credit 2 EUR 80 today 0'), $foreign['ledger'], 'at the invoice\'s rate, and no exchange difference while the rest is open');
+}
+
+function test_erp_remainder_of_an_e_document_is_written_once_a_sending()
+{
+	$unpaid = array('paid' => array(), 'paid_base' => array());
+
+	$run = erp_remainder_test_run($unpaid, '$answers[] = erp_remainder_lowered(5, 2, 500); $answers[] = erp_remainder_take_back(9, 1); $answers[] = erp_remainder_lowered(5, 2, 500);');
+	pg_assert_same(array(true, true, true), array_column($run['answers'], 'success'));
+	pg_assert_same(2, count($run['ledger']), 'one a person took back is not written again');
+
+	$again = erp_remainder_test_run($unpaid, '$answers[] = erp_remainder_lowered(5, 2, 500); $answers[] = erp_remainder_lowered_take_back(5); $answers[] = erp_remainder_lowered(5, 2, 2000);');
+	pg_assert_same(3, count($again['ledger']), 'a new sending writes its own');
+}
+
+function test_erp_remainder_taken_back_with_the_document_is_not_a_persons()
+{
+	$run = erp_remainder_test_run(array(), '$answers[] = erp_remainder_close(5, 1); $answers[] = erp_remainder_lowered_take_back(5);');
+	pg_assert_true($run['answers'][1]['success']);
+	pg_assert_same(array('writeoff remainder 5 credit 3 USD 3 today 0'), $run['ledger'], 'what a person closed stays');
+}
+
+function test_erp_remainder_steps_with_the_e_document()
+{
+	pg_assert_same('give', erp_remainder_edoc_step('accepted'));
+
+	foreach (array('none', 'error', 'rejected', 'cancelled') as $status) {
+		pg_assert_same('take', erp_remainder_edoc_step($status), $status);
+	}
+
+	foreach (array('queued', 'sending', 'created', 'sent') as $status) {
+		pg_assert_same('', erp_remainder_edoc_step($status), $status);
+	}
+}
+
+// $follow runs over an invoice whose e-document is as $edoc says. No amount
+// reaches 57.93 at 20% or 11.05 at 10%, so it was issued 2 kurus lower.
+function erp_remainder_test_follow($edoc, $orders, $follow, $case = array())
+{
+	$line = array('quantity' => 1, 'discount_amount' => 0);
+
+	return erp_remainder_test_run($case + array('paid' => array(), 'paid_base' => array(), 'lines' => array(
+		array('order_id' => 1, 'line_total' => 4828, 'unit_price' => 4828, 'tax_rate' => 20, 'tax_total' => 965, 'tax_amount' => 965) + $line,
+		array('order_id' => (int) $orders, 'line_total' => 1005, 'unit_price' => 1005, 'tax_rate' => 10, 'tax_total' => 100, 'tax_amount' => 100) + $line,
+	), 'edoc' => $edoc + array('edoc_provider' => 'parasut', 'edoc_status' => 'accepted', 'edoc_sent_at' => 500)),
+		$follow);
+}
+
+function test_erp_remainder_follows_the_e_document_of_several_orders()
+{
+	$give = '$answers[] = erp_remainder_follows_edoc(5);';
+
+	pg_assert_same(array('writeoff remainder 5 credit 2 USD 2 today 0'), erp_remainder_test_follow(array(), 2, $give)['ledger']);
+	pg_assert_same(array(), erp_remainder_test_follow(array(), 1, $give)['ledger'], 'one order');
+	pg_assert_same(array(), erp_remainder_test_follow(array('edoc_provider' => 'isbasi'), 2, $give)['ledger'], 'another provider');
+	pg_assert_same(array(), erp_remainder_test_follow(array('edoc_status' => 'sent'), 2, $give)['ledger'], 'on its way');
+
+	$back = erp_remainder_test_follow(array(), 2, $give . ' $GLOBALS["case"]["edoc"]["edoc_status"] = "none"; ' . $give . ' ' . $give);
+	pg_assert_same(array('writeoff remainder 5 credit 2 USD 2 today 0', 'writeoff cancel 5 debit 2 USD 2 today 101'), $back['ledger'], 'deleted there, asked twice');
+	pg_assert_same(0, $back['settled']);
+}
+
+function test_erp_remainder_in_a_locked_period_leaves_the_document_and_says_so_once()
+{
+	$run = erp_remainder_test_follow(array(), 2, '$answers[] = erp_remainder_follows_edoc(5, true); $answers[] = erp_remainder_follows_edoc(5, false);', array('locked' => '2999-12-31'));
+	pg_assert_same(array(false, false), $run['answers']);
+	pg_assert_same(array(), $run['ledger']);
+	pg_assert_same(1, $run['log'], 'the next question adds no line');
+}
+
+function test_erp_remainder_is_written_once_when_the_lock_is_lifted()
+{
+	$ask = '$answers[] = erp_remainder_follows_edoc(5, false);';
+	$run = erp_remainder_test_follow(array(), 2, '$answers[] = erp_remainder_follows_edoc(5, true); $GLOBALS["case"]["locked"] = ""; ' . $ask . $ask . $ask, array('locked' => '2999-12-31'));
+	pg_assert_same(array('writeoff remainder 5 credit 2 USD 2 today 0'), $run['ledger'], 'the later questions write nothing');
+	pg_assert_same(2, $run['settled']);
+
+	$back = erp_remainder_test_follow(array(), 2, '$answers[] = erp_remainder_follows_edoc(5, true); $GLOBALS["case"]["locked"] = ""; ' . $ask . ' $answers[] = erp_remainder_take_back(9, 1); ' . $ask, array('locked' => '2999-12-31'));
+	pg_assert_same(2, count($back['ledger']), 'nor after a person took it back');
+	pg_assert_same(0, $back['settled']);
+}
+
+// What an API route asks the gift card gate about before it asks the provider.
+function test_erp_remainder_says_what_the_next_question_may_give_up()
+{
+	$ask = '$answers[] = erp_remainder_edoc_may_give(db_item("SELECT * FROM erp_invoices"));';
+
+	pg_assert_same(array(2), erp_remainder_test_follow(array('edoc_status' => 'sent'), 2, $ask)['answers'], 'before it is issued');
+	pg_assert_same(array(0), erp_remainder_test_follow(array('edoc_status' => 'sent'), 1, $ask)['answers'], 'one order');
+	pg_assert_same(array(0), erp_remainder_test_follow(array('edoc_provider' => 'isbasi'), 2, $ask)['answers'], 'another provider');
+	pg_assert_same(array(1), erp_remainder_test_follow(array(), 2, $ask, array('paid' => array(49994), 'paid_base' => array(49994)))['answers'], 'no more than is open');
+	pg_assert_same(array(0), erp_remainder_test_follow(array(), 2, $ask, array('paid' => array(49995), 'paid_base' => array(49995)))['answers'], 'paid in full');
+	pg_assert_same(array(true, 0), erp_remainder_test_follow(array(), 2, '$answers[] = erp_remainder_follows_edoc(5); ' . $ask)['answers'], 'given up already');
+}
+
+function test_erp_remainder_note_of_the_e_document_card()
+{
+	$run = erp_remainder_test_run(array(), '$invoice = array("currency" => "USD", "edoc_status" => "accepted");
+		$answers[] = erp_remainder_lowered_note($invoice, array("amount" => 2), 0, 2);
+		$answers[] = erp_remainder_lowered_note($invoice, null, 5000, 2);
+		$answers[] = erp_remainder_lowered_note($invoice, null, 0, 2);
+		$answers[] = erp_remainder_lowered_note(array("edoc_status" => "sent") + $invoice, null, 5000, 2);');
+
+	pg_assert_contains('taken off the account', $run['answers'][0]);
+	pg_assert_contains('0.02', $run['answers'][1], 'the amount the document is lower, not all that is open');
+	pg_assert_contains('still open', $run['answers'][1]);
+	pg_assert_same('', $run['answers'][2], 'paid in full');
+	pg_assert_same('', $run['answers'][3], 'not issued yet');
 }

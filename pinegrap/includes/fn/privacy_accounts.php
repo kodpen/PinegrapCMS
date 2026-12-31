@@ -120,8 +120,15 @@ function pg_privacy_person_accounts(array $found, array $scope)
     $walkin = defined('ERP_WALKIN_ACCOUNT_ID') ? (int) ERP_WALKIN_ACCOUNT_ID : 0;
     $accounts = (array) db_items("SELECT * FROM erp_accounts WHERE (id <> '" . $walkin . "') AND " . $where . " ORDER BY id");
 
-    // One an earlier holder of the number left is linked to no contact.
+    $cards = array_column(array_values($found['contacts']), 'erp_account_id', 'id');
+
+    // One an earlier holder of the number left is linked to no contact; one
+    // the person's contact names is theirs whatever its day.
     foreach ($accounts as $index => $account) {
+        if ((int) ($cards[(int) $account['contact_id']] ?? 0) === (int) $account['id']) {
+            continue;
+        }
+
         $accounts[$index]['contact_id'] = pg_privacy_held_contact('erp_accounts', $account, pg_privacy_held_meant(array(), $found));
     }
 

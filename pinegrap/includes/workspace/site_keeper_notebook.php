@@ -390,8 +390,8 @@ function ws_keeper_note_run($job, $args, $now, $keep = true)
     $outside = ws_outside_words_read($job);
     $new = array(
         'page'    => empty($args['common']) ? $duty['key'] : '',
-        'about'   => ws_keeper_one_line($args['about'] ?? '', WS_KEEPER_ABOUT_MAX),
-        'text'    => ws_keeper_one_line($args['text'] ?? '', WS_KEEPER_LINE_MAX),
+        'about'   => ws_keeper_one_line($args['about'] ?? '', WS_KEEPER_ABOUT_MAX, $read),
+        'text'    => ws_keeper_one_line($args['text'] ?? '', WS_KEEPER_LINE_MAX, $read),
         'kind'    => in_array($kind, ws_keeper_line_kinds(), true) ? $kind : 'seen',
         'record'  => is_scalar($args['record'] ?? null) ? strtolower(trim((string) $args['record'])) : '',
         'outside' => $outside,
@@ -416,7 +416,7 @@ function ws_keeper_note_run($job, $args, $now, $keep = true)
         return array('error' => 'Write the line, or name the lines to take out.');
     }
 
-    $refused = ($new['text'] !== '') ? ws_keeper_line_refusal($new, (string) $duty['text'], ws_keeper_opened_names($opened)) : '';
+    $refused = ($new['text'] !== '') ? ws_keeper_line_refusal($new, (string) $duty['text'], ws_keeper_opened_names($opened), $read) : '';
 
     if ($refused !== '') {
         return array('error' => 'Refused: ' . $refused);
@@ -606,7 +606,7 @@ function ws_keeper_notebook_correct($viewer, $id, $text, $now)
     }
 
     $keeper = ws_site_keeper();
-    $text = ws_keeper_one_line($text, WS_KEEPER_LINE_MAX);
+    $text = ws_keeper_one_line($text, WS_KEEPER_LINE_MAX, $read);
     $others = array();
     $line = null;
 
@@ -627,7 +627,7 @@ function ws_keeper_notebook_correct($viewer, $id, $text, $now)
         return array('ok' => true, 'error' => '');
     }
 
-    $refused = ws_keeper_line_refusal(array('about' => '', 'text' => $text), '', ws_keeper_opened_names(array($line['record'])));
+    $refused = ws_keeper_line_refusal(array('about' => '', 'text' => $text), '', ws_keeper_opened_names(array($line['record'])), $read);
 
     if ($refused !== '') {
         return $fail($refused);

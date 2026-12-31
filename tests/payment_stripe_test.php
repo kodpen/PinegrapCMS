@@ -20,6 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/stripe_stand_in.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/payments/stripe.php');
 require_once(PG_FUNCTIONS_DIR . '/waf.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/update.php');
@@ -28,7 +29,9 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/update.php');
    Fixtures
    --------------------------------------------------------------------------- */
 
-// Stands in for Stripe: answers by "METHOD path", records every call.
+// Stands in for Stripe: answers by "METHOD path", records every call. What
+// 'POST /v1/payment_intents' answers is what the charge does: a checkout's
+// intent is created first, and its confirmation answers that.
 function payment_stripe_test_http($answers = array())
 {
 	$GLOBALS['payment_stripe_test_calls'] = array();
@@ -45,6 +48,16 @@ function payment_stripe_test_http($answers = array())
 
 		$answers = $GLOBALS['payment_stripe_test_answers'];
 		$name = $method . ' ' . $path;
+		$charge = isset($answers['POST /v1/payment_intents']) ? $answers['POST /v1/payment_intents'] : null;
+		$opened = ($charge !== null) ? payment_stripe_test_opened($method, $path, $params) : null;
+
+		if ($opened !== null) {
+			return array('status' => 200, 'body' => $opened, 'error' => '');
+		}
+
+		if (($charge !== null) && ($name === 'POST /v1/payment_intents/pi_3Abc/confirm')) {
+			$answers += array($name => $charge);
+		}
 
 		if (!isset($answers[$name])) {
 			return array('status' => 0, 'body' => null, 'error' => 'Could not resolve host: api.stripe.com', 'unsent' => true);
@@ -385,22 +398,26 @@ function test_payment_stripe_authorize_creates_and_confirms_the_intent()
 	$answer = payment_stripe_test_authorize(array('POST /v1/payment_intents' => array(200, payment_stripe_test_intent())));
 	$calls = payment_stripe_test_calls();
 
-	pg_assert_same(1, count($calls));
+	pg_assert_same(2, count($calls));
 	pg_assert_same('sk_test_456', $calls[0]['key']);
 	pg_assert_same(array(
 		'amount'               => 4714,
 		'currency'             => 'try',
-		'confirm'              => true,
-		'confirmation_token'   => 'ctoken_1Xyz',
 		'payment_method_types' => array('card'),
-		'use_stripe_sdk'       => false,
 		'capture_method'       => 'automatic',
 		'metadata'             => array('order_id' => '438', 'reference_code' => 'AB12CD34EF'),
-		'expand'               => array('payment_method', 'latest_charge.balance_transaction'),
 		'description'          => 'ayse@example.com',
-		'return_url'           => 'https://shop.example/pinegrap/express_order.php?mode=stripe_return&page_id=1023',
-	), $calls[0]['params']);
+	), $calls[0]['params'], 'created without the card: nothing can be taken with it');
 	pg_assert_same('pg-pi-' . sha1('438|ctoken_1Xyz|4714'), $calls[0]['idempotency'], 'a second post of the same token is the same request');
+	pg_assert_same('/v1/payment_intents/pi_3Abc/confirm', $calls[1]['path']);
+	pg_assert_same(array(
+		'confirmation_token' => 'ctoken_1Xyz',
+		'use_stripe_sdk'     => false,
+		'expand'             => array('payment_method', 'latest_charge.balance_transaction'),
+		'return_url'         => 'https://shop.example/pinegrap/express_order.php?mode=stripe_return&page_id=1023',
+	), $calls[1]['params']);
+	pg_assert_same(0, strpos($calls[1]['idempotency'], 'pg-pi-confirm-'), 'a key of its own');
+	pg_assert_same(54, strlen($calls[1]['idempotency']));
 
 	pg_assert_true($answer['success']);
 	pg_assert_same('paid', $answer['status']);
@@ -425,10 +442,10 @@ function test_payment_stripe_authorize_creates_and_confirms_the_intent()
 function test_payment_stripe_authorize_asks_for_an_address_not_a_script_step()
 {
 	payment_stripe_test_authorize(array('POST /v1/payment_intents' => array(200, payment_stripe_test_intent())));
-	$call = payment_stripe_test_calls()[0];
+	$call = payment_stripe_test_calls()[1];
 	$request = pg_payment_stripe_request_options($call['key'], $call['method'], $call['path'], $call['params'], $call['idempotency']);
 
-	pg_assert_same('https://api.stripe.com/v1/payment_intents', $request['url']);
+	pg_assert_same('https://api.stripe.com/v1/payment_intents/pi_3Abc/confirm', $request['url']);
 	pg_assert_true(in_array('use_stripe_sdk=false', explode('&', $request['options']['body']), true), 'the body says use_stripe_sdk=false');
 }
 
@@ -457,7 +474,7 @@ function test_payment_stripe_authorize_sends_the_visitor_to_3d_secure()
 
 	pg_assert_false($refused['success']);
 	pg_assert_same(lang('This payment needs a step this checkout cannot show. Please choose another payment method.'), $refused['error']);
-	pg_assert_same(array('POST /v1/payment_intents', 'GET /v1/payment_intents/pi_3Abc', 'POST /v1/payment_intents/pi_3Abc/cancel'), $paths);
+	pg_assert_same(array('POST /v1/payment_intents', 'POST /v1/payment_intents/pi_3Abc/confirm', 'GET /v1/payment_intents/pi_3Abc', 'POST /v1/payment_intents/pi_3Abc/cancel'), array_slice($paths, 0, 4));
 }
 
 function test_payment_stripe_authorize_refusals()
@@ -569,11 +586,11 @@ function test_payment_stripe_an_intent_for_another_order_is_not_believed()
 
 // Money that was taken, is held or is on its way is never told as a refusal:
 // the visitor would pay again.
-function test_payment_stripe_a_taken_intent_that_does_not_match_is_unclear()
+function test_payment_stripe_an_intent_that_does_not_match_is_unclear()
 {
 	$state = array('payment_intent' => 'pi_3Abc', 'order_id' => '438', 'amount' => 4714);
 
-	foreach (array('succeeded' => true, 'requires_capture' => true, 'processing' => true, 'requires_payment_method' => false, 'canceled' => false) as $status => $unclear) {
+	foreach (array('succeeded', 'requires_capture', 'processing', 'requires_payment_method', 'canceled') as $status) {
 		$intent = payment_stripe_test_intent(array('amount' => 4700, 'status' => $status));
 		$answers = array(
 			'the charge' => payment_stripe_test_authorize(array('POST /v1/payment_intents' => array(200, $intent))),
@@ -582,8 +599,8 @@ function test_payment_stripe_a_taken_intent_that_does_not_match_is_unclear()
 
 		foreach ($answers as $from => $answer) {
 			pg_assert_false($answer['success'], $from . ' ' . $status);
-			pg_assert_same($unclear, $answer['unclear'], $from . ' ' . $status);
-			pg_assert_same($unclear, strpos($answer['error'], 'do not pay again') !== false, $from . ' ' . $status);
+			pg_assert_same(true, $answer['unclear'], $from . ' ' . $status);
+			pg_assert_same(true, strpos($answer['error'], 'do not pay again') !== false, $from . ' ' . $status);
 			pg_assert_contains('pi_3Abc does not match the order', $answer['log'][0], $from . ' ' . $status);
 		}
 	}
@@ -907,7 +924,7 @@ function test_payment_stripe_first_payment_stores_the_card()
 	pg_assert_same('paid', $answer['status']);
 	pg_assert_same('cus_Q1a|pm_1', $answer['card_ref']);
 	pg_assert_same('4242', $answer['card_last4']);
-	pg_assert_same(2, count($calls));
+	pg_assert_same(3, count($calls));
 	pg_assert_same('/v1/customers', $calls[0]['path']);
 	pg_assert_same('ayse@example.com', $calls[0]['params']['email']);
 	pg_assert_same('438', $calls[0]['params']['metadata']['order_id']);
@@ -924,7 +941,7 @@ function test_payment_stripe_first_payment_stores_the_card()
 
 	$plain = payment_stripe_test_authorize(array('POST /v1/payment_intents' => array(200, payment_stripe_test_intent())));
 	$calls = payment_stripe_test_calls();
-	pg_assert_same(1, count($calls), 'no customer without a recurring line');
+	pg_assert_same('/v1/payment_intents', $calls[0]['path'], 'no customer without a recurring line');
 	pg_assert_false(isset($calls[0]['params']['setup_future_usage']));
 	pg_assert_same('', $plain['card_ref']);
 }

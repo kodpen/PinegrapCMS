@@ -191,6 +191,33 @@ switch ($argv[1] ?? '') {
 		$out['answered'] = allowance_look();
 		break;
 
+	case 'unread':
+		// The licence did not answer at the refusal: the count kept is old.
+		pg_ai_quota_save(pg_ai_quota_from(allowance_answer(10000000, 2000000), time() - 600));
+		allowance_refused();
+		$ask();
+		allowance_later(300);
+		allowance_stand::$answer = allowance_answer(10000000, 10000000);
+		$out['spent'] = allowance_look();
+		allowance_later(300);
+		allowance_stand::$answer = allowance_answer(12000000, 10000000);
+		$out['raised'] = allowance_look();
+		break;
+
+	case 'renewed':
+		$notices = function () {
+			return ws_ai_error_now(ws_ai_config(true), time());
+		};
+		allowance_refused();
+		$out['during'] = $notices();
+		db("UPDATE config SET ws_ai_hold_until = " . (time() - 5));
+		pg_config_text_save('ws_ai_allowance_hold', json_encode(array('until' => time() - 5)));
+		$out['after'] = $notices();
+		pg_config_text_save('ws_ai_allowance_hold', '');
+		db("UPDATE config SET ws_ai_error = 'Pinegrap AI answered HTTP 502.'");
+		$out['fault'] = $notices();
+		break;
+
 	case 'month':
 	case 'passing':
 		if ($argv[1] === 'month') {

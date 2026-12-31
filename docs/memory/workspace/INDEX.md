@@ -120,6 +120,7 @@
 - agent-wake-waits.md: The agents' hourly brake (agent_wait.php, #19550): a person always wakes an agent and takes no room of the hour; an agent's message past it waits and is handed over in one request [decision: decisions-made-product-385.md, decisions-made-schema-121.md]
 - agent-wakes-trial.md: The live trial of an app agent's scheduled wakes on dev (2026-11-10): /wake, the general job's wake requests, what was not tried
 - agent-wakes.md: An app agent's scheduled wakes (every N minutes, once at a time) made by the general job, /wake in a channel, the agent-wake API routes, and the brief an app agent reads (A4b1, #8246) [decision: decisions-made-workspace-10.md]
+- agent-window-save.md: Site Settings › Assistants and agents, an agent changed in its drawer and saved by the settings window's Save: which are written, two people on one agent, a new one started
 - agent-words-wake.md: An application's API message and an agent's answer wake the agents they name or answer: only a mention or a reply counts, the asking application named, the braked line once an hour [decision: decisions-made-workspace-23.md]
 - ai-advisor-tokens-of-a-job.md: The advisor's tokens of a job's calls (usage.advisor_tokens): where the job keeps them without a column, and where its record and the API show them [decision: here]
 - ai-answer-language.md: The language an assistant answers in: the person's last request, read by ai_request_language.php and named last to the model; the panel's language only for a job with no person's words
@@ -759,6 +760,7 @@
 - leave-corrected-and-told.md: Who changes or removes a leave on the Workspace plan, which of the two people concerned hears of it in the inbox, and days in a row read as a range in the warnings [decision: here]
 - leave-names-bookings.md: A leave or day off saved on the Work Calendar, My calendar or the Planning Board over bookings already made: the notice with their number and its link, who gets it, where the count comes from
 - let-people-know-record-tags.md: A "Let people know" line draws the # tags of its text for its reader in the bell, the phone's notice, the Workspace inbox and the API's inbox (notice_words.php, PR #21448)
+- licence-card-allowance-hunt.md: Bug hunt of the licence card and the Pinegrap AI allowance of the day (#23921): six faults fixed (old key's hold, ended campaign, half answer, count of yesterday), what read clean, what was left
 - licence-card-campaigns.md: How a Pinegrap AI campaign shows on the licence card, its row and the profile picture's badge (a gift for the gem, the first opening); the Site keeper's extra allowance, the advisor's tokens [decision: decisions-made-product-474.md]
 - lift-maintenance-hunt.md: Bug hunt of a firm that looks after sixty lifts (2026-12-29, #23222): the round, a night breakdown, one payer for nine blocks, a new manager; what was fixed, read clean and left
 - link-preview-written.md: Which message gets a link preview for which address (link_preview_written.php): a message an assistant or a flow wrote only for an address of the site, one a person listed or one the run opened [decision: here]
@@ -830,6 +832,8 @@
 - mail-phone-hunt.md: Bug hunt of Workspace phone conversations (mail_phone.php, 2026-12-05, PR #13626): three ingest faults fixed (answer window time, twin delivery, archived channel), what read clean, issue #13630
 - mail-phone-list-event-api.md: WhatsApp and SMS conversations in the E-mails list (Kind filter), the workspace.mail.received event (transport, number, How it came) and the API (#9420, #9455)
 - mail-phone-media.md: A customer's WhatsApp picture, video, voice message or document fetched by the general job into the conversation card's files (WA14c, #9480), no new column; what is given up and why
+- mail-phone-number-holder.md: Which open WhatsApp or SMS conversation a message joins when the conversation's contact no longer has the number: a new one is opened; how it is matched, the reply drawer's line [decision: here]
+- mail-phone-overview.md: Where to start with WhatsApp and SMS conversations in the Workspace (mail_phone.php): which memory file holds what of the ingest, the answer, the list, the API, media and the settings card
 - mail-phone-pane.md: A WhatsApp or SMS conversation in the Incoming e-mail reading pane: the number in the head, no Add to my calendar, no Forward as e-mail, and its Reply by WhatsApp or SMS
 - mail-phone-reply-files.md: A WhatsApp answer's file and template (WA14b, #9446): Meta's kinds and sizes before the queue, the upload at the send, templates with typed values after the 24 hours, Send again
 - mail-phone-reply.md: Reply by WhatsApp from a Workspace conversation (WA14a #9405, WA14b #9446): text or a file inside the 24 hours, a template after them, the queue row, its outcome, Send again, the drawer
@@ -1057,6 +1061,7 @@
 - site-keeper-ceilings.md: How far a run of the Site keeper goes: 50 records opened, 80 tool calls, when a run cut by a ceiling counts as failed, the plan's guess of tokens over a list, what was measured [decision: decisions-made-product-474.md]
 - site-keeper-changed-told.md: Every change the Site keeper applied by itself is told by the site (site_keeper_changed_told.php): one mail a run, at once or in the summary, what a line says, what cannot be told waits [decision: here]
 - site-keeper-checks-numbers.md: Which numbers and plain-text addresses of a Site keeper's text are asked about (order #777777, /no-such-page) and which stay free (3 steps, a year, 24/7), in which languages [decision: here]
+- site-keeper-checks-unread-kept.md: What the Site keeper does with a line for a later run, a feed, a title or an address a pattern could not read to its end; how a new pattern in a keeper file is held to that rule
 - site-keeper-checks-unread-parts.md: What the Site keeper's checks of a template page, a change's pictures, names, whose words, article fields, the closed list and repeated acts answer of a text a pattern could not read to its end
 - site-keeper-checks-unread-sources.md: What the Site keeper does with a web source, a fact, a plan or a second answer that a pattern could not read to its end: it waits
 - site-keeper-checks-unread.md: What a check of a Site keeper's run says of a text a pattern could not read to its end (broken letters, a step limit): not clean, in every reading of site_keeper_proof.php that decides [decision: here]
@@ -1392,6 +1397,7 @@
 - workspace-card-long-words.md: Task card in a channel and template card in the New channel drawer wrap a long word or link (overflow-wrap anywhere)
 - workspace-cards-of-a-kind.md: Workspace cards of a kind without the coloured left bar (SS2): icon tile and tone per card, the guest page's quote lines [decision: here]
 - workspace-cart-quote-tag.md: The cart quote's Workspace tag (cart_quote, #3256): prefixes, the ecommerce right, orders:read, what the chip shows, the search, view_cart_quotes.php?id= and its Workspace button
+- workspace-change-applied-said.md: What a change's write has to say beside the change (warnings) is shown to the person who pressed Apply: in a channel, a task, a job's work card and the Assistant; where it is not said [decision: here]
 - workspace-change-asker.md: What the person who asked for a change reads on its card once there is a record: its values, reason and refusal follow the record's right at each read, else kind and number; the exceptions [decision: here]
 - workspace-change-card-names.md: How a change card, its decision, the difference drawer and quick edit name a record whole when it holds a "<" ("Size <M>"): ws_change_name_text(), ws_change_name_value()
 - workspace-change-card-warning-told.md: A waiting change card's warning is told to the assistant with propose_change's answer (card_warns), made by the card's own function; who is told, contact values, the limit, what has none

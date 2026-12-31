@@ -431,16 +431,32 @@ function pg_install_ui_upgraded($from, $to, $undone = array(), $shown = null)
     return pg_install_ui_state('pg_upgrade_done', lang('The upgrade is complete'), lang(array('string' => 'Congratulations, the software has been upgraded successfully from version {var:1} to {var:2}.', 'vars' => array($from, $to))), $todo, $foot);
 }
 
-// The Summary's question when the database entered holds a site: a red
-// notice with the box that agrees to delete it. $fields is the form's
-// hidden field and checkbox (#reinstall_software).
-function pg_install_ui_reinstall($hidden, $fields)
+// The Summary's question when the database entered holds a site, or tables of
+// another program that the installation would replace ($tables names them): a
+// red notice with the box that agrees to delete them. $fields is the form's
+// hidden field and checkbox (#reinstall_software). The page's script turns
+// from one to the other when another database is entered.
+function pg_install_ui_reinstall($hidden, $fields, $tables = array())
 {
+    $part = function ($tag, $kind, $text) use ($tables) {
+        return '<' . $tag . ' data-kind="' . $kind . '"' . ((($kind === 'tables') !== (count($tables) > 0)) ? ' class="d-none"' : '') . '>' . $text . '</' . $tag . '>';
+    };
+
     return '<div class="pg-install-reinstall' . ($hidden ? ' d-none' : '') . '" id="pg_reinstall_box">'
-        . pg_install_ui_notice('danger', 'bi-exclamation-octagon-fill', '<b>' . h(lang('A site already exists in this database')) . '</b>'
-            . '<div>' . h(lang('The installation permanently deletes everything that belongs to it: pages, files, styles and products.')) . '</div>'
-            . '<div class="pg-install-reinstall-check">' . $fields . '<label for="reinstall_software">' . h(lang('Reinstall anyway and delete the data')) . '</label></div>'
-            . '<div class="pg-field-help pg-field-error d-none" id="pg_reinstall_message" role="alert">' . h(lang('Please verify that you want to reinstall.')) . '</div>')
+        . pg_install_ui_notice('danger', 'bi-exclamation-octagon-fill',
+            $part('div', 'site', '<b>' . h(lang('A site already exists in this database')) . '</b>'
+                . '<div>' . h(lang('The installation permanently deletes everything that belongs to it: pages, files, styles and products.')) . '</div>')
+            . $part('div', 'tables', '<b>' . h(lang('This database holds tables of another program')) . '</b>'
+                . '<div>' . h(lang('Pinegrap uses the same names, so the installation deletes these tables and everything in them:')) . ' <span id="pg_reinstall_tables" class="fw-semibold text-break">' . h(pg_install_table_names_text($tables)) . '</span></div>'
+                . '<div>' . h(lang('To keep them, go back to the Database step and enter an empty database.')) . '</div>')
+            . '<div class="pg-install-reinstall-check">' . $fields . '<label for="reinstall_software">'
+                . $part('span', 'site', h(lang('Reinstall anyway and delete the data')))
+                . $part('span', 'tables', h(lang('Delete these tables and install')))
+            . '</label></div>'
+            . '<div class="pg-field-help pg-field-error d-none" id="pg_reinstall_message" role="alert">'
+                . $part('span', 'site', h(lang('Please verify that you want to reinstall.')))
+                . $part('span', 'tables', h(lang('Tick the box to delete them, or enter another database.')))
+            . '</div>')
         . '</div>';
 }
 
@@ -467,6 +483,6 @@ function pg_install_ui_watch()
         . $notice('maybe', 'warning', 'bi-exclamation-triangle', lang('This step takes long; the disk of the server may be full'),
             '<div class="mt-1">' . h($long) . ' ' . h(lang('The free space could not be read here, so check it if nothing moves.')) . '</div>' . $way_out)
         . $notice('slow', 'primary', 'bi-hourglass-split', lang('This step takes long'),
-            '<div class="mt-1">' . h($long) . ' ' . h(lang('There is room on the disk.')) . '</div>')
+            '<div class="mt-1">' . h($long) . ' ' . h(lang('There is room on the disk of the server. A space limit of your hosting account cannot be read here, so look at it in your hosting panel if nothing moves.')) . '</div>')
         . '</div>';
 }

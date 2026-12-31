@@ -87,3 +87,14 @@ function test_installer_upgrade_states_the_run_moves()
 	pg_assert_contains('.toggleClass("progress-bar-striped progress-bar-animated", running)', $say, 'the bar moves while it runs, and stops with it');
 	pg_assert_contains('several ? (pg_install_percent(percent) + " · " + time) : time', installer_upgrade_states_script('pg_upgrade_say_time'), 'no percentage for a single version');
 }
+
+// The database that refuses the connection under a run answers with its reason
+// (output_install_database_fault()), and the screen says that, not that the server is silent.
+function test_installer_upgrade_states_tell_why_the_database_refused()
+{
+	$failed = installer_upgrade_states_script('pg_upgrade_failed');
+
+	pg_assert_contains('xhr.responseJSON.state === "error"', $failed);
+	pg_assert_contains('pg_upgrade_stop(reason', $failed, 'the reason stands in the result');
+	pg_assert_true(strpos($failed, 'pg_upgrade_stop(reason') < strpos($failed, 'The connection to the server was lost'), 'in place of the lost connection');
+}

@@ -218,7 +218,8 @@ function test_privacy_number_left_by_an_erasure()
 	pg_assert_contains("array_map('pg_privacy_number_token', \$found['number']['only'])", $erase);
 
 	$found = array('person' => array('contact_ids' => array(2), 'user_ids' => array()), 'contacts' => array(2 => array('first_name' => 'Bora', 'last_name' => 'Kaya')));
-	pg_assert_same(null, pg_privacy_number_meant($found, array('1')), 'nothing shared: as before');
+	$one = pg_privacy_number_meant($found, array('1'));
+	pg_assert_same(array(true, array('1'), true), array($one['one'], $one['own'], $one['address_only']), 'nothing shared: one person\'s, no tick');
 	$found['number'] = array('shared' => array('1'), 'ticked' => false);
 	$meant = pg_privacy_number_meant($found, array('1', '2'));
 	pg_assert_same(array(array('2'), false, array(2), array('bora kaya')), array($meant['own'], $meant['address_only'], $meant['contact_ids'], $meant['names']), 'their own number needs no tick');

@@ -12,7 +12,7 @@ module: privacy_numbers
 - Who else has the number is not listed: a switchboard or a family's landline stands on many contacts. "Who is meant?" with names stays for addresses.
 - With a shared address too, both ticks stand; the address tick does not take a shared number's records.
 - Without the tick the records stay out, also for a caller that cannot ask. An erasure that leaves them marks the number.
-- A record with a contact, account or name of its own goes by that. A number of one person alone: no tick, all taken.
+- A record with a contact, account or name of its own goes by that. A number of one person alone: no tick, all taken but what is tied to somebody else (`tied-record-goes-by-owner.md`).
 - On a request's Answer tab the tick is under Gather, and the answer's step says what is left out until it is ticked. An answer nobody changed is prepared again when the ticks change (`pg_privacy_request_draft()`).
 
 ## Where in the code?

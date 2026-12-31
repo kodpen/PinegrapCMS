@@ -4173,7 +4173,7 @@ function ws_handle_action($action, $request)
                 $form = ws_mail_phone_reply_form($viewer, $conversation_id, $transport);
 
                 return $form['ok']
-                    ? ws_action_ok(array('to' => $form['to'], 'name' => $form['name'], 'seconds' => $form['seconds'], 'window' => $form['window'],
+                    ? ws_action_ok(array('to' => $form['to'], 'name' => $form['name'], 'seconds' => $form['seconds'], 'window' => $form['window'], 'number_left' => $form['number_left'],
                         'templates' => $form['templates'], 'file_field' => $form['file_field'], 'max' => $form['max']))
                     : ws_action_error(ws_mail_phone_reply_error_text($form['error']));
             }

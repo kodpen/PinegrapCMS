@@ -12,7 +12,7 @@ module: parasut
 
 ## Where does the kurus come off?
 - `erp_edoc_parasut_lowered_lines()` (includes/erp/edoc/parasut.php, pure): off the rate's largest line, as discount, on the lines about to be sent. Two readers call it: the driver's send, and `parasut_order_invoice_lines()` for the order screen's button.
-- Nothing stored is lowered: the ERP invoice, its account entry and the order stay what was paid, so a second send starts from the same figures and a return of the whole order gives back what was paid.
+- Nothing stored is lowered: the ERP invoice, its account entry and the order stay what was paid, so a second send starts from the same figures and a return of the whole order gives back what was paid. On an invoice of several orders the kurus is given up on the account once the document is issued: [[remainder-edoc-lowered]].
 
 ## What is Paraşüt's answer held to?
 - The invoice's total less the kurus: `parasut_left` on the invoice row in the driver (send, status question, a record the order screen wrote earlier), `document` beside `expected` in `parasut_order_invoice_lines()`. Any other figure deletes the record as before.

@@ -20,6 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/storefront.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/storefront_pay.php');
+require_once(__DIR__ . '/helpers/stripe_stand_in.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/payments/stripe.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/api_order_payment.php');
 require_once(PG_FUNCTIONS_DIR . '/waf.php');
@@ -70,6 +71,7 @@ function test_storefront_card_confirm_charges_after_every_check()
 		'to the bank'   => '202 {"id":1,"payment_status":"shopper_needed","next_action":{"type":"redirect","url":"https:\/\/bank.example\/"}}',
 		'declined'      => '402 payment_declined total 100',
 		'unclear'       => '409 payment_unclear total 100',
+		'ordered'       => '410 cart_closed number 1001',
 		'without a fee' => '409 total_changed total total 100',
 		'no key'        => '400 idempotency_key_required',
 		'no token'      => '422 payment_token',
@@ -84,7 +86,7 @@ function test_storefront_card_confirm_charges_after_every_check()
 
 	foreach ($answers as $case => $answer) {
 		pg_assert_same($answer, $run[$case][0], $case);
-		pg_assert_same(in_array($case, array('paid', 'on a page', 'to the bank', 'declined', 'unclear'), true) ? 1 : 0, count(preg_grep('/^charged/', $run[$case][1])), $case . ': charged');
+		pg_assert_same(in_array($case, array('paid', 'on a page', 'to the bank', 'declined', 'unclear', 'ordered'), true) ? 1 : 0, count(preg_grep('/^charged/', $run[$case][1])), $case . ': charged');
 	}
 
 	pg_assert_same(array('sealed', 'charged 103 with 3 ctoken_1 '), array_slice($run['paid'][1], -2));
@@ -135,6 +137,17 @@ class StorefrontCardSite
 	{
 		$http = function ($key, $method, $path, $params, $idempotency) use (&$answers) {
 			$this->asked[] = $method . ' ' . $path;
+			$opened = payment_stripe_test_opened($method, $path, $params, 'pi_1');
+
+			// Created unconfirmed; the answers are the confirmation's.
+			if (($opened !== null) && $answers) {
+				return array('status' => 200, 'body' => $opened, 'error' => '');
+			}
+
+			if ($path === '/v1/payment_intents/pi_1/cancel') {
+				return array('status' => 200, 'body' => array('id' => 'pi_1', 'status' => 'canceled'), 'error' => '');
+			}
+
 			$answer = array_shift($answers);
 
 			return ($answer === null)
@@ -179,6 +192,7 @@ class StorefrontCardSite
 			'log'      => $note('log'),
 			'alert'    => $note('alert'),
 			'unhold'   => $note('hold freed'),
+			'unsure'   => $note('kept'),
 			'forget'   => $note('forgot'),
 			'address'  => function ($token) { return 'https://site.example/payment_return.php?to=' . (pg_api_payment_return_read($token, 'key') ? 'signed' : 'bad'); },
 			'key'      => function () { return 'key'; },
@@ -209,8 +223,8 @@ function test_storefront_card_payment_at_once()
 {
 	$site = new StorefrontCardSite();
 	pg_assert_same(array('status' => 'placed', 'order_number' => '1005', 'payment' => 'paid'), $site->pay(array(_storefront_card_intent('succeeded'))));
-	pg_assert_same(array('wrote 1030 stripe ', 'back to https://site.example/payment_return.php?to=signed', 'wrote 1030 stripe pi_1', 'completed paid pi_1', 'recorded', 'fee'), $site->did, 'the figures before Stripe is asked, its id before the completion');
-	pg_assert_same(array('POST /v1/payment_intents'), $site->asked);
+	pg_assert_same(array('wrote 1030 stripe ', 'back to https://site.example/payment_return.php?to=signed', 'wrote 1030 stripe pi_1', 'wrote 1030 stripe pi_1', 'completed paid pi_1', 'recorded', 'fee'), $site->did, 'the figures before Stripe is asked, its id before the card is confirmed');
+	pg_assert_same(array('POST /v1/payment_intents', 'POST /v1/payment_intents/pi_1/confirm'), $site->asked);
 
 	foreach (array('requires_capture' => 'held', 'processing' => 'settling') as $status => $payment) {
 		$site = new StorefrontCardSite();

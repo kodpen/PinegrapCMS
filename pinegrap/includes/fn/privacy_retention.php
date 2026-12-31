@@ -1324,7 +1324,8 @@ function pg_privacy_rule_counts()
  *
  * @param array $counts
  * @param array $one  skip (reason or ''), tables (pg_privacy_erase_run()),
- *                    failed (entries);
+ *                    failed (entries), left (the records of the person's
+ *                    address left out, as nobody is asked whose they are);
  *                    a customer conversation's kind, counted under kinds
  * @return array
  */
@@ -1347,6 +1348,10 @@ function pg_privacy_rule_counts_add(array $counts, array $one)
     foreach ($one['tables'] as $entry => $done) {
         $side = ($done['action'] === 'delete') ? 'deleted' : 'anonymised';
         $counts[$side][$entry] = (isset($counts[$side][$entry]) ? $counts[$side][$entry] : 0) + (int) $done['rows'];
+    }
+
+    if (!empty($one['left'])) {
+        $counts['left'] = ($counts['left'] ?? 0) + (int) $one['left'];
     }
 
     foreach ((array) ($one['failed'] ?? array()) as $entry) {
@@ -1379,7 +1384,8 @@ function pg_privacy_rule_audit_entry($key, array $rule, array $counts)
         'deleted'    => $counts['deleted'],
         'anonymised' => $counts['anonymised'],
     ) + (!empty($counts['failed']) ? array('failed' => $counts['failed']) : array())
-        + (!empty($counts['kinds']) ? array('kinds' => $counts['kinds']) : array());
+        + (!empty($counts['kinds']) ? array('kinds' => $counts['kinds']) : array())
+        + (!empty($counts['left']) ? array('left' => (int) $counts['left']) : array());
 }
 
 /**
@@ -1807,7 +1813,15 @@ function pg_privacy_rule_one($key, $id, $cutoff, $now, $apply, $work = null)
 
     $found = pg_privacy_export_find($input);
     $person = pg_privacy_export_is_empty($found['person']) ? _pg_privacy_rule_scope(array()) : pg_privacy_erase_scope($found);
-    $facts = pg_privacy_rule_facts($found, $person, $now, ($key === 'contacts') ? $cutoff : null);
+    // The record itself holds the rule back too when it is not told to be
+    // this person's.
+    $asked = $person;
+
+    foreach (array('order_ids', 'form_ids') as $list) {
+        $asked[$list] = array_values(array_unique(array_merge((array) ($person[$list] ?? array()), $lists[$list] ?? array())));
+    }
+
+    $facts = pg_privacy_rule_facts($found, $asked, $now, ($key === 'contacts') ? $cutoff : null);
     $skip = pg_privacy_rule_skip_reason($facts);
 
     if ($skip !== '') {
@@ -1817,13 +1831,14 @@ function pg_privacy_rule_one($key, $id, $cutoff, $now, $apply, $work = null)
     $scope = ($key === 'contacts') ? $person : _pg_privacy_rule_scope($lists);
     $scope['work'] = $work;
     $tables = pg_privacy_erase_run($scope, $apply, pg_privacy_rule_entries($key));
+    $left = pg_privacy_address_left();
 
     // Nobody was asked whose the records of a shared address or number are.
     if ($apply && ($key === 'contacts') && $work->whole) {
         pg_contact_left_behind($found['contacts']);
     }
 
-    return array('skip' => '', 'tables' => $tables, 'wtables' => $scope['wtable_form_rows']);
+    return array('skip' => '', 'tables' => $tables, 'wtables' => $scope['wtable_form_rows']) + (($key === 'contacts') ? array('left' => $left) : array());
 }
 
 /**

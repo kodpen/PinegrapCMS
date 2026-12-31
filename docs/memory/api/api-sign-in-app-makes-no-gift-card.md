@@ -9,7 +9,7 @@ description: An app connected by sign-in cannot make a gift card by any road tha
 - An application key over the REST API or MCP, a team devices session and the panel are not concerned.
 
 ## Which routes ask it?
-- `orders.payment.record`, `erp.receipts.allocate` (field `allocations[n].invoice_id`), `erp.invoices.return`, `erp.orders.invoice`, `erp.waybills.invoice`. They carry `moves_money_path` and stay tools: a call that pays no such order passes.
+- `orders.payment.record`, `erp.receipts.allocate` (field `allocations[n].invoice_id`), `erp.invoices.return`, `erp.orders.invoice`, `erp.waybills.invoice`, `erp.invoices.edocument.refresh` (the kuruş it gives up can close the invoice: [[remainder-edoc-lowered]]). They carry `moves_money_path` and stay tools: a call that pays no such order passes.
 - `erp.receipts.create`, `erp.cheques.create`, `erp.cheques.step`, `orders.create` and the others marked `moves_money` are closed whole.
 - No route matches a line of a bank statement; that is the panel's.
 

@@ -817,9 +817,9 @@ function erp_receipt_invoice_row($invoice_id, $lock = false)
 /**
  * The invoice whose currency and rate a movement may take while foreign
  * currencies are off: the one it names, or for a refund of an order the
- * order's own invoice, cancelled or not. A payment to a customer closes no
- * sales invoice, so it can name none, and the money it gives back came in
- * that invoice's currency.
+ * order's newest invoice, its own or one it shares with others, cancelled or
+ * not. A payment to a customer closes no sales invoice, so it can name none,
+ * and the money it gives back came in that invoice's currency.
  *
  * @param array      $data     as erp_post_receipt()
  * @param array|null $invoice  the invoice named
@@ -837,7 +837,7 @@ function erp_receipt_money_invoice($data, $invoice, $fx_on = null)
     }
 
     return erp_receipt_invoice_row((int) db_value("SELECT id FROM erp_invoices
-        WHERE order_id = '" . $order_id . "' AND account_id = '" . (int) ($data['account_id'] ?? 0) . "'
+        WHERE " . erp_invoice_of_orders_sql($order_id, 'erp_invoices') . " AND account_id = '" . (int) ($data['account_id'] ?? 0) . "'
           AND direction = 'sales' AND doc_type = 'invoice' AND status <> 'draft' AND currency = '" . escape($given) . "'
         ORDER BY id DESC LIMIT 1"));
 }

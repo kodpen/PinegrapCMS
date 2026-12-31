@@ -213,3 +213,18 @@ function test_booking_deposit_order_has_the_contact()
 	pg_assert_contains('INNER JOIN contacts ON contacts.id = user.user_contact', $source, 'the signed-in customer keeps their own contact');
 	pg_assert_contains('pg_contact_opt_in_sql(false, true, 0)', $source, 'a new contact is opted out, and marked as not asked');
 }
+
+// A booking cancelled while its deposit's payment is written: the payment is written again on the booking as it stands.
+function test_booking_deposit_paid_while_it_is_cancelled()
+{
+	pg_assert_true(pg_booking_deposit_mark_again(array('status' => 'requested'), 'cancelled'));
+	pg_assert_true(pg_booking_deposit_mark_again(array('status' => 'held'), 'requested'));
+
+	// Not paid yet, marked paid by another request, no booking.
+	pg_assert_false(pg_booking_deposit_mark_again(array('status' => 'requested'), 'requested'));
+	pg_assert_false(pg_booking_deposit_mark_again(array('status' => 'requested'), ''));
+	pg_assert_false(pg_booking_deposit_mark_again(null, ''));
+
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/booking_deposits.php');
+	pg_assert_true(strpos($source, 'return pg_booking_deposit_mark_again($before, $status) && pg_booking_deposit_mark_paid($order_id, $now);') !== false);
+}

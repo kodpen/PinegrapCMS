@@ -20,6 +20,7 @@ description: The hold of a spent daily Pinegrap AI allowance is asked again befo
 ## When is the hold lifted?
 - Only the day's hold: `until` equals `ws_ai_hold_until`. The month's budget, a passing fault and any hold written later keep their own end.
 - Only on an answer read now, and only when more is left than at the refusal (`room`). The gateway refuses a call that does not fit, so a site is refused with tokens left (9,984,104 of 10,000,000 in #21783): "used is under the limit" would lift the hold, be refused and close every waiting question.
+- `room` is 0 when the licence gave no count at the refusal (the kept one is over 30 s old): an old count had more left than any raise brings, and the hold stayed until midnight (#23921).
 - Lifted: the waiting questions run in the order they were asked. Spent again: the next refusal writes a new hold with its own `room`.
 
 ## Which screens say why a question waits?

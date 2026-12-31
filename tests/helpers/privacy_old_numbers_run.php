@@ -37,6 +37,7 @@ function pg_email_spellings(array $addresses) { return array_map('mb_strtolower'
 function pg_email_addresses_sql($column, array $addresses) { return $column . " IN ('" . implode("', '", array_map(__NAMESPACE__ . '\\e', $addresses)) . "')"; }
 function pg_schema_has($table, $column = null) { return in_array($table, array('orders', 'contacts', 'user', 'forms', 'email_recipients', 'audit_log', 'ws_channels'), true) && ($column !== 'type'); }
 function pg_audit_ready() { return true; }
+function db_value($sql) { $values = db_values($sql); return $values ? $values[0] : false; }
 function lang($text) { return is_array($text) ? $text['string'] : $text; }
 function pg_email_one_spelling($address) { return (string) $address; }
 function pg_mail_bounce_spellings_of($addresses) { return $addresses; }
@@ -55,6 +56,7 @@ $wanted = array(
 	'privacy_requests.php' => array('pg_privacy_request_input'),
 	'privacy_own_forms.php' => null,
 	'privacy_people.php' => null,
+	'privacy_tied_records.php' => null,
 	'privacy_old_numbers.php' => null,
 	'contact_number_since.php' => null,
 	'person_marks.php' => null,

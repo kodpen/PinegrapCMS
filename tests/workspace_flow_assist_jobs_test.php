@@ -500,6 +500,12 @@ function test_workspace_flow_assist_jobs_tokens_spent()
 	pg_assert_false(ws_assist_tokens_spent('', array('enabled' => false, 'limit' => 100, 'used' => 500)));
 	pg_assert_false(ws_assist_tokens_spent('', null));
 
+	$spent = array('enabled' => true, 'limit' => 100, 'used' => 100, 'resets_at' => time() + 60);
+	pg_assert_true(ws_assist_tokens_spent('', $spent, time()), 'until the day ends');
+	pg_assert_false(ws_assist_tokens_spent('', array('resets_at' => time() - 1) + $spent, time()), 'a figure of the day before says nothing of this one');
+
+	pg_assert_contains('pg_ai_quota() : null, time())', workspace_flow_assist_jobs_test_source('ws_assist_request_failed'), 'a failed request');
+	pg_assert_contains('pg_ai_quota() : null, time())', pg_test_function_source('ws_assist_made_day_spent'), 'the making tools');
 	pg_assert_contains("'stopped', ws_keeper_cut_line(\$job, array('why' => 'tokens'))", workspace_flow_assist_jobs_test_source('ws_assist_request_failed'));
 
 	$play = workspace_flow_assist_jobs_test_play(array(array('read', 'page', 1)), false, true);

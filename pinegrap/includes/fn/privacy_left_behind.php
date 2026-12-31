@@ -117,7 +117,7 @@ function pg_privacy_emails_alone(array $emails)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_own_forms.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/person_marks.php');
 
-    $nobody = array('contact_ids' => array(), 'user_ids' => array(), 'names' => array(), 'address_only' => false, 'own' => array());
+    $nobody = array('contact_ids' => array(), 'user_ids' => array(), 'names' => array(), 'address_only' => false, 'own' => array(), 'nameless' => true);
     $places = pg_privacy_value_places(array('emails', 'tokens', 'feedback_hashes'));
 
     foreach (pg_privacy_address_owners() as $table => $owners) {

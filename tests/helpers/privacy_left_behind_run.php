@@ -56,8 +56,9 @@ function lang($text) { return is_array($text) ? $text['string'] : $text; }
 function log_activity($text, $user = '') { state::$said[] = $text; }
 function error_log($text) { state::$said[] = $text; }
 function pg_error_throws($set = null) { return false; }
-function pg_schema_has($table, $column = null) { return in_array($table, array('contacts', 'user', 'orders', 'sms_outbox', 'whatsapp_outbox', 'waiting_tickets', 'feedback_responses', 'email_recipients', 'audit_log'), true) && ($column !== 'type'); }
+function pg_schema_has($table, $column = null) { return in_array($table, array('contacts', 'user', 'orders', 'sms_outbox', 'whatsapp_outbox', 'waiting_tickets', 'feedback_responses', 'email_recipients', 'audit_log'), true) && !in_array($column, array('type', 'reference'), true); }
 function pg_audit_ready() { return true; }
+function pg_contact_since_list(array $contact_ids) { return array(); }
 function pg_email_one_spelling($address) { return (string) $address; }
 function pg_email_spellings(array $addresses) { return array_map('mb_strtolower', $addresses); }
 function pg_email_addresses_sql($column, array $addresses) { return $column . " IN ('" . implode("', '", array_map(__NAMESPACE__ . '\\e', $addresses)) . "')"; }
@@ -108,6 +109,7 @@ $wanted = array(
 	'contact_number_since.php' => array('pg_contact_since_erased', 'pg_contact_since_erased_ids'),
 	'person_marks.php' => null,
 	'privacy_numbers.php' => null,
+	'privacy_tied_records.php' => null,
 	'privacy_left_behind.php' => null,
 	'contacts.php' => array('pg_contact_left_behind', 'pg_contact_left_behind_batch'),
 	'audit.php' => null,

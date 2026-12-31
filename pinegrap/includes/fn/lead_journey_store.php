@@ -103,7 +103,10 @@ function pg_lead_session_store($state)
 }
 
 /**
- * A browser row by its key's hash or its id, null for none.
+ * A browser row by its key's hash or its id, null for none. Its contact is 0
+ * once the contact it was tied to is gone, or its number became somebody
+ * else's after the tie: the browser is nobody's until the person's next act
+ * ties it again.
  *
  * @param string $key_hash
  * @param int    $browser_id used when $key_hash is ''
@@ -111,17 +114,43 @@ function pg_lead_session_store($state)
  */
 function pg_lead_browser_find($key_hash, $browser_id = 0)
 {
+    // Whether the contact is there, and whether its number was let go before,
+    // come with the row: this is read on every page view.
+    $select = "SELECT lead_browsers.id, lead_browsers.contact_id, lead_browsers.consent_at, lead_browsers.tied_at, lead_browsers.created_at,
+        contacts.id AS there,
+        EXISTS (SELECT 1 FROM audit_log WHERE (audit_log.entity_type = 'contact') AND (audit_log.entity_id = lead_browsers.contact_id) AND (audit_log.action = 'delete')) AS let_go
+        FROM lead_browsers
+        LEFT JOIN contacts ON (lead_browsers.contact_id > 0) AND (contacts.id = lead_browsers.contact_id)";
+
     if ($key_hash !== '') {
-        $result = db_q("SELECT id, contact_id, consent_at FROM lead_browsers WHERE key_hash = ?", array((string) $key_hash));
+        $result = db_q($select . " WHERE lead_browsers.key_hash = ?", array((string) $key_hash));
     } elseif ((int) $browser_id > 0) {
-        $result = db_q("SELECT id, contact_id, consent_at FROM lead_browsers WHERE id = ?", array((string) (int) $browser_id));
+        $result = db_q($select . " WHERE lead_browsers.id = ?", array((string) (int) $browser_id));
     } else {
         return null;
     }
 
     $row = $result ? mysqli_fetch_assoc($result) : null;
 
-    return is_array($row) ? array('id' => (int) $row['id'], 'contact_id' => (int) $row['contact_id'], 'consent_at' => (int) $row['consent_at']) : null;
+    if (!is_array($row)) {
+        return null;
+    }
+
+    $contact_id = ((int) $row['there'] > 0) ? (int) $row['contact_id'] : 0;
+
+    if (($contact_id > 0) && ((int) $row['let_go'] > 0)) {
+        // get_file.php signs in without functions.php.
+        foreach (array('audit' => 'pg_audit_ready', 'privacy' => 'pg_privacy_normalize_email', 'contact_number_since' => 'pg_contact_since_holds') as $file => $function) {
+            if (!function_exists($function)) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/' . $file . '.php');
+            }
+        }
+
+        $tied_at = (int) $row['tied_at'] ?: (int) $row['created_at'];
+        $contact_id = pg_contact_since_holds($contact_id, $tied_at) ? $contact_id : 0;
+    }
+
+    return array('id' => (int) $row['id'], 'contact_id' => $contact_id, 'consent_at' => (int) $row['consent_at']);
 }
 
 /**

@@ -20,6 +20,7 @@
 - address-book-remove-asks.md: The Address Book's Remove link asks before it deletes: a dialog on the page, the server's own question page for an old or designed link, deletion by POST only, and a notice that names the address
 - address-columns-exact-collation.md: Addresses of returned mail, application reviewers and Workspace blocked senders sit in exact columns (utf8mb4_bin): how readers fold them, and the MariaDB subquery cache trap [decision: here]
 - address-columns-joined-exactly.md: A query that puts two e-mail address columns together (contact groups, surveys, MailChimp opt-outs, campaign figures) compares them exactly: pg_email_address_columns_sql()
+- address-names-counted.md: "Who is meant?" also counts the name on a record of the address without a contact or an account (a guest order, a form); what is left out and counted, what a retention rule does with it [decision: here]
 - address-shared-once.md: An address or phone number once shared stays shared for later personal data requests - the marks an erasure or a contact that leaves writes in the audit trail, how long they last [decision: here]
 - address-written-differently-hunt.md: Bug hunt (#18513): one e-mail address or phone number written in other ways (pasted marks, İ, a + in a link, 0532 / +90 / 0090): what reads it, what was clean, what is left
 - admin-new-account-email-link.md: Account e-mails an administrator triggers (add, import, reset) carry a set password link, never a password; with Notify User off the Create User notice shows the link [decision: decisions-made-product-134.md]
@@ -157,6 +158,7 @@
 - contact-merge-refused.md: Which groups of duplicate contacts a merge leaves (two ERP accounts, two affiliate codes that earn, different first names, a shared phone), why, and the one notice of both merge screens
 - contact-merge-role.md: Who may merge duplicate contacts: a role above user (3) on both merge paths; view_contacts.php checks it itself (#5124)
 - contact-merged-into.md: pg_contact_merged_into(): the contact a merged contact became, read from the audit trail; who asks it (a subscription link, a Workspace tag, an old contact link) and its limits
+- contact-number-hunt.md: Bug hunt of a contact's number or address that changes hands (2026-12-31, #23892): deleted and merged contacts, consent, visitor journey, Lead sources; what was fixed, what read clean, what was left
 - contact-number-since-lists.md: How a panel list, a search box or a customer panel leaves out what an earlier holder of a contact number left: the condition in the join, the "No name" cell, a Workspace channel tied by hand, speed
 - contact-number-since.md: Since when a contact number is today's holder's: a reader of a person's records leaves out what was made before that day, and such a record takes nothing from today's card; lists, limits, speed [decision: here]
 - contact-number.md: A new contact never takes a number used before: pg_contact_insert() is the only INSERT INTO contacts, the kept value in config_text contact_number_highest, its lock, its first value (11.0.464) [decision: here]
@@ -393,6 +395,7 @@
 - mail-rich-text-in-plain-text.md: How a text written in the rich text editor goes into a plain text e-mail with whole link addresses ({path} filled, scheme and host in front), and which callers of convert_html_to_text() were read
 - mail-route-other-types.md: Which way an email() message leaves: its own server or account, else its kind's way; every type but campaign leaves as system e-mail does, PHP mail() only when the site has nothing else [decision: here]
 - mail-settings-module.md: includes/fn/mail_settings.php: what E-mail sending saves and runs (config.php defines, kept password, DKIM, test e-mail), moved out of the screen (CX3a) [decision: here]
+- mail-several-recipients-hunt.md: Bug hunt (2026-12-31, #23919) of a mail to several people when one address is bad: what was fixed, what read clean, what was left
 - mail-single-sends.md: Single e-mails (order cancellation, gift card error, Sage error, chat notice, form notifications): queued with a source, and the subject each gets when none is filled in
 - mail-single-server-down-hunt.md: Bug hunt of single e-mails while the site's mail server refuses or does not answer (2026-12-22, #18230): what waits, what is lost, what the screens say; what read clean, the open issues
 - mail-text-part.md: What the plain-text part of an HTML e-mail keeps: the letters of bold text and headings as written (codes, Turkish words), a heading's empty lines, a link's address wherever href stands in its tag
@@ -656,6 +659,7 @@
 - submitted-form-content-helpers.md: pg_submitted_form_page() fills the page row keys of submitted billing/shipping forms; pg_form_reference_title_row() escapes the reference code title row; faults fixed.
 - submitter-email-access.md: How a member gets a submitted form's rights by e-mail address (submitter or watcher): only a proven address counts, a blank one never matches; every reader [decision: decisions-made-product-291.md, decisions-made-product-295.md]
 - text-file-code-pages.md: Which encoding a text or CSV file that is not UTF-8 is read in: the Windows code page of the site's own language (pg_text_file_encoding()), where it is asked, what an undefined byte does
+- tied-record-goes-by-owner.md: A personal data request or retention rule never takes a record tied to another living contact or account by an address or number alone, also when one contact has it [decision: here]
 - times-on-the-site-clock.md: Which function writes a time of day a person reads (pg_short_time_text(), pg_form_output_time(), PGWsDates.clock()), which fixed H:i patterns stay as values, and the test that stops a new one
 - town-newspaper-hunt.md: Bug hunt of a town's newspaper on the web (#23170): paid notices, articles, members, newsletter groups, banners, a poll, feeds; one fault fixed, what read clean, what was left
 - trade-fair-contacts-hunt.md: Bug hunt of one story (2026-12-23, #19087): three hundred contacts from a trade fair, from the stand's form and two imports to leads, mails, a merge and the counts; what was fixed, read clean, left [decision: decisions-made-product-324.md, decisions-made-product-325.md]

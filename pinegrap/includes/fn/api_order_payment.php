@@ -107,6 +107,9 @@ function pg_api_order_payment_io()
         'recurring' => 'pg_payment_order_recurring',
         'fee'     => 'pg_payment_fee_record',
         'unhold'  => 'pg_stock_hold_release',
+        'unsure'  => function ($order_id) {
+            pg_stock_hold_unclear($order_id, true);
+        },
         'forget'  => function ($order) {
             $file = pg_order_under_payment_file($order);
 
@@ -134,7 +137,9 @@ function pg_api_order_payment_io()
  *                    service's own page needs beside that
  * @param array $io   stand-ins for pg_api_order_payment_io()
  * @return array status placed (order_number, payment: paid, held, settling),
- *               redirect (url), declined or unclear (error)
+ *               redirect (url), ordered (order_number: the service's message
+ *               placed the order and this request got no answer), declined or
+ *               unclear (error)
  */
 function pg_api_order_pay($order_id, array $what, array $io = array())
 {
@@ -160,14 +165,17 @@ function pg_api_order_pay($order_id, array $what, array $io = array())
 
     if ($answer !== null) {
         $driver = $earlier['driver'];
-        $method = !empty($answer['success']) ? $earlier['method'] : $method;
+        // The order keeps that payment, so also the method it was started with:
+        // the two together say whom to ask next time.
+        $method = ($earlier['method'] !== '') ? $earlier['method'] : (string) ($order['payment_method'] ?? '');
     }
 
     $write = function ($transaction_id) use ($io, $order_id, $what, $method, $driver) {
-        $io['write']($order_id, $what['totals'], $method, $driver, $what['acceptance'], $what['address'], $transaction_id);
+        return $io['write']($order_id, $what['totals'], $method, $driver, $what['acceptance'], $what['address'], $transaction_id);
     };
     $write((string) $order['transaction_id']);
     $order = $io['order']($order_id);
+    $asked_about = (string) ($order['transaction_id'] ?? '');
 
     if ($answer === null) {
         $token = pg_api_payment_return_token(array(
@@ -189,10 +197,28 @@ function pg_api_order_pay($order_id, array $what, array $io = array())
             'recurring'   => $io['recurring']($order_id),
             'customer_id' => (int) $what['customer_id'],
             'ip'          => $what['address'],
+            // The write says nothing of an order that was completed meanwhile, so
+            // the row is read back: one that does not keep the id is not charged.
+            'opened'      => function ($id) use ($write, $io, $order_id, &$asked_about) {
+                $asked_about = (string) $id;
+                $write($id);
+                $kept = $io['order']($order_id);
+
+                return is_array($kept) && ((string) $kept['status'] === 'incomplete') && ((string) $kept['transaction_id'] === (string) $id);
+            },
+            'dropped'     => function () use ($write) {
+                $write('');
+            },
         ));
     }
 
     if (!$answer['success']) {
+        $now = empty($answer['unclear']) ? null : $io['order']($order_id);
+
+        if (pg_payment_unclear_settled(array('transaction_id' => $asked_about), true, $now)) {
+            return array('status' => 'ordered', 'order_number' => (string) ($now['order_number'] ?? ''));
+        }
+
         return pg_api_order_payment_failed($order, $answer, $driver, false, $io);
     }
 
@@ -253,6 +279,10 @@ function pg_api_order_payment_failed($order, $answer, $driver, $return, array $i
         if ($line !== '') {
             $io['alert']($line, $order);
         }
+
+        // Placing the units again took the mark off: an earlier payment that
+        // still gives no answer sets it once more, as a new charge does.
+        $io['unsure']((int) $order['id']);
 
         return array('status' => 'unclear', 'error' => $answer['error']);
     }

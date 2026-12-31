@@ -453,8 +453,11 @@ function ws_keeper_opened_by($name, $args, $result, $seen)
         $read = (array) ($result['read'] ?? array());
         $tag = $read['tag'] ?? ($read['data']['tag'] ?? '');
 
-        if (is_string($tag) && preg_match('/^<#([a-z_]+):' . $id . '>$/', $tag, $found)) {
-            $opened[] = $found[1] . ':' . $id;
+        $end = ':' . $id . '>';
+        $kind = (is_string($tag) && (strncmp($tag, '<#', 2) === 0) && (substr($tag, -strlen($end)) === $end)) ? (string) substr($tag, 2, -strlen($end)) : '';
+
+        if (($kind !== '') && (strspn($kind, 'abcdefghijklmnopqrstuvwxyz_') === strlen($kind))) {
+            $opened[] = $kind . ':' . $id;
         }
     }
 

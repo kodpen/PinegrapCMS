@@ -56,8 +56,8 @@ function test_privacy_address_forms_follow_the_tick()
 	// the person; 19 whose contact and account are gone; 21 no row of another
 	// record; 23 carries a name; 24 under the person's own staff account.
 	pg_assert_same(array(11, 12, 17, 19, 21, 23), $got['one_name']['taken'], 'with one name at the address there is no tick: theirs, but for what staff look at themselves');
-	pg_assert_same(array('taken' => array(), 'left' => 6), $got['not_ticked'], 'not ticked: left out and counted; the one that carries another name is that person\'s');
-	pg_assert_same(array('taken' => array(11, 12, 17, 19, 21, 24), 'left' => 0), $got['ticked'], 'ticked: theirs');
+	pg_assert_same(array('taken' => array(), 'left' => 7), $got['not_ticked'], 'not ticked: left out and counted, the one that carries another name too');
+	pg_assert_same(array('taken' => array(11, 12, 17, 19, 21, 24), 'left' => 1), $got['ticked'], 'ticked: theirs, the other name still counted');
 	pg_assert_same(array(23), $got['his_name']['taken'], 'a name carried decides, as for any record');
 	pg_assert_same(array('taken' => array(25), 'left' => 0), $got['only_theirs'], 'an address only they have needs no tick');
 	pg_assert_same(array('taken' => array(), 'left' => 0), $got['nothing']);

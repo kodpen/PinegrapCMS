@@ -129,3 +129,47 @@ function test_a_question_never_asked_is_not_required_of_staff()
 	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_submitted_form.php');
 	pg_assert_contains('|| ($not_asked && $complete && $submitted_forms_manager);', $screen, 'staff on a complete submission only');
 }
+
+// ── The kind of a question changed ─────────────────────────────────────
+
+function test_several_answers_of_a_question_that_takes_one_now()
+{
+	$text = array('type' => 'text box', 'multiple' => '1', 'wysiwyg' => '0');
+	pg_assert_same('A, C', pg_submitted_form_shown_answer($text, array('A', 'C')), 'the box shows them all');
+	pg_assert_same(array('A', 'C'), pg_submitted_form_shown_answer(array('type' => 'check box') + $text, array('A', 'C')), 'boxes stay a list');
+	pg_assert_true(pg_submitted_form_answer_untouched($text, 'A, C', array('A', 'C')), 'left as it was shown');
+	pg_assert_true(!pg_submitted_form_answer_untouched($text, 'A', array('A', 'C')), 'changed by hand');
+
+	$one = array('type' => 'pick list', 'multiple' => '0');
+	pg_assert_true(pg_submitted_form_answer_untouched($one, 'C', array('A', 'C')), 'the list shows the last of them');
+	pg_assert_true(!pg_submitted_form_answer_untouched($one, 'A', array('A', 'C')), 'another one is a choice');
+	pg_assert_true(!pg_submitted_form_answer_untouched(array('type' => 'radio button', 'multiple' => '0'), 'C', array('A', 'C')), 'radio buttons show none, so any is a choice');
+	pg_assert_true(!pg_submitted_form_answer_untouched(array('type' => 'pick list', 'multiple' => '1'), 'C', array('A', 'C')), 'a list of several is saved as it is posted');
+}
+
+function test_a_file_of_a_question_that_takes_text_now()
+{
+	$text = array('type' => 'text box', 'multiple' => '0');
+	pg_assert_true(pg_submitted_form_answer_untouched($text, '', array(''), true), 'an empty box leaves the file');
+	pg_assert_true(!pg_submitted_form_answer_untouched($text, '', array('')), 'no file, nothing to keep');
+	pg_assert_true(!pg_submitted_form_answer_untouched($text, 'By post', array(''), true), 'a new answer takes its place');
+}
+
+function test_the_record_shows_the_answer_from_before_the_change()
+{
+	$fields = array(
+		array('id' => '1', 'type' => 'text box', 'multiple' => '0'),
+		array('id' => '2', 'type' => 'file upload', 'multiple' => '0'),
+		array('id' => '3', 'type' => 'radio button', 'multiple' => '0'),
+		array('id' => '4', 'type' => 'text box', 'multiple' => '0'),
+		array('id' => '5', 'type' => 'file upload', 'multiple' => '0'),
+		array('id' => '6', 'type' => 'check box', 'multiple' => '1'),
+	);
+	$row = function ($id, $data, $file = 0, $name = null) { return array('form_field_id' => $id, 'data' => $data, 'file_id' => $file, 'name' => $name); };
+	pg_assert_same(array(
+		1 => array('text' => 'cv.pdf', 'file' => true),
+		2 => array('text' => '555 11', 'file' => false),
+		3 => array('text' => 'A, C', 'file' => false),
+	), pg_submitted_form_earlier_answers($fields, array($row(1, '', 7, 'cv.pdf'), $row(2, '555 11'), $row(3, 'A'), $row(3, 'C'),
+		$row(4, 'x'), $row(5, '', 8, 'b.pdf'), $row(6, 'A'), $row(6, 'B'), $row(4, '', 9, null))), 'only what its field cannot show');
+}

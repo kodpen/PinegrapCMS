@@ -23,7 +23,7 @@ module: install_first_day
 
 ## Which disks are read?
 - The site's `data/` folder; with the server on this machine (`DB_HOST`) also `datadir`, `tmpdir` and the binary log's folder. Room on the site's disk alone says nothing of the database's: `maybe`.
-- A hosting quota is not seen by `disk_free_space()`: with room on the disk the screen then says "There is room on the disk".
+- A hosting quota is not seen by `disk_free_space()`: "This step takes long" says that the server's disk has room and that the account's own limit is to be looked at in the hosting panel.
 
 ## What does MariaDB 10.11 do on a full disk?
 - A MyISAM write waits ("Waiting for someone to free space") and tries again every 60 s; an InnoDB `CREATE` answers with an error; an InnoDB file that cannot grow can end the server. (confirmed 1, 2026-12-29)
