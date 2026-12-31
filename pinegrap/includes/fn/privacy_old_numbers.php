@@ -384,7 +384,8 @@ function pg_privacy_old_addresses()
 
 /**
  * The rows of one table, a channel tied by hand to the number it has as made
- * on the day of the last tie: it is of whoever had the number then.
+ * on the day of the last tie, and a browser or a visit of the visitor journey
+ * on the day of its own: it is of whoever had the number then.
  *
  * @param string  $table
  * @param array[] $rows  see pg_privacy_old_sort()
@@ -392,11 +393,22 @@ function pg_privacy_old_addresses()
  */
 function pg_privacy_old_tied($table, array $rows)
 {
-    if (($table !== 'ws_channels') || !$rows) {
+    if (!in_array($table, array('ws_channels', 'lead_browsers', 'lead_visits'), true) || !$rows) {
         return $rows;
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_number_since.php');
+
+    if ($table !== 'ws_channels') {
+        $days = pg_contact_since_browser_days($table, array_unique(array_column($rows, 'contact_id')), array_column($rows, 'id'));
+
+        foreach ($rows as $index => $row) {
+            $rows[$index]['made'] = $days[(int) $row['id']]['at'] ?? (int) $row['made'];
+        }
+
+        return $rows;
+    }
+
     $ties = pg_contact_since_channel_ties(array_unique(array_column($rows, 'contact_id')), array_column($rows, 'id'));
 
     foreach ($rows as $index => $row) {

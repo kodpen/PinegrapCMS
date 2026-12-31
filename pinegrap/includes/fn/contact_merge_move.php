@@ -265,6 +265,27 @@ function pg_contact_merge_holding(array $merged_ids, $at)
 }
 
 /**
+ * The rows that stay where they are, once those with a tie go by its day: a
+ * channel tied to the merged contact by hand, and the browsers and visits of
+ * the visitor journey.
+ *
+ * @param string $table
+ * @param int[]  $ids   pg_contact_holder_left()
+ * @param array  $since number => day (pg_contact_since_list())
+ * @return int[]
+ */
+function pg_contact_merge_left_tied($table, array $ids, array $since)
+{
+    if ($table === 'ws_channels') {
+        return array_values(array_diff($ids, array_keys(pg_contact_since_channels_tied($since, $ids))));
+    }
+
+    $sides = pg_contact_since_browser_sides($since, pg_contact_since_browser_days($table, array_keys($since)));
+
+    return array_values(array_unique(array_merge(array_diff($ids, $sides['theirs']), $sides['earlier'])));
+}
+
+/**
  * Every record a merge leaves where it is, because an earlier holder of the
  * merged number made it. Asked before the merged contacts are deleted.
  *
@@ -303,7 +324,7 @@ function pg_contact_merge_left(array $merged_ids)
                 }
             }
         } else {
-            $ids = pg_contact_holder_left($table, $holder, $since);
+            $ids = pg_contact_merge_left_tied($table, pg_contact_holder_left($table, $holder, $since), $since);
         }
 
         if ($ids) {
