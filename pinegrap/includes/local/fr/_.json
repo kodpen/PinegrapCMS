@@ -2233,6 +2233,7 @@
     "{var:1} layers chosen": "{var:1} calques choisis",
     "{var:1} leads": "{var:1} est en tête",
     "{var:1} leads the week with {var:2} order{suffix:2}.": "{var:1} mène la semaine avec {var:2} commande(s).",
+    "{var:1} leaves": "{var:1} congés",
     "{var:1} left": "{var:1} restant(s)",
     "{var:1} left for others to decide.": "{var:1} laissé(s) à la décision d’autres.",
     "{var:1} left for the next run": "{var:1} laissé(s) pour la prochaine exécution",
