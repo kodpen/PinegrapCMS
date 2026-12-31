@@ -2770,6 +2770,7 @@ if (!$_POST) {
             'event_places' => $cancel_event_places,
             'event_covers' => ($cancel_event_places > 0) ? pg_order_event_places_cover_preview($cancel_order_id) : array(),
             'invoice' => (is_array($erp_refund_invoice) && ((string) $erp_refund_invoice['status'] !== 'draft')) ? h((string) $erp_refund_invoice['full_number']) : '',
+            'invoice_shared' => is_array($erp_refund_invoice) && (erp_order_shared_invoice($id) !== null),
         ));
 
         $cancel_effects = pg_payment_provider_cancel_effects($cancel_effects, $cancel_payment_plan, h(pg_payment_provider_name($head_order)),

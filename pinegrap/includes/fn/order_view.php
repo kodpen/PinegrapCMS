@@ -2165,6 +2165,9 @@ function pg_order_view_shipping_shown($shipping_on, array $order)
  *                  orders sold without a place first, the rest on sale
  *   'invoice'      the number of the order's ERP invoice the box may name,
  *                  '' when none
+ *   'invoice_shared' that invoice also stands for other orders
+ *                  (erp_order_shared_invoice()): its document card offers a
+ *                  return invoice alone
  * @return array list of ['key' => string, 'tone' => 'secondary'|'warning'|'info',
  *               'icon' => string, 'text' => lang() argument], and on the
  *               labels' line 'links' => the 'labels' given
@@ -2258,7 +2261,12 @@ function pg_order_cancel_effects(array $facts)
 
     $invoice = (string) ($facts['invoice'] ?? '');
     if ($invoice !== '') {
-        $add('invoice', 'info', 'bi-receipt', array('string' => 'This order has invoice {var:1}. Cancelling the order does not change it: afterwards the order\'s document card offers to cancel the invoice (if it has not been made official) or to issue a return invoice, and then to record the money going back.', 'vars' => array($invoice)));
+        $add('invoice', 'info', 'bi-receipt', array(
+            'string' => !empty($facts['invoice_shared'])
+                ? 'This order has invoice {var:1}, which also stands for other orders. Cancelling the order does not change it: afterwards the order\'s document card offers to issue a return invoice, which takes this order\'s lines back, and then to record the money going back.'
+                : 'This order has invoice {var:1}. Cancelling the order does not change it: afterwards the order\'s document card offers to cancel the invoice (if it has not been made official) or to issue a return invoice, and then to record the money going back.',
+            'vars' => array($invoice),
+        ));
     }
 
     return $effects;

@@ -84,6 +84,23 @@ function test_order_cancel_effects_every_line_in_the_cancel_order()
 	}
 }
 
+// The document card never offers to cancel an invoice of several orders, so
+// the window does not promise it.
+function test_order_cancel_effects_an_invoice_of_several_orders()
+{
+	$own = 'This order has invoice {var:1}. Cancelling the order does not change it: afterwards the order\'s document card offers to cancel the invoice (if it has not been made official) or to issue a return invoice, and then to record the money going back.';
+	$alone = pg_order_cancel_effects(array('invoice' => 'SAT2026000012'));
+	pg_assert_same($own, _order_cancel_effects_text($alone, 'invoice'), 'the order\'s own invoice');
+	pg_assert_same($alone, pg_order_cancel_effects(array('invoice' => 'SAT2026000012', 'invoice_shared' => false)), 'told that it is not shared: the same');
+
+	$shared = pg_order_cancel_effects(array('invoice' => 'SAT2026000012', 'invoice_shared' => true));
+	pg_assert_same(_order_cancel_effects_keys($alone), _order_cancel_effects_keys($shared), 'still one line');
+	pg_assert_same('This order has invoice {var:1}, which also stands for other orders. Cancelling the order does not change it: afterwards the order\'s document card offers to issue a return invoice, which takes this order\'s lines back, and then to record the money going back.', _order_cancel_effects_text($shared, 'invoice'), 'a shared invoice is only returned');
+	pg_assert_same(array('SAT2026000012'), $shared[1]['text']['vars'], 'it is named');
+
+	pg_assert_same(array('mail'), _order_cancel_effects_keys(pg_order_cancel_effects(array('invoice' => '', 'invoice_shared' => true))), 'no number, no line');
+}
+
 function test_order_cancel_effects_one_gift_card_is_singular()
 {
 	$effects = pg_order_cancel_effects(array('gift_cards' => 1));
@@ -315,6 +332,7 @@ function test_order_cancel_effects_view_order_wires_them()
 {
 	$source = file_get_contents(dirname(__DIR__) . '/pinegrap/view_order.php');
 	pg_assert_contains('pg_order_cancel_effects(array(', $source, 'the cancel box reads the effects');
+	pg_assert_contains('\'invoice_shared\' => is_array($erp_refund_invoice) && (erp_order_shared_invoice($id) !== null)', $source, 'the box is told of an invoice of several orders');
 	pg_assert_contains('pg_order_view_counter_payment(array(', $source, 'a counter sale\'s Payment card reads its receipts');
 	pg_assert_contains("lang('Sold by')", $source, 'the operator is named as the seller');
 }
