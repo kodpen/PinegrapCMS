@@ -31,6 +31,8 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 	exit;
 }
 
+require_once(dirname(dirname(__FILE__)) . '/record_numbers.php');
+
 // Whether the site runs its calendars at all. Answered 503 rather than with an
 // empty list when it does not, so an integration can tell "nothing on" from
 // "switched off".
@@ -1926,7 +1928,8 @@ function api_calendar_owner_reads_orders($owner = null) {
 }
 
 // The shape of a reservation on the wire: one order line that reserved the
-// event. customer is null unless api_calendar_reservation_customer_shown().
+// event. customer is null unless api_calendar_reservation_customer_shown(),
+// order_number for a key without orders:read.
 function api_calendar_reservation_present($row, $with_customer) {
 
 	$customer = null;
@@ -1941,10 +1944,12 @@ function api_calendar_reservation_present($row, $with_customer) {
 
 	}
 
+	$order_number = api_record_number($row['order_number'], 'orders:read');
+
 	return array(
 		'id'                => (int)$row['id'],
 		'order_id'          => (int)$row['order_id'],
-		'order_number'      => ((int)$row['order_number'] > 0) ? (int)$row['order_number'] : null,
+		'order_number'      => ($order_number !== null) ? (int)$order_number : null,
 		'order_status'      => (string)$row['status'],
 		'recurrence_number' => (int)$row['recurrence_number'],
 		'quantity'          => (int)$row['quantity'],
