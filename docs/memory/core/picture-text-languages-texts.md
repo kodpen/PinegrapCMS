@@ -15,6 +15,9 @@ module: image_editor
 - The list's notes are hidden while a row is open, to leave the room to the boxes.
 - Without `may_write` the boxes are closed, with "Translations are written by a manager of the site." and Close alone.
 
+## In which order does an animation's row show its texts?
+- In the order the save stored them (`translation_uses.position`): scene after scene as played, each scene's bottom layer first; words met again in a later scene stay at their first place (`pg_picture_tr_anim_words()`, `picture-text-animation-language.md`).
+
 ## What does "Save texts" do?
 - It sends the changed boxes alone, each with `drawn`, the wording it was opened with, empty included (`picture-text-translation-hand.md`). Ctrl+Enter or Cmd+Enter saves too.
 - All taken: the row closes and the line under the list counts them ("{language}: {n} texts saved.").
