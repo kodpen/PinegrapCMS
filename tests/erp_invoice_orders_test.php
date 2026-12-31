@@ -216,6 +216,82 @@ foreach (array(11, 21, 22, 23, 24, 99, 0) as $order) { $out[] = erp_order_shared
 	pg_assert_same(array_fill(0, 7, null), $before);
 }
 
+function test_erp_invoice_orders_reads_a_page_of_invoices_at_once()
+{
+	$run = erp_invoice_orders_test_run(true, '
+foreach ($headers as $header) { $out["one"][$header["id"]] = erp_invoice_orders($header); }
+$asked = array();
+$out["page"] = erp_invoices_orders($headers);
+$out["asked"] = count($asked);
+$out["none"] = erp_invoices_orders(array());');
+	$before = erp_invoice_orders_test_run(false, '$out["page"] = erp_invoices_orders($headers); $out["asked"] = count($asked);');
+
+	if (($run === null) || ($before === null)) {
+		return;
+	}
+
+	pg_assert_same($run['one'], $run['page'], 'the same answers');
+	pg_assert_same(1, $run['asked'], 'in one read');
+	pg_assert_same(array(), $run['none']);
+	pg_assert_same(array(1 => array(11), 2 => array(12), 3 => array(), 4 => array(), 5 => array(), 6 => array(13), 7 => array(12), 8 => array(), 9 => array(23)), $before['page'], 'before the step the header alone');
+	pg_assert_same(0, $before['asked']);
+}
+
+function test_erp_invoice_orders_finds_the_invoices_of_orders()
+{
+	$script = '
+foreach (array(11, 12, 21, 23, array(11, 22), array(12, 24, 24), 99, 0, -1, array()) as $orders) {
+	$out["of"][] = array_map("intval", db_values("SELECT i.id FROM erp_invoices i WHERE " . erp_invoice_of_orders_sql($orders) . " ORDER BY i.id"));
+}
+$out["named"] = array_map("intval", db_values("SELECT id FROM erp_invoices WHERE " . erp_invoice_of_orders_sql(21, "erp_invoices") . " ORDER BY id"));
+$pdo->exec("CREATE TABLE c (id INT, order_id INT, kind TEXT)");
+$pdo->exec("INSERT INTO c VALUES (70, 0, \'out\'), (71, 12, \'out\'), (72, 21, \'out\'), (73, 23, \'out\'), (74, 21, \'in\')");
+$out["joined"] = array_map(function ($row) { return array_map("intval", array_values($row)); }, db_items("SELECT o.id + 0 AS a, o.invoice_id + 0 AS b FROM " . erp_invoices_of_rows_sql("c", "r.kind = \'out\'") . " o ORDER BY o.id, o.invoice_id"));
+$out["lines"] = count(preg_grep("/erp_invoice_items/", $asked));';
+	$run = erp_invoice_orders_test_run(true, $script);
+	$before = erp_invoice_orders_test_run(false, $script);
+
+	if (($run === null) || ($before === null)) {
+		return;
+	}
+
+	pg_assert_same(array(array(1), array(2, 7), array(3), array(5, 9), array(1, 3), array(2, 5, 7), array(), array(), array(), array()), $run['of'], 'by the header or by a line, returns and cancelled ones too; no order has none');
+	pg_assert_same(array(3), $run['named'], 'on the table by its own name');
+	pg_assert_same(array(array(71, 2), array(71, 7), array(72, 3), array(73, 5), array(73, 9)), $run['joined'], 'the rows of another table, once each; 0 joins no typed invoice');
+	pg_assert_same(array(array(1), array(2, 7), array(), array(9), array(1), array(2, 7), array(), array(), array(), array()), $before['of'], 'before the step the header alone');
+	pg_assert_same(array(array(71, 2), array(71, 7), array(73, 9)), $before['joined']);
+	pg_assert_same(0, $before['lines'], 'no statement reads the lines');
+}
+
+function test_erp_invoice_orders_numbers()
+{
+	$run = erp_invoice_orders_test_run(true, '
+$pdo->exec("CREATE TABLE orders (id INTEGER PRIMARY KEY, order_number TEXT)");
+$pdo->exec("INSERT INTO orders VALUES (11, \'N11\'), (21, \'N21\'), (22, \'N22\'), (23, \'\')");
+$lines = function ($ids) { return array_map(function ($id) { return array("order_id" => $id); }, $ids); };
+$out = array(erp_invoice_order_numbers(array("order_id" => "11"), $lines(array(11))), erp_invoice_order_numbers(array("order_id" => "0"), $lines(array(22, 21, 22, 23, 99))),
+	erp_invoice_order_numbers(array("order_id" => "0"), $lines(array(0))));');
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array(array('N11'), array('N22', 'N21'), array()), $run, 'every order in the order of the lines; one without a number and one that is gone left out');
+}
+
+// The API, the webhooks, the marketplaces, the accounting services, the data
+// export and the counter sale: none of them asks the header for the order.
+function test_erp_invoice_orders_is_asked_outside_the_panel()
+{
+	foreach (array('erp/api_resources.php', 'erp/api_documents.php', 'erp/events.php', 'api/outbound/invoice_push.php', 'api/outbound/orders.php', 'fn/accounting_sync.php', 'fn/accounting_sync_xero.php',
+		'fn/accounting_sync_quickbooks.php', 'fn/accounting_sync_payout.php', 'fn/privacy_vat_ids.php', 'fn/local_order.php', 'fn/counter_sale.php') as $file) {
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/' . $file);
+		// What the answers give as order_id is the header's own, with its number.
+		$source = str_replace("'order_id' => (int) $" . "invoice['order_id'],", '', str_replace(array('LEFT JOIN orders o ON o.id = i.order_id', 'WHERE orders.id = erp_invoices.order_id)'), '', $source));
+		pg_assert_same(0, preg_match('/\$invoice\[\'order_id\'\]|\bi\.order_id\b|\berp_invoices\.order_id\b|FROM erp_invoices\s+WHERE \(?order_id\b/', $source), $file . ' asks invoice_orders.php');
+	}
+}
+
 function test_erp_invoice_orders_is_asked_for_an_orders_invoice()
 {
 	$bridge = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/order_bridge.php');

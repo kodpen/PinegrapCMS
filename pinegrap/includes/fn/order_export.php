@@ -236,7 +236,7 @@ function pg_order_export_sql(array $filter, $table, $columns, $order, $ids = nul
 
     return 'SELECT ' . $distinct . $columns
         . ' FROM ' . $table . (($table === 'orders') ? '' : ' LEFT JOIN orders ON ' . $table . '.order_id = orders.id')
-        . ' LEFT JOIN user ON orders.user_id = user.user_id LEFT JOIN contacts ON orders.contact_id = contacts.id '
+        . ' LEFT JOIN user ON orders.user_id = user.user_id LEFT JOIN contacts ON orders.contact_id = contacts.id' . pg_contact_since_sql('orders', null) . ' '
         . implode(' ', array_filter($joins))
         . ' ' . $filter['where'] . ' ' . $filter['status'] . ' ' . $filter['type']
         . (($ids === null) ? '' : ' AND orders.id IN (' . implode(',', array_map('intval', $ids)) . ')')
@@ -347,7 +347,7 @@ function pg_order_export_look(array $filter, array $ids)
         // Any order that goes by a number or an office (pg_order_tax_joined()).
         if (!$tax_number) {
             $tax_number = (bool) array_filter(db_items("SELECT orders.id, " . pg_order_tax_columns_sql() . " FROM orders
-                LEFT JOIN contacts ON orders.contact_id = contacts.id WHERE orders.id" . $in), function ($order) {
+                LEFT JOIN contacts ON orders.contact_id = contacts.id" . pg_contact_since_sql('orders', null) . " WHERE orders.id" . $in), function ($order) {
                 return implode('', pg_order_tax_joined($order)) !== '';
             });
         }

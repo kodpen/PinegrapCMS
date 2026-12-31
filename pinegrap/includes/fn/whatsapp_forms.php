@@ -465,7 +465,7 @@ function pg_whatsapp_form_message($page_id, $form_id)
     $record = db_item(
         "SELECT forms.contact_id, forms.reference_code, contacts.home_country, contacts.business_country
         FROM forms
-        LEFT JOIN contacts ON (contacts.id = forms.contact_id) AND (forms.contact_id > 0)
+        LEFT JOIN contacts ON (contacts.id = forms.contact_id) AND (forms.contact_id > 0)" . pg_contact_since_sql('forms', null) . "
         WHERE forms.id = '" . $form_id . "'");
     $values += array(
         'store'          => defined('ORGANIZATION_NAME') ? ORGANIZATION_NAME : '',
@@ -498,7 +498,7 @@ function pg_whatsapp_form_message($page_id, $form_id)
     ), array(
         'kind'       => 'form',
         'reference'  => 'form:' . $form_id,
-        'contact_id' => is_array($record) ? (int) $record['contact_id'] : 0,
+        'contact_id' => is_array($record) ? pg_contact_since_of('forms', $form_id, $record['contact_id']) : 0,
         'expires_at' => time() + 2 * 86400,
     ));
 

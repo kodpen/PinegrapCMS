@@ -58,6 +58,7 @@ function db_value($sql) { $values = db_values($sql); return $values ? $values[0]
 function pg_schema_has($table, $column = '') { return true; }
 function pg_form_payment_ready() { return true; }
 function pg_fs_ttl() { return 604800; }
+require_once(__DIR__ . '/contact_since_none.php');
 function pg_email_address_outer_sql($column, $outer, $id) { return $column . ' = ' . $outer; }
 
 function jm_mail($group_id, $purpose)

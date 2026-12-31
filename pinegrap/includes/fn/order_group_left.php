@@ -111,7 +111,7 @@ function pg_order_group_left_notes($order_ids)
         INNER JOIN order_items ON order_items.order_id = orders.id
         INNER JOIN products ON products.id = order_items.product_id
         INNER JOIN contact_groups ON contact_groups.id = products.contact_group_id
-        INNER JOIN contacts ON contacts.id = orders.contact_id
+        INNER JOIN contacts ON contacts.id = orders.contact_id" . pg_contact_since_sql('orders', null) . "
         INNER JOIN contacts_contact_groups_xref ON (contacts_contact_groups_xref.contact_id = contacts.id)
             AND (contacts_contact_groups_xref.contact_group_id = contact_groups.id)
         WHERE (orders.id IN (" . implode(', ', $order_ids) . ")) AND " . $ended . "
@@ -134,7 +134,7 @@ function pg_order_group_left_other_order(array $note)
         FROM orders
         INNER JOIN order_items ON order_items.order_id = orders.id
         INNER JOIN products ON products.id = order_items.product_id
-        WHERE (orders.contact_id = '" . (int) $note['contact_id'] . "') AND (orders.id <> '" . (int) $note['order_id'] . "')
+        WHERE (orders.contact_id = '" . (int) $note['contact_id'] . "')" . pg_contact_since_sql('orders', $note['contact_id']) . " AND (orders.id <> '" . (int) $note['order_id'] . "')
             AND (products.contact_group_id = '" . (int) $note['group_id'] . "')
             AND (orders.status IN ('complete', 'exported')) AND " . pg_order_paid_access_settled_sql() . "
             AND " . pg_order_group_left_joined_sql() . "

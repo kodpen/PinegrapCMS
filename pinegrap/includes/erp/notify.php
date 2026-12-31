@@ -464,7 +464,7 @@ function erp_overdue_notify_candidates($now = 0, $account_id = 0, $every = false
 
         foreach ((array) db_items("SELECT " . $account_columns . "
             FROM erp_accounts AS a
-            LEFT JOIN contacts AS c ON c.id = a.contact_id
+            LEFT JOIN contacts AS c ON (c.id = a.contact_id)" . pg_contact_since_sql('erp_accounts', null, 'a') . "
             WHERE a.id IN (" . implode(',', array_unique($account_ids)) . ")") as $account) {
             $accounts[(int) $account['id']] = $account;
         }

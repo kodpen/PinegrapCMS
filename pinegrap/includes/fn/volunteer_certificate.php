@@ -227,7 +227,7 @@ function pg_volunteer_approved_minutes($volunteer_id, $from = '', $to = '')
 function pg_volunteer_certificate_person($volunteer_id)
 {
     $row = db_item("SELECT volunteers.id, volunteers.programme_id, volunteers.thanked_hours, volunteers.state, contacts.first_name, contacts.last_name, contacts.business_country, contacts.email_address, volunteer_programmes.name AS programme
-        FROM volunteers INNER JOIN volunteer_programmes ON volunteer_programmes.id = volunteers.programme_id LEFT JOIN contacts ON contacts.id = volunteers.contact_id
+        FROM volunteers INNER JOIN volunteer_programmes ON volunteer_programmes.id = volunteers.programme_id LEFT JOIN contacts ON (contacts.id = volunteers.contact_id)" . pg_contact_since_sql('volunteers', null) . "
         WHERE volunteers.id = '" . (int) $volunteer_id . "'");
 
     if (!$row) {

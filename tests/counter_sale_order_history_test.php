@@ -54,7 +54,7 @@ $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 $pdo->exec("CREATE TABLE form_data (order_id INTEGER, order_item_id INTEGER, file_id INTEGER, form_id INTEGER)");
 $pdo->exec("INSERT INTO form_data VALUES (101, 1, 501, 0), (102, 2, 502, 0), (103, 3, 503, 0), (105, 4, 505, 0), (888, 5, 508, 0), (102, 0, 509, 0)");
 $pdo->exec("CREATE TABLE user (user_id INTEGER, user_contact INTEGER)");
-$pdo->exec("CREATE TABLE orders (id INTEGER, user_id INTEGER, contact_id INTEGER, type TEXT, status TEXT, erp_account_id INTEGER, follows_kind TEXT DEFAULT '')");
+$pdo->exec("CREATE TABLE orders (id INTEGER, order_date INTEGER, user_id INTEGER, contact_id INTEGER, type TEXT, status TEXT, erp_account_id INTEGER, follows_kind TEXT DEFAULT '')");
 $pdo->exec("INSERT INTO user VALUES (1, 10), (2, 20), (3, 0)");
 $pdo->exec("INSERT INTO orders (id, user_id, contact_id, type, status, erp_account_id) VALUES
 	(101, 1, 10, NULL, 'complete', 0),

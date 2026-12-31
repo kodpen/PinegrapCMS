@@ -25,6 +25,7 @@ date_default_timezone_set('UTC');
 define('PG_FUNCTIONS_DIR', dirname(__DIR__, 2) . '/pinegrap');
 define('WORKSPACE_ENABLED', true);
 require __DIR__ . '/sqlite.php';
+require __DIR__ . '/contact_since_none.php';
 
 $con = \pg_test_sqlite(array('IF' => function ($if, $then, $else) { return $if ? $then : $else; }));
 

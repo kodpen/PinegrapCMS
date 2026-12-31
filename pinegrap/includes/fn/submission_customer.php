@@ -456,6 +456,20 @@ function pg_submission_customer_account_where($user_id, $address)
 }
 
 /**
+ * Whether a submission was typed in for an earlier holder of its contact
+ * number: neither today's holder nor the account that typed it is its sender.
+ *
+ * @param int $form_id
+ * @return bool
+ */
+function pg_submission_customer_earlier($form_id)
+{
+    $contact_id = (int) db_value("SELECT forms.contact_id FROM forms WHERE (forms.id = '" . (int) $form_id . "') AND " . pg_submission_typed_sql());
+
+    return ($contact_id > 0) && (pg_contact_since_of('forms', $form_id, $contact_id) === 0);
+}
+
+/**
  * The address of the customer a submission was typed in for, '' for any
  * other: the form's e-mails go there where no field is connected to the
  * contact's address, not to the account that typed it.
@@ -465,6 +479,10 @@ function pg_submission_customer_account_where($user_id, $address)
  */
 function pg_submission_customer_address($form_id)
 {
+    if (pg_submission_customer_earlier($form_id)) {
+        return '';
+    }
+
     return trim((string) db_value(
         "SELECT contacts.email_address FROM forms INNER JOIN contacts ON contacts.id = forms.contact_id
         WHERE (forms.id = '" . (int) $form_id . "') AND " . pg_submission_typed_sql()));

@@ -273,7 +273,7 @@ function ws_flow_no_order_scan($viewer, $flow, $version, $trigger, $fill)
     $cut = $now - $days * 86400;
     $from = $cut - WS_FLOW_NO_ORDER_WINDOW;
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
-    $placed = "contact_id > 0 AND status IN ('complete', 'exported')" . pg_order_own_sale_sql();
+    $placed = "contact_id > 0 AND status IN ('complete', 'exported')" . pg_order_own_sale_sql() . pg_contact_since_sql('orders', null);
 
     $open = (int) db_value("SELECT COUNT(*) FROM ws_flow_runs WHERE flow_id = '" . $flow_id . "' AND status IN ('running', 'waiting')");
     $recent = (int) db_value("SELECT COUNT(*) FROM ws_flow_runs WHERE flow_id = '" . $flow_id . "' AND started_at > '" . ($now - 3600) . "'");

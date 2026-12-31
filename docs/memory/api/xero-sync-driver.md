@@ -10,7 +10,7 @@ module: accounting_sync_xero
 
 ## What does each row become?
 - Sale, ERP off (`orders`): an AUTHORISED ACCREC invoice of the order's lines as its ERP invoice carries them (`erp_order_charged_items()` + `erp_order_lines()`), dated `paid_at`, charged currency, Reference the order number, Xero's number. Lines not coming to its total are refused.
-- Sale, ERP on (`erp_invoices`): the invoice's `erp_invoice_items`, InvoiceNumber `full_number`, its currency and due date (no CurrencyRate: Xero takes its day rate). Withholding or second tax is refused.
+- Sale, ERP on (`erp_invoices`): the invoice's `erp_invoice_items`, InvoiceNumber `full_number`, Reference its orders' numbers, its currency and due date (no CurrencyRate: Xero takes its day rate). Withholding or second tax is refused.
 - Lines: Exclusive, AccountID the income account (gift card products: Gift cards; `accounting-sync-on-behalf.md`), TaxType from the tax pairing, TaxAmount the site's own line tax.
 - A price of 0.085: `erp/erp-fine-unit-price-services.md`. DiscountAmount on ACCREC only; a line sent as one, a credit note's line: `xero-one-piece-item.md`.
 - Payment, ERP off: on `paid_at` once the sale is sent (else waits), gift cards' and service's parts apart (`accounting-sync-gift-cards.md`). ERP on: one Payment per settlement of the receipt (`accounting-sync-erp-receipt.md`); an order's refund: `accounting-sync-refund-payout.md`.
@@ -25,7 +25,7 @@ module: accounting_sync_xero
 
 ## What keeps a retry from booking twice?
 - Every write carries `Idempotency-Key` from `pg_accounting_sync_key($row, operation)`: `create`, `void`, `contact`, `item-<id>`, `payout`, `gift-card`, `create-<id>` (`accounting-sync-erp-receipt.md`). Kept 6 minutes by Xero; a later try looks first: `xero-late-retry.md`.
-- A refund's credit note id is written to the row (`remote_id`) as soon as it is made; the payout's PaymentID is kept as `sync_token`, so a retry after a failed payout pays out only.
+- A refund's credit note id is written to the row (`remote_id`) as soon as it is made; the payout's PaymentID is kept as `sync_token`, so a retry then only pays out.
 
 ## How are Xero's limits kept?
 - Each answer's `X-MinLimit-Remaining`, `X-AppMinLimit-Remaining` (2 or fewer: a minute) and `X-DayLimit-Remaining` (10 or fewer: an hour) hold further calls in the run (`pg_accounting_sync_xero_pause()`); a held call answers 429 so the pass stops. A 429 waits its Retry-After.

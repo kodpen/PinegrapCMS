@@ -442,7 +442,9 @@ function ws_keeper_outside_least($status, $body)
 
     $duty = ($kind === 'form_submissions') ? (string) (ws_assist_job((int) $call['job'])['node_id'] ?? '') : '';
 
-    return ($kind !== '') ? ws_keeper_visitor_part($body, $kind, ws_keeper_form_fields($body, $duty)) : $body;
+    return ($kind === '') ? $body : ws_keeper_unread_kept($call['job'], function () use ($body, $kind, $duty) {
+        return ws_keeper_visitor_part($body, $kind, ws_keeper_form_fields($body, $duty));
+    });
 }
 
 /**

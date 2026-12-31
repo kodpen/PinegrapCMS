@@ -441,11 +441,11 @@ function pg_volunteer_day_rows($programme_id, $day)
     foreach ((array) db_items("SELECT volunteer_signups.id, volunteer_signups.volunteer_id, volunteer_signups.role, volunteer_signups.state, volunteer_signups.outcome, volunteer_signups.check_in, volunteer_signups.check_out, volunteer_signups.approved_at,
             volunteer_shifts.id AS shift_id, volunteer_shifts.place, volunteer_shifts.start_time, volunteer_shifts.end_time, contacts.first_name, contacts.last_name, contacts.business_country, contacts.email_address
         FROM volunteer_signups INNER JOIN volunteer_shifts ON volunteer_shifts.id = volunteer_signups.shift_id
-        INNER JOIN volunteers ON volunteers.id = volunteer_signups.volunteer_id LEFT JOIN contacts ON contacts.id = volunteers.contact_id
+        INNER JOIN volunteers ON volunteers.id = volunteer_signups.volunteer_id LEFT JOIN contacts ON contacts.id = volunteers.contact_id" . pg_contact_since_sql('volunteers', null) . "
         WHERE volunteer_shifts.programme_id = '" . (int) $programme_id . "' AND volunteer_signups.state = 'signed'
             AND volunteer_shifts.start_time >= '" . escape($day) . " 00:00:00' AND volunteer_shifts.start_time < '" . escape(pg_volunteer_add_days($day, 1)) . " 00:00:00'
         ORDER BY volunteer_shifts.start_time, volunteer_shifts.id, contacts.first_name, contacts.last_name") as $row) {
-        $row['name'] = _pg_volunteer_row_name($row);
+        $row['name'] = _pg_volunteer_row_name($row) ?: lang('No name');
         $row['shift'] = array('id' => (int) $row['shift_id'], 'start' => (string) $row['start_time'], 'end' => (string) $row['end_time'], 'place' => (string) $row['place']);
         $rows[] = $row;
     }
@@ -464,7 +464,7 @@ function pg_volunteer_day_rows($programme_id, $day)
 function pg_volunteer_hours_queue_sql($programme_id, $now)
 {
     return "FROM volunteer_signups LEFT JOIN volunteer_shifts ON volunteer_shifts.id = volunteer_signups.shift_id
-        INNER JOIN volunteers ON volunteers.id = volunteer_signups.volunteer_id LEFT JOIN contacts ON contacts.id = volunteers.contact_id
+        INNER JOIN volunteers ON volunteers.id = volunteer_signups.volunteer_id LEFT JOIN contacts ON contacts.id = volunteers.contact_id" . pg_contact_since_sql('volunteers', null) . "
         WHERE volunteer_signups.programme_id = '" . (int) $programme_id . "' AND volunteer_signups.approved_at = 0 AND volunteer_signups.state = 'signed'
             AND (((volunteer_signups.shift_id IS NULL) AND (volunteer_signups.minutes > 0))
                 OR ((volunteer_signups.shift_id IS NOT NULL) AND (volunteer_signups.check_in IS NOT NULL)
@@ -506,7 +506,7 @@ function pg_volunteer_hours_queue($programme_id, $now)
             continue;
         }
 
-        $row['name'] = _pg_volunteer_row_name($row);
+        $row['name'] = _pg_volunteer_row_name($row) ?: lang('No name');
         $row['shift'] = $shift;
         $row['minutes_worked'] = min(65535, pg_volunteer_signup_minutes($row, $shift));
         $rows[(int) $row['id']] = $row;

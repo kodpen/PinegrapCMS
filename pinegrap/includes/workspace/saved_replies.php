@@ -510,6 +510,9 @@ function ws_saved_reply_conversation_place($channel, $conversation)
     $place['customer_type'] = '';
     $place['customer_id'] = 0;
     $place['contact_id'] = 0;
+    // The day ws_channel_as_held() asks for is the sender's conversation's,
+    // not that of the box's channel.
+    $place['created_at'] = (int) ($conversation['created_at'] ?? 0);
 
     if ($contact_id > 0) {
         $place['customer_type'] = 'contact';
@@ -547,7 +550,7 @@ function ws_saved_reply_conversation_channel($viewer, $conversation_id)
         return null;
     }
 
-    return ws_saved_reply_conversation_place($channel, $conversation);
+    return ws_saved_reply_conversation_place($channel, pg_contact_since_rows('ws_mail_conversations', array($conversation))[0]);
 }
 
 /**
