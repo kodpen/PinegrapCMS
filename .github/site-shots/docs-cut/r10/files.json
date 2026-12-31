@@ -9,7 +9,7 @@
 },
 {
 "op": "text",
-"old": "opens the <a href=\"/files#image-editor\">Image Editor</a> on a blank white picture of 1000 × 1000 pixels, to make a banner or placeholder without leaving the site.",
+"old": "opens the <a href=\"#image-editor\">Image Editor</a> on a blank white picture of 1000 × 1000 pixels, to make a banner or placeholder without leaving the site.",
 "new": "opens the <a href=\"/artifact-canvas#blank-canvas\">Artifact Canvas</a> with a blank canvas. Pick a preset size or type your own, and make a banner or a placeholder without leaving the site."
 },
 {

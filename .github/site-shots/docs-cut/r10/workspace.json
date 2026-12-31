@@ -13,6 +13,13 @@
 ]
 },
 {
+"op": "drop-part",
+"arg": [
+"channels-board-views"
+],
+"text": ""
+},
+{
 "op": "part-replace",
 "arg": [
 "channels-board"
