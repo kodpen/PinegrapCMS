@@ -61,9 +61,9 @@ function pg_agent_guide_recipe_translated_picture() {
 				'"File Manager": under "New", "Upload Files or Folders" takes the ground picture; right-click it and choose "Edit in Artifact Canvas". Or start an empty one with "New Image".',
 				'In the canvas: "Text", then "Add text" for each line, and "Save".',
 				'On a page: in the "Page Design Studio" choose the file with "Select" at the image\'s "Source", then "Publish". In a blog article: "Picture…" in the image window of its rich text, and save the record.',
-				'"Translations": pick the language, then "Images" under "Other texts". Type each translation and press its "Save"; with an engine, "Translate pending" does all.',
-				'The pictures are drawn by themselves within minutes; "Draw the waiting pictures", there when the list is opened again, does it at once.',
-				'Look: open the picture in the canvas again and press "Languages". "Picture drawn" is done; at "Look by hand" a text does not fit: "Correct by hand".'
+				'The words: open the picture in the canvas again, "Languages", then "Texts" in the language\'s row. Type each translation beside its source, "Save texts": a picture a page waits for is drawn at once.',
+				'Or on "Translations": the language, then "Images" under "Other texts"; with an engine "Translate pending" does all. The pictures follow within minutes.',
+				'In "Languages", "Picture drawn" is done; at "Look by hand" a text does not fit: "Correct by hand".'
 			)
 		),
 

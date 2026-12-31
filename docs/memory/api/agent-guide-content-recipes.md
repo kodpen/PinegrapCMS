@@ -10,7 +10,7 @@ module: agent_guide_content_recipes
 - Named by start, content (Files line), forms (the record's picture line) and the skill `blog-post`. The panel topic has no room for it (`agent-guide-panel.md`).
 
 ## Where does it send a person to translate the words?
-- First to the canvas: "Languages", "Texts" on the language's row, "Save texts" (`core/picture-text-languages-texts.md`). The Translations screen is the second way ("Translate pending").
+- First to the canvas: "Languages", "Texts" on the language's row, "Save texts" (`core/picture-text-languages-texts.md`). Second the Translations screen ("Translate pending"). Tried (#23971).
 
 ## What can the tools not do?
 - Draw a language's picture or tell its state: no route does; the recipe gives the person `file.canvas_url`, where the Languages list shows it.
