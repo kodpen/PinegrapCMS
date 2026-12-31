@@ -60,7 +60,9 @@ foreach (array(1 => true, 2 => false, 3 => false, 4 => true) as $id => $opens) {
 function begin() { global $row, $fresh, $log, $names, $scopes, $dry; $row = $fresh; $log = array(); $names = array(); $scopes = null; $dry = false; }
 function lang($text) { return is_array($text) ? $text['string'] : $text; }
 function e($text) { return addslashes((string) $text); }
-function db($sql) { if (!$GLOBALS['took']) { $GLOBALS['row']['status'] = 'applied'; return true; } if (preg_match("/SET status = '([a-z]+)'/", $sql, $m)) { $GLOBALS['row']['status'] = $m[1]; } return true; }
+function db($sql) { if (!$GLOBALS['took']) { $GLOBALS['row']['status'] = 'applied'; return true; } if (preg_match("/SET status = '([a-z]+)'/", $sql, $m)) { $GLOBALS['row']['status'] = $m[1]; }
+	if (preg_match("/SET .*?decided_by = '([0-9]+)'.* WHERE (.*)/s", $sql, $m) && (!preg_match("/AND status (?:= '([a-z]+)'|IN \\(([^)]+)\\))/", $m[2], $on) || (strpos(($on[1] ?? '') . ($on[2] ?? ''), $GLOBALS['row']['status']) !== false) || (strpos($sql, "SET status = '") !== false))) { $GLOBALS['row']['decided_by'] = (int) $m[1]; }
+	return true; }
 function db_q($sql, $params = array()) { return true; }
 function db_item($sql) { return $GLOBALS['row']; }
 function db_items($sql) { return ($GLOBALS['row']['status'] === 'pending') ? array($GLOBALS['row']) : array(); }
@@ -262,6 +264,21 @@ $out[] = ws_bulk_work_close(array("id" => 1), array("snapshot" => "{}") + $card)
 	}
 
 	pg_assert_same(array(null, 0, true, 1, false), $ran);
+}
+
+// The row names who approved it, also a change to many records, which is
+// still being written as the press ends.
+function test_workspace_api_change_decided_names_the_approver()
+{
+	$ran = workspace_api_change_decided_test_run('function ws_bulk_start($viewer, $change) { return array("ok" => true, "error" => ""); }
+		$by = function () { return $GLOBALS["row"]["decided_by"]; };
+		$panel(2); $out = array($by()); $api(4); $out[] = $by(); $fresh["action"] = "bulk"; $out[] = $panel(2)[1]; $out[] = $by(); $api(4); $out[] = $by();');
+
+	if ($ran === null) {
+		return;
+	}
+
+	pg_assert_same(array(2, 4, 'applying', 2, 4), $ran);
 }
 
 // The API's own gates stay: the scope of the route, a person signed in on a

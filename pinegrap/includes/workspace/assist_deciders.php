@@ -548,9 +548,10 @@ function ws_assist_decide_apply($job, $ids, $by_app, $by)
             return ws_change_apply($actor, (int) $id, $by_app);
         }, (int) $by > 0);
 
-        // The row names who approved it, not the person it was written for.
+        // The row names who approved it, not the person it was written for; a
+        // change to many records is still being written then.
         if ($out[(int) $id]['ok'] && ((int) $by > 0)) {
-            db("UPDATE ws_ai_changes SET decided_by = '" . (int) $by . "' WHERE id = '" . (int) $id . "' AND status = 'applied'");
+            db("UPDATE ws_ai_changes SET decided_by = '" . (int) $by . "' WHERE id = '" . (int) $id . "' AND status IN ('applied', 'applying')");
 
             // What the write said, to who approved by their own right.
             $reader = ((int) $by !== (int) $actor['id']) ? ws_ai_viewer((int) $by) : null;
