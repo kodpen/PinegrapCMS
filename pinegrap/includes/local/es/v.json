@@ -74,6 +74,7 @@
     "Valid ticket": "Entrada válida",
     "Valid tickets": "Entradas válidas",
     "Valid tickets on this invoice's order: {var:1}. A return written here corrects the invoice alone: the tickets stay valid and their places taken. To take tickets back, record the return on the order; its return invoice follows from there.": "Entradas válidas en el pedido de esta factura: {var:1}. Una devolución escrita aquí corrige solo la factura: las entradas siguen siendo válidas y sus plazas ocupadas. Para retirar entradas, registre la devolución en el pedido; de ahí sale su factura de devolución.",
+    "Valid tickets on this invoice's orders: {var:1}. A return written here corrects the invoice alone: the tickets stay valid and their places taken. To take tickets back, record the return on their order; its return invoice follows from there.": "Entradas válidas en los pedidos de esta factura: {var:1}. Una devolución escrita aquí corrige solo la factura: las entradas siguen siendo válidas y sus plazas ocupadas. Para retirar entradas, registre la devolución en su pedido; de ahí sale la factura de devolución.",
     "Valid until": "Válido hasta",
     "Valid until {var:1}": "Válido hasta el {var:1}",
     "Validate": "Validar",

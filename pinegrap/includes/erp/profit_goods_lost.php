@@ -45,6 +45,7 @@ if (!defined('PG_ERP_ENTRY')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_currency.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_orders.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/stock_count_value.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/profit_goods_sent_again.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/return_kept_later.php');
@@ -115,8 +116,8 @@ function erp_profit_goods_lost($from, $to, $orders)
  *
  * @param int[] $order_ids
  * @param bool  $orders   erp_profit_goods_lost()'s
- * @return array ['sales' => order id => invoice id, or 'o' and the order's id,
- *                'taken' => invoice id, or 'o' and the order's id => product id => units]
+ * @return array ['sales' => order id => erp_profit_goods_lost_sale(), or 'o' and the order's id,
+ *                'taken' => the same => product id => units]
  */
 function erp_profit_goods_lost_sales(array $order_ids, $orders)
 {
@@ -132,10 +133,12 @@ function erp_profit_goods_lost_sales(array $order_ids, $orders)
         $in = implode(',', $chunk);
         $invoices = array();
 
-        foreach ((array) db_items("SELECT orders.id, i.id AS invoice_id FROM orders
+        foreach ((array) db_items("SELECT orders.id, i.id AS invoice_id, " . (!erp_invoice_line_orders_ready() ? '0' : "(i.order_id = 0 AND EXISTS (SELECT 1 FROM erp_invoice_items l
+                WHERE l.invoice_id = i.id AND l.order_id = orders.id))") . " AS shared
+            FROM orders
             INNER JOIN erp_invoices i ON i.id = orders.erp_invoice_id
             WHERE orders.id IN (" . $in . ") AND i.status NOT IN ('draft', 'cancelled')") as $row) {
-            $found['sales'][(int) $row['id']] = (int) $row['invoice_id'];
+            $found['sales'][(int) $row['id']] = erp_profit_goods_lost_sale($row['invoice_id'], $row['shared'] ? $row['id'] : 0);
             $invoices[(int) $row['invoice_id']] = (int) $row['invoice_id'];
         }
 
@@ -155,7 +158,7 @@ function erp_profit_goods_lost_sales(array $order_ids, $orders)
         }
 
         // A kept part of a set that came back later is its own product.
-        foreach ((array) db_items("SELECT i.parent_invoice_id, COALESCE(c.product_id, IF(" . erp_return_part_sql('back', 'sold') . ", back.product_id, sold.product_id)) AS product_id,
+        foreach ((array) db_items("SELECT i.parent_invoice_id, " . erp_profit_goods_lost_order_sql() . " AS shared_order, COALESCE(c.product_id, IF(" . erp_return_part_sql('back', 'sold') . ", back.product_id, sold.product_id)) AS product_id,
                 SUM(back.quantity * COALESCE(c.quantity, 1)) AS units
             FROM erp_invoices i
             INNER JOIN erp_invoice_items back ON back.invoice_id = i.id
@@ -164,22 +167,48 @@ function erp_profit_goods_lost_sales(array $order_ids, $orders)
                 ? "erp_invoice_item_components c ON c.line_id = sold.id AND NOT " . erp_return_part_sql('back', 'sold')
                 : "(SELECT 0 AS line_id, 0 AS product_id, 0 AS quantity) c ON 1 = 0") . "
             WHERE i.parent_invoice_id IN (" . implode(',', $invoices) . ") AND i.doc_type = 'return' AND i.status NOT IN ('draft', 'cancelled')
-            GROUP BY i.parent_invoice_id, COALESCE(c.product_id, IF(" . erp_return_part_sql('back', 'sold') . ", back.product_id, sold.product_id))") as $row) {
-            $found['taken'][(int) $row['parent_invoice_id']][(int) $row['product_id']] = (int) round((float) $row['units']);
+            GROUP BY i.parent_invoice_id, shared_order, COALESCE(c.product_id, IF(" . erp_return_part_sql('back', 'sold') . ", back.product_id, sold.product_id))") as $row) {
+            $found['taken'][erp_profit_goods_lost_sale($row['parent_invoice_id'], $row['shared_order'])][(int) $row['product_id']] = (int) round((float) $row['units']);
         }
 
         if (!$components || !erp_stock_ready()) {
             continue;
         }
 
-        foreach (erp_profit_goods_lost_kept($invoices) as $invoice_id => $kept) {
+        foreach (erp_profit_goods_lost_kept($invoices) as $sale => $kept) {
             foreach ($kept as $product_id => $units) {
-                $found['taken'][$invoice_id][$product_id] = max(0, ($found['taken'][$invoice_id][$product_id] ?? 0) - $units);
+                $found['taken'][$sale][$product_id] = max(0, ($found['taken'][$sale][$product_id] ?? 0) - $units);
             }
         }
     }
 
     return $found;
+}
+
+/**
+ * What stands for the sale of an order that has an invoice: the invoice, and
+ * on an invoice of several orders the order beside it, or the units one order
+ * gave back would cover the lost goods of another. Pure.
+ *
+ * @param int $invoice_id
+ * @param int $order_id   0 unless the invoice is of several orders
+ * @return int|string
+ */
+function erp_profit_goods_lost_sale($invoice_id, $order_id)
+{
+    return ((int) $order_id > 0) ? (int) $invoice_id . ':' . (int) $order_id : (int) $invoice_id;
+}
+
+/**
+ * The order of a sold line (sold) that a return invoice (i) gives back, when
+ * the invoice is of several orders, else 0. A return keeps its invoice's
+ * header.
+ *
+ * @return string SQL expression
+ */
+function erp_profit_goods_lost_order_sql()
+{
+    return erp_invoice_line_orders_ready() ? 'IF(i.order_id = 0, sold.order_id, 0)' : '0';
 }
 
 /**
@@ -189,13 +218,13 @@ function erp_profit_goods_lost_sales(array $order_ids, $orders)
  * before stock was kept and says nothing.
  *
  * @param int[] $invoices sales invoice ids, not empty
- * @return array sales invoice id => product id => units
+ * @return array erp_profit_goods_lost_sale() => product id => units
  */
 function erp_profit_goods_lost_kept(array $invoices)
 {
     $kept = array();
 
-    foreach ((array) db_items("SELECT i.parent_invoice_id, sale.product_id,
+    foreach ((array) db_items("SELECT i.parent_invoice_id, " . erp_profit_goods_lost_order_sql() . " AS shared_order, sale.product_id,
             SUM(sale.quantity * back.quantity / sold.quantity
                 - COALESCE((SELECT SUM(m.quantity) FROM erp_stock_moves m
                     WHERE m.line_id = back.id AND m.kind = 'sales_return' AND m.product_id = sale.product_id), 0)) AS units
@@ -207,11 +236,11 @@ function erp_profit_goods_lost_kept(array $invoices)
             AND EXISTS (SELECT 1 FROM erp_invoice_item_components c WHERE c.line_id = sold.id)
             AND NOT " . erp_return_part_sql('back', 'sold') . "
             AND EXISTS (SELECT 1 FROM erp_stock_moves r WHERE r.line_id = back.id AND r.kind = 'sales_return')
-        GROUP BY i.parent_invoice_id, sale.product_id") as $row) {
+        GROUP BY i.parent_invoice_id, shared_order, sale.product_id") as $row) {
         $units = (int) round((float) $row['units']);
 
         if ($units > 0) {
-            $kept[(int) $row['parent_invoice_id']][(int) $row['product_id']] = $units;
+            $kept[erp_profit_goods_lost_sale($row['parent_invoice_id'], $row['shared_order'])][(int) $row['product_id']] = $units;
         }
     }
 

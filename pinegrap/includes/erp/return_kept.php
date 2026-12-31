@@ -36,21 +36,32 @@ require_once(PG_FUNCTIONS_DIR . '/includes/erp/return_kept_later.php');
  */
 function erp_return_kept_lines(array $parent, array $parent_lines, array $quantities, $return_id = null)
 {
-    $order_id = (int) ($parent['order_id'] ?? 0);
-
-    if (($order_id <= 0) || ((string) $parent['direction'] !== 'sales') || ($return_id === 0)) {
+    if (((string) $parent['direction'] !== 'sales') || ($return_id === 0)) {
         return array();
     }
 
-    $pieces = array_filter(pg_return_kept_pieces($order_id, (int) $return_id, true), function ($of_line) {
-        return array_filter(array_column($of_line, 'kept')) !== array();
-    });
+    // The orders whose goods come back; an order line is of one order alone.
+    $pieces = array();
+    $orders = array();
+
+    foreach (erp_invoice_orders_from($parent, array_filter($parent_lines, function ($line) use ($quantities) {
+        return (float) ($quantities[(int) $line['id']] ?? 0) > 0;
+    })) as $order_id) {
+        $of_order = array_filter(pg_return_kept_pieces($order_id, (int) $return_id, true), function ($of_line) {
+            return array_filter(array_column($of_line, 'kept')) !== array();
+        });
+
+        if ($of_order) {
+            $pieces += $of_order;
+            $orders[] = $order_id;
+        }
+    }
 
     if (!$pieces) {
         return array();
     }
 
-    $items = erp_return_line_items($parent);
+    $items = erp_return_line_items($parent, $orders);
     $kept = array();
 
     foreach ($parent_lines as $line) {
@@ -70,15 +81,34 @@ function erp_return_kept_lines(array $parent, array $parent_lines, array $quanti
 }
 
 /**
- * The lines of an order's invoice and the order lines they were made from.
+ * The lines of an invoice and the order lines they were made from, of each of
+ * the orders asked about.
  *
  * @param array $parent the sale's erp_invoices row
- * @return array invoice line id => order item id; empty for another document
- *               of the order, or when the two do not match
+ * @param int[] $orders the orders the lines are asked of
+ * @return array invoice line id => order item id; without the lines of an
+ *               order that has another document or whose lines do not match
  */
-function erp_return_line_items(array $parent)
+function erp_return_line_items(array $parent, array $orders)
 {
-    $order_id = (int) $parent['order_id'];
+    $items = array();
+
+    foreach ($orders as $order_id) {
+        $items += erp_return_order_line_items($parent, (int) $order_id);
+    }
+
+    return $items;
+}
+
+/**
+ * erp_return_line_items() of one order.
+ *
+ * @param array $parent   the sale's erp_invoices row
+ * @param int   $order_id
+ * @return array invoice line id => order item id
+ */
+function erp_return_order_line_items(array $parent, $order_id)
+{
     $source = erp_order_refund_lines($order_id);
 
     if (!is_array($source) || ($source['source'] !== 'invoice') || ((int) $source['invoice_id'] !== (int) $parent['id'])) {
@@ -92,6 +122,35 @@ function erp_return_line_items(array $parent)
     }
 
     return array_flip(pg_return_erp_line_map($products, $source) ?? array());
+}
+
+/**
+ * The names the parts of some lines' sets were sold under in the order each
+ * line came from (pg_return_kept_names()).
+ *
+ * @param array $parent       the sale's erp_invoices row
+ * @param array $parent_lines erp_returnable_lines()
+ * @param array $parts        line id => product ids
+ * @return array line id => product id => name, plain text
+ */
+function erp_return_part_names(array $parent, array $parent_lines, array $parts)
+{
+    $orders = array();
+
+    foreach ($parent_lines as $line) {
+        if (!empty($parts[(int) $line['id']])) {
+            $orders[erp_invoice_line_order($parent, $line)][] = (int) $line['id'];
+        }
+    }
+
+    $names = array();
+
+    foreach ($orders as $order_id => $line_ids) {
+        $of_order = array_intersect_key($parts, array_flip($line_ids));
+        $names += array_fill_keys($line_ids, pg_return_kept_names(array_merge(...array_values($of_order)), $order_id));
+    }
+
+    return $names;
 }
 
 /**
@@ -170,19 +229,32 @@ function erp_return_build_less(array $parent, array $parent_lines, array $quanti
     }
 
     $first = reset($parent_lines);
-    $names = pg_return_kept_names(array_merge(...array_map('array_keys', array_column($kept, 'parts'))), $parent['order_id']);
-    $order = db_item("SELECT * FROM orders WHERE id = '" . (int) $parent['order_id'] . "'");
-    $texts = (array) pg_order_mail_lang($order, function () use ($kept, $names) {
-        return array_map(function ($of_line) use ($names) {
-            $parts = array();
+    $names = erp_return_part_names($parent, $parent_lines, array_map(function ($of_line) {
+        return array_keys($of_line['parts']);
+    }, $kept));
+    $texts = array();
 
-            foreach ($of_line['parts'] as $product_id => $part) {
-                $parts[] = array('units' => $part['units'], 'name' => $names[$product_id]);
+    // Each order in its own language.
+    foreach (erp_invoice_orders_from($parent, array_filter($parent_lines, function ($line) use ($kept) {
+        return isset($kept[(int) $line['id']]);
+    })) as $order_id) {
+        $of_order = array_intersect_key($kept, array_flip(array_column(erp_invoice_order_lines($parent, $parent_lines, $order_id), 'id')));
+        $texts += (array) pg_order_mail_lang(db_item("SELECT * FROM orders WHERE id = '" . $order_id . "'"), function () use ($of_order, $names) {
+            $texts = array();
+
+            foreach ($of_order as $line_id => $of_line) {
+                $parts = array();
+
+                foreach ($of_line['parts'] as $product_id => $part) {
+                    $parts[] = array('units' => $part['units'], 'name' => $names[$line_id][$product_id]);
+                }
+
+                $texts[$line_id] = lang(array('string' => 'kept by the buyer: {var:1}', 'vars' => array(pg_return_kept_list($parts))));
             }
 
-            return lang(array('string' => 'kept by the buyer: {var:1}', 'vars' => array(pg_return_kept_list($parts))));
-        }, $kept);
-    });
+            return $texts;
+        });
+    }
 
     return erp_return_kept_lower($built, $kept, $texts, (int) ($first['money_step'] ?? 1));
 }

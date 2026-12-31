@@ -30,6 +30,7 @@ if (!defined('PG_ERP_ENTRY')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_orders.php');
 
 /** Orders a note looks at; the rest follow once these are settled. */
 if (!defined('ERP_REFUND_ELSEWHERE_SHOWN')) {
@@ -290,10 +291,13 @@ function erp_refund_elsewhere_notes($account_id, $invoice_id = 0)
     $orders = (array) db_items("SELECT o.id, o.order_number, " . $waits . " AS waits
         FROM (SELECT c.order_id AS id " . $tie . "
                 INNER JOIN erp_cash_transactions c ON c.id = t.doc_id AND c.order_id > 0
-                INNER JOIN erp_invoices i ON i.id = s.invoice_id AND i.order_id <> c.order_id
+                INNER JOIN erp_invoices i ON i.id = s.invoice_id AND NOT " . erp_invoice_names_order_sql('i', 'c.order_id') . "
             UNION SELECT n.order_id " . $tie . "
                 " . $other . "
-                INNER JOIN erp_invoices n ON n.id = m.invoice_id AND n.order_id > 0
+                INNER JOIN erp_invoices n ON n.id = m.invoice_id AND n.order_id > 0" . (!erp_invoice_line_orders_ready() ? '' : "
+            UNION SELECT l.order_id " . $tie . "
+                " . $other . "
+                INNER JOIN erp_invoice_items l ON l.invoice_id = m.invoice_id AND l.order_id > 0") . "
             UNION SELECT b.id " . $tie . "
                 " . $other . "
                 INNER JOIN orders b ON b.erp_invoice_id = m.invoice_id) x

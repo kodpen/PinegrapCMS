@@ -109,11 +109,14 @@ function erp_order_flow_return_refusal($state)
 
     $invoice = (array) $state['invoice'];
     $refunded = erp_order_flow_refunded((array) $state['order']);
+    $order_id = (int) ($state['order']['id'] ?? 0);
+    // On an invoice of several orders the order is measured by its own lines.
+    $sold = erp_invoice_shares_order($invoice, $order_id) ? erp_invoice_order_sold((int) $invoice['id'], $order_id) : (int) $invoice['grand_total'];
 
-    if (((string) $state['order']['status'] !== 'cancelled') && ($refunded < (int) $invoice['grand_total'])) {
+    if (((string) $state['order']['status'] !== 'cancelled') && ($refunded < $sold)) {
         $currency = strtoupper(trim((string) $invoice['currency']));
 
-        return lang(array('string' => '{var:1} of the {var:2} on the invoice was refunded, which does not say what came back: choose the lines on the return form.', 'vars' => array(erp_money_out_currency($refunded, $currency), erp_money_out_currency((int) $invoice['grand_total'], $currency))));
+        return lang(array('string' => '{var:1} of the {var:2} on the invoice was refunded, which does not say what came back: choose the lines on the return form.', 'vars' => array(erp_money_out_currency($refunded, $currency), erp_money_out_currency($sold, $currency))));
     }
 
     return '';
@@ -122,7 +125,8 @@ function erp_order_flow_return_refusal($state)
 /**
  * Writes the return invoice of everything still left on an order's invoice,
  * dated today: the quantities the return form opens with. A line below zero
- * comes back with the goods in proportion, as there.
+ * comes back with the goods in proportion, as there. The lines of the other
+ * orders an invoice stands for stay.
  *
  * @param array $state  From erp_order_flow_state()
  * @param int   $user_id
@@ -135,8 +139,14 @@ function erp_order_flow_return_rest($state, $user_id)
 
     if ($refusal === '') {
         $quantities = array();
+        $order_id = (int) ($state['order']['id'] ?? 0);
+        $shared = erp_invoice_shares_order((array) $state['invoice'], $order_id);
 
         foreach (erp_returnable_lines((int) $state['invoice']['id']) as $line) {
+            if ($shared && ((int) $line['order_id'] !== $order_id)) {
+                continue;
+            }
+
             $quantities[(int) $line['id']] = ((int) $line['line_total'] < 0) ? 0 : (float) $line['remaining_qty'];
         }
 

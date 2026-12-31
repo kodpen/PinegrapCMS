@@ -135,7 +135,7 @@ function test_workspace_change_order_documents_waybill()
 
 function test_workspace_change_order_documents_unbill_and_return()
 {
-	$row = array('id' => 9, 'status' => 'issued', 'full_number' => 'A1', 'grand_total' => 1000, 'currency' => 'TRY');
+	$row = array('id' => 9, 'order_id' => 7, 'status' => 'issued', 'full_number' => 'A1', 'grand_total' => 1000, 'currency' => 'TRY');
 	$cancelled = array('status' => 'cancelled');
 	$cancel = array('reverse' => array('action' => 'invoice_cancel'));
 	$form = array('reverse' => array('goto' => array('url' => 'add_erp_return.php?invoice_id=9')));
@@ -314,6 +314,7 @@ function erp_invoice_return($data) { $GLOBALS['sent'][] = $data; return array('s
 $sent = array();
 define('PG_FUNCTIONS_DIR', $pg_dir);
 require $pg_dir . '/includes/erp/order_flow.php';
+require_once $pg_dir . '/includes/erp/invoice_orders.php';
 require_once $pg_dir . '/includes/erp/order_flow_returns.php';
 $state = array('order' => array('status' => 'complete', 'refunded_amount' => 300), 'invoice' => array('id' => 9, 'grand_total' => 400, 'currency' => 'TRY'), 'steps' => array('reverse' => array('goto' => array('url' => 'add_erp_return.php?id=9'))));
 $part = erp_order_flow_return_rest($state, 3);
@@ -330,6 +331,79 @@ PHP
 	pg_assert_same(false, $ran[2], 'not offered by the card');
 	pg_assert_same(1, count($ran[3]));
 	pg_assert_same(array(1 => 2, 2 => 0), array_map('intval', $ran[3][0]['quantities']));
+}
+
+// On an invoice of several orders the rest is the order's own: its refund is
+// measured by what it sold there, and the other orders' lines stay.
+function test_workspace_change_order_documents_return_leaves_the_other_orders()
+{
+	$ran = pg_test_php_run(<<<'PHP'
+define('PG_ERP_ENTRY', true);
+function lang($text) { return is_array($text) ? $text['string'] : $text; }
+function pg_log_lang($text) { return lang($text); }
+function log_activity($text) { }
+function erp_money_out_currency($amount, $code) { return $code . ' ' . $amount; }
+function erp_stock_shortage_warnings($id) { return array(); }
+function erp_stock_fraction_warnings($id) { return array(); }
+function erp_invoice_shares_order($invoice, $order_id) { return ((int) $invoice['order_id'] === 0) && in_array((int) $order_id, array(1, 2), true); }
+function erp_invoice_order_sold($invoice_id, $order_id) { return ((int) $order_id === 2) ? 300 : 400; }
+function erp_returnable_lines($id) { return array(
+	array('id' => 1, 'order_id' => 1, 'line_total' => 400, 'remaining_qty' => '4.000'),
+	array('id' => 2, 'order_id' => 2, 'line_total' => 350, 'remaining_qty' => '2.000'),
+	array('id' => 3, 'order_id' => 2, 'line_total' => -50, 'remaining_qty' => '1.000')); }
+function erp_invoice_return($data) { $GLOBALS['sent'][] = $data; return array('success' => true, 'invoice_id' => 12, 'full_number' => 'R1', 'error' => ''); }
+$sent = array();
+define('PG_FUNCTIONS_DIR', $pg_dir);
+require $pg_dir . '/includes/erp/order_flow.php';
+require_once $pg_dir . '/includes/erp/order_flow_returns.php';
+$state = array('order' => array('id' => 2, 'status' => 'complete', 'refunded_amount' => 299), 'invoice' => array('id' => 9, 'order_id' => 0, 'grand_total' => 700, 'currency' => 'TRY'), 'steps' => array('reverse' => array('goto' => array('url' => 'add_erp_return.php?id=9'))));
+$part = erp_order_flow_return_rest($state, 3);
+$state['order']['refunded_amount'] = 300;
+$whole = erp_order_flow_return_rest($state, 3);
+print json_encode(array($part['success'], $whole['success'], $sent));
+PHP
+	);
+
+	pg_assert_same(false, $ran[0], 'a part refund of the order does not say which lines');
+	pg_assert_same(true, $ran[1], 'the order was refunded in full');
+	pg_assert_same(1, count($ran[2]));
+	pg_assert_same(array(2 => 2, 3 => 0), array_map('intval', $ran[2][0]['quantities']));
+}
+
+// What the card says of a return names the order's own part of an invoice of
+// several orders, and only a return of this order counts as made.
+function test_workspace_change_order_documents_facts_are_the_orders_own()
+{
+	$ran = pg_test_php_run(<<<'PHP'
+define('PG_API_PANEL', true);
+define('PG_ERP_ENTRY', true);
+define('PG_FUNCTIONS_DIR', $pg_dir);
+function lang($text) { return is_array($text) ? $text['string'] : $text; }
+function erp_order_flow_invoice_row($order) { return array('id' => 9, 'order_id' => 0, 'status' => 'issued', 'issue_date' => '2026-12-01', 'grand_total' => 700); }
+function erp_invoice_returns($id) { return array(array('id' => 11, 'full_number' => 'R1', 'status' => 'issued'), array('id' => 12, 'full_number' => 'R2', 'status' => 'issued')); }
+function erp_invoice_returned_total($id) { return 350; }
+function erp_edoc_invoice_cancellable($row) { return array('ok' => true, 'reason' => ''); }
+function erp_invoice_receipt_count($id) { return 0; }
+function erp_order_flow_cancel_refusal($receipts, $cash) { return ''; }
+function erp_order_flow_returned_in_full($grand, $returned, $returns) { return $returned >= $grand; }
+function erp_invoice_shares_order($invoice, $order_id) { return true; }
+function erp_invoice_orders($invoice) { return ($invoice['id'] === 11) ? array(2) : array(1); }
+function erp_invoice_order_sold($invoice_id, $order_id) { return ($order_id === 2) ? 300 : 400; }
+function erp_invoice_order_returned($invoice_id, $order_id) { return ($order_id === 2) ? 300 : 50; }
+require $pg_dir . '/includes/workspace/change_order_documents.php';
+$out = array();
+foreach (array(1, 2) as $id) {
+	$facts = ws_order_document_facts('return_inv', array('order' => array('id' => $id), 'invoice' => array('id' => 9)), array('erp_cash' => true));
+	$out[] = array($facts['left'], $facts['returned']['id'] ?? null);
+	$kept = $facts['kept'];
+}
+print json_encode(array_merge($out, array($kept)));
+PHP
+	);
+
+	pg_assert_same(array(350, null), $ran[0], 'part of the first order came back');
+	pg_assert_same(array(0, 11), $ran[1], 'the second is returned in full, by its own return invoice');
+	pg_assert_contains('holds other orders too', $ran[2], 'a cancel would take the invoice from the other orders');
 }
 
 // The screen's step names what it made; nothing it said before changes.

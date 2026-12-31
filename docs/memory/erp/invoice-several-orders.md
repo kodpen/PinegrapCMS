@@ -7,7 +7,7 @@ description: Which orders an invoice stands for (includes/erp/invoice_orders.php
 - An invoice of one order names it on its header (`erp_invoices.order_id`), and each line names it too (`erp_invoice_items.order_id`). Older lines hold 0 and are read through the header.
 - An invoice of several orders holds 0 on the header and an order on every line; each of those orders holds the invoice in `orders.erp_invoice_id`.
 - A typed invoice (written by hand, by a repeat or over the API) holds 0 in both.
-- A cancel leaves the lines as they are, so the paper still says whose they were. `erp_invoice_cancel()` frees the order of the header alone: the orders of a shared invoice stay tied to the cancelled one until it asks `erp_invoice_orders()`.
+- A cancel leaves the lines as they are, so the paper still says whose they were. What it frees, and how one order is returned: `invoice-several-orders-returns.md`.
 
 ## How is one invoice written for several orders?
 - `erp_invoice_from_orders($order_ids, $options)` (`includes/erp/invoice_from_orders.php`): two to 50 orders. Refused by name: a counter sale, one invoiced here or outside, not complete, not put on the account (`orders.erp_on_account`), without an account, or with anything received (payment, gift card, store credit, refund, receipt).
@@ -30,4 +30,4 @@ Architect (2026-12-31):
 2. Money a service reports marks that order alone paid; the invoice stays open and no receipt is written by itself. The order's ERP card says so until the receipt is on the invoice. Reminders, late fee and credit limit ask at most the sum of the unpaid orders.
 3. A part receipt is the invoice's. Paid in full, the orders left are marked paid; one paid through the service is not touched.
 
-Related: docs/memory/erp/invoice-several-orders-money.md, docs/memory/erp/invoice-several-orders-lines.md, docs/memory/erp/erp-order-documents-flow.md, docs/memory/erp/erp-books-start-date.md, docs/memory/erp/erp-stock-moves-and-cost.md, docs/memory/workflow/decisions-made-schema-145.md
+Related: docs/memory/erp/invoice-several-orders-money.md, docs/memory/erp/invoice-several-orders-returns.md, docs/memory/erp/invoice-several-orders-lines.md, docs/memory/erp/erp-order-documents-flow.md, docs/memory/erp/erp-books-start-date.md, docs/memory/erp/erp-stock-moves-and-cost.md, docs/memory/workflow/decisions-made-schema-145.md

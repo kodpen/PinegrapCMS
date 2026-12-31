@@ -352,22 +352,21 @@ function pg_shipment_correction_audit_read($order_id)
 }
 
 /**
- * Whether an order has an ERP invoice standing, with the ERP loaded when it
- * does.
+ * Whether an order has an ERP invoice standing, its own or one it shares with
+ * other orders, with the ERP loaded.
  *
  * @param  int $order_id
  * @return bool
  */
 function pg_shipment_correction_invoiced($order_id)
 {
-    if (!defined('ERP_ENABLED') || !ERP_ENABLED
-        || !db_value("SELECT id FROM erp_invoices WHERE order_id = '" . (int) $order_id . "' AND status <> 'cancelled' LIMIT 1")) {
+    if (!defined('ERP_ENABLED') || !ERP_ENABLED) {
         return false;
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
 
-    return true;
+    return (erp_invoice_of_order((int) $order_id) > 0);
 }
 
 /**
