@@ -125,7 +125,7 @@ function ws_keeper_second_save($viewer, $assistant)
  * @param array $change ws_ai_changes row, id 0 before it is one
  * @param array $types  ws_change_types()
  * @param int   $now
- * @return string '' | mailed | second_waits (not checked yet) | unchecked (nobody can) | unseen (a customer's data) | drawn (a picture's words cannot be read as text) | agent (its writer works outside the site) | sources (its facts are not there) | apart (they contradict each other) | research (a run that searched the web itself wrote it) | second (held) | quiet
+ * @return string '' | mailed | second_waits (not checked yet) | unchecked (nobody can) | unseen (a customer's data) | drawn (a picture's words cannot be read as text) | agent (its writer works outside the site) | sources (its facts are not there) | apart (they contradict each other) | words (its research needs the right after the web) | second (held) | quiet
  */
 function ws_keeper_held_why($job, $change, $types, $now)
 {

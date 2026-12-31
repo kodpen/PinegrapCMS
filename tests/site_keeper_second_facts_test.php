@@ -253,7 +253,7 @@ PHP
 	);
 
 	if ($ran !== null) {
-		pg_assert_same(array('both' => array('now', 'before'), 'known' => '', 'held' => 'sources', 'a page of the same number' => '', 'page held' => 'sources', 'no publication' => '', 'another kind' => '', 'outside agent' => array('agent', ''), 'outside agent before' => array('agent', ''), 'a job that is gone' => 'sources', 'found by its own search' => array('research', ''), 'found too little' => '', 'asked' => array(11, true),
+		pg_assert_same(array('both' => array('now', 'before'), 'known' => '', 'held' => 'sources', 'a page of the same number' => '', 'page held' => 'sources', 'no publication' => '', 'another kind' => '', 'outside agent' => array('agent', ''), 'outside agent before' => array('agent', ''), 'a job that is gone' => 'sources', 'found by its own search' => array('words', ''), 'found too little' => '', 'asked' => array(11, true),
 			'to be made' => array(array('now'), array('now')), 'no number' => array(null, null, null, null), 'shown without a number' => array(null, null, null)), $ran);
 	}
 }
@@ -396,8 +396,8 @@ function test_site_keeper_second_facts_every_tool_of_a_run_is_on_the_list()
 function test_site_keeper_second_facts_every_reason_has_its_words()
 {
 	preg_match_all("/(?:\\? |return |: )'([a-z]+)'/", pg_test_function_text('includes/workspace/site_keeper_second_facts.php', 'ws_keeper_facts_why') . pg_test_function_text('includes/workspace/site_keeper_second.php', 'ws_keeper_held_why'), $found);
-	$codes = array_values(array_intersect(array('agent', 'apart', 'research', 'sources'), $found[1]));
-	pg_assert_same(array('agent', 'apart', 'research', 'sources'), $codes);
+	$codes = array_values(array_intersect(array('agent', 'apart', 'sources', 'words'), $found[1]));
+	pg_assert_same(array('agent', 'apart', 'sources', 'words'), $codes);
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_apply.php');
 
 	foreach ($codes as $code) {

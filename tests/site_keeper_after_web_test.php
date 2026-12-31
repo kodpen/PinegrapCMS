@@ -299,6 +299,39 @@ function test_site_keeper_after_web_publishes_an_article_of_an_earlier_run()
 	}
 }
 
+// An article written from the pages its own search found goes out by this
+// right alone: neither the plain right to publish nor the permission for
+// words from outside puts it on the site.
+function test_site_keeper_after_web_an_article_of_its_own_search()
+{
+	$out = site_keeper_after_web_test_run('
+		function ws_keeper_held_act($change) { return "publish"; }
+		function ws_keeper_job_duty($job) { return $GLOBALS["duty"]; }
+		$pdo->exec("ALTER TABLE ws_assist_jobs ADD COLUMN assistant TEXT");
+		function ws_keeper_source_plain($text) { return $text; }
+		function ws_keeper_source_figures($text) { return array(); }
+		eval(preg_replace("~require_once\([^;]*/site_keeper_(?:after_web|news_read)\.php[^;]*;~", "", substr(file_get_contents($pg_dir . "/includes/workspace/site_keeper_second_facts.php"), 5)));
+		$fact = array("url" => "https://found.example/a", "time" => "", "fact" => "The bridge opens.", "quote" => "the bridge opens");
+		$told = array("research" => array("sheet" => array($fact)), "web_search" => false, "outside_words" => 1, "read_apart" => 1, "read_addresses" => array("https://found.example/a"), "read_facts" => array($fact));
+		$why = function ($config, $id = 50, $actor = PG_SITE_KEEPER_ID) use ($knows, $pdo) {
+			$knows($config);
+			$pdo->exec("UPDATE ws_assist_jobs SET assistant = \'ai\'");
+			return ws_keeper_facts_why(array("id" => 7, "actor_id" => $actor, "assistant" => "ai", "config" => json_encode($config)), array("id" => 0, "record_type" => "form", "action" => "update", "record_id" => $id, "fields" => json_encode(array(array("name" => "complete", "from" => false, "to" => true)))));
+		};
+		$did("record_new", "create", 50);
+		$out["with the right"] = $why($told);
+		$out["a post of another"] = $why($told, 51);
+		$out["read elsewhere too"] = $why(array("outside_else" => 1) + $told);
+		$out["the job of a person"] = $why($told, 50, 1);
+		$duty = array("after_web" => false, "publish" => true, "outside_texts" => true, "tier3" => array("form.update.complete")) + $duty;
+		$out["without it"] = $why($told);
+		$out["no search of its own"] = $why(array("research" => array("sheet" => array())) + $told);');
+
+	if ($out !== null) {
+		pg_assert_same(array('with the right' => '', 'a post of another' => 'words', 'read elsewhere too' => 'words', 'the job of a person' => 'words', 'without it' => 'words', 'no search of its own' => ''), $out);
+	}
+}
+
 // What counts for the permission is where Publish puts a draft, never the
 // folder it lies in until then.
 function test_site_keeper_after_web_a_draft_is_where_it_will_stand()

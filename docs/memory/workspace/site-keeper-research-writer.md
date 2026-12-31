@@ -1,6 +1,6 @@
 ---
 name: site-keeper-research-writer
-description: How a Site keeper's article is written from its research: when a run starts with the pass, the check of the sheet, what the writer sees and reads, how a failed research ends, why the article waits
+description: How a Site keeper's article is written from its research: when a run starts with the pass, the check of the sheet, what the writer sees and reads, how a failed one ends, when the article goes out
 ---
 
 # The writer after the research
@@ -37,8 +37,12 @@ more; then the run fails and nothing is handed on. It is not the check of the fi
 
 ## When does the article wait?
 
-A publication written from a research waits with the reason `research`, also with "Publishes after reading the web" and
-two yeses of the second check; one press publishes it. The draft is saved by itself.
+- It goes on the site by itself only in a duty whose permission holds "Publishes after reading the web"
+  (`ws_keeper_facts_why()` asks `ws_keeper_after_web_lets()`), and after two yeses of the second check.
+- In every other duty it waits with the reason `words`; one press publishes it. The plain right to publish and
+  `outside_texts` do not let it out, as pages nobody listed are behind it.
+- The draft is saved by itself either way. The switch's line on the card names the pages found by searching where the
+  duty searches and the site offers it.
 
 ## How does it end without an article?
 

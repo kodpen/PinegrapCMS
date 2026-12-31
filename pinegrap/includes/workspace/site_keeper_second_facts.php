@@ -624,11 +624,13 @@ function ws_keeper_facts_unseen($assistant)
 
 /**
  * Why a change waits before the check is asked, by what it was written from.
- * Asked of what puts an article or a page on the site.
+ * Asked of what puts an article or a page on the site. What rests on pages the
+ * site's own search found goes on by "Publishes after reading the web" alone,
+ * whichever job publishes it.
  *
  * @param array $job
  * @param array $change ws_ai_changes row
- * @return string '' | agent (one that wrote it works outside the site) | sources (the check cannot be given them) | apart (one source contradicts itself) | research (a run that searched the web itself wrote it)
+ * @return string '' | agent (one that wrote it works outside the site) | sources (the check cannot be given them) | apart (one source contradicts itself) | words (its research needs that right)
  */
 function ws_keeper_facts_why($job, $change)
 {
@@ -657,7 +659,9 @@ function ws_keeper_facts_why($job, $change)
 
     foreach ($jobs as $one) {
         if (!empty($one['config']['research']['sheet'])) {
-            return 'research';
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_after_web.php');
+
+            return ws_keeper_after_web_lets($job, $change) ? '' : 'words';
         }
     }
 
