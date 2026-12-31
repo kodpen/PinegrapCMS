@@ -34,6 +34,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// ws_assist_config_change() for whoever loads this file alone.
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_advisor.php');
+
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
 
 /** Lines, and bytes, one job's log keeps. */
