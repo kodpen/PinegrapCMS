@@ -97,6 +97,19 @@ function test_site_keeper_plan_ask_question()
 	pg_assert_contains('holds only for what the duty wrote itself', $held, 'with what it is held to');
 }
 
+// The report is the site's own mail: a question that does not say so has the
+// assistant name it among what cannot be done.
+function test_site_keeper_plan_ask_says_what_the_report_is()
+{
+	$asked = ws_keeper_ask_messages(array(array('text' => 'x')), site_keeper_plan_ask_test_lists(), 'English')[1]['content'];
+	pg_assert_same(1, preg_match('/^- report: .+$/m', $asked, $rule), 'one rule on the report');
+	pg_assert_contains('the e-mail the site itself sends to the person who wrote the duty', $rule[0], 'what it is');
+	pg_assert_contains('needs none of the rights in these lists and is never written into cannot', $rule[0], 'no limit of the assistant');
+	pg_assert_contains('"summary" unless the duty\'s own words ask to be told at once, then "at_once"', $rule[0], 'the default');
+	pg_assert_contains('An e-mail to anybody else (customers, the team, a newsletter) is not the report: where these lists do not hold it, cannot says so.', $rule[0], 'a true limit is still said');
+	pg_assert_same('summary', ws_keeper_duty(array('key' => 'a', 'text' => 'x'))['report'], 'the plan reads the same default');
+}
+
 function test_site_keeper_plan_ask_parse()
 {
 	pg_assert_same(1, ws_keeper_ask_parse('{"duties":[{"duty":1}]}')['duties'][0]['duty'], 'on its own');
