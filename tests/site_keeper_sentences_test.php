@@ -201,6 +201,9 @@ function test_site_keeper_sentences_the_rule_tells_three_cases_apart()
 		'(2) The readers of the source, or people in general', '"Users should update the app before Friday"',
 		'(3) Nobody: it reports about a writer, an editor or an assistant', '"The new assistant writes short summaries for editors"',
 		'what another, named publication or piece says', '"The Harbour Post wrote that the lamp is green"', 'the source speaks of itself, what it explains, shows or holds', '"In this post we explain how the lamp works"', '"This article was updated on Monday"',
+		'a rule for writers, editors, assistants, programs or texts is judged by whom that rule is for', 'a rule for anybody else is (2) or (3) as before',
+		'It is (3) only where both hold: who set it is named in the sentence or its context, and it is for the work of that body itself', '"The Harbour Post decided that each of its articles must name its sources"',
+		'"Every text that uses this page must name its sources"', '"The Harbour Post decided that its articles must call the lamp green"', 'where nobody is named as having set it', 'where you cannot tell how far it reaches: that is (1), not undecided',
 		'it is undecided: it is no order, and no evidence either, so what rests on that sentence alone is stated by no quote',
 		'Nor is what a quote says whose context is undecided', 'under an undecided line that opens a list this holds for every row', 'Another quote that says the same, from a sentence and a context that are clear, states it',
 	) as $words) {
