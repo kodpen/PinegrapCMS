@@ -99,6 +99,11 @@ function pg_order_under_payment_state($order, array $io, $ask_again)
         return 'free';
     }
 
+    // Nobody can be asked: the mark stands until staff take it off.
+    if ($driver === 'unanswered') {
+        return 'open';
+    }
+
     $kept = $ask_again ? '' : $io['kept']($order, $io['now']);
 
     if ($kept !== '') {

@@ -10,7 +10,7 @@ module: returns_kept_later
 - My Account (both order pages), Record a Return Request, `POST /orders/{id}/returns` and the storefront API (`parts` of an item: `product_id`, `quantity`) allow the same: `pg_return_later_check()`.
 
 ## How is it stored?
-- An `order_returns` row whose set line has quantity 0 in `order_return_items`, with a row per part in `order_return_item_parts`: `quantity` the units that come, `kept_quantity` those that did not arrive, `kept_amount` 0. No column was added.
+- An `order_returns` row whose set line has quantity 0 in `order_return_items`, with a row per part in `order_return_item_parts`: `quantity` the units that come, `kept_quantity` those that did not arrive, `kept_amount` 0, `refunded_quantity` those its refund paid for ([[order-returns-set-kept-paid-units]]).
 - So code that reads return items must not take quantity 0 as "nothing": `pg_return_later_items()` gives the parts as `coming`.
 - One return asks for a line's whole sets or its kept parts, never both.
 - Open units: the kept units of the returns whose goods are in, less the later returns that are not refused or closed.

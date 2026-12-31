@@ -2859,6 +2859,7 @@
     "Order #": "Commande n°",
     "Order #{var:1}": "Commande n° {var:1}",
     "Order #{var:1} already has delivery note {var:2}.": "La commande n° {var:1} a déjà le bon de livraison {var:2}.",
+    "Order #{var:1} can be paid again: the payment sent to {var:2} on {var:3}, which had no answer, was checked on {var:2}'s own screen.": "La commande n° {var:1} peut de nouveau être payée : le paiement envoyé à {var:2} le {var:3}, resté sans réponse, a été vérifié sur l’écran de {var:2}.",
     "Order #{var:1} cancelled by admin (user ID {var:2}).": "Commande n° {var:1} annulée par l’administrateur (ID utilisateur {var:2}).",
     "Order #{var:1} cancelled by customer (user ID {var:2}).": "Commande n° {var:1} annulée par le client (ID utilisateur {var:2}).",
     "Order #{var:1} cancelled: {var:2} affiliate commission(s) set to Ineligible, {var:3} recurring commission profile(s) stopped.": "Commande n° {var:1} annulée : {var:2} commission(s) d’affilié passée(s) à Non éligible, {var:3} profil(s) de commission récurrente arrêté(s).",

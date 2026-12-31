@@ -57,6 +57,7 @@ function order_preview_cutoff_press($shop)
 	file_put_contents($dir . '/shipping.php', "<?php\n");
 	file_put_contents($dir . '/includes/fn/cart_restored_shipping.php', '<?php require_once $GLOBALS["argv"][3] . "/includes/fn/cart_restored_shipping.php";');
 	file_put_contents($dir . '/includes/fn/payment_current.php', '<?php require_once $GLOBALS["argv"][3] . "/includes/fn/payment_current.php";');
+	file_put_contents($dir . '/includes/fn/payment_unanswered.php', '<?php require_once $GLOBALS["argv"][3] . "/includes/fn/payment_unanswered.php";');
 
 	file_put_contents($dir . '/run.php', <<<'PHP'
 <?php
@@ -162,6 +163,7 @@ PHP
 	unlink($dir . '/shipping.php');
 	unlink($dir . '/includes/fn/cart_restored_shipping.php');
 	unlink($dir . '/includes/fn/payment_current.php');
+	unlink($dir . '/includes/fn/payment_unanswered.php');
 	rmdir($dir . '/includes/fn');
 	rmdir($dir . '/includes');
 	rmdir($dir);
