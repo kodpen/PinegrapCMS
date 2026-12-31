@@ -231,6 +231,38 @@ function test_contact_account_readers_such_an_order_is_still_counted()
 	_contact_account_readers_check(array(2, array(1, 2)), $facts . _contact_account_readers_rows(22, ', (21, 1, 200)') . $ask, $functions, 'two that carried the number then');
 }
 
+// The lists of orders to invoice and to deliver: an earlier holder's order
+// stays in them and takes nothing from the card of today's.
+function test_contact_account_readers_the_lists_of_open_orders()
+{
+	$functions = array('erp_order_billable_statuses' => 'includes/erp/order_bridge.php', 'erp_order_billable_sql' => 'includes/erp/order_bridge.php',
+		'erp_order_has_buyer_sql' => 'includes/erp/books_start.php', 'erp_waybill_open_orders' => 'includes/erp/waybill_addresses.php',
+		'erp_waybill_open_orders_take' => 'includes/erp/waybill_addresses.php', 'pg_erp_order_invoice_list_from' => 'includes/fn/erp_order_invoice_list.php');
+	$ask = 'function waf_table_has_column($table, $column) { return false; }
+		function erp_waybill_goods_line_sql() { return "1 = 1"; }
+		function erp_waybill_addresses_read_many($ids) { return array(); }
+		foreach (array("first_name", "last_name", "company", "business_country") as $name) { $pdo->exec("ALTER TABLE contacts ADD COLUMN $name TEXT DEFAULT \'\'"); }
+		foreach (array("order_number", "billing_first_name", "billing_last_name", "billing_country", "billing_company", "billing_email_address") as $name) { $pdo->exec("ALTER TABLE orders ADD COLUMN $name TEXT DEFAULT \'\'"); }
+		$pdo->exec("CREATE TABLE erp_waybills (order_id INTEGER, status TEXT)");
+		$pdo->exec("CREATE TABLE order_items (order_id INTEGER, saved_for_later INTEGER)");
+		$pdo->exec("UPDATE contacts SET company = \'Card \' || id");
+		$pdo->exec("INSERT INTO orders (id, contact_id, order_date) VALUES (1, 1, 400), (2, 1, 600), (3, 2, 400), (4, 0, 400)");
+		$pdo->exec("INSERT INTO order_items VALUES (1, 0), (2, 0), (3, 0), (4, 0)");
+		echo json_encode(array(
+			array_column(db_items("SELECT orders.id, COALESCE(contacts.company, \'\') AS company FROM " . pg_erp_order_invoice_list_from() . " WHERE " . erp_order_has_buyer_sql() . " ORDER BY orders.id"), "company", "id"),
+			array_column(array_reverse(erp_waybill_open_orders(10)["orders"]), "contact_company", "id")));';
+	$all = array(1 => 'Card 1', 2 => 'Card 1', 3 => 'Card 2');
+	$earlier = array(1 => '') + $all;
+
+	// The orders of the delivery notes come the newest first, then by id.
+	$sorted = function ($code) { return str_replace('echo json_encode(array(', 'echo json_encode(array_map(function ($list) { ksort($list); return $list; }, array(', substr($code, 0, -2)) . '));'; };
+
+	_contact_account_readers_check(array($all, $all), $sorted($ask), $functions, 'numbers never given again');
+	_contact_account_readers_check(array($earlier, $earlier), '$since = array(1 => 500); ' . $sorted($ask), $functions, 'an order up to the day of the number');
+
+	pg_assert_contains("contacts.id = orders.contact_id\" . pg_contact_since_sql('orders', null)", (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_erp_invoice.php'), 'the picker asks too');
+}
+
 // The card of a proposed change: the contact the account had by the account's
 // own day, the one it is to have by the day of the proposal.
 function test_contact_account_readers_the_card_of_a_proposed_change()
