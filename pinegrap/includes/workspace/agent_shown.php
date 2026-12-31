@@ -136,6 +136,69 @@ function ws_agent_tags()
 }
 
 /**
+ * The agents' tags for a text that names these applications: the active
+ * agents', and those of the ones switched off, whose earlier mentions keep
+ * reading as the agent. For drawing only: what the @ list offers and what a
+ * typed handle finds stay with ws_agent_tags().
+ *
+ * @param int[] $app_ids
+ * @return array app_id => handle, name, face
+ */
+function ws_agent_tags_drawn($app_ids)
+{
+    $tags = ws_agent_tags();
+    $missing = array_diff(array_unique(array_filter(array_map('intval', (array) $app_ids))), array_keys($tags));
+
+    if (!$missing || !function_exists('ws_agents_ready') || !ws_agents_ready()) {
+        return $tags;
+    }
+
+    return $tags + ws_agent_tags_of(db_items("SELECT * FROM ws_agents
+        WHERE kind IN ('app', 'model') AND app_id IN (" . implode(',', $missing) . ")"));
+}
+
+/**
+ * The name of a registry agent by the key its requests, tasks and approvals
+ * carry, also one switched off since; a removed one reads as what it was,
+ * never as its key.
+ *
+ * @param string $key agent:<id> | model:<id>
+ * @return string
+ */
+function ws_agent_name_of_key($key)
+{
+    static $names = array();
+
+    $key = (string) $key;
+
+    if (!isset($names[$key])) {
+        $parsed = ws_agent_request_parse($key);
+        $row = $parsed ? ws_agent($parsed['id']) : null;
+
+        $names[$key] = ws_agent_name_shown($key, ($row && (ws_agent_request_value($row) === $key)) ? $row : null);
+    }
+
+    return $names[$key];
+}
+
+/**
+ * An agent's name, else its @handle, else what a removed one was. Pure but
+ * for lang().
+ *
+ * @param string     $key agent:<id> | model:<id>
+ * @param array|null $row ws_agents row, null when it is gone
+ * @return string
+ */
+function ws_agent_name_shown($key, $row)
+{
+    if ($row) {
+        return (trim((string) $row['name']) !== '') ? (string) $row['name'] : '@' . $row['handle'];
+    }
+
+    return (strpos((string) $key, 'model:') === 0) ? lang('AI assistant') : lang('The agent');
+}
+
+/**
  * The tags of a set of agents by their application. An application two
  * agents work through reads as the one its key resolves to (the first app
  * agent in id order, ws_agent_apps_taken()); a model agent only when no app

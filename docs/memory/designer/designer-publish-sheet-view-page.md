@@ -8,7 +8,7 @@ description: The Publish sheet after publishing: one page's green tile with its 
 - A page with no address (one that shows a record) gets the tile without the address row, and "Done" as the main button.
 
 ## What does it show for several pages?
-- The three groups keep their names ("On the site now", "Stayed drafts, off the site", "Not saved: the changes stay in the editor"), as rows; each page now on the site gets "View" at its row's end. The head says "{n} pages are on the site" (`data-sdp-result-count`). "Done" stays the main button in the foot.
+- A running experiment's variant has its own group, "Visitors who get the variant see it now", without "View". The three groups keep their names ("On the site now", "Stayed drafts, off the site", "Not saved: the changes stay in the editor"), as rows; each page now on the site gets "View" at its row's end. The head says "{n} pages are on the site" (`data-sdp-result-count`). "Done" stays the main button in the foot.
 
 ## Which pages does the result leave out?
 - A page on the site that did not change: the reply names every page, the unchanged ones (sent as `unchanged`, written nowhere) with `draft: 0` too, and `outcome()` skips a row that is not `going()`. Before #15299 one changed page of forty listed all forty and never got the one-page view.

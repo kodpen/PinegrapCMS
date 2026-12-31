@@ -665,13 +665,12 @@ function erp_storefront_documents($account_id, $limit = 50)
 
     $rows = (array) db_items("SELECT i.id, i.doc_type, i.full_number, i.issue_date, i.due_date, i.currency,
             i.grand_total, i.grand_total_base, i.paid_total, i.status, i.order_id,
-            " . erp_aging_due_sql('i') . " AS effective_due,
-            o.order_number
+            " . erp_aging_due_sql('i') . " AS effective_due
         FROM erp_invoices i
-        LEFT JOIN orders o ON o.id = i.order_id
         WHERE " . erp_storefront_documents_sql($account_id) . "
         ORDER BY i.issue_date DESC, i.id DESC
         LIMIT " . $limit);
+    $rows = erp_invoices_order_numbers($rows);
 
     require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_exchange_money.php');
     $orders = erp_overdue_orders($rows);

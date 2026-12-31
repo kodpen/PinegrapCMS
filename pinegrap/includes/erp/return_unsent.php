@@ -26,15 +26,73 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * @param array $lines   erp_returnable_lines()
  * @return array units (int, 0 for none), lines (invoice line id => units still
  *               to send, of every line that stands for an order line; null when
- *               the lines cannot be told apart)
+ *               the lines cannot be told apart), orders (int[], those whose
+ *               goods wait)
  */
 function erp_return_unsent(array $invoice, array $lines)
 {
-    $order_id = (int) ($invoice['order_id'] ?? 0);
+    if ((string) ($invoice['direction'] ?? '') !== 'sales') {
+        return erp_return_unsent_joined(array(), array());
+    }
 
+    $of_orders = array();
+    $of_lines = array();
+
+    foreach (erp_invoice_orders_from($invoice + array('order_id' => 0), $lines) as $order_id) {
+        $of_lines[$order_id] = erp_invoice_order_lines($invoice, $lines, $order_id);
+        $of_orders[$order_id] = erp_return_unsent_order((int) $invoice['id'], $order_id, $of_lines[$order_id]);
+    }
+
+    return erp_return_unsent_joined($of_orders, $of_lines);
+}
+
+/**
+ * The orders of an invoice put together: the lines of an order that has
+ * nothing to send, or whose lines cannot be told apart, open with everything
+ * they still have. Pure.
+ *
+ * @param array $of_orders order id => units, lines (erp_return_unsent_of())
+ * @param array $of_lines  order id => its erp_returnable_lines()
+ * @return array as erp_return_unsent()
+ */
+function erp_return_unsent_joined(array $of_orders, array $of_lines)
+{
+    $units = 0;
+    $lines = array();
+    $orders = array();
+    $told = false;
+
+    foreach ($of_orders as $order_id => $unsent) {
+        $waits = ((int) $unsent['units'] > 0);
+        $units += (int) $unsent['units'];
+
+        if ($waits) {
+            $orders[] = (int) $order_id;
+        }
+
+        if ($waits && is_array($unsent['lines'])) {
+            $lines += $unsent['lines'];
+            $told = true;
+        } else {
+            $lines += array_fill_keys(array_map('intval', array_column($of_lines[$order_id], 'id')), 0);
+        }
+    }
+
+    return array('units' => $units, 'lines' => $told ? $lines : null, 'orders' => $orders);
+}
+
+/**
+ * erp_return_unsent() of one order.
+ *
+ * @param int   $invoice_id
+ * @param int   $order_id
+ * @param array $lines      its erp_returnable_lines()
+ * @return array units, lines
+ */
+function erp_return_unsent_order($invoice_id, $order_id, array $lines)
+{
     // Only a completed order takes a return; a cancelled one sends nothing.
-    if (((string) ($invoice['direction'] ?? '') !== 'sales') || ($order_id < 1)
-        || !pg_returns_ready()
+    if (!pg_returns_ready()
         || !in_array((string) db_value("SELECT status FROM orders WHERE id = '" . $order_id . "'"), array('complete', 'exported'), true)
     ) {
         return array('units' => 0, 'lines' => null);
@@ -66,7 +124,7 @@ function erp_return_unsent(array $invoice, array $lines)
     require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_refund.php');
 
     $source = erp_order_refund_lines($order_id);
-    $map = (is_array($source) && ($source['source'] === 'invoice') && ((int) $source['invoice_id'] === (int) $invoice['id']))
+    $map = (is_array($source) && ($source['source'] === 'invoice') && ((int) $source['invoice_id'] === (int) $invoice_id))
         ? pg_return_erp_line_map($products, $source)
         : null;
 
@@ -125,15 +183,25 @@ function erp_return_unsent_preset(array $unsent, $line_id, $left)
 /**
  * The note over the lines. Pure.
  *
- * @param int  $units    goods still to send
- * @param int  $order_id
- * @param bool $shop     whether this person may open the shop's orders
+ * @param int   $units    goods still to send
+ * @param int   $order_id
+ * @param bool  $shop     whether this person may open the shop's orders
+ * @param array $numbers  order id => order number of those that wait, on an
+ *                        invoice of several orders
  * @return string HTML, '' without such goods
  */
-function erp_return_unsent_html($units, $order_id, $shop)
+function erp_return_unsent_html($units, $order_id, $shop, array $numbers = array())
 {
     if ((int) $units < 1) {
         return '';
+    }
+
+    if ($numbers) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_tickets.php');
+
+        return '<div class="alert theme-warning my-5">'
+            . h(lang(array('string' => 'Goods of this invoice\'s orders not sent yet: {var:1}. A return written here corrects the invoice alone: they would still be picked and sent. To give them back, record the return on their order; its return invoice follows from there.', 'vars' => array((int) $units))))
+            . pg_return_orders_links_html($numbers, $shop) . '</div>';
     }
 
     return '<div class="alert theme-warning my-5">'

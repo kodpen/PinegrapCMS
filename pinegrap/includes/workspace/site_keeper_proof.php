@@ -22,6 +22,10 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_context.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_before.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_reading.php');
+
+/** The entry of a source whose address could not be read. An address is compared in small letters, so none opens it. */
+define('WS_KEEPER_SOURCE_UNREAD', 'UNREAD');
 
 /** From how many characters a text written after a read of the web is an article. */
 define('WS_KEEPER_ARTICLE_CHARS', 500);
@@ -29,6 +33,25 @@ define('WS_KEEPER_ARTICLE_CHARS', 500);
 // ----------------------------------------------------------------------------
 // Figures and addresses in a text
 // ----------------------------------------------------------------------------
+
+/**
+ * A text with every match of a pattern replaced. One the pattern could not
+ * finish stays as it was, never empty. Pure.
+ *
+ * @param string         $pattern
+ * @param string|Closure $with
+ * @param string         $text
+ * @param bool           $read    set to false where the pattern gave up
+ * @return string
+ */
+function ws_keeper_text_replaced($pattern, $with, $text, &$read)
+{
+    $done = true;
+    $new = ws_keeper_reading('replace', $pattern, $text, $done, $with);
+    $read = $read && $done;
+
+    return $done ? $new : $text;
+}
 
 /**
  * A number as one key however it is written: 1.250,00 and 1,250 and 1250.
@@ -40,7 +63,8 @@ define('WS_KEEPER_ARTICLE_CHARS', 500);
  */
 function ws_keeper_figure_key($number)
 {
-    $number = (string) preg_replace('/[^0-9.,]/u', '', (string) $number);
+    // Its digits, points and commas, without a pattern that could give up.
+    $number = str_replace(array('+', '-'), '', (string) filter_var((string) $number, FILTER_SANITIZE_NUMBER_FLOAT, FILTER_FLAG_ALLOW_FRACTION | FILTER_FLAG_ALLOW_THOUSAND));
     $last = max((int) strrpos($number, '.'), (int) strrpos($number, ','));
     $decimals = '';
 
@@ -55,7 +79,7 @@ function ws_keeper_figure_key($number)
         }
     }
 
-    $whole = ltrim((string) preg_replace('/[^0-9]/', '', $number), '0');
+    $whole = ltrim(str_replace(array('.', ','), '', $number), '0');
 
     return (($whole === '') ? '0' : $whole) . (($decimals !== '') ? '.' . $decimals : '');
 }
@@ -69,22 +93,23 @@ function ws_keeper_figure_key($number)
  * @param string $word
  * @param string $before the currency before the number, '' for none
  * @param string $after  the currency after the word with what joins them
+ * @param bool   $read   set to false where a pattern gave up
  * @return int
  */
-function ws_keeper_magnitude_zeros($word, $before, $after)
+function ws_keeper_magnitude_zeros($word, $before, $after, &$read)
 {
     $word = rtrim(mb_strtolower(str_replace(array('İ', '&oacute;'), array('i', 'ó'), $word)), '.');
 
     if ($word === 'b') {
-        return preg_match('/₺|TL|TRY|l[iİ]ra/ui', $before . $after) ? 3 : 9;
+        return ws_keeper_reading('match', '/₺|TL|TRY|l[iİ]ra/ui', $before . $after, $read) ? 3 : 9;
     }
 
     if ($word === 't') {
-        return preg_match('/€|EUR/ui', $after) ? 3 : 12;
+        return ws_keeper_reading('match', '/€|EUR/ui', $after, $read) ? 3 : 12;
     }
 
-    if (preg_match('/^billions?$/', $word)) {
-        return preg_match('/^\W*d(?:e\W|\W)/ui', $after) ? 12 : 9;
+    if (ws_keeper_reading('match', '/^billions?$/', $word, $read)) {
+        return ws_keeper_reading('match', '/^\W*d(?:e\W|\W)/ui', $after, $read) ? 12 : 9;
     }
 
     foreach (array(
@@ -92,7 +117,7 @@ function ws_keeper_magnitude_zeros($word, $before, $after)
         12 => '/^(?:trilyon|trillions?|trn|tn|bill.+)$/u',
         3  => '/^(?:bin|thousand|thsd|tausend|tsd|mil|mille|milliers?|k)$/u',
     ) as $zeros => $words) {
-        if (preg_match($words, $word)) {
+        if (ws_keeper_reading('match', $words, $word, $read)) {
             return $zeros;
         }
     }
@@ -132,59 +157,51 @@ function ws_keeper_magnitudes_in($text)
     $bare = array();
 
     $value = function ($terms, $before, $after) use ($number, $gaps, $many, $letters, $end) {
-        preg_match_all('/(' . $number . ')' . $gaps . '*+(?:(' . $many . '|' . $letters . ')' . $end . ')?/ui', $terms, $each, PREG_SET_ORDER);
+        $whole = true;
+        $each = ws_keeper_reading('all', '/(' . $number . ')' . $gaps . '*+(?:(' . $many . '|' . $letters . ')' . $end . ')?/ui', $terms, $whole);
         $total = 0;
         $unit = 0;
-
-        if (!$each) {
-            return 'unread';
-        }
 
         foreach ($each as $one) {
             $word = $one[2] ?? '';
             // "$1.125 billion" and "1,125 milyar": three digits after the language's decimal sign.
             // An abbreviation several languages share tells by a $ or £ before it alone.
-            $shared = (bool) preg_match('/^(?:mn|ml[nr]|mm|mr|[kmbt])$/i', $word);
-            $english = $shared ? (bool) preg_match('/[$£]/u', $before)
-                : (preg_match('/^(?:thousand|million|billions?|trillions?|bn|bln)$/i', $word) && !preg_match('/^\W*d(?:e\W|\W)/ui', $after));
-            $decimal = ($word !== '') && ($english || !$shared) && preg_match($english ? '/^\d{1,3}\.\d{3}$/' : '/^\d{1,3},\d{3}$/', $one[1]);
-            $times = ($word === '') ? 1 : pow(10, ws_keeper_magnitude_zeros($word, $before, $after));
+            $shared = (bool) ws_keeper_reading('match', '/^(?:mn|ml[nr]|mm|mr|[kmbt])$/i', $word, $whole);
+            $english = $shared ? (bool) ws_keeper_reading('match', '/[$£]/u', $before, $whole)
+                : (ws_keeper_reading('match', '/^(?:thousand|million|billions?|trillions?|bn|bln)$/i', $word, $whole) && !ws_keeper_reading('match', '/^\W*d(?:e\W|\W)/ui', $after, $whole));
+            $decimal = ($word !== '') && ($english || !$shared) && ws_keeper_reading('match', $english ? '/^\d{1,3}\.\d{3}$/' : '/^\d{1,3},\d{3}$/', $one[1], $whole);
+            $times = ($word === '') ? 1 : pow(10, ws_keeper_magnitude_zeros($word, $before, $after, $whole));
             $part = (float) ws_keeper_figure_key($one[1] . ($decimal ? '0' : '')) * $times;
             // A part belongs to the one before it only where it is smaller than its unit.
             $total = ($part < $unit) ? $total + $part : $part;
             $unit = $times;
         }
 
-        return ws_keeper_figure_key(number_format($total, 2, '.', ''));
+        return ($each && $whole) ? ws_keeper_figure_key(number_format($total, 2, '.', '')) : 'unread';
     };
     $read = true;
     $take = function ($pattern) use (&$text, &$found, &$read, $value) {
         $new = array();
-        $rest = preg_replace_callback($pattern, function ($m) use (&$new, $value) {
+        $done = true;
+        $text = ws_keeper_text_replaced($pattern, function ($m) use (&$new, $value) {
             $new[] = array('text' => trim($m[0]), 'key' => $value($m[2], $m[1], $m[3] ?? ''), 'amount' => true, 'worded' => true);
 
             return ' ; ';
-        }, $text);
-
-        if ($rest === null) {
-            $read = false;
-
-            return;
-        }
-
-        $text = $rest;
-        $found = array_merge($found, $new);
+        }, $text, $done);
+        $read = $read && $done;
+        $found = $done ? array_merge($found, $new) : $found;
     };
 
     $take('/(' . $before . ')?(' . $number . $gaps . '*+(?:' . $many . ')' . $end . '(?:' . $gaps . '++' . $small . $gaps . '*+(?:' . $many . ')' . $end . '){0,4}(?:' . $gaps . '++' . $small . '(?!\d))?)(' . $after . ')/ui');
     $take('/(' . $before . ')?(' . $number . $gap . '?(?:' . $letters . ')' . $end . ')(' . $after . ')(?!\h?\d)/ui');
     $take('/(' . $before . ')(' . $number . '(?:' . $gaps . '*+(?:' . $many . ')|(?:' . $letters . '))' . $end . ')/ui');
 
-    preg_match_all('/' . $number . $gaps . '*+(?:' . $many . ')' . $end . '(?:' . $gaps . '++' . $small . $gaps . '*+(?:' . $many . ')' . $end . '){0,4}/ui', $text, $words);
-
-    foreach ($words[0] ?? array() as $one) {
-        $bare[] = $value($one, '', '');
+    // These only open what a later claim says: one that could not be read opens nothing.
+    foreach (ws_keeper_reading('all', '/' . $number . $gaps . '*+(?:' . $many . ')' . $end . '(?:' . $gaps . '++' . $small . $gaps . '*+(?:' . $many . ')' . $end . '){0,4}/ui', $text, $bare_read) as $one) {
+        $bare[] = $value($one[0], '', '');
     }
+
+    $bare = array_values(array_diff($bare, array('unread')));
 
     return array('found' => $found, 'text' => $text, 'bare' => $bare, 'read' => $read);
 }
@@ -230,24 +247,18 @@ function ws_keeper_figures_in($text, $worded = true)
 {
     $out = array();
     $text = ws_keeper_letters_whole($text);
-    $text = preg_replace('/<[@#][a-z_]+:\d+>/', ' ', $text) ?? $text;
     $read = true;
+    $text = ws_keeper_text_replaced('/<[@#][a-z_]+:\d+>/', ' ', $text, $read);
     $take = function ($pattern, $key) use (&$text, &$out, &$read) {
         $new = array();
-        $rest = preg_replace_callback($pattern, function ($found) use ($key, &$new) {
+        $done = true;
+        $text = ws_keeper_text_replaced($pattern, function ($found) use ($key, &$new) {
             $new[] = array('text' => $found[0], 'key' => $key($found), 'amount' => false);
 
             return ' ';
-        }, $text);
-
-        if ($rest === null) {
-            $read = false;
-
-            return;
-        }
-
-        $text = $rest;
-        $out = array_merge($out, $new);
+        }, $text, $done);
+        $read = $read && $done;
+        $out = $done ? array_merge($out, $new) : $out;
     };
 
     $take('/(?<!\d)(\d{4})-(\d{2})-(\d{2})(?!\d)/', function ($m) {
@@ -268,7 +279,7 @@ function ws_keeper_figures_in($text, $worded = true)
     }
 
     $sign = '(?:[₺$€£¥%]|(?<!\p{L})(?:TL|TRY|USD|EUR|GBP|lira|euro|dolar|dollars?|percent|yüzde)(?!\p{Ll}))';
-    $each = preg_match_all('/(' . $sign . '[\h]?)?(?<![\p{L}\p{N}])(\d+(?:[.,\x{00A0}\x{202F}]\d+){0,12})([\h]?(?:[₺$€£¥%]|(?:TL|TRY|USD|EUR|GBP|lira|euro|dolar|dollars?|percent)))?(?!\p{N})(\p{L})?/ui', $text, $found, PREG_SET_ORDER);
+    $found = ws_keeper_reading('all', '/(' . $sign . '[\h]?)?(?<![\p{L}\p{N}])(\d+(?:[.,\x{00A0}\x{202F}]\d+){0,12})([\h]?(?:[₺$€£¥%]|(?:TL|TRY|USD|EUR|GBP|lira|euro|dolar|dollars?|percent)))?(?!\p{N})(\p{L})?/ui', $text, $read);
 
     foreach ($found as $one) {
         $amount = ($one[1] !== '') || (($one[3] ?? '') !== '');
@@ -278,7 +289,7 @@ function ws_keeper_figures_in($text, $worded = true)
         }
     }
 
-    if (!$read || ($each === false)) {
+    if (!$read) {
         $out[] = array('text' => mb_substr(trim($text), 0, 60), 'key' => 'unread', 'amount' => true);
     }
 
@@ -289,7 +300,8 @@ function ws_keeper_figures_in($text, $worded = true)
  * The keys a text's figures are known by once it was read; a date also by
  * its parts (p), as a report may write its month as a word. An amount with a
  * magnitude word has its value beside its bare number; the words without a
- * currency open only the same words with one (m). Pure.
+ * currency open only the same words with one (m). A text that could not be read
+ * to its end opens nothing, not in part either. Pure.
  *
  * @param string $text
  * @return array key => 1
@@ -301,11 +313,13 @@ function ws_keeper_figure_keys($text)
     // A tag may stand between the number, the word and the currency.
     $many = ws_keeper_magnitudes_in(html_entity_decode(ws_keeper_plain($text), ENT_QUOTES, 'UTF-8'));
 
-    foreach (array_merge(ws_keeper_figures_in($text, false), $many['found']) as $one) {
-        if ($one['key'] === 'unread') {
-            continue;
-        }
+    $figures = array_merge(ws_keeper_figures_in($text, false), $many['found']);
 
+    if (!$many['read'] || in_array('unread', array_column($figures, 'key'), true)) {
+        return array();
+    }
+
+    foreach ($figures as $one) {
         $keys['k' . $one['key']] = 1;
 
         if ($one['key'][0] === 'd') {
@@ -333,9 +347,9 @@ function ws_keeper_value_like($text)
     }
 
     // An amount with a magnitude word (12 milyon TL) is a value as well.
-    $letters = preg_match_all('/\p{L}/u', (string) $text);
+    $letters = count(ws_keeper_reading('all', '/\p{L}/u', $text, $read));
 
-    return (($letters !== false) && ($letters <= 4)) || (trim(ws_keeper_magnitudes_in($text)['text']) === ';');
+    return ($read && ($letters <= 4)) || (trim(ws_keeper_magnitudes_in($text)['text']) === ';');
 }
 
 /**
@@ -350,21 +364,19 @@ function ws_keeper_links_in($text, &$read = true)
 {
     $text = ws_keeper_letters_whole($text);
     $read = true;
-    $all = function ($pattern, $order) use ($text, &$read) {
-        $read = (preg_match_all($pattern, $text, $found, $order) !== false) && $read;
-
-        return (array) $found;
+    $all = function ($pattern) use ($text, &$read) {
+        return ws_keeper_reading('all', $pattern, $text, $read);
     };
 
     // No pattern gives anything back, as in ws_keeper_record_numbers_in().
-    $html = $all('/\b(?:href|src|action|poster)\s*+=\s*+(?:"([^"]*+)"|\'([^\']*+)\'|([^\s"\'>]++))/i', PREG_SET_ORDER);
-    $marked = $all('/\]\(\s*+<?([^)\s>]++)/', PREG_PATTERN_ORDER);
-    $written = $all('~(?<![\w/])(?:https?:)?//[^\s<>"\'()\[\]]++~iu', PREG_PATTERN_ORDER);
+    $html = $all('/\b(?:href|src|action|poster)\s*+=\s*+(?:"([^"]*+)"|\'([^\']*+)\'|([^\s"\'>]++))/i');
+    $marked = $all('/\]\(\s*+<?([^)\s>]++)/');
+    $written = $all('~(?<![\w/])(?:https?:)?//[^\s<>"\'()\[\]]++~iu');
     // A mail address begins where its row of signs does, or right after the one
     // before it, and ends with the last name of two letters or more.
     $label = '[A-Z0-9-]*+\.';
-    $mails = $all('/(?:\G|(?<![A-Z0-9._%+-]))[A-Z0-9._%+-]++@\.?+(?:(?:' . $label . '(?![A-Z]{2}))*+' . $label . '(?=[A-Z]{2}))++[A-Z]{2,}+/i', PREG_PATTERN_ORDER);
-    $out = array_merge($marked[1] ?? array(), $written[0] ?? array(), $mails[0] ?? array());
+    $mails = $all('/(?:\G|(?<![A-Z0-9._%+-]))[A-Z0-9._%+-]++@\.?+(?:(?:' . $label . '(?![A-Z]{2}))*+' . $label . '(?=[A-Z]{2}))++[A-Z]{2,}+/i');
+    $out = array_merge(array_column($marked, 1), array_column($written, 0), array_column($mails, 0));
 
     foreach ($html as $one) {
         $out[] = (string) end($one);
@@ -393,15 +405,10 @@ function ws_keeper_record_numbers_in($text)
     // more than its length: a repeat stops only where it could end.
     $read = true;
     $replace = function ($pattern, $with, $text) use (&$read) {
-        $new = preg_replace($pattern, $with, $text);
-        $read = $read && ($new !== null);
-
-        return $new ?? $text;
+        return ws_keeper_text_replaced($pattern, $with, $text, $read);
     };
     $all = function ($pattern, $text) use (&$read) {
-        $read = (preg_match_all($pattern, $text, $found, PREG_SET_ORDER) !== false) && $read;
-
-        return (array) $found;
+        return ws_keeper_reading('all', $pattern, $text, $read);
     };
 
     $text = html_entity_decode($replace('/<[@#][a-z_]+:\d+>/', ' ', ws_keeper_letters_whole($text)), ENT_QUOTES, 'UTF-8');
@@ -428,11 +435,9 @@ function ws_keeper_record_numbers_in($text)
     $much = '(?!\h*+(?:[₺$€£¥%]|(?:TL|TRY|USD|EUR|GBP|lira|euros?|dolar|dollars?|g|gr|kg|km|m|cm|mm|lt?|ml|adet|kişi|gün|pieces?|items?|units?|rows?|people|days?|stück|tage|piezas?|unidades|pièces?|unités'
         . '|(?:or|and|ve|veya|und|oder|o|y|ou|et)\h++(?:more|up|above|over|üzeri|üstü|daha|mehr|más|plus)|üzeri|üstü)(?!\p{L})))';
     $out = array();
-    $take = function ($numbers, $named) use (&$out) {
-        preg_match_all('/\d+/', $numbers, $each);
-
-        foreach ($each[0] as $number) {
-            if ($named || ((strlen($number) >= 4) && !preg_match('/^(?:19|20)\d\d$/', $number))) {
+    $take = function ($numbers, $named) use (&$out, $all, &$read) {
+        foreach (array_column($all('/\d+/', $numbers), 0) as $number) {
+            if ($named || ((strlen($number) >= 4) && !ws_keeper_reading('match', '/^(?:19|20)\d\d$/', $number, $read))) {
                 $out[ws_keeper_figure_key($number)] = array('text' => $number, 'key' => ws_keeper_figure_key($number));
             }
         }
@@ -450,7 +455,7 @@ function ws_keeper_record_numbers_in($text)
         . '(' . $row . ')' . $ends . '(' . $much . ')?/ui', $text);
 
     foreach ($found as $one) {
-        $by_name = ($one[2] !== '') || ($one[3] !== '') || (bool) preg_match('/(?:nummer|nr)$/i', $one[1]);
+        $by_name = ($one[2] !== '') || ($one[3] !== '') || (bool) ws_keeper_reading('match', '/(?:nummer|nr)$/i', $one[1], $read);
 
         if ($by_name || isset($one[5])) {
             $take($one[4], $by_name);
@@ -493,10 +498,7 @@ function ws_keeper_paths_in($text, &$read = true)
     // that finds no closing sign ahead finds none for what follows either (COMMIT).
     $read = true;
     $replace = function ($pattern, $with, $text) use (&$read) {
-        $new = preg_replace($pattern, $with, $text);
-        $read = $read && ($new !== null);
-
-        return $new ?? $text;
+        return ws_keeper_text_replaced($pattern, $with, $text, $read);
     };
 
     $text = ws_keeper_elements_cut(ws_keeper_letters_whole($text), array('style', 'script', 'code', 'pre'), ' ', '`');
@@ -509,18 +511,18 @@ function ws_keeper_paths_in($text, &$read = true)
     $rest = '[^\s<>"\'“”„‘’«»()\[\]{}|*`]';
     $label = '[\p{L}\d-]++\.';
     // After www. the last name of two letters or more ends the host; elsewhere it is the last one there is.
-    $each = preg_match_all('~(?:(?<![^\s"\'“”„‘’«(\[*_`])|(?<=\p{L}{2}:))/(?=[\d_-]*+\p{L})[\p{L}\d]' . $rest . '++'
+    $found = ws_keeper_reading('all', '~(?:(?<![^\s"\'“”„‘’«(\[*_`])|(?<=\p{L}{2}:))/(?=[\d_-]*+\p{L})[\p{L}\d]' . $rest . '++'
         . '|(?<![\p{L}\p{N}@/.:_-])(?:www\.(?:(?:' . $label . '(?!\p{L}{2}))*+' . $label . '(?=\p{L}{2}))++\p{L}{2,}+(?:/' . $rest . '*+)?'
-        . '|(?:(?:' . $label . ')++(?:com|net|org|edu|gov|info|biz|app|dev|shop|store|online|site|example|(?!js|md|py|ts|cs)[a-z]{2})|localhost)(?::\d++)?/' . $rest . '++)~ui', $text, $found, PREG_OFFSET_CAPTURE);
-    $read = $read && ($each !== false);
+        . '|(?:(?:' . $label . ')++(?:com|net|org|edu|gov|info|biz|app|dev|shop|store|online|site|example|(?!js|md|py|ts|cs)[a-z]{2})|localhost)(?::\d++)?/' . $rest . '++)~ui', $text, $read, PREG_OFFSET_CAPTURE);
 
     $out = array();
 
-    foreach ($found[0] ?? array() as list($path, $at)) {
+    foreach (array_column($found, 0) as list($path, $at)) {
         $path = rtrim($path, '.,;:!?…_');
 
         // "Red /blue": one plain word after a word and a space is a choice, no address.
-        if (!preg_match('~^/\p{L}+$~u', $path) || !preg_match('~[\p{L}\p{N}]\h+\z~u', mb_strcut(substr($text, max(0, $at - 16), min($at, 16)), -12))) {
+        if (!ws_keeper_reading('match', '~^/\p{L}+$~u', $path, $read)
+            || !ws_keeper_reading('match', '~[\p{L}\p{N}]\h+\z~u', mb_strcut(substr($text, max(0, $at - 16), min($at, 16)), -12), $read)) {
             $out[$path] = $path;
         }
     }
@@ -528,20 +530,55 @@ function ws_keeper_paths_in($text, &$read = true)
     return array_values($out);
 }
 
-/** An address as it is compared: no scheme, no www, no closing slash. Pure. */
-function ws_keeper_link_key($link)
+/**
+ * An address as it is compared: no scheme, no www, no closing slash. One whose
+ * beginning could not be read is compared as it stands. Pure.
+ *
+ * @param string $link
+ * @param bool   $read set to false where the pattern gave up
+ * @return string
+ */
+function ws_keeper_link_key($link, &$read = true)
 {
-    return mb_strtolower(rtrim((string) preg_replace('~^(?:mailto:|tel:|(?:https?:)?//(?:www\.)?)~i', '', trim((string) $link)), '/'));
+    return mb_strtolower(rtrim(ws_keeper_text_replaced('~^(?:mailto:|tel:|(?:https?:)?//(?:www\.)?)~i', '', trim((string) $link), $read), '/'));
 }
 
 // ----------------------------------------------------------------------------
 // What a run was told
 // ----------------------------------------------------------------------------
 
+/**
+ * Addresses as keys, none of a text that could not be read to its end. Pure.
+ *
+ * @param string[] $links
+ * @param bool     $read  whether the text was
+ * @return array key => 1
+ */
+function ws_keeper_keys_of_links($links, $read)
+{
+    $keys = array();
+
+    foreach ($links as $link) {
+        $keys[ws_keeper_link_key($link, $read)] = 1;
+    }
+
+    return $read ? $keys : array();
+}
+
 /** The addresses in plain text as keys. Pure. */
 function ws_keeper_path_keys($text)
 {
-    return array_fill_keys(array_map('ws_keeper_link_key', ws_keeper_paths_in($text)), 1);
+    $paths = ws_keeper_paths_in($text, $read);
+
+    return ws_keeper_keys_of_links($paths, $read);
+}
+
+/** The addresses of ws_keeper_links_in() as keys. Pure. */
+function ws_keeper_link_keys($text)
+{
+    $links = ws_keeper_links_in($text, $read);
+
+    return ws_keeper_keys_of_links($links, $read);
 }
 
 /**
@@ -565,12 +602,12 @@ function ws_keeper_told_add($told, $text, $whole)
     }
 
     if ($whole) {
-        $told['links'] = array_slice($told['links'] + array_fill_keys(array_map('ws_keeper_link_key', ws_keeper_links_in($text)), 1), 0, WS_KEEPER_TOLD_MAX, true);
+        $told['links'] = array_slice($told['links'] + ws_keeper_link_keys($text), 0, WS_KEEPER_TOLD_MAX, true);
     }
 
     // One that is a value by itself, as in the list of addresses not found, may
     // be named in the report, whoever asked for it.
-    if ($whole || preg_match('~^/\p{L}\S{1,250}$~u', (string) $text)) {
+    if ($whole || ws_keeper_reading('match', '~^/\p{L}\S{1,250}$~u', $text, $read)) {
         $told['paths'] = array_slice($told['paths'] + ws_keeper_path_keys($text), 0, WS_KEEPER_TOLD_MAX, true);
     }
 
@@ -607,13 +644,13 @@ function ws_keeper_told_by($told, $name, $args, $result, $opened)
             // The page read is a source. So is what a search tool found, where
             // its address is a value or a line of its own: one inside a
             // sentence is that text's word.
-            $page = ws_keeper_links_in(implode("\n", array_merge(array((string) ($result['source'] ?? '')), (array) ($result['addresses'] ?? array()))));
-            $each = preg_match_all('~(?:^[^\S\n]*+|"\s*+:\s*+"\s*+)(?:\p{L}{1,12}:\s*+)?(https?://[^\s"<>]++)(?=[^\S\n]*+$|\s*+(?:\z|"\s*+[,}\]]))~mu', $page ? '' : ws_keeper_letters_whole($data), $found);
-            $told['sources'] = array_slice($told['sources'] + array_fill_keys(array_map('ws_keeper_link_key', $page ?: ($found[1] ?? array())), $page ? 'page' : 'found'), 0, WS_KEEPER_TOLD_MAX, true);
+            $page = ws_keeper_links_in(implode("\n", array_merge(array((string) ($result['source'] ?? '')), (array) ($result['addresses'] ?? array()))), $read);
+            $found = ws_keeper_reading('all', '~(?:^[^\S\n]*+|"\s*+:\s*+"\s*+)(?:\p{L}{1,12}:\s*+)?(https?://[^\s"<>]++)(?=[^\S\n]*+$|\s*+(?:\z|"\s*+[,}\]]))~mu', $page ? '' : ws_keeper_letters_whole($data), $read);
+            $told['sources'] = array_slice($told['sources'] + array_fill_keys(array_map('ws_keeper_link_key', $page ?: array_column($found, 1)), $page ? 'page' : 'found'), 0, WS_KEEPER_TOLD_MAX, true);
 
             // Sources that could not be read are still to be named: an entry no address opens.
-            if ($each === false) {
-                $told['sources']['…'] = 'found';
+            if (!$read) {
+                $told['sources'][WS_KEEPER_SOURCE_UNREAD] = 'found';
             }
         }
 
@@ -636,7 +673,7 @@ function ws_keeper_told_by($told, $name, $args, $result, $opened)
 
     $own_of = function ($text) {
         return array('figures' => array_slice(ws_keeper_figure_keys($text), 0, 200, true),
-            'links' => array_slice(array_fill_keys(array_map('ws_keeper_link_key', ws_keeper_links_in($text)), 1), 0, 200, true),
+            'links' => array_slice(ws_keeper_link_keys($text), 0, 200, true),
             'paths' => array_slice(ws_keeper_path_keys($text), 0, 200, true), 'embeds' => array_slice(ws_keeper_embed_keys($text), 0, 200, true));
     };
 
@@ -650,8 +687,8 @@ function ws_keeper_told_by($told, $name, $args, $result, $opened)
 
         if (($name === 'read_record') && is_string($result['name'] ?? null)) {
             // The site writes a record's own number after a # (Order #100234).
-            preg_match_all('/#(\d+)(?!\d)/', $result['name'], $own);
-            $told['numbers'][$type] += (ws_keeper_value_like($result['name']) ? ws_keeper_figure_keys($result['name']) : array()) + ws_keeper_figure_keys(implode(' ', $own[1]));
+            $own = array_column(ws_keeper_reading('all', '/#(\d+)(?!\d)/', $result['name'], $named), 1);
+            $told['numbers'][$type] += (ws_keeper_value_like($result['name']) ? ws_keeper_figure_keys($result['name']) : array()) + ws_keeper_figure_keys(implode(' ', $own));
             $told['names'][$record] = $result['name'];
         }
 
@@ -814,6 +851,7 @@ function ws_keeper_unopened($type, $action, $id, $fields, $opened, $types)
 {
     $tag = ((string) $type === 'stock') ? 'product' : (string) ($types[$type]['tag'] ?? '');
     $named = array();
+    $read = true;
 
     // A step of a chain may name the record an earlier step makes.
     if (((string) $action !== 'create') && (ws_change_chain_ref($id) === 0)) {
@@ -823,16 +861,20 @@ function ws_keeper_unopened($type, $action, $id, $fields, $opened, $types)
     foreach ($fields as $name => $value) {
         $of = ws_keeper_record_fields()[$name] ?? ((($type === 'redirect') && ($name === 'page')) ? 'page' : '');
 
-        foreach (($of === '') ? array() : (is_array($value) ? $value : preg_split('/[\s,;]+/', (string) $value, -1, PREG_SPLIT_NO_EMPTY)) as $one) {
+        foreach (($of === '') ? array() : (is_array($value) ? $value : ws_keeper_reading('split', '/[\s,;]+/', (string) $value, $read, PREG_SPLIT_NO_EMPTY)) as $one) {
             if (is_scalar($one) && ((int) $one > 0)) {
                 $named[] = $of . ':' . (int) $one;
             }
         }
     }
 
-    $text = ws_keeper_change_texts($fields);
-    $read = preg_match_all('/<[@#]([a-z_]++:\d++)>/', $text, $tags);
-    $tagged = ($read === false) ? array(ws_keeper_text_start($text)) : $tags[1];
+    $text = ws_keeper_change_texts($fields, $read);
+    $tagged = array_column(ws_keeper_reading('all', '/<[@#]([a-z_]++:\d++)>/', $text, $read), 1);
+
+    // What could not be read may name one more.
+    if (!$read) {
+        $tagged[] = ws_keeper_text_start($text);
+    }
 
     return array_values(array_diff(array_unique(array_merge($named, $tagged)), $opened));
 }
@@ -887,22 +929,34 @@ function ws_keeper_path_unread($text, $told, $own)
     return $read ? '' : ws_keeper_text_start($text);
 }
 
-/** Every text of a change's values, a line each; a colour is none. Pure. */
-function ws_keeper_change_texts($fields)
+/**
+ * Every text of a change's values, a line each; a colour is none. One that
+ * could not be told from a colour or a number is given too. Pure.
+ *
+ * @param array $fields
+ * @param bool  $read   set to false where a pattern gave up, or where a letter is
+ *                      broken: the checks read it mended, the record gets it as it is
+ * @return string
+ */
+function ws_keeper_change_texts($fields, &$read = true)
 {
     $texts = array();
-    $fields = array_map(function ($value) {
-        $read = is_string($value) && preg_match('/^\s*[\[{]/', $value) ? json_decode($value, true) : null;
+    $fields = array_map(function ($value) use (&$read) {
+        $list = is_string($value) && ws_keeper_reading('match', '/^\s*[\[{]/', $value, $read) ? json_decode($value, true) : null;
 
-        return is_array($read) ? $read : $value;
+        return is_array($list) ? $list : $value;
     }, (array) $fields);
-    array_walk_recursive($fields, function ($value, $name) use (&$texts) {
-        if (is_string($value) && preg_match('/\D/', $value) && !(preg_match('/colou?r|background|border|fill|stroke|shadow/i', (string) $name) && preg_match('/^#[0-9a-f]{3,8}$/i', $value))) {
+    array_walk_recursive($fields, function ($value, $name) use (&$texts, &$read) {
+        if (is_string($value) && (ws_keeper_reading('match', '/\D/', $value, $read) || !$read)
+            && !(ws_keeper_reading('match', '/colou?r|background|border|fill|stroke|shadow/i', $name, $read) && ws_keeper_reading('match', '/^#[0-9a-f]{3,8}$/i', $value, $read))) {
             $texts[] = $value;
         }
     });
 
-    return implode("\n", $texts);
+    $text = implode("\n", $texts);
+    $read = $read && (ws_keeper_letters_whole($text) === $text);
+
+    return $text;
 }
 
 /**
@@ -924,9 +978,10 @@ function ws_keeper_design_change($name, $args)
 
     foreach (array('css', 'style') as $look) {
         if (isset($args[$look])) {
-            $links = ws_keeper_links_in(is_scalar($args[$look]) ? (string) $args[$look] : (string) json_encode($args[$look], JSON_UNESCAPED_SLASHES), $read);
+            $code = is_scalar($args[$look]) ? (string) $args[$look] : json_encode($args[$look], JSON_UNESCAPED_SLASHES);
+            $links = ws_keeper_links_in($code, $read);
             // A style that could not be read goes on whole, to be asked about there.
-            $args[$look] = $read ? implode("\n", $links) : $args[$look];
+            $args[$look] = ($read && ($code !== false)) ? implode("\n", $links) : $args[$look];
         }
     }
 
@@ -1006,7 +1061,7 @@ function ws_keeper_elements_cut($text, $names, $with, $too)
             $open[$name] = ($end !== false);
         }
 
-        if (($end === false) && ($too === '>') && $open['>'] && preg_match('~^</?[a-z!]~', substr($low, $at, 3))) {
+        if (($end === false) && ($too === '>') && $open['>'] && (strspn(ltrim(substr($low, $next, 2), '/'), 'abcdefghijklmnopqrstuvwxyz!', 0, 1) === 1)) {
             $shut = strpos($low, '>', $next);
             $open['>'] = ($shut !== false);
             $end = $open['>'] ? $shut + 1 : false;
@@ -1029,20 +1084,22 @@ function ws_keeper_elements_cut($text, $names, $with, $too)
  * The part of a text under its last heading "Sources", '' for none. Pure.
  *
  * @param string $text
+ * @param bool   $read set to false where the pattern gave up
  * @return string
  */
-function ws_keeper_sources_part($text)
+function ws_keeper_sources_part($text, &$read = true)
 {
     $text = ws_keeper_letters_whole($text);
-    preg_match_all('/(?:sources|kaynaklar|kaynakça|quellen|fuentes|fontes|fonti|bronnen|источники|المصادر)/iu', $text, $heads, PREG_OFFSET_CAPTURE);
-    $last = end($heads[0]);
+    $heads = ws_keeper_reading('all', '/(?:sources|kaynaklar|kaynakça|quellen|fuentes|fontes|fonti|bronnen|источники|المصادر)/iu', $text, $read, PREG_OFFSET_CAPTURE);
+    $last = end($heads);
 
-    return $last ? substr($text, (int) $last[1]) : '';
+    return $last ? substr($text, (int) $last[0][1]) : '';
 }
 
 /**
  * An address a search found that stands in the sources without the words that
- * say so, '' for none. Pure but for lang().
+ * say so, '' for none. Of sources that could not be read, their beginning.
+ * Pure but for lang().
  *
  * @param string $part    ws_keeper_sources_part()
  * @param array  $sources address => page | found
@@ -1050,15 +1107,20 @@ function ws_keeper_sources_part($text)
  */
 function ws_keeper_found_unsaid($part, $sources)
 {
-    foreach (preg_split('~\n|<br|</li>|</p>~i', $part) as $line) {
-        foreach (ws_keeper_links_in($line) as $link) {
-            if ((($sources[ws_keeper_link_key($link)] ?? '') === 'found') && (mb_stripos($line, ws_keeper_found_words()) === false)) {
+    $read = true;
+
+    foreach (ws_keeper_reading('split', '~\n|<br|</li>|</p>~i', $part, $read) as $line) {
+        $links = ws_keeper_links_in($line, $line_read);
+        $read = $read && $line_read;
+
+        foreach ($links as $link) {
+            if ((($sources[ws_keeper_link_key($link, $read)] ?? '') === 'found') && (mb_stripos($line, ws_keeper_found_words()) === false)) {
                 return $link;
             }
         }
     }
 
-    return '';
+    return $read ? '' : ws_keeper_text_start($part);
 }
 
 /** What stands beside an address the run found and did not open, in the site's own language. */
@@ -1101,7 +1163,7 @@ function ws_keeper_article_links_wrong($text, $own)
         }
     }
 
-    return $read ? null : array('about' => 'link', 'what' => ws_keeper_text_start($text));
+    return ($read && (ws_keeper_letters_whole($text) === (string) $text)) ? null : array('about' => 'link', 'what' => ws_keeper_text_start($text));
 }
 
 /**
@@ -1132,7 +1194,8 @@ function ws_keeper_change_unread($job, $told, $opened, $change)
         return array('about' => 'record', 'what' => $unopened[0]);
     }
 
-    $text = ws_keeper_change_texts($fields);
+    $whole = true;
+    $text = ws_keeper_change_texts($fields, $whole);
     // A record's text keeps what stands in it. An answer to a comment is a new
     // text: what the visitor wrote is not the site's to say.
     $own = (($type !== 'comment') ? ($told['own'][$tag . ':' . (int) $change['id']] ?? null) : null) ?: array();
@@ -1146,11 +1209,17 @@ function ws_keeper_change_unread($job, $told, $opened, $change)
     }
 
     // What was read outside is named under "Sources" and nowhere else.
-    $listed = array_map('ws_keeper_link_key', ws_keeper_links_in(ws_keeper_sources_part($text)));
+    $part = ws_keeper_sources_part($text, $whole);
+    $listed = array();
+
+    foreach (ws_keeper_links_in($part, $part_read) as $link) {
+        $listed[] = ws_keeper_link_key($link, $whole);
+    }
+
     $sourced = (bool) array_intersect($listed, array_keys($told['sources']));
 
     foreach (ws_keeper_links_in($text, $read) as $link) {
-        $key = ws_keeper_link_key($link);
+        $key = ws_keeper_link_key($link, $whole);
 
         if (isset($told['sources'][$key])) {
             if (!in_array($key, $listed, true)) {
@@ -1161,7 +1230,7 @@ function ws_keeper_change_unread($job, $told, $opened, $change)
         }
     }
 
-    if (!$read) {
+    if (!$read || !$part_read || !$whole) {
         return array('about' => 'link', 'what' => ws_keeper_text_start($text));
     }
 
@@ -1185,7 +1254,7 @@ function ws_keeper_change_unread($job, $told, $opened, $change)
         return $wrong;
     }
 
-    $unsaid = ws_keeper_found_unsaid(ws_keeper_sources_part($text), $told['sources']);
+    $unsaid = ws_keeper_found_unsaid($part, $told['sources']);
 
     if ($unsaid !== '') {
         return array('about' => 'found', 'what' => $unsaid);
@@ -1296,7 +1365,9 @@ function ws_keeper_unread_refused($job, $state, $name, $args)
  */
 function ws_keeper_unread_log($job, $unread, $type, $said = false)
 {
-    $record = explode(':', ($unread['about'] === 'record') ? $unread['what'] : '') + array('', 0);
+    $record = explode(':', ($unread['about'] === 'record') ? $unread['what'] : '') + array('', '0');
+    // The beginning of a text that could not be read names no record.
+    $record = is_numeric($record[1]) ? $record : array('', 0);
 
     ws_assist_log((int) $job['id'], 'refused', array('why' => $said ? 'unsaid' : 'unread', 'about' => $unread['about'], 'record_type' => ($record[0] !== '') ? $record[0] : (string) $type,
         'record_id' => (int) $record[1]) + (in_array($unread['about'], array('link', 'unlisted', 'language', 'field'), true) ? array('what' => mb_substr($unread['what'], 0, 120)) : array()));
@@ -1317,11 +1388,14 @@ function ws_keeper_sentence_unread($said, $told, $kept, $words)
 {
     $said = ws_keeper_letters_whole($said);
 
-    if (preg_match_all('/<[@#]([a-z_]++:\d++)>/', $said, $tags) === false) {
+    $whole = true;
+    $tags = array_column(ws_keeper_reading('all', '/<[@#]([a-z_]++:\d++)>/', $said, $whole), 1);
+
+    if (!$whole) {
         return array('about' => 'record', 'what' => ws_keeper_text_start($said));
     }
 
-    foreach (array_diff($tags[1], $kept['opened']) as $record) {
+    foreach (array_diff($tags, $kept['opened']) as $record) {
         return array('about' => 'record', 'what' => $record);
     }
 
@@ -1340,8 +1414,9 @@ function ws_keeper_sentence_unread($said, $told, $kept, $words)
     }
 
     $numbered = '/(?<![\p{L}\p{N}])(\p{L}{3,}+)\h*+(?:no|number|numarası|id)?[.:]?\h*+#?\h*+(\d++)(?![\p{L}\p{N}]|[.,:]\d)|(?<![\p{L}\p{N}])#?(\d++)\h*+(?:numaralı|no\'?lu|nolu)\h++(\p{L}{3,}+)/ui';
+    $found = ws_keeper_reading('all', $numbered, $said, $whole);
 
-    if (preg_match_all($numbered, $said, $found, PREG_SET_ORDER) === false) {
+    if (!$whole) {
         return array('about' => 'number', 'what' => ws_keeper_text_start($said));
     }
 
@@ -1422,10 +1497,11 @@ function ws_keeper_words_said($row, $text)
     $left = false;
 
     // The point of an abbreviation before a currency ends no sentence (5 Mio. Euro).
-    $parts = preg_split('/((?<=[.!?…])(?!(?<=\d\h(?:Mio|Mrd|Tsd|Mia)\.|\d\hmill\.)\s+(?:de\s|US-|[₺$€£]|TL|TRY|USD|EUR|GBP|euro|dollar|d[oó]lar))\s+|\n+)/ui', (string) $text, -1, PREG_SPLIT_DELIM_CAPTURE);
+    $read = true;
+    $parts = ws_keeper_reading('split', '/((?<=[.!?…])(?!(?<=\d\h(?:Mio|Mrd|Tsd|Mia)\.|\d\hmill\.)\s+(?:de\s|US-|[₺$€£]|TL|TRY|USD|EUR|GBP|euro|dollar|d[oó]lar))\s+|\n+)/ui', (string) $text, $read, PREG_SPLIT_DELIM_CAPTURE);
 
     // One that cannot be cut is judged as one sentence.
-    foreach (($parts === false) ? array((string) $text) : $parts as $at => $part) {
+    foreach ($read ? $parts : array((string) $text) as $at => $part) {
         if (($at % 2) === 1) {
             $gap = $part;
             continue;

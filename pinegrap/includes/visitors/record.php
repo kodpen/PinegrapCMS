@@ -46,7 +46,7 @@ function pg_visitors_record_asked(array $request)
 /**
  * Of the records asked, those the Content tab lists for the person: articles
  * and products told by name (pg_content_named()), other forms' records for a
- * manager and up, product groups that are there, the shop's only with
+ * manager and up, product groups not in the recycle bin, the shop's only with
  * commerce on.
  *
  * @param array $user id, role, manage_ecommerce
@@ -76,7 +76,7 @@ function pg_visitors_records_told(array $user, array $ids)
     }
 
     if ($ids['product_group'] && defined('ECOMMERCE') && (ECOMMERCE === true)) {
-        $told['product_group'] = array_fill_keys(array_map('intval', (array) db_values("SELECT id FROM product_groups WHERE id IN (" . implode(',', $ids['product_group']) . ")")), 0);
+        $told['product_group'] = array_fill_keys(array_map('intval', (array) db_values("SELECT id FROM product_groups WHERE id IN (" . implode(',', $ids['product_group']) . ")" . pg_catalog_bin_live_sql('product_groups'))), 0);
     }
 
     return $told;
@@ -188,6 +188,60 @@ function pg_visitors_record_window(array $rows, array $window)
 }
 
 /**
+ * The earlier period's views by day and hour, its last day whole, as the line
+ * of the Traffic section draws it. Pure.
+ *
+ * @param array[] $rows   pg_visitors_record_views()
+ * @param array   $period pg_visitor_period()
+ * @return array date => hour => visitors, page_views
+ */
+function pg_visitors_record_earlier(array $rows, array $period)
+{
+    return pg_visitors_record_window($rows, array('first' => $period['previous_from'], 'last' => $period['previous_to'], 'last_hour' => 23))['stats'];
+}
+
+/**
+ * Whether the counter knew the record from its first viewed day of the
+ * earlier period on. The records are counted since an update, and the switch
+ * can be turned on at any time: against a period it knows in part every
+ * figure would seem to have risen. Pure.
+ *
+ * @param array[]  $views   pg_visitors_record_views()
+ * @param array[]  $counted pg_page_clicks_record_days()
+ * @param array    $period  pg_visitor_period()
+ * @param callable $since   the first day a record of the page was counted,
+ *                          '' for none; asked when the record's own days do
+ *                          not tell
+ * @return bool
+ */
+function pg_visitors_record_counted_before(array $views, array $counted, array $period, $since)
+{
+    $first = function (array $rows, $day) use ($period) {
+        $days = array_filter(array_column($rows, $day), function ($date) use ($period) {
+            return ($date >= $period['previous_from']) && ($date <= $period['previous_to']);
+        });
+
+        return $days ? (string) min($days) : '';
+    };
+    $viewed = $first($views, 'stat_date');
+    $own = $first(array_filter($counted, function ($row) {
+        return $row['kind'] === 'view';
+    }), 'day');
+
+    if ($own === '') {
+        return false;
+    }
+
+    if (($viewed === '') || ($own <= $viewed)) {
+        return true;
+    }
+
+    $start = (string) $since();
+
+    return ($start !== '') && ($start <= $viewed);
+}
+
+/**
  * The series of the chart: the views, and the clicks of each day put at its
  * first hour, as the counter keeps no hours. Pure.
  *
@@ -213,6 +267,28 @@ function pg_visitors_record_series(array $stats, array $days, $views, $first, $l
     }
 
     return pg_visitor_series($stats, $first, $last, $grain);
+}
+
+/**
+ * The earlier series without the figures the counter does not know for those
+ * days, so no line of zeros is drawn for them. Pure.
+ *
+ * @param array $series  pg_visitors_record_series() of the earlier period
+ * @param bool  $counted the counter knows the earlier period
+ * @param bool  $views   the views are the counter's too
+ * @return array
+ */
+function pg_visitors_record_known(array $series, $counted, $views)
+{
+    if ($counted) {
+        return $series;
+    }
+
+    return $views ? array() : array_map(function ($bucket) {
+        unset($bucket['page_views']);
+
+        return $bucket;
+    }, $series);
 }
 
 /**
@@ -291,6 +367,20 @@ function pg_visitors_record_depth(array $depths)
     }
 
     return $rows;
+}
+
+/**
+ * Whether the designer's Clicks layer can open on a record: it names
+ * articles, products and product groups (pg_designer_clicks_told()), never
+ * another form's record. Pure.
+ *
+ * @param string $type    form, product or product_group
+ * @param bool   $article pg_visitors_record_find()'s
+ * @return bool
+ */
+function pg_visitors_record_on_layer($type, $article)
+{
+    return ($type !== 'form') || (bool) $article;
 }
 
 /**
@@ -452,6 +542,7 @@ function pg_visitors_record_cards(array $asked, array $period, array $sums, $pag
 function pg_visitors_record(array $period, array $user, array $asked)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_clicks_record.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/panel/designer_clicks.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/visitors/content.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/visitors/overview.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/visitors/traffic.php');
@@ -473,9 +564,12 @@ function pg_visitors_record(array $period, array $user, array $asked)
     $by_device = ($asked['device'] !== '');
     $hours = ($period['grain'] === 'hour');
 
-    // Before the counter kept records there is nothing to compare with, and a
+    // Days before the counter kept records are nothing to compare with, and a
     // day still open is no match for a whole one: the counter keeps no hours.
-    $matched = ($old['views'] > 0) && !($hours && ($period['to'] === date('Y-m-d')));
+    $matched = ($old['views'] > 0) && !($hours && ($period['to'] === date('Y-m-d')))
+        && pg_visitors_record_counted_before($views, $counted, $period, function () use ($page_id) {
+            return pg_designer_clicks_since($page_id, date('Y-m-d'), PG_PAGE_CLICKS_DAYS);
+        });
     $reach = pg_page_clicks_reach($sums['depths'])[10];
     $reach_before = pg_page_clicks_reach($old['depths'])[10];
     $percent = function ($share) {
@@ -503,7 +597,7 @@ function pg_visitors_record(array $period, array $user, array $asked)
         $chart = pg_visitors_overview_traffic(
             $period,
             pg_visitors_record_series($now['stats'], $sums['days'], $by_device, $period['from'], $period['to'], $period['grain']),
-            $period['compare'] ? pg_visitors_record_series($before['stats'], $old['days'], $by_device, $period['previous_from'], $period['previous_to'], $period['grain']) : array(),
+            $period['compare'] ? pg_visitors_record_known(pg_visitors_record_series(pg_visitors_record_earlier($views, $period), $old['days'], $by_device, $period['previous_from'], $period['previous_to'], $period['grain']), $matched, $by_device) : array(),
             array('id' => 'pg_visitors_record_chart', 'title' => lang('Views'), 'measures' => $measures)
         );
     }
@@ -513,7 +607,7 @@ function pg_visitors_record(array $period, array $user, array $asked)
     $note = $by_device ? '<p class="pg-visitors-rule"><i class="bi bi-info-circle" aria-hidden="true"></i><span>' . h(lang('By device, views are counted together with the clicks: signed-in members and visitors who refused statistics are left out, so the devices add up to less than all views.')) . '</span></p>' : '';
 
     return array(
-        'head' => pg_visitors_record_head($period, $asked, $record, $on ? pg_visitors_record_designer($user, $asked, $page_id) : ''),
+        'head' => pg_visitors_record_head($period, $asked, $record, ($on && pg_visitors_record_on_layer($asked['type'], $record['article'])) ? pg_visitors_record_designer($user, $asked, $page_id) : ''),
         'body' => $figures . $chart . ($on ? pg_visitors_record_cards($asked, $period, $sums, $page_id) . $note : $off),
         'name' => $record['label'],
     );

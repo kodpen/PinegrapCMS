@@ -110,7 +110,7 @@ if ($_POST) {
 
     if ($action === 'unsettle') {
         $settlement_id = (int) ($_POST['settlement_id'] ?? 0);
-        $orders_to_wait = array_intersect_key(erp_txn_orders_to_wait($ledger_id), array($settlement_id => true));
+        $orders_to_wait = erp_orders_to_wait_of(erp_txn_orders_to_wait($ledger_id), $settlement_id);
 
         $result = erp_settlement_remove($settlement_id, (int) $user['id'], array('account_txn_id' => $ledger_id));
 
@@ -397,7 +397,7 @@ foreach (erp_txn_settlements($ledger_id, true) as $settlement) {
     $output_remove = '';
     if (!$readonly && !$is_cancelled && ((int) $settlement['amount'] !== 0) && ((string) $settlement['invoice_status'] !== 'cancelled')) {
         $remove_orders = trim(h(erp_settlement_closed_note((string) $settlement['doc_date'])) . ' '
-            . erp_orders_waiting_text(array_intersect_key($orders_to_wait, array((int) $settlement['id'] => true)), false));
+            . erp_orders_waiting_text(erp_orders_to_wait_of($orders_to_wait, (int) $settlement['id']), false));
         $output_remove = '<form method="post" action="erp_receipt.php" class="d-inline">
                                         ' . get_token_field() . '
                                         <input type="hidden" name="id" value="' . $cash_id . '" />

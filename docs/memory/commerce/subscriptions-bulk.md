@@ -15,7 +15,9 @@ module: subscription_bulk
 
 ## What is said before the start?
 - How many running subscriptions the product has, on how many the move can be made now, why not on the others (counted by reason), what happens to the rest and whether a mail goes out. One confirmation. A start whose list or price changed since is refused (`pg_subscription_bulk_state()`).
+- A change also counts out those in another currency than the store's, and once the new product is chosen those it does not fit by period, number of payments or delivery (`pg_subscription_bulk_offers()`, #23813).
 - An address, stock or form refusal of a change shows only in the run: the preview counts what the row itself tells.
+- With no "Subscription Changed" profile but one for a price change, only customers whose amount goes up are mailed, and the screen says so (`pg_subscription_bulk_mail_text()`).
 
 ## How does the run go on?
 - The page asks for one step after the other by fetch, 8 s each, one subscription at a time. Only the Start or Continue button makes a page work on it (a session flag), no address does.

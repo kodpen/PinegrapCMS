@@ -1131,6 +1131,7 @@
 - designer-publish-sheet-name-field.md: The Publish sheet asks a page without a name for its name on the page's own card: when the field shows, what Publish does while one is empty, which pages count
 - designer-publish-sheet-pick-view.md: The Publish sheet's pick view: the head's counting line, cards for the pages going on the site, the unchanged pages in one row, one main button with the page count, the More menu, the phone sheet
 - designer-publish-sheet-suggestions.md: The Publish sheet's suggestions view (PE3): "{n} suggestions" opens the window's second view, the groups as a segmented row, a finding card with its how-to line, "Make it the H1" for a missing H1
+- designer-publish-sheet-variant-row.md: The Publish sheet's row for a running experiment's changed variant: ticked it is written and stays a draft, unticked it is held; its sentence, result and Site Log line [decision: here]
 - designer-publish-sheet-view-page.md: The Publish sheet after publishing: one page's green tile with its address, "Copy link" and "View page"; "View" on each row now on the site; "View page" in the save's toast; the address helper
 - designer-publish-sheet.md: The visual designer's Publish sheet: which pages it lists and checks, what Publish writes, how an unchecked changed page is held out of the one save, and where the old publishing menu went [decision: decisions-made-product-36.md]
 - designer-publish-show-me-card.md: The Publish check's card over the canvas after "Show me" or a press on a finding's path (PE4 #15277, board F): its parts, previous and next through the page's findings, when it goes
@@ -1145,7 +1146,7 @@
 - designer-right-column.md: The designer's right column (Options, Design and Assistant tabs, 336 px default, kept width, narrow form under 300 px) and the bottom panel's closed strip and remembered state [decision: here]
 - designer-save-lost-answer.md: Page Design Studio: a Save or Publish whose answer was lost ("Network error") after the server stored it; the next press asks for that answer (send_key, sent_before) and saves only what changed since
 - designer-save-publish-focus.md: Page Design Studio keyboard focus: Save keeps it while it runs and refuses a second press, the Publish window gives it back after a redraw; Preview names a subfolder once
-- designer-save-shortcut.md: Ctrl+S in the visual editor: the one save of the whole design without the Publish sheet, its two listeners, the dialogs that keep their own, and toolbar hints via _sdSetButtonTitle() [decision: decisions-made-product-489.md]
+- designer-save-shortcut.md: Save and Ctrl+S in the visual editor write only the open page to the site and hold the other changed live pages for Publish; who else saves this way, the message, Ctrl+S's listeners, toolbar hints [decision: decisions-made-product-489.md]
 - designer-screen-messages.md: The visual designer screen shows liveform errors, warnings and notices as its own toasts, never as the panel's alert boxes (#4892) [decision: decisions-made-panel-2.md]
 - designer-screens-side-by-side-drawing.md: The drawing of "Side by side" (SS2 #11647, SS3 #11676; what was built: designer-side-by-side.md): the sheet, its six boards, which step builds which, the measures and the texts it fixes
 - designer-screens-without-side-bar.md: The designer's own screens without a coloured left-edge bar (side-stripe SS5 #14765): which rows are chosen, kind cards or states, the look each took in the --sd tokens, and what stays [decision: here]
@@ -1296,7 +1297,8 @@
 - form-steps-hunt.md: Bug hunt of a designed form split into steps (custom_form_steps.php, #16423): what was fixed, what read clean, what was left
 - form-survey-fields-hunt.md: Bug hunt of the Picture choice field, the "Other" option and the Summary tab of Submitted Forms (2026-12-11): what was fixed, what read clean, what was left
 - form-try-canvas.md: "Try the form" on the canvas (board C3, FS4): the switch on a Custom Form's band, the part formtry and its pure runner PgFormTry, the 55 % fade while off, what is never saved [decision: here]
-- form-widget-settles-pages.md: A form widget written by any door settles the fields of every page showing it at that moment, also a page the save does not write; which doors, the answers question, pages the saver may not edit [decision: here]
+- form-widget-pages-completed.md: The update step 11.0.467 that completes the forms of pages showing a form widget: what it adds, when a field stops being required, what it leaves alone, how long it takes [decision: here]
+- form-widget-settles-pages.md: A form widget written by any door settles the fields of every page showing it, inside another component too: which doors, the answers question, pages the saver may not edit [decision: here]
 - forms-counted-hunt.md: Bug hunt of forms counted by name (2026-12-11): shared form name, Submitted Forms and dashboard by name, awaits_reply; fixed, read clean, left
 - frontend-conventions-layers.md: Palette component vs system widget layers and where each is documented, legacy pages as production and yardstick, no dead code in the widget layer, the invariant principles for system widget work. [decision: decisions-made-product.md]
 - general-assembly-hunt.md: Bug hunt of an association's general assembly (2026-12-25, #20724): one answer a member, a saved form sent late, a vote from two devices; what read clean, what a voting module would need
@@ -1532,6 +1534,7 @@
 - photo-gallery-hunt.md: Bug hunt of the Photo Gallery widget, the classic photo gallery page and the gallery part of Where used (2026-12-19, #16716): what was fixed, what read clean, what was left
 - photo-gallery-widget.md: Photo Gallery widget and classic page: folder setting, ?folder_id= and the Recycle Bin, photos and alt, tokens, flags, Where used, what is left out. [decision: decisions-made-widgets.md]
 - picture-place-kept.md: How a site picture without a width and height keeps its place before its file arrives (#17983): the pass on the finished page, its two rules and script, why no attributes, how it is measured
+- picture-text-languages-hunt.md: Bug hunt of a picture's texts in the Artifact Canvas's Languages list (2026-12-31, #23842): a draw from an earlier document, the button after a first text, names in a still of scenes; what read clean
 - podcast-season-hunt.md: Bug hunt that follows a podcast's first season (2026-12-24): show and episode pages, a planned episode, the feed in a podcast app, a 90 MB sound file, alerts, a members' bonus episode, the numbers
 - preview-as-bar.md: The "Preview as" bar in the Preview window (PW3): the part previewas, the core hooks, the choice kept per page, what each chooser sends, the lines under the bar, the narrow sheet
 - preview-as-check.md: "Check all cases" of the Preview as built (PW4): where it starts, which cases it draws, how each is measured in the Preview's own window, the list, a row opening its case, the core hooks
@@ -1627,6 +1630,7 @@
 - record-edit-in-place-spots.md: Which bound elements of a page the Preview lets a person correct in place for one collection item, and with which control (RE2, #11583): PGRecordEditSpots, scopes, tokens, properties
 - record-file-ownership.md: Which files a collection item or submitted form owns (its uploads, never a chosen library picture), what a door that lets a file go must do, and the uploads only its History names [decision: here]
 - record-files-designed-hunt.md: Bug hunt of record uploads on designed pages (includes/record_files.php, 2026-12-05, PR #13648): the four faults fixed, what read clean, what was left and why
+- record-likes-hunt.md: Bug hunt of the like of a record (2026-12-31): a blank record beside a long script, a button that carries the number, a count shown when not empty, the page's separators, the Preview; clean, left
 - record-likes-lists.md: The likes of records in lists: record_like_count on a Form List View's cards, the order "Number of likes" of the designed and the classic list, like_count in the API, what the order costs [decision: decisions-made-product-24.md]
 - record-likes-page.md: The like on a record page: the Form Item View's Likes switch, the action record_like, the token record_like_count, the two conditions, the script, the "Like Button" part
 - record-likes-rules.md: A signed-in member's like of a record on the server: the record_likes table, who may like, the last day (likes_until), the record_like.php door, what removes likes, export, erasure [decision: decisions-made-product-24.md, decisions-made-product-415.md, decisions-made-schema-137.md]

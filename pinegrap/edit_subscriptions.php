@@ -95,13 +95,14 @@ $number = function ($figure) {
 // What a look at a move shows and a start is held against.
 $look = function () use ($product_id, $move, $target_id) {
     $rows = ($product_id > 0) ? pg_subscription_bulk_rows($product_id, $move) : array();
-    $targets = ($move === 'change') ? pg_subscription_bulk_targets($rows) : array();
+    $offers = ($move === 'change') ? pg_subscription_bulk_offers($rows) : null;
+    $targets = $offers ? array_replace(...array_values($offers)) : array();
     $target = isset($targets[$target_id]) ? $target_id : 0;
     $price = ($target > 0) ? (int) db_value("SELECT price FROM products WHERE id = '" . $target . "'") : 0;
     $items = pg_subscription_bulk_items($rows);
 
     return array('rows' => $rows, 'targets' => $targets, 'target' => $target, 'price' => $price, 'items' => $items,
-        'seen' => pg_subscription_bulk_preview($move, $rows), 'state' => pg_subscription_bulk_state($move, $product_id, $target, $price, $items));
+        'seen' => pg_subscription_bulk_preview($move, $rows, null, $offers, $target), 'state' => pg_subscription_bulk_state($move, $product_id, $target, $price, $items));
 };
 
 if ($posted) {
@@ -287,7 +288,7 @@ if ($run) {
 
         foreach ($lines as $row) {
             $customer = $customers[$row['id']] ?? null;
-            $name = $customer ? ((trim((string) $customer['customer_name']) !== '') ? (string) $customer['customer_name'] : (string) $customer['customer_email']) : '';
+            $name = $customer ? pg_subscription_operator_customer_text($customer) : '';
             $list_rows[] = array('id' => $row['id'], 'cells' => array(
                 'subscription' => pg_list_cell('<a href="' . h('view_subscriptions.php?id=' . $row['id'] . '&send_to=' . urlencode(REQUEST_URL)) . '" data-pg-open aria-label="' . h(lang('Subscription') . ' #' . $row['id']) . '">#' . $row['id'] . '</a>', 'align-middle', array('data-pg-sort-value' => $row['id'])),
                 'customer' => pg_list_cell(h($name)),
@@ -363,7 +364,7 @@ if ($run) {
             $words = array(
                 lang(array('string' => 'From its next renewal each one is {var:1}, in the quantity it has now, at the price of that product.', 'vars' => array($product_name($shown['target'])))),
                 lang('A higher amount starts only once the customer was told of it in time.'),
-                pg_subscription_change_shop_mail_text(true),
+                pg_subscription_bulk_mail_text(pg_subscription_change_mails(), pg_subscription_price_mail_on()),
                 lang('One whose address, quantity, stock or form does not allow the new product is left as it is and named in the list.'),
             );
         } else {
@@ -379,7 +380,7 @@ if ($run) {
                     <p class="mb-2">' . h(lang('Not possible now, and left as they are:')) . '</p>
                     <ul class="mb-3">' . $refusals . '
                     </ul>' : '') . (($seen['can'] > 0) ? '
-                    ' . ($startable ? '<p class="mb-2">' . h(lang('On the others:')) . '</p>
+                    ' . ($startable ? ((pg_subscription_bulk_lead_text($seen) !== '') ? '<p class="mb-2">' . h(pg_subscription_bulk_lead_text($seen)) . '</p>' : '') . '
                     <ul class="mb-0"><li>' . implode('</li><li>', array_map('h', $words)) . '</li></ul>' : '<p class="fg-secondary mb-0">' . h(implode(' ', $words)) . '</p>') : '') . ($startable ? '
                     <form method="post" action="edit_subscriptions.php" class="disable_shortcut mt-5">
                         ' . get_token_field() . '

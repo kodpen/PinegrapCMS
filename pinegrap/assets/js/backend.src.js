@@ -17476,7 +17476,9 @@ window.pgCodeEditorReady = function (markup, done) {
     /**
      * The fields a pane's answer draws, before any script runs over them, for
      * window.pgSettingsKeepOthers(). Built in a document of its own, where no
-     * script runs and nothing is fetched.
+     * script runs and nothing is fetched. A drawer's fields name their form
+     * (form="…"), so this one has the id of the dialog's: without it they would
+     * belong to no form and be left out.
      */
     function drawnFields(answer) {
 
@@ -17485,6 +17487,7 @@ window.pgCodeEditorReady = function (markup, done) {
         var cards = box.appendChild(sheet.createElement('div'));
         var extras = sheet.body.appendChild(sheet.createElement('div'));
 
+        box.id = form.id;
         cards.innerHTML = answer.html || '';
         extras.innerHTML = answer.modals || '';
         $(extras).children('.pg-sm-drawer').appendTo(box);

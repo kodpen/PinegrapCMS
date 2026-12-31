@@ -91,7 +91,12 @@
   every line, only without the label and the subtotal.
   on_behalf .count .base .tax .total is the subtotal of these lines, already
   inside the totals; empty on a document without one, as this note is.
--->{{/on_behalf}}
+-->{{/on_behalf}}{{#invoice.has_orders}}
+<!--
+  An invoice that stands for several orders has invoice.has_orders set and all
+  their numbers in invoice.order_number. The first line of each order's lines
+  has .order_heading, the order's number and day; print it above the line.
+-->{{/invoice.has_orders}}
 <html lang="{{language}}">
 <head>
 <meta charset="utf-8">
@@ -169,7 +174,7 @@
                 <tr><td class="k">{{label.invoice_date}}</td><td class="v">{{invoice.issue_date}}</td></tr>
                 {{#invoice.due_date}}<tr><td class="k">{{label.due_date}}</td><td class="v">{{invoice.due_date}}</td></tr>{{/invoice.due_date}}
                 {{#invoice.against_number}}<tr><td class="k">{{label.returned_invoice}}</td><td class="v">{{invoice.against_number}}</td></tr>{{/invoice.against_number}}
-                {{#invoice.order_number}}<tr><td class="k">{{label.order_no}}</td><td class="v">{{invoice.order_number}}</td></tr>{{/invoice.order_number}}
+                {{#invoice.order_number}}<tr><td class="k">{{label.order_no}}</td><td class="v"{{#invoice.has_orders}} style="white-space:normal"{{/invoice.has_orders}}>{{invoice.order_number}}</td></tr>{{/invoice.order_number}}
                 {{#invoice.has_waybills}}<tr><td class="k">{{label.waybill_no}}</td><td class="v">{{#invoice.waybills}}{{#next}}<br>{{/next}}{{text}}{{/invoice.waybills}}</td></tr>{{/invoice.has_waybills}}
                 {{#invoice.po_number}}<tr><td class="k">{{label.po_no}}</td><td class="v">{{invoice.po_number}}</td></tr>{{/invoice.po_number}}{{#invoice.place_of_supply}}
                 <tr><td class="k">{{label.place_of_supply}}</td><td class="v" style="white-space:normal">{{invoice.place_of_supply}}</td></tr>{{/invoice.place_of_supply}}
@@ -216,7 +221,8 @@
     </thead>
     <tbody>
         {{#lines}}{{#on_behalf_first}}
-        <tr style="page-break-after: avoid"><td colspan="{{^invoice.no_tax_charged}}9{{/invoice.no_tax_charged}}{{#invoice.no_tax_charged}}6{{/invoice.no_tax_charged}}" style="padding-top: 12px"><b>{{label.on_behalf}}</b></td></tr>{{/on_behalf_first}}
+        <tr style="page-break-after: avoid"><td colspan="{{^invoice.no_tax_charged}}9{{/invoice.no_tax_charged}}{{#invoice.no_tax_charged}}6{{/invoice.no_tax_charged}}" style="padding-top: 12px"><b>{{label.on_behalf}}</b></td></tr>{{/on_behalf_first}}{{#order_heading}}
+        <tr style="page-break-after: avoid"><td colspan="{{^invoice.no_tax_charged}}9{{/invoice.no_tax_charged}}{{#invoice.no_tax_charged}}6{{/invoice.no_tax_charged}}" style="padding-top: 12px"><b>{{order_heading}}</b></td></tr>{{/order_heading}}
         <tr{{#keep_next}} style="page-break-after: avoid"{{/keep_next}}>
             <td class="c no">{{no}}</td>
             <td>{{description}}{{#product_code}}<div class="muted"><span dir="ltr">{{product_code}}</span></div>{{/product_code}}{{#hs_code}}<div class="muted">{{label.hs_code}}: <span dir="ltr">{{hs_code}}</span></div>{{/hs_code}}{{#withholding}}<div class="muted">{{withholding}}</div>{{/withholding}}</td>
@@ -282,7 +288,7 @@
 <div class="foot">
     <table>
         <tr>
-            <td>{{#invoice.is_cancelled}}<span class="cancelled">{{label.cancelled}}</span> &nbsp;&middot;&nbsp; {{/invoice.is_cancelled}}{{seller.title}} &nbsp;&middot;&nbsp; {{invoice.title}} {{invoice.full_number}}{{#invoice.order_number}} &nbsp;&middot;&nbsp; {{label.order}} {{invoice.order_number}}{{/invoice.order_number}}</td>
+            <td>{{#invoice.is_cancelled}}<span class="cancelled">{{label.cancelled}}</span> &nbsp;&middot;&nbsp; {{/invoice.is_cancelled}}{{seller.title}} &nbsp;&middot;&nbsp; {{invoice.title}} {{invoice.full_number}}{{^invoice.has_orders}}{{#invoice.order_number}} &nbsp;&middot;&nbsp; {{label.order}} {{invoice.order_number}}{{/invoice.order_number}}{{/invoice.has_orders}}</td>
             <td class="r">{{label.generated_at}}: {{generated_at}}</td>
         </tr>
     </table>

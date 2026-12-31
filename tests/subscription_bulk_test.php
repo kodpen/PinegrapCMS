@@ -276,6 +276,47 @@ function test_subscription_bulk_counts_what_can_be_moved_now()
 	pg_assert_same(4, pg_subscription_bulk_preview('change', $rows, $now)['can'], 'a paused one can be changed');
 }
 
+function test_subscription_bulk_counts_only_those_the_new_product_fits()
+{
+	$now = (int) mktime(9, 0, 0, 2, 10, 2097);
+	$row = array('id' => '7', 'status' => 'active', 'period' => 'monthly', 'currency' => 'USD', 'next_charge_at' => (string) mktime(10, 0, 0, 2, 28, 2097), 'retry_count' => '0',
+		'created_at' => (string) mktime(10, 0, 0, 1, 31, 2097), 'recurring_start_date' => '', 'change_ship_to_id' => '31',
+		'change_product_id' => '4', 'change_quantity' => '1', 'recurring_number_of_payments' => '0', 'renewed_count' => '0');
+	$other = array('currency' => 'JPY') + $row;
+	$three = array('recurring_number_of_payments' => '3') + $row;
+	$rows = array($row, $row, $other, $three, array('status' => 'past_due') + $row);
+	$offers = array(
+		pg_subscription_bulk_kind($row)   => array(9 => array('id' => 9), 10 => array('id' => 10)),
+		pg_subscription_bulk_kind($other) => array(),
+		pg_subscription_bulk_kind($three) => array(10 => array('id' => 10)),
+	);
+
+	$seen = pg_subscription_bulk_preview('change', $rows, $now, $offers, 9, 'USD');
+	pg_assert_same(2, $seen['can'], 'the two that renew as the new product does');
+	pg_assert_same(array('currency' => 1, 'due' => 1, 'product' => 1), array_replace(array('currency' => 0, 'due' => 0, 'product' => 0), $seen['refused']));
+	pg_assert_same(3, pg_subscription_bulk_preview('change', $rows, $now, $offers, 10, 'USD')['can']);
+
+	$seen = pg_subscription_bulk_preview('change', $rows, $now, $offers, 0, 'USD');
+	pg_assert_same(3, $seen['can'], 'before one is chosen another currency alone says no');
+	pg_assert_same(1, $seen['refused']['currency']);
+}
+
+function test_subscription_bulk_speaks_of_others_only_where_some_are_left()
+{
+	pg_assert_same('', pg_subscription_bulk_lead_text(array('total' => 3, 'can' => 3, 'refused' => array())), 'all of them: there are no others');
+	pg_assert_same(lang('On the others:'), pg_subscription_bulk_lead_text(array('total' => 3, 'can' => 2, 'refused' => array('paused' => 1))));
+}
+
+function test_subscription_bulk_says_who_is_mailed_about_a_change()
+{
+	$all = pg_subscription_bulk_mail_text(true, false);
+	$some = pg_subscription_bulk_mail_text(false, true);
+	$none = pg_subscription_bulk_mail_text(false, false);
+	pg_assert_same($all, pg_subscription_bulk_mail_text(true, true), 'the mail about a change goes to each');
+	pg_assert_same(lang('The customer is e-mailed.'), $all);
+	pg_assert_same(3, count(array_unique(array($all, $some, $none))), 'with the mail about a price alone only a rise is mailed');
+}
+
 function test_subscription_bulk_knows_its_own_move_in_a_history()
 {
 	$skip = array('move' => 'skip', 'target' => 0);

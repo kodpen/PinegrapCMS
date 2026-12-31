@@ -115,10 +115,10 @@ function test_contact_account_has_a_closed_list_of_queries()
 		'includes/erp/accounts.php: erp_accounts_unlinked_contacts_sql', // with pg_contact_account_earlier_sql()
 		'includes/erp/books_start.php: erp_order_has_buyer_sql', // whether an order had a buyer at all
 		'includes/erp/notify.php: erp_overdue_notify_candidates',
-		'includes/fn/contact_account.php: pg_contact_account_all',
 		'includes/fn/contact_account.php: pg_contact_account_earlier_sql',
 		'includes/fn/contact_account.php: pg_contact_account_of_order',
 		'includes/fn/contact_account.php: pg_contact_accounts',
+		'includes/fn/contact_account.php: pg_contact_accounts_all',
 		'includes/fn/contact_account.php: pg_contact_of_account',
 		'includes/fn/contact_merge_move.php: pg_contact_holder_left', // less what pg_contact_account_held() holds
 		'includes/fn/ecommerce.php: pg_erp_member_account',
@@ -208,4 +208,30 @@ function test_contact_account_an_order_says_why_nobody_is_billed()
 	_contact_account_run_check(array('contact_missing', array()), $ask('array("contact_id" => 77, "order_date" => 9)'));
 	_contact_account_run_check(array('account_undecided', array('22, #23')), $rows . $ask('array("contact_id" => 1, "order_date" => 600)'));
 	_contact_account_run_check(array('order_before_contact', array()), _contact_account_run_rows(23) . '$since = array(1 => 500); ' . $ask('array("contact_id" => 1, "order_date" => 400)'));
+}
+
+// Several accounts under one number: all of them that are the contact's count.
+function test_contact_account_every_account_of_the_contact_counts()
+{
+	$world = '$pdo->exec("INSERT INTO erp_accounts (id, contact_id, created_at) VALUES (20, 1, 100), (21, 1, 200), (22, 2, 900)");
+		$pdo->exec("UPDATE contacts SET erp_account_id = 20 + 2 * (id - 1) WHERE id < 3");
+		$pdo->exec("CREATE TABLE erp_invoices (id INTEGER, account_id INTEGER, direction TEXT, doc_type TEXT, status TEXT)");
+		$pdo->exec("CREATE TABLE erp_account_transactions (account_id INTEGER, kind TEXT, amount INTEGER, doc_date TEXT)");
+		$pdo->exec("CREATE TABLE orders (id INTEGER, contact_id INTEGER, status TEXT)");
+		$pdo->exec("INSERT INTO erp_invoices VALUES (1, 21, \'sales\', \'invoice\', \'paid\')");
+		$pdo->exec("INSERT INTO erp_account_transactions VALUES (21, \'opening\', 5, \'2026-01-01\')");
+		define("PG_LEAD_JOURNEY_LEAD", 1);
+		function pg_schema_has($table, $column = null) { return true; }
+		function pg_order_own_sale_sql() { return ""; }
+		function pg_contact_since_sql($table, $contacts) { return ""; }
+		foreach (array("lead_touch.php" => "pg_lead_touch_earlier", "erp_openings.php" => "erp_openings_dates") as $file => $name) {
+			preg_match("/^function " . $name . "\\(.*?^}$/ms", str_replace("\r\n", "\n", file_get_contents(PG_FUNCTIONS_DIR . "/includes/fn/" . $file)), $found);
+			eval(preg_replace("/require_once\\(PG_FUNCTIONS_DIR[^;]*;/", "", $found[0]));
+		} ';
+	$ask = '$queries = 0; $all = pg_contact_accounts_all(array(1, 2, 3)); $asked = $queries; ksort($all);
+		echo json_encode(array($all, $asked, pg_lead_touch_earlier(2, 1, "order", 7), erp_openings_dates()["contact"]));';
+
+	_contact_account_run_check(array(array('1' => array(20, 21), '2' => array(22), '3' => array(9)), 2, true, array('1' => '2026-01-01')), $world . $ask, 'a number never given again');
+	_contact_account_run_check(array(array('1' => array(21), '2' => array(22), '3' => array(9)), true, array('1' => '2026-01-01')), $world . '$pdo->exec("UPDATE contacts SET erp_account_id = 0 WHERE id = 1"); $since = array(1 => 150); ' . str_replace('$asked, ', '', $ask), 'an account made since the day');
+	_contact_account_run_check(array(array('2' => array(22), '3' => array(9)), false, array()), $world . '$pdo->exec("UPDATE contacts SET erp_account_id = 0 WHERE id = 1"); $since = array(1 => 500); ' . str_replace('$asked, ', '', $ask), 'none made since');
 }

@@ -5,7 +5,7 @@ module: access_ending_mails
 ---
 
 ## Which mail tells a buyer that bought access ends?
-- The campaign profile action `access_ending`, "Access Ends Soon" (Campaign Profiles), sent from `job.php` by `pg_access_ending_mails_run()`. No enabled profile, no mail. `membership_job.php` warns of memberships only.
+- The campaign profile action `access_ending`, "Access Ends Soon" (Campaign Profiles), sent from `job.php` by `pg_access_ending_mails_run()`. No enabled profile, no mail of this action; the same pass also starts live flows ([[workspace-flows-access-ending-start]]). `membership_job.php` warns of memberships only.
 - Architect (2026-12-24): one more automatic e-mail, a notice about what the person bought (transactional), so it goes to every buyer; a text with an offer in it is to be marked commercial.
 
 ## How many days before does it go?

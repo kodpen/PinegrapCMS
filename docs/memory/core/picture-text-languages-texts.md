@@ -5,14 +5,14 @@ module: image_editor
 ---
 
 ## Where are a picture's texts translated in the Artifact Canvas?
-- In the Languages list: "Texts" on a language's row opens the source texts and their translations side by side, in place (`workflow/decisions-made-product-475.md`). One row is open at a time. A right-to-left row has none: its picture is never drawn.
+- In the Languages list: "Texts" on a language's row opens the source texts and their translations side by side, in place (`workflow/decisions-made-product-475.md`). One row is open at a time; a right-to-left row has none.
 - Part `langtexts` (`assets/js/pg_image_editor_langtexts.js`, labels `pg_image_editor_strings_langtexts()`) over the list of `pg_image_editor_artboard.js`; the counting is pure in the model (`M.languageTextBoxes()`, `languageTextsChanged()`, `languageTextsTaken()`, `languageTextsSaid()`).
 - "Texts" is the row's main (filled) button while a text is not translated and the person may write.
 
 ## What does an open row show?
 - One box a string: two layers with the same words are one box, both layer names under the source ("Button label, Text 6"). The column head is the source language's name, `source_name` of the action `picture_languages`.
 - An empty box: an amber edge, "Not translated" and "Same", which takes the source word (a brand name).
-- The list's notes are hidden while a row is open.
+- The list's notes are hidden then.
 - Without `may_write` the boxes are closed, with "Translations are written by a manager of the site." and Close alone.
 
 ## In which order does an animation's row show its texts?
@@ -31,12 +31,13 @@ module: image_editor
 
 ## When is the picture drawn after it?
 - At once, when a page waits for this language's still and every text is translated now ("…saved, picture drawn."). An animation's copy takes minutes with the window open, so it waits for "Draw".
+- The answer's `hash` names the document its row is of. When a colleague saved the picture meanwhile it differs from the list's: the list is read again before the draw (#23842).
 
 ## What asks before typed words are lost?
-- "Leave the texts without saving?" with Keep editing (focused) and "Close without saving": on Cancel, Escape, Close, another row's "Texts", "Correct by hand", and the editor's own close. With nothing changed Escape closes the row, a second one the list.
+- "Leave the texts without saving?" with Keep editing (focused) and "Close without saving": on Cancel, Escape, Close, another row's "Texts", "Correct by hand", and the editor's own close. Unchanged, Escape closes the row, a second one the list.
 - The question is the front box (`confirmBox`) while the list waits under it `inert`, so Tab and Escape are the question's; a list that comes meanwhile is drawn after the answer.
 
 ## Where is it tested?
-- `tests/picture_language_texts_screen_test.php` (Node: the pure functions); `picture_language_texts_test.php` (the action and `source_name`). In a sandbox: light and dark, 1280 and 390 px, the keyboard alone, every refusal above, a GIF of three scenes, 60 texts, five texts in two languages up to the page.
+- `tests/picture_language_texts_screen_test.php` (Node: the pure functions); `picture_language_texts_test.php` (the action and `source_name`). Sandbox walks: `designer/picture-text-languages-hunt.md`.
 
 Related: docs/memory/core/picture-text-translation-draw.md, docs/memory/core/picture-text-translation-hand.md

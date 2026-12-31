@@ -5,7 +5,7 @@ description: Decisions made, product part 467 (2026-12-29, architect): open issu
 
 ## Where are the rules and the earlier parts?
 - `decisions-made.md`; the generated `DECISIONS.md` lists every part's entries. The part before: `decisions-made-product-466.md`.
-- All of this part is the architect's, ruled on 2026-12-29 in the round that closes the open issues (`hunts-stopped.md`), each on a coordinator's proposal. None changes the schema.
+- All of this part is the architect's, ruled on 2026-12-29 in the round that closes the open issues (`hunts-beside-work.md`), each on a coordinator's proposal. None changes the schema.
 
 ## Does the invoice of a paid order without a receipt weigh on the credit limit? (#23287)
 - No, as My Account and the reminders already read it. The limit asks the one reader those two use; no second calculation is written.

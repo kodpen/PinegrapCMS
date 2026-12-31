@@ -88,6 +88,7 @@ define('PG_ERP_ENTRY', true);
 require $pg_dir . '/../tests/helpers/sqlite.php';
 $pdo = pg_test_sqlite();
 $pdo->exec("CREATE TABLE orders (id INTEGER, status)");
+$pdo->exec("CREATE TABLE erp_invoice_items (invoice_id INTEGER, order_id INTEGER, line_no INTEGER)");
 $pdo->exec("CREATE TABLE erp_invoices (id INTEGER, order_id INTEGER, account_id INTEGER, direction, doc_type, status, currency, exchange_rate, grand_total_base INTEGER)");
 $pdo->exec("CREATE TABLE erp_cash_transactions (id INTEGER, cash_account_id INTEGER, account_id INTEGER, doc_date, direction, amount INTEGER, currency, amount_base INTEGER, doc_type, doc_id INTEGER, order_id INTEGER, description)");
 $pdo->exec("CREATE TABLE erp_account_transactions (id INTEGER, account_id INTEGER, direction, amount_base INTEGER, doc_type, doc_id INTEGER, held_deposit INTEGER DEFAULT 0)");
@@ -104,6 +105,7 @@ $pdo->exec("INSERT INTO erp_settlements VALUES (1, 6, 72, '2026-11-10', 10000), 
 function db_items($sql) { return $GLOBALS['pdo']->query($sql)->fetchAll(PDO::FETCH_ASSOC); }
 function db_item($sql) { $rows = db_items($sql); return $rows ? $rows[0] : null; }
 function db_value($sql) { return $GLOBALS['pdo']->query($sql)->fetchColumn(); }
+function db_values($sql) { return $GLOBALS['pdo']->query($sql)->fetchAll(PDO::FETCH_COLUMN); }
 function pg_schema_has() { return true; }
 function erp_overdue_column_exists() { return true; }
 function erp_base_currency() { return 'EUR'; }
@@ -117,6 +119,7 @@ function erp_held_deposit_position($account) { return 0; }
 function erp_held_deposit_ready() { return true; }
 function erp_cheque_for_cash($id) { return null; }
 function erp_cheque_allocation_refusal($cheque) { return ''; }
+require $pg_dir . '/includes/erp/invoice_orders.php';
 require $pg_dir . '/includes/erp/order_credit_tie.php';
 $ids = array_map('intval', array_column(erp_order_credit_untied(9)['receipts'], 'id'));
 sort($ids);

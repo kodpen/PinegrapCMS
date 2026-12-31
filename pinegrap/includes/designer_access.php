@@ -547,7 +547,7 @@ function pg_designer_form_read($form_page_id, $user)
     foreach (pg_designer_components_read(array_keys($bound), $user) as $id) {
         if ($form_page_id > 0 && $bound[$id] === $form_page_id) return true;
     }
-    return $form_page_id > 0 && pg_designer_page_opens($form_page_id, $user) && _pg_cf_page_form_widgets($form_page_id) !== array();
+    return $form_page_id > 0 && pg_designer_page_opens($form_page_id, $user) && _pg_cf_page_direct_forms($form_page_id) !== array();
 }
 
 /**

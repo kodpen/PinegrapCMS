@@ -810,7 +810,9 @@
             asked++;
             query.value = '';
             stored();
-            query.focus();
+            // The menu is not placed yet: scrolled to where it stands now, a
+            // long drawer would take the whole dialog out of sight.
+            query.focus({ preventScroll: true });
         };
         stored();
         query.addEventListener('input', typed);

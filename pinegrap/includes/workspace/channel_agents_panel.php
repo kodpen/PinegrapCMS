@@ -629,7 +629,8 @@ function ws_channel_member_seen($can_manage, $user_ids, $now)
  * handle, badge, what wakes it here and its last seen, which everyone in
  * the channel reads. A poll agent's last call with its key
  * (ws_agent_seen_words()'s rule: amber once unseen for ten minutes), a push
- * agent's last knock, a model assistant always ready. Pure but for lang().
+ * agent's last knock, a model assistant always ready while it is active.
+ * Pure but for lang().
  *
  * With the agent's request counts it also carries ws_agent_card_brief():
  * role_key, state, state_words, waiting, usage_high.
@@ -647,7 +648,11 @@ function ws_channel_member_agent($row, $now, $counts = null)
     $kind = (string) ($agent['kind'] ?? '');
     $state = 'off';
 
-    if ($kind !== 'app') {
+    if (($kind !== 'app') && ((string) ($agent['status'] ?? 'active') !== 'active')) {
+        // Switched off: the state says it, and nothing is ready.
+        $seen = '';
+        $rest = '';
+    } elseif ($kind !== 'app') {
         $seen = lang('Always ready');
         $rest = lang('always ready');
         $state = 'ready';

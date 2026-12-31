@@ -137,6 +137,6 @@ function test_erp_invoice_prints_the_buyers_purchase_order_number()
 
 	pg_assert_contains('<td class="k">L_po</td><td class="v">PO &lt;118&gt;</td>', $html('PO <118>'));
 	pg_assert_false(strpos($html(''), 'L_po') !== false, 'an order without one');
-	pg_assert_contains('o.order_number, o.po_number', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/document.php'), 'read from the order');
-	pg_assert_contains("'po_number' => trim((string) (\$invoice['po_number'] ?? ''))", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/document.php'), 'a quote has none');
+	pg_assert_contains('order_date, po_number FROM orders', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/invoice_orders.php'), 'read from the order');
+	pg_assert_contains("array_column(\$orders, 'po_number')", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/document.php'), 'a quote has none');
 }

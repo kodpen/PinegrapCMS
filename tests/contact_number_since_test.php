@@ -228,6 +228,7 @@ function _contact_since_readers()
 		'includes/workspace/customer.php' => array('ws_channel_as_held', 'ws_customer_channels', 'ws_customer_order_where', 'ws_customer_cart_quote_rows', 'ws_customer_form_rows'),
 		'includes/workspace/customer_history.php' => array('ws_customer_history_cart_quote_rows', 'ws_customer_history_form_rows', 'ws_customer_history_visit_rows'),
 		'includes/workspace/flow_contact_group.php' => array('ws_step_contact_group_run_contact'),
+		'includes/workspace/flow_mail_fields_cart.php' => array('ws_flow_mail_cart_row'),
 		'includes/workspace/flow_mail_person.php' => array('ws_flow_mail_person'),
 		'includes/workspace/flow_no_order.php' => array('ws_flow_no_order_scan'),
 		'includes/workspace/flow_quote_person.php' => array('ws_flow_quote_person'),

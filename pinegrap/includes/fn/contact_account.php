@@ -302,27 +302,43 @@ function pg_contact_account_earlier_sql($column)
  */
 function pg_contact_account_all($contact_id)
 {
-    $id = pg_contact_account_id($contact_id);
+    return pg_contact_accounts_all(array($contact_id))[(int) $contact_id] ?? array();
+}
 
-    if ($id <= 0) {
-        return array();
+/**
+ * pg_contact_account_all() for many contacts at once: the number of queries
+ * does not grow with them.
+ *
+ * @param int[] $contact_ids
+ * @return array contact number => int[], without the contacts that have none
+ */
+function pg_contact_accounts_all(array $contact_ids)
+{
+    $first = array_filter(array_map(function ($told) {
+        return $told['id'];
+    }, pg_contact_accounts($contact_ids)));
+    $found = array();
+
+    foreach ($first ? (array) db_items("SELECT id, contact_id, created_at FROM erp_accounts WHERE contact_id IN (" . implode(', ', array_keys($first)) . ") ORDER BY id") : array() as $row) {
+        $found[(int) $row['contact_id']][(int) $row['id']] = (int) $row['created_at'];
     }
 
-    $accounts = array();
+    $several = array_filter($found, function ($accounts) {
+        return count($accounts) > 1;
+    });
+    $since = $several ? array_filter(pg_contact_since_list(array_keys($several))) : array();
+    $days = pg_contact_account_days(array_intersect_key($several, $since));
+    $all = array();
 
-    foreach ((array) db_items("SELECT id, created_at FROM erp_accounts WHERE contact_id = '" . (int) $contact_id . "' ORDER BY id") as $row) {
-        $accounts[(int) $row['id']] = (int) $row['created_at'];
+    foreach ($first as $number => $id) {
+        $accounts = isset($since[$number]) ? array_filter($days[$number], function ($day) use ($since, $number) {
+            return $day > $since[$number];
+        }) : ($found[$number] ?? array());
+
+        $all[$number] = array_keys($accounts + array($id => 0));
     }
 
-    $since = (count($accounts) > 1) ? pg_contact_since($contact_id) : 0;
-
-    if ($since > 0) {
-        $accounts = array_filter(pg_contact_account_days(array((int) $contact_id => $accounts))[(int) $contact_id], function ($day) use ($since) {
-            return $day > $since;
-        });
-    }
-
-    return array_keys($accounts + array($id => 0));
+    return $all;
 }
 
 /**

@@ -41,6 +41,7 @@ $GLOBALS["viewer"] = array("id" => 9, "ecommerce" => true, "erp" => true, "erp_c
 function pg_schema_has($table, $column) { return true; }
 function pg_order_erp_received($id) { return $GLOBALS["invoice"]["paid_total"]; }
 function pg_order_erp_returned($id) { return 0; }
+function pg_order_shared_invoice_refusal($id, $numbered) { return empty($GLOBALS["shared"]) ? "" : ($numbered ? "It shares ABC7." : "It shares an invoice."); }
 function pg_order_cod_remainder($order) { return $order["total"] - $order["received"]; }
 function pg_order_record_payment_plan($order) { return ($order["gift_card_short"] > 0) ? "gift_card_short" : ((($order["paid_at"] == 0) && in_array($order["status"], array("complete", "exported"), true)) ? "payment" : ""); }
 function pg_shop_currency_code() { return "USD"; }
@@ -305,4 +306,15 @@ function test_workspace_change_order_part_paid_is_named_on_the_invoice()
 	pg_assert_contains('A part of it is recorded on the order too', $ran['out'][1]);
 	pg_assert_contains('cash_account_id', $ran['out'][2]);
 	pg_assert_contains('no field', $ran['out'][2]);
+}
+
+// The part too is recorded on the invoice; its number for who opens invoices.
+function test_workspace_change_order_part_paid_not_on_an_invoice_of_several_orders()
+{
+	$ran = workspace_change_order_part_paid_test_run('$card = $propose($part); $GLOBALS["shared"] = true; $GLOBALS["did"] = array();
+$out = array($card["why"], $propose($part)["why"], $propose(array())["why"], $press($card)); $GLOBALS["viewer"]["erp"] = false; $out[] = $propose(array())["why"]; $out[] = $GLOBALS["invoice"]["paid_total"]; $out[] = $GLOBALS["order"]["paid_at"]; return $out;');
+
+	pg_assert_same(array('', 'It shares ABC7.', 'It shares ABC7.'), array_slice($ran['out'], 0, 3));
+	pg_assert_true(is_string($ran['out'][3]), 'nor a card proposed before it stood there');
+	pg_assert_same(array('It shares an invoice.', 0, 0), array_slice($ran['out'], 4));
 }

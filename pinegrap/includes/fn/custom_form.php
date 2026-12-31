@@ -2179,7 +2179,8 @@ function pg_cf_translate_flag($wanted, $type, $stored = null)
  *
  * With $settings['__fields_only'] a form that is there is left on or off as
  * it is, and with $settings['__hold_fields'] no field is deleted, answered
- * or not. A row and choices that already hold what is written are left alone.
+ * or not. With $settings['__add_only'] the missing rows are added and
+ * nothing else is written but pg_cf_ease_undrawn_fields(). A row and choices that already hold what is written are left alone.
  *
  * Every field is an array with the keys pg_cf_load_page_fields() returns.
  * Returns array('written', 'created', 'deleted', 'orphaned', 'lost_values',
@@ -2189,7 +2190,7 @@ function pg_cf_sync_page_form($page_id, $fields, $form_name, $user_id, $settings
 {
     $page_id = (int)$page_id;
     $result  = array('written' => 0, 'created' => 0, 'deleted' => 0,
-                     'orphaned' => 0, 'lost_values' => 0, 'kept' => array());
+                     'orphaned' => 0, 'lost_values' => 0, 'kept' => array(), 'created_ids' => array(), 'eased' => 0);
     if ($page_id <= 0 || !is_array($fields) || !pg_cf_page_form_ready()) return $result;
 
     $form_name = trim((string)$form_name);
@@ -2236,6 +2237,9 @@ function pg_cf_sync_page_form($page_id, $fields, $form_name, $user_id, $settings
         $existing[(int)$row['id']] = $row;
         $old_list[] = array('name' => $row['name'], 'label' => $row['label'], 'office_use_only' => !empty($row['office_use_only']), 'id' => (int)$row['id']);
     }
+    $add_only    = !empty($settings['__add_only']);
+    $names_there = array();
+    foreach ($add_only ? $existing : array() as $row) $names_there[mb_strtolower((string)$row['name'], 'UTF-8')] = true;
     // The fields records are named after, before this save moves them.
     $sources_before = pg_cf_address_sources($page_id);
 
@@ -2267,6 +2271,16 @@ function pg_cf_sync_page_form($page_id, $fields, $form_name, $user_id, $settings
         $id = isset($f['id']) ? (int)$f['id'] : 0;
         if ($id > 0 && !isset($existing[$id])) $id = 0;   // not ours: treat as new
         $order++;
+
+        // Only what is missing is added: a row that is there stays as it is,
+        // and a new one never takes the name of one that is there.
+        if ($add_only && ($id > 0 || isset($names_there[$key]))) {
+            if ($id > 0) {
+                $kept[$id] = $existing[$id]['name'];
+                $written_list[] = array('name' => $existing[$id]['name'], 'label' => $existing[$id]['label'], 'office_use_only' => !empty($existing[$id]['office_use_only']));
+            }
+            continue;
+        }
 
         $set = array(
             'name'                              => $name,
@@ -2356,7 +2370,10 @@ function pg_cf_sync_page_form($page_id, $fields, $form_name, $user_id, $settings
             $cols[] = '`timestamp`'; $vals[] = 'UNIX_TIMESTAMP()';
             db("INSERT INTO form_fields (" . implode(', ', $cols) . ") VALUES (" . implode(', ', $vals) . ")");
             $id = (int)mysqli_insert_id(db::$con);
-            if ($id > 0) $result['created']++;
+            if ($id > 0) {
+                $result['created']++;
+                $result['created_ids'][$key] = $id;
+            }
         }
         if ($id <= 0) continue;
 
@@ -2376,6 +2393,16 @@ function pg_cf_sync_page_form($page_id, $fields, $form_name, $user_id, $settings
     // signature's evidence is never deleted from here.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_answers.php');
     $gone    = pg_form_answers_dropped($existing, array_keys($kept));
+    if ($add_only) {
+        $result['eased'] = pg_cf_ease_undrawn_fields($page_id, $gone);
+        // A mail body still the generated list names the new fields too;
+        // written later, it would pass for one the operator wrote.
+        if ($result['created'] > 0) {
+            foreach ($old_list as $i => $row) $old_list[$i]['gone'] = !isset($kept[$row['id']]);
+            pg_cf_write_form_settings($page_id, array(), $old_list, $written_list);
+        }
+        return $result;
+    }
     $answers = pg_form_answers_counts(array_keys($gone));
     $stay    = pg_form_answers_word(isset($settings['__keep_answers']) ? $settings['__keep_answers'] : null);
     $may_go  = array_diff(pg_form_answers_word(isset($settings['__delete_answers']) ? $settings['__delete_answers'] : null), $stay);
@@ -2421,6 +2448,52 @@ function pg_cf_sync_page_form($page_id, $fields, $form_name, $user_id, $settings
     if ($leaves_index) pg_search_index_rebuild_soon();
 
     return $result;
+}
+
+/**
+ * Takes "required" off the fields of a form nobody draws: a visitor who
+ * cannot see one could never send the form. The rows, their answers and
+ * everything else they hold stay.
+ *
+ * A field stays required when a widget on another page of the site draws it,
+ * when the page has the classic form layout, which prints every row, and when
+ * a design of the page cannot be read.
+ *
+ * @param int   $page_id
+ * @param array $gone    form_fields rows by id the page's own widgets do not draw
+ * @return int how many were required
+ */
+function pg_cf_ease_undrawn_fields($page_id, $gone)
+{
+    $page_id = (int)$page_id;
+    $eased   = array();
+    foreach ((array)$gone as $id => $row) {
+        $rules = pg_cf_rules_clean(isset($row['rules']) ? $row['rules'] : '', (string)$row['type']);
+        $when  = isset($rules['required_when']);
+        unset($rules['required_when']);
+        if (!empty($row['required']) || $when) {
+            $eased[(int)$id] = array('name' => mb_strtolower((string)$row['name'], 'UTF-8'), 'rules' => $when ? pg_cf_rules_json($rules, (string)$row['type']) : false);
+        }
+    }
+    if (!$eased) return 0;
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_number_box.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_widget_settle.php');
+    if ((string)db_value("SELECT page_type FROM page WHERE page_id = '$page_id' LIMIT 1") === 'custom form'
+        || pg_form_number_box_broken(pg_page_tree_json($page_id))) {
+        return 0;
+    }
+
+    $drawn = pg_form_widget_names_elsewhere($page_id);
+    $count = 0;
+    foreach ($eased as $id => $field) {
+        if (isset($drawn[$field['name']])) continue;
+        db("UPDATE form_fields SET required = 0"
+            . (($field['rules'] === false) ? '' : ', rules = ' . (($field['rules'] === null) ? 'NULL' : "'" . e($field['rules']) . "'"))
+            . " WHERE id = '" . (int)$id . "'");
+        $count++;
+    }
+    return $count;
 }
 
 /**
@@ -6013,7 +6086,13 @@ function _pg_cf_widget_shared_name($widgets, $page_id)
             // A page the widget was taken off keeps its id in the tree; it is
             // no longer this form and its name is not shared.
             $json = (string)pg_page_tree_json($pid);
-            if (preg_match('/"sharedId":\s*"?' . (int)$w['id'] . '(?!\d)/', $json)) $pages[] = $pid;
+            if (preg_match('/"sharedId":\s*"?' . (int)$w['id'] . '(?!\d)/', $json)) {
+                $pages[] = $pid;
+                continue;
+            }
+            // Placed through another component.
+            list(, $rows) = _pg_cf_placed_components(json_decode($json, true));
+            if (isset($rows[(int)$w['id']])) $pages[] = $pid;
         }
         return array('name' => $name, 'pages' => $pages);
     }
@@ -6166,11 +6245,54 @@ function pg_cf_awaits_reply_spread_written($page_id, $mark = false)
 }
 
 /**
+ * The components a tree places and the ones inside them, as the page draws
+ * them: eight deep, each read once.
+ *
+ * @param array $tree
+ * @param array $instead component id => values to read instead of its row's
+ * @return array array(ids placed by the tree itself => true, id => row)
+ */
+function _pg_cf_placed_components($tree, $instead = array())
+{
+    $placed = array();
+    if (is_array($tree)) _vt_collect_shared_ids($tree, $placed);
+    $rows = array();
+    if ($placed) {
+        pg_shared_component_reach_read(array_keys($placed), function ($sql) use ($instead, &$rows) {
+            $level = array();
+            foreach ((array)db_items($sql) as $row) {
+                $id = (int)$row['id'];
+                $level[] = $rows[$id] = isset($instead[$id]) ? array_merge($row, $instead[$id]) : $row;
+            }
+            return $level;
+        });
+    }
+    // In the order the page draws them.
+    $sorted = array();
+    $walk = function ($ids) use (&$walk, &$sorted, $rows) {
+        foreach (array_keys($ids) as $id) {
+            if (isset($sorted[$id]) || !isset($rows[$id])) continue;
+            $sorted[$id] = $rows[$id];
+            $inside = array();
+            $tree = (strpos((string)$rows[$id]['tree_json'], 'shared_ref') !== false) ? json_decode((string)$rows[$id]['tree_json'], true) : null;
+            if (is_array($tree)) _vt_collect_shared_ids($tree, $inside);
+            $walk($inside);
+        }
+    };
+    $walk($placed);
+    return array($placed, $sorted);
+}
+
+/**
  * The custom_form widgets on a page that own the page's form: rows of
  * shared_components (id, tree_json, decoded tree), in page order.
  *
  * A widget set to "existing form" that points at this very page is the
  * page's own form as well - the controls on the canvas are its fields.
+ *
+ * A widget inside another component counts too, eight components deep, the
+ * depth the page is drawn to; its entry carries 'nested' => true, and one the
+ * page also places itself is read once, as the page's own.
  *
  * $tree is read instead of the page's stored one; $instead holds rows not
  * saved yet (id => tree_json, system_region_config), read instead of the
@@ -6182,32 +6304,10 @@ function _pg_cf_page_form_widgets($page_id, $tree = null, $instead = array())
     if ($tree === null) $tree = json_decode((string)pg_page_tree_json($page_id), true);
     if (!is_array($tree)) return array();
 
-    $sids = array();
-    $find = function ($n) use (&$find, &$sids) {
-        if (!is_array($n)) return;
-        if (isset($n['type']) && $n['type'] === 'shared_ref') {
-            $sid = (int)(isset($n['props']['sharedId']) ? $n['props']['sharedId'] : 0);
-            if ($sid > 0 && !in_array($sid, $sids, true)) $sids[] = $sid;
-            return;
-        }
-        if (!empty($n['children']) && is_array($n['children'])) foreach ($n['children'] as $c) $find($c);
-    };
-    $find($tree);
-    if (empty($sids)) return array();
-
-    $rows = db_items(
-        "SELECT id, tree_json, system_region_config FROM shared_components
-         WHERE id IN (" . implode(',', array_map('intval', $sids)) . ")");
-    $by_id = array();
-    foreach ((array)$rows as $row) {
-        $id = (int)$row['id'];
-        $by_id[$id] = isset($instead[$id]) ? array_merge($row, $instead[$id]) : $row;
-    }
+    list($placed, $by_id) = _pg_cf_placed_components($tree, $instead);
 
     $out = array();
-    foreach ($sids as $sid) {
-        if (!isset($by_id[$sid])) continue;
-        $row = $by_id[$sid];
+    foreach ($by_id as $sid => $row) {
         $cfg = json_decode((string)$row['system_region_config'], true);
         if (!is_array($cfg) || !isset($cfg['regionType']) || $cfg['regionType'] !== 'custom_form') continue;
         $owns = _pg_cf_widget_owns_page_form($cfg);
@@ -6219,9 +6319,22 @@ function _pg_cf_page_form_widgets($page_id, $tree = null, $instead = array())
         if (!$owns) continue;
         $wt = json_decode((string)$row['tree_json'], true);
         if (!is_array($wt)) continue;
-        $out[] = array('id' => $sid, 'tree' => $wt, 'tree_json' => (string)$row['tree_json'], 'config' => $cfg);
+        $out[] = array('id' => $sid, 'tree' => $wt, 'tree_json' => (string)$row['tree_json'], 'config' => $cfg, 'nested' => !isset($placed[$sid]));
     }
     return $out;
+}
+
+/**
+ * The page's own form widgets that its layout places itself. One inside
+ * another component is left out: it belongs to that component and stays
+ * shared with the other pages showing it.
+ *
+ * @param int $page_id
+ * @return array as _pg_cf_page_form_widgets()
+ */
+function _pg_cf_page_direct_forms($page_id)
+{
+    return array_values(array_filter(_pg_cf_page_form_widgets($page_id), function ($widget) { return empty($widget['nested']); }));
 }
 
 /**
@@ -6457,6 +6570,14 @@ function pg_cf_reconcile_page_form($page_id, $user_id, $settings = array())
             $spread = pg_cf_awaits_reply_spread($settings, $awaits_before, $page_id, $shared['pages']);
             if ($spread) pg_cf_awaits_reply_spread_write($spread['value'], $spread['pages']);
         }
+    }
+
+    // Nobody saves here: nothing goes to a translation engine, and only the
+    // controls of the rows just made learn their ids.
+    if (!empty($settings['__add_only'])) {
+        foreach ($widgets as $w) _pg_cf_stamp_ids($w, $page_id, $res['created_ids']);
+        $res['form_made'] = !$had_form;
+        return $res;
     }
 
     // Translate on save: the form's new texts go to the engine.

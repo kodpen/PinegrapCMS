@@ -55,13 +55,23 @@ function erp_return_part_exists_sql($back)
  */
 function erp_return_later_parts(array $parent, array $parent_lines, $return_id)
 {
-    if (((int) $return_id <= 0) || ((int) ($parent['order_id'] ?? 0) <= 0) || ((string) $parent['direction'] !== 'sales')) {
+    if (((int) $return_id <= 0) || ((string) $parent['direction'] !== 'sales')) {
+        return array();
+    }
+
+    // On an invoice of several orders, the one the return is of.
+    $orders = erp_invoice_orders_from($parent, $parent_lines);
+    $order_id = (count($orders) > 1)
+        ? (int) db_value("SELECT order_id FROM order_returns WHERE id = '" . (int) $return_id . "'")
+        : (int) reset($orders);
+
+    if (!in_array($order_id, $orders, true)) {
         return array();
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_invoice_found.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_refund.php');
-    $source = erp_order_refund_lines((int) $parent['order_id']);
+    $source = erp_order_refund_lines($order_id);
 
     // A second press of the same hand-over would credit the parts twice.
     if (is_array($source) && (pg_return_invoice_paper((int) $return_id, $source) !== null)) {
@@ -69,10 +79,10 @@ function erp_return_later_parts(array $parent, array $parent_lines, $return_id)
     }
 
     $first = reset($parent_lines);
-    $later = pg_return_later_of_return((int) $parent['order_id'], (int) $return_id, (int) ($first['money_step'] ?? 1))['lines'];
+    $later = pg_return_later_of_return($order_id, (int) $return_id, (int) ($first['money_step'] ?? 1))['lines'];
     $parts = array();
 
-    foreach ($later ? erp_return_line_items($parent) : array() as $line_id => $item_id) {
+    foreach ($later ? erp_return_line_items($parent, array($order_id)) : array() as $line_id => $item_id) {
         if (isset($later[$item_id])) {
             $parts[$line_id] = array_filter($later[$item_id], function ($part) {
                 return $part['amount'] > 0;
@@ -162,8 +172,8 @@ function erp_return_part_line(array $sold, array $back, $product_id, array $part
 function erp_return_later_add(array $built, array $parent, array $parent_lines, array $parts)
 {
     $step = (int) (reset($parent_lines)['money_step'] ?? 1);
-    $names = pg_return_kept_names(array_merge(...array_map('array_keys', array_values($parts))), $parent['order_id']);
-    $order = db_item("SELECT * FROM orders WHERE id = '" . (int) $parent['order_id'] . "'");
+    $names = erp_return_part_names($parent, $parent_lines, array_map('array_keys', $parts));
+    $orders = array();
     $fields = array('line_total', 'discount_amount', 'tax_total', 'tax2_amount', 'withholding_amount');
     $given = array();
 
@@ -177,6 +187,11 @@ function erp_return_later_add(array $built, array $parent, array $parent_lines, 
 
     foreach ($parent_lines as $sold) {
         $id = (int) $sold['id'];
+        $order_id = erp_invoice_line_order($parent, $sold);
+
+        if (!empty($parts[$id]) && !isset($orders[$order_id])) {
+            $orders[$order_id] = db_item("SELECT * FROM orders WHERE id = '" . $order_id . "'");
+        }
 
         foreach ($parts[$id] ?? array() as $product_id => $part) {
             $back = array();
@@ -185,10 +200,10 @@ function erp_return_later_add(array $built, array $parent, array $parent_lines, 
                 $back[$field] = array_sum(array_column($given[$id] ?? array(), $field));
             }
 
-            $text = (string) pg_order_mail_lang($order, function () use ($sold) {
+            $text = (string) pg_order_mail_lang($orders[$order_id], function () use ($sold) {
                 return lang(array('string' => 'part of {var:1}', 'vars' => array((string) $sold['description'])));
             });
-            $line = erp_return_part_line($sold, $back, $product_id, $part, erp_return_kept_text($names[$product_id], $text), $step);
+            $line = erp_return_part_line($sold, $back, $product_id, $part, erp_return_kept_text($names[$id][$product_id], $text), $step);
 
             if ($line !== null) {
                 $built['lines'][] = $line;

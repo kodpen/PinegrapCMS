@@ -116,7 +116,12 @@ function ws_keeper_server_cut($row, $job, $reason, $late)
         return false;
     }
 
-    return in_array((string) $reason, array(ws_ai_loop_sentence('unreachable'), lang(array('string' => '{var:1} did not answer in time.', 'vars' => $agent ? (string) $agent['name'] : 'Pinegrap AI')), lang('Pinegrap AI did not answer in time.')), true)
+    // A run that was still researching says so before the sentence (ws_keeper_research_failed()).
+    $silent = array_filter(array(ws_ai_loop_sentence('unreachable'), lang(array('string' => '{var:1} did not answer in time.', 'vars' => $agent ? (string) $agent['name'] : 'Pinegrap AI')), lang('Pinegrap AI did not answer in time.')), function ($sentence) use ($reason) {
+        return substr((string) $reason, -strlen($sentence)) === $sentence;
+    });
+
+    return (bool) $silent
         || ($late && ((int) $job['tokens_in'] + (int) $job['tokens_out'] === 0));
 }
 

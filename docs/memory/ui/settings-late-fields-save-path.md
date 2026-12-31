@@ -12,6 +12,7 @@ description: Which functions of the Site Settings window compare with the fields
 - `review()` lights Save where `snapshot()` differs from `baseline`: a late field makes the pane look changed as soon as anything is touched.
 - `save()` reads the pane again and calls `pgSettingsKeepOthers(drawnFields(arrived), opened, fields, drawnFields(answer))`: a late field is in `now` and not in `opened`, so it counts as changed by the person and overwrites what another tab stored meanwhile.
 - The pane read again after a save, with the drawer opened again: the drawer has to be fetched before it can be opened.
+- `drawnFields()` builds that answer in a form with the dialog form's id: a drawer's fields carry `form="…"`, and without the id they were left out, so what another person saved in a drawer was written over.
 - `keepForLead()` (a lead to Connections, `sessionStorage`) and the return, which puts the kept values back: the fields must be there first.
 - `refusedDrawer()` finds the drawer by the refused field: one not yet read has none.
 

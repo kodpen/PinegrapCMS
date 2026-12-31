@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/audit.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_whose_words.php');
+require_once(__DIR__ . '/helpers/function_text.php');
+require_once(__DIR__ . '/helpers/stopped_patterns.php');
 
 function test_site_keeper_last_hand_decides()
 {
@@ -166,6 +168,7 @@ function ws_file_is_text($name) { return false; }
 function ws_change_types() { return array("product" => array("fields" => array("description" => array("", "", "", "short_description")))); }
 define("PG_AUDIT_BROUGHT", ' . var_export(PG_AUDIT_BROUGHT, true) . ');
 define("WS_KEEPER_WORDS_NONE", ' . var_export(WS_KEEPER_WORDS_NONE, true) . ');
+require PG_FUNCTIONS_DIR . "/includes/workspace/site_keeper_reading.php";
 eval(preg_replace("~require_once\\([^;]*\\);~", "", substr(file_get_contents(PG_FUNCTIONS_DIR . "/includes/workspace/site_keeper_last_hand.php"), 5)));
 $at = 100;
 $line = function ($id, $source, $user, $after, $action = "update", $kind = "product") use ($pdo, &$at) { $at++; $pdo->prepare("INSERT INTO audit_log (created_at, source, user_id, action, entity_type, entity_id, after_json) VALUES (?, ?, ?, ?, ?, ?, ?)")->execute(array($at, $source, $user, $action, $kind, $id, $after ? json_encode($after) : null)); };
@@ -240,4 +243,102 @@ echo json_encode($out);
 	pg_assert_same(array(2, 3), $read['file'], 'sent in, or by a member');
 	pg_assert_same(array(), $read['none']);
 	pg_assert_same(array(1, 3), $read['signed'], 'a copy is signed where its original is');
+}
+
+/** A page's layout with one text, or none that can be read. */
+function _site_keeper_last_hand_tree($text)
+{
+	return ($text === null) ? null : array('type' => 'root', 'children' => array(array('type' => 'content', 'props' => array('contentType' => 'paragraph', 'text' => $text))));
+}
+
+function test_site_keeper_last_hand_says_what_it_could_not_read()
+{
+	$tag = '<a ' . str_repeat('x', 5000) . '>A lamp</a>';
+
+	foreach (array('a broken layout' => array(null, null), 'a long tag' => array($tag, 1000), 'at once' => array('A lamp', 0)) as $what => $case) {
+		foreach (array('ws_keeper_words_letters' => array(), 'ws_keeper_words_anew' => array('alamp')) as $name => $more) {
+			$read = null;
+			$ask = function () use ($name, $case, $more, &$read) {
+				return $more ? $name(_site_keeper_last_hand_tree($case[0]), $more[0], $read) : $name(_site_keeper_last_hand_tree($case[0]), $read);
+			};
+			($case[1] === null) ? $ask() : pg_test_patterns_stopped($ask, $case[1]);
+			pg_assert_same(false, $read, $what . ': ' . $name);
+		}
+
+		if ($case[1] !== null) {
+			$read = null;
+			pg_assert_same('alamp', ws_keeper_words_letters(_site_keeper_last_hand_tree($case[0]), $read), $what . ' that is read');
+			pg_assert_same(true, $read);
+		}
+	}
+
+	// A value that could not be read counts as words, a column as any of them.
+	pg_assert_same(array(true, true), pg_test_patterns_stopped(function () {
+		return array(ws_keeper_words_in('12.5', true), ws_keeper_words_in('a_code', false));
+	}));
+	pg_assert_same(array(false, false), array(ws_keeper_words_in('12.5', true), ws_keeper_words_in('a_code', false)));
+	$sale = function () {
+		return ws_keeper_words_unasked_columns(array('record_type' => 'product', 'action' => 'update', 'fields' => json_encode(array(array('name' => 'gift_card_email_body')))));
+	};
+	pg_assert_same(array(array('*'), array('gift_card_email_body')), array(pg_test_patterns_stopped($sale), $sale()));
+}
+
+/** The two that read a page's versions, on versions of the test's own: text, source. */
+function _site_keeper_last_hand_versions($what, $versions, $first = null)
+{
+	if (!function_exists('PgKeeperLastHandTest\ws_keeper_words_designed')) {
+		eval('namespace PgKeeperLastHandTest; class S { public static $rows; public static $first; } function pg_schema_has($table, $column = "") { return true; }
+			function ws_keeper_words_hand($kind, $place, $line) { return true; } function ws_keeper_words_events($kind, $id, $place, $row, $until = null) { return array(); } function ws_keeper_words_places($kind, $ids) { return array(); }
+			function db_items($sql) { return strpos($sql, "DESC") ? array_reverse(S::$rows) : S::$rows; } function db_item($sql) { return S::$first; }
+			function db_value($sql) { return S::$rows[explode("\'", $sql)[3] - 1]["page_tree_json"]; } '
+			. pg_test_function_text('includes/workspace/site_keeper_last_hand.php', 'ws_keeper_words_designed') . pg_test_function_text('includes/workspace/site_keeper_last_hand.php', 'ws_keeper_words_copied'));
+	}
+
+	$json = function ($text) {
+		return ($text === null) ? '{"type":' : json_encode(_site_keeper_last_hand_tree($text));
+	};
+	\PgKeeperLastHandTest\S::$rows = array();
+
+	foreach ($versions as $at => $text) {
+		\PgKeeperLastHandTest\S::$rows[] = array('revision_no' => $at + 1, 'user_id' => 1, 'tree_hash' => 'h' . $at, 'source' => 'publish', 'created_at' => 100 * ($at + 1), 'page_tree_json' => $json($text));
+	}
+
+	if ($what === 'designed') {
+		return \PgKeeperLastHandTest\ws_keeper_words_designed(5, 0, 150, null);
+	}
+
+	\PgKeeperLastHandTest\S::$first = array('page_tree_json' => $json($first), 'created_at' => 1000);
+
+	return \PgKeeperLastHandTest\ws_keeper_words_copied(6, 5, array('at' => 1000, 'id' => 9), ($what === 'marked') ? array('page_title', 'page_text') : array('page_title'), array('page_text' => 'a text'), true);
+}
+
+// Where a version could not be read, nobody of the site is known to have
+// written the text, and a copy's text is another hand's.
+function test_site_keeper_last_hand_waits_for_a_version_it_cannot_read()
+{
+	$tag = '<a ' . str_repeat('x', 5000) . '>A lamp</a>';
+	$stopped = function ($what, $versions, $first, $steps) {
+		return pg_test_patterns_stopped(function () use ($what, $versions, $first) {
+			return _site_keeper_last_hand_versions($what, $versions, $first);
+		}, $steps);
+	};
+
+	pg_assert_same(200, _site_keeper_last_hand_versions('designed', array('A lamp', 'A chair')), 'read, a new word is the saver\'s');
+	pg_assert_same(0, _site_keeper_last_hand_versions('designed', array('A lamp', '<b>A</b> lamp')));
+	pg_assert_same(0, _site_keeper_last_hand_versions('designed', array(null, 'A chair')), 'what stood before is not known');
+	pg_assert_same(200, _site_keeper_last_hand_versions('designed', array('A lamp', 'A chair', null)), 'a later one takes nothing back');
+	pg_assert_same(200, _site_keeper_last_hand_versions('designed', array('A lamp', 'A chair', null, 'A table')), 'and nothing after it is known');
+	pg_assert_same(0, $stopped('designed', array('A lamp', 'A chair'), null, 0));
+	pg_assert_same(0, $stopped('designed', array($tag, 'A chair'), null, 1000), 'a long tag in what stood');
+	pg_assert_same(200, _site_keeper_last_hand_versions('designed', array('<a href="/a">A lamp</a>', 'A chair')));
+
+	$own = array('page_title');
+	$other = array('page_title', 'page_text');
+	pg_assert_same($own, _site_keeper_last_hand_versions('own', array('A lamp', 'A chair'), 'A chair'), 'read, the words of a version of the site\'s');
+	pg_assert_same($own, _site_keeper_last_hand_versions('marked', array('A lamp', 'A chair'), 'A table'), 'read, words of the saver\'s own');
+	pg_assert_same($other, _site_keeper_last_hand_versions('own', array('A lamp', null), 'A chair'));
+	pg_assert_same($other, _site_keeper_last_hand_versions('own', array('A lamp', 'A chair'), null));
+	pg_assert_same($other, $stopped('own', array('A lamp', 'A chair'), 'A chair', 0));
+	pg_assert_same($other, $stopped('marked', array('A lamp', 'A chair'), 'A table', 0));
+	pg_assert_same($other, $stopped('own', array('A lamp', 'A chair'), $tag, 1000));
 }

@@ -301,24 +301,30 @@ function ws_team_fold_week($facts, $decimal = '.')
 
 /**
  * The working calendar's line: "11 days off this year · 1 calendar address
- * read", "No day off entered". A calendar address whose last reading failed
+ * read", "No day off this year · 1 leave", "No day off entered". A calendar address whose last reading failed
  * gives the pill "Cannot be read" and asks for attention: its days are
  * missing from the calendar until it reads again.
  *
- * @param array $facts days_off, feeds_read, feeds_failed
+ * @param array $facts ws_team_fold_facts_calendar()
  * @return array line, pill, attention
  */
 function ws_team_fold_calendar($facts)
 {
     $days = (int) ($facts['days_off'] ?? 0);
     $read = (int) ($facts['feeds_read'] ?? 0);
+    $leaves = (int) ($facts['leaves'] ?? 0);
 
     if ($days === 0) {
-        $line = lang('No day off entered');
+        // Never "none entered" over a list that holds one of another year.
+        $line = ((int) ($facts['kept'] ?? 0) > 0) ? lang('No day off this year') : (($leaves > 0) ? '' : lang('No day off entered'));
     } elseif ($days === 1) {
         $line = lang('1 day off this year');
     } else {
         $line = lang(array('string' => '{var:1} days off this year', 'vars' => $days));
+    }
+
+    if ($leaves > 0) {
+        $line .= (($line !== '') ? ' · ' : '') . (($leaves === 1) ? lang('1 leave') : lang(array('string' => '{var:1} leaves', 'vars' => $leaves)));
     }
 
     if ($read === 1) {
@@ -340,11 +346,13 @@ function ws_team_fold_calendar($facts)
  *
  * @param array|null $year_days ws_holiday_year(): date => list of days off
  * @param array|null $feeds     ws_holiday_feeds()
- * @return array days_off, feeds_read, feeds_failed
+ * @param int        $kept      the days off on the card's list, of any year
+ * @param int        $leaves    the people's leaves on it
+ * @return array days_off, kept, leaves, feeds_read, feeds_failed
  */
-function ws_team_fold_facts_calendar($year_days, $feeds)
+function ws_team_fold_facts_calendar($year_days, $feeds, $kept = 0, $leaves = 0)
 {
-    $facts = array('days_off' => count((array) $year_days), 'feeds_read' => 0, 'feeds_failed' => 0);
+    $facts = array('days_off' => count((array) $year_days), 'kept' => (int) $kept, 'leaves' => (int) $leaves, 'feeds_read' => 0, 'feeds_failed' => 0);
 
     foreach ((array) $feeds as $feed) {
         if ((string) ($feed['sync_error'] ?? '') !== '') {

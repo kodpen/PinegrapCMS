@@ -129,6 +129,26 @@ function test_storefront_payment_start_that_sends_nobody_away()
 	}
 }
 
+// Without a signed return address no payment is started, and the stock held
+// for it is free for the next shopper.
+function test_storefront_payment_without_a_return_address_lets_the_stock_go()
+{
+	$did = array();
+	$started = pg_api_order_pay(438, array(
+		'method' => 'PayPal Checkout', 'driver' => 'paypal', 'totals' => array('total' => 12345), 'acceptance' => '', 'address' => '', 'token' => '',
+		'return_to' => 'https://app.example.com/done', 'app_id' => 7, 'customer_id' => 0,
+	), array(
+		'order'  => function () { return storefront_payment_test_order(array('transaction_id' => '')); },
+		'before' => function ($order) { return array('answer' => null, 'driver' => '', 'method' => '', 'log' => array(), 'order' => $order); },
+		'write'  => function () {},
+		'charge' => function () use (&$did) { $did[] = 'charge'; return pg_payment_answer('authorize', array('success' => false)); },
+		'key'    => function () { return ''; },
+		'unhold' => function ($order_id) use (&$did) { $did[] = 'release ' . $order_id; },
+	));
+
+	pg_assert_same(array('declined', array('release 438')), array($started['status'], $did));
+}
+
 /* ---------------------------------------------------------------------------
    The return
    --------------------------------------------------------------------------- */

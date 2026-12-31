@@ -10,6 +10,7 @@ module: checkout_next_page
 - Coming from Express Order, the shopper goes back to the page that was submitted.
 
 ## What about a site without a page for the billing details?
+- A kept page that takes no billing details (the order preview set as the cart's next page) counts as none: `pg_checkout_billing_page_id()` (`order-without-billing-page-hunt.md`).
 - With neither a billing nor an express order page it sells from the order preview without them. The same condition holds on a payment's return, for every service: `pg_payment_return_gate()` has already tied the return to the payment this visit started for this order.
 - `orders.billing_complete` stays 0 on such an order: the cart counts read it (`sales-watch-flow.md`). What a buyer nobody asked about marketing mail gets (`order-opt-in-nobody-asked.md`) is written on the way out only.
 - With such a page the return is still refused when the details were emptied meanwhile: the shopper fills them in and presses Purchase again, and Stripe and Pay With Iyzico then complete on the money already taken.

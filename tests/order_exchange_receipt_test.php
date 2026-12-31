@@ -47,6 +47,7 @@ foreach (array(
 	"INSERT INTO orders (id, order_number, order_date, paid_at, total, return_paid, gift_card_short, follows_order_id, follows_kind) VALUES (6, '1006', 200, 200, 1800, 1400, 400, 5, 'exchange')",
 	"CREATE TABLE order_items (id INT, order_id INT, quantity INT, back INT DEFAULT 0)",
 	"INSERT INTO order_items (id, order_id, quantity) VALUES (61, 6, 1)",
+	"CREATE TABLE erp_invoice_items (invoice_id INTEGER, order_id INTEGER DEFAULT 0, line_no INTEGER DEFAULT 1)",
 	"CREATE TABLE erp_invoices (id INT, account_id INT DEFAULT 3, full_number TEXT DEFAULT '', doc_type TEXT DEFAULT 'invoice', direction TEXT DEFAULT 'sales', parent_invoice_id INT DEFAULT 0, order_id INT, grand_total INT, paid_total INT DEFAULT 0, status TEXT DEFAULT 'issued', currency TEXT DEFAULT 'EUR', exchange_rate REAL DEFAULT 1, issue_date TEXT DEFAULT '2026-11-01', payment_date TEXT DEFAULT '0000-00-00', is_internet_sale INT DEFAULT 0, updated_at INT)",
 	"INSERT INTO erp_invoices (id, order_id, grand_total) VALUES (1, 5, 1400), (2, 6, 1800), (3, 9, 1800)",
 	"CREATE TABLE erp_cash_transactions (id INT, order_id INT)",

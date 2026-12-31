@@ -225,6 +225,7 @@ $placeholders = array(
         'invoice.is_return' => lang('True for a return invoice'),
         'invoice.status_label' => lang('Status'),
         'invoice.order_number' => lang('Order Number'),
+        'invoice.has_orders' => lang('True for an invoice of several orders; invoice.order_number then holds all their numbers'),
         'invoice.against_number' => lang('Against Invoice'),
         'invoice.currency' => lang('Currency'),
         'invoice.is_foreign' => lang('True when the document is not in the base currency'),
@@ -266,6 +267,7 @@ $placeholders = array(
         'on_behalf_first' => lang('True on the first line paid on the customer\'s behalf; print their heading above it'),
         'on_behalf_last' => lang('True on the last line paid on the customer\'s behalf; print their subtotal below it'),
         'keep_next' => lang('True where the page must not end after the line'),
+        'order_heading' => lang('Number and day of the order, on the first line of each order of an invoice of several orders; print it above the line'),
     ),
     lang('Paid on the customer\'s behalf') => array(
         'on_behalf' => lang('Set when the document has lines paid on the customer\'s behalf, empty otherwise; show a block with {{#on_behalf}} ... {{/on_behalf}}'),

@@ -19,6 +19,7 @@ if (PHP_SAPI !== 'cli') {
 }
 
 function pg_contact_account_all($contact_id) { return $GLOBALS['contact_accounts'][(int) $contact_id] ?? array(); }
+function pg_contact_accounts_all(array $contact_ids) { return array_filter(array_combine($contact_ids, array_map('pg_contact_account_all', $contact_ids))); }
 function pg_contact_account_id($contact_id) { return pg_contact_account_all($contact_id)[0] ?? 0; }
 function pg_contact_account($contact_id)
 {

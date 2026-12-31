@@ -1,13 +1,15 @@
 ---
 name: workspace-flows-email-record-fields
-description: Flow e-mail box's ^^fields^^ built at send from the run's record (subscription product, card link, confirm link), "Add value" group, the not-due line, how a family adds its own file
+description: Flow e-mail box's ^^fields^^ built at send from the run's record (a subscription's, the two links), "Add value" group, the not-due line, how a family adds its own file
 module: events
 ---
 
 ## Which fields does an e-mail box build at send?
-- In a run "A subscription renewal fails", "A subscription is renewed" or "A subscription is cancelled" started: every field the campaign profile of that action has, by the profile's own functions, from the subscription as it stands when the box runs, so also after a Wait box. Dates and amounts are in the language of the subscription's orders.
+- In a run one of the five subscription starts began (`ws_flow_mail_families()`): every field the campaign profile of that action has, by the profile's own functions, from the subscription as it stands when the box runs, so also after a Wait box. Dates and amounts are in the language of the subscription's orders.
+- After a price change or a change: `workspace-flows-subscription-change.md`.
 - They go before a start value of the same name. They are the mail's alone: never an event, a start value, a `{{…}}` value of another box or a webhook.
 - `ws_flow_mail_family()` (`includes/workspace/flow_mail_fields.php`), called by `ws_flow_mail_campaign_action()`; filled in `ws_scheduled_do()`.
+- A run "An order is ready to be reviewed" started has the review links: [[workspace-flows-review-due-start]].
 
 ## Who gets the two links?
 - `subscription_card_url` and `subscription_confirm_url` open the customer's payment without a sign-in. `ws_flow_mail_subscription_links()` gives them only in a `subscription.failed` run, to the record's person, with no BCC; else empty, so `[[…||…]]` takes its else part.
@@ -29,6 +31,6 @@ module: events
 ## How does another family add its fields?
 - A file `includes/workspace/flow_mail_fields_<family>.php` with a build and a words function, a line per event in `ws_flow_mail_families()`, its `require_once` in `includes/workspace/bootstrap.php`. Nothing in `scheduled.php`, `steps.php` or `workspace_flow.js` changes.
 - A field that opens something for its holder gets `'link' => true` and is empty unless `$to['person']` and not `$to['copied']`.
-- The seven starts it may be for: [[workspace-flows-mail-starts]].
+- A cart and store credit have theirs: [[workspace-flows-cart-credit-starts]]. The seven starts it may be for: [[workspace-flows-mail-starts]].
 
 Tests: `tests/workspace_flow_mail_fields_test.php` (the box really run, `tests/helpers/flow_mail_fields_run.php`).

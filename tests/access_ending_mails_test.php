@@ -129,12 +129,14 @@ $GLOBALS["sent"] = array();
 $GLOBALS["log"] = array();
 $GLOBALS["queries"] = array();
 $GLOBALS["profiles"] = array(array("id" => "7", "schedule_length" => "3", "schedule_unit" => "days", "schedule_time" => "09:00:00"));
-$GLOBALS["rows"] = array(array("user_id" => "11", "folder_id" => "5", "expiration_date" => "2027-05-10"));
+$GLOBALS["rows"] = array(array("user_id" => "11", "folder_id" => "5", "folder_name" => "Yoga", "expiration_date" => "2027-05-10"));
 $GLOBALS["above"] = array(5 => array(5, 2, 1));
 $GLOBALS["held"] = 0;
 $GLOBALS["subscribed"] = 0;
 $GLOBALS["lines"] = array(11 => array(array("order_id" => 3, "order_item_id" => 30, "quantity" => 1, "private_days" => 30)));
 $GLOBALS["order_date"] = strtotime("2027-04-10 15:00:00");
+$GLOBALS["flow_rules"] = array();
+$GLOBALS["events"] = array();
 $GLOBALS["sale"] = array("enabled" => "1", "selection_type" => "", "inventory" => "0", "inventory_quantity" => "0", "backorder" => "0");
 function pg_stock_web_sql($table) { return $table . ".inventory_quantity"; }
 function e($v) { return addslashes((string) $v); }
@@ -142,6 +144,10 @@ function lang($t) { return is_array($t) ? $t["string"] : $t; }
 function pg_log_lang($t) { return is_array($t) ? $t["string"] . "|" . implode("|", (array) $t["vars"]) : $t; }
 function log_activity($t, $u = "") { $GLOBALS["log"][] = $t; }
 function pg_schema_has($t, $c = "") { return true; }
+function pg_flows_enabled() { return true; }
+function pg_event_record($event, $payload) { $GLOBALS["events"][] = array($event, $payload, count($GLOBALS["sent"])); }
+function pg_event_number($n) { return (string) $n; }
+function pg_event_days_before($days) { return (int) ($days ?? 7); }
 function pg_subscriptions_ready() { return true; }
 function pg_config_text($n) { return $GLOBALS["store"][$n] ?? ""; }
 function pg_config_text_save($n, $v) { return true; }
@@ -165,6 +171,7 @@ function db_items($sql) {
 	$GLOBALS["queries"][] = $sql;
 	if (strpos($sql, "FROM email_campaign_profiles") !== false) { return $GLOBALS["profiles"]; }
 	if (strpos($sql, "FROM aclfolder") !== false) { return $GLOBALS["rows"]; }
+	if (strpos($sql, "FROM ws_scheduled_actions") !== false) { return $GLOBALS["flow_rules"]; }
 	throw new Exception("unexpected db_items: " . $sql);
 }
 function db_value($sql) {
@@ -177,7 +184,7 @@ function db_value($sql) {
 function db_item($sql) {
 	$GLOBALS["queries"][] = $sql;
 	if (strpos($sql, "FROM order_items") !== false) {
-		return array("product_id" => "8", "short_description" => "Yoga course", "order_date" => $GLOBALS["order_date"], "legal_acceptance" => "LA") + $GLOBALS["sale"];
+		return array("product_id" => "8", "short_description" => "Yoga course", "order_number" => "R-3", "order_date" => $GLOBALS["order_date"], "legal_acceptance" => "LA") + $GLOBALS["sale"];
 	}
 	if (strpos($sql, "FROM user") !== false) {
 		return array("user_id" => "11", "user_email" => "ada@example.com", "user_contact" => "21", "first_name" => "Ada", "last_name" => "L");
@@ -255,6 +262,61 @@ function test_access_ending_pass_leaves_out()
 	}
 }
 
+// The live flows' own days, each number once; the profile's mail beside them.
+function test_access_ending_pass_tells_the_flows()
+{
+	$setup = '
+$rule = function ($days) { return array("rules" => json_encode(array(array("type" => "event", "event" => "access.ending") + $days))); };
+$GLOBALS["flow_rules"] = array($rule(array()), $rule(array("days_before" => 7)), $rule(array("days_before" => 30)), array("rules" => json_encode(array(array("type" => "event", "event" => "order.created", "days_before" => 3)))), array("rules" => "broken"));
+$GLOBALS["rows"] = array(array("user_id" => "11", "folder_id" => "5", "folder_name" => "Yoga", "expiration_date" => "2027-05-14"));
+$GLOBALS["store"]["access_ending_mails_at"] = (string) strtotime("2027-05-06 23:55:00");
+';
+	$body = 'pg_access_ending_mails_run($now); $first = $GLOBALS["events"]; pg_access_ending_mails_run($now + 900); echo json_encode(array($first, count($GLOBALS["events"]), count($GLOBALS["sent"]), pg_access_ending_flow_days()));';
+
+	foreach (array('no profile' => '$GLOBALS["profiles"] = array();', 'a profile of the same days' => '$GLOBALS["profiles"][0] = array("schedule_length" => "7", "schedule_time" => "00:00:00") + $GLOBALS["profiles"][0];') as $case => $profiles) {
+		$out = access_ending_mails_test_run($setup . $profiles, $body);
+
+		if ($out === null) {
+			return;
+		}
+
+		pg_assert_false(isset($out['error']), $out['error'] ?? '');
+		pg_assert_same(array(7, 30), $out[3], 'each number once, seven where the rule names none');
+		pg_assert_same(1, $out[1], $case . ': told once, at the seven days alone, and not by a second pass');
+		pg_assert_same('access.ending', $out[0][0][0]);
+		pg_assert_same(array('user_id' => 11, 'folder_id' => 5, 'folder_name' => 'Yoga', 'last_day' => '2027-05-14', 'days_before' => 7, 'order_id' => 3, 'order_number' => 'R-3', '_key' => '11:5:2027-05-14:7'), $out[0][0][1], $case . ': ids and plain facts, no link');
+		pg_assert_same(($case === 'no profile') ? 0 : 1, $out[2], $case);
+	}
+}
+
+// What keeps the mail from a customer keeps the event back too.
+function test_access_ending_pass_tells_no_flow()
+{
+	$flow = '$GLOBALS["flow_rules"] = array(array("rules" => json_encode(array(array("type" => "event", "event" => "access.ending", "days_before" => 3)))));
+$GLOBALS["profiles"] = array(); $GLOBALS["store"]["access_ending_mails_at"] = (string) strtotime("2027-05-06 23:55:00");';
+	$cases = array(
+		'an active subscription'             => '$GLOBALS["subscribed"] = 1;',
+		'held longer through a folder above' => '$GLOBALS["held"] = 1;',
+		'a row staff gave'                   => '$GLOBALS["lines"] = array();',
+		'sold after the moment'              => '$GLOBALS["order_date"] = strtotime("2027-05-07 09:02:00");',
+		'no live flow'                       => '$GLOBALS["flow_rules"] = array();',
+	);
+
+	foreach (array('nothing in the way' => '') + $cases as $name => $setup) {
+		$out = access_ending_mails_test_run($flow . $setup, 'pg_access_ending_mails_run($now); echo json_encode(array(count($GLOBALS["events"]), $GLOBALS["queries"]));');
+
+		if ($out === null) {
+			return;
+		}
+
+		pg_assert_same(($setup === '') ? 1 : 0, $out[0] ?? $out, $name);
+
+		if ($name === 'no live flow') {
+			pg_assert_same(2, count($out[1]), 'the profiles and the waiting flows are asked, no access is read');
+		}
+	}
+}
+
 // Off sale the link leads to what "Buy it again" shows, and is left out when
 // that is nothing. A throw stops neither the pass nor the next person.
 function test_access_ending_link_and_throw()
@@ -271,7 +333,7 @@ function test_access_ending_link_and_throw()
 	pg_assert_same('', access_ending_mails_test_run($off, $link), 'no way to buy');
 
 	$out = access_ending_mails_test_run('
-$GLOBALS["rows"][] = array("user_id" => "12", "folder_id" => "5", "expiration_date" => "2027-05-10");
+$GLOBALS["rows"][] = array("user_id" => "12", "folder_id" => "5", "folder_name" => "Yoga", "expiration_date" => "2027-05-10");
 $GLOBALS["rows"][0]["user_id"] = "13";
 $GLOBALS["lines"][12] = $GLOBALS["lines"][11];
 $GLOBALS["lines"][13] = array(new stdClass());', 'echo json_encode(array(pg_access_ending_mails_run($now), count($GLOBALS["log"])));');

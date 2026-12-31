@@ -2098,8 +2098,8 @@ function pg_tr_extract_forms()
         $summary['segments'] += pg_tr_extract_form_records($form_page_id);
     }
 
-    db("DELETE FROM translation_uses WHERE owner_type = 'form_records'"
-        . ($record_forms ? " AND owner_id NOT IN (" . implode(',', array_map('intval', $record_forms)) . ")" : ''));
+    require_once(PG_FUNCTIONS_DIR . '/includes/translate/record_texts.php');
+    pg_tr_forms_records_left($record_forms);
 
     return $summary;
 }
@@ -2359,10 +2359,12 @@ function pg_tr_record_forms_left_out()
  * request: a widget on every page would otherwise read its form's records
  * again for each of them.
  *
- * @param int $form_page_id
+ * @param int  $form_page_id
+ * @param bool $again read them although this request has: a record was saved
+ *                    since (an import, a job that saves several)
  * @return int segments
  */
-function pg_tr_extract_form_records($form_page_id)
+function pg_tr_extract_form_records($form_page_id, $again = false)
 {
     static $done = array();
 
@@ -2372,7 +2374,7 @@ function pg_tr_extract_form_records($form_page_id)
         return 0;
     }
 
-    if (isset($done[$form_page_id])) {
+    if (!$again && isset($done[$form_page_id])) {
         return $done[$form_page_id];
     }
 
@@ -2499,7 +2501,8 @@ function pg_tr_extract_widget_records($config_json)
     $shown = pg_tr_widget_record_form($config_json, false);
 
     if (($shown > 0) && !in_array($shown, pg_tr_record_forms(), true)) {
-        db("DELETE FROM translation_uses WHERE owner_type = 'form_records' AND owner_id = '$shown'");
+        require_once(PG_FUNCTIONS_DIR . '/includes/translate/record_texts.php');
+        pg_tr_form_records_drop($shown);
     }
 
     return 0;
@@ -2998,7 +3001,7 @@ function pg_tr_render_db_words($html, $lookup = null)
     // The title and description metas a product, group or record page sets.
     // One tag is the search engine's and the share card's description:
     // property="og:description" name="description".
-    return preg_replace_callback('~(<meta\s+(?:property="og:description"\s+)?(?:name|property)="(?:description|og:title|og:description|twitter:title|twitter:description)"\s+content=")([^"]*)(")~i', function ($m) use ($lookup) {
+    return preg_replace_callback('~(<meta\s+(?:property="og:description"\s+)?(?:name|property)="(?:description|og:title|og:description|og:image:alt|twitter:title|twitter:description)"\s+content=")([^"]*)(")~i', function ($m) use ($lookup) {
         $found = call_user_func($lookup, html_entity_decode($m[2], ENT_QUOTES | ENT_HTML5, 'UTF-8'), array('text'));
 
         return ($found === null) ? $m[0] : $m[1] . h(strip_tags($found[0])) . $m[3];

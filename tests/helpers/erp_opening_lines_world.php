@@ -34,7 +34,8 @@ $pdo->exec("CREATE TABLE erp_accounts (id INTEGER PRIMARY KEY, title, currency)"
 $pdo->exec("CREATE TABLE erp_account_transactions (id INTEGER PRIMARY KEY, account_id INTEGER, doc_date, kind, direction, amount INTEGER, currency, exchange_rate REAL, exchange_rate_date DEFAULT '', exchange_rate_source DEFAULT '', amount_base INTEGER, doc_type DEFAULT '', doc_id INTEGER DEFAULT 0, held_deposit INTEGER DEFAULT 0, opening_number DEFAULT '', opening_date DEFAULT '0000-00-00', opening_due_date DEFAULT '0000-00-00', created_at INTEGER DEFAULT 0, overdue_notified_at INTEGER DEFAULT 0, overdue_second_notified_at INTEGER DEFAULT 0, overdue_snoozed_until INTEGER DEFAULT 0, customer_notified_at INTEGER DEFAULT 0)");
 $pdo->exec("CREATE TABLE erp_settlements (id INTEGER PRIMARY KEY, invoice_id INTEGER DEFAULT 0, opening_txn_id INTEGER DEFAULT 0, account_txn_id INTEGER DEFAULT 0, doc_date, amount INTEGER, amount_base INTEGER)");
 $pdo->exec("CREATE TABLE erp_invoices (id INTEGER PRIMARY KEY, account_id INTEGER, account_title DEFAULT '', direction, doc_type DEFAULT 'invoice', full_number, currency, exchange_rate REAL DEFAULT 1, issue_date, due_date, grand_total INTEGER, grand_total_base INTEGER, paid_total INTEGER DEFAULT 0, status DEFAULT 'issued', order_id INTEGER DEFAULT 0, parent_invoice_id INTEGER DEFAULT 0, overdue_notified_at INTEGER DEFAULT 0, overdue_second_notified_at INTEGER DEFAULT 0, overdue_snoozed_until INTEGER DEFAULT 0, customer_notified_at INTEGER DEFAULT 0)");
-$pdo->exec("CREATE TABLE orders (id INTEGER PRIMARY KEY, order_number)");
+$pdo->exec("CREATE TABLE orders (id INTEGER PRIMARY KEY, order_number, order_date INTEGER DEFAULT 0, po_number DEFAULT '')");
+$pdo->exec("CREATE TABLE erp_invoice_items (id INTEGER PRIMARY KEY, invoice_id INTEGER, order_id INTEGER DEFAULT 0, line_no INTEGER DEFAULT 1)");
 $pdo->exec("INSERT INTO erp_accounts VALUES (7, 'Lines', 'TRY'), (8, 'One amount', 'TRY'), (9, 'Euro', 'EUR')");
 function sql($sql) { return preg_replace(array('/\bIF\(/', '/ (FORCE|USE) INDEX ?\([^)]*\)/'), array('"IF"(', ''), $sql); }
 function db_items($sql) { return $GLOBALS['pdo']->query(sql($sql))->fetchAll(PDO::FETCH_ASSOC); }
@@ -54,6 +55,7 @@ function erp_invoice_returned_total($id) { return 0; }
 require $pg_dir . '/includes/fn/erp_settled.php';
 require $pg_dir . '/includes/fn/erp_opening_lines.php';
 require $pg_dir . '/includes/fn/order_currency.php';
+require $pg_dir . '/includes/erp/invoice_orders.php';
 pg_test_functions_define(array('includes/fn/ecommerce.php' => array('pg_erp_overdue_badge_sql', 'pg_erp_overdue_amount_sql', 'pg_erp_overdue_list_url')), '', null,
 	'function pg_order_cod_on_road_sql() {}');
 pg_test_functions_define(array('includes/dashboard/v2/cards/queue.php' => array('pg_dashboard_v2_queue_overdue')), '', null,

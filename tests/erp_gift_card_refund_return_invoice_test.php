@@ -39,6 +39,8 @@ foreach ($rows as $row) { $pdo->exec("INSERT INTO order_refunds VALUES (9, {$row
 function lang($text) { return is_array($text) ? $text['string'] . '|' . implode('|', $text['vars']) : $text; }
 function pg_schema_has() { return true; }
 function erp_lock_refusal($date) { return ''; }
+// The invoice is of one order.
+function erp_invoice_order_share($invoice, $order_id) { return null; }
 function erp_invoice_returned_total($id) { return $GLOBALS['returned']; }
 function erp_invoice_returns($id) { return $GLOBALS['returned'] ? array(array('id' => 6, 'full_number' => 'R-6')) : array(); }
 function erp_money_out_currency($amount, $code) { return $code . ' ' . $amount; }

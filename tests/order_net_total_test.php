@@ -53,8 +53,9 @@ $pdo->exec("INSERT INTO orders (id, note, total, refunded_amount, erp_invoice_id
 	(12, 'refund above the return', 59593, 30000, 20, '', 0)");
 $pdo->exec("INSERT INTO orders (id, note, total, return_paid, follows_order_id, follows_kind) VALUES (11, 'the exchange', 5000, 4500, 8, 'exchange')");
 if ($erp) {
-	$pdo->exec("CREATE TABLE erp_invoices (id INTEGER, parent_invoice_id INTEGER, doc_type TEXT, status TEXT, currency TEXT, grand_total INTEGER, grand_total_base INTEGER)");
-	$pdo->exec("INSERT INTO erp_invoices VALUES
+	$pdo->exec("CREATE TABLE erp_invoices (id INTEGER, parent_invoice_id INTEGER, doc_type TEXT, status TEXT, currency TEXT, grand_total INTEGER, grand_total_base INTEGER, order_id INTEGER DEFAULT 0)");
+	$pdo->exec("CREATE TABLE erp_invoice_items (id INTEGER, invoice_id INTEGER, order_id INTEGER)");
+	$pdo->exec("INSERT INTO erp_invoices (id, parent_invoice_id, doc_type, status, currency, grand_total, grand_total_base) VALUES
 		(30, 11, 'return', 'issued', 'USD', 28165, 28165), (31, 11, 'return', 'issued', 'USD', 32389, 32389),
 		(32, 12, 'return', 'issued', 'USD', 5000, 5000),
 		(33, 14, 'return', 'issued', 'USD', 28165, 28165),

@@ -185,7 +185,7 @@ function test_workspace_agent_shown_wiring()
 	pg_assert_contains('ws_agent_request_state($row)', (string) file_get_contents($dir . 'claude.php'), 'the line under a message names the agent');
 	pg_assert_contains('ws_agent_assistants()', (string) file_get_contents($dir . 'delegation.php'));
 	pg_assert_contains('ws_agent_picker_entries(', (string) file_get_contents($dir . 'app_handles.php'));
-	pg_assert_contains('ws_agent_tags()', (string) file_get_contents($dir . 'refs.php'));
+	pg_assert_contains('ws_agent_tags_drawn(', (string) file_get_contents($dir . 'refs.php'));
 }
 
 // A message that woke two agents carries both, in the order they were

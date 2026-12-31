@@ -56,7 +56,7 @@ $tables = array(
     'currencies' => 'id INTEGER PRIMARY KEY, code, exchange_rate REAL',
     'ship_tos' => 'order_id INTEGER, shipping_method_id INTEGER, shipping_cost INTEGER',
     'erp_accounts' => 'id INTEGER PRIMARY KEY, title',
-    'erp_invoices' => 'id INTEGER PRIMARY KEY, direction DEFAULT \'sales\', doc_type DEFAULT \'invoice\', status DEFAULT \'issued\', parent_invoice_id INTEGER DEFAULT 0,'
+    'erp_invoices' => 'id INTEGER PRIMARY KEY, direction DEFAULT \'sales\', doc_type DEFAULT \'invoice\', status DEFAULT \'issued\', parent_invoice_id INTEGER DEFAULT 0, order_id INTEGER DEFAULT 0,'
         . ' issue_date, currency, exchange_rate REAL DEFAULT 1, grand_total INTEGER DEFAULT 0, grand_total_base INTEGER DEFAULT 0, withholding_total INTEGER DEFAULT 0, account_id INTEGER DEFAULT 0, account_title DEFAULT \'\'',
     'erp_invoice_items' => 'id INTEGER PRIMARY KEY, invoice_id INTEGER, line_no INTEGER DEFAULT 1, product_id INTEGER DEFAULT 0, description DEFAULT \'\', quantity REAL DEFAULT 1,'
         . ' line_total INTEGER DEFAULT 0, discount_amount INTEGER DEFAULT 0, parent_line_id INTEGER DEFAULT 0,'

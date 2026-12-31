@@ -25,6 +25,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_page_text.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_reading.php');
 
 /** How many characters of a page's words one reading of the page gives. */
 define('WS_KEEPER_WORDS_READ', 60000);
@@ -153,30 +154,32 @@ function ws_keeper_words_pages($changes)
  * and every address a link leads to. Pure.
  *
  * @param string $text
+ * @param bool   $read ws_keeper_reading()
  * @return string[] in their order
  */
-function ws_keeper_words_marks($text)
+function ws_keeper_words_marks($text, &$read)
 {
-    preg_match_all('~<(script|style|pre|code|textarea)\b[^>]*>.*?</\1\s*>|<!--.*?-->|<[^<>]*>|[<>]|\{[^{}\s][^{}]*\}|\^\^[^\^]+\^\^|\[\[.*?\]\]|!?\[(?=[^\]]*\]\s*[(\[:])|\]\s*(?:\([^)]*\)|\[[^\]]*\]|:\s*\S+)'
-        . '|(?:https?:)?//[^\s"\'<>)]+|\bwww\.[^\s"\'<>)]+|[\w.+\-]+@[\w\-]+(?:\.[\w\-]+)+|\b(?:javascript|data|vbscript|mailto|tel):~isu', (string) $text, $found);
-
-    return $found[0];
+    return array_column(ws_keeper_reading('all', '~<(script|style|pre|code|textarea)\b[^>]*>.*?</\1\s*>|<!--.*?-->|<[^<>]*>|[<>]|\{[^{}\s][^{}]*\}|\^\^[^\^]+\^\^|\[\[.*?\]\]|!?\[(?=[^\]]*\]\s*[(\[:])|\]\s*(?:\([^)]*\)|\[[^\]]*\]|:\s*\S+)'
+        . '|(?:https?:)?//[^\s"\'<>)]+|\bwww\.[^\s"\'<>)]+|[\w.+\-]+@[\w\-]+(?:\.[\w\-]+)+|\b(?:javascript|data|vbscript|mailto|tel):~isu', $text, $read), 0);
 }
 
 /**
  * Whether only the words of these texts change: the same marks in the same
  * order, and in a Markdown text the same lines, as a new one is a block of
- * its own, with the same bold, code and cell marks in them. Pure.
+ * its own, with the same bold, code and cell marks in them. Marks that could
+ * not be read to a text's end are never the same. Pure.
  *
  * @param array $from "<node id>:<field>" => text, the page's
  * @param array $to   the same keys => text
+ * @param bool  $read ws_keeper_reading()
  * @return bool
  */
-function ws_keeper_words_keep($from, $to)
+function ws_keeper_words_keep($from, $to, &$read = null)
 {
     foreach ((array) $to as $key => $text) {
-        if (!array_key_exists($key, (array) $from) || (ws_keeper_words_marks($from[$key]) !== ws_keeper_words_marks($text))
-            || ((substr((string) $key, -9) === ':markdown') && ((ws_keeper_words_lines($from[$key]) !== ws_keeper_words_lines($text)) || (ws_keeper_words_inline($from[$key]) !== ws_keeper_words_inline($text))))) {
+        if (!array_key_exists($key, (array) $from) || (ws_keeper_words_marks($from[$key], $read) !== ws_keeper_words_marks($text, $read))
+            || ((substr((string) $key, -9) === ':markdown') && ((ws_keeper_words_lines($from[$key], $read) !== ws_keeper_words_lines($text, $read)) || (ws_keeper_words_inline($from[$key], $read) !== ws_keeper_words_inline($text, $read))))
+            || !$read) {
             return false;
         }
     }
@@ -191,14 +194,13 @@ function ws_keeper_words_keep($from, $to)
  * Pure.
  *
  * @param string $text
+ * @param bool   $read ws_keeper_reading()
  * @return array[] a line each, its marks in their order
  */
-function ws_keeper_words_inline($text)
+function ws_keeper_words_inline($text, &$read)
 {
-    return array_map(function ($line) {
-        preg_match_all('/\\\\?(?:\*+|~+|`+|\||(?<![\p{L}\p{N}_])_+|_+(?![\p{L}\p{N}_]))/u', $line, $found);
-
-        return $found[0] ?? array();
+    return array_map(function ($line) use (&$read) {
+        return array_column(ws_keeper_reading('all', '/\\\\?(?:\*+|~+|`+|\||(?<![\p{L}\p{N}_])_+|_+(?![\p{L}\p{N}_]))/u', $line, $read), 0);
     }, explode("\n", str_replace("\r", '', (string) $text)));
 }
 
@@ -206,14 +208,15 @@ function ws_keeper_words_inline($text)
  * How each line of a Markdown text begins, which says what block it is. Pure.
  *
  * @param string $text
+ * @param bool   $read ws_keeper_reading()
  * @return string[]
  */
-function ws_keeper_words_lines($text)
+function ws_keeper_words_lines($text, &$read)
 {
-    return array_map(function ($line) {
-        preg_match('~^\s*(?:[#>*+\-=|`\~]+|\d+[.)])?\s*~', $line, $found);
+    return array_map(function ($line) use (&$read) {
+        $found = ws_keeper_reading('match', '~^\s*(?:[#>*+\-=|`\~]+|\d+[.)])?\s*~', $line, $read);
 
-        return (trim($line) === '') ? '' : (string) $found[0] . '.';
+        return (trim($line) === '') ? '' : ($found[0] ?? '') . '.';
     }, explode("\n", str_replace("\r", '', (string) $text)));
 }
 
@@ -301,8 +304,8 @@ function ws_keeper_words_saved($viewer, $page_id, $words)
         return array('error' => lang('A text of this change is no longer on the page. Ask the assistant again.'), 'tree' => null);
     }
 
-    if (!ws_keeper_words_keep(ws_assist_pt_words($before), $words)) {
-        return array('error' => lang('Only the words of a page change here: its tags, links and values stay as they are.'), 'tree' => null);
+    if (!ws_keeper_words_keep(ws_assist_pt_words($before), $words, $read)) {
+        return array('error' => ($read === false) ? lang('The page could not be read.') : lang('Only the words of a page change here: its tags, links and values stay as they are.'), 'tree' => null);
     }
 
     $gate = pg_designer_gate_tree($asked, (int) $page_id, $viewer);

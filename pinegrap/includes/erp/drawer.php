@@ -280,10 +280,9 @@ function erp_drawer_account($account_id)
 function erp_drawer_invoice($invoice_id)
 {
     $invoice_id = (int) $invoice_id;
-    $invoice = db_item("SELECT i.*, a.title AS live_account_title, o.order_number, o.id AS order_exists
+    $invoice = db_item("SELECT i.*, a.title AS live_account_title
         FROM erp_invoices i
         LEFT JOIN erp_accounts a ON a.id = i.account_id
-        LEFT JOIN orders o ON o.id = i.order_id
         WHERE i.id = '" . $invoice_id . "' LIMIT 1");
 
     if (!is_array($invoice)) {
@@ -307,6 +306,8 @@ function erp_drawer_invoice($invoice_id)
         $taxes[$row['label']] = h(erp_money_out_currency($row['amount'], $currency));
     }
 
+    $orders = erp_invoice_order_links_html($invoice, 'pg-link-body-emphasis');
+
     $output_summary = '
     <div class="d-flex align-items-baseline flex-wrap gap-3 mb-5">
         <span class="h3 mb-0">' . h(erp_money_out_currency((int) $invoice['grand_total'], $currency)) . '</span>
@@ -317,7 +318,7 @@ function erp_drawer_invoice($invoice_id)
         lang('Direction') => h(((string) $invoice['direction'] === 'purchase') ? lang('Purchase') : lang('Sales')),
         lang('Date') => h(prepare_form_data_for_output((string) $invoice['issue_date'], 'date')),
         lang('Due Date') => ((string) ($invoice['due_date'] ?? '') > '0000-00-00') ? h(prepare_form_data_for_output((string) $invoice['due_date'], 'date')) : '',
-        lang('Order') => erp_order_link_html($invoice['order_id'], $invoice['order_number'], $invoice['order_exists'] !== null, 'pg-link-body-emphasis'),
+        ((count($orders) > 1) ? lang('Orders') : lang('Order')) => implode(', ', $orders),
     ) + $taxes + array(
         ((erp_tax2_name() !== '') ? erp_tax2_name() : lang('Second tax')) => ((int) ($invoice['tax2_total'] ?? 0) !== 0) ? h(erp_money_out_currency((int) $invoice['tax2_total'], $currency)) : '',
         // The VAT above is the whole VAT and the big figure what the account

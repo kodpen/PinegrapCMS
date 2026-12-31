@@ -118,7 +118,7 @@ function test_site_keeper_run_the_same_proposal_waits_once()
 
 // ws_keeper_rows_kept() with the database answered here: what waits, and
 // whether the guard lets the change go at once.
-function site_keeper_run_test_kept($rows, $waiting, $why, $most = '')
+function site_keeper_run_test_kept($rows, $waiting, $why, $most = '', $instead = 0)
 {
 	if (!function_exists('PgKeeperWaitingTest\ws_keeper_rows_kept')) {
 		eval('namespace PgKeeperWaitingTest; class S { public static $waiting; public static $why; public static $most; public static $log; } ' . pg_test_function_source('ws_keeper_rows_kept') . '
@@ -133,7 +133,7 @@ function site_keeper_run_test_kept($rows, $waiting, $why, $most = '')
 	\PgKeeperWaitingTest\S::$most = $most;
 	\PgKeeperWaitingTest\S::$log = array();
 
-	return array(count(\PgKeeperWaitingTest\ws_keeper_rows_kept(array('id' => 1, 'node_id' => 'd_care'), $rows)), \PgKeeperWaitingTest\S::$log);
+	return array(count(\PgKeeperWaitingTest\ws_keeper_rows_kept(array('id' => 1, 'node_id' => 'd_care'), $rows, $instead)), \PgKeeperWaitingTest\S::$log);
 }
 
 function test_site_keeper_run_adds_no_second_proposal_and_stops_at_its_most()
@@ -156,6 +156,15 @@ function test_site_keeper_run_adds_no_second_proposal_and_stops_at_its_most()
 	pg_assert_same(array(1, array('full')), site_keeper_run_test_kept(array($row(1, 'A'), $row(2, 'A')), $own, 'proposes', '4'), 'up to the most');
 	pg_assert_same(array(2, array()), site_keeper_run_test_kept(array($row(1, 'A'), $row(2, 'A')), $own, 'proposes'), 'twenty without a setting');
 	pg_assert_same(array(1, array()), site_keeper_run_test_kept(array($row(1, 'A')), $own, '', '3'), 'and it goes on writing what it may');
+
+	foreach ($own as $at => $change) {
+		$own[$at]['id'] = $at + 1;
+	}
+
+	pg_assert_same(array(1, array()), site_keeper_run_test_kept(array($row(1, 'A')), $own, 'proposes', '3', 2), 'the one it takes the place of is not counted');
+	pg_assert_same(array(0, array('full')), site_keeper_run_test_kept(array($row(1, 'A')), $own, 'proposes', '2', 2), 'every other one is');
+	pg_assert_same(array(1, array('full')), site_keeper_run_test_kept(array($row(1, 'A'), $row(2, 'A')), $own, 'proposes', '3', 2), 'and it makes room for one');
+	pg_assert_same(array(0, array('waits')), site_keeper_run_test_kept(array($row(11, 'A')), $own, 'proposes', '9', 2), 'the same of another run still waits once');
 	pg_assert_same(array(20, 20, 1, 200, 7), array_map('ws_keeper_waiting_max', array('', 'many', '0', '9999', '7')));
 }
 

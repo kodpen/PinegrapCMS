@@ -25,16 +25,18 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_answers.php');
 
 /**
- * The pages whose layout places a widget, of any design.
+ * The pages showing a widget, of any design: the ones whose layout places
+ * it or a component that holds it.
  *
- * @param int $widget_id
+ * @param int|int[] $widget_id several: the pages showing any of them
  * @return array page id => whether the page is in the Recycle Bin
  */
 function pg_form_widget_pages($widget_id)
 {
     $pages = array();
+    $ids = array_filter(array_map('intval', (array) $widget_id), function ($id) { return $id > 0; });
 
-    if (((int) $widget_id <= 0) || !pg_multi_page_design_ready()) {
+    if (!$ids || !pg_multi_page_design_ready()) {
         return $pages;
     }
 
@@ -42,11 +44,74 @@ function pg_form_widget_pages($widget_id)
     $bin = array_flip(array_map('intval', (array) pg_recycle_bin_folder_ids()));
 
     foreach ((array) db_items("SELECT page.page_id, page.page_folder FROM page INNER JOIN style ON page.page_style = style.style_id
-        WHERE " . pg_tree_search_shared_ref_sql(pg_page_tree_sql_expr(), array((int) $widget_id)) . " ORDER BY page.page_id") as $row) {
+        WHERE " . pg_tree_search_shared_ref_sql(pg_page_tree_sql_expr(), pg_shared_component_holders($ids)) . " ORDER BY page.page_id") as $row) {
         $pages[(int) $row['page_id']] = isset($bin[(int) $row['page_folder']]);
     }
 
     return $pages;
+}
+
+/**
+ * The form widgets among the shared components: rows with id, tree_json and
+ * the settings as `config`.
+ *
+ * @return array[]
+ */
+function pg_form_widget_rows()
+{
+    $rows = array();
+
+    foreach ((array) db_items("SELECT id, tree_json, system_region_config FROM shared_components WHERE system_region_config LIKE '%custom_form%' ORDER BY id") as $row) {
+        $row['config'] = json_decode((string) $row['system_region_config'], true);
+
+        if (is_array($row['config']) && (($row['config']['regionType'] ?? '') === 'custom_form')) {
+            $rows[] = $row;
+        }
+    }
+
+    return $rows;
+}
+
+/**
+ * The pages on the site that show any form widget, a form another one's
+ * reference field points into before it: the pages whose fields the update
+ * completes.
+ *
+ * @return int[]
+ */
+function pg_form_widget_site_pages()
+{
+    $pages = pg_form_widget_pages(array_column(pg_form_widget_rows(), 'id'));
+    $plan = pg_cf_reconcile_plan(array_keys($pages, false, true));
+
+    return array_values(array_unique(array_map('intval', $plan['order'])));
+}
+
+/**
+ * The fields of a page's form that widgets on other pages of the site draw,
+ * the ones set to show an existing form.
+ *
+ * @param int $page_id
+ * @return array field name in small letters => true
+ */
+function pg_form_widget_names_elsewhere($page_id)
+{
+    $names = array();
+
+    foreach (pg_form_widget_rows() as $row) {
+        $form = (int) ($row['config']['form_id'] ?? 0);
+        $form = ($form > 0) ? $form : (int) ($row['config']['custom_form_page_id'] ?? 0);
+
+        if (($form !== (int) $page_id) || _pg_cf_widget_owns_page_form($row['config'])
+            || !in_array(false, pg_form_widget_pages((int) $row['id']), true)) {
+            continue;
+        }
+
+        $tree = json_decode((string) $row['tree_json'], true);
+        $names += is_array($tree) ? array_fill_keys(array_keys(_pg_cf_controls($tree)), true) : array();
+    }
+
+    return $names;
 }
 
 /**
@@ -88,7 +153,8 @@ function pg_form_widget_closed($pages, $session_key, $user)
  * @param array        $user
  * @return array array('refusal' => array|null, 'opts' => array for
  *               pg_form_widget_settle(), 'tree' => the stored tree), the
- *               last two null when it is no form widget
+ *               last two null when no form changes, the tree also for a
+ *               component that only holds the form widgets
  */
 function pg_form_widget_before($widget_id, $tree_json, $config, $request, $user)
 {
@@ -96,11 +162,14 @@ function pg_form_widget_before($widget_id, $tree_json, $config, $request, $user)
     $row = is_array($row) ? $row : array('tree_json' => '', 'system_region_config' => '');
     $is = json_decode(($config === false) ? (string) $row['system_region_config'] : (string) $config, true);
 
-    if (!is_array($is) || (($is['regionType'] ?? '') !== 'custom_form')) {
+    $tree = json_decode((string) $row['tree_json'], true);
+    $form = is_array($is) && (($is['regionType'] ?? '') === 'custom_form');
+
+    // Any other component counts when other forms stand in it from now on.
+    if (!$form && (pg_form_component_forms($row['tree_json']) === pg_form_component_forms($tree_json))) {
         return array('refusal' => null, 'opts' => null, 'tree' => null);
     }
 
-    $tree = json_decode((string) $row['tree_json'], true);
     $pages = pg_form_widget_pages($widget_id);
     $closed = pg_form_widget_closed($pages, isset($request['session_key']) ? $request['session_key'] : '', $user);
     $delete = isset($request['form_answers']) ? $request['form_answers'] : null;
@@ -110,9 +179,37 @@ function pg_form_widget_before($widget_id, $tree_json, $config, $request, $user)
         'refusal' => pg_form_answers_refusal(pg_form_answers_widget_losses($widget_id, $tree_json, $config, array_diff(array_keys($pages), $closed)),
             $delete, $keep, pg_schema_has('form_fields', 'rules')),
         'opts' => array('pages' => $pages, 'closed' => $closed, 'delete' => $delete, 'keep' => $keep,
-            'options' => pg_form_widget_options($tree)),
-        'tree' => $tree,
+            'options' => $form ? pg_form_widget_options($tree) : array(), 'holder' => !$form),
+        'tree' => $form ? $tree : null,
     );
+}
+
+/**
+ * The form widgets a component's tree places, at any depth, in order.
+ *
+ * @param string $tree_json
+ * @return int[]
+ */
+function pg_form_component_forms($tree_json)
+{
+    if (strpos((string) $tree_json, '"sharedId"') === false) {
+        return array();
+    }
+
+    list(, $rows) = _pg_cf_placed_components(json_decode((string) $tree_json, true));
+    $forms = array();
+
+    foreach ($rows as $id => $row) {
+        $config = json_decode((string) $row['system_region_config'], true);
+
+        if (is_array($config) && (($config['regionType'] ?? '') === 'custom_form')) {
+            $forms[] = (int) $id;
+        }
+    }
+
+    sort($forms);
+
+    return $forms;
 }
 
 /**
@@ -221,6 +318,8 @@ function pg_form_widget_form_changes($was, $is)
  *                    delete  the request's `form_answers`
  *                    keep    the request's `form_answers_keep`
  *                    options pg_form_widget_options() of the tree before
+ *                    holder  the component is no form widget, but the forms
+ *                            standing in it changed
  *                    skip    pages the caller settles itself
  *                    hold    delete no field at all: one no longer drawn is
  *                            only not required any more
@@ -231,7 +330,7 @@ function pg_form_widget_settle($widget_id, $user_id, $opts = array())
     $row = db_item("SELECT system_region_config FROM shared_components WHERE id = '" . (int) $widget_id . "' LIMIT 1");
     $config = is_array($row) ? json_decode((string) $row['system_region_config'], true) : null;
 
-    if (!is_array($config) || (($config['regionType'] ?? '') !== 'custom_form') || !pg_cf_page_form_ready()) {
+    if ((empty($opts['holder']) && (!is_array($config) || (($config['regionType'] ?? '') !== 'custom_form'))) || !pg_cf_page_form_ready()) {
         return array();
     }
 

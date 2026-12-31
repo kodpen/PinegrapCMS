@@ -122,8 +122,8 @@ function test_order_mails_contact_address_the_receipt_asks_once()
 {
 	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/settlement.php');
 
-	pg_assert_contains("if (((string) \$invoice['status'] !== 'paid') && is_array(\$order_row) && pg_order_is_counter_sale(\$order_row)) {", $source, 'only when the invoice becomes paid');
-	pg_assert_contains("pg_order_paid_mail_counter_undone((int) \$invoice['order_id'], true);", $source, 'and not again after an undo');
+	pg_assert_contains("if ((\$before !== 'paid') && is_array(\$order_row) && pg_order_is_counter_sale(\$order_row)) {", $source, 'only when the invoice becomes paid');
+	pg_assert_contains("pg_order_paid_mail_counter_undone(\$order_id, true);", $source, 'and not again after an undo');
 }
 
 function test_order_mails_contact_address_asked_by_every_mail()

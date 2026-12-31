@@ -203,14 +203,17 @@ function ws_keeper_away_told($job, $type, $action, $id)
  *
  * @param array   $job
  * @param array[] $rows ws_changes_input()'s
+ * @param int     $instead a waiting change these take the place of, not counted
  * @return array[]
  */
-function ws_keeper_rows_kept($job, $rows)
+function ws_keeper_rows_kept($job, $rows, $instead = 0)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_article_fields.php');
     // Of an article a run fills the title, the summary, the text, pictures and categories.
     $rows = ws_keeper_article_rows($job, $rows);
-    $waiting = $rows ? ws_keeper_waiting() : array();
+    $waiting = array_filter($rows ? ws_keeper_waiting() : array(), function ($other) use ($instead) {
+        return (int) $other['id'] !== (int) $instead;
+    });
     $open = count(array_keys(array_column($waiting, 'node_id'), (string) $job['node_id'], true));
     $most = ws_keeper_waiting_max(pg_config_text(WS_KEEPER_WAITING_ROW));
     $kept = array();
@@ -242,7 +245,7 @@ function ws_keeper_rows_kept($job, $rows)
                 ws_assist_log((int) $job['id'], 'not_done', array('why' => $same ? 'waits' : 'full', 'names' => array()));
 
                 // The job's own sentence says it, whatever its assistant wrote.
-                if (!$same && in_array((string) $row['type'], array('record_new', 'product_new'), true)) {
+                if (!$same && ((int) $instead <= 0) && in_array((string) $row['type'], array('record_new', 'product_new'), true)) {
                     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_record_new.php');
                     ws_assist_rn_refused_keep((int) $job['id'], (string) $row['type']);
                 }

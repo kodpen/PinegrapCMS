@@ -14,6 +14,7 @@ module: payments
 - `pg_payment_stripe_visitor_error($code, $message, $type)` decides, in this order: the site's sentence for a known code (`pg_payment_stripe_known_error()`), Stripe's words for a `card_error`, the general sentence.
 - `last_payment_error` and `last_setup_error` carry a `type` of their own, passed the same way.
 - Stripe (classic), `submit_order.php`: `pg_payment_stripe_classic_error($exception)` reads the bundled library's exception and follows the same rule, a refused key included.
+- Its lost answer (a timeout, an empty reply, a server error, a body that cannot be read) is no refusal: "No answer came from the payment service… Please do not pay again…", a Site Log line and the `payment_notice` alert (`pg_payment_stripe_classic_unclear()`, fn/payments.php). The library sends no idempotency key; before, the buyer read "could not be reached", paid again and was charged twice.
 - The activity log shows the code in brackets, or the type when Stripe gave no code: "(invalid_request_error)". `raw.code` stays empty then.
 
 ## And when Stripe.js fails in the browser, before a payment is tried?

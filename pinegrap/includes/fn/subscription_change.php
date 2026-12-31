@@ -663,6 +663,11 @@ function pg_subscription_change_set($id, $user_id, array $asked, array $shown, $
     $by_price = ($notice_id > 0) && !call_user_func($io['mails']);
     call_user_func($io['mail'], $id, $by_price ? $notice_id : $event_id, $by_price ? 'price_notice' : 'changed', (string) $row['status'], (string) $row['status']);
 
+    // No mail tells of the change then, but a flow may wait for it.
+    if ($by_price) {
+        call_user_func($io['mail'], $id, $event_id, 'changed', (string) $row['status'], (string) $row['status']);
+    }
+
     return array('result' => 'done', 'amount' => (int) $quote['amount'], 'product' => $product, 'effect' => $effect);
 }
 
@@ -833,14 +838,14 @@ function pg_subscription_change_state($row, $effect = null)
 }
 
 /**
- * Whether the shop sends a mail about a change.
+ * Whether the shop sends a mail about a change: a campaign profile, or a live
+ * flow that mails the customer.
  *
  * @return bool
  */
 function pg_subscription_change_mails()
 {
-    return (int) db_value("SELECT COUNT(*) FROM email_campaign_profiles
-        WHERE (enabled = 1) AND (action = 'subscription_updated') AND (action_item_id = 0)") > 0;
+    return pg_subscription_told_by_mail('subscription_updated', 'subscription.updated');
 }
 
 /**
