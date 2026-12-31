@@ -111,4 +111,22 @@ $out['stays'] = array_map(function ($entry) {
 }, pg_contact_merge_left(array(7)));
 $out['stays_never_again'] = pg_contact_merge_left(array(8));
 
+// Lead sources: Ada was a lead at 200 and never bought; Bora is a lead since
+// 700 and a customer since 800. Cem's second lead row is no second lead.
+require(PG_FUNCTIONS_DIR . '/includes/fn/lead_touch.php');
+
+function pg_lead_ready() { return true; }
+
+$pdo->exec("DROP TABLE contact_journey");
+$pdo->exec("DROP TABLE lead_visits");
+$pdo->exec("CREATE TABLE contact_journey (id INTEGER PRIMARY KEY, contact_id INT, kind INT, at INT, visit_id INT, ref_id INT, detail TEXT, first_visit_id INT, last_visit_id INT)");
+$pdo->exec("CREATE TABLE lead_visits (id INT, contact_id INT, channel TEXT, campaign TEXT, landing_page TEXT)");
+$pdo->exec("INSERT INTO lead_visits VALUES (1, 7, 'email', '', ''), (2, 7, 'direct', '', ''), (3, 8, 'social', '', '')");
+$pdo->exec("INSERT INTO contact_journey (contact_id, kind, at, ref_id, detail, first_visit_id, last_visit_id) VALUES
+	(7, 3, 200, 0, 'form', 1, 1), (7, 3, 700, 0, 'form', 2, 2), (7, 3, 900, 0, 'form', 1, 1), (7, 4, 800, 0, 'invoice', 2, 2), (8, 3, 200, 0, 'form', 3, 3), (8, 3, 700, 0, 'form', 1, 1)");
+$out['sources'] = array_map(function ($row) {
+	return array($row['kind'], $row['channel'], $row['converted']);
+}, pg_lead_sources_read(0, 1000, 'first'));
+sort($out['sources']);
+
 echo json_encode($out);

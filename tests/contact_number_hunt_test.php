@@ -59,3 +59,18 @@ function test_contact_number_hunt_a_merge_takes_what_was_tied_since()
 	pg_assert_same(array('orders' => array(1), 'ws_channels' => array(11), 'lead_browsers' => array(21), 'lead_visits' => array(31, 32)), $got['stays'], 'what stays with the earlier holder');
 	pg_assert_same(array(), $got['stays_never_again'], 'a number never given again: everything moves');
 }
+
+// A contact becomes a lead and a customer once, and so does each of the two
+// people who had its number.
+function test_contact_number_hunt_lead_sources_count_each_holder()
+{
+	$got = _contact_number_hunt_run();
+	pg_assert_true(is_array($got), 'the helper answers');
+
+	if (!is_array($got) || !empty($got['skipped'])) {
+		return;
+	}
+
+	pg_assert_same(array(array(3, 'direct', true), array(3, 'email', false), array(3, 'social', false), array(4, 'direct', false)), $got['sources'],
+		'the new holder\'s lead counts and bought; the earlier one\'s did not');
+}
