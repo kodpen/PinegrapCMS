@@ -508,7 +508,7 @@ function erp_edoc_parasut_document_missing($invoice, $kind = null)
     }
 
     if (trim((string) ($invoice['carrier_title'] ?? '')) === '') {
-        $missing['carrier_title'] = lang('Carrier');
+        $missing['carrier_title'] = erp_edoc_carrier_missing_label($invoice);
     }
 
     $carrier_vkn = preg_replace('/\D/', '', (string) ($invoice['carrier_vkn'] ?? ''));
@@ -2478,6 +2478,8 @@ function erp_edoc_parasut_send_invoice($invoice, $lines, $options = array())
     if ($mixed_refusal !== '') {
         return $fail($mixed_refusal);
     }
+
+    $invoice = erp_edoc_orders_sale_facts($invoice);
 
     // Refused before anything is written at Paraşüt, so that the buyer's
     // card is not opened there for an invoice that cannot follow: a rate it

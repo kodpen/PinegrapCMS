@@ -7,7 +7,7 @@ module: parasut
 ## Which orders go to Paraşüt a kurus lower?
 - An order placed under the mark (`orders.prices_include_tax`) with a rate whose total no amount reaches with Paraşüt's own VAT: 57.93 at 20% goes as 57.92. At 20% one total in six, at 10% one in eleven. Each such rate of an order gives up its own kurus.
 - Before, the driver refused the invoice ("a total Paraşüt cannot reach"), and so did the order screen's Create Invoice: one plain order in six had no e-document.
-- An order without the mark invoiced alone is as before, refused if it comes to that; an invoice of several orders goes lower with or without it ([[invoice-several-orders-edoc]]). A charge that can be settled is lowered first, by the checkout or on the invoice (`erp-order-charges-vat.md`); only what is left after it is lowered here.
+- An order without the mark invoiced alone is as before, refused if it comes to that; Architect (2026-12-31): an invoice of several orders goes lower with or without it, only down and to the nearest total; a withheld rate is not moved ([[invoice-several-orders-edoc]]). A charge that can be settled is lowered first, by the checkout or on the invoice (`erp-order-charges-vat.md`); only what is left after it is lowered here.
 - Why: `workflow/decisions-made-product-371.md`.
 
 ## Where does the kurus come off?

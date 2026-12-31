@@ -171,7 +171,6 @@ function test_erp_edoc_several_orders_sale_facts()
 		pg_assert_same($value, $facts[$field], 'what the header holds stays: ' . $field);
 	}
 
-
 	$rows[1]['payment_date'] = '0000-00-00';
 	$facts = erp_edoc_orders_sale_facts(erp_edoc_several_orders_test_invoice($rows, array('is_internet_sale' => 1)));
 	pg_assert_same('0000-00-00', $facts['payment_date'], 'one day not known');
@@ -188,6 +187,72 @@ function test_erp_edoc_several_orders_sale_facts()
 	)));
 	pg_assert_same('2026-12-23', $payload['eGovernmentInvoice']['eArchivePaymentDate'] ?? null, 'İşbaşı reads the last payment day');
 	pg_assert_contains('#1001, #1003', json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 'İşbaşı is told both orders');
+}
+
+// The carrier belongs to the shipment whose day the document states: name and
+// number go together, a day nobody shipped on names no carrier, and one the
+// invoice holds, a person's or its orders' own, goes first.
+function test_erp_edoc_several_orders_carrier()
+{
+	$row = function ($id, $title, $vkn, $overrides = array()) {
+		return erp_edoc_several_orders_test_row($id, $overrides + array('carrier_title' => $title, 'carrier_vkn' => $vkn));
+	};
+	$read = function ($rows, $header = array()) {
+		$facts = erp_edoc_orders_sale_facts(erp_edoc_several_orders_test_invoice($rows, $header + array('is_internet_sale' => 1, 'web_address' => 'https://example.com')));
+
+		return array($facts['shipment_date'], $facts['carrier_title'], $facts['carrier_vkn'], $facts['carriers_differ'] ?? '');
+	};
+	$first = array('Birinci Kargo', '9999999994');
+	$last = array('İkinci Kargo', '1111111114');
+	$both = 'Birinci Kargo (9999999994), İkinci Kargo (1111111114)';
+	$rows = array($row(1, $first[0], $first[1]), $row(4, $last[0], $last[1]), $row(2, $first[0], $first[1]));
+
+	pg_assert_same(array('2026-12-24', $last[0], $last[1], ''), $read($rows), 'the last shipment is the second order\'s');
+	pg_assert_same(array('2026-12-22', $first[0], $first[1], ''), $read($rows, array('shipment_date' => '2026-12-22')), 'the day the invoice holds');
+	pg_assert_same(array('2026-12-23', '', '', $both), $read($rows, array('shipment_date' => '2026-12-23')), 'a day of none of them');
+	pg_assert_same(array('2026-12-24', 'Elle Kargo', '', ''), $read($rows, array('carrier_title' => 'Elle Kargo')), 'a name written by hand gets no other\'s number');
+	pg_assert_same(array('2026-12-24', $first[0], $first[1], ''), $read($rows, array('carrier_title' => $first[0], 'carrier_vkn' => $first[1])), 'written by hand');
+
+	// Three orders of different days, one of them not shipped: the issue date.
+	$waiting = $rows;
+	$waiting[2] = $row(2, $first[0], $first[1], array('shipment_date' => '0000-00-00'));
+	pg_assert_same(array('0000-00-00', '', '', $both), $read($waiting), 'no carrier beside a day that is not its own');
+
+	// Two carriers on the last day.
+	$same_day = array($rows[0], $rows[1], $row(3, $first[0], $first[1], array('shipment_date' => '2026-12-24')));
+	pg_assert_same(array('2026-12-24', '', '', $both), $read($same_day));
+	$same_day[2] = $row(3, $last[0], $last[1], array('shipment_date' => '2026-12-24'));
+	pg_assert_same(array('2026-12-24', $last[0], $last[1], ''), $read($same_day), 'both of the last day by one carrier');
+	$same_day[2] = $row(3, '', '', array('shipment_date' => '2026-12-24'));
+	pg_assert_same(array('2026-12-24', '', '', $both), $read($same_day), 'the carrier of one of the last day is not known');
+	pg_assert_same(array('2026-12-22', '', '', ''), $read(array($row(1, '', ''), $row(2, '', ''))), 'none known: missing as for one order');
+
+	// Both drivers name what is missing, and which carriers they are.
+	foreach (array('parasut', 'isbasi') as $driver) {
+		$missing = 'erp_edoc_' . $driver . '_document_missing';
+		$invoice = erp_edoc_orders_sale_facts(erp_edoc_several_orders_test_invoice($rows, array('is_internet_sale' => 1, 'web_address' => 'https://example.com')));
+		pg_assert_same(array(), $missing($invoice, 'earchive'), $driver);
+		$invoice = erp_edoc_orders_sale_facts(erp_edoc_several_orders_test_invoice($waiting, array('is_internet_sale' => 1, 'web_address' => 'https://example.com')));
+		pg_assert_same(array('carrier_title', 'carrier_vkn'), array_keys($missing($invoice, 'earchive')), $driver);
+		pg_assert_contains($both, $missing($invoice, 'earchive')['carrier_title'], $driver);
+		$invoice = erp_edoc_several_orders_test_invoice(array(), array('is_internet_sale' => 1, 'web_address' => 'https://example.com'));
+		pg_assert_same(lang('Carrier'), $missing($invoice, 'earchive')['carrier_title'], $driver . ' as before');
+	}
+}
+
+// Every reader of what is missing (the invoice's screen, the Workspace, the
+// API, the send) is told of the orders' facts, not of the header alone.
+function test_erp_edoc_several_orders_facts_reach_every_reader()
+{
+	$service = file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/edoc/service.php');
+	$start = strpos($service, 'function erp_edoc_invoice_document_missing(');
+	$body = substr($service, $start, strpos($service, "\n}\n", $start) - $start);
+	pg_assert_true(strpos($body, 'erp_edoc_orders_sale_facts(') < strpos($body, "erp_edoc_call('document_missing'"));
+	pg_assert_contains('erp_edoc_orders_sale_facts(', $body);
+
+	$driver = file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/edoc/parasut.php');
+	$facts = strpos($driver, '$invoice = erp_edoc_orders_sale_facts($invoice);');
+	pg_assert_true(($facts !== false) && ($facts < strpos($driver, '$document_missing = erp_edoc_parasut_document_missing($invoice);')));
 }
 
 function test_erp_edoc_several_orders_mixed_sales_refuse()
@@ -227,7 +292,15 @@ function test_erp_edoc_several_orders_total_on_random_invoices()
 {
 	mt_srand(20261231);
 	$refused = 0;
-	$most = 0;
+	$by_rate = function ($lines) {
+		$rates = array();
+
+		foreach ($lines as $line) {
+			$rates[number_format((float) $line['tax_rate'], 3, '.', '')][] = $line;
+		}
+
+		return $rates;
+	};
 
 	for ($run = 0; $run < 400; $run++) {
 		$include = $run % 2;
@@ -247,6 +320,11 @@ function test_erp_edoc_several_orders_total_on_random_invoices()
 			$built = prices_with_tax_parasut_test_order($rows, $include, mt_rand(0, 2) ? 0 : mt_rand(1, max(1, intdiv($subtotal, 4))), array('shipping' => mt_rand(0, 1) ? mt_rand(100, 6000) : 0));
 			$one = erp_order_lines($built[0], $built[1], true, true);
 			$lines = array_merge($lines, $one['lines']);
+
+			if (!$include) {
+				pg_assert_same(array(), erp_edoc_parasut_vat_shift(array_map('erp_line_at_its_price', $one['lines']))['refusal'], 'alone it goes as it is');
+			}
+
 			$sum += $one['totals']['grand_total'];
 		}
 
@@ -255,11 +333,21 @@ function test_erp_edoc_several_orders_total_on_random_invoices()
 		$lowered = erp_edoc_parasut_lowered_lines($lines);
 		pg_assert_same(array(), erp_edoc_parasut_vat_shift($lowered['lines'])['refusal'], 'run ' . $run . ' goes');
 		pg_assert_same($sum - $lowered['left'], prices_with_tax_parasut_test_total($lowered['lines']), 'run ' . $run . ' total');
-		$most = max($most, $lowered['left']);
+		$sent = $by_rate($lowered['lines']);
+
+		foreach ($by_rate($lines) as $rate => $of_rate) {
+			$owed = 0;
+
+			foreach ($of_rate as $line) {
+				$owed += (int) $line['line_total'] - (int) ($line['discount_amount'] ?? 0) + (int) $line['tax_total'];
+			}
+
+			$less = $owed - prices_with_tax_parasut_test_total($sent[$rate]);
+			pg_assert_true(($less === 0) || ($less === 1), 'run ' . $run . ' at ' . $rate . '%: never up, never more than one kurus down');
+		}
 	}
 
 	pg_assert_true($refused > 0, 'some totals cannot be reached as they are');
-	pg_assert_true($most <= 4, 'never more than a kurus a rate');
 	pg_assert_true(erp_edoc_parasut_goes_lower(array(1, 2)), 'several orders go lower');
 	pg_assert_false(erp_edoc_parasut_goes_lower(array()), 'a typed invoice does not');
 }

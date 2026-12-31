@@ -11,13 +11,13 @@ module: parasut
 ## What does the document say of its orders?
 - The description, at both providers: the invoice number and every order number ("Orders #5001, #5002"), cut at 255 characters with the rest counted (`erp_edoc_document_description()`). An unanswered create is found again by these words.
 - Paraşüt's `order_no` and `order_date` hold one order: with several neither is sent.
-- An internet sale's payment day and dispatch day: the last of the orders' days; one unknown day leaves the issue date, as for one order. Different payment methods go as `DIGER` (`erp_edoc_orders_sale_facts()`).
+- An internet sale's payment day and dispatch day: the last of the orders'; one unknown day leaves the issue date. Different payment methods go as `DIGER`. What the invoice holds goes first. Decided in `erp_edoc_orders_sale_decided()`, for the send and for "what is missing".
 - Internet sales beside other orders are refused for an e-Archive buyer (`erp_edoc_orders_mixed_refusal()`): the document states those facts for the whole invoice. An e-Invoice goes.
-- The carrier is the header's, empty where the orders differ: readiness names it as missing.
+- The carrier, name and number, is the one of the dispatch day's shipment; where no order left that day, or two carriers did, it is missing and the sentence names them. A person writes one in the e-Document card.
 
 ## How is the total kept at Paraşüt?
 - The invoice is the sum of its orders; Paraşüt computes VAT once a rate on the sum, so a rate's total can be one no amount reaches. `erp_edoc_parasut_goes_lower()` sends an invoice of several orders a kuruş lower a rate, as one of an order whose prices hold their tax ([[prices-with-tax-parasut-kurus]]); nothing stored changes.
-- Measured on 4,000 random invoices of 2 to 12 orders, prices without tax: without this 17.0% were refused (5% at two orders, over 20% from eight), of 2,000 with 2 to 50 orders 22.8%, the same orders alone 0%; with it none, at most three kuruş lower.
+- Measured on 4,000 random invoices of 2 to 12 orders, prices without tax: without this 17.0% were refused (2 to 50 orders: 22.8%), the same orders alone 0%; with it none, none higher, never over one kuruş a rate. Orders write no withholding, so none waits for that.
 - İşbaşı's driver has no such refusal.
 
 ## And orders the order screen already sent to Paraşüt?

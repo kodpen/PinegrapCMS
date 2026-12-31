@@ -1030,7 +1030,7 @@ function erp_edoc_isbasi_document_missing($invoice)
     }
 
     if (trim((string) ($invoice['carrier_title'] ?? '')) === '') {
-        $missing['carrier_title'] = lang('Carrier');
+        $missing['carrier_title'] = erp_edoc_carrier_missing_label($invoice);
     }
 
     $carrier_vkn = preg_replace('/\D/', '', (string) ($invoice['carrier_vkn'] ?? ''));

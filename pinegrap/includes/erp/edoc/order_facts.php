@@ -215,47 +215,111 @@ function erp_edoc_last_day($days)
 }
 
 /**
- * An internet sale of several orders as its e-Archive document states it: the
- * header leaves a fact empty where its orders differ. The document has one
- * payment day and one dispatch day: the last of the orders', so none of them
- * was paid or left after it; while one order's day is not known the field
- * stays empty and the driver states the issue date, as it does for one order.
- * Orders paid in different ways go as "other". A fact the header holds stays.
+ * An internet sale of several orders as its e-Archive document states it, for
+ * every reader of what the document says or misses: the orders' shipments are
+ * read here, and erp_edoc_orders_sale_decided() says the rest. Any other
+ * invoice comes back as it was.
  *
  * @param array $invoice  An erp_invoices row that passed erp_edoc_with_orders()
  * @return array  The invoice
  */
 function erp_edoc_orders_sale_facts($invoice)
 {
-    $rows = (array) ($invoice['order_facts'] ?? array());
-
-    if ((count($rows) < 2) || ((int) ($invoice['is_internet_sale'] ?? 0) !== 1)) {
+    if ((count((array) ($invoice['order_facts'] ?? array())) < 2) || ((int) ($invoice['is_internet_sale'] ?? 0) !== 1)) {
         return $invoice;
     }
 
+    foreach ($invoice['order_facts'] as $key => $row) {
+        if (!isset($row['shipment_date'])) {
+            $invoice['order_facts'][$key] += erp_order_shipment((int) $row['id']);
+        }
+    }
+
+    return erp_edoc_orders_sale_decided($invoice);
+}
+
+/**
+ * The value of each fact an e-Archive document of several orders states once,
+ * where the header left it empty because its orders differ. A fact the header
+ * holds stays. Pure.
+ *
+ * The payment day and the dispatch day are the last of the orders', so none of
+ * them was paid or left after it; while one order's day is not known the field
+ * stays empty and the driver states the issue date, as it does for one order.
+ * Orders paid in different ways go as "other". The carrier, name and number
+ * together, is the one whose shipment has the dispatch day; where no order
+ * left on that day, or those that did went by different carriers, it stays
+ * empty and carriers_differ names them.
+ *
+ * @param array $invoice  An erp_invoices row with order_facts, each row with its
+ *                        payment_date, shipment_date, carrier_title and carrier_vkn
+ * @return array  The invoice; carriers_differ is set only where they are the reason
+ */
+function erp_edoc_orders_sale_decided($invoice)
+{
+    $rows = (array) $invoice['order_facts'];
     $empty = function ($day) {
         return in_array((string) $day, array('', '0000-00-00'), true);
     };
 
-    if ($empty($invoice['payment_date'] ?? '')) {
-        $invoice['payment_date'] = erp_edoc_last_day(array_column($rows, 'payment_date')) ?: '0000-00-00';
-    }
-
-    if ($empty($invoice['shipment_date'] ?? '')) {
-        $days = array();
-
-        foreach ($rows as $row) {
-            $days[] = isset($row['shipment_date']) ? $row['shipment_date'] : erp_order_shipment((int) $row['id'])['shipment_date'];
+    foreach (array('payment_date', 'shipment_date') as $field) {
+        if ($empty($invoice[$field] ?? '')) {
+            $invoice[$field] = erp_edoc_last_day(array_column($rows, $field)) ?: '0000-00-00';
         }
-
-        $invoice['shipment_date'] = erp_edoc_last_day($days) ?: '0000-00-00';
     }
 
     if (trim((string) ($invoice['payment_method'] ?? '')) === '') {
         $invoice['payment_method'] = 'DIGER';
     }
 
+    if (trim(($invoice['carrier_title'] ?? '') . ($invoice['carrier_vkn'] ?? '')) !== '') {
+        return $invoice;
+    }
+
+    $all = array();
+    $of_day = array();
+
+    foreach ($rows as $row) {
+        $title = trim((string) ($row['carrier_title'] ?? ''));
+        $number = trim((string) ($row['carrier_vkn'] ?? ''));
+        $name = trim($title . (($number !== '') ? ' (' . $number . ')' : ''));
+        $carrier = array('carrier_title' => $title, 'carrier_vkn' => $number);
+
+        if ($name !== '') {
+            $all[$name] = $name;
+        }
+
+        if (!$empty($invoice['shipment_date']) && ((string) $row['shipment_date'] === (string) $invoice['shipment_date'])) {
+            $of_day[$name] = $carrier;
+        }
+    }
+
+    if (count($of_day) === 1) {
+        return array_merge($invoice, reset($of_day));
+    }
+
+    if (count($all) > 1) {
+        $invoice['carriers_differ'] = implode(', ', $all);
+    }
+
     return $invoice;
+}
+
+/**
+ * The name of the missing carrier field, with the carriers of the orders where
+ * they are why it is empty (erp_edoc_orders_sale_decided()). Pure.
+ *
+ * @param array $invoice
+ * @return string
+ */
+function erp_edoc_carrier_missing_label($invoice)
+{
+    $differ = (string) ($invoice['carriers_differ'] ?? '');
+
+    return ($differ === '') ? lang('Carrier') : lang(array(
+        'string' => 'Carrier (the orders of this invoice went by different ones: {var:1}; write the one the document states)',
+        'vars' => $differ,
+    ));
 }
 
 /**
