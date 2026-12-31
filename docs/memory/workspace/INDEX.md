@@ -1022,6 +1022,7 @@
 - sale-flags-ask-a-person.md: Putting a product on sale and switching an offer are asked of a person when an assistant does it, and can be undone for 7 days: the key asks, who reads it, the card, its Undo [decision: here]
 - saved-replies-hunt.md: Second bug hunt of Workspace saved replies (2026-12-19): the e-mail/WhatsApp/SMS answer filled {customer}/{order} from the box's channel; fixed; what read clean and what was left
 - scheduled-actions-hunt.md: The bug hunt in scheduled actions (2026-12-01, PR #12707): scheduled.php and scheduled_draft.php, when one runs, its rules, one started by another; the two faults fixed, what read clean
+- scheduled-change-said-in-channel.md: What a change applied at its scheduled time, or by a flow's change box, had to say stands under its line in the channel, each reader by their own right; the bell gets a general line [decision: here]
 - scheduled-dates-site-format.md: Scheduled actions' dates and times follow the site's format (rule text, next run, {{date}}, digest, summary, certificate check); a chain's kept line names the date (#17815)
 - scheduled-disabled-creator.md: A disabled creator's own scheduled action or message: left out of the timed run and event watcher, skipped on other starts, row kept for re-enabling [decision: decisions-made-product-291.md]
 - scheduled-message-cut-off.md: A scheduled message whose Send now (or posting) died: let go after 600 s so Edit, Delete and Send now work, looked for in the channel so it is never posted twice (#17815)
