@@ -1878,6 +1878,13 @@ function pg_order_complete_lines($order_id, array $lines, array $order)
         // Stock and a calendar event's spots.
         pg_order_complete_line_stock($product, $actor, $stock_location_id, $stock_ref, (string) ($order['stock_source'] ?? 'checkout'));
 
+        // With a piece in the shop the pre-order did not run above; the units
+        // a counter sale fell short of wait for its day all the same.
+        if (($preorder_date === '') && ((string) ($order['type'] ?? '') === 'local')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/counter_handover.php');
+            $preorder_date = pg_counter_line_wait_short($product['order_item_id'], $preorder_today);
+        }
+
         // The units the line took are no longer held: kept until the end of
         // the completion they were counted twice (off the stock and as held)
         // while the forms, e-mails and campaigns below ran, and another
