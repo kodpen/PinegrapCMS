@@ -1,6 +1,6 @@
 ---
 name: contact-number-since
-description: Since when a contact number is today's holder's: a reader of a person's records by contact number leaves out what was made before that day, through one function; its list, limits, speed
+description: Since when a contact number is today's holder's: a reader of a person's records leaves out what was made before that day, and such a record takes nothing from today's card; lists, limits, speed
 module: contact_number_since
 ---
 
@@ -17,6 +17,12 @@ module: contact_number_since
 - The day's column of each table is that of `privacy_old_numbers.php`; a row without a day is left out.
 - A fee order (a form's fee, a booking's deposit) has `order_date` NULL until it is paid; the payment writes the day with the status. Until then `pg_contact_since_rows()` takes the day of its submission or booking, by the order's `id`.
 - A new reader is added to `_contact_since_readers()` in `tests/contact_number_since_test.php`, by file and function.
+
+## What does a record take from its contact's card?
+- Architect (2026-12-31): a record of an earlier holder takes nothing from today's holder's card. Where the record holds an address or name of its own, that is used; where it does not, nothing is sent, and the log or record the place already has says why.
+- `pg_contact_since_of($table, $id, $contact_id)`: the contact a record may be read with, 0 when it is an earlier holder's. No extra query for a number never given again.
+- `create_auto_email_campaigns()` is told the record in `record`, `array($table, $id)`; it asks once for every caller.
+- A place that reads a card by a record's contact number stands in the closed list of `tests/contact_card_readers_test.php`, as asking or with why it need not; a new one turns the test red.
 
 ## Which rows does a reader keep all the same?
 - A marketing refusal: it goes on stopping mail and SMS under the number. A permission does not go on.
