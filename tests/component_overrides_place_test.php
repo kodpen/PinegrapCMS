@@ -178,6 +178,37 @@ function test_component_overrides_place_save_key_takes_the_words()
 	pg_assert_same(array(array('step {"of_t":"Three"}', 'render'), array('_place' => array('of_t' => 'Four'))), $out['left'], 'what is typed after the save is a step of its own');
 }
 
+// Space in the open text of a placed button: the browser takes the key as a
+// click on the button, so the editor writes the space itself; elsewhere the
+// browser types it. Nothing listens once the typing has ended.
+function test_component_overrides_place_space_in_a_button()
+{
+	$kit = "var spaces = 0, on = {}, inButton = true;\n"
+		. "kit.sharedCache[5] = { tree: { _id: 'r', type: 'root', props: {}, children: [{ _id: 't', type: 'semantic', props: { tag: 'button', text: 'Book', _open: [{ id: 'of_t', kind: 'text', label: 'Title' }] }, children: [] }] } };\n"
+		. "kit.saveState = function () {}; kit.render = function () {}; kit._sdIsSaveKey = function () { return false; };\n"
+		. "kit._sdInsertEditSpace = function (at) { if (at === el) spaces++; };\n"
+		. "var ref = { props: {} };\n"
+		. "var el = { innerHTML: 'Book', get textContent() { return this.innerHTML; }, isContentEditable: false, classList: { add: function () {}, remove: function () {} },\n"
+		. " closest: function (s) { return s === 'button' && inButton ? el : null; }, setAttribute: function () {}, removeAttribute: function () {}, focus: function () {},\n"
+		. " addEventListener: function (t, f) { on[t] = f; }, removeEventListener: function (t) { delete on[t]; } };\n"
+		. "function key(k) { var e = { key: k, prevented: false, stopped: false, preventDefault: function () { e.prevented = true; }, stopPropagation: function () { e.stopped = true; } }; on.keydown(e); return [e.prevented, e.stopped, spaces]; }\n";
+	$out = component_overrides_place_node(
+		"part.typeIn(el, ref, 5, 'of_t'); out = { button: key(' '), letter: key('a') };\n"
+		. "inButton = false; out.other = key(' '); inButton = true;\n"
+		. "el.innerHTML = 'Book a table'; out.enter = key('Enter'); out.kept = ref.props._place; out.listens = !!on.keydown;",
+		$kit
+	);
+	if ($out === null) {
+		return;
+	}
+	pg_assert_same(array(true, true, 1), $out['button'], 'the space is written and the button is not pressed');
+	pg_assert_same(array(false, false, 1), $out['letter'], 'a letter is typed by the browser');
+	pg_assert_same(array(false, false, 1), $out['other'], 'outside a button the browser types the space');
+	pg_assert_same(array(true, true, 1), $out['enter'], 'Enter ends the typing');
+	pg_assert_same(array('of_t' => 'Book a table'), $out['kept'], 'the words are kept with their spaces');
+	pg_assert_same(false, $out['listens'], 'a button that is not open for typing keeps its Space');
+}
+
 function test_component_overrides_place_core_entry_points()
 {
 	$src = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');

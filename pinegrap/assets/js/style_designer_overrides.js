@@ -924,6 +924,12 @@ StyleDesigner.definePart('overrides', function (K) {
             if (K._sdIsSaveKey(e)) { takeForSave(); return; }
             if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(false); }
             else if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); finish(true); }
+            // A button takes Space as a click on itself, which ends the typing.
+            else if ((e.key === ' ' || e.key === 'Spacebar') && el.closest('button')) {
+                e.preventDefault();
+                e.stopPropagation();
+                K._sdInsertEditSpace(el);
+            }
         };
         var onBlur = function () { finish(true); };
         el.addEventListener('keydown', onKey, true);

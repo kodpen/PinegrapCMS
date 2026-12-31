@@ -117049,6 +117049,7 @@ const StyleDesigner = (function () {
             _sdFxSpec: _sdFxSpec,
             _sdFxTakes: _sdFxTakes,
             _sdImgInRatio: _sdImgInRatio,
+            _sdInsertEditSpace: _sdInsertEditSpace,
             _sdIsContentLevel: _sdIsContentLevel,
             _sdIsFormStepBreak: _sdIsFormStepBreak,
             _sdIsSaveKey: _sdIsSaveKey,
