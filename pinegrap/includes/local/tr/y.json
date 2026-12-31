@@ -1341,6 +1341,7 @@
     "Your membership": "Üyeliğiniz",
     "Your membership at {var:1}": "{var:1} üyeliğiniz",
     "Your membership at {var:1} is confirmed and belongs to your account now.": "{var:1} üyeliğiniz onaylandı ve artık hesabınıza bağlı.",
+    "Your membership ended on {var:1}.": "Üyeliğiniz {var:1} tarihinde sona erdi.",
     "Your membership ended on {var:1}. Member pages stay closed until the membership is renewed.": "Üyeliğiniz {var:1} tarihinde sona erdi. Üyelere özel sayfalar, üyeliğiniz yenilenene kadar size kapalıdır.",
     "Your membership is active. You are now signed in.": "Üyeliğiniz etkinleştirildi. Giriş yaptınız.",
     "Your membership is open in your account.": "Üyeliğiniz hesabınızda açık.",
