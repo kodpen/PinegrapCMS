@@ -31,7 +31,7 @@ function pg_mail_setup_recipes()
         'order_abandoned'            => 'cart_left',
         'order_review_request'       => 'review_due',
         'product_ordered'            => 'product_ordered',
-        'credit_expiring'            => 'credit_ending',
+        'credit_expiring'            => 'credit_ending_mail',
         'access_ending'              => 'access_ending',
         'subscription_price_changed' => 'subscription_price',
         'subscription_updated'       => 'subscription_changed',

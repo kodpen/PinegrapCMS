@@ -12,7 +12,7 @@ module: mail_setup_door
 | `cart_left` | `order.abandoned` | 1 day | marketing |
 | `review_due` | `order.review_due` | 7 days | marketing |
 | `product_ordered` | `order.product_ordered` | 1 day | marketing |
-| `credit_ending` | `credit.expiring` | none | info |
+| `credit_ending_mail` | `credit.expiring` | none | info |
 | `access_ending` | `access.ending`, 7 days before | none | info |
 | `subscription_price` | `subscription.price_changed` | none | info |
 | `subscription_changed` | `subscription.updated` | none | info |

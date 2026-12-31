@@ -48,7 +48,7 @@ function ws_flow_recipes_customers($make)
                 lang('Last day to use it: {{trigger.last_day_text|none, it does not expire}}'))),
         ), lang('Only for credit your team gives by hand. If a campaign profile already writes about store credit, the customer gets two e-mails.'),
             array('only_when' => array(array('field' => 'trigger.kind', 'op' => 'eq', 'value' => 'manual')))),
-        $make->recipe('credit_ending', lang('Say that store credit ends soon'), 'bi-hourglass-bottom', array('event:credit.expiring'), array(
+        $make->recipe('credit_ending_mail', lang('Say that store credit ends soon'), 'bi-hourglass-bottom', array('event:credit.expiring'), array(
             $make->mail(lang('Your store credit ends soon'), array($make->greeting('credit_name'),
                 lang(array('string' => 'You have {var:1} of store credit left. The last day to use it is {var:2}.', 'vars' => array('^^credit_left^^', '^^credit_last_day^^'))),
                 lang('It is used at checkout when you are signed in.') . $make->when_filled(lang(array('string' => 'Your account: {var:1}', 'vars' => array('^^credit_account_url^^'))), "\n"))),

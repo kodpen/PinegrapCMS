@@ -33,7 +33,7 @@ function flow_recipes_mail_test_list()
 		'cart_left'            => array('carts', 'order.abandoned', 'order_abandoned', array('delay', 'email'), 'marketing'),
 		'review_due'           => array('reviews', 'order.review_due', 'order_review_request', array('delay', 'email'), 'marketing'),
 		'product_ordered'      => array('orders', 'order.product_ordered', 'product_ordered', array('delay', 'email'), 'marketing'),
-		'credit_ending'        => array('customers', 'credit.expiring', 'credit_expiring', array('email'), 'info'),
+		'credit_ending_mail'        => array('customers', 'credit.expiring', 'credit_expiring', array('email'), 'info'),
 		'access_ending'        => array('customers', 'access.ending', 'access_ending', array('email'), 'info'),
 		'subscription_price'   => array('subscriptions', 'subscription.price_changed', 'subscription_price_changed', array('email'), 'info'),
 		'subscription_changed' => array('subscriptions', 'subscription.updated', 'subscription_updated', array('email'), 'info'),
