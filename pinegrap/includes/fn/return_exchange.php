@@ -215,17 +215,16 @@ function pg_return_exchange_agreed(array $rows, $order_id)
         return array();
     }
 
-    $accounts = (array) db_items("SELECT erp_accounts.id, erp_accounts.kind, erp_accounts.status
-        FROM orders
-        INNER JOIN erp_accounts ON (erp_accounts.id = orders.erp_account_id)
-            OR ((COALESCE(orders.erp_account_id, 0) = 0) AND (orders.user_id > 0) AND (orders.contact_id > 0)
-                AND (erp_accounts.contact_id = orders.contact_id))
-        WHERE orders.id = '" . (int) $order_id . "'
-        ORDER BY erp_accounts.id ASC
-        LIMIT 1");
-    $account = $accounts[0] ?? null;
+    $order = (array) db_item("SELECT erp_account_id, user_id, contact_id, order_date FROM orders WHERE id = '" . (int) $order_id . "'");
+    $account_id = (int) ($order['erp_account_id'] ?? 0);
 
-    if (($account === null) || ((string) $account['status'] !== 'active') || !in_array((string) $account['kind'], array('customer', 'both'), true)) {
+    if (($account_id <= 0) && ((int) ($order['user_id'] ?? 0) > 0)) {
+        $account_id = pg_contact_account_of_order($order)['id'];
+    }
+
+    $account = ($account_id > 0) ? db_item("SELECT id, kind, status FROM erp_accounts WHERE id = '" . $account_id . "'") : null;
+
+    if (!is_array($account) || ((string) $account['status'] !== 'active') || !in_array((string) $account['kind'], array('customer', 'both'), true)) {
         return array();
     }
 

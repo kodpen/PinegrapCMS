@@ -368,7 +368,8 @@ function pg_local_order_account_open($user, $account_id)
     $contact_id = db_value("SELECT contact_id FROM erp_accounts WHERE id = '" . (int) $account_id . "' LIMIT 1");
 
     // No answer opens nothing.
-    return is_numeric($contact_id) && (((int) $contact_id <= 0) || pg_local_order_contact_open($user, (int) $contact_id));
+    return is_numeric($contact_id) && (((int) $contact_id <= 0)
+        || ((pg_contact_account_holder($account_id, $contact_id) === 'theirs') && pg_local_order_contact_open($user, (int) $contact_id)));
 }
 
 /**
@@ -429,7 +430,7 @@ function pg_local_order_customer_read($contact_id, $account_id, $separate = fals
             $label = ($label !== '') ? $label : ('#' . $contact_id);
             // The account the contact is linked to, when it has one; the ERP
             // opens one from the card otherwise, at invoicing.
-            $account_id = $erp ? (int) db_value("SELECT id FROM erp_accounts WHERE contact_id = '" . $contact_id . "' ORDER BY id ASC LIMIT 1") : 0;
+            $account_id = $erp ? pg_contact_account_id($contact_id) : 0;
 
             if ($erp && ($account_id <= 0)) {
                 $match = erp_account_match_for_contact($contact_id);
@@ -443,7 +444,7 @@ function pg_local_order_customer_read($contact_id, $account_id, $separate = fals
         $account = db_item("SELECT id, title, contact_id FROM erp_accounts WHERE id = '" . $account_id . "' LIMIT 1");
         if ($account) {
             $label = (string) $account['title'];
-            $contact_id = (int) $account['contact_id'];
+            $contact_id = pg_contact_of_account($account_id);
         } else {
             $account_id = 0;
         }
