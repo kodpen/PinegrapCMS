@@ -30,4 +30,4 @@ Architect (2026-12-31):
 2. Money a service reports marks that order alone paid; the invoice stays open and no receipt is written by itself. The order's ERP card says so until the receipt is on the invoice. Reminders, late fee and credit limit ask at most the sum of the unpaid orders.
 3. A part receipt is the invoice's. Paid in full, the orders left are marked paid; one paid through the service is not touched.
 
-Related: docs/memory/erp/invoice-several-orders-money.md, docs/memory/erp/invoice-several-orders-returns.md, docs/memory/erp/invoice-several-orders-lines.md, docs/memory/erp/erp-order-documents-flow.md, docs/memory/erp/erp-books-start-date.md, docs/memory/erp/erp-stock-moves-and-cost.md, docs/memory/workflow/decisions-made-schema-145.md
+Related: docs/memory/erp/invoice-several-orders-money.md, docs/memory/erp/invoice-several-orders-waybills.md, docs/memory/erp/invoice-several-orders-returns.md, docs/memory/erp/invoice-several-orders-lines.md, docs/memory/erp/erp-order-documents-flow.md, docs/memory/erp/erp-books-start-date.md, docs/memory/erp/erp-stock-moves-and-cost.md, docs/memory/workflow/decisions-made-schema-145.md

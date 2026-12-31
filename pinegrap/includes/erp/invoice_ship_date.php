@@ -108,6 +108,83 @@ function erp_invoice_ship_date_write($invoice, $date)
 }
 
 /**
+ * The ship date and the carrier an invoice of several orders states: each
+ * only where every order says the same, as when it is written
+ * (erp_invoice_orders_sale()). Orders that left on different days, or one that
+ * has not left, give no day; each order's own is on its delivery note. Pure.
+ *
+ * @param array $shipments  order id => erp_order_shipment()
+ * @param array $notes      The orders' open erp_waybills rows, oldest first:
+ *                          what an order does not say itself, its first note
+ *                          that knows it does
+ * @return array  shipment_date, carrier_title, carrier_vkn, as erp_order_shipment()
+ */
+function erp_invoice_shipment_stated(array $shipments, array $notes = array())
+{
+    foreach ($notes as $note) {
+        $order_id = (int) $note['order_id'];
+
+        if (!isset($shipments[$order_id])) {
+            continue;
+        }
+
+        $day = (string) $note['ship_date'];
+
+        if (((string) $shipments[$order_id]['shipment_date'] === '0000-00-00') && ($day !== '') && ($day !== '0000-00-00')) {
+            $shipments[$order_id]['shipment_date'] = $day;
+        }
+
+        if ((trim((string) $shipments[$order_id]['carrier_title']) === '') && (trim((string) $note['carrier_title']) !== '')) {
+            $shipments[$order_id]['carrier_title'] = trim((string) $note['carrier_title']);
+            $shipments[$order_id]['carrier_vkn'] = trim((string) $note['carrier_vkn']);
+        }
+    }
+
+    $none = array('shipment_date' => '0000-00-00', 'carrier_title' => '', 'carrier_vkn' => '');
+
+    if (!$shipments) {
+        return $none;
+    }
+
+    // The rest of the sale is not asked about: the same on every order.
+    $rest = array('is_internet_sale' => 0, 'web_address' => '', 'payment_method' => '', 'payment_date' => '0000-00-00');
+
+    return array_intersect_key(erp_invoice_orders_sale(array_map(function ($shipment) use ($rest) {
+        return $shipment + $rest;
+    }, array_values($shipments))), $none);
+}
+
+/**
+ * erp_invoice_shipment_stated() of these orders, read from the database.
+ *
+ * @param int[] $order_ids  erp_invoice_orders()
+ * @param array $days       order id => 'Y-m-d' or '0000-00-00': the day to
+ *                          take in place of the order's, as it stood before a save
+ * @return array
+ */
+function erp_invoice_orders_shipment(array $order_ids, array $days = array())
+{
+    $order_ids = array_map('intval', $order_ids);
+
+    if (!$order_ids) {
+        return erp_invoice_shipment_stated(array());
+    }
+
+    $shipments = array();
+
+    foreach ($order_ids as $order_id) {
+        $shipments[$order_id] = erp_order_shipment($order_id);
+
+        if (isset($days[$order_id])) {
+            $shipments[$order_id]['shipment_date'] = ($days[$order_id] !== '') ? $days[$order_id] : '0000-00-00';
+        }
+    }
+
+    return erp_invoice_shipment_stated($shipments, (array) db_items("SELECT order_id, ship_date, carrier_title, carrier_vkn FROM erp_waybills
+        WHERE order_id IN (" . implode(', ', $order_ids) . ") AND status <> 'cancelled' ORDER BY id ASC"));
+}
+
+/**
  * Carries the day an order's goods left onto its invoice
  * (erp_invoice_ship_date_next()). Called once the order's addresses or
  * parcels are written.
@@ -126,6 +203,18 @@ function erp_invoice_ship_date_follow($order_id, $before, $estimate = '')
         return false;
     }
 
+    $orders = erp_invoice_orders($invoice);
+
+    // An invoice of several orders states the day all of them left on, and
+    // was never given an estimate.
+    if (count($orders) > 1) {
+        $date = erp_invoice_ship_date_next((string) $invoice['shipment_date'],
+            erp_invoice_orders_shipment($orders, array((int) $order_id => (string) $before))['shipment_date'],
+            erp_invoice_orders_shipment($orders)['shipment_date']);
+
+        return ($date !== null) && erp_invoice_ship_date_write($invoice, $date);
+    }
+
     // A delivery note states its own day, which can equal the estimate.
     if (((string) $estimate !== '') && db_value("SELECT id FROM erp_waybills WHERE order_id = '" . (int) $order_id . "' AND status <> 'cancelled' AND ship_date = '" . escape($estimate) . "' LIMIT 1")) {
         $estimate = '';
@@ -139,7 +228,8 @@ function erp_invoice_ship_date_follow($order_id, $before, $estimate = '')
 /**
  * How an invoice's ship date and its order's differ, or null when there is
  * nothing to say: they agree, nothing of the order has left, or a
- * document that went or was cancelled never stated one.
+ * document that went or was cancelled never stated one. For an invoice of
+ * several orders the date is the one all of them say.
  *
  * The row does not say when a date was changed, so the text states what each
  * says now.
@@ -150,13 +240,15 @@ function erp_invoice_ship_date_follow($order_id, $before, $estimate = '')
  */
 function erp_invoice_ship_date_difference($invoice)
 {
-    if (((int) $invoice['order_id'] <= 0) || ((string) $invoice['direction'] !== 'sales') || ((string) $invoice['doc_type'] !== 'invoice')) {
+    if (((string) $invoice['direction'] !== 'sales') || ((string) $invoice['doc_type'] !== 'invoice') || !($orders = erp_invoice_orders($invoice))) {
         return null;
     }
 
+    $shared = (count($orders) > 1);
+
     $own = (string) $invoice['shipment_date'];
     $own = ($own !== '0000-00-00') ? $own : '';
-    $date = erp_order_shipment((int) $invoice['order_id'])['shipment_date'];
+    $date = ($shared ? erp_invoice_orders_shipment($orders) : erp_order_shipment($orders[0]))['shipment_date'];
     $open = erp_invoice_ship_date_open($invoice);
 
     if (($date === '0000-00-00') || ($date === $own) || (!$open && ($own === ''))) {
@@ -165,7 +257,17 @@ function erp_invoice_ship_date_difference($invoice)
 
     $vars = array(prepare_form_data_for_output($date, 'date', false), ($own !== '') ? prepare_form_data_for_output($own, 'date', false) : '');
 
-    if ($open) {
+    if ($shared) {
+        if ($open) {
+            $text = ($own !== '')
+                ? lang(array('string' => 'The ship date of the orders is {var:1}, this invoice says {var:2}.', 'vars' => $vars))
+                : lang(array('string' => 'The ship date of the orders is {var:1}, this invoice has none.', 'vars' => $vars[0]));
+        } elseif ((string) $invoice['status'] === 'cancelled') {
+            $text = lang(array('string' => 'The ship date of the orders is now {var:1}. The invoice is cancelled and keeps {var:2}.', 'vars' => $vars));
+        } else {
+            $text = lang(array('string' => 'The ship date of the orders is now {var:1}. The e-document of this invoice went with {var:2}, so the invoice keeps it.', 'vars' => $vars));
+        }
+    } elseif ($open) {
         $text = ($own !== '')
             ? lang(array('string' => 'The order\'s ship date is {var:1}, this invoice says {var:2}.', 'vars' => $vars))
             : lang(array('string' => 'The order\'s ship date is {var:1}, this invoice has none.', 'vars' => $vars[0]));
@@ -195,7 +297,7 @@ function erp_invoice_ship_date_use_order($invoice_id)
     }
 
     return array('success' => true, 'error' => '', 'message' => lang(array(
-        'string' => 'The invoice\'s shipment date is now {var:1}, as on the order.',
+        'string' => (count(erp_invoice_orders($invoice)) > 1) ? 'The invoice\'s shipment date is now {var:1}, as on its orders.' : 'The invoice\'s shipment date is now {var:1}, as on the order.',
         'vars' => prepare_form_data_for_output($difference['date'], 'date', false),
     )));
 }
