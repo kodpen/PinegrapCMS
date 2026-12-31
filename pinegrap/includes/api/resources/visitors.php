@@ -134,11 +134,12 @@ function api_traffic_report_schema() {
 }
 
 // One page, product, product group or form record, with its views. A
-// record is named by its title, with its form's name.
+// record is named by its title, with its form's name; a product by its code,
+// which integrations match on, by its name when it has none.
 function api_top_content_present($row) {
 
 	return array(
-		'label'     => (string)$row['label'],
+		'label'     => (string)(isset($row['product_code']) ? $row['product_code'] : $row['label']),
 		'url'       => (string)$row['url'],
 		'views'     => (int)$row['views'],
 		'page_id'   => ((int)$row['page_id'] > 0) ? (int)$row['page_id'] : null,
