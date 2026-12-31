@@ -25,7 +25,7 @@ description: The Site keeper's own row (ws_site_keepers): one a site, its states
 ## What opens it?
 - `WS_SITE_KEEPER_OPEN`, true in the code since 2026.11.0. A site's `data/config.php` can name it false: then it is offered nowhere, none can be set up, no row is drawn and one that was set up starts nothing.
 - The settings' search finds its row (`pgset-ws-keeper`, `includes/settings/registry.php`).
-- The row "Site keeper" of Site Settings › Assistants and agents is built (`site_keeper_card.php`), for an administrator: one sentence, with "Open the Site keeper" where it is offered and the contact link where it is not. No pill, no lock, no word of a refusal; the same under a private label, as Pinegrap AI's own sentence is.
+- The row "Site keeper" of Site Settings › Assistants and agents is for an administrator (`site_keeper_card.php`); its four forms: `ui/settings-keeper-row.md`.
 
 ## What does the API give?
 - `GET /workspace/site-keeper` (scope `workspace:read`, a tool over MCP too): offered, state, assistant and its name, share, when it was set up, allowed and ended. No route writes it.

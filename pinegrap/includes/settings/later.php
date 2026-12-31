@@ -115,11 +115,13 @@ function pg_settings_later_script()
     return '
     <script>
     (function () {
+        // The dialog drew a pane again: what it drew open is read.
         if (window.pgSettingsLaterBound) {
+            setTimeout(window.pgSettingsLaterBound, 0);
             return;
         }
 
-        window.pgSettingsLaterBound = true;
+        window.pgSettingsLaterBound = wakeOpen;
 
         var words = ' . json_encode($words, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) . ';
 
@@ -200,10 +202,17 @@ function pg_settings_later_script()
             });
         }).observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: [\'class\', \'open\'] });
 
-        // A pane drawn with its row or drawer already open.
-        setTimeout(function () {
+        // A pane drawn with its row or drawer already open. On the page this
+        // script stands before the rows under it, so the whole page is waited for.
+        function wakeOpen() {
             Array.prototype.forEach.call(document.querySelectorAll(\'.pg-sm-drawer.is-open, dialog[open], .pg-set-fold-item.is-open\'), wake);
-        }, 0);
+        }
+
+        if (document.readyState === \'loading\') {
+            document.addEventListener(\'DOMContentLoaded\', wakeOpen);
+        } else {
+            setTimeout(wakeOpen, 0);
+        }
     })();
     </script>';
 }
