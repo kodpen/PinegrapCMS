@@ -63,6 +63,7 @@
     "1 change on {page}": "1 modification sur {page}",
     "1 change on {var:1}": "1 modification sur {var:1}",
     "1 change to {var:1}": "1 modification : {var:1}",
+    "1 changed page waits for Publish.": "1 page modifiée attend « Publier ».",
     "1 check": "1 contrôle",
     "1 chosen table could not be found.": "1 tableau choisi est introuvable.",
     "1 click": "1 clic",

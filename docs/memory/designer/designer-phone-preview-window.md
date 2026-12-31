@@ -5,7 +5,7 @@ description: The "Preview on a phone" window as built (PP2, #11578): its row in 
 
 ## Where does it open from?
 - The Preview menu's second row "Preview on a phone" (`#sd-vb-phone`), shown where "Share the prototype…" shows (`_pgPrototypeShareReady()`), and the command palette's "Preview on a phone" under the same rule. No button in any bar.
-- Both call `_sdPhoneOpen()`, which runs the part `phone` (`assets/js/style_designer_phone.js`, `designer-parts-on-demand.md`) with a host from `_sdPhoneHost()`: the design, the page on screen (its id once saved, draft or on the site; a draft link starts on it only when it is a draft, else on the first draft), `dirty()` over every page and `save(done)`, the main button's save.
+- Both call `_sdPhoneOpen()`, which runs the part `phone` (`assets/js/style_designer_phone.js`, `designer-parts-on-demand.md`) with a host from `_sdPhoneHost()`: the design, the page on screen (its id once saved, draft or on the site; a draft link starts on it only when it is a draft, else on the first draft), `dirty()` (pages its Save writes) and `save(done)` (`_pgSaveOpenPage()`).
 - The part is handed only to roles 0-1 where share links work (`$sd_phone` in `includes/designer_screen.php`).
 
 ## What does it ask the server?
