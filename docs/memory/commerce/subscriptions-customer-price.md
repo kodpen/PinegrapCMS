@@ -14,7 +14,7 @@ module: subscription_customer_price
 
 ## What does the panel say of a changed price?
 - Edit Product, under Unit Price: how many subscriptions go on renewing the product, from which renewal a changed price is charged, and whether the customers are e-mailed (`pg_subscription_price_hint()`). Not for a donation. The lists, the bulk edits and the import: [[price-change-names-subscriptions]].
-- Subscriptions list: the told amount and its date under the amount; a warning while such rows are shown and no campaign profile with the action Subscription Price Changed is on. Its link is only for staff who may open the campaign profiles.
+- Subscriptions list: the told amount and its date under the amount; a warning while such rows are shown and no campaign profile with the action Subscription Price Changed is on, nor a flow that mails each of them (`flow-mails-the-customer.md`). Its link is only for staff who may open the campaign profiles.
 - Site Log: "… customers were told of a new amount" only with such a profile, else that no e-mail told them. Before, it said "told" either way.
 
 Tests: `tests/subscription_price_rise_test.php`.
