@@ -413,6 +413,18 @@ function test_privacy_export_names_receipts_and_deposits()
 	}
 }
 
+// An invoice of several orders names the person's own orders alone.
+function test_privacy_export_shared_invoice_names_their_orders()
+{
+	$rows = array(array('id' => '1', 'order_id' => '11'), array('id' => '3', 'order_id' => '0', 'full_number' => 'INV-3'), array('id' => '4', 'order_id' => '0'), array('id' => '5', 'order_id' => '0'));
+	$out = pg_privacy_export_shared_invoices($rows, array(1 => array(11), 3 => array(22, 21, 40), 4 => array(), 5 => array(41)), array('21', '22', '11'));
+
+	pg_assert_same($rows[0], $out[0], 'an invoice of one order as before');
+	pg_assert_same($rows[1] + array('order_ids' => array(22, 21)), $out[1], 'order 40 is somebody else\'s');
+	pg_assert_same($rows[2], $out[2], 'a typed one as before');
+	pg_assert_same($rows[3] + array('order_ids' => array()), $out[3]);
+}
+
 // A pending group consent (a double opt-in mail not answered) is shown as waiting, never as given.
 function test_privacy_export_summary_pending_consent()
 {

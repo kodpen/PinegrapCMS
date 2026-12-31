@@ -79,6 +79,7 @@ foreach (array(
 	'subscriptions'       => 'id INTEGER PRIMARY KEY, user_id INTEGER, order_id INTEGER',
 	'subscription_events' => 'id INTEGER PRIMARY KEY, subscription_id INTEGER, kind, detail',
 	'erp_invoices'        => 'id INTEGER PRIMARY KEY, account_id INTEGER, order_id INTEGER, notes',
+	'erp_invoice_items'   => 'invoice_id INTEGER, line_no INTEGER, order_id INTEGER',
 	'files'               => 'id INTEGER PRIMARY KEY, erp_doc_type, erp_doc_id INTEGER',
 ) as $table => $columns) {
 	$pdo->exec('CREATE TABLE ' . $table . ' (' . $columns . ')');

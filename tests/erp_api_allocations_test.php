@@ -35,7 +35,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/erp/api.php');
 function erp_api_allocations_test_ledger($change = array())
 {
 	$invoice = function ($id, $total, $more = array()) {
-		return array_merge(array('id' => $id, 'account_id' => 3, 'direction' => 'sales', 'doc_type' => 'invoice', 'status' => 'issued',
+		return array_merge(array('id' => $id, 'account_id' => 3, 'order_id' => 0, 'direction' => 'sales', 'doc_type' => 'invoice', 'status' => 'issued',
 			'currency' => 'USD', 'exchange_rate' => '1', 'full_number' => 'INV-' . $id, 'grand_total' => $total, 'paid_total' => 0), $more);
 	};
 
@@ -83,6 +83,9 @@ function answer($status, $body, $code = '', $field = '', $message = '')
 		'calls' => $GLOBALS['calls'], 'settlements' => $GLOBALS['l']['settlements'], 'open_transaction' => !empty($GLOBALS['before'])));
 	exit(0);
 }
+
+// The lines name no order in this schema.
+function pg_schema_has($table, $column = '') { return $column !== 'order_id'; }
 
 function lang($text)
 {
@@ -225,7 +228,7 @@ function erp_over_allocated_free($invoice_id, $seen, $by, $txn_id)
 }
 
 // The real checks: only the functions stubbed above are left out.
-foreach (array('held_deposit.php', 'settlement.php', 'cash.php', 'over_allocated.php', 'api_resources.php') as $name) {
+foreach (array('invoice_orders.php', 'held_deposit.php', 'settlement.php', 'cash.php', 'over_allocated.php', 'api_resources.php') as $name) {
 	$code = (string) file_get_contents($pg_dir . '/includes/erp/' . $name);
 	$code = preg_replace_callback('/^function (\w+)\(/m', function ($m) {
 		return 'function ' . (function_exists($m[1]) ? 'real_' : '') . $m[1] . '(';

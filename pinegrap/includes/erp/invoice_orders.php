@@ -109,6 +109,106 @@ function erp_invoice_orders($invoice)
 }
 
 /**
+ * erp_invoice_orders() of several invoices, their lines in one read.
+ *
+ * @param array $invoices  erp_invoices rows (id, order_id)
+ * @return array  Invoice id => its orders, every invoice given among them
+ */
+function erp_invoices_orders($invoices)
+{
+    $orders = array();
+    $lines = array();
+
+    foreach ($invoices as $invoice) {
+        $orders[(int) $invoice['id']] = erp_invoice_orders_from($invoice, array());
+
+        if ((int) $invoice['order_id'] <= 0) {
+            $lines[] = (int) $invoice['id'];
+        }
+    }
+
+    if (!$lines || !erp_invoice_line_orders_ready()) {
+        return $orders;
+    }
+
+    foreach ((array) db_items("SELECT invoice_id, order_id FROM erp_invoice_items
+        WHERE invoice_id IN (" . implode(',', $lines) . ") AND order_id > 0
+        GROUP BY invoice_id, order_id
+        ORDER BY invoice_id ASC, MIN(line_no) ASC, order_id ASC") as $line) {
+        $orders[(int) $line['invoice_id']][] = (int) $line['order_id'];
+    }
+
+    return $orders;
+}
+
+/**
+ * The numbers of the orders an invoice stands for, from lines already read.
+ *
+ * @param array $invoice  erp_invoices row (order_id)
+ * @param array $lines    Its erp_invoice_items rows, by line_no
+ * @return string[]  In the order of the lines; an order that is gone or has no number is left out
+ */
+function erp_invoice_order_numbers($invoice, $lines)
+{
+    $orders = erp_invoice_orders_from($invoice, $lines);
+
+    if (!$orders) {
+        return array();
+    }
+
+    $numbers = array_column((array) db_items("SELECT id, order_number FROM orders WHERE id IN (" . implode(',', $orders) . ")"), 'order_number', 'id');
+    $named = array();
+
+    foreach ($orders as $order_id) {
+        if ((string) ($numbers[$order_id] ?? '') !== '') {
+            $named[] = (string) $numbers[$order_id];
+        }
+    }
+
+    return $named;
+}
+
+/**
+ * The condition that an invoice, a return or a draft stands for one of these
+ * orders, by its header or by a line. The lines are read here, so that the
+ * condition names invoice ids and the server can use its keys.
+ *
+ * @param int|int[] $order_ids
+ * @param string    $alias  The name erp_invoices has in the statement
+ * @return string
+ */
+function erp_invoice_of_orders_sql($order_ids, $alias = 'i')
+{
+    $order_ids = array_filter(array_map('intval', (array) $order_ids), function ($order_id) {
+        return $order_id > 0;
+    });
+
+    if (!$order_ids) {
+        return '(1 = 0)';
+    }
+
+    $orders = implode(',', array_unique($order_ids));
+    $shared = erp_invoice_line_orders_ready()
+        ? array_filter(array_map('intval', (array) db_values("SELECT DISTINCT invoice_id FROM erp_invoice_items WHERE order_id IN (" . $orders . ")"))) : array();
+
+    return '(' . $alias . '.order_id IN (' . $orders . ')' . ($shared ? ' OR ' . $alias . '.id IN (' . implode(',', $shared) . ')' : '') . ')';
+}
+
+/**
+ * The condition that an invoice stands for the order another table of the
+ * statement names.
+ *
+ * @param string $order  The other table's column, 'c.order_id'
+ * @param string $alias  The name erp_invoices has in the statement
+ * @return string
+ */
+function erp_invoice_has_order_sql($order, $alias = 'i')
+{
+    return '(' . $order . ' > 0 AND (' . $alias . '.order_id = ' . $order . (erp_invoice_line_orders_ready()
+        ? ' OR EXISTS (SELECT 1 FROM erp_invoice_items order_line WHERE order_line.invoice_id = ' . $alias . '.id AND order_line.order_id = ' . $order . ')' : '') . '))';
+}
+
+/**
  * Whether an invoice is typed: no order on its header and none on a line. A
  * typed sales invoice takes its goods out of stock; the goods of an order
  * left with the order.
