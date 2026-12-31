@@ -67,6 +67,12 @@ function pg_contact_since_rows($table, $rows) {
 	}
 	return $rows;
 }
+function pg_contact_since_sql($table, $contacts) {
+	global $world;
+	$sql = '';
+	foreach ($world['since'] as $id => $hours) { $sql .= ' AND NOT ((' . $table . '.contact_id = ' . (int) $id . ') AND (' . $table . '.order_date < ' . (time() - $hours * 3600) . '))'; }
+	return $sql;
+}
 function create_auto_email_campaigns($request) {
 	global $world;
 	if (!$world['profile']) { return; }

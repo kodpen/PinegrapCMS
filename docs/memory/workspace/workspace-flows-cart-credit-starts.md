@@ -10,7 +10,7 @@ module: cart_left_flow, store_credit_events
 - The cart's values are `id`, `order_number` (empty) and `found_at`; the card's those of `credit.issued`.
 
 ## How is it one left cart a customer a week?
-- `pg_cart_left_flow_sql()`: one query a pass reads the carts told within seven days, from the runs (`ws_flow_runs.start_key`) and from `ws_events_in`, so a start that waits its turn counts too. The customer is known by contact and by address.
+- `pg_cart_left_flow_rows()`: one query a pass reads the carts told within seven days, from the runs (`ws_flow_runs.start_key`) and from `ws_events_in`, so a start that waits its turn counts too. The customer is known by contact and by address.
 - A profile's reminder of the last week holds a flow back as it holds the profile. A flow's run does not hold the profile back: with both on, the customer gets both e-mails.
 - A cart left by an earlier holder of a contact number is told to nobody and holds back only itself (`core/contact-holders.md`).
 

@@ -38,15 +38,17 @@ function pg_cart_left_flow_waits()
  * The carts told to the flows since a moment, with whose they are: one query
  * for the pass, however many carts it holds. An event is kept a week after it
  * was taken, so it also names a cart whose start still waits its turn or was
- * passed over; a run names one that began after such a wait.
+ * passed over; a run names one that began after such a wait. A cart left by
+ * whoever had the contact's number before comes with contact_id 0.
  *
  * @param int $since
- * @return string
+ * @return array[] id, contact_id, order_date, contact_email_address
  */
-function pg_cart_left_flow_sql($since)
+function pg_cart_left_flow_rows($since)
 {
     // The order's number behind "key:order.abandoned:" and in "_key".
-    return "SELECT orders.id, orders.contact_id, orders.order_date, contacts.email_address AS contact_email_address
+    return pg_contact_since_rows('orders', (array) db_items(
+        "SELECT orders.id, orders.contact_id, orders.order_date, contacts.email_address AS contact_email_address
         FROM (
             SELECT CAST(SUBSTRING(start_key, 21) AS UNSIGNED) AS order_id
             FROM ws_flow_runs
@@ -57,7 +59,7 @@ function pg_cart_left_flow_sql($since)
             WHERE event = 'order.abandoned' AND created_at >= '" . (int) $since . "'
         ) AS told
         INNER JOIN orders ON orders.id = told.order_id
-        LEFT JOIN contacts ON contacts.id = orders.contact_id";
+        LEFT JOIN contacts ON contacts.id = orders.contact_id"));
 }
 
 /**
@@ -134,7 +136,8 @@ function pg_cart_left_flow_announce($order_id, $now)
 
 /**
  * Whether the customer of a cart has ordered since: a later order, likely
- * the same shopping, of the contact or of any contact with the address.
+ * the same shopping, of the contact or of any contact with the address. An
+ * order of whoever had a contact's number before is not the customer's.
  *
  * @param array $order contact_id, contact_email_address, order_date
  * @return bool
@@ -152,6 +155,6 @@ function pg_cart_left_ordered_since(array $order)
             (
                 (orders.contact_id = '" . (int) $order['contact_id'] . "')
                 OR (" . pg_email_address_sql('contacts.email_address', $order['contact_email_address']) . ")
-            )
+            )" . pg_contact_since_sql('orders', null) . "
         LIMIT 1");
 }

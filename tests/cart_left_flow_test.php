@@ -172,3 +172,18 @@ function test_cart_left_flow_asks_once_a_pass()
 	pg_assert_same(1, count(preg_grep('/ws_flow_runs/', $run['asked'])));
 	pg_assert_same(3, count($run['asked']), 'the profile, the carts and the week; the waiting rules were read by the first pass');
 }
+
+// Contact 4 has the address of contact 5; the order under its number is of
+// whoever had the number before.
+function test_cart_left_flow_an_order_of_an_earlier_holder_holds_nothing_back()
+{
+	$world = array('carts' => array(8 => array(5, 9)), 'sql' => array("INSERT INTO orders VALUES (9, 4, 'complete', " . (time() - 5 * 3600) . ')'));
+	$run = pg_test_cart_left_flow_run($world);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array(), $run['events'], 'the customer ordered since, by address');
+	pg_assert_same(array(8), cart_left_flow_told(pg_test_cart_left_flow_run($world + array('since' => array(4 => 3)))), 'an earlier holder\'s order is not the customer\'s');
+}

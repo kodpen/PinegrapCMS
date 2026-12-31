@@ -595,7 +595,7 @@ if (
 
     // The carts of the week the flows were told of: read once for the pass.
     $abandoned_told = ($abandoned_flow and $orders)
-        ? pg_cart_left_flow_told(pg_contact_since_rows('orders', (array) db_items(pg_cart_left_flow_sql($week_ago_timestamp))))
+        ? pg_cart_left_flow_told(pg_cart_left_flow_rows($week_ago_timestamp))
         : array();
 
     // A cart left by whoever had the contact's number before is not theirs.
