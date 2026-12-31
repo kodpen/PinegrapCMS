@@ -5,9 +5,12 @@ description: Which orders an invoice stands for (includes/erp/invoice_orders.php
 
 ## Where does an invoice say which orders it stands for?
 - An invoice of one order names it on its header (`erp_invoices.order_id`), and each line names it too (`erp_invoice_items.order_id`). Lines written before 2026.11.0's step 11.0.465 hold 0 and are read through the header; no row is filled.
-- An invoice of several orders holds 0 on the header and an order on every line; each of those orders holds the invoice in `orders.erp_invoice_id`. Nothing writes one yet.
+- An invoice of several orders holds 0 on the header and an order on every line; each of those orders holds the invoice in `orders.erp_invoice_id`. `erp_invoice_from_orders()` writes one; no screen calls it yet.
 - A typed invoice (written by hand, by a repeat or over the API) holds 0 in both.
 - A cancel frees the orders (`orders.erp_invoice_id` = 0) and leaves the lines as they are, so the paper still says whose they were.
+
+## How is one invoice written for several orders?
+- `erp_invoice_from_orders($order_ids, $options)` in `includes/erp/order_bridge.php`: two to 50 orders of one account, one currency and one price mode, on which nothing was received yet. Each refused order is named with its reason; with fewer than two left nothing is written.
 
 ## Who is asked?
 - `includes/erp/invoice_orders.php`, never the header's column alone: it reads 0 on an invoice of several orders, as on a typed one.
