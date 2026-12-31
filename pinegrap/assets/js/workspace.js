@@ -25014,6 +25014,7 @@
                         }).catch(function (error) {
                             open.disabled = false;
                             fail(error);
+                            self.sync();
                         });
                     });
 
@@ -25030,6 +25031,8 @@
                         api('ws_ai_change_dismiss', { change_id: change.id }).then(function () { self.sync(); }).catch(function (error) {
                             dismiss.disabled = false;
                             fail(error);
+                            // Decided at another door, it is drawn as it stands.
+                            self.sync();
                         });
                     });
 
@@ -25440,6 +25443,7 @@
                         }).catch(function (error) {
                             accept.disabled = dismiss.disabled = false;
                             fail(error);
+                            self.sync();
                         });
                     });
 
@@ -25448,6 +25452,7 @@
                         api('ws_ai_draft_dismiss', { draft_id: draft.id }).then(function () { self.sync(); }).catch(function (error) {
                             accept.disabled = dismiss.disabled = false;
                             fail(error);
+                            self.sync();
                         });
                     });
 
