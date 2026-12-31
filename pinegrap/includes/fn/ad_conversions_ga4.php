@@ -402,7 +402,9 @@ function pg_ad_conversion_ga4_refund_detail($purchase_detail, $amount, $time)
  * (service, event_id) key, built as pg_ad_conversion_ga4_refund_event_id()
  * builds it: else the limit keeps returning the same queued refunds once a
  * window holds more of them, and a newer refund is never read. A refund of
- * nothing never gets a row, so it is left out the same way.
+ * nothing never gets a row, so it is left out the same way, and the part gift
+ * cards paid is no refund of the purchase: its value is the order's total,
+ * which that part is not in.
  *
  * @return string
  */
@@ -412,7 +414,7 @@ function pg_ad_conversion_ga4_refunds_sql()
         FROM ad_conversion_events e
         INNER JOIN order_refunds r ON r.order_id = e.order_id
         LEFT JOIN ad_conversion_events q ON q.service = 'ga4_mp' AND q.event_id = CONCAT(LEFT(e.event_id, 40), '-refund-', r.id)
-        WHERE e.service = 'ga4_mp' AND e.event = 'purchase' AND e.status = 2 AND r.amount_cents > 0
+        WHERE e.service = 'ga4_mp' AND e.event = 'purchase' AND e.status = 2 AND r.amount_cents > 0 AND r.refund_type <> 'return_gift_card'
             AND r.created_at >= DATE_SUB(NOW(), INTERVAL " . (int) PG_AD_CONVERSION_GA4_MAX_AGE . " SECOND)
             AND q.id IS NULL
         ORDER BY r.id
