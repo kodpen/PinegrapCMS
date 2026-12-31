@@ -133,3 +133,38 @@ function test_erp_opening_lines_overdue_my_invoices_lists_the_line()
 	', 'array_map(function ($row) { return $row["full_number"] . " " . $row["state"] . " " . $row["open"]; }, $all),
 		array(count(erp_storefront_documents(7, 2)), erp_storefront_document_count(7, 2, 2)), $all[1]["id"] === -$late && $all[1]["opening"] && $all[1]["booked_on"] === day(60)', 'the documents behind the sum');
 }
+
+// 100.00 of an old document is due before an invoice of 200.00, and 100.00
+// came in 30 days ago without being put on either. It pays the oldest first, as
+// the reminders say, so the fee is the one of a receipt put on the line.
+function test_erp_opening_lines_overdue_late_fee_leaves_the_money_to_the_older_line()
+{
+	erp_opening_lines_overdue_test_is(array(array('INV-1', 40, 20000), array('INV-1', 40, 20000), array('INV-1', 40, 12500)), '
+		$code = preg_replace("/^<\?php/", "", (string) file_get_contents($pg_dir . "/includes/erp/late_fee.php"));
+		eval($code);
+		$line = line(7, "A-1", 60, 10000);
+		$sale = array("id" => 1, "full_number" => "INV-1", "currency" => "TRY", "exchange_rate" => 1, "grand_total" => 20000, "grand_total_base" => 20000, "effective_due" => day(40), "reductions" => array());
+		$fee = function ($account, $days) use ($sale) {
+			$lines = erp_late_fee_lines(erp_late_fee_covered(array($sale), erp_opening_lines_owed($account, day(0)), $days, "TRY", true), "", day(0), 2)["lines"];
+			return array($lines[0]["full_number"], $lines[0]["days"], $lines[0]["average"]) + array_slice($lines, 1);
+		};
+		$untied = $fee(7, array(day(30) => array("TRY" => 10000)));
+		pay(7, $line, 10000, 30);
+		$tied = $fee(7, array());
+	', '$untied, $tied, $fee(8, array(day(30) => array("TRY" => 10000)))', 'an account without lines is covered as before');
+}
+
+// Money that was there before the books started covers an invoice until then.
+function test_erp_opening_lines_overdue_late_fee_line_owes_from_the_opening_day()
+{
+	erp_opening_lines_overdue_test_is(array(array(-10000, 10000, 4000), array('B-1')), '
+		$a = line(7, "A-1", 90, 10000);
+		pay(7, $a, 4000, 5);
+		line(7, "A-2", -5, 7000);
+		line(7, "A-3", 20, 7000, array("direction" => "credit"));
+		line(8, "B-1", 3, 500);
+		$owed = erp_opening_lines_owed(7, day(0));
+		$sums = array();
+		foreach ($owed[0]["reductions"] as $part) { $sums[$part["date"]] = $part["amount"]; }
+	', 'array($sums["1000-01-01"] * -1, -$sums[day(60)], $sums[day(5)]), array_column(erp_opening_lines_owed(8, day(0)), "full_number")', 'its days');
+}

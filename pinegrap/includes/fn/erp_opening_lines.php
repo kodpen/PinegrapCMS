@@ -265,6 +265,48 @@ function erp_opening_lines_open($account_id, $direction)
 }
 
 /**
+ * The account's sales lines due before a day as the late payment fee reads its
+ * invoices (erp_late_fee_invoices()), with what was put on each and on which
+ * day. A line is owed from the day the books start. The id is the line's below
+ * zero.
+ *
+ * @param int    $account_id
+ * @param string $as_of  Y-m-d
+ * @return array  the one due first first
+ */
+function erp_opening_lines_owed($account_id, $as_of)
+{
+    $owed = array();
+
+    foreach (erp_opening_lines_rows(" AND t.account_id = '" . (int) $account_id . "' AND t.direction = 'debit' AND t.opening_due_date < '" . escape($as_of) . "'", $as_of) as $line) {
+        $owed[(int) $line['id']] = array(
+            'id' => -(int) $line['id'],
+            'full_number' => (string) $line['opening_number'],
+            'currency' => (string) $line['currency'],
+            'exchange_rate' => (string) $line['exchange_rate'],
+            'grand_total' => (int) $line['amount'],
+            'grand_total_base' => (int) $line['amount_base'],
+            'effective_due' => (string) $line['opening_due_date'],
+            'reductions' => array(
+                array('date' => '1000-01-01', 'amount' => (int) $line['amount']),
+                array('date' => (string) $line['doc_date'], 'amount' => -(int) $line['amount']),
+            ),
+        );
+    }
+
+    if (!$owed) {
+        return array();
+    }
+
+    foreach ((array) db_items("SELECT s.opening_txn_id, s.doc_date, s.amount FROM "
+        . pg_erp_settlement_days_sql('e.opening_txn_id IN (' . implode(',', array_keys($owed)) . ')') . " s") as $row) {
+        $owed[(int) $row['opening_txn_id']]['reductions'][] = array('date' => (string) $row['doc_date'], 'amount' => (int) $row['amount']);
+    }
+
+    return array_values($owed);
+}
+
+/**
  * Allocations of a movement with the figures of the opening line under those
  * that are on one (erp_txn_settlements()).
  *

@@ -2578,7 +2578,7 @@
     "The account has to be connected again.": "Das Konto muss erneut verbunden werden.",
     "The account holds a deposit to be given back": "Das Konto enthält eine Kaution, die zurückzugeben ist",
     "The account holds money no invoice has taken": "Auf dem Konto liegt Geld, das keine Rechnung in Anspruch genommen hat",
-    "The account holds {var:1} that is matched to no invoice. It lowers no day of this fee: it came in on the last day counted, or is in another currency than what is overdue.": "Auf dem Konto liegen {var:1}, die keiner Rechnung zugeordnet sind. Sie senken keinen Tag dieses Zuschlags: Das Geld kam am letzten gezählten Tag oder ist in einer anderen Währung als der überfällige Betrag.",
+    "The account holds {var:1} that is matched to no invoice. It lowers no day of this fee: it came in on the last day counted, is in another currency than what is overdue, or pays an older document of the opening balance.": "Auf dem Konto liegen {var:1}, die keiner Rechnung zugeordnet sind. Sie senken keinen Tag dieses Zuschlags: Das Geld kam am letzten gezählten Tag, ist in einer anderen Währung als der überfällige Betrag oder bezahlt einen älteren Beleg des Anfangssaldos.",
     "The account holds {var:1} that is not tied to an invoice yet.": "Auf dem Konto liegen {var:1}, die noch mit keiner Rechnung verknüpft sind.",
     "The account is being renewed by another request. Please try again in a moment.": "Das Konto wird gerade von einer anderen Anfrage erneuert. Bitte versuchen Sie es gleich noch einmal.",
     "The account is connected for {var:1} only; reading mail needs one more sign-in, for {var:2}.": "Das Konto ist nur für {var:1} verbunden; zum Lesen von E-Mails braucht es eine weitere Anmeldung für {var:2}.",

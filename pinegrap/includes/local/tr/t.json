@@ -2579,7 +2579,7 @@
     "The account has to be connected again.": "Hesabın yeniden bağlanması gerekiyor.",
     "The account holds a deposit to be given back": "Hesapta geri verilecek bir depozito var",
     "The account holds money no invoice has taken": "Hesapta hiçbir faturaya tahsis edilmemiş para var",
-    "The account holds {var:1} that is matched to no invoice. It lowers no day of this fee: it came in on the last day counted, or is in another currency than what is overdue.": "Hesapta hiçbir faturaya tahsis edilmemiş {var:1} bulunuyor. Bu vade farkının hiçbir gününü azaltmaz: hesaplanan son gün gelmiştir veya vadesi geçen tutardan başka bir para birimindedir.",
+    "The account holds {var:1} that is matched to no invoice. It lowers no day of this fee: it came in on the last day counted, is in another currency than what is overdue, or pays an older document of the opening balance.": "Hesapta hiçbir faturaya tahsis edilmemiş {var:1} bulunuyor. Bu vade farkının hiçbir gününü azaltmaz: hesaplanan son gün gelmiştir, vadesi geçen tutardan başka bir para birimindedir veya açılış bakiyesinin daha eski bir belgesini öder.",
     "The account holds {var:1} that is not tied to an invoice yet.": "Hesapta henüz bir faturaya bağlanmamış {var:1} var.",
     "The account is being renewed by another request. Please try again in a moment.": "Hesap başka bir istek tarafından yenileniyor. Lütfen biraz sonra yeniden deneyin.",
     "The account is connected for {var:1} only; reading mail needs one more sign-in, for {var:2}.": "Hesap yalnızca {var:1} için bağlı; postayı okumak için bir oturum açma daha gerekir: {var:2}.",
