@@ -298,12 +298,53 @@ function ws_customer_tie_readable($type)
 
 /**
  * The kind and the record a channel is about; a channel written before the
- * kinds (only contact_id) is about its contact.
+ * kinds (only contact_id) is about its contact. Nobody where the contact's
+ * number was somebody else's then (ws_channel_as_held()).
  *
  * @param array $channel
  * @return array type ('' for none), id
  */
 function ws_channel_customer_of($channel)
+{
+    return ws_channel_customer_written(ws_channel_as_held($channel));
+}
+
+/**
+ * A channel's row as its contact number is held today: one from before the
+ * number was its holder's is about nobody. A user or a current account it is
+ * about stays.
+ *
+ * @param array $channel ws_channels row
+ * @return array
+ */
+function ws_channel_as_held($channel)
+{
+    if ((int) ($channel['contact_id'] ?? 0) <= 0) {
+        return $channel;
+    }
+
+    $held = pg_contact_since_rows('ws_channels', array($channel + array('id' => 0, 'created_at' => 0)))[0];
+
+    if ((int) $held['contact_id'] === 0) {
+        $channel['contact_id'] = 0;
+
+        if ((string) ($channel['customer_type'] ?? '') === 'contact') {
+            $channel['customer_type'] = '';
+            $channel['customer_id'] = 0;
+        }
+    }
+
+    return $channel;
+}
+
+/**
+ * The kind and the record written in a channel's row, whoever holds the
+ * number today. Pure.
+ *
+ * @param array $channel
+ * @return array type ('' for none), id
+ */
+function ws_channel_customer_written($channel)
 {
     $type = (string) ($channel['customer_type'] ?? '');
     $id = (int) ($channel['customer_id'] ?? 0);

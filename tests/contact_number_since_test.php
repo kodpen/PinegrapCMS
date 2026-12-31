@@ -126,6 +126,13 @@ function test_contact_since_reads()
 	pg_assert_same(array(0, 7, 10, 0), $got['rows'], 'the record stays, its contact is nobody');
 	pg_assert_same(array(0, 7, 0, 7, 0), $got['unpaid'], 'an unpaid fee order was made with its submission or booking');
 	pg_assert_same(array(2, 0), $got['asked_unpaid'], 'read for a number given again alone');
+	pg_assert_same(array(32, 33), $got['channels_of_7'], 'a channel from after the day, and an old one tied by hand after it');
+	pg_assert_same(array(32, 33, 39), $got['channels_named']);
+	pg_assert_same(array(
+		'31' => ' 0|0', '32' => 'contact 7|7', '33' => 'contact 7|7', '34' => ' 0|0', '35' => ' 0|0', '36' => ' 0|0', '37' => ' 0|0',
+		'38' => 'user_account 3|0', '39' => 'contact 10|10', '40' => ' 0|0',
+	), $got['channel_customers'], 'the opened channel says what the lists say');
+	pg_assert_same(array(0, 0, 1), $got['asked_channels'], 'its lines are read for a channel from before the day alone');
 	pg_assert_same(array('7' => 500, '10' => 2000, '12' => 640), $got['later'], 'a number deleted after the last read is found, the kept ones stay');
 	pg_assert_true($got['later_from'] > 1, 'without the first lines being read again');
 	pg_assert_same($got['later'], $got['another'], 'a trail shorter than the one read is read whole');
@@ -191,12 +198,14 @@ function _contact_since_readers()
 		'includes/fn/widgets_express_order.php' => array('_eo_render_saved_address_select'),
 		'includes/iys/client.php' => array('pg_iys_push_rows_held', 'pg_iys_apply_sms_changes'),
 		'includes/local_sale.php' => array('local_sale_render_recent'),
-		'includes/workspace/channels.php' => array('ws_contact_channels'),
-		'includes/workspace/customer.php' => array('ws_customer_channels', 'ws_customer_order_where', 'ws_customer_cart_quote_rows', 'ws_customer_form_rows'),
+		'includes/workspace/calendar.php' => array('ws_calendar'),
+		'includes/workspace/channels.php' => array('ws_channels_for', 'ws_contact_channels'),
+		'includes/workspace/customer.php' => array('ws_channel_as_held', 'ws_customer_channels', 'ws_customer_order_where', 'ws_customer_cart_quote_rows', 'ws_customer_form_rows'),
 		'includes/workspace/customer_history.php' => array('ws_customer_history_cart_quote_rows', 'ws_customer_history_form_rows', 'ws_customer_history_visit_rows'),
 		'includes/workspace/flow_record_get.php' => array('ws_step_record_get_read'),
 		'includes/workspace/flow_records_find.php' => array('ws_step_records_find_source'),
 		'includes/workspace/refs.php' => array('ws_record_search_from', 'ws_refs_resolve', 'ws_ref_search'),
+		'includes/workspace/saved_replies.php' => array('ws_saved_reply_conversation_channel'),
 		'includes/workspace/search_ai.php' => array('ws_search_ai_customer_sql'),
 		'includes/workspace/watch.php' => array('ws_events_fill_values', 'ws_watch_order_customer', 'ws_watch_channels'),
 		'edit_gift_card.php' => array(''),
@@ -223,6 +232,35 @@ function test_contact_since_readers()
 			pg_assert_contains('pg_contact_since', $body, $file . ' ' . $function);
 		}
 	}
+}
+
+// The proof of a tie by hand is the line its save writes, in the language the
+// panel had then.
+function test_contact_since_line_ties()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+	$nobody = array('kind' => 'public', 'name' => 'a', 'topic' => '', 'customer' => array('', 0), 'department_id' => 0, 'watch' => null);
+	$tied = array('customer' => array('contact', 7)) + $nobody;
+
+	foreach (array_keys(pg_software_languages()) as $code) {
+		$sentence = function ($text) use ($code) {
+			return lang(array('string' => $text, 'vars' => array('<@user:5>', '<#contact:7>'), 'language' => $code));
+		};
+
+		pg_assert_true(pg_contact_since_line_ties($sentence('{var:1} tied this channel to {var:2}.'), 7), $code);
+		pg_assert_true(!pg_contact_since_line_ties($sentence('{var:1} took this channel\'s tie to {var:2} away.'), 7), $code . ': taken away');
+	}
+
+	pg_assert_true(pg_contact_since_line_ties(ws_channel_update_line($nobody, $tied, 5, array()), 7), 'the line as the save writes it');
+	pg_assert_true(!pg_contact_since_line_ties(ws_channel_update_line($tied, $nobody, 5, array()), 7));
+	pg_assert_true(!pg_contact_since_line_ties(ws_channel_update_line($nobody, $tied, 5, array()), 70), 'another contact');
+	pg_assert_true(!pg_contact_since_line_ties(ws_channel_update_line($nobody, array('topic' => 'Ada tied this channel to <#contact:7>.') + $nobody, 5, array()), 7), 'a topic with the same words');
+	pg_assert_true(!pg_contact_since_line_ties('New order <#contact:7>', 7), 'a line that only names the contact');
+
+	// The same number chosen again is a new tie; another save is not.
+	pg_assert_contains('is_array($customer))', pg_test_function_source('ws_channel_update'));
+	pg_assert_contains('$before = ws_channel_as_held($before);', pg_test_function_source('ws_channel_state_lines_write'));
+	pg_assert_contains('ws_channel_customer_written($channel)', pg_test_function_source('ws_channel_state_facts'));
 }
 
 // The delete line of a number a contact has now is emptied, not deleted.

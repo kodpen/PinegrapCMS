@@ -1,6 +1,6 @@
 ---
 name: contact-number-since-lists
-description: How a panel list, a search box or a customer panel leaves out what an earlier holder of a contact number left: the condition in the join, the "No name" cell, get_file.php, speed
+description: How a panel list, a search box or a customer panel leaves out what an earlier holder of a contact number left: the condition in the join, the "No name" cell, a Workspace channel tied by hand, speed
 module: contact_number_since
 ---
 
@@ -13,8 +13,12 @@ module: contact_number_since
 - Yes: a record from before the day is found by what it says itself (its billing name, its answers), never by the contact's name, address or member number. The order list has two forms of its search, joined and by tables (`pg_order_page_list_search_tables()`); both ask.
 - `ws_record_kinds()` never reads the database, so the Workspace search adds the condition in `ws_record_search_from()`.
 
-## Where can it not be asked?
-- In a file `get_file.php` runs: `functions.php` is not loaded there, so the function is not either.
+## A channel tied to its customer by hand: what is its day?
+- The channel's `created_at`, or, when it is older, the line a save of the tie writes in the channel ("… tied this channel to <#contact:N>."), in any panel language: `pg_contact_since_channels_tied()`. A line that says the tie was taken away, a watch line and a person's own message are no proof.
+- The lists take it through `pg_contact_since_sql('ws_channels', …)`, an opened channel through `ws_channel_as_held()` (`ws_channel_brief()`, `ws_channel_customer_of()`).
+- The line writer compares the rows as written (`ws_channel_customer_written()`), else a rename would say "tied"; only a save that chose the customer takes the old tie as nobody's, so the same contact chosen again writes its line.
+- A kind that takes no such line (`ws_channel_state_line_due()`) has only its own day.
+- Change the sentence's words in no language: an old line would stop being a proof.
 
 ## How fast is it?
 - 300,000 orders and 100,000 contacts (MariaDB 10.11), without and with the condition: the list joined and searched by name 0.49 and 0.50 s, the search by tables 0.64 and 0.68 s, the customers 0.22 and 0.24 s. (confirmed 1, 2026-12-31)

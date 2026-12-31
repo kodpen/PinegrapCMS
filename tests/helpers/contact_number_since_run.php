@@ -35,6 +35,7 @@ function pg_config_text($name) { return $GLOBALS['kept']; }
 function pg_config_text_save($name, $value) { $GLOBALS['kept'] = $value; return true; }
 function pg_audit_ready() { return true; }
 function pg_schema_has($table, $column = null) { return true; }
+function lang($text) { return is_array($text) ? $text['string'] : $text; }
 function pg_privacy_normalize_email($email) { return strtolower(trim((string) $email)); }
 
 require(PG_FUNCTIONS_DIR . '/includes/fn/contact_number_since.php');
@@ -103,6 +104,40 @@ $out['unpaid'] = array_map('intval', array_column(pg_contact_since_rows('orders'
 $out['asked_unpaid'] = array(
 	$count(function () use ($unpaid) { pg_contact_since_rows('orders', $unpaid); }),
 	$count(function () { pg_contact_since_rows('orders', array(array('id' => 21, 'contact_id' => 10, 'order_date' => 0))); }),
+);
+
+// Channels: 31 from before the day, 32 after it, 33 to 37 from before it with
+// a line in the channel, 38 about a user, 39 whose number was given once.
+$pdo->exec("CREATE TABLE ws_channels (id INT, contact_id INT, customer_type TEXT, customer_id INT, created_at INT)");
+$pdo->exec("CREATE TABLE ws_messages (id INTEGER PRIMARY KEY, channel_id INT, kind TEXT, sender_kind TEXT, body TEXT, created_at INT)");
+$pdo->exec("INSERT INTO ws_channels VALUES (31, 7, 'contact', 7, 400), (32, 7, 'contact', 7, 501), (33, 7, 'contact', 7, 400), (34, 7, 'contact', 7, 400), (35, 7, 'contact', 7, 400),
+	(36, 7, 'contact', 7, 400), (37, 7, 'contact', 7, 400), (38, 7, 'user_account', 3, 400), (39, 10, 'contact', 10, 1), (40, 7, '', 0, 400)");
+$say = $pdo->prepare('INSERT INTO ws_messages (channel_id, kind, sender_kind, body, created_at) VALUES (?, ?, ?, ?, ?)');
+
+foreach (array(
+	array(33, 'system', 'system', "<@user:2> cleared the topic.\n<@user:2> tied this channel to <#contact:7>.", 700),
+	array(34, 'system', 'system', '<@user:2> tied this channel to <#contact:7>.', 450),
+	array(35, 'system', 'system', "<@user:2> took this channel's tie to <#contact:7> away.", 700),
+	array(36, 'message', 'user', '<@user:2> tied this channel to <#contact:7>.', 700),
+	array(37, 'system', 'system', '<@user:2> tied this channel to <#contact:70>.', 700),
+) as $row) {
+	$say->execute($row);
+}
+
+function ws_record_kinds() { return array('contact' => array('customer' => true), 'user_account' => array('customer' => true)); }
+require(PG_FUNCTIONS_DIR . '/includes/workspace/customer.php');
+$out['channels_of_7'] = array_map('intval', db_values('SELECT id FROM ws_channels WHERE contact_id = 7' . pg_contact_since_sql('ws_channels', 7) . ' ORDER BY id'));
+$out['channels_named'] = array_map('intval', db_values('SELECT id FROM ws_channels c WHERE c.contact_id > 0' . pg_contact_since_sql('ws_channels', null, 'c') . ' ORDER BY id'));
+$out['channel_customers'] = array();
+
+foreach (db_items('SELECT * FROM ws_channels ORDER BY id') as $row) {
+	$out['channel_customers'][$row['id']] = implode(' ', ws_channel_customer_of($row)) . '|' . ws_channel_as_held($row)['contact_id'];
+}
+
+$out['asked_channels'] = array(
+	$count(function () { ws_channel_as_held(array('id' => 39, 'contact_id' => 10, 'created_at' => 1)); }),
+	$count(function () { ws_channel_as_held(array('id' => 32, 'contact_id' => 7, 'created_at' => 501)); }),
+	$count(function () { ws_channel_as_held(array('id' => 31, 'contact_id' => 7, 'created_at' => 400)); }),
 );
 
 // The trail grows past the lines read again each time.

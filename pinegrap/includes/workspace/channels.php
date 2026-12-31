@@ -152,6 +152,8 @@ function ws_channels_for($viewer, $archived = false, $unread_cap = 0)
     }
 
     $out = array();
+    // Read once for all: ws_channel_brief() asks for each.
+    pg_contact_since_list(array_column($rows, 'contact_id'));
 
     foreach ($rows as $row) {
         $out[] = ws_channel_brief($row, $unread[(int) $row['id']] ?? 0, $mentions[(int) $row['id']] ?? 0);
@@ -211,6 +213,8 @@ function ws_unread_capped_sql($last_read, $where, $cap)
  */
 function ws_channel_brief($row, $unread = 0, $mentions = 0)
 {
+    $row = ws_channel_as_held($row);
+
     return array(
         'id'         => (int) $row['id'],
         'name'       => (string) $row['name'],
@@ -400,9 +404,9 @@ function ws_channel_detail($viewer, $channel)
         : '';
     $brief['contact'] = null;
 
-    if ((int) $channel['contact_id'] > 0) {
-        $refs = ws_refs_resolve($viewer, array(array('sigil' => '#', 'type' => 'contact', 'id' => (int) $channel['contact_id'])));
-        $contact = $refs['contact:' . (int) $channel['contact_id']] ?? null;
+    if ((int) $brief['contact_id'] > 0) {
+        $refs = ws_refs_resolve($viewer, array(array('sigil' => '#', 'type' => 'contact', 'id' => (int) $brief['contact_id'])));
+        $contact = $refs['contact:' . (int) $brief['contact_id']] ?? null;
 
         if ($contact) {
             $brief['contact'] = array('id' => $contact['id'], 'label' => $contact['label'], 'url' => $contact['url'], 'html' => ws_chip_html($contact));
@@ -1079,7 +1083,7 @@ function ws_channel_update($viewer, $channel, $data)
         db("UPDATE ws_channels SET " . implode(', ', $set) . " WHERE id = '" . (int) $channel['id'] . "'");
 
         // One line naming what the save changed (channel_state_lines.php).
-        ws_channel_state_lines_write($channel, (int) $viewer['id']);
+        ws_channel_state_lines_write($channel, (int) $viewer['id'], is_array($customer));
     }
 
     // The channel's folder in the file manager keeps its name.
