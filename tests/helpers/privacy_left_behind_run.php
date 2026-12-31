@@ -387,7 +387,9 @@ foreach (array('write', 'read') as $how) {
 // --- a Workspace conversation ---
 shop($phones, array("ws_mail_conversations VALUES (41, 1, '', 'Somebody', '491711234567', 0, 0)"));
 $out['talk_of_nobody'] = gone(array(1));
-shop($phones, array("ws_mail_conversations VALUES (41, 1, '', 'Somebody', '491711234567', 99, 0), (42, 1, '', '', '491711234567', 2, 0)"));
+shop($phones, array("ws_mail_conversations VALUES (42, 1, '', 'Somebody', '491711234567', 2, 0)"));
 $out['talk_of_a_contact'] = gone(array(1));
+shop($phones, array("ws_mail_conversations VALUES (41, 1, '', 'Somebody', '491711234567', 99, 0)"));
+$out['talk_of_the_gone'] = gone(array(1));
 
 echo json_encode($out);

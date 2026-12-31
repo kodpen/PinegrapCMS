@@ -164,11 +164,24 @@ function test_privacy_tied_records_a_conversation_goes_by_its_contact()
 	}
 
 	$got = $got['talks'];
-	pg_assert_same(array(802, 803, 804, 806), $got['hasan']['taken'], 'theirs, one in their name, a gone contact\'s and an earlier holder\'s; not another contact\'s or account\'s');
-	pg_assert_same(array(false, 3, 3, array()), array($got['hasan']['asked'], $got['hasan']['others'], $got['hasan']['counted'], $got['hasan']['marked']), 'nothing is asked, the others\' are counted and mark nothing');
-	pg_assert_same(4, $got['hasan']['stays'], 'the erasure counts the same ones');
-	pg_assert_same($got['hasan'], $got['hasan_ticked'], 'a tick takes none of them');
+	pg_assert_same(array(802, 803), $got['hasan']['taken'], 'theirs and one in their name; not another contact\'s or account\'s');
+	pg_assert_same(array(3, 2), array($got['hasan']['others'], $got['hasan']['stays']), 'the others\' are counted, and the erasure counts the same ones as theirs');
+	pg_assert_same(array(array(802, 803, 804, 806), 3, 3, array()), array($got['hasan_ticked']['taken'], $got['hasan_ticked']['others'], $got['hasan_ticked']['counted'], $got['hasan_ticked']['marked']), 'a tick takes none of the others\', and they mark nothing');
 	pg_assert_same(array(false, array(821, 822), 0, 0, 0), array($got['jale']['asked'], $got['jale']['taken'], $got['jale']['others'], $got['jale']['counted'], $got['jale']['mixed']), 'a number of one person alone: all, as before');
+}
+
+// One whose contact is gone, or that an earlier holder of the number left, is
+// read as one without a contact.
+function test_privacy_tied_records_a_conversation_without_a_living_owner()
+{
+	if (($got = _privacy_tied_records_run()) === null) {
+		return;
+	}
+
+	$got = $got['talks'];
+	pg_assert_same(array(true, 2, 2), array($got['hasan']['asked'], $got['hasan']['left'], $got['hasan']['profiles']), 'under another name both wait for the tick');
+	pg_assert_same(array(5, array('491715000010')), array($got['hasan']['counted'], $got['hasan']['marked']), 'without it they are counted and mark the number');
+	pg_assert_same(array(false, array(851, 852, 853), 0), array($got['nihal']['asked'], $got['nihal']['taken'], $got['nihal']['counted']), 'the person\'s own name, none, and one seen on a conversation of their contact ask nothing');
 }
 
 // The name one without a contact came in under is a sign, as a message's.
@@ -182,7 +195,7 @@ function test_privacy_tied_records_a_conversation_under_another_name()
 	pg_assert_same(array(true, array(811, 812, 814), 1, 1), array($got['ilke']['asked'], $got['ilke']['taken'], $got['ilke']['left'], $got['ilke']['profiles']), 'a name seen on a conversation of their contact is theirs, on another number too');
 	pg_assert_same(array(1, array('491715000011')), array($got['ilke']['counted'], $got['ilke']['marked']), 'without the tick it is counted and marks the number');
 	pg_assert_same(array(array(811, 812, 813, 814), 0), array($got['ilke_ticked']['taken'], $got['ilke_ticked']['counted']), 'it goes with the tick');
-	pg_assert_same(array(array(841), 2, 0, 1), array($got['lale']['taken'], $got['lale']['left'], $got['lale']['profiles'], $got['lale']['others']), 'two contacts have the number');
+	pg_assert_same(array(array(841), 2, 1, 1), array($got['lale']['taken'], $got['lale']['left'], $got['lale']['profiles'], $got['lale']['others']), 'two contacts have the number');
 	pg_assert_same(array(841, 843, 844), $got['lale_ticked']['taken']);
 }
 

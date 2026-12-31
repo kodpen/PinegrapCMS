@@ -245,8 +245,7 @@ function pg_privacy_number_profiles(array $rows, array $mine, array $called, arr
  * is no second person. Pure.
  *
  * @param array[]  $rows     pg_privacy_number_rows(), each through
- *                           pg_privacy_number_named(); quiet for one whose
- *                           name asks nothing (pg_privacy_talks_quiet())
+ *                           pg_privacy_number_named()
  * @param array    $mine     contact_ids, user_ids, names (folded); called
  *                           (their names where names holds those ticked) and
  *                           profiles (pg_privacy_number_profiles())
@@ -282,14 +281,14 @@ function pg_privacy_numbers_sort(array $rows, array $mine, array $live, $sharing
             $is = true;
         }
 
-        if (($is !== true) && empty($row['quiet'])) {
+        if ($is !== true) {
             $asked[$row['number']] = true;
         }
 
         if ($is === null) {
             $alone[$row['number']][$key] = true;
 
-            if (($profile !== '') && empty($row['quiet'])) {
+            if ($profile !== '') {
                 $profiles[$row['number']][$key] = true;
             }
         } elseif (($is === false) && !in_array((int) $row['contact_id'], $live['contacts'], true) && !in_array((int) $row['user_id'], $live['users'], true)) {
@@ -366,11 +365,8 @@ function pg_privacy_people_with_numbers(array $found, array $input, array $said 
 
     // What an earlier holder of a number left is not today's holder's by it.
     foreach ($of_table as $table => $of) {
-        $was = array_column($of, 'contact_id', 'id');
-
         foreach (pg_privacy_tied_since($table, $of) as $row) {
             $row['contact_id'] = pg_privacy_held_contact($table, $row, pg_privacy_held_meant(array(), $found));
-            $row['was'] = $was[(int) $row['id']] ?? 0;
             $rows[] = pg_privacy_number_named($table, $row);
         }
     }
@@ -379,13 +375,12 @@ function pg_privacy_people_with_numbers(array $found, array $input, array $said 
         'contacts' => _pg_privacy_people_live('contacts', 'id', array_column($rows, 'contact_id')),
         'users'    => _pg_privacy_people_live('user', 'user_id', array_column($rows, 'user_id')),
     );
-    $rows = pg_privacy_talks_quiet($rows, $live);
     $mine['profiles'] = pg_privacy_number_profiles($rows, $mine, $mine['called'], $live['contacts']);
 
     // A profile name may be seen on their contact's messages and conversations
     // alone, which are read once, and only when a record is in doubt.
     $doubt = array_filter($rows, function ($row) use ($mine, $live) {
-        return !$row['quiet'] && ($row['profile'] !== '') && !in_array($row['profile'], $mine['profiles'], true) && !in_array((int) $row['contact_id'], $live['contacts'], true);
+        return ($row['profile'] !== '') && !in_array($row['profile'], $mine['profiles'], true) && !in_array((int) $row['contact_id'], $live['contacts'], true);
     });
     $of_contact = $doubt ? _pg_privacy_export_in('contact_id', $mine['contact_ids']) : '';
 
