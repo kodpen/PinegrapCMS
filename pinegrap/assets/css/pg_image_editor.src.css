@@ -4313,7 +4313,7 @@ a.pgie-langthumb:focus-visible {
   grid-column: 1 / -1;
   gap: 8px;
   min-width: 0;
-  padding: 10px 2px 4px;
+  padding: 6px 2px 4px;
   border-top: 1px solid var(--pgie-line);
 }
 
@@ -4328,10 +4328,41 @@ a.pgie-langthumb:focus-visible {
   gap: 10px;
 }
 
+/* The head stays at the list's top while a long row scrolls under it; what
+   is scrolled to or focused stops below it. */
 .pgie-langtexts-head {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  align-items: center;
+  min-height: 30px;
+  background: var(--pgie-surface);
   font-size: 12px;
   font-weight: 650;
   color: var(--pgie-muted);
+}
+
+.pgie-langtexts-head > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The help link stands at the end of the second column's name. */
+.pgie-langtexts-head > span:nth-child(2) {
+  padding-inline-end: 36px;
+}
+
+.pgie .pgie-langhelp {
+  position: absolute;
+  inset-inline-end: 0;
+  top: 0;
+  color: var(--pgie-muted);
+}
+
+.pgie-langtext,
+.pgie-langcell > * {
+  scroll-margin-top: 46px;
 }
 
 .pgie-langsrc {
@@ -4442,8 +4473,24 @@ a.pgie-langthumb:focus-visible {
 }
 
 @media (max-width: 599.98px) {
+  /* One column: the source stands over its box, so the head names the
+     language alone. */
   .pgie-langtexts-head {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 44px;
+  }
+
+  .pgie-langtexts-head > span:first-child {
     display: none;
+  }
+
+  .pgie-langtexts-head > span:nth-child(2) {
+    padding-inline-end: 50px;
+  }
+
+  .pgie .pgie-langhelp {
+    width: 44px;
+    height: 44px;
   }
 
   .pgie-langtext {

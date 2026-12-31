@@ -4630,6 +4630,7 @@ function ws_flow_js_strings()
         'fl_values_result'    => lang('“What it did” may name records and channels that readers of this text cannot open.'),
         'fl_values_recipient' => lang('Recipient'),
         'fl_values_each'      => lang('filled for each recipient'),
+        'fl_values_at_send'   => lang('read as the e-mail is sent'),
         'fl_values_always'    => lang('Always'),
         'fl_word_date'        => lang('Date'),
         'fl_word_time'        => lang('Time'),
@@ -4954,8 +4955,8 @@ function ws_flow_js_strings()
         'fl_runs'             => lang('Flow runs'),
         'fl_runs_title'       => lang('Runs of this flow'),
         'fl_runs_none'        => lang('This flow has not run yet.'),
-        'fl_runs_waiting'     => ws_js_template('Waiting to start: {var:1}. They start in the next hours, in the order they joined, at most {var:2} an hour.', 2),
-        'fl_runs_waiting_paused' => ws_js_template('Waiting to start: {var:1}. They start once the flow is resumed, in the order they joined, at most {var:2} an hour.', 2),
+        'fl_runs_waiting'     => ws_js_template('Waiting to start: {var:1}. They start in the next hours, in the order they came, at most {var:2} an hour.', 2),
+        'fl_runs_waiting_paused' => ws_js_template('Waiting to start: {var:1}. They start once the flow is resumed, in the order they came, at most {var:2} an hour.', 2),
         'fl_runs_more'        => lang('Show older runs'),
         'fl_runs_failed'      => lang('The runs could not be loaded.'),
         'fl_runs_filter'      => lang('Which runs are listed'),
@@ -5494,6 +5495,9 @@ function ws_flow_js_config($viewer, $mode)
         // the "Recipient" values of its texts, and the sender's name the
         // folded Sender row shows while the box has none of its own.
         $steps['mail_words'] = function_exists('ws_flow_mail_words') ? ws_flow_mail_words() : array();
+        // Those it builds from the record of the start, by the start's event,
+        // offered in a group named after the start.
+        $steps['mail_fields'] = function_exists('ws_flow_mail_family_words') ? ws_flow_mail_family_words() : array();
         $steps['mail_sender'] = defined('ORGANIZATION_NAME') ? (string) ORGANIZATION_NAME : '';
         // The Pinegrap AI box is offered while the site has it set up
         // (ws_step_ai_check()).

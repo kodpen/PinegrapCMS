@@ -50,6 +50,8 @@ function _site_keeper_reading_files()
 		'site_keeper_before.php'    => array(),
 		// Takes the number off a refusal's line, for the sentence a run gets.
 		'site_keeper_after_web.php' => array('ws_keeper_after_web_stays_said' => 1),
+		// Checks the name of a setting; one it cannot read is refused.
+		'site_keeper_second.php'    => array('ws_keeper_second_save' => 1),
 	);
 }
 

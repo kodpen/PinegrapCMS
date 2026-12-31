@@ -799,6 +799,7 @@
     "{n} of {max}": "{n} / {max}",
     "{n} of {m} texts translated": "{m} metnin {n} tanesi çevrildi",
     "{n} pages are on the site": "{n} sayfa sitede",
+    "{n} pages could not be checked": "{n} sayfa denetlenemedi",
     "{n} pages that do not fit": "Sığmayan {n} sayfa",
     "{n} pages to publish": "Yayınlanacak {n} sayfa",
     "{n} pages to publish, {b} held back by a blocking finding": "Yayınlanacak {n} sayfa, {b} sayfa engelleyen bir bulgu yüzünden bekletiliyor",

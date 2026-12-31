@@ -296,9 +296,11 @@ function ws_flow_mail_group_refusal($run)
 
 /**
  * What an e-mail box's action carries beside its texts when it runs: its
- * sender, the ^^fields^^ to fill, the record for a page's PHP, the address to
- * withdraw from the order at (pg_withdrawal_flow_url()). Each is given
- * to ws_scheduled_do() in the action.
+ * sender, the ^^fields^^ to fill, those of the record that started the run
+ * among them (ws_flow_mail_family(), before a start value of the same name),
+ * the record for a page's PHP, the address to withdraw from the order at
+ * (pg_withdrawal_flow_url()). Each is given to ws_scheduled_do() in the
+ * action; not_due says why the box sends nothing.
  *
  * @param array  $action  the filled action
  * @param array  $config  the box's settings
@@ -321,6 +323,11 @@ function ws_flow_mail_campaign_action($action, $config, $owner, $run, $values, $
     $action['data'] = ((int) ($action['page_id'] ?? 0) > 0) ? ws_flow_mail_record($owner, $run) : array();
     $action['withdrawal_url'] = pg_withdrawal_flow_url((array) $run, $run ? ws_flow_run_context($run) : array(), $email, (string) ($action['sender']['bcc'] ?? '') !== '', time());
     $action += array_intersect_key((array) $person, array('language' => true));
+
+    $family = ws_flow_mail_family($action, $owner, $run, (array) $person, time());
+    $action['fields'] = array_merge($family['fields'], $action['fields']);
+    $action['unless_named'] = $family['unless_named'];
+    $action['not_due'] = $family['not_due'];
 
     return $action;
 }

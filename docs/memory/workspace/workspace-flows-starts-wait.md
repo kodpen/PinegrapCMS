@@ -9,7 +9,7 @@ module: events
 
 ## What happens to a join over the limit?
 - Architect (2026-12-24): it waits and starts in the next hours, in the order the people joined; nothing is dropped; the flow's runs say how many wait; the brake keeps stopping a chain (a run started by another run).
-- Joins are a contact put into a contact group (`contact_group.joined`, `ws_starts_event_waits()`) and a person who joined a channel (`ws_scheduled_joined()`), at the head of a chain.
+- Joins are a contact put into a contact group (`contact_group.joined`) and a person who joined a channel (`ws_scheduled_joined()`), at the head of a chain. The shop's seven e-mail starts wait the same way (`ws_starts_event_waits()`, [[workspace-flows-mail-starts]]).
 - All are queued. The limit is asked as a row is taken (`ws_scheduled_queue_take()` → `ws_starts_turn()`), with the row already `taken`, so two runs at once do not both use the last start.
 
 ## Which limits make it wait?
@@ -27,7 +27,7 @@ module: events
 
 ## And a flow that is paused, changed or deleted meanwhile?
 - Paused, or its owner's account disabled: the joins stay and start once it runs again, at most 10 minutes later.
-- Architect (2026-12-24): only joins wait, and a pause keeps them.
+- Architect (2026-12-24): a pause keeps those that wait.
 - Deleted or cancelled: all its waiting joins are let go at once.
 - Published again for another group or another start: a join it no longer starts on is let go (`ws_starts_still_meant()`).
 
