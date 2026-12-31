@@ -1743,6 +1743,7 @@
     "Money was already taken from the gift card {var:1}, so it cannot be refunded. Leave it out of the refund.": "Ya se tomó dinero de la tarjeta de regalo {var:1}, así que no se puede reembolsar. Déjela fuera del reembolso.",
     "Money was already taken from the gift card {var:1}, so these lines cannot be sent again. A refund of them that went out can be recorded.": "Ya se tomó dinero de la tarjeta de regalo {var:1}, así que el reembolso de estas líneas no se puede enviar de nuevo. Sí se puede registrar un reembolso de ellas que haya salido.",
     "Money you pay for the customer and pass on without earning on it, such as a court fee or a customs duty.": "Dinero que usted paga por cuenta del cliente y le repercute sin ganar nada con él, como una tasa judicial o un derecho de aduana.",
+    "Money, a gift card or store credit was already received on this order, so it is invoiced on its own.": "En este pedido ya se recibió dinero, una tarjeta de regalo o crédito de la tienda, así que se factura por separado.",
     "Mongolia": "Mongolia",
     "Mongolian Tugrik": "Tugrik mongol",
     "Monitor": "Supervisar",

@@ -1518,6 +1518,7 @@
     "Invoice {var:1} is in {var:2}; record the payment in that currency.": "Rechnung {var:1} ist in {var:2}; erfassen Sie die Zahlung in dieser Währung.",
     "Invoice {var:1} is in {var:2}; record the receipt in that currency.": "Rechnung {var:1} ist in {var:2}; erfassen Sie den Zahlungseingang in dieser Währung.",
     "Invoice {var:1} is of order {var:2}, which waits for its payment: that is recorded on the order, with \"{var:3}\" on the order's screen.": "Rechnung {var:1} gehört zu Bestellung {var:2}, die auf ihre Zahlung wartet: Das wird an der Bestellung erfasst, mit „{var:3}“ in der Ansicht der Bestellung.",
+    "Invoice {var:1} stands for several orders. Send order_id in its place: the order whose goods leave.": "Rechnung {var:1} gilt für mehrere Bestellungen. Senden Sie stattdessen order_id: die Bestellung, deren Waren hinausgehen.",
     "Invoice {var:1} still reads paid: cancel its receipt in Accounting if the money did not arrive.": "Die Rechnung {var:1} gilt noch als bezahlt: Stornieren Sie ihren Zahlungseingang in der Buchhaltung, wenn das Geld nicht eingegangen ist.",
     "Invoice {var:1} total": "Summe Rechnung {var:1}",
     "Invoice {var:1} was e-mailed in the Workspace, on Claude's proposal.": "Rechnung {var:1} wurde im Arbeitsbereich auf Vorschlag von Claude per E-Mail gesendet.",

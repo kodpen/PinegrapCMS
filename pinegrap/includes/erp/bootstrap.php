@@ -46,6 +46,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/erp/numbering.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/numbering_start.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_orders.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_bridge.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_from_orders.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_ship_date.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/withholding.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/rules.php');

@@ -271,6 +271,9 @@ function pg_image_editor_config()
         // the top bar's help button; the open tool adds its anchor
         // (M.helpAnchor()). '' on a private-labelled site hides the button.
         'help'           => pg_help_url(array('topic' => 'artifact-canvas')),
+        // The section on a language's texts, for the open row of the
+        // Languages list (pg_image_editor_langtexts.js); '' as above.
+        'helpTexts'      => pg_help_url(array('topic' => 'translated-pictures#texts-in-place')),
         // The Design Canvas's icon before the file name in the top bar.
         'brandIcon'      => pg_design_canvas_icon(),
         // Its one-colour form, for the buttons of a screen that opens it

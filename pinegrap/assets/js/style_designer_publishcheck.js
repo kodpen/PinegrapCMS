@@ -7,7 +7,8 @@
  * map read, the server's render for search engines and accessibility, the
  * starters' sample content) and are read into one list of findings
  * (PgPublishFindings, PgPublishContent), kept per page until its tree or
- * settings change. The sheet (pg_designer_publish.js) shows each page's
+ * settings change; only a few pages are checked at once (PgPublishQueue).
+ * The sheet (pg_designer_publish.js) shows each page's
  * result; an open row lists the findings in five groups, and a press on a
  * finding's path closes the sheet and selects the element, with a card
  * over the canvas that walks through the page's findings and leads back. A finding has one button: "Fix" (one
@@ -41,6 +42,14 @@ StyleDesigner.definePart('publishcheck', function (K) {
 
     // key => { sig, found, sum, saved, weight, fixed: id => { text, undo } }
     var kept = {};
+    // key => { askers, running, old, runs }: the pages waiting or checked.
+    var jobs = {};
+    // Each check renders the page on the server: more at once and a shared
+    // server answers 503, then refuses the address for minutes.
+    var AT_ONCE = 4;
+    var RUNS = 3;
+    var WAIT_MS = 90000;
+    var queue = window.PgPublishQueue.make(AT_ONCE);
     var asking = null;   // { key, id, text } while an Ignore reason is typed
     var samples = null;  // the starters' sample values, built once
     var line = null;     // the card over the canvas after a press on a path
@@ -201,7 +210,7 @@ StyleDesigner.definePart('publishcheck', function (K) {
     function _pcRun(p, t) {
         var audit;
         try { audit = K.validateTree(t); } catch (e) { audit = false; }
-        return Promise.all([_pcLinks(p), _pcSeo(p, t)]).then(function (got) {
+        return Promise.all([_pcInTime(_pcLinks(p)), _pcInTime(_pcSeo(p, t))]).then(function (got) {
             var links = got[0];
             var seo = got[1];
             var texts = _pcTexts();
@@ -217,28 +226,92 @@ StyleDesigner.definePart('publishcheck', function (K) {
         });
     }
 
-    // Checks the pages; done(key, summary) for each, the kept answer at once
-    // when the page did not change since.
-    function check(keys, done) {
+    // A request's answer, or false when it did not come in time: a
+    // connection left open must not hold a place of the queue.
+    function _pcInTime(asked) {
+        return new Promise(function (resolve) {
+            var timer = setTimeout(function () { resolve(false); }, WAIT_MS);
+            asked.then(function (got) { clearTimeout(timer); resolve(got); });
+        });
+    }
+
+    // Checks the pages, AT_ONCE of them at a time; done(key, summary) for
+    // each, the kept answer at once when the page did not change since. A
+    // kept answer with a check that got none is asked again. A page being
+    // checked already is not asked twice: the new asker joins it. `opts`:
+    // - state(key, 'wait' | 'run'): 'run' when a page's turn comes, 'wait'
+    //   when it goes back to the queue;
+    // - wanted(key): false at its turn and the page is not checked, done()
+    //   is not called (the sheet was closed, the page unticked);
+    // - kept: a kept answer is taken as it is; fresh: none is.
+    function check(keys, done, opts) {
+        opts = opts || {};
         K._pgTabsPersistActive();
         (keys || []).forEach(function (key) {
             var p = K._pgPageByKey(key);
             if (!p) { done(key, { state: 'failed' }); return; }
-            var t = K._pgTreeOf(p) || K.createDefaultTree();
-            var sig = _pcSig(p, t);
-            if (kept[key] && kept[key].sig === sig) {
+            var k = opts.fresh ? null : kept[key];
+            if (k && k.sig === _pcSig(p, K._pgTreeOf(p) || K.createDefaultTree())) {
                 var sum = state(key).sum;
-                Promise.resolve().then(function () { done(key, sum); });
+                if (opts.kept || !F.summary(k.found).unread) {
+                    Promise.resolve().then(function () { done(key, sum); });
+                    return;
+                }
+            }
+            var asker = { done: done, wanted: opts.wanted, state: opts.state };
+            if (jobs[key]) {
+                jobs[key].askers.push(asker);
+                if (jobs[key].running) _pcTell(jobs[key], key, 'run');
                 return;
             }
-            _pcRun(p, t).then(function (got) {
-                kept[key] = { sig: sig, found: got.found, weight: got.weight, fixed: {}, saved: p.page_id > 0 };
-                done(key, state(key).sum);
+            var job = jobs[key] = { askers: [asker], running: false, old: false, runs: 0 };
+            queue.add(function () {
+                return Promise.resolve().then(function () { return _pcTurn(key, job); }).catch(function () { _pcEnd(key, job, null); });
             }, function () {
-                delete kept[key];
-                done(key, { state: 'failed' });
-            });
+                return job.askers.some(function (a) { return !a.wanted || a.wanted(key); });
+            }, function () { delete jobs[key]; });
         });
+    }
+
+    function _pcTell(job, key, what) {
+        job.askers.forEach(function (a) { if (a.state) a.state(key, what); });
+    }
+
+    // A page's turn: read as it is now. When the answer is there and the
+    // page is another one by then (or was forgotten), the answer is dropped
+    // and the page goes back to the queue, RUNS times at most.
+    function _pcTurn(key, job) {
+        K._pgTabsPersistActive();
+        var p = K._pgPageByKey(key);
+        if (!p) { _pcEnd(key, job, null); return null; }
+        var t = K._pgTreeOf(p) || K.createDefaultTree();
+        var sig = _pcSig(p, t);
+        job.running = true;
+        job.old = false;
+        job.runs++;
+        _pcTell(job, key, 'run');
+        return _pcRun(p, t).then(function (got) {
+            var now = K._pgPageByKey(key);
+            if (!now) { _pcEnd(key, job, null); return null; }
+            if (job.old || _pcSig(now, K._pgTreeOf(now) || K.createDefaultTree()) !== sig) {
+                if (job.runs >= RUNS) { _pcEnd(key, job, null); return null; }
+                job.running = false;
+                _pcTell(job, key, 'wait');
+                return window.PgPublishQueue.AGAIN;
+            }
+            _pcEnd(key, job, { sig: sig, found: got.found, weight: got.weight, fixed: {}, saved: now.page_id > 0 });
+            return null;
+        });
+    }
+
+    // The answer kept (null: the page was not checked) and handed to every
+    // asker; one that fails takes nothing from the others.
+    function _pcEnd(key, job, answer) {
+        if (jobs[key] !== job) return;
+        delete jobs[key];
+        if (answer) kept[key] = answer; else delete kept[key];
+        var sum = state(key).sum;
+        job.askers.forEach(function (a) { Promise.resolve().then(function () { a.done(key, sum); }); });
     }
 
     // A checked page's findings split into the counted, the ignored (with
@@ -707,7 +780,9 @@ StyleDesigner.definePart('publishcheck', function (K) {
             var w = (g === 'weight') ? k.weight : null;
             var fixed = st.fixed.filter(inG);
             var ign = st.ignored.filter(inG);
-            parts[g] = { shown: shown, failed: mine.length !== shown.length, w: w, fixed: fixed, ign: ign,
+            // The weight comes with the search engine check's answer.
+            var failed = mine.length !== shown.length || (g === 'weight' && st.shown.some(function (f) { return f.code === 'seo_failed'; }));
+            parts[g] = { shown: shown, failed: failed, w: w, fixed: fixed, ign: ign,
                 unsaved: !k.saved && !!RENDERED[g] };
             parts[g].has = !!(shown.length || parts[g].failed || fixed.length || ign.length || (w && w.bytes));
         });
@@ -906,7 +981,7 @@ StyleDesigner.definePart('publishcheck', function (K) {
                 _pcGo(key, to.finding, false);
                 var keep = dir < 0 ? (prev.disabled ? next : prev) : (next.disabled ? prev : next);
                 (keep.disabled ? back : keep).focus();
-            });
+            }, { kept: true });
         };
         prev.addEventListener('click', function (e) { e.preventDefault(); step(-1); });
         next.addEventListener('click', function (e) { e.preventDefault(); step(1); });
@@ -969,7 +1044,10 @@ StyleDesigner.definePart('publishcheck', function (K) {
 
     // "Check again": the kept answers forgotten, so the next check runs.
     function forget(keys) {
-        (keys || []).forEach(function (k) { delete kept[k]; });
+        (keys || []).forEach(function (k) {
+            delete kept[k];
+            if (jobs[k]) jobs[k].old = true;
+        });
     }
 
     return { check: check, findings: findings, state: state, fix: fix, undo: undo, ignore: ignore, unignore: unignore, choose: choose, away: _pcWalkOff,

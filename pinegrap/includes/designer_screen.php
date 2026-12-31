@@ -3612,6 +3612,10 @@ function pg_designer_publish_sheet()
         'anyway-check'    => lang('Why is it published with a blocking finding? The reason goes to the Site Log.'),
         'checking'        => lang('Checking…'),
         'checking-n'      => lang('Checking {n} pages…'),
+        'waiting'         => lang('Waiting'),
+        'unread-n'        => lang('{n} pages could not be checked'),
+        'unread-1'        => lang('1 page could not be checked'),
+        'check-again'     => lang('Check again'),
         'result-ready'    => lang('Ready to publish'),
         'result-look'     => lang('{n} suggestions'),
         'result-block'    => lang('{n} blocking'),
@@ -3621,6 +3625,7 @@ function pg_designer_publish_sheet()
         'sug-1'           => lang('1 suggestion · it does not block publishing'),
         'sug-block'       => lang('{b} blocking, {n} suggestions'),
         'sug-none'        => lang('Nothing left to look at'),
+        'sug-gap'         => lang('not everything could be checked'),
         'all'             => lang('Select all'),
         'count-none'      => lang('Nothing has changed since the last publish'),
         'count-1'         => lang('1 page changed since the last publish'),
@@ -3628,7 +3633,8 @@ function pg_designer_publish_sheet()
         'count-one'       => lang('1 page to publish'),
         'count-held'      => lang('{n} pages to publish, {b} held back by a blocking finding'),
         'count-held-1'    => lang('1 page to publish, {b} held back by a blocking finding'),
-        'result-failed'   => lang('Not checked'),
+        'result-failed'   => lang('Could not be checked'),
+        'result-unrendered' => lang('The draft did not render'),
         'one-live'        => lang('{page} is on the site'),
         'just-now'        => lang('Published just now'),
         'live-1'          => lang('1 page is on the site'),
@@ -3673,7 +3679,7 @@ function pg_designer_publish_sheet()
                         </div>
                         <button type="button" class="sd-publish-btn-line d-none" data-sdp-act="back" data-sdp-sug><span class="bi bi-arrow-left" aria-hidden="true"></span>' . h(lang('Back')) . '</button>
                         <span class="visually-hidden" role="status" data-sdp-said></span>
-                        <span class="sd-publish-hint ms-auto d-none" data-sdp-checking aria-live="polite"><span data-sdp-checking-text></span></span>
+                        <span class="sd-publish-hint ms-auto d-none" data-sdp-checking aria-live="polite"><span data-sdp-checking-text></span><button type="button" class="sd-publish-btn-line d-none" data-sdp-act="again">' . h(lang('Check again')) . '</button></span>
                         <button type="button" class="sd-publish-main ms-auto" data-sdp-act="publish"><span class="bi bi-rocket-takeoff" aria-hidden="true"></span><span data-sdp-publish-label>' . h(lang('Publish')) . '</span></button>
                         <button type="button" class="sd-publish-main ms-auto d-none" data-sdp-act="done">' . h(lang('Done')) . '</button>
                     </div>

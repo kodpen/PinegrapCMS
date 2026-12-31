@@ -151,14 +151,9 @@ $address_verified = verify_address(array(
     'address_type' => 'billing',
     'old_address_verified' => $address_verified));
 
-// if there was no opt-in field on previous screen or if the opt-in checkbox was checked
-if (($liveform->get_field_value('opt_in_displayed') == 'false') || ($liveform->get_field_value('opt_in') == '1')) {
-    $opt_in = 1;
-    
-// else this order is not opted in
-} else {
-    $opt_in = 0;
-}
+// What the e-mail box of the previous screen says on the order.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_opt_in.php');
+$opt_in = pg_order_opt_in_answered($liveform->get_field_value('opt_in_displayed'), $liveform->get_field_value('opt_in'));
 
 // if tax-exempt was checked
 if ($liveform->get_field_value('tax_exempt')) {
