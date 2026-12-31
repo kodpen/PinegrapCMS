@@ -1677,6 +1677,7 @@
 - workspace-flows-canvas-strip-narrow.md: The flow canvas's Canvas tools strip under 480 px of canvas width (More menu) and its width limit at every width: 8 px inside the canvas, one scrolling line, the map above it [decision: here]
 - workspace-flows-canvas-tools.md: The flow canvas's tools: the add rail and its list card; the bottom strip (Undo, Redo, zoom, Fit, Tidy, Data threads, Note, Map), its narrow shape with More under 480 px and its width limit
 - workspace-flows-canvas.md: The flow canvas (workspace_flows.php, workspace_flow.js): who sees it, panel actions, the editor from edge to edge with its floating parts, autosave, 409, focus, keys, outline, read-only
+- workspace-flows-cart-credit-starts.md: Flow starts "A cart is left" (order.abandoned) and "Store credit ends soon" (credit.expiring): who announces them, one cart a customer a week, the fields the e-mail box builds, when nothing is sent
 - workspace-flows-catalogue.md: The box catalogue GET /workspace/flow-kinds (settings read from the normalizers) and GET /workspace/flows/{id}/validate (the publish check without publishing), flow_catalogue.php
 - workspace-flows-chain-box.md: The start a flow box (PR #2235, flow_runs.php): another live flow started by hand, started by a box with the owner's rights, depth 8, start key per box, {{source}}, what non-editors read
 - workspace-flows-change-box-held.md: Change a record on a record that is gone or already holds the values (#21097, #21098): the sentences, on every road: flow box, scheduled action, approval, Try this box
