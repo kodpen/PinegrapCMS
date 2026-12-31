@@ -3866,11 +3866,20 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			if (status === "timeout") { what = "' . escape_javascript(lang('timeout')) . '"; }
 			if ((xhr) && (xhr.status)) { what += (what ? " · " : "") + "HTTP " + xhr.status; }
 			if (!what) { what = status || ""; }
+			// An answer that says why (the database cannot be reached) is told in its own words:
+			// the server did answer, and nothing is at work on it.
+			var reason = ((xhr) && (xhr.responseJSON) && (xhr.responseJSON.state === "error") && (typeof xhr.responseJSON.error === "string")) ? xhr.responseJSON.error : "";
+			if (reason) { what = reason; }
 			if (pg_upgrade_failures <= 3) {
 				if (pg_upgrade_failures === 1) {
-					pg_upgrade_add_line("' . escape_javascript(lang('The server did not answer')) . '", what + " · ' . escape_javascript(lang('asking again')) . '", "warning");
+					pg_upgrade_add_line(reason ? "' . escape_javascript(lang('The database of this site cannot be reached')) . '" : "' . escape_javascript(lang('The server did not answer')) . '", what + " · ' . escape_javascript(lang('asking again')) . '", "warning");
 				}
 				pg_upgrade_timer = setTimeout(pg_upgrade_step, 5000);
+				return;
+			}
+			if (reason) {
+				pg_upgrade_add_line("' . escape_javascript(lang('The database of this site cannot be reached')) . '", "", "error");
+				pg_upgrade_stop(reason + " ' . escape_javascript(lang('What was done is kept: the upgrade goes on from here.')) . '", false);
 				return;
 			}
 			pg_upgrade_add_line("' . escape_javascript(lang('The server did not answer')) . '", what, "error");
