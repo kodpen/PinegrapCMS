@@ -148,6 +148,7 @@ function erp_event_invoice($invoice_id, $event, $extra = array())
         'status' => (string) $invoice['status'],
         'account_id' => (int) $invoice['account_id'],
         'order_id' => (int) $invoice['order_id'],
+        'order_ids' => erp_invoice_orders($invoice),
         'order_number' => pg_event_number($invoice['order_number'] ?? ''),
         'parent_invoice_id' => (int) $invoice['parent_invoice_id'],
         'parent_invoice_number' => pg_event_number($invoice['parent_number'] ?? ''),

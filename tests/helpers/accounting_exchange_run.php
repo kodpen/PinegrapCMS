@@ -24,7 +24,8 @@
  *   array('undone', kind)                the last such document voided by hand
  *   array('erp', id, kind, columns, lines)  an ERP invoice (kind sale or refund), queued
  *   array('erp_cancel', id, kind)        cancelled, its row put back
- *   array('note', id, columns)           a return invoice of 'erp' as erp_invoices holds it, announced
+ *   array('note', id, columns, orders)   a return invoice of 'erp' as erp_invoices holds it, announced;
+ *                                        orders: those its lines name, its header none
  *   array('note_cancel', id)             cancelled, announced
  *   array('erp_on')                      the ERP module is on from here
  *   array('receivable', id => currency)  QuickBooks' accounts receivable
@@ -81,6 +82,7 @@ foreach (array(
 	'erp_accounts' => 'id INTEGER PRIMARY KEY, title, email',
 	'erp_invoices' => 'id INTEGER PRIMARY KEY, direction DEFAULT \'sales\', doc_type, status DEFAULT \'issued\', full_number, order_id INTEGER, account_id INTEGER DEFAULT 4,'
 		. ' currency DEFAULT \'USD\', exchange_rate DEFAULT 1, grand_total INTEGER',
+	'erp_invoice_items' => 'invoice_id INTEGER, line_no INTEGER, order_id INTEGER',
 	'erp_cash_transactions' => 'id INTEGER PRIMARY KEY, direction DEFAULT \'out\', doc_type DEFAULT \'payment\', doc_id INTEGER, amount INTEGER, currency DEFAULT \'USD\', exchange_rate DEFAULT 1,'
 		. ' payment_method DEFAULT \'Credit/Debit Card\', description DEFAULT \'Refund for order N1\', account_id INTEGER DEFAULT 4, order_id INTEGER DEFAULT 0, doc_date DEFAULT \'2026-01-05\'',
 	'erp_settlements' => 'id INTEGER PRIMARY KEY, invoice_id INTEGER, account_txn_id INTEGER, doc_date, created_at, amount INTEGER, amount_base INTEGER',
@@ -103,6 +105,7 @@ function db_q($sql, array $params = array())
 }
 
 function db_items($sql, $key = '') { return db_q($sql)->fetchAll(PDO::FETCH_ASSOC); }
+function db_values($sql) { return db_q($sql)->fetchAll(PDO::FETCH_COLUMN); }
 function db_item($sql) { return db_items($sql)[0] ?? ''; }
 function db_value($sql) { return (string) db_q($sql)->fetchColumn(); }
 function lang($text) { return is_array($text) ? str_replace(array('{var:1}', '{var:2}'), array_pad((array) $text['vars'], 2, ''), $text['string']) : $text; }
@@ -266,12 +269,20 @@ foreach (json_decode((string) $argv[2], true) as $step) {
 			$erp_on = true;
 			break;
 		case 'note':
-			$note = $step[2] + array('id' => $id, 'doc_type' => 'return', 'full_number' => 'R' . $id, 'order_id' => 1, 'grand_total' => 0);
+			$note = $step[2] + array('id' => $id, 'doc_type' => 'return', 'full_number' => 'R' . $id, 'order_id' => isset($step[3]) ? 0 : 1, 'grand_total' => 0);
 			insert('erp_invoices', $note);
+			$shared = array();
+
+			foreach ($step[3] ?? array() as $at => $order_id) {
+				insert('erp_invoice_items', array('invoice_id' => $id, 'line_no' => $at + 1, 'order_id' => $order_id));
+				$shared[] = array('order_id' => $order_id, 'order_item_id' => 0, 'product_id' => 0, 'description' => 'Cup', 'quantity' => 1,
+					'unit_price' => $note['grand_total'] / count($step[3]), 'line_total' => $note['grand_total'] / count($step[3]), 'tax_rate' => 0, 'tax_total' => 0);
+			}
+
 			$erp[$id] = array('invoice' => $note + array('status' => 'issued', 'account_id' => 4, 'account_title' => 'Shop', 'account_email' => '-',
-				'issue_date' => '2026-01-04', 'due_date' => '0000-00-00', 'currency' => 'USD'), 'lines' => array(array('order_item_id' => 0, 'product_id' => 0, 'description' => 'Cup',
+				'issue_date' => '2026-01-04', 'due_date' => '0000-00-00', 'currency' => 'USD'), 'lines' => $shared ?: array(array('order_item_id' => 0, 'product_id' => 0, 'description' => 'Cup',
 				'quantity' => 1, 'unit_price' => $note['grand_total'], 'line_total' => $note['grand_total'], 'tax_rate' => 0, 'tax_total' => 0)));
-			pg_accounting_sync_erp_event('erp.invoice.created', array('id' => $id, 'direction' => 'sales', 'doc_type' => $note['doc_type'], 'status' => 'issued', 'order_id' => $note['order_id'], 'parent_invoice_id' => ($note['doc_type'] === 'return') ? ($note['parent_invoice_id'] ?? 50) : 0));
+			pg_accounting_sync_erp_event('erp.invoice.created', array('id' => $id, 'direction' => 'sales', 'doc_type' => $note['doc_type'], 'status' => 'issued', 'order_id' => $note['order_id'], 'order_ids' => erp_invoice_orders($note), 'parent_invoice_id' => ($note['doc_type'] === 'return') ? ($note['parent_invoice_id'] ?? 50) : 0));
 			break;
 		case 'receivable':
 			$books->receivable = $id;
@@ -279,7 +290,7 @@ foreach (json_decode((string) $argv[2], true) as $step) {
 		case 'note_cancel':
 			$erp[$id]['invoice']['status'] = 'cancelled';
 			db_q("UPDATE erp_invoices SET status = 'cancelled' WHERE id = ?", array($id));
-			pg_accounting_sync_erp_event('erp.invoice.cancelled', array('id' => $id, 'direction' => 'sales', 'doc_type' => 'return', 'status' => 'cancelled', 'order_id' => 1, 'parent_invoice_id' => 50));
+			pg_accounting_sync_erp_event('erp.invoice.cancelled', array('id' => $id, 'direction' => 'sales', 'doc_type' => 'return', 'status' => 'cancelled', 'order_id' => 1, 'order_ids' => array(1), 'parent_invoice_id' => 50));
 			break;
 		case 'payout':
 			insert('erp_cash_transactions', $step[2] + array('id' => $id, 'doc_id' => $id, 'order_id' => 1));
@@ -334,7 +345,8 @@ foreach (json_decode((string) $argv[2], true) as $step) {
 				'lost' => ($books->lost === ''), 'calls' => $books->calls, 'lists' => $books->lists,
 				'payments' => array_values(array_map(function ($record) { return $record['total']; }, array_filter($books->records, function ($record) { return $record['live'] && ($record['type'] === 'Payment'); }))),
 				'sent' => $books->sent, 'paid' => $books->paid(),
-				'references' => array_values(array_map(function ($record) { return $record['fields']['Reference'] ?? ''; }, $live)));
+				'references' => array_values(array_map(function ($record) { return $record['fields']['Reference'] ?? ''; }, $live)),
+				'notes' => array_values(array_map(function ($record) { return $record['note'] ?? ''; }, $live)));
 			break;
 	}
 }

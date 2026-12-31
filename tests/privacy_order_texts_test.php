@@ -103,6 +103,28 @@ function test_privacy_order_vat_id()
 	pg_assert_same(array(array('orders' => array(), 'checks' => array(), 'notes' => array(), 'watchers' => array(), 'unshown' => array()), ''), array($out['found2'], $out['html2']), 'a second run finds nothing');
 }
 
+// An invoice several orders share keeps the number of each of them.
+function test_privacy_order_vat_id_shared_invoice()
+{
+	$order = function ($id) {
+		return array('id' => $id, 'order_number' => 'N' . $id, 'status' => 'complete', 'order_date' => 1000, 'tax_exempt' => 1, 'vat_id' => 'DE123456789', 'vat_checked_at' => 1762200000, 'vat_request_id' => '', 'tax' => 0, 'total' => 11900);
+	};
+	$out = privacy_order_texts_test_run(array(
+		'scope'  => array('order_ids' => array(1, 2, 3), 'user_ids' => array(), 'account_ids' => array(7)),
+		'tables' => array(
+			'orders' => array($order(1), $order(2), $order(3), $order(4)),
+			'erp_invoices' => array(array('id' => 1, 'account_id' => 7, 'order_id' => 0, 'notes' => ''), array('id' => 2, 'account_id' => 7, 'order_id' => 0, 'notes' => '')),
+			'erp_invoice_items' => array(
+				array('invoice_id' => 1, 'line_no' => 1, 'order_id' => 1), array('invoice_id' => 1, 'line_no' => 2, 'order_id' => 2), array('invoice_id' => 1, 'line_no' => 3, 'order_id' => 4),
+				array('invoice_id' => 2, 'line_no' => 1, 'order_id' => 3), array('invoice_id' => 2, 'line_no' => 2, 'order_id' => 4),
+			),
+			'files' => array(array('id' => 1, 'erp_doc_type' => 'invoice', 'erp_doc_id' => 1)),
+		),
+	));
+
+	pg_assert_same(array(3 => 'N3'), $out['found1']['unshown'], 'the invoice with a file stands for orders 1 and 2; the one without for 3');
+}
+
 // The checks an earlier run found are read again though their subscription names nobody.
 function test_privacy_vat_checks_kept_for_a_later_run()
 {

@@ -70,11 +70,14 @@ function mp_invoice_push_switch_on() {
 
 }
 
-// The order's issued sales invoice: id, full_number, issue_date; or null.
+// The order's issued sales invoice, its own or one it shares with other
+// orders: id, full_number, issue_date; or null.
 function mp_invoice_push_invoice($order_id) {
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+
 	$invoice = db_item("SELECT id, full_number, issue_date FROM erp_invoices
-		WHERE order_id = '" . e((int)$order_id) . "' AND direction = 'sales' AND doc_type = 'invoice'
+		WHERE " . erp_invoice_of_orders_sql((int)$order_id, 'erp_invoices') . " AND direction = 'sales' AND doc_type = 'invoice'
 		  AND status NOT IN ('draft', 'cancelled') AND full_number <> ''
 		ORDER BY id DESC LIMIT 1");
 
@@ -215,7 +218,8 @@ function mp_invoice_push_order($order_id) {
 
 }
 
-// The invoices of the card's rows: order id => id, full_number, issue_date.
+// The invoices of the card's rows: order id => id, full_number, issue_date;
+// orders on one invoice each get it.
 // Empty without the ERP or the 11.0.65 column.
 function mp_invoice_push_invoices($order_ids) {
 
@@ -228,14 +232,24 @@ function mp_invoice_push_invoices($order_ids) {
 
 	}
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+
+	$rows = (array)db_items("SELECT order_id, id, full_number, issue_date FROM erp_invoices
+		WHERE " . erp_invoice_of_orders_sql($ids, 'erp_invoices') . " AND direction = 'sales' AND doc_type = 'invoice'
+		  AND status NOT IN ('draft', 'cancelled') AND full_number <> ''
+		ORDER BY id ASC");
+
+	$orders = erp_invoices_orders($rows);
+
 	$invoices = array();
 
-	foreach ((array)db_items("SELECT order_id, id, full_number, issue_date FROM erp_invoices
-		WHERE order_id IN (" . implode(',', $ids) . ") AND direction = 'sales' AND doc_type = 'invoice'
-		  AND status NOT IN ('draft', 'cancelled') AND full_number <> ''
-		ORDER BY id ASC") as $invoice) {
+	foreach ($rows as $invoice) {
 
-		$invoices[(int)$invoice['order_id']] = $invoice;
+		foreach (array_intersect($orders[(int)$invoice['id']], $ids) as $order_id) {
+
+			$invoices[$order_id] = $invoice;
+
+		}
 
 	}
 

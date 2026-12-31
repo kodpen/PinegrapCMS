@@ -577,10 +577,10 @@ function erp_api_routes()
             'returns' => array('list' => 'ErpInvoice'),
             'summary' => 'List ERP invoices',
             'description' => 'Issued invoices, return invoices and purchase invoices with their lines and totals. Drafts are left out unless status=draft is asked for: a draft has no number yet and may still be thrown away. Cursor paged by the moment the record last changed, so updated_since plus the cursor is how an accounting integration keeps itself in step: a payment that closes an invoice changes it, and it shows up again.',
-            'details' => 'order_number (null unless the key also holds orders:read), parent_invoice_number, quote_number and purchase_order_number are the numbers people see; the ids are only for calls.',
+            'details' => 'order_ids lists every store order the invoice stands for, one or several, and is empty when it was written without an order. order_id is the order of an invoice of one order; it is 0, and order_number null, on an invoice of several orders, so read order_ids. order_number (null unless the key also holds orders:read), parent_invoice_number, quote_number and purchase_order_number are the numbers people see; the ids are only for calls.',
             'params' => array_merge(array(
                 array('name' => 'account_id', 'in' => 'query', 'type' => 'int', 'min' => 1),
-                array('name' => 'order_id', 'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'The store order the invoice was written from.'),
+                array('name' => 'order_id', 'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'The store order the invoice was written from. An invoice of several orders is found by each of them.'),
                 array('name' => 'purchase_order_id', 'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'The purchase order the purchase invoice was made from. Its drafts too when status=draft is asked for.'),
                 array('name' => 'number', 'in' => 'query', 'type' => 'string', 'max_length' => 32, 'description' => 'Exact match on the full document number, PGF2026000000012 for example.'),
                 array('name' => 'direction', 'in' => 'query', 'type' => 'enum', 'values' => array('sales', 'purchase')),
@@ -603,7 +603,7 @@ function erp_api_routes()
             'returns' => 'ErpInvoice',
             'summary' => 'One ERP invoice',
             'description' => 'An issued invoice, a return, or a draft (status draft, no number yet).',
-            'details' => 'totals.over_allocated is money of its receipts that a return left on the invoice, more than it asks for; 0 once it was paid back or freed. It is freed on the invoice or the receipt in the panel, and can then go to another invoice.',
+            'details' => 'order_ids lists every store order the invoice stands for; order_id is 0 on an invoice of several orders. totals.over_allocated is money of its receipts that a return left on the invoice, more than it asks for; 0 once it was paid back or freed. It is freed on the invoice or the receipt in the panel, and can then go to another invoice.',
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),
