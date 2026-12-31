@@ -11,6 +11,7 @@ module: core
 
 ## Who writes a line's schedule?
 - `add_order_item()` writes none; the cart that shows or sends the line does, only where `_pg_cart_recurring_needs_defaults()` says so (blank, or passed and not the customer's to set). The storefront API: `api_storefront_cart_schedules()`, at every refresh of the cart. A line without a schedule is charged today and makes no subscription.
+- A start date the shopper chose and that has passed: the website refuses it at checkout ("Start Date may not contain a date in the past."). No API call takes a date, so `api_storefront_cart_schedules()` moves it to the product's own day and keeps the period and the number of payments.
 
 ## Why not time() ± 86400?
 - A day across a daylight saving change lasts 23 or 25 hours. In the hour before midnight across a change a start date `time() + 86400 * N` came out a day off. Tests: `tests/calendar_days_later_test.php`.

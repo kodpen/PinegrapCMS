@@ -9,7 +9,7 @@ module: storefront_payment
 - Walked on a sandbox with a stand-in for Stripe (2026-12-31).
 
 ## What was fixed? (PR #23814)
-- A recurring product bought over the API was charged once and never again: its line had no payment schedule, so no subscription was made, the receipt showed an empty one, and a product that starts later was charged today. The website writes the schedule when its cart page is shown; `api_storefront_cart_schedules()` now does it whenever the API brings a cart up to date, before the prices.
+- A recurring product bought over the API was charged once and never again: its line had no payment schedule, so no subscription was made, the receipt showed an empty one, and a product that starts later was charged today. The website writes the schedule when its cart page is shown; `api_storefront_cart_schedules()` now does it whenever the API brings a cart up to date, before the prices. A passed start date is moved there too (`commerce/recurring-calendar-days.md`).
 - A confirm of a cart no longer complete (the last piece gone) left a PHP warning: such a checkout has no `totals`. The answer, 409 `checkout_incomplete`, was right.
 - A payment that is not started because no return address can be signed kept the stock held for up to 15 minutes.
 - The trial application said "The order is placed" of a cancelled or removed cart: 410 `cart_closed` without `order_number` is no order.
