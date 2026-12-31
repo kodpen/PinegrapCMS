@@ -585,6 +585,27 @@ function test_renewal_ask_a_service_that_answers_nothing_gets_no_more_charges()
 	}
 }
 
+function test_renewal_ask_a_settled_payment_without_an_order_is_said()
+{
+	$now = mktime(4, 0, 0, 3, 31, 2027);
+	$rows = array(7 => renewal_ask_test_row());
+	$events = array();
+	$service = array('charge' => array('success' => false, 'unclear' => true), 'ask' => null, 'orders' => array());
+	renewal_ask_test_day($now, $rows, $events, $service);
+	$io = renewal_ask_test_io($rows, $events, $service);
+	$said = array();
+	$io['write_order'] = function () {
+		return 0;
+	};
+	$io['log'] = function ($message) use (&$said) {
+		$said[] = $message;
+	};
+	pg_assert_same('paid', pg_subscription_renewal_confirmed('stripe', 7, array('raw' => array('asked' => true)) + renewal_ask_test_paid(), $now + 60, $io));
+	pg_assert_same(1, count($said), 'the Site Log names the payment no order holds');
+	pg_assert_contains('pi_1', $said[0]);
+	pg_assert_contains('pi_1', end($events)['detail'], 'and so does the history');
+}
+
 function test_renewal_ask_a_charge_that_cannot_be_written_down_is_not_sent()
 {
 	$rows = array(7 => renewal_ask_test_row());

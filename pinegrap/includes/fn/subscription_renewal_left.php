@@ -237,7 +237,8 @@ function pg_subscription_renewal_left_paid($row, $first, $answer, $state, $now, 
         call_user_func($io['commission'], $row, $order_id);
     }
 
-    $event_id = (int) call_user_func($io['event'], $id, 'renewed', $order_id, (int) $row['amount'], '', $payment);
+    $detail = ($order_id > 0) ? '' : pg_subscription_renewal_order_missing($id, $answer, $io);
+    $event_id = (int) call_user_func($io['event'], $id, 'renewed', $order_id, (int) $row['amount'], $detail, $payment);
     pg_subscription_renewal_sent_close($id, $io);
     $told = array($id, $event_id, 'renewed', (string) $row['status'], (string) $row['status'], $order_id, '');
 

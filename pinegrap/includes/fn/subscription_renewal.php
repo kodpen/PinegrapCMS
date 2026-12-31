@@ -1062,12 +1062,7 @@ function pg_subscription_renewal_run_row($id, $now, array $io)
     }
 
     if (($outcome === 'paid') && ($order_id <= 0)) {
-        // The money was taken: staff must see that no order holds it.
-        $plan['detail'] = lang('Paid, but the renewal order could not be written.') . ' ' . (string) ($answer['transaction_id'] ?? '');
-        call_user_func($io['log'], pg_log_lang(array(
-            'string' => 'Subscription {var:1} was renewed and paid, but its order could not be written. Payment: {var:2}',
-            'vars'   => array($id, (string) ($answer['transaction_id'] ?? '')),
-        )));
+        $plan['detail'] = pg_subscription_renewal_order_missing($id, $answer, $io);
     }
 
     $event_id = call_user_func($io['event'], $id, $plan['event'], $order_id, ($outcome === 'paid') ? (int) $row['amount'] : 0, $plan['detail']);
@@ -1860,6 +1855,27 @@ function pg_subscription_renewal_is_held($row, $driver)
 }
 
 /**
+ * A renewal was paid and its order could not be written: the money was
+ * taken, so the Site Log and the history name the payment for the staff.
+ *
+ * @param int   $id
+ * @param array $answer the paid answer
+ * @param array $io     log
+ * @return string the event's detail
+ */
+function pg_subscription_renewal_order_missing($id, $answer, array $io)
+{
+    $payment = (string) ($answer['transaction_id'] ?? '');
+
+    call_user_func($io['log'], pg_log_lang(array(
+        'string' => 'Subscription {var:1} was renewed and paid, but its order could not be written. Payment: {var:2}',
+        'vars'   => array((int) $id, $payment),
+    )));
+
+    return lang('Paid, but the renewal order could not be written.') . ' ' . $payment;
+}
+
+/**
  * A renewal the payment service reports as paid after the cron left the row
  * held: the customer confirmed the charge on the service's page (Stripe's
  * authentication_required), or a pending or unclear charge went through.
@@ -1948,7 +1964,8 @@ function pg_subscription_renewal_confirmed($driver, $id, $answer, $now, $io = nu
         call_user_func($io['commission'], $row, $order_id);
     }
 
-    $event_id = call_user_func($io['event'], $id, 'renewed', $order_id, (int) $row['amount'], '', (string) ($answer['transaction_id'] ?? ''));
+    $detail = ($order_id > 0) ? '' : pg_subscription_renewal_order_missing($id, $answer, $io);
+    $event_id = call_user_func($io['event'], $id, 'renewed', $order_id, (int) $row['amount'], $detail, (string) ($answer['transaction_id'] ?? ''));
     pg_subscription_renewal_sent_close($id, $io);
     call_user_func($io['unlock'], $id);
     call_user_func($io['mail'], $id, (int) $event_id, 'renewed', (string) $row['status'], pg_subscription_renewal_status_after($row, $plan), $order_id, '');
