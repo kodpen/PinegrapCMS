@@ -87471,7 +87471,7 @@ const StyleDesigner = (function () {
                                 ])
                             ])
                         ]),
-                        createNode('semantic', { tag: 'div', cssClass: 'text-end', customName: _sdT('Amounts') }, [
+                        createNode('semantic', { tag: 'div', cssClass: 'flex-grow-1 text-end', customName: _sdT('Amounts') }, [
                             createNode('semantic', { tag: 'div', cssClass: 'fw-semibold', text: _sdT('$199'), customName: _sdT('Total'),
                                 _bindings: { text: '__invoice_total' } }),
                             createNode('semantic', { tag: 'div', cssClass: 'small text-muted', customName: _sdT('Still Owed'),
