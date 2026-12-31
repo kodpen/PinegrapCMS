@@ -27,6 +27,7 @@ if (!defined('PG_INIT_LOADED')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/product_groups.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/variant_set_whole.php');
 
 function api_variant_set_rows_test_row($sku, $pairs)
 {

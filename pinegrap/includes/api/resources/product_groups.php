@@ -875,6 +875,7 @@ function api_product_groups_create($params) {
 // screen's rows; a row sent without a price is priced by the rules.
 function api_product_group_variant_rows($raw) {
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/variant_set_whole.php');
 	require_once(dirname(__FILE__) . '/inventory.php');
 
 	$rows = array();
@@ -1049,6 +1050,8 @@ function api_product_group_variant_images($sku, $raw) {
 // words and ids of its options and price rules read against this shop. What
 // it names and the shop has not is made with it (pg_variant_whole_write()).
 function api_product_groups_variant_sets_create($params) {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/variant_set_whole.php');
 
 	api_sale_flag_stop($params, true);
 

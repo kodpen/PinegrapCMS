@@ -1536,6 +1536,8 @@ function ws_change_value($field, $value)
             return is_array($rules) ? $rules : null;
 
         case 'axes':
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/variant_set_whole.php');
+
             return pg_variant_whole_axes($value);
 
         case 'texts':
@@ -2257,6 +2259,8 @@ function ws_change_erp_line_text($line, $currency = '', $tax_name = '')
  */
 function ws_change_variant_rows($value, $limit, $label = 'variants')
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/variant_set_whole.php');
+
     if (!is_array($value) || ($value === array()) || (array_keys($value) !== range(0, count($value) - 1))) {
         return lang(array('string' => '{var:1} is a list of variant objects.', 'vars' => $label));
     }
@@ -2402,6 +2406,8 @@ function ws_change_price_rules($value)
             }
         }
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/variant_set_whole.php');
 
     $rules = pg_variant_whole_rules($value);
 
@@ -2639,6 +2645,8 @@ function ws_change_variant_set_refusal($viewer, $values)
             return $row['name'] . ': ' . lang('A variant without a price needs price rules to be priced by.');
         }
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/variant_set_whole.php');
 
     $plan = pg_variant_whole_plan(ws_change_variant_set_words($values));
 
@@ -10094,6 +10102,8 @@ function ws_change_write_variant_set($viewer, $action, $record, $values)
 
     $data = ws_change_variant_set_data($values, (int) $viewer['id']);
     $data['zone_ids'] = pg_pb_new_product_zone_ids();
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/variant_set_whole.php');
 
     $created = pg_variant_whole_write(ws_change_variant_set_words($values), $data, $viewer, array(
         'submit_form'  => array(),
