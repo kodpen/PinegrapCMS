@@ -364,8 +364,9 @@ $mark_shipped_mail = pg_order_shipped_mail_status();
 if ($mark_shipped_mail === 'ready') {
     $output_mark_shipped_confirm = 'data-confirm-content="' . h(lang('The selected order(s) will be marked shipped today and their customers sent the shipping e-mail. Orders that already have a tracking number are skipped.')) . '"';
 } elseif ($mark_shipped_mail === 'none') {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_setup_door.php');
     $output_mark_shipped_confirm = 'data-confirm-content="' . h(lang('The selected order(s) will be marked shipped today. Orders that already have a tracking number are skipped.') . ' ' . lang('No shipping e-mail is set up: the customer will not be told.')) . '"'
-        . ' data-confirm-link-href="view_email_campaign_profiles.php" data-confirm-link-text="' . h(lang('Set it up')) . '"';
+        . ' data-confirm-link-href="' . h(pg_mail_setup_door('order_shipped', $user)) . '" data-confirm-link-text="' . h(lang('Set it up')) . '"';
 } else {
     $output_mark_shipped_confirm = 'data-confirm-content="' . h(lang('The selected order(s) will be marked shipped today. Orders that already have a tracking number are skipped.')) . '"';
 }

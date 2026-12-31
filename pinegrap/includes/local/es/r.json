@@ -1385,6 +1385,7 @@
     "Remind me later": "Recordármelo más tarde",
     "Remind on every repeat": "Recordar en cada repetición",
     "Remind the customer": "Recordárselo al cliente",
+    "Remind the customer of a cart left behind": "Recordar al cliente un carrito abandonado",
     "Remind the customer to order again": "Recordar al cliente que vuelva a pedir",
     "Reminder": "Recordatorio",
     "Reminder after {var:1} day(s), at most {var:2} time(s)": "Recordatorio cada {var:1} día(s), máximo: {var:2}",

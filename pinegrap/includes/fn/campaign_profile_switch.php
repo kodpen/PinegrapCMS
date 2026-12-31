@@ -1508,6 +1508,17 @@ function pg_profile_flow_screen_door($profile_id, $converted, $left)
 }
 
 /**
+ * How many campaign profiles the site has that no flow was made of.
+ *
+ * @param int[] $converted pg_profile_flow_converted()
+ * @return int
+ */
+function pg_profile_flow_left_count($converted)
+{
+    return (int) db_value("SELECT COUNT(*) FROM email_campaign_profiles") - count($converted);
+}
+
+/**
  * Sends the visitor of a profile screen on (pg_profile_flow_screen_door()),
  * or returns when the screen draws.
  *
@@ -1516,7 +1527,7 @@ function pg_profile_flow_screen_door($profile_id, $converted, $left)
 function pg_profile_flow_screen_go($profile_id = 0)
 {
     $converted = pg_profile_flow_converted();
-    $left = (int) db_value("SELECT COUNT(*) FROM email_campaign_profiles") - count($converted);
+    $left = pg_profile_flow_left_count($converted);
     $door = pg_profile_flow_screen_door((int) $profile_id, $converted, $left);
 
     if ($door !== '') {

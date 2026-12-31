@@ -500,7 +500,7 @@ if ($subscription_id > 0) {
 
     // New amounts wait for their date and nothing tells the customers.
     $output_unmailed = ($unmailed && !pg_subscription_price_mail_on()) ? '
-            <div class="alert theme-warning" role="status">' . pg_subscription_price_unmailed_html(pg_user_email_access($user)) . '</div>' : '';
+            <div class="alert theme-warning" role="status">' . pg_subscription_price_unmailed_html(pg_subscription_price_mail_door($user)) . '</div>' : '';
 
     $output_content = '
             ' . pg_screen_toolbar(array(
