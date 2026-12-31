@@ -352,8 +352,9 @@ function pg_shipment_correction_audit_read($order_id)
 }
 
 /**
- * Whether an order has an ERP invoice standing, with the ERP loaded when it
- * does.
+ * Whether an order has an ERP invoice of its own standing, with the ERP loaded
+ * when it does. An invoice of several orders is none: its ship day is not one
+ * order's, so a corrected shipment writes nothing on it.
  *
  * @param  int $order_id
  * @return bool

@@ -165,3 +165,143 @@ function erp_invoice_of_order($order_id)
         WHERE id IN (SELECT invoice_id FROM erp_invoice_items WHERE order_id = '" . $order_id . "') AND " . $live . "
         LIMIT 1");
 }
+
+/**
+ * Every sales invoice an order stands or stood on, cancelled ones included:
+ * its own and those it shares with other orders.
+ *
+ * @param int $order_id
+ * @return int[]
+ */
+function erp_invoices_of_order($order_id)
+{
+    $order_id = (int) $order_id;
+
+    if ($order_id <= 0) {
+        return array();
+    }
+
+    $sales = "direction = 'sales' AND doc_type = 'invoice'";
+    $ids = (array) db_values("SELECT id FROM erp_invoices WHERE order_id = '" . $order_id . "' AND " . $sales);
+
+    if (erp_invoice_line_orders_ready()) {
+        $ids = array_merge($ids, (array) db_values("SELECT id FROM erp_invoices
+            WHERE id IN (SELECT invoice_id FROM erp_invoice_items WHERE order_id = '" . $order_id . "') AND " . $sales));
+    }
+
+    return array_values(array_unique(array_map('intval', $ids)));
+}
+
+/**
+ * The lines of an invoice that belong to one order. Pure.
+ *
+ * Every line of an invoice that names the order on its header, and every line
+ * of one whose lines name no order at all: such an invoice is not shared, and
+ * the caller took it for the order's own.
+ *
+ * @param array $invoice  erp_invoices row (order_id)
+ * @param array $lines    Its erp_invoice_items rows
+ * @param int   $order_id
+ * @return array  Rows of $lines, in their order
+ */
+function erp_invoice_order_lines($invoice, $lines, $order_id)
+{
+    if (((int) ($invoice['order_id'] ?? 0) > 0) || !erp_invoice_orders_from(array('order_id' => 0), $lines)) {
+        return $lines;
+    }
+
+    return array_values(array_filter($lines, function ($line) use ($order_id) {
+        return (int) ($line['order_id'] ?? 0) === (int) $order_id;
+    }));
+}
+
+/**
+ * erp_invoice_line_order() as a SQL expression.
+ *
+ * @param string $line    The name erp_invoice_items has in the statement
+ * @param string $header  The name erp_invoices has in the statement
+ * @return string
+ */
+function erp_invoice_line_order_sql($line, $header)
+{
+    return erp_invoice_line_orders_ready()
+        ? 'COALESCE(NULLIF(' . $line . '.order_id, 0), ' . $header . '.order_id)'
+        : $header . '.order_id';
+}
+
+/**
+ * Whether an invoice stands for an order, as a SQL condition.
+ *
+ * @param string $alias  The name erp_invoices has in the statement
+ * @param string $order  The order, a number or a column with its table's name
+ * @return string
+ */
+function erp_invoice_names_order_sql($alias, $order)
+{
+    if (!erp_invoice_line_orders_ready()) {
+        return '(' . $alias . '.order_id = ' . $order . ')';
+    }
+
+    return '(' . $alias . '.order_id = ' . $order . ' OR (' . $alias . '.order_id = 0 AND EXISTS (SELECT 1 FROM erp_invoice_items named_line
+        WHERE named_line.invoice_id = ' . $alias . '.id AND named_line.order_id = ' . $order . ')))';
+}
+
+/**
+ * What a line comes to, as a SQL expression: without its discount, with its
+ * tax, less what the buyer withholds.
+ *
+ * @param string $line  The name erp_invoice_items has in the statement
+ * @return string
+ */
+function erp_invoice_line_payable_sql($line)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/withholding.php');
+
+    return '(' . $line . '.line_total - ' . $line . '.discount_amount + ' . $line . '.tax_total'
+        . (erp_invoice_lines_have_withholding() ? ' - ' . $line . '.withholding_amount' : '') . ')';
+}
+
+/**
+ * Whether an invoice stands for one of several orders, this one among them.
+ *
+ * @param array $invoice  erp_invoices row (id, order_id)
+ * @param int   $order_id
+ * @return bool  False for the order's own invoice, a typed one and another order's
+ */
+function erp_invoice_shares_order($invoice, $order_id)
+{
+    return ((int) ($invoice['order_id'] ?? 0) === 0) && ((int) $order_id > 0)
+        && in_array((int) $order_id, erp_invoice_orders($invoice), true);
+}
+
+/**
+ * What one order sold on an invoice it shares.
+ *
+ * @param int $invoice_id
+ * @param int $order_id
+ * @return int  Hundredths of the invoice's currency
+ */
+function erp_invoice_order_sold($invoice_id, $order_id)
+{
+    return (int) db_value("SELECT COALESCE(SUM(" . erp_invoice_line_payable_sql('l') . "), 0)
+        FROM erp_invoice_items l
+        WHERE l.invoice_id = '" . (int) $invoice_id . "' AND l.order_id = '" . (int) $order_id . "'");
+}
+
+/**
+ * How much of one order has been given back on an invoice it shares.
+ *
+ * @param int $invoice_id
+ * @param int $order_id
+ * @return int  Hundredths of the invoice's currency
+ */
+function erp_invoice_order_returned($invoice_id, $order_id)
+{
+    return (int) db_value("SELECT COALESCE(SUM(" . erp_invoice_line_payable_sql('l') . "), 0)
+        FROM erp_invoice_items l
+        INNER JOIN erp_invoices d ON d.id = l.invoice_id
+        WHERE d.parent_invoice_id = '" . (int) $invoice_id . "'
+          AND d.doc_type = 'return'
+          AND d.status <> 'cancelled'
+          AND l.order_id = '" . (int) $order_id . "'");
+}

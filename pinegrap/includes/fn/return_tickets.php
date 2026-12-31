@@ -144,17 +144,77 @@ function pg_return_erp_tickets_html($tickets, $order_id, $shop)
  */
 function pg_return_erp_tickets_note(array $invoice, array $user)
 {
-    $order_id = (int) ($invoice['order_id'] ?? 0);
+    $orders = (((string) ($invoice['direction'] ?? '') === 'sales') && pg_event_tickets_ready()) ? erp_invoice_orders($invoice + array('id' => 0, 'order_id' => 0)) : array();
 
-    if (((string) ($invoice['direction'] ?? '') !== 'sales') || ($order_id < 1) || !pg_event_tickets_ready()) {
+    if (!$orders) {
         return '';
     }
 
-    return pg_return_erp_tickets_html(
-        (int) db_value("SELECT COUNT(*) FROM event_tickets WHERE (order_id = '" . $order_id . "') AND (state = 'valid') AND " . pg_event_ticket_unit_stands_sql()),
-        $order_id,
-        ((int) $user['role'] < 3) || !empty($user['manage_ecommerce'])
-    );
+    $tickets = array_column((array) db_items("SELECT order_id, COUNT(*) AS tickets FROM event_tickets
+        WHERE (order_id IN (" . implode(',', $orders) . ")) AND (state = 'valid') AND " . pg_event_ticket_unit_stands_sql() . "
+        GROUP BY order_id"), 'tickets', 'order_id');
+    $shop = ((int) $user['role'] < 3) || !empty($user['manage_ecommerce']);
+
+    return (count($orders) > 1)
+        ? pg_return_erp_orders_tickets_html(array_sum($tickets), pg_return_order_numbers(array_keys($tickets)), $shop)
+        : pg_return_erp_tickets_html(array_sum($tickets), $orders[0], $shop);
+}
+
+/**
+ * pg_return_erp_tickets_html() of an invoice of several orders. Pure.
+ *
+ * @param int   $tickets
+ * @param array $numbers order id => order number, of those with tickets
+ * @param bool  $shop    whether this person may open the shop's orders
+ * @return string HTML, '' without tickets
+ */
+function pg_return_erp_orders_tickets_html($tickets, array $numbers, $shop)
+{
+    if ((int) $tickets < 1) {
+        return '';
+    }
+
+    return '<div class="alert theme-warning my-5">'
+        . h(lang(array('string' => 'Valid tickets on this invoice\'s orders: {var:1}. A return written here corrects the invoice alone: the tickets stay valid and their places taken. To take tickets back, record the return on their order; its return invoice follows from there.', 'vars' => array((int) $tickets))))
+        . pg_return_orders_links_html($numbers, $shop) . '</div>';
+}
+
+/**
+ * The orders' numbers, for the screens of an invoice of several orders.
+ *
+ * @param int[] $order_ids
+ * @return array order id => order number, in the order asked
+ */
+function pg_return_order_numbers(array $order_ids)
+{
+    $order_ids = array_filter(array_unique(array_map('intval', $order_ids)));
+
+    if (!$order_ids) {
+        return array();
+    }
+
+    $numbers = array_column((array) db_items("SELECT id, order_number FROM orders WHERE id IN (" . implode(',', $order_ids) . ")"), 'order_number', 'id');
+
+    return array_replace(array_intersect_key(array_flip($order_ids), $numbers), $numbers);
+}
+
+/**
+ * The way to each order's own return, named by the order's number. Pure.
+ *
+ * @param array $numbers order id => order number
+ * @param bool  $shop    whether this person may open the shop's orders
+ * @return string HTML; the numbers alone for somebody who may not
+ */
+function pg_return_orders_links_html(array $numbers, $shop)
+{
+    $links = array();
+
+    foreach ($numbers as $order_id => $number) {
+        $name = h(lang(array('string' => 'Order #{var:1}', 'vars' => array((string) $number))));
+        $links[] = $shop ? '<a href="add_return.php?order_id=' . (int) $order_id . '">' . $name . '</a>' : $name;
+    }
+
+    return $links ? '<div class="mt-2">' . ($shop ? h(lang('Record a Return')) . ': ' : '') . implode(' &middot; ', $links) . '</div>' : '';
 }
 
 /**

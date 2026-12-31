@@ -42,6 +42,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
  * @param int $order_id
  * @return array|null  ['source' => 'invoice'|'order', 'invoice_id' => int,
  *                      'invoice_number' => string, 'lines' => array,
+ *                      'shared' => int the order, on an invoice of several orders alone,
  *                      'left_out' => int[] order_items ids,
  *                      'step' => int the smallest unit of the lines' currency in hundredths]
  *                     null when the order cannot be read
@@ -69,7 +70,7 @@ function erp_order_refund_lines($order_id)
         array_map('intval', array_column($charged, 'id'))));
 
     $invoice = ((int) ($order['erp_invoice_id'] ?? 0) > 0)
-        ? db_item("SELECT id, full_number, status, doc_type, currency FROM erp_invoices WHERE id = '" . (int) $order['erp_invoice_id'] . "' LIMIT 1")
+        ? db_item("SELECT id, order_id, full_number, status, doc_type, currency FROM erp_invoices WHERE id = '" . (int) $order['erp_invoice_id'] . "' LIMIT 1")
         : null;
 
     // What earlier refunds by lines noted on their order_refunds rows
@@ -94,18 +95,20 @@ function erp_order_refund_lines($order_id)
     foreach (erp_order_refund_noted_invoices($notes) as $noted_id) {
         $noted_invoices[$noted_id] = (array) db_items("SELECT i.id, i.product_id FROM erp_invoice_items i
             INNER JOIN erp_invoices d ON i.invoice_id = d.id
-            WHERE i.invoice_id = '" . (int) $noted_id . "' AND d.order_id = '" . $order_id . "'
+            WHERE i.invoice_id = '" . (int) $noted_id . "' AND " . erp_invoice_line_order_sql('i', 'd') . " = '" . $order_id . "'
             ORDER BY i.line_no ASC, i.id ASC");
     }
 
     if (is_array($invoice) && ((string) $invoice['doc_type'] === 'invoice') && !in_array((string) $invoice['status'], array('draft', 'cancelled'), true)) {
-        $invoice_lines = erp_returnable_lines((int) $invoice['id']);
+        // On an invoice of several orders, this one's lines alone.
+        $invoice_lines = erp_invoice_order_lines($invoice, erp_returnable_lines((int) $invoice['id']), $order_id);
         $step = pg_currency_minor_step($invoice['currency']);
 
         return array(
             'source' => 'invoice',
             'invoice_id' => (int) $invoice['id'],
             'invoice_number' => (string) $invoice['full_number'],
+            'shared' => erp_invoice_shares_order($invoice, $order_id) ? $order_id : 0,
             'lines' => erp_order_refund_lines_events(erp_order_refund_invoice_lines($invoice_lines,
                 erp_order_refund_noted_lines($notes, $order_lines, $noted_invoices, (int) $invoice['id'], $invoice_lines), $step),
                 $events, (array) erp_order_refund_align($invoice_lines, $order_lines)),
@@ -637,6 +640,19 @@ function erp_order_refund_rest($source, $quantities)
 }
 
 /**
+ * What is left of the order's lines on its invoice, read afresh.
+ *
+ * @param array $source from erp_order_refund_lines(), an invoice's
+ * @return array erp_returnable_lines() of this order
+ */
+function erp_order_refund_returnable($source)
+{
+    $lines = erp_returnable_lines((int) $source['invoice_id']);
+
+    return empty($source['shared']) ? $lines : erp_invoice_order_lines(array('order_id' => 0), $lines, (int) $source['shared']);
+}
+
+/**
  * The pieces of an order given back that no return invoice carries yet.
  *
  * @param array|null $source from erp_order_refund_lines()
@@ -667,7 +683,7 @@ function erp_order_refund_open_pieces($source, $map, array $pieces, array $kept 
     $open = array();
     $items = array_flip($map);
 
-    foreach (erp_returnable_lines((int) $source['invoice_id']) as $line) {
+    foreach (erp_order_refund_returnable($source) as $line) {
         $id = (int) $line['id'];
         // What a refund by lines noted counts as back too.
         $back = min((float) $line['quantity'], max($wanted[$id] ?? 0, (float) ($given[$id] ?? 0)));
@@ -707,13 +723,14 @@ function erp_order_refund_value($source, $map, array $pieces, array $kept = arra
 
     $rest = array_map(function ($line) { return $line['quantity']; }, $open);
     $off = array_sum(array_column($open, 'off'));
-    $returned = erp_invoice_returned_total((int) $source['invoice_id']);
+    $returned = empty($source['shared']) ? erp_invoice_returned_total((int) $source['invoice_id'])
+        : erp_invoice_order_returned((int) $source['invoice_id'], (int) $source['shared']);
 
     if (!$rest) {
         return $returned;
     }
 
-    $built = erp_order_refund_amount(array('lines' => erp_returnable_lines((int) $source['invoice_id'])) + $source, $rest);
+    $built = erp_order_refund_amount(array('lines' => erp_order_refund_returnable($source)) + $source, $rest);
 
     return ($built['error'] === '') ? $returned + max(0, (int) $built['amount'] - $off) : null;
 }

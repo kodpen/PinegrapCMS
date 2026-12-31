@@ -72,7 +72,7 @@ $tables = array(
     'erp_cash_transactions' => 'id INTEGER PRIMARY KEY, cash_account_id INTEGER DEFAULT 1, doc_date, direction, amount_base INTEGER, doc_type DEFAULT \'\', doc_id INTEGER DEFAULT 0',
     'erp_accounts' => 'id INTEGER PRIMARY KEY, title',
     'erp_invoices' => 'id INTEGER PRIMARY KEY, direction DEFAULT \'sales\', doc_type DEFAULT \'invoice\', status DEFAULT \'issued\', parent_invoice_id INTEGER DEFAULT 0,'
-        . ' issue_date, currency, exchange_rate REAL DEFAULT 1, grand_total INTEGER DEFAULT 0, grand_total_base INTEGER DEFAULT 0, withholding_total INTEGER DEFAULT 0, account_id INTEGER DEFAULT 0, account_title DEFAULT \'\'',
+        . ' issue_date, currency, exchange_rate REAL DEFAULT 1, grand_total INTEGER DEFAULT 0, grand_total_base INTEGER DEFAULT 0, withholding_total INTEGER DEFAULT 0, order_id INTEGER DEFAULT 0, account_id INTEGER DEFAULT 0, account_title DEFAULT \'\'',
     'erp_invoice_items' => 'id INTEGER PRIMARY KEY, invoice_id INTEGER, line_no INTEGER DEFAULT 1, product_id INTEGER DEFAULT 0, description DEFAULT \'\', quantity REAL DEFAULT 1,'
         . ' line_total INTEGER DEFAULT 0, discount_amount INTEGER DEFAULT 0, parent_line_id INTEGER DEFAULT 0,'
         . ' tax_rate REAL DEFAULT 0, tax_total INTEGER DEFAULT 0, withholding_code DEFAULT \'\', withholding_rate REAL DEFAULT 0',
@@ -91,6 +91,11 @@ $tables = array(
         . ' cost_shipping INTEGER, cost_other INTEGER, net INTEGER, margin, state, basis DEFAULT \'\', stale INTEGER DEFAULT 0, computed_at',
 );
 
+// A site whose invoice lines name their order.
+if (isset($shop['line_orders'])) {
+    $tables['erp_invoice_items'] .= ', order_id INTEGER DEFAULT 0';
+}
+
 // A site whose refunded returns keep how many of their units never left.
 if (isset($shop['unsent'])) {
     $tables['order_returns'] .= ', refund_amount INTEGER DEFAULT 1';
@@ -102,7 +107,7 @@ if (isset($shop['marked'])) {
     $tables['products'] .= ', on_behalf INTEGER DEFAULT 0';
     $tables['orders'] .= ', prices_include_tax INTEGER DEFAULT 0';
     $tables['erp_accounts'] .= ', tax_number DEFAULT \'\', tax_office DEFAULT \'\', country_code DEFAULT \'\'';
-    $tables['erp_invoices'] .= ', order_id INTEGER DEFAULT 0, full_number DEFAULT \'\', edoc_kind DEFAULT \'\', gib_number DEFAULT \'\', gib_uuid DEFAULT \'\','
+    $tables['erp_invoices'] .= ', full_number DEFAULT \'\', edoc_kind DEFAULT \'\', gib_number DEFAULT \'\', gib_uuid DEFAULT \'\','
         . ' supplier_invoice_no DEFAULT \'\', supplier_invoice_date DEFAULT \'\', account_tax_number DEFAULT \'\', account_tax_office DEFAULT \'\', account_country_code DEFAULT \'\'';
     $tables['erp_invoice_items'] .= ', on_behalf INTEGER DEFAULT 0, tax2_rate REAL DEFAULT 0, tax2_amount INTEGER DEFAULT 0, withholding_amount INTEGER DEFAULT 0';
     $tables['erp_expense_categories'] = 'id INTEGER PRIMARY KEY, name, code DEFAULT \'\', on_behalf INTEGER DEFAULT 0';

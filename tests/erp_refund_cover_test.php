@@ -36,6 +36,10 @@ function db_items($sql) {
 }
 function pg_schema_has($table, $column = "") { return true; }
 function pg_returns_ready() { return true; }
+function erp_invoice_line_orders_ready() { return isset($GLOBALS["cover"]["shared"]); }
+function erp_invoice_shares_order($invoice, $order_id) { return isset($GLOBALS["cover"]["shared"]); }
+function erp_invoice_order_returned($invoice_id, $order_id) { return $GLOBALS["cover"]["shared"]["returned"]; }
+function erp_invoice_order_sold($invoice_id, $order_id) { return $GLOBALS["cover"]["shared"]["sold"]; }
 function pg_order_in_move($order) { return $order; }
 function pg_return_refund_figures($return, $order, $quantities) { return $GLOBALS["cover"]["figures"]; }
 function pg_credit_points_lines_counted($order) { return $GLOBALS["cover"]["counts"]; }
@@ -49,7 +53,7 @@ function pg_return_invoice_units($return, $map) {
 	foreach (array_diff_key(pg_return_refund_quantities($return), pg_return_kept_of_return(0, $return["id"])["whole"]) as $item => $count) { $units[$map[$item]] = (float) $count; }
 	return $units ?: null;
 }
-' . pg_test_function_source('erp_order_refund_open_pieces')
+' . pg_test_function_source('erp_order_refund_returnable') . pg_test_function_source('erp_order_refund_open_pieces')
 	. preg_replace('/^<\?php/', '', str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/refund_cover.php'))));
 }
 
@@ -223,6 +227,28 @@ function test_erp_refund_cover_the_form_opens_with_what_was_refunded()
 	}
 
 	pg_assert_contains('erp_return_order_preset($invoice, $back_order_id)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_erp_return.php'));
+}
+
+// Order 7 shares its invoice: the header's total and the returns of the other
+// orders say nothing about it.
+function test_erp_refund_cover_on_an_invoice_of_several_orders()
+{
+	$credited = erp_refund_cover_test_scene(array(1 => array(28159, 5, 8.25)), array(), array(array(101 => 3)), 0, 1, array('shared' => array('sold' => 152411, 'returned' => 0)));
+	$GLOBALS['cover']['order'] = array('refunded_amount' => 91446) + $GLOBALS['cover']['order'];
+	pg_assert_same(0, $credited);
+
+	pg_assert_same(91446, \PgRefundCover\erp_order_refund_uncovered(7, 91446, 500000), 'a return of another order covers none of it');
+
+	$GLOBALS['cover']['figures']['source']['lines'][0]['order_id'] = 7;
+	$GLOBALS['cover']['figures']['source']['lines'][] = array('id' => 2, 'order_id' => 8) + $GLOBALS['cover']['figures']['source']['lines'][0];
+	$invoice = array('id' => 90, 'order_id' => 0, 'grand_total' => 999999);
+
+	foreach (array(array('status' => 'cancelled'), array('refunded_amount' => 0), array('refunded_amount' => 152411)) as $whole) {
+		$order = $GLOBALS['cover']['order'];
+		$GLOBALS['cover']['order'] = $whole + $order;
+		pg_assert_same(array(1 => 5.0), \PgRefundCover\erp_return_order_preset($invoice, 7), 'everything left of this order alone: ' . json_encode($whole));
+		$GLOBALS['cover']['order'] = $order;
+	}
 }
 
 // The refund of a return whose document stands is what the document credits.

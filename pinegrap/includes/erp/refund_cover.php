@@ -31,7 +31,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_refund.php');
  */
 function erp_order_refund_uncovered($order_id, $refunded, $returned)
 {
-    $open = max(0, (int) $refunded - (int) $returned);
+    $open = max(0, (int) $refunded - (((int) $refunded > 0) ? erp_order_returned_own($order_id, $returned) : 0));
 
     if ($open === 0) {
         return 0;
@@ -88,7 +88,30 @@ function erp_order_credit_open($order_id, $returned)
 
     $read = erp_order_refund_pieces_read($order_id);
 
-    return ($read === null) ? ((int) $returned <= 0) : (bool) $read['open'];
+    return ($read === null) ? (erp_order_returned_own($order_id, $returned) <= 0) : (bool) $read['open'];
+}
+
+/**
+ * What the return invoices of an order's invoice gave back for that order: on
+ * an invoice of several orders its own lines alone, or another order's return
+ * would pass for this one's.
+ *
+ * @param int $order_id
+ * @param int $returned erp_invoice_returned_total() of the order's invoice
+ * @return int minor units
+ */
+function erp_order_returned_own($order_id, $returned)
+{
+    if (((int) $returned <= 0) || !erp_invoice_line_orders_ready()) {
+        return (int) $returned;
+    }
+
+    $invoice = db_item("SELECT i.id, i.order_id FROM orders o INNER JOIN erp_invoices i ON i.id = o.erp_invoice_id
+        WHERE o.id = '" . (int) $order_id . "' AND i.order_id = 0");
+
+    return ($invoice && erp_invoice_shares_order($invoice, $order_id))
+        ? erp_invoice_order_returned((int) $invoice['id'], $order_id)
+        : (int) $returned;
 }
 
 /**
@@ -304,22 +327,49 @@ function erp_order_refund_before(array $source, array $given, $figured)
  * @param array $invoice  the sale's erp_invoices row
  * @param int   $order_id the order the form was opened from
  * @return array|null invoice line id => quantity, empty when the refund names
- *                    none; null when everything left goes back
+ *                    none; null when everything left goes back. On an invoice
+ *                    of several orders everything left of this order is named
+ *                    line by line.
  */
 function erp_return_order_preset(array $invoice, $order_id)
 {
     $order = ((int) $order_id > 0) ? db_item("SELECT id, status, erp_invoice_id, " . (pg_schema_has('orders', 'refunded_amount') ? 'refunded_amount' : '0 AS refunded_amount') . "
         FROM orders WHERE id = '" . (int) $order_id . "'") : null;
 
-    if (!$order || ((int) $order['erp_invoice_id'] !== (int) $invoice['id']) || ((string) $order['status'] === 'cancelled')
-        || ((int) $order['refunded_amount'] >= (int) $invoice['grand_total'])) {
+    if (!$order || ((int) $order['erp_invoice_id'] !== (int) $invoice['id'])) {
         return null;
     }
 
-    // Nothing was refunded: goods that came back unpaid are named as well.
-    if (((int) $order['refunded_amount'] <= 0) && !erp_order_returned_unpaid((int) $order['id'])) {
-        return null;
+    $shared = erp_invoice_shares_order($invoice, (int) $order['id']);
+    $sold = $shared ? erp_invoice_order_sold((int) $invoice['id'], (int) $order['id']) : (int) $invoice['grand_total'];
+
+    // The whole order goes back, or nothing was refunded: goods that came
+    // back unpaid are named as well.
+    if (((string) $order['status'] === 'cancelled') || ((int) $order['refunded_amount'] >= $sold)
+        || (((int) $order['refunded_amount'] <= 0) && !erp_order_returned_unpaid((int) $order['id']))) {
+        return $shared ? erp_return_order_left(erp_returnable_lines((int) $invoice['id']), (int) $order['id']) : null;
     }
 
     return erp_order_refund_pieces_read((int) $order['id'])['open'] ?? array();
+}
+
+/**
+ * What is left to give back of one order on an invoice of several. A credit
+ * line is left out: it comes back with the goods (erp_return_build()). Pure.
+ *
+ * @param array $lines    erp_returnable_lines()
+ * @param int   $order_id
+ * @return array invoice line id => quantity
+ */
+function erp_return_order_left(array $lines, $order_id)
+{
+    $left = array();
+
+    foreach ($lines as $line) {
+        if (((int) $line['order_id'] === (int) $order_id) && ((int) $line['line_total'] >= 0) && ((float) $line['remaining_qty'] > 0.00001)) {
+            $left[(int) $line['id']] = (float) $line['remaining_qty'];
+        }
+    }
+
+    return $left;
 }

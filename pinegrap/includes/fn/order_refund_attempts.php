@@ -750,7 +750,8 @@ function pg_refund_attempt_came_back($driver, array $refund)
 
 /**
  * The number of the last return invoice of an order, which stays when its
- * refund comes back.
+ * refund comes back. On an invoice of several orders, one that gives back
+ * other orders' lines alone is none of it.
  *
  * @param array $order
  * @return string '' for none
@@ -759,9 +760,16 @@ function pg_refund_attempt_return_invoice(array $order)
 {
     $invoice_id = (int) ($order['erp_invoice_id'] ?? 0);
 
-    return (($invoice_id > 0) && pg_schema_has('erp_invoices', 'parent_invoice_id'))
-        ? (string) db_value("SELECT full_number FROM erp_invoices WHERE (parent_invoice_id = '" . $invoice_id . "') AND (doc_type = 'return') AND (status NOT IN ('draft', 'cancelled')) ORDER BY id DESC LIMIT 1")
-        : '';
+    if (($invoice_id <= 0) || !pg_schema_has('erp_invoices', 'parent_invoice_id')) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+
+    return (string) db_value("SELECT r.full_number FROM erp_invoices r
+        WHERE (r.parent_invoice_id = '" . $invoice_id . "') AND (r.doc_type = 'return') AND (r.status NOT IN ('draft', 'cancelled'))
+            AND (r.order_id > 0 OR " . erp_invoice_typed_sql('r') . " OR " . erp_invoice_names_order_sql('r', "'" . (int) ($order['id'] ?? 0) . "'") . ")
+        ORDER BY r.id DESC LIMIT 1");
 }
 
 /**

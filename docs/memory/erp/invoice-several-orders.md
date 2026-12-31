@@ -7,7 +7,7 @@ description: Which orders an invoice stands for (includes/erp/invoice_orders.php
 - An invoice of one order names it on its header (`erp_invoices.order_id`), and each line names it too (`erp_invoice_items.order_id`). Lines written before 2026.11.0's step 11.0.465 hold 0 and are read through the header; no row is filled.
 - An invoice of several orders holds 0 on the header and an order on every line; each of those orders holds the invoice in `orders.erp_invoice_id`.
 - A typed invoice (written by hand, by a repeat or over the API) holds 0 in both.
-- A cancel leaves the lines as they are, so the paper still says whose they were. `erp_invoice_cancel()` frees the order of the header alone: the orders of a shared invoice stay tied to the cancelled one until it asks `erp_invoice_orders()`.
+- A cancel leaves the lines as they are, so the paper still says whose they were. What it frees, and how one order is returned: `invoice-several-orders-returns.md`.
 
 ## How is one invoice written for several orders?
 - `erp_invoice_from_orders($order_ids, $options)` (`includes/erp/invoice_from_orders.php`): two to 50 orders. Refused by name: a counter sale, one invoiced here or outside, not complete, not put on the account (`orders.erp_on_account`), without an account, or with anything received (payment, gift card, store credit, refund, receipt).
@@ -27,9 +27,9 @@ description: Which orders an invoice stands for (includes/erp/invoice_orders.php
 ## What does a writer of invoice lines set?
 - `erp_invoice_line_order_set_sql($order_id)` in the `INSERT`: empty while the column is missing, so an invoice is written before the upgrade has run too.
 - Order's invoice (`erp_invoice_from_order_locked()`): the order. Typed invoices, repeats, quotes and purchase orders: 0.
-- A return (`erp_invoice_return()`) writes 0 on its lines and takes the header from its invoice. Right for one order. For several both would be 0 and the return would read as typed: its lines have to take the order of the line they give back.
+- A return (`erp_invoice_return()`): the order of the line each line gives back; the header repeats its invoice's.
 
 ## What happens while the column is missing?
 - `erp_invoice_line_orders_ready()` is false then, no statement names the column, and the header answers alone, as before.
 
-Related: docs/memory/erp/erp-order-documents-flow.md, docs/memory/erp/erp-books-start-date.md, docs/memory/erp/erp-stock-moves-and-cost.md, docs/memory/workflow/decisions-made-schema-145.md
+Related: docs/memory/erp/invoice-several-orders-returns.md, docs/memory/erp/erp-order-documents-flow.md, docs/memory/erp/erp-books-start-date.md, docs/memory/erp/erp-stock-moves-and-cost.md, docs/memory/workflow/decisions-made-schema-145.md
