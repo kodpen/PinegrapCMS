@@ -60,7 +60,7 @@ function pg_subscription_agreed_price($contact_id, $product_id, $base_minor)
         return null;
     }
 
-    $account = db_item("SELECT id, kind, status FROM erp_accounts WHERE contact_id = '" . (int) $contact_id . "'" . pg_contact_since_sql('erp_accounts', $contact_id) . " ORDER BY id ASC LIMIT 1");
+    $account = db_item("SELECT id, kind, status FROM erp_accounts WHERE id = '" . pg_contact_account_id($contact_id) . "'");
 
     if (!$account || ((string) $account['status'] !== 'active') || !in_array((string) $account['kind'], array('customer', 'both'), true)) {
         return null;

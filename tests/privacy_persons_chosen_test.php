@@ -116,6 +116,13 @@ function test_privacy_persons_chosen_an_account_without_a_contact()
 	pg_assert_true(in_array(81, $got['by_user']['left'], true), 'a bill of somebody else that their account placed proves nothing');
 }
 
+function test_privacy_persons_chosen_an_account_their_contact_names()
+{
+	if (($got = _privacy_persons_chosen_run()) !== null) {
+		pg_assert_same(array(array(64), array()), $got['accounts']['held'], 'older than the number, it is theirs when their contact names it');
+	}
+}
+
 function test_privacy_persons_chosen_the_copy_and_the_erasure_read_one_function()
 {
 	$copy = pg_test_function_source('pg_privacy_export_collect');
