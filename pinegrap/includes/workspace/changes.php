@@ -8544,15 +8544,24 @@ function ws_change_dismiss($viewer, $change_id)
 
     // Some rows of a card of work were applied: the others are left out, and
     // the card says what was done (bulk_work.php).
-    if (ws_bulk_work_close($viewer, $change)) {
+    $closed = ws_bulk_work_close($viewer, $change);
+
+    if ($closed) {
         return array('ok' => true, 'error' => '');
     }
 
-    db("UPDATE ws_ai_changes SET status = 'dismissed', decided_by = '" . (int) $viewer['id'] . "', decided_at = '" . time() . "'
-        WHERE id = '" . (int) $change['id'] . "' AND status = 'pending'");
+    if ($closed === false) {
+        db("UPDATE ws_ai_changes SET status = 'dismissed', decided_by = '" . (int) $viewer['id'] . "', decided_at = '" . time() . "'
+            WHERE id = '" . (int) $change['id'] . "' AND status = 'pending'");
+    }
+
+    // Applied or set aside by somebody else since it was read above.
+    if (($closed === null) || (mysqli_affected_rows(db::$con) !== 1)) {
+        return array('ok' => false, 'error' => lang('Somebody has already decided about this proposal.'));
+    }
 
     // A call of an MCP server's tool is kept as set aside too.
-    if (($change['record_type'] === 'mcp_call') && (mysqli_affected_rows(db::$con) === 1) && function_exists('ws_mcp_call_dismissed')) {
+    if (($change['record_type'] === 'mcp_call') && function_exists('ws_mcp_call_dismissed')) {
         ws_mcp_call_dismissed($change, $viewer);
     }
 

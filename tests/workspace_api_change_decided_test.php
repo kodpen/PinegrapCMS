@@ -35,7 +35,6 @@ function workspace_api_change_decided_test_run($call)
 		$code .= pg_test_function_source($name) . "\n";
 	}
 
-	$code = str_replace('mysqli_affected_rows(db::$con)', '$GLOBALS["took"]', $code);
 	$code = preg_replace('/^\s*require_once\(PG_FUNCTIONS_DIR[^\n]*\n/m', '', $code);
 
 	foreach (array('assist_deciders', 'assist_decide_record') as $name) {
@@ -43,6 +42,7 @@ function workspace_api_change_decided_test_run($call)
 		$code .= substr($source, strpos($source, "    exit;\n}\n") + 12);
 	}
 
+	$code = str_replace('mysqli_affected_rows(db::$con)', '$GLOBALS["took"]', $code);
 	preg_match_all('/\b((?:ws|pg|api)_\w+)\(/', $code, $called);
 
 	$result = pg_test_php_run(<<<'PHP'
@@ -92,6 +92,7 @@ function ws_change_apply_record_check($viewer, $change) {
 	return array('ok' => $error === '', 'error' => $error, 'stale' => $GLOBALS['stale'], 'record' => array('id' => 7), 'fields' => array(), 'values' => array('status' => 'cancelled'));
 }
 function ws_change_write($viewer, $type, $action, $record, $values, $as_job = false, $choices = array()) { return array('ok' => true, 'error' => '', 'id' => 7, 'notice' => ''); }
+function ws_bulk_work_close($viewer, $change) { return false; }
 function ws_change_said_answer($viewer, $done, $row, $scopes = null, $as = 'said') { return $done; }
 function ws_change_decision_text() { return array('body' => 'Booking #7: cancelled.', 'lines' => array()); }
 function ws_message_send($viewer, $channel, $body, $more) { return array('ok' => true, 'message_id' => 11); }
@@ -218,6 +219,49 @@ function test_workspace_api_change_decided_refused_change_closes()
 	pg_assert_same(array('The record is gone.', 'failed', 0, '1'), $ran[3], 'the panel');
 	pg_assert_same(array('422: The record is gone.', 'failed', 0, '1'), $ran[4], 'the API');
 	pg_assert_same(array('422: The record is gone.', 'pending', 0, '1'), $ran[5]);
+}
+
+// Setting a change aside a moment after somebody applied it says so at either
+// door: it is neither kept as refused nor, under "Apply none", does it take
+// the job's other proposals with it.
+function test_workspace_api_change_decided_dismiss_after_apply()
+{
+	$ran = workspace_api_change_decided_test_run('$took = 0; $refused = function ($way) use ($deciders) { $done = $way(); $done[] = count(array_filter($GLOBALS["log"], function ($line) { return $line["kind"] === "declined"; })); return $done; };
+		$out = array($refused(function () use ($panel) { return $panel(2, "dismiss"); }), $refused(function () use ($api) { return $api(2, null, false, "dismiss"); }));
+		$fresh["assist_job_id"] = 0; $out[] = $panel(1, "dismiss"); $out[] = $api(1, null, false, "dismiss");');
+
+	if ($ran === null) {
+		return;
+	}
+
+	$line = 'Somebody has already decided about this proposal.';
+	pg_assert_same(array($line, 'applied', 0, '', 0), $ran[0], 'a job\'s change, in the panel');
+	pg_assert_same(array('409 already_decided: ' . $line, 'applied', 0, '', 0), $ran[1], 'and over the API');
+	pg_assert_same(array($line, 'applied', 0, ''), $ran[2], 'a change no job decides');
+	pg_assert_same(array('409 already_decided: ' . $line, 'applied', 0, ''), $ran[3]);
+}
+
+// A card of work with rows applied is closed as it was read: a row applied
+// meanwhile leaves it waiting, and nobody is told that it was closed.
+function test_workspace_api_change_decided_work_card_moved_on()
+{
+	$ran = pg_test_php_run('$took = 0; $steps = 0;
+function lang($text) { return $text; }
+function db_q($sql, $params = array()) { return true; }
+function ws_bulk_work_row_is($row) { return true; }
+function ws_bulk_work_open($spec, $state) { return array(2); }
+function ws_bulk_work_tally($state) { return array(); }
+function ws_bulk_step($id) { $GLOBALS["steps"]++; }
+' . str_replace('mysqli_affected_rows(db::$con)', '$GLOBALS["took"]', pg_test_function_source('ws_bulk_work_close')) . '
+$card = array("id" => 5, "fields" => "{}", "snapshot" => json_encode(array("rows" => array("1" => array("done", "")))));
+$out = array(ws_bulk_work_close(array("id" => 1), $card), $steps); $took = 1; $out[] = ws_bulk_work_close(array("id" => 1), $card); $out[] = $steps;
+$out[] = ws_bulk_work_close(array("id" => 1), array("snapshot" => "{}") + $card); echo json_encode($out);');
+
+	if ($ran === null) {
+		return;
+	}
+
+	pg_assert_same(array(null, 0, true, 1, false), $ran);
 }
 
 // The API's own gates stay: the scope of the route, a person signed in on a
