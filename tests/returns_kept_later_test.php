@@ -122,6 +122,36 @@ function test_returns_kept_later_two_waiting_at_once()
 	pg_assert_same(array(2 => 334, 3 => 333), returns_kept_later_test_worths($rows));
 }
 
+// What a refund paid for stays paid for, whatever is said of the arrival
+// afterwards: two kept units of 23.10 in all.
+function test_returns_kept_later_paid_units_stay_paid()
+{
+	$first = returns_kept_later_test_row(1, 1, 2, 2, 2310);
+	$paid = function ($units) { return array('refunded_quantity' => $units); };
+	$waits = array('refunded_at' => 0);
+
+	pg_assert_same(array(2 => 2310, 3 => 0), returns_kept_later_test_worths(array($first,
+		returns_kept_later_test_row(2, 0, 2, 1, 0, $paid(2)), returns_kept_later_test_row(3, 0, 1, 0, 0, $waits))), 'refunded for both, then one said missing');
+	pg_assert_same(array(2 => 2310, 3 => 0, 4 => 0), returns_kept_later_test_worths(array($first,
+		returns_kept_later_test_row(2, 0, 2, 2, 0, $paid(2)), returns_kept_later_test_row(3, 0, 1, 0, 0, $paid(1)), returns_kept_later_test_row(4, 0, 1, 0, 0, $waits))), 'both missing, each comes by itself');
+	pg_assert_same(array(2 => 1155, 3 => 1155), returns_kept_later_test_worths(array($first,
+		returns_kept_later_test_row(2, 0, 2, 1, 0, $paid(1)), returns_kept_later_test_row(3, 0, 1, 0, 0, $waits))), 'said missing before the refund');
+	pg_assert_same(array(2 => 1155), returns_kept_later_test_worths(array($first, returns_kept_later_test_row(2, 0, 2, 0, 0, $paid(1)))), 'refunded for one, then both are here');
+	pg_assert_same(array(2 => 1155, 3 => 1155), returns_kept_later_test_worths(array($first,
+		returns_kept_later_test_row(2, 0, 2, 1, 0, $paid(null)), returns_kept_later_test_row(3, 0, 1, 0, 0, $waits))), 'no figure kept: read by what arrived');
+}
+
+// How many units the buyer still has follows the arrival, not the money.
+function test_returns_kept_later_open_follows_the_arrival()
+{
+	$first = returns_kept_later_test_row(1, 1, 2, 2, 2310);
+	$open = function ($missing, $paid) use ($first) {
+		return pg_return_later_states(array($first, returns_kept_later_test_row(2, 0, 2, $missing, 0, array('refunded_quantity' => $paid))))[12][90]['open'];
+	};
+
+	pg_assert_same(array(1, 0), array($open(1, 2), $open(0, 1)));
+}
+
 function test_returns_kept_later_everyone_may_ask()
 {
 	$got = array(array('line' => 12, 'sets' => 0, 'part' => 90, 'units' => 2));
