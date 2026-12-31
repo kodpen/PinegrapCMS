@@ -313,6 +313,11 @@ foreach (range(1, 30) as $id) {
 shop($desk, $named);
 $out['switchboard'] = request(array('contact_id' => 7));
 
+pg_privacy_numbers_mark(array('491719999999'));
+$out['marked_by_a_rule'] = lines();
+pg_privacy_numbers_mark(array());
+$out['marked_none'] = count(lines());
+
 // --- a batch ---
 $many = array(500 => array('Bora', 'home@example.com', '+491711234567'));
 foreach (range(1, 60) as $id) {

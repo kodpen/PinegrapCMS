@@ -205,22 +205,51 @@ function test_privacy_number_tick()
 		pg_assert_contains('2001', end($texts), $by . ': the day');
 	}
 
-	pg_assert_same(3, count(array_unique($texts)), 'each reason has its sentence');
+	$texts[] = pg_privacy_number_text(array('profiles' => 1, 'nobody_else' => true) + $number);
+	$texts[] = pg_privacy_number_text(array('profiles' => 2) + $number);
+	pg_assert_same(5, count(array_unique($texts)), 'each reason has its sentence');
 	pg_assert_contains('name="number_only"', pg_privacy_people_hidden(array('number_only' => true)), 'the tick goes on with the forms');
 	pg_assert_contains("'number_only' => !empty(\$choice['number_only'])", pg_test_function_source('pg_privacy_request_input'), 'and with a request');
+}
+
+// How many stand under another name is said beside the tick, and by itself
+// where there is nothing to tick.
+function test_privacy_number_under_another_name_is_said()
+{
+	$number = array('shared' => array('491711234567'), 'only' => array('491711234567'), 'left' => 2, 'named' => 3, 'ticked' => false, 'kept' => null);
+	$said = h(pg_privacy_number_named_text(3));
+	$people = array('people' => array(), 'nameless_ids' => array(), 'kept' => null, 'number' => $number);
+
+	pg_assert_same('', pg_privacy_number_named_text(0));
+	pg_assert_contains($said, pg_privacy_people_fields($people, null, false));
+	pg_assert_same(1, substr_count(pg_privacy_people_card('x.php', array('people' => $people, 'number' => $number), array(), false, 0), $said), 'once');
+	$alone = pg_privacy_people_card('x.php', array('number' => array('left' => 0) + $number), array(), false, 0);
+	pg_assert_true((strpos($alone, $said) !== false) && (strpos($alone, '<form') === false), 'nothing to tick: a line alone');
+	pg_assert_same('', pg_privacy_people_card('x.php', array(), array(), false, 0));
+	pg_assert_true(pg_privacy_request_unsure(array('number_named' => 1)), 'an answer never says that nothing was found');
 }
 
 // An erasure without the tick leaves the records and marks the number.
 function test_privacy_number_left_by_an_erasure()
 {
 	$erase = pg_test_function_source('pg_privacy_erase');
-	pg_assert_contains("\$left += \$found['number']['left']", $erase, 'the line counts them');
-	pg_assert_contains("array_map('pg_privacy_number_token', \$found['number']['only'])", $erase);
+	pg_assert_contains("\$of_number = pg_privacy_number_left(\$found);", $erase);
+	pg_assert_contains("\$result['left'] + \$of_number['left']", $erase, 'the line counts them');
+	pg_assert_contains("array_map('pg_privacy_number_token', \$of_number['numbers'])", $erase);
+
+	// So does a rule, which nobody can answer.
+	$rule = pg_test_function_source('pg_privacy_rule_one');
+	pg_assert_contains("pg_privacy_address_left() + \$of_number['left']", $rule);
+	pg_assert_contains("array_intersect(\$of_number['numbers'], \$found['number']['by_record'] ?? array())", $rule, 'marked though no other contact has it');
+
+	if (($got = _privacy_left_behind_run()) !== null) {
+		pg_assert_same(array(array(array('491719999999')), 1), array($got['marked_by_a_rule'], $got['marked_none']));
+	}
 
 	$found = array('person' => array('contact_ids' => array(2), 'user_ids' => array()), 'contacts' => array(2 => array('first_name' => 'Bora', 'last_name' => 'Kaya')));
 	$one = pg_privacy_number_meant($found, array('1'));
 	pg_assert_same(array(true, array('1'), true), array($one['one'], $one['own'], $one['address_only']), 'nothing shared: one person\'s, no tick');
-	$found['number'] = array('shared' => array('1'), 'ticked' => false);
+	$found['number'] = array('shared' => array('1'), 'ticked' => false, 'names' => array('bora kaya'), 'profile_names' => array('bora kaya'));
 	$meant = pg_privacy_number_meant($found, array('1', '2'));
 	pg_assert_same(array(array('2'), false, array(2), array('bora kaya')), array($meant['own'], $meant['address_only'], $meant['contact_ids'], $meant['names']), 'their own number needs no tick');
 }
