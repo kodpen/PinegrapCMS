@@ -651,6 +651,7 @@ function pg_audit_view_labels($kind)
             'file'         => lang('File'),
             'offer'        => lang('Offer'),
             'contact'      => lang('Contact'),
+            'erp_account'  => lang('Current account'),
             'api_app'      => lang('API application'),
             'api_key'      => lang('API key'),
             'api_device'   => lang('Device'),
@@ -697,6 +698,8 @@ function pg_audit_view_labels($kind)
             'refuse'  => lang('Refused'),
             'close'   => lang('Closed'),
             'link'    => lang('Download link sent'),
+            'contact_link' => lang('Contact linked'),
+            'contact_unlink' => lang('Contact unlinked'),
             'mail_held' => lang('Automatic e-mails held back'),
             // A form saved for later (includes/fn/form_finish.php).
             'saved_for_later' => lang('Form saved for later'),

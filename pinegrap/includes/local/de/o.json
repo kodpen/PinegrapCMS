@@ -3237,6 +3237,8 @@
     "Orders were priced in this market, so it cannot be deleted. Switch it off instead.": "In diesem Markt wurden Bestellungen bepreist, daher kann er nicht gelöscht werden. Schalten Sie ihn stattdessen aus.",
     "Orders with places on this day: {var:1}": "Bestellungen mit Plätzen an diesem Tag: {var:1}",
     "Orders without an Invoice": "Bestellungen ohne Rechnung",
+    "Orders {var:1}": "Bestellungen {var:1}",
+    "Orders {var:1} and {var:2} more": "Bestellungen {var:1} und {var:2} weitere",
     "Orders {var:1} are marked paid and will wait for their payment again.": "Die Bestellungen {var:1} sind als bezahlt markiert und werden wieder auf ihre Zahlung warten.",
     "Orders {var:1} of this contact have no invoice yet, so the contact is not deleted. Invoice the orders, mark them as invoiced outside Pinegrap or cancel them first.": "Die Bestellungen {var:1} dieses Kontakts haben noch keine Rechnung, daher wird der Kontakt nicht gelöscht. Stellen Sie die Bestellungen in Rechnung, markieren Sie sie als außerhalb von Pinegrap berechnet oder stornieren Sie sie zuerst.",
     "Orders {var:1} of this person have no invoice yet, and nobody could invoice them once the person is erased. Invoice the orders, mark them as invoiced outside Pinegrap or cancel them first, then erase.": "Die Bestellungen {var:1} dieser Person haben noch keine Rechnung, und nach der Löschung der Person könnte niemand sie in Rechnung stellen. Stellen Sie die Bestellungen zuerst in Rechnung, markieren Sie sie als außerhalb von Pinegrap berechnet oder stornieren Sie sie, und löschen Sie dann.",

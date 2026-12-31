@@ -252,9 +252,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             // Less was given back than the goods are worth, a course left
             // half way say: whole pieces would credit the rest as well.
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_refund_less.php');
-            $refund_less = pg_return_refund_less_text((int) $refunded['amount'], (int) ($refund_asked['suggested'] ?? 0), function ($amount) use ($refund_asked) {
+            $refund_less = pg_return_refund_less_text((int) $refunded['amount'], pg_return_refund_less_worth((array) $refund_asked), function ($amount) use ($refund_asked) {
                 return pg_return_money_text($amount, $refund_asked['order']);
-            });
+            }, in_array(0, $erp['quantities'], true));
 
             if ($refund_less !== '') {
                 $liveform_return->add_warning(h($refund_less));

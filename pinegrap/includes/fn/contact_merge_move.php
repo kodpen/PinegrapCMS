@@ -221,9 +221,17 @@ function pg_contact_holder_left($table, array $holder, array $since)
         return array();
     }
 
-    $where = ($table === 'erp_accounts')
-        ? pg_contact_since_account_older($since)
-        : pg_contact_since_older($holder['column'], $day, $since);
+    if ($table === 'erp_accounts') {
+        $numbers = array_keys($since);
+
+        return array_values(array_diff(
+            array_map('intval', (array) db_values("SELECT id FROM erp_accounts WHERE contact_id IN (" . implode(',', $numbers) . ")")),
+            array_keys(pg_contact_account_held($numbers)),
+            ...array_map('pg_contact_account_all', $numbers)
+        ));
+    }
+
+    $where = pg_contact_since_older($holder['column'], $day, $since);
 
     foreach (isset($holder['type']) ? $holder['type'] : array() as $type_column => $type_value) {
         $where .= " AND (" . $type_column . " = '" . e($type_value) . "')";

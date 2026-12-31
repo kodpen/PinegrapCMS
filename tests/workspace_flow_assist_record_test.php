@@ -93,6 +93,36 @@ function workspace_flow_assist_record_test_reader($fields = array())
 		'names' => array(7 => 'Erdal'), 'errors' => true, 'card_url' => 'workspace.php?channel=2&message=70');
 }
 
+// A proposal another one replaced did not fail, and one that was left aside
+// was replaced by nothing.
+function test_workspace_flow_assist_record_a_replaced_proposal()
+{
+	$context = array('title' => function ($type, $id) { return 'Page ' . $id; }, 'place' => function () { return ''; }, 'change' => function ($id) { return array('page', 1); }, 'names' => array());
+	$said = function ($values) use ($context) {
+		$sentence = ws_assist_record_sentence(workspace_flow_assist_record_test_line(1, 'decided', array('change' => 51) + $values), $context);
+
+		return $sentence['text'] . ' · ' . implode(' · ', $sentence['detail']);
+	};
+
+	pg_assert_same('A newer proposal took its place · Page 1 · change #51', $said(array('status' => 'replaced')));
+	pg_assert_same('The proposal was left aside · Page 1 · change #51', $said(array('status' => 'replaced', 'aside' => 1)));
+	pg_assert_same('Change not applied · Page 1 · change #51', $said(array('status' => 'failed')), 'one that failed still says so');
+	pg_assert_same('The change was dismissed · Page 1 · change #51', $said(array('status' => 'dismissed')));
+
+	// The two places that replace one, and the one that leaves its own aside.
+	pg_assert_contains("'status' => 'replaced'));", pg_test_function_source('ws_assist_replace_older'));
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second_try.php');
+	pg_assert_contains("\$first['id'], 'status' => 'replaced'));", pg_test_function_source('ws_keeper_try_answered'));
+	pg_assert_contains("\$second['id'], 'status' => 'replaced', 'aside' => 1));", pg_test_function_source('ws_keeper_try_ends'));
+
+	foreach (array('tr', 'de', 'es', 'fr') as $code) {
+		foreach (array('a' => 'A newer proposal took its place', 't' => 'The proposal was left aside') as $shard => $key) {
+			$words = (array) json_decode((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/local/' . $code . '/' . $shard . '.json'), true);
+			pg_assert_true(!empty($words[$key]), $code . ': ' . $key);
+		}
+	}
+}
+
 // Every kind of line as a sentence with its details, the skipped records in
 // a row read as one row, each with its time, tile and tone.
 function test_workspace_flow_assist_record_sentences()

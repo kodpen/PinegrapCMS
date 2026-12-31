@@ -26,6 +26,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_reading.php');
+
 /** Searches one pass makes, pages it reads, and turns of its model. */
 define('WS_KEEPER_RESEARCH_SEARCHES', 6);
 define('WS_KEEPER_RESEARCH_PAGES', 8);
@@ -180,7 +182,7 @@ function ws_keeper_research_turn($messages, $tools, $choice, $most = 2000)
 function ws_keeper_research_begun($duty, $written, $today)
 {
     return array('messages' => ws_keeper_research_start($duty, $written, $today), 'turn' => 0, 'calls' => array(), 'sheet' => array(),
-        'searches' => array(), 'pages' => array(), 'web' => array(), 'days' => array(), 'home' => array(), 'mute' => null);
+        'searches' => array(), 'unanswered' => array(), 'pages' => array(), 'web' => array(), 'days' => array(), 'home' => array(), 'mute' => null);
 }
 
 /**
@@ -338,7 +340,7 @@ function ws_keeper_research_tools()
  * Runs search_web, and keeps the day the search gives an address. The site's
  * own pages are taken out of what was found before anything sees them.
  *
- * @param array    $state by reference: searches, web (ws_ai_web_search()), days, mute
+ * @param array    $state by reference: searches, unanswered (places in searches), web (ws_ai_web_search()), days, mute
  * @param array    $args  query
  * @param array    $ways  ws_keeper_research_go()
  * @return array what the pass is told
@@ -354,6 +356,10 @@ function ws_keeper_research_search(&$state, $args, $ways)
         $state['searches'][] = $body['query'];
         $response = (array) $ways['search']($body);
         $refusal = ws_ai_web_refusal($response);
+
+        if ($refusal['reason'] !== '') {
+            $state['unanswered'][] = count($state['searches']) - 1;
+        }
 
         if (in_array($refusal['reason'], array('', 'query'), true)) {
             $state['mute'] = '';
@@ -448,7 +454,7 @@ function ws_keeper_research_read(&$state, $args, $ways)
 
     $day = (string) ($state['days'][$read['url']] ?? '');
     $day = ($day !== '') ? $day : ws_keeper_research_page_day($body, $ways['today']);
-    $facts = ws_keeper_research_facts($read, $day, $ways);
+    $facts = ($day === null) ? null : ws_keeper_research_facts($read, $day, $ways);
     $page = array_merge($page, array('address' => $read['url'], 'state' => ($facts === null) ? 'unread' : 'read', 'cut' => (bool) $read['cut']));
 
     if (!$facts) {
@@ -486,9 +492,9 @@ function ws_keeper_research_read(&$state, $args, $ways)
  */
 function ws_keeper_research_facts($read, $day, $ways)
 {
-    $source = ws_keeper_research_whole($read['text']) ? ws_keeper_source_parts($read['text'], $read['url'], array()) : array('parts' => array());
+    $source = ws_keeper_source_parts($read['text'], $read['url'], array());
 
-    if (!$source['parts']) {
+    if (!$source['parts'] || !ws_keeper_source_whole($source)) {
         return null;
     }
 
@@ -501,13 +507,15 @@ function ws_keeper_research_facts($read, $day, $ways)
     }
 
     $facts = array();
+    $whole = true;
+    $checked = ws_keeper_source_checked($items, $source, $whole)['items'];
 
-    foreach (ws_keeper_source_checked($items, $source)['items'] as $item) {
+    if (!$whole) {
+        return null;
+    }
+
+    foreach ($checked as $item) {
         foreach ($item['facts'] as $fact) {
-            if (!ws_keeper_research_whole($fact['fact']) || !ws_keeper_research_whole($fact['quote'])) {
-                return null;
-            }
-
             $facts[] = array('url' => $read['url'], 'time' => ($item['time'] !== '') ? substr($item['time'], 0, 10) : $day, 'read' => $ways['today'], 'fact' => $fact['fact'], 'quote' => $fact['quote']);
         }
     }
@@ -516,38 +524,31 @@ function ws_keeper_research_facts($read, $day, $ways)
 }
 
 /**
- * Do the patterns the check reads a text with come to its end? One that gives
- * up leaves an empty text or no figures behind, which would pass for clean. An
- * empty text was not read either. Pure.
- *
- * @param string $text
- * @return bool
- */
-function ws_keeper_research_whole($text)
-{
-    return (trim((string) $text) !== '') && is_string(preg_replace('/\s+/u', ' ', (string) $text)) && (preg_match_all('/\d+(?:[.,]\d+)*/', (string) $text) !== false);
-}
-
-/**
  * The day a page says it was published, from its own head. Pure.
  *
  * @param string $body  HTML
  * @param string $today Y-m-d: a day to come is none
- * @return string Y-m-d, '' for none
+ * @return string|null Y-m-d, '' for none, null where the head was not read to its end
  */
 function ws_keeper_research_page_day($body, $today)
 {
-    preg_match_all('/<meta\s[^>]{1,1000}>/i', (string) $body, $tags);
+    $read = true;
 
-    foreach ((array) ($tags[0] ?? array()) as $tag) {
-        if (preg_match('/\b(?:property|name|itemprop)\s*=\s*["\']?(?:article:published_time|datePublished)["\'\s\/>]/i', $tag)
-            && preg_match('/\bcontent\s*=\s*["\']?\s*(([0-9]{4})-([0-9]{2})-([0-9]{2}))(?![0-9])/i', $tag, $day)
-            && checkdate((int) $day[3], (int) $day[4], (int) $day[2]) && (strcmp($day[1], (string) $today) <= 0)) {
+    foreach (array_column(ws_keeper_reading('all', '/<meta\s[^>]{1,1000}>/i', $body, $read), 0) as $tag) {
+        $day = ws_keeper_reading('match', '/\b(?:property|name|itemprop)\s*=\s*["\']?(?:article:published_time|datePublished)["\'\s\/>]/i', $tag, $read)
+            ? ws_keeper_reading('match', '/\bcontent\s*=\s*["\']?\s*(([0-9]{4})-([0-9]{2})-([0-9]{2}))(?![0-9])/i', $tag, $read) : array();
+
+        // A day further on could be another matter's.
+        if (!$read) {
+            return null;
+        }
+
+        if ($day && checkdate((int) $day[3], (int) $day[4], (int) $day[2]) && (strcmp($day[1], (string) $today) <= 0)) {
             return $day[1];
         }
     }
 
-    return '';
+    return $read ? '' : null;
 }
 
 /**

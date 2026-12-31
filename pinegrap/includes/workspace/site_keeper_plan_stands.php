@@ -277,7 +277,10 @@ function ws_keeper_plan_unticked($allowed, $plan)
         }
 
         $old = function ($words) use ($was, $duty) {
-            return (trim($was['text']) === trim($duty['text'])) || ws_keeper_words_stand($words, $was['text']);
+            $read = true;
+
+            // Offered as new only where they are known not to have stood there.
+            return (trim($was['text']) === trim($duty['text'])) || ws_keeper_words_stand($words, $was['text'], $read) || !$read;
         };
         $asked = function ($about) use ($duty, $old) {
             return $old($duty['because'][$about] ?? '');

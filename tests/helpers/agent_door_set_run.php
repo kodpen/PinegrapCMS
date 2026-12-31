@@ -229,9 +229,10 @@ function ws_enabled()
 	return true;
 }
 
+/** No standing permission is kept here: assistant_standing_leave_test.php asks about them. */
 function pg_schema_has($table, $column = '')
 {
-	return true;
+	return $table !== 'ws_standing_leaves';
 }
 
 function ws_can_read_channel($viewer, $channel)

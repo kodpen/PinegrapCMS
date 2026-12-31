@@ -20,7 +20,7 @@ module: parasut
 
 ## Who else reads the mark?
 - Create Invoice: refused before the token, nothing written (`parasut_order_shipment_unsure_refusal()`): press E-Shipment again first.
-- ERP send (`erp_edoc_parasut_send_invoice()`): refused right after the legacy invoice check, before the buyer card (`erp_edoc_parasut_legacy_shipment_refusal()`), naming the way out: Provider Off, E-Shipment on the order screen, provider back on, send again. `erp_edoc_parasut_order_shipment_id()` names no document for the mark.
+- ERP send (`erp_edoc_parasut_send_invoice()`): refused right after the legacy invoice check, before the buyer card (`erp_edoc_parasut_legacy_shipment_refusal()`), naming the way out: Provider Off, E-Shipment on the order screen, provider back on, send again. `erp_edoc_parasut_order_shipment_ids()` names no document for the mark.
 - View Order: `parasut_order_shipment_status_badge()` — the button and the status row show "Check Paraşüt" (warning), never "Sent" or the mark as an id; the button stays offered with its own confirm text.
 - The order list shows no shipment state.
 

@@ -40,6 +40,7 @@ $pdo->exec("CREATE TABLE user (user_id INTEGER, user_username TEXT, user_email T
 $pdo->exec("CREATE TABLE erp_accounts (id INTEGER, contact_id INTEGER)");
 
 function db_values($sql) { return array_map('current', db_items($sql)); }
+function pg_contact_account($id) { return array('state' => db_value("SELECT id FROM erp_accounts WHERE contact_id = '" . (int) $id . "'") ? 'theirs' : 'none'); }
 function pg_audit_fetch($table, $id) { return array('id' => $id); }
 function pg_audit_record($action, $table, $id, $before = null) { $GLOBALS['steps'][] = $action . ' ' . $table; }
 function pg_announce_contact_created($id) { $GLOBALS['steps'][] = 'announced'; }

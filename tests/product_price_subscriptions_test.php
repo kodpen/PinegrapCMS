@@ -32,7 +32,7 @@ function price_subscriptions_test_rows($names)
 
 function price_subscriptions_test_say($more = array())
 {
-	return $more + array('products' => 1, 'named' => false, 'mailed' => true, 'link' => true);
+	return $more + array('products' => 1, 'named' => false, 'mailed' => true, 'door' => 'view_email_campaign_profiles.php');
 }
 
 function test_price_subscriptions_only_a_price_that_is_another_now()
@@ -63,7 +63,7 @@ function test_price_subscriptions_says_when_nobody_is_mailed()
 
 	pg_assert_contains('No e-mail tells the customers of a changed price', pg_product_price_sentence($rows, price_subscriptions_test_say(array('mailed' => false)), false));
 	pg_assert_contains('view_email_campaign_profiles.php', pg_product_price_sentence($rows, price_subscriptions_test_say(array('mailed' => false))));
-	pg_assert_same(false, strpos(pg_product_price_sentence($rows, price_subscriptions_test_say(array('mailed' => false, 'link' => false))), 'view_email_campaign_profiles.php'), 'no link without the e-mail right');
+	pg_assert_same(false, strpos(pg_product_price_sentence($rows, price_subscriptions_test_say(array('mailed' => false, 'door' => ''))), 'view_email_campaign_profiles.php'), 'no link without the e-mail right');
 }
 
 function test_price_subscriptions_of_many_names_the_first_and_counts_the_rest()

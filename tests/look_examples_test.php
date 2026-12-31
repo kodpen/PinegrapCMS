@@ -483,9 +483,11 @@ function test_look_examples_assist_record()
 {
 	$html = array_column(pg_look_examples_patterns('light'), 'html', 'id')['pattern-assist-record'];
 
-	pg_assert_same(2, substr_count($html, '<section class="pg-card-inner wsf-assist-record"'), 'two records');
-	pg_assert_same(12, substr_count($html, 'class="pg-figure-grid-cell"'), 'six figures each');
-	pg_assert_same(1, substr_count($html, 'class="wsf-assist-log"'), 'one log');
+	pg_assert_same(3, substr_count($html, '<section class="pg-card-inner wsf-assist-record"'), 'three records');
+	pg_assert_same(18, substr_count($html, 'class="pg-figure-grid-cell"'), 'six figures each');
+	pg_assert_same(2, substr_count($html, 'class="wsf-assist-log"'), 'two logs');
+	pg_assert_same(3, substr_count($html, ' wsf-assist-pass"'), 'the passes of a run that researched');
+	pg_assert_same(3, substr_count($html, ' wsf-assist-line-under"'), 'what the research did, under it');
 	pg_assert_contains('wsf-assist-line pg-tone-rose wsf-assist-refused', $html);
 	pg_assert_contains('wsf-assist-line pg-tone-violet wsf-assist-question', $html);
 	pg_assert_contains('wsf-assist-line pg-tone-amber wsf-assist-proposed', $html);
@@ -497,7 +499,7 @@ function test_look_examples_assist_record()
 	// The same parts as the canvas draws, in the same order.
 	$script = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
 
-	foreach (array('wsf-assist-record-head', 'wsf-assist-record-kicker', 'wsf-assist-figures', 'wsf-assist-log', 'wsf-assist-line-time', 'wsf-assist-line-tile', 'wsf-assist-line-tokens', 'wsf-assist-record-empty', 'wsf-assist-record-foot') as $class) {
+	foreach (array('wsf-assist-record-head', 'wsf-assist-record-kicker', 'wsf-assist-figures', 'wsf-assist-log', 'wsf-assist-line-time', 'wsf-assist-line-tile', 'wsf-assist-line-under', 'wsf-assist-line-tokens', 'wsf-assist-record-empty', 'wsf-assist-record-foot') as $class) {
 		pg_assert_contains($class, $script, $class);
 	}
 }

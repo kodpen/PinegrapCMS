@@ -2850,6 +2850,9 @@ function pg_look_examples_assist_card_pattern($p)
         if ($made && $pictures) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture_card.php');
             $data['rows'][0]['pictures_html'] = ws_assist_picture_row_html($pictures);
+            // An article the Site keeper researched names its pages.
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_research_record.php');
+            $data['rows'][0]['sources_html'] = ws_keeper_research_sources_html(array('https://garden.example/winter/pruning', 'https://weather.example/archive/2026/first-frost-dates-of-the-region-by-district-and-altitude'));
         }
 
         return ws_assist_card_html(array('made' => $made, 'base' => '') + $data);
@@ -2893,7 +2896,7 @@ function pg_look_examples_assist_card_pattern($p)
     return array(
         'id'      => 'pattern-assist-card',
         'title'   => lang('Assistant work card'),
-        'classes' => array('.pg-card-inner', '.ws-assist-card', '.ws-assist-head', '.ws-assist-mark', '.ws-assist-title', '.ws-assist-pill', '.ws-assist-progress', '.ws-assist-line', '.ws-assist-made-head', '.ws-assist-made-row', '.ws-assist-made-thumb', '.ws-assist-pics', '.ws-assist-pic', '.ws-assist-rows', '.ws-assist-row', '.ws-assist-row-text', '.ws-assist-row-title', '.ws-assist-row-side', '.ws-assist-question', '.ws-assist-question-head', '.ws-assist-question-text', '.ws-assist-choices', '.ws-assist-stats', '.ws-assist-foot', '.ws-assist-note', '.ws-assist-time', '.ws-assist-designs', '.pg-pill', '.pg-icon-tile', '.pg-icon-button'),
+        'classes' => array('.pg-card-inner', '.ws-assist-card', '.ws-assist-head', '.ws-assist-mark', '.ws-assist-title', '.ws-assist-pill', '.ws-assist-progress', '.ws-assist-line', '.ws-assist-made-head', '.ws-assist-made-row', '.ws-assist-made-thumb', '.ws-assist-pics', '.ws-assist-pic', '.ws-assist-sources', '.ws-assist-rows', '.ws-assist-row', '.ws-assist-row-text', '.ws-assist-row-title', '.ws-assist-row-side', '.ws-assist-question', '.ws-assist-question-head', '.ws-assist-question-text', '.ws-assist-choices', '.ws-assist-stats', '.ws-assist-foot', '.ws-assist-note', '.ws-assist-time', '.ws-assist-designs', '.pg-pill', '.pg-icon-tile', '.pg-icon-button'),
         'html'    => '<div class="d-flex flex-column gap-3">' . $card($job(1, 'running', ''), array(array('applied'), array('proposed'), array('nothing'), array('running'), array('queued'), array('queued')), array($change(1, 'applied', true, 'Erdal'), $change(2, 'pending', true)))
             . $card($job(2, 'waiting', '', array('decide_until' => $now + 23 * 3600)), array_merge(array(array('proposed'), array('proposed'), array('nothing'), array('question', $question), array('skipped')), $long), array($change(1, 'pending', true), $change(2, 'pending', true)), $made, $pictures)
             . $card($job(3, 'done', 'changed', array('finished_at' => $now, 'tokens_in' => 18000, 'tokens_out' => 200)), array_merge(array(array('applied'), array('rejected'), array('applied'), array('applied')), $long),
@@ -2941,16 +2944,25 @@ function pg_look_examples_assist_record_pattern()
     $changes = array(array('id' => 5121, 'record_type' => 'page', 'record_id' => 1, 'status' => 'applied'), array('id' => 5122, 'record_type' => 'page', 'record_id' => 4, 'status' => 'dismissed'));
     $reader = array('told' => true, 'sees' => array('page' => true), 'assistant' => 'Pinegrap AI', 'memory' => array(lang('Blog writing rules'), lang('Brand voice')), 'names' => array(), 'errors' => true, 'card_url' => '#', 'undo_run' => 1);
     $kicker = lang(array('string' => 'Job record · {var:1} · version {var:2}', 'vars' => array(pg_short_time_text($start), 4)));
+    // A run of the Site keeper that searched the web before it wrote.
+    $passes = $line(2, 'started', array('assistant' => 'ai', 'mode' => 'one')) . $line(3, 'pass', array('part' => 'research')) . $line(9, 'pass_read', array('source' => 'search', 'name' => lang('Winter garden care guide')))
+        . $line(21, 'pass_read', array('source' => 'web', 'name' => 'garden.example/winter/pruning', 'facts' => 4)) . $line(30, 'pass_read', array('source' => 'web', 'name' => 'old.example/frost', 'refused' => 'refused'))
+        . $line(44, 'pass', array('part' => 'writing', 'facts' => 4)) . $line(52, 'source_read', array('source' => 'web', 'name' => 'garden.example/winter/pruning', 'bytes' => 1430, 'cut' => false))
+        . $line(90, 'pass', array('part' => 'check')) . $line(90, 'second_asked', array('changes' => array(1), 'name' => 'Pinegrap AI')) . $line(104, 'second', array('ok' => 1, 'name' => 'Pinegrap AI')) . $line(105, 'waiting', array('pending' => 1));
+    $researched = ws_assist_record_data(array('id' => 3, 'mode' => 'one', 'status' => 'waiting', 'outcome' => '', 'error' => '', 'config' => '', 'log' => $passes, 'started_at' => $start, 'finished_at' => 0, 'tokens_in' => 21000, 'tokens_out' => 900),
+        array(array('status' => 'proposed') + $items[0]), array(array('id' => 5123, 'record_type' => 'page', 'record_id' => 1, 'status' => 'pending')), array('undo_run' => 0, 'card_url' => '') + $reader, $start + 105);
     $never = ws_assist_record_data(array('id' => 2, 'mode' => 'list', 'status' => 'failed', 'outcome' => 'failed', 'error' => lang('The assistant cannot write in the report channel.'), 'log' => '',
         'started_at' => $start, 'finished_at' => $start), array(), array(), array('card_url' => '') + $reader, $start);
 
     return array(
         'id'      => 'pattern-assist-record',
         'title'   => lang('Assistant job record'),
-        'classes' => array('.wsf-assist-record', '.wsf-assist-record-head', '.wsf-assist-record-words', '.wsf-assist-record-kicker', '.wsf-assist-record-title', '.wsf-assist-figures', '.wsf-assist-advisor', '.wsf-assist-log', '.wsf-assist-line', '.wsf-assist-line-time', '.wsf-assist-line-tile', '.wsf-assist-line-text', '.wsf-assist-line-tokens', '.wsf-assist-line-advisor', '.wsf-assist-record-empty', '.wsf-assist-record-foot', '.pg-figure-grid', '.pg-pill', '.pg-icon-tile'),
+        'classes' => array('.wsf-assist-record', '.wsf-assist-record-head', '.wsf-assist-record-words', '.wsf-assist-record-kicker', '.wsf-assist-record-title', '.wsf-assist-figures', '.wsf-assist-advisor', '.wsf-assist-log', '.wsf-assist-line', '.wsf-assist-line-under', '.wsf-assist-pass', '.wsf-assist-line-time', '.wsf-assist-line-tile', '.wsf-assist-line-text', '.wsf-assist-line-tokens', '.wsf-assist-line-advisor', '.wsf-assist-record-empty', '.wsf-assist-record-foot', '.pg-figure-grid', '.pg-pill', '.pg-icon-tile'),
         'html'    => '<div class="d-flex flex-wrap gap-3 align-items-start"><div style="width: 320px; max-width: 100%">' . ws_assist_record_html(ws_assist_record_data($job, $items, $changes, $reader, $start), $kicker) . '</div>'
-            . '<div style="width: 320px; max-width: 100%">' . ws_assist_record_html($never, $kicker) . '</div></div>'
-            . '<p class="pg-text-meta">' . h(lang('From a flow\'s run view, under an assistant box\'s result: the job\'s figures, then its log a row a line with the time, a tile by the line\'s kind, the sentence and the tokens it cost. A refusal is rose, a question violet, a proposal amber, an applied change teal. A job that never started says why in place of the log.')) . '</p>',
+            . '<div style="width: 320px; max-width: 100%">' . ws_assist_record_html($never, $kicker) . '</div>'
+            . '<div style="width: 320px; max-width: 100%">' . ws_assist_record_html($researched, $kicker) . '</div></div>'
+            . '<p class="pg-text-meta">' . h(lang('From a flow\'s run view, under an assistant box\'s result: the job\'s figures, then its log a row a line with the time, a tile by the line\'s kind, the sentence and the tokens it cost. A refusal is rose, a question violet, a proposal amber, an applied change teal. A job that never started says why in place of the log.')) . '</p>'
+            . '<p class="pg-text-meta">' . h(lang('A run that searched the web first has a line of its own for the research, the writing and the check; what the research searched and read stands under it.')) . '</p>',
     );
 }
 
