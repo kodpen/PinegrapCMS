@@ -628,7 +628,7 @@ function ws_keeper_facts_unseen($assistant)
  *
  * @param array $job
  * @param array $change ws_ai_changes row
- * @return string '' | agent (one that wrote it works outside the site) | sources (the check cannot be given them) | apart (one source contradicts itself)
+ * @return string '' | agent (one that wrote it works outside the site) | sources (the check cannot be given them) | apart (one source contradicts itself) | research (a run that searched the web itself wrote it)
  */
 function ws_keeper_facts_why($job, $change)
 {
@@ -651,7 +651,17 @@ function ws_keeper_facts_why($job, $change)
         return 'sources';
     }
 
-    return ws_keeper_facts_apart($facts) ? 'apart' : '';
+    if (ws_keeper_facts_apart($facts)) {
+        return 'apart';
+    }
+
+    foreach ($jobs as $one) {
+        if (!empty($one['config']['research']['sheet'])) {
+            return 'research';
+        }
+    }
+
+    return '';
 }
 
 /**

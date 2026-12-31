@@ -125,6 +125,7 @@ function test_site_keeper_silent_a_call_the_server_ended_is_told_apart()
 		function ws_model_agent_id_of($agent) { return (strpos($agent, "model:") === 0) ? (int) substr($agent, 6) : 0; }
 		$job = array("actor_id" => PG_SITE_KEEPER_ID, "tokens_in" => 0, "tokens_out" => 0); $row = array("agent" => "ai", "ai_attempts" => 3, "sent_at" => 40); $held = array("hold_until" => 0); $door = 0;
 		$out["tries used up"] = server_cut($row, $job, "unreachable", false);
+		$out["in the research"] = server_cut($row, $job, "The research did not come to its end. unreachable", false);
 		$out["not in time"] = server_cut($row, $job, "Pinegrap AI did not answer in time.", false);
 		$out["the time ran out"] = server_cut(array("ai_attempts" => 1) + $row, $job, "x", true);
 		$out["it had answered"] = server_cut($row, array("tokens_in" => 5) + $job, "x", true);
@@ -143,7 +144,7 @@ function test_site_keeper_silent_a_call_the_server_ended_is_told_apart()
 		return;
 	}
 
-	pg_assert_same(array('tries used up' => true, 'not in time' => true, 'the time ran out' => true, 'it had answered' => false, 'no call made' => false, 'another reason' => false,
+	pg_assert_same(array('tries used up' => true, 'in the research' => true, 'not in time' => true, 'the time ran out' => true, 'it had answered' => false, 'no call made' => false, 'another reason' => false,
 		'a person\'s flow' => false, 'a model' => true, 'an agent outside' => false, 'held' => false, 'a model held' => false,
 		'ended last' => true, 'a model ended last' => true), $out);
 }

@@ -949,7 +949,23 @@ function ws_assist_outside_run($job, &$state, $args)
     if (($source !== 'web') && ($source !== 'mcp')) {
         $list = ws_assist_outside_list_answer($config['web'], $servers);
 
-        return $follows ? ws_keeper_source_list($job, $duty, $list) : $list;
+        if ($follows) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_research_run.php');
+            $list = ws_keeper_research_listed(ws_keeper_source_list($job, $duty, $list), ws_keeper_research_sheet($job));
+        }
+
+        return $list;
+    }
+
+    // A page the run's research read is told from what was kept; a listed
+    // source is read as in every run, for what is new there.
+    if ($follows && ($source === 'web') && !ws_assist_outside_asked((string) ($args['address'] ?? ''), $config['web'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_research_run.php');
+        $told = ws_keeper_research_told($job, (string) ($args['address'] ?? ''), $item);
+
+        if ($told !== null) {
+            return $told;
+        }
     }
 
     if ((int) ($state['outside_calls'] ?? 0) >= WS_ASSIST_OUTSIDE_CALLS) {

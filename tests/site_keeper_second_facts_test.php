@@ -236,6 +236,10 @@ $rows = array(array('kind' => 'record_new', 'id' => 3, 'assistant' => 'agent:3',
 $out['outside agent before'] = array(ws_keeper_facts_why($job, $form), ws_keeper_facts_why($job, array('act' => '') + $form));
 $rows = array(array('kind' => 'record_new', 'id' => 3, 'assistant' => null, 'config' => null));
 $out['a job that is gone'] = ws_keeper_facts_why($job, $form);
+$rows = array();
+$searched = array('config' => json_encode(array('research' => array('sheet' => array($fact('now')))) + json_decode($job['config'], true))) + $job;
+$out['found by its own search'] = array(ws_keeper_facts_why($searched, $form), ws_keeper_facts_why($searched, array('act' => '') + $form));
+$out['found too little'] = ws_keeper_facts_why(array('config' => json_encode(array('research' => array('sheet' => array())) + json_decode($job['config'], true))) + $job, $form);
 $out['asked'] = array(count($sql), strpos($sql[0], "c.record_id IN (5)") > 0);
 // What is still to be made was written by nobody before; its number is 0.
 $rows = array();
@@ -249,7 +253,7 @@ PHP
 	);
 
 	if ($ran !== null) {
-		pg_assert_same(array('both' => array('now', 'before'), 'known' => '', 'held' => 'sources', 'a page of the same number' => '', 'page held' => 'sources', 'no publication' => '', 'another kind' => '', 'outside agent' => array('agent', ''), 'outside agent before' => array('agent', ''), 'a job that is gone' => 'sources', 'asked' => array(9, true),
+		pg_assert_same(array('both' => array('now', 'before'), 'known' => '', 'held' => 'sources', 'a page of the same number' => '', 'page held' => 'sources', 'no publication' => '', 'another kind' => '', 'outside agent' => array('agent', ''), 'outside agent before' => array('agent', ''), 'a job that is gone' => 'sources', 'found by its own search' => array('research', ''), 'found too little' => '', 'asked' => array(11, true),
 			'to be made' => array(array('now'), array('now')), 'no number' => array(null, null, null, null), 'shown without a number' => array(null, null, null)), $ran);
 	}
 }
@@ -392,8 +396,8 @@ function test_site_keeper_second_facts_every_tool_of_a_run_is_on_the_list()
 function test_site_keeper_second_facts_every_reason_has_its_words()
 {
 	preg_match_all("/(?:\\? |return |: )'([a-z]+)'/", pg_test_function_text('includes/workspace/site_keeper_second_facts.php', 'ws_keeper_facts_why') . pg_test_function_text('includes/workspace/site_keeper_second.php', 'ws_keeper_held_why'), $found);
-	$codes = array_values(array_intersect(array('agent', 'apart', 'sources'), $found[1]));
-	pg_assert_same(array('agent', 'apart', 'sources'), $codes);
+	$codes = array_values(array_intersect(array('agent', 'apart', 'research', 'sources'), $found[1]));
+	pg_assert_same(array('agent', 'apart', 'research', 'sources'), $codes);
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_apply.php');
 
 	foreach ($codes as $code) {

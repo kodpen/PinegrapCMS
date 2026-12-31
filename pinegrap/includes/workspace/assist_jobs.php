@@ -2396,6 +2396,12 @@ function ws_assist_start($row, $asker, $logs = true)
     if ($keeper) {
         $state['keeper_told'] = $keeper_told;
         $state['keeper_mends'] = $mends;
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_research_run.php');
+        $duty = ($logs && !$mends && ($follow === null)) ? ws_keeper_job_duty($job) : null;
+
+        if (ws_keeper_research_starts($job, $duty)) {
+            $state['research'] = ws_keeper_research_open($job, $duty);
+        }
     }
 
     if ($rules) {
