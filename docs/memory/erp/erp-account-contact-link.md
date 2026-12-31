@@ -4,7 +4,7 @@ description: ERP account to contact/user link: which side is asked, link functio
 ---
 
 ## Which side is the truth of the account-contact link?
-- Neither alone: whose an account is, is asked of `includes/fn/contact_account.php` ([[erp-account-contact-holder]]). For a number never given out again the stored `erp_accounts.contact_id` answers, as ever.
+- Neither alone: whose an account is, is asked of `includes/fn/contact_account.php` ([[erp-account-contact-holder]]). A number never given out again follows it too: the card names the account, and with a silent card nobody guesses.
 - Write both sides together with `erp_account_link_contact()`; `contacts.erp_account_id` is the contact's own word for its account.
 - One contact → one account; a contact linked to another account is rejected.
 - User chain: `user.user_contact → contacts.id →` `pg_contact_account_id()`. `edit_user.php` has no ERP button; it is reached from the contact screen.

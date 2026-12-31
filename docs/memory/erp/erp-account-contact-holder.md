@@ -6,7 +6,7 @@ module: contact_account
 
 ## Which contact is an account of?
 - Architect (2026-12-31): 1. the contact's card names the account: theirs. 2. The card is silent and the day of the number is known (`docs/memory/core/contact-number-since.md`): an account newer than it is theirs, an older one the earlier holder's. Two or more newer ones: undecided. 3. No day: undecided, nobody guesses.
-- A number never given out again: the lowest account id under it, as ever. Lists ask for all their contacts at once (`pg_contact_accounts()`): no query per row.
+- A number never given out again: the account the card names; with a silent card it is undecided too, as no day is known. Lists ask for all their contacts at once (`pg_contact_accounts()`): no query per row.
 - The day of an account is its latest `contact_link` audit line, else the day it was opened. The line holds numbers only.
 - Limit: a link made before those lines were written has none. An old account linked by hand to a newer contact counts by the day it was opened, unless the card names it.
 
