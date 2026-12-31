@@ -119,7 +119,7 @@ function ws_bulk_reminders_input($asker, $bulk, $for_proposal = false)
             // Beside what the asker is told, the reason without its order and
             // the one the question before the press counts by.
             $read = ws_erp_reminder_read((int) $id);
-            $refused[] = array('label' => (string) $title, 'from' => '', 'to' => preg_replace('/^changes\[0\]: /', '', (string) $checked['error']), 'row' => 0, 'state' => 'refused', 'count' => 1)
+            $refused[] = array('label' => (string) $title, 'from' => '', 'to' => preg_replace('/^changes\[0\]: /', '', (string) $checked['error']), 'row' => 0, 'state' => 'refused', 'count' => 1, 'about' => (int) $id)
                 + (($read['kind'] !== '') ? array('plain' => $read['why'], 'kind' => $read['kind']) : array());
             continue;
         }

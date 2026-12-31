@@ -103,7 +103,7 @@ CREATE TABLE ws_calls (id INTEGER PRIMARY KEY, channel_id INT, state TEXT DEFAUL
 CREATE TABLE ws_call_members (call_id INT, user_id INT, guest_id INT DEFAULT 0);
 CREATE TABLE ws_mail_boxes (id INTEGER PRIMARY KEY, name TEXT, address TEXT DEFAULT '', settings TEXT DEFAULT '');
 CREATE TABLE ws_mail_conversations (id INTEGER PRIMARY KEY, channel_id INT, message_id INT, subject TEXT DEFAULT '', customer_name TEXT DEFAULT '', customer_email TEXT DEFAULT '', customer_phone TEXT DEFAULT '');
-CREATE TABLE ws_mail_items (id INTEGER PRIMARY KEY, conversation_id INT, box_id INT DEFAULT 1, message_id INT, direction TEXT DEFAULT 'in', subject TEXT DEFAULT '');
+CREATE TABLE ws_mail_items (id INTEGER PRIMARY KEY, conversation_id INT, box_id INT DEFAULT 1, message_id INT, direction TEXT DEFAULT 'in', subject TEXT DEFAULT '', send_state TEXT DEFAULT 'sent', send_error TEXT DEFAULT '');
 CREATE TABLE ws_profiles (user_id INT, mail_away TEXT);
 CREATE TABLE ws_note_places (user_id INT, note_id INT, group_id INT);
 CREATE TABLE ws_note_groups (id INTEGER PRIMARY KEY, user_id INT, locked INT);
@@ -151,6 +151,8 @@ function world()
 	db("UPDATE ws_mail_conversations SET message_id = $card WHERE id = $named");
 	$twin = put('ws_mail_conversations', array('channel_id' => $room, 'message_id' => $card, 'subject' => 'Later one'));
 	$sent = post_mail($room, $named, array('direction' => 'out', 'subject' => 'Re: Offer', 'box_id' => 2));
+	// One that missed some of its recipients.
+	$partly = post_mail($room, $named, array('direction' => 'out', 'subject' => 'Re: Offer', 'send_error' => '{"missed":[["c0",""]]}'));
 	$phone = put('ws_mail_conversations', array('channel_id' => $room, 'message_id' => 0, 'customer_phone' => '90'));
 	$call = post_mail($room, $phone);
 	post_mail($room, $phone);
@@ -160,7 +162,7 @@ function world()
 	db("UPDATE ws_mail_items SET message_id = 0 WHERE message_id = $back");
 	// Somebody's own words whose writer has the number of an item.
 	$words = put('ws_messages', array('channel_id' => $room, 'sender_kind' => 'user', 'sender_id' => (int) db_value("SELECT sender_id FROM ws_messages WHERE id = $card")));
-	foreach (array($card, $sent, $call, $back, $words, 99999) as $message) { foreach (array('mail_customer', 'mail_unsent', 'mail_held', 'mail_remind') as $kind) { line($kind, array('channel_id' => $room, 'message_id' => $message)); } }
+	foreach (array($card, $sent, $partly, $call, $back, $words, 99999) as $message) { foreach (array('mail_customer', 'mail_unsent', 'mail_held', 'mail_remind') as $kind) { line($kind, array('channel_id' => $room, 'message_id' => $message)); } }
 
 	foreach (array(1, 2, 3) as $actor) { line('stand_in_named', array('actor_id' => $actor)); }
 
@@ -251,7 +253,7 @@ PHP;
 		'includes/workspace/mail_notice.php' => array('ws_mail_notice_phone_body'),
 		'includes/workspace/mail_remind.php' => array('ws_mail_remind_describe'),
 		'includes/workspace/mail_room.php'   => array('ws_mail_room_conversation_id', 'ws_mail_message_rooms'),
-		'includes/workspace/mail_send.php'   => array('ws_mail_unsent_describe', 'ws_mail_unsent_subjects'),
+		'includes/workspace/mail_send.php'   => array('ws_mail_unsent_describe', 'ws_mail_unsent_mails'),
 		'includes/workspace/mail_status.php' => array('ws_mail_message_conversations'),
 		'includes/workspace/note_lock.php'   => array('ws_note_behind_lock'),
 		'includes/workspace/task_links.php'  => array('ws_task_links_last_done'),
@@ -305,9 +307,11 @@ PHP
 	pg_assert_same(array(array(false, 0), array(true, 1), array(false, 2), array(false, 0), array(false, 1), array(true, 2)), array_map(function ($call) {
 		return array(is_array($call[0]) ? $call[0][0] : false, $call[1]);
 	}, array_slice($of['call'], 0, 6)), 'the call that rang then, and who joined it; a guest\'s number is no person\'s');
-	pg_assert_same(array('Offer', 'Offer', '', null, null, null), array_map(function ($mail) {
+	pg_assert_same(array('Offer', 'Offer', 'Offer', '', null, null, null), array_map(function ($mail) {
 		return $mail[0]['subject'] ?? null;
-	}, array_slice($of['mail_customer'], 0, 6)), 'a mail\'s conversation; none of a draft taken back, of somebody\'s own words or of no message');
+	}, array_slice($of['mail_customer'], 0, 7)), 'a mail\'s conversation; none of a draft taken back, of somebody\'s own words or of no message');
+	pg_assert_contains('could not be sent', $of['mail_unsent'][1]['title']);
+	pg_assert_contains('did not reach everyone', $of['mail_unsent'][2]['title'], 'a mail that missed some of its recipients');
 	pg_assert_same(array(true, false, false, true, false, false), array_slice(array_column($of['note_answer_ai'], 0), 0, 6), 'behind the lock of each person\'s own group alone');
 	pg_assert_same(array('late', 'of two', '', '', '', ''), array_slice(array_column($of['note_answer_ai'], 2), 0, 6), 'the assistant each person asked');
 	pg_assert_same(array('note 0', 'note 1', 'note 1'), array_slice($of['task_note'], 0, 3), 'the newest note that is not the reader\'s own nor binned');

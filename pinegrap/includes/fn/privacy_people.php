@@ -239,8 +239,9 @@ function pg_privacy_people_own(array $mine, array $others)
  * user, name (columns, or SQL where a column alone would mislead), about (the
  * column that names the record a message was sent about), profile (the name a
  * sender gave themselves, which is no name of theirs). One person's
- * address alone takes every row of a table with by_address. A table that is
- * not here says nothing of the person.
+ * address alone takes every row of a table with by_address; where that names a
+ * column, by that column alone. A table that is not here says nothing of the
+ * person.
  *
  * @return array
  */
@@ -256,7 +257,7 @@ function pg_privacy_address_owners()
         // pg_privacy_person_accounts() says whose each account found is.
         'erp_accounts'          => array('email' => 'email', 'contact' => 'contact_id', 'name' => array('title'), 'by_address' => true),
         'chat_conversations'    => array('by_address' => true, 'email' => 'party_email', 'user' => 'initiator_user_id', 'name' => array('party_name')),
-        'ws_mail_conversations' => array('by_address' => true, 'email' => 'customer_email', 'contact' => 'contact_id', 'user' => 'user_id', 'name' => array('customer_name')),
+        'ws_mail_conversations' => array('by_address' => 'customer_email', 'email' => 'customer_email', 'contact' => 'contact_id', 'user' => 'user_id', 'name' => array('customer_name')),
         'ws_approval_guests'    => array('email' => 'email', 'name' => array('name')),
         'prototype_links'       => array('email' => 'approver_email', 'name' => array('approver_name')),
         'application_reviewers' => array('email' => 'email', 'user' => 'user_id', 'name' => array('name')),
@@ -289,9 +290,10 @@ function pg_privacy_address_owners()
  * @param string|null $table  null to read the count
  * @param int[]       $ids
  * @param bool        $reset  start again
+ * @param array[]|null $rows  is set to them: table => id => place
  * @return int
  */
-function pg_privacy_address_left($table = null, array $ids = array(), $reset = false)
+function pg_privacy_address_left($table = null, array $ids = array(), $reset = false, &$rows = null)
 {
     static $left = array();
 
@@ -303,7 +305,23 @@ function pg_privacy_address_left($table = null, array $ids = array(), $reset = f
         $left[$table] = ($left[$table] ?? array()) + array_flip($ids);
     }
 
+    $rows = $left;
+
     return array_sum(array_map('count', $left));
+}
+
+/**
+ * The records of a table left out so far.
+ *
+ * @param string $table
+ * @return int[]
+ */
+function pg_privacy_address_left_ids($table)
+{
+    $rows = array();
+    pg_privacy_address_left(null, array(), false, $rows);
+
+    return array_keys($rows[$table] ?? array());
 }
 
 /**
@@ -1004,8 +1022,9 @@ function pg_privacy_people_hidden(array $input)
 
 /**
  * The card of the export and erasure screens that asks who is meant; ''
- * when neither the address nor a number is shared. Records of the number
- * under another name are said where there is no tick to say it beside.
+ * when neither the address nor a number is shared. Records left out, and
+ * those of the number under another name, are said where there is no tick to
+ * say it beside.
  *
  * @param string $action  the screen the form goes to
  * @param array  $found   pg_privacy_export_find()
@@ -1018,12 +1037,17 @@ function pg_privacy_people_hidden(array $input)
 function pg_privacy_people_card($action, array $found, array $input, $sent, $left)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_numbers.php');
-    $named_text = (empty($found['choose']) && empty($found['people']['number'])) ? pg_privacy_number_named_text($found['number']['named'] ?? 0) : '';
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_number_talks.php');
+    // The Workspace conversations of the number are said with or without a tick.
+    $named_text = trim(((empty($found['choose']) && empty($found['people']['number'])) ? pg_privacy_number_named_text($found['number']['named'] ?? 0) : '') . ' ' . pg_privacy_talks_said($found));
     $named_text = ($named_text !== '') ? '
             <div class="alert theme-warning">' . h($named_text) . '</div>' : '';
 
+    $left_text = empty($found['choose']) ? pg_privacy_address_left_text($left) : '';
+    $left_text = ($left_text !== '') ? '<div class="alert theme-warning">' . h($left_text) . '</div>' : '';
+
     if (empty($found['people'])) {
-        return $named_text;
+        return $named_text . $left_text;
     }
 
     $hidden = '';
@@ -1032,13 +1056,11 @@ function pg_privacy_people_card($action, array $found, array $input, $sent, $lef
         $hidden .= '<input type="hidden" name="' . $name . '" value="' . h((string) ($input[$name] ?? '')) . '">';
     }
 
-    $left_text = empty($found['choose']) ? pg_privacy_address_left_text($left) : '';
-
     return $named_text . '
             <div class="card mb-12">
                 <div class="card-body">'
         . (($sent && !empty($found['choose'])) ? '<div class="alert theme-danger" role="alert">' . h($found['people']['people'] ? pg_privacy_people_none_text() : lang('Nothing is ticked. Nobody is named at this address any more: only its records can be ticked.')) . '</div>' : '')
-        . (($left_text !== '') ? '<div class="alert theme-warning">' . h($left_text) . '</div>' : '') . '
+        . $left_text . '
                     <form action="' . h($action) . '" method="post" class="disable_shortcut">
                         ' . get_token_field() . $hidden . '<input type="hidden" name="choose" value="1">
                         ' . pg_privacy_people_fields($found['people'], $input['people'] ?? null, !empty($input['address_only'])) . '

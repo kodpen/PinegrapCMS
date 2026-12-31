@@ -499,7 +499,8 @@ function pg_order_preview_billing_from_recipient($order_id)
 
 /**
  * Keeps what was typed when another button of the page is pressed (a gift
- * card, the store credit), unchecked: the purchase checks it.
+ * card, the store credit), or when a purchase comes back before
+ * pg_order_preview_billing_take() reads it. Unchecked: the purchase checks it.
  *
  * @param int $order_id
  * @return void

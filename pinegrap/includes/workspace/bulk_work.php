@@ -1121,11 +1121,17 @@ function ws_bulk_work_write($viewer, $change, $spec, &$state, $key)
     // It has no Undo; what it made is said on its row.
     if ($pressed) {
         $say('done', implode(' ', (array) ($done['told'] ?? array())));
+        // With the kinds it names, for who may read it (ws_change_said_row()).
+        if (!empty($done['kinds'])) {
+            $state['rows'][$key][] = array_replace(...array_values($done['kinds']));
+        }
         $state['lines'] = array_slice(array_values(array_unique(array_merge($state['lines'], array('<#' . $type . ':' . $id . '>')))), 0, 30);
 
         return;
     }
 
+    // The bookings a leave falls on, for the card (change_said.php).
+    $state = ws_change_said_many($state, (int) $viewer['id'], $done);
     $undo = $done['undo'] ?? ws_bulk_work_changed($before, ws_bulk_work_state($type, $id));
     $state['undo'][$key] = array('id' => $id) + $undo;
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_gone.php');

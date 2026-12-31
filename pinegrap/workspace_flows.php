@@ -21,6 +21,7 @@ include('init.php');
 $user = validate_user();
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_setup_door.php');
 
 $viewer = ws_screen_gate($user, true);
 
@@ -32,6 +33,7 @@ pg_page_shell([
         'heading' => lang('Automation flows'),
         'heading_description' => lang('A process drawn as boxes and arrows: what starts it and the tasks that follow one another.'),
         'cancel' => false,
+        'help' => pg_mail_setup_help_topic($_GET['quick'] ?? ''),
     ]) . '
 <main id="content" class="container-fluid p-0">
     <div class="ws-shell">

@@ -26,5 +26,10 @@ module: picture_translation
 - `results`, one a text, in the order sent: `saved`, `unchanged` (the same words already reviewed, no write; a machine translation sent back as it is becomes reviewed), `removed` (emptied box), `changed_elsewhere` with the text stored now, `refused` with the check's sentence in `message`. One refused text does not stop the others.
 - `language`: the language's fresh row, as `picture_languages` gives it (`pg_picture_tr_language_rows()`); `hash`: the document that row is of.
 
+## What stays with the Translations screen?
+- Machine translation (the Languages list calls no engine; "Translate on save" and the Translations screen do), a glossary's hint and the screen's marks (suspicious, who reviewed). The Pictures group there stays as it is (`picture-text-translation-group.md`), and so does "Edit the words in Translations" in the language view's menu.
+- A text layer not saved yet has no row: the list shows the last saved version.
+- User documentation: `/translated-pictures#texts-in-place`, the section the open row's help link opens.
+
 ## Where is it tested?
 - `tests/picture_language_texts_test.php` on the SQLite layer (`tests/helpers/picture_language_texts_world.php`); the screen's save in `tests/outside_translator_test.php`.

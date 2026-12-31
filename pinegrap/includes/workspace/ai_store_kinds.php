@@ -1868,6 +1868,8 @@ function ws_ai_store_read_line($kind, $row)
     }
 
     if ($kind === 'product_attribute') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_meaning_values.php');
+
         $options = (array) ($row['__options'] ?? array());
         // The colors, pictures and values as their fields take them.
         $lines = function ($text) use ($options) {

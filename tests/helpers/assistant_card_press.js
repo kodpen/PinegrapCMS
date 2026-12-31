@@ -55,7 +55,7 @@ function talk(lines) {
     var sent = [];
     var none = {request_id: 0, stamp: "0", total: 0, more: false, items: []};
     var mounted = window.pgAssistantTalk.mount(holder, {assistant: "claude", assistants: [{key: "claude", name: "Claude"}], lines: copy(lines), questions: none, floor: 0,
-        words: {apply: "Apply", dismiss: "Dismiss", apply_all: "Apply all ({n})", dismiss_all: "Dismiss all", failed: "Failed", leave_ask: "Leave?", leave_line: "All", leave_job: "For this job", leave_no: "No"}}, {
+        words: {apply: "Apply", dismiss: "Dismiss", undo: "Undo", apply_all: "Apply all ({n})", dismiss_all: "Dismiss all", failed: "Failed", leave_ask: "Leave?", leave_line: "All", leave_job: "For this job", leave_no: "No"}}, {
         send: function (request) {
             var one = {request: request, done: [], fail: [], always: []};
             sent.push(one);
@@ -132,6 +132,20 @@ async function run() {
     t.enter();
     t.sync([OTHER, answer(2, [card(31, "undone")])]);
     out.said_gone_undone = lines();
+
+    // Undone on a page opened since: what undoing it said is read out too,
+    // and nothing is where it said nothing.
+    var undoes = async function (id, before, after) {
+        t = talk([OTHER, answer(2, [card(id, "applied", Object.assign({can_undo: true}, before))])]);
+        t.enter();
+        t.press("Undo");
+        await settle();
+        t.last("assistant_talk_decide").answers({status: "success", data: {card: card(id, "undone", after), bulk: null}});
+        await settle();
+        return small.document.activeElement.getAttribute("aria-describedby") || "";
+    };
+    out.undo_read = await undoes(33, {}, {said: [{text: "The order stays cancelled."}]});
+    out.undo_silent = await undoes(34, {said: [{text: "5 units went."}]}, {});
 
     // Refused: the sentence stands on the card on the screen.
     t = talk([OTHER, answer(2, [card(12, "pending")])]);

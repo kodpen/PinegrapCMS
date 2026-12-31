@@ -130,6 +130,18 @@ function test_agent_guide_content_recipes_name_the_records_switch()
 	pg_assert_contains('translations_refresh', $text);
 }
 
+// A person translates the words in the canvas' Languages list first, the
+// Translations screen is the second way.
+function test_agent_guide_content_recipes_name_the_languages_list_first()
+{
+	$sections = array_column(pg_agent_guide_recipe_translated_picture(), 'lines', 'id');
+	$text = implode("\n", $sections['person']);
+
+	pg_assert_true(strpos($text, '"Save texts"') !== false, 'the texts are saved in the list');
+	pg_assert_true(strpos($text, '"Languages"') < strpos($text, '"Translations"'), 'the list comes before the screen');
+	pg_assert_contains('"Translate pending"', $text);
+}
+
 // A cover with words is set by a proposed change, by the kinds that take a
 // file of the site in an upload field; without the Workspace the line goes.
 function test_agent_guide_content_recipes_set_a_cover_by_a_proposal()

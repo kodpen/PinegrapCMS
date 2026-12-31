@@ -597,6 +597,17 @@ function ws_change_scoped_entry($viewer, $row, $entry, $scopes)
         $entry['reason'] = ws_plain_text($viewer, $reason, ws_change_scoped_refs(ws_refs_resolve($viewer, ws_tokens($reason)), $scopes));
     }
 
+    // What a written row of many orders made (change_said.php).
+    if (($type === 'order') && ((string) $entry['action'] === 'bulk')) {
+        $went = (array) (json_decode((string) $row['snapshot'], true)['rows'] ?? array());
+
+        foreach ((array) $entry['fields'] as $at => $item) {
+            if (!ws_change_said_row($viewer, (array) ($went[(int) ($item['row'] ?? 0)] ?? array()), false, $scopes)) {
+                $entry['fields'][$at]['why'] = '';
+            }
+        }
+    }
+
     if (!ws_change_scopes_lack($types, $row, $scopes)) {
         return $entry;
     }

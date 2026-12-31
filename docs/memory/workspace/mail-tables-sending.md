@@ -11,7 +11,7 @@ description: What step 11.0.185 (WM2, #8634) adds for sending and reading Worksp
 ## What does each new ws_mail_items column hold?
 - `bcc_list` TEXT NULL, as `to_list` / `cc_list`: the Bcc of a mail the Workspace sends.
 - `send_state` VARCHAR(8) NOT NULL DEFAULT '': '' for mail that came in and for answers written before the step; else `queued`, `sent`, `failed`. Reading code takes an out item with '' as sent. A VARCHAR, not an ENUM: a later state needs no MODIFY of a table that grows with every mail.
-- `send_error` VARCHAR(500) NOT NULL DEFAULT '': the reason a send failed; the mail queue clips its `last_error` to 500 (`pg_mail_clip()`), so the reason fits whole.
+- `send_error` VARCHAR(500) NOT NULL DEFAULT '': the reason a send failed; the mail queue clips its `last_error` to 500 (`pg_mail_clip()`), so the reason fits whole. On a `sent` mail: who did not get it (`mail-refused-recipient.md`).
 - `outbox_id` INT UNSIGNED NOT NULL DEFAULT 0: the `mail_outbox` row while the mail waits; the queue's outcome finds the item by it (WM3, `core/mail-queue-outcome.md`).
 
 ## What does ws_mail_reads hold?

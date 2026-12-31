@@ -47,38 +47,15 @@ function pg_privacy_flow_context_emptied(array $context)
  * @param string $json
  * @param array  $patterns  pg_privacy_addresses_pattern(), pg_privacy_names_pattern()
  * @param string $name      what stands there from now on
+ * @param bool   $keep_own  the address its record carries of its own holder
+ *                          stays (pg_privacy_waiting_own_field())
  * @return string|null
  */
-function pg_privacy_flow_text_without($json, array $patterns, $name)
+function pg_privacy_flow_text_without($json, array $patterns, $name, $keep_own = false)
 {
     // As objects: an empty {} must not come back as [].
-    $kept = json_decode((string) $json);
-    $changed = false;
-    $replace = function ($value) use (&$replace, &$changed, $patterns, $name) {
-        if (is_array($value) || is_object($value)) {
-            foreach ($value as $key => $inner) {
-                if (is_object($value)) {
-                    $value->$key = $replace($inner);
-                } else {
-                    $value[$key] = $replace($inner);
-                }
-            }
-
-            return $value;
-        }
-
-        if (!is_string($value)) {
-            return $value;
-        }
-
-        $new = array_reduce($patterns, function ($text, $pattern) use ($name) {
-            return pg_privacy_name_replaced($text, $pattern, $name);
-        }, $value);
-        $changed = $changed || ($new !== $value);
-
-        return $new;
-    };
-    $kept = $replace($kept);
+    $kept = pg_privacy_waiting_replaced(json_decode((string) $json), $patterns, $name, $keep_own);
+    $changed = (pg_json_encode_answer($kept) !== pg_json_encode_answer(json_decode((string) $json)));
     $new = $changed ? pg_json_encode_answer($kept) : null;
 
     return ($new === null) ? null : (string) $new;
@@ -102,6 +79,7 @@ function pg_privacy_flow_run_started_by(array $row, array $scope)
  * flow_run_ids (every run), flow_open_ids (those still going), flow_start_ids
  * (queued starts) and flow_event_ids (events kept for flows). A run another
  * run of theirs started is theirs too: it carries what that run handed on.
+ * One of somebody else's record is not touched, one in doubt is counted.
  * flow_said_run_ids, flow_said_start_ids and flow_said_event_ids are other
  * people's that mention them, the runs they only started with them; what each reads from now on is in copied.
  *
@@ -121,27 +99,62 @@ function pg_privacy_flow_scope(array $scope)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_old_numbers.php');
 
     $subjects = array('contact' => 'contact_ids', 'order' => 'order_ids', 'form' => 'form_ids');
-    // 2: theirs, 1: somebody else's that mentions them, 0: neither.
+    // is 2: theirs, 1: somebody else's that mentions them, 0: neither; and
+    // for 1 whose words change (pg_privacy_waiting_said_emails()).
     $about = function ($event, $payload) use ($scope) {
-        if (!is_array($payload) || !pg_privacy_webhook_names_person((string) $event, $payload, $scope)) {
-            return 0;
+        $verdict = null;
+
+        if (!is_array($payload) || !pg_privacy_webhook_names_person((string) $event, $payload, $scope, false, $verdict)) {
+            return array('is' => 0, 'verdict' => $verdict);
         }
 
-        return pg_privacy_webhook_names_person((string) $event, $payload, $scope, true) ? 2 : 1;
+        $theirs = ($verdict !== null) ? ($verdict['is'] === 'theirs') : pg_privacy_webhook_names_person((string) $event, $payload, $scope, true);
+
+        return array('is' => $theirs ? 2 : 1, 'verdict' => $verdict);
+    };
+    // The events of a piece's rows, those that do not touch the person without
+    // what they carry; the records of the others are read together.
+    $read = function (array $carried) use ($scope) {
+        $touched = array();
+
+        foreach ($carried as $index => $events) {
+            foreach ($events as $at => $one) {
+                if (is_array($one[1]) && pg_privacy_webhook_touches_person((string) $one[0], $one[1], $scope)) {
+                    $touched[] = $one;
+                } else {
+                    $carried[$index][$at][1] = null;
+                }
+            }
+        }
+
+        if ($touched && isset($scope['waiting'])) {
+            pg_privacy_waiting_read($touched, $scope);
+        }
+
+        return $carried;
+    };
+    $count = function ($place, $id, $verdict) use ($scope) {
+        if ($verdict !== null) {
+            pg_privacy_waiting_count($place, $id, $verdict, $scope);
+        }
     };
     $name = lang('Deleted customer');
-    $patterns = array(pg_privacy_addresses_pattern((array) ($scope['emails'] ?? array())), pg_privacy_names_pattern((array) ($scope['names'] ?? array())));
-    // A row at a time from a cursor: a site keeps a month of runs, each with
-    // what its event carried.
-    $each = function ($sql, $use) {
+    $names = pg_privacy_names_pattern((array) ($scope['names'] ?? array()));
+    $without = function ($json, $is) use ($scope, $names, $name) {
+        return pg_privacy_flow_text_without($json, array(pg_privacy_addresses_pattern(pg_privacy_waiting_said_emails($is, $scope)), $names), $name, $is !== '');
+    };
+    // A piece at a time from a cursor: a site keeps a month of runs, each with
+    // what its event carried. $events gives the events a row carries.
+    $each = function ($sql, $events, $use) use ($read) {
         $last = 0;
 
         do {
             $rows = (array) db_items(str_replace('{after}', (string) $last, $sql) . ' ORDER BY id LIMIT 500');
+            $carried = $read(array_map($events, $rows));
 
-            foreach ($rows as $row) {
+            foreach ($rows as $index => $row) {
                 $last = (int) $row['id'];
-                $use($row);
+                $use($row, $carried[$index]);
             }
         } while (count($rows) === 500);
     };
@@ -149,9 +162,11 @@ function pg_privacy_flow_scope(array $scope)
     $children = array();
     $said = array();
 
-    $each("SELECT id, status, subject_type, subject_id, context, start_key, started_by FROM ws_flow_runs WHERE id > {after}", function ($row) use (&$runs, &$children, &$said, $subjects, $scope, $about) {
+    $each("SELECT id, status, subject_type, subject_id, context, start_key, started_by FROM ws_flow_runs WHERE id > {after}", function ($row) {
         $context = json_decode((string) $row['context'], true);
-        $context = is_array($context) ? $context : array();
+
+        return array(array('', $context['customer'] ?? null), array($context['event'] ?? '', $context['event_payload'] ?? null));
+    }, function ($row, $events) use (&$runs, &$children, &$said, $subjects, $scope, $about, $count) {
         $list = $subjects[(string) $row['subject_type']] ?? '';
         $open = in_array((string) $row['status'], array('running', 'waiting'), true);
 
@@ -161,15 +176,25 @@ function pg_privacy_flow_scope(array $scope)
         }
 
         $ids = ($list === 'contact_ids') ? pg_privacy_scope_contact_numbers($scope) : (array) ($scope[$list] ?? array());
-        $is = (($list !== '') && in_array((int) $row['subject_id'], array_map('intval', $ids), true))
-            ? 2 : max($about('', $context['customer'] ?? null), $about($context['event'] ?? '', $context['event_payload'] ?? null));
+        $is = array('is' => 2, 'verdict' => null);
 
-        if ($is === 2) {
-            $runs[(int) $row['id']] = $open;
-        } elseif (($is === 1) || pg_privacy_flow_run_started_by($row, $scope)) {
-            // A run they only started stays; its start box names them.
-            $said[] = (int) $row['id'];
+        // The contact of a bounce was only looked up by its address.
+        $bounce = isset($scope['waiting']) && (strpos((string) $events[1][0], 'mail.') === 0);
+
+        if ($bounce || ($list === '') || !in_array((int) $row['subject_id'], array_map('intval', $ids), true)) {
+            $customer = $about(...$events[0]);
+            $event = $about(...$events[1]);
+            $is = (($customer['is'] > $event['is']) || ($event['verdict'] === null)) ? $customer : $event;
         }
+
+        if ($is['is'] === 2) {
+            $runs[(int) $row['id']] = $open;
+        } elseif (($is['is'] === 1) || pg_privacy_flow_run_started_by($row, $scope)) {
+            // A run they only started stays; its start box names them.
+            $said[(int) $row['id']] = $is['verdict']['is'] ?? '';
+        }
+
+        $count('ws_flow_runs', $row['id'], $is['verdict']);
     });
 
     for ($look = array_keys($runs); !empty($look);) {
@@ -187,11 +212,11 @@ function pg_privacy_flow_scope(array $scope)
     $scope['copied']['ws_flow_run_steps_said'] = array();
     $touched = array();
 
-    foreach (array_chunk(array_values(array_diff($said, $scope['flow_run_ids'])), 200) as $ids) {
+    foreach (array_chunk(array_values(array_diff(array_keys($said), $scope['flow_run_ids'])), 200) as $ids) {
         $in = implode(',', $ids);
 
         foreach ((array) db_items("SELECT id, context FROM ws_flow_runs WHERE id IN (" . $in . ")") as $row) {
-            $new = pg_privacy_flow_text_without($row['context'], $patterns, $name);
+            $new = $without($row['context'], $said[(int) $row['id']]);
 
             if ($new !== null) {
                 $scope['copied']['ws_flow_runs_said'][(int) $row['id']] = array('context' => $new);
@@ -200,7 +225,7 @@ function pg_privacy_flow_scope(array $scope)
         }
 
         foreach ((array) db_items("SELECT id, run_id, result FROM ws_flow_run_steps WHERE run_id IN (" . $in . ") AND result IS NOT NULL AND result <> ''") as $row) {
-            $new = pg_privacy_flow_text_without($row['result'], $patterns, $name);
+            $new = $without($row['result'], $said[(int) $row['run_id']]);
 
             if ($new !== null) {
                 $scope['copied']['ws_flow_run_steps_said'][(int) $row['id']] = array('result' => $new);
@@ -214,12 +239,16 @@ function pg_privacy_flow_scope(array $scope)
     $scope['copied']['ws_events_in_said'] = array();
 
     if (pg_schema_has('ws_scheduled_queue', 'context')) {
-        $each("SELECT id, context FROM ws_scheduled_queue WHERE id > {after} AND context LIKE '%\"payload\"%'", function ($row) use (&$scope, $about, $patterns, $name) {
+        $each("SELECT id, context FROM ws_scheduled_queue WHERE id > {after} AND context LIKE '%\"payload\"%'", function ($row) {
             $context = json_decode((string) $row['context'], true);
-            $is = is_array($context) ? $about($context['event'] ?? '', $context['payload'] ?? null) : 0;
-            $new = ($is === 1) ? pg_privacy_flow_text_without($row['context'], $patterns, $name) : null;
 
-            if ($is === 2) {
+            return array(array($context['event'] ?? '', $context['payload'] ?? null));
+        }, function ($row, $events) use (&$scope, $about, $without, $count) {
+            $is = $about(...$events[0]);
+            $new = ($is['is'] === 1) ? $without($row['context'], $is['verdict']['is'] ?? '') : null;
+            $count('ws_scheduled_queue', $row['id'], $is['verdict']);
+
+            if ($is['is'] === 2) {
                 $scope['flow_start_ids'][] = (int) $row['id'];
             } elseif ($new !== null) {
                 $scope['copied']['ws_scheduled_queue_said'][(int) $row['id']] = array('context' => $new);
@@ -229,11 +258,14 @@ function pg_privacy_flow_scope(array $scope)
     }
 
     if (pg_schema_has('ws_events_in', 'payload')) {
-        $each("SELECT id, event, payload FROM ws_events_in WHERE id > {after}", function ($row) use (&$scope, $about, $patterns, $name) {
-            $is = $about($row['event'], json_decode((string) $row['payload'], true));
-            $new = ($is === 1) ? pg_privacy_flow_text_without($row['payload'], $patterns, $name) : null;
+        $each("SELECT id, event, payload FROM ws_events_in WHERE id > {after}", function ($row) {
+            return array(array($row['event'], json_decode((string) $row['payload'], true)));
+        }, function ($row, $events) use (&$scope, $about, $without, $count) {
+            $is = $about(...$events[0]);
+            $new = ($is['is'] === 1) ? $without($row['payload'], $is['verdict']['is'] ?? '') : null;
+            $count('ws_events_in', $row['id'], $is['verdict']);
 
-            if ($is === 2) {
+            if ($is['is'] === 2) {
                 $scope['flow_event_ids'][] = (int) $row['id'];
             } elseif ($new !== null) {
                 $scope['copied']['ws_events_in_said'][(int) $row['id']] = array('payload' => $new);
@@ -241,6 +273,8 @@ function pg_privacy_flow_scope(array $scope)
         });
         $scope['flow_said_event_ids'] = array_keys($scope['copied']['ws_events_in_said']);
     }
+
+    pg_privacy_waiting_counted($scope);
 
     return $scope;
 }

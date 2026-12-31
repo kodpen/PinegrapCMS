@@ -100,7 +100,7 @@ function state() {
 
 $source = str_replace("\r\n", "\n", file_get_contents($pg_dir . '/includes/erp/accounts.php') . file_get_contents($pg_dir . '/includes/erp/account_form.php'));
 
-foreach (array('erp_account_contact_lock', 'erp_account_contact_lock_error', 'erp_account_for_contact', 'erp_account_link_contact', 'erp_account_card_write', 'erp_account_card_repair', 'erp_account_contact_other', 'erp_account_save_linked', 'erp_order_no_account_key', 'erp_account_contact_choice_html', 'erp_account_contact_choose') as $name) {
+foreach (array('erp_account_contact_lock', 'erp_account_contact_lock_error', 'erp_account_for_contact', 'erp_account_link_contact', 'erp_account_card_write', 'erp_account_card_repair', 'erp_account_contact_other', 'erp_account_save_linked', 'erp_order_no_account_key', 'erp_account_contact_choice_html', 'erp_account_contact_choose', 'erp_account_form_contact_shown') as $name) {
 	if (preg_match('/^function ' . $name . '\(.*?^}$/ms', $source, $found)) {
 		eval($found[0]);
 	}

@@ -342,6 +342,23 @@ function pg_contact_accounts_all(array $contact_ids)
 }
 
 /**
+ * Of these accounts, those that are the account of the contact whose number
+ * they carry (pg_contact_account_holder()), for a list: the number of
+ * queries does not grow with it.
+ *
+ * @param int[] $account_ids
+ * @return int[]
+ */
+function pg_contact_accounts_theirs(array $account_ids)
+{
+    $ids = array_values(array_unique(array_map('intval', $account_ids)));
+    $numbers = $ids ? (array) db_values("SELECT DISTINCT contact_id FROM erp_accounts WHERE contact_id > 0 AND id IN (" . implode(',', $ids) . ")") : array();
+    $all = pg_contact_accounts_all($numbers);
+
+    return $all ? array_values(array_intersect($ids, array_merge(...array_values($all)))) : array();
+}
+
+/**
  * Whose an account is, asked from the account's side.
  *
  * @param int $account_id

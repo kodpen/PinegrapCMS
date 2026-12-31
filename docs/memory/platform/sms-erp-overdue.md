@@ -9,7 +9,7 @@ description: ERP overdue receivable SMS (PR #3626): event erp_overdue (kind remi
 - The e-mail store switch `ERP_OVERDUE_NOTIFY_CUSTOMER` does not gate it: the SMS event is its own opt-in. The account switch `overdue_notify_customer` does. An account without an e-mail address is still texted. Documents with no account (account_id 0) and those of a paid order are not (`erp/erp-overdue-second-notice.md`).
 
 ## Which number?
-- `erp_overdue_sms_decide()` (pure): the account's `phone` when `pg_sms_number()` reads it as a mobile, else the linked contact's `contacts.mobile_phone`. Reasons when none: `module_off`, `event_off`, `account_off`, `no_phone`, `not_mobile`.
+- `erp_overdue_sms_decide()` (pure): the account's `phone` when `pg_sms_number()` reads it as a mobile, else the linked contact's `contacts.mobile_phone`, for an account known to be that contact's (`erp/erp-account-contact-holder.md`). Reasons when none: `module_off`, `event_off`, `account_off`, `no_phone`, `not_mobile`.
 - Queued as `pg_sms_dial($decision['number'])`: passed bare (until 2026-12-01) a foreign number was refused and Cuba's 53 5… went to +90 5….
 
 ## What is the reference?

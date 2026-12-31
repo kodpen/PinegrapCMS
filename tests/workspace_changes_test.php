@@ -174,7 +174,9 @@ function test_workspace_changes_order_writer_uses_the_helpers()
 	pg_assert_contains("if (\$move === 'refuse') {", $writer, 'a refused move fails');
 	pg_assert_contains('process_order_cancellation((int) $record[\'id\'], $reason, true, (int) $viewer[\'id\'], null, $stock[\'here\'], null, false,', $writer, 'a cancel through the cancellation');
 	pg_assert_contains("array_key_exists('cancel_booking', \$values) ? (bool) \$values['cancel_booking'] : null, array('sent_stock_back' => \$stock['sent']))", $writer, 'the booking goes with it only when the change says so');
-	pg_assert_contains('pg_order_restore_cancelled((int) $record[\'id\'], $status, $restore_refusal)', $writer, 'a restore through the restore');
+	pg_assert_contains('pg_order_restore_cancelled((int) $record[\'id\'], $status, $restore_refusal, $restore_found)', $writer, 'a restore through the restore');
+	pg_assert_contains('pg_order_restore_sentences((int) $record[\'id\'], $restore_found, true)', $writer, 'and its sentences');
+	pg_assert_contains('$say($restored_said[\'text\'], $restored_said[\'names\'])', $writer, 'each with the records it names');
 
 	preg_match_all('/UPDATE\s+orders\s+SET[^"]*\bstatus\s*=[^;]*;/', $writer, $writes);
 

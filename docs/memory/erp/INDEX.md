@@ -16,6 +16,7 @@
 - erp-account-contact-address.md: An ERP account whose e-mail address is not its linked contact's: the notice with Use this address, the Accounts filter, the overdue digest, the API's contact_email [decision: here]
 - erp-account-contact-gone.md: ERP account whose linked contact was deleted: how the list, card and drawer read it, and what Create/Edit Account do when a picked contact is deleted before the save
 - erp-account-contact-holder.md: Whose an ERP account is when its contact number was given out again: the card, the day of the account, undecided accounts, orders older than the number's day, the two buttons on the account form [decision: here]
+- erp-account-contact-hunt.md: Bug hunt of whose an ERP account is, where contact and account meet: merge, account form, overdue reminder, quote flow; what read clean, an old site, speed, what was left
 - erp-account-contact-link-writers.md: How the account's contact_id and the contact's erp_account_id are written: one transaction, the contact's row held, a new account saved with its link, updates by id against deadlocks.
 - erp-account-contact-link.md: ERP account to contact/user link: which side is asked, link function, account form card, prefilled add screen, an account opened from an order, bulk opening.
 - erp-account-country-rules.md: How the ERP applies a country's rules only to that country's accounts: tax number check and width, the tax id label, the Turkish address mapping (4.71) and the gates of Turkish-only features.

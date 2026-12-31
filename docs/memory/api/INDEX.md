@@ -27,7 +27,7 @@
 - agent-guide-content-recipes.md: The guide's recipe content/translated-picture: a banner or cover with words shown translated, for a person and with the tools; the proposal that sets a cover, what no tool does
 - agent-guide-designer-hunt.md: The bug hunt in the agent guide's designer topic (agent_guide_designer.php), PR #14623: set_props sent to parts that refuse it, stale content kinds, what was read clean and left
 - agent-guide-designer.md: The guide's designer topic: lines shared with the built-in assistant, <pg-keep> kinds, worked lists the test applies, colours and fonts on design_designs_list, the design_change prompt
-- agent-guide-easy-to-miss.md: The register of features easy to miss: the help line under the File Manager's Upload window and the picker's upload panel, who sees it, the guide's topic "Easy to miss", the count behind the first row
+- agent-guide-easy-to-miss.md: The register of features easy to miss: the help line under the File Manager's Upload window and the picker's upload panel, who sees it, the guide's topic "Easy to miss", the count behind the first row [decision: decisions-made-product-488.md]
 - agent-guide-engine.md: The guide for AI agents (agent_guide.php): topic registry, topic files, GET /guide (guide.read, no scope), MCP guide_read, pinegrap://guide resources, "Guide: <topic>." on tools, size limits
 - agent-guide-hints.md: Hints on API refusals: hint and guide on the error object from pg_agent_guide_hints(), the designer's own refusal codes on design.proposals.create, the hash check (design_page_changed)
 - agent-guide-job-recipes.md: The recipes for an assistant's everyday jobs (variants, work given out, decisions, plans, an open screen filled) in the guide, the skills and Pinegrap AI's tool texts
@@ -35,6 +35,7 @@
 - agent-guide-panel-door.md: The guide for a browser agent through the panel session: agent_guide.php, llms.txt in the software folder, the rel="help" head link, "AI agent guide" in the account menu, the designer link
 - agent-guide-panel-foot.md: The panel's foot names the guide: "AI agent guide" and a sentence on every panel screen, the documentation's llms.txt without a private label, where it is not drawn, and the count behind it
 - agent-guide-panel.md: The guide's panel topic for a browser agent: screens from the Ctrl+K list under the viewer's gates, Save button, the Assistant column's lines, Visual Page Editor rules, whose gates, sizes
+- agent-guide-seen-lines.md: The lines a browser agent meets on a screen (#23755 to #23795): the rules every line keeps, how a line is counted before its PR is labelled, the counts, what was left out, each part's file [decision: decisions-made-product-477.md]
 - agent-guide-sizes.md: The MCP tool list measured before the AI agent guide (2026-11-20) and at its close-out (2026-11-24): bytes, tools, the largest areas, the compact list, the opening instructions
 - agent-guide-tools-by-scope.md: The guide's topic text per caller: lines naming only tools the caller's scopes do not cover left out, mixed lines marked "(not on this connection)", emptied sections dropped (#14492)
 - agent-guide-workspace-erp.md: The guide's workspace and erp topics for AI agents: what each says, when each is listed, the canvas guide pointed at and not copied, sizes and the tool list's bytes

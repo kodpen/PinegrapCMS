@@ -53,7 +53,7 @@ function functions_manifest_load_test_out()
 		'widgets_tag_cloud', 'widgets_wishlist',
 		'subscription_change', 'subscription_change_account',
 		// pick_waves.php loads pick_pack.php.
-		'pick_waves', 'pick_pack', 'record_edit',
+		'pick_waves', 'pick_pack', 'record_edit', 'variant_set_whole',
 	);
 }
 

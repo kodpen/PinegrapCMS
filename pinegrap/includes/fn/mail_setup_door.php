@@ -39,6 +39,22 @@ function pg_mail_setup_recipes()
 }
 
 /**
+ * The documentation topic of the Flows screen opened on a recipe
+ * (workspace_flows.php?quick=<recipe>): the section about the automatic
+ * e-mails for theirs, '' for anything else, which leaves the screen its own
+ * row in get_help_url.php. Pure.
+ *
+ * @param mixed $recipe the address's own value
+ * @return string "page#anchor" or ''
+ */
+function pg_mail_setup_help_topic($recipe)
+{
+    return (is_string($recipe) && in_array($recipe, pg_mail_setup_recipes(), true))
+        ? 'campaigns#automatic-sends-store-mails'
+        : '';
+}
+
+/**
  * The way for a site and a person. Whoever may not open the Flows screen
  * keeps the profiles' address, which goes on to Automatic sends on a site
  * with none (pg_profile_flow_screen_go()). Pure.

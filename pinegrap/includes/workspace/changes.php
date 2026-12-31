@@ -1536,6 +1536,8 @@ function ws_change_value($field, $value)
             return is_array($rules) ? $rules : null;
 
         case 'axes':
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/variant_set_whole.php');
+
             return pg_variant_whole_axes($value);
 
         case 'texts':
@@ -2257,6 +2259,8 @@ function ws_change_erp_line_text($line, $currency = '', $tax_name = '')
  */
 function ws_change_variant_rows($value, $limit, $label = 'variants')
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/variant_set_whole.php');
+
     if (!is_array($value) || ($value === array()) || (array_keys($value) !== range(0, count($value) - 1))) {
         return lang(array('string' => '{var:1} is a list of variant objects.', 'vars' => $label));
     }
@@ -2402,6 +2406,8 @@ function ws_change_price_rules($value)
             }
         }
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/variant_set_whole.php');
 
     $rules = pg_variant_whole_rules($value);
 
@@ -2639,6 +2645,8 @@ function ws_change_variant_set_refusal($viewer, $values)
             return $row['name'] . ': ' . lang('A variant without a price needs price rules to be priced by.');
         }
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/variant_set_whole.php');
 
     $plan = pg_variant_whole_plan(ws_change_variant_set_words($values));
 
@@ -9145,22 +9153,18 @@ function ws_change_write_order($viewer, $action, $record, $values)
             // meanwhile, or when its money went back in full
             // ($restore_refusal 'refunded'); nothing was written then.
             $restore_refusal = '';
-            require_once(PG_FUNCTIONS_DIR . '/includes/fn/preorder_restore.php');
-            $restored_over = pg_preorder_restore_over_text((int) $record['id']);
-            $restored_places = pg_order_view_restore_places_text(pg_order_view_restore_places((int) $record['id']), true);
-            if (!pg_order_restore_cancelled((int) $record['id'], $status, $restore_refusal)) {
+            $restore_found = array();
+            if (!pg_order_restore_cancelled((int) $record['id'], $status, $restore_refusal, $restore_found)) {
                 $restore_answers = array('refunded' => pg_order_restore_refused_text((int) $record['id']), 'busy' => pg_order_cancel_busy_message(), 'refund_unclear' => pg_order_restore_unclear_message());
 
                 return array('ok' => false, 'error' => $restore_answers[$restore_refusal] ?? lang('Only cancelled orders can be restored.'), 'id' => 0);
             }
 
-            // Its one-use key code stays with the order that used it since.
-            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_key_code.php');
-            $say(pg_order_key_code_elsewhere_text((int) $record['id']));
-            require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_staff.php');
-            $say(pg_withdrawal_restored_text((int) $record['id']));
-            $say(pg_preorder_restore_notice($restored_over));
-            $say($restored_places);
+            // What it could not give back, and what waits for a person.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_restore_said.php');
+            foreach (pg_order_restore_sentences((int) $record['id'], $restore_found, true) as $restored_said) {
+                $say($restored_said['text'], $restored_said['names']);
+            }
         } else {
             // Only while the order still has the status it was read with: a
             // cancellation that came in between is not written over by hand.
@@ -10112,6 +10116,8 @@ function ws_change_write_variant_set($viewer, $action, $record, $values)
 
     $data = ws_change_variant_set_data($values, (int) $viewer['id']);
     $data['zone_ids'] = pg_pb_new_product_zone_ids();
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/variant_set_whole.php');
 
     $created = pg_variant_whole_write(ws_change_variant_set_words($values), $data, $viewer, array(
         'submit_form'  => array(),

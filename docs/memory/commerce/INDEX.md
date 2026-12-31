@@ -874,6 +874,7 @@
 - order-part-whole-units.md: Refunds of chosen lines, credit bonuses, line taxes, ERP part returns and new subscription amounts count in the order currency's smallest unit and add up to what was charged
 - order-payment-method-normalization.md: submit_order.php payment_method normalization to the four constants, the Pay With Iyzico ENUM addition (4.48) and the old Turkish layout cause.
 - order-places-taken.md: order_items.places_taken: the event places an order line has got so far, written under the date's lock; a cancel or a refund opens only those, View Order says "Event places: 3 asked, 1 free" [decision: decisions-made-product-292.md, decisions-made-product-462.md, decisions-made-product-466.md]
+- order-preview-asks-billing-hunt.md: Bug hunt of the Order Preview that asks the buyer's details on a site without a billing page (2026-12-31, #23960): another person's title and company, details lost on an early return; clean, left
 - order-preview-asks-billing-rule.md: The Order Preview of a site without a billing page asks the e-mail address, name, phone and, where needed, the address: what, how it is checked and written, the tax, pages drawn before (#23872)
 - order-preview-asks-billing-screen.md: Where the Order Preview's billing fields stand on a site without a billing page, their order, when the address is asked, the page's states, what is never asked there and why [decision: decisions-made-product-492.md]
 - order-preview-asks-billing-widget.md: The designer's Order Preview widget asks the buyer's details on a site without a billing page: where the block stands in a saved tree, what each payment service is sent (#23925)
@@ -903,7 +904,7 @@
 - order-report-ready-strip.md: The order report's ready reports strip and entries (region, over time, payment method, source, offer), the &days= period, the Ecommerce summary card's See all (#8724)
 - order-report-screen.md: view_order_report.php: default filters (no carts, no cancelled orders), one group row per name, cart figures and shipping, form state after a save error, order date filter parsing.
 - order-rest-goods-back.md: An order whose every line was given back asks for its unpaid rest (gift_card_short) no more: the one rule in PHP and SQL, who asks it, who reads the raw column, the revenue, and what is left [decision: decisions-made-product-416.md]
-- order-restore-says-missing.md: What Restore Order says it could not give back, before and after: units missing in stock, the booking that stays cancelled, the subscription; one list of sentences, what the Workspace lacks
+- order-restore-says-missing.md: What Restore Order says it could not give back, before and after: units missing in stock, the booking that stays cancelled, the subscription; one list of sentences for View Order and the Workspace
 - order-restore.md: Restore Order of a cancelled order: the one path pg_order_restore_cancelled(), what it gives back, and its refusal of an order refunded in full (#17076) [decision: here]
 - order-return-exchange-wish.md: The buyer's wish on a return line, "Money back" or "Another size or colour" (order_return_items.exchange_product_id): which variants are offered, who may ask, where it is read [decision: here]
 - order-return-on-account.md: A return of an unpaid order put on the customer's account: no refund, enter 0, the return invoice is the credit; what staff and the customer read [decision: decisions-made-product-351.md]
@@ -1072,6 +1073,7 @@
 - payment-unanswered-mark.md: A charge of a gateway that cannot be asked about it (the six old ones, classic Stripe, PayPal Express) marks the order until it is answered or staff have checked
 - payment-unclear-alert.md: The checkout's operations alert for a payment the service never answered: which answers raise it, its line, once per order a day, and how it meets the payment callback's alert (#18238)
 - payment-unclear-answers.md: The 'unclear' flag of a payment driver's answer, how the iyzico refund sets it, what a return's refund does with it and who honours it (#970, PR #1260)
+- payment-without-answer-hunt.md: Bug hunt of a payment the service did not answer (2026-12-31): a second press, a deposit whose time is gone, the next day, an Express return; what was fixed, read clean, left
 - paypal-driver-hunt.md: Bug hunt of the PayPal Checkout driver (2026-12-05): two faults fixed (refund answer read as unclear, ORDER_ALREADY_CAPTURED), one issue (#13660), what read clean
 - paypal-express-current-token.md: PayPal Express Checkout takes money only for the token its order holds now: where the token is written, what the return compares, two tabs, no late notice, Clean Up's 30 days (#20845)
 - paypal-express-return-query.md: The classic PayPal Express Checkout return in submit_order.php: the token the session kept for the order, an amount due today, how token and PayerID are read (#5270, #19518)

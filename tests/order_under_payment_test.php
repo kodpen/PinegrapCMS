@@ -338,6 +338,19 @@ function test_order_under_payment_sentences()
 	pg_assert_contains('try again later', pg_order_under_payment_sentence(true));
 }
 
+// A charge of a service nobody can ask: there is no payment to finish, and a
+// new cart paid meanwhile would be a second one.
+function test_order_under_payment_sentence_of_a_payment_without_an_answer()
+{
+	$mark = 'unanswered-sage-1798700000';
+
+	pg_assert_contains('do not pay again', pg_order_under_payment_sentence(true, $mark, 1798700301));
+	pg_assert_same(pg_order_under_payment_sentence(true), pg_order_under_payment_sentence(true, $mark, 1798700300), 'its request may still run');
+	pg_assert_same(pg_order_under_payment_sentence(false), pg_order_under_payment_sentence(false, $mark, 1798786400), 'nobody else learns of the payment');
+	pg_assert_same(pg_order_under_payment_sentence(true), pg_order_under_payment_sentence(true, 'pi_3Abc', 1798786400));
+	pg_assert_contains("SELECT user_id, transaction_id FROM orders", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/order_under_payment.php'));
+}
+
 function test_order_under_payment_note_is_said_once()
 {
 	$session = $_SESSION ?? null;

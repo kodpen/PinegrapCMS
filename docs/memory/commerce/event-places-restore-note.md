@@ -30,7 +30,7 @@ module: reservation_spots, order_view
 
 - Architect (2026-12-31): View Order's notice and the Workspace's answer name the shortage too, from the question's builder (`pg_order_view_restore_places_text()`), so the wording cannot part. Before, both took the order back without a word.
 - It tells what happened: "Event places: 4 asked, 1 free at the restore."; with several dates each short one by name. All free: nothing.
-- `pg_order_view_restore_places()` is read BEFORE the order is restored: afterwards its own places are taken. The restore reads it under its lock (`pg_order_restore_preview()`, `order-restore-says-missing.md`); the Workspace in the same request.
+- `pg_order_view_restore_places()` is read BEFORE the order is restored: afterwards its own places are taken. The restore reads it under its lock (`pg_order_restore_preview()`, `order-restore-says-missing.md`).
 
 Tests: `tests/event_places_restore_test.php` (the eight switches, twice in a row, on `tests/helpers/event_places_restore_run.php`).
 

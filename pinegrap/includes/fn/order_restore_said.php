@@ -116,8 +116,11 @@ function pg_order_restore_booking_text($facts)
  * @param array|null $user     validate_user(): who may open the booking gets
  *                             its link in html
  * @return array rows of kind (stock, places, booking, subscription, preorder,
- *               erp_money, erp_invoice, key_code, withdrawal, mail), warning (something was not given
- *               back or waits for a person), text (plain) and html
+ *               erp_money, erp_invoice, key_code, withdrawal, mail), warning
+ *               (something was not given back or waits for a person), text
+ *               (plain), html and names (the records it names beside the order: kind of the Workspace's
+ *               ws_record_kinds() or ws_change_types() => id, 0 for none in
+ *               particular)
  */
 function pg_order_restore_sentences($order_id, array $found, $restored = false, $user = null)
 {
@@ -151,6 +154,16 @@ function pg_order_restore_sentences($order_id, array $found, $restored = false, 
             : '';
     }
 
+    $events = array_values(array_unique(array_column($found['places'] ?? array(), 'event_id')));
+    $names = array(
+        'stock'        => array('product' => 0),
+        'places'       => array('calendar_event' => (count($events) === 1) ? (int) $events[0] : 0),
+        'booking'      => array('booking' => (int) ($booking['id'] ?? 0)),
+        'subscription' => array('subscription' => 0),
+        'preorder'     => array('product' => 0),
+        'erp_money'    => array('receipt' => 0),
+        'erp_invoice'  => array('invoice' => 0),
+    );
     $sentences = array();
 
     foreach (array_filter($texts, 'strlen') as $kind => $text) {
@@ -158,6 +171,7 @@ function pg_order_restore_sentences($order_id, array $found, $restored = false, 
             'kind'    => $kind,
             'warning' => ($kind !== 'subscription'),
             'text'    => $text,
+            'names'   => $names[$kind] ?? array(),
             'html'    => h($text) . ((($kind === 'booking') && ($user !== null)) ? pg_order_restore_booking_link($booking, $user) : ''),
         );
     }

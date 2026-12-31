@@ -22,6 +22,6 @@ module: ecommerce, stock_sales, store_credit_points, order_refund_rights
 - Orders have no recycle bin: a deleted order is gone.
 
 ## What was left?
-- The Workspace's notice after a restore does not name stock that was missing, a booking that stays cancelled and a stopped subscription (issue #23933); View Order does since PR #23945 (`order-restore-says-missing.md`).
+- Nothing: the notices that did not name missing stock, a booking that stays cancelled and a stopped subscription do now (#23933, `order-restore-says-missing.md`).
 
 Related: docs/memory/commerce/order-restore.md, docs/memory/commerce/order-cancel-hunt.md, docs/memory/commerce/order-cancel-overview.md

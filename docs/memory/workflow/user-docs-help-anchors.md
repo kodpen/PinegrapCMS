@@ -1,6 +1,6 @@
 ---
 name: user-docs-help-anchors
-description: Help anchors of get_help_url.php on pinegrap.com: commerce-cont#markets to write, where the Artifact Canvas anchors are used, two rows corrected, how to recheck
+description: Help anchors of get_help_url.php on pinegrap.com: commerce-cont#markets to write, where the Artifact Canvas anchors are used, two rows corrected, the three sections of 2026-12-31, how to recheck
 ---
 
 ## What is a missing help anchor?
@@ -14,6 +14,12 @@ description: Help anchors of get_help_url.php on pinegrap.com: commerce-cont#mar
 ## Which anchors wait for a row?
 - `/artifact-canvas` has no row and needs none: the canvas is an overlay, and the Help button of its own top bar opens the section of the open tool (`ui/image-editor-help.md`). The docs keep its ids.
 - `system#software-update-license` describes the licence card of the account menu ("Pinegrap AI today", "Advisor today", the campaign lines). The card has no help link, so nothing opens it; a link added there one day goes to it.
+
+## Which help links do the sections of 2026-12-31 have?
+- `erp#order-flow-one-invoice`: Orders without an Invoice (`erp_orders_to_invoice`), the only screen that makes one invoice for several orders. Invoice an Order (`add_erp_invoice`) keeps `erp#invoice-order`.
+- `campaigns#automatic-sends-store-mails`: the Flows screen opened on one of the eight automatic e-mail recipes (`workspace_flows.php?quick=<recipe>`), by `pg_mail_setup_help_topic()` (`includes/fn/mail_setup_door.php`). Every other address of the screen opens `flows`. Communication › Automatic sends keeps `campaigns#automatic-sends`: that section is its whole subject, the recipes are one part of the tab.
+- `pages-cont#order-preview-billing`: no help link. The Order Preview is a page of the site, where no help button is drawn, and its properties are on Edit Page Properties, one screen for every page type (`pages#edit-page-properties`).
+- Named by the documentation's writer; not opened from a cloud session, which cannot reach pinegrap.com.
 
 ## Which rows point beside a section that exists?
 - None now. Until #8551 two help buttons opened the top of their page although the section was written.

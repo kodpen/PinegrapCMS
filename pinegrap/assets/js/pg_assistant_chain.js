@@ -243,6 +243,30 @@
         return {node: node, body: body, top: top, state: state};
     }
 
+    // What applying a step said, or undoing it, as the server gives it to this
+    // reader (change_said.php), with what the person chose for it.
+    function saidOf(step) {
+        return (step.chosen || []).map(function (text) { return {text: text}; }).concat(step.beside || []);
+    }
+
+    function saidList(step) {
+        var list = el("ul", "pg-text-meta text-break mb-0");
+
+        saidOf(step).forEach(function (said) {
+            var line = list.appendChild(el("li", "", said.text));
+
+            if (said.url) {
+                var link = el("a", "", said.label);
+
+                link.href = said.url;
+                line.appendChild(document.createTextNode(" "));
+                line.appendChild(link);
+            }
+        });
+
+        return list;
+    }
+
     function stepLine(one, step, drawn) {
         var words = one.data.words;
         var chain = one.data.chain;
@@ -308,6 +332,9 @@
             // Money a cancelled order still owes is said while later steps wait.
             if (step.found && step.found.owed && drawn.given.found) {
                 body.appendChild(drawn.given.found(step.found));
+            }
+            if (saidOf(step).length) {
+                body.appendChild(saidList(step));
             }
         }
 
@@ -389,6 +416,9 @@
             if (step.found && given.found) {
                 line.body.appendChild(given.found(step.found));
             }
+            if (saidOf(step).length) {
+                line.body.appendChild(saidList(step));
+            }
             list.appendChild(line.node);
         });
 
@@ -445,7 +475,9 @@
         }
         one.warnings.filter(function (text) {
             // Said on its step already.
-            return !chain.steps.some(function (step) { return step.found && step.found.lines.indexOf(text) >= 0; });
+            return !chain.steps.some(function (step) {
+                return (step.found && step.found.lines.indexOf(text) >= 0) || saidOf(step).some(function (said) { return said.text === text; });
+            });
         }).forEach(function (text) {
             notes.push(el("p", "ws-change-warning", text));
         });

@@ -98,7 +98,7 @@ function pg_privacy_tied_ids($table, array $rows, array $whose)
 {
     $owners = pg_privacy_address_owners()[$table] ?? array();
 
-    if (!$rows || !empty($owners['by_address'])) {
+    if (!$rows || (($owners['by_address'] ?? false) === true)) {
         return array();
     }
 
@@ -134,7 +134,7 @@ function pg_privacy_tied_by_value($table, $column, array $values, array $whose)
     $owners = pg_privacy_address_owners()[$table] ?? array();
     $ties = array();
 
-    if (!empty($owners['by_address'])) {
+    if (in_array($owners['by_address'] ?? false, array(true, $column), true)) {
         return array();
     }
 

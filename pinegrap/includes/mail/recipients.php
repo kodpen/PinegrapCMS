@@ -85,6 +85,27 @@ function pg_mail_last_delivered($set = null)
 }
 
 /**
+ * Who did not get the last message email() sent, by the reason, and who got
+ * it, for a sender that follows its recipients ('on_missed',
+ * pg_mail_missed_call()). One refused for now whom a later try is kept for is
+ * in neither. After a message that failed, missed holds the server's word on
+ * each address it refused.
+ *
+ * @param array|null $set missed (address => reason), got (addresses)
+ * @return array
+ */
+function pg_mail_last_missed($set = null)
+{
+    static $last = array('missed' => array(), 'got' => array());
+
+    if ($set !== null) {
+        $last = $set + array('missed' => array(), 'got' => array());
+    }
+
+    return $last;
+}
+
+/**
  * The properties of a message to be sent again, with the addresses that have
  * it already in 'delivered'. Pure.
  *
@@ -144,6 +165,65 @@ function pg_mail_missed_by($recipient, $properties)
 }
 
 /**
+ * Everybody a message that is given up did not reach, each with the server's
+ * own word on that address where it gave one, else the reason the message was
+ * given up for. Pure.
+ *
+ * @param array    $properties
+ * @param string   $error
+ * @param string[] $said       address => reason (pg_mail_last_missed()'s missed)
+ * @return string[] address => reason
+ */
+function pg_mail_missed_reasons(array $properties, $error, array $said = array())
+{
+    $one = function ($address) {
+        return strtolower(pg_email_one_spelling(trim((string) $address)));
+    };
+    $words = array();
+    $missed = array();
+
+    foreach ($said as $address => $reason) {
+        $words[$one($address)] = (string) $reason;
+    }
+
+    foreach (pg_mail_still_waiting($properties) as $address) {
+        $missed[$address] = $words[$one($address)] ?? (string) $error;
+    }
+
+    return $missed;
+}
+
+// Tells the handler a message names in 'on_missed' who of its recipients did
+// not get it: it gets the row id (0 for a message sent at once), the
+// message's 'missed_ref', address => reason, and the addresses that did get
+// it. Told after a message went out and after one left for the rest of the
+// recipients (pg_mail_for_the_rest()) was given up; not while a later try is
+// kept. A message that names no handler tells nobody.
+//
+// Returns whether a handler was called. $handlers is for the tests.
+function pg_mail_missed_call($properties, $outbox_id, array $missed, array $got, $handlers = null)
+{
+    $name = (is_array($properties) && isset($properties['on_missed']) && is_string($properties['on_missed'])) ? $properties['on_missed'] : '';
+    $ref = (isset($properties['missed_ref']) && is_scalar($properties['missed_ref'])) ? (string) $properties['missed_ref'] : '';
+
+    return ($missed || $got) && pg_mail_handler_run($name, $outbox_id, array((int) $outbox_id, $ref, $missed, $got), $handlers);
+}
+
+// pg_mail_missed_call() for a message that is given up. One with an outcome
+// of its own (the whole message failed) tells that and nothing more. $before
+// and $after are its properties before and after this attempt, $said the
+// server's word on single addresses.
+function pg_mail_missed_given_up($before, $after, $outbox_id, $error, array $said = array(), $handlers = null)
+{
+    if (!is_array($before) || !is_array($after) || empty($after['on_missed']) || !empty($after['on_outcome'])) {
+        return false;
+    }
+
+    return pg_mail_missed_call($after, $outbox_id, pg_mail_missed_reasons($after, $error, $said),
+        array_values(array_diff(pg_mail_still_waiting($before), pg_mail_still_waiting($after))), $handlers);
+}
+
+/**
  * The reason a message for the rest is stored with: who was refused for now,
  * and the server's answer. Pure.
  *
@@ -167,7 +247,8 @@ function pg_mail_refused_for_now(array $refused)
  * The message for those the server refused for now (a 4xx answer), or null
  * when nobody is left: everybody who has it, and everybody refused for good,
  * is passed by. What the caller of the first message follows (its outcome,
- * the copy it keeps) belongs to the first message. Pure.
+ * the copy it keeps) belongs to the first message; whom it did not reach
+ * ('on_missed') is told of the rest as well. Pure.
  *
  * @param array    $properties
  * @param string[] $taken
@@ -242,6 +323,10 @@ function pg_mail_after_partly_sent(array $properties, $mail, array $left_out, ar
             $left_out[$address] = $answer['reason'];
         }
     }
+
+    // One who waits for a later try has not missed the message yet.
+    $have = array_map('strval', array_merge((array) ($properties['delivered'] ?? array()), array_keys($left_out), array_keys($refused)));
+    pg_mail_last_missed(array('missed' => $left_out, 'got' => pg_mail_still_waiting(array('delivered' => $have) + $properties)));
 
     foreach (pg_mail_left_out_lines(pg_mail_subject_line($properties['subject'] ?? ''), $left_out, $no_reply) as $line) {
         log_activity(pg_mail_failure_unnamed($line, $properties['to'] ?? '', $properties));

@@ -17,7 +17,8 @@ module: payment_unanswered, payment_unanswered_panel
 - A request that died after the charge left told nobody, so the next try that meets the mark raises the same alert (once a day an order).
 
 ## What can the buyer do meanwhile?
-- That cart takes no new payment, by any method. The visit that paid keeps the cart; another visit lets go of it and starts a new one. The mark is the order's, not the visitor's.
+- That cart takes no new payment, by any method; a PayPal Express return opened again stops at its start with the same sentence. The visit that paid keeps the cart; another visit lets go of it and starts a new one. The mark is the order's, not the visitor's.
+- Signed in to the order's account elsewhere, the buyer reads that sentence too, five minutes after the charge was sent. Anybody else reads that the cart is being paid for.
 - No abandoned-cart reminder goes out for it (`pg_abandoned_order_lines_sql()`).
 
 ## Who takes it off by hand?

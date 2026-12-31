@@ -15,7 +15,9 @@
  * with "Go on with the approved" is left to those routes as it always was.
  * An approval is a job log line `approved` {change, by}, a refusal
  * `declined`; the change is written in the name of the person the flow
- * runs for, with that person's rights, once its approvals are complete.
+ * runs for, with that person's rights, once its approvals are complete. The
+ * panel and the site API both decide here; a refusal by the record tells who
+ * approves nothing of a record they may not read (assist_decide_record.php).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -323,7 +325,33 @@ function ws_assist_decide_check($viewer, $change, $decision)
     }, true);
     ws_assist_deciding(false);
 
+    if (!$check['ok']) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_decide_record.php');
+        $check = ws_assist_decide_refused($viewer, $context['job'], $change, $check);
+    }
+
     return $check;
+}
+
+/**
+ * What follows an approval of a change, from the job's log with it in. Pure.
+ *
+ * @param array $settings
+ * @param array $lines    ws_assist_log_lines()
+ * @param int[] $pending  ws_assist_decide_pending()
+ * @param int   $id       as ws_assist_decide_count()
+ * @return string ws_assist_approval_next()
+ */
+function ws_assist_decide_next($settings, $lines, $pending, $id)
+{
+    $need = ws_assist_approvals_need($settings['deciders']);
+    $ready = true;
+
+    foreach ((array) $pending as $other) {
+        $ready = $ready && (count(ws_assist_approvals_of($lines, $other)) >= $need);
+    }
+
+    return ws_assist_approval_next(count(ws_assist_approvals_of($lines, (int) $id)), $need, $settings['partial'], $ready);
 }
 
 /**
@@ -355,6 +383,11 @@ function ws_assist_decide($viewer, $change_id, $decision)
 
     if ($decision === 'dismiss') {
         ws_change_told_job($change);
+    }
+
+    if (!$done['ok']) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_decide_record.php');
+        $done = ws_assist_decide_refused($viewer, $context['job'], $change, $done);
     }
 
     return $done;
@@ -400,15 +433,8 @@ function ws_assist_decide_count($viewer, $job, $settings, $id, $decision)
 
     ws_assist_log((int) $job['id'], 'approved', $values);
     $lines = ws_assist_log_lines((string) db_value("SELECT log FROM ws_assist_jobs WHERE id = '" . (int) $job['id'] . "'"));
-    $need = ws_assist_approvals_need($settings['deciders']);
     $pending = ws_assist_decide_pending($job);
-    $ready = true;
-
-    foreach ($pending as $other) {
-        $ready = $ready && (count(ws_assist_approvals_of($lines, $other)) >= $need);
-    }
-
-    $next = ws_assist_approval_next(count(ws_assist_approvals_of($lines, (int) $id)), $need, $settings['partial'], $ready);
+    $next = ws_assist_decide_next($settings, $lines, $pending, (int) $id);
 
     // Counted but not written yet: the other deciders (or, under "Apply
     // none", the job's other proposals) are still missing.
