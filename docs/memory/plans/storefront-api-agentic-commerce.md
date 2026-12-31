@@ -28,7 +28,7 @@ The plan's holder marks lines `free`; a line without the word waits. Each step r
 - SF4 (M) after SF3: checkout routes and the totals parity test.
 - SF5 after SF4, cut in four, SF5a to SF5d (`-checkout-steps.md`): the input split of `submit_order()`, confirm, the payment services.
 - SF6 (M) after SF2, beside SF3 when its files are free: profile, orders, addresses, returns.
-- SF7 (M) after SF5: the ACP translators and signed order webhooks; the open questions of `-acp-ucp.md` go to the architect first.
+- SF7 (M) after SF5 and after 2026.11.0 is cut (owner 2026-12-30, `workflow/decisions-made-product-488.md`): the ACP translators and signed order webhooks; the open questions of `-acp-ucp.md` go to the architect first.
 - SF8 (S) after SF7: the UCP manifest and the feed's checkout eligibility.
 - SF9 (S) after SF1: Web Bot Auth signatures in the WAF.
 
