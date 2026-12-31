@@ -168,13 +168,13 @@
         });
     }
 
-    // What an applied change's write had to say (changeApplied()). Written in
-    // another person's name, the server sends one general line in its place,
-    // said in the corner.
+    // What an applied change's write had to say (changeApplied()), as the
+    // server gives it to this reader. One general line alone, in place of what
+    // they may not read, is said in the corner.
     function appliedSaid(h, answer) {
         var lines = (answer && answer.warnings) || [];
 
-        if ((lines.length === 1) && (lines[0] === h.t('assist_decided_for'))) {
+        if ((lines.length === 1) && ((lines[0] === h.t('assist_decided_for')) || (lines[0] === h.t('assist_decided_none')))) {
             h.toast(lines[0], 'success');
         } else {
             h.changeApplied(answer, '');
@@ -435,8 +435,8 @@
                 // A record with no Recycle Bin asks first.
                 asksFirst(h, button, button).then(function (yes) {
                     if (yes) {
-                        send([button], view, h, 'ws_agent_change_undo', { change_id: changeId }, function () {
-                            h.toast(h.t('assist_undone'), 'success');
+                        send([button], view, h, 'ws_agent_change_undo', { change_id: changeId }, function (answer) {
+                            h.changeApplied(answer, h.t('assist_undone'));
                         });
                     }
                 });

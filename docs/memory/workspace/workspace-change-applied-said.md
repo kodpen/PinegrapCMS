@@ -5,25 +5,19 @@ module: assistant_panel
 ---
 
 ## Where does the person who applied a change read what its write has to say?
-- `ws_change_apply()` answers `warnings`, plain sentences ("5 units went to order 1042"); `ws_ai_change_apply` carries them to the browser of who pressed, nobody else. The channel's decision holds only what `notice` says; what `told` says, a leave's bookings, the names of tags left out and an account's ways in are for the presser alone.
-- A channel, a discussion, a task's Assistant part, a job's work card and its difference drawer: `changeApplied(answer, word)` in `workspace.js`, lent as a helper. The sentences are a list in the Workspace's own question dialog with OK alone, under the word that the change was applied; it stays until it is closed, and is read out as it opens (`sentences: true` of `ask()`).
-- Nothing to say: the toast with the word; an empty word (the work card, which draws itself anew) says nothing.
-- The Assistant's column and the Studio: on the applied card, under its line, as a list. `ws_talk_card_said()` puts `said` on the card of the press, without what the card says already (choices, what was found, ways in). "Apply all" puts each card's own on it. The page keeps it by the change (`heard` in `pg_assistant_cards.js`), so a redraw does not lose it; a reload does.
+- `ws_change_apply()` answers `warnings`, plain sentences ("5 units went to order 1042"). Who may read which, on the card too, and what is given in its place: [[workspace-change-said-by-right]]. No decision holds them; those posted before #23938 stay as they are.
+- A channel, a discussion, a task's Assistant part, a job's work card and its difference drawer: `changeApplied(answer, word)` in `workspace.js`, lent as a helper. The sentences are a list in the Workspace's own question dialog with OK alone, under the word that the change was applied; it stays until it is closed, and is read out as it opens (`sentences: true` of `ask()`). Undo says its own the same way.
+- Nothing to say: the toast with the word; an empty word (the work card, which draws itself anew) says nothing. A general line alone is a toast on the work card.
+- After it the card keeps them, under its line: in the channel, on the job's row, in the Assistant and the Studio. A talk's press puts `said` on the card (`ws_talk_card_said()`) without what the card says already (choices, what was found, ways in); "Apply all" puts each card's own on it.
 - A chain says its own (`pg_assistant_chain.js`).
-
-## What does an approver read of a change written for another person?
-- Architect (2026-12-31): a sentence an application says is given with the right of who reads it. Until each kind of sentence asks its reader's right, the rough rule: who approved a change written for another person gets one general line, the same whether the write said something or not, on the screen (a toast), in the answer and in the API's. No number, name, document number or link.
-- `ws_assist_decide_apply()` does it for every approval: `ws_assist_decided_keep()` keeps the sentences in the change's `snapshot` (`said`), `ws_assist_decided_said()` puts the line in their place. For the Site keeper, which is no person, the line names nobody.
-- The person the job runs for reads them whole under the change in the job's row (`ws_assist_decided_kept()`, that reader's jobs alone), while it stands applied. A bulk change keeps none.
-- Undo writes with the rights of who pressed and answers no sentences.
 
 ## What of a leave with bookings?
 - The bookings' sentence is in `warnings` and in `bookings` (text, label, url). Alone, it is the calendar's notice with its link ([[leave-names-bookings]]); beside other sentences it is a line of the list, with the link.
 
 ## Where is it not said?
-- "Approve all" on a job's work card: `ws_assist_decide_all()` answers counts only. The decisions still hold each `notice`.
+- "Approve all" on a job's work card: `ws_assist_decide_all()` answers counts only; each row has its sentences.
 - One row applied alone on a card of work (`ws_bulk_work_apply_row()`): the row's mark tells its outcome.
-- A change applied with nobody pressing (a standing permission, a leave given for the job, an application's tier): there is no answer to show; the decision holds `notice`.
+- A change applied with nobody pressing (a standing permission, a leave given for the job, an application's tier): there is no answer to show; the card has them.
 - "Allow for good" is a press, so it says them.
 
 ## A new place that applies a card?

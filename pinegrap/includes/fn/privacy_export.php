@@ -961,7 +961,7 @@ function pg_privacy_export_find(array $input)
     $kept = pg_privacy_old_kept($lines, $named, pg_privacy_address_kept($found['person']['emails']));
 
     if (($kept === null) && !pg_privacy_people_shared($named)) {
-        return pg_privacy_people_with_numbers(pg_privacy_old_add($found, $lines, $held), $input);
+        return pg_privacy_people_with_numbers(pg_privacy_old_add($found, $lines, $held), $input, $names);
     }
 
     $users += _pg_privacy_export_users(_pg_privacy_export_any(array(
@@ -971,7 +971,7 @@ function pg_privacy_export_find(array $input)
 
     $found = pg_privacy_people_narrow(array('person' => $found['person'], 'users' => $users, 'contacts' => $contacts), pg_privacy_export_seed($input), $input, $kept, $names);
 
-    return pg_privacy_people_with_numbers(pg_privacy_old_add($found, $lines, $held), $input);
+    return pg_privacy_people_with_numbers(pg_privacy_old_add($found, $lines, $held), $input, $names);
 }
 
 /**

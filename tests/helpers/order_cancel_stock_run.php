@@ -73,6 +73,26 @@ function pg_schema_has($table, $column = '')
 function pg_product_stock_changed($product_id) {}
 // No other order waits here (tests/stock_waiting_test.php).
 function pg_stock_give_waiting($product_id, $before) { return 0; }
+// The lines of standing orders that took fewer units than they asked, and
+// what one product's stock gives them.
+function pg_stock_waiting_lines(array $product_ids)
+{
+	return db_items("SELECT order_items.id, order_items.order_id, product_id, quantity - stock_taken AS owed FROM order_items JOIN orders ON orders.id = order_id
+		WHERE orders.status = 'complete' AND stock_taken < quantity AND product_id IN (" . implode(',', $product_ids) . ") ORDER BY order_items.id");
+}
+function pg_stock_waiting_serve($product_id, $was_out)
+{
+	$given = 0;
+
+	foreach (pg_stock_waiting_lines(array($product_id)) as $line) {
+		$units = min((int) $line['owed'], (int) db_value("SELECT inventory_quantity FROM products WHERE id = " . $product_id));
+		db("UPDATE products SET inventory_quantity = inventory_quantity - " . $units . " WHERE id = " . $product_id);
+		db("UPDATE order_items SET stock_taken = stock_taken + " . $units . " WHERE id = " . $line['id']);
+		$given += $units;
+	}
+
+	return $given;
+}
 
 // function_exists() asks for the global name.
 eval('function pg_schema_has($table, $column = "") { return PgOrderCancelStock\\pg_schema_has($table, $column); }');
@@ -151,7 +171,8 @@ $pdo->exec("INSERT INTO products (id, name, inventory, bundle, inventory_quantit
  * typed as fit before the refund), ship (shipped units by the line's place,
  * typed after it), noted (units by the line's place an earlier refund by lines
  * gave back, into stock with noted_put), open (units of the first line another
- * return holds, not refunded; arrived: its goods are here), undone (its money did not go out after all)). Answers the
+ * return holds, not refunded; arrived: its goods are here), undone (its money did not go out after all)), came
+ * (lamps that came in while the order was cancelled). Answers the
  * offer, and the stock after each step.
  */
 function play(array $case)
@@ -221,9 +242,16 @@ function play(array $case)
 	$out['offer'] = pg_order_cancel_stock_offer($order_id);
 	$out['units'] = $cancel();
 	$out['cancelled'] = $stock();
+
+	if (isset($case['came'])) {
+		db("UPDATE products SET inventory_quantity = inventory_quantity + " . $case['came'] . " WHERE id = 1");
+		db("UPDATE orders SET status = 'complete' WHERE id = " . $order_id);
+	}
+
 	$out['again'] = pg_order_stock_again_units($order_id);
 	$out['restored'] = pg_order_stock_take_again($order_id, 'panel');
 	$out['after restore'] = $stock();
+	db("UPDATE orders SET status = 'cancelled' WHERE id = " . $order_id);
 	$cancel();
 	$out['cancelled again'] = $stock();
 

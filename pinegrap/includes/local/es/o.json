@@ -2860,6 +2860,7 @@
     "Order #": "Pedido n.º",
     "Order #{var:1}": "Pedido n.º {var:1}",
     "Order #{var:1} already has delivery note {var:2}.": "El pedido n.º {var:1} ya tiene la nota de entrega {var:2}.",
+    "Order #{var:1} can be paid again: the payment sent to {var:2} on {var:3}, which had no answer, was checked on {var:2}'s own screen.": "El pedido n.º {var:1} se puede volver a pagar: el pago enviado a {var:2} el {var:3}, que no tuvo respuesta, se comprobó en la propia pantalla de {var:2}.",
     "Order #{var:1} cancelled by admin (user ID {var:2}).": "Pedido n.º {var:1} cancelado por el administrador (ID de usuario {var:2}).",
     "Order #{var:1} cancelled by customer (user ID {var:2}).": "Pedido n.º {var:1} cancelado por el cliente (ID de usuario {var:2}).",
     "Order #{var:1} cancelled: {var:2} affiliate commission(s) set to Ineligible, {var:3} recurring commission profile(s) stopped.": "Pedido n.º {var:1} cancelado: {var:2} comisión(es) de afiliado pasada(s) a No apta, {var:3} perfil(es) de comisión recurrente detenido(s).",

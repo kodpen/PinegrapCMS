@@ -1052,8 +1052,8 @@ function ws_ai_pk_plan_keep($before, $id, $type = 'plan_item')
 
 /**
  * The bookings a leave or a holiday just written falls on, for the person who
- * applies it (ws_change_apply()): never part of notice, which the channel's
- * decision repeats to people who may not see bookings.
+ * applies it (ws_change_apply()), who keeps it with the change for the readers
+ * who may see bookings; an application is given it by its scopes there.
  *
  * @param array $viewer
  * @param int   $event_id
@@ -1063,10 +1063,7 @@ function ws_ai_pk_plan_bookings($viewer, $event_id)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/leave_bookings.php');
 
-    // Applied through the API, the key has to hold bookings:read as well.
-    $scopes = (function_exists('api_current_app') && api_current_app()) ? api_current_scopes() : null;
-
-    return ws_leave_bookings_saved($event_id, $viewer, $scopes);
+    return ws_leave_bookings_saved($event_id, $viewer);
 }
 
 /**

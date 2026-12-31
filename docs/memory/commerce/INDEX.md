@@ -173,6 +173,7 @@
 - calendar-reserve-occurrence.md: Which occurrence of a calendar event a visitor may reserve through reserve_calendar_event.php, why a posted number is checked, and when a series with shared places leaves the cart
 - calendar-separate-places-locked.md: Edit Event's "Manage Reservations Separately" switch cannot change while a placed order holds places of the event (#18560): what counts as sold, what the screen shows, what was left
 - campsite-summer-hunt.md: Bug hunt of a campsite's summer (2026-12-28, #22678): stays by the night, the levy and the meter on the bill, the kiosk, season guests; the ways the product has, fixed, read clean, left
+- cancelled-order-restored-hunt.md: Bug hunt of a cancelled order taken back with Restore Order (2026-12-31, PR #23932): what the cancel took and the restore gives back on every path, what was fixed, read clean and left
 - car-park-months-hunt.md: Bug hunt of a car park that rents places by the month (2026-12-28): forty places as a subscription, a firm on account, a changed plate, a refused card, a year given back, a deposit; clean, left
 - car-wash-prepaid-hunt.md: "Bug hunt of a car wash (2026-12-28, #22899): bookings by bay, prepaid cards, a coupon for every fifth wash, company fleets, the till; fixed, read clean, left"
 - card-brand-switches.md: How the checkout reads the accepted card brand switches (Visa, MasterCard, American Express, ...) and why American Express was never counted
@@ -331,7 +332,7 @@
 - container-packing.md: How checkout packs cart items into shipping containers for a real-time rate (shipping.php, includes/fn/container_packing.php): which items go in, the BoxPacker box and item
 - cooking-school-hunt.md: Bug hunt of a cooking school's season (2026-12-28, #22969), from the gift voucher to the month's report: answers of a returned place, store credit after a till paid back; read clean, left
 - cosmetics-maker-hunt.md: Bug hunt of a small cosmetics maker's three months: shades as variants, a set with a gift and samples, the refill subscription, salon prices, a batch, a launch, one stock; fixed, clean, left [decision: decisions-made-schema-136.md]
-- counter-hand-over-hunt.md: Bug hunt of goods sold at the counter and handed over later (2026-12-31): the hand-over and its take-back, the "To hand over" filter, proofs, returns, the delivery note's lines
+- counter-hand-over-hunt.md: Bug hunt of goods sold at the counter and handed over later (2026-12-31): the hand-over and its take-back, the "To hand over" filter, proofs, returns, the delivery note's lines [decision: decisions-made-product-494.md]
 - counter-sale-2-hunt.md: Second bug hunt of the counter sale (Create Order, add_order.php, local_sale.php, local_order.php), 2026-12-01: four faults fixed in #12722, what was read clean
 - counter-sale-back-orders.md: A product that takes back orders (products.backorder = 1) is sold at the counter past its stock, as the site's cart sells it; the till refused it as out of stock before PR #12615
 - counter-sale-base-currency.md: The counter cart (add_order.php) is in the store's base currency, never the operator's market (pg_market_cart_follows()); a line takes the product's price now, or the picked customer's agreed price
@@ -348,7 +349,8 @@
 - counter-sale-overview.md: Start file of the counter sale notes (Create Order, add_order.php, type local): what the counter sale is and which note holds what
 - counter-sale-pasted-list.md: Create Order takes a pasted list of codes and quantities (#19418): the window behind "Paste a list", which codes it reads, what a line answers, the order the products go in [decision: here]
 - counter-sale-phone.md: Counter sale (add_order.php) on a phone: no F2/F4/F9 hints without a keyboard, one "Complete the sale" with the floating bar, placeholder "Barcode or product" (#12930)
-- counter-sale-preorder.md: A pre-order sold at the counter waits for its hand-over; stock that comes in is kept for it first, staff press Hand over the goods on View Order [decision: here]
+- counter-sale-preorder.md: A pre-order sold at the counter waits for its hand-over; stock that comes in is kept for it first, staff press Hand over the goods on View Order [decision: decisions-made-product-494.md]
+- counter-sale-refund-by-lines.md: A counter sale paid without a payment service is refunded by lines on View Order: the money is given from the till and recorded; which orders, how much, the ERP's hand-over, who may [decision: decisions-made-product-494.md]
 - counter-sale-required-product.md: Create Order adds the product another product requires (a bottle or keg deposit) as its own line, says which product asks for it, and the order's history says who took it off (#20629) [decision: here]
 - counter-sale-returns.md: How staff record a return of a counter sale (order type local): which lines are goods, received at once with ship_to_id 0, the refund, its till and date, Collect later, who may not record one
 - counter-sale-site-line-stages.md: A counter sale (Create Order, POST /orders) runs the site checkout's line stages for the buyer's account; rights follow pg_order_rights_user_id(); gift cards are refused at the counter (#10376)
@@ -873,6 +875,7 @@
 - order-payment-method-normalization.md: submit_order.php payment_method normalization to the four constants, the Pay With Iyzico ENUM addition (4.48) and the old Turkish layout cause.
 - order-places-taken.md: order_items.places_taken: the event places an order line has got so far, written under the date's lock; a cancel or a refund opens only those, View Order says "Event places: 3 asked, 1 free" [decision: decisions-made-product-292.md, decisions-made-product-462.md, decisions-made-product-466.md]
 - order-preview-asks-billing-rule.md: The Order Preview of a site without a billing page asks the e-mail address, name, phone and, where needed, the address: what, how it is checked and written, the tax, pages drawn before (#23872)
+- order-preview-asks-billing-widget.md: The designer's Order Preview widget asks the buyer's details on a site without a billing page: where the block stands in a saved tree, what each payment service is sent (#23925)
 - order-preview-later-recipient-shipping.md: The classic Order Preview shows and counts the shipping of a recipient whose lines all start later, as submit_order.php charges it
 - order-preview-receipt-hunt.md: Bug hunt of the customer's order preview and receipt after the reverse-charge note (2026-12-05, PR #13585): four faults fixed, what read clean, what was left
 - order-preview-receipt-warnings.md: Why the built-in Order Preview and Order Receipt layouts write no PHP warnings on an empty cart, an order without shipping, items that are not shipped or a receipt page without its settings row
@@ -927,6 +930,7 @@
 - order-returns-scope.md: What customer returns cover and leave out (staff make an exchange's order; any quantity per line), the Turkish rules they follow, who decided what, and the PRs of the finished returns plan [decision: here]
 - order-returns-send-address.md: Send it to: the address a buyer of an approved return without a return code reads, the approval form sentence, the note asked for when the site has no address [decision: here]
 - order-returns-set-kept-amount.md: What a set's part the buyer kept takes off the suggested refund and the return invoice (order_return_item_parts.kept_amount): the share, who writes and reads it, the last return, points, profit
+- order-returns-set-kept-paid-units.md: How many units of a kept part a later return's refund paid for (order_return_item_parts.refunded_quantity): written, cleared, read; what View Return says of a unit that came unpaid [decision: here]
 - order-returns-set-kept-part-later.md: A set's part the buyer kept can be returned later: up to the kept units, for the share taken off the first refund; how its rows, money and return invoice are counted [decision: decisions-made-product-461.md]
 - order-returns-set-kept-told.md: Who is told which parts of a returned set the buyer kept ("Kept by the buyer: 1 × Mug"): return e-mails, My Account, storefront API, order.return.* webhooks and flows, return invoice
 - order-returns-set-parts.md: What came back of a returned set, part by part: units, "Kept by the buyer" and fit for sale (order_return_item_parts), who writes and reads the rows, a part's price at the sale
@@ -1063,6 +1067,7 @@
 - payment-stripe-method-list.md: Stripe methods beside the card: list pg_payment_stripe_methods(), pure pg_payment_stripe_method_types() for page and intent, method_<type> switches in connect_apps
 - payment-stripe-method-named.md: The Stripe method that paid (iDEAL, Klarna, SEPA, BLIK, Link) kept in orders.card_type; View Order, the order mail and API payment.paid_with show it
 - payment-stripe-two-calls.md: A Stripe payment is opened, kept on the order, then confirmed; a lost confirm is read by its id and never repeated, what an earlier payment's state leads to, one open payment per order
+- payment-unanswered-mark.md: A charge of a gateway that cannot be asked about it (the six old ones, classic Stripe, PayPal Express) marks the order until it is answered or staff have checked
 - payment-unclear-alert.md: The checkout's operations alert for a payment the service never answered: which answers raise it, its line, once per order a day, and how it meets the payment callback's alert (#18238)
 - payment-unclear-answers.md: The 'unclear' flag of a payment driver's answer, how the iyzico refund sets it, what a return's refund does with it and who honours it (#970, PR #1260)
 - paypal-driver-hunt.md: Bug hunt of the PayPal Checkout driver (2026-12-05): two faults fixed (refund answer read as unclear, ORDER_ALREADY_CAPTURED), one issue (#13660), what read clean

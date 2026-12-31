@@ -789,6 +789,8 @@ function pg_order_stock_take_again($order_id, $source)
     $rows = pg_order_stock_again_rows($order_id);
 
     if (!$rows) {
+        pg_order_stock_take_arrived($order_id, $source);
+
         return $result;
     }
 
@@ -845,7 +847,53 @@ function pg_order_stock_take_again($order_id, $source)
         pg_product_stock_changed($product_id, $take['before'], null, $source, $take['location']);
     }
 
+    pg_order_stock_take_arrived($order_id, $source);
+
     return $result;
+}
+
+/**
+ * A restored order waits again for the units its sale did not find. Goods
+ * that came in while it was cancelled passed it by and stand on sale: they
+ * are given as goods that come in now are, to the lines that wait
+ * (includes/fn/stock_waiting.php).
+ *
+ * @param int    $order_id
+ * @param string $source   the writer, for pg_product_stock_changed()
+ * @return int the units given
+ */
+function pg_order_stock_take_arrived($order_id, $source)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_waiting.php');
+
+    $order_id = (int) $order_id;
+    $given = 0;
+    $ids = "SELECT product_id FROM order_items WHERE order_id = '" . $order_id . "'";
+
+    if (pg_stock_taken_ready('order_item_components')) {
+        $ids .= " UNION SELECT order_item_components.product_id
+            FROM order_item_components
+            INNER JOIN order_items ON order_items.id = order_item_components.order_item_id
+            WHERE order_items.order_id = '" . $order_id . "'";
+    }
+
+    $products = (array) db_items("SELECT id, inventory_quantity FROM products
+        WHERE (inventory = '1') AND (inventory_quantity > 0) AND (id IN (" . $ids . "))
+        ORDER BY id");
+
+    foreach ($products as $product) {
+        $waits = array_filter((array) pg_stock_waiting_lines(array((int) $product['id'])), function ($line) use ($order_id) {
+            return (int) $line['order_id'] === $order_id;
+        });
+        $units = $waits ? pg_stock_waiting_serve((int) $product['id'], false) : 0;
+
+        if ($units > 0) {
+            $given += $units;
+            pg_product_stock_changed((int) $product['id'], (int) $product['inventory_quantity'], null, $source);
+        }
+    }
+
+    return $given;
 }
 
 /**

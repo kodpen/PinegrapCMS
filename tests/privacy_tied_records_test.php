@@ -112,6 +112,50 @@ function test_privacy_tied_records_a_name_is_a_person()
 	pg_assert_same(array(true, array()), array($got['two']['asked'], $got['two']['taken']), 'two names and no contact');
 }
 
+// A number's record in another name is never taken by it, ticked or not.
+function test_privacy_tied_records_another_name_on_a_number()
+{
+	if (($got = _privacy_tied_records_run()) === null) {
+		return;
+	}
+
+	$got = $got['number'];
+	$number = array('491715000001');
+	pg_assert_same(array(true, array(602), 2, 2), array($got['berk']['asked'], $got['berk']['taken'], $got['berk']['left'], $got['berk']['named']), 'what carries his name; a text about her order is hers as the queue number is');
+	pg_assert_same(array(array(602, 611, 621), 2), array($got['berk_ticked']['taken'], $got['berk_ticked']['named']), 'the tick takes what carries the number alone');
+	pg_assert_same(array('left' => 4, 'numbers' => $number), $got['berk']['marked'], 'the erasure counts both and marks the number');
+	pg_assert_same(array('left' => 2, 'numbers' => $number), $got['berk_ticked']['marked'], 'also with the tick');
+	pg_assert_same(array(array(601, 612), 2, 1), array($got['ayse']['taken'], $got['ayse']['left'], $got['ayse']['named']), 'her request takes her own, who has no contact');
+	pg_assert_same(array(601, 611, 612, 621), $got['ayse_ticked']['taken']);
+}
+
+function test_privacy_tied_records_a_number_of_one_name()
+{
+	if (($got = _privacy_tied_records_run()) === null) {
+		return;
+	}
+
+	$got = $got['number'];
+	pg_assert_same(array(false, array(603, 613, 614, 622)), array($got['can']['asked'], $got['can']['taken']), 'nothing is asked, all is taken; an ERP account\'s name is no person\'s');
+	pg_assert_same(array(false, array(604, 615)), array($got['one_name']['asked'], $got['one_name']['taken']), 'a contact without a name and one name');
+	pg_assert_same(array(true, array(), 1, 2), array($got['two_names']['asked'], $got['two_names']['taken'], $got['two_names']['left'], $got['two_names']['named']), 'two names');
+}
+
+// A WhatsApp profile name is a sign, never a name.
+function test_privacy_tied_records_a_profile_name()
+{
+	if (($got = _privacy_tied_records_run()) === null) {
+		return;
+	}
+
+	$got = $got['number'];
+	pg_assert_same(array(true, array(623, 624, 625), 2, 1, 0), array($got['deniz']['asked'], $got['deniz']['taken'], $got['deniz']['left'], $got['deniz']['profiles'], $got['deniz']['named']), 'their name, and the one their contact writes under');
+	pg_assert_same(array(623, 624, 625, 626, 627), $got['deniz_ticked']['taken'], 'another goes with the tick');
+	pg_assert_same(array(false, array(628, 629)), array($got['eda']['asked'], $got['eda']['taken']), 'seen on another number of the contact\'s');
+	pg_assert_same(array(array(630), 1), array($got['fatma']['taken'], $got['fatma']['left']), 'one two contacts write under tells nobody apart');
+	pg_assert_same(array(630, 632), $got['fatma_ticked']['taken'], 'the other contact\'s stays');
+}
+
 function test_privacy_tied_records_a_rule_counts_what_it_leaves()
 {
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_retention.php');

@@ -319,5 +319,5 @@ function ws_change_form_reply_write($viewer, $action, $record, $values)
 
     ws_change_log(lang(array('string' => 'A reply to the submitted form ({var:1}) was sent in the Workspace.', 'vars' => (string) $record['reference_code'])));
 
-    return array('ok' => true, 'notice' => $error) + $out;
+    return array('ok' => true, 'notice' => $error, 'kinds' => ws_change_said_kinds($error, array('form' => $id))) + $out;
 }

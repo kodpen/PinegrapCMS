@@ -49,13 +49,18 @@ function erp_order_refund_uncovered($order_id, $refunded, $returned)
 /**
  * Whether goods of an order came back with no money to give back: a return
  * closed with a refund of 0 while the order stood on the customer's account
- * or was not paid yet (pg_return_without_money()).
+ * or was not paid yet (pg_return_without_money()), or units of a counter sale
+ * nobody paid that were taken off it (order_refund_till.php).
  *
  * @param int $order_id
  * @return bool
  */
 function erp_order_returned_unpaid($order_id)
 {
+    if (erp_order_taken_off_unpaid($order_id)) {
+        return true;
+    }
+
     if (!pg_returns_ready() || !pg_schema_has('order_returns', 'refund_amount')) {
         return false;
     }
@@ -70,6 +75,18 @@ function erp_order_returned_unpaid($order_id)
     }
 
     return false;
+}
+
+/**
+ * Whether a refund by lines took units off an order with no money to give.
+ *
+ * @param int $order_id
+ * @return bool
+ */
+function erp_order_taken_off_unpaid($order_id)
+{
+    return pg_schema_has('order_refunds', 'notes')
+        && ((array) db_items("SELECT notes FROM order_refunds WHERE order_id = '" . (int) $order_id . "' AND refund_type = 'refund' AND amount_cents = 0 AND notes LIKE '%lines%' LIMIT 1") !== array());
 }
 
 /**

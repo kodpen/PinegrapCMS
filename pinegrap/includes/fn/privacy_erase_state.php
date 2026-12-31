@@ -1430,14 +1430,12 @@ function pg_privacy_erase(array $input, array $operator, $apply = false, $let_th
     $result['left'] = pg_privacy_address_left();
     $marks = is_array($scope['meant']) ? pg_privacy_address_marks($scope['emails'], $scope['meant']['own'], pg_privacy_address_left_by()) : array();
 
-    // The records of a shared number, left out without their tick: the line
-    // counts them, the screens say them beside the tick.
-    $left = $result['left'];
-
-    if (!empty($found['number']['left']) && !$found['number']['ticked']) {
-        $left += $found['number']['left'];
-        $marks = array_merge($marks, array_values(array_filter(array_map('pg_privacy_number_token', $found['number']['only']), 'strlen')));
-    }
+    // The records of a shared number, left out without their tick or under
+    // another name: the line counts them, the screens say them beside the
+    // tick.
+    $of_number = pg_privacy_number_left($found);
+    $left = $result['left'] + $of_number['left'];
+    $marks = array_merge($marks, array_values(array_filter(array_map('pg_privacy_number_token', $of_number['numbers']), 'strlen')));
 
     if ($apply && $waits) {
         // Everything is read once more: a running import wrote until now. An

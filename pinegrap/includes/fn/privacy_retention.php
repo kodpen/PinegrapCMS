@@ -1325,7 +1325,8 @@ function pg_privacy_rule_counts()
  * @param array $counts
  * @param array $one  skip (reason or ''), tables (pg_privacy_erase_run()),
  *                    failed (entries), left (the records of the person's
- *                    address left out, as nobody is asked whose they are);
+ *                    address or number left out, as nobody is asked whose
+ *                    they are);
  *                    a customer conversation's kind, counted under kinds
  * @return array
  */
@@ -1831,11 +1832,22 @@ function pg_privacy_rule_one($key, $id, $cutoff, $now, $apply, $work = null)
     $scope = ($key === 'contacts') ? $person : _pg_privacy_rule_scope($lists);
     $scope['work'] = $work;
     $tables = pg_privacy_erase_run($scope, $apply, pg_privacy_rule_entries($key));
-    $left = pg_privacy_address_left();
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_numbers.php');
+    $of_number = pg_privacy_number_left($found);
+    $left = pg_privacy_address_left() + $of_number['left'];
 
     // Nobody was asked whose the records of a shared address or number are.
-    if ($apply && ($key === 'contacts') && $work->whole) {
-        pg_contact_left_behind($found['contacts']);
+    // Both are marked at once: the next contact of the run may have it too, and
+    // be the only one left with it.
+    if ($apply && ($key === 'contacts')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_left_behind.php');
+        pg_privacy_shared_mark(array_merge(
+            pg_privacy_address_marks($person['emails'], $person['meant']['own'] ?? array(), pg_privacy_address_left_by()),
+            array_map('pg_privacy_number_token', $of_number['numbers'])));
+
+        if ($work->whole) {
+            pg_contact_left_behind($found['contacts']);
+        }
     }
 
     return array('skip' => '', 'tables' => $tables, 'wtables' => $scope['wtable_form_rows']) + (($key === 'contacts') ? array('left' => $left) : array());

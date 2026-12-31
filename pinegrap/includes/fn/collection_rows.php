@@ -1565,12 +1565,14 @@ function pg_coll_rows_visitor_values($liveform, $page_id, $form_id)
  * @param int    $page_id
  * @param bool   $complete the form is submitted complete
  * @param bool   $office_use_only_access
+ * @param array  $undrawn  ids of the page's fields the sent form does not draw
  * @return array
  */
-function pg_coll_rows_site_check($liveform, $page_id, $complete, $office_use_only_access)
+function pg_coll_rows_site_check($liveform, $page_id, $complete, $office_use_only_access, $undrawn = array())
 {
     $ids = pg_coll_rows_visitor_values($liveform, $page_id, '');
     foreach (pg_coll_rows_fields($page_id) as $field_id => $item) {
+        if (in_array((int)$field_id, array_map('intval', $undrawn), true)) continue;
         if (!empty($item['field']['office_use_only']) && !$office_use_only_access) continue;
         $item['spec'] = pg_coll_rows_spec_shown($item['spec'], $office_use_only_access);
         if (!$item['spec']['ok']) continue;

@@ -288,7 +288,7 @@ function ws_erp_reminder_send($account_id, $seen)
 
     ws_change_log(lang(array('string' => 'A payment reminder was e-mailed to {var:1} in the Workspace, on Claude\'s proposal.', 'vars' => (string) $read['documents'][0]['title'])));
 
-    return array('ok' => true, 'error' => '', 'id' => (int) $account_id, 'told' => array(lang('The payment reminder was e-mailed.')));
+    return array('ok' => true, 'error' => '', 'id' => (int) $account_id) + ws_change_said_told(array(array(array('erp_account' => (int) $account_id), array(lang('The payment reminder was e-mailed.')))));
 }
 
 /**

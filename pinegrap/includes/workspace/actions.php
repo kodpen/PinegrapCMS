@@ -5712,7 +5712,7 @@ function ws_handle_action($action, $request)
                 $said = ws_change_chain_said(ws_change_chain_card($viewer, $chain_id));
             }
 
-            return $result['ok'] ? ws_action_ok(array('decision_id' => $result['decision_id'], 'changed' => ws_action_changed(array((int) $request['change_id']))) + $said) : ws_action_error($result['error']);
+            return $result['ok'] ? ws_action_ok(array('decision_id' => $result['decision_id'], 'warnings' => $result['warnings'] ?? array(), 'bookings' => $result['bookings'] ?? null, 'changed' => ws_action_changed(array((int) $request['change_id']))) + $said) : ws_action_error($result['error']);
 
         // "Fix what is found" on an applied card in a channel.
         case 'ws_ai_found_fix':

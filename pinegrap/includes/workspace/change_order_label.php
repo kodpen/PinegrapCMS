@@ -149,7 +149,7 @@ function ws_order_label_warning($read)
  *
  * @param array $viewer
  * @param array $read   ws_order_label_read()
- * @return array ok, error, made (type, id), told
+ * @return array ok, error, made (type, id), told, kinds
  */
 function ws_order_label_write($viewer, $read)
 {
@@ -167,7 +167,7 @@ function ws_order_label_write($viewer, $read)
         $told[] = lang(array('string' => 'The carrier collects {var:1} on delivery.', 'vars' => array($done['collect_text'])));
     }
 
-    return array('ok' => true, 'error' => '', 'made' => array('type' => 'label', 'id' => (int) $done['id']), 'told' => $told);
+    return array('ok' => true, 'error' => '', 'made' => array('type' => 'label', 'id' => (int) $done['id'])) + ws_change_said_told(array(array(array('label' => (int) $done['id']), $told)));
 }
 
 /**

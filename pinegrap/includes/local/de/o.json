@@ -2860,6 +2860,7 @@
     "Order #": "Bestellung #",
     "Order #{var:1}": "Bestellung #{var:1}",
     "Order #{var:1} already has delivery note {var:2}.": "Bestellung #{var:1} hat bereits den Lieferschein {var:2}.",
+    "Order #{var:1} can be paid again: the payment sent to {var:2} on {var:3}, which had no answer, was checked on {var:2}'s own screen.": "Bestellung Nr. {var:1} kann wieder bezahlt werden: Die am {var:3} an {var:2} gesendete Zahlung, auf die keine Antwort kam, wurde in der eigenen Ansicht von {var:2} geprüft.",
     "Order #{var:1} cancelled by admin (user ID {var:2}).": "Bestellung #{var:1} vom Administrator storniert (Benutzer-ID {var:2}).",
     "Order #{var:1} cancelled by customer (user ID {var:2}).": "Bestellung #{var:1} vom Kunden storniert (Benutzer-ID {var:2}).",
     "Order #{var:1} cancelled: {var:2} affiliate commission(s) set to Ineligible, {var:3} recurring commission profile(s) stopped.": "Bestellung #{var:1} storniert: {var:2} Partnerprovision(en) auf „Nicht berechtigt“ gesetzt, {var:3} wiederkehrende(s) Provisionsprofil(e) gestoppt.",

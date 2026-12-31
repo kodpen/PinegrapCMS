@@ -129,3 +129,14 @@ function test_change_list_refusal_other_lists()
 
 	pg_assert_same(change_list_refusal_general('name'), ws_change_value_refusal(array('text', 100, 'Name', ''), array('a'), 'name'), 'a value that is no list keeps the general words');
 }
+
+// A text is divided as the field's own check divides it: the entry that is too
+// long is named, where "not of the right kind" was said.
+function test_change_list_refusal_names_a_long_entry_of_a_list_that_keeps_each()
+{
+	$field = array('lines', array(100, 40), 'Products', '', 'each');
+	$text = '12 x 1, 79 x 2,80 x 1,81 x 1,82 x 1,83 x 1,84 x 1,85 x 1';
+
+	pg_assert_same(null, ws_change_value($field, $text));
+	pg_assert_same(lang(array('string' => '{var:1} is longer than the {var:2} characters accepted.', 'vars' => array('lines[1]', 40))), ws_change_value_refusal($field, $text, 'lines'));
+}

@@ -33,7 +33,7 @@ module: payments
 - An unknown charge also raises an operations alert (`payment-unclear-alert.md`).
 - No real service was called.
 
-- Not asked about first: a gateway without a query in our code (Authorize.Net, First Data, ClearCommerce, Payflow Pro, Payments Pro, Sage, classic Stripe, PayPal Express Checkout); an add-on driver without `earlier()`.
+- Cannot be asked, so the order keeps a mark until the store has checked (`payment-unanswered-mark.md`): Authorize.Net, First Data, ClearCommerce, Payflow Pro, Payments Pro, Sage, classic Stripe, PayPal Express Checkout. Not asked about first: an add-on driver without `earlier()`.
 
 ## Tests?
 - `tests/payment_unanswered_test.php`, `payment_unclear_second_try_test.php`.

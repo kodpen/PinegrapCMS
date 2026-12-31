@@ -15,7 +15,8 @@
  *                   sample picture hosts the starters draw from
  *     link_self     a link opens the page it sits on, read from the page's
  *                   link rows as PgProtoHotspots.mark() marks them
- *   opts: { samples, links, page: { id, tab } }.
+ *     forms_share   the page places more than one form widget of its own
+ *   opts: { samples, links, page: { id, tab }, forms: [{ node, name }] }.
  * - findings(rows, texts): the rows in the Publish check's finding shape
  *   (PgPublishFindings): group `content`, level `look`, never blocking.
  * - regroup(found): the canvas audit's empty heading (`heading_empty`, found
@@ -55,7 +56,8 @@ var PgPublishContent = (function () {
     var TEXT = {
         sample_text: "A starter's sample words are still on the page",
         sample_image: "A starter's sample picture is still on the page",
-        link_self: 'The link opens the page it is on'
+        link_self: 'The link opens the page it is on',
+        forms_share: 'The page has more than one form widget. They share one list of submissions, one notification address and one confirmation message'
     };
 
     var LABELS = { heading: 'Heading', paragraph: 'Paragraph', text: 'Text', image: 'Image', link: 'Link', button: 'Button' };
@@ -275,6 +277,18 @@ var PgPublishContent = (function () {
         });
     }
 
+    // A page has one form: the form widgets it places draw parts of it. One
+    // row, on the second of them, however many there are.
+    function sharedForms(forms) {
+        var all = list(forms).filter(isObject);
+
+        return (all.length < 2) ? [] : [row('forms_share', all[1].node, {
+            where: all[1].name,
+            detail: all.map(function (f) { return str(f.name); }).filter(Boolean).join(', '),
+            count: all.length
+        })];
+    }
+
     // The rows of one page's tree (or one shared component's, `opts.shared`
     // its id).
     function check(tree, opts) {
@@ -324,7 +338,7 @@ var PgPublishContent = (function () {
             }
         });
 
-        return out.concat(selfLinks(o.links, isObject(o.page) ? o.page : {}, navIds, o.shared));
+        return out.concat(selfLinks(o.links, isObject(o.page) ? o.page : {}, navIds, o.shared), sharedForms(o.forms));
     }
 
     // The Publish check's finding shape (PgPublishFindings' make()).

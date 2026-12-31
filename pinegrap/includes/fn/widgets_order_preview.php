@@ -422,6 +422,140 @@ function _pg_op_fill_method_row(&$node, $value, $id, $label)
 }
 
 /**
+ * What the billing block of a tree is found by, in a node and its children:
+ * detail (a value of the billing details is drawn), billing (that, or the
+ * link or the form that goes with it), other (something else the page draws:
+ * a value, a control, a list, a section, a part with a condition) and
+ * heading (a heading that is no such value).
+ *
+ * @param array $node
+ * @return array
+ */
+function _pg_op_billing_facts($node)
+{
+    $facts = array('detail' => false, 'billing' => false, 'other' => false, 'heading' => false);
+    if (!is_array($node)) return $facts;
+    $props = (array)($node['props'] ?? array());
+    preg_match_all('/"(__[a-z0-9_]+)"|\^\^(__[a-z0-9_]+)\^\^/', (string)json_encode($props), $found);
+    foreach (array_filter(array_merge($found[1], $found[2])) as $name) {
+        if (strpos($name, '__billing_') !== 0) {
+            $facts['other'] = true;
+            continue;
+        }
+        $facts['billing'] = true;
+        if ($name !== '__billing_update_url' && $name !== '__billing_form_title') $facts['detail'] = true;
+    }
+    $section = (string)($props['_bindings']['section'] ?? '');
+    $flag = (string)($props['_bindings']['eo_visible_if'] ?? '');
+    if ($section === 'billing_form' || $flag === 'has_billing_form') $facts['billing'] = true;
+    if (($section !== '' && $section !== 'billing_form') || ($flag !== '' && $flag !== 'has_billing_form' && strpos($flag, 'billing_has_') !== 0)
+        || ($node['type'] ?? '') === 'loop_area' || ($props['contentType'] ?? '') === 'messages' || _pg_member_control_name($node) !== '') {
+        $facts['other'] = true;
+    }
+    foreach ((array)($node['children'] ?? array()) as $child) {
+        foreach (_pg_op_billing_facts($child) as $fact => $on) $facts[$fact] = $facts[$fact] || $on;
+    }
+    if (preg_match('/^h[1-6]$/i', (string)($props['tag'] ?? '')) && !$facts['billing']) $facts['heading'] = true;
+    return $facts;
+}
+
+// The heading of the billing fields, in the look of a heading of the tree.
+function _pg_op_billing_heading($like = null)
+{
+    $props = is_array($like) ? $like['props'] : array('contentType' => 'heading', 'tag' => 'h5', 'cssClass' => 'mb-3');
+    unset($props['_bindings'], $props['_bindParams'], $props['_sentence'], $props['id']);
+    return array('type' => is_array($like) ? $like['type'] : 'content', 'props' => array('text' => lang('Billing Information')) + $props, 'children' => array());
+}
+
+// The first heading in a node's subtree, null for none.
+function _pg_op_first_heading($node)
+{
+    if (!is_array($node)) return null;
+    if (preg_match('/^h[1-6]$/i', (string)($node['props']['tag'] ?? ''))) return $node;
+    foreach ((array)($node['children'] ?? array()) as $child) {
+        $heading = _pg_op_first_heading($child);
+        if ($heading !== null) return $heading;
+    }
+    return null;
+}
+
+/**
+ * Marks the place of the billing fields (order_preview_billing.php) in the
+ * tree, for a page that asks them: where the tree draws the billing details,
+ * which are not drawn beside them, else in front of the payment block. The
+ * block's box and heading stay, and so do the lines about something else (the
+ * PO number, the tax exemption). Run before the visibility bindings, which
+ * drop a detail that has no value.
+ *
+ * @param array $tree the widget tree, changed in place
+ * @return bool false when the tree has neither
+ */
+function pg_op_place_billing_fields(&$tree)
+{
+    return is_array($tree) && (_pg_op_billing_over_details($tree, false, false) || _pg_op_billing_before_payment($tree));
+}
+
+// pg_op_place_billing_fields() over the details of a node's children.
+// $titled: a heading stands right in front of the node.
+function _pg_op_billing_over_details(&$node, $titled, $placed)
+{
+    if (empty($node['children']) || !is_array($node['children'])) return $placed;
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_preview_billing.php');
+    $place = array('type' => 'content', 'props' => array('contentType' => 'custom_html', 'html' => PG_ORDER_PREVIEW_BILLING_PLACE, 'cssClass' => ''), 'children' => array());
+    $kept = array();
+    $before = $titled;
+    foreach ($node['children'] as $child) {
+        $facts = _pg_op_billing_facts($child);
+        if (!$facts['billing']) {
+            $before = $before || $facts['heading'];
+            $kept[] = $child;
+            continue;
+        }
+        $props = $child['props'] ?? array();
+        $box = in_array(strtolower((string)($props['tag'] ?? '')), array('div', 'section', 'article'), true)
+            && (string)($props['text'] ?? '') === '' && !isset($props['_bindings']['text']) && !empty($child['children']);
+        // Only details: they go, the first of them for the fields.
+        if (!$facts['other'] && !$facts['heading'] && !($box && $facts['detail'] && !$placed)) {
+            if ($facts['detail'] && !$placed) {
+                if (!$before) $kept[] = _pg_op_billing_heading();
+                $kept[] = $place;
+                $placed = $before = true;
+            }
+            continue;
+        }
+        // A condition on a detail would hide the fields with it.
+        if (strpos((string)($props['_bindings']['eo_visible_if'] ?? ''), 'billing_has_') === 0) unset($child['props']['_bindings']['eo_visible_if']);
+        if (strpos((string)json_encode($props['_bindings']['show_if'] ?? ''), '__billing_') !== false) {
+            unset($child['props']['_bindings']['show_if'], $child['props']['_bindParams']['show_if']);
+        }
+        $placed = _pg_op_billing_over_details($child, $before, $placed);
+        $before = $before || $facts['heading'];
+        $kept[] = $child;
+    }
+    $node['children'] = $kept;
+    return $placed;
+}
+
+// pg_op_place_billing_fields() for a tree that draws no detail.
+function _pg_op_billing_before_payment(&$node)
+{
+    if (empty($node['children']) || !is_array($node['children'])) return false;
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_preview_billing.php');
+    $node['children'] = array_values($node['children']);
+    foreach ($node['children'] as $i => $child) {
+        if ((string)($child['props']['_bindings']['eo_visible_if'] ?? '') === 'has_payment') {
+            array_splice($node['children'], $i, 0, array(array('type' => 'semantic', 'props' => array('tag' => 'div', 'cssClass' => 'mb-4'), 'children' => array(
+                _pg_op_billing_heading(_pg_op_first_heading($child)),
+                array('type' => 'content', 'props' => array('contentType' => 'custom_html', 'html' => PG_ORDER_PREVIEW_BILLING_PLACE, 'cssClass' => ''), 'children' => array()),
+            ))));
+            return true;
+        }
+        if (is_array($child) && _pg_op_billing_before_payment($node['children'][$i])) return true;
+    }
+    return false;
+}
+
+/**
  * The columns of the page's order_preview_pages row the widget's settings
  * change. Only a setting the widget has is written, so a converted classic
  * page keeps what its own screen stored; no next page leaves the stored one.
@@ -1035,6 +1169,9 @@ function _render_system_widget_order_preview($tree_json, $widget_id, $cfg = arra
     $d = get_order_preview(array('page_id' => $page_id, 'device_type' => '', 'layout_data_only' => true));
     if (!is_array($d)) return '';
     $form = $d['form'];
+    // On a site with no page that takes the billing details they are asked
+    // here, in the place they are read out in.
+    if ($d['billing_asked']) pg_op_place_billing_fields($tree);
 
     // On Account and the redirect drivers' methods have no row in a saved
     // tree: their rows are copies of the tree's own radio rows; a method
@@ -1186,8 +1323,10 @@ function _render_system_widget_order_preview($tree_json, $widget_id, $cfg = arra
             ))), 'pg-op-form-w' . $widget_id) . $script . '</form>';
         // Values, options and required marks the classic computation set on
         // the form: the totals posted back, the payment method chosen; the
-        // checkbox and radio values the visitor posted before.
-        $rendered = $form->prepare($rendered);
+        // checkbox and radio values the visitor posted before. The billing
+        // fields come last: what was typed in them is no value name to fill.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_preview_billing.php');
+        $rendered = pg_order_preview_billing_into_layout($form->prepare($rendered), pg_order_preview_billing_html($d['billing_asked'], $form, 'widget'));
         // Whether the tree drew the terms checkbox, for submit_order.php.
         pg_checkout_terms_note($page_id, $rendered);
     }

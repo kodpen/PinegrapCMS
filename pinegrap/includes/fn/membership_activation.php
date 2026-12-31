@@ -685,7 +685,8 @@ function pg_membership_activation_bell($action, $contact_id)
 }
 
 /**
- * The words of such a row, plain text, in the reader's language.
+ * The words of such a row, plain text, in the reader's language. A row about
+ * an earlier holder of the contact's number names nobody and opens the list.
  *
  * @param array $notification
  * @return array title, description, url
@@ -693,7 +694,8 @@ function pg_membership_activation_bell($action, $contact_id)
 function pg_membership_activation_bell_display(array $notification)
 {
     $contact_id = (int) ($notification['reference_id'] ?? 0);
-    $contact = db_item("SELECT first_name, last_name, company FROM contacts WHERE id = '" . $contact_id . "'");
+    $holds = pg_contact_since_holds($contact_id, (int) ($notification['timestamp'] ?? 0));
+    $contact = $holds ? db_item("SELECT first_name, last_name, company FROM contacts WHERE id = '" . $contact_id . "'") : null;
     $name = (is_array($contact) && $contact) ? trim($contact['first_name'] . ' ' . $contact['last_name']) : '';
     $waits = (($notification['action'] ?? '') === 'membership_waits');
 
@@ -702,7 +704,7 @@ function pg_membership_activation_bell_display(array $notification)
         'description' => (($name !== '') ? $name . ' · ' : '') . ($waits
             ? lang('The contact has no e-mail address. Confirm or refuse the account on the contact.')
             : lang('The reader of the e-mail said the request was not theirs. Nothing was changed.')),
-        'url'         => 'edit_contact.php?id=' . $contact_id,
+        'url'         => $holds ? 'edit_contact.php?id=' . $contact_id : 'view_contacts.php',
     );
 }
 

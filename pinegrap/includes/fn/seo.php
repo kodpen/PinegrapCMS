@@ -2265,10 +2265,12 @@ function pg_submitted_form_author_name($submitted_form_id)
         $field_value = (string) ($field_values[0]['data'] ?? '');
     }
 
-    if (($choice['source'] !== 'organization') && ((int) ($form['contact_id'] ?? 0) > 0)) {
+    $contact_id = ($choice['source'] !== 'organization') ? pg_contact_since_of('forms', $submitted_form_id, (int) ($form['contact_id'] ?? 0)) : 0;
+
+    if ($contact_id > 0) {
         $contact = db_item(
             "SELECT first_name, last_name, nickname FROM contacts
-            WHERE id = '" . (int) $form['contact_id'] . "'
+            WHERE id = '" . $contact_id . "'
             LIMIT 1");
 
         if (is_array($contact)) {

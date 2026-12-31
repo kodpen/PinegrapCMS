@@ -22,14 +22,15 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 /**
  * The sessionStorage key of a stepped form's browser draft: the form's page
  * id and the record kind ('form', or 'item' for a collection), '' when there
- * is no page. An unknown kind counts as 'form'.
+ * is no page. An unknown kind counts as 'form'. $widget_id tells two form
+ * widgets of one page apart.
  */
-function pg_cf_draft_key($page_id, $kind = 'form')
+function pg_cf_draft_key($page_id, $kind = 'form', $widget_id = 0)
 {
     $page_id = (int)$page_id;
     if ($page_id <= 0) return '';
     if (!in_array($kind, array('form', 'item'), true)) $kind = 'form';
-    return 'pg-cf-draft:' . $kind . ':' . $page_id;
+    return 'pg-cf-draft:' . $kind . ':' . $page_id . (((int)$widget_id > 0) ? ':' . (int)$widget_id : '');
 }
 
 /**

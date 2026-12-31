@@ -31,6 +31,7 @@ function workspace_change_form_complete_test_run($body)
 {
 	return pg_test_php_run(<<<'PHP'
 define('PG_FUNCTIONS_DIR', $pg_dir);
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_said.php');
 $log = array();
 $site = array('complete' => 0, 'answers' => array('1' => 'Ada', '2' => ''), 'hidden' => array(), 'sends' => array('visitor' => true, 'staff' => 2, 'campaigns' => true));
 
@@ -259,6 +260,7 @@ function test_change_form_incomplete_loads_what_keeps_the_status()
 {
 	$back = pg_test_php_run(<<<'PHP'
 define('PG_FUNCTIONS_DIR', $pg_dir);
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_said.php');
 $log = array();
 function said($what) { $GLOBALS['log'][] = $what; }
 function lang($text) { return is_array($text) ? $text['string'] : $text; }
@@ -312,6 +314,7 @@ function test_change_form_completing_sends()
 {
 	$got = pg_test_php_run(<<<'PHP'
 define('PG_FUNCTIONS_DIR', $pg_dir);
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_said.php');
 function db_item($sql) { return $GLOBALS['form']; }
 function db_value($sql) { return $GLOBALS['stored']['campaigns']; }
 function db_values($sql) { return array('8'); }

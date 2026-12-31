@@ -400,7 +400,8 @@ function pg_order_return_total_at($order_id, $mode, $states, $return)
  * kept; the order then keeps the capture id, which its refund and
  * cancellation name. A card saved without a payment (saved) leaves none: the
  * id the order kept only matched the message to it, and an order with no
- * transaction gets no payment date (pg_order_checkout_paid_at()). Pure.
+ * transaction gets no payment date (pg_order_checkout_paid_at()). The mark of a
+ * charge without an answer is no payment's id and goes. Pure.
  *
  * @param array $order the orders row
  * @param array $paid  pg_order_complete_from_payment()'s $paid; saved (bool)
@@ -419,6 +420,8 @@ function pg_order_payment_completion_transaction(array $order, array $paid)
 
     if ($transaction_id !== '') {
         $order['transaction_id'] = $transaction_id;
+    } else {
+        $order['transaction_id'] = pg_payment_unanswered_shown($order['transaction_id'] ?? '');
     }
 
     return $order;

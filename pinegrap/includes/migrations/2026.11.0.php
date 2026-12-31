@@ -453,6 +453,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_invoice_line_orders();    // 11.0.465
 	upgrade_2026_11_0_order_opt_in();           // 11.0.466
 	upgrade_2026_11_0_form_widget_fields();     // 11.0.467
+	upgrade_2026_11_0_return_paid_units();      // 11.0.468
 	upgrade_2026_11_0_version_end();            // 11.0.457
 
 }
@@ -14545,7 +14546,8 @@ function upgrade_2026_11_0_component_unit_price() {
 // part's units that the returned sets held when they were sold, kept_quantity
 // those the buyer keeps, kept_amount what is held back for them, in minor units
 // as order_items.price, fit_quantity those fit for sale, NULL while it was not
-// said. A return recorded before the step has no row.
+// said. refunded_quantity: the units the refund of a kept part's later return
+// paid for, NULL without one. A return recorded before the step has no row.
 function upgrade_2026_11_0_return_item_parts() {
 
 	install_create_table('order_return_item_parts', "CREATE TABLE order_return_item_parts (
@@ -14556,6 +14558,7 @@ function upgrade_2026_11_0_return_item_parts() {
 		kept_quantity   INT UNSIGNED NOT NULL DEFAULT 0,
 		fit_quantity    INT UNSIGNED NULL DEFAULT NULL,
 		kept_amount     BIGINT NOT NULL DEFAULT 0,
+		refunded_quantity INT UNSIGNED NULL DEFAULT NULL,
 		PRIMARY KEY (id),
 		UNIQUE KEY uq_return_item_part (return_item_id, product_id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
@@ -17104,6 +17107,19 @@ function upgrade_2026_11_0_form_widget_fields() {
 			. (($logged && (count($place['new']) > 5)) ? ' ' . lang('The whole list is in the Site Log.') : ''), 'do');
 
 	}
+
+}
+
+// 11.0.468 - How many units of a kept part the refund of its later return paid
+// for: order_return_item_parts.refunded_quantity. NULL is a return of whole
+// sets, one not refunded, or one refunded before the step, whose units are read
+// by what arrived. No row is filled. The step that creates the table (11.0.414)
+// brings the column; this one adds it where that step had run without it.
+function upgrade_2026_11_0_return_paid_units() {
+
+	install_add_column('order_return_item_parts', 'refunded_quantity', "INT UNSIGNED NULL DEFAULT NULL");
+
+	install_note('Returns: when a part the buyer kept of a returned set comes back later, its refund now keeps how many units it paid for, so saying afterwards that one did not arrive does not pay for it twice. The returns already refunded stay as they are.', 'work');
 
 }
 

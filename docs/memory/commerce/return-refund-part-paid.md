@@ -11,7 +11,7 @@ module: returns
 
 ## What counts as received, and as owed?
 - Received (`pg_return_received()`): the receipts on the order's invoice, what gift cards and store credit gave, less what earlier refunds of the order gave back. Money a return freed and staff put on another invoice since still counts; a remainder the shop closed does not, and is not asked for either.
-- Owed for the goods kept: the order's total less the lines of this return and of the refunded returns before it, with their tax (`erp_order_refund_value()`). A piece a return invoice carries is counted once. Shipping comes off only when a return invoice gives it back.
+- Owed for the goods kept: the order's total less the lines of this return and of the refunded returns before it, with their tax (`erp_order_refund_value()`). A piece a return invoice carries is counted once. Units a refund by lines gave back count too (`counter-sale-refund-by-lines.md`). Shipping comes off only when a return invoice gives it back.
 - Payment money goes back first, then the gift card part.
 
 ## Which orders does it hold for?

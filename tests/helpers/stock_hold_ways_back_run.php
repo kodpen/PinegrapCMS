@@ -108,6 +108,7 @@ function pg_payment_call($driver, $operation, $arguments)
 }
 
 $fn = PG_FUNCTIONS_DIR . '/includes/fn/';
+pg_test_file_alone($fn . 'payment_unanswered.php');
 pg_test_file_alone($fn . 'payment_earlier.php');
 pg_test_file_alone($fn . 'order_under_payment.php');
 pg_test_file_alone($fn . 'stock_holds.php');

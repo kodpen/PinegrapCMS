@@ -201,16 +201,18 @@ function pg_order_preview_billing_open($order_id, $form)
  *
  * @param string[] $asked  pg_order_preview_billing_open()
  * @param liveform $form   order_preview, with the values
- * @param bool     $table  rows of a table, as the classic page draws them;
- *                         false for a layout file's groups
+ * @param string   $shape  table (the classic page's rows), groups (a layout
+ *                         file's) or widget (the designer's widgets' columns)
  * @return string '' when nothing is asked
  */
-function pg_order_preview_billing_html(array $asked, $form, $table)
+function pg_order_preview_billing_html(array $asked, $form, $shape)
 {
     if (!$asked) {
         return '';
     }
 
+    $table = ($shape === 'table');
+    $widget = ($shape === 'widget');
     $address = in_array('billing_country', $asked, true);
     $class = $table ? 'software_input_text' : 'form-control';
     $text = function ($name, $length, $more = array()) use ($form, $class) {
@@ -234,7 +236,7 @@ function pg_order_preview_billing_html(array $asked, $form, $table)
             $options[isset($options[$option[1]]) ? $option[1] . ' (' . $option[0] . ')' : $option[1]] = $option[0];
         }
 
-        $select = $table ? 'software_select' : 'form-control';
+        $select = $table ? 'software_select' : ($widget ? 'form-select' : 'form-control');
         $rows += array(
             'billing_country' => array(lang('Country') . '*', $form->output_field($required + array('type' => 'select', 'name' => 'billing_country', 'id' => 'billing_country', 'options' => $options, 'class' => $select))),
             'billing_address_1' => array(lang('Address 1') . '*', $text('billing_address_1', pg_address_line_length(), $required)),
@@ -247,6 +249,8 @@ function pg_order_preview_billing_html(array $asked, $form, $table)
         $script = pg_order_preview_billing_places_script();
     }
 
+    $label_class = $widget ? ' class="form-label"' : '';
+    $wide = array('billing_email_address', 'billing_address_1', 'billing_address_2');
     $html = '';
 
     foreach ($rows as $name => $row) {
@@ -254,21 +258,21 @@ function pg_order_preview_billing_html(array $asked, $form, $table)
             continue;
         }
 
-        $label = '<label for="' . $name . '">' . h($row[0]) . (($name === 'billing_zip_code') ? '<span id="billing_zip_code_required" style="display: none">*</span>' : '') . '</label>';
+        $label = '<label' . $label_class . ' for="' . $name . '">' . h($row[0]) . (($name === 'billing_zip_code') ? '<span id="billing_zip_code_required" style="display: none">*</span>' : '') . '</label>';
 
         if ($name === 'billing_state') {
-            $label = '<label for="billing_state_text_box">' . h(lang('State / Province')) . '</label>'
-                . '<label for="billing_state_pick_list" style="display: none">' . h(lang('State / Province')) . '*</label>';
+            $label = '<label' . $label_class . ' for="billing_state_text_box">' . h(lang('State / Province')) . '</label>'
+                . '<label' . $label_class . ' for="billing_state_pick_list" style="display: none">' . h(lang('State / Province')) . '*</label>';
         }
 
         $html .= $table
             ? '<tr><td>' . $label . '</td><td>' . $row[1] . '</td></tr>'
-            : '<div class="form-group">' . $label . $row[1] . '</div>';
+            : '<div class="' . ($widget ? (in_array($name, $wide, true) ? 'col-12 mb-3' : 'col-sm-6 mb-3') : 'form-group') . '">' . $label . $row[1] . '</div>';
     }
 
     return '<div id="order_preview_billing" style="scroll-margin-top: 7rem">'
         . '<input type="hidden" name="billing_asked" value="1">'
-        . ($table ? '<table style="margin-bottom: 1.5em">' . $html . '</table>' : $html)
+        . ($table ? '<table style="margin-bottom: 1.5em">' . $html . '</table>' : ($widget ? '<div class="row">' . $html . '</div>' : $html))
         . $script
         . '</div>';
 }
@@ -348,21 +352,6 @@ function pg_order_preview_billing_into_layout($html, $fields)
 function pg_order_preview_billing_missing(array $asked, array $order, array $needs)
 {
     return array_intersect_key(pg_order_billing_missing($order, $needs), array_flip($asked));
-}
-
-/**
- * Whether the page an order is sent from draws the fields: the classic page
- * does, also when it was drawn before it had them. The designer's widget
- * does not ask, and its orders are sold with what the order holds.
- *
- * @param mixed $page_id
- * @return bool
- */
-function pg_order_preview_billing_page_asks($page_id)
-{
-    $page = pg_checkout_page_now('order_preview', $page_id);
-
-    return ($page === null) || ($page['widget'] === null);
 }
 
 /**

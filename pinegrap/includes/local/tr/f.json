@@ -996,6 +996,7 @@
     "First item not charged": "İlk ürün ücretlendirilmez",
     "First items": "İlk öğeler",
     "First letter capital": "İlk harf büyük",
+    "First look for this payment on {var:1}'s own screen. If the money was taken, give it back there. Then let the customer pay this order again.": "Önce bu ödemeyi {var:1} hizmetinin kendi ekranında arayın. Para alındıysa oradan geri verin. Ardından müşterinin bu siparişi yeniden ödemesine izin verin.",
     "First look on {var:1}. It tells what is new from then on; nothing new so far.": "İlk bakış: {var:1}. O andan sonra yeni olanı anlatır; şimdilik yeni bir şey yok.",
     "First meeting at the studio": "Stüdyoda ilk görüşme",
     "First meeting on a video call": "Görüntülü görüşmede ilk görüşme",
