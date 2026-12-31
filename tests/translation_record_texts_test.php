@@ -327,3 +327,13 @@ function test_translation_record_texts_screens()
 	pg_assert_same(2, substr_count($source, 'pg_tr_widget_records_saved($sc_cfg_before)'));
 	pg_assert_same(2, preg_match_all('/\$sc_cfg_before = db_value.*?UPDATE shared_components.*?pg_tr_widget_records_saved\(\$sc_cfg_before\)/s', $source));
 }
+
+// The second record saved in one request is read as the first one is.
+function test_translation_record_texts_saved_one_after_the_other()
+{
+	$run = translation_record_texts_test_run('saved_twice');
+
+	if ($run !== null) {
+		pg_assert_same(array(), array_values(array_diff(array('Title of 12', 'Title of 13'), $run['strings_left'])), 'both titles are in the store');
+	}
+}

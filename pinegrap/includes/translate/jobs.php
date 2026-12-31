@@ -107,7 +107,7 @@ function pg_tr_scope_extract($scope, $deadline = 0, $from = 0)
     // A form's records, read only while a widget still includes them.
     if (preg_match('/^records:(\d+)$/', (string) $scope, $m)) {
         $form_page_id = (int) $m[1];
-        $segments = in_array($form_page_id, pg_tr_record_forms(), true) ? pg_tr_extract_form_records($form_page_id) : 0;
+        $segments = in_array($form_page_id, pg_tr_record_forms(), true) ? pg_tr_extract_form_records($form_page_id, true) : 0;
 
         return array('pages' => 0, 'segments' => $segments);
     }

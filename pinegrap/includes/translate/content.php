@@ -2359,10 +2359,12 @@ function pg_tr_record_forms_left_out()
  * request: a widget on every page would otherwise read its form's records
  * again for each of them.
  *
- * @param int $form_page_id
+ * @param int  $form_page_id
+ * @param bool $again read them although this request has: a record was saved
+ *                    since (an import, a job that saves several)
  * @return int segments
  */
-function pg_tr_extract_form_records($form_page_id)
+function pg_tr_extract_form_records($form_page_id, $again = false)
 {
     static $done = array();
 
@@ -2372,7 +2374,7 @@ function pg_tr_extract_form_records($form_page_id)
         return 0;
     }
 
-    if (isset($done[$form_page_id])) {
+    if (!$again && isset($done[$form_page_id])) {
         return $done[$form_page_id];
     }
 

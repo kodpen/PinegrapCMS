@@ -928,11 +928,14 @@ function pg_tr_auto_sends()
  * visitor's submission never does, so nobody outside spends the site's
  * engine credit by posting a form.
  *
- * @param int $form_page_id the custom form's page
- * @param int $user_id
+ * @param int  $form_page_id the custom form's page
+ * @param int  $user_id
+ * @param bool $texts        false for the pictures of the record alone: a
+ *                           caller that saves many asks for the texts once,
+ *                           after the last, as each time reads the whole form
  * @return int jobs opened
  */
-function pg_tr_records_saved($form_page_id, $user_id = 0)
+function pg_tr_records_saved($form_page_id, $user_id = 0, $texts = true)
 {
     $form_page_id = (int) $form_page_id;
 
@@ -940,7 +943,7 @@ function pg_tr_records_saved($form_page_id, $user_id = 0)
         return 0;
     }
 
-    $auto = pg_tr_auto_languages();
+    $auto = $texts ? pg_tr_auto_languages() : array();
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
 
