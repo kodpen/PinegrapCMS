@@ -26,4 +26,4 @@ description: Profile screens after the switch to flows (MA9f): only profiles lef
 - Tests: `tests/campaign_profile_switch_test.php` (members, the door, the left SQL, the reason specs, each screen calling the door, the report by reader).
 
 ## What is still open?
-- The six actions with no flow start (order abandoned, review request, product ordered, booking reminder, credit expiring, subscription price changed): architect (2026-11-13, #9077), a later plan, written once the dry-run report on running sites shows which are in use ([[campaign-profile-flow-gaps]]). M2b is complete on a site when no profile is left there.
+- The actions with no flow start ([[campaign-profile-flow-map]]): plan `plans/profile-actions-flow-starts.md` builds seven of them before 2026.11.0 is cut (owner, 2026-12-30, [[workflow/decisions-made-product-487]]); the booking reminder stays a profile, made from Settings › Bookings › Messages. M2b is complete on a site when no profile is left there.
