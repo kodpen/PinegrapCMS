@@ -41,7 +41,7 @@ $pdo->exec('CREATE TABLE forms (id INTEGER PRIMARY KEY, page_id INTEGER, submitt
 $pdo->exec('CREATE TABLE page (page_id INTEGER PRIMARY KEY, page_name TEXT, page_folder INTEGER)');
 $pdo->exec('CREATE TABLE custom_form_pages (page_id INTEGER PRIMARY KEY, form_name TEXT, collection INTEGER)');
 $pdo->exec("INSERT INTO custom_form_pages VALUES (10, 'Blog', 1), (20, 'News', 1), (30, 'Contact', 0)");
-$pdo->exec('CREATE TABLE products (id INTEGER PRIMARY KEY, enabled INTEGER, created_timestamp INTEGER)');
+$pdo->exec('CREATE TABLE products (id INTEGER PRIMARY KEY, enabled INTEGER, created_timestamp INTEGER, name TEXT, short_description TEXT, address_name TEXT)');
 
 // Form 10 and form 20 are articles' forms in folders 1 and 2, form 30 is
 // another form in folder 1. Form 10's record page shows records 1 to 9 to
@@ -55,14 +55,16 @@ for ($id = 101; $id <= 130; $id++) {
 	$pdo->exec("INSERT INTO visitor_content_hourly (stat_date, stat_hour, page_id, page_name, item_type, item_id, views) VALUES ('2026-12-20', 1, 21, 'b/r-" . $id . "', 'form', " . $id . ", 500)");
 }
 
-$pdo->exec('INSERT INTO products VALUES (1, 1, 100), (2, 0, 100)');
+// Product 1 has a code and a name, product 2 a code alone, product 3 a name
+// alone.
+$pdo->exec("INSERT INTO products VALUES (1, 1, 100, 'LAMP-01', 'Desk Lamp', 'desk-lamp'), (2, 0, 100, 'CHAIR-02', ' ', 'chair'), (3, 0, 100, '', 'Stool', 'stool')");
 
 // Product 1 stands in group 2, product 2 in groups 2 and 3; group 4 is off
 // sale and group 5 is no longer there.
-$pdo->exec('CREATE TABLE product_groups (id INTEGER PRIMARY KEY, name TEXT, short_description TEXT, enabled INTEGER)');
-$pdo->exec("INSERT INTO product_groups VALUES (2, 'Lamps', '', 1), (3, '', 'Chairs', 1), (4, 'Old', '', 0)");
-$pdo->exec('CREATE TABLE products_groups_xref (product INTEGER, product_group INTEGER)');
-$pdo->exec('INSERT INTO products_groups_xref VALUES (1, 2), (2, 2), (2, 3), (2, 4)');
+$pdo->exec('CREATE TABLE product_groups (id INTEGER PRIMARY KEY, name TEXT, short_description TEXT, enabled INTEGER, address_name TEXT)');
+$pdo->exec("INSERT INTO product_groups VALUES (2, 'Lamps', 'All our lamps', 1, 'lamps'), (3, '', 'Chairs', 1, 'chairs'), (4, 'Old', '', 0, 'old')");
+$pdo->exec('CREATE TABLE products_groups_xref (product INTEGER, product_group INTEGER, sort_order INTEGER)');
+$pdo->exec('INSERT INTO products_groups_xref VALUES (1, 2, 1), (2, 2, 1), (2, 3, 2), (2, 4, 3)');
 
 foreach (array(1, 2, 11, 21, 31, 99) as $id) {
 	$pdo->exec("INSERT INTO visitor_content_hourly (stat_date, stat_hour, page_id, page_name, item_type, item_id, views) VALUES ('2026-12-20', 2, 21, 'a/r-" . $id . "', 'form', " . $id . ", 40)");
@@ -95,6 +97,7 @@ function db_q($sql, array $params = array())
 	return $query;
 }
 
+function content_named_run_query($sql) { return db_q($sql); }
 function db_items($sql) { return db_q($sql)->fetchAll(PDO::FETCH_ASSOC); }
 function db_value($sql) { return db_q($sql)->fetchColumn(); }
 function db_values($sql) { return db_q($sql)->fetchAll(PDO::FETCH_COLUMN); }
@@ -111,20 +114,26 @@ function pg_designer_not_binned_sql($column) { return ' AND ' . $column . ' <> 9
 function pg_catalog_bin_live_sql($table) { return ''; }
 function pg_form_reference_has_record_page($form_page_id) { return (int) $form_page_id === 10; }
 function pg_reference_shown_sql($form_page_id, $strict) { return 'forms.id < 10'; }
+function encode_url_path($path) { return $path; }
+function escape_like($text) { return $text; }
+function pg_row_own_name($name, $id) { return $name; }
 function pg_visitor_pages_home_names() { return array('home'); }
-function pg_content_moves_names(array $lists) { return $lists; }
 function pg_content_moves_published($form_page_id, array $submitted) { return $submitted; }
 function pg_visitor_records_read(array $ids) { $out = array(); foreach ($ids as $id) { $out[$id] = array('title' => 'Record ' . $id, 'form_name' => '', 'reference_code' => ''); } return $out; }
 
 foreach (array(
 	'includes/fn/visitor_pages.php' => array('pg_visitor_page_key'),
-	'includes/fn/visitor_records.php' => array('pg_visitor_record_drop_drawing', 'pg_visitor_record_is_address', 'pg_visitor_record_key_map', 'pg_visitor_record_views_read', 'pg_visitor_record_keys', 'pg_visitor_record_keys_told', 'pg_visitor_record_lower'),
-	'includes/dashboard/v2/cards/moves.php' => array('pg_content_named', 'pg_content_named_keep', 'pg_content_named_articles', 'pg_content_named_products', 'pg_content_named_lists', 'pg_content_moves_shown', 'pg_content_move', 'pg_content_moves_candidates', 'pg_content_moves_pick', 'pg_content_moves_articles', 'pg_content_moves_products', 'pg_content_move_is_new'),
+	'includes/fn/visitor_records.php' => array('pg_visitor_record_drop_drawing', 'pg_visitor_record_is_address', 'pg_visitor_record_key_map', 'pg_visitor_record_views_read', 'pg_visitor_record_keys', 'pg_visitor_record_keys_told', 'pg_visitor_record_lower', 'pg_visitor_records_base', 'pg_visitor_record_apply'),
+	'includes/fn/widget_helpers.php' => array('pg_product_store_name'),
+	'includes/fn/seo.php' => array('pg_visitor_label_content_rows'),
+	'includes/api/resources/visitors.php' => array('api_top_content_present'),
+	'includes/dashboard/v2/cards/moves.php' => array('pg_content_named', 'pg_content_named_keep', 'pg_content_named_articles', 'pg_content_named_products', 'pg_content_named_lists', 'pg_content_moves_shown', 'pg_content_move', 'pg_content_moves_candidates', 'pg_content_moves_pick', 'pg_content_moves_names', 'pg_content_moves_articles', 'pg_content_moves_products', 'pg_content_move_is_new'),
 	'includes/visitors/shell.php' => array('pg_visitors_change_data'),
-	'includes/visitors/content.php' => array('pg_visitors_content_window', 'pg_visitors_content_choice', 'pg_visitors_content_read', 'pg_visitors_content_split', 'pg_visitors_content_sort', 'pg_visitors_content_ids', 'pg_visitors_content_search', 'pg_visitors_content_members', 'pg_visitors_content_data', 'pg_visitors_content_moves', 'pg_visitors_content_lower_names', 'pg_visitors_content_landing_records'),
+	'includes/visitors/content.php' => array('pg_visitors_content_window', 'pg_visitors_content_choice', 'pg_visitors_content_read', 'pg_visitors_content_split', 'pg_visitors_content_sort', 'pg_visitors_content_ids', 'pg_visitors_content_search', 'pg_visitors_content_members', 'pg_visitors_content_groups', 'pg_visitors_content_names', 'pg_visitors_content_data', 'pg_visitors_content_moves', 'pg_visitors_content_lower_names', 'pg_visitors_content_landing_records'),
 ) as $file => $functions) {
 	$code = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
 	$code = str_replace('@mysqli_fetch_assoc($result)', '$result->fetch(PDO::FETCH_ASSOC)', $code);
+	$code = str_replace('@mysqli_query(db::$con, ', 'content_named_run_query(', $code);
 	$code = preg_replace('/^\s*require_once\(.*$/m', '', $code);
 
 	preg_match_all('/^const (PG_\w+) = ([^;]+);/m', $code, $constants, PREG_SET_ORDER);
@@ -222,6 +231,23 @@ foreach ($people as $name => $user) {
 		'cut'     => array_column(pg_visitors_content_landing_records($landing, $window, $user, 2), 'value'),
 	);
 }
+
+// How a product is written: on the cards, in the lists of Visitors, which all
+// take their labels here, and in the API.
+$shown = array();
+
+foreach (array(array('product', 1), array('product', 2), array('product', 3), array('product_group', 2)) as $item) {
+	$shown[] = array('item_type' => $item[0], 'item_id' => $item[1], 'page_id' => 60, 'page_name' => 'shop', 'views' => 5);
+}
+
+$cards = pg_content_moves_names(array('rising' => array(array('type' => 'product', 'id' => 1), array('type' => 'product', 'id' => 2), array('type' => 'product', 'id' => 3))));
+$labelled = pg_visitors_content_names($shown);
+$answer['written'] = array(
+	'cards'  => array_column($cards['rising'], 'name'),
+	'lists'  => array_column($labelled, 'label'),
+	'api'    => array_column(array_map('api_top_content_present', $labelled), 'label'),
+	'found'  => array(pg_visitors_content_search($shown, 'Desk Lamp'), pg_visitors_content_search($shown, 'LAMP-01')),
+);
 
 // Twice the records, the same reads.
 $pdo->exec("INSERT INTO visitor_content_hourly (stat_date, stat_hour, page_id, page_name, item_type, item_id, views) SELECT stat_date, stat_hour, page_id, page_name || 'x', item_type, item_id + 1000, views FROM visitor_content_hourly WHERE item_type = 'form'");

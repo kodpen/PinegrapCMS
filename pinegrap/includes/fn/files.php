@@ -834,6 +834,9 @@ function pg_clean_up_file_list()
         // The per-screen .ico and PNG favicons; the panel draws each screen's
         // tile from its menu row (includes/fn/panel_favicon.php).
         'assets/icons',
+        // The word list that hid lines of the Site keeper's step "Permission";
+        // the plan's question says what the report is (site_keeper_plan_ask.php).
+        'includes/workspace/site_keeper_left_out.php',
     );
 }
 

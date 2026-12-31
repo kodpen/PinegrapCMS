@@ -463,6 +463,7 @@ function ws_keeper_ask_messages($duties, $lists, $language)
         '- reads: records outside the areas, by KIND, only those the duty needs.',
         '- web: only an address the duty writes. At most ' . WS_KEEPER_WAKES_MAX . ' wakes a duty.',
         '- can: false when the duty cannot be done with these lists; cannot: what of it cannot be done and why, a short sentence each. Never leave something out silently.',
+        '- report: the e-mail the site itself sends to the person who wrote the duty, to tell them what was done. It needs none of the rights in these lists and is never written into cannot. "summary" unless the duty\'s own words ask to be told at once, then "at_once". An e-mail to anybody else (customers, the team, a newsletter) is not the report: where these lists do not hold it, cannot says so.',
         '- wants: the TOPICs the duty asks for that no permission ever holds.',
         '- tokens: your estimate of the tokens one run takes, reading and writing. events_day: about how often its events happen in a day.',
         '- name: a few words. does: what is done at a wake, one or two sentences. Do not write how many publications a day are made: a person sets that number. Write name, does and cannot in ' . $language . '.',

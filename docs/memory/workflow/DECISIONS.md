@@ -1342,8 +1342,9 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-486.md: Which orders may stand on one invoice? (owner, 2026-12-30, poll 13573)
 - decisions-made-product-487.md: How are the seven automatic e-mails without a flow start set up? (owner, 2026-12-30, poll 13602)
 - decisions-made-product-488.md: What new work comes before 2026.11.0 is cut? (owner, 2026-12-30)
-- decisions-made-product-488.md: Which approved steps did he pick? (owner, 2026-12-30, one card each)
+- decisions-made-product-488.md: Which approved steps did he pick? (owner, 2026-12-30 and 31, one card each)
 - decisions-made-product-488.md: What binds a session until the cut?
+- decisions-made-product-489.md: What do Save and Ctrl+S put on the site in the Page Design Studio? (owner, 2026-12-31, poll 13641)
 - decisions-made-product-49.md: Do a customer's WhatsApp message and SMS land in a channel, and are they answered there? (owner, 2026-11-13, #9151)
 - decisions-made-product-49.md: Are the image editor's rows on a phone approved? (owner, 2026-11-13, #8863)
 - decisions-made-product-49.md: Can a layer go under the photo in the image editor? (owner, 2026-11-08, #9198)
@@ -3988,7 +3989,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/site-keeper-heartbeat-service.md: What the licence service does with the field keeper of POST /licenses/verify and the mail it sends for a silent site, as its side told on 2026-12-30; what the site sends for it
 - workspace/site-keeper-heartbeat.md: What the site tells the licence service in the field keeper (site_keeper_heartbeat.php): when, which addresses are sent, and that no answer other than a refusal touches the licence
 - workspace/site-keeper-languages.md: How a post of the Site keeper gets into the site's other languages (site_keeper_languages.php): its texts are read in when it is published, the next run writes them
-- workspace/site-keeper-left-out-told.md: The step "Permission" of the Site keeper: when "no right to send e-mail" is not shown among what was left out, because the keeper's own report goes by e-mail (site_keeper_left_out.php) [decision]
+- workspace/site-keeper-left-out-told.md: The step "Permission" of the Site keeper: why what was left out does not deny the right to send e-mail; the question defines `report` (site_keeper_plan_ask.php) [decision]
 - workspace/site-keeper-licence-answer.md: What the licence's daily answer may carry for the Site keeper: ai.unattended_stop, the model versions that must not run unattended, and how the site compares them (site_keeper_model.php)
 - workspace/site-keeper-look-after.md: After a run of the Site keeper published a post or a page, the site opens it as a signed-out visitor; the run mends once, else the publication is taken back by its own Undo
 - workspace/site-keeper-news-read.md: Site keeper, how the duty that follows sources reads one: a call without tools gives fields, the site checks each quote, the run sees the fields alone; ws_keeper_read_apart, no matter told twice
