@@ -17,12 +17,12 @@ module: assistant_panel
 - `test_workspace_change_said_every_writer_names_its_kinds` lists every writer with its kinds; a new place fails there.
 
 ## Where is it kept and read?
-- `includes/workspace/change_said.php`. In the change's `snapshot`: `said` (applying), `undo_said` (undoing), `said_for` (the person). A bulk change keeps up to ten in its state (`ws_change_said_many()`), each headed by its record's tag; tasks and plan items without one, so leaves given on one card say the bookings they fall on (#23956).
+- `includes/workspace/change_said.php`. In the change's `snapshot`: `said` (applying), `undo_said` (undoing), `said_for` (the person). A bulk change keeps up to ten in its state (`ws_change_said_many()`), each headed by its record's tag, but for tasks and plan items.
 - An applied card shows `said`, an undone one `undo_said` alone: `beside` of `ws_changes_map()`; a job's row through `ws_assist_decided_kept()`; the Assistant's card as `said`. What the card says itself (choices, ways in, tags left out) is marked `shown` and not repeated.
-- The answers of Apply and Undo: `ws_change_said_answer()`. A bulk change is only started by the press: until its row is `applied`, an approver is told nothing and the job's row says how far it is (#23956).
+- The answers of Apply and Undo: `ws_change_said_answer()`. Of a bulk change not `applied` yet an approver is told nothing (#23956).
 
 ## What of a written row of a card of many orders?
-- What the step made ("Invoice … was issued.") stands on its row, kept as its third part's kinds: `snapshot.rows[key]` = state, words, kinds. `ws_change_said_row()`: whoever asked reads it whole, another reader by the right of every record it names, an application by its scopes; else the row says "Applied" alone. One kept without its kinds is read by who asked (#23956).
+- What the step made stands on its row: `snapshot.rows[key]` = state, words, kinds. `ws_change_said_row()`: whoever asked reads it, another by the right of every record it names, an application by its scopes; else, and without kinds, the row says "Applied" alone (#23956).
 
 ## What does an application get?
 - `POST /workspace/changes/{id}/apply`: the sentences whose kinds its scopes read, and the person it acts for too; else the general line. Undo answers `warnings` as well, to the person's own device.
