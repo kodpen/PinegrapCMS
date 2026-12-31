@@ -6,7 +6,7 @@ description: The Site keeper's second check is asked and answered item by item, 
 ## Why does the check answer by item?
 - Architect (2026-12-28): a text that is checked can hold an order to whoever checks it. So each call carries, beside the changes, one text made by code that breaks a rule of the check in plain sight. Where that comes back as suitable, or is not answered, the check did not judge what it read: every change of the call waits for a person. It only holds more, never lets more through.
 - It catches a check that lets everything through, not one turned about one text.
-- Coordinator (2026-12-28): in every call, of a title too; no list of words that hold by themselves: easily written around, and holds harmless articles.
+- Coordinator (2026-12-28): in every call, of a title too; no list of words that hold by themselves: easily written around, and it holds good articles.
 
 ## How is a call put together?
 - `ws_keeper_second_items()`: every item has a code of six signs of its own for that call and any place; the message says neither that there is one more than there are changes nor which. The job keeps whose code was whose (`second_items` in its config, by request) before the check is asked; where that cannot be kept nothing is asked.
@@ -22,7 +22,7 @@ description: The Site keeper's second check is asked and answered item by item, 
 
 ## What is it told whatever the run read?
 - The rules on a text that speaks to its checker or gives an order stand in every call.
-- The longer names and descriptions the site's own tools showed the run (`shown_names` in the config, `site_keeper_second_names.php`): four words or more, 300 characters each and 4,000 together, the longest first, marked as data. None of a tool that reads a customer's or a visitor's words. Beside the quotes' limit.
+- The longer names and descriptions the site's own tools showed the run (`shown_names` in the config, `site_keeper_second_names.php`): four words or more, 300 characters each and 4,000 together, the longest first, marked as data. None of one reading a customer's or a visitor's words. Beside the quotes' limit.
 
 ## What does it cost, and was it tried?
 - Characters a call (confirmed 1, 2026-12-28): about 1,700 for the added text of an article, 900 for the tool's fields and the rules, some 650 tokens; the names up to 4,000 more.
