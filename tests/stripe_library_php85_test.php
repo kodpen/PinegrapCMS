@@ -178,7 +178,7 @@ try {
 }
 ';
 	file_put_contents($script, $code);
-	$process = proc_open(array(PHP_BINARY, $script), array(1 => array('pipe', 'w'), 2 => array('pipe', 'w')), $pipes);
+	$process = proc_open(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($script), array(1 => array('pipe', 'w'), 2 => array('pipe', 'w')), $pipes);
 
 	// Answers the TLS greeting with plain text and hangs up.
 	$peer = @stream_socket_accept($server, 10);
