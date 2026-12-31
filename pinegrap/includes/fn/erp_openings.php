@@ -877,9 +877,11 @@ function erp_openings_dates($account_id = 0, $contact_id = 0)
         }
     }
 
-    foreach (pg_contact_accounts($linked) as $number => $told) {
-        if (isset($dates['account'][$told['id']])) {
-            $dates['contact'][$number] = $dates['account'][$told['id']];
+    $theirs = pg_contact_accounts_all($linked);
+
+    foreach ($linked as $id => $number) {
+        if (in_array($id, $theirs[$number] ?? array(), true)) {
+            $dates['contact'][$number] = $dates['account'][$id];
         }
     }
 

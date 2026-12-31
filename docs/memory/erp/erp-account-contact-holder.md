@@ -11,7 +11,7 @@ module: contact_account
 - Limit: a link made before those lines were written has none. An old account linked by hand to a newer contact counts by the day it was opened, unless the card names it.
 
 ## Which function is asked?
-- `pg_contact_account_id()` the contact's account; `pg_contact_accounts()` for many; `pg_contact_account_all()` where several older links are shown; `pg_contact_account_holder()` and `pg_contact_of_account()` from the account's side; `pg_contact_account_held()` for what an account forbids (deleting, merging).
+- `pg_contact_account_id()` the contact's account; `pg_contact_accounts()` for many; `pg_contact_account_all()` and, for a list, `pg_contact_accounts_all()` where every account of the contact counts (lead records, opening balances, a person's records); `pg_contact_account_holder()` and `pg_contact_of_account()` from the account's side; `pg_contact_account_held()` for what an account forbids (deleting, merging).
 - A query of its own by `erp_accounts.contact_id` breaks the closed list in `tests/contact_account_test.php`.
 
 ## What happens while an account is undecided?
