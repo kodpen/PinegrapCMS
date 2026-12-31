@@ -27,7 +27,7 @@ module: image_editor
 - It sends the changed boxes alone, each with `drawn`, the wording it was opened with, empty included (`picture-text-translation-hand.md`). Ctrl+Enter or Cmd+Enter saves too.
 - All taken: the row closes and the line under the list counts them ("{language}: {n} texts saved.").
 - A refused text keeps its box with the check's sentence under it; one changed elsewhere shows the newer words. The row then stays open on the first of them, the others are saved.
-- A whole refusal (409, 403) or a lost connection is said over the buttons; what was typed stays in the boxes.
+- A whole refusal (409, 403) or a lost connection is said over the buttons, in our words; what was typed stays in the boxes.
 
 ## When is the picture drawn after it?
 - At once, when a page waits for this language's still and every text is translated now ("…saved, picture drawn."). An animation's copy takes minutes with the window open, so it waits for "Draw".
