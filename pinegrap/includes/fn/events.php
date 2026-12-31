@@ -554,6 +554,22 @@ function pg_event_workspace_kept($event, $workspace_on, $rules_rows)
     return $workspace_on ? pg_event_workspace_awaited($event, $rules_rows) : pg_event_rules_name($event, $rules_rows);
 }
 
+// How many days before the last day a start on access.ending is told of: 7
+// where its box says none, 1 to 90.
+define('PG_EVENT_DAYS_BEFORE', 7);
+define('PG_EVENT_DAYS_BEFORE_MAX', 90);
+
+// The days_before of a start box's settings or of its rule, null for none, as
+// a whole number within the limits; an emptied field or a word is 1. Pure.
+function pg_event_days_before($days)
+{
+    if ($days === null) {
+        return PG_EVENT_DAYS_BEFORE;
+    }
+
+    return (is_bool($days) || !is_numeric($days)) ? 1 : (int) max(1, min(PG_EVENT_DAYS_BEFORE_MAX, (float) $days));
+}
+
 // Does one of the rules name this event in an event rule? $rules_rows are
 // ws_scheduled_actions.rules, JSON lists of rules. Pure.
 function pg_event_rules_name($event, $rules_rows)

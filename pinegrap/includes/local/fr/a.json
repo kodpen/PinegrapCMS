@@ -4503,6 +4503,7 @@
     "A submission of this form cannot name a customer: no e-mail address field of the form says whose it is.": "Un envoi de ce formulaire ne peut pas désigner un client : aucun champ d’adresse e-mail du formulaire ne dit à qui il appartient.",
     "A subscription charged by hand from such a card number needs another card afterwards.": "Un abonnement débité à la main depuis un tel numéro de carte a ensuite besoin d’une autre carte.",
     "A subscription could not be created for an order line.": "Un abonnement n’a pas pu être créé pour une ligne de commande.",
+    "A subscription goes on renewing the access, so nothing was sent.": "Un abonnement continue de renouveler l’accès, rien n’a donc été envoyé.",
     "A subscription has room for a delivery address of its own. The subscriptions already there keep the first order's address.": "Un abonnement peut avoir sa propre adresse de livraison. Les abonnements déjà présents gardent l’adresse de la première commande.",
     "A subscription is cancelled": "Un abonnement est annulé",
     "A subscription is changed": "Un abonnement est modifié",

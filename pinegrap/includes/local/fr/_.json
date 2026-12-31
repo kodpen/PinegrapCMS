@@ -1500,6 +1500,7 @@
     "{var:1} days: {var:2} right · {var:3} wrong": "{var:1} jours : {var:2} justes · {var:3} faux",
     "{var:1} day{suffix:1}": "{var:1} jour{suffix:1}",
     "{var:1} day{suffix:1} ago": "Il y a {var:1} jour(s)",
+    "{var:1} day{suffix:1} before the last day": "Jours avant le dernier jour : {var:1}",
     "{var:1} day{suffix:1} left": "{var:1} jour{suffix:1} restant{suffix:1}",
     "{var:1} day{suffix:1} overdue": "{var:1} jour(s) de retard",
     "{var:1} day{suffix:1} {var:2}": "{var:2} {var:1} jour(s)",

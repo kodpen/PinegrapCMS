@@ -7,7 +7,8 @@
  * profile's own days or hours before the last day of a folder access an
  * order gave. The general job's pass takes the rows whose moment fell since
  * the last pass, whose time it keeps in config_text access_ending_mails_at;
- * a renewal moves the end date, so its own moment comes later.
+ * a renewal moves the end date, so its own moment comes later. The same pass
+ * tells the live flows that start on access.ending, each on its own days.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -141,15 +142,46 @@ function pg_access_ending_window_start($stored, $now)
 }
 
 /**
- * The accesses whose moment for a profile may have come: view rights with an
- * end, of a customer whose account is on and has an address, on a folder
- * that is private. The range is a day or two wider than the window; the
+ * The accesses anybody is told the end of: view rights, of a customer whose
+ * account is on and has an address, on a folder that is private.
+ *
+ * @return string FROM and the start of WHERE
+ */
+function pg_access_ending_told_sql()
+{
+    return "FROM aclfolder
+        INNER JOIN user ON user.user_id = aclfolder.aclfolder_user
+        INNER JOIN folder ON folder.folder_id = aclfolder.aclfolder_folder
+        WHERE
+            (aclfolder.aclfolder_rights = 1)
+            AND (folder.folder_access_control_type = 'private')
+            AND (user.user_role = 3)
+            AND (user.user_email <> '')" . pg_user_enabled_sql('user');
+}
+
+/**
+ * The last day of one such access as it is now.
+ *
+ * @param int $user_id
+ * @param int $folder_id
+ * @return string YYYY-MM-DD, 0000-00-00 without an end, '' when it is gone
+ */
+function pg_access_ending_last_day($user_id, $folder_id)
+{
+    return (string) db_value("SELECT aclfolder.expiration_date " . pg_access_ending_told_sql() . "
+            AND (aclfolder.aclfolder_user = '" . (int) $user_id . "')
+            AND (aclfolder.aclfolder_folder = '" . (int) $folder_id . "')");
+}
+
+/**
+ * The accesses whose moment for a profile may have come
+ * (pg_access_ending_told_sql()). The range is a day or two wider than the window; the
  * exact moment is pg_access_ending_due()'s.
  *
  * @param array $profile schedule_length, schedule_unit
  * @param int   $last
  * @param int   $now
- * @return array[] user_id, folder_id, expiration_date
+ * @return array[] user_id, folder_id, folder_name, expiration_date
  */
 function pg_access_ending_rows(array $profile, $last, $now)
 {
@@ -164,17 +196,11 @@ function pg_access_ending_rows(array $profile, $last, $now)
         "SELECT
             aclfolder.aclfolder_user AS user_id,
             aclfolder.aclfolder_folder AS folder_id,
+            folder.folder_name,
             aclfolder.expiration_date
-        FROM aclfolder
-        INNER JOIN user ON user.user_id = aclfolder.aclfolder_user
-        INNER JOIN folder ON folder.folder_id = aclfolder.aclfolder_folder
-        WHERE
-            (aclfolder.aclfolder_rights = 1)
+        " . pg_access_ending_told_sql() . "
             AND (aclfolder.expiration_date >= '" . max(date('Y-m-d', (int) $now), $day($last, '-2 days')) . "')
             AND (aclfolder.expiration_date <= '" . $day($now, '+2 days') . "')
-            AND (folder.folder_access_control_type = 'private')
-            AND (user.user_role = 3)
-            AND (user.user_email <> '')" . pg_user_enabled_sql('user') . "
         ORDER BY aclfolder.expiration_date, aclfolder.aclfolder_user, aclfolder.aclfolder_folder");
 
     return is_array($rows) ? $rows : array();
@@ -259,8 +285,8 @@ function pg_access_ending_renewed_by_subscription($user_id, $folder_id)
  *
  * @param int $user_id
  * @param int $folder_id
- * @return array|null order_id, order_date, legal_acceptance, product_id,
- *                    short_description and the product's sale columns
+ * @return array|null order_id, order_number, order_date, legal_acceptance,
+ *                    product_id, short_description and the product's sale columns
  */
 function pg_access_ending_sale($user_id, $folder_id)
 {
@@ -280,6 +306,7 @@ function pg_access_ending_sale($user_id, $folder_id)
 
     $sale = ($newest === null) ? null : db_item(
         "SELECT
+            orders.order_number,
             orders.order_date,
             orders.legal_acceptance,
             order_items.product_id,
@@ -400,6 +427,120 @@ function pg_access_ending_present_fields($order_id, $folder_id)
 }
 
 /**
+ * The sale behind an access whose end is told of in this pass: due on the
+ * schedule, still given by an order, and nothing goes on renewing it.
+ *
+ * @param array $row      pg_access_ending_rows() row
+ * @param array $schedule schedule_length, schedule_unit, schedule_time
+ * @param int   $last
+ * @param int   $now
+ * @return array|null pg_access_ending_sale(), null when nobody is told
+ */
+function pg_access_ending_told_sale(array $row, array $schedule, $last, $now)
+{
+    $user_id = (int) $row['user_id'];
+    $folder_id = (int) $row['folder_id'];
+    $last_day = (string) $row['expiration_date'];
+
+    // Asked first without the sale, so the queries below are for few rows.
+    if (!pg_access_ending_due($last_day, 0, $schedule, $last, $now)) {
+        return null;
+    }
+
+    $sale = pg_access_ending_sale($user_id, $folder_id);
+
+    return (
+        ($sale === null)
+        || !pg_access_ending_due($last_day, (int) $sale['order_date'], $schedule, $last, $now)
+        || pg_access_ending_held_longer($user_id, $folder_id, $last_day)
+        || pg_access_ending_renewed_by_subscription($user_id, $folder_id)
+    ) ? null : $sale;
+}
+
+/**
+ * The days before the last day the live flows start on, each number once
+ * (pg_event_days_before()). With the Workspace off only a flow's own start
+ * hears an event (pg_event_record()).
+ *
+ * @return int[] empty while none waits
+ */
+function pg_access_ending_flow_days()
+{
+    $workspace = defined('WORKSPACE_ENABLED') && WORKSPACE_ENABLED;
+
+    if (
+        (!$workspace && !(function_exists('pg_flows_enabled') && pg_flows_enabled()))
+        || !pg_schema_has('ws_scheduled_actions')
+        || (!$workspace && !pg_schema_has('ws_scheduled_actions', 'flow_id'))
+    ) {
+        return array();
+    }
+
+    $rows = db_items("SELECT rules FROM ws_scheduled_actions
+        WHERE (status = 'active')" . ($workspace ? '' : ' AND (flow_id > 0)') . " AND (rules LIKE '%access.ending%')");
+    $days = array();
+
+    foreach (is_array($rows) ? $rows : array() as $row) {
+        $rules = json_decode((string) $row['rules'], true);
+
+        foreach (is_array($rules) ? $rules : array() as $rule) {
+            if (is_array($rule) && (($rule['type'] ?? '') === 'event') && (($rule['event'] ?? '') === 'access.ending')) {
+                $days[pg_event_days_before($rule['days_before'] ?? null)] = true;
+            }
+        }
+    }
+
+    $days = array_keys($days);
+    sort($days);
+
+    return $days;
+}
+
+/**
+ * Tells the flows of one access, when it is due and nothing goes on renewing
+ * it. The event carries ids and plain facts; the link to buy again is built
+ * by the e-mail box as its mail goes.
+ *
+ * @param array $row  pg_access_ending_rows() row
+ * @param int   $days the days before the last day
+ * @param int   $last
+ * @param int   $now
+ * @return bool whether it was told
+ */
+function pg_access_ending_flow_tell(array $row, $days, $last, $now)
+{
+    $sale = pg_access_ending_told_sale($row, pg_access_ending_flow_schedule($days), $last, $now);
+
+    if ($sale === null) {
+        return false;
+    }
+
+    pg_event_record('access.ending', array(
+        'user_id'      => (int) $row['user_id'],
+        'folder_id'    => (int) $row['folder_id'],
+        'folder_name'  => (string) $row['folder_name'],
+        'last_day'     => (string) $row['expiration_date'],
+        'days_before'  => (int) $days,
+        'order_id'     => (int) $sale['order_id'],
+        'order_number' => pg_event_number($sale['order_number'] ?? ''),
+        '_key'         => (int) $row['user_id'] . ':' . (int) $row['folder_id'] . ':' . $row['expiration_date'] . ':' . (int) $days,
+    ));
+
+    return true;
+}
+
+/**
+ * The days of a flow's start as a profile's schedule: at any time. Pure.
+ *
+ * @param int $days
+ * @return array schedule_length, schedule_unit, schedule_time
+ */
+function pg_access_ending_flow_schedule($days)
+{
+    return array('schedule_length' => (int) $days, 'schedule_unit' => 'days', 'schedule_time' => '00:00:00');
+}
+
+/**
  * Makes the campaign of one access for one profile, when it is due and
  * nothing goes on renewing it.
  *
@@ -414,20 +555,9 @@ function pg_access_ending_mail_send(array $row, array $profile, $last, $now)
     $user_id = (int) $row['user_id'];
     $folder_id = (int) $row['folder_id'];
     $last_day = (string) $row['expiration_date'];
+    $sale = pg_access_ending_told_sale($row, $profile, $last, $now);
 
-    // Asked first without the sale, so the queries below are for few rows.
-    if (!pg_access_ending_due($last_day, 0, $profile, $last, $now)) {
-        return false;
-    }
-
-    $sale = pg_access_ending_sale($user_id, $folder_id);
-
-    if (
-        ($sale === null)
-        || !pg_access_ending_due($last_day, (int) $sale['order_date'], $profile, $last, $now)
-        || pg_access_ending_held_longer($user_id, $folder_id, $last_day)
-        || pg_access_ending_renewed_by_subscription($user_id, $folder_id)
-    ) {
+    if ($sale === null) {
         return false;
     }
 
@@ -502,6 +632,19 @@ function pg_access_ending_mails_run($now)
             } catch (\Throwable $exception) {
                 log_activity(pg_log_lang(array(
                     'string' => 'The access ends soon mail of user {var:1} for folder {var:2} could not be prepared: {var:3}',
+                    'vars'   => array((int) $row['user_id'], (int) $row['folder_id'], $exception->getMessage()),
+                )), 'UNKNOWN');
+            }
+        }
+    }
+
+    foreach (pg_access_ending_flow_days() as $days) {
+        foreach (pg_access_ending_rows(pg_access_ending_flow_schedule($days), $last, $now) as $row) {
+            try {
+                pg_access_ending_flow_tell($row, $days, $last, $now);
+            } catch (\Throwable $exception) {
+                log_activity(pg_log_lang(array(
+                    'string' => 'The flows waiting for the end of access could not be told of user {var:1} and folder {var:2}: {var:3}',
                     'vars'   => array((int) $row['user_id'], (int) $row['folder_id'], $exception->getMessage()),
                 )), 'UNKNOWN');
             }
