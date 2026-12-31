@@ -982,7 +982,7 @@
     "Carried the changes of \"{var:1}\" over into its draft": "\"{var:1}\" sayfasındaki değişiklikler taslağına taşındı",
     "Carried whole": "Tamamen aktarıldı",
     "Carrier": "Taşıyıcı",
-    "Carrier (the orders of this invoice went by different ones: {var:1}; write the one the document states)": "Kargo firması (bu faturanın siparişleri farklı firmalarla gitti: {var:1}; belgede yazacak olanı girin)",
+    "Carrier (the orders of this invoice went by different ones: {var:1}; write the one the document states)": "Taşıyıcı (bu faturanın siparişleri farklı firmalarla gitti: {var:1}; belgede yazacak olanı girin)",
     "Carrier Code": "Kargo Firması Kodu",
     "Carrier Labels": "Kargo Etiketleri",
     "Carrier Scorecard": "Kargo Karnesi",
