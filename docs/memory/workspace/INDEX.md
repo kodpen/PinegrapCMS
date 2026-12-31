@@ -837,6 +837,7 @@
 - mail-phone-pane.md: A WhatsApp or SMS conversation in the Incoming e-mail reading pane: the number in the head, no Add to my calendar, no Forward as e-mail, and its Reply by WhatsApp or SMS
 - mail-phone-reply-files.md: A WhatsApp answer's file and template (WA14b, #9446): Meta's kinds and sizes before the queue, the upload at the send, templates with typed values after the 24 hours, Send again
 - mail-phone-reply.md: Reply by WhatsApp from a Workspace conversation (WA14a #9405, WA14b #9446): text or a file inside the 24 hours, a template after them, the queue row, its outcome, Send again, the drawer
+- mail-phone-shared-number.md: The first WhatsApp or SMS message from a phone number that stands on several contact cards: opened without a contact, or with the one card the WhatsApp profile name fits [decision: here]
 - mail-priority-hours.md: A support box's first-answer hours per priority (Low, High, Urgent beside Normal's), their settings key, the order rule Low ≥ Normal ≥ High ≥ Urgent and where the target is used [decision: here]
 - mail-priority-source.md: A support request's priority and source on its mail conversation (help centre HC7): columns, filter, pane select, first-answer hours per priority, the source label and its link back [decision: decisions-made-schema-54.md]
 - mail-priority-triage-hunt.md: Bug hunt of a support conversation's priority and source and of Pinegrap AI's mail suggestion (PR #16924): what was fixed, what read clean, what was left

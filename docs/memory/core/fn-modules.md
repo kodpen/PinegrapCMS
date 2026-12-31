@@ -277,7 +277,7 @@ description: Generated from the module field of the memory files: each includes/
 - `contact_number_since`: [[contact-number-hunt]], [[contact-number-since]], [[contact-number-since-lists]]
 - `contact_of_person`: [[contact-of-person]], [[contact-of-person-names]], [[edit-contact-query-count]], [[family-shares-address-hunt]], [[member-moves-shared-address]]
 - `contact_order_list`: [[contact-orders-list]]
-- `contact_phone_held`: [[mail-phone-number-holder]]
+- `contact_phone_held`: [[mail-phone-number-holder]], [[mail-phone-shared-number]]
 - `contact_phone_search`: [[api-customers-phone]], [[contact-phone-search]]
 - `contact_postal_block`: [[yearly-round-hunt]]
 - `contact_unasked`: [[create-contact-opt-in]], [[new-contact-keeps-opt-out]], [[opt-in-not-asked]]
