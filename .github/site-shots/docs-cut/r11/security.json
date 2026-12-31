@@ -190,18 +190,13 @@
 },
 {
 "op": "text",
-"old": "<strong>Session &amp; Password</strong>",
-"new": "<strong>Passwords and sessions</strong>"
+"old": "<strong>Device</strong>, <strong>Two-Step Verification</strong>, <strong>Sign in with Google</strong> and",
+"new": "<strong>Sign-in attempts</strong>, <strong>Two-step verification</strong>, <strong>Devices</strong>, <strong>Sign in with Google, Microsoft and Apple</strong>, <strong>Forms and spam</strong> and"
 },
 {
 "op": "text",
-"old": "<strong>Device</strong>,",
-"new": "<strong>Sign-in attempts</strong>, <strong>Devices</strong>,"
-},
-{
-"op": "text",
-"old": "<strong>Registration &amp; Membership</strong>",
-"new": "<strong>Registration and membership</strong>"
+"old": "controls how requests are filtered: <strong>Firewall</strong>, <strong>Bot Filtering</strong>, <strong>IP Lists</strong> and <strong>HTTPS and Security Headers</strong>.",
+"new": "controls how requests are filtered: <strong>HTTPS</strong>, <strong>Firewall</strong>, <strong>Limits</strong>, <strong>Bots</strong>, <strong>Addresses</strong>, <strong>Countries</strong>, <strong>Trusted proxies</strong> and <strong>Logs</strong>."
 },
 {
 "op": "text",
@@ -230,8 +225,8 @@
 },
 {
 "op": "text",
-"old": "You set it up under <strong>Site Settings › Firewall and HTTPS › Firewall</strong>. The <strong>Firewall Log</strong> button in the card header opens the <a href=\"/security#waf-log\">Firewall Log</a>.",
-"new": "You set it up under <strong>Site Settings › Firewall and HTTPS › Firewall</strong>. <strong>Open the firewall log</strong> in the <strong>Logs</strong> row opens the <a href=\"/security#waf-log\">Firewall Log</a>."
+"old": "The <strong>Firewall Log</strong> button in the card header opens the",
+"new": "<strong>Open the firewall log</strong> in the <strong>Logs</strong> row opens the"
 },
 {
 "op": "text",
@@ -388,6 +383,14 @@
 [
 "Reset Encryption Key",
 "Reset the encryption key"
+],
+[
+"Session (?:&amp;|&) Password",
+"Passwords and sessions"
+],
+[
+"Registration (?:&amp;|&) Membership",
+"Registration and membership"
 ]
 ]
 }

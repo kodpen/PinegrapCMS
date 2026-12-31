@@ -14,11 +14,6 @@
 },
 {
 "op": "text",
-"old": "group appears only when <strong>Enable Affiliate Program</strong> is on (**Site",
-"new": "group appears only when the affiliate programme is turned on (**Site"
-},
-{
-"op": "text",
 "old": "are available only when <strong>Enable Affiliate Program</strong> is on in",
 "new": "are available only when the affiliate programme is turned on in"
 },
@@ -64,6 +59,10 @@
 [
 "Group Offer",
 "Group offer"
+],
+[
+"Enable Affiliate Program",
+"Turn on the affiliate programme"
 ]
 ]
 }

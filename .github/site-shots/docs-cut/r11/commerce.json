@@ -14,11 +14,6 @@
 },
 {
 "op": "text",
-"old": "in tables** off in the commerce settings",
-"new": "in tables** off in the commerce settings"
-},
-{
-"op": "text",
 "old": "(<strong>Enable Barcode Feature</strong> and <strong>Default Barcode Type</strong> in",
 "new": "(<strong>Barcodes</strong> and <strong>Default barcode type</strong> in"
 },
