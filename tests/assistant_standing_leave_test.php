@@ -25,6 +25,7 @@ if (!defined('PG_API_PANEL')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/standing_leave.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/standing_site_card.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistants_permission_save.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(__DIR__ . '/helpers/php_run.php');
 
@@ -122,6 +123,8 @@ function db($sql) {
 		allow($m[1], $m[2], $m[3], $m[4], $m[5]); db::$hit = 1;
 	} elseif (preg_match("/^DELETE FROM ws_standing_leaves WHERE id = '(\d+)'/", $sql, $m)) {
 		db::$hit = isset($GLOBALS['leaves'][$m[1]]) ? 1 : 0; unset($GLOBALS['leaves'][$m[1]]);
+	} elseif (preg_match("/^UPDATE api_apps SET scopes = '(.*?)', updated.* WHERE id = '(\d+)'/s", $sql, $m)) {
+		$GLOBALS['apps'][$m[2]] = json_decode(stripslashes($m[1]), true); db::$hit = 1;
 	}
 	return true;
 }
@@ -671,6 +674,55 @@ PHP
 	pg_assert_true($ran['no table']);
 }
 
+// Two assistants on one application, a stop moved in the window of the first:
+// "Proposes" is that assistant's alone, "Reads" and "Off" take the write
+// permission from both.
+function test_standing_leave_a_stop_of_the_window_and_the_other_assistant()
+{
+	$code = '';
+
+	foreach (array('ws_claude_scopes_of', 'ws_standing_site_card_save', 'ws_standing_site_app', 'ws_standing_site_follow', 'ws_permission_window_kinds', 'ws_permission_window_scopes', 'ws_permission_window_write', 'ws_permission_window_leaves') as $name) {
+		$code .= str_replace('mysqli_affected_rows(', 'mysqli_affected(', pg_test_function_source($name)) . "\n";
+	}
+
+	$code = preg_replace('/^\s*require_once\([^;]*bootstrap\.php\'\);$/m', '', $code);
+
+	$ran = standing_leave_test_run('define("PG_API_PANEL", true); require_once(PG_FUNCTIONS_DIR . "/includes/fn/api_gate.php"); pg_api_panel_require("scopes");' . "\n" . $code . <<<'PHP'
+function ws_ai_config($fresh = false) { return array('app_id' => 40); }
+function ws_claude_config($fresh = false) { return array('app_id' => 41); }
+function pg_audit_fetch() { return array(); } function pg_audit_record() {}
+$agents = array(12 => 40);
+$run = function ($moved, $given = array('ai', 'model:12', 'claude'), $scopes = array('offers:write', 'products:write')) use (&$apps, &$leaves, &$people, &$log) {
+	$leaves = array(); $log = array(); $apps = array(40 => $scopes, 41 => array('offers:write', 'products:write'));
+	foreach ($given as $key) { allow(0, 0, $key, 'product', 1); }
+	allow(0, 0, 'model:12', 'offer', 1); allow(3, 0, 'model:12', 'product', 3); allow(0, 8, 'ai', 'product', 3);
+	$done = ws_permission_window_write($people[2], array('id' => 40, 'name' => 'App', 'api_key' => 'k'), $moved, api_scope_groups(), 'ada') && ws_permission_window_leaves($people[2], 'ai', $moved);
+	return array($done, array_values(array_map(function ($row) { return $row['assistant'] . ' ' . $row['kind'] . ' ' . $row['user_id'] . ' ' . $row['channel_id']; }, $leaves)), count(preg_grep('/was taken back/', $log)));
+};
+$out['proposes'] = $run(array('products' => 'write'));
+$out['reads'] = $run(array('products' => 'read'));
+$out['off'] = $run(array('products' => ''));
+$out['without asking'] = $run(array('products' => 'alone'), array('model:12', 'claude'));
+$out['another permission'] = $run(array('orders' => 'read'));
+$out['given again'] = $run(array('products' => 'alone'), array('model:12', 'claude'), array('offers:write', 'products:read'));
+PHP
+	);
+
+	if ($ran === null) {
+		return;
+	}
+
+	$rest = array('model:12 offer 0 0', 'model:12 product 3 0', 'ai product 0 8');
+	$both = array('model:12 product 0 0', 'claude product 0 0');
+
+	pg_assert_same(array(true, array_merge($both, $rest), 1), $ran['proposes'], 'the write permission stays, and with it the other assistant\'s');
+	pg_assert_same(array(true, array_merge(array('claude product 0 0'), $rest), 2), $ran['reads'], 'both lose it, each with its line in the Site Log');
+	pg_assert_same(array(true, array_merge(array('claude product 0 0'), $rest), 2), $ran['off']);
+	pg_assert_same(array(true, array_merge($both, $rest, array('ai product 0 0')), 0), $ran['without asking']);
+	pg_assert_same(array(true, array_merge(array('ai product 0 0'), $both, $rest), 0), $ran['another permission']);
+	pg_assert_same(array(true, array_merge(array('claude product 0 0'), $rest, array('ai product 0 0')), 1), $ran['given again'], 'the other assistant\'s does not come back with the write permission');
+}
+
 // Every statement that changes an application's scopes or takes the
 // application away, by file; a new one is named here with what it calls.
 function test_standing_leave_every_writer_of_scopes_takes_it_back()
@@ -681,8 +733,7 @@ function test_standing_leave_every_writer_of_scopes_takes_it_back()
 		'api_settings.php UPDATE' => $follow,
 		'includes/api/device_switch.php UPDATE' => $follow,
 		'includes/fn/assistant_permission.php UPDATE' => $follow,
-		// The window writes the stops it was given, each with its own.
-		'includes/workspace/assistants_permission_save.php UPDATE' => '/ws_standing_site_card_save\(/',
+		'includes/workspace/assistants_permission_save.php UPDATE' => $follow,
 		// The documentation screen's credential of 15 minutes.
 		'api_docs.php DELETE' => '/Temporary credential for the documentation screen/',
 		'includes/api/maintenance.php DELETE' => null,

@@ -10,7 +10,8 @@ description: Site Settings › Assistants and agents, the window "<name>'s permi
 
 ## What does a stop write?
 - Off: no scope of the permission. Reads: its read scope. Proposes: its write scope. Without asking: the write scope and the site's standing permission of that kind (`workspace/assistant-standing-leave.md`).
-- Any other stop takes the standing permission back; None does so for all of them.
+- Any other stop takes this assistant's standing permission back; None does so for each kind.
+- "Proposes" keeps the write scope, so another assistant on the same application keeps its own. "Reads" and "Off" take the scope away, and with it the site's standing permission of every assistant on that application (`ws_standing_site_follow()`).
 - Whichever Save of the pane comes next writes them, also after the window was shut with its X (`ws_permission_window_sent()`); Cancel puts them back.
 - Only moved permissions are written: a scope the picker does not offer now (a module that is off) stays as stored, and an untouched save writes nothing.
 
