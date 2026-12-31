@@ -507,7 +507,24 @@ function pg_order_preview_billing_recipient_address(array $order, array $recipie
 }
 
 /**
- * pg_order_preview_billing_recipient_address() written on the order.
+ * The country and state to take off an order that is sent without an address:
+ * the page wrote them while it was drawn, for the tax of a line that is not in
+ * the cart any more, and the buyer never saw them. Pure.
+ *
+ * @param array $order the address columns of the order
+ * @return array column => '', empty when an address stands beside them
+ */
+function pg_order_preview_billing_drawn_place(array $order)
+{
+    $typed = trim(($order['billing_address_1'] ?? '') . ($order['billing_address_2'] ?? '') . ($order['billing_city'] ?? '') . ($order['billing_zip_code'] ?? ''));
+    $place = trim(($order['billing_country'] ?? '') . ($order['billing_state'] ?? ''));
+
+    return (($typed === '') && ($place !== '')) ? array('billing_country' => '', 'billing_state' => '') : array();
+}
+
+/**
+ * pg_order_preview_billing_recipient_address() written on the order, else
+ * what pg_order_preview_billing_drawn_place() takes off it.
  *
  * @param int $order_id
  * @return void
@@ -517,8 +534,9 @@ function pg_order_preview_billing_from_recipient($order_id)
     $kept = $_SESSION['ecommerce']['billing_from_recipient'] ?? null;
     $kept = (is_array($kept) && ($kept['order_id'] === (int) $order_id)) ? $kept : array();
     $named = (int) ($kept['ship_to_id'] ?? 0);
+    $order = (array) db_item("SELECT " . implode(', ', pg_order_preview_billing_address_columns()) . " FROM orders WHERE id = '" . (int) $order_id . "'");
     $address = pg_order_preview_billing_recipient_address(
-        (array) db_item("SELECT " . implode(', ', pg_order_preview_billing_address_columns()) . " FROM orders WHERE id = '" . (int) $order_id . "'"),
+        $order,
         $recipients = (array) db_items("SELECT id, address_1, address_2, city, state, zip_code, country, address_verified FROM ship_tos WHERE order_id = '" . (int) $order_id . "'" . pg_ship_to_active_sql()),
         $kept['address'] ?? null,
         $named);
@@ -527,6 +545,8 @@ function pg_order_preview_billing_from_recipient($order_id)
         $verified = array_column($recipients, 'address_verified', 'id');
         pg_order_billing_write($order_id, $address + array('billing_address_verified' => $verified[$named] ?? reset($verified)));
         $_SESSION['ecommerce']['billing_from_recipient'] = array('order_id' => (int) $order_id, 'address' => $address, 'ship_to_id' => isset($verified[$named]) ? $named : 0);
+    } elseif ($place = pg_order_preview_billing_drawn_place($order)) {
+        pg_order_billing_write($order_id, $place);
     }
 }
 

@@ -218,3 +218,18 @@ function test_order_preview_billing_shipping_box_follows_its_recipient()
 	pg_assert_same(array(), $address($taken, array($other), $taken, 3), 'never the address of another one, once it is gone');
 	pg_assert_same('1 Gift St', $address(array(), array($other), $taken, 3)['billing_address_1'] ?? null, 'an emptied order takes its one recipient');
 }
+
+// The country is written while the page is drawn, for the tax. Once the taxed
+// line is gone no address is asked, and the order names no country either.
+function test_order_preview_billing_drawn_country_does_not_stay_alone()
+{
+	$place = 'pg_order_preview_billing_drawn_place';
+
+	pg_assert_same(array('billing_country' => '', 'billing_state' => ''), $place(array('billing_country' => 'US', 'billing_state' => '', 'billing_address_1' => '')));
+	pg_assert_same(array(), $place(array('billing_country' => 'US', 'billing_state' => 'TX', 'billing_address_1' => '5 Elm St')), 'an address of the order stays');
+	pg_assert_same(array(), $place(array('billing_country' => null, 'billing_state' => '')), 'nothing to take off');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_preview_billing.php');
+	$write = (int) strpos($source, 'function pg_order_preview_billing_from_recipient(');
+	pg_assert_contains('pg_order_preview_billing_drawn_place($order)', substr($source, $write, 2500));
+}
