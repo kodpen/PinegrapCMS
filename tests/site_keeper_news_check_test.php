@@ -344,7 +344,7 @@ PHP
 	pg_assert_same(array('https://paper.example/9', 'https://paper.example/feed', 'https://paper.example/1', 'https://paper.example/3'), array_values(array_unique(array_merge(array('https://paper.example/9', 'https://paper.example/feed'), $config['read_addresses']))));
 	pg_assert_same(array('https://paper.example/9', 'https://paper.example/1', 'https://paper.example/3'), array_column($config['read_facts'], 'url'), 'they are taken back from the second check too');
 	pg_assert_same(array(array('pass_read', array('source' => 'web', 'name' => 'paper.example/2', 'refused' => 'order')), array('left_out', array('name' => 'paper.example/2', 'why' => 'order', 'said' => 'The pier number 2 opens.', 'asked' => 'together'))), $logged);
-	pg_assert_same(array(5, true), array($calls, $given), 'the reader, one question of three and three of one; what was left out was read');
+	pg_assert_same(array(4, true), array($calls, $given), 'the reader, one question of three and two of one; what was left out was read');
 	pg_assert_contains('refused this address', $ran['refused later'][0]['note']);
 	pg_assert_same(array(false, 0), array(isset($ran['refused later'][0]['data']), $ran['refused later'][1]));
 
