@@ -417,7 +417,7 @@ function erp_api_receipts_unallocate($params)
     }
 
     // Read while the allocation still stands.
-    $orders = array_intersect_key(erp_txn_orders_to_wait($ledger_id), array((int) $settlement['id'] => true));
+    $orders = erp_orders_to_wait_of(erp_txn_orders_to_wait($ledger_id), (int) $settlement['id']);
 
     api_dry_run_stop('unallocated', 'erp_receipt', array(
         'id' => (int) $row['id'],
