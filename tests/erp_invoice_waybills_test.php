@@ -136,10 +136,12 @@ function pg_schema_has() { return true; }
 function erp_edoc_invoice_party_editable($invoice) { return true; }
 function erp_invoice_for_order($order_id) { return isset($GLOBALS["days"][$order_id]) ? 90 : 0; }
 function erp_order_shipment($order_id) { return array("shipment_date" => $GLOBALS["days"][$order_id], "carrier_title" => "", "carrier_vkn" => ""); }
-function db_values($sql) { return array_keys($GLOBALS["days"]); }
 function db_value($sql) { return null; }
 function db_item($sql) { return $GLOBALS["invoice"]; }
-function db_items($sql) { return $GLOBALS["notes"]; }
+function db_items($sql) {
+	if (strpos($sql, "FROM erp_invoice_items") === false) { return $GLOBALS["notes"]; }
+	return array_map(function ($order_id) { return array("order_id" => $order_id); }, array_keys($GLOBALS["days"]));
+}
 function erp_query($sql) { if (preg_match("/shipment_date = \'([^\']*)\'/", $sql, $found)) { $GLOBALS["writes"][] = $found[1]; } return true; }
 function erp_test_matched() { return 1; }
 require $pg_dir . "/includes/erp/invoice_orders.php";

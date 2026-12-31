@@ -86,6 +86,9 @@ function db_items($sql)
 	if (strpos($sql, 'FROM shipping_tracking_numbers') !== false) {
 		return $GLOBALS['parcels'];
 	}
+	if (strpos($sql, 'FROM erp_invoice_items') !== false) {
+		return array();
+	}
 	foreach ($GLOBALS['ship_dates'] as $index => $date) {
 		if (strpos($sql, 'FROM order_items') !== false) {
 			$rows[] = array('id' => $index + 1, 'order_id' => '5', 'ship_to_id' => $index + 1, 'quantity' => '1', 'show_shipped_quantity' => (string) $GLOBALS['sent'], 'shipped_quantity' => (string) $GLOBALS['sent']);
