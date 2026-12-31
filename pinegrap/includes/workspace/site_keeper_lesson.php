@@ -167,7 +167,7 @@ function ws_keeper_lesson_label($about)
 function ws_keeper_lesson_why($viewer, $change_id, $why)
 {
     $change = db_item("SELECT * FROM ws_ai_changes WHERE id = '" . (int) $change_id . "'");
-    $why = ws_keeper_one_line($why, WS_KEEPER_LINE_MAX - 160);
+    $why = ws_keeper_one_line($why, WS_KEEPER_LINE_MAX - 160, $read);
     $line = null;
 
     if (is_array($change) && ((string) $change['status'] === 'undone') && ((int) $change['undone_by'] === (int) ($viewer['id'] ?? 0)) && ($why !== '')) {
@@ -180,7 +180,7 @@ function ws_keeper_lesson_why($viewer, $change_id, $why)
         return array('ok' => false, 'error' => lang('That line is no longer in the notebook.'));
     }
 
-    $refused = ws_keeper_line_refusal(array('about' => '', 'text' => $why), '', ws_keeper_opened_names(array($line['record'])));
+    $refused = ws_keeper_line_refusal(array('about' => '', 'text' => $why), '', ws_keeper_opened_names(array($line['record'])), $read);
 
     if ($refused !== '') {
         return array('ok' => false, 'error' => $refused);
@@ -219,13 +219,13 @@ function ws_keeper_judge($viewer, $job_id, $good, $why, $now)
         return array('ok' => false, 'error' => lang('This run has not ended, or its duty is no longer allowed.'));
     }
 
-    $why = ws_keeper_one_line($why, WS_KEEPER_LINE_MAX - 160);
+    $why = ws_keeper_one_line($why, WS_KEEPER_LINE_MAX - 160, $read);
 
     if (!$good && ($why === '')) {
         return array('ok' => false, 'error' => lang('Say what it should do differently.'));
     }
 
-    $refused = ($why === '') ? '' : ws_keeper_line_refusal(array('about' => '', 'text' => $why), '', ws_keeper_opened_names(ws_keeper_judged_opened($job)));
+    $refused = ($why === '') ? '' : ws_keeper_line_refusal(array('about' => '', 'text' => $why), '', ws_keeper_opened_names(ws_keeper_judged_opened($job)), $read);
 
     if ($refused !== '') {
         return array('ok' => false, 'error' => $refused);

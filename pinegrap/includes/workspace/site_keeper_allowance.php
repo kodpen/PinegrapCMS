@@ -450,7 +450,9 @@ function ws_keeper_stop_tell($keeper, $code, $about, $duty, $now)
  */
 function ws_keeper_agent_is($assistant)
 {
-    return (bool) preg_match('/^agent:[1-9][0-9]*$/D', (string) $assistant);
+    $id = (strncmp((string) $assistant, 'agent:', 6) === 0) ? (string) substr((string) $assistant, 6) : '';
+
+    return ctype_digit($id) && ($id[0] !== '0');
 }
 
 /**
@@ -507,7 +509,7 @@ function ws_keeper_job_stop($job, $changes, $now, $log = true)
 
     $keeper = ws_site_keeper();
     $values = array();
-
+    $box = (string) ($job['node_id'] ?? '');
     $outside = ws_keeper_agent_is($job['assistant'] ?? '');
 
     if ($outside) {
@@ -518,7 +520,7 @@ function ws_keeper_job_stop($job, $changes, $now, $log = true)
     // site has one keeper.
     if (!ws_site_keeper_acts($keeper) || ((string) $keeper['assistant'] !== (string) ($job['assistant'] ?? '')) || ($outside && !ws_keeper_outside_may((string) $job['assistant']))) {
         $values = array('why' => 'paused');
-    } elseif (isset(ws_keeper_stops($keeper['id'])['stops']['paused'][preg_replace('/^d_/', '', (string) ($job['node_id'] ?? ''))])) {
+    } elseif (isset(ws_keeper_stops($keeper['id'])['stops']['paused'][(strncmp($box, 'd_', 2) === 0) ? (string) substr($box, 2) : $box])) {
         $values = array('why' => 'duty_held');
     } elseif (ws_keeper_model_stopped((string) $keeper['assistant'], $now) !== '') {
         $values = array('why' => 'model');

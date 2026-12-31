@@ -276,14 +276,15 @@ function ws_site_keeper_wake_run($job, $args, $now, $keep = true)
     }
 
     // One character over its most is left on, for the refusal by length.
-    $args['matter'] = ws_keeper_one_line($args['matter'] ?? '', WS_SITE_KEEPER_WAKE_MATTER + 1);
-    $args['note'] = ws_keeper_one_line($args['note'] ?? '', WS_SITE_KEEPER_WAKE_NOTE + 1);
+    $named = $read = true;
+    $args['matter'] = ws_keeper_one_line($args['matter'] ?? '', WS_SITE_KEEPER_WAKE_MATTER + 1, $named);
+    $args['note'] = ws_keeper_one_line($args['note'] ?? '', WS_SITE_KEEPER_WAKE_NOTE + 1, $read);
     $names = ws_keeper_opened_names(ws_keeper_run_kept((int) $job['id'])['opened']);
-    $refused = ws_keeper_line_refusal(array('about' => $args['matter'], 'text' => $args['note']), (string) $duty['text'], $names);
+    $refused = ws_keeper_line_refusal(array('about' => $args['matter'], 'text' => $args['note']), (string) $duty['text'], $names, $named && $read);
 
     if ($refused !== '') {
         // Refused without the note too: then it is the matter's.
-        $matter = ws_keeper_line_refusal(array('about' => $args['matter'], 'text' => ''), '', $names) !== '';
+        $matter = ws_keeper_line_refusal(array('about' => $args['matter'], 'text' => ''), '', $names, $named) !== '';
 
         return array('error' => 'Refused: ' . $refused, 'field' => $matter ? 'matter' : 'note');
     }
@@ -377,7 +378,8 @@ function ws_site_keeper_wakes_dropped($keeper_id, $from, $to)
 function ws_site_keeper_wake_of($run_id)
 {
     $key = ws_site_keeper_wakes_ready() ? (string) db_value("SELECT start_key FROM ws_flow_runs WHERE id = '" . (int) $run_id . "'") : '';
-    $row = preg_match('/\Awake:([1-9][0-9]*)\z/', $key, $found) ? db_item("SELECT id, job_id, duty, matter, note, outside, chain, due_at FROM ws_site_keeper_wakes WHERE id = '" . (int) $found[1] . "'") : null;
+    $id = (strncmp($key, 'wake:', 5) === 0) ? (string) substr($key, 5) : '';
+    $row = (ctype_digit($id) && ($id[0] !== '0')) ? db_item("SELECT id, job_id, duty, matter, note, outside, chain, due_at FROM ws_site_keeper_wakes WHERE id = '" . (int) $id . "'") : null;
 
     return is_array($row) ? array('id' => (int) $row['id'], 'note' => (string) $row['note'], 'outside' => ((int) $row['outside'] === 1), 'chain' => (int) $row['chain'], 'due_at' => (int) $row['due_at'],
         'job_id' => (int) $row['job_id'], 'carries' => ws_site_keeper_wake_carries($row)) : null;

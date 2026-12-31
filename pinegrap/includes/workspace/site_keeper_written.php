@@ -17,30 +17,39 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_reading.php');
+
 /**
- * A text on one line, its blanks folded, cut at $max characters. Pure.
+ * A text on one line, its blanks folded, cut at $max characters. One the
+ * pattern gave up on is given back with its blanks as they stand. Pure.
  *
  * @param mixed $text
  * @param int   $max
+ * @param bool  $read ws_keeper_reading()
  * @return string
  */
-function ws_keeper_one_line($text, $max)
+function ws_keeper_one_line($text, $max, &$read = null)
 {
     $text = is_scalar($text) ? mb_convert_encoding((string) $text, 'UTF-8', 'UTF-8') : '';
+    $done = true;
+    $line = ws_keeper_reading('replace', '/[\s\p{Cc}\x{2028}\x{2029}]+/u', $text, $done, ' ');
+    $read = (($read === null) || $read) && $done;
 
-    return trim(mb_substr(trim((string) preg_replace('/[\s\p{Cc}\x{2028}\x{2029}]+/u', ' ', $text)), 0, (int) $max));
+    return trim(mb_substr(trim($done ? $line : $text), 0, (int) $max));
 }
 
 /**
  * Why a line may not be kept, '' when it may: what the memory others read
- * refuses, a customer's name, the duty's own text. Pure but for lang().
+ * refuses, a customer's name, the duty's own text, or that one of them was
+ * not read to its end. Pure but for lang().
  *
  * @param array    $line  about, text
  * @param string   $duty  the duty's text
  * @param string[] $names of the customers whose records the run opened
+ * @param bool     $read  whether the line itself was (ws_keeper_one_line())
  * @return string
  */
-function ws_keeper_line_refusal($line, $duty, $names)
+function ws_keeper_line_refusal($line, $duty, $names, $read = true)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/memory_secrets.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_memory_write.php');
@@ -50,24 +59,28 @@ function ws_keeper_line_refusal($line, $duty, $names)
         return $secret['error'];
     }
 
-    $fold = function ($text) {
-        return ws_memory_record_fold(ws_keeper_one_line($text, 100000));
+    $fold = function ($text) use (&$read) {
+        $read = $read && mb_check_encoding((string) $text, 'UTF-8');
+
+        return ws_memory_record_fold(ws_keeper_one_line($text, 100000, $read));
     };
     $text = $fold($line['about'] . ' ' . $line['text']);
 
     foreach ((array) $names as $name) {
         $name = $fold($name);
 
-        if ((strpos($name, ' ') !== false) && preg_match('/(?<![\p{L}\p{N}])' . preg_quote($name, '/') . '(?![\p{N}])/u', $text)) {
+        if ((strpos($name, ' ') !== false) && ws_keeper_reading('match', '/(?<![\p{L}\p{N}])' . preg_quote($name, '/') . '(?![\p{N}])/u', $text, $read)) {
             return lang('This names a customer. Name the record by its number instead.');
         }
     }
 
     $own = $fold($line['text']);
 
-    return ((mb_strlen($own) >= 40) && (strpos($fold($duty), $own) !== false))
-        ? lang('This is the duty\'s own text. Every run is given it from the permission.')
-        : '';
+    if ((mb_strlen($own) >= 40) && (strpos($fold($duty), $own) !== false)) {
+        return lang('This is the duty\'s own text. Every run is given it from the permission.');
+    }
+
+    return $read ? '' : lang('This could not be read to its end, so it is not kept. Shorten it and try again.');
 }
 
 /**
