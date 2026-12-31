@@ -21,22 +21,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_reading.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_proof.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(__DIR__ . '/helpers/function_text.php');
-
-/** What $do answers while every pattern gives up half way. */
-function _site_keeper_reading_stopped($do)
-{
-	$limit = ini_get('pcre.backtrack_limit');
-	$jit = ini_get('pcre.jit');
-	ini_set('pcre.jit', '0');
-	ini_set('pcre.backtrack_limit', '0');
-
-	try {
-		return $do();
-	} finally {
-		ini_set('pcre.backtrack_limit', $limit);
-		ini_set('pcre.jit', $jit);
-	}
-}
+require_once(__DIR__ . '/helpers/stopped_patterns.php');
 
 /**
  * The check files whose deciding readings all go through ws_keeper_reading(),
@@ -47,11 +32,14 @@ function _site_keeper_reading_stopped($do)
 function _site_keeper_reading_files()
 {
 	return array(
-		'site_keeper_before.php'    => array(),
+		'site_keeper_before.php'      => array(),
 		// Takes the number off a refusal's line, for the sentence a run gets.
-		'site_keeper_after_web.php' => array('ws_keeper_after_web_stays_said' => 1),
+		'site_keeper_after_web.php'   => array('ws_keeper_after_web_stays_said' => 1),
+		'site_keeper_customers.php'   => array(),
+		'site_keeper_shown.php'       => array(),
+		'site_keeper_brief_apart.php' => array(),
 		// Checks the name of a setting; one it cannot read is refused.
-		'site_keeper_second.php'    => array('ws_keeper_second_save' => 1),
+		'site_keeper_second.php'      => array('ws_keeper_second_save' => 1),
 	);
 }
 
@@ -111,7 +99,7 @@ function test_site_keeper_reading_a_text_not_read_is_not_clean()
 
 	foreach ($ways as $how => $more) {
 		$read = null;
-		$out = _site_keeper_reading_stopped(function () use ($how, $more, &$read) {
+		$out = pg_test_patterns_stopped(function () use ($how, $more, &$read) {
 			return ws_keeper_reading($how, '/(?:a|b)+c/', 'c abababab c', $read, $more);
 		});
 		pg_assert_same(array($none[$how], false), array($out, $read), $how . ' stopped half way');
@@ -156,7 +144,7 @@ function test_site_keeper_reading_the_right_waits_for_an_unread_text()
 {
 	pg_assert_same(true, _site_keeper_reading_after_web('files', array('m1', 'p12')), 'read, they are the job\'s own');
 	pg_assert_same(false, _site_keeper_reading_after_web('files', array('m0')));
-	pg_assert_same(false, _site_keeper_reading_stopped(function () {
+	pg_assert_same(false, pg_test_patterns_stopped(function () {
 		return _site_keeper_reading_after_web('files', array('m1', 'p12'));
 	}), 'not read, they are not');
 
@@ -164,7 +152,7 @@ function test_site_keeper_reading_the_right_waits_for_an_unread_text()
 
 	foreach (array('<p>Tea</p>', '<a href="/tea">Tea</a> [x](https://news.example/a)') as $text) {
 		pg_assert_same(true, _site_keeper_reading_after_web('links', $text), 'read: ' . $text);
-		pg_assert_same(false, _site_keeper_reading_stopped(function () use ($text) {
+		pg_assert_same(false, pg_test_patterns_stopped(function () use ($text) {
 			return _site_keeper_reading_after_web('links', $text);
 		}), 'not read: ' . $text);
 	}
@@ -178,7 +166,7 @@ function test_site_keeper_reading_a_page_keeps_its_mark_however_much_is_read()
 	pg_assert_same($mark, _site_keeper_reading_after_web('rows', $counted), 'what the site counts does not change it');
 	pg_assert_true($mark !== _site_keeper_reading_after_web('rows', array('page_title' => 'Tea 2') + $page), 'a person\'s change does');
 	pg_assert_true($mark !== _site_keeper_reading_after_web('rows', array('page_users' => 1) + $page), 'nor is a like name left out');
-	pg_assert_same($mark, _site_keeper_reading_stopped(function () use ($counted) {
+	pg_assert_same($mark, pg_test_patterns_stopped(function () use ($counted) {
 		return _site_keeper_reading_after_web('rows', $counted);
 	}));
 }

@@ -56,6 +56,35 @@ function test_view_order_restore_button_event_places()
 	pg_assert_contains('Harvest &lt;day&gt;', $button, 'escaped');
 }
 
+// The notice after a restore tells only what was missing.
+function test_view_order_restore_notice_event_places()
+{
+	$family = array('label' => 'Harvest <day> 3 May 2030 10:00', 'asked' => 4, 'free' => 1);
+	$talk = array('label' => 'Talk 4 May 2030 18:00', 'asked' => 1, 'free' => 6);
+	$walk = array('label' => 'Walk 5 May 2030 9:00', 'asked' => 2, 'free' => 0);
+
+	pg_assert_same('', pg_order_view_restore_places_text(array(), true), 'no places');
+	pg_assert_same('', pg_order_view_restore_places_text(array(array('free' => 4) + $family, $talk), true), 'all were free');
+	pg_assert_same('Event places: 4 asked, 1 free at the restore.', pg_order_view_restore_places_text(array($family), true), 'the only date');
+	pg_assert_same('Harvest <day> 3 May 2030 10:00: 4 asked, 1 free at the restore.', pg_order_view_restore_places_text(array($family, $talk), true), 'one of two dates');
+	pg_assert_same('Harvest <day> 3 May 2030 10:00: 4 asked, 1 free at the restore. Walk 5 May 2030 9:00: 2 asked, 0 free at the restore.', pg_order_view_restore_places_text(array($family, $talk, $walk), true), 'each short date');
+}
+
+// Read before the restore: afterwards the order's own places are taken.
+function test_view_order_restore_notice_reads_before_the_restore()
+{
+	foreach (array('/view_order.php' => '$order_id', '/includes/workspace/changes.php' => '(int) $record[\'id\']') as $file => $id) {
+		$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap' . $file);
+		$read = strpos($source, '$restored_places = pg_order_view_restore_places_text(pg_order_view_restore_places(' . $id . '), true);');
+		$restore = strpos($source, 'if (!pg_order_restore_cancelled(' . $id . ',');
+		$preorder = strrpos($source, 'pg_preorder_restore_notice($restored_over)');
+		$said = strrpos($source, '$restored_places)');
+
+		pg_assert_true(($read !== false) && ($restore !== false) && ($read < $restore), $file . ' reads the places before the restore');
+		pg_assert_true(($preorder !== false) && ($said > $preorder), $file . ' says them after the pre-order limit');
+	}
+}
+
 // The screen builds the button after the shipping branch and its else, so an
 // order with no shipping address gets it too.
 function test_view_order_restore_button_outside_shipping_branch()

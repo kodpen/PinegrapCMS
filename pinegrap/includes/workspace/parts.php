@@ -82,6 +82,7 @@ function ws_parts()
             'files' => array(
                 'access', 'agents', 'messages', 'claude', 'ai', 'model_agents',
                 'agent_activity', 'assistant_talk_think', 'assistant_talk_cards', 'ai_files', 'ai_images',
+                'assist_advisor',
             ),
         ),
         // What Connections shows of the assistants and MCP servers.
@@ -93,7 +94,7 @@ function ws_parts()
             'files' => array(
                 'access', 'agents', 'messages', 'claude', 'ai', 'model_agents',
                 'agent_activity', 'assistant_talk_think', 'assistant_talk_cards', 'mcp', 'mcp_catalogue', 'ai_files',
-                'ai_images',
+                'ai_images', 'assist_advisor',
             ),
         ),
         // The dashboard's Flows card.

@@ -26,6 +26,10 @@ description: How little of a customer reaches the Site keeper (site_keeper_custo
 - Beyond one tool answer (`WS_AI_ANSWER_ROOM`) the last lines go and `cut` and `left_out` say so. Cut at 600 before #23179, ten matters of a source came as the first two or three and the answer said it was whole.
 - Not caught: a name or a street inside a free text.
 
+## And a text or a name that could not be read?
+- Architect (2026-12-30): a covering that does not finish gives neither a part of the text nor an empty one, but `[covered]` alone; a part whose name could not be read is left out. Broken UTF-8 counts as not read. Every such reading goes through `ws_keeper_reading()` (`site-keeper-before.md`).
+- How many were closed so is added to the job's config, `keeper.unread` (`ws_keeper_answer()`): the number, never the text.
+
 Related: docs/memory/workspace/site-keeper-gate.md, docs/memory/workspace/job-outside-words-mark.md
 
 ## What was tried?

@@ -20344,6 +20344,11 @@
             wrap.appendChild(grid);
         }
 
+        // The advisor's tokens stand apart: they are in no figure above.
+        if (record.advisor > 0) {
+            wrap.appendChild(el('p', 'pg-text-meta pg-tabular wsf-assist-advisor', t('fl_assist_record_advisor', record.advisor_text)));
+        }
+
         if (record.empty) {
             wrap.appendChild(el('p', 'pg-text-2 wsf-assist-record-empty', record.empty));
         } else {
@@ -20370,11 +20375,18 @@
 
                 row.appendChild(text);
 
-                // The tokens the line cost, named for a screen reader.
-                if (line.tokens) {
-                    var cost = el('span', 'pg-text-meta pg-tabular wsf-assist-line-tokens', line.tokens_text);
+                // The tokens the line cost and, under them, the advisor's,
+                // named for a screen reader.
+                if (line.tokens || line.advisor) {
+                    var cost = el('span', 'pg-text-meta pg-tabular wsf-assist-line-tokens', line.tokens ? line.tokens_text : '');
+                    var said = line.tokens ? [t('fl_assist_record_tokens', line.tokens_text)] : [];
 
-                    cost.title = t('fl_assist_record_tokens', line.tokens_text);
+                    if (line.advisor) {
+                        said.push(t('fl_assist_record_advisor', line.advisor_text));
+                        cost.appendChild(el('span', 'wsf-assist-line-advisor', t('fl_assist_record_advisor_short', line.advisor_text)));
+                    }
+
+                    cost.title = said.join(' · ');
                     cost.setAttribute('aria-label', cost.title);
                     row.appendChild(cost);
                 }
