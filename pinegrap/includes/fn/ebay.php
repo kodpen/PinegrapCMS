@@ -644,7 +644,8 @@ function pg_ebay_record_deletion($payload)
     $added = ($input === null) ? array('errors' => array('email' => true), 'id' => 0) : pg_privacy_request_add($input, array('id' => 0), 'marketplace');
 
     if ($added['id'] > 0) {
-        create_notification(array('action' => 'privacy_request', 'type' => 'warning', 'title' => (string) $added['id'], 'order_total' => 'marketplace', 'user' => 'system'));
+        $named = array_filter($orders, function ($order) { return empty($order['left_out']); });
+        create_notification(array('action' => 'privacy_request', 'type' => 'warning', 'title' => (string) $added['id'], 'order_total' => $named ? 'marketplace' : 'marketplace_none_named', 'user' => 'system'));
     } elseif (!empty($added['errors']['email'])
         && ((int) db_value("SELECT COUNT(*) FROM notifications WHERE action = 'privacy_request' AND order_total = 'marketplace_no_address' AND title = '" . e($name) . "'") === 0)) {
         create_notification(array('action' => 'privacy_request', 'type' => 'warning', 'title' => $name, 'order_total' => 'marketplace_no_address', 'user' => 'system'));

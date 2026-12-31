@@ -14,8 +14,8 @@ module: form_gives, form_payments, form_finish
 - In the record's own column `forms.gives_waiting` (TEXT, JSON; NULL while nothing waits), owner (2026-12-25). `pg_form_gives()` with `fee_owed` writes it; `pg_form_gives_keep()` is the one writer, `pg_form_gives_kept()` the one reader. No audit line carries it.
 - It holds setting ids, days and flags as they stood at the send (quiz rule, offer's eligibility and the open volunteer programmes decided then: one paused since still gets the application) and the time of keeping; no name, address or answer.
 - It is part of the record: in the personal data export, emptied on a record an erasure keeps, not shown by the API.
-- Settings changed after the send do not matter; a group, offer, folder or start page deleted since is left out.
-- A record with nothing in it gives nothing when paid: it was sent before the rule and gave at the send, or has nothing to give.
+- A group, offer, folder or start page deleted since the send is left out; other changes do not matter.
+- A record with nothing in it gives nothing when paid.
 
 ## How do staff see that the giving broke off?
 - The column is emptied after the giving (for a known address sent signed out it keeps the account's part, see docs/memory/core/form-paid-link.md), so a paid record that still has it was not given. Staff read "The fee is paid, but the sender did not get what this form gives." in their copy and under "Access" until account and contact have the folder and membership (`pg_form_account_gift_missing()`).
@@ -29,6 +29,7 @@ module: form_gives, form_payments, form_finish
 - `pg_form_gives_paid()`, called only by `pg_form_payment_mark_paid()` behind the UPDATE that sets `forms.paid_at` from 0, before `form.paid` and the e-mails. A second message or press finds no row to mark.
 - Group, key code and volunteer application of a known address sent signed out are given; its membership and folder wait for the link.
 - To the account and the contact the record holds (`forms.user_id`, `forms.contact_id`), never to who is signed in. Days count from the payment's day; the key code is made then.
+- A record sent before its contact number was today's holder's (`core/contact-number-since.md`) writes and makes no contact; the account gets its folder, the key code is made.
 - A contact that is a member already keeps its number and a later or open end (`pg_form_membership_after_payment()`).
 - Double opt-in: the link is mailed at the payment, so the group waits for both.
 - Marketing e-mail refused between the send and the payment stays refused.

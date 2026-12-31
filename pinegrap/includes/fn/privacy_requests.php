@@ -1576,7 +1576,7 @@ function pg_privacy_request_source_text($source, $text, $proof = '')
     }
 
     if ($source === 'marketplace') {
-        return ($text === 'address') ? lang('From the buyer\'s order or contact card') : lang('eBay sent this when its member closed their eBay account; the message names their orders here. Erase what the orders no longer need.');
+        return ($text === 'address') ? lang('From the buyer\'s order or contact card') : lang('eBay sent this when its member closed their eBay account; the message says which orders here are theirs, if any. Erase what the orders no longer need.');
     }
 
     if ($source === 'api') {

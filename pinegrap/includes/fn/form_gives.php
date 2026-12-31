@@ -212,7 +212,11 @@ function pg_form_gives_paid(array $record)
 {
     $form_id = (int) $record['id'];
     $reference_code = (string) $record['reference_code'];
-    $contact_id = (int) $record['contact_id'];
+    // A record from before its number was today's holder's is one whose contact
+    // was deleted: the holder gets nothing of it, and no contact is made in
+    // its place, which would take the account's own from it.
+    $contact_id = pg_contact_since_of('forms', $form_id, (int) $record['contact_id']);
+    $contact_gone = ($contact_id <= 0) && ((int) $record['contact_id'] > 0);
     $wait = pg_form_gives_kept($form_id);
 
     if (!$wait) {
@@ -225,7 +229,7 @@ function pg_form_gives_paid(array $record)
     $user = db_item("SELECT user_id, user_contact FROM user WHERE user_id = '" . (((int) ($wait['account'] ?? 0) > 0) ? (int) $wait['account'] : (int) $record['user_id']) . "'");
     $user_id = $user ? (int) $user['user_id'] : 0;
 
-    if (($contact_id <= 0) && $user && empty($wait['someone_else'])) {
+    if (($contact_id <= 0) && !$contact_gone && $user && empty($wait['someone_else'])) {
         $contact_id = (int) $user['user_contact'];
     }
 
@@ -253,7 +257,7 @@ function pg_form_gives_paid(array $record)
 
     $not_given = array('offer_off' => ($form['offer'] && (pg_form_give_key_code($form) === '')) ? $form['offer_id'] : 0);
 
-    if (($contact_id > 0) || ($user_id > 0)) {
+    if (!$contact_gone && (($contact_id > 0) || ($user_id > 0))) {
         // Marketing e-mail refused since the send stays refused, on another
         // contact of the address too when the address was proven.
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_answers_unproven.php');

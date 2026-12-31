@@ -143,11 +143,12 @@ function _form_paid_link_give(array $state = array(), array $wait = array())
 			function pg_form_payment_ended_sql($table) { return "\'\'"; }
 			function pg_form_payment_taken_back_sql($table) { return "taken_back"; }
 			function pg_log_lang($text) { return $text; }
+			function pg_contact_since_of($table, $id, $contact_id) { return !empty($GLOBALS["_paid_link"]["earlier"]) ? 0 : $contact_id; }
 			function log_activity($text) { $GLOBALS["_paid_link"]["log"][] = $text; }
 			function e($text) { return addslashes((string) $text); }
 			function pg_email_address_sql($column, $address) { return $column . " = \'" . $address . "\'"; }
 			function db_q($sql, $params) { $GLOBALS["_paid_link"]["writes"][] = array($sql, $params); return true; }
-			function db_value($sql) { return (strpos($sql, "FROM contacts") !== false) ? $GLOBALS["_paid_link"]["free_contact"] : $GLOBALS["_paid_link"]["contact"]; }
+			function db_value($sql) { return (strpos($sql, "FROM contacts") !== false) ? ((strpos($sql, "contacts.id = \'0\'") !== false) ? "" : $GLOBALS["_paid_link"]["free_contact"]) : $GLOBALS["_paid_link"]["contact"]; }
 			function pg_form_give_private(array $form, $user_id) { $GLOBALS["_paid_link"]["gave"][] = array("folder", $user_id, $form["private_folder_id"], $form["private_days"]); return !$GLOBALS["_paid_link"]["folder_left"]; }
 			function pg_form_gives_column($form_id) { return array("waits" => array(), "not_given" => $GLOBALS["_paid_link"]["not_given"]); }
 			function pg_form_contact_part(array $form, array $sender, array $answers) {
@@ -195,6 +196,9 @@ function test_form_paid_link_gives_a_membership_to_the_accounts_contact()
 	_form_paid_link_give(array('contact' => 0, 'free_contact' => 80), $member);
 	pg_assert_same(80, $GLOBALS['_paid_link']['gave'][0][2], 'an account without a contact takes the one the form made');
 	pg_assert_contains('user_contact', $GLOBALS['_paid_link']['writes'][1][0]);
+
+	_form_paid_link_give(array('contact' => 0, 'free_contact' => 80, 'earlier' => true), $member);
+	pg_assert_same('', $GLOBALS['_paid_link']['gave'][0][2], 'not one whose number is another person\'s since the form was sent');
 
 	_form_paid_link_give(array('contact' => 0), $member);
 	pg_assert_same(array('', "email_address = 'marie@example.fr', "), array($GLOBALS['_paid_link']['gave'][0][2], $GLOBALS['_paid_link']['gave'][0][5]), 'or gets one with its address');

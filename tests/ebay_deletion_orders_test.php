@@ -57,6 +57,8 @@ function test_ebay_deletion_leaves_out_an_earlier_holders_orders()
 	pg_assert_contains('Their orders here: 1007.', $once['message'], 'a number given once: every order');
 	pg_assert_false(strpos($once['message'], $check) !== false, 'nothing was left out');
 
+	pg_assert_same(array('marketplace 1', 'marketplace_none_named 1', 'marketplace 1'), array($got['has_one']['bell'][0], $got['has_none']['bell'][0], $got['once']['bell'][0]), 'the bell says that orders are named only when one is');
+
 	foreach (array('only_a_card', 'unknown') as $stranger) {
 		pg_assert_same(array('request' => array(), 'bell' => array(), 'twice' => 0), $got[$stranger], 'no eBay order here: ' . $stranger);
 	}

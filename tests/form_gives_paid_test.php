@@ -43,6 +43,7 @@ function _form_gives_load()
 		function pg_email_refused_since($contact_id, $email, $since) { return $GLOBALS["_gives"]["refused"]; }
 		function pg_fs_contact_email($contact_id) { return "marie@example.fr"; }
 		function pg_log_lang($text) { return $text; }
+		function pg_contact_since_of($table, $id, $contact_id) { return (($GLOBALS["_gives"]["since"][$contact_id] ?? 0) >= $GLOBALS["_gives"]["sent"]) ? 0 : $contact_id; }
 		function pg_volunteer_open_programme_ids($page_id) { return $GLOBALS["_gives"]["programmes"]; }
 		function log_activity($text) { $GLOBALS["_gives"]["log"][] = $text; }
 		function e($text) { return addslashes((string) $text); }
@@ -90,7 +91,7 @@ function _form_gives_load()
 function _form_gives_state(array $state = array())
 {
 	_form_gives_load();
-	$GLOBALS['_gives'] = $state + array('writes' => true, 'offer_off' => false, 'folder_left' => false, 'known' => false, 'address_account' => 5, 'kept' => array(), 'folder' => 137, 'record' => null, 'access' => false, 'refused' => false, 'other_codes' => 0, 'programmes' => array(),
+	$GLOBALS['_gives'] = $state + array('sent' => 900, 'since' => array(), 'writes' => true, 'offer_off' => false, 'folder_left' => false, 'known' => false, 'address_account' => 5, 'kept' => array(), 'folder' => 137, 'record' => null, 'access' => false, 'refused' => false, 'other_codes' => 0, 'programmes' => array(),
 		'users' => array(5 => 80, 9 => 90), 'contacts' => array(80, 90), 'codes' => array(), 'folders' => array(), 'parts' => array(), 'log' => array());
 }
 
@@ -155,6 +156,31 @@ function test_form_gives_when_the_payment_is_recorded()
 	pg_assert_same(array(1, 30, 12, 7, array('2'), true), array($part['form']['membership'], $part['form']['membership_days'], $part['form']['membership_start_page_id'],
 		$part['form']['contact_group_id'], $part['sender']['contact_groups'], $part['form']['after_payment']));
 	pg_assert_same(array(5, 80, true, ''), array($part['sender']['user_id'], $part['sender']['contact_id'], $part['sender']['new_contact'], $part['answers']['sql']));
+}
+
+// The number 80 went to another person on day 500: a record sent before that
+// day gives them nothing, whenever it is paid.
+function test_form_gives_nothing_to_a_later_holder_of_the_contact_number()
+{
+	foreach (array('own contact' => array(5 => 90), 'no contact' => array(5 => 0)) as $account => $users) {
+		_form_gives_state(array('since' => array(80 => 500), 'sent' => 100, 'users' => $users, 'programmes' => array(4)));
+		_form_gives_send(true);
+		pg_assert_same(0, _form_gives_pay(), 'the event, the e-mails and the campaigns name no contact: ' . $account);
+
+		$state = $GLOBALS['_gives'];
+		pg_assert_same(array(), $state['parts'], 'no contact is written or made, the account keeps its own: ' . $account);
+		pg_assert_same(array(array(5, 137, 60)), $state['folders'], 'the account gets its folder: ' . $account);
+		pg_assert_same(array(array(3, 10)), $state['codes'], 'the code is the record\'s own: ' . $account);
+		pg_assert_same(array(), array_filter($state['kept']), 'nothing waits any more: ' . $account);
+	}
+
+	_form_gives_state(array('since' => array(80 => 500), 'sent' => 100));
+	pg_assert_same(0, _form_gives_pay(), 'a form that gives nothing names no contact either');
+
+	_form_gives_state(array('since' => array(80 => 500), 'sent' => 900));
+	_form_gives_send(true);
+	pg_assert_same(80, _form_gives_pay(), 'sent after the day');
+	pg_assert_same(array(1, 80), array($GLOBALS['_gives']['parts'][0]['form']['membership'], $GLOBALS['_gives']['parts'][0]['sender']['contact_id']));
 }
 
 // The record alone names who gets it.

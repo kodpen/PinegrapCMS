@@ -20,7 +20,7 @@ module: ebay
 
 ## What is recorded?
 - eBay sends every closed account to every application, so only a buyer of this shop is kept. `pg_ebay_buyer_orders()` finds orders imported by an `ebay` marketplace account whose contact's `nickname` is the eBay username (first 50 characters), which the order import writes there (`ebay-orders.md`).
-- With orders and an address: a privacy request (`core/privacy-requests.md`), kind erasure, source `marketplace`, name the username, message naming the latest 50 orders; once per username. Bell line `privacy_request`, `order_total = 'marketplace'` (managers and up).
+- With orders and an address: a privacy request (`core/privacy-requests.md`), kind erasure, source `marketplace`, name the username, message naming the latest 50 orders; once per username. Bell line `privacy_request`, `order_total = 'marketplace'` (managers and up), `'marketplace_none_named'` when none is named.
 - Orders made before the contact number was the member's (`core/contact-number-since.md`) are left out: the message says how many and before which day, never their numbers, and asks a person to check. Address: the latest order of theirs, else the card. The order keeps no eBay name, so the day decides.
 - No address: no request, but a bell line (`order_total = 'marketplace_no_address'`, title the username), once while the line is there.
 - Nothing else is kept: a notice about someone who never bought here is answered 204 and dropped. Erasing stays the shop's job with the request's Answer tab and the erase tool.
