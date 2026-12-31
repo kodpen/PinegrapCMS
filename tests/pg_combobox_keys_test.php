@@ -139,3 +139,13 @@ function test_pg_combobox_keys_are_taken_on_the_window()
 {
 	pg_assert_contains("window.addEventListener('keydown', comboboxKey, true);", pg_combobox_keys_test_source());
 }
+
+// The search box takes the focus before its menu is placed: a scroll to it
+// moved a whole dialog out of sight when its drawer was long.
+function test_pg_combobox_search_focus_scrolls_nothing()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_fields.js');
+
+	pg_assert_true(strpos($source, 'query.focus({ preventScroll: true });') !== false);
+	pg_assert_true(strpos($source, 'query.focus();') === false);
+}

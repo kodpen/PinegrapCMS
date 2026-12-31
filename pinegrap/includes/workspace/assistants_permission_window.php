@@ -396,6 +396,24 @@ function ws_permission_window_area_html($area, $head, $groups, $v)
 }
 
 /**
+ * The fourth stop of a permission that may stand: whether it can be chosen,
+ * and the line that says who gave it or why it cannot. Pure but for lang().
+ *
+ * @param bool       $given  it stands now
+ * @param array|null $switch may, line (ws_standing_site_card_values()); null
+ *                           for an assistant that is not switched on
+ * @param bool       $on     the assistant is switched on
+ * @return array may, line
+ */
+function ws_permission_window_alone($given, $switch, $on)
+{
+    return array(
+        'may'  => $given || ($switch && $switch['may']),
+        'line' => $switch ? (string) $switch['line'] : ($on ? '' : lang('This assistant is not switched on.')),
+    );
+}
+
+/**
  * What a window shows. The fourth stop is offered where the person may make
  * the change themself, and where it already stands, to be taken back.
  *
@@ -419,8 +437,7 @@ function ws_permission_window_values($subject, $viewer, $form)
     $alone = array();
 
     foreach (ws_permission_window_kinds() as $key => $kind) {
-        $switch = $switches[$kind] ?? null;
-        $alone[$key] = array('may' => isset($given[$kind]) || ($switch && $switch['may']), 'line' => $switch ? (string) $switch['line'] : '');
+        $alone[$key] = ws_permission_window_alone(isset($given[$kind]), $switches[$kind] ?? null, isset(ws_assistants()[$subject['leave_key']]));
     }
 
     return array(
