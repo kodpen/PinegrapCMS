@@ -710,16 +710,89 @@ function pg_order_stock_again_rows($order_id)
 }
 
 /**
- * The units a restore of the order asks of the stock.
+ * What of a restored order's units the stock gives, product by product: one
+ * row for a product on several lines or in a bundle. Pure.
+ *
+ * @param array  $rows     pg_order_stock_again_rows()
+ * @param array  $had      product id => units the stock has for the order
+ * @param string $location the order's stock location, '' without locations
+ * @param string $closed   the same when it is closed to sale, else ''
+ * @return array rows of product_id, label (plain text), asked, had, closed
+ */
+function pg_order_stock_restore_products(array $rows, array $had, $location = '', $closed = '')
+{
+    $products = array();
+
+    foreach ($rows as $row) {
+        $product_id = (int) $row['product_id'];
+
+        if (!$row['moves'] || ($row['again'] <= 0)) {
+            continue;
+        }
+
+        if (!isset($products[$product_id])) {
+            $name = pg_product_title_text($row['short_description']);
+            $name = ($name !== '') ? $name : (string) $row['name'];
+            $products[$product_id] = array(
+                'product_id' => $product_id,
+                'label'      => $name . ((((string) $location !== '') && ((string) $closed === '')) ? ' (' . $location . ')' : ''),
+                'asked'      => 0,
+                'had'        => max(0, (int) ($had[$product_id] ?? 0)),
+                'closed'     => (string) $closed,
+            );
+        }
+
+        $products[$product_id]['asked'] += (int) $row['again'];
+    }
+
+    return array_values($products);
+}
+
+/**
+ * The units a restore of a cancelled order would ask of each product and what
+ * the stock has of it now, at the order's location, for the question before
+ * the restore.
  *
  * @param int $order_id
- * @return int
+ * @return array pg_order_stock_restore_products()
  */
-function pg_order_stock_again_units($order_id)
+function pg_order_stock_restore_preview($order_id)
 {
-    return array_sum(array_column(array_filter(pg_order_stock_again_rows($order_id), function ($row) {
-        return $row['moves'];
-    }), 'again'));
+    $rows = pg_order_stock_again_rows($order_id);
+
+    if (!$rows) {
+        return array();
+    }
+
+    $location = pg_order_stock_restore_location($rows);
+    $had = array();
+
+    foreach ((array) db_items("SELECT id, inventory_quantity FROM products WHERE id IN (" . implode(',', array_unique(array_map('intval', array_column($rows, 'product_id')))) . ")") as $product) {
+        $total = (int) $product['inventory_quantity'];
+        $had[(int) $product['id']] = pg_stock_quantity_at((int) $product['id'], $location['id'], $total) ?? $total;
+    }
+
+    return pg_order_stock_restore_products($rows, $had, $location['name'], $location['closed']);
+}
+
+/**
+ * Where a restore takes an order's units.
+ *
+ * @param array $rows pg_order_stock_again_rows(), not empty
+ * @return array id (0 without locations), name ('' without), closed (the name
+ *               when it is closed to sale and so gives none, else '')
+ */
+function pg_order_stock_restore_location(array $rows)
+{
+    if (!pg_stock_has_locations()) {
+        return array('id' => 0, 'name' => '', 'closed' => '');
+    }
+
+    $id = (int) pg_stock_order_item_location($rows[0]['order_item_id']);
+    $id = ($id > 0) ? $id : (int) pg_stock_default_location();
+    $name = pg_stock_location_name($id);
+
+    return array('id' => $id, 'name' => $name, 'closed' => in_array($id, pg_stock_closed_ids(pg_stock_locations()), true) ? $name : '');
 }
 
 /**
@@ -775,12 +848,13 @@ function pg_order_restore_stock_line($order_log_number, $taken, $short, $closed 
  *                         announcement carries
  * @return array taken (units taken again), short (units the stock could not
  *               give), closed (the order's location when it is closed to
- *               sale and so gives none, else '')
+ *               sale and so gives none, else ''), products (what each product
+ *               was asked and gave, pg_order_stock_restore_products())
  */
 function pg_order_stock_take_again($order_id, $source)
 {
     $order_id = (int) $order_id;
-    $result = array('taken' => 0, 'short' => 0, 'closed' => '');
+    $result = array('taken' => 0, 'short' => 0, 'closed' => '', 'products' => array());
 
     if (($order_id <= 0) || !pg_stock_returned_ready('order_items')) {
         return $result;
@@ -795,11 +869,10 @@ function pg_order_stock_take_again($order_id, $source)
     }
 
     $ref = (string) db_value("SELECT order_number FROM orders WHERE id = '" . $order_id . "'");
-    $location_id = pg_stock_order_item_location($rows[0]['order_item_id']);
-
-    if (in_array((int) $location_id, pg_stock_closed_ids(pg_stock_locations()), true)) {
-        $result['closed'] = pg_stock_location_name($location_id);
-    }
+    $location = pg_order_stock_restore_location($rows);
+    $location_id = $location['id'];
+    $result['closed'] = $location['closed'];
+    $had = array();
 
     $reason = in_array((string) $source, pg_stock_reasons(), true) ? (string) $source : 'panel';
 
@@ -817,6 +890,7 @@ function pg_order_stock_take_again($order_id, $source)
         }
 
         $taken = $take['taken'];
+        $had[$product_id] = ($had[$product_id] ?? 0) + $taken;
 
         db("UPDATE " . $table . "
             SET stock_taken = COALESCE(stock_taken, 0) + " . $taken . ", stock_returned = " . (($kept > 0) ? $kept : 'NULL') . "
@@ -847,6 +921,7 @@ function pg_order_stock_take_again($order_id, $source)
         pg_product_stock_changed($product_id, $take['before'], null, $source, $take['location']);
     }
 
+    $result['products'] = pg_order_stock_restore_products($rows, $had, $location['name'], $location['closed']);
     pg_order_stock_take_arrived($order_id, $source);
 
     return $result;

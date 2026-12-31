@@ -129,6 +129,7 @@ function pg_credit_points_orders_counted(array $order_ids)
 function pg_return_goods_waived_at($return_ids) { return array(); }
 function pg_return_holds_goods($return) { return !in_array($return['status'], array('rejected', 'closed', 'given_back'), true); }
 function pg_return_only_recorded_sql($table = 'order_returns') { return "(" . $table . ".refund_amount = 0)"; }
+function pg_product_title_text($title) { return $title; }
 function pg_order_part_title_ready() { return false; }
 function pg_order_part_name($title, $name) { return $title; }
 function pg_return_load($return_id)
@@ -172,7 +173,8 @@ $pdo->exec("INSERT INTO products (id, name, inventory, bundle, inventory_quantit
  * typed after it), noted (units by the line's place an earlier refund by lines
  * gave back, into stock with noted_put), open (units of the first line another
  * return holds, not refunded; arrived: its goods are here), undone (its money did not go out after all)), came
- * (lamps that came in while the order was cancelled). Answers the
+ * (lamps that came in while the order was cancelled), sold (lamps sold to
+ * somebody else meanwhile). Answers the
  * offer, and the stock after each step.
  */
 function play(array $case)
@@ -248,7 +250,12 @@ function play(array $case)
 		db("UPDATE orders SET status = 'complete' WHERE id = " . $order_id);
 	}
 
-	$out['again'] = pg_order_stock_again_units($order_id);
+	if (isset($case['sold'])) {
+		db("UPDATE products SET inventory_quantity = inventory_quantity - " . $case['sold'] . " WHERE id = 1");
+	}
+
+	$out['preview'] = pg_order_stock_restore_preview($order_id);
+	$out['again'] = array_sum(array_column($out['preview'], 'asked'));
 	$out['restored'] = pg_order_stock_take_again($order_id, 'panel');
 	$out['after restore'] = $stock();
 	db("UPDATE orders SET status = 'cancelled' WHERE id = " . $order_id);
