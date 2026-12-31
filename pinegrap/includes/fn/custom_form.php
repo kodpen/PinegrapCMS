@@ -8402,11 +8402,13 @@ function pg_cf_drawing_field()
  * was drawn (left out on a site without an encryption key) and the drawing's
  * key.
  *
+ * @param bool $sent_back false for a form the visitor was not sent back to:
+ *                        the time kept for the other stays
  * @return string
  */
-function pg_cf_issued_field()
+function pg_cf_issued_field($sent_back = true)
 {
-    $retry_at = isset($_SESSION['software']['pg_form_retry']) ? (int) $_SESSION['software']['pg_form_retry'] : 0;
+    $retry_at = ($sent_back && isset($_SESSION['software']['pg_form_retry'])) ? (int) $_SESSION['software']['pg_form_retry'] : 0;
 
     // Used once: the next form drawn is the one the visitor was sent back to.
     if ($retry_at) {

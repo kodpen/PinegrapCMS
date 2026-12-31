@@ -8509,6 +8509,7 @@
     "The page has changed since it was read. Read it again and repeat the change.": "Sayfa okunduktan sonra değişti. Yeniden okuyup değişikliği tekrarlayın.",
     "The page has expired. Please reload it.": "Sayfanın süresi doldu. Lütfen sayfayı yenileyin.",
     "The page has more than one <title> tag": "Sayfada birden fazla <title> etiketi var",
+    "The page has more than one form widget. They share one list of submissions, one notification address and one confirmation message.": "Sayfada birden fazla form bileşeni var. Gönderi listesi, bildirim adresi ve onay mesajı ortaktır.",
     "The page has no <title> tag at all": "Sayfada hiç <title> etiketi yok",
     "The page has no H1": "Sayfada H1 yok",
     "The page has no list of records open to everyone with an RSS title field.": "Sayfada RSS başlık alanı olan, herkese açık bir kayıt listesi yok.",

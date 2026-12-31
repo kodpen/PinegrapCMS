@@ -11594,8 +11594,29 @@ function _render_system_widget_custom_form($tree_json, $widget_id, $cfg = array(
     // been saved once - a control whose field does not exist yet renders
     // under its own name and is simply not stored, which is the harmless
     // half of "not saved yet".
+    // $cf_part_id: this widget as the post names it, 0 for a form of another
+    // page. $cf_typed: the liveform its controls are filled from, null while
+    // the page's other form widget is the one sent back.
+    $cf_part_id    = 0;
+    $cf_part_map   = array();
+    $cf_other_sent = false;
+    $cf_typed      = $cf_liveform;
     if ($form_page_id > 0 && function_exists('pg_cf_field_map')) {
         $cf_field_map = pg_cf_field_map($form_page_id);
+        // The page's own form sends the fields this widget draws and no
+        // other, so a rule that names a field of the page's second form
+        // widget is skipped here as custom_form.php skips it.
+        if ($form_page_id === (int)$rendered_page_id) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_widget_parts.php');
+            $cf_drawn = array_flip(pg_form_part_drawn($tree_decoded, $form_page_id, array_values($cf_field_map)));
+            if ($cf_drawn) {
+                $cf_field_map = array_filter($cf_field_map, function ($row) use ($cf_drawn) { return isset($cf_drawn[(int)$row['id']]); });
+                $cf_part_id = $widget_id;
+            }
+            $cf_other_sent = pg_form_part_other_sent($cf_liveform, $form_page_id, $widget_id);
+            if ($cf_other_sent) $cf_typed = null;
+        }
+        $cf_part_map = $cf_field_map;
         // The Preview's case "Error": as after a submission that left the
         // first required field empty.
         pg_preview_as_custom_form_error($cf_liveform, $cf_field_map);
@@ -11616,14 +11637,14 @@ function _render_system_widget_custom_form($tree_json, $widget_id, $cfg = array(
                 $cf_field_map[$cf_sms_key]['_pg_cf_sms_dropped'] = 1;
             }
         }
-        $cf_field_map = pg_cf_reference_ask($cf_field_map, $cf_liveform, $cf_url_values);
-        pg_cf_apply_field_bindings($tree_decoded, $cf_field_map, $cf_liveform, $cf_folder, $cf_staff, $cf_url_values);
+        $cf_field_map = pg_cf_reference_ask($cf_field_map, $cf_typed, $cf_url_values);
+        pg_cf_apply_field_bindings($tree_decoded, $cf_field_map, $cf_typed, $cf_folder, $cf_staff, $cf_url_values);
         // The types and the size beside every file box.
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/file_box.php');
         pg_file_box_draw_form($tree_decoded, $cf_field_map);
         // A refused submission marks the controls it failed on (the
         // bindings renamed them to the field ids the errors are kept by).
-        if ($cf_liveform) pg_form_mark_invalid_controls($tree_decoded, $cf_liveform->field_error_texts());
+        if ($cf_typed) pg_form_mark_invalid_controls($tree_decoded, $cf_typed->field_error_texts());
     }
     // Ids are final now, including the ones invented above, so a label that
     // names nothing can be pointed at the control beside it.
@@ -11655,27 +11676,33 @@ function _render_system_widget_custom_form($tree_json, $widget_id, $cfg = array(
     // Unconditional: a widget whose form is not bound yet still has to be able
     // to show an error, and it was the only renderer that skipped the node
     // entirely in that case. With no form, the scope is simply the session's.
-    _pg_inject_messages_node($tree_decoded, $form_page_id > 0 ? (string)$form_page_id : '');
+    // Messages of the page's other form widget are left to it: printing them
+    // uses them up, and the answers it has to show with them.
+    _pg_inject_messages_node($tree_decoded, $cf_other_sent ? 'form_widget_' . $widget_id : ($form_page_id > 0 ? (string)$form_page_id : ''));
 
     // Section bindings. `captcha` is the site-wide block, honoured only when
     // the CAPTCHA setting is on and the visitor is not staff — the same gate
     // get_captcha_fields() applies, so an empty container disappears
     // rather than leaving a labelled box with nothing in it.
+    // The answer box of a form that was not sent is not marked either, so it
+    // is drawn from an entry of its own.
+    $cf_captcha_form = $cf_other_sent ? new liveform('form_widget_' . $widget_id) : $cf_liveform;
     $cf_sections = array(
-        'captcha' => ($cf_liveform && defined('CAPTCHA') && CAPTCHA && function_exists('get_captcha_fields'))
-            ? (string)get_captcha_fields($cf_liveform) : '',
+        'captcha' => ($cf_captcha_form && defined('CAPTCHA') && CAPTCHA && function_exists('get_captcha_fields'))
+            ? (string)get_captcha_fields($cf_captcha_form) : '',
     );
+    if ($cf_other_sent) $cf_captcha_form->remove_form();
     // custom_form.php asks every visitor the CAPTCHA while it is on, so a
     // form designed without the block gets one before its submit button.
     if ($cf_sections['captcha'] !== '') pg_cf_ensure_section($tree_decoded, 'captcha');
     pg_cf_apply_section_bindings($tree_decoded, $cf_sections);
-    if ($cf_payment['kind'] === 'step') pg_cf_insert_payment_step($tree_decoded, pg_form_payment_ruled($cf_payment['html'], $form_page_id, pg_cf_field_map($form_page_id)), lang('Payment'));
+    if ($cf_payment['kind'] === 'step') pg_cf_insert_payment_step($tree_decoded, pg_form_payment_ruled($cf_payment['html'], $form_page_id, $cf_part_map), lang('Payment'));
 
     // "Step" breaks split the controls into fieldsets shown one at a time;
     // a form without one is left exactly as it was.
     // A stepped form keeps its answers in the browser through a reload,
     // except in the editor's Preview and the SEO pass.
-    $cf_draft_key = ($mode === 'background' || pg_seo_rendering()) ? '' : pg_cf_draft_key($form_page_id);
+    $cf_draft_key = ($mode === 'background' || pg_seo_rendering()) ? '' : pg_cf_draft_key($form_page_id, 'form', $cf_part_id);
     $cf_steps = pg_cf_apply_steps($tree_decoded, $cf_draft_key);
 
     // Render the full tree (loop_area present but hidden)
@@ -11712,7 +11739,8 @@ function _render_system_widget_custom_form($tree_json, $widget_id, $cfg = array(
                      (function_exists('get_token_field') ? get_token_field() : '') .
                      '<input type="hidden" name="page_id" value="' . $form_page_id . '">' .
                      '<input type="hidden" name="send_to" value="' . h($cf_send_to) . '">' .
-                     pg_cf_issued_field() .
+                     pg_cf_issued_field(!$cf_other_sent) .
+                     ($cf_part_id > 0 ? '<input type="hidden" name="pg_form_widget" value="' . $cf_part_id . '">' : '') .
                      // A form of another page: the page drawing it, for its
                      // experiment's form goal (pg_experiment_form_event()).
                      (($rendered_page_id > 0 && $rendered_page_id !== $form_page_id) ? '<input type="hidden" name="drawn_page_id" value="' . (int) $rendered_page_id . '">' : '') .

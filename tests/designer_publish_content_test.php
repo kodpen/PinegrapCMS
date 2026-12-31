@@ -229,3 +229,50 @@ function test_designer_publish_content_empty()
 
 	pg_assert_same(array(array(), array('texts' => array(), 'images' => array()), array(), array()), $got);
 }
+
+// Two form widgets of a page are one form: said once, on the second of them,
+// and never blocking. One form says nothing.
+function test_designer_publish_content_forms_that_share_a_list()
+{
+	$got = designer_publish_content_test_eval('[[], [{ node: "r1", name: "Contact" }], [{ node: "r1", name: "Contact" }, { node: "r2", name: "Newsletter" }, { node: "r3", name: "" }]]'
+		. '.map(function (forms) { return PgPublishContent.read({ _id: "root", type: "root", props: {}, children: [] }, { forms: forms }, { forms_share: "Bir form" }); })');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array(array(), array()), array($got[0], $got[1]), 'no form, one form');
+	pg_assert_same(1, count($got[2]));
+	pg_assert_same(array('content:forms_share:r2:0', 'content', 'look', 'Bir form', 'r2', 'Newsletter', 'Contact, Newsletter', 3),
+		array($got[2][0]['id'], $got[2][0]['group'], $got[2][0]['level'], $got[2][0]['text'], $got[2][0]['node'], $got[2][0]['where'], $got[2][0]['detail'], $got[2][0]['count']));
+}
+
+// The sheet hands the page's own form widgets in, the ones inside a
+// component by the node of the page that places it.
+function test_designer_publish_check_reads_the_forms_of_a_page()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$from = (int) strpos($source, '    function _cfWidgetsOn(');
+	$code = substr($source, $from, (int) strpos($source, "\n    }\n", $from) + 7 - $from);
+	$got = designer_publish_content_test_eval('(function () {
+		var _sharedCache = { 20: { tree: { children: [{ type: "shared_ref", _id: "in", props: { sharedId: 9 } }] } }, 9: { tree: {} }, 8: { tree: {} }, 7: { tree: {} } };
+		var own = { 9: { regionType: "custom_form" }, 8: { regionType: "custom_form" }, 7: { regionType: "custom_form", form_id: 5 } };
+		var _cfCfgOf = function (sid) { return own[sid] || null; }, _cfWidgetOwnsPageForm = function (cfg) { return !cfg.form_id; };
+		var _pgActivePage = function () { return { page_id: 5 }; }, tree = null;
+		' . $code . '
+		var ref = function (id, sid) { return { type: "shared_ref", _id: id, props: { sharedId: sid } }; };
+		var page = { children: [ref("a", 8), { children: [ref("b", 20)] }, ref("c", 8), ref("d", 7)] };
+		var say = function (list) { return list.map(function (w) { return [w.sid, w.ref, w.owns]; }); };
+		return [say(_cfWidgetsOn(page)), say(_cfWidgetsOn(page, { page_id: 6 }))];
+	}())');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array(array(8, 'a', true), array(9, 'b', true), array(7, 'd', true)), $got[0]);
+	pg_assert_same(array(7, 'd', false), $got[1][2], 'the page asked about decides, not the open one');
+	$part = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_publishcheck.js');
+	pg_assert_contains('forms: _pcForms(p, t)', $part);
+	pg_assert_contains('_pcInTime(_pcLoaded(t))', $part, 'a page whose tab was never opened has its components read first');
+}

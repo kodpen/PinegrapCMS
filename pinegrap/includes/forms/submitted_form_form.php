@@ -309,7 +309,8 @@ function pg_submitted_form_not_asked($posted, $stored)
  * The fields the form's rules ("Show this field if", and those of a group or
  * a step around it) hide for a submission's answers, as id => true. The site's
  * form neither asks nor requires such a field, so an empty one is no missing
- * answer on the staff's screens either.
+ * answer on the staff's screens either; nor is one of another form widget of
+ * the page than the record was sent with (includes/fn/form_widget_parts.php).
  *
  * @param int   $page_id the form's page
  * @param int   $form_id forms.id, 0 for a record not written yet
@@ -318,25 +319,29 @@ function pg_submitted_form_not_asked($posted, $stored)
  */
 function pg_submitted_form_rule_hidden($page_id, $form_id, $given = array())
 {
-    if (!pg_schema_has('form_fields', 'rules')) {
-        return array();
-    }
-
     $fields = (array) db_items(
-        "SELECT id, name, type, rules FROM form_fields
+        "SELECT id, name, type, " . (pg_schema_has('form_fields', 'rules') ? 'rules' : "'' AS rules") . " FROM form_fields
          WHERE (page_id = '" . (int) $page_id . "') AND (type != 'information')
          ORDER BY sort_order");
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_widget_parts.php');
+    $not_asked = pg_form_part_not_asked($page_id, $form_id, $fields);
+
     if (!array_filter(array_column($fields, 'rules'))) {
-        return array();
+        return $not_asked;
     }
 
     $rows = ((int) $form_id > 0)
         ? (array) db_items("SELECT form_field_id, data, file_id FROM form_data WHERE form_id = '" . (int) $form_id . "' ORDER BY id")
         : array();
 
-    // A rule that names a question no longer asked is skipped, as on the site.
-    return pg_submitted_form_rule_hidden_in(pg_cf_asked_fields($fields, $page_id), $rows, $given);
+    // A rule that names a question no longer asked, or one of the page's other
+    // form, is skipped, as on the site.
+    $asked = array_filter(pg_cf_asked_fields($fields, $page_id), function ($field) use ($not_asked) {
+        return !isset($not_asked[(int) $field['id']]);
+    });
+
+    return pg_submitted_form_rule_hidden_in($asked, $rows, $given) + $not_asked;
 }
 
 /**

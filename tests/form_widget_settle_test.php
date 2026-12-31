@@ -340,6 +340,28 @@ function test_fws_two_widgets_of_which_one_is_nested()
 		echo json_encode(array_merge($out, array(test_fields()[7])));', 'in page order, and one widget\'s change leaves the other\'s field');
 }
 
+// Which form was sent is read from the page's stored layout and the
+// components it shows (includes/fn/form_widget_parts.php).
+function test_fws_the_sent_widget_is_found_on_its_page_only()
+{
+	_test_fws_same(array(array(8, 'city'), array(9, 'name phone'), array(0, 'city name phone'), array(0, 'city name phone'), array(0, 'city name phone')), '
+		require $pg_dir . "/includes/fn/form_widget_parts.php";
+		$widget = json_encode(array("regionType" => "custom_form", "form_source" => "page"));
+		test_component(8, json_encode(test_tree(array("city" => array("id" => "c1")))), $widget);
+		test_component(10, json_encode(test_tree(array("name" => array("id" => "x1")))), $widget);
+		test_component(20, test_places(array(8)));
+		test_page(7, array(20, 9));
+		$sent = function ($key) {
+			$sent = pg_form_part_sent(7, $key, db_items("SELECT id, name FROM form_fields WHERE page_id = 7 ORDER BY sort_order"));
+			return array($sent["widget"], implode(" ", array_column($sent["fields"], "name")));
+		};
+		$out = array($sent("8"), $sent("9"), $sent("10"), $sent("20"));
+		// The widget was taken off the page while the form stood open.
+		db("UPDATE page SET page_tree_json = \'" . test_places(array(20)) . "\' WHERE page_id = 7");
+		$out[] = $sent("9");
+		echo json_encode($out);', 'inside a component, on the page, of another page, no form, gone');
+}
+
 function test_fws_eight_levels_deep_and_no_deeper()
 {
 	_test_fws_same(array('name phone*', false, 'name'), '

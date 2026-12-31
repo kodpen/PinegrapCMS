@@ -2504,11 +2504,13 @@ const StyleDesigner = (function () {
 
     // Every custom_form widget on a page tree, as {sid, cfg, tree, owns}, in
     // page order: the ones inside the components it places too, eight deep,
-    // as the server reads them (_pg_cf_page_form_widgets()).
-    function _cfWidgetsOn(pageTree) {
+    // as the server reads them (_pg_cf_page_form_widgets()). `ref` is the
+    // node of the page itself that places the widget or what holds it; `page`
+    // is given for the tree of a page that is not the open one.
+    function _cfWidgetsOn(pageTree, page) {
         var out = [], seen = {};
-        var p = _pgActivePage();
-        (function walk(root, depth) {
+        var p = page || _pgActivePage();
+        (function walk(root, depth, ref) {
             (function find(n) {
                 if (!n) return;
                 if (n.type === 'shared_ref') {
@@ -2521,15 +2523,15 @@ const StyleDesigner = (function () {
                         if (cfg && cfg.regionType === 'custom_form') {
                             var owns = _cfWidgetOwnsPageForm(cfg) ||
                                        (p && p.page_id > 0 && parseInt(cfg.form_id || cfg.custom_form_page_id || 0, 10) === p.page_id);
-                            out.push({ sid: sid, cfg: cfg, tree: inside, owns: !!owns });
+                            out.push({ sid: sid, cfg: cfg, tree: inside, owns: !!owns, ref: ref || n._id });
                         }
-                        if (depth < 8) walk(inside, depth + 1);
+                        if (depth < 8) walk(inside, depth + 1, ref || n._id);
                     }
                     return;
                 }
                 if (Array.isArray(n.children)) n.children.forEach(find);
             })(root);
-        })(pageTree || tree, 1);
+        })(pageTree || tree, 1, '');
         return out;
     }
 
@@ -116957,6 +116959,7 @@ const StyleDesigner = (function () {
             _cfFieldsOf: _cfFieldsOf,
             _cfIsFormControl: _cfIsFormControl,
             _cfRulesOf: _cfRulesOf,
+            _cfWidgetsOn: _cfWidgetsOn,
             _collab: _collab,
             _collabKey: _collabKey,
             _findNodeAnywhereById: _findNodeAnywhereById,
