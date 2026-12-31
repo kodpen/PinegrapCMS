@@ -197,6 +197,45 @@ function pg_mail_queue_bounced(array $row_ids)
 }
 
 /**
+ * Whom the queue rows left for the rest of a message's recipients are for: a
+ * row keeps the message's first recipient, who may have it already. Read by
+ * primary key, and only the rows that hold somebody who has it.
+ *
+ * @param int[] $row_ids mail_outbox ids
+ * @return array queue row id => the addresses, comma-separated
+ */
+function pg_mail_queue_missed(array $row_ids)
+{
+    $row_ids = array_values(array_unique(array_filter(array_map('intval', $row_ids))));
+    $rows = $row_ids ? db_items("SELECT id, properties FROM mail_outbox WHERE id IN (" . implode(',', $row_ids) . ") AND properties LIKE '%\"delivered\":%'") : array();
+
+    return pg_mail_queue_missed_of(is_array($rows) ? $rows : array());
+}
+
+/**
+ * pg_mail_queue_missed() of rows already read. Pure.
+ *
+ * @param array[] $rows id, properties
+ * @return array queue row id => the addresses, comma-separated
+ */
+function pg_mail_queue_missed_of(array $rows)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/mail/recipients.php');
+
+    $missed = array();
+
+    foreach ($rows as $row) {
+        $people = pg_mail_missed_by('', pg_mail_properties_decode($row['properties']));
+
+        if ($people !== '') {
+            $missed[(int) $row['id']] = $people;
+        }
+    }
+
+    return $missed;
+}
+
+/**
  * The outcome_ref of each given queue row a Workspace mail wrote
  * (on_outcome workspace_mail), read by primary key.
  *
