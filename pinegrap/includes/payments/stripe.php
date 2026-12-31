@@ -1920,6 +1920,13 @@ function pg_payment_stripe_intent_answer($order, $amount, $intent, $settings, $h
         && (isset($intent['amount']) && ((int) $intent['amount'] === $units))
         && (isset($intent['currency']) && (strtolower((string) $intent['currency']) === $settings['currency']));
 
+    // Another payment, amount or currency than was asked for, with money taken,
+    // held or on its way, says nothing of the visitor's own: no refusal, or
+    // they would pay a second time.
+    if (!$belongs && in_array($status, array('succeeded', 'requires_capture', 'processing'), true)) {
+        return pg_payment_stripe_charge_unanswered($order, array('message' => 'PaymentIntent ' . ($intent_id !== '' ? $intent_id : '(none)') . ' does not match the order', 'status' => 200, 'code' => ''));
+    }
+
     if (!$belongs) {
         return pg_payment_stripe_refused($order, lang('The payment service gave an answer that cannot be read. Check the payment on the service\'s own screen before trying again.'), 'PaymentIntent ' . ($intent_id !== '' ? $intent_id : '(none)') . ' does not match the order', '');
     }
