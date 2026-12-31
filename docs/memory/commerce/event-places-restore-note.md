@@ -1,7 +1,7 @@
 ---
 name: event-places-restore-note
-description: How a restored order knows whether its cancel gave the event places back: the config_text note event_places_back_<order id>, older orders without it, and the bound on a date's free places
-module: reservation_spots
+description: How a restored order knows whether its cancel gave the event places back (note event_places_back_<order id>), orders without it, a date's bound, and what the Restore Order question says
+module: reservation_spots, order_view
 ---
 
 ## How does a restore know which places to take again?
@@ -19,6 +19,12 @@ module: reservation_spots
 ## Can a date have more places left than its event has?
 - Not by a place given back (cancel, refund, a moved or smaller ticket): `pg_reservation_spots_given()` stops at Initial Spots. An event with 0 there has no bound. A number typed on Edit Event stays as typed.
 - A stop means the count was too high before, so a Site Log line names the event, the date, the order and the numbers. The note keeps all the units, so a restore takes them off again and the count is right after it.
+
+## What does the Restore Order question say of the places?
+- Architect (2026-12-31): it names event places as it names stock, how many the order asks for and how many are free, by event date when there are several. Before, a family ticket of 4 with 1 place free only asked "Are you sure", and the shortage was read on the order afterwards.
+- All free: "4 event places are taken again, as far as they are free.", the stock sentence's way. Short: "Event places: 4 asked, 1 free."; with several dates each short one by the event's name and date. Tickets off, or a cancel that kept the places: nothing, for nothing is taken.
+- One reading: `pg_order_event_places_restore_takes()` gives the restore its lines and the question its figures (`pg_order_event_places_restore_preview()`).
+- View Order alone asks a question; the API and the Workspace restore without this sentence.
 
 Tests: `tests/event_places_restore_test.php` (the eight switches, twice in a row, on `tests/helpers/event_places_restore_run.php`).
 
