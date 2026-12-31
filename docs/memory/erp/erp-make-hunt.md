@@ -24,7 +24,7 @@ module: erp_make_list
 ## What was left?
 - The product search of the form shows the stock of all locations, the refusal counts the default one; the result under the lists says so while typing.
 - After the default location is changed, an undo takes the made goods from the new one and says how many were not there, as a purchase's cancel does.
-- A channel's card shows none of the `warnings` an apply answers with, so the orders that waited for the made goods are not named there (issue #23901). A return's lines on a card still merge equal entries (#23902).
+- A channel's card shows none of the `warnings` an apply answers with, so the orders that waited for the made goods are not named there (issue #23901).
 - Not tried: MySQL, a base currency other than the dollar, 200 lines, the read-only right. Materials bought in euros and orders that wait were walked by `commerce/chocolate-maker-hunt.md`, not again here.
 
 Tests: `tests/workspace_change_erp_make_test.php`, `tests/erp_make_screens_test.php`. Related: docs/memory/erp/erp-make-rules.md, docs/memory/erp/erp-make-api.md, docs/memory/erp/erp-make-screens.md

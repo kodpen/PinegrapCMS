@@ -205,6 +205,47 @@ return $out;');
 	pg_assert_same(array(), $ran['did'], 'nothing is written');
 }
 
+// "11 x 1" twice was merged into one before the return's own rule saw it: a
+// return of one unit was opened, and nobody was told.
+function test_workspace_change_return_open_a_line_named_twice_is_refused()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_return_open.php');
+
+	$field = array('lines', array(100, 40), 'Items', '', 'each');
+	$sent = array('twice' => array('11 x 1', '11 x 1'), 'twice_in_text' => "11 x 1\n11 x 1", 'glued' => '11 x 1,12 x 1', 'decimal' => '11 x 1,5', 'word' => array('11 x 1', 'mug'),
+		'comma' => '11 x 2, 12 x 1', 'lines' => "11 x 2\n12 x 1", 'list' => array('11 x 2', '12 x 1'));
+	$read = array_map(function ($value) use ($field) { return ws_change_value($field, $value); }, $sent);
+
+	pg_assert_contains("lang('Items to Return'), '', 'each')", pg_test_function_source('ws_return_open_fields'));
+
+	$ran = workspace_change_return_open_test_run('
+$values = function ($lines) { return array("order_id" => array(7), "lines" => $lines, "reason" => "damaged"); };
+$out = array();
+foreach (' . var_export($read, true) . ' as $name => $lines) {
+	$read = ws_return_open_read($values($lines), 1);
+	$out[$name] = array($read["why"], array_map("intval", array_filter($read["quantities"])));
+}
+$out["write"] = ws_return_open_write(array("id" => 1), $values(array("11 x 1", "11 x 1")));
+return $out;');
+
+	if ($ran === null) {
+		return;
+	}
+
+	foreach (array('twice', 'twice_in_text', 'glued', 'decimal', 'word') as $name) {
+		pg_assert_contains('Name what comes back in lines', $ran['out'][$name][0], $name);
+		pg_assert_contains('11: Mug × 3', $ran['out'][$name][0], $name . ' says what can come back');
+	}
+
+	foreach (array('comma', 'lines', 'list') as $name) {
+		pg_assert_same(array('', array(11 => 2, 12 => 1)), $ran['out'][$name], $name);
+	}
+
+	pg_assert_same(false, $ran['out']['write']['ok'], 'nor is it written');
+	pg_assert_same(array(), $ran['did']);
+}
+
 function test_workspace_change_return_open_late_is_a_tick_of_its_own()
 {
 	$ran = workspace_change_return_open_test_run('

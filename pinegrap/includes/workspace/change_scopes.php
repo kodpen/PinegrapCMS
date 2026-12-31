@@ -341,7 +341,7 @@ function ws_change_named_numbers($name, $field, $value)
     if ($name === 'lines') {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
 
-        foreach (ws_ai_store_cart_quote_lines($value) as $line) {
+        foreach (ws_ai_store_cart_quote_sums($value) as $line) {
             $out[] = array((int) $line['product_id'], ' × ' . (int) $line['quantity']);
         }
 
