@@ -702,7 +702,7 @@ function api_storefront_routes() {
 				array('name' => 'total', 'in' => 'body', 'type' => 'int', 'min' => 0, 'required' => true, 'description' => 'totals.total of the checkout the shopper saw, in minor units.'),
 				array('name' => 'method', 'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => 'method of a payment method whose kind is offline. Not needed when payment_required is false.'),
 				array('name' => 'accepted_documents', 'in' => 'body', 'type' => 'list', 'of' => 'string', 'max_items' => 3, 'description' => 'type of each document of GET /storefront/checkout/documents the shopper accepted. Those that are required must be among them; kvkk is the explicit consent, sent only when it was given.'),
-				array('name' => 'opt_in', 'in' => 'body', 'type' => 'bool', 'description' => 'The shopper\'s answer to the shop\'s marketing e-mails. Left out when nobody was asked: then nothing is written of it.'),
+				array('name' => 'opt_in', 'in' => 'body', 'type' => 'bool', 'description' => 'The shopper\'s answer to the shop\'s marketing e-mails. Left out when nobody was asked: no answer is recorded then, and the order says yes only for a customer who is subscribed already.'),
 				array('name' => 'use_store_credit', 'in' => 'body', 'type' => 'bool', 'default' => true, 'description' => 'false leaves the customer\'s store credit unused, as it did in the call the total was read with.')
 			)
 		)
