@@ -135,7 +135,7 @@ function ws_keeper_extra_left($quota, $now)
  */
 function ws_keeper_day_spent($quota, $needs, $now)
 {
-    return ws_assist_tokens_spent('', $quota) && (ws_keeper_extra_left($quota, $now) < max(1, (int) $needs));
+    return ws_assist_tokens_spent('', $quota, $now) && (ws_keeper_extra_left($quota, $now) < max(1, (int) $needs));
 }
 
 /**

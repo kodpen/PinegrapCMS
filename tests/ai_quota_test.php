@@ -228,3 +228,28 @@ function test_ai_quota_forgotten_with_the_old_key()
 	pg_assert_contains('pg_ai_quota_forget();', $block, 'the key change forgets the count');
 	pg_assert_true(function_exists('pg_ai_quota_forget'), 'the function is there');
 }
+
+// 0 means no daily limit, so a figure that did not come is not 0.
+function test_ai_quota_from_half_a_block_is_not_known()
+{
+	$whole = array('enabled' => true, 'daily_tokens' => 0, 'used' => 0);
+	pg_assert_true(pg_ai_quota_from(array('ai' => $whole), 1)['enabled'], 'no limit, nothing used');
+
+	foreach (array('daily_tokens', 'used') as $name) {
+		foreach (array(null, '', 'many', array(5), true) as $odd) {
+			pg_assert_same(null, pg_ai_quota_view(pg_ai_quota_from(array('ai' => array($name => $odd) + $whole), 1), 2), $name . ' ' . json_encode($odd));
+		}
+
+		pg_assert_same(null, pg_ai_quota_view(pg_ai_quota_from(array('ai' => array_diff_key($whole, array($name => 1))), 1), 2), $name . ' not sent');
+	}
+}
+
+// The wait of the old licence is not the new one's.
+function test_ai_quota_new_key_ends_the_old_wait()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/general.save.php');
+	$block = substr($source, (int) strpos($source, 'What the gateway said about the old key is forgotten'), 700);
+
+	pg_assert_contains("ws_ai_error = '', ws_ai_hold_until = 0", $block, 'the hold goes with its reason');
+	pg_assert_contains("pg_config_text_save('ws_ai_allowance_hold', '')", pg_test_function_source('pg_ai_quota_forget'), 'and what was kept of it');
+}

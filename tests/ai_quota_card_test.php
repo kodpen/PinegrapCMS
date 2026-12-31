@@ -159,3 +159,41 @@ function test_ai_quota_campaign_pill_prints_letters()
 	pg_assert_same(false, strpos($html, '<img'), 'no tag of it');
 	pg_assert_contains(h($bad), $html, 'its letters');
 }
+
+// The kept answer names the campaign's last day: from the day after, by the
+// vendor's calendar, an old answer shows neither it nor its allowance.
+function test_ai_quota_card_ended_campaign_is_gone()
+{
+	$last = strtotime('2027-01-19T20:59:59Z');
+	$kept = array(
+		'enabled' => true, 'limit' => 5000, 'used' => 1200, 'resets_at' => $last + 1, 'checked' => $last - 3600,
+		'base_daily_tokens' => 1000, 'site_keeper' => array('extra_tokens' => 700, 'extra_used' => 60),
+		'campaigns' => array(ai_quota_card_test_campaign(), ai_quota_card_test_campaign(array('id' => 2, 'applies_to' => 'site_keeper', 'ends_on' => null))),
+	);
+
+	$view = pg_ai_quota_view($kept, $last);
+	pg_assert_same(array(2, 5000), array(count($view['campaigns']), $view['limit']), 'its last day is in it');
+
+	$view = pg_ai_quota_view($kept, $last + 1);
+	pg_assert_same(array(2), array_column($view['campaigns'], 'id'), 'the one with no end stays, first in the list');
+	pg_assert_same(1000, $view['limit'], 'the day is the licence\'s own again');
+	pg_assert_same(700, $view['site_keeper']['extra_tokens'], 'the keeper\'s own campaign goes on');
+
+	$kept['campaigns'][1]['ends_on'] = '2027-01-18';
+	$kept['checked'] -= 86400;
+	$view = pg_ai_quota_view($kept, $last);
+	pg_assert_same(array(1), array_column($view['campaigns'], 'id'), 'the keeper\'s ended first');
+	pg_assert_same(array(5000, false), array($view['limit'], isset($view['site_keeper'])), 'its extra allowance goes with it, the day stays');
+
+	$view = pg_ai_quota_view($kept, $last + 1);
+	pg_assert_same(null, pg_ai_quota_campaign($view, 'tr'), 'none left: the gem is a gem again');
+	pg_assert_same('', pg_ai_quota_campaigns_html($view, 'tr'), 'and the card has no rows of it');
+
+	// An answer read after the last day that still names it is the vendor's word.
+	$kept['checked'] = $last + 60;
+	pg_assert_same(array(2, 5000), array(count(pg_ai_quota_view($kept, $last + 120)['campaigns']), pg_ai_quota_view($kept, $last + 120)['limit']), 'an extended campaign');
+
+	unset($kept['base_daily_tokens']);
+	$kept['checked'] = $last - 3600;
+	pg_assert_same(5000, pg_ai_quota_view($kept, $last + 1)['limit'], 'the own allowance not known: the figure stays');
+}
