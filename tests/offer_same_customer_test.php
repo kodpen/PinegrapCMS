@@ -40,6 +40,7 @@ function offer_same_customer_run($user_id, $cart_email, $orders, $body)
 
 	$script = '<?php' . "\n"
 		. 'define("PG_FUNCTIONS_DIR", ' . var_export(PG_FUNCTIONS_DIR, true) . ');' . "\n"
+		. 'require_once(PG_FUNCTIONS_DIR . "/../tests/helpers/contact_since_none.php");' . "\n"
 		. ($user_id ? 'define("USER_ID", ' . (int) $user_id . ');' . "\n" : '')
 		. '$GLOBALS["orders"] = ' . var_export($orders, true) . ';' . "\n"
 		. '$GLOBALS["cart_email"] = ' . var_export($cart_email, true) . ';' . "\n"

@@ -8040,7 +8040,7 @@ function pg_contact_group_delete_offer_sentences(array $names, $shown = 5)
  * whatever account the order carries, counter sales included. A counter sale
  * (type 'local') keeps the operator who rang it up in user_id and its buyer
  * in contact_id, so it is never the operator's own order. '' for nobody in
- * particular. Pure.
+ * particular.
  *
  * Addresses are compared folded as pg_referral_fold_email() folds them: the
  * column's collation ignores letter case, the +tag and the Gmail dots are
@@ -8061,7 +8061,7 @@ function pg_offer_customer_orders_sql($user_id, $email, $contact_id = 0)
     if ($user_id > 0) {
         $who = "((orders.user_id = '" . $user_id . "') AND (orders.type <> 'local'))";
         if ((int) $contact_id > 0) {
-            $who = "(" . $who . " OR ((orders.type = 'local') AND (orders.contact_id = '" . (int) $contact_id . "')))";
+            $who = "(" . $who . " OR ((orders.type = 'local') AND (orders.contact_id = '" . (int) $contact_id . "')" . pg_contact_since_sql('orders', $contact_id) . "))";
         }
     }
     if ($email === '') {
@@ -17697,7 +17697,7 @@ function pg_erp_member_account()
         return $account;
     }
 
-    $row = db_item("SELECT id, kind, status FROM erp_accounts WHERE contact_id = '" . $contact_id . "' ORDER BY id ASC LIMIT 1");
+    $row = db_item("SELECT id, kind, status FROM erp_accounts WHERE contact_id = '" . $contact_id . "'" . pg_contact_since_sql('erp_accounts', $contact_id) . " ORDER BY id ASC LIMIT 1");
 
     if (is_array($row)) {
         $account = array('id' => (int) $row['id'], 'kind' => (string) $row['kind'], 'status' => (string) $row['status']);

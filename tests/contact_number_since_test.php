@@ -1,0 +1,205 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the day a contact number became today's holder's and the readers
+ * that leave out what was made before it
+ * (includes/fn/contact_number_since.php).
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_people.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_number_since.php');
+
+function _contact_since_person($email, $first, $last, $at = 0)
+{
+	return array('at' => $at, 'email' => $email, 'first_name' => $first, 'last_name' => $last);
+}
+
+function test_contact_since_day()
+{
+	$today = _contact_since_person('ada@example.test', 'Ada', 'Holder');
+	$other = _contact_since_person('ben@example.test', 'Ben', 'Before', 500);
+	$self = _contact_since_person('ada@example.test', 'ADA', 'Holder', 700);
+
+	pg_assert_same(0, pg_contact_since_day(array(), $today), 'never given again');
+	pg_assert_same(500, pg_contact_since_day(array($other), $today), 'somebody else had it');
+	pg_assert_same(0, pg_contact_since_day(array($self), $today), 'their own number back');
+	pg_assert_same(700, pg_contact_since_day(array($other, $self), $today), 'somebody else among them: the last line');
+	pg_assert_same(700, pg_contact_since_day(array($self, $other), $today), 'in any order');
+	pg_assert_same(500, pg_contact_since_day(array(_contact_since_person('ada@example.test', 'Eve', 'Holder', 500)), $today), 'a shared address, another name');
+	pg_assert_same(500, pg_contact_since_day(array(_contact_since_person('', '', '', 500)), $today), 'an emptied line cannot say who');
+	pg_assert_same(500, pg_contact_since_day(array(_contact_since_person('', '', '', 500)), _contact_since_person('', '', '')), 'two without an address are not one person');
+}
+
+// The rows left out are those an erasure leaves out for today's holder, a
+// merge included: a row the kept contact got from another one is older than
+// the day and cannot be told from the earlier holder's.
+function test_contact_since_same_rows_as_an_erasure()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_export.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_old_numbers.php');
+
+	$line = function ($id, $at, $action) {
+		return array('id' => $id, 'entity_id' => 7, 'created_at' => $at, 'action' => $action);
+	};
+	$rows = array();
+
+	foreach (array(0, 100, 500, 501, 800, 900) as $index => $made) {
+		$rows[] = array('id' => $index + 1, 'contact_id' => 7, 'made' => $made);
+	}
+
+	foreach (array('plain' => array(), 'merged' => array($line(2, 850, 'merge'))) as $how => $more) {
+		$all = array_merge(array($line(1, 500, 'delete')), $more);
+		$spans = pg_privacy_old_spans(array(), $all, array(7), array(7 => array('line' => 1, 'at' => 500, 'live' => true)));
+		$spans['joined'] = pg_privacy_old_joined($all);
+		$erasure = pg_privacy_old_sort($rows, $spans)['ids'];
+		$reader = array();
+
+		foreach ($rows as $row) {
+			if ($row['made'] > 500) {
+				$reader[] = $row['id'];
+			}
+		}
+
+		pg_assert_same($erasure, $reader, $how);
+	}
+}
+
+function test_contact_since_condition()
+{
+	pg_assert_same(" AND (((orders.contact_id IN (7)) AND (COALESCE(orders.order_date, 0) <= CASE orders.contact_id WHEN 7 THEN 500 END)) IS NOT TRUE)", pg_contact_since_condition('orders', array(7 => 500)));
+	pg_assert_same(" AND (((q.contact_id IN (7, 9)) AND (COALESCE(q.created_at, 0) <= CASE q.contact_id WHEN 7 THEN 500 WHEN 9 THEN 600 END)) IS NOT TRUE)", pg_contact_since_condition('cart_quotes', array(7 => 500, 9 => 600), 'q'));
+	pg_assert_same(" AND (((email_recipients.contact_id IN (7))) IS NOT TRUE)", pg_contact_since_condition('email_recipients', array(7 => 500)), 'a table without a day');
+	pg_assert_contains(" AND ((consent_log.status = 'refused') OR ((", pg_contact_since_condition('consent_log', array(7 => 500), '', "consent_log.status = 'refused'"));
+	pg_assert_same('', pg_contact_since_sql('orders', 7), 'no trail, the query as before');
+	pg_assert_same('', pg_contact_since_sql('orders', null));
+	pg_assert_true(pg_contact_since_holds(7, 0), 'no trail, every record');
+	pg_assert_same(array(array('contact_id' => 7, 'order_date' => 1)), pg_contact_since_rows('orders', array(array('contact_id' => 7, 'order_date' => 1))), 'no trail, the rows as read');
+}
+
+function test_contact_since_kept_numbers()
+{
+	$ids = array(5, 100, 101, 4000000000);
+	pg_assert_same(array('line' => 900, 'ids' => $ids), pg_contact_since_kept(pg_contact_since_keep(900, array(101, 4000000000, 5, 100))), 'written and read back in order');
+	pg_assert_same(array('line' => 900, 'ids' => array()), pg_contact_since_kept(pg_contact_since_keep(900, array())), 'none deleted');
+
+	foreach (array('', 'x', '9', "9:a\n", '-1:a') as $text) {
+		pg_assert_same(array('line' => 0, 'ids' => array()), pg_contact_since_kept($text), 'another text reads the trail whole');
+	}
+}
+
+function test_contact_since_reads()
+{
+	$lines = array();
+	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/contact_number_since_run.php') . ' 2>&1', $lines);
+	$got = json_decode(implode("\n", $lines), true);
+
+	if (is_array($got) && !empty($got['skipped'])) {
+		pg_assert_true(true, 'no pdo_sqlite on this runner');
+		return;
+	}
+
+	pg_assert_true(is_array($got), 'the run answers: ' . implode(' ', $lines));
+
+	if (!is_array($got)) {
+		return;
+	}
+
+	pg_assert_same(array('7' => 500, '12' => 640), $got['list'], 'given again: 7, 12; the same person: 8; nobody now: 9; never: 10');
+	pg_assert_same($got['list'], $got['all'], 'every number given again');
+	pg_assert_same(array(500, 0, 0, 0), $got['one']);
+	pg_assert_same(array(2, 1, 0), $got['asked'], 'a number never given again costs one query, a second reader none');
+	pg_assert_same(array(3, 4, 5, 8), $got['orders_of_7_or_none'], 'a row without a contact stays, one without a day does not');
+	pg_assert_same(array(1, 2, 6, 9), $got['orders_of_10']);
+	pg_assert_same(array(false, false, true), $got['holds']);
+	pg_assert_same(array(0, 7, 10, 0), $got['rows'], 'the record stays, its contact is nobody');
+	pg_assert_same(array(0, 7, 0, 7, 0), $got['unpaid'], 'an unpaid fee order was made with its submission or booking');
+	pg_assert_same(array(2, 0), $got['asked_unpaid'], 'read for a number given again alone');
+	pg_assert_same(array('7' => 500, '10' => 2000, '12' => 640), $got['later'], 'a number deleted after the last read is found, the kept ones stay');
+	pg_assert_true($got['later_from'] > 1, 'without the first lines being read again');
+	pg_assert_same($got['later'], $got['another'], 'a trail shorter than the one read is read whole');
+}
+
+/**
+ * Every reader that leaves out what was made before the day: file => its
+ * functions, '' for a file's own code. A new reader of a person's records by
+ * contact number is added.
+ */
+function _contact_since_readers()
+{
+	return array(
+		'includes/api/resources/cart_quotes.php' => array('api_cart_quote_answer', 'api_cart_quotes_list'),
+		'includes/api/resources/customers.php' => array('api_customer_consents_sql'),
+		'includes/api/resources/feedback.php' => array('api_feedback_responses_query'),
+		'includes/api/resources/orders.php' => array('api_order_present', 'api_orders_list'),
+		'includes/api/resources/volunteers.php' => array('api_volunteer_hours_for'),
+		'includes/fn/audiences.php' => array('pg_audience_sql_condition', 'pg_audience_sql_visits'),
+		'includes/fn/cart_quotes.php' => array('pg_cart_quote_panel_rows'),
+		'includes/fn/cart_recovery.php' => array('pg_cart_recovery_left_cart'),
+		'includes/fn/courses_admin.php' => array('pg_course_first_orders_sources'),
+		'includes/fn/customer_quantity_limit.php' => array('pg_customer_quantity_contact'),
+		'includes/fn/customer_rhythm_pass.php' => array('pg_customer_rhythm_job_run'),
+		'includes/fn/customer_rhythm_report.php' => array('pg_customer_rhythm_contact_row', '_pg_customer_rhythm_orders_read', 'pg_customer_rhythm_customer_orders'),
+		'includes/fn/customer_values.php' => array('pg_customer_value_job_run'),
+		'includes/fn/ecommerce.php' => array('pg_offer_customer_orders_sql', 'pg_erp_member_account'),
+		'includes/fn/feedback_sends.php' => array('pg_feedback_record_facts', 'pg_feedback_periodic_page'),
+		'includes/fn/form_gives.php' => array('pg_form_gives_paid'),
+		'includes/fn/lead_journey_view.php' => array('pg_lead_journey_read'),
+		'includes/fn/membership_activation.php' => array('pg_membership_activation_waiting'),
+		'includes/fn/order_completion.php' => array('pg_order_rights_user_id', 'pg_order_account_orders_sql'),
+		'includes/fn/order_mail_address.php' => array('pg_order_mail_addresses'),
+		'includes/fn/order_membership_back.php' => array('pg_order_membership_bought_lines'),
+		'includes/fn/outside_mail_language.php' => array('pg_outside_mail_language'),
+		'includes/fn/referral.php' => array('pg_referral_referrer'),
+		'includes/fn/sms.php' => array('pg_sms_marketing_contacts_found', 'pg_sms_marketing_permissions'),
+		'includes/fn/subscription_customer_price.php' => array('pg_subscription_agreed_price', 'pg_subscription_contact_id'),
+		'includes/fn/tax_exemption.php' => array('pg_contact_tax_exemptions', 'pg_tax_exemptions_of_contacts'),
+		'includes/fn/user_shown_records.php' => array('pg_user_shown_records'),
+		'includes/fn/whatsapp_webhook.php' => array('pg_whatsapp_contact_by_user_id', 'pg_whatsapp_inbox_contact_rows'),
+		'includes/fn/widgets_billing_information.php' => array('_render_system_widget_billing_information'),
+		'includes/fn/widgets_express_order.php' => array('_eo_render_saved_address_select'),
+		'includes/iys/client.php' => array('pg_iys_push_rows_held', 'pg_iys_apply_sms_changes'),
+		'job.php' => array(''),
+		'mailchimp.php' => array('mailchimp_sync_orders'),
+	);
+}
+
+function test_contact_since_readers()
+{
+	foreach (_contact_since_readers() as $file => $functions) {
+		$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file));
+
+		foreach ($functions as $function) {
+			$start = ($function === '') ? 0 : strpos($source, "\nfunction " . $function . '(');
+			pg_assert_true($start !== false, $file . ' has ' . $function);
+			$body = ($function === '') ? $source : substr($source, (int) $start, (int) strpos($source, "\n}", (int) $start) - (int) $start);
+			pg_assert_contains('pg_contact_since', $body, $file . ' ' . $function);
+		}
+	}
+}
+
+// The delete line of a number a contact has now is emptied, not deleted.
+function test_contact_since_retention()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_retention.php');
+	$number = pg_audit_retention_number_sql();
+
+	pg_assert_contains('AND NOT ' . $number, pg_audit_retention_delete_query(1000, 500, 200));
+	$empty = pg_audit_retention_empty_query(1000, 200);
+	pg_assert_contains("SET label = '', before_json = NULL, after_json = NULL\n", $empty, 'the number, the action and the day stay');
+	pg_assert_contains("(created_at < '1000')", $empty);
+	pg_assert_contains('AND ' . $number, $empty);
+	pg_assert_contains("(label <> '')", $empty, 'an emptied line is not taken again');
+	pg_assert_contains('LIMIT 200', $empty);
+}

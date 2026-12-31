@@ -440,7 +440,7 @@ function api_volunteer_hours_for($owner, $params) {
 
 	if (!empty($params['contact_id'])) {
 
-		$sql .= " AND volunteers.contact_id = '" . (int)$params['contact_id'] . "'";
+		$sql .= " AND volunteers.contact_id = '" . (int)$params['contact_id'] . "'" . pg_contact_since_sql('volunteers', $params['contact_id']);
 
 	}
 

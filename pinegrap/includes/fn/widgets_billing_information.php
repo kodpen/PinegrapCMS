@@ -296,7 +296,7 @@ function _render_system_widget_billing_information($tree_json, $widget_id, $cfg 
         // A guest (or staff ghosting) is written to the order's contact by
         // the handler, unless an account holds that contact.
         $tax_card = null;
-        $order_contact_id = is_array($order) ? (int)($order['contact_id'] ?? 0) : 0;
+        $order_contact_id = is_array($order) ? (int)pg_contact_since_rows('orders', array($order))[0]['contact_id'] : 0;
         if (!$signed_in && $order_contact_id > 0
             && !db_value("SELECT user_id FROM user WHERE user_contact = '" . $order_contact_id . "' LIMIT 1")) {
             $tax_card = db_item("SELECT tax_number, tax_office FROM contacts WHERE id = '" . $order_contact_id . "'");

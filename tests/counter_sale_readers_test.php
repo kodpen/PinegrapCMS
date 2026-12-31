@@ -32,6 +32,7 @@ function counter_sale_readers_test_sync(array $order, $contact, $account_id = 0)
 
 	return pg_test_php_run('$order = ' . var_export($order, true) . '; $contact = ' . var_export($contact, true) . '; $account_id = ' . (int) $account_id . ";\n" . <<<'PHP'
 define('PG_FUNCTIONS_DIR', $pg_dir);
+require_once(PG_FUNCTIONS_DIR . '/../tests/helpers/contact_since_none.php');
 define('MAILCHIMP_SYNC_DAYS', '');
 define('MAILCHIMP_SYNC_LIMIT', '');
 define('MAILCHIMP_STORE_ID', 's');

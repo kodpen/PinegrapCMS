@@ -36,6 +36,7 @@ function lead_journey_bookings_run($body)
 
 	$script = <<<'PHP'
 define('PG_FUNCTIONS_DIR', $pg_dir);
+require_once(PG_FUNCTIONS_DIR . '/../tests/helpers/contact_since_none.php');
 define('PG_API_PANEL', true);
 define('PG_COURSE_KIND_DONE', 1);
 define('PG_COURSE_KIND_COMPLETE', 3);

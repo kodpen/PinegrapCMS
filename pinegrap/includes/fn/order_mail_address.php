@@ -108,6 +108,7 @@ function pg_order_mail_addresses(array $order_ids)
                 orders.id,
                 orders.billing_email_address,
                 orders.user_id,
+                orders.contact_id,
                 orders.order_date,
                 " . (pg_schema_has('orders', 'type') ? 'orders.type' : "''") . " AS type,
                 contacts.email_address AS contact_email_address,
@@ -119,7 +120,13 @@ function pg_order_mail_addresses(array $order_ids)
             WHERE orders.id IN (" . implode(',', $ids) . ")
             ORDER BY orders.id, (user.user_id <=> orders.user_id) DESC, account_created DESC, user.user_id DESC");
 
-        foreach ($rows as $row) {
+        foreach (pg_contact_since_rows('orders', $rows) as $row) {
+            // An order made before the number was today's contact's has its own
+            // address alone.
+            if ((int) $row['contact_id'] === 0) {
+                $row['contact_email_address'] = '';
+            }
+
             // The first row of an order is its account's.
             $addresses += array((int) $row['id'] => pg_order_mail_address_of($row));
         }
