@@ -171,6 +171,10 @@ function pg_privacy_tied_since($table, array $rows)
         return $rows;
     }
 
+    if ($table === 'erp_accounts') {
+        return pg_privacy_tied_accounts_held($rows, array_keys($since));
+    }
+
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_old_numbers.php');
     $day = pg_privacy_old_tables()[$table][1] ?? '';
     $days = array();
@@ -192,6 +196,32 @@ function pg_privacy_tied_since($table, array $rows)
         $made = $days[(int) $rows[$index]['id']] ?? (int) ($rows[$index]['made'] ?? 0);
 
         if (($made > 0) && !pg_contact_since_holds((int) $rows[$index]['contact_id'], $made)) {
+            $rows[$index]['contact_id'] = 0;
+        }
+    }
+
+    return $rows;
+}
+
+/**
+ * ERP accounts with contact_id 0 where the account is an earlier holder's of
+ * the number it carries (includes/fn/contact_account.php). One that nobody
+ * can tell stays with whoever has the number.
+ *
+ * @param array[] $rows     id, contact_id
+ * @param int[]   $numbers  those of them somebody else had before
+ * @return array[]
+ */
+function pg_privacy_tied_accounts_held(array $rows, array $numbers)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_account.php');
+    $theirs = pg_contact_accounts_all($numbers);
+    $held = pg_contact_account_held($numbers);
+
+    foreach ($rows as $index => $row) {
+        $number = (int) $row['contact_id'];
+
+        if (in_array($number, $numbers, true) && !in_array((int) $row['id'], $theirs[$number] ?? array(), true) && !isset($held[(int) $row['id']])) {
             $rows[$index]['contact_id'] = 0;
         }
     }
@@ -438,7 +468,7 @@ function pg_privacy_tied_accounts(array $scope)
     ));
     $rows = array_map(function ($row) {
         return $row + array('user_id' => 0, 'name' => '');
-    }, (array) db_items("SELECT id, contact_id FROM erp_accounts WHERE (contact_id > 0) AND " . $where));
+    }, (array) db_items("SELECT id, contact_id FROM erp_accounts WHERE " . $where));
     $rows = pg_privacy_tied_since('erp_accounts', $rows);
     $live = array('contacts' => _pg_privacy_people_live('contacts', 'id', array_column($rows, 'contact_id')), 'users' => array());
 
