@@ -38,6 +38,6 @@ module: image_editor
 - The question is the front box (`confirmBox`) while the list waits under it `inert`, so Tab and Escape are the question's; a list that comes meanwhile is drawn after the answer.
 
 ## Where is it tested?
-- `tests/picture_language_texts_screen_test.php` (Node: the pure functions); `picture_language_texts_test.php` (the action and `source_name`). Sandbox walks: `designer/picture-text-languages-hunt.md`.
+- `tests/picture_language_texts_screen_test.php` (Node: the pure functions); `picture_language_texts_test.php` (the action and `source_name`).
 
 Related: docs/memory/core/picture-text-languages-fresh.md, docs/memory/core/picture-text-translation-draw.md, docs/memory/core/picture-text-translation-hand.md

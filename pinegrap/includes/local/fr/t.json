@@ -9074,7 +9074,7 @@
     "The picture this file had before is no longer kept, so it cannot be put back.": "L’image précédente de ce fichier n’est plus conservée ; elle ne peut donc pas être rétablie.",
     "The picture was not attached to the task: {var:1}": "L’image n’a pas été jointe à la tâche : {var:1}",
     "The picture was placed.": "L’image a été placée.",
-    "The picture was saved with other texts meanwhile: these are its texts now. What you wrote for the ones still there is kept. Look them over and save again.": "L'image a été enregistrée entre-temps avec d'autres textes : voici ses textes actuels. Ce que vous avez écrit pour ceux qui sont encore là est conservé. Relisez-les et enregistrez à nouveau.",
+    "The picture was saved with other texts meanwhile: these are its texts now. What you wrote for the ones still there is kept. Look them over and save again.": "L’image a été enregistrée entre-temps avec d’autres textes : voici ses textes actuels. Ce que vous avez écrit pour ceux qui sont encore là est conservé. Relisez-les et enregistrez à nouveau.",
     "The picture {var:1} cannot be read as a JPEG, PNG or WebP file of up to 10 MB, so it cannot be uploaded to TikTok Shop.": "L’image {var:1} ne peut pas être lue comme fichier JPEG, PNG ou WebP de 10 MB au plus, elle ne peut donc pas être téléversée vers TikTok Shop.",
     "The picture {var:1} cannot be read as a JPEG, PNG, GIF or WebP file, so it cannot be uploaded to Etsy.": "L’image {var:1} ne peut pas être lue comme fichier JPEG, PNG, GIF ou WebP, elle ne peut donc pas être téléversée vers Etsy.",
     "The picture {var:1} was not fetched: {var:2}": "L’image {var:1} n’a pas été récupérée : {var:2}",
