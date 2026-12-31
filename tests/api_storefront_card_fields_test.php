@@ -20,6 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/storefront.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/storefront_pay.php');
+require_once(__DIR__ . '/helpers/stripe_stand_in.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/payments/stripe.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/api_order_payment.php');
 require_once(PG_FUNCTIONS_DIR . '/waf.php');
@@ -135,6 +136,17 @@ class StorefrontCardSite
 	{
 		$http = function ($key, $method, $path, $params, $idempotency) use (&$answers) {
 			$this->asked[] = $method . ' ' . $path;
+			$opened = payment_stripe_test_opened($method, $path, $params, 'pi_1');
+
+			// Created unconfirmed; the answers are the confirmation's.
+			if (($opened !== null) && $answers) {
+				return array('status' => 200, 'body' => $opened, 'error' => '');
+			}
+
+			if ($path === '/v1/payment_intents/pi_1/cancel') {
+				return array('status' => 200, 'body' => array('id' => 'pi_1', 'status' => 'canceled'), 'error' => '');
+			}
+
 			$answer = array_shift($answers);
 
 			return ($answer === null)
@@ -209,8 +221,8 @@ function test_storefront_card_payment_at_once()
 {
 	$site = new StorefrontCardSite();
 	pg_assert_same(array('status' => 'placed', 'order_number' => '1005', 'payment' => 'paid'), $site->pay(array(_storefront_card_intent('succeeded'))));
-	pg_assert_same(array('wrote 1030 stripe ', 'back to https://site.example/payment_return.php?to=signed', 'wrote 1030 stripe pi_1', 'completed paid pi_1', 'recorded', 'fee'), $site->did, 'the figures before Stripe is asked, its id before the completion');
-	pg_assert_same(array('POST /v1/payment_intents'), $site->asked);
+	pg_assert_same(array('wrote 1030 stripe ', 'back to https://site.example/payment_return.php?to=signed', 'wrote 1030 stripe pi_1', 'wrote 1030 stripe pi_1', 'completed paid pi_1', 'recorded', 'fee'), $site->did, 'the figures before Stripe is asked, its id before the card is confirmed');
+	pg_assert_same(array('POST /v1/payment_intents', 'POST /v1/payment_intents/pi_1/confirm'), $site->asked);
 
 	foreach (array('requires_capture' => 'held', 'processing' => 'settling') as $status => $payment) {
 		$site = new StorefrontCardSite();

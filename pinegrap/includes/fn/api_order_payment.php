@@ -160,11 +160,13 @@ function pg_api_order_pay($order_id, array $what, array $io = array())
 
     if ($answer !== null) {
         $driver = $earlier['driver'];
-        $method = !empty($answer['success']) ? $earlier['method'] : $method;
+        // The order keeps that payment, so also the method it was started with:
+        // the two together say whom to ask next time.
+        $method = ($earlier['method'] !== '') ? $earlier['method'] : (string) ($order['payment_method'] ?? '');
     }
 
     $write = function ($transaction_id) use ($io, $order_id, $what, $method, $driver) {
-        $io['write']($order_id, $what['totals'], $method, $driver, $what['acceptance'], $what['address'], $transaction_id);
+        return $io['write']($order_id, $what['totals'], $method, $driver, $what['acceptance'], $what['address'], $transaction_id);
     };
     $write((string) $order['transaction_id']);
     $order = $io['order']($order_id);
@@ -187,6 +189,10 @@ function pg_api_order_pay($order_id, array $what, array $io = array())
             'recurring'   => $io['recurring']($order_id),
             'customer_id' => (int) $what['customer_id'],
             'ip'          => $what['address'],
+            'opened'      => $write,
+            'dropped'     => function () use ($write) {
+                $write('');
+            },
         ));
     }
 

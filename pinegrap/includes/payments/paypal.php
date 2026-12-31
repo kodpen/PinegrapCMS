@@ -685,9 +685,15 @@ function pg_payment_paypal_earlier_with($order, $amount, $settings, $http, $toke
 
     $unit = pg_payment_paypal_unit($read['body']);
     $capture = pg_payment_paypal_capture_of($read['body']);
+    $status = (isset($read['body']['status']) && is_string($read['body']['status'])) ? $read['body']['status'] : '';
 
-    if (!isset($read['body']['status'], $unit['custom_id'], $capture['status'])
-        || ($read['body']['status'] !== 'COMPLETED')
+    // An answer without its status, or a completed order without its number or
+    // capture, does not say whether the money was taken.
+    if (($status === '') || (($status === 'COMPLETED') && !isset($unit['custom_id'], $capture['status']))) {
+        return pg_payment_earlier_unknown('PayPal', (int) $order_id, $paypal_id, 'PayPal order ' . ($status !== '' ? $status : '(no status)'));
+    }
+
+    if (($status !== 'COMPLETED')
         || ((string) $unit['custom_id'] !== $order_id)
         || !in_array($capture['status'], array('COMPLETED', 'PENDING'), true)) {
         return null;

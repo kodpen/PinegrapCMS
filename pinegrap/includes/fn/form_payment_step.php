@@ -1024,13 +1024,30 @@ function pg_form_payment_charge($page_id, $method, $token)
         'ip'            => pg_auth_request_address(),
         'basket_id'     => (string) (int) $page_id,
         'return_url'    => URL_SCHEME . HOSTNAME . pg_tr_script_url(PATH . SOFTWARE_DIRECTORY . '/custom_form.php?mode=' . $back_mode . '&page_id=' . (int) $page_id),
-    )));
+    ) + pg_form_payment_keeps($order, $method, $key)));
 
     $pending['driver'] = $key;
     $pending['state'] = $answer['state'];
     pg_form_payment_pending_set($page_id, $pending);
 
     return pg_form_payment_answered($order, $method, $answer, $key, false);
+}
+
+/**
+ * How a fee's or a deposit's order keeps a payment before its money is taken:
+ * with the method and the figures the service's own message completes it by.
+ *
+ * @param array  $order
+ * @param string $method
+ * @param string $key    the driver
+ * @return array pg_payment_order_keeps()
+ */
+function pg_form_payment_keeps($order, $method, $key)
+{
+    return pg_payment_order_keeps($order, function ($id) use ($order, $method, $key) {
+        $query = pg_form_payment_settle_query($order['id'], $method, $id, (int) $order['total'], pg_payment_provider_values($key));
+        db_q($query['sql'], $query['params']) or output_error('Query failed.');
+    });
 }
 
 /**
@@ -1213,8 +1230,7 @@ function pg_form_payment_answered($order, $method, $answer, $key, $return)
     // The service's own message completes the order when the visitor never
     // comes back: it finds the order by the payment id kept here.
     if ($outcome['outcome'] === 'redirect') {
-        $query = pg_form_payment_settle_query($order['id'], $method, (string) $answer['transaction_id'], (int) $order['total'], pg_payment_provider_values($key));
-        db_q($query['sql'], $query['params']) or output_error('Query failed.');
+        pg_form_payment_keeps($order, $method, $key)['opened']((string) $answer['transaction_id']);
     }
 
     return $outcome;

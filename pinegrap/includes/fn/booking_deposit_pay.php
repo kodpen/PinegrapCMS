@@ -561,7 +561,7 @@ function pg_booking_pay_charge($method, $token, $now)
         'ip'            => pg_auth_request_address(),
         'basket_id'     => 'booking-' . (int) $pending['booking_id'],
         'return_url'    => URL_SCHEME . HOSTNAME . pg_tr_script_url(PATH . SOFTWARE_DIRECTORY . '/booking_slots.php?mode=' . pg_form_payment_back_mode($key)),
-    )));
+    ) + pg_form_payment_keeps($order, $method, $key)));
 
     $pending['driver'] = $key;
     $pending['state'] = $answer['state'];

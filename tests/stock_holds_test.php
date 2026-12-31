@@ -306,7 +306,19 @@ function test_stock_holds_submit_releases_on_way_back()
 	$back = "header('Location: ' . URL_SCHEME . HOSTNAME . PATH . get_page_name(\$page_id));";
 
 	pg_assert_true(substr_count($part, $back) > 10, 'the ways back are found');
-	pg_assert_same(substr_count($part, $back), preg_match_all('/pg_stock_hold_release\(\$stock_hold_order_id\);\s*' . preg_quote($back, '/') . '/', $part), 'each way back releases the hold first');
+
+	// Two ways back keep the units: another request is paying for the order,
+	// or it is not known whether the order was paid.
+	$kept = array(
+		'busy'    => "h(pg_payment_wait_busy_sentence()));\n        " . $back,
+		'unclear' => "if (!\$payment_answer['unclear']) {\n                pg_stock_hold_release(\$stock_hold_order_id);\n            }\n\n            " . $back,
+	);
+
+	foreach ($kept as $label => $way) {
+		pg_assert_same(1, substr_count($part, $way), $label);
+	}
+
+	pg_assert_same(substr_count($part, $back) - count($kept), preg_match_all('/pg_stock_hold_release\(\$stock_hold_order_id\);\s*' . preg_quote($back, '/') . '/', $part), 'each other way back releases the hold first');
 
 	$checks = stock_holds_test_between($submit, '// if an error or notice exists, then send user back to previous screen', '$stock_hold_order_id = ');
 	pg_assert_contains('pg_stock_hold_release((int) ($_SESSION[\'ecommerce\'][\'order_id\'] ?? 0));', $checks, 'a refused submit or return frees an earlier hold');

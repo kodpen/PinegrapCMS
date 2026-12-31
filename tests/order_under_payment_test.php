@@ -99,7 +99,9 @@ function test_order_under_payment_stripe_answers()
 		'voucher'              => array(array('status' => 'requires_action', 'next_action' => array('type' => 'multibanco_display_details')), 3 * 86400, 'waiting'),
 		'transfer'             => array(array('status' => 'requires_action', 'next_action' => array('type' => 'display_bank_transfer_instructions')), 9 * 86400, 'waiting'),
 		'a step not known yet' => array(array('status' => 'requires_action', 'next_action' => array('type' => 'something_new')), 86400, 'waiting'),
-		'refused'              => array(array('status' => 'requires_payment_method'), 60, 'none'),
+		'refused'              => array(array('status' => 'requires_payment_method', 'last_payment_error' => array('code' => 'card_declined')), 60, 'none'),
+		'card not confirmed'   => array(array('status' => 'requires_payment_method'), 60, 'none'),
+		'a state not known yet' => array(array('status' => 'something_new'), 60, ''),
 		'cancelled'            => array(array('status' => 'canceled'), 60, 'none'),
 		'paid'                 => array(array('status' => 'succeeded'), 86400, 'paid'),
 		'held'                 => array(array('status' => 'requires_capture'), 86400, 'authorized'),
@@ -110,7 +112,7 @@ function test_order_under_payment_stripe_answers()
 		$answer = order_under_payment_test_stripe($case[0], $case[1], $asked);
 		pg_assert_same($case[2], $answer['status'], $label);
 		pg_assert_same(array(), array_values(preg_grep('/^GET /', $asked, PREG_GREP_INVERT)), $label . ': only read');
-		pg_assert_same($label === 'left at the bank', !empty($answer['raw']['withdraw']), $label);
+		pg_assert_same(in_array($label, array('left at the bank', 'card not confirmed'), true), !empty($answer['raw']['withdraw']), $label);
 	}
 
 	pg_assert_same('none', order_under_payment_test_stripe(null, 60, $asked, 404)['status'], 'not on this account');
