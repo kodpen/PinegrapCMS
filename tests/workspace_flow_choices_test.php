@@ -86,6 +86,7 @@ function test_workspace_flow_choices_events_and_channels()
 			'workspace.task.status_changed'  => array('label' => 'A task moves', 'filter' => 'task_status', 'filter_label' => 'Status', 'options' => array(array('done', 'Done'))),
 			'contact.created'                => array('label' => 'A contact', 'filter' => ''),
 			'order.shipped'                  => array('label' => 'An order is shipped', 'filter' => '', 'untracked' => array('label' => 'Also when no tracking number is entered')),
+			'access.ending'                  => array('label' => 'Access ends', 'filter' => '', 'days_before' => array('first' => 7, 'max' => 90)),
 		),
 		'forms'    => array(array(12, 'Contact us')),
 		'statuses' => array(array('shipped', 'Shipped')),
@@ -111,6 +112,8 @@ function test_workspace_flow_choices_events_and_channels()
 	pg_assert_same(null, $by['contact.created']['filter']);
 	pg_assert_true($by['order.shipped']['untracked'], 'the start takes the setting');
 	pg_assert_false($by['contact.created']['untracked']);
+	pg_assert_true($by['access.ending']['days_before'], 'the start takes the number of days');
+	pg_assert_false($by['order.shipped']['days_before']);
 	pg_assert_same(array('event', 'record_id', 'title'), array_column($by['workspace.task.status_changed']['outputs'], 'key'), 'record_id once');
 	pg_assert_true($by['workspace.task.status_changed']['task_fields']);
 	pg_assert_false($by['contact.created']['task_fields']);

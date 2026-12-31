@@ -35,7 +35,7 @@ function workspace_profile_start_events_list()
  */
 function workspace_profile_start_events_unannounced()
 {
-	return array_values(array_diff(workspace_profile_start_events_list(), array('order.review_due', 'order.product_ordered', 'subscription.price_changed', 'subscription.updated')));
+	return array_values(array_diff(workspace_profile_start_events_list(), array('order.review_due', 'order.product_ordered', 'subscription.price_changed', 'subscription.updated', 'access.ending')));
 }
 
 /**

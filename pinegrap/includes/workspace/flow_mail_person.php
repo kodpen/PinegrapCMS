@@ -314,13 +314,14 @@ function ws_flow_address_held_line($context)
  * sold among them). A sales quote's customer comes with the language they
  * are written to in, and gets marketing only through their account's contact.
  * A subscription's customer is written to at their account's address, in the
- * language of the subscription's orders.
+ * language of the subscription's orders; so is the holder of bought access
+ * that ends soon.
  *
  * @param array $owner     the flow's owner, on the staff
  * @param array $run       ws_flow_runs row
  * @param bool  $marketing whether what is written is marketing
- * @return array email, contact_id, error ('' when found); a quote's and a
- *               subscription's with language
+ * @return array email, contact_id, error ('' when found); a quote's, a
+ *               subscription's and an ending access's with language
  */
 function ws_flow_mail_person($owner, $run, $marketing = false)
 {
@@ -414,6 +415,13 @@ function ws_flow_mail_person($owner, $run, $marketing = false)
             $person = ws_flow_mail_subscription_person((array) ($context['event_payload'] ?? array()), $email);
             $email = $person['email'];
             $language = array_intersect_key($person, array('language' => true));
+        }
+
+        if (((string) ($context['event'] ?? '') === 'access.ending') && function_exists('ws_flow_mail_access_person')) {
+            $person = ws_flow_mail_access_person((array) ($context['event_payload'] ?? array()), $email, $contact_id);
+            $email = $person['email'];
+            $contact_id = $person['contact_id'];
+            $language = array('language' => $person['language']);
         }
     }
 
