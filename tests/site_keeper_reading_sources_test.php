@@ -23,8 +23,8 @@ if (!defined('PG_API_PANEL')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
-foreach (array('news_read', 'research', 'research_check', 'second_facts', 'plan', 'second', 'second_control', 'second_try_guard') as $part) {
-	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_' . $part . '.php');
+foreach (array('news_read', 'research', 'research_check', 'second_facts', 'plan', 'second', 'second_control', 'second_try_guard') as $keeper_file) {
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_' . $keeper_file . '.php');
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_outside.php');
