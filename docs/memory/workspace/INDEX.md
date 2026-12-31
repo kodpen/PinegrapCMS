@@ -380,6 +380,7 @@
 - assistant-side-read-sum.md: A total over the rows of a list Pinegrap AI read ("the last 50 orders") is the site's own sum, per currency, over exactly the rows looked at; how refunds and cancelled orders count in it
 - assistant-side-read-whole-texts.md: How a side read judges a long text it saw only the start of: rows left open, shown once more with their texts whole, up to 12,000 characters; a text longer still stays "not judged"
 - assistant-side-read.md: A side read of Pinegrap AI and model assistants (read_aside): many records or pages read for one question in a conversation of its own, whose summary alone reaches the request
+- assistant-standing-leave-application.md: What an assistant may do "Without asking" for the whole site is taken back when it works through another application: which saves do it, what stays, what the message says
 - assistant-standing-leave.md: "Allow for good" on an assistant's change card and the two switches on Settings, Assistants: whose work a standing permission covers, who gives it, when it holds, how it is taken back
 - assistant-stored-picture.md: An assistant gives a stored post (kinds form, record_new) or a stored page (kind page) a picture by a file's id - who may use the file, what the card shows, what becomes of the old one, undo
 - assistant-studio-made-cards.md: What an assistant makes from the Page Design Studio's Assistant tab (canvas, video, document, live page): where file and card stand, who draws, Claude's routes
