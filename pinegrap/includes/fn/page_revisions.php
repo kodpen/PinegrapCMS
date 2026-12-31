@@ -1110,6 +1110,12 @@ function pg_page_rewrite($page, $changes, $user, $dry_run)
         return pg_designer_save_page($page['style_id'], $fields, $user, $dry_run);
     });
 
+    // A layout put back shows its form as the form is today.
+    if (!$dry_run && !empty($saved['ok']) && isset($changes['tree_json'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_widget_settle.php');
+        pg_form_page_settle($page['page_id'], (int) $user['id']);
+    }
+
     return empty($saved['ok'])
         ? array('saved' => $saved) + $fail('refused', implode(' ', (array) $saved['errors']))
         : array('ok' => true, 'code' => '', 'error' => '', 'saved' => $saved);

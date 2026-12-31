@@ -803,6 +803,50 @@ function test_fws_a_free_name_is_not_taken_twice()
 	pg_assert_same(100, mb_strlen(pg_form_answers_free_name(str_repeat('ş', 100), array(str_repeat('ş', 100) => true))), 'within the column');
 }
 
+// ── A page written by a door that writes no form itself ───────────────
+
+function test_fws_a_page_that_gets_its_form_back()
+{
+	_test_fws_same(array('city* name phone', '555'), '
+		// Page 2 shows the form no more, and the form changes meanwhile.
+		test_answer("phone");
+		$places = db_value("SELECT page_tree_json FROM page WHERE page_id = 2");
+		db("UPDATE page SET page_tree_json = \'{}\' WHERE page_id = 2");
+		test_write(array("city" => array("id" => "n3", "required" => true)), array("session_key" => "other", "form_answers_keep" => db_values("SELECT id FROM form_fields WHERE name = \'phone\'")));
+		db("UPDATE page SET page_tree_json = \'" . e($places) . "\' WHERE page_id = 2");
+		pg_form_page_settle(2, 1);
+		$fields = explode(" ", test_fields()[2]);
+		sort($fields);
+		echo json_encode(array(implode(" ", $fields), db_value("SELECT data FROM form_data WHERE form_field_id = (SELECT id FROM form_fields WHERE page_id = 2 AND name = \'phone\')")));',
+		'the new field takes answers, what is drawn no more is not required, and no field is deleted');
+}
+
+function test_fws_a_page_that_gets_a_form_for_the_first_time()
+{
+	_test_fws_same(array('name phone*', '1', false), '
+		db("UPDATE page SET page_tree_json = \'" . e($places) . "\' WHERE page_id = 6");
+		pg_form_page_settle(6, 1);
+		$out = array(test_fields()[6], (string) db_value("SELECT COUNT(*) FROM custom_form_pages WHERE page_id = 6"));
+		db("INSERT INTO page (page_id, page_name, page_folder, page_style, page_tree_json) VALUES (7, \'page-7\', 7, 1, \'{}\')");
+		pg_form_page_settle(7, 1);
+		echo json_encode(array_merge($out, array((bool) db_value("SELECT COUNT(*) FROM custom_form_pages WHERE page_id = 7"))));', 'a page without a form gets none');
+}
+
+function test_fws_every_writer_of_a_page_settles_its_form()
+{
+	foreach (array(
+		'includes/designer_ai.php' => 'pg_design_ai_write_page',
+		'includes/fn/page_revisions.php' => 'pg_page_rewrite',
+		'includes/api/resources/design.php' => 'api_design_pages_create',
+		'includes/fn/collection_pages.php' => 'pg_coll_pages_make',
+		'includes/import/write_page.php' => 'pg_import_write_page',
+		'includes/fn/feature_pages.php' => 'pg_feature_pages_write',
+	) as $file => $function) {
+		preg_match('/^function ' . $function . '\(.*?^\}/ms', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file), $body);
+		pg_assert_true(!empty($body[0]) && (strpos($body[0], 'pg_form_page_settle(') > strpos($body[0], 'pg_designer_save_page(')), $function);
+	}
+}
+
 // ── The doors ──────────────────────────────────────────────────────────
 
 function test_fws_every_door_settles()
