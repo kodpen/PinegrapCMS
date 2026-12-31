@@ -36,6 +36,10 @@
     // channel id => { at, items, loading }
     var cache = {};
 
+    // What the drawer shows: view counts what it drew, list is set while it
+    // is the list. A save that answers late looks here before it draws.
+    var shown = { view: 0, list: null };
+
     // The ; list at the caret, from what is written before it (chips as
     // U+FFFC): ";" and up to 32 letters, digits, - or _ at a line's start,
     // after a space or a chip. Never after a letter or digit, so "a;b" and
@@ -158,6 +162,7 @@
         footer.classList.add('d-none');
 
         function list() {
+            shown = { view: shown.view + 1, list: list };
             h.clear(body);
             footer.classList.add('d-none');
 
@@ -265,6 +270,9 @@
         }
 
         function form(item, scope) {
+            var mine = shown.view + 1;
+
+            shown = { view: mine, list: null };
             h.clear(body);
 
             if (scope === 'team') {
@@ -333,9 +341,21 @@
                     save.disabled = false;
                     forget();
                     h.toast(t('saved'));
-                    list();
+
+                    // Left meanwhile: another form being written stays.
+                    if (shown.view === mine) {
+                        list();
+                    } else if (shown.list) {
+                        shown.list();
+                    }
                 }).catch(function (problem) {
                     save.disabled = false;
+
+                    if (shown.view !== mine) {
+                        h.fail(problem);
+                        return;
+                    }
+
                     error.textContent = (problem && problem.message) ? problem.message : String(problem || '');
                     error.classList.remove('d-none');
                 });

@@ -151,7 +151,7 @@ JS
 
 function test_failed_read_saved_replies_drawer_does_not_load_for_ever()
 {
-	$out = failed_read_run('var body = el(), channelId = 1, h = { api: api, fail: fail, clear: clear }, footer = el();'
+	$out = failed_read_run('var body = el(), channelId = 1, shown = { view: 0, list: null }, h = { api: api, fail: fail, clear: clear }, footer = el();'
 		. failed_read_part('workspace_replies.js', 'function list() {', "\n        }\n"), <<<'JS'
 list();
 asked[0].no(lost);
@@ -189,6 +189,37 @@ JS
 	}
 }
 
+// Cancel pressed while a reply is being saved, and another one begun: the
+// answer of the first neither clears the second form nor hides its refusal.
+function test_late_save_of_a_saved_reply_keeps_the_form_being_written()
+{
+	$out = failed_read_run('var body = el(), footer = el(), channelId = 1, cache = {}, shown = { view: 0, list: null }, toasts = 0, made = []; El.prototype.focus = function () {}; footer.classList = body.classList;'
+		. 'var h = { api: api, fail: fail, clear: function (n) { return clear(n); }, toast: function () { toasts++; }, richField: function () { return null; }, formRow: function (label, field) { return field; }, button: function (name, text) { var b = el("button", name, text); made.push(b); return b; } };'
+		. failed_read_part('workspace_replies.js', 'function forget() {', "\n    }\n")
+		. failed_read_part('workspace_replies.js', 'function list() {', "\n        }\n")
+		. failed_read_part('workspace_replies.js', 'function form(item, scope) {', "\n        }\n"), <<<'JS'
+form(null, 'personal');
+var cancel = made[0], save = made[1];
+save.on.click();
+cancel.on.click();
+form(null, 'personal');
+var kept = body.kids[0];
+asked[0].yes({});
+await wait();
+out.push(body.kids[0] === kept, toasts, asked.length);
+made[3].on.click();
+form(null, 'personal');
+asked[2].no(new Error('taken'));
+await wait();
+out.push(said);
+JS
+	);
+
+	if ($out !== null) {
+		pg_assert_same(array(true, 1, 2, array('taken')), $out);
+	}
+}
+
 // The buttons act on the proposal on the screen: not on one still on its way,
 // and an earlier answer never takes the place of the one asked for last.
 function test_late_read_of_a_difference_is_not_what_the_buttons_act_on()
@@ -203,6 +234,30 @@ var h = { api: api, el: el, t: t, fail: fail };
 function press(what, change) {
     var button = { tagName: 'BUTTON', disabled: false, getAttribute: function (name) { return (name === 'data-ws-diff') ? what : String(change || 0); } };
     diffClick({ target: { closest: function () { return button; } } });
+}
+diff = { change: 0, turn: 0, node: node(), h: h, view: { sync: function () {} } };
+loadDiff(1);
+asked[0].yes({ body: 'one' });
+await wait();
+press('go', 2);
+press('apply');
+await wait();
+out.push([diff.node.querySelector('.drawer-body').innerHTML, asked[2].action, asked[2].data.change_id]);
+press('go', 3);
+asked[3].yes({ body: 'three' });
+await wait();
+asked[1].yes({ body: 'two' });
+await wait();
+out.push([diff.node.querySelector('.drawer-body').innerHTML, diff.change]);
+asked[2].yes({});
+await wait();
+out.push([diff.node.querySelector('.drawer-body').innerHTML, asked.length]);
+JS
+	);
+
+	if ($out !== null) {
+		pg_assert_same(array(array('one', 'ws_ai_change_apply', 1), array('three', 3), array('three', 4)), $out);
+	}
 }
 
 function test_failed_read_mail_list_keeps_the_answer_asked_for_last()
