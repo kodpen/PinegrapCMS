@@ -7403,6 +7403,7 @@
     "The magazine's editors, writers and staff, and how to reach them. Only the editors see this page.": "Les rédacteurs, auteurs et le personnel du magazine, et comment les joindre. Seule la rédaction voit cette page.",
     "The magazine's people and how to reach them.": "L’équipe du magazine et comment la joindre.",
     "The magic wand cannot read this picture.": "La baguette magique ne peut pas lire cette image.",
+    "The mail about store credit card #{var:1} was not sent: {var:2}": "L’e-mail sur la carte d’avoir nº {var:1} n’a pas été envoyé : {var:2}",
     "The mail boat leaves the landing at seven, loaded with letters, groceries, a crate of chickens and one passenger who has paid a small fare to see the river the slow way.": "Le bateau postal quitte l’embarcadère à sept heures, chargé de lettres, de provisions, d’une caisse de poulets et d’un passager qui a payé un petit billet pour voir la rivière au ralenti.",
     "The mail queue table is not available yet; run the upgrade.": "La table de la file d’e-mails n’est pas encore disponible ; lancez la mise à niveau.",
     "The mail server and address every e-mail leaves from.": "Le serveur de messagerie et l’adresse d’où part chaque e-mail.",

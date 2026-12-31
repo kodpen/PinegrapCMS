@@ -143,7 +143,7 @@ $read('workspace/flow_mail_fields');
 $read('workspace/flow_mail_fields_subscription');
 $read('workspace/flow_mail_fields_cart');
 $read('workspace/flow_mail_fields_credit');
-$read('fn/store_credit_mails', array('pg_credit_mail_fields', 'pg_credit_mail_field_meanings'));
+$read('fn/store_credit_mails', array('pg_credit_mail_fields', 'pg_credit_mail_field_meanings', 'pg_credit_expiring_not_due'));
 $read('fn/store_credit', array('pg_credit_card_open'));
 $read('workspace/scheduled', array('ws_scheduled_do'));
 $read('workspace/watch', array('ws_events_record_of'));

@@ -125,6 +125,9 @@ pg_email_campaigns_close_begun(time(), $email_campaign_job_log_user);
 // cancelled; the present text below lists only what is left of the others.
 pg_review_requests_close_reviewed((int) $number_of_emails);
 
+// So is the notice of store credit that ends, once the card is spent or over.
+pg_credit_expiring_close_not_due(time(), $email_campaign_job_log_user);
+
 // The automatic campaigns this run is about to send say what their profile
 // says now, not what it said when the person signed up or ordered.
 pg_campaign_present_refresh_due((int) $number_of_emails);
