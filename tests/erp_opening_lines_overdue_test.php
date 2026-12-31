@@ -176,3 +176,15 @@ function test_erp_opening_lines_overdue_number_of_a_line()
 		$id = line(7, "A-1", -5, 10000);
 	', 'erp_opening_line_number($id, 7), erp_opening_line_number($id, 8)', 'its number');
 }
+
+// The invoice list shows no line, so a dashboard figure that counts one opens
+// the aging report.
+function test_erp_opening_lines_overdue_figures_open_a_list_that_shows_them()
+{
+	erp_opening_lines_overdue_test_is(array('list', 'erp_aging.php?direction=sales', 'erp_aging.php?direction=sales', 'list'), '
+		line(7, "A-1", -5, 10000);
+		line(7, "A-2", 40, 10000, array("direction" => "credit"));
+		invoice(1, 7, 40, 25000);
+		$rows = erp_opening_lines_joined(erp_aging_invoices("", day(0)), day(0));
+	', 'erp_opening_lines_list_url($rows, "d31_60", "list"), erp_opening_lines_list_url($rows, "current", "list"), erp_opening_lines_list_url($rows, "due_soon", "list"), erp_opening_lines_list_url(array(), "current", "list")', 'the lists');
+}

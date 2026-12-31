@@ -269,6 +269,30 @@ function erp_opening_lines_open($account_id, $direction)
 }
 
 /**
+ * Where a figure of open sales leads: the invoice list, or the aging report
+ * while a line is among what the figure counts, as that list shows none. Pure.
+ *
+ * @param array  $rows   erp_opening_lines_joined()
+ * @param string $which  a key of erp_aging_buckets(), or 'due_soon' for what
+ *                       erp_aging_summary() counts as due within 7 days
+ * @param string $list   the invoice list's address
+ * @return string  relative to the software's folder, not escaped
+ */
+function erp_opening_lines_list_url(array $rows, $which, $list)
+{
+    foreach ($rows as $row) {
+        $days = (int) $row['days'];
+
+        if (((int) ($row['opening_txn_id'] ?? 0) > 0) && ((string) $row['direction'] === 'sales')
+            && (($which === 'due_soon') ? (($days <= 0) && (-$days <= 7)) : ((string) $row['bucket'] === (string) $which))) {
+            return 'erp_aging.php?direction=sales';
+        }
+    }
+
+    return $list;
+}
+
+/**
  * The old document's number on a line of the account.
  *
  * @param int $line_id
