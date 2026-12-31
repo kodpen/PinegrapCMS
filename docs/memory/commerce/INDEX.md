@@ -1062,6 +1062,7 @@
 - payment-stripe-local-methods.md: Start file for Stripe local payment methods and pay-later (iDEAL, Klarna, SEPA Direct Debit, BLIK...): what binds them, which file holds what, how a method is added [decision: here]
 - payment-stripe-method-list.md: Stripe methods beside the card: list pg_payment_stripe_methods(), pure pg_payment_stripe_method_types() for page and intent, method_<type> switches in connect_apps
 - payment-stripe-method-named.md: The Stripe method that paid (iDEAL, Klarna, SEPA, BLIK, Link) kept in orders.card_type; View Order, the order mail and API payment.paid_with show it
+- payment-stripe-two-calls.md: A Stripe payment is opened, kept on the order, then confirmed; a lost confirm is read by its id and never repeated, what an earlier payment's state leads to, one open payment per order
 - payment-unclear-alert.md: The checkout's operations alert for a payment the service never answered: which answers raise it, its line, once per order a day, and how it meets the payment callback's alert (#18238)
 - payment-unclear-answers.md: The 'unclear' flag of a payment driver's answer, how the iyzico refund sets it, what a return's refund does with it and who honours it (#970, PR #1260)
 - paypal-driver-hunt.md: Bug hunt of the PayPal Checkout driver (2026-12-05): two faults fixed (refund answer read as unclear, ORDER_ALREADY_CAPTURED), one issue (#13660), what read clean

@@ -2500,6 +2500,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/sold-out-product-page.md: A sold-out product's own page: when the item view draws Add to Cart disabled (no choice left that can be bought), and the stock note's fall-back to "Out of stock"
 - commerce/staff-filled-cart.md: A cart or order staff take in a "Log in as User" session (#20752): the customer gets no abandoned-order e-mail for it, and its ad conversion row goes without the person
 - commerce/stock-closed-in-reports.md: Units at a stock location closed to sale in the reports: counted apart in every figure of what the stock is worth, left out and named in what can be sold or ordered; every reader listed
+- commerce/stock-holds-placing.md: Where submit_order.php places the stock hold before the payment (SH3), the way back when units are not free, a payment's return, and the releases on a failed payment and at the cart
 - commerce/stock-holds.md: Stock holds in short: units held 15 minutes for an order while its payment runs; what binds it, what is left out, where the detail is
 - commerce/stock-locations-closed.md: A stock location closed to sale (damaged goods, repair): what the total counts, who may not take units there, closing and opening one, the 20,000 product case, a transfer over the line
 - commerce/stock-locations-pickup.md: Pickup at a location: a shipping method naming a stock location, no rate, offered only while the location holds the cart; the place on checkout, order screen, receipt, mails
