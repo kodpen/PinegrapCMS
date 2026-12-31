@@ -509,7 +509,8 @@ function pg_ebay_key_unknown($outcomes)
 
 /**
  * The orders a member bought here through eBay, newest first: an eBay
- * order's contact carries the buyer's eBay username as its nickname.
+ * order's contact carries the buyer's eBay username as its nickname. An order
+ * of an earlier holder of the contact's number is not the member's.
  *
  * @param string $username
  * @return array id, order_number, email
@@ -522,7 +523,7 @@ function pg_ebay_buyer_orders($username)
         INNER JOIN marketplace_order_map ON (marketplace_order_map.order_id = orders.id) AND (marketplace_order_map.status = 'imported')
         INNER JOIN marketplace_accounts ON (marketplace_accounts.id = marketplace_order_map.account_id) AND (marketplace_accounts.provider = 'ebay')
         INNER JOIN contacts ON contacts.id = orders.contact_id
-        WHERE contacts.nickname = '" . e(mb_substr((string) $username, 0, 50)) . "'
+        WHERE contacts.nickname = '" . e(mb_substr((string) $username, 0, 50)) . "'" . pg_contact_since_sql('orders', null) . "
         ORDER BY orders.id DESC
         LIMIT 50");
 

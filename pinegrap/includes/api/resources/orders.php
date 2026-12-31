@@ -625,7 +625,7 @@ function api_order_select($present = null, $more = '') {
 			orders.payment_method, orders.card_type, orders.payment_installment, orders.transaction_id, orders.special_offer_code,
 			contacts.member_id" . (($present === null) ? pg_order_no_certificate_column() : '') . (($more !== '') ? ', ' . $more : '') . "
 		FROM orders
-		LEFT JOIN contacts ON orders.contact_id = contacts.id";
+		LEFT JOIN contacts ON orders.contact_id = contacts.id" . pg_contact_since_sql('orders', null);
 
 }
 

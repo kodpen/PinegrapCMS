@@ -1,0 +1,57 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests that a record of an earlier holder of its contact number takes
+ * nothing from the card of today's holder where the card is read and nothing
+ * is sent (includes/fn/contact_number_since.php).
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+/**
+ * Three records each time: the earlier holder's of contact 7, today's
+ * holder's, and one as old of contact 10, a number given once.
+ */
+function test_contact_since_card()
+{
+	$lines = array();
+	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/contact_since_card_run.php') . ' 2>&1', $lines);
+	$got = json_decode(implode("\n", $lines), true);
+
+	if (is_array($got) && !empty($got['skipped'])) {
+		pg_assert_true(true, 'no pdo_sqlite on this runner');
+		return;
+	}
+
+	pg_assert_true(is_array($got), 'the run answers: ' . implode(' ', $lines));
+
+	if (!is_array($got)) {
+		return;
+	}
+
+	foreach (array('leave_', 'leave_many_') as $door) {
+		pg_assert_same(array(0, 7, 10, 0), $got[$door . 'order'], $door . 'order');
+		pg_assert_same(array(0, 7, 10, 0), $got[$door . 'form'], $door . 'form');
+		pg_assert_same(array(70, 70, 70, 70), $got[$door . 'booking'], 'a booking is found by its person');
+	}
+
+	$tax = array('/', '7777777777/Office 7', '1010101010/Office 10');
+	pg_assert_same($tax, $got['tax_by_id'], 'an order named by its id');
+	pg_assert_same($tax, $got['tax_by_row'], 'a row of orders');
+	pg_assert_same($tax, $got['tax_named'], 'the contact given with the order');
+	pg_assert_same('7777777777/Office 7', $got['tax_no_order'], 'a sale that is no order yet: the contact was just picked');
+	pg_assert_same(array('1' => '', '2' => '7777777777', '3' => '1010101010'), $got['vat'], 'a subscription');
+	pg_assert_same(array('1002' => 'ada@example.test'), $got['ebay_7'], 'the orders of a member');
+	pg_assert_same(array('1003' => 'ten@example.test'), $got['ebay_10'], 'a number given once');
+	pg_assert_same(array(true, false, false), $got['gift_missing_before'], 'a membership on the card is not what the earlier holder paid for');
+	pg_assert_same(array('1' => null, '2' => 'M7', '3' => 'M10'), $got['shipworks'], 'the order stays, without a member number');
+	pg_assert_same(array('1' => '', '2' => '7777777777', '3' => '1010101010'), $got['filled_with'], 'the orders filled once');
+}
