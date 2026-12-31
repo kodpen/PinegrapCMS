@@ -17,13 +17,16 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_reading.php');
+
 /** The call whose answer holds what a run is given at its start. */
 const WS_KEEPER_GIVEN_CALL = 'read_given';
 
 /**
  * A text and its data blocks (pg_ai_data_block()) apart: each block's place
  * says where it is read. The blocks of the site's own settings stay. One
- * that never closes goes to its end with the others. Pure.
+ * that never closes goes to its end with the others, and so does what follows
+ * a line that begins as a block does and could not be read. Pure.
  *
  * @param string $text
  * @return array text, blocks: the blocks as they stood, in their order
@@ -35,10 +38,18 @@ function ws_keeper_blocks_apart($text)
     $end = '';
 
     foreach (explode("\n", (string) $text) as $line) {
+        $read = true;
+        $match = (($end === '') && (strpos($line, '<<<') === 0)) ? ws_keeper_reading('match', '/^<<<(?!end )([a-z0-9 ]+)>>>$/D', $line, $read) : array();
+
         if ($end !== '') {
             $blocks[count($blocks) - 1] .= "\n" . $line;
             $end = ($line === $end) ? '' : $end;
-        } elseif (preg_match('/^<<<(?!end )([a-z0-9 ]+)>>>$/D', $line, $match) && !in_array($match[1], array('duty', 'voice', 'content rules'), true)) {
+        } elseif (!$read) {
+            $kept[] = '(The text that follows is in the answer of ' . WS_KEEPER_GIVEN_CALL . '.)';
+            $blocks[] = $line;
+            // No line is this one, so nothing closes it.
+            $end = "\n";
+        } elseif ($match && !in_array($match[1], array('duty', 'voice', 'content rules'), true)) {
             $kept[] = '(The text "' . $match[1] . '" is in the answer of ' . WS_KEEPER_GIVEN_CALL . '.)';
             $blocks[] = $line;
             $end = '<<<end ' . $match[1] . '>>>';

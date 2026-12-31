@@ -22,6 +22,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_refusal.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_agents.php');
 @include_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_brief_apart.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/stopped_patterns.php');
 
 // A start whose person's side is $brief.
 function site_keeper_brief_apart_test_start($brief)
@@ -60,6 +61,26 @@ function test_site_keeper_brief_apart_leaves_what_holds_none()
 
 	$open = ws_keeper_blocks_apart("Before\n<<<values>>>\nleft open\nand on");
 	pg_assert_same(false, strpos($open['text'], 'left open'), 'a block that never closes goes whole');
+}
+
+// A line that may open a block and could not be read opens one.
+function test_site_keeper_brief_apart_a_line_not_read_goes_with_what_follows()
+{
+	$text = "Look at this.\n" . pg_ai_data_block('item A1', 'Red shoes') . "\nHow to answer:";
+
+	for ($steps = 0; $steps < 60; $steps++) {
+		$apart = pg_test_patterns_stopped(function () use ($text) {
+			return ws_keeper_blocks_apart($text);
+		}, $steps);
+		pg_assert_same(false, strpos($apart['text'], 'Red shoes'), 'at ' . $steps);
+		pg_assert_contains('Red shoes', implode("\n", $apart['blocks']));
+		pg_assert_same(0, strpos($apart['text'], "Look at this.\n(The text "), 'at ' . $steps);
+	}
+
+	$own = pg_test_patterns_stopped(function () {
+		return ws_keeper_blocks_apart("Look at this.\nHow to answer:");
+	});
+	pg_assert_same(array('text' => "Look at this.\nHow to answer:", 'blocks' => array()), $own, 'a line that begins no block is not asked');
 }
 
 function test_site_keeper_brief_apart_stays_whole_when_the_talk_is_cut()
