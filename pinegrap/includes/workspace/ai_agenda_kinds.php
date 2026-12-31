@@ -709,7 +709,7 @@ function ws_change_write_booking($viewer, $action, $record, $values)
 
     pg_booking_agenda_audit(($status === 'cancelled') ? 'cancel' : 'update', $id, $record, (array) db_item("SELECT * FROM bookings WHERE id = '" . $id . "'"));
     pg_booking_agenda_move_announce($record, $status, $now, array('user_id' => (int) $viewer['id']));
-    $order = ($status === 'cancelled') ? pg_booking_cancel_order_notice(pg_booking_cancel_order_result($id)) : null;
+    $order = ($status === 'cancelled') ? pg_booking_cancel_order_notice(pg_booking_cancel_order_result($id), true) : null;
 
     $notice = ($order === null) ? '' : $order['text'];
 
