@@ -1432,6 +1432,8 @@
     "Changed your mind? Write to us on the reservation's page.": "Sie haben es sich anders überlegt? Schreiben Sie uns auf der Seite der Reservierung.",
     "Changed your mind? Write to us under your selection before we start editing.": "Sie haben es sich anders überlegt? Schreiben Sie uns unter Ihrer Auswahl, bevor wir mit der Bearbeitung beginnen.",
     "Changed {var:1} in a row of the table “{var:2}”.": "{var:1} in einer Zeile der Tabelle „{var:2}“ geändert.",
+    "Changed: the \"Include in translation\" switch of a form field.": "Geändert: der Schalter „In Übersetzung aufnehmen“ eines Formularfelds.",
+    "Changed: the \"Use as a collection\" switch of a form.": "Geändert: der Schalter „Als Sammlung verwenden“ eines Formulars.",
     "Changed: {var:1}.": "Geändert: {var:1}.",
     "Changelog": "Änderungsprotokoll",
     "Changes": "Änderungen",
