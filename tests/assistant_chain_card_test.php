@@ -57,6 +57,7 @@ function erp_order_flow_run($id, $action, $user) {
 }
 function erp_order_flow_invoice_row($order) { return $GLOBALS['invoice']; }
 function erp_invoice_returns($id) { return array(); }
+function erp_invoice_order_share($invoice, $order_id) { return null; }
 function erp_invoice_returned_total($id) { return 0; }
 function erp_order_flow_returned_in_full($total, $returned, $count) { return false; }
 function erp_edoc_invoice_cancellable($row) { return array('ok' => true, 'reason' => ''); }
