@@ -4,7 +4,7 @@
  *
  * Refunds units of counter sales from the till with the real modules
  * (includes/fn/order_refund.php and what it asks), over an SQLite database
- * held in memory, with the ERP off: what is recorded, what is left to hand
+ * held in memory, with the ERP on, or off when 'off' is given: what is recorded, what is left to hand
  * over, what goes back on sale and who gets the goods that come in later.
  * Prints the stories as JSON after @@RESULT@@.
  *
@@ -29,7 +29,7 @@ date_default_timezone_set('UTC');
 
 define('PG_FUNCTIONS_DIR', dirname(dirname(__DIR__)) . '/pinegrap');
 define('PG_ERP_ENTRY', true);
-define('ERP_ENABLED', false);
+define('ERP_ENABLED', ($argv[1] ?? '') !== 'off');
 define('ECOMMERCE_SHIPPING', true);
 define('EMAIL_ADDRESS', 'shop@example.test');
 define('ECOMMERCE_REWARD_PROGRAM', false);
@@ -105,6 +105,10 @@ function pg_referral_order_refunded($order_id) {}
 function pg_review_order_refunded($order_id) {}
 function pg_delivery_told_order($order_id) {}
 function pg_order_auto_receipt_back($order_id) {}
+// Money of the sale that pays another invoice: tests/refund_money_elsewhere_test.php.
+function pg_refund_elsewhere($order_id, $cents) { return array('amount' => 0, 'currency' => '', 'invoices' => array()); }
+function pg_refund_elsewhere_asks($found, $confirmed) { return false; }
+function pg_refund_elsewhere_log($number, $found, $user) {}
 function pg_order_log_number($order) { return (string) $order['order_number']; }
 function pg_order_money($order, $cents) { return number_format($cents / 100, 2); }
 function pg_order_amount_currency($order, $base) { return $base; }
@@ -138,7 +142,7 @@ eval('function pg_schema_has($table, $column = null) { return \\PgTill\\pg_schem
 // first, and that one stays.
 foreach (array('fn/order_currency', 'fn/bundles', 'fn/product_bins', 'fn/preorder', 'fn/returns', 'fn/returns_kept', 'fn/returns_stock', 'fn/shipping', 'fn/stock_locations', 'fn/stock_sales', 'fn/stock_web', 'fn/order_list',
 	'fn/units_to_send', 'fn/store_credit_points', 'fn/order_line_title', 'fn/order_follow_counts', 'fn/return_tickets', 'fn/pack_line_state', 'fn/order_proofs', 'fn/counter_handover', 'fn/stock_waiting', 'fn/stock_put_back_note',
-	'fn/order_return_paid', 'fn/order_part_payment', 'fn/cash_rounding', 'fn/order_membership_back', 'fn/order_refund_rights', 'fn/order_refund_attempts', 'fn/order_refund_mail', 'fn/refund_money_elsewhere', 'fn/order_refund_stock', 'fn/order_refund_till', 'fn/order_refund',
+	'fn/order_return_paid', 'fn/order_part_payment', 'fn/cash_rounding', 'fn/order_membership_back', 'fn/order_refund_rights', 'fn/order_refund_attempts', 'fn/order_refund_mail', 'fn/order_refund_stock', 'fn/order_refund_till', 'fn/order_refund',
 	'erp/money', 'erp/returns', 'erp/document', 'erp/order_line_event', 'erp/order_bridge', 'erp/order_refund', 'erp/refund_cover') as $module) {
 	$path = PG_FUNCTIONS_DIR . '/includes/' . $module . '.php';
 	$source = is_file($path) ? str_replace("\r\n", "\n", (string) file_get_contents($path)) : '<?php';
@@ -157,6 +161,9 @@ foreach (array(
 	'fn/subscriptions' => array('pg_subscriptions_ready'),
 	'fn/shop_switch' => array('pg_pick_waves_ready'),
 	'fn/pick_waves' => array('pg_pick_location_of'),
+	'local_sale' => array('local_sale_erp_on', 'local_sale_can_erp', 'local_sale_can_cash'),
+	'fn/cash_on_delivery' => array('pg_order_erp_received_ready'),
+	'erp/invoice_orders' => array('erp_invoice_line_orders_ready', 'erp_sales_invoices_of_order'),
 	'fn/ecommerce' => array('pg_order_item_active_sql', 'pg_order_line_charged_today'),
 	'fn/tax_inside' => array('pg_line_amount_without_tax', 'pg_tax_inside_by_rate'),
 	'erp/on_behalf' => array('erp_on_behalf_marked'),
@@ -233,7 +240,7 @@ function sale(array $lamps = array(), array $order = array())
 // Refunds the lamps (or the units named) of a sale from the till.
 function refund($id, $lamps, array $ask = array())
 {
-	$done = pg_order_refund_send($id, $ask + array('till' => true, 'quantities' => array($id * 10 + 2 => $lamps), 'user' => array('id' => 3, 'role' => 3), 'refunded_was' => null));
+	$done = pg_order_refund_send($id, $ask + array('till' => true, 'quantities' => array($id * 10 + 2 => $lamps), 'user' => array('id' => 3, 'role' => 2), 'refunded_was' => null));
 	$followed = $done['ok'] ? pg_order_refund_follow($done, array('send' => true, 'message' => ''), 3, array()) : null;
 
 	return array('ok' => $done['ok'], 'code' => $done['code'], 'cents' => (int) $done['cents'], 'back' => (int) $done['stock_put_back']) + state($id);
@@ -269,6 +276,12 @@ function arrive($id, $units)
 }
 
 $out = array();
+
+if (!ERP_ENABLED) {
+	$out['lines'] = refund(sale(), 1);
+	echo '@@RESULT@@' . json_encode($out);
+	exit;
+}
 
 $id = sale();
 $out['before'] = state($id);

@@ -2313,7 +2313,8 @@ if (!$_POST) {
     $refund_offered = $refund_offered && !$refund_attempt_waits;
 
     // A counter sale no payment service took money for: given from the till by
-    // hand, chosen by lines with the ERP on or off, and recorded.
+    // hand, chosen by lines, and recorded. Without the ERP no line can be
+    // chosen, and the window says so.
     $refund_till = (!$refund_offered && !$refund_attempt_waits) ? pg_order_refund_till_offer($head_order, $user) : null;
 
     if ($refund_till !== null) {
@@ -2321,7 +2322,9 @@ if (!$_POST) {
         $refund_remaining_cents = $refund_till['remaining'];
     }
 
-    if ($refund_offered) {
+    $refund_no_lines = (!$refund_offered && !$refund_attempt_waits) ? pg_order_refund_till_no_lines_dialog($head_order, $user) : '';
+
+    if ($refund_offered || ($refund_no_lines !== '')) {
         $output_refund_button = '<button type="button" class="btn btn-sm btn-text theme-secondary" data-bs-toggle="dialog" data-bs-target="#payment-refund-modal"><i class="bi bi-arrow-return-left me-1" aria-hidden="true"></i>' . lang('Refund') . '</button>';
     }
 
@@ -2342,7 +2345,7 @@ if (!$_POST) {
 
     // Build the refund modal (separate form, placed outside the main form).
     // The CANCEL modal is built further down and is gateway-independent.
-    $output_payment_refund_modal = '';
+    $output_payment_refund_modal = $refund_no_lines;
     if ($refund_offered && ($refund_till === null) && ($refund_offer['driver'] === '')) {
         $output_payment_refund_modal = pg_payment_provider_elsewhere_dialog($head_order, ((int) $user['role'] <= 2)
             ? pg_payment_gateway_connections_url(pg_payment_provider_page(pg_payment_provider_known($head_order))) : '');

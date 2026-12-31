@@ -20,7 +20,7 @@ module: counter_handover
 - A line whose proof the buyer has not approved is not handed over: the approval or a refund frees it (`order-line-proofs-delivery-note.md`).
 
 ## What if the buyer does not want a unit that waits?
-- Refund on View Order, by lines: `counter-sale-refund-by-lines.md` (#23899). The unit waits no more, and goods that come in are not kept for it.
+- Refund on View Order, by lines, with the ERP on: `counter-sale-refund-by-lines.md` (#23899). The unit waits no more, and goods that come in are not kept for it.
 
 ## What do the other screens say?
 - The receipt shows the pre-order while a unit waits. A return takes what was handed over ("1 of 3 sent"); a cancelled sale gives back what was set aside, nothing for units that never came.

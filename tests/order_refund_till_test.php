@@ -97,6 +97,45 @@ function test_order_refund_till_what_is_refused()
 	pg_assert_same(array('service' => 'refund_unavailable', 'transfer' => 'refund_unavailable', 'cancelled' => 'order_cancelled', 'not_said' => 'refund_unavailable'), $run['not_the_till']);
 }
 
+// A refund by lines exists with the ERP alone: a sum would leave the unit
+// waiting for a buyer who has the money back.
+function test_order_refund_till_closed_without_the_erp()
+{
+	if (!extension_loaded('pdo_sqlite') || !function_exists('exec') || (PHP_BINARY === '')) {
+		return;
+	}
+
+	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/order_refund_till_run.php') . ' off 2>&1', $lines);
+	$run = json_decode((string) substr((string) strstr(implode("\n", $lines), '@@RESULT@@'), 10), true);
+	pg_assert_true(is_array($run), 'the run answers: ' . substr(implode("\n", $lines), 0, 1000));
+	pg_assert_same(array(false, 'lines_unavailable', array(), 0, 3), array($run['lines']['ok'], $run['lines']['code'], $run['lines']['rows'], $run['lines']['refunded'], $run['lines']['waits']), 'nothing is recorded, and the unit waits');
+
+	$off = pg_test_php_run(<<<'CODE'
+define('PG_FUNCTIONS_DIR', $pg_dir);
+define('ERP_ENABLED', false);
+function lang($t) { return (string) $t; }
+function h($t) { return (string) $t; }
+function pg_payment_provider_known($order) { return ''; }
+function pg_payment_refund_driver($order) { return ''; }
+function pg_payment_provider_refund_refusal($order) { return 'no service'; }
+require $pg_dir . '/includes/fn/order_refund.php';
+$sale = array('id' => 5, 'type' => 'local', 'status' => 'complete', 'transaction_id' => '');
+$manager = array('role' => 0);
+echo json_encode(array(
+	'may'    => pg_order_refund_till_may($manager),
+	'offer'  => pg_order_refund_till_offer($sale, $manager),
+	'window' => pg_order_refund_till_no_lines_dialog($sale, $manager),
+	'site'   => pg_order_refund_till_no_lines_dialog(array('type' => 'site') + $sale, $manager),
+	'gone'   => pg_order_refund_till_no_lines_dialog(array('status' => 'cancelled') + $sale, $manager),
+));
+CODE
+	);
+
+	pg_assert_same(array(false, null, '', ''), array($off['may'] ?? json_encode($off), $off['offer'], $off['site'], $off['gone']));
+	pg_assert_contains('the whole sale has to be cancelled', $off['window'], 'the window says why');
+	pg_assert_same(false, strpos($off['window'], '<form'), 'and records nothing');
+}
+
 function test_order_refund_till_the_whole_sale_and_a_free_one()
 {
 	if (!($run = order_refund_till_test_run())) {

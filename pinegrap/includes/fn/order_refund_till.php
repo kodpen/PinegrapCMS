@@ -36,9 +36,8 @@ function pg_order_refund_till_order(array $order)
 
 /**
  * Whether a person may record money given back from the till: the right that
- * records money at the counter. That right is the ERP's: with the ERP off
- * nobody records a till, and whoever works with the orders may, as with a
- * return's refund by hand.
+ * records money at the counter. That right is the ERP's, and so is a refund
+ * by lines: with the ERP off nobody may.
  *
  * @param array $user role, manage_erp, manage_erp_readonly, manage_erp_cash
  * @return bool
@@ -46,7 +45,7 @@ function pg_order_refund_till_order(array $order)
 function pg_order_refund_till_may(array $user)
 {
     if (!defined('ERP_ENABLED') || !ERP_ENABLED) {
-        return true;
+        return false;
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/local_sale.php');
@@ -74,12 +73,57 @@ function pg_order_refund_till_closed(array $order, array $user)
         return array('code' => 'refund_unavailable', 'error' => pg_payment_provider_refund_refusal($order));
     }
 
+    if (!defined('ERP_ENABLED') || !ERP_ENABLED) {
+        return array('code' => 'lines_unavailable', 'error' => pg_order_refund_till_no_lines_text());
+    }
+
     return pg_order_refund_till_may($user) ? null
         : array('code' => 'not_allowed', 'error' => lang('Money given back at the counter is recorded in the tills, which needs the ERP cash right.'));
 }
 
 /**
- * The lines a refund from the till is chosen from, with the ERP on or off.
+ * Why a counter sale gives no single unit back while the ERP is off. A sum
+ * names no lines, so the unit would go on waiting for its buyer. Plain text.
+ *
+ * @return string
+ */
+function pg_order_refund_till_no_lines_text()
+{
+    return lang('On this site a refund cannot pick lines: that needs the ERP. To give the money of a single unit back, the whole sale has to be cancelled.');
+}
+
+/**
+ * The refund window of a counter sale while the ERP is off: why nothing can
+ * be recorded here.
+ *
+ * @param array $order orders row
+ * @param array $user  as for pg_order_refund_till_may()
+ * @return string HTML, '' where the reason is another one
+ */
+function pg_order_refund_till_no_lines_dialog(array $order, array $user)
+{
+    $closed = pg_order_refund_till_closed($order, $user);
+
+    if (($closed === null) || ($closed['code'] !== 'lines_unavailable')) {
+        return '';
+    }
+
+    return '<dialog class="dialog" id="payment-refund-modal" aria-labelledby="payment-refund-modal-label" data-pg-question>
+            <div class="dialog-header">
+                <h5 class="dialog-title" id="payment-refund-modal-label">' . h(lang('Payment Refund')) . '</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="' . h(lang('Close')) . '"></button>
+            </div>
+            <div class="dialog-body">
+                <p class="mb-0">' . h($closed['error']) . '</p>
+            </div>
+            <div class="dialog-footer">
+                <button type="button" class="pg-button pg-button-quiet" data-bs-dismiss="dialog">' . h(lang('Close')) . '</button>
+            </div>
+        </dialog>';
+}
+
+/**
+ * The lines a refund from the till is chosen from.
  *
  * @param int $order_id
  * @return array|null erp_order_refund_lines()

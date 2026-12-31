@@ -830,8 +830,7 @@ function erp_order_refund_dialog($source, $order_id, $refunded_cents, $remaining
                             ' . pg_order_refund_stock_switch_html() . '
                             <p class="form-text fg-secondary mt-3">' . (($source['source'] === 'invoice')
                                 ? lang(array('string' => 'After the refund, the return invoice against {var:1} opens with the same lines filled in; check it and save.', 'vars' => h($source['invoice_number'])))
-                                : (($till && !(defined('ERP_ENABLED') && ERP_ENABLED)) ? ''
-                                    : lang('The order has no invoice yet. Once it is invoiced, issue a return invoice for these lines from the order\'s document card.'))) . '</p>
+                                : lang('The order has no invoice yet. Once it is invoiced, issue a return invoice for these lines from the order\'s document card.')) . '</p>
                             <script>
                             (function () {
                                 var prices = ' . json_encode($refund_prices, JSON_HEX_TAG | JSON_HEX_AMP) . ';

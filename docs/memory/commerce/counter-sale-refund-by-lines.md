@@ -13,11 +13,15 @@ module: order_refund_till
 - The API, the MCP and a Workspace change do not open it: only `'till' => true` in the ask of `pg_order_refund_plan()` does, and View Order alone sends it.
 
 ## Who may?
-- `pg_order_refund_till_may()`: with the ERP on, `local_sale_can_cash()`. With it off that right does not exist, so whoever works with the orders, as with a return's refund by hand. Asked by the button, the preview and the save.
+- `pg_order_refund_till_may()`: with the ERP on, `local_sale_can_cash()`. Asked by the button, the preview and the save.
+
+## And with the ERP off?
+- Nobody: a refund by lines exists only with the ERP (`pg_order_refund_by_lines()`). A sum names no lines, so the unit would go on waiting, be kept for the order when goods come in and be handed over though its money went back.
+- The Refund button opens a window that says so, and the save refuses (`lines_unavailable`). Known limit: the money of one unit not handed over cannot be given back alone there; the whole sale is cancelled. Picking lines without the ERP: issue #23931.
 
 ## How is it made?
 - The path of every refund by lines (`order-refund-by-lines-gives-back.md`): plan, lock, booking, what follows. `pg_order_refund_send()` books at once instead of asking a service, so there is no attempt. The row is `refund_type` `refund` with an empty `transaction_id` and the lines in its note.
-- By lines with the ERP off too (`erp_order_refund_lines()` reads the order's own).
+- A sale without an invoice is refunded on the order's own lines (`erp_order_refund_lines()`).
 
 ## How much?
 - The lines' worth, at most what a return would give: collected on the sale's invoice less what the goods kept come to (`pg_order_refund_till_money()`, `return-refund-part-paid.md`). 129.78 with 100.00 paid, 36.08 taken off: 93.70 is kept, so 6.30.
