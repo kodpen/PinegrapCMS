@@ -28,7 +28,7 @@ module: order_restore_said, order_restore_stock, stock_sales
 - `ws_change_write_order()` still builds its own notice (key code, withdrawal, pre-order limit, event places): it does not name the missing stock, the booking or the subscription. It has to read `pg_order_restore_sentences()`, each sentence with the kind of record it speaks of (`workspace-change-said-by-right.md`, #23938).
 
 ## What does the ERP do at a restore?
-- Nothing; tried with it on (2026-12-31). Clean with the invoice untouched, and with the invoice cancelled first (invoiced again, its receipt closes the new one). An invoice returned in full, or money paid back from the ERP card, is not seen by the restore: issue #23946.
+- `docs/memory/erp/erp-restored-order.md`: money paid back in full refuses it, a part and an invoice returned in full are said.
 
 Tests: `tests/order_restore_said_test.php`.
 
