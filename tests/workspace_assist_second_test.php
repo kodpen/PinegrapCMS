@@ -229,7 +229,9 @@ function workspace_assist_second_test_applied($assistant, $actor = 5, $ok = true
 {
 	if (!function_exists('PgAssistSecondKeep\ws_assist_second_keep')) {
 		eval('namespace PgAssistSecondKeep; class S { public static $job; public static $applied = array(); } '
-			. pg_test_function_source('ws_assist_second_keep') . pg_test_function_source('ws_assist_second_keep_own') . '
+			. pg_test_function_source('ws_assist_second_keep') . pg_test_function_source('ws_assist_second_keep_own') . pg_test_function_source('ws_assist_second_item') . '
+			function ws_keeper_second_keep($job, $request, $verdicts) { return array(); }
+			function ws_keeper_second_again($job, $actor, $ids) { return false; }
 			function ws_assist_job($id) { return S::$job; }
 			function ws_assist_second_name($agent) { return "Nine"; }
 			function ws_assist_config_change($id, $change) { }
@@ -252,7 +254,7 @@ function workspace_assist_second_test_applied($assistant, $actor = 5, $ok = true
 	$checker = array('id' => 9, 'app_id' => 90);
 
 	return ws_model_run_as($checker, function () use ($ok, $checker) {
-		\PgAssistSecondKeep\ws_assist_second_keep(array('assist_job_id' => 7, 'agent' => 'model:9'), array(3 => array('ok' => $ok, 'reason' => '')));
+		\PgAssistSecondKeep\ws_assist_second_keep(array('id' => 6, 'assist_job_id' => 7, 'agent' => 'model:9'), array(3 => array('ok' => $ok, 'reason' => '')));
 
 		return array(\PgAssistSecondKeep\S::$applied, ws_model_running() === $checker);
 	});
