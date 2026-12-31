@@ -162,6 +162,9 @@ function ws_events_catalog()
             'order.proof.sent'     => array('label' => lang('A proof is sent'), 'when' => lang('When a proof is sent to the buyer'), 'record' => 'order', 'right' => 'ecommerce', 'filter' => ''),
             'order.proof.approved' => array('label' => lang('A proof is approved'), 'when' => lang('When a proof is approved'), 'record' => 'order', 'right' => 'ecommerce', 'filter' => ''),
             'order.proof.changes_requested' => array('label' => lang('Changes are asked for in a proof'), 'when' => lang('When the buyer asks for changes in a proof'), 'record' => 'order', 'right' => 'ecommerce', 'filter' => ''),
+            'order.abandoned' => array('label' => lang('A cart is left'), 'when' => lang('When a customer leaves a cart without ordering'), 'record' => 'order', 'right' => 'ecommerce', 'filter' => ''),
+            'order.review_due' => array('label' => lang('An order is ready to be reviewed'), 'when' => lang('When the products of an order may be reviewed'), 'record' => 'order', 'right' => 'ecommerce', 'filter' => ''),
+            'order.product_ordered' => array('label' => lang('A product is ordered'), 'when' => lang('When an order with a product is placed, once for each product'), 'record' => 'order', 'right' => 'ecommerce', 'filter' => ''),
             'marketplace.order.imported' => array('label' => lang('A marketplace order is imported'), 'when' => lang('When a marketplace order is imported'), 'record' => 'order', 'right' => 'ecommerce', 'filter' => ''),
             'inventory.changed'    => array('label' => lang('A product\'s stock changes'), 'when' => lang('When a product\'s stock changes'), 'record' => 'product', 'right' => 'ecommerce', 'filter' => ''),
         );
@@ -185,6 +188,8 @@ function ws_events_catalog()
                 'subscription.failed'    => array('label' => lang('A subscription renewal fails'), 'when' => lang('When a subscription renewal fails'), 'record' => 'contact', 'right' => 'ecommerce', 'filter' => ''),
                 'subscription.cancelled' => array('label' => lang('A subscription is cancelled'), 'when' => lang('When a subscription is cancelled'), 'record' => 'contact', 'right' => 'ecommerce', 'filter' => ''),
                 'subscription.skipped'   => array('label' => lang('A delivery of a subscription is skipped'), 'when' => lang('When a delivery of a subscription is skipped'), 'record' => 'contact', 'right' => 'ecommerce', 'filter' => ''),
+                'subscription.price_changed' => array('label' => lang('A subscription\'s price changes'), 'when' => lang('When a customer is told their subscription\'s new price'), 'record' => 'contact', 'right' => 'ecommerce', 'filter' => ''),
+                'subscription.updated' => array('label' => lang('A subscription is changed'), 'when' => lang('When a customer is told of a change to their subscription'), 'record' => 'contact', 'right' => 'ecommerce', 'filter' => ''),
             );
         }
 
@@ -227,8 +232,13 @@ function ws_events_catalog()
             $catalog += array(
                 'credit.issued'  => array('label' => lang('Store credit is issued'), 'when' => lang('When store credit is issued'), 'record' => 'contact', 'right' => 'ecommerce', 'filter' => ''),
                 'credit.expired' => array('label' => lang('Store credit expires'), 'when' => lang('When store credit expires with money left'), 'record' => 'contact', 'right' => 'ecommerce', 'filter' => ''),
+                'credit.expiring' => array('label' => lang('Store credit ends soon'), 'when' => lang('When store credit is about to end with money left'), 'record' => 'contact', 'right' => 'ecommerce', 'filter' => ''),
             );
         }
+
+        // Access to a private folder that a purchase gave, about the order
+        // that gave it.
+        $catalog['access.ending'] = array('label' => lang('Bought access ends soon'), 'when' => lang('When access a customer bought is about to end'), 'record' => 'order', 'right' => 'ecommerce', 'filter' => '');
 
         // A referral's reward, about the referrer's contact.
         if (function_exists('pg_referral_ready') && pg_referral_ready()) {
@@ -832,6 +842,11 @@ function ws_events_record_of($event, $payload)
         return ((int) ($payload['customer_id'] ?? 0) > 0) ? array('contact', (int) $payload['customer_id']) : array('', 0);
     }
 
+    // The end of bought access names the order that gave it.
+    if ($event === 'access.ending') {
+        return ((int) ($payload['order_id'] ?? 0) > 0) ? array('order', (int) $payload['order_id']) : array('', 0);
+    }
+
     // A review of a product, or of a product group shown as one product.
     if ($event === 'product.review.created') {
         $item_type = (string) ($payload['item_type'] ?? '');
@@ -1286,7 +1301,8 @@ function ws_events_start($event_id, $event, $payload)
     $payload = (array) $payload;
     $depth = max(0, (int) ($payload['_depth'] ?? 0));
     $added_by = (int) ($payload['_flow'] ?? 0);
-    unset($payload['_depth'], $payload['_flow']);
+    $own_key = (string) ($payload['_key'] ?? '');
+    unset($payload['_depth'], $payload['_flow'], $payload['_key']);
 
     if ($depth >= WS_SCHEDULED_CHAIN_DEPTH) {
         return 0;
@@ -1301,8 +1317,9 @@ function ws_events_start($event_id, $event, $payload)
 
     // A flow's start is named by its event and the second it was queued, so
     // one carried out twice makes one run (ws_flow_anchor_start_key()); the
-    // number alone may come again once the table was emptied.
-    $flow_payload = $payload + array('_event' => (int) $event_id . '-' . $now);
+    // number alone may come again once the table was emptied. An event that
+    // names its own record starts a flow once for that record.
+    $flow_payload = $payload + array('_event' => (int) $event_id . '-' . $now) + (($own_key !== '') ? array('_key' => $own_key) : array());
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_board_rules.php');
 
@@ -1370,8 +1387,9 @@ function ws_events_start($event_id, $event, $payload)
 /**
  * Does an event over the hourly limit wait for its turn? A contact who
  * joined a group does: hundreds join at once in an import, each once, and
- * none is to be left out. A join a run made is a chain and is stopped, as
- * every other event is. Pure.
+ * none is to be left out. So does the moment an automatic e-mail is due
+ * (pg_event_mail_starts()): one pass may tell every subscriber of a product.
+ * One a run made is a chain and is stopped, as every other event is. Pure.
  *
  * @param string $event
  * @param int    $depth of the chain the event stands in, 0 at its head
@@ -1379,13 +1397,13 @@ function ws_events_start($event_id, $event, $payload)
  */
 function ws_starts_event_waits($event, $depth)
 {
-    return ((string) $event === 'contact_group.joined') && ((int) $depth <= 0);
+    return ((int) $depth <= 0) && (((string) $event === 'contact_group.joined') || in_array((string) $event, pg_event_mail_starts(), true));
 }
 
 /**
- * Is a start in the queue a join's, which waits for its turn: a contact who
- * joined a group or a person who joined a channel, at the head of a chain?
- * Pure.
+ * Is a start in the queue one that waits for its turn: an event that waits
+ * (ws_starts_event_waits()) or a person who joined a channel, at the head of
+ * a chain? Pure.
  *
  * @param array $item a ws_scheduled_queue row
  * @return bool
@@ -1402,8 +1420,8 @@ function ws_starts_row_waits($item)
 }
 
 /**
- * The joins of an action that wait in the queue: an action waits for one
- * kind of event, so its starts at the head of a chain are its joins. Pure.
+ * The starts of an action that wait in the queue: an action waits for one
+ * kind of event, so all at the head of a chain wait their turn. Pure.
  *
  * @param int $action_id
  * @return string a condition on ws_scheduled_queue
@@ -1414,7 +1432,7 @@ function ws_starts_waiting_where($action_id)
 }
 
 /**
- * When a new join is due: now, or with those that joined before and still
+ * When a new start is due: now, or with those that came before and still
  * wait, never ahead of them (the queue is read by due_at, then id).
  *
  * @param int $action_id
@@ -1427,7 +1445,7 @@ function ws_starts_due_at($action_id, $now)
 }
 
 /**
- * Puts the waiting joins of an action off together, so the order they joined
+ * Puts the waiting starts of an action off together, so the order they came
  * in stays.
  *
  * @param int $action_id
@@ -1439,7 +1457,7 @@ function ws_starts_put_off($action_id, $until)
 }
 
 /**
- * Until when a join waits, 0 when it is its turn. Pure.
+ * Until when a start waits, 0 when it is its turn. Pure.
  *
  * @param int[] $filled    for each limit, when the start that fills it was made: the
  *                         newest but as many as the limit less one; 0 while it is not full
@@ -1465,7 +1483,7 @@ function ws_starts_wait_until($filled, $open_runs, $now)
 }
 
 /**
- * Does the action still start on a join that waited? Its flow may have been
+ * Does the action still start on what waited? Its flow may have been
  * published again meanwhile, for another group or another start. Pure but
  * for the rule's own reads.
  *
@@ -1492,16 +1510,21 @@ function ws_starts_still_meant($rules, $carried)
 
 /**
  * The read that finds whoever joined still there: the contact in the group,
- * the person in the channel. Pure.
+ * the person in the channel. An event that is no join is asked nothing
+ * here: its boxes read its record as it stands when they run. Pure.
  *
  * @param array $carried what the start carries
- * @return string a query that finds no row once they left or were deleted
+ * @return string a query that finds no row once they left or were deleted, '' for no join
  */
 function ws_starts_there_sql($carried)
 {
     if ((int) ($carried['newcomer'] ?? 0) > 0) {
         return "SELECT m.user_id FROM ws_channel_members m INNER JOIN user u ON u.user_id = m.user_id
             WHERE m.user_id = '" . (int) $carried['newcomer'] . "' AND m.channel_id = '" . (int) ($carried['channel_id'] ?? 0) . "' LIMIT 1";
+    }
+
+    if ((string) ($carried['event'] ?? '') !== 'contact_group.joined') {
+        return '';
     }
 
     $payload = (array) ($carried['payload'] ?? array());
@@ -1525,11 +1548,11 @@ function ws_starts_hourly($owner)
 }
 
 /**
- * Whether it is the turn of a join just taken from the queue. The limits are
+ * Whether it is the turn of a start just taken from the queue. The limits are
  * those that would refuse it later: the action's starts in the hour, and for
  * a flow its runs in the hour, by hand too, its open runs and the starts of
  * a role-3 owner's flows. A paused action, or one whose owner's account is
- * disabled, keeps its joins until it runs again; one that is cancelled or
+ * disabled, keeps its starts until it runs again; one that is cancelled or
  * gone lets all of them go, and one that starts on something else now lets
  * this one go. Whoever left meanwhile, or was deleted, starts nothing.
  *
@@ -1582,7 +1605,9 @@ function ws_starts_turn($item, $target, $carried)
     }
 
     if ($until <= $now) {
-        return ((int) db_value(ws_starts_there_sql($carried)) > 0) ? 'run' : 'drop';
+        $there = ws_starts_there_sql($carried);
+
+        return (($there === '') || ((int) db_value($there) > 0)) ? 'run' : 'drop';
     }
 
     db("UPDATE ws_scheduled_queue SET status = 'waiting' WHERE id = '" . (int) $item['id'] . "' AND status = 'taken'");
@@ -1596,8 +1621,8 @@ function ws_starts_turn($item, $target, $carried)
 }
 
 /**
- * How many joins wait to start a flow, for its list of runs; null for a flow
- * that does not start on a join.
+ * How many starts wait for their turn, for a flow's list of runs; null for a
+ * flow whose start does not wait.
  *
  * @param int $flow_id
  * @return array|null count, hourly (how many start in an hour)
@@ -1638,7 +1663,7 @@ function ws_events_right_lost($rule, $right, $viewer)
 }
 
 /**
- * Tells the owner of a flow that an event did not start it, or that joins
+ * Tells the owner of a flow that an event did not start it, or that starts
  * wait for their turn (ws_flow_start_missed()), and the Site Log. Asked once
  * a flow and reason in a request: a batch may hold hundreds of such events.
  *
@@ -1675,11 +1700,11 @@ function ws_events_flow_missed($flow_id, $why)
             break;
 
         case 'waits':
-            $text = lang(array('string' => 'Flow “{var:1}” starts on its own at most {var:2} times an hour. More joined within the hour: they wait and start in the next hours, in the order they joined.', 'vars' => array($name, ws_starts_hourly(ws_change_viewer_for_id($flow['owner_id'])))));
+            $text = lang(array('string' => 'Flow “{var:1}” starts on its own at most {var:2} times an hour. More came within the hour: they wait and start in the next hours, in the order they came.', 'vars' => array($name, ws_starts_hourly(ws_change_viewer_for_id($flow['owner_id'])))));
             break;
 
         case 'open':
-            $text = lang(array('string' => 'Flow “{var:1}” has {var:2} runs open. Those who joined after that wait and start once some of the runs end, in the order they joined.', 'vars' => array($name, WS_FLOW_MAX_OPEN_RUNS)));
+            $text = lang(array('string' => 'Flow “{var:1}” has {var:2} runs open. What came after that waits and starts once some of the runs end, in the order it came.', 'vars' => array($name, WS_FLOW_MAX_OPEN_RUNS)));
             break;
 
         default:
