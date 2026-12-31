@@ -242,3 +242,87 @@ function test_privacy_tied_records_every_reader_asks()
 		return $names;
 	})(), 'the tables read by the address as they stand');
 }
+
+/** What waits, as the run judged it in one case; every place alike. */
+function _privacy_waiting_case($case)
+{
+	$got = _privacy_tied_records_run();
+
+	if ($got === null) {
+		return null;
+	}
+
+	$got = $got['waiting'][$case];
+	pg_assert_same($got['events'], $got['starts'], $case . ': a queued start as the event');
+	pg_assert_same($got['events'], $got['runs'], $case . ': a run as the event');
+	pg_assert_same(array($got['said'][0], $got['said'][0]), array($got['said'][1], $got['said'][2]), $case . ': a mention in each place alike');
+
+	return $got;
+}
+
+// What waits in a queue goes as the record it came from: of two people with
+// one address and one number, each request takes that one's own.
+function test_privacy_waiting_goes_as_its_record()
+{
+	if (($berk = _privacy_waiting_case('berk')) === null) {
+		return;
+	}
+
+	$own = array('berk_booking', 'berk_customer', 'berk_named', 'berk_order', 'berk_ticket');
+	pg_assert_same(array($own, array()), array($berk['events'], $berk['said'][0]), 'his own; hers is not touched, nor what names nobody');
+	pg_assert_same($own, $berk['webhooks']);
+	// In four places: a booking of hers, one whose record is gone, one and a
+	// bounce without a name, an order of nobody.
+	pg_assert_same(20, $berk['left'], 'counted with the records of the address');
+	pg_assert_same(array('ticked' => false, 'only' => array('491716000001'), 'left' => 5, 'named' => 4), $berk['number'], 'and those of the number beside its tick');
+
+	$ayse = _privacy_waiting_case('ayse');
+	$own = array('ayse_booking', 'ayse_by_number', 'ayse_customer', 'ayse_named', 'ayse_order', 'ayse_ticket');
+	pg_assert_same(array($own, $own), array($ayse['events'], $ayse['webhooks']), 'her request takes hers');
+	pg_assert_same(20, $ayse['left']);
+}
+
+// The ticks take what carries the address or the number alone, never what is
+// somebody else's or in another name.
+function test_privacy_waiting_the_ticks()
+{
+	if (($berk = _privacy_waiting_case('berk_ticked')) === null) {
+		return;
+	}
+
+	$nobody = array('bounce', 'nameless', 'nobody_order', 'nobody_ticket');
+	pg_assert_same(array_merge(array('berk_booking', 'berk_customer', 'berk_named', 'berk_order', 'berk_ticket'), $nobody), $berk['events']);
+	pg_assert_same($berk['events'], $berk['webhooks']);
+	pg_assert_same(8, $berk['left'], 'the two in her name are still counted');
+	pg_assert_same(array('ticked' => true, 'only' => array('491716000001'), 'left' => 5, 'named' => 4), $berk['number'], 'the tick says the same number as before');
+
+	$ayse = _privacy_waiting_case('ayse_ticked');
+	pg_assert_same(array_merge(array('ayse_booking', 'ayse_by_number', 'ayse_customer', 'ayse_named', 'ayse_order', 'ayse_ticket'), $nobody), $ayse['events']);
+}
+
+// One person's address and number: all of it, but what is somebody else's.
+function test_privacy_waiting_of_one_person()
+{
+	if (($can = _privacy_waiting_case('can')) === null) {
+		return;
+	}
+
+	pg_assert_same(array('can_booking', 'can_customer', 'can_linked', 'can_nameless', 'can_ticket'), $can['events'], 'not the booking for a child, a ticket and a booking tied to Eda, one in a strange name');
+	pg_assert_same(4, $can['left'], 'the strange name is counted');
+	pg_assert_same(array('account_says', 'eda_says_can'), $can['said'][0], 'a mention is taken out and the event stays');
+	pg_assert_same(array('id' => 804, 'notes' => 'Gone, Gone'), $can['payloads']['eda_says_can'] ?? null, 'the rest of her note stays');
+	pg_assert_same(array('id' => 895, 'user_id' => 0, 'name' => 'Gone', 'email' => null), $can['payloads']['can_booking'] ?? null);
+	pg_assert_false(isset($can['payloads']['eda_booking']) || isset($can['payloads']['eda_ticket']), 'her address and number stay with her booking and ticket');
+}
+
+// A number another contact has too, with nothing but what waits left of it.
+function test_privacy_waiting_offers_the_tick_of_a_number()
+{
+	if (($lale = _privacy_waiting_case('lale')) === null) {
+		return;
+	}
+
+	pg_assert_same(array(array(), 8, true), array($lale['events'], $lale['number']['left'] ?? 0, $lale['asked']), 'left, counted and asked about');
+	$lale = _privacy_waiting_case('lale_ticked');
+	pg_assert_same(array(array('last_profile', 'last_ticket'), 8), array($lale['events'], $lale['number']['left'] ?? 0));
+}

@@ -289,9 +289,10 @@ function pg_privacy_address_owners()
  * @param string|null $table  null to read the count
  * @param int[]       $ids
  * @param bool        $reset  start again
+ * @param array[]|null $rows  is set to them: table => id => place
  * @return int
  */
-function pg_privacy_address_left($table = null, array $ids = array(), $reset = false)
+function pg_privacy_address_left($table = null, array $ids = array(), $reset = false, &$rows = null)
 {
     static $left = array();
 
@@ -303,7 +304,23 @@ function pg_privacy_address_left($table = null, array $ids = array(), $reset = f
         $left[$table] = ($left[$table] ?? array()) + array_flip($ids);
     }
 
+    $rows = $left;
+
     return array_sum(array_map('count', $left));
+}
+
+/**
+ * The records of a table left out so far.
+ *
+ * @param string $table
+ * @return int[]
+ */
+function pg_privacy_address_left_ids($table)
+{
+    $rows = array();
+    pg_privacy_address_left(null, array(), false, $rows);
+
+    return array_keys($rows[$table] ?? array());
 }
 
 /**
@@ -1004,8 +1021,9 @@ function pg_privacy_people_hidden(array $input)
 
 /**
  * The card of the export and erasure screens that asks who is meant; ''
- * when neither the address nor a number is shared. Records of the number
- * under another name are said where there is no tick to say it beside.
+ * when neither the address nor a number is shared. Records left out, and
+ * those of the number under another name, are said where there is no tick to
+ * say it beside.
  *
  * @param string $action  the screen the form goes to
  * @param array  $found   pg_privacy_export_find()
@@ -1022,8 +1040,11 @@ function pg_privacy_people_card($action, array $found, array $input, $sent, $lef
     $named_text = ($named_text !== '') ? '
             <div class="alert theme-warning">' . h($named_text) . '</div>' : '';
 
+    $left_text = empty($found['choose']) ? pg_privacy_address_left_text($left) : '';
+    $left_text = ($left_text !== '') ? '<div class="alert theme-warning">' . h($left_text) . '</div>' : '';
+
     if (empty($found['people'])) {
-        return $named_text;
+        return $named_text . $left_text;
     }
 
     $hidden = '';
@@ -1032,13 +1053,11 @@ function pg_privacy_people_card($action, array $found, array $input, $sent, $lef
         $hidden .= '<input type="hidden" name="' . $name . '" value="' . h((string) ($input[$name] ?? '')) . '">';
     }
 
-    $left_text = empty($found['choose']) ? pg_privacy_address_left_text($left) : '';
-
     return $named_text . '
             <div class="card mb-12">
                 <div class="card-body">'
         . (($sent && !empty($found['choose'])) ? '<div class="alert theme-danger" role="alert">' . h($found['people']['people'] ? pg_privacy_people_none_text() : lang('Nothing is ticked. Nobody is named at this address any more: only its records can be ticked.')) . '</div>' : '')
-        . (($left_text !== '') ? '<div class="alert theme-warning">' . h($left_text) . '</div>' : '') . '
+        . $left_text . '
                     <form action="' . h($action) . '" method="post" class="disable_shortcut">
                         ' . get_token_field() . $hidden . '<input type="hidden" name="choose" value="1">
                         ' . pg_privacy_people_fields($found['people'], $input['people'] ?? null, !empty($input['address_only'])) . '
