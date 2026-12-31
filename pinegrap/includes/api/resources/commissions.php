@@ -26,6 +26,7 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/commission_list.php');
 require_once(dirname(dirname(__FILE__)) . '/list_order.php');
+require_once(dirname(dirname(__FILE__)) . '/record_numbers.php');
 
 function api_commission_statuses() {
 
@@ -84,8 +85,6 @@ function api_commission_present($row) {
 
 	$product_description = isset($row['product_short_description']) ? (string)$row['product_short_description'] : '';
 
-	$order_number = isset($row['order_number']) ? (string)$row['order_number'] : '';
-
 	return array(
 		'id'                   => (int)$row['id'],
 		// The code the screens and the affiliate's account page show.
@@ -103,9 +102,9 @@ function api_commission_present($row) {
 		// The affiliate's contact, for GET /customers/{id}.
 		'affiliate_contact_id' => ($affiliate_id > 0) ? $affiliate_id : null,
 		'order_id'             => ((int)$row['order_id'] > 0) ? (int)$row['order_id'] : null,
-		'order_number'         => ($order_number !== '') ? $order_number : null,
+		'order_number'         => api_record_number($row['order_number'] ?? '', 'orders:read'),
 		// The order an exchange order was made for; null for any other order.
-		'exchange_for_order_number' => ((string)($row['exchanged_order_number'] ?? '') !== '') ? (string)$row['exchanged_order_number'] : null,
+		'exchange_for_order_number' => api_record_number($row['exchanged_order_number'] ?? '', 'orders:read'),
 		// Written from a recurring commission profile, once a period, rather
 		// than for the order itself.
 		'recurring'            => ($profile_id > 0),
@@ -366,8 +365,6 @@ function api_commission_recurring_profile_present($row) {
 
 	$product_description = (string)$row['product_short_description'];
 
-	$order_number = isset($row['order_number']) ? (string)$row['order_number'] : '';
-
 	return array(
 		'id'                   => (int)$row['id'],
 		'affiliate_code'       => (string)$row['affiliate_code'],
@@ -385,7 +382,7 @@ function api_commission_recurring_profile_present($row) {
 		// the calendar; commission_limit is not read then.
 		'follows_renewals'     => !empty($row['store_run']),
 		'order_id'             => ((int)$row['order_id'] > 0) ? (int)$row['order_id'] : null,
-		'order_number'         => ($order_number !== '') ? $order_number : null,
+		'order_number'         => api_record_number($row['order_number'] ?? '', 'orders:read'),
 		'order_item_id'        => ((int)$row['order_item_id'] > 0) ? (int)$row['order_item_id'] : null,
 		'product_name'         => ($product !== '') ? $product : null,
 		'product_description'  => ($product_description !== '') ? $product_description : null,
