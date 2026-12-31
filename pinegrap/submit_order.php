@@ -171,6 +171,9 @@ function submit_order($type) {
             && (pg_checkout_next_page_id('shopping_cart', $_SESSION['ecommerce']['shopping_cart_page_id'] ?? 0, $_SESSION['ecommerce']['billing_information_page_id'] ?? 0) <= 0)
         ) {
             $billing_complete = 1;
+            // Nor did a page ask this buyer about marketing mail.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_opt_in.php');
+            pg_order_opt_in_unasked_write((int) ($_SESSION['ecommerce']['order_id'] ?? 0), (USER_LOGGED_IN && !$ghost) ? (int) USER_CONTACT_ID : 0);
         }
         
         // If billing info is not complete, show error.
@@ -581,14 +584,9 @@ function submit_order($type) {
                     'require' => true));
             }
             
-            // if there was no opt-in field on previous screen or if the opt-in checkbox was checked
-            if (($liveform->get_field_value('opt_in_displayed') == 'false') || ($liveform->get_field_value('opt_in') == '1')) {
-                $opt_in = 1;
-                
-            // else this order is not opted in
-            } else {
-                $opt_in = 0;
-            }
+            // What the e-mail box of the previous screen says on the order.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_opt_in.php');
+            $opt_in = pg_order_opt_in_answered($liveform->get_field_value('opt_in_displayed'), $liveform->get_field_value('opt_in'));
             
             // if tax-exempt was checked
             if ($liveform->get_field_value('tax_exempt') == '1') {

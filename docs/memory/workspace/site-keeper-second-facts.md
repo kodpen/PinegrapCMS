@@ -21,6 +21,7 @@ description: The Site keeper's second check reads the quotes of the sources an a
 
 ## What does it cost?
 - The check's message, in characters, on a sandbox (confirmed 1, 2026-12-28): 1,460 without a source, 3,764 with two sources of five facts, about 37,000 near the limit; the article itself comes on top in each. About 600 tokens more as a rule, 10,000 at most.
+- A text that is published costs all of it about twice (site-keeper-second-door.md); not measured yet.
 
 Tests: `tests/site_keeper_second_facts_test.php`.
 Related: docs/memory/workspace/site-keeper-second-door.md, docs/memory/workspace/site-keeper-second.md, docs/memory/workspace/site-keeper-news-read.md

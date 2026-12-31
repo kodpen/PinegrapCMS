@@ -7039,6 +7039,7 @@
     "Store credit earned": "Crédito de la tienda ganado",
     "Store credit earned by referrals": "Crédito de la tienda ganado por recomendaciones",
     "Store credit earned: {var:1}": "Crédito de la tienda ganado: {var:1}",
+    "Store credit ends soon": "El crédito de la tienda vence pronto",
     "Store credit expired on {var:1} with {var:2} unused.": "El crédito de la tienda venció el {var:1} con {var:2} sin usar.",
     "Store credit expires": "El crédito de la tienda vence",
     "Store credit given": "Crédito de la tienda concedido",

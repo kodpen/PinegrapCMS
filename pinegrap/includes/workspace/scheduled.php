@@ -5241,8 +5241,15 @@ function ws_scheduled_do($viewer, $row, $action, $context = array())
             }
 
             if (!empty($fields)) {
-                $subject = replace_variables(array('content' => $subject, 'fields' => $fields, 'format' => 'plain_text'));
-                $body = replace_variables(array('content' => $body, 'fields' => $fields, 'format' => $format));
+                // The run keeps the subject, so a link is filled in the body
+                // alone; a date reads in the language the mail is written in.
+                $unless_named = (array) ($action['unless_named'] ?? array());
+                list($subject, $body) = ws_flow_mail_in_language($action, function () use ($subject, $body, $fields, $format, $unless_named) {
+                    return array(
+                        replace_variables(array('content' => $subject, 'fields' => ws_flow_mail_subject_fields($fields), 'format' => 'plain_text')),
+                        replace_variables(array('content' => pg_auto_campaign_unless_named($body, $format, $fields, $unless_named), 'fields' => $fields, 'format' => $format)),
+                    );
+                });
             }
 
             if ((string) ($action['withdrawal_url'] ?? '') !== '') {

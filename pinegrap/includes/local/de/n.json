@@ -654,6 +654,7 @@
     "New amount": "Neuer Betrag",
     "New amount from the first renewal after you resume it: {var:1}": "Neuer Betrag ab der ersten Verlängerung, nachdem Sie es fortgesetzt haben: {var:1}",
     "New amount from {var:1}: {var:2}": "Neuer Betrag ab {var:1}: {var:2}",
+    "New amount in minor units": "Neuer Betrag in kleinster Währungseinheit",
     "New amount: {var:1} (now {var:2}).": "Neuer Betrag: {var:1} (jetzt {var:2}).",
     "New amount: {var:1}. The customer is told its date at least {var:2} days before it is charged.": "Neuer Betrag: {var:1}. Der Kunde erfährt das Datum mindestens {var:2} Tage vor der Abbuchung.",
     "New amount: {var:1}. You are told its date here at least {var:2} days before it is charged.": "Neuer Betrag: {var:1}. Das Datum erfahren Sie hier mindestens {var:2} Tage vor der Abbuchung.",

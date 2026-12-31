@@ -2477,6 +2477,9 @@
         }
         return (keeper ? keeper.ask(send) : send()).then(function (body) {
             if (body.item) {
+                if (body.line) {
+                    self.uploadsLine(body.line);
+                }
                 return body.item;
             }
             self.rowRefused(row, body.error || body.message || t('The upload failed.'));
@@ -2578,6 +2581,14 @@
         this.uploadsBox.appendChild(this.uploadsList);
         this.uploadsBox.hidden = false;
         this.uploadsHead(batch, false);
+    };
+
+    // The help line the server sends with a stored picture, as the HTML it
+    // escaped itself (pg_easy_to_miss_html()): once, under the file rows.
+    Picker.prototype.uploadsLine = function (html) {
+        if (!this.uploadsBox.querySelector('.pg-easy-to-miss')) {
+            this.uploadsList.insertAdjacentHTML('afterend', html);
+        }
     };
 
     Picker.prototype.uploadsHead = function (batch, done) {
