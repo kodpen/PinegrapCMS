@@ -9300,12 +9300,8 @@ function ws_change_write_contact($viewer, $action, $record, $values)
             $set[] = pg_contact_opt_in_sql(false, true, 0);
         }
 
-        db("INSERT INTO contacts SET " . implode(', ', $set));
-        $id = (int) mysqli_insert_id(db::$con);
-
-        if ($id <= 0) {
-            return array('ok' => false, 'error' => lang('The contact could not be saved.'), 'id' => 0);
-        }
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_number.php');
+        $id = pg_contact_insert(implode(', ', $set));
 
         // Before it is announced and recorded, with the opt-in it keeps.
         $answer = ws_change_contact_address_kept($id, array(), $values);

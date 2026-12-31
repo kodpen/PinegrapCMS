@@ -18,6 +18,7 @@
 
 include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_of_person.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_number.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/account_address_changed.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/account_address_link.php');
@@ -267,16 +268,12 @@ if (!$_POST) {
 
         // if a contact was not found, create contact (we will update later)
         if (mysqli_num_rows($result) == 0) {
-            $query = "INSERT INTO contacts
-                     SET
-                        email_address = ?,
-                        " . pg_contact_opt_in_sql(false, true, 0) . ",
-                        user = ?,
-                        timestamp = UNIX_TIMESTAMP()";
-            $result = db_q($query, array((string) $current_email_address, (string) $user_id)) or output_error('Query failed.');
-
-            // get contact id so we can connect user to contact
-            $contact_id = mysqli_insert_id(db::$con);
+            $contact_id = pg_contact_insert(
+                "email_address = ?,
+                " . pg_contact_opt_in_sql(false, true, 0) . ",
+                user = ?,
+                timestamp = UNIX_TIMESTAMP()",
+                array((string) $current_email_address, (string) $user_id)) or output_error('Query failed.');
             $answers_where = pg_email_contacts_where((int) $contact_id, $current_email_address, $address_proven);
 
             // The form may draw no opt-in box: the contact starts opted out and

@@ -172,6 +172,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_unasked.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_answers_unproven.php');
 
+require_once(__DIR__ . '/contact_insert_stand_in.php');
+
 // The product's functions, out of the files they are in.
 foreach (array(
 	'includes/fn/privacy.php' => array('pg_consent_contact_opt_in'),
@@ -188,8 +190,8 @@ foreach (array(
 		preg_match('/^function ' . $pg_dd_name . '\(.*?^}/ms', $pg_dd_source, $pg_dd_found);
 		eval(str_replace(
 			array('mysqli_query(', 'mysqli_num_rows(', 'mysqli_affected_rows(', 'mysqli_insert_id(', 'mysqli_error(',
-				"require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_finish.php');", "require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_gives.php');", "require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_join_mail.php');"),
-			array('dd_query(', 'dd_rows(', 'dd_affected(', 'dd_insert_id(', 'dd_error(', '', '', ''),
+				"require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_finish.php');", "require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_gives.php');", "require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_join_mail.php');", PG_TEST_CONTACT_NUMBER_LOAD),
+			array('dd_query(', 'dd_rows(', 'dd_affected(', 'dd_insert_id(', 'dd_error(', '', '', '', ''),
 			$pg_dd_found[0]));
 	}
 }

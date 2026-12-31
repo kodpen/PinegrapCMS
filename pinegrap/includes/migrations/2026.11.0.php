@@ -449,6 +449,8 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_order_amounts();          // 11.0.461
 	upgrade_2026_11_0_subscription_link_room(); // 11.0.462
 	upgrade_2026_11_0_order_return_period();    // 11.0.463
+	upgrade_2026_11_0_contact_number();         // 11.0.464
+	upgrade_2026_11_0_invoice_line_orders();    // 11.0.465
 	upgrade_2026_11_0_version_end();            // 11.0.457
 
 }
@@ -16753,6 +16755,70 @@ function upgrade_2026_11_0_order_return_period() {
 	}
 
 	install_note(lang('Returns: an order keeps the return period of the day it was placed, so a shorter period no longer applies to it. The orders already there follow the setting.'));
+
+}
+
+// 11.0.464 - The highest contact number ever given, kept in config_text
+// (contact_number_highest), so that a new contact never takes the number of a
+// deleted one (includes/fn/contact_number.php). It is found once: the highest
+// of the contacts table, its counter, the audit trail and the tables that keep
+// a deleted contact's number. No contact is touched; a value already kept
+// stays, for pg_contact_insert() raises it from then on.
+function upgrade_2026_11_0_contact_number() {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_number.php');
+
+	if (pg_contact_number_kept() > 0) {
+
+		install_skipped(lang(array('string' => '{var:1} already exists', 'vars' => 'config_text ' . PG_CONTACT_NUMBER_ROW)));
+
+		return;
+
+	}
+
+	// The tables are read whole on a large site, so in a pass of its own.
+	if (install_pass_spent()) {
+		install_pause(lang('The highest contact number is read in the next pass'));
+	}
+
+	$found = pg_contact_number_found();
+
+	if (($found > 0) && pg_config_text_save(PG_CONTACT_NUMBER_ROW, (string) $found)) {
+		install_ran(lang('A new contact never takes a number used before. No contact is changed.'));
+	}
+
+}
+
+// 11.0.465 - The order an invoice's line came from, erp_invoice_items.order_id,
+// so one invoice can stand for several orders (includes/erp/invoice_orders.php),
+// and a key on it. No row is filled: a line with 0 is read through its
+// invoice's header, which names the order. The column goes in place where the
+// server can, else it copies the table, as 11.0.399 does; the key is one
+// statement built over the table, so it waits for the next pass once this
+// one's budget is spent.
+function upgrade_2026_11_0_invoice_line_orders() {
+
+	$definition = "INT UNSIGNED NOT NULL DEFAULT 0";
+
+	if (!install_add_columns_instant('erp_invoice_items', array('order_id' => $definition))) {
+
+		if (install_pass_spent() && !install_column_exists('erp_invoice_items', 'order_id')) {
+
+			install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => 'erp_invoice_items.order_id')));
+
+		}
+
+		install_add_column('erp_invoice_items', 'order_id', $definition);
+
+	}
+
+	if (install_pass_spent() && !install_index_exists('erp_invoice_items', 'idx_order')) {
+
+		install_pause(lang(array('string' => 'The index {var:1} follows in the next pass', 'vars' => 'erp_invoice_items.idx_order')));
+
+	}
+
+	install_add_index('erp_invoice_items', 'idx_order', 'INDEX idx_order (order_id)');
 
 }
 

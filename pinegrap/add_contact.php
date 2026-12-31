@@ -22,6 +22,7 @@ validate_contacts_access($user);
 
 include_once('liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_saved_once.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_number.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/contact_form.php');
 
 if (!$_POST) {
@@ -100,12 +101,7 @@ if (!$_POST) {
 
     $columns = array_merge(pg_contact_form_columns($_POST, $user['id']), pg_contact_form_new_opt_in_columns($opt_in_answer, $address_refused)) + pg_contact_form_affiliate_columns($_POST, $affiliate_code);
 
-    db_q(
-        "INSERT INTO contacts (" . implode(', ', array_keys($columns)) . ", timestamp)
-        VALUES (" . implode(', ', array_fill(0, count($columns), '?')) . ", UNIX_TIMESTAMP())",
-        array_values($columns)) or output_error('Query failed');
-
-    $contact_id = mysqli_insert_id(db::$con);
+    $contact_id = pg_contact_insert(implode(' = ?, ', array_keys($columns)) . ' = ?, timestamp = UNIX_TIMESTAMP()', array_values($columns)) or output_error('Query failed');
 
     pg_audit_record('create', 'contacts', $contact_id);
 

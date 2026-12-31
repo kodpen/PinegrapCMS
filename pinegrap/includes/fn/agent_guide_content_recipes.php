@@ -49,7 +49,7 @@ function pg_agent_guide_recipe_translated_picture() {
 			'lines'   => array(
 				'A ground picture without words, words on it as text layers, saved to Files, put on the page, the page saved, the words translated. Each language\'s picture is then drawn by itself.',
 				'Words before page: the save of the page or article is what lists the picture\'s words for translation (or a first visit of it in another language). Were the words added later, save the page again.',
-				'For articles, once per form: a person selects the widget that shows the article in the "Page Design Studio", turns "Include the contents in translation" on under "Translation", then presses "Scan for new texts" in "Translations". No tool turns it on. It is off by default, and without it an article\'s words are never listed; an article saved before is saved again.',
+				'For articles, their widget must have "Include the contents in translation" on, or their words are never listed. A new widget of a collection has it on, unless each person sees only their own records. Elsewhere a person, no tool, turns it on in the "Page Design Studio" under "Translation", then presses "Scan for new texts" in "Translations"; save older articles again.',
 				'The same holds for an article\'s own texts: they are translated only when its list or page takes the contents into the translation.'
 			)
 		),

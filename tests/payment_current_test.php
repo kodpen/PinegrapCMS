@@ -254,7 +254,7 @@ function test_payment_current_the_lock_comes_before_the_look()
 		array('includes/fn/booking_deposit_pay.php', 'function pg_booking_pay_return(', 'pg_payment_order_lock(', 'SELECT * FROM orders', "'complete', array("),
 		array('includes/payments/callback.php', '$locked_id = ', 'pg_payment_order_lock($locked_id', 'pg_payment_notify_order($answer)', 'pg_payment_let_go_notified('),
 		array('includes/fn/payments.php', 'function pg_payment_return_receipt(', 'pg_payment_return_hold(', 'pg_payment_return_shows_receipt(', 'pg_payment_return_gate('),
-		array('submit_order.php', '', 'pg_payment_return_gate(', 'INSERT INTO contacts', 'UPDATE orders'),
+		array('submit_order.php', '', 'pg_payment_return_gate(', 'pg_contact_insert(', 'UPDATE orders'),
 	) as $place) {
 		$code = $read($place[0], $place[1] === '' ? '<?php' : $place[1]);
 		$at = array_map(function ($text) use ($code) { return strpos($code, $text); }, array_slice($place, 2));

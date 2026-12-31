@@ -4,8 +4,8 @@ description: Translations screen: the note naming the collections whose contents
 ---
 
 ## Why does a search for an article's words find nothing on "Translations"?
-- "Include the contents in translation" (`translate_records`) is off on the form's list and record widgets, as in every starter design: the records' texts are then never read into the store. The screen used to say nothing about it; since 2026-12-30 a note names those collections.
-- The switch's default stays off: a product decision, the owner's.
+- "Include the contents in translation" (`translate_records`) is off on the form's list and record widgets: the records' texts are then never read into the store. A note names those collections.
+- A new widget of a form used as a collection comes with it on, unless it shows each person only their own records; a widget made before that, or one of another form, has it off until a person turns it on (`designer/widget-translated-by-default.md`).
 
 ## Which forms does it name?
 - `pg_tr_record_forms_left_out()` (`includes/translate/content.php`): drawn by a list or record widget on a public page (`get_access_control_type()` is `public`), included by none. One widget that includes the records takes the form out of the note. A form in the recycle bin, with no complete record or drawn on no public page is not named.

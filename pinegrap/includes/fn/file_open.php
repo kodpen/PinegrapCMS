@@ -33,7 +33,9 @@
  * it. What is used: db_item(), db_items(), db_value() and escape(), which
  * both sides define, includes/authentication.php, and the files loaded below
  * where they are needed. A table or a column of a later version is asked with
- * a query of its own that may fail; nothing is of that kind then.
+ * a query of its own that may fail; nothing is of that kind then. The tables
+ * of comments and submitted forms are in every version: a file whose question
+ * of them failed is refused.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -415,6 +417,7 @@ function pg_file_open_ask($files, $person)
     $ask->facts = array();
     $ask->ways = array();
     $ask->memo = array();
+    $ask->joint = array();
     $ask->binned = pg_file_open_binned($ask->files);
 
     foreach ($ask->files as $index => $file) {
@@ -750,6 +753,62 @@ function pg_file_open_memo($ask, $key, $read)
 }
 
 /**
+ * What a query knows of one record, one form or one page. The first time one
+ * is asked about, every other the question's files may ask about is read with
+ * it, 500 at a time. What depends on the person says so in $key.
+ *
+ * @param stdClass $ask
+ * @param string   $key    what is asked
+ * @param int      $id
+ * @param callable $others the ids to read with it, id => id
+ * @param callable $read   ids => what is known by id; no array when it failed
+ * @return mixed null when nothing is known of $id, false when the query failed
+ */
+function pg_file_open_joint($ask, $key, $id, $others, $read)
+{
+    $id = (int) $id;
+
+    if (!isset($ask->joint[$key]) || !array_key_exists($id, $ask->joint[$key])) {
+        $known = $ask->joint[$key] ?? array();
+
+        foreach (array_chunk(array_diff_key(array($id => $id) + $others(), $known), 500) as $some) {
+            $rows = $read($some);
+
+            foreach ($some as $one) {
+                $known[$one] = is_array($rows) ? ($rows[$one] ?? null) : false;
+            }
+        }
+
+        $ask->joint[$key] = $known;
+    }
+
+    return $ask->joint[$key][$id];
+}
+
+// The records the question's files came with: those of the comments, and
+// those of the submitted forms once they were read.
+function pg_file_open_record_ids($ask)
+{
+    $ids = array();
+
+    foreach (pg_file_open_facts($ask, 'comments') ?: array() as $comments) {
+        foreach ($comments as $comment) {
+            if ($comment['item_type'] == 'submitted_form') {
+                $ids[(int) $comment['item_id']] = (int) $comment['item_id'];
+            }
+        }
+    }
+
+    foreach (($ask->facts['submitted'] ?? array()) ?: array() as $submitted_form) {
+        $ids[(int) $submitted_form['id']] = (int) $submitted_form['id'];
+    }
+
+    unset($ids[0]);
+
+    return $ids;
+}
+
+/**
  * Who asks.
  *
  * @param stdClass $ask
@@ -934,10 +993,14 @@ function pg_file_open_inspects($ask, $channel_id)
  *   volunteer      file id => the volunteer documents holding it
  *   sources        file id => the files row of the picture it shows in
  *                  another language of the site, null when that is gone
+ *   comments       file id => the comments it came with, each with its page's
+ *                  folder, type and comments setting
+ *   submitted      file id => the submitted form it came with, and its field;
+ *                  not asked of a comment's file
  *
  * @param stdClass $ask
  * @param string   $kind
- * @return array
+ * @return array|false false when the query of comments or submitted failed
  */
 function pg_file_open_facts($ask, $kind)
 {
@@ -1143,6 +1206,64 @@ function pg_file_open_facts($ask, $kind)
 
             foreach ($rows ? $rows : array() as $row) {
                 $facts[(int) $row['copy_id']] = ($row['id'] === null) ? null : $row;
+            }
+
+            break;
+
+        case 'comments':
+            $rows = $attachment_ids ? pg_file_open_rows("SELECT
+                    comments.file_id,
+                    comments.page_id,
+                    comments.item_id,
+                    comments.item_type,
+                    comments.published,
+                    page.page_folder AS folder_id,
+                    page.page_type AS page_type,
+                    page.comments AS page_comments
+                FROM comments
+                LEFT JOIN page ON comments.page_id = page.page_id
+                WHERE comments.file_id IN (" . implode(',', $attachment_ids) . ")") : array();
+
+            if ($rows === false) {
+                $facts = false;
+                break;
+            }
+
+            foreach ($rows as $row) {
+                $facts[(int) $row['file_id']][] = $row;
+            }
+
+            break;
+
+        case 'submitted':
+            $attachment_ids = array_diff_key($attachment_ids, pg_file_open_facts($ask, 'comments') ?: array());
+            $rows = $attachment_ids ? pg_file_open_rows("SELECT
+                    form_data.file_id,
+                    page.page_id AS custom_form_page_id,
+                    page.page_folder AS custom_form_folder_id,
+                    form_fields.name AS attachment_field_name,
+                    form_fields.rss_field AS attachment_field_rss_field,
+                    form_fields.office_use_only AS attachment_field_office_use_only,
+                    forms.id,
+                    forms.complete,
+                    forms.reference_code,
+                    forms.user_id AS submitter_user_id,
+                    forms.form_editor_user_id
+                FROM form_data
+                LEFT JOIN forms ON form_data.form_id = forms.id
+                LEFT JOIN page ON forms.page_id = page.page_id
+                LEFT JOIN form_fields ON form_data.form_field_id = form_fields.id
+                WHERE form_data.file_id IN (" . implode(',', $attachment_ids) . ")
+                ORDER BY form_data.id ASC") : array();
+
+            if ($rows === false) {
+                $facts = false;
+                break;
+            }
+
+            // One submitted form alone holds an upload.
+            foreach ($rows as $row) {
+                $facts += array((int) $row['file_id'] => $row);
             }
 
             break;
@@ -1492,7 +1613,7 @@ function pg_file_open_own_record($ask, $file_id)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/record_files.php');
 
-    return pg_record_file_own_access($file_id, $viewer['id']);
+    return pg_record_file_own_access($file_id, $viewer['id'], array_column($ask->files, 'id'));
 }
 
 /**
@@ -1548,34 +1669,95 @@ function pg_file_open_folder_refusal($ask, $file_id, $folder_id, $type, &$own_re
 
 // Whether the person is the one a submitted form's record belongs to: the
 // address its contact field holds is theirs and proven.
-function pg_file_open_record_address($viewer, $form_id)
+function pg_file_open_record_address($ask, $viewer, $form_id)
 {
-    return pg_email_address_matches(pg_proven_email_address($viewer['id'], $viewer['row']['email_address']), db_value(
-        "SELECT form_data.data
-        FROM form_data
-        LEFT JOIN form_fields ON form_data.form_field_id = form_fields.id
-        WHERE
-            (form_data.form_id = '" . (int) $form_id . "')
-            AND (form_fields.contact_field = 'email_address')"));
+    $address = pg_file_open_joint($ask, 'address', $form_id, function () use ($ask) {
+        return pg_file_open_record_ids($ask);
+    }, function ($ids) {
+        $rows = pg_file_open_rows(
+            "SELECT form_data.form_id, form_data.data
+            FROM form_data
+            LEFT JOIN form_fields ON form_data.form_field_id = form_fields.id
+            WHERE
+                (form_data.form_id IN (" . implode(',', $ids) . "))
+                AND (form_fields.contact_field = 'email_address')
+            ORDER BY form_data.id ASC");
+
+        // The first of a record counts.
+        return is_array($rows) ? array_column(array_reverse($rows), 'data', 'form_id') : false;
+    });
+
+    return is_string($address)
+        && pg_email_address_matches(pg_proven_email_address($viewer['id'], $viewer['row']['email_address']), $address);
 }
 
 // Whether the person watches a record on a page.
-function pg_file_open_record_watched($viewer, $page_id, $form_id)
+function pg_file_open_record_watched($ask, $viewer, $page_id, $form_id)
 {
     // The lookup of a watcher by the account's address.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/pasted_address.php');
 
-    return db_value(
-        "SELECT COUNT(*)
-        FROM watchers
-        WHERE
-            (
-                (user_id = '" . $viewer['id'] . "')
-                OR ((" . pg_email_address_sql('email_address', pg_proven_email_address($viewer['id'], $viewer['row']['email_address'])) . ") AND (email_address != ''))
-            )
-            AND (page_id = '" . (int) $page_id . "')
-            AND (item_id = '" . (int) $form_id . "')
-            AND (item_type = 'submitted_form')") > 0;
+    return pg_file_open_joint($ask, 'watched ' . $viewer['id'] . ' ' . (int) $page_id, $form_id, function () use ($ask) {
+        return pg_file_open_record_ids($ask);
+    }, function ($ids) use ($viewer, $page_id) {
+        $rows = pg_file_open_rows(
+            "SELECT DISTINCT item_id
+            FROM watchers
+            WHERE
+                (
+                    (user_id = '" . $viewer['id'] . "')
+                    OR ((" . pg_email_address_sql('email_address', pg_proven_email_address($viewer['id'], $viewer['row']['email_address'])) . ") AND (email_address != ''))
+                )
+                AND (page_id = '" . (int) $page_id . "')
+                AND (item_id IN (" . implode(',', $ids) . "))
+                AND (item_type = 'submitted_form')");
+
+        return is_array($rows) ? array_fill_keys(array_column($rows, 'item_id'), true) : false;
+    }) === true;
+}
+
+/**
+ * The live classic form item view of a page: layout, submitter_security,
+ * submitted_form_editable_by_registered_user and the page's folder_id, null
+ * when that is gone.
+ *
+ * @param stdClass $ask
+ * @param int      $page_id
+ * @param callable $others the other pages asked about, id => id
+ * @return array|null|false null when the page has none, false when the query failed
+ */
+function pg_file_open_item_view($ask, $page_id, $others)
+{
+    return pg_file_open_joint($ask, 'item view', $page_id, $others, function ($ids) {
+        $rows = pg_file_open_rows(
+            "SELECT
+                form_item_view_pages.page_id,
+                form_item_view_pages.layout,
+                form_item_view_pages.submitter_security,
+                form_item_view_pages.submitted_form_editable_by_registered_user,
+                page.page_folder AS folder_id
+            FROM form_item_view_pages
+            LEFT JOIN page ON form_item_view_pages.page_id = page.page_id
+            WHERE
+                (form_item_view_pages.page_id IN (" . implode(',', $ids) . "))
+                AND (form_item_view_pages.collection = 'a')
+            ORDER BY form_item_view_pages.id DESC");
+
+        // The first of a page counts.
+        return is_array($rows) ? array_column($rows, null, 'page_id') : false;
+    });
+}
+
+// Whether a page's record view lets a record through for a reader
+// (pg_record_file_page_view_records()): true, null when not, false when it
+// could not be asked.
+function pg_file_open_page_shows($ask, $view, $page_id, $form_id, $reader)
+{
+    return pg_file_open_joint($ask, 'shows ' . (int) $page_id . "\n" . implode("\n", $reader), $form_id, function () use ($ask) {
+        return pg_file_open_record_ids($ask);
+    }, function ($ids) use ($view, $page_id, $reader) {
+        return pg_record_file_page_view_records($view, $page_id, $ids, $reader);
+    });
 }
 
 /**
@@ -1593,21 +1775,15 @@ function pg_file_open_attachment_shown($ask, $file_id, &$designed)
 
     // An attachment can belong to several comments when a page is duplicated;
     // one the person may see is enough.
-    $comments = db_items(
-        "SELECT
-            comments.page_id,
-            comments.item_id,
-            comments.item_type,
-            comments.published,
-            page.page_folder AS folder_id,
-            page.page_type AS page_type,
-            page.comments AS page_comments
-        FROM comments
-        LEFT JOIN page ON comments.page_id = page.page_id
-        WHERE comments.file_id = '" . (int) $file_id . "'");
+    $comments = pg_file_open_facts($ask, 'comments');
 
-    if ($comments) {
-        foreach ($comments as $comment) {
+    // Whether it is a comment's could not be read.
+    if ($comments === false) {
+        return false;
+    }
+
+    if (isset($comments[(int) $file_id])) {
+        foreach ($comments[(int) $file_id] as $comment) {
             if (pg_file_open_comment_shown($ask, $viewer, $comment)) {
                 return true;
             }
@@ -1617,27 +1793,13 @@ function pg_file_open_attachment_shown($ask, $file_id, &$designed)
     }
 
     // Unlike comment attachments, a submitted form's belongs to one record.
-    $submitted_form = db_item(
-        "SELECT
-            page.page_id AS custom_form_page_id,
-            page.page_folder AS custom_form_folder_id,
-            form_fields.name AS attachment_field_name,
-            form_fields.rss_field AS attachment_field_rss_field,
-            form_fields.office_use_only AS attachment_field_office_use_only,
-            forms.id,
-            forms.complete,
-            forms.reference_code,
-            forms.user_id AS submitter_user_id,
-            forms.form_editor_user_id
-        FROM form_data
-        LEFT JOIN forms ON form_data.form_id = forms.id
-        LEFT JOIN page ON forms.page_id = page.page_id
-        LEFT JOIN form_fields ON form_data.form_field_id = form_fields.id
-        WHERE form_data.file_id = '" . (int) $file_id . "'");
+    $submitted = pg_file_open_facts($ask, 'submitted');
 
-    if (!$submitted_form) {
+    if (empty($submitted[(int) $file_id])) {
         return false;
     }
+
+    $submitted_form = $submitted[(int) $file_id];
 
     // Whoever may edit the submitted form, on the forms screens.
     if ($viewer['signed_in'] && (($viewer['role'] < 3) || ($viewer['row']['manage_forms'] == 'yes'))
@@ -1646,21 +1808,40 @@ function pg_file_open_attachment_shown($ask, $file_id, &$designed)
     }
 
     // Every form list view that might show the attachment.
-    $form_list_views = db_items(
-        "SELECT
-            page.page_id,
-            form_list_view_pages.layout,
-            form_list_view_pages.form_item_view_page_id,
-            form_list_view_pages.viewer_filter,
-            form_list_view_pages.viewer_filter_submitter,
-            form_list_view_pages.viewer_filter_watcher,
-            form_list_view_pages.viewer_filter_editor,
-            page.page_folder AS folder_id
-        FROM page
-        LEFT JOIN form_list_view_pages ON page.page_id = form_list_view_pages.page_id
-        WHERE
-            (page.page_type = 'form list view')
-            AND (form_list_view_pages.custom_form_page_id = '" . $submitted_form['custom_form_page_id'] . "')");
+    $form_list_views = pg_file_open_joint($ask, 'lists', $submitted_form['custom_form_page_id'], function () use ($submitted) {
+        $forms = array_map('intval', array_column($submitted, 'custom_form_page_id'));
+
+        return array_combine($forms, $forms);
+    }, function ($ids) {
+        $rows = pg_file_open_rows(
+            "SELECT
+                form_list_view_pages.custom_form_page_id,
+                page.page_id,
+                form_list_view_pages.layout,
+                form_list_view_pages.form_item_view_page_id,
+                form_list_view_pages.viewer_filter,
+                form_list_view_pages.viewer_filter_submitter,
+                form_list_view_pages.viewer_filter_watcher,
+                form_list_view_pages.viewer_filter_editor,
+                page.page_folder AS folder_id
+            FROM page
+            LEFT JOIN form_list_view_pages ON page.page_id = form_list_view_pages.page_id
+            WHERE
+                (page.page_type = 'form list view')
+                AND (form_list_view_pages.custom_form_page_id IN (" . implode(',', $ids) . "))");
+
+        if (!is_array($rows)) {
+            return false;
+        }
+
+        $lists = array();
+
+        foreach ($rows as $row) {
+            $lists[(int) $row['custom_form_page_id']][] = $row;
+        }
+
+        return $lists;
+    });
 
     foreach ($form_list_views ? $form_list_views : array() as $form_list_view) {
         if (pg_file_open_list_shows($ask, $viewer, $form_list_view, $submitted_form)) {
@@ -1682,7 +1863,10 @@ function pg_file_open_attachment_shown($ask, $file_id, &$designed)
     return $designed = pg_record_file_designed_access(
         $submitted_form['custom_form_page_id'],
         $submitted_form['id'],
-        $submitted_form['attachment_field_name']);
+        $submitted_form['attachment_field_name'],
+        false,
+        false,
+        pg_file_open_record_ids($ask));
 }
 
 // Whether the person sees one comment an attachment came with: its editor, or
@@ -1708,6 +1892,30 @@ function pg_file_open_comment_shown($ask, $viewer, $comment)
     });
 }
 
+// The record a comment is about: null when it is gone, false when the query
+// failed.
+function pg_file_open_comment_record($ask, $form_id)
+{
+    return pg_file_open_joint($ask, 'record', $form_id, function () use ($ask) {
+        return pg_file_open_record_ids($ask);
+    }, function ($ids) {
+        $rows = pg_file_open_rows(
+            "SELECT
+                forms.id,
+                forms.page_id AS custom_form_page_id,
+                forms.complete,
+                forms.reference_code,
+                forms.form_editor_user_id,
+                forms.user_id AS submitter_user_id,
+                page.page_folder AS custom_form_folder_id
+            FROM forms
+            LEFT JOIN page ON forms.page_id = page.page_id
+            WHERE forms.id IN (" . implode(',', $ids) . ")");
+
+        return is_array($rows) ? array_column($rows, null, 'id') : false;
+    });
+}
+
 /**
  * Whether the page a comment stands on shows the person the record the
  * comment is about: a classic form item view by its submitter security, any
@@ -1728,30 +1936,30 @@ function pg_file_open_comment_record_shown($ask, $viewer, $comment)
     $classic = ($comment['page_type'] == 'form item view');
 
     if ($classic) {
-        $form_item_view = db_item(
-            "SELECT submitter_security, submitted_form_editable_by_registered_user
-            FROM form_item_view_pages
-            WHERE
-                (page_id = '" . (int) $comment['page_id'] . "')
-                AND (collection = 'a')");
+        $form_item_view = pg_file_open_item_view($ask, $comment['page_id'], function () use ($ask) {
+            $pages = array();
+
+            foreach (pg_file_open_facts($ask, 'comments') ?: array() as $comments) {
+                foreach ($comments as $one) {
+                    if ($one['page_type'] == 'form item view') {
+                        $pages[(int) $one['page_id']] = (int) $one['page_id'];
+                    }
+                }
+            }
+
+            return $pages;
+        });
 
         if (!is_array($form_item_view)) {
-            return true;
+            return $form_item_view !== false;
         }
     }
 
-    $submitted_form = db_item(
-        "SELECT
-            forms.id,
-            forms.page_id AS custom_form_page_id,
-            forms.complete,
-            forms.reference_code,
-            forms.form_editor_user_id,
-            forms.user_id AS submitter_user_id,
-            page.page_folder AS custom_form_folder_id
-        FROM forms
-        LEFT JOIN page ON forms.page_id = page.page_id
-        WHERE forms.id = '" . (int) $comment['item_id'] . "'");
+    $submitted_form = pg_file_open_comment_record($ask, $comment['item_id']);
+
+    if ($submitted_form === false) {
+        return false;
+    }
 
     if ($classic && ($form_item_view['submitter_security'] != 1)) {
         return !is_array($submitted_form) || empty($submitted_form['id'])
@@ -1770,7 +1978,7 @@ function pg_file_open_comment_record_shown($ask, $viewer, $comment)
     }
 
     if ($classic) {
-        return pg_file_open_record_own($viewer, $submitted_form, $comment['page_id']);
+        return pg_file_open_record_own($ask, $viewer, $submitted_form, $comment['page_id']);
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/record_files.php');
@@ -1786,13 +1994,13 @@ function pg_file_open_comment_record_shown($ask, $viewer, $comment)
     $access = pg_record_file_page_view_access($view);
 
     if ((($access === 'logged_in') && !$viewer['signed_in'])
-        || (($access === 'submitter_only') && !pg_file_open_record_own($viewer, $submitted_form, $comment['page_id']))) {
+        || (($access === 'submitter_only') && !pg_file_open_record_own($ask, $viewer, $submitted_form, $comment['page_id']))) {
         return false;
     }
 
-    return pg_record_file_page_view_passes($view, $comment['page_id'], $submitted_form['id'], array(
+    return pg_file_open_page_shows($ask, $view, $comment['page_id'], $submitted_form['id'], array(
         'username' => $viewer['signed_in'] ? (string) $viewer['row']['username'] : '',
-        'email_address' => $viewer['signed_in'] ? (string) pg_proven_email_address($viewer['id'], $viewer['row']['email_address']) : ''));
+        'email_address' => $viewer['signed_in'] ? (string) pg_proven_email_address($viewer['id'], $viewer['row']['email_address']) : '')) === true;
 }
 
 /**
@@ -1823,9 +2031,13 @@ function pg_file_open_comment_record_moved($ask, $viewer, $comment)
     };
     $left = $view_of($comment['page_id']);
 
-    if (($left === null) || !pg_record_file_page_view_refuses($left, $comment['page_id'], $comment['item_id'])
+    if (($left === null)
+        || !pg_file_open_memo($ask, 'record refuses ' . (int) $comment['page_id'], function () use ($left) {
+            return pg_record_file_page_view_refuses($left);
+        })
+        || (pg_file_open_page_shows($ask, $left, $comment['page_id'], $comment['item_id'], array('username' => '', 'email_address' => '')) !== null)
         || ((pg_record_file_page_view_access($left) === 'logged_in') && !$viewer['signed_in'])
-        || !db_value("SELECT id FROM forms WHERE id = '" . (int) $comment['item_id'] . "'")) {
+        || !pg_file_open_comment_record($ask, $comment['item_id'])) {
         return false;
     }
 
@@ -1851,7 +2063,8 @@ function pg_file_open_comment_record_moved($ask, $viewer, $comment)
     }
 
     foreach ($views as $page_id => list($view, $opens)) {
-        if ($opens && pg_record_file_view_filters_records($view) && pg_record_file_page_view_passes($view, $page_id, $comment['item_id'], $person)) {
+        if ($opens && pg_record_file_view_filters_records($view)
+            && (pg_file_open_page_shows($ask, $view, $page_id, $comment['item_id'], $person) === true)) {
             return true;
         }
     }
@@ -1861,11 +2074,14 @@ function pg_file_open_comment_record_moved($ask, $viewer, $comment)
     $shown = array();
 
     foreach ($views as $page_id => list($view, $opens)) {
-        if (pg_record_file_page_view_passes($view, $page_id, $comment['item_id'], $person)) {
+        $shows = pg_file_open_page_shows($ask, $view, $page_id, $comment['item_id'], $person);
+
+        if ($shows === true) {
             $shown[] = $opens;
         }
 
-        if (count($shown) > 1) {
+        // Shown by another too, or by one that could not be asked.
+        if (($shows === false) || (count($shown) > 1)) {
             return false;
         }
     }
@@ -1875,7 +2091,7 @@ function pg_file_open_comment_record_moved($ask, $viewer, $comment)
 
 // Whether a record is the person's: sent in this browser session, or by their
 // account, or with their proven address, or watched by them on the page.
-function pg_file_open_record_own($viewer, $submitted_form, $page_id)
+function pg_file_open_record_own($ask, $viewer, $submitted_form, $page_id)
 {
     $sent = $viewer['session'] ? ($_SESSION['software']['submitted_form_reference_codes'] ?? null) : null;
 
@@ -1885,8 +2101,8 @@ function pg_file_open_record_own($viewer, $submitted_form, $page_id)
 
     return $viewer['signed_in']
         && (($viewer['id'] == $submitted_form['submitter_user_id'])
-            || pg_file_open_record_address($viewer, $submitted_form['id'])
-            || pg_file_open_record_watched($viewer, $page_id, $submitted_form['id']));
+            || pg_file_open_record_address($ask, $viewer, $submitted_form['id'])
+            || pg_file_open_record_watched($ask, $viewer, $page_id, $submitted_form['id']));
 }
 
 // Whether a classic form item view without submitter security shows the record
@@ -1933,19 +2149,23 @@ function pg_file_open_list_shows($ask, $viewer, $form_list_view, $submitted_form
         } elseif ($viewer['signed_in']) {
             $list_viewer = (($form_list_view['viewer_filter_editor'] == 1) && ($viewer['id'] == $submitted_form['form_editor_user_id']))
                 || (($form_list_view['viewer_filter_submitter'] == 1)
-                    && (($viewer['id'] == $submitted_form['submitter_user_id']) || pg_file_open_record_address($viewer, $submitted_form['id'])))
+                    && (($viewer['id'] == $submitted_form['submitter_user_id']) || pg_file_open_record_address($ask, $viewer, $submitted_form['id'])))
                 || (($form_list_view['viewer_filter_watcher'] == 1)
-                    && pg_file_open_record_watched($viewer, $form_list_view['form_item_view_page_id'], $submitted_form['id']));
+                    && pg_file_open_record_watched($ask, $viewer, $form_list_view['form_item_view_page_id'], $submitted_form['id']));
         }
 
         // A record's file opens through the list when the list shows the
-        // record (pg_record_file_classic_list_shows()).
+        // record (pg_record_file_classic_list_records()).
         if ($list_viewer) {
             require_once(PG_FUNCTIONS_DIR . '/includes/record_files.php');
 
-            if (pg_record_file_classic_list_shows($form_list_view, $submitted_form['custom_form_page_id'], $submitted_form['id'], $viewer['signed_in'] ? array(
-                'username' => (string) $viewer['row']['username'],
-                'email_address' => pg_proven_email_address($viewer['id'], $viewer['row']['email_address'])) : array())) {
+            if (pg_file_open_joint($ask, 'list ' . (int) $form_list_view['page_id'] . ' ' . $viewer['id'], $submitted_form['id'], function () use ($ask) {
+                return pg_file_open_record_ids($ask);
+            }, function ($ids) use ($form_list_view, $submitted_form, $viewer) {
+                return pg_record_file_classic_list_records($form_list_view, $submitted_form['custom_form_page_id'], $ids, $viewer['signed_in'] ? array(
+                    'username' => (string) $viewer['row']['username'],
+                    'email_address' => pg_proven_email_address($viewer['id'], $viewer['row']['email_address'])) : array());
+            }) === true) {
                 return true;
             }
         }
@@ -1957,18 +2177,19 @@ function pg_file_open_list_shows($ask, $viewer, $form_list_view, $submitted_form
         return false;
     }
 
-    $form_item_view = db_item(
-        "SELECT
-            form_item_view_pages.page_id,
-            form_item_view_pages.layout,
-            form_item_view_pages.submitter_security,
-            form_item_view_pages.submitted_form_editable_by_registered_user,
-            page.page_folder AS folder_id
-        FROM form_item_view_pages
-        LEFT JOIN page ON form_item_view_pages.page_id = page.page_id
-        WHERE
-            (form_item_view_pages.page_id = '" . $form_list_view['form_item_view_page_id'] . "')
-            AND (form_item_view_pages.collection = 'a')");
+    $form_item_view = pg_file_open_item_view($ask, $form_list_view['form_item_view_page_id'], function () use ($ask) {
+        $pages = array();
+
+        foreach ($ask->joint['lists'] ?? array() as $lists) {
+            foreach ($lists ?: array() as $list) {
+                $pages[(int) $list['form_item_view_page_id']] = (int) $list['form_item_view_page_id'];
+            }
+        }
+
+        unset($pages[0]);
+
+        return $pages;
+    });
 
     // The item view page may be gone (form_item_view_page_id is not cleared
     // when the page is deleted, and a missing folder would read as public).
@@ -1985,6 +2206,6 @@ function pg_file_open_list_shows($ask, $viewer, $form_list_view, $submitted_form
     return $viewer['signed_in']
         && (($viewer['id'] == $submitted_form['form_editor_user_id'])
             || ($viewer['id'] == $submitted_form['submitter_user_id'])
-            || pg_file_open_record_address($viewer, $submitted_form['id'])
-            || pg_file_open_record_watched($viewer, $form_item_view['page_id'], $submitted_form['id']));
+            || pg_file_open_record_address($ask, $viewer, $submitted_form['id'])
+            || pg_file_open_record_watched($ask, $viewer, $form_item_view['page_id'], $submitted_form['id']));
 }

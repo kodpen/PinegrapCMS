@@ -296,7 +296,7 @@ echo pg_page_shell(array(
     'title' => $qd_desk ? $qd_desk['name'] . ' · ' . $qd_place['name'] : $qd_place['name'],
     'extra classes' => 'calendar pg-measure-edit',
     'icon' => 'calendar',
-    'help' => 'calendars',
+    'help' => 'calendars#queue-desk',
     // output_header() prints the heading as markup; the names are staff text.
     'heading' => h($qd_desk ? $qd_desk['name'] . ' · ' . $qd_place['name'] : $qd_place['name']) . ' ' . pg_waiting_place_pill($qd_place['status']),
     'heading_description' => $qd_desk ? lang('Call people to your desk one by one.') : lang('Where people take a number and wait to be called.'),

@@ -24,6 +24,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_recipients.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_number.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_pick.php');
 
 /**
@@ -180,18 +181,14 @@ function pg_email_campaign_pick_recipients($user, $purpose, $groups, $entered, $
                 // The person was asked nothing, so the contact starts off. This
                 // campaign still reaches the address: it is stored as typed,
                 // without the contact.
-                $result = db_q(
-                    "INSERT INTO contacts
-                    SET
-                        email_address = ?,
+                $new_contact_id = pg_contact_insert(
+                    "email_address = ?,
                         " . pg_contact_opt_in_sql(false, true, 0) . ",
                         user = ?,
                         timestamp = UNIX_TIMESTAMP()",
                     array((string) $entered, (string) $user['id']));
 
-                if ($result !== false) {
-                    // Read the id first: the audit line is itself an insert.
-                    $new_contact_id = (int) mysqli_insert_id(db::$con);
+                if ($new_contact_id > 0) {
                     pg_audit_record('create', 'contacts', $new_contact_id);
                 }
             }

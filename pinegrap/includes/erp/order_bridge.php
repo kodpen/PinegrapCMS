@@ -48,6 +48,7 @@ if (!defined('PG_ERP_ENTRY')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
 
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_orders.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_line_event.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/books_start.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/on_behalf.php');
@@ -94,10 +95,7 @@ function erp_order_billable_sql($column = 'orders.status')
  */
 function erp_invoice_for_order($order_id)
 {
-    return (int) db_value("SELECT id FROM erp_invoices
-        WHERE order_id = '" . (int) $order_id . "' AND direction = 'sales' AND doc_type = 'invoice'
-          AND status <> 'cancelled'
-        LIMIT 1");
+    return erp_invoice_of_order($order_id);
 }
 
 /**
@@ -1657,7 +1655,7 @@ function erp_invoice_from_order_locked($order_id, $options = array())
         $line_no++;
         $ok = erp_query("INSERT INTO erp_invoice_items SET
                 invoice_id = '" . $invoice_id . "',
-                line_no = '" . $line_no . "',
+                line_no = '" . $line_no . "'," . erp_invoice_line_order_set_sql($order_id) . "
                 product_id = '" . (int) $line['product_id'] . "',
                 description = '" . escape($line['description']) . "',
                 quantity = '" . (int) $line['quantity'] . "',

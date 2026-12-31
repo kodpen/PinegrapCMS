@@ -73,7 +73,7 @@ function _prkc_run($order, $request = array(), $message = false)
 	$source = _prkc_source('includes/fn/order_completion.php');
 	$start = strpos($source, "\nfunction pg_order_complete_from_payment(");
 	$completion = substr($source, $start, strpos($source, "\n}\n", $start) - $start + 3);
-	$input = array('order' => $order, 'message' => $message, 'choice' => _prkc_choice(), 'registration' => _prkc_registration(), 'completion' => $completion)
+	$input = array('stand_in' => __DIR__ . '/helpers/contact_insert_stand_in.php', 'order' => $order, 'message' => $message, 'choice' => _prkc_choice(), 'registration' => _prkc_registration(), 'completion' => $completion)
 		+ $request + array('mode' => '', 'signed_in' => null, 'ghost' => false, 'switch' => 0, 'folder' => 0, 'registers' => array('existing', 4));
 
 	return pg_test_php_run('$input = ' . var_export($input, true) . ";\n"
@@ -89,17 +89,15 @@ define('ECOMMERCE_PAYMENT_GATEWAY', 'Stripe PaymentIntents');
 $pdo = new PDO('sqlite::memory:');
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 $pdo->exec("CREATE TABLE user (user_id INTEGER, user_contact INTEGER)");
-$pdo->exec("CREATE TABLE contacts (id INTEGER PRIMARY KEY, opt_in INTEGER, user INTEGER, timestamp INTEGER)");
+$pdo->exec("CREATE TABLE contacts (id INTEGER PRIMARY KEY, description TEXT, opt_in INTEGER, user INTEGER, timestamp INTEGER)");
 $pdo->exec("CREATE TABLE orders (id INTEGER, user_id INTEGER, contact_id INTEGER)");
 $pdo->exec("INSERT INTO user VALUES (2, 20), (4, 40), (5, 0)");
 $pdo->exec("INSERT INTO contacts (id) VALUES (20), (30), (40)");
 $pdo->exec("INSERT INTO orders VALUES (101, " . (int) $input['order'][0] . ", " . (int) $input['order'][1] . ")");
 function prkc_query($sql, $params = array()) {
 	global $pdo;
-	// MySQL's INSERT … SET and clock, in SQLite's words.
-	if (strpos(ltrim($sql), 'INSERT INTO contacts') === 0) {
-		$sql = "INSERT INTO contacts (user, timestamp) VALUES (?, 1)";
-	}
+	// MySQL's clock, in SQLite's words.
+	$sql = str_replace('UNIX_TIMESTAMP()', '1', $sql);
 	$statement = $pdo->prepare($sql);
 	$statement->execute($params);
 	return $statement;
@@ -122,9 +120,9 @@ function db_q($sql, $params = array()) {
 }
 function prkc_line() { global $input; return array('id' => 1, 'quantity' => 1, 'grant_private_access' => $input['folder'] ? 1 : 0, 'private_folder' => $input['folder']); }
 function prkc_fetch($rows) { $row = $rows->current(); $rows->next(); return $row; }
-function prkc_insert_id() { global $pdo; return (int) $pdo->lastInsertId(); }
+require($input['stand_in']);
 function e($value) { return (string) $value; }
-function pg_contact_opt_in_sql() { return ''; }
+function pg_contact_opt_in_sql() { return 'opt_in = 0'; }
 function pg_audit_site_record() {}
 function pg_config_text($name) { return ''; }
 function pg_audience_door_join() {}
@@ -173,8 +171,8 @@ if ($input['message']) {
 	$_SESSION['ecommerce']['order_id'] = 101;
 	$ghost = $input['ghost'];
 	eval(str_replace(
-		array('mysqli_fetch_assoc(', 'mysqli_num_rows(', 'mysqli_insert_id(db::$con)'),
-		array('prkc_fetch(', 'count(', 'prkc_insert_id()'),
+		array('mysqli_fetch_assoc(', 'mysqli_num_rows(', PG_TEST_CONTACT_NUMBER_LOAD),
+		array('prkc_fetch(', 'count(', ''),
 		$input['choice']));
 	$auto_registration = $input['switch'];
 	$products = array(prkc_line());

@@ -95,6 +95,15 @@ if ($ws_calendar !== null) {
         $liveform->mark_error(ws_holidays_settings_field($ws_calendar[0], $ws_field), $ws_sentence);
     }
 
+    // A person the viewer may not write a leave for, or not in the team.
+    if (($ws_calendar[0] === 'holiday_add') && ($ws_calendar[1]['person_id'] !== '')) {
+        $ws_sentence = ws_leave_person_refused($ws_viewer, $ws_calendar[1]['person_id']);
+
+        if ($ws_sentence !== '') {
+            $liveform->mark_error(ws_holidays_settings_field('holiday_add', 'department_id'), $ws_sentence);
+        }
+    }
+
     // An address already kept for the same people is refused on its field
     // too, before the rest of the pane is written (an address that is none
     // is never known, so it is not marked twice).
