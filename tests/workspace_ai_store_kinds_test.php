@@ -405,6 +405,42 @@ function test_ws_ai_store_cart_quote_reads_its_lines_in_one_text()
 	}
 }
 
+function test_ws_ai_store_return_goods_named_twice_are_refused()
+{
+	pg_assert_contains("lang('Goods in Stock'), '__goods', 'each')", pg_test_function_source('ws_ai_store_kinds'));
+
+	$field = array('lines', array(100, 320), 'Goods in Stock', '__goods', 'each');
+	$read = function ($sent) use ($field) {
+		return ws_ai_store_return_goods(ws_change_value($field, $sent));
+	};
+
+	foreach (array(array('12 fit=2', '12 fit=2'), "12 fit=2\n12 fit=2", '12 fit=2, 12 fit=2', array('12/40 fit=1', '12/40 fit=1')) as $sent) {
+		pg_assert_same(null, $read($sent), json_encode($sent));
+	}
+
+	foreach (array('12 fit=2, 13 fit=1', "12 fit=2\n13 fit=1", array('12 fit=2', '13 fit=1')) as $sent) {
+		pg_assert_same(array(12, 13), array_keys((array) $read($sent)), json_encode($sent));
+	}
+}
+
+function test_ws_ai_store_return_goods_reason_takes_no_entry_in()
+{
+	$field = array('lines', array(100, 320), 'Goods in Stock', '__goods', 'each');
+	$read = function ($sent) use ($field) {
+		return ws_ai_store_return_goods(ws_change_value($field, $sent));
+	};
+
+	// In a list the reason keeps its comma; in one text the comma ends the
+	// entry, and what is left of the reason cannot be read.
+	pg_assert_same('wet, torn', $read(array('12 fit=1 reason=wet, torn'))[12]['reason']);
+	pg_assert_same('wet,2 torn', $read('12 fit=1 reason=wet,2 torn')[12]['reason']);
+	pg_assert_same(null, $read('12 fit=1 reason=wet, torn'));
+
+	foreach (array('12 fit=1 reason=wet,13 fit=2', '12 fit=1 reason=wet,12/40 kept=1', array('12 fit=1 reason=wet, 13 fit=2')) as $sent) {
+		pg_assert_same(null, $read($sent), 'the second entry is not lost in the reason: ' . json_encode($sent));
+	}
+}
+
 function test_ws_ai_store_cart_quote_keeps_a_less_than_sign()
 {
 	$products = array(12 => array('id' => 12, 'name' => 'C5', 'short_description' => 'Cable <5 m, red'));

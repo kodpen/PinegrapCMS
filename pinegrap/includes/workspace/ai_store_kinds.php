@@ -124,7 +124,7 @@ function ws_ai_store_kinds()
                 'method'          => array('enum', array('driver', 'credit', 'manual'), lang('Refund method'), ''),
                 'credit'          => array('money', 0, lang('Store credit given'), ''),
                 'reference'       => array('text', 255, lang('Reference'), ''),
-                'goods'           => array('lines', array(100, 320), lang('Goods in Stock'), '__goods'),
+                'goods'           => array('lines', array(100, 320), lang('Goods in Stock'), '__goods', 'each'),
             ),
             'tier3'      => array('status', 'note', 'carrier', 'tracking_number', 'amount', 'method', 'credit', 'reference', 'goods', 'order_id', 'lines', 'reason', 'customer_note', 'notify'),
             'ask_always' => true,
@@ -711,6 +711,11 @@ function ws_ai_store_return_goods($lines)
 
     foreach ((array) $lines as $line) {
         if (!preg_match('~^(\d{1,10})(?:/(\d{1,10}))?(?: fit=(\d{1,10}))?(?: kept=(\d{1,10}))?(?: into=(\d{1,10}))?(?: unfit_into=(\d{1,10}))?(?: reason=(.+))?$~u', trim((string) $line), $match)) {
+            return null;
+        }
+
+        // An entry after a comma in the reason is one of its own, not a word of it.
+        if (preg_match('~,\s*\d{1,10}(?:/\d{1,10})? (?:fit|kept)=~', $match[7] ?? '')) {
             return null;
         }
 
