@@ -81,3 +81,26 @@ function test_workspace_agent_marks_hunt_name_on_an_approval()
 	pg_assert_same(lang('The agent'), amhb_ws_approval_agents_card(array(4))[4][0]['name'], 'on the card');
 	pg_assert_same(lang('The agent'), amhb_ws_approval_agent_label('agent:21'), 'in the result line');
 }
+
+function test_workspace_agent_marks_hunt_tag_of_one_switched_off()
+{
+	workspace_agent_marks_hunt_copy('amhc_', array('ws_agent_tags_drawn'), array(
+		'ws_agent_tags'   => 'return array(5 => array("handle" => "scout", "name" => "Scout", "face" => array()));',
+		'ws_agents_ready' => 'return true;',
+		'db_items'        => '$GLOBALS["amhc"][] = func_get_arg(0); return array(array("id" => 17, "kind" => "model", "app_id" => 23, "handle" => "gem", "name" => "Gem", "provider" => "gemini", "avatar" => ""));',
+	));
+
+	$GLOBALS['amhc'] = array();
+	$tags = amhc_ws_agent_tags_drawn(array(5, 23));
+
+	pg_assert_same('gem', $tags[23]['handle'], 'an earlier mention still reads as the agent');
+	pg_assert_same('mark', $tags[23]['face']['avatar_kind']);
+	pg_assert_same('scout', $tags[5]['handle']);
+
+	amhc_ws_agent_tags_drawn(array(5));
+	pg_assert_same(1, count($GLOBALS['amhc']), 'nothing is read while every tag is an active agent\'s');
+
+	foreach (array('refs.php', 'messages.php') as $file) {
+		pg_assert_contains('ws_agent_tags_drawn(', file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file), $file . ' draws tags with it');
+	}
+}

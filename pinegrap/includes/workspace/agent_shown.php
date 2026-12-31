@@ -136,6 +136,28 @@ function ws_agent_tags()
 }
 
 /**
+ * The agents' tags for a text that names these applications: the active
+ * agents', and those of the ones switched off, whose earlier mentions keep
+ * reading as the agent. For drawing only: what the @ list offers and what a
+ * typed handle finds stay with ws_agent_tags().
+ *
+ * @param int[] $app_ids
+ * @return array app_id => handle, name, face
+ */
+function ws_agent_tags_drawn($app_ids)
+{
+    $tags = ws_agent_tags();
+    $missing = array_diff(array_unique(array_filter(array_map('intval', (array) $app_ids))), array_keys($tags));
+
+    if (!$missing || !function_exists('ws_agents_ready') || !ws_agents_ready()) {
+        return $tags;
+    }
+
+    return $tags + ws_agent_tags_of(db_items("SELECT * FROM ws_agents
+        WHERE kind IN ('app', 'model') AND app_id IN (" . implode(',', $missing) . ")"));
+}
+
+/**
  * The name of a registry agent by the key its requests, tasks and approvals
  * carry, also one switched off since; a removed one reads as what it was,
  * never as its key.
