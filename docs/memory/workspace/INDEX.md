@@ -1738,6 +1738,7 @@
 - workspace-flows-leave.md: Leaving a flow (flow_leave.php): leave rules in the graph, events offered, a run's subject, the hook by idx_subject, status left, the name window
 - workspace-flows-list-form-redraw.md: Flows, List view (phone): the open box's form is drawn again in its place after a change (drawOutlineForm(), issue #17828, PR #17849); drawSettings(true) for the side card alone; what is kept
 - workspace-flows-list.md: The Flows screen's flow list (#3172, #3222): table, start words with the next run, kept in a row after opening (#9127), converted flows, search, chips, Not converted group, the way back
+- workspace-flows-mail-recipes.md: Quick setup recipes for the automatic e-mails (left cart, review due, subscription changes, shipped…), and where a "no e-mail is set up" warning leads once no profile is left
 - workspace-flows-mail-starts.md: The seven flow starts of the shop's automatic e-mails (order.abandoned, order.review_due, credit.expiring, access.ending…); flows only, the _key, waiting
 - workspace-flows-mcp-box-writes.md: The MCP box with a tool that asks first (F8c-1 #3144, canvas F8c-2 #3321): asks the flow's owner in a channel, waits on approval:<id>, calls once with their own account and the approved arguments
 - workspace-flows-mcp-box.md: The MCP box of flows (F8a #3000, F8b #3028 canvas, answer 5): step kind mcp runs a connected server's tool through ws_mcp_tool_call() with the owner's account, its answer an output; asking first: F8c

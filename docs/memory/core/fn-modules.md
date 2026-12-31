@@ -685,6 +685,7 @@ description: Generated from the module field of the memory files: each includes/
 - `mail_sender_addresses`: [[mail-domain-change-hunt]]
 - `mail_sending_rows`: [[settings-mail-sending-rows]]
 - `mail_settings`: [[mail-settings-module]]
+- `mail_setup_door`: [[workspace-flows-mail-recipes]]
 - `mail_test_sent_with`: [[mail-domain-change-hunt]]
 - `mail_transport`: [[mail-transports]], [[smtp-kept-password]]
 - `mail_webhook`: [[mail-transport-webhook-mapping]], [[mail-transport-webhooks]]
