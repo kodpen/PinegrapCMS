@@ -18,7 +18,7 @@ module: contacts
 
 ## What happens to the contact groups and opt-outs?
 - `pg_contact_merge_group_plan()` (pure): every group of any of the contacts is joined; an `opt_in` row of 0 of any of them stays 0 for the kept contact, a member of the group or not. No row is subscribed, and none is written (#7599).
-- SMS marketing answer in `consent_log` (`pg_contact_merge_sms_answer()`, `includes/fn/contact_merge_move.php`): the log's rows stay, one more is written for the contact that stays. A no of any merged contact always; one given at a checkout keeps the source `checkout`, as only that source covers the order's billing phone.
+- SMS marketing answer in `consent_log` (`pg_contact_merge_sms_answer()`, `includes/fn/contact_merge_move.php`): the log's rows stay, one more is written for the contact that stays. A no under any merged number always, a yes only of its present holder; one given at a checkout keeps the source `checkout`, as only that source covers the order's billing phone.
 - A merged yes is written only when nobody said no, the contact that stays never answered, and the yes was already about every number it is read for after the merge; it keeps its time and source.
 
 ## In which order is a merge written?
