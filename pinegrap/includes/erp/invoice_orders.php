@@ -105,10 +105,10 @@ function erp_invoice_orders($invoice)
         return erp_invoice_orders_from($invoice, array());
     }
 
-    return array_map('intval', (array) db_values("SELECT order_id FROM erp_invoice_items
+    return array_map('intval', array_column((array) db_items("SELECT order_id FROM erp_invoice_items
         WHERE invoice_id = '" . (int) $invoice['id'] . "' AND order_id > 0
         GROUP BY order_id
-        ORDER BY MIN(line_no) ASC, order_id ASC"));
+        ORDER BY MIN(line_no) ASC, order_id ASC"), 'order_id'));
 }
 
 /**
@@ -174,6 +174,61 @@ function erp_invoice_typed_sql($alias = 'i')
 }
 
 /**
+ * The order an invoice of one order is for; 0 for a typed invoice and for one
+ * of several orders. For what only an order with an invoice of its own has:
+ * an exchange, a counter sale, goods on the road, money kept for the order.
+ *
+ * @param array $invoice  erp_invoices row (order_id)
+ * @return int
+ */
+function erp_invoice_one_order($invoice)
+{
+    return (int) ($invoice['order_id'] ?? 0);
+}
+
+/**
+ * erp_invoice_one_order() as a SQL column.
+ *
+ * @param string $alias  The name erp_invoices has in the statement
+ * @return string
+ */
+function erp_invoice_one_order_sql($alias = 'i')
+{
+    return $alias . '.order_id';
+}
+
+/**
+ * Whether one of an invoice's orders meets a condition, as a SQL condition.
+ *
+ * @param string $alias  The name erp_invoices has in the statement
+ * @param string $where  A condition over its_order, the orders row
+ * @return string
+ */
+function erp_invoice_has_order_sql($alias, $where)
+{
+    $own = 'EXISTS (SELECT 1 FROM orders its_order WHERE its_order.id = ' . $alias . '.order_id AND ' . $where . ')';
+
+    if (!erp_invoice_line_orders_ready()) {
+        return '(' . $alias . '.order_id > 0 AND ' . $own . ')';
+    }
+
+    return '((' . $alias . '.order_id > 0 AND ' . $own . ') OR (' . $alias . '.order_id = 0 AND EXISTS (SELECT 1 FROM erp_invoice_items its_line
+        INNER JOIN orders its_order ON its_order.id = its_line.order_id
+        WHERE its_line.invoice_id = ' . $alias . '.id AND ' . $where . ')))';
+}
+
+/**
+ * Whether an invoice stands for several orders.
+ *
+ * @param array $invoice  erp_invoices row (id, order_id)
+ * @return bool
+ */
+function erp_invoice_is_shared($invoice)
+{
+    return ((int) $invoice['order_id'] <= 0) && !erp_invoice_is_typed($invoice);
+}
+
+/**
  * The sales invoice an order stands on, cancelled ones left out: its own, or
  * the one it shares with other orders.
  *
@@ -231,6 +286,17 @@ function erp_invoices_of_order($order_id)
 }
 
 /**
+ * Every document that names an order (erp_invoices_of_order()), for IN (...).
+ *
+ * @param int $order_id
+ * @return string  '0' when none does
+ */
+function erp_order_documents_in($order_id)
+{
+    return implode(',', erp_invoices_of_order($order_id) ?: array(0));
+}
+
+/**
  * Whether a document names an order, as a SQL condition. No index answers it:
  * only for a statement that has found the invoice another way.
  *
@@ -264,10 +330,44 @@ function erp_invoice_shared_sql($alias = 'i')
 }
 
 /**
+ * The newest sales invoice that names an order, cancelled ones too, as SQL:
+ * its own or one of several orders. Pure.
+ *
+ * @param string $order_sql The order: a number or a column
+ * @return string  A scalar expression, 0 for an order never invoiced
+ */
+function erp_order_last_invoice_sql($order_sql)
+{
+    $sales = "(last_bill.direction = 'sales') AND (last_bill.doc_type = 'invoice')";
+    $own = "COALESCE((SELECT MAX(last_bill.id) FROM erp_invoices last_bill WHERE (last_bill.order_id = " . $order_sql . ") AND " . $sales . "), 0)";
+
+    return erp_invoice_line_orders_ready() ? "GREATEST(" . $own . ", COALESCE((SELECT MAX(last_bill.id) FROM erp_invoice_items last_line
+        INNER JOIN erp_invoices last_bill ON last_bill.id = last_line.invoice_id
+        WHERE (last_line.order_id = " . $order_sql . ") AND " . $sales . "), 0))" : $own;
+}
+
+/**
+ * Whether the invoice an orders row points at stands for other orders too, as
+ * a SQL condition.
+ *
+ * @param string $table  The name orders has in the statement
+ * @return string
+ */
+function erp_order_shares_invoice_sql($table = 'orders')
+{
+    if (!erp_invoice_line_orders_ready()) {
+        return '(0 = 1)';
+    }
+
+    return '(' . $table . '.erp_invoice_id > 0 AND EXISTS (SELECT 1 FROM erp_invoices shared_bill
+        WHERE shared_bill.id = ' . $table . '.erp_invoice_id AND ' . erp_invoice_shared_sql('shared_bill') . '))';
+}
+
+/**
  * The invoice an order shares with other orders, a cancelled one left out.
  *
  * @param int $order_id
- * @return array|null  id, full_number, orders (int[], this one among them);
+ * @return array|null  id, full_number, status, orders (int[], this one among them);
  *                     null for an order with no invoice or one of its own
  */
 function erp_order_shared_invoice($order_id)
@@ -277,11 +377,11 @@ function erp_order_shared_invoice($order_id)
     }
 
     $invoice_id = erp_invoice_of_order($order_id);
-    $invoice = ($invoice_id > 0) ? db_item("SELECT id, order_id, full_number FROM erp_invoices WHERE id = '" . $invoice_id . "'") : null;
+    $invoice = ($invoice_id > 0) ? db_item("SELECT id, order_id, full_number, status FROM erp_invoices WHERE id = '" . $invoice_id . "'") : null;
 
     if (!is_array($invoice) || ((int) $invoice['order_id'] > 0)) {
         return null;
     }
 
-    return array('id' => $invoice_id, 'full_number' => (string) $invoice['full_number'], 'orders' => erp_invoice_orders($invoice));
+    return array('id' => $invoice_id, 'full_number' => (string) $invoice['full_number'], 'status' => (string) $invoice['status'], 'orders' => erp_invoice_orders($invoice));
 }

@@ -2733,6 +2733,7 @@
     "{var:1} order(s) of this period were placed before {var:2}, the day the books start (about {var:3} of tax); they are not in these figures.": "Bu dönemin {var:1} siparişi, defterlerin başladığı gün olan {var:2} tarihinden önce verilmiş (vergisi yaklaşık {var:3}); bu rakamlarda yoklar.",
     "{var:1} order(s) placed before {var:2}, the day the books start, are not offered.": "Defterlerin başladığı gün olan {var:2} tarihinden önce verilmiş {var:1} sipariş sunulmuyor.",
     "{var:1} order(s) placed with this code": "Bu kodla {var:1} sipariş verildi",
+    "{var:1} order(s) stand on one invoice together with other orders; record the payment on that invoice": "{var:1} sipariş başka siparişlerle birlikte tek bir faturada yer alıyor; ödemeyi o faturaya kaydedin",
     "{var:1} order(s) to ship": "Kargolanacak {var:1} sipariş",
     "{var:1} order(s) wait for a card or a payment service; open the order to record it": "{var:1} sipariş bir kartı ya da ödeme hizmetini bekliyor; kaydetmek için siparişi açın",
     "{var:1} order(s) wait for goods that are not in the shop yet and were skipped": "{var:1} sipariş henüz dükkânda olmayan malları beklediği için atlandı",

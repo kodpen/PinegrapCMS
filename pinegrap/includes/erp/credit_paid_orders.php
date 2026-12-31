@@ -22,6 +22,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_orders.php');
+
 /**
  * The last day of the ledger as the credit limit reads it: the balance has
  * every entry in it, whatever day it carries.
@@ -87,10 +89,9 @@ function erp_credit_paid_accounts($account_ids = null)
     return array_map('intval', array_column((array) db_items("SELECT DISTINCT i.account_id
         FROM erp_accounts a
         INNER JOIN erp_invoices i ON i.account_id = a.id
-        INNER JOIN orders o ON o.id = i.order_id
         WHERE " . (($account_ids === null) ? 'a.credit_limit > 0' : 'a.id IN (' . implode(',', array_map('intval', $account_ids)) . ')') . "
           AND i.direction = 'sales' AND i.doc_type = 'invoice' AND i.status IN ('issued', 'partially_paid')
-          AND i.order_id > 0 AND o.paid_at > 0"), 'account_id'));
+          AND " . erp_invoice_has_order_sql('i', 'its_order.paid_at > 0')), 'account_id'));
 }
 
 /**
@@ -113,19 +114,53 @@ function erp_credit_paid_read(array $account_ids)
     $sales = array_values(array_filter($open, function ($row) {
         return (string) $row['direction'] === 'sales';
     }));
-    $paid_ids = erp_storefront_paid_ids($sales);
-    $held = $paid_ids ? erp_aging_unallocated($open, 'sales', $day) : array();
+    $orders = erp_overdue_orders($sales);
+    $paid_ids = erp_storefront_paid_ids($sales, $orders);
+    $parts = erp_credit_paid_parts($sales, $orders, $paid_ids);
+    $held = ($paid_ids || $parts) ? erp_aging_unallocated($open, 'sales', $day) : array();
     $read = array();
 
     foreach ($sales as $row) {
-        if (isset($paid_ids[(int) $row['id']])) {
+        if (isset($paid_ids[(int) $row['id']]) || isset($parts[(int) $row['id']])) {
             $account_id = (int) $row['account_id'];
-            $read[$account_id]['paid'][] = $row;
+            $read[$account_id]['paid'][] = $parts[(int) $row['id']] ?? $row;
             $read[$account_id]['held'] = $held[$account_id] ?? array();
         }
     }
 
     return $read;
+}
+
+/**
+ * Of the open invoices of several orders the part that is paid: what they
+ * ask for beyond their unpaid orders (erp_overdue_unpaid_documents()). Pure.
+ *
+ * @param array $sales     erp_aging_invoices() rows
+ * @param array $orders    erp_overdue_orders() of them
+ * @param array $paid_ids  the invoices that are paid as a whole, by id
+ * @return array  invoice id => the row with that part as its open sums
+ */
+function erp_credit_paid_parts($sales, $orders, $paid_ids)
+{
+    $shared = erp_overdue_shared_orders($orders);
+    $open = $shared ? array_column(erp_overdue_unpaid_documents($sales, $orders), 'open', 'id') : array();
+    $parts = array();
+
+    foreach ($shared ? $sales : array() as $row) {
+        $id = (int) $row['id'];
+        $off = (int) $row['open'] - (int) ($open[$id] ?? 0);
+
+        if (isset($shared[$id]) && !isset($paid_ids[$id]) && ($off > 0)) {
+            $part = $off / (int) $row['open'];
+            $parts[$id] = array(
+                'open' => $off,
+                'open_base' => (int) round((int) $row['open_base'] * $part),
+                'open_ledger' => (int) round((int) ($row['open_ledger'] ?? $row['open_base']) * $part),
+            ) + $row;
+        }
+    }
+
+    return $parts;
 }
 
 /**
@@ -184,7 +219,7 @@ function erp_credit_unallocated_left($paid, $held)
  */
 function erp_credit_adding($invoice, $total, $total_base)
 {
-    $order_id = (int) ($invoice['order_id'] ?? 0);
+    $order_id = erp_invoice_one_order($invoice);
 
     if (($order_id <= 0) || !function_exists('erp_storefront_paid_ids') || !pg_schema_has('orders', 'paid_at')
         || !erp_storefront_paid_ids(array(array('id' => 1, 'order_id' => $order_id)))) {

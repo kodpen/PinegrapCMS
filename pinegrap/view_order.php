@@ -3759,6 +3759,10 @@ if (!$_POST) {
             $paid_refusal = lang('The total of this order changed since the page was opened, so nothing was recorded. Compare it with what arrived, then record the payment again.');
         }
 
+        if ($paid_refusal === '') {
+            $paid_refusal = pg_order_shared_invoice_refusal($order_id, ((int) $user['role'] < 3) || !empty($user['manage_erp']));
+        }
+
         if (($paid_refusal === '') && pg_order_record_payment($order_id, (int) (isset($user['id']) ? $user['id'] : 0), pg_order_record_payment_plan($paid_row), ($paid_total === '') ? null : (int) $paid_total)) {
             pg_audit_record('update', 'orders', $order_id, $audit_before);
         } elseif ($paid_refusal === '') {

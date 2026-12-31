@@ -66,9 +66,12 @@ define('PG_ERP_ENTRY', true);
 $pdo = new PDO('sqlite::memory:');
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 function db_value($sql) { return $GLOBALS['pdo']->query($sql)->fetchColumn(); }
+function db_values($sql) { return $GLOBALS['pdo']->query($sql)->fetchAll(PDO::FETCH_COLUMN); }
+function pg_schema_has($table, $column = '') { return $table === 'erp_invoice_items'; }
 require $pg_dir . '/includes/erp/order_exchange_money.php';
 foreach (array(
     "CREATE TABLE orders (id INT, follows_order_id INT, follows_kind TEXT, order_date INT)", "INSERT INTO orders VALUES (5, 0, '', 100), (6, 5, 'exchange', 200)",
+    "CREATE TABLE erp_invoice_items (invoice_id INT, order_id INT, line_no INT)",
     "CREATE TABLE erp_invoices (id INT, order_id INT, doc_type TEXT, status TEXT)", "INSERT INTO erp_invoices VALUES (1, 5, 'invoice', 'issued'), (2, 6, 'invoice', 'paid')",
     "CREATE TABLE erp_cash_transactions (id INT, order_id INT)", "INSERT INTO erp_cash_transactions VALUES (20, 5), (21, 6)",
     "CREATE TABLE erp_account_transactions (id INT, doc_type TEXT, doc_id INT, created_at INT)", "INSERT INTO erp_account_transactions VALUES (10, 'collection', 20, 300), (11, 'collection', 21, 300)",
@@ -135,6 +138,7 @@ $pdo = pg_test_sqlite(array('GREATEST' => 'max', 'LEAST' => 'min'));
 function db_value($sql) { return $GLOBALS['pdo']->query($sql)->fetchColumn(); }
 function db_items($sql) { return $GLOBALS['pdo']->query($sql)->fetchAll(PDO::FETCH_ASSOC); }
 function db_item($sql) { return db_items($sql)[0] ?? null; }
+function db_values($sql) { return $GLOBALS['pdo']->query($sql)->fetchAll(PDO::FETCH_COLUMN); }
 function pg_schema_has($table, $column = '') { return $table === 'orders'; }
 function escape($text) { return $text; }
 function erp_overdue_column_exists() { return true; }

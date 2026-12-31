@@ -211,7 +211,7 @@ foreach (array(11, 21, 22, 23, 24, 99, 0) as $order) { $out[] = erp_order_shared
 		return;
 	}
 
-	$shared = array('id' => 3, 'full_number' => 'N-3', 'orders' => array(22, 21));
+	$shared = array('id' => 3, 'full_number' => 'N-3', 'status' => 'issued', 'orders' => array(22, 21));
 	pg_assert_same(array(null, $shared, $shared, null, null, null, null), $run, 'its own invoice is not shared, a cancelled one is over');
 	pg_assert_same(array_fill(0, 7, null), $before);
 }

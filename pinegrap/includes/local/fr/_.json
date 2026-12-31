@@ -2732,6 +2732,7 @@
     "{var:1} order(s) of this period were placed before {var:2}, the day the books start (about {var:3} of tax); they are not in these figures.": "{var:1} commande(s) de cette période ont été passées avant le {var:2}, jour de début des comptes (environ {var:3} de taxe) ; elles ne sont pas dans ces chiffres.",
     "{var:1} order(s) placed before {var:2}, the day the books start, are not offered.": "{var:1} commande(s) passée(s) avant le {var:2}, jour de début des comptes, ne sont pas proposées.",
     "{var:1} order(s) placed with this code": "{var:1} commande(s) passée(s) avec ce code",
+    "{var:1} order(s) stand on one invoice together with other orders; record the payment on that invoice": "{var:1} commande(s) figurent sur une même facture avec d’autres commandes ; enregistrez le paiement sur cette facture",
     "{var:1} order(s) to ship": "{var:1} commande(s) à expédier",
     "{var:1} order(s) wait for a card or a payment service; open the order to record it": "{var:1} commande(s) attendent une carte ou un service de paiement ; ouvrez la commande pour l’enregistrer",
     "{var:1} order(s) wait for goods that are not in the shop yet and were skipped": "{var:1} commande(s) attendent de la marchandise qui n’est pas encore dans la boutique et ont été ignorées",

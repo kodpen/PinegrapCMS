@@ -734,6 +734,7 @@ if (!$_POST) {
     // arrived: the order screen's Payment Received (pg_order_mark_paid()),
     // which marks the record paid and announces form.paid.
     if (!empty($_POST['record_offline_payment'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_payment_received.php');
         $form_payment = pg_form_payment_record($id);
         $payment_order = $form_payment ? $form_payment['order'] : null;
 
@@ -745,6 +746,8 @@ if (!$_POST) {
         if (!$payment_order || ($form_payment['state'] !== 'unpaid') || !pg_order_awaiting_payment($payment_order)) {
             $liveform->mark_error('_error', lang('This order is not awaiting payment.'));
         } elseif (($payment_refusal = pg_order_payment_shown_refusal($payment_order, is_string($_POST['payment_part'] ?? null) ? $_POST['payment_part'] : '')) !== '') {
+            $liveform->mark_error('_error', h($payment_refusal));
+        } elseif (($payment_refusal = pg_order_shared_invoice_refusal((int) $payment_order['id'], ((int) $user['role'] < 3) || !empty($user['manage_erp']))) !== '') {
             $liveform->mark_error('_error', h($payment_refusal));
         } else {
             $audit_before = pg_audit_fetch('orders', $payment_order['id']);
