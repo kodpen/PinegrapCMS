@@ -27,8 +27,9 @@ description: Plan pinegrap-ai-research-writing (RW0-RW4), open: Pinegrap AI reac
 ## Which steps?
 - RW0, the platform, not this repository: answered on 2026-12-30 (`pinegrap-ai-research-writing-platform.md`). Its fields: `workspace/pinegrap-ai-gateway-search.md`, `workspace/pinegrap-ai-gateway-licence-fields.md`.
 - RW1 = ALB9 of `assistant-looks-back-steps-2.md`: `search_web` and `read_web_page`. It stays in that plan; RW0 gives it its fields.
-- RW2 (M): the advisor's tokens apart. Its card line, settings row and tests landed with PC2 of `pinegrap-ai-campaigns` (#23684); what a run's record waits for: `pinegrap-ai-research-writing-steps.md`.
+- RW2 (M): the advisor's tokens apart. Its card line, settings row and tests landed with PC2 of `pinegrap-ai-campaigns` (#23684); a run's record is RW2b.
 - Done: RW2 #23684
+- RW2b (S) `free`: a job's record names the advisor's tokens of its calls (`pinegrap-ai-research-writing-steps-3.md`). Screen check.
 - RW3 after RW1, cut in four, RW3a to RW3d (`pinegrap-ai-research-writing-steps-2.md`): the writing duty in three passes.
 - RW4 (S) after RW3: a ceiling of its own for a writing duty, the figure asked of the owner first, with what RW3b's runs took.
 - Screens and passes in words: `pinegrap-ai-research-writing-steps.md`.

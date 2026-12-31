@@ -7,8 +7,7 @@ description: Steps RW2-RW4 of the plan pinegrap-ai-research-writing in words: th
 - The licence card in the account menu, under "Pinegrap AI today": a second line "Advisor today" with its tokens, drawn as the first is (the 3px bar only where the gateway names a limit, the same three tones). Nothing is shown before the gateway has sent the field once.
 - The Pinegrap AI settings row's facts line: "Advisor today: 1,234 tokens" after "Licence today".
 - The figure comes from the licence answer alone, kept in the row `ws_ai_quota` beside the others. No schema.
-- Landed with #23684, but for one part: a run's record names no advisor tokens. A call's answer tells the main model's tokens alone; the advisor's are outside its totals (read in the gateway's code, 2026-12-31).
-- Architect (2026-12-31): no step waits for it. The platform is asked for a named number in a chat answer's `usage`; once its name is told, a small job writes it on the run's record. Until then nothing is estimated.
+- Landed with #23684, but for one part: a run's record named no advisor tokens, because a call's answer told the main model's tokens alone. That part is RW2b (`pinegrap-ai-research-writing-steps-3.md`).
 - Tests: the answer read with and without the field, an odd value, the day's end.
 
 ## RW3: how is an article written?
