@@ -16,7 +16,8 @@ description: An invoice of several orders on screens, in print and mail - lines 
 ## What does an order's screen say about a shared invoice?
 - The invoice step shows its number and whole total, then "It also stands for …; this order's part is …". The part is `erp_invoice_order_share()`: its lines after discount, with tax, less withholding; the parts add up to the total.
 - Money is counted over all orders of the invoice, and an order is owed no more than its own lines that came back.
-- Cancelling one of the orders never offers to cancel the shared invoice: the return invoice is offered, with a sentence.
+- Cancelling one of the orders never offers to cancel the shared invoice: the return invoice is offered, with a sentence; `erp_order_flow_run()` refuses `invoice_cancel` too.
+- An assistant's `unbill` is refused with the same sentence (`erp_order_flow_shared_kept()`). `return_inv` gives back this order's lines alone (`erp_order_flow_return_rest()`); "returned in full" and "fully refunded" are measured by its part.
 - The delivery note is asked for by order, never by the shared invoice, on the order's screen and in the invoice's three-dots menu (one entry per order).
 
 ## Which search finds it?

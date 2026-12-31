@@ -690,6 +690,36 @@ function erp_order_flow_shared_with($invoice, $order_id)
 }
 
 /**
+ * Why an invoice an order shares is not cancelled for that order.
+ *
+ * @param array $invoice
+ * @param int   $order_id
+ * @param array $share  erp_invoice_order_share()
+ * @return string
+ */
+function erp_order_flow_shared_kept($invoice, $order_id, $share)
+{
+    return lang(array('string' => 'The invoice also stands for {var:1}, so it is not cancelled from here; a return invoice takes this order\'s lines back ({var:2} left).', 'vars' => array(
+        erp_order_flow_shared_with($invoice, $order_id),
+        erp_money_out_currency($share['total'] - $share['returned'], strtoupper(trim((string) $invoice['currency']))),
+    )));
+}
+
+/**
+ * The returns of a shared invoice that gave back lines of one order.
+ *
+ * @param array $returns  erp_invoice_returns()
+ * @param int   $order_id
+ * @return array
+ */
+function erp_order_flow_own_returns($returns, $order_id)
+{
+    return array_values(array_filter($returns, function ($return) use ($order_id) {
+        return in_array((int) $order_id, erp_invoice_orders(array('id' => $return['id'], 'order_id' => 0)), true);
+    }));
+}
+
+/**
  * What returns gave back of the part a gift card or store credit paid, in
  * minor units. orders.refunded_amount holds payment money alone.
  *
@@ -776,9 +806,7 @@ function erp_order_flow_reverse_steps($order, $invoice, $account, $provider_labe
     $returns = erp_invoice_returns($invoice_id);
 
     if ($share !== null) {
-        $returns = array_filter($returns, function ($return) use ($order_id) {
-            return in_array($order_id, erp_invoice_orders(array('id' => $return['id'], 'order_id' => 0)), true);
-        });
+        $returns = erp_order_flow_own_returns($returns, $order_id);
     }
 
     foreach ($returns as $return) {
@@ -812,10 +840,7 @@ function erp_order_flow_reverse_steps($order, $invoice, $account, $provider_labe
     } elseif ($cancelled_order && ($share !== null)) {
         // Cancelling the invoice would take the other orders' sale back too.
         $step['goto'] = array('label' => lang('Issue the return invoice'), 'url' => $return_url, 'icon' => 'bi-arrow-counterclockwise');
-        $step['reason'] = lang(array('string' => 'The invoice also stands for {var:1}, so it is not cancelled from here; a return invoice takes this order\'s lines back ({var:2} left).', 'vars' => array(
-            erp_order_flow_shared_with($invoice, $order_id),
-            erp_money_out_currency($grand - $returned, $currency),
-        )));
+        $step['reason'] = erp_order_flow_shared_kept($invoice, $order_id, $share);
     } elseif ($cancelled_order && !$locked && !empty($cancellable['ok']) && empty($returns)
         && (erp_order_flow_cancel_refusal(erp_invoice_receipt_count($invoice_id), erp_order_flow_can_cash()) !== '')) {
         // Cancelling takes the invoice's allocations off first, which moves
@@ -1497,6 +1522,11 @@ function erp_order_flow_run($order_id, $action, $user_id = 0)
         require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_flow_returns.php');
 
         return erp_order_flow_return_rest($state, (int) $user_id);
+    }
+
+    // Cancelling an invoice takes every order's sale on it back.
+    if (($action === 'invoice_cancel') && !empty($state['shared']) && ((string) $state['invoice']['status'] !== 'cancelled')) {
+        return array('success' => false, 'messages' => array(), 'error' => erp_order_flow_shared_kept($state['invoice'], (int) $order_id, erp_invoice_order_share($state['invoice'], (int) $order_id)));
     }
 
     // Only what the screen offered: a stale page cannot run a step that has

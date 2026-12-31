@@ -252,3 +252,112 @@ foreach (array(21, 22) as $id) {
 	pg_assert_contains('(USD 20000 left)', $run[22][2]);
 	pg_assert_same(1, $run[22][3]);
 }
+
+// The assistant's two steps that take a sale back, read and run. The invoices
+// are given what the ERP reads of them; $facts reads an order's.
+function erp_several_orders_test_documents($script)
+{
+	return erp_several_orders_test_run(true, '
+foreach (array("full_number TEXT DEFAULT \'A-3\'", "issue_date TEXT DEFAULT \'2026-01-05\'", "currency TEXT DEFAULT \'USD\'", "grand_total INT DEFAULT 42000", "edoc_status TEXT DEFAULT \'none\'") as $column) { $pdo->exec("ALTER TABLE erp_invoices ADD COLUMN " . $column); }
+$pdo->exec("UPDATE erp_invoices SET grand_total = 6000 WHERE id = 1");
+$pdo->exec("UPDATE erp_invoices SET full_number = \'R-6\', grand_total = 10000 WHERE id = 6");
+function db_item($sql) { return db_items($sql)[0] ?? null; }
+function log_activity($text) { }
+function pg_log_lang($text) { return lang($text); }
+function ws_erp_money_out($amount, $code) { return $code . " " . $amount; }
+function erp_edoc_invoice_cancellable($row) { return array("ok" => true, "reason" => ""); }
+function erp_invoice_receipt_count($id) { return 0; }
+function erp_stock_shortage_warnings($id) { return array(); }
+function erp_stock_fraction_warnings($id) { return array(); }
+function erp_invoice_returns($id) { return db_items("SELECT * FROM erp_invoices WHERE parent_invoice_id = " . (int) $id . " AND doc_type = \'return\' AND status <> \'cancelled\' ORDER BY id"); }
+function erp_invoice_returned_total($id) { return array_sum(array_column(erp_invoice_returns($id), "grand_total")); }
+function erp_returnable_lines($id) { return array_map(function ($line) { return array("id" => $line["line_no"], "remaining_qty" => 2) + $line; }, db_items("SELECT * FROM erp_invoice_items WHERE invoice_id = " . (int) $id . " ORDER BY line_no")); }
+function erp_invoice_return($data) { $GLOBALS["sent"][] = $data["quantities"]; return array("success" => true, "invoice_id" => 12, "full_number" => "R-12", "error" => ""); }
+require $pg_dir . "/includes/erp/order_flow.php";
+require $pg_dir . "/includes/erp/order_flow_returns.php";
+eval(str_replace(array("<?php", "require_once(PG_FUNCTIONS_DIR . \'/includes/erp/bootstrap.php\');"), "", file_get_contents($pg_dir . "/includes/workspace/change_order_documents.php")));
+require $pg_dir . "/includes/workspace/change_order_advice.php";
+$sent = array();
+$state = function ($order_id, $invoice_id, $status = "cancelled", $refunded = 0) {
+	$invoice = db_item("SELECT * FROM erp_invoices WHERE id = " . (int) $invoice_id);
+	return array("order" => array("id" => $order_id, "erp_invoice_id" => $invoice_id, "status" => $status, "refunded_amount" => $refunded, "refunded_gift_card" => 0), "invoice" => $invoice, "shared" => erp_invoice_order_share($invoice, $order_id),
+		"waybill" => null, "provider" => "", "steps" => array("reverse" => array("state" => "ready", "action" => "", "reason" => "", "goto" => array("url" => "add_erp_return.php?invoice_id=" . $invoice_id))));
+};
+$read = function ($action, $state) {
+	$facts = ws_order_document_facts($action, $state, array("erp_cash" => true));
+	return array("facts" => $facts, "state" => $state) + ws_order_document_plan($action, $state, $facts, array());
+};
+' . $script);
+}
+
+function test_erp_several_orders_the_assistant_never_cancels_the_invoice_an_order_shares()
+{
+	$run = erp_several_orders_test_documents('
+foreach (array("cancelled", "complete") as $status) {
+	$shared = $read("unbill", $state(21, 3, $status));
+	$out[$status] = array($shared["run"], $shared["key"], $shared["why"]);
+}
+$out["after"] = ws_order_after_cancel($shared["facts"])["propose"];
+$pdo->exec("UPDATE erp_invoices SET issue_date = \'2026-01-05\' WHERE id = 1");
+$own = $read("unbill", $state(11, 1));
+$out["own"] = array($own["run"], $own["why"], $own["facts"]["kept"], ws_order_after_cancel($own["facts"])["propose"], $read("unbill", $state(11, 1, "complete"))["key"]);
+// The step itself, for a press on a state the plan never saw.
+preg_match("/^function erp_order_flow_run\(.*?^\}/ms", file_get_contents($pg_dir . "/includes/erp/order_flow.php"), $body);
+eval(str_replace(array("function erp_order_flow_run", "erp_order_flow_state(", "erp_order_flow_can_cash()"), array("function run_of", "state_of(", "true"), $body[0]));
+function state_of($id) { $found = $GLOBALS["state"]($id, ($id === 11) ? 1 : 3); $found["steps"]["reverse"]["action"] = "invoice_cancel"; return $found; }
+function erp_edoc_invoice_provider_cancel($id) { return array("success" => false, "error" => "provider asked for " . $id); }
+$out["run"] = array(run_of(21, "invoice_cancel", 1)["error"], run_of(11, "invoice_cancel", 1)["error"]);');
+
+	if ($run === null) {
+		return;
+	}
+
+	foreach (array('cancelled', 'complete') as $status) {
+		pg_assert_same(array('', ''), array_slice($run[$status], 0, 2), $status . ': no earlier step lifts it');
+		pg_assert_contains('also stands for S-22', $run[$status][2]);
+		pg_assert_contains('(USD 12000 left)', $run[$status][2]);
+	}
+
+	pg_assert_same('return_inv', $run['after'], 'a chain that cancels the order proposes the return invoice');
+	pg_assert_contains('also stands for S-22', $run['run'][0], 'refused at the run too, before the provider is asked');
+	pg_assert_same('provider asked for 1', $run['run'][1]);
+	pg_assert_same(array('invoice_cancel', '', '', 'unbill', 'order_open'), $run['own'], 'an invoice of its own is cancelled as before');
+}
+
+// 100.00 of order 22's 300.00 came back on R-6, then the rest of it.
+function test_erp_several_orders_returned_in_full_is_the_orders_own_part()
+{
+	$run = erp_several_orders_test_documents('
+$returned = function ($order) use ($read, $state) { $found = $read("return_inv", $state($order, 3)); return array($found["run"], $found["made"]["id"] ?? 0); };
+$out["part"] = array($returned(21), $returned(22));
+$out["named"] = array(ws_order_document_named("return_inv", $read("return_inv", $state(22, 3))), ws_order_document_named("return_inv", $read("return_inv", $state(11, 1))));
+$pdo->exec("INSERT INTO erp_invoices (id, order_id, direction, doc_type, status, parent_invoice_id, grand_total) VALUES (8, 0, \'sales\', \'return\', \'issued\', 3, 20000), (9, 0, \'sales\', \'return\', \'issued\', 3, 5000)");
+$pdo->exec("INSERT INTO erp_invoice_items VALUES (8, 1, 16000, 0, 4000, 0, 22), (9, 1, 5000, 0, 0, 0, 21)");
+$out["whole"] = array($returned(21), $returned(22));');
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array(array('invoice_return', 0), array('invoice_return', 0)), $run['part']);
+	pg_assert_same(array(array('invoice_return', 0), array('', 8)), $run['whole'], 'the last return of its own lines, while the other order\'s goods are still sold');
+	pg_assert_contains('A-3, USD 20000.', $run['named'][0], 'what is left of the order, not of the invoice');
+	pg_assert_same('Invoice A-3, USD 6000.', $run['named'][1]);
+}
+
+function test_erp_several_orders_a_return_takes_the_orders_own_lines_back()
+{
+	$run = erp_several_orders_test_documents('
+$ok = array();
+foreach (array($state(21, 3), $state(22, 3, "complete", 29999), $state(22, 3, "complete", 30000), $state(11, 1, "complete", 5999), $state(11, 1)) as $one) { $ok[] = erp_order_flow_return_rest($one, 1)["success"]; }
+$out = array($ok, $sent);');
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array(true, false, true, false, true), $run[0], 'fully refunded is the order\'s own part of the invoice');
+	pg_assert_same(array(array(1 => 0, 2 => 2, 3 => 2), array(1 => 2, 2 => 0, 3 => 0), array(1 => 2)), array_map(function ($quantities) {
+		return array_map('intval', $quantities);
+	}, $run[1]), 'the lines of the other order stay sold');
+}
