@@ -204,6 +204,20 @@ switch ($argv[1] ?? '') {
 		$out['raised'] = allowance_look();
 		break;
 
+	case 'renewed':
+		$notices = function () {
+			return ws_ai_error_now(ws_ai_config(true), time());
+		};
+		allowance_refused();
+		$out['during'] = $notices();
+		db("UPDATE config SET ws_ai_hold_until = " . (time() - 5));
+		pg_config_text_save('ws_ai_allowance_hold', json_encode(array('until' => time() - 5)));
+		$out['after'] = $notices();
+		pg_config_text_save('ws_ai_allowance_hold', '');
+		db("UPDATE config SET ws_ai_error = 'Pinegrap AI answered HTTP 502.'");
+		$out['fault'] = $notices();
+		break;
+
 	case 'month':
 	case 'passing':
 		if ($argv[1] === 'month') {

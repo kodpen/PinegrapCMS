@@ -2809,15 +2809,21 @@ function ws_mcp_settings_card($self_url, $viewer, $liveform = null, $form = null
     // answered 5xx or could not be reached): the aliases it answers wait, and
     // its last error says why. A request it refused holds none of them.
     $ai_alert = '';
+    $ai_error = '';
+
+    if (function_exists('ws_ai_config')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_allowance.php');
+        $ai_error = ws_ai_error_now(ws_ai_config(), time());
+    }
 
     if (function_exists('ws_ai_ready') && !ws_ai_ready()) {
         $ai_alert = '<div class="alert theme-warning small py-3">' . h($agents
             ? lang('Pinegrap AI is not connected yet, so only the aliases of servers that answer on their own can be asked. Connect it under Pinegrap AI in the list Assistants and agents.')
             : lang('Pinegrap AI is not connected yet, so the aliases cannot be asked. Connect it under Pinegrap AI in the list Assistants and agents.')) . '</div>';
-    } elseif (function_exists('ws_ai_config') && ((string) ws_ai_config()['error'] !== '') && (ws_ai_config()['hold_until'] > 0)) {
+    } elseif (($ai_error !== '') && (ws_ai_config()['hold_until'] > 0)) {
         $ai_alert = '<div class="alert theme-warning small py-3">'
             . h(lang('Pinegrap AI is set up, but its last call failed, so the aliases it answers wait until it answers again. Meanwhile their tools that read can be run with a form under My MCP connections.'))
-            . '<div class="mt-1 fg-secondary">' . h((string) ws_ai_config()['error']) . '</div></div>';
+            . '<div class="mt-1 fg-secondary">' . h($ai_error) . '</div></div>';
     }
 
     $add = $admin ? '' : '<div class="pg-field-help mb-3">' . h(lang('Only an administrator can add MCP servers.')) . '</div>';

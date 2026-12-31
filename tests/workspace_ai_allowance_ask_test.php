@@ -107,6 +107,22 @@ function test_workspace_ai_allowance_ask_after_a_refusal_with_an_old_count()
 	pg_assert_false($read['held']);
 }
 
+function test_workspace_ai_allowance_used_up_is_said_until_it_renews()
+{
+	$read = workspace_ai_allowance_ask_run('renewed');
+
+	if ($read === null) {
+		return;
+	}
+
+	pg_assert_contains('Today\'s Pinegrap AI allowance is used up.', $read['during']);
+	pg_assert_same('', $read['after'], 'yesterday\'s refusal is no fault of today');
+	pg_assert_same('Pinegrap AI answered HTTP 502.', $read['fault'], 'a failed call is said until one is answered');
+
+	pg_assert_contains('ws_ai_error_now($config, time())', pg_test_function_source('ws_settings_ai_drawer'), 'the settings drawer');
+	pg_assert_contains('ws_ai_error_now(ws_ai_config(), time())', pg_test_function_source('ws_mcp_settings_card'), 'the list of MCP servers');
+}
+
 function test_workspace_ai_allowance_ask_leaves_other_holds()
 {
 	foreach (array('month', 'passing') as $case) {

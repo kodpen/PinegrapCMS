@@ -366,3 +366,17 @@ function ws_ai_allowance_holds($hold)
 {
     return ((int) $hold > 0) && (ws_ai_allowance_hold_read(ws_ai_allowance_hold_text())['until'] === (int) $hold);
 }
+
+/**
+ * Pinegrap AI's last error as the settings say it: the day's allowance is not
+ * used up any more once its hold is over, and a failed call is told until one
+ * is answered.
+ *
+ * @param array $config ws_ai_config()
+ * @param int   $now
+ * @return string '' for none
+ */
+function ws_ai_error_now($config, $now)
+{
+    return (((int) $config['hold_until'] <= (int) $now) && ws_ai_allowance_holds($config['hold_until'])) ? '' : (string) $config['error'];
+}
