@@ -254,3 +254,46 @@ function test_picture_texts_screen_every_label_is_there()
 
 	pg_assert_true(isset($labels['langTextsKept'], $labels['layer_text'], $labels['layer_sticker']));
 }
+
+// The part pg_image_editor_langtexts.js over an editor of stubs: a save's
+// answer of the document the list was read from, and of a newer one.
+function test_picture_texts_screen_a_newer_document_is_read_before_the_draw()
+{
+	$r = picture_texts_screen_node('var log = [], row = function (doc) { return { code: "de", queued: true, total: 1, translated: 1, stamp: "stamp of " + doc, texts: [] }; };
+		function Editor() {}
+		Editor.inits = [];
+		["showLanguages", "openLanguages", "closeConfirm", "onEscape", "correctLanguage", "save", "requestClose"].forEach(function (name) { Editor.prototype[name] = function () {}; });
+		var next = null;
+		Editor.prototype.loadLanguages = function () { log.push("read"); this.langData = next; return Promise.resolve(next); };
+		Editor.prototype.drawLanguages = function (codes) { log.push("draw " + codes.join() + " of " + this.langData.hash + " with " + this.langData.languages[0].stamp + (this.langBusy ? " busy" : "")); };
+		global.window = { PgImageEditor: { parts: { Editor: Editor, M: M, t: function (key) { return key; }, el: null } } };
+		global.document = { activeElement: null };
+		require(' . json_encode(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_langtexts.js') . ');
+		var ask = function (hash, read) {
+			var e = new Editor(), box = { string: 1, source: "s", nodes: ["a"], drawn: "", text: "x", note: "" };
+			log = [];
+			next = read;
+			e.langData = { hash: "one", kind: "canvas", languages: [Object.assign(row("one"), { translated: 0 })] };
+			e.langList = { querySelectorAll: function () { return []; } };
+			e.langStatus = {};
+			e.langTexts = { code: "de", name: "German", boxes: [box], lines: [], saving: true };
+			e.langTextsSaved({ status: "success", hash: hash, results: [{ string: 1, result: "saved", text: "x" }], language: row(hash) });
+			return new Promise(function (done) { setTimeout(function () { done([log, e.langData && e.langData.languages[0].stamp, !!e.langBusy]); }, 5); });
+		};
+		(async function () {
+			out.same = await ask("one", null);
+			out.newer = await ask("two", { hash: "two", kind: "canvas", languages: [row("two")] });
+			out.lost = await ask("two", null);
+			console.log(JSON.stringify(out));
+			process.exit(0);
+		}());
+		console.log = (function (was) { var first = true; return function (text) { if (first) { first = false; return; } was(text); }; }(console.log));');
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(array(array('draw de of one with stamp of one'), 'stamp of one', false), $r['same'], 'the document the list holds: drawn at once');
+	pg_assert_same(array(array('read', 'draw de of two with stamp of two'), 'stamp of two', false), $r['newer'], 'saved by another person since: read, then drawn from the new document');
+	pg_assert_same(array(array('read'), null, false), $r['lost'], 'never the earlier document with the newer stamp');
+}

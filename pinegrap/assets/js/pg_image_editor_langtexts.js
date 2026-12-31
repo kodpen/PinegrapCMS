@@ -367,7 +367,11 @@
     };
 
     Editor.prototype.langTextsSaved = function (r) {
-        var o = this.langTexts, taken = M.languageTextsTaken(o.boxes, r.results), left = -1;
+        var self = this, o = this.langTexts, taken = M.languageTextsTaken(o.boxes, r.results), left = -1;
+        // Another person saved the picture since the list was read: the row
+        // answered is stamped with that document, the list holds the earlier
+        // one, and a draw of the two together would be kept as up to date.
+        var older = !!(this.langData && r.hash && (r.hash !== this.langData.hash));
         var say = function (drawn) {
             return M.languageTextsSaid(taken.count, drawn).map(function (line) { return put(line.key, { language: o.name, n: line.n }); }).join(' ');
         };
@@ -381,7 +385,7 @@
             }
         });
 
-        if (this.langData) {
+        if (this.langData && !older) {
             this.langData.languages = M.languageRowPut(this.langData.languages, r.language);
         }
 
@@ -402,9 +406,24 @@
 
         // A picture a page waits for is drawn at once; an animation's copy,
         // made for minutes with the window open, waits for Draw.
-        if (this.langData && (this.langData.kind !== 'animation') && M.languagesWaiting([r.language]).length) {
-            this.drawLanguages([o.code], { drawn: say(true) || t('langDrawn'), failed: say(false) });
+        var draw = function (rows) {
+            if (self.langData && (self.langData.kind !== 'animation') && (M.languagesWaiting(rows).indexOf(o.code) >= 0)) {
+                self.drawLanguages([o.code], { drawn: say(true) || t('langDrawn'), failed: say(false) });
+            }
+        };
+
+        if (!older) {
+            draw([r.language]);
+            return;
         }
+
+        this.langBusy = true;
+        this.showLanguages();
+        this.loadLanguages().then(function (data) {
+            self.langBusy = false;
+            self.showLanguages();
+            draw(data ? data.languages : []);
+        });
     };
 
     // ---- the list around an open row ----
