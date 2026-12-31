@@ -207,8 +207,9 @@ function api_device_switch_state() {
 
 // Saves the switch: runs api_device_switch_plan() against the stored rows,
 // with an audit line and a Site Log line in $username's name for each
-// application it makes or changes. $owner_id owns an application it makes.
-function api_device_switch_save($on, $owner_id, $username) {
+// application it makes or changes. $user (id, role) is who saves and owns an
+// application it makes.
+function api_device_switch_save($on, $user, $username) {
 
 	$apps = api_device_switch_apps();
 
@@ -226,7 +227,7 @@ function api_device_switch_save($on, $owner_id, $username) {
 
 		if ($step['op'] === 'create') {
 
-			api_app_create(lang('Team devices'), '', $step['scopes'], (int)$owner_id, false, (string)$username, 'device');
+			api_app_create(lang('Team devices'), '', $step['scopes'], (int)$user['id'], false, (string)$username, 'device');
 
 			continue;
 
@@ -235,6 +236,7 @@ function api_device_switch_save($on, $owner_id, $username) {
 		$id = (int)$step['id'];
 
 		$audit_before = pg_audit_fetch('api_apps', $id);
+		$scopes_before = db_value("SELECT scopes FROM api_apps WHERE id = '" . $id . "'");
 
 		db("UPDATE api_apps SET
 				status = '" . (($step['status'] === 'active') ? 'active' : 'disabled') . "',
@@ -242,6 +244,10 @@ function api_device_switch_save($on, $owner_id, $username) {
 				. ($step['clear_expiry'] ? " expires_at = '0'," : '') . "
 				updated_timestamp = UNIX_TIMESTAMP()
 			WHERE id = '" . $id . "' AND kind = 'device'");
+
+		// What an assistant does without asking goes with its permission.
+		require_once(PG_FUNCTIONS_DIR . '/includes/workspace/standing_site_card.php');
+		ws_standing_site_follow($user, $id, $scopes_before);
 
 		pg_audit_record('update', 'api_apps', $id, $audit_before);
 
