@@ -92,6 +92,20 @@ function test_workspace_assist_job_read_present()
 	pg_assert_same(320, $ended['tokens']['total'], 'an ended job counts its own sum');
 }
 
+// The advisor's tokens: the job's sum beside its tokens, in none of them,
+// and a line's own on the line.
+function test_workspace_assist_job_read_advisor()
+{
+	$job = workspace_assist_job_read_test_job();
+	$job['log'] = implode('', array_map('ws_assist_log_line', ws_assist_advisor_on_line(ws_assist_log_lines($job['log']), 1, 24000)));
+	$job['config'] = json_encode(ws_assist_advisor_added(ws_assist_advisor_added(json_decode($job['config'], true), 31, 24000), 32, 17000));
+	$out = ws_assist_api_job_present($job, workspace_assist_job_read_test_items(), array(), workspace_assist_job_read_test_reader(array('tokens' => 900)), 2000, 'workspace_assist_job_read_test_time');
+
+	pg_assert_same(array('input' => 300, 'output' => 20, 'total' => 900, 'advisor' => 41000), $out['tokens']);
+	pg_assert_same(array(0, 24000, 0), array_column($out['log'], 'advisor'));
+	pg_assert_same(array(0, 300, 0), array_column($out['log'], 'tokens'));
+}
+
 // A job that never started says why in log_empty; a question about a
 // record the reader may not read names "A record"; one answered is closed.
 function test_workspace_assist_job_read_empty_and_hidden()
