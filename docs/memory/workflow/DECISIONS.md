@@ -1655,6 +1655,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-143.md: Is `subscription_events.detail` widened? (owner, 2026-12-30, poll 13410)
 - decisions-made-schema-144.md: Which version takes the order's own return period? (owner, 2026-12-30, poll 13533)
 - decisions-made-schema-145.md: Does an invoice line name its order? (owner, 2026-12-30, poll 13562)
+- decisions-made-schema-146.md: Does a later return keep the units its refund paid for? (owner, 2026-12-31, poll 693)
 - decisions-made-schema-18.md: May a mail draft keep its files in a column of ws_mail_items? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which tables hold a person's own plans? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which columns do the mailbox features get? (owner, 2026-11-14, in the architect's window)
@@ -2393,6 +2394,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/order-paid-mail.md: The e-mail that tells a buyer their awaited payment was received (Payment Received, an ERP receipt, a service that pays later): when it goes and when not, its amount and link
 - commerce/order-part-refund-mail.md: A refund from View Order tells the buyer by e-mail (#19492): the box "Tell the buyer by e-mail" and the shop's sentence in the refund dialog, what the mail names, when none is sent
 - commerce/order-places-taken.md: order_items.places_taken: the event places an order line has got so far, written under the date's lock; a cancel or a refund opens only those, View Order says "Event places: 3 asked, 1 free"
+- commerce/order-preview-asks-billing-screen.md: Where the Order Preview's billing fields stand on a site without a billing page, their order, when the address is asked, the page's states, what is never asked there and why
 - commerce/order-refund-by-lines-gives-back.md: What View Order's refund by lines takes back, as a return's refund does: folder access, membership days, gift cards of the lines; the refusal for a used card, the box's lines, what is noted
 - commerce/order-report-ready-reports.md: Ready reports: the registry in includes/fn/ready_reports.php, view_order_report.php?ready=<key> opening one as a new unsaved report, sales by region counted as the Sales map card counts (#8691)
 - commerce/order-rest-goods-back.md: An order whose every line was given back asks for its unpaid rest (gift_card_short) no more: the one rule in PHP and SQL, who asks it, who reads the raw column, the revenue, and what is left
@@ -3135,6 +3137,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - erp/erp-zero-invoice-paid.md: An issued ERP invoice of 0 (a guarantee repair, a part given free) reads Paid from its issue, without a receipt; how older ones get right; a full return is another case
 - erp/erp-zero-price-asked.md: Issuing an ERP invoice with a line that comes to 0.00 is refused until the person says yes: which lines, form, repeat, API (confirm_zero_price), what is not asked
 - erp/invoice-several-orders.md: Which orders an invoice stands for (includes/erp/invoice_orders.php): on its header or on its lines (erp_invoice_items.order_id), when it is typed, how an order on a shared invoice is paid
+- erp/invoice-several-overview.md: One invoice for several orders, start file: what it is, the decisions that bind it, its parts by their screens, which file holds what, what was left out, how a new reader is added
 - erp/order-profit.md: Order profit (2026.11.0, #10626 to #10792): each order's costs, net profit and margin; the features N1 to N14 with the PR and file of each, what differs from the plan, what was left out
 - erp/prices-with-tax-parasut-kurus.md: "Prices include tax": an order whose rate total Paraşüt cannot reach goes there a kurus lower while the ERP invoice stays the payment; where the kurus is named, what gives it back
 - erp/purchase-order-above-minimum.md: New purchase order from Minimum stock offers one more than what is missing, as a count at the minimum is still Low (#22807)
@@ -3364,6 +3367,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/dashboard-v2-engagement-card.md: New dashboard's Online Engagement card (engagement): what it shows when nobody is on the site (Last visits), the time used, the bounded read, when it sends empty, where the Users part is
 - ui/dashboard-v2-engagement-users.md: The Users part of the new dashboard's Online Engagement card: who is listed, the one read once a minute, the rows and the count, the Start Chat button
 - ui/dashboard-v2-goals-card.md: Start file of the new dashboard's My goals card: why it grew, twelve goals, the Period day to year, the ring by the card's own width, "+{n} more" in a drawer, moving goals, what was left out
+- ui/dashboard-v2-keeper-strip.md: The Site keeper's strip at the foot of the new dashboard's greeting card: its forms, who sees it, what it reads and what it costs
 - ui/dashboard-v2-mail-card.md: New dashboard Incoming e-mail card (cards/mail.php): who is offered it, the unread head and tab link, the eight newest Incoming conversations as the screen lists them, refresh
 - ui/dashboard-v2-overview.md: The new dashboard as a whole: the per-person switch beside the untouched old dashboard, welcome.php's page branch, its files and bundles, SVG charts, refresh rules, string card ids
 - ui/dashboard-v2-salesmap-world.md: The Sales map card's world map when the home country has no region map: countries that sold shaded in four steps, tips, links, unknown countries
@@ -3545,6 +3549,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/settings-assistants-help-lines.md: Site Settings › Assistants and agents, the help (AT3): one line per part with "How does this work?" opening a drawer of numbered steps
 - ui/settings-assistants-list.md: Site Settings › Assistants and agents, the one list "Assistants and agents" (Pinegrap AI, Claude, agents, named MCP servers): rows, state pills, "+ Add", "Try", old anchors, reads
 - ui/settings-assistants-long-lists.md: Site Settings › Assistants and agents, the long lists (AT6): MCP servers, Assistants and agents and Canvas templates show at most five rows, then "Show all N" and the part's drawer
+- ui/settings-assistants-rules.md: Site Settings › Assistants and agents, start file: the rules every part of the pane keeps (one list, one "+ Add", keys in Connections, what is never widened by itself) and which file holds which part
 - ui/settings-card-shared-style.md: What every Site Settings card shares since the scan of 2026-11-21: text sizes, one 32px field height, the select column and chevron, tag fields, swatch edge, quiet head buttons
 - ui/settings-claude-row.md: Claude's drawer in Site Settings › Assistants and agents: the sentence, the application, the line to Connections, Try and Set up, the fold Key and secret, the drawer Set up on claude.ai
 - ui/settings-crossings-rule.md: The rule for a hand-over between a Site Settings card and its Connections page (owner, poll 232): one trip, the page finishes it, it returns by itself, nothing lost, no empty page
@@ -3556,6 +3561,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/settings-fold-rows.md: Folded rows of a Site Settings pane (Assistants and agents, AT1): pg_settings_fold(), each part's state line, what opens a row, the cards kept whole inside the rows
 - ui/settings-general.md: Site Settings › General as folded rows: Organization, Site address (Hostname, Other host names and HTTPS value rows, Outgoing proxy), Software, Date and time; what moved, what stayed
 - ui/settings-integrations.md: Site Settings › Integrations as three folded rows (Application API, Uploads and logs, Google reviews) and Related screens as quiet links under them: each row's line, the switches, what stays
+- ui/settings-late-fields-save-path.md: Which functions of the Site Settings window compare with the fields of a pane's first draw, so a drawer or a closed row read when it is opened needs them taught about late fields
 - ui/settings-lines-to-homes.md: The one-line links from a settings card to a setting's home: the Period lock, the cost rates, Allowed browser origins, and from five lists of days off to the Working calendar
 - ui/settings-mail-sending-rows.md: E-mail sending's folded rows (EM2): How e-mail leaves with a sentence a kind of mail, the ways sheet of system e-mail and what its choice saves, each row's line and pill, Send a test's result
 - ui/settings-mail-sending.md: Site Settings › E-mail › E-mail sending tab (#10404, CX3c #10434, EM1, EM2, EM3, EM6): its folded rows, the save writing config.php then the config row, the test e-mail, old anchors
