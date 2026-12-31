@@ -5187,17 +5187,18 @@
     // What a text of the Languages list is called, by its node id: its
     // layer's own name, else its type and its number among the scene's
     // layers of that type (0 where it is the only one). A sticker's label
-    // is called by its type alone. { type, name, n }, and in a picture of
-    // several scenes scene, the scene's number in the scene strip, since
-    // the names repeat from scene to scene. Pure.
-    function languageTextNames(doc) {
+    // is called by its type alone. { type, name, n }, and in an animation
+    // (motion) of several scenes scene, the scene's number in the scene
+    // strip, since the names repeat from scene to scene. A still's texts are
+    // the open scene's, under their layers' own ids. Pure.
+    function languageTextNames(doc, motion) {
         var names = {}, scenes;
 
         if (!doc || (typeof doc !== 'object')) {
             return names;
         }
 
-        scenes = languageScenes(doc);
+        scenes = motion ? languageScenes(doc) : [{ id: '', key: null }];
         scenes.forEach(function (scene) {
             var layers = (scene.key === null) ? doc.layers : doc.scenes[scene.key].layers, seen = {}, count = {};
             var at = (scenes.length < 2) ? 0 : doc.scenes.findIndex(function (s) { return s && (s.id === scene.id); }) + 1;

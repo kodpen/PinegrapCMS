@@ -142,7 +142,7 @@
     // The nodes of the open row, made once: a head line, a line a text, the
     // foot.
     Editor.prototype.buildLangTexts = function (data) {
-        var self = this, o = this.langTexts, write = mayWrite(this), names = M.languageTextNames(data.doc), width = 0;
+        var self = this, o = this.langTexts, write = mayWrite(this), names = M.languageTextNames(data.doc, data.kind === 'animation'), width = 0;
 
         o.lines = o.boxes.map(function (box, i) {
             var id = 'pgie-langtext-' + i, line = {};

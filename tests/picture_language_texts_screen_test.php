@@ -116,7 +116,7 @@ function test_picture_texts_screen_button_status_and_names()
 		var layers = [{ id: "a", type: "text", name: "Headline" }, { id: "r", type: "rect" }, { id: "b", type: "text" }, { id: "s", type: "sticker", name: "x" }];
 		out.names = M.languageTextNames({ layers: layers });
 		out.one = M.languageTextNames({ layers: [{ id: "a", type: "text" }] });
-		out.scenes = Object.keys(M.languageTextNames({ scene: "s1", layers: layers, scenes: [{ id: "s1" }, { id: "s2", layers: [{ id: "a", type: "text" }] }] }));
+		out.scenes = Object.keys(M.languageTextNames({ scene: "s1", layers: layers, scenes: [{ id: "s1" }, { id: "s2", layers: [{ id: "a", type: "text" }] }] }, true));
 		out.none = M.languageTextNames(null);');
 
 	if ($r === null) {
@@ -192,9 +192,9 @@ function test_picture_texts_screen_an_animations_names_carry_their_scene()
 	$r = picture_texts_screen_node('var text = function (id, name) { return name ? { id: id, type: "text", name: name } : { id: id, type: "text" }; };
 		var layers = [[text("a"), text("b", "Title")], [text("a"), text("b", "Title")], [text("a"), text("b", "Title"), { id: "s", type: "sticker" }]];
 		var doc = function (open) { return { scene: "s" + (open + 1), layers: layers[open], scenes: layers.map(function (l, i) { return (i === open) ? { id: "s" + (i + 1) } : { id: "s" + (i + 1), layers: l }; }) }; };
-		out.names = M.languageTextNames(doc(1));
-		out.last = M.languageTextNames(doc(2));
-		out.single = M.languageTextNames({ scene: "s1", layers: layers[2], scenes: [{ id: "s1" }] });
+		out.names = M.languageTextNames(doc(1), true);
+		out.last = M.languageTextNames(doc(2), true);
+		out.single = M.languageTextNames({ scene: "s1", layers: layers[2], scenes: [{ id: "s1" }] }, true);
 		out.still = M.languageTextNames({ layers: layers[2] });');
 
 	if ($r === null) {
@@ -296,4 +296,20 @@ function test_picture_texts_screen_a_newer_document_is_read_before_the_draw()
 	pg_assert_same(array(array('draw de of one with stamp of one'), 'stamp of one', false), $r['same'], 'the document the list holds: drawn at once');
 	pg_assert_same(array(array('read', 'draw de of two with stamp of two'), 'stamp of two', false), $r['newer'], 'saved by another person since: read, then drawn from the new document');
 	pg_assert_same(array(array('read'), null, false), $r['lost'], 'never the earlier document with the newer stamp');
+}
+
+// A canvas of several scenes saved as a still keeps the open scene's texts
+// alone, by their layers' own ids: they are named as those of any still.
+function test_picture_texts_screen_a_still_of_scenes_names_its_texts()
+{
+	$doc = array('v' => 1, 'scene' => 's1', 'layers' => array(array('id' => 'a', 'type' => 'text', 'name' => 'Headline', 'text' => 'One'), array('id' => 'b', 'type' => 'text', 'text' => 'Two')),
+		'scenes' => array(array('id' => 's1'), array('id' => 's2', 'layers' => array(array('id' => 'a', 'type' => 'text', 'text' => 'Closed')))));
+	$r = picture_texts_screen_node('out.names = M.languageTextNames(' . json_encode($doc) . ', false);');
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(array_column(pg_picture_tr_doc_words($doc), 'node_id'), array_keys($r['names']), 'the node ids the store keeps for a still');
+	pg_assert_same(array(array('type' => 'text', 'name' => 'Headline', 'n' => 1), array('type' => 'text', 'name' => '', 'n' => 2)), array_values($r['names']), 'no scene stands before them');
 }
