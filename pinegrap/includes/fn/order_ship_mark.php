@@ -52,9 +52,11 @@ function pg_order_shipped_mail_profile_sends($profile)
  *
  * @param  array|null $graph a flow's published graph
  * @param  string     $event e.g. order.shipped
+ * @param  bool       $surely only the boxes that mail at every run
+ *                            (pg_event_flow_box_sure())
  * @return int[] a page id for each box, 0 for one that sends a text
  */
-function pg_event_flow_mail_pages($graph, $event)
+function pg_event_flow_mail_pages($graph, $event, $surely = false)
 {
     $starts = false;
     $pages = array();
@@ -67,12 +69,65 @@ function pg_event_flow_mail_pages($graph, $event)
             $starts = true;
         }
 
-        if (($kind === 'email') && (((string) ($config['recipient'] ?? '') === 'record_person') || (strpos((string) ($config['to'] ?? ''), '{{') !== false))) {
+        if (($kind === 'email') && (((string) ($config['recipient'] ?? '') === 'record_person') || (strpos((string) ($config['to'] ?? ''), '{{') !== false))
+            && (!$surely || pg_event_flow_box_sure($graph, $event, $node))) {
             $pages[] = max(0, (int) ($config['page_id'] ?? 0));
         }
     }
 
     return $starts ? $pages : array();
+}
+
+/**
+ * Whether an e-mail box mails the person at every run of the event: arrows
+ * lead to it from the start alone, so that no box before it chooses a way,
+ * waits or fails; the start has no filter and no event ends the run early;
+ * the box goes to the record's person, not as marketing, which asks for
+ * consent, and keeps no sending hours. An address read from the run may be
+ * empty or somebody else's, so it is not sure. A Wait is none either: the
+ * run can be stopped meanwhile. Pure.
+ *
+ * @param  array  $graph a flow's published graph
+ * @param  string $event e.g. subscription.updated
+ * @param  array  $box   the e-mail box, a node of the graph
+ * @return bool
+ */
+function pg_event_flow_box_sure($graph, $event, $box)
+{
+    $config = (array) ($box['config'] ?? array());
+
+    if (!empty($graph['leave']) || ((string) ($config['recipient'] ?? '') !== 'record_person')
+        || ((string) ($config['purpose'] ?? '') === 'marketing') || !empty($config['hours']['on'])) {
+        return false;
+    }
+
+    $starts = array();
+
+    foreach ((array) ($graph['nodes'] ?? array()) as $node) {
+        $start = (array) ($node['config'] ?? array());
+
+        if (((string) ($node['kind'] ?? '') === 'event') && ((string) ($start['event'] ?? '') === (string) $event)
+            && empty($start['page_id']) && ((string) ($start['status'] ?? '') === '') && empty($start['channel_id'])) {
+            $starts[(string) ($node['id'] ?? '')] = true;
+        }
+    }
+
+    $led = false;
+
+    foreach ((array) ($graph['edges'] ?? array()) as $edge) {
+        // A return arrow is walked at the next pass, after the first mail.
+        if (((string) ($edge['to'] ?? '') !== (string) ($box['id'] ?? '')) || isset($edge['back'])) {
+            continue;
+        }
+
+        if (!isset($starts[(string) ($edge['from'] ?? '')])) {
+            return false;
+        }
+
+        $led = true;
+    }
+
+    return $led;
 }
 
 /**
@@ -83,11 +138,12 @@ function pg_event_flow_mail_pages($graph, $event)
  * @param  array|null $graph a flow's published graph
  * @param  string     $event e.g. order.shipped
  * @param  array      $there ids of the boxes' pages that are there
+ * @param  bool       $surely at every run (pg_event_flow_box_sure())
  * @return bool
  */
-function pg_event_flow_mails_of($graph, $event, $there = array())
+function pg_event_flow_mails_of($graph, $event, $there = array(), $surely = false)
 {
-    return (bool) array_intersect(pg_event_flow_mail_pages($graph, $event), array_merge(array(0), array_map('intval', $there)));
+    return (bool) array_intersect(pg_event_flow_mail_pages($graph, $event, $surely), array_merge(array(0), array_map('intval', $there)));
 }
 
 /**
@@ -97,9 +153,11 @@ function pg_event_flow_mails_of($graph, $event, $there = array())
  * for in one query, and only when no box sends a text.
  *
  * @param  string $event
+ * @param  bool   $surely only a flow that mails at every run, for a caller
+ *                        that sends its own mail where no flow does
  * @return bool
  */
-function pg_event_flow_mails($event)
+function pg_event_flow_mails($event, $surely = false)
 {
     if (!function_exists('pg_flows_enabled') || !pg_flows_enabled()) {
         return false;
@@ -113,11 +171,11 @@ function pg_event_flow_mails($event)
     foreach (is_array($rows) ? $rows : array() as $row) {
         $graph = json_decode((string) $row['graph'], true);
 
-        if (pg_event_flow_mails_of($graph, $event)) {
+        if (pg_event_flow_mails_of($graph, $event, array(), $surely)) {
             return true;
         }
 
-        $pages = array_merge($pages, pg_event_flow_mail_pages($graph, $event));
+        $pages = array_merge($pages, pg_event_flow_mail_pages($graph, $event, $surely));
     }
 
     return $pages && db_values("SELECT page_id FROM page WHERE page_id IN (" . implode(', ', array_unique($pages)) . ")");

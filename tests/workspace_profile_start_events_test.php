@@ -183,7 +183,7 @@ foreach (array('fn/subscription_customer_price' => array('pg_subscription_price_
 	}
 }
 
-function pg_event_flow_mails($event) { return $GLOBALS['flow'] === $event; }
+function pg_event_flow_mails($event, $surely = false) { return $surely && ($GLOBALS['flow'] === $event); }
 $out = array();
 
 foreach (array(array('', ''), array('subscription_updated', ''), array('subscription_price_changed', ''), array('', 'subscription.updated'), array('', 'subscription.price_changed')) as $case) {

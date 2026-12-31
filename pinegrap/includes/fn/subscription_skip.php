@@ -304,7 +304,7 @@ function pg_subscription_skip_back_shop_question($row, $date)
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_change.php');
 
         $told = pg_subscription_change_mails() ? lang('The customer is e-mailed.')
-            : lang('No e-mail tells the customer, as no campaign profile with the action Subscription Changed is on: please tell them yourself.');
+            : lang('No campaign profile with the action Subscription Changed is on: please tell the customer yourself unless a flow e-mails them.');
     }
 
     return pg_subscription_skip_back_question($row, $date) . ' ' . lang(array(

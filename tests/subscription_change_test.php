@@ -360,6 +360,32 @@ function test_subscription_change_by_the_shop_writes_the_goods_and_the_notice()
 	$set(array('mails' => function () { return false; }), $made);
 	pg_assert_same(array('mail' => array(7, 56, 'price_notice', 'active', 'active')), $made[5], 'the price mail when the shop sends none about a change');
 	pg_assert_same(array(array('mail' => array(7, 55, 'changed', 'active', 'active'))), array_slice($made, 6), 'the change too, for a flow that mails nobody');
+
+	// A flow stands in for the profile only when it mails at every run.
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_ship_mark.php');
+	$flow = function ($edges) {
+		return array('nodes' => array(
+			array('id' => 'start', 'kind' => 'event', 'config' => array('event' => 'subscription.updated')),
+			array('id' => 'asks', 'kind' => 'condition', 'config' => array()),
+			array('id' => 'mail', 'kind' => 'email', 'config' => array('recipient' => 'record_person', 'page_id' => 0))), 'edges' => $edges);
+	};
+
+	foreach (array(
+		array(array(array('from' => 'start', 'to' => 'asks', 'on' => 'next'), array('from' => 'asks', 'to' => 'mail', 'on' => 'yes')), array('price_notice', 'changed')),
+		array(array(array('from' => 'start', 'to' => 'mail', 'on' => 'next')), array('changed')),
+	) as $case) {
+		$graph = $flow($case[0]);
+		$set(array('mails' => function () use ($graph) { return pg_event_flow_mails_of($graph, 'subscription.updated', array(), true); }), $made);
+		$told = array();
+
+		foreach ($made as $step) {
+			if (isset($step['mail'])) {
+				$told[] = $step['mail'][2];
+			}
+		}
+
+		pg_assert_same($case[1], $told, (count($case[1]) === 2) ? 'behind a condition: the price mail goes as well' : 'at every run: one mail');
+	}
 }
 
 // Asked for without the screen: what is not given stays, by the field.

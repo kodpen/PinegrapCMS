@@ -18,7 +18,8 @@ module: subscription_renewal
 - After a change, a cancelled or ended subscription still mails; the new amount and the reason are empty.
 
 ## A change that brings a dearer price: which mail?
-- One. A live flow that mails the customer counts as a campaign profile (`pg_subscription_told_by_mail()`), so with either on "changed" the mail about the change tells the rise too. With neither, the price mail goes and `changed` is told as well, for a flow that mails nobody.
-- The panel's lines on whether the customers are told by e-mail count such a flow too.
+- One, where a campaign profile on "changed" is on or a live flow mails the customer at every run (`pg_subscription_told_by_mail()`): that mail tells the rise too. Else the price mail goes, and `changed` is told as well, for a flow that mails nobody or only some. A customer may then get two mails, which is better than none.
+- "At every run" is `pg_event_flow_box_sure()` ([[flow-mails-the-customer]]). A mail box behind a Condition, a Split, an approval or a Wait does not count: with such a flow a customer was told of a rise by nobody.
+- The panel's lines ask the same function; without a profile or a sure flow they say that no e-mail tells the customer "unless a flow sends one".
 
 Tests: `tests/subscription_mails_language_test.php`, `tests/workspace_flow_mail_fields_test.php`, `tests/workspace_profile_start_events_test.php`.
