@@ -148,7 +148,7 @@
         o.lines = o.boxes.map(function (box, i) {
             var id = 'pgie-langtext-' + i, line = {};
 
-            line.area = el('textarea', { rows: '1', lang: o.code, placeholder: t('langNotTranslated'), 'aria-label': o.name + ': ' + box.source, disabled: !write, oninput: function () {
+            line.area = el('textarea', { rows: '1', dir: 'auto', lang: o.code, placeholder: t('langNotTranslated'), 'aria-label': o.name + ': ' + box.source, disabled: !write, oninput: function () {
                 self.langTexts.boxes[i].text = line.area.value;
                 self.langTextsState();
                 grow([line.area]);
@@ -165,7 +165,7 @@
             line.cell = el('span', { class: 'pgie-langcell' }, [line.area, line.same]);
             line.node = el('div', { class: 'pgie-langtext' }, [
                 el('div', { class: 'pgie-langsrc' }, [
-                    el('span', { text: box.source }),
+                    el('span', { dir: 'auto', text: box.source }),
                     el('small', { text: box.nodes.map(function (node) { return nameOf(names[node]); }).filter(function (name, at, all) { return name && (all.indexOf(name) === at); }).join(', ') })
                 ]),
                 el('div', { class: 'pgie-langside' }, [line.cell, line.note])

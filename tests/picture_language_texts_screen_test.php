@@ -447,3 +447,13 @@ function test_picture_texts_screen_the_unsaved_note_goes_with_a_save()
 		pg_assert_same(array(true, false), $r['shown']);
 	}
 }
+
+// A source written right to left, or a phrase of it in another picture,
+// reads in its own direction: its "!" stands at the end of the words.
+function test_picture_texts_screen_a_source_reads_in_its_own_direction()
+{
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_langtexts.js');
+
+	pg_assert_contains("el('span', { dir: 'auto', text: box.source })", $js);
+	pg_assert_contains("el('textarea', { rows: '1', dir: 'auto', lang: o.code,", $js, 'and the same words kept with "Same"');
+}
