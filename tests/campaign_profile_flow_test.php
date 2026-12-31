@@ -621,17 +621,44 @@ function test_campaign_profile_flow_translated_words()
 	pg_assert_contains('another language', pg_profile_flow_reason_text($plan['left'][2]));
 }
 
-// These two write at moments no flow start is told of.
+// Two of the five subscription actions write at moments no flow start is told
+// of, so their profiles stay, whatever happened on the site; the other three
+// convert.
 function test_campaign_profile_flow_subscription_moments()
 {
 	$profiles = array(
 		1 => campaign_profile_flow_test_row(1, array('action' => 'subscription_failed')),
-		2 => campaign_profile_flow_test_row(2, array('action' => 'subscription_cancelled')),
+		2 => campaign_profile_flow_test_row(2, array('action' => 'subscription_cancelled', 'enabled' => 0)),
 		3 => campaign_profile_flow_test_row(3, array('action' => 'subscription_renewed')),
+		4 => campaign_profile_flow_test_row(4, array('action' => 'subscription_price_changed')),
+		5 => campaign_profile_flow_test_row(5, array('action' => 'subscription_updated')),
 	);
 	$plan = pg_profile_flow_convert($profiles, campaign_profile_flow_test_facts($profiles));
 
-	pg_assert_same(array(3), array_keys($plan['flows']));
-	pg_assert_contains('moment', pg_profile_flow_reason_text($plan['left'][1]));
-	pg_assert_contains('moment', pg_profile_flow_reason_text($plan['left'][2]));
+	pg_assert_same(array(3, 4, 5), array_keys($plan['flows']));
+	pg_assert_contains('does not know the saved card', pg_profile_flow_reason_text($plan['left'][1]));
+	pg_assert_contains('its last failed charge ends it and when it ends by itself', pg_profile_flow_reason_text($plan['left'][2]));
+
+	// The rule is the difference of the two lists: a moment that mails the
+	// action and announces another event, or none.
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_renewal.php');
+	$moments = array(array('renewed', 'active', 'active'), array('renewal_failed', 'active', 'past_due'), array('renewal_failed', 'past_due', 'ended'), array('confirm_needed', 'active', 'past_due'),
+		array('card_unknown', 'active', 'active'), array('status_cancelled', 'active', 'cancelled'), array('status_ended', 'active', 'ended'));
+	$unheard = array();
+
+	foreach ($moments as $moment) {
+		$action = pg_subscription_mail_action($moment[0], $moment[1], $moment[2]);
+
+		if (pg_profile_flow_event($action) !== pg_subscription_webhook_event($moment[0], $moment[1], $moment[2])) {
+			$unheard[$action][] = $moment[0];
+		}
+	}
+
+	pg_assert_same(array('subscription_cancelled' => array('renewal_failed', 'status_ended'), 'subscription_failed' => array('card_unknown')), $unheard);
+
+	foreach (array_keys($unheard) as $action) {
+		pg_assert_true(pg_profile_flow_moment_reason($action) !== '', $action);
+	}
+
+	pg_assert_same('', pg_profile_flow_moment_reason('subscription_renewed'));
 }

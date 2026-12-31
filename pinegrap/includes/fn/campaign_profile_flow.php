@@ -364,12 +364,11 @@ function pg_profile_flow_link_reason($texts, $fields, $bcc)
 
 /**
  * Why a profile's action stays one though a start of its name is there: the
- * profile writes at moments that start is not told of. "Payment failed" also
- * when the payment service does not know the saved card, "cancelled" also
- * when the last failed charge or its end stops the subscription
- * (pg_subscription_mail_action(), pg_subscription_webhook_event()); the last
- * failed charge starts subscription.failed, where its profile is silent.
- * Pure.
+ * profile writes at moments that start is not told of
+ * (pg_subscription_mail_action(), pg_subscription_webhook_event()), and a
+ * conversion loses no e-mail. It goes by the action, whatever happened on the
+ * site. The last failed charge would also start subscription.failed, where
+ * its profile is silent. Pure.
  *
  * @param string $action
  * @return array|string a lang() spec, '' for none
@@ -377,8 +376,8 @@ function pg_profile_flow_link_reason($texts, $fields, $bcc)
 function pg_profile_flow_moment_reason($action)
 {
     $reasons = array(
-        'subscription_failed'    => array('string' => 'It also writes at a moment no start box is told of: the payment service does not know the saved card.'),
-        'subscription_cancelled' => array('string' => 'It also writes at a moment no start box is told of: the subscription ends after its last failed charge.'),
+        'subscription_failed'    => array('string' => 'It writes when a charge fails, when a charge waits for the customer\'s confirmation and when the payment service does not know the saved card. A flow\'s start is not told of the last one, so that e-mail would be lost.'),
+        'subscription_cancelled' => array('string' => 'It writes when a subscription is cancelled, when its last failed charge ends it and when it ends by itself. A flow\'s start is told of the cancellation alone, so the other two e-mails would be lost.'),
     );
 
     return $reasons[(string) $action] ?? '';
