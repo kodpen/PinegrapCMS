@@ -141,10 +141,18 @@ $queries = 0;
 pg_subscription_skip_ends(array($rows['not_skippable']), $now);
 $asked['none'] = $queries;
 
+// Two of one customer, on the same day: one goes on renewing while only the
+// other is skipped, and neither does when both are.
+$rows['twice'] = array('id' => 2000) + $rows['folder'];
+$pdo->exec("INSERT INTO subscriptions VALUES (2000, " . $rows['folder']['user_id'] . ", 1, 'active', " . $rows['folder']['next_charge_at'] . ")");
+$two = array($rows['folder'], $rows['twice']);
+$pair = array(pg_subscription_skip_ends($two, $now), pg_subscription_skip_ends($two, $now, true));
+unset($rows['twice']);
+
 $result = array();
 
 foreach ($rows as $name => $row) {
 	$result[$name] = $all[$row['id']] ?? array();
 }
 
-echo json_encode(array('stories' => $result, 'alone' => $one[$rows['both']['id']] ?? array(), 'asked' => $asked));
+echo json_encode(array('stories' => $result, 'alone' => $one[$rows['both']['id']] ?? array(), 'pair' => $pair, 'asked' => $asked));

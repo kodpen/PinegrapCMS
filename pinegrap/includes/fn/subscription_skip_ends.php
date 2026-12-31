@@ -50,11 +50,13 @@ function pg_subscription_skip_ends_at($row, $now = null)
  *
  * @param array[]  $rows subscriptions rows with pg_subscription_skip_facts_sql()
  * @param int|null $now  null is the current time
+ * @param bool     $together whether all of them are skipped at once: one then
+ *                           renews nothing for another before its own later charge
  * @return array[] by subscription id: access and membership, each the last
  *                 day (Y-m-d) and only when it ends too early; a subscription
  *                 without a gap is not in it
  */
-function pg_subscription_skip_ends(array $rows, $now = null)
+function pg_subscription_skip_ends(array $rows, $now = null, $together = false)
 {
     $charges = array();
 
@@ -108,7 +110,9 @@ function pg_subscription_skip_ends(array $rows, $now = null)
         $rights[(int) $right['aclfolder_user']][(int) $right['aclfolder_folder']] = $right;
     }
 
-    $renewals = pg_subscription_skip_ends_renewals($users);
+    $renewals = pg_subscription_skip_ends_renewals($users, $together ? array_map(function ($charge) {
+        return $charge['day'];
+    }, $charges) : array());
     $ends = array();
 
     foreach ($charges as $id => $charge) {
@@ -145,11 +149,13 @@ function pg_subscription_skip_ends(array $rows, $now = null)
  * What renews access or a membership of these customers: the subscriptions
  * the store charges, and the recurring profiles a payment service keeps.
  *
- * @param string $users user ids, comma separated
+ * @param string   $users user ids, comma separated
+ * @param string[] $moved the later charge (Y-m-d) by subscription id, of those
+ *                        skipped together
  * @return array[] by user id, lists of id (0 for a profile), day (Y-m-d of the
  *                 next charge, '' when it is not known), folder and membership
  */
-function pg_subscription_skip_ends_renewals($users)
+function pg_subscription_skip_ends_renewals($users, array $moved = array())
 {
     $gives = "CASE WHEN products.grant_private_access = 1 THEN COALESCE(products.private_folder, 0) ELSE 0 END AS folder,
             COALESCE(products.membership_renewal, 0) AS membership";
@@ -169,7 +175,7 @@ function pg_subscription_skip_ends_renewals($users)
                 AND (order_items.recurring_profile_id <> '') AND (order_items.recurring_profile_enabled = '1') AND " . $any)) as $renewal) {
         $renewals[(int) $renewal['user_id']][] = array(
             'id'         => (int) $renewal['id'],
-            'day'        => ((int) $renewal['next_charge_at'] > 0) ? date('Y-m-d', (int) $renewal['next_charge_at']) : '',
+            'day'        => $moved[(int) $renewal['id']] ?? (((int) $renewal['next_charge_at'] > 0) ? date('Y-m-d', (int) $renewal['next_charge_at']) : ''),
             'folder'     => (int) $renewal['folder'],
             'membership' => (int) $renewal['membership'],
         );

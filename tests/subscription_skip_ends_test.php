@@ -94,6 +94,16 @@ function test_subscription_skip_ends_stays_while_the_skip_stands()
 	));
 }
 
+function test_subscription_skip_ends_of_two_skipped_together()
+{
+	$run = subscription_skip_ends_test_run();
+
+	if ($run !== null) {
+		$ends = array('access' => '2097-03-12');
+		pg_assert_same(array(array(), array(1 => $ends, 2000 => $ends)), $run['pair'], 'one of them, both of them');
+	}
+}
+
 function test_subscription_skip_ends_queries_do_not_grow()
 {
 	$run = subscription_skip_ends_test_run();

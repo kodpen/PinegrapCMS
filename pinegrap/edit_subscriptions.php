@@ -362,9 +362,10 @@ if ($run) {
 
         if ($move === 'skip') {
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_skip_ends.php');
-            $ending = count(pg_subscription_skip_ends(array_filter($shown['rows'], function ($row) {
+            $moving = array_column(array_filter($shown['rows'], function ($row) {
                 return pg_subscription_skip_refusal($row) === '';
-            })));
+            }), null, 'id');
+            $ending = count(array_unique(array_column(array_intersect_key($moving, pg_subscription_skip_ends($moving, null, true)), 'user_id')));
             $words = array(
                 lang('Nothing is charged or sent on the day of each one\'s next charge; the charge moves one period on.'),
                 lang('Each skip can be taken back on the subscription\'s own page until the day before.'),
