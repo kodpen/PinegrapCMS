@@ -232,3 +232,23 @@ function test_picture_language_texts_the_answer_names_its_document()
 		pg_assert_same(array(str_repeat('a', 40), str_repeat('b', 40), str_repeat('b', 40)), $r);
 	}
 }
+
+// Two layers with the same words are one text, one box: the row counts what
+// the open row shows.
+function test_picture_language_texts_the_same_words_twice_count_once()
+{
+	$r = picture_language_texts_run('db("INSERT INTO translation_uses (string_id, owner_type, owner_id, node_id, field, position) VALUES (2, \'file\', 7, \'c\', \'text\', 2)");
+		$row = function () {
+			list($list) = pg_picture_tr_languages_answer(array("file_id" => 7), array("id" => 5, "role" => 2));
+
+			return array($list["languages"][0]["translated"], $list["languages"][0]["total"], count($list["languages"][0]["texts"]));
+		};
+		$out = array($row());
+		$out[] = test_ask(array(array("string" => 2, "text" => "Nur heute", "drawn" => "")))["language"]["total"];
+		$out[] = $row();
+		echo json_encode($out);');
+
+	if ($r !== null) {
+		pg_assert_same(array(array(1, 2, 3), 2, array(2, 2, 3)), $r, 'both layers are still drawn');
+	}
+}
