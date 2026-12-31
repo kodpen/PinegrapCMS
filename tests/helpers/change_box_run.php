@@ -138,6 +138,7 @@ function ws_notify($id, $kind, $data) { }
 function ws_approval_create($viewer, $channel, $data) { global $box_asked; $box_asked[] = $data['title']; return array('ok' => true, 'approval_id' => 3, 'message_id' => 4); }
 
 require_once PG_FUNCTIONS_DIR . '/includes/workspace/assist_diff.php';
+require_once PG_FUNCTIONS_DIR . '/includes/workspace/change_said.php';
 
 define('WS_CHANGES_PER_ANSWER', 5);
 define('WS_MESSAGE_MAX', 4000);
