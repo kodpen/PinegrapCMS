@@ -10,9 +10,10 @@ module: payment_unanswered, payment_unanswered_panel
 
 ## When does it go?
 - Taken: the completion writes the gateway's own id over it. A payment that names no id leaves the field empty; no placed order keeps a mark.
-- Refused by the service, in words the way's table knows (`pg_payment_unanswered_is_refusal()`): off, the stock hold is released.
+- Refused by the service: off, the stock hold is released. Every code that can be read is a refusal, except those of `pg_payment_unanswered_unclear_codes()` (one line each with its meaning). Known limit: an unclear code that is not listed counts as a refusal; the list was not checked against the providers' documents.
+- Paid without a transaction number (null or blank; "0" is a number) at Payflow Pro, Payments Pro or PayPal Express: held as no answer (`pg_payment_unanswered_taken()`, after the ways). Their bodies only look for an error, so a proxy's error page passed for a payment and the order was placed (2026.4.10 too). No such rule for the others: they name their success.
 - The request never left the server (name not resolved, not connected, `request_size` 0): off, today's error. A timeout is no such case.
-- Anything else: the mark and the stock hold stay (the hold runs out by itself), the buyer reads "Please do not pay again before the store has checked it.", staff get the `payment_notice` alert.
+- Anything else: the mark and the stock hold stay (the hold runs out by itself), the buyer reads "Please do not pay again before the store has checked it.", staff get the `payment_notice` alert. The service's words go to the Site Log and the alert, never to the buyer; no other part of the answer is logged.
 - A request that died after the charge left told nobody, so the next try that meets the mark raises the same alert (once a day an order).
 
 ## What can the buyer do meanwhile?

@@ -119,6 +119,10 @@ function test_payment_unanswered_charge_refusals()
 		array('firstdata', '<r_approved>DECLINED</r_approved><r_error>SGS-000001: D</r_error>'),
 		array('payflow', array('RESULT' => '12', 'RESPMSG' => 'Declined')),
 		array('payflow', array('RESULT' => '-1', 'RESPMSG' => 'Failed to connect to host')),
+		// A code nobody listed is a refusal.
+		array('payflow', array('RESULT' => '98765', 'RESPMSG' => 'Something new')),
+		array('paymentspro', array('ACK' => 'Failure', 'L_ERRORCODE0' => '98765')),
+		array('authorizenet', '9,1,1,Something new.,,P,0'),
 		array('paymentspro', array('ACK' => 'Failure', 'L_ERRORCODE0' => '15005')),
 		array('sage', "\x02E000005DECLINED"),
 		array('sage', "\x02X911911SECURITY VIOLATION"),
@@ -137,6 +141,7 @@ function test_payment_unanswered_charge_refusals()
 		array('clearcommerce', '<a><CcErrCode DataType="S32">1</CcErrCode><Text DataType="String">Approved.</Text></a>'),
 		array('firstdata', '<html>502</html>'),
 		array('payflow', array('RESULT' => '104', 'RESPMSG' => 'Timeout waiting for processor response')),
+		array('payflow', array('RESULT' => '109', 'RESPMSG' => 'Timeout waiting for host')),
 		array('payflow', array('RESULT' => '126', 'RESPMSG' => 'Under review')),
 		array('payflow', array('RESULT' => '-12', 'RESPMSG' => 'Timeout waiting for response')),
 		array('payflow', array('<html>502</html>' => '')),
@@ -197,6 +202,70 @@ function test_payment_unanswered_charge_neither_counts_as_none()
 
 	pg_assert_same('unanswered-payflow-1798700000', $order['transaction_id']);
 	pg_assert_true(in_array('leave', $did, true));
+}
+
+function test_payment_unanswered_charge_unclear_words_go_to_the_log()
+{
+	$cases = array(
+		array('payflow', array('RESULT' => '104', 'RESPMSG' => 'Timeout waiting for processor', 'PNREF' => 'V19A2E45', 'AVSADDR' => 'secret-field'), 'Timeout waiting for processor'),
+		array('paymentspro', array('ACK' => 'Failure', 'L_ERRORCODE0' => '10001', 'L_LONGMESSAGE0' => 'Internal Error', 'TOKEN' => 'secret-field'), 'Internal Error'),
+		array('authorizenet', '4,1,253,Held for review.,,P,20,secret-field', 'Held for review.'),
+		// A page is not logged, only that nothing could be read in it.
+		array('sage', '<html>secret-field</html>', 'the answer could not be read'),
+	);
+
+	foreach ($cases as $case) {
+		$order = array('id' => 48, 'status' => 'incomplete', 'transaction_id' => '');
+		$line = $sentence = '';
+		$io = payment_unanswered_charge_test_io($order, $did);
+		$io['log'] = function ($text) use (&$line) { $line = $text; };
+		$io['leave'] = function ($text) use (&$sentence) { $sentence = $text; };
+
+		pg_payment_unanswered_begin($order, $case[0], '', $io);
+		pg_payment_unanswered_refused($case[1]);
+
+		pg_assert_contains($case[2], $line);
+		pg_assert_same(false, strpos($line, 'secret-field'), $case[0]);
+		pg_assert_same(false, strpos($sentence, $case[2]), $case[0]);
+		pg_assert_true($sentence !== '');
+	}
+}
+
+function test_payment_unanswered_charge_paid_without_a_number_is_unanswered()
+{
+	// way, the transaction number its body read, held?
+	$cases = array(
+		array('payflow', null, true), array('payflow', '', true), array('payflow', " \n", true),
+		array('paymentspro', null, true), array('express', null, true),
+		array('payflow', 'V19A2E45', false), array('paymentspro', '9AB12345CD678901E', false), array('express', '9AB12345CD678901E', false),
+		array('payflow', '0', false),
+		// The others name their success, so no rule is guessed for them.
+		array('authorizenet', '', false), array('clearcommerce', null, false), array('firstdata', '', false), array('sage', '', false), array('stripeclassic', null, false),
+	);
+
+	foreach ($cases as $case) {
+		$order = array('id' => 49, 'status' => 'incomplete', 'transaction_id' => '');
+		$io = payment_unanswered_charge_test_io($order, $did);
+
+		pg_payment_unanswered_begin($order, $case[0], '', $io);
+		pg_payment_unanswered_taken($case[1]);
+
+		pg_assert_same($case[2] ? array('started', 'log', 'alert', 'stock kept', 'leave') : array('started'), $did, json_encode($case));
+		pg_assert_same('unanswered-' . $case[0] . '-1798700000', $order['transaction_id']);
+	}
+
+	// Without a mark of this request there is nothing to hold.
+	pg_payment_unanswered_held(false);
+	pg_payment_unanswered_taken(null);
+}
+
+function test_payment_unanswered_charge_checkout_asks_for_the_number_once()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/submit_order.php');
+
+	pg_assert_same(1, substr_count($source, 'pg_payment_unanswered_taken('));
+	pg_assert_true(strpos($source, 'pg_payment_unanswered_taken(') > strpos($source, '$response[\'PAYMENTINFO_0_TRANSACTIONID\']'));
+	pg_assert_true(strpos($source, 'pg_payment_unanswered_taken(') < strpos($source, '$key_code = pg_order_key_code('));
 }
 
 function test_payment_unanswered_charge_unsent_leaves_no_mark()

@@ -150,43 +150,110 @@ function pg_payment_unanswered_never_left($errno, $request_size = null, $error =
 }
 
 /**
- * Whether a gateway's answer is a definite refusal: nothing was taken. A
- * payment held for review, a processor that did not answer the gateway, a
- * server error and a page that is not the gateway's answer are not. Pure.
+ * The codes of each way that are no refusal although its body takes them for
+ * one. Every code that is not here is a refusal: a changed answer is one line.
  *
- * @param string       $way
- * @param string|array $answer the answer as the gateway's body has it; an
- *                             array for the ways that answer in name=value
+ * @return array way => array(code => what it says)
+ */
+function pg_payment_unanswered_unclear_codes()
+{
+    $paypal = array(
+        'Success' => 'taken, with a warning',
+        '10001'   => 'internal error',
+        '10415'   => 'the token was paid already',
+    );
+
+    return array(
+        'authorizenet'  => array('1' => 'approved', '4' => 'held for review'),
+        'clearcommerce' => array('1' => 'approved'),
+        'payflow'       => array(
+            '0'   => 'approved',
+            '-12' => 'timeout waiting for the response',
+            '104' => 'timeout waiting for the processor',
+            '109' => 'timeout waiting for the host',
+            '126' => 'held for review',
+        ),
+        'paymentspro'   => $paypal,
+        'express'       => $paypal,
+        'sage'          => array('A' => 'approved'),
+    );
+}
+
+/**
+ * The result a way's answer names and the service's own words beside it, never
+ * another part of the answer. Classic Stripe answers with an exception
+ * (pg_payment_stripe_classic_unclear()).
+ *
+ * @param string                  $way
+ * @param string|array|false|null $answer
+ * @return array code ('' when it cannot be read), text
+ */
+function pg_payment_unanswered_result($way, $answer)
+{
+    $fields = array();
+
+    foreach (is_array($answer) ? $answer : array() as $name => $value) {
+        $fields[$name] = is_scalar($value) ? (string) $value : '';
+    }
+
+    $page = is_string($answer) ? $answer : '';
+    $found = array();
+    $code = $text = '';
+
+    switch ($way) {
+        case 'authorizenet':
+            if (preg_match('/^[\s"|]*([0-9]+)(?:\.0)?[\s"|]*,[^,]*,[^,]*,([^,]*)/', $page, $found)) {
+                list(, $code, $text) = $found;
+            }
+            break;
+
+        case 'clearcommerce':
+            $text = preg_match('/<(?:CcReturnMsg|Text) DataType="String">([^<]+)</', $page, $found) ? $found[1] : '';
+            $code = preg_match('/<CcErrCode DataType="S32">([^<]+)</', $page, $found) ? $found[1] : (($text !== '') ? 'Text' : '');
+            break;
+
+        case 'firstdata':
+            if (preg_match('/<(r_error|r_message)>([^<]+)</', $page, $found)) {
+                list(, $code, $text) = $found;
+            }
+            break;
+
+        case 'payflow':
+            $code = preg_match('/^-?[0-9]+$/D', $fields['RESULT'] ?? '') ? $fields['RESULT'] : '';
+            $text = $fields['RESPMSG'] ?? '';
+            break;
+
+        case 'paymentspro':
+        case 'express':
+            if (preg_match('/^(Success|Failure)(WithWarning)?$/D', $fields['ACK'] ?? '', $found)) {
+                $code = ($found[1] === 'Success') ? 'Success' : ($fields['L_ERRORCODE0'] ?? '');
+            }
+            $text = $fields['L_LONGMESSAGE0'] ?? '';
+            break;
+
+        case 'sage':
+            if (preg_match('/^\x02([A-Z])[0-9 ]{0,6}([^\x1c]{0,32})/', $page, $found)) {
+                list(, $code, $text) = $found;
+            }
+            break;
+    }
+
+    return array('code' => $code, 'text' => ($code !== '') ? trim(mb_substr($text, 0, 200)) : '');
+}
+
+/**
+ * Whether an answer is a refusal: its result can be read and is not one of the
+ * unclear ones.
+ *
+ * @param string                  $way
+ * @param string|array|false|null $answer
  * @return bool
  */
 function pg_payment_unanswered_is_refusal($way, $answer)
 {
-    // field => what it says at a refusal, every one of them; '' is the whole
-    // answer. Classic Stripe answers with an exception
-    // (pg_payment_stripe_classic_unclear()).
-    // Payflow -1: no connection to the host; 104: the processor did not
-    // answer; 126: held for review. PayPal 10001: its internal error; 10415:
-    // the token was paid already.
-    $paypal = array('ACK' => '/^Failure(WithWarning)?$/D', 'L_ERRORCODE0' => '/^(?!(10001|10415)$)[0-9]+$/D');
-    $refusals = array(
-        'authorizenet'  => array('' => '/^[\s"|]*[23](\.0)?[\s"|]*,/'),
-        'clearcommerce' => array('' => '/<CcErrCode DataType="S32">(?!1<)[^<]+<|^(?!.*<CcErrCode ).*<Text DataType="String">[^<]+</s'),
-        'firstdata'     => array('' => '/<(r_error|r_message)>[^<]+</'),
-        'payflow'       => array('RESULT' => '/^(-1|(?!(104|126)$)[1-9][0-9]*)$/D'),
-        'paymentspro'   => $paypal,
-        'express'       => $paypal,
-        'sage'          => array('' => '/^\x02[EX]/'),
-    );
+    $code = pg_payment_unanswered_result($way, $answer)['code'];
 
-    $fields = is_array($answer) ? $answer : array('' => $answer);
-
-    foreach ($refusals[$way] ?? array() as $field => $says) {
-        if (!isset($fields[$field]) || !is_scalar($fields[$field]) || (preg_match($says, (string) $fields[$field]) !== 1)) {
-            return false;
-        }
-    }
-
-    return isset($refusals[$way]);
+    return ($code !== '') && !isset(pg_payment_unanswered_unclear_codes()[$way][$code]);
 }
 
 /**
@@ -339,7 +406,36 @@ function pg_payment_unanswered_refused($answer)
     if (pg_payment_unanswered_is_refusal($held['way'], $answer)) {
         pg_payment_unanswered_lift();
     } else {
-        pg_payment_unanswered_no_answer(0, '');
+        // The service's words are for the log and the staff, not the buyer.
+        $result = pg_payment_unanswered_result($held['way'], $answer);
+        pg_payment_unanswered_no_answer(0, ($result['code'] !== '') ? trim($result['code'] . ' ' . $result['text']) : pg_payment_unanswered_unread());
+    }
+}
+
+/**
+ * What the log says of an answer nothing could be read in.
+ *
+ * @return string
+ */
+function pg_payment_unanswered_unread()
+{
+    return pg_log_lang('the answer could not be read');
+}
+
+/**
+ * A way said the payment was taken. The bodies of these three only look for an
+ * error, so a page that is no answer of theirs passes for a payment: without a
+ * transaction number it counts as no answer. The other ways name a success.
+ *
+ * @param string|null $transaction_id the number the way's body read
+ * @return void
+ */
+function pg_payment_unanswered_taken($transaction_id)
+{
+    $held = pg_payment_unanswered_held();
+
+    if (($held !== null) && in_array($held['way'], array('payflow', 'paymentspro', 'express'), true) && (trim((string) $transaction_id) === '')) {
+        pg_payment_unanswered_no_answer(0, pg_payment_unanswered_unread());
     }
 }
 

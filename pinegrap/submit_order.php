@@ -3598,6 +3598,9 @@ function submit_order($type) {
                 header('Location: ' . URL_SCHEME . HOSTNAME . PATH . get_page_name($page_id));
                 exit();
         }
+
+        // An answer that names no payment is held as none.
+        pg_payment_unanswered_taken($transaction_id);
     }
 
     // A key code the special offer code names: the offer code it stands for
