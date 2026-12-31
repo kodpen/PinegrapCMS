@@ -868,13 +868,23 @@ function ws_assist_second_keep_own($row, $verdicts, $gone)
     }
 
     $name = ws_assist_second_name((string) $row['agent']);
-    ws_assist_config_change((int) $job['id'], function ($config) use ($verdicts) {
-        foreach ($verdicts as $id => $verdict) {
-            $config['second_seen'][(string) (int) $id] = $verdict;
-        }
+    $keeper = pg_user_id_is_keeper($job['actor_id']);
+    $again = array();
 
-        return $config;
-    });
+    if ($keeper) {
+        // A publication of the Site keeper's needs two yeses.
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second.php');
+        $again = ws_keeper_second_keep($job, (int) $row['id'], $verdicts);
+    } else {
+        ws_assist_config_change((int) $job['id'], function ($config) use ($verdicts) {
+            foreach ($verdicts as $id => $verdict) {
+                $config['second_seen'][(string) (int) $id] = $verdict;
+            }
+
+            return $config;
+        });
+    }
+
     db("UPDATE ws_assist_jobs SET " . ws_assist_job_tokens_set((int) $job['id']) . " WHERE id = '" . (int) $job['id'] . "'");
 
     $job = ws_assist_job((int) $job['id']);
@@ -882,7 +892,7 @@ function ws_assist_second_keep_own($row, $verdicts, $gone)
 
     foreach ($verdicts as $id => $verdict) {
         // A page's design of the Site keeper's is no change of a record.
-        if (pg_user_id_is_keeper($job['actor_id'])) {
+        if ($keeper) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_mend.php');
 
             if (ws_keeper_design_of($id) > 0) {
@@ -898,23 +908,36 @@ function ws_assist_second_keep_own($row, $verdicts, $gone)
             continue;
         }
 
-        $item = (int) db_value("SELECT id FROM ws_assist_items WHERE job_id = '" . (int) $job['id'] . "'
-            AND record_type = '" . e(ws_assist_item_type((string) $change['record_type'])) . "' AND record_id = '" . (int) $change['record_id'] . "' LIMIT 1");
+        $item = ws_assist_second_item($job, $change);
         ws_assist_log((int) $job['id'], 'second', array('change' => (int) $id, 'ok' => $verdict['ok'] ? 1 : 0, 'reason' => (string) $verdict['reason'], 'name' => $name), $item);
 
         // The Site keeper's door leaves a held one with its reason on the card.
-        if (($verdict['ok'] || pg_user_id_is_keeper($job['actor_id'])) && $actor) {
+        if (($verdict['ok'] || $keeper) && $actor && !in_array((int) $id, $again, true)) {
             ws_assist_apply_at_once($job, $actor, $change, $item);
         }
     }
 
-    if (pg_user_id_is_keeper($job['actor_id'])) {
+    // The run is told of once, after the second question.
+    if ($keeper && (!$actor || !ws_keeper_second_again($job, $actor, $again))) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_tell.php');
         ws_keeper_checked_told($job, time());
     }
 
     ws_message_touch((int) $job['message_id']);
     ws_assist_job_settle((int) $job['id']);
+}
+
+/**
+ * The item of a job a change belongs to.
+ *
+ * @param array $job    ws_assist_jobs row
+ * @param array $change ws_ai_changes row
+ * @return int ws_assist_items.id, 0 for none
+ */
+function ws_assist_second_item($job, $change)
+{
+    return (int) db_value("SELECT id FROM ws_assist_items WHERE job_id = '" . (int) $job['id'] . "'
+        AND record_type = '" . e(ws_assist_item_type((string) $change['record_type'])) . "' AND record_id = '" . (int) $change['record_id'] . "' LIMIT 1");
 }
 
 /**

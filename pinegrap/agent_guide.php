@@ -18,17 +18,13 @@
 // PG_AGENT_GUIDE_LIST defined, and always answers the topic list.
 //
 // The topics listed are the ones a connection owned by the signed-in user
-// could reach: the routes whose scope api_owner_scopes() lets them hand on.
+// could reach (pg_agent_guide_panel_listed()).
 // The panel topic reads the same user's screens.
 
 include(dirname(__FILE__) . '/init.php');
 
 $user = validate_user();
 
-define('PG_API_PANEL', true);
-
-require_once(dirname(__FILE__) . '/includes/api/scopes.php');
-require_once(dirname(__FILE__) . '/includes/api/schema.php');
 require_once(dirname(__FILE__) . '/includes/fn/agent_guide.php');
 
 $agent_guide_refuse = function ($status, $message) {
@@ -56,25 +52,12 @@ if (($agent_guide_section !== '') && ($agent_guide_topic === '')) {
 	$agent_guide_refuse(400, lang('A section is read within a topic: send topic as well.'));
 }
 
-$agent_guide_owner_scopes = api_owner_scopes($user);
-
-$agent_guide_route_ids = array();
-
-foreach (api_schema() as $agent_guide_route) {
-	if (isset($agent_guide_route['id'], $agent_guide_route['scope'])
-		&& api_has_scope($agent_guide_owner_scopes, api_route_scope($agent_guide_route, $agent_guide_owner_scopes))
-	) {
-		$agent_guide_route_ids[] = (string)$agent_guide_route['id'];
-	}
-}
-
 $agent_guide_registry = pg_agent_guide_registry();
-$agent_guide_modules = pg_agent_guide_modules_on();
 
 $agent_guide_answer = pg_agent_guide_answer(
 	$agent_guide_registry,
-	pg_agent_guide_listed($agent_guide_registry, $agent_guide_route_ids, $agent_guide_modules),
-	$agent_guide_modules,
+	pg_agent_guide_panel_listed($user),
+	pg_agent_guide_modules_on(),
 	$agent_guide_topic,
 	$agent_guide_section
 );

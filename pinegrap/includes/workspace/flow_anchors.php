@@ -645,6 +645,9 @@ function ws_flow_event_outputs()
         'order.proof.sent'       => $proof,
         'order.proof.approved'   => array_merge($proof, array($coded('answered_by', 'proof_answered_by', lang('Answered by (buyer or staff)')))),
         'order.proof.changes_requested' => $proof,
+        'order.abandoned'        => array($order),
+        'order.review_due'       => array_merge(array($order), $follows),
+        'order.product_ordered'  => array_merge(array($order), $follows, array($value('product_id', 'number', lang('Product')), $value('product_name', 'text', lang('The name of the product')), $value('quantity', 'number', lang('Quantity')))),
         'marketplace.order.imported' => array($order, $coded('provider', 'marketplace', lang('Marketplace')), $value('remote_order_id', 'text', lang('The marketplace\'s order number'))),
         'shipment.problem'       => $problem,
         'shipment.problem_resolved' => array_merge($problem, array($coded('reason', 'problem_settled', lang('What settled it')))),
@@ -660,6 +663,8 @@ function ws_flow_event_outputs()
         'subscription.failed'    => $subscription,
         'subscription.cancelled' => $subscription,
         'subscription.skipped'   => array_merge($subscription, array($value('skipped_date', 'text', lang('Delivery left out')))),
+        'subscription.price_changed' => array_merge($subscription, array($value('new_amount', 'number', lang('New amount in minor units')), $value('new_amount_date', 'text', lang('The day the new amount starts')))),
+        'subscription.updated'   => $subscription,
         'product.review.created' => array($value('item_id', 'number', lang('Product')), $value('rating', 'number', lang('Rating')), $coded('status', 'review_status', lang('Status'))),
         'form.paid'              => array($value('reference_code', 'text', lang('Reference code')), $value('contact_id', 'number', lang('Contact')), $order),
         'inventory.changed'      => array($value('product_id', 'number', lang('Product')), $value('quantity', 'number', lang('Quantity'))),
@@ -729,6 +734,9 @@ function ws_flow_event_outputs()
         'feedback.detractor'     => array_merge($feedback, array($value('owner_id', 'number', lang('Owner')), $value('task_id', 'number', lang('Task')))),
         'credit.issued'          => $credit,
         'credit.expired'         => $credit,
+        'credit.expiring'        => $credit,
+        'access.ending'          => array($value('user_id', 'number', lang('User')), $value('folder_id', 'number', lang('Folder')), $value('folder_name', 'text', lang('The name of the folder')),
+            $value('last_day', 'text', lang('Last day')), $value('days_before', 'number', lang('Days before the last day')), $value('order_id', 'number', lang('Order')), $order),
         'referral.rewarded'      => array($value('customer_id', 'number', lang('Contact')), $value('order_id', 'number', lang('Order')), $order, $value('amount', 'number', lang('Amount')),
             $value('affiliate_code', 'text', lang('Referral code'))),
         'workspace.task.completed'      => array_merge($task, array($coded('priority', 'task_priority', lang('Priority')), $channel, $actor)),
@@ -1341,8 +1349,8 @@ function ws_flow_anchor_context($flow, $trigger, $fill)
     if ((string) ($fill['event'] ?? '') !== '') {
         $context['event'] = (string) $fill['event'];
         $kept = (array) ($fill['event_payload'] ?? array());
-        // The event's number names the start alone (ws_flow_anchor_start_key()).
-        unset($kept['_event']);
+        // The event's number and its key name the start alone (ws_flow_anchor_start_key()).
+        unset($kept['_event'], $kept['_key']);
         $context['event_payload'] = $kept;
     }
 
@@ -1371,9 +1379,32 @@ function ws_flow_join_refusal($channel_id, $channel, $reads)
 }
 
 /**
+ * The start key of a run by the key an event carries (_key in its payload),
+ * for the events a record starts a flow with once (pg_event_mail_starts()):
+ * told again, the same record finds its run. The key is lower-case letters,
+ * digits and . _ : -, as the column tells no capitals apart; one the column
+ * has no room for (64 characters) is kept as its sum. Pure.
+ *
+ * @param string $event
+ * @param mixed  $key such as an order's number, or 'order:product'
+ * @return string '' for another event, or a key that is none
+ */
+function ws_flow_event_own_key($event, $key)
+{
+    if (!in_array((string) $event, pg_event_mail_starts(), true) || !is_scalar($key) || !preg_match('/^[a-z0-9][a-z0-9_.:-]*$/D', (string) $key)) {
+        return '';
+    }
+
+    $start_key = 'key:' . $event . ':' . $key;
+
+    return (strlen($start_key) <= 64) ? $start_key : 'key:' . sha1($start_key);
+}
+
+/**
  * The start key of a run an anchor starts, unique per flow
- * (ws_flow_runs.start_key): the event that started it (event:<number>-<second
- * it was queued>, ws_events_start()), the time it was due
+ * (ws_flow_runs.start_key): the record its event names
+ * (ws_flow_event_own_key()), else the event that started it
+ * (event:<number>-<second it was queued>, ws_events_start()), the time it was due
  * (at:<anchor>:<time>), else the anchor's run (sched:<run id>). A request that dies after its flow started
  * leaves the start to be carried out again, by a new run of the anchor:
  * under a key of that run the flow would start a second time and send
@@ -1389,6 +1420,12 @@ function ws_flow_anchor_start_key($row, $kind, $fill, $now)
 {
     if ((string) ($fill['start_key'] ?? '') !== '') {
         return (string) $fill['start_key'];
+    }
+
+    $own_key = ws_flow_event_own_key((string) ($fill['event'] ?? ''), ((array) ($fill['event_payload'] ?? array()))['_key'] ?? '');
+
+    if ($own_key !== '') {
+        return $own_key;
     }
 
     $event = ((array) ($fill['event_payload'] ?? array()))['_event'] ?? '';
