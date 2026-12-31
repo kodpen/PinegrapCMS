@@ -340,6 +340,10 @@ function ws_keeper_source_quoted($lines, $items, &$read = null)
     foreach ($lines as $line) {
         $plain = ws_keeper_source_plain($line, $read);
 
+        if (!$read) {
+            return array();
+        }
+
         foreach ($quotes as $quote) {
             if ((strpos($plain, $quote) !== false) || (strpos($quote, $plain) !== false)) {
                 $marks[] = ws_keeper_news_mark(ws_keeper_news_line($line));
