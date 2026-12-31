@@ -199,7 +199,9 @@ function pg_tr_job_waiting($job_id, $limit = 100, $reach = '')
  * translation in the job's language by now: written by another job of the
  * same texts, by hand, by the API or by an import since the job was opened.
  * A job is opened only with texts that had none, so anything found here
- * would otherwise go to a paid engine a second time. Skipped items count as
+ * would otherwise go to a paid engine a second time. An item whose string
+ * has left the store (a deleted record's, record_texts.php) is closed too:
+ * nobody is asked for it, so it would keep the job open. Skipped items count as
  * done, as pg_tr_job_item_done() counts them. A job left with nothing
  * waiting is closed here: a consumer that finds no items stops without
  * closing it (Claude's items endpoint), and a job left running is queued
@@ -212,15 +214,22 @@ function pg_tr_job_skip_translated($job_id)
 {
     $job_id = (int) $job_id;
 
-    if (!db("UPDATE translation_job_items i
-             INNER JOIN translation_jobs j ON j.id = i.job_id
-             INNER JOIN translations t ON t.string_id = i.string_id AND t.language = j.language
-             SET i.status = 'skipped'
-             WHERE i.job_id = '$job_id' AND i.status = 'waiting'")) {
-        return 0;
-    }
+    $skipped = 0;
 
-    $skipped = max(0, (int) mysqli_affected_rows(db::$con));
+    foreach (array(
+        "UPDATE translation_job_items i
+         INNER JOIN translation_jobs j ON j.id = i.job_id
+         INNER JOIN translations t ON t.string_id = i.string_id AND t.language = j.language
+         SET i.status = 'skipped'
+         WHERE i.job_id = '$job_id' AND i.status = 'waiting'",
+        "UPDATE translation_job_items SET status = 'skipped'
+         WHERE job_id = '$job_id' AND status = 'waiting'
+           AND NOT EXISTS (SELECT 1 FROM translation_strings WHERE translation_strings.id = translation_job_items.string_id)",
+    ) as $sql) {
+        if (db($sql)) {
+            $skipped += max(0, (int) mysqli_affected_rows(db::$con));
+        }
+    }
 
     if ($skipped > 0) {
         db("UPDATE translation_jobs SET done_count = done_count + $skipped WHERE id = '$job_id'");
