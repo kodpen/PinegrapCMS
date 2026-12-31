@@ -82,3 +82,46 @@ function test_order_billing_names_the_city_and_state_box_as_the_country_does()
 	$other = pg_order_billing_missing(array('billing_country' => 'US'), $needs);
 	pg_assert_true(($turkey['billing_city'] !== $other['billing_city']) && ($turkey['billing_state'] !== $other['billing_state']));
 }
+
+// An order sent from the order preview of a site without a billing page.
+function test_order_billing_from_the_signed_in_buyers_contact()
+{
+	$contact = array('salutation' => '', 'first_name' => 'Ada', 'last_name' => ' Kaya ', 'company' => null, 'business_phone' => '5125550100', 'email_address' => 'ada@example.test', 'business_city' => 'Austin');
+
+	pg_assert_same(
+		array('billing_first_name' => 'Ada', 'billing_last_name' => 'Kaya', 'billing_phone_number' => '5125550100', 'billing_email_address' => 'ada@example.test'),
+		pg_order_billing_from_contact(array('billing_first_name' => null, 'billing_email_address' => ''), $contact),
+		'who the buyer is; no address, which would change the tax'
+	);
+	pg_assert_same(
+		array('billing_last_name' => 'Kaya', 'billing_phone_number' => '5125550100'),
+		pg_order_billing_from_contact(array('billing_first_name' => 'Eve', 'billing_email_address' => 'eve@example.test'), $contact),
+		'what the order holds stays'
+	);
+	pg_assert_same(array(), pg_order_billing_from_contact(array(), array('email_address' => 'no address')), 'no e-mail address that is none');
+	pg_assert_same(array(), pg_order_billing_from_contact(array(), array()), 'an empty contact');
+}
+
+function test_order_billing_unasked_is_written_on_the_way_out()
+{
+	$code = 'define("PG_FUNCTIONS_DIR", 1); $sent = array();'
+		. 'function validate_email_address($a) { return strpos($a, "@") !== false; }'
+		. 'function db_item($sql) { return (strpos($sql, "FROM contacts") !== false) ? array("first_name" => "Ada", "email_address" => "ada@example.test") : array("billing_first_name" => ""); }'
+		. 'function db_q($sql, $params) { global $sent; $sent[] = array($sql, $params); return true; }'
+		. 'require ' . var_export(PG_FUNCTIONS_DIR . '/includes/fn/order_billing.php', true) . ';'
+		. 'pg_order_billing_unasked_write(7, 0); pg_order_billing_unasked_write(7, 3);'
+		. 'echo json_encode($sent);';
+
+	pg_assert_same(
+		array(array('UPDATE orders SET billing_first_name = ?, billing_email_address = ? WHERE id = ?', array('Ada', 'ada@example.test', '7'))),
+		json_decode((string) shell_exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($code)), true),
+		'a signed-in buyer once, a guest never'
+	);
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/submit_order.php');
+	$from = (int) strpos($source, '// A site without a page that takes the billing details still sells');
+	$block = substr($source, $from, (int) strpos($source, '// If billing info is not complete, show error.') - $from);
+	$way_out = strpos($block, "if (!pg_payment_is_return_mode(");
+
+	pg_assert_true(($way_out !== false) && (strpos($block, 'pg_order_billing_unasked_write(') > $way_out), 'before the buyer leaves for a payment page');
+}

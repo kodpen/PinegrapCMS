@@ -179,6 +179,11 @@ function submit_order($type) {
             if (!pg_payment_is_return_mode($_GET['mode'] ?? '')) {
                 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_opt_in.php');
                 pg_order_opt_in_unasked_write((int) ($_SESSION['ecommerce']['order_id'] ?? 0), (USER_LOGGED_IN && !$ghost) ? (int) USER_CONTACT_ID : 0);
+
+                // A signed-in buyer's order has the name and the e-mail
+                // address the receipt, the payment service and the store need.
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_billing.php');
+                pg_order_billing_unasked_write((int) ($_SESSION['ecommerce']['order_id'] ?? 0), (USER_LOGGED_IN && !$ghost) ? (int) USER_CONTACT_ID : 0);
             }
         }
         
