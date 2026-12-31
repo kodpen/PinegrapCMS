@@ -31,8 +31,8 @@ module: user_write, assistant_panel_context
 - No API or MCP file writes the table; a test holds the list of the files that do.
 
 ## How is it taken back?
-- A person's: the assistant window, opened Context row, "What it may do without asking". A channel's: the same list in the agent's settings of Channel settings. The site's: another stop in its window; the other two stay.
-- The site's goes with the write permission of the assistant's application or with that application, whichever screen writes it (`ws_standing_site_follow()`). One given again is "Proposes"; "Without asking" is chosen separately.
+- A person's: the assistant window, Context row, "What it may do without asking". A channel's: the same list in the agent's settings of Channel settings. The site's: another stop in its window; the other two stay.
+- The site's goes with the write permission of the assistant's application or with that application (`ws_standing_site_follow()`). Another application: `assistant-standing-leave-application.md`. One given again is "Proposes"; "Without asking" is chosen separately.
 - It goes with a deleted or erased person, as owner and as giver, and with a removed channel, agent or MCP server (`ws_standing_forget()`).
 
 ## What is written down?
@@ -41,4 +41,4 @@ module: user_write, assistant_panel_context
 
 Test: `tests/assistant_standing_leave_test.php` (#21619).
 
-Related: sale-flags-ask-a-person.md, assistant-asking-cards.md, agent-risk-tiers.md, channel-agents-panel.md
+Related: sale-flags-ask-a-person.md, assistant-asking-cards.md, channel-agents-panel.md
