@@ -480,6 +480,26 @@ function test_site_keeper_research_ends_when_the_model_fails()
 	pg_assert_contains('not one of your tools', json_encode($seen['turns'][1]['messages']));
 }
 
+function test_site_keeper_research_knows_whether_a_search_was_answered()
+{
+	$mute = function ($codes) {
+		$state = ws_keeper_research_begun(array('name' => 'A', 'does' => '', 'text' => ''), array(), '2026-12-31');
+		$out = array($state['mute']);
+
+		foreach ($codes as $code) {
+			ws_keeper_research_search($state, array('query' => 'harbour'), array('own' => array(), 'search' => function () use ($code) {
+				return array('http' => $code, 'json' => ($code === 200) ? array('results' => array()) : array('error' => 'down'));
+			}));
+			$out[] = $state['mute'];
+		}
+
+		return $out;
+	};
+	$down = ws_ai_web_sentence('unavailable', 0, time());
+	pg_assert_same(array(null, $down, $down), $mute(array(503, 503)));
+	pg_assert_same(array(null, $down, '', ''), $mute(array(503, 200, 503)), 'an answer without a result is one');
+}
+
 function test_site_keeper_research_is_pinegrap_ais_alone()
 {
 	pg_assert_false(ws_keeper_research_may(array('id' => 1, 'assistant' => 'agent:4')));

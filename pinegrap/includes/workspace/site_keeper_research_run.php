@@ -165,10 +165,11 @@ function ws_keeper_research_step($row, $state, $steps)
 
     if (!$going) {
         $enough = (count($sheet) >= WS_KEEPER_RESEARCH_LEAST);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
         $duty = ws_keeper_job_duty($job);
 
         if (!$enough && !$off && empty($duty['web']) && empty($duty['mcp'])) {
-            return ws_keeper_research_none($row);
+            return ws_keeper_research_none($row, (string) $state['research']['mute']);
         }
 
         $state = ws_keeper_research_handed($job, $state, $enough ? $sheet : array());
@@ -180,13 +181,22 @@ function ws_keeper_research_step($row, $state, $steps)
 }
 
 /**
- * The end of a run that found too little and has no other source.
+ * The end of a run that found too little and has no other source. Where the
+ * search service answered none of its searches, the run failed: nobody may
+ * read that as a web without a source.
  *
- * @param array $row
+ * @param array  $row
+ * @param string $mute why no search was answered, '' where one was
  * @return string done
  */
-function ws_keeper_research_none($row)
+function ws_keeper_research_none($row, $mute)
 {
+    if ($mute !== '') {
+        ws_ai_finish_fail($row, ws_keeper_research_failed(false, $mute));
+
+        return 'done';
+    }
+
     $said = lang('The research found no source with enough facts for an article, so none was written.');
     $done = ws_ai_deliver($row, $said, array());
 

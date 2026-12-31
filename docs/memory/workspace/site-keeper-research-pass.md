@@ -5,15 +5,15 @@ description: The Site keeper's research pass (site_keeper_research.php): two too
 
 # The Site keeper's research pass
 
-`includes/workspace/site_keeper_research.php`, `ws_keeper_research($job, $duty, $written)`.
-Nothing calls it yet (2026-12-31, PR #23798).
+`includes/workspace/site_keeper_research.php`: `ws_keeper_research_go(&$state, $ways)` does one action (a turn or one
+call) over a state kept between steps. Who calls it, the check and the writer: `site-keeper-research-writer.md`.
 
 ## What may the pass do?
 
 It has two tools and no other: `search_web` (6 a pass) and `read_web_page` (8 a pass), the read of an address a
 search of the same pass found. A redirect is followed only to an address that was found too. Any other tool name is
 refused. It has its own tool texts: those of `ai_web_search.php` speak of a person's request and of 8 searches.
-Pinegrap AI alone, while `ws_ai_web_offered()`; otherwise it ends `off`.
+Pinegrap AI alone, while web search is offered (`ws_keeper_research_may()`).
 
 ## What does the pass see?
 
@@ -37,7 +37,7 @@ redirect too. Such a read takes none of the 8 pages and leaves nothing on the sh
 ## What stands on the sheet?
 
 Lines of `url`, `time` (the page's day, '' for none), `read` (the day it was read), `fact`, `quote`. No title, no
-closing words, no words searched for. `searches` and `pages` are returned beside the sheet for the work's list; the
+closing words, no words searched for. `searches` and `pages` stand beside the sheet for the work's list; the
 words searched for are the pass's own and must not be handed to a writer.
 
 - `url` is the address that was read, after a redirect the last one. A feed's entry gives its day, never its address:
@@ -56,7 +56,8 @@ nothing proved is `read` with 0 facts.
 ## How does it end?
 
 `ended`: `done`, `limit` (`why`: pages, turns; 16 turns), `stopped` (`why`: `ws_keeper_job_stop()`, `search_off`,
-`gone`), `failed` (`why`: `ws_ai_response_problem()`, `model`), `off`. The sheet holds what was proved until then.
+`gone`), `failed` (`why`: `ws_ai_response_problem()`). The sheet holds what was proved until then. `mute` in the state
+says why no search was answered, '' once one was.
 The stop is asked before each turn and before each page. It does not see that a person stopped the request itself:
 that, the request the tokens are counted on and the gateway mark are the caller's.
 

@@ -121,7 +121,7 @@ eval(preg_replace('/^<\?php|^\s*require_once\([^;]*;$/m', '', (string) file_get_
 $row = array('id' => 1, 'assist_job_id' => 5);
 $facts = function ($n) { return array_map(function ($at) { return array('url' => 'https://a.example/' . $at, 'time' => '', 'read' => '', 'fact' => 'F' . $at, 'quote' => 'Q' . $at); }, range(1, $n)); };
 $fresh = function () use (&$saved, &$ended, &$sent, &$config) { $ended = null; $sent = array(); $config = array('web_search' => true, 'title' => 'kept');
-	$saved = array('steps' => 0, 'state' => array('messages' => array(array('role' => 'system', 'content' => 'S'), array('role' => 'user', 'content' => 'BRIEF')), 'research' => array('phase' => 'new', 'messages' => array('PASS WORDS'), 'turn' => 0, 'calls' => array(), 'searches' => array(), 'pages' => array(), 'sheet' => array()))); };
+	$saved = array('steps' => 0, 'state' => array('messages' => array(array('role' => 'system', 'content' => 'S'), array('role' => 'user', 'content' => 'BRIEF')), 'research' => array('phase' => 'new', 'messages' => array('PASS WORDS'), 'turn' => 0, 'calls' => array(), 'searches' => array(), 'pages' => array(), 'sheet' => array(), 'mute' => null))); };
 $step = function () use (&$saved, $row) { return ws_keeper_research_step($row, $saved['state'], $saved['steps']); };
 $turn = function (&$state) { $state['turn']++; $state['calls'] = array('a', 'b', 'c'); return null; };
 $refused = function (&$state) { array_shift($state['calls']); return null; };
@@ -202,6 +202,10 @@ foreach (array('format', 'too_large', 'too_long', 'refused', 'busy', 'server') a
 	$fresh(); $saved['state']['research'] = array('phase' => 'check', 'sheet' => $facts(4)) + $saved['state']['research']; $checks = array(array('problem' => $problem, 'response' => null)); $kept = $saved; $out['check'][$problem] = array($step(), $ended[1] ?? '', $kept === $saved);
 }
 $fresh(); $saved['state']['research'] = array('phase' => 'check', 'sheet' => $facts(4)) + $saved['state']['research']; $checks = array($ok('nothing'), $ok('nothing')); $step(); $out['twice nothing'] = array($step(), $ended[1], $config['research'] ?? null);
+$mute = function ($said) { return function (&$state) use ($said) { $state['mute'] = $said; return array('ended' => 'done', 'why' => ''); }; };
+$fresh(); $step(); $acts = array($mute('No search today.')); $out['no search answered'] = array($step(), $ended);
+$fresh(); $step(); $acts = array($mute('')); $out['one was'] = array($step(), $ended[0]);
+$fresh(); $step(); $web = array('https://c.example/'); $acts = array($mute('No search today.')); $out['it has listed ones'] = array($step(), $ended); $web = array();
 $fresh(); $step(); $over = true; $acts = array($end($facts(4))); $kept = $saved; $out['a person stopped it'] = array($step(), $ended, $kept === $saved); $over = false;
 $fresh(); $step(); $off = true; $acts = array($end($facts(4))); $kept = $saved; $out['switched off'] = array($step(), $ended, $kept === $saved);
 PHP
@@ -217,5 +221,7 @@ PHP
 		return array_fill_keys(array('format', 'too_large', 'too_long', 'refused'), array('done', $said, true)) + array_fill_keys(array('busy', 'server'), array('held', '', true));
 	};
 	pg_assert_same(array('pass' => $each($pass), 'check' => $each($check), 'twice nothing' => array('done', $check, null),
+		'no search answered' => array('done', array('failed', 'The research before the writing did not come to its end, so nothing was written. No search today.')),
+		'one was' => array('done', 'said'), 'it has listed ones' => array('step', null),
 		'a person stopped it' => array('done', null, true), 'switched off' => array('step', null, true)), $ran);
 }

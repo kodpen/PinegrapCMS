@@ -60,6 +60,7 @@ function ws_keeper_research_may($job)
  */
 function ws_keeper_research_ways($job)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_web_search.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_outside.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_side_read.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_brief_apart.php');
@@ -173,12 +174,13 @@ function ws_keeper_research_turn($messages, $tools, $choice, $most = 2000)
  * @param string   $today   Y-m-d
  * @return array messages, turn (those taken), calls (asked for and not answered yet: id, name, args), sheet (url, time,
  *               read, fact, quote each), searches (string[]), pages (by the address asked for: address, state: read |
- *               unread | refused, facts, cut), web (ws_ai_web_search()), days (address => day the search gave), home
+ *               unread | refused, facts, cut), web (ws_ai_web_search()), days (address => day the search gave), home,
+ *               mute (why no search was answered: a whole sentence, '' where one was, null before the first)
  */
 function ws_keeper_research_begun($duty, $written, $today)
 {
     return array('messages' => ws_keeper_research_start($duty, $written, $today), 'turn' => 0, 'calls' => array(), 'sheet' => array(),
-        'searches' => array(), 'pages' => array(), 'web' => array(), 'days' => array(), 'home' => array());
+        'searches' => array(), 'pages' => array(), 'web' => array(), 'days' => array(), 'home' => array(), 'mute' => null);
 }
 
 /**
@@ -317,6 +319,7 @@ function ws_keeper_research_start($duty, $written, $today)
  */
 function ws_keeper_research_tools()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_web_search.php');
     $tool = function ($name, $about, $field, $what) {
         return array('type' => 'function', 'function' => array('name' => $name, 'description' => $about, 'parameters' => array(
             'type'       => 'object',
@@ -335,13 +338,14 @@ function ws_keeper_research_tools()
  * Runs search_web, and keeps the day the search gives an address. The site's
  * own pages are taken out of what was found before anything sees them.
  *
- * @param array    $state by reference: searches, web (ws_ai_web_search()), days
+ * @param array    $state by reference: searches, web (ws_ai_web_search()), days, mute
  * @param array    $args  query
  * @param array    $ways  ws_keeper_research_go()
  * @return array what the pass is told
  */
 function ws_keeper_research_search(&$state, $args, $ways)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_web_search.php');
     if (count($state['searches']) >= WS_KEEPER_RESEARCH_SEARCHES) {
         return array('error' => 'No more searches: read pages found already, or end.');
     }
@@ -349,6 +353,13 @@ function ws_keeper_research_search(&$state, $args, $ways)
     return ws_ai_web_search($state['web'], $args, function ($body) use (&$state, $ways) {
         $state['searches'][] = $body['query'];
         $response = (array) $ways['search']($body);
+        $refusal = ws_ai_web_refusal($response);
+
+        if (in_array($refusal['reason'], array('', 'query'), true)) {
+            $state['mute'] = '';
+        } elseif ($state['mute'] !== '') {
+            $state['mute'] = ws_ai_web_sentence($refusal['reason'], $refusal['resets_at'], time());
+        }
 
         if (is_array($response['json']['results'] ?? null)) {
             $response['json']['results'] = array_values(array_filter($response['json']['results'], function ($one) use ($ways) {
@@ -356,7 +367,7 @@ function ws_keeper_research_search(&$state, $args, $ways)
             }));
         }
 
-        foreach ((ws_ai_web_refusal($response)['reason'] === '') ? ws_ai_web_results($response['json']['results']) : array() as $one) {
+        foreach (($refusal['reason'] === '') ? ws_ai_web_results($response['json']['results']) : array() as $one) {
             if (empty($state['days'][$one['url']])) {
                 $state['days'][$one['url']] = $one['published'];
             }
@@ -379,6 +390,7 @@ function ws_keeper_research_search(&$state, $args, $ways)
  */
 function ws_keeper_research_read(&$state, $args, $ways)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_web_search.php');
     $address = ws_assist_outside_address($args['address'] ?? '');
     $found = (array) ($state['web']['web_found'] ?? array());
     $home = array('error' => 'Not read: this is a page of this site, not a source.');
