@@ -139,7 +139,7 @@ function ws_order_refund_facts($viewer, $order, $values)
  * @param array $read   ws_order_money_read() of "refund"
  * @return string plain text, '' when nothing would be sent
  */
-function ws_order_refund_warning($viewer, $read)
+function ws_order_refund_warning($viewer, $read, $values)
 {
     if ($read['run'] === '') {
         return '';
@@ -150,7 +150,7 @@ function ws_order_refund_warning($viewer, $read)
 
     if ($read['facts']['whole']) {
         $texts[] = lang('The full amount goes back, so the order is cancelled too.');
-        $texts[] = ws_order_booking_warning($viewer, $id);
+        $texts[] = ws_order_booking_warning($viewer, $id, $values);
     } elseif (!$read['facts']['by_lines']) {
         $texts[] = pg_order_refund_amount_text($id);
     }

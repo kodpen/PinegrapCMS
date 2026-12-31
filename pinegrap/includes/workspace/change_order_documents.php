@@ -595,7 +595,7 @@ function ws_order_documents_warning($viewer, $action, $order_id, $values)
     if ($road === 'money') {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_money.php');
 
-        return ws_order_money_warning($action, $read, $viewer);
+        return ws_order_money_warning($action, $read, $viewer, $values);
     }
 
     if ($road === 'parasut') {
