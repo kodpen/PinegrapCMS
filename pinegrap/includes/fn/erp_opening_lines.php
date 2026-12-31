@@ -269,6 +269,18 @@ function erp_opening_lines_open($account_id, $direction)
 }
 
 /**
+ * The old document's number on a line of the account.
+ *
+ * @param int $line_id
+ * @param int $account_id
+ * @return string  '' for no such line
+ */
+function erp_opening_line_number($line_id, $account_id)
+{
+    return (string) (erp_opening_lines_rows(" AND t.id = '" . (int) $line_id . "' AND t.account_id = '" . (int) $account_id . "'")[0]['opening_number'] ?? '');
+}
+
+/**
  * The account's sales lines due before a day as the late payment fee reads its
  * invoices (erp_late_fee_invoices()), with what was put on each and on which
  * day. A line is owed from the day the books start. The id is the line's below

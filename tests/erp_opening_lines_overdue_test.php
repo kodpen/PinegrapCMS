@@ -168,3 +168,11 @@ function test_erp_opening_lines_overdue_late_fee_line_owes_from_the_opening_day(
 		foreach ($owed[0]["reductions"] as $part) { $sums[$part["date"]] = $part["amount"]; }
 	', 'array($sums["1000-01-01"] * -1, -$sums[day(60)], $sums[day(5)]), array_column(erp_opening_lines_owed(8, day(0)), "full_number")', 'its days');
 }
+
+// A refused allocation is named by the number of the account's own line.
+function test_erp_opening_lines_overdue_number_of_a_line()
+{
+	erp_opening_lines_overdue_test_is(array('A-1', ''), '
+		$id = line(7, "A-1", -5, 10000);
+	', 'erp_opening_line_number($id, 7), erp_opening_line_number($id, 8)', 'its number');
+}
