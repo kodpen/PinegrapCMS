@@ -10,6 +10,7 @@ module: return_refund_unsent
 
 ## How is it counted, and when?
 - `pg_return_unsent_count()` (`includes/fn/return_refund_unsent.php`) under the refund's locks, before the return is marked refunded; `pg_return_unsent_keep()` writes it after. The rule is the pure `pg_return_unsent_units()`: units with the buyer (sent, less what other returns brought back) are the first a return names, only the rest never left.
+- Another return counts before it once refunded or received, and also while its goods are still to come when those of the refunded one are not wanted back (`pg_return_unsent_names_sent()`, #23891). Before, the given up unit refunded first was taken for the sent one: the order asked for it again, and one unit never came back into stock.
 - A refund that did not go out clears it (`pg_return_unsent_clear()`), and it is counted again with the next one. A return whose money a cancelled exchange order freed keeps none.
 
 ## Who reads it?
