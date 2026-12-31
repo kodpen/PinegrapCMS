@@ -17,7 +17,7 @@ module: erp_opening_lines
 - Its movements name each line by number and due date (the line's own description). The letter states no overdue sum; its sentence on money not matched yet reads the open lines too, as `erp_held_money()` joins them itself. Before, that sentence left them out and the figures did not add up to the balance.
 
 ## Where does the menu's "Overdue" lead?
-- The invoice list does not show a line, so with an overdue one it opens the aging report (`pg_erp_overdue_list_url()`), as the ERP Dashboard's "Overdue receivables" does. The Next up card does the same: "N document(s) past due" with "Remind", or "Show" until the reminders read the lines.
+- The invoice list does not show a line, so with an overdue one it opens the aging report (`pg_erp_overdue_list_url()`), as the ERP Dashboard's "Overdue receivables" does, and its "Due within 7 days" and "Receivables by age" while a line is in the figure (`erp_opening_lines_list_url()`). The Next up card does the same: "N document(s) past due" with "Remind", or "Show" until the reminders read the lines.
 
 ## Do the reminders read them?
 - Yes (#23306), with stamps of the line's own: `erp-opening-lines-reminders.md`. It also says who is told on the first run after the update.

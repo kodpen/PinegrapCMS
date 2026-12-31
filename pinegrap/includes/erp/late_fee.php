@@ -423,6 +423,36 @@ function erp_late_fee_left_out($invoices, $charged, $after, $as_of, $rate, $step
 }
 
 /**
+ * erp_held_money_cover() with the open lines of the account's opening balance
+ * in their place among the invoices: the money pays the document due first, and
+ * what an older line takes covers no invoice. The lines earn no fee and are not
+ * among the rows that come back. Pure.
+ *
+ * @param array  $invoices  As erp_late_fee_lines()
+ * @param array  $lines     erp_opening_lines_owed()
+ * @param array  $days      erp_held_money_days()
+ * @param string $base      erp_base_currency()
+ * @param bool   $fx_on     erp_fx_enabled()
+ * @return array  the same invoices
+ */
+function erp_late_fee_covered($invoices, $lines, $days, $base, $fx_on)
+{
+    if (!$days || !$lines) {
+        return erp_held_money_cover($invoices, $days, $base, $fx_on);
+    }
+
+    $all = array_merge($invoices, $lines);
+
+    usort($all, function ($a, $b) {
+        return strcmp((string) $a['effective_due'], (string) $b['effective_due']) ?: ((int) $a['id'] - (int) $b['id']);
+    });
+
+    return array_values(array_filter(erp_held_money_cover($all, $days, $base, $fx_on), function ($row) {
+        return (int) $row['id'] > 0;
+    }));
+}
+
+/**
  * What an account has run up in late fees over a period.
  *
  * The period runs from $from (or the day after the last day already
@@ -496,15 +526,17 @@ function erp_late_fee_account($account_id, $from = '', $as_of = '')
     $unit = erp_home_unit();
     $histories = erp_held_money_histories($account_id, $as_of);
     $days = $histories['held'];
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_opening_lines.php');
+    $lines = ($days || $histories['own']) ? erp_opening_lines_owed($account_id, $as_of) : array();
     $matched_only = erp_late_fee_lines($invoices, $after, $as_of, $result['rate'], $unit);
-    $covered = erp_held_money_cover($invoices, $days, erp_base_currency(), erp_fx_enabled());
+    $covered = erp_late_fee_covered($invoices, $lines, $days, erp_base_currency(), erp_fx_enabled());
     $sum = erp_late_fee_lines($covered, $after, $as_of, $result['rate'], $unit);
     $held_off = $matched_only['total'] - $sum['total'];
 
     // What the firm owes the account itself and is late with covers the rest.
     if ($histories['own']) {
         $money_only = $sum['total'];
-        $covered = erp_held_money_cover($invoices, erp_own_debt_days_added($days, $histories['own']), erp_base_currency(), erp_fx_enabled());
+        $covered = erp_late_fee_covered($invoices, $lines, erp_own_debt_days_added($days, $histories['own']), erp_base_currency(), erp_fx_enabled());
         $sum = erp_late_fee_lines($covered, $after, $as_of, $result['rate'], $unit);
         $result['own_debt'] = end($histories['own']);
         $result['own_debt_off'] = max(0, $money_only - $sum['total']);
@@ -703,7 +735,7 @@ function erp_late_fee_held_text($fee)
             $texts[] = lang(array('string' => 'Held on {var:1}: {var:2}.', 'vars' => array(prepare_form_data_for_output($fee['to'], 'date', false), $held)));
         }
     } elseif ($held !== '') {
-        $texts[] = lang(array('string' => 'The account holds {var:1} that is matched to no invoice. It lowers no day of this fee: it came in on the last day counted, or is in another currency than what is overdue.', 'vars' => $held));
+        $texts[] = lang(array('string' => 'The account holds {var:1} that is matched to no invoice. It lowers no day of this fee: it came in on the last day counted, is in another currency than what is overdue, or pays an older document of the opening balance.', 'vars' => $held));
     }
 
     if ((int) $fee['own_debt_off'] > 0) {
