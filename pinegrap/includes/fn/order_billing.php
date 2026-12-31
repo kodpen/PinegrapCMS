@@ -35,12 +35,12 @@ function pg_order_billing_columns()
  *
  * @param int|string $order_id
  * @param array      $values column => value: pg_order_billing_columns(), custom_field_1, custom_field_2, opt_in,
- *                           tax_exempt, po_number, referral_source_code, offline_payment_allowed
+ *                           billing_address_verified, tax_exempt, po_number, referral_source_code, offline_payment_allowed
  * @return void
  */
 function pg_order_billing_write($order_id, array $values)
 {
-    $allowed = array_merge(pg_order_billing_columns(), array('custom_field_1', 'custom_field_2', 'opt_in', 'tax_exempt', 'po_number', 'referral_source_code', 'offline_payment_allowed'));
+    $allowed = array_merge(pg_order_billing_columns(), array('billing_address_verified', 'custom_field_1', 'custom_field_2', 'opt_in', 'tax_exempt', 'po_number', 'referral_source_code', 'offline_payment_allowed'));
     $set = array();
     $params = array();
 
