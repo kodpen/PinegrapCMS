@@ -454,6 +454,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_order_opt_in();           // 11.0.466
 	upgrade_2026_11_0_form_widget_fields();     // 11.0.467
 	upgrade_2026_11_0_return_paid_units();      // 11.0.468
+	upgrade_2026_11_0_campaign_profile_flows_more(); // 11.0.469
 	upgrade_2026_11_0_version_end();            // 11.0.457
 
 }
@@ -17120,6 +17121,47 @@ function upgrade_2026_11_0_return_paid_units() {
 	install_add_column('order_return_item_parts', 'refunded_quantity', "INT UNSIGNED NULL DEFAULT NULL");
 
 	install_note('Returns: when a part the buyer kept of a returned set comes back later, its refund now keeps how many units it paid for, so saying afterwards that one did not arrive does not pay for it twice. The returns already refunded stay as they are.', 'work');
+
+}
+
+// 11.0.469 - E-mail campaign profiles turned into flows once more. The
+// conversion of 11.0.206 left the automatic e-mails no flow could start on or
+// fill: a cart left, a due review, a product ordered, store credit and bought
+// access about to end, a subscription's price or the subscription itself
+// changed. They have a start and their fields now. No schema: the step marks
+// the conversion due again where such a profile is left, and the general job
+// turns it (includes/fn/campaign_profile_switch.php). A site whose conversion
+// is still to come or under way needs no second mark, and one done since
+// marks nothing, so a second run of the steps opens none.
+function upgrade_2026_11_0_campaign_profile_flows_more() {
+
+	foreach (array('email_campaign_profiles', 'ws_flows', 'config_text') as $table) {
+
+		if (!install_table_exists($table)) {
+
+			install_skipped($table . ' does not exist, skipped');
+
+			return;
+
+		}
+
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_switch.php');
+
+	pg_schema_forget('config_text');
+
+	$mark = pg_profile_flow_switch_mark_learned(time());
+
+	if ($mark['marked']) {
+
+		install_note(lang(array('string' => 'E-mail campaign profiles: the general job looks again at the {var:1} profiles still left and turns into flows those a flow can now replace; the report is on the Automatic sends tab.', 'vars' => (int) $mark['profiles'])));
+
+	} else {
+
+		install_skipped('no e-mail campaign profile left that a flow can newly replace, skipped');
+
+	}
 
 }
 

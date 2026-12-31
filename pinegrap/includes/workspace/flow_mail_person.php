@@ -162,8 +162,8 @@ function ws_flow_booking_over($event, $id, $status, array $reads)
 }
 
 /**
- * Why a run a calendar reservation or a booking started writes to its person
- * no more, as the e-mail, SMS and WhatsApp boxes say it: a reminder waits for
+ * Why a run a calendar reservation, a booking or an ordered product started
+ * writes to its person no more, as the e-mail, SMS and WhatsApp boxes say it: a reminder waits for
  * days, and the date or the place may be gone by then.
  *
  * @param array $context ws_flow_run_context()
@@ -190,6 +190,13 @@ function ws_flow_reservation_over_line($context, $run_id = 0)
 
         return in_array(pg_order_made_states(array($form_id))[$form_id]['state'] ?? '', array('order_cancelled', 'given_back'), true)
             ? lang('The order was cancelled or its ticket given back, so nothing was sent.') : '';
+    }
+
+    // A product's follow-up, as a campaign profile's is withdrawn with its
+    // order (pg_order_state_mails_withdraw()).
+    if ((string) ($context['event'] ?? '') === 'order.product_ordered') {
+        return ((string) db_value("SELECT status FROM orders WHERE id = '" . (int) ($context['event_payload']['id'] ?? 0) . "'") === 'cancelled')
+            ? lang('The order was cancelled, so nothing was sent.') : '';
     }
 
     if ((string) ($context['event'] ?? '') !== 'calendar_event.reserved') {
@@ -315,7 +322,8 @@ function ws_flow_address_held_line($context)
  * are written to in, and gets marketing only through their account's contact.
  * A subscription's customer is written to at their account's address, in the
  * language of the subscription's orders; so is the holder of bought access
- * that ends soon.
+ * that ends soon. A review request and a product's follow-up are in the
+ * order's language.
  *
  * @param array $owner     the flow's owner, on the staff
  * @param array $run       ws_flow_runs row
@@ -331,6 +339,13 @@ function ws_flow_mail_person($owner, $run, $marketing = false)
     $out = lang('The flow\'s owner may not read the record the run is about, so no e-mail was sent.');
     list($kind, $id) = $source;
     $language = array();
+
+    // Store credit is an account's, and an account may have no contact.
+    if (($kind === '') && (strpos((string) (ws_flow_run_context($run)['event'] ?? ''), 'credit.') === 0) && !empty($owner['ecommerce'])) {
+        $person = ws_flow_mail_credit_person((array) (ws_flow_run_context($run)['event_payload'] ?? array()), '');
+
+        return filter_var($person['email'], FILTER_VALIDATE_EMAIL) ? array('contact_id' => 0, 'error' => '') + $person : $none;
+    }
 
     if ($kind === '') {
         return $none;
@@ -411,6 +426,12 @@ function ws_flow_mail_person($owner, $run, $marketing = false)
         $email = is_array($row) ? (string) $row['email'] : '';
         $contact_id = is_array($row) ? (int) $row['contact_id'] : 0;
         $context = ws_flow_run_context($run);
+
+        // What the software adds to the mail, and a page it sends, are in the
+        // language the customer ordered in.
+        if (in_array((string) ($context['event'] ?? ''), array('order.review_due', 'order.product_ordered'), true)) {
+            $language = array('language' => pg_auto_campaign_order_language((int) $id));
+        }
 
         if ((strpos((string) ($context['event'] ?? ''), 'subscription.') === 0) && function_exists('ws_flow_mail_subscription_person')) {
             $person = ws_flow_mail_subscription_person((array) ($context['event_payload'] ?? array()), $email);

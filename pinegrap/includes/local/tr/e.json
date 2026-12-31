@@ -66,6 +66,7 @@
     "E-mail bounces and complaints": "E-posta geri dönmeleri ve şikâyetleri",
     "E-mail campaign": "E-posta kampanyası",
     "E-mail campaign profiles were turned into flows": "E-posta kampanya profilleri akışlara dönüştürüldü",
+    "E-mail campaign profiles: the general job looks again at the {var:1} profiles still left and turns into flows those a flow can now replace; the report is on the Automatic sends tab.": "E-posta kampanya profilleri: genel görev, kalan {var:1} profile yeniden bakar ve artık bir akışın yerini tutabildiklerini akışa dönüştürür; rapor Otomatik gönderimler sekmesindedir.",
     "E-mail campaign profiles: the general job turns the {var:1} profiles into flows over its next runs; the report is on the E-mail Campaign Profiles screen.": "E-posta kampanya profilleri: genel görev {var:1} profili sonraki çalışmalarında akışlara dönüştürür; rapor E-posta Kampanya Profilleri ekranındadır.",
     "E-mail campaign profiles: they keep sending as profiles, because the data folder cannot be written; make it writable and run the upgrade steps again to turn them into flows.": "E-posta kampanya profilleri: veri klasörüne yazılamadığı için profil olarak göndermeye devam ediyorlar; akışlara dönüştürmek için klasörü yazılabilir yapıp yükseltme adımlarını yeniden çalıştırın.",
     "E-mail campaigns": "E-posta kampanyaları",

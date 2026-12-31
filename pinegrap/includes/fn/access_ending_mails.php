@@ -541,6 +541,37 @@ function pg_access_ending_flow_schedule($days)
 }
 
 /**
+ * Tells the flows of the day under way, for a flow that has just taken the
+ * place of a profile with a time of day (pg_profile_flow_switch_chain()): the
+ * passes since midnight found no flow waiting, and the profile's time is
+ * still to come. After that time the profile has written, and nothing is
+ * told; a flow told before starts no second run (_key).
+ *
+ * @param int    $days
+ * @param string $time the profile's schedule_time
+ * @param int    $now
+ * @return int how many accesses were told of
+ */
+function pg_access_ending_flow_day_begun($days, $time, $now)
+{
+    $last = pg_access_ending_window_start(pg_config_text('access_ending_mails_at'), (int) $now);
+    $midnight = strtotime(date('Y-m-d', (int) $now) . ' 00:00:00');
+    $told = 0;
+
+    if (($last < $midnight) || ($last >= strtotime(date('Y-m-d', (int) $now) . ' ' . $time))) {
+        return 0;
+    }
+
+    foreach (pg_access_ending_rows(pg_access_ending_flow_schedule($days), $midnight - 1, $last) as $row) {
+        if (pg_access_ending_flow_tell($row, $days, $midnight - 1, $last)) {
+            $told++;
+        }
+    }
+
+    return $told;
+}
+
+/**
  * Makes the campaign of one access for one profile, when it is due and
  * nothing goes on renewing it.
  *

@@ -6,8 +6,8 @@
  * functions, and the dry-run report worked out from the rows with nothing
  * written. A chain (a profile started by an action and the profiles that
  * follow its e-mail, as a tree) becomes one flow: the event start box, a
- * Condition for a calendar event, a Wait for the profile's delay and send
- * time, the Send an e-mail box; each follower hangs after its leader's e-mail
+ * Condition for a calendar event or a product, a Wait for the profile's delay
+ * and send time, the Send an e-mail box; each follower hangs after its leader's e-mail
  * as a Condition on the e-mail sent, a Wait and its own e-mail. A chain any
  * profile of which no box can carry stays whole as profiles, with the
  * reason. The update step that writes the flows is a step of its own.
@@ -46,6 +46,13 @@ function pg_profile_flow_event($action)
         'booking_rescheduled'     => 'booking.rescheduled',
         'booking_cancelled'       => 'booking.cancelled',
         'credit_issued'           => 'credit.issued',
+        'order_abandoned'         => 'order.abandoned',
+        'order_review_request'    => 'order.review_due',
+        'product_ordered'         => 'order.product_ordered',
+        'credit_expiring'         => 'credit.expiring',
+        'access_ending'           => 'access.ending',
+        'subscription_price_changed' => 'subscription.price_changed',
+        'subscription_updated'    => 'subscription.updated',
     );
 
     return $events[(string) $action] ?? '';
@@ -66,8 +73,27 @@ function pg_profile_flow_profile_event($profile)
 }
 
 /**
- * The start box a head profile becomes and, for a calendar event, the
- * Condition that narrows it to that event. Pure.
+ * How many days before the last day of bought access a profile writes, as the
+ * start box counts them: whole days, 1 to PG_EVENT_DAYS_BEFORE_MAX, written
+ * in days or in hours. Pure.
+ *
+ * @param array $profile schedule_length, schedule_unit
+ * @return int 0 when no start box has that number
+ */
+function pg_profile_flow_access_days($profile)
+{
+    $length = max(0, (int) ($profile['schedule_length'] ?? 0));
+
+    if (($profile['schedule_unit'] ?? '') === 'hours') {
+        $length = (($length % 24) === 0) ? intdiv($length, 24) : 0;
+    }
+
+    return ($length <= PG_EVENT_DAYS_BEFORE_MAX) ? $length : 0;
+}
+
+/**
+ * The start box a head profile becomes and, for a calendar event or a
+ * product, the Condition that narrows it to that one. Pure.
  *
  * @param array $profile email_campaign_profiles row
  * @return array start (event box config, null without a start), condition
@@ -97,6 +123,10 @@ function pg_profile_flow_start($profile)
         $start['untracked'] = true;
     } elseif ($event === 'calendar_event.reserved') {
         $condition = array('rule' => array('type' => 'value', 'ref' => '{{trigger.record_id}}', 'op' => 'eq', 'value' => (string) $item));
+    } elseif ($event === 'order.product_ordered') {
+        $condition = array('rule' => array('type' => 'value', 'ref' => '{{trigger.product_id}}', 'op' => 'eq', 'value' => (string) $item));
+    } elseif ($event === 'access.ending') {
+        $start['days_before'] = pg_profile_flow_access_days($profile);
     }
 
     return array('start' => $start, 'condition' => $condition);
@@ -104,8 +134,8 @@ function pg_profile_flow_start($profile)
 
 /**
  * Whether a profile's action ever fires for the item it names: a form, a
- * contact group or a calendar event action is asked for its item, every
- * other action for item 0 alone (create_auto_email_campaigns() matches
+ * contact group, a calendar event or a product action is asked for its item,
+ * every other action for item 0 alone (create_auto_email_campaigns() matches
  * action_item_id), so a profile naming anything else sends nothing. Pure.
  *
  * @param array $profile action, action_item_id
@@ -114,7 +144,7 @@ function pg_profile_flow_start($profile)
 function pg_profile_flow_item_fires($profile)
 {
     $item = (int) ($profile['action_item_id'] ?? 0);
-    $named = in_array(pg_profile_flow_event($profile['action'] ?? ''), array('form.submitted', 'contact_group.joined', 'calendar_event.reserved'), true);
+    $named = in_array(pg_profile_flow_event($profile['action'] ?? ''), array('form.submitted', 'contact_group.joined', 'calendar_event.reserved', 'order.product_ordered'), true);
 
     return $named ? ($item > 0) : ($item === 0);
 }
@@ -123,9 +153,11 @@ function pg_profile_flow_item_fires($profile)
  * The Wait box a profile's delay and send time become: none for "at once,
  * any time", a wait of its length moved on to its send time, or for a
  * calendar event a wait until the event's start less the length, or its start
- * or end and the length after it; else why no Wait box can carry it. Pure.
+ * or end and the length after it; before the end of bought access the days
+ * are the start box's, so its send time alone; else why no Wait box can
+ * carry it. Pure.
  *
- * @param array $profile   schedule_length, schedule_unit, schedule_time,
+ * @param array $profile   action, schedule_length, schedule_unit, schedule_time,
  *                         schedule_period, schedule_base
  * @param int   $max       the longest wait in minutes (WS_FLOW_DELAY_MAX)
  * @return array ok, config (null for no Wait box), minutes (how long it
@@ -143,6 +175,23 @@ function pg_profile_flow_wait($profile, $max)
     $refuse = function ($reason) {
         return array('ok' => false, 'config' => null, 'minutes' => 0, 'reason' => $reason);
     };
+
+    if (($profile['action'] ?? '') === 'access_ending') {
+        if (pg_profile_flow_access_days($profile) === 0) {
+            return $refuse(array('string' => 'It does not write a whole number of days, 1 to {var:1}, before the last day, as a flow\'s start does.', 'vars' => PG_EVENT_DAYS_BEFORE_MAX));
+        }
+
+        // The flow starts with the first job run after midnight: in the
+        // day's first hour that run may come after the send time, and a Wait
+        // box would then take the next day's.
+        if ($time < '01:00') {
+            return array('ok' => true, 'config' => null, 'minutes' => 0, 'reason' => '');
+        }
+
+        $length = $minutes = 0;
+        $unit = 'days';
+        $before = false;
+    }
 
     $moments = array('calendar_event_start_time' => 'start_at', 'calendar_event_end_time' => 'end_at');
     $moment = $moments[(string) ($profile['schedule_base'] ?? '')] ?? '';
@@ -288,6 +337,54 @@ function pg_profile_flow_fields_missing($used, $starts)
 }
 
 /**
+ * Why a flow's e-mail would lack a link the profile's has, '' when it would
+ * not: a link made for the customer is filled in the text alone, and only in
+ * a mail with no copy to somebody else (ws_flow_mail_family()). Pure.
+ *
+ * @param string[] $texts  the subject first, then the text or the page's regions
+ * @param array    $fields ws_flow_mail_family_names()
+ * @param string   $bcc    the profile's BCC address
+ * @return array|string a lang() spec, '' for none
+ */
+function pg_profile_flow_link_reason($texts, $fields, $bcc)
+{
+    $texts = array_values((array) $texts);
+    $links = array_keys(array_filter((array) $fields));
+    $subject = array_intersect(pg_profile_flow_fields_used(array_slice($texts, 0, 1)), $links);
+
+    if (!empty($subject)) {
+        return array('string' => 'Its subject holds {var:1}; a flow puts a customer\'s link in the text alone.', 'vars' => '^^' . implode('^^, ^^', $subject) . '^^');
+    }
+
+    $own = (trim((string) $bcc) !== '') ? array_intersect(pg_profile_flow_fields_used($texts), array_keys((array) $fields, 'person', true)) : array();
+
+    return !empty($own)
+        ? array('string' => 'It sends a copy to its BCC address and its text holds {var:1}; a flow leaves a customer\'s link out of an e-mail with a copy.', 'vars' => '^^' . implode('^^, ^^', $own) . '^^') : '';
+}
+
+/**
+ * Why a profile's action stays one though a start of its name is there: the
+ * profile writes at moments that start is not told of. "Payment failed" also
+ * when the payment service does not know the saved card, "cancelled" also
+ * when the last failed charge or its end stops the subscription
+ * (pg_subscription_mail_action(), pg_subscription_webhook_event()); the last
+ * failed charge starts subscription.failed, where its profile is silent.
+ * Pure.
+ *
+ * @param string $action
+ * @return array|string a lang() spec, '' for none
+ */
+function pg_profile_flow_moment_reason($action)
+{
+    $reasons = array(
+        'subscription_failed'    => array('string' => 'It also writes at a moment no start box is told of: the payment service does not know the saved card.'),
+        'subscription_cancelled' => array('string' => 'It also writes at a moment no start box is told of: the subscription ends after its last failed charge.'),
+    );
+
+    return $reasons[(string) $action] ?? '';
+}
+
+/**
  * The profiles in chains: each head (a profile started by an action) with
  * the profiles below it, each after its leader; and the followers whose
  * leader is gone (or that follow each other in a ring), which send nothing
@@ -409,7 +506,7 @@ function pg_profile_flow_open_runs($made, $minutes)
 }
 
 /**
- * The flow's graph of a chain: the start, a calendar event's Condition, then
+ * The flow's graph of a chain: the start, the Condition on its item, then
  * per profile its Wait and e-mail; a follower after its leader's e-mail as a
  * Condition on that e-mail's sent count. Box ids name the profile. Pure.
  *
@@ -433,9 +530,10 @@ function pg_profile_flow_graph($chain, $profiles, $boxes)
     $from = array('start', 'next');
 
     if ($boxes['start']['condition'] !== null) {
-        $node('calendar', 'condition', lang('The calendar event'), $boxes['start']['condition'], 1, 0);
-        $edges[] = array('from' => 'start', 'to' => 'calendar', 'on' => 'next');
-        $from = array('calendar', 'yes');
+        $of = ($boxes['start']['start']['event'] === 'order.product_ordered') ? array('product', lang('Product')) : array('calendar', lang('The calendar event'));
+        $node($of[0], 'condition', $of[1], $boxes['start']['condition'], 1, 0);
+        $edges[] = array('from' => 'start', 'to' => $of[0], 'on' => 'next');
+        $from = array($of[0], 'yes');
     }
 
     foreach ($chain as $place) {
@@ -474,7 +572,10 @@ function pg_profile_flow_graph($chain, $profiles, $boxes)
  *                        the page's regions), stats (made, busiest, waiting, ahead and
  *                        farthest: minutes from a campaign's making to
  *                        its send time, average and longest);
- *                        outputs (event => start output keys), owners
+ *                        outputs (event => start output keys), fields
+ *                        (event => ws_flow_mail_family_names()), translated
+ *                        (id => true where another language of the site has
+ *                        words of its own), owners
  *                        (head id => pg_profile_flow_owner()), limits
  *                        (delay_max, max_nodes, starts_hourly, open_runs);
  *                        switched (head id => flow id, optional: chains a
@@ -522,6 +623,8 @@ function pg_profile_flow_convert($profiles, $facts)
         } elseif (!pg_profile_flow_item_fires($profiles[$head]) && !isset($reasons[$head])) {
             // Its start box would hear every order or every form sent.
             $reasons[$head] = array('string' => 'Its action never fires for the item it names, so it sends nothing today.');
+        } elseif (!empty(pg_profile_flow_moment_reason($profiles[$head]['action'])) && !isset($reasons[$head])) {
+            $reasons[$head] = pg_profile_flow_moment_reason($profiles[$head]['action']);
         } elseif ((($profiles[$head]['form_fee'] ?? '') === 'maybe') && !isset($reasons[$head])) {
             $reasons[$head] = array('string' => 'Its form does not always ask for a fee: the profile starts at the send or at the payment, a flow at one of them only.');
         }
@@ -550,7 +653,8 @@ function pg_profile_flow_convert($profiles, $facts)
             // reservations were ahead of the send time, read from its last
             // 30 days' campaigns.
             $held[$id] = (($place[1] > 0) ? $held[$place[1]] : 0) + ($until ? (int) ($facts['stats'][$id]['ahead'] ?? 0) : $wait['minutes']);
-            $missing = pg_profile_flow_fields_missing(pg_profile_flow_fields_used($facts['texts'][$id] ?? array()), $facts['outputs'][$event] ?? array());
+            $missing = pg_profile_flow_fields_missing(pg_profile_flow_fields_used($facts['texts'][$id] ?? array()), array_merge($facts['outputs'][$event] ?? array(), array_keys($facts['fields'][$event] ?? array())));
+            $link = pg_profile_flow_link_reason($facts['texts'][$id] ?? array(), $facts['fields'][$event] ?? array(), $profiles[$id]['bcc_email_address'] ?? '');
             $boxes[$id] = array('wait' => $wait['config'], 'email' => pg_profile_flow_email($profiles[$id]));
 
             if (isset($reasons[$id])) {
@@ -563,6 +667,10 @@ function pg_profile_flow_convert($profiles, $facts)
                 $reasons[$id] = array('string' => 'A reservation of the last 30 days was sent its mail more than 90 days later; a Wait box waits at most 90 days.');
             } elseif (!empty($missing) && ($event !== '')) {
                 $reasons[$id] = array('string' => 'No value of its start fills {var:1}.', 'vars' => '^^' . implode('^^, ^^', $missing) . '^^');
+            } elseif (!empty($link)) {
+                $reasons[$id] = $link;
+            } elseif (!empty($facts['translated'][$id])) {
+                $reasons[$id] = array('string' => 'Its words are translated into another language of the site; a flow writes them in one language.');
             } elseif ((($profiles[$id]['format'] ?? '') === 'html') && ((int) ($profiles[$id]['page_id'] ?? 0) <= 0)) {
                 $reasons[$id] = array('string' => 'Its page is gone.');
             } elseif (pg_profile_flow_email_cut($boxes[$id]['email'])) {
@@ -635,6 +743,9 @@ function pg_profile_flow_box_line($node, $events = array())
 
             if ($config['event'] === 'order.shipped') {
                 $filter .= ' · ' . (!empty($config['untracked']) ? lang('tracked or not') : lang('only when tracked'));
+            } elseif (isset($config['days_before'])) {
+                $days = (int) $config['days_before'];
+                $filter .= ' · ' . lang(array('string' => '{var:1} day{suffix:1} before the last day', 'vars' => $days, 'suffix' => array(($days === 1) ? '' : 's')));
             }
 
             return lang(array('string' => 'When something happens: {var:1}', 'vars' => (string) ($events[$config['event']] ?? $config['event']))) . $filter;
@@ -787,6 +898,53 @@ function pg_profile_flow_ahead_sql()
 }
 
 /**
+ * Whether a customer who ordered in another language of the site gets words
+ * of their own from a profile: its subject or plain text has a translation,
+ * or its page has (its texts, or its links into the language's directory).
+ * Only a mail about an order follows a language (pg_auto_campaign_lang()).
+ *
+ * @param array    $profile action, format
+ * @param string[] $texts   its subject, its plain text or its page's regions
+ * @return bool
+ */
+function pg_profile_flow_translated($profile, $texts)
+{
+    $others = array_diff(pg_tr_served_languages(), array(pg_tr_source_language()));
+
+    if (empty($others)) {
+        return false;
+    }
+
+    pg_tr_load();
+
+    if (!in_array((string) $profile['action'], pg_tr_campaign_profile_actions(), true)) {
+        return false;
+    }
+
+    $page = ((string) $profile['format'] === 'html');
+
+    foreach ($others as $language) {
+        $own = pg_tr_hold_language($language, function () use ($texts, $page) {
+            foreach (array_values($texts) as $at => $text) {
+                $text = (string) $text;
+
+                if ((($page && ($at > 0)) ? pg_auto_campaign_page_translated($text) : pg_tr_text($text)) !== $text) {
+                    return true;
+                }
+            }
+
+            return false;
+        });
+
+        if ($own) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
  * What the conversion needs to know besides the profiles, read from the
  * rows, nothing written: each profile's texts (a page's regions), its last
  * 30 days, the start values of each event, each head's owner. Needs the
@@ -799,7 +957,7 @@ function pg_profile_flow_ahead_sql()
 function pg_profile_flow_facts($profiles, $now)
 {
     $since = (int) $now - 30 * 86400;
-    $facts = array('texts' => array(), 'stats' => array(), 'outputs' => array(), 'owners' => array(), 'events' => array(), 'limits' => array(
+    $facts = array('texts' => array(), 'stats' => array(), 'outputs' => array(), 'fields' => array(), 'translated' => array(), 'owners' => array(), 'events' => array(), 'limits' => array(
         'delay_max'     => WS_FLOW_DELAY_MAX,
         'max_nodes'     => WS_FLOW_MAX_NODES,
         'starts_hourly' => min(WS_FLOW_STARTS_HOURLY, WS_SCHEDULED_CHAIN_HOURLY),
@@ -812,10 +970,16 @@ function pg_profile_flow_facts($profiles, $now)
         $texts = array((string) $profile['subject'], ($profile['format'] === 'html') ? '' : (string) $profile['body']);
 
         if ($profile['format'] === 'html') {
-            $texts = array_merge($texts, array_map('strval', (array) db_values("SELECT pregion_content FROM pregion WHERE pregion_page = '" . (int) $profile['page_id'] . "'")));
+            // A field in a link is stored percent-encoded, as the send reads it.
+            $texts = array_merge($texts, array_map('pg_mail_decode_merge_fields', (array) db_values("SELECT pregion_content FROM pregion WHERE pregion_page = '" . (int) $profile['page_id'] . "'")));
         }
 
         $facts['texts'][$id] = $texts;
+
+        if (pg_profile_flow_translated($profile, $texts)) {
+            $facts['translated'][$id] = true;
+        }
+
         $made = "FROM email_campaigns WHERE email_campaign_profile_id = '" . (int) $id . "' AND type = 'automatic' AND created_timestamp >= '" . $since . "'";
         $facts['stats'][$id] = array(
             'made'       => (int) db_value("SELECT COUNT(*) " . $made),
@@ -843,6 +1007,7 @@ function pg_profile_flow_facts($profiles, $now)
             $facts['outputs'][$event] = array_map(function ($output) {
                 return (string) $output['key'];
             }, ws_flow_trigger_outputs('event', array('event' => $event)));
+            $facts['fields'][$event] = ws_flow_mail_family_names($event);
         }
 
         $user = db_item("SELECT user_id AS id, user_username AS name, user_role AS role FROM user WHERE user_id = '" . (int) $profile['created_user_id'] . "'" . pg_user_enabled_sql());
@@ -851,8 +1016,11 @@ function pg_profile_flow_facts($profiles, $now)
         // calendars, ...): ws_viewer() holds those, ws_rights() only the
         // workspace's own.
         $viewer = is_array($user) ? ws_change_viewer_for_id((int) $user['id']) : null;
+        // An event about a contact is written to its person only when the
+        // owner may read contacts (ws_flow_mail_person()).
+        $may = ($right !== '') && !empty($viewer[$right]) && ((($catalog[$event]['record'] ?? '') !== 'contact') || !empty($viewer['contacts']));
         $creator = is_array($user) ? array('id' => (int) $user['id'], 'name' => (string) $user['name'], 'admin' => ((int) $user['role'] === 0),
-            'staff' => ((int) $user['role'] <= 2), 'right' => ($right !== '') && !empty($viewer[$right])) : null;
+            'staff' => ((int) $user['role'] <= 2), 'right' => $may) : null;
         $facts['owners'][$id] = pg_profile_flow_owner($creator, is_array($admin) ? $admin : array());
     }
 

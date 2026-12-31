@@ -60,6 +60,16 @@ if (!defined('PG_PROFILE_FLOW_SWITCH_ROW')) {
 }
 
 /**
+ * How much the converter knows, raised by the update that teaches it more
+ * profile actions: 2 since the seven automatic e-mails of pg_event_mail_starts()
+ * and the fields the e-mail box builds from the record. A conversion done
+ * keeps the number it was done with (pg_profile_flow_switch_mark_learned()).
+ */
+if (!defined('PG_PROFILE_FLOW_KNOWS')) {
+    define('PG_PROFILE_FLOW_KNOWS', 2);
+}
+
+/**
  * Whether an event starts the flow a profile became: one recorded more than
  * the window before the switch never does (the profile served its action),
  * one more than the window after it always does, one in between only when
@@ -105,6 +115,12 @@ function pg_profile_flow_event_email($event, $payload)
         return '';
     }
 
+    $person = pg_profile_flow_event_account($event, $payload);
+
+    if (!empty($person['email'])) {
+        return strtolower(trim((string) $person['email']));
+    }
+
     list($kind, $id) = ws_flow_mail_person_source('', 0, array('event' => (string) $event, 'event_payload' => (array) $payload));
 
     switch ($kind) {
@@ -133,6 +149,31 @@ function pg_profile_flow_event_email($event, $payload)
 }
 
 /**
+ * The person of an event whose e-mail goes to an account or a cart's contact
+ * and not to the address on its record (ws_flow_mail_person()).
+ *
+ * @param string $event
+ * @param array  $payload
+ * @return array email, contact_id, as far as each is known
+ */
+function pg_profile_flow_event_account($event, $payload)
+{
+    if ($event === 'order.abandoned') {
+        return ws_flow_mail_cart_person($payload);
+    }
+
+    if ($event === 'access.ending') {
+        return ws_flow_mail_access_person($payload, '', 0);
+    }
+
+    if (strpos((string) $event, 'credit.') === 0) {
+        return ws_flow_mail_credit_person($payload, '');
+    }
+
+    return (strpos((string) $event, 'subscription.') === 0) ? ws_flow_mail_subscription_person($payload, '') : array();
+}
+
+/**
  * The contact of the person an event is about, 0 for none: the one a
  * profile's campaign names as its recipient (create_auto_email_campaigns()
  * writes to that contact's address when it has one, whatever the order's
@@ -146,6 +187,12 @@ function pg_profile_flow_event_contact($event, $payload)
 {
     if (!function_exists('ws_flow_mail_person_source')) {
         return 0;
+    }
+
+    $person = pg_profile_flow_event_account($event, $payload);
+
+    if ((int) ($person['contact_id'] ?? 0) > 0) {
+        return (int) $person['contact_id'];
     }
 
     list($kind, $id) = ws_flow_mail_person_source('', 0, array('event' => (string) $event, 'event_payload' => (array) $payload));
@@ -424,9 +471,39 @@ function pg_profile_flow_switch_chain_write($head, $flow)
         if (is_array($row)) {
             ws_flow_pause($owner, $row);
         }
+    } else {
+        pg_profile_flow_switch_day_begun($head, $graph);
     }
 
     return array('ok' => true, 'flow_id' => $flow_id, 'paused' => !$turned_off, 'reason' => '');
+}
+
+/**
+ * Tells the flow of the day under way when its profile wrote at a time of
+ * day before the end of bought access: the flow starts as that day begins,
+ * which was before it was there, and the profile is off before its time has
+ * come, so the customers of that one day would hear from neither.
+ *
+ * @param int   $head  the head profile id
+ * @param array $graph the flow's graph
+ * @return void
+ */
+function pg_profile_flow_switch_day_begun($head, $graph)
+{
+    $days = 0;
+
+    foreach ($graph['nodes'] as $node) {
+        if (($node['kind'] === 'event') && ($node['config']['event'] === 'access.ending')) {
+            $days = (int) $node['config']['days_before'];
+        }
+    }
+
+    $time = ($days > 0) ? (string) db_value("SELECT schedule_time FROM email_campaign_profiles WHERE id = '" . (int) $head . "'") : '';
+
+    if (($time !== '') && ($time !== '00:00:00')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/access_ending_mails.php');
+        pg_access_ending_flow_day_begun($days, $time, time());
+    }
 }
 
 /**
@@ -596,7 +673,9 @@ function pg_profile_flow_switch_parse($text)
  * @return array|null status (due, running, done), ceiling, due_at,
  *                    done_at, switched (head => flow id), failed (head =>
  *                    reason), report (plan, profiles, stats; once done),
- *                    new_site (true when the installer marked it)
+ *                    new_site (true when the installer marked it), knows
+ *                    (PG_PROFILE_FLOW_KNOWS of a done one, 1 when left out),
+ *                    before (the flows an earlier conversion had made)
  */
 function pg_profile_flow_switch_decode($json)
 {
@@ -802,6 +881,70 @@ function pg_profile_flow_switch_mark($now)
     pg_profile_flow_switch_write(array('switched' => $switched) + pg_profile_flow_switch_due(max(array_keys($profiles)), $now));
 
     return array('marked' => true, 'profiles' => count($profiles));
+}
+
+/**
+ * Whether a profile left could become a flow since the converter learned
+ * more: one no flow was made of that starts a chain by an action it learned.
+ * Pure.
+ *
+ * @param array[] $profiles id => row (action)
+ * @param int[]   $switched head id => flow id
+ * @return bool
+ */
+function pg_profile_flow_switch_learned($profiles, $switched)
+{
+    $learned = array(
+        'order_abandoned', 'order_review_request', 'product_ordered', 'credit_expiring', 'access_ending',
+        'subscription_price_changed', 'subscription_updated',
+        // Their text may hold a field only the e-mail box builds.
+        'subscription_renewed', 'credit_issued',
+    );
+
+    foreach ((array) $profiles as $id => $profile) {
+        if (!isset($switched[$id]) && in_array((string) $profile['action'], $learned, true)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * The part of the update step that comes after the converter learned more:
+ * marks a conversion due once more for the profiles an earlier one left.
+ * Nothing is marked while one is due or under way (it knows as much), when
+ * the last one done knew as much, or when no profile left is of an action it
+ * learned. The chains a flow was made of are kept as switched, and how many
+ * they are, so the bell tells of the new ones alone.
+ *
+ * @param int $now
+ * @return array marked (bool), profiles (how many the job will look at)
+ */
+function pg_profile_flow_switch_mark_learned($now)
+{
+    $none = array('marked' => false, 'profiles' => 0);
+    $state = pg_profile_flow_switch_state();
+
+    if (is_array($state) && (($state['status'] !== 'done') || ((int) ($state['knows'] ?? 1) >= PG_PROFILE_FLOW_KNOWS))) {
+        return $none;
+    }
+
+    $profiles = array();
+
+    foreach ((array) db_items("SELECT id, action FROM email_campaign_profiles") as $row) {
+        $profiles[(int) $row['id']] = $row;
+    }
+
+    $switched = pg_profile_flow_switched();
+
+    if (!pg_profile_flow_switch_learned($profiles, $switched)) {
+        return $none;
+    }
+
+    pg_profile_flow_switch_write(array('switched' => $switched, 'before' => count($switched)) + pg_profile_flow_switch_due(max(array_keys($profiles)), $now));
+
+    return array('marked' => true, 'profiles' => count($profiles) - count(pg_profile_flow_converted()));
 }
 
 /**
@@ -1195,16 +1338,37 @@ function pg_profile_flow_switch_tick($budget)
     }
 
     $state['status'] = 'done';
+    $state['knows'] = PG_PROFILE_FLOW_KNOWS;
     $state['done_at'] = time();
     $state['report'] = array('plan' => pg_profile_flow_switch_final($final['plan'], $state['failed'], $profiles), 'profiles' => $profiles, 'stats' => $final['stats']);
 
-    if (pg_profile_flow_switch_keep($state) && ($state['status'] === 'done') && empty($state['new_site'])) {
-        create_notification(array('action' => 'profile_flows', 'type' => 'info', 'title' => (string) count($state['switched']), 'user' => 'UNKNOWN'));
+    if (pg_profile_flow_switch_keep($state) && ($state['status'] === 'done')) {
+        $made = pg_profile_flow_switch_bell($state);
+
+        if ($made !== null) {
+            create_notification(array('action' => 'profile_flows', 'type' => 'info', 'title' => (string) $made, 'user' => 'UNKNOWN'));
+        }
     }
 
     pg_cron_release(PG_PROFILE_FLOW_SWITCH_LOCK);
 
     return $turned;
+}
+
+/**
+ * How many flows the bell line of a done conversion tells of, null for no
+ * line: a new site has no profiles its people knew, and a conversion after an
+ * earlier one that made nothing more has no news. Pure.
+ *
+ * @param array $state
+ * @return int|null
+ */
+function pg_profile_flow_switch_bell($state)
+{
+    $before = (int) ($state['before'] ?? 0);
+    $made = count((array) $state['switched']) - $before;
+
+    return (!empty($state['new_site']) || (($before > 0) && ($made <= 0))) ? null : max(0, $made);
 }
 
 /**
