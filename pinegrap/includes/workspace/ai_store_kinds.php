@@ -942,7 +942,7 @@ function ws_change_write_return($viewer, $action, $record, $values)
  * @param string $to   the move, '' for one that writes to nobody
  * @param array  $done the answer of the return's function: ok, mailed,
  *                     mail_error
- * @return array told (lines), or empty
+ * @return array told (lines) and their kinds, or empty
  */
 function ws_ai_store_return_unmailed($to, $done)
 {
@@ -950,7 +950,7 @@ function ws_ai_store_return_unmailed($to, $done)
         return array();
     }
 
-    return array('told' => array(pg_return_mail_failure_text(lang('The customer could not be told by e-mail.'), (string) ($done['mail_error'] ?? ''))));
+    return ws_change_said_told(array(array(array('order' => 0), array(pg_return_mail_failure_text(lang('The customer could not be told by e-mail.'), (string) ($done['mail_error'] ?? ''))))));
 }
 
 /**

@@ -7852,8 +7852,9 @@ function ws_api_change_schema()
     );
 }
 
-// What POST /workspace/changes/{id}/apply answers with: the change, and what
-// its write has to say beside it.
+// What POST /workspace/changes/{id}/apply and /undo answer with: the change,
+// and what its write has to say beside it, as the caller may read it
+// (change_said.php).
 function ws_api_change_applied_schema()
 {
     return ws_api_change_schema() + array('warnings' => 'string[]');
@@ -8314,6 +8315,10 @@ function ws_api_changes_apply($params)
         ws_api_change_refused($result, $change);
     }
 
+    // To an application, by the scopes that read what each sentence names.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_scopes.php');
+    $scopes = ws_change_reader_scopes();
+    $result = ($scopes === null) ? $result : ws_change_said_answer($viewer, $result, db_item("SELECT * FROM ws_ai_changes WHERE id = '" . (int) $change['id'] . "'"), $scopes);
     ws_api_change_answer($viewer, $change['id'], array('warnings' => $result['warnings'] ?? array()));
 }
 
@@ -8355,7 +8360,7 @@ function ws_api_changes_undo($params)
         api_fail_validation($result['error']);
     }
 
-    ws_api_change_answer($viewer, $change['id']);
+    ws_api_change_answer($viewer, $change['id'], array('warnings' => $result['warnings'] ?? array()));
 }
 
 function ws_api_changes_dismiss($params)

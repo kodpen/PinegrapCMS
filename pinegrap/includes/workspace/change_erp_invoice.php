@@ -738,7 +738,7 @@ function ws_erp_invoice_warning($row)
  * @param array|null $record its seen is what the card showed
  * @param array      $values
  * @return array ok, error, id, made (a draft with its seen, a receipt), told
- *               (sentences for the person who pressed)
+ *               (sentences for who reads the change), kinds (change_said.php)
  */
 function ws_change_write_erp_invoice($viewer, $action, $record, $values)
 {
@@ -787,9 +787,8 @@ function ws_change_write_erp_invoice($viewer, $action, $record, $values)
     );
     ws_change_log(lang(array('string' => $words[$action], 'vars' => (string) db_value("SELECT full_number FROM erp_invoices WHERE id = '" . $id . "'"))));
 
-    return array('ok' => true, 'error' => '', 'id' => $id) + (isset($done['made']) ? array('made' => $done['made']) : array()) + array('told' => array_values(array_filter(array_map(function ($text) {
-        return trim(html_entity_decode(strip_tags((string) $text), ENT_QUOTES, 'UTF-8'));
-    }, $done['told']))));
+    return array('ok' => true, 'error' => '', 'id' => $id) + (isset($done['made']) ? array('made' => $done['made']) : array())
+        + array('told' => $done['told'], 'kinds' => $done['kinds']);
 }
 
 /**
@@ -798,7 +797,7 @@ function ws_change_write_erp_invoice($viewer, $action, $record, $values)
  * @param int    $id
  * @param int    $user_id
  * @param string $digest the draft the card showed
- * @return array error, told
+ * @return array error, told, kinds
  */
 function ws_erp_invoice_issue($id, $user_id, $digest)
 {
@@ -812,17 +811,16 @@ function ws_erp_invoice_issue($id, $user_id, $digest)
 
     $written = (array) ($issued['written_back'] ?? array());
 
-    return array('error' => '', 'told' => array_merge(
-        array(
+    return array('error' => '') + ws_change_said_told(array(
+        array(array('invoice' => $id), array(
             lang(array('string' => 'Invoice {var:1} created.', 'vars' => (string) $issued['full_number'])),
             erp_hours_list_refusal(erp_hours_list_seal($id)),
             (isset($written['invoice_shipment_date']) || isset($written['invoice_carrier'])) ? lang('The shipment date and the carrier were written onto the invoice, which had none.') : '',
-            erp_credit_issued_warning($id),
-        ),
-        erp_stock_sale_short_warnings($id),
-        erp_stock_fraction_warnings($id),
-        erp_stock_waiting_notices(),
-        array(erp_stock_measure_notice($id))
+        )),
+        array(array('invoice' => $id, 'erp_account' => 0), array(erp_credit_issued_warning($id))),
+        array(array('invoice' => $id, 'product' => 0), array_merge(erp_stock_sale_short_warnings($id), erp_stock_fraction_warnings($id))),
+        array(array('order' => 0, 'product' => 0), erp_stock_waiting_notices()),
+        array(array('invoice' => $id, 'product' => 0), array(erp_stock_measure_notice($id))),
     ));
 }
 
@@ -831,7 +829,7 @@ function ws_erp_invoice_issue($id, $user_id, $digest)
  *
  * @param int $id
  * @param int $user_id
- * @return array error, told
+ * @return array error, told, kinds
  */
 function ws_erp_invoice_send($id, $user_id)
 {
@@ -839,7 +837,7 @@ function ws_erp_invoice_send($id, $user_id)
     $sent = ((string) db_value($status) === 'created') ? erp_edoc_invoice_submit($id, $user_id) : erp_edoc_invoice_send($id, $user_id);
 
     if (!empty($sent['success'])) {
-        return array('error' => '', 'told' => array((string) ($sent['message'] ?? '')));
+        return array('error' => '') + ws_change_said_told(array(array(array('invoice' => (int) $id), array($sent['message'] ?? ''))));
     }
 
     // Taken by the provider, and refused at the hand-over that follows.
@@ -854,7 +852,7 @@ function ws_erp_invoice_send($id, $user_id)
  * @param int   $user_id
  * @param array $values
  * @param int   $before  the last e-mail the card knew of
- * @return array error, told
+ * @return array error, told, kinds
  */
 function ws_erp_invoice_email($id, $user_id, $values, $before)
 {
@@ -876,7 +874,8 @@ function ws_erp_invoice_email($id, $user_id, $values, $before)
         db_value("SELECT RELEASE_LOCK('" . $lock . "')");
     }
 
-    return array('error' => $error, 'told' => array(!empty($sent['official']) ? lang('The invoice was e-mailed, with the official copy of the e-document.') : lang('The invoice was e-mailed.')));
+    return array('error' => $error) + ws_change_said_told(array(array(array('invoice' => (int) $id),
+        array(!empty($sent['official']) ? lang('The invoice was e-mailed, with the official copy of the e-document.') : lang('The invoice was e-mailed.')))));
 }
 
 /**

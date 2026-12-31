@@ -1480,10 +1480,11 @@ function ws_assist_cards_map($viewer, $ids, $changes)
         }
 
         // The pictures a proposal puts, for a reader of its values, and what
-        // an approved change's write had to say, for who the job runs for.
+        // an applied change's write had to say, by the reader's own right.
         foreach ($card['rows'] as $at => $row) {
-            if (isset($said[(int) $row['change']]) && empty($row['closed'])) {
-                $card['rows'][$at]['said'] = $said[(int) $row['change']];
+            // A row closed to the reader holds the general line alone.
+            if (isset($said[(int) $row['change']])) {
+                $card['rows'][$at]['said'] = empty($row['closed']) ? $said[(int) $row['change']] : ws_change_said_general($said[(int) $row['change']]);
             }
 
             if (isset($pictures[(int) $row['change']]) && empty($row['closed']) && empty($entries[(int) $row['change']]['hidden'])) {
@@ -2169,7 +2170,8 @@ function ws_assist_card_stop($viewer, $job_id)
 function ws_assist_card_js_strings()
 {
     return array(
-        'assist_decided_for' => ws_assist_decided_line(),
+        'assist_decided_for' => ws_change_said_line(1, true),
+        'assist_decided_none' => ws_change_said_line(0, true),
         'assist_edited'      => lang('The proposal was changed. It still waits for a decision.'),
         'assist_apply_all'   => lang('Approve all'),
         'assist_apply_ask'   => ws_js_template('Apply the {var:1} change{suffix:1} you may decide?', 1),

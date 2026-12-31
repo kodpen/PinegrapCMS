@@ -54,6 +54,7 @@ function run(kind, reply) {
         }};
     var off = function () { return buttons.filter(function (one) { return one.disabled; }).map(function (one) { return one.kind; }).join(" "); };
     var h = {el: function () { return wrap; }, t: function (key) { return key; }, ask: function () { return Promise.resolve(true); },
+        changeApplied: function () { told.push("success"); },
         toast: function (text, tone) { told.push(tone); }, fail: function () { told.push("fail"); },
         api: function () { return new Promise(function (yes, no) { settle = function () { if (reply) { yes(reply); } else { no(new Error("offline")); } }; }); }};
     window.PGWsAssist.node({id: 1, assist: {job_id: 5, html: ""}}, {sync: function () { reads++; }}, h);

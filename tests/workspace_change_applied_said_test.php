@@ -116,36 +116,42 @@ function test_workspace_change_applied_said_talk_card()
 	pg_assert_contains('ws_talk_card_said(', pg_test_function_source('ws_talk_decide_all'), 'Apply all says it on each card');
 }
 
-// A change written for another person than who approved it: one general line
-// on the screen, in the answer and in the API's; in their own name, as it is.
+// A change written for another person than who approved it is answered by the
+// approver's own right on every road (change_said.php, its own test).
 function test_workspace_change_applied_said_own_name()
 {
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_deciders.php');
-	$done = array('ok' => true, 'warnings' => array('One', 'B'), 'bookings' => array('text' => 'B', 'label' => 'Open', 'url' => '/b'));
-	$line = array('warnings' => array(ws_assist_decided_line()), 'bookings' => null);
+	$refused = array('ok' => false, 'error' => 'No');
+	$waiting = array('ok' => true, 'waiting' => true);
 
-	pg_assert_same($done, ws_assist_decided_said($done, 7, 7), 'in their own name');
-	pg_assert_same(array_merge($done, $line), ws_assist_decided_said($done, 7, 8));
-	pg_assert_same(array_merge($done, $line), ws_assist_decided_said(array_merge($done, array('warnings' => array())), 7, 8), 'the same line when the write said nothing');
-	pg_assert_same(array(lang('The change was applied.')), ws_assist_decided_said($done, 7, 8, false)['warnings'], 'written for no person: nobody is pointed to');
-	pg_assert_same(array('ok' => false, 'error' => 'No'), ws_assist_decided_said(array('ok' => false, 'error' => 'No'), 7, 8), 'a refusal as it is');
+	pg_assert_same($refused, ws_change_said_answer(array('id' => 8, 'role' => 3), $refused, array('snapshot' => '')), 'a refusal as it is');
+	pg_assert_same($waiting, ws_change_said_answer(array('id' => 8, 'role' => 3), $waiting, array('snapshot' => '')), 'an approval that waits for others too');
 
 	// Every approval is written there, so each road answers with it.
-	$write = pg_test_function_source('ws_assist_decide_apply');
-	pg_assert_true(strpos($write, 'ws_assist_decided_keep((int) $id, $out[(int) $id]);') < strpos($write, 'ws_assist_decided_said($out[(int) $id], (int) $actor[\'id\'], (int) $by,'), 'kept whole, then said to who pressed');
+	pg_assert_contains('$out[(int) $id] = ws_change_said_answer(', pg_test_function_source('ws_assist_decide_apply'));
 	pg_assert_contains("\$result = ws_change_apply(\$viewer, (int) \$change['id']);", pg_test_function_source('ws_api_changes_apply'), 'the API writes by the same function');
-	pg_assert_contains("array('warnings' => \$result['warnings'] ?? array())", pg_test_function_source('ws_api_changes_apply'), 'and adds nothing of its own');
-	pg_assert_same(ws_assist_decided_line(), ws_assist_card_js_strings()['assist_decided_for'], 'the screen knows the line');
+
+	$words = ws_assist_card_js_strings();
+	pg_assert_same(ws_change_said_line(7, true), $words['assist_decided_for'], 'the screen knows the line');
+	pg_assert_same(ws_change_said_line(0, true), $words['assist_decided_none'], 'and the one that names nobody');
 }
 
-// The person the job runs for reads the sentences whole in the job's row.
+// The person the job runs for reads the sentences whole in the job's row,
+// the others by their own right.
 function test_workspace_change_applied_said_job_row()
 {
 	pg_assert_same('', ws_assist_card_said_html(array()));
 	pg_assert_same('<ul class="pg-text-meta mb-0"><li>A &lt;b&gt;</li><li>B <a href="/x?a=1&amp;b=2">Open</a></li></ul>',
 		ws_assist_card_said_html(array(array('text' => 'A <b>'), array('text' => 'B', 'label' => 'Open', 'url' => '/x?a=1&b=2'))));
 
-	// Another reader's jobs are not even asked of the database.
-	pg_assert_same(array(), ws_assist_decided_kept(array('id' => 8), array(array('id' => 1, 'actor_id' => 7), array('id' => 2, 'actor_id' => 0))));
-	pg_assert_contains("empty(\$row['closed'])", pg_test_function_source('ws_assist_cards_map'));
+	pg_assert_same(array(), ws_assist_decided_kept(array('id' => 8), array()));
+	$line = array('text' => ws_change_said_line(7, true));
+	pg_assert_same(array($line), ws_change_said_general(array(array('text' => 'Order #1042'), $line)), 'a row closed to the reader');
+	pg_assert_contains("empty(\$row['closed']) ? \$said[(int) \$row['change']] : ws_change_said_general(", pg_test_function_source('ws_assist_cards_map'));
+
+	$row = array('id' => 5, 'status' => 'applied', 'assist_job_id' => 4, 'snapshot' => json_encode(array('said_for' => 7, 'said' => array(
+		array('text' => 'Chosen', 'shown' => true), array('text' => 'Loose')))));
+	pg_assert_same(array('Chosen', 'Loose'), array_column(ws_change_said_card(array('id' => 7), $row, array(), true), 'text'), 'whole in the row');
+	pg_assert_same(array('Loose'), array_column(ws_change_said_card(array('id' => 7), $row), 'text'), 'a card says what was chosen itself');
+	pg_assert_same(array(ws_change_said_line(7, true)), array_column(ws_change_said_card(array('id' => 8), $row, array(), true), 'text'), 'nothing of no kind to another');
 }

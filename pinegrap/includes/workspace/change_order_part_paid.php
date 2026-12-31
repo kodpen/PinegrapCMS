@@ -294,7 +294,7 @@ function ws_order_part_paid_warning($part = 'receipt', $mail = false)
  * @param int   $order_id
  * @param array $values
  * @param array $seen     field => what the card was drawn on
- * @return array ok, error, made, told
+ * @return array ok, error, made, told, kinds
  */
 function ws_order_part_paid_write($viewer, $order_id, $values, $seen)
 {
@@ -321,5 +321,8 @@ function ws_order_part_paid_write($viewer, $order_id, $values, $seen)
     }
 
     return ($done['error'] !== '') ? array('ok' => false, 'error' => $done['error'])
-        : array('ok' => true, 'error' => '', 'made' => $done['made'], 'told' => array_merge($done['told'], array($rest ? lang('The order is marked as paid.') : lang('The order goes on waiting for the rest of its payment.'))));
+        : array('ok' => true, 'error' => '', 'made' => $done['made']) + ws_change_said_told(array(
+            array(array('receipt' => (int) $done['made']['id']), $done['told']),
+            array(array('order' => (int) $order_id), array($rest ? lang('The order is marked as paid.') : lang('The order goes on waiting for the rest of its payment.'))),
+        ));
 }

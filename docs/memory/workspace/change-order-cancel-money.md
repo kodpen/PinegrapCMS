@@ -15,7 +15,7 @@ module: ecommerce, order_cancel_parts, order_refund_attempts
 - `$outcome` is the cancel's own answer, given right after it: only that knows of a refused void of a pending payment, and the service's words.
 
 ## Where is it said?
-- In the writer's `notice` (`ws_change_write_order()`), so the press, the decision line, a scheduled action's or flow's result, the Site Log and `warnings` of `POST /workspace/changes/{id}/apply` carry it.
+- In the writer's `notice` (`ws_change_write_order()`), so the press, the card, the Site Log of a scheduled action or a flow, the result of a flow's box without a channel and `warnings` of `POST /workspace/changes/{id}/apply` carry it; no decision and no line of a channel does ([[workspace-change-said-by-right]]).
 - On the card: "Applied · 2 steps · $81.02 to give back by hand", the sentences and "Open the order" (`ws_order_money_told()`), in the `found` place that `assistant-looks-after-apply.md` describes, with `owed` true. A job's card and a past conversation say the words as well.
 - `left_to_do` of a change in the API, empty when `hidden`.
 - To an assistant: the card's state in its talk and in `read_card` (`ws_order_money_state_told()`), for an asker who may read the values.

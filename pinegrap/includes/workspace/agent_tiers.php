@@ -1363,12 +1363,19 @@ function ws_agent_change_undo($viewer, $change_id, $reverse = null)
     $site = $named ? array() : ws_change_site_after($type, $reverse['action'], (int) $change['record_id'], $site);
     $shown = $site ? array(implode(' · ', ws_change_site_lines($types[$type], $type, $site))) : array();
 
-    $body = implode("\n", array_merge(array($body), $named ? ws_change_notice_lines($done) : $shown));
+    $body = implode("\n", array_merge(array($body), $named ? array() : $shown));
+
+    // What the write had to say is kept with the change, for its card, beside
+    // what applying it said; no message's text holds it (change_said.php).
+    $job = ((int) ($change['assist_job_id'] ?? 0) > 0) ? ws_assist_job((int) $change['assist_job_id']) : null;
+    ws_change_said_keep((int) $change['id'], $job ? (int) $job['actor_id'] : (int) $change['decided_by'], ws_change_said_list(array_merge(ws_change_notice_lines($done), (array) ($done['told'] ?? array())), (array) ($done['kinds'] ?? array()), $done['bookings'] ?? null), 'undo_said');
 
     // The undo took a product off sale: where it goes on being sold.
     $off_sale = $named ? ws_off_sale_said(ws_off_sale_facts_after($type, $reverse['action'], $laid['record'], $values, $done)) : '';
 
-    return ws_agent_undo_said($viewer, $change, $channel, $body . (($off_sale !== '') ? "\n" . $off_sale : ''));
+    $answer = ws_agent_undo_said($viewer, $change, $channel, $body . (($off_sale !== '') ? "\n" . $off_sale : ''));
+
+    return ws_change_said_answer($viewer, $answer, db_item("SELECT * FROM ws_ai_changes WHERE id = '" . (int) $change['id'] . "'"), null, 'undo_said');
 }
 
 /**

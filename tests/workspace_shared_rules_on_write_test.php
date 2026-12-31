@@ -38,6 +38,8 @@ function workspace_shared_rules_on_write_run($names, $fakes, $script)
 	$code = preg_replace('/^\s*require_once\(PG_FUNCTIONS_DIR[^\n]*\n/m', '', $code);
 
 	$result = pg_test_php_run(<<<'PHP'
+define('PG_FUNCTIONS_DIR', $pg_dir);
+require $pg_dir . '/includes/workspace/change_said.php';
 $asked = array();
 function lang($text) { return is_array($text) ? str_replace('{var:1}', is_array($text['vars']) ? $text['vars'][0] : $text['vars'], $text['string']) : $text; }
 function e($text) { return addslashes($text); }

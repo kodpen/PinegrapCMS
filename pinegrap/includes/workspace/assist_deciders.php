@@ -424,66 +424,9 @@ function ws_assist_decide_count($viewer, $job, $settings, $id, $decision)
 }
 
 /**
- * The answer of a change just written, for the person whose approval
- * completed it: whole when it was written in their own name. Written in
- * another's, one general line stands in place of what the write had to say,
- * whether it had anything to say or not. Pure but for lang().
- *
- * @param array $done   ws_change_apply()'s answer
- * @param int   $writer the person it was written for
- * @param int   $by     who approved it
- * @param bool  $person whether the writer is a person, who reads the job's row
- * @return array
- */
-function ws_assist_decided_said($done, $writer, $by, $person = true)
-{
-    if (((int) $writer !== (int) $by) && !empty($done['ok'])) {
-        $done['warnings'] = array($person ? ws_assist_decided_line() : lang('The change was applied.'));
-        $done['bookings'] = null;
-    }
-
-    return $done;
-}
-
-/**
- * The line that stands in place of what a write had to say. Pure but for
- * lang().
- *
- * @return string
- */
-function ws_assist_decided_line()
-{
-    return lang('The change was applied. The person the job runs for sees the details in the job\'s row.');
-}
-
-/**
- * Keeps what the write of a change had to say with the change, for the
- * person it was written for (ws_assist_decided_kept()).
- *
- * @param int   $change_id
- * @param array $done      ws_change_apply()'s answer
- */
-function ws_assist_decided_keep($change_id, $done)
-{
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_cards.php');
-    $said = ws_talk_card_said(array(), $done)['said'] ?? array();
-
-    if (!$said) {
-        return;
-    }
-
-    $row = db_item("SELECT action, snapshot FROM ws_ai_changes WHERE id = '" . (int) $change_id . "'");
-    $held = is_array($row) ? (((string) $row['snapshot'] === '') ? array() : json_decode((string) $row['snapshot'], true)) : null;
-
-    // The snapshot of a bulk change is its progress, written as it goes on.
-    if (is_array($held) && ((string) $row['action'] !== 'bulk')) {
-        db_q("UPDATE ws_ai_changes SET snapshot = ? WHERE id = ?", array(json_encode(array('said' => $said) + $held, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR), (int) $change_id));
-    }
-}
-
-/**
- * What was kept with the applied changes of the jobs that run for this
- * reader, and of no other job.
+ * What was kept with the applied changes of these jobs, for a reader: whole
+ * for the person the job runs for, else each sentence by the reader's own
+ * right (change_said.php).
  *
  * @param array   $viewer
  * @param array[] $jobs   ws_assist_jobs
@@ -491,21 +434,14 @@ function ws_assist_decided_keep($change_id, $done)
  */
 function ws_assist_decided_kept($viewer, $jobs)
 {
-    $own = array();
-
-    foreach ((array) $jobs as $job) {
-        if (((int) $job['actor_id'] > 0) && ((int) $job['actor_id'] === (int) $viewer['id'])) {
-            $own[] = (int) $job['id'];
-        }
-    }
-
+    $ids = array_map('intval', array_column((array) $jobs, 'id'));
     $out = array();
 
-    foreach ($own ? (array) db_items("SELECT id, snapshot FROM ws_ai_changes WHERE assist_job_id IN (" . implode(',', $own) . ") AND status = 'applied' AND snapshot LIKE '%\"said\":%'") : array() as $row) {
-        $held = json_decode((string) $row['snapshot'], true);
+    foreach ($ids ? (array) db_items("SELECT * FROM ws_ai_changes WHERE assist_job_id IN (" . implode(',', $ids) . ") AND status IN ('applied', 'undone') AND snapshot LIKE '%said\":%'") : array() as $row) {
+        $said = ws_change_said_card($viewer, $row, array(), true);
 
-        if (is_array($held) && is_array($held['said'] ?? null)) {
-            $out[(int) $row['id']] = $held['said'];
+        if ($said) {
+            $out[(int) $row['id']] = $said;
         }
     }
 
@@ -585,9 +521,11 @@ function ws_assist_decide_apply($job, $ids, $by_app, $by)
         if ($out[(int) $id]['ok'] && ((int) $by > 0)) {
             db("UPDATE ws_ai_changes SET decided_by = '" . (int) $by . "' WHERE id = '" . (int) $id . "' AND status = 'applied'");
 
+            // What the write said, to who approved by their own right.
+            $reader = ((int) $by !== (int) $actor['id']) ? ws_ai_viewer((int) $by) : null;
+
             if ((int) $by !== (int) $actor['id']) {
-                ws_assist_decided_keep((int) $id, $out[(int) $id]);
-                $out[(int) $id] = ws_assist_decided_said($out[(int) $id], (int) $actor['id'], (int) $by, !pg_user_id_is_keeper($actor['id']));
+                $out[(int) $id] = ws_change_said_answer($reader ?: array('id' => (int) $by, 'role' => 9), $out[(int) $id], db_item("SELECT * FROM ws_ai_changes WHERE id = '" . (int) $id . "'"));
             }
         }
     }

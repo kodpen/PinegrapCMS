@@ -83,6 +83,9 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/user_ways_in_line.php');
 // Who reads a change's values, and what its record is called.
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_names.php');
 
+// What a write has to say beside the change, and who reads each sentence.
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_said.php');
+
 /**
  * The most changes one answer may carry.
  */
@@ -6770,6 +6773,9 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
         $out = ws_change_chain_entries($rows, $out);
     }
 
+    // What their writes had to say, as this reader may read it.
+    $out = ws_change_said_told_cards($viewer, $rows, $out);
+
     return ws_change_cards_told($rows, $out);
 }
 
@@ -7567,6 +7573,7 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
     // The pictures put, by name and with a photo's credit.
     if ($pictures !== null) {
         $done['notice'] = trim((string) ($done['notice'] ?? '') . "\n" . $pictures['said']);
+        $done['kinds'] = ($done['kinds'] ?? array()) + ws_change_said_kinds($pictures['said'], array($type => $record_id));
         ws_change_log($pictures['said']);
     }
 
@@ -7583,38 +7590,39 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
     }
 
     // The statements of a person it completed a submission without: a job's
-    // record says it, else the decision.
+    // record says it, else the card.
     if (!empty($done['left'])) {
         if ((int) ($change['assist_job_id'] ?? 0) > 0) {
             ws_assist_log((int) $change['assist_job_id'], 'box_left', array('record_type' => $type, 'record_id' => $record_id, 'box' => mb_substr(implode(' · ', $done['left']), 0, 255)));
         } else {
-            $done['notice'] = trim((string) ($done['notice'] ?? '') . "\n" . lang(array('string' => 'Left empty, as only a person ticks it for themselves: {var:1}', 'vars' => implode(' · ', $done['left']))));
+            $left_said = lang(array('string' => 'Left empty, as only a person ticks it for themselves: {var:1}', 'vars' => implode(' · ', $done['left'])));
+            $done['notice'] = trim((string) ($done['notice'] ?? '') . "\n" . $left_said);
+            $done['kinds'] = ($done['kinds'] ?? array()) + ws_change_said_kinds($left_said, array($type => $record_id));
         }
     }
 
     // What the writer has to say beside the change itself, such as where a
-    // cancelled order's units went: in the decision, and to who applied it,
-    // as a change on a task leaves no decision.
-    $notice = (string) ($done['notice'] ?? '');
-    $warnings = ws_change_notice_lines($done);
+    // cancelled order's units went: kept with the change, each sentence with
+    // the kinds of record it names, and read there by each reader's own right
+    // (change_said.php). No message's text holds it.
+    $warnings = array_merge(ws_change_notice_lines($done), (array) ($done['told'] ?? array()));
+    $kinds = (array) ($done['kinds'] ?? array());
 
-    // What a document's step said names it, so only who applied it reads it.
-    $warnings = array_merge($warnings, (array) ($done['told'] ?? array()));
-
-    // The bookings a leave falls on are told to who applied it alone
-    // (ws_ai_pk_plan_bookings()).
+    // The bookings a leave falls on (ws_ai_pk_plan_bookings()).
     $bookings = $done['bookings'] ?? null;
 
     if ($bookings !== null) {
         $warnings[] = $bookings['text'];
     }
 
-    // What was left out: by name to who applied it, by kind in the decision.
-    // The change keeps what was written.
+    // What was left out, by name; the card says it too, to each reader as
+    // they may name it. The change keeps what was written.
+    $tags_said = '';
+
     if (!empty($laid['tags_gone'])) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_gone.php');
-        $warnings[] = ws_change_tags_out($laid['tags_words']);
-        $notice = trim($notice . "\n" . ws_change_tags_out(ws_change_tags_words($laid['tags_gone'])));
+        $tags_said = ws_change_tags_out($laid['tags_words']);
+        $warnings[] = $tags_said;
         $change['fields'] = (string) json_encode($fields, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         db_q("UPDATE ws_ai_changes SET fields = ? WHERE id = ?", array($change['fields'], (int) $change['id']));
     }
@@ -7625,6 +7633,7 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
 
     if ($ways_in !== '') {
         $warnings[] = $ways_in;
+        $kinds += ws_change_said_kinds($ways_in, array($type => $record_id));
     }
 
     // So is what a task's change altered (task_whole.php).
@@ -7659,7 +7668,11 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
         ws_change_choices_keep((int) $change['id'], $kept);
         $chosen = ws_change_choices_said($types[$type]['choices'], $kept);
         $warnings = array_merge($warnings, $set ? $chosen : array());
+        $kinds += ws_change_said_kinds($chosen, array($type => $record_id));
     }
+
+    // Its card says these by itself, to each reader as they may read them.
+    $said = ws_change_said_list($warnings, $kinds, $bookings, array_merge($chosen, array($ways_in, $tags_said)));
 
     // The document it wrote is linked from its card; a chain keeps its steps'.
     if (($chain === 0) && (isset($done['made']) || isset($done['invoice_id']))) {
@@ -7672,6 +7685,7 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
     // What a record of the memory says goes into no decision, which the
     // place's assistants would read: its card alone tells it.
     if (($channel === null) || ($chain > 0) || ($type === 'memory_record')) {
+        ws_change_said_keep((int) $change['id'], (int) $viewer['id'], $said);
         db("UPDATE ws_ai_changes SET status = 'applied', error = '', record_id = '" . $record_id . "',
                 decided_by = '" . (int) $viewer['id'] . "', decided_at = '" . time() . "'" . (($by_kind !== '') ? ", applied_by_kind = '" . $by_kind . "'" : '') . "
             WHERE id = '" . (int) $change['id'] . "'");
@@ -7700,12 +7714,6 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_publish.php');
         $body = (ws_keeper_change_publishes($change) && ws_keeper_publication_alone($fields))
             ? lang(array('string' => '{var:1} was published on the site.', 'vars' => '<#form:' . $record_id . '>')) : $body;
-    }
-
-    // What goes beside the change is about the record as well; who applied it
-    // is told it either way.
-    if (($notice !== '') && $named) {
-        $body .= "\n" . $notice;
     }
 
     if ($chosen && $named) {
@@ -7770,6 +7778,7 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
         db_q("UPDATE ws_ai_changes SET snapshot = ? WHERE id = ?", array(ws_standing_kept($change['snapshot'] ?? '', $standing), (int) $change['id']));
     }
 
+    ws_change_said_keep((int) $change['id'], (int) $viewer['id'], $said);
     db("UPDATE ws_ai_changes SET status = 'applied', error = '', record_id = '" . $record_id . "', decision_message_id = '" . $decision_id . "',
             decided_by = '" . (int) $viewer['id'] . "', decided_at = '" . time() . "'" . (($by_kind !== '') ? ", applied_by_kind = '" . $by_kind . "'" : '') . "
         WHERE id = '" . (int) $change['id'] . "'");
@@ -8925,7 +8934,9 @@ function ws_change_write_product($viewer, $action, $record, $values)
         return array('ok' => false, 'error' => $refused, 'id' => (int) $record['id']);
     }
 
-    return array('ok' => true, 'error' => '', 'id' => (int) $record['id'], 'notice' => pg_stock_closed_forgotten_text())
+    $forgotten = pg_stock_closed_forgotten_text();
+
+    return array('ok' => true, 'error' => '', 'id' => (int) $record['id'], 'notice' => $forgotten, 'kinds' => ws_change_said_kinds($forgotten, array('product' => (int) $record['id'])))
         + (empty($alts_was) ? array() : array('alts_was' => $alts_was));
 }
 
@@ -9045,6 +9056,13 @@ function ws_change_write_order($viewer, $action, $record, $values)
 
     $status = $values['status'] ?? null;
     $notice = '';
+    $id = (int) $record['id'];
+    $kinds = array();
+    // One more sentence, and the kinds of record it names.
+    $say = function ($text, $names = array()) use (&$notice, &$kinds, $id) {
+        $notice = trim($notice . "\n" . $text);
+        $kinds += ws_change_said_kinds($text, array('order' => $id) + $names);
+    };
     $move = ($status === null) ? 'none' : pg_order_status_move((string) $record['status'], (string) $status);
 
     if ($move === 'refuse') {
@@ -9082,27 +9100,27 @@ function ws_change_write_order($viewer, $action, $record, $values)
             return array('ok' => false, 'error' => (string) ($outcome['message'] ?? lang('The order could not be cancelled.')), 'id' => 0);
         }
 
+        // The order is cancelled whether or not its payment went back.
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_money_left.php');
+        $left = ws_order_money_notice((int) $record['id'], ($outcome['status'] === 'success') ? $outcome : null);
+        $say(implode("\n", $left['lines'] ?? array()));
+
         // Units back at a stock location where they are not for sale.
         if ((int) ($outcome['stock_put_back'] ?? 0) > 0) {
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_put_back_note.php');
-            $notice = implode(' ', array_map('pg_stock_put_back_note_text', pg_stock_put_back_notes((int) $record['id'])));
+            $say(implode("\n", array_map('pg_stock_put_back_note_text', pg_stock_put_back_notes((int) $record['id']))), array('product' => 0));
         }
 
         // A contact group the buyer is still in.
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_group_left.php');
         foreach (pg_order_group_left_notes((int) $record['id']) as $group_note) {
-            $notice = trim($notice . ' ' . pg_order_group_left_text($group_note['group_name']));
+            $say(pg_order_group_left_text($group_note['group_name']), array('contact_group' => 0));
         }
 
         // A booking that could not be cancelled with it is not left unsaid.
         foreach (pg_booking_deposit_cancel_notices($outcome['booking'] ?? null, false) as $booking_notice) {
-            $notice = trim($notice . ' ' . $booking_notice['text']);
+            $say($booking_notice['text'], array('booking' => (int) $outcome['booking']['facts']['id']));
         }
-
-        // The order is cancelled whether or not its payment went back.
-        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_money_left.php');
-        $left = ws_order_money_notice((int) $record['id'], ($outcome['status'] === 'success') ? $outcome : null);
-        $notice = trim(implode("\n", $left['lines'] ?? array()) . "\n" . $notice);
     } elseif (($move === 'restore') || ($move === 'set')) {
         if ($move === 'restore') {
             // False when another request took the order out of cancelled
@@ -9120,11 +9138,11 @@ function ws_change_write_order($viewer, $action, $record, $values)
 
             // Its one-use key code stays with the order that used it since.
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_key_code.php');
-            $notice = trim($notice . ' ' . pg_order_key_code_elsewhere_text((int) $record['id']));
+            $say(pg_order_key_code_elsewhere_text((int) $record['id']));
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_staff.php');
-            $notice = trim($notice . ' ' . pg_withdrawal_restored_text((int) $record['id']));
-            $notice = trim($notice . ' ' . pg_preorder_restore_notice($restored_over));
-            $notice = trim($notice . ' ' . $restored_places);
+            $say(pg_withdrawal_restored_text((int) $record['id']));
+            $say(pg_preorder_restore_notice($restored_over));
+            $say($restored_places);
         } else {
             // Only while the order still has the status it was read with: a
             // cancellation that came in between is not written over by hand.
@@ -9189,19 +9207,19 @@ function ws_change_write_order($viewer, $action, $record, $values)
         }
 
         if (!empty($outcome['units_added'])) {
-            $notice = trim($notice . "\n" . pg_units_left_saved_text($outcome['units_added']));
+            $say(pg_units_left_saved_text($outcome['units_added']));
         }
 
         $kept = ws_change_order_tracking_kept((array) ($record['__tracking_numbers'] ?? array()), (array) $values['tracking_numbers'], ws_change_order_tracking($record['id']));
 
         if ($kept) {
-            $notice = trim($notice . "\n" . lang(array('string' => 'Recorded on the order meanwhile and kept: {var:1}.', 'vars' => implode(', ', $kept))));
+            $say(lang(array('string' => 'Recorded on the order meanwhile and kept: {var:1}.', 'vars' => implode(', ', $kept))));
         }
     }
 
     ws_change_log(lang(array('string' => 'Order ({var:1}) was changed in the Workspace, on Claude\'s proposal.', 'vars' => $record['order_number'])));
 
-    return array('ok' => true, 'error' => '', 'id' => (int) $record['id'], 'notice' => $notice);
+    return array('ok' => true, 'error' => '', 'id' => (int) $record['id'], 'notice' => $notice, 'kinds' => $kinds);
 }
 
 /**
@@ -9810,7 +9828,8 @@ function ws_change_write_erp_quote($viewer, $action, $record, $values)
             'vars'   => (string) ($record['full_number'] ?? ''),
         )));
 
-        return array('ok' => true, 'error' => '', 'id' => (int) $record['id'], 'invoice_id' => (int) $made['invoice_id'], 'notice' => (string) ($made['notice'] ?? ''));
+        return array('ok' => true, 'error' => '', 'id' => (int) $record['id'], 'invoice_id' => (int) $made['invoice_id'], 'notice' => (string) ($made['notice'] ?? ''),
+            'kinds' => ws_change_said_kinds($made['notice'] ?? '', array('erp_quote' => (int) $record['id'], 'invoice' => (int) $made['invoice_id'])));
     }
 
     if ($action !== 'create') {
@@ -10318,14 +10337,15 @@ function ws_change_write_form($viewer, $action, $record, $values)
         }
     };
 
-    $leave = function () use ($id, $viewer, $sender_leaves, &$notice) {
+    $kinds = array();
+    $leave = function () use ($id, $viewer, $sender_leaves, &$notice, &$kinds) {
         $sender = $sender_leaves ? pg_record_sender($id) : null;
 
         if ($sender !== null) {
             $left = pg_record_sender_leave($id, (int) $sender['user_id'], ws_account_username($viewer['id']), (int) $viewer['id']);
-            // The decision is read by the whole channel: no order is named.
-            $notice = implode("\n", array_filter(array_merge(array(pg_record_sender_texts($left, lang('The account that sent it'))['warning']),
-                array_map('html_entity_decode', array_column(pg_record_sender_fee_notices($left, false), 'html')))));
+            $fees = array_map('html_entity_decode', array_column(pg_record_sender_fee_notices($left, false), 'html'));
+            $notice = implode("\n", array_filter(array_merge(array(pg_record_sender_texts($left, lang('The account that sent it'))['warning']), $fees)));
+            $kinds = ws_change_said_kinds($fees, array('form' => $id, 'order' => 0));
         }
     };
 
@@ -10374,7 +10394,8 @@ function ws_change_write_form($viewer, $action, $record, $values)
 
     ws_change_log(lang(array('string' => 'The submitted form ({var:1}) was changed in the Workspace, on Claude\'s proposal.', 'vars' => (string) $record['reference_code'])));
 
-    return array('ok' => true, 'error' => '', 'id' => $id, 'notice' => $notice) + (empty($left) ? array() : array('left' => $left));
+    return array('ok' => true, 'error' => '', 'id' => $id, 'notice' => $notice, 'kinds' => $kinds + ws_change_said_kinds($notice, array('form' => $id)))
+        + (empty($left) ? array() : array('left' => $left));
 }
 
 /**
@@ -11058,6 +11079,7 @@ function ws_change_write_calendar_event($viewer, $action, $record, $values)
     if ($clears) {
         $done['dates_was'] = array('numbers' => $dates, 'repeat' => ws_change_calendar_event_repeat($record));
         $done['notice'] = ((int) ($record['recurrence'] ?? 0) === 1) ? ws_change_calendar_event_dates_words(count($dates)) : '';
+        $done['kinds'] = ws_change_said_kinds($done['notice'], array('calendar_event' => $id));
     }
 
     return $done;
@@ -11298,5 +11320,7 @@ function ws_change_write_setting($viewer, $action, $record, $values)
 
     ws_change_log($line);
 
-    return array('ok' => true, 'error' => '', 'id' => 1, 'notice' => implode("\n", $done['said']));
+    // They name campaigns, pages, texts and feeds together, which no one right
+    // reads: for who applied it alone.
+    return array('ok' => true, 'error' => '', 'id' => 1, 'notice' => implode("\n", $done['said']), 'kinds' => array());
 }

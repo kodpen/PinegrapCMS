@@ -11,7 +11,7 @@ module: erp_make_list
 - The card merged two equal lines into one: "79 x 24" twice used 24 instead of being refused as the panel and the API do. The lists of `erp_make` are marked `'each'` in `ws_change_value()`, which keeps every entry.
 - A list sent as one text broke at a decimal comma: "76 x 1,5" was read as one of 76 and one of product 5. In an `'each'` field a comma before a digit ends no entry.
 - The card did not name the materials without a cost, which the form's result and the API's dry run (`uncosted`) do: `ws_erp_make_create_warning()`.
-- A make undone on a card after a sale did not say that the stock no longer held all the pieces: now in the decision, in the words of the make's screen.
+- A make undone on a card after a sale did not say that the stock no longer held all the pieces: now on the card and in the answer, in the words of the make's screen.
 - The New make form that came back refused, or filled by "Enter it again", showed no code: sizes with one name could not be told apart. Its rows carry `data-erp-sku`.
 
 ## What was tried and read right?
