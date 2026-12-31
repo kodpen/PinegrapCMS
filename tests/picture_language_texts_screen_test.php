@@ -424,3 +424,26 @@ function test_picture_texts_screen_a_refused_save_reads_the_new_texts()
 	pg_assert_same(array(1, '1=x,2=y', 'said', false, false, false), $r['unread'], 'a list that cannot be read leaves the boxes');
 	pg_assert_same(array(0, '1=x,2=y', 'said', false, false, false), $r['refused'], 'any other refusal reads nothing');
 }
+
+// "Changes not saved yet are not in these pictures." goes once Ctrl+S saved
+// them under the open list.
+function test_picture_texts_screen_the_unsaved_note_goes_with_a_save()
+{
+	$source = str_replace("\r", '', (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_artboard.js'));
+	pg_assert_same(1, preg_match('/^    Editor\.prototype\.showLanguages = function \(\) \{\n.*?^    \};/ms', $source, $show));
+
+	$r = picture_texts_screen_node('function Editor() {}
+		var t = function (key) { return key; }, langNote = function () { return ""; }, el = function () { return {}; };
+		' . $show[0] . '
+		var shown = function (dirty) {
+			var e = new Editor(), list = { setAttribute: function () {}, appendChild: function () {} };
+			Object.assign(e, { dirty: dirty, langList: list, confirmBox: { contains: function () { return true; } }, langData: null, langNoteEl: {}, langOldEl: {}, langUnsavedEl: {}, langAll: {} });
+			e.showLanguages();
+			return !e.langUnsavedEl.hidden;
+		};
+		out.shown = [shown(true), shown(false)];');
+
+	if ($r !== null) {
+		pg_assert_same(array(true, false), $r['shown']);
+	}
+}
