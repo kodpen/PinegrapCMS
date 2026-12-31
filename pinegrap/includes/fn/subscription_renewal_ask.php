@@ -386,7 +386,8 @@ function pg_subscription_renewal_ask_row($found, $now, array $io)
 }
 
 /**
- * Asks about every held row's charge. A service not reached three times in a
+ * Asks about every held row's charge, after the charges no row waits for any
+ * more (includes/fn/subscription_renewal_left.php). A service not reached three times in a
  * row is not asked again in this run.
  *
  * @param int   $now
@@ -405,6 +406,13 @@ function pg_subscription_renewals_ask_held($now, array $io)
     $io['waited'] = function ($reason, $since) use (&$again) {
         $again = $since;
     };
+
+    // First the charges no row waits for: a row a run left held without its
+    // event is one of the held rows from then on.
+    if (isset($io['left'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_renewal_left.php');
+        pg_subscription_renewals_left_run($now, $io + pg_subscription_renewal_left_io());
+    }
 
     while ($rows = call_user_func($io['held'], $last, 25)) {
         foreach ($rows as $found) {
@@ -479,6 +487,19 @@ function pg_subscription_renewal_ask_io()
         'unsent_since' => function ($id, $since) {
             return (int) db_value("SELECT MIN(created_at) FROM subscription_events
                 WHERE (subscription_id = '" . e((int) $id) . "') AND (kind = 'renewal_unsent') AND (created_at >= '" . e((int) $since) . "')");
+        },
+        // The rows of includes/fn/subscription_renewal_left.php.
+        'left' => function ($now, $after_id, $count) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_renewal_left.php');
+            $result = db_q(pg_subscription_renewal_left_sql(), array((int) $now - pg_subscription_renewal_ask_wait(),
+                (int) $now - pg_subscription_renewal_left_days() * 86400, (int) $after_id, (int) $count));
+            $rows = array();
+
+            while ($result && ($found = mysqli_fetch_assoc($result))) {
+                $rows[] = $found;
+            }
+
+            return $rows;
         },
         'card_unknown_noted' => 'pg_subscription_card_unknown_noted',
         'held' => function ($after_id, $count) {

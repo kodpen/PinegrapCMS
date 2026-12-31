@@ -3613,6 +3613,7 @@
     "Nobody is waiting for this desk.": "Bu masa için bekleyen kimse yok.",
     "Nobody is waiting in this category, or the place was already given.": "Bu kategoride bekleyen yok ya da yer zaten verildi.",
     "Nobody is waiting.": "Bekleyen kimse yok.",
+    "Nobody knows whether a renewal payment of subscription {var:1} was taken: {var:2} gives no answer about it and no order holds it. Look for {var:3} on its own screen.": "Abonelik {var:1} için bir yenileme ödemesinin alınıp alınmadığı bilinmiyor: {var:2} yanıt vermiyor ve bu ödemenin siparişi yok. Ödemeyi servisin kendi ekranında {var:3} ile arayın.",
     "Nobody matches \"{var:1}\".": "\"{var:1}\" ile eşleşen kimse yok.",
     "Nobody matches the search.": "Aramayla eşleşen kimse yok.",
     "Nobody named": "Kimse belirtilmedi",

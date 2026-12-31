@@ -7459,6 +7459,7 @@
     "Subscription request not found": "Abonelik talebi bulunamadı",
     "Subscription {var:1}": "{var:1} numaralı abonelik",
     "Subscription {var:1} of this application already has the same address and events.": "Bu uygulamanın {var:1} numaralı aboneliği zaten aynı adrese ve aynı olaylara sahip.",
+    "Subscription {var:1} was cancelled while a payment was open, and {var:2} says that it was taken ({var:3}). No order was written: refund it there if it is not owed.": "Abonelik {var:1} bir ödemesi sonuçlanmadan iptal edildi, {var:2} ise paranın alındığını söylüyor ({var:3}). Sipariş yazılmadı: borç değilse parayı oradan iade edin.",
     "Subscription {var:1} was moved in the Workspace: {var:2}": "{var:1} aboneliği Çalışma Alanı'nda değiştirildi: {var:2}",
     "Subscription {var:1} was renewed and paid, but its order could not be written. Payment: {var:2}": "{var:1} numaralı abonelik yenilendi ve ödendi, ancak siparişi yazılamadı. Ödeme: {var:2}",
     "Subscription: charged when you order, then again {var:1} until it is cancelled.": "Abonelik: sipariş verdiğinizde, sonra iptal edilene kadar {var:1} yeniden tahsil edilir.",

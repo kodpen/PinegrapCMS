@@ -135,16 +135,49 @@ function renewal_ask_test_io(array &$rows, array &$events, array &$service)
 			return true;
 		},
 		'write_order' => function ($row, $first, $answer) use (&$service) {
+			if (($service['cut'] ?? '') === 'order') {
+				throw new RuntimeException('the run ends here');
+			}
+
 			$service['orders'][] = array((int) $row['id'], (int) $row['amount'], $answer['transaction_id']);
 
 			return 880;
+		},
+		// The notes of an earlier half hour; the row's state is the code's to tell.
+		'left' => function ($now, $after_id, $count) use (&$rows, $of) {
+			$found = array();
+
+			foreach ($rows as $id => $row) {
+				$open = $of($id, array('renewal_sent'));
+
+				if (($id > $after_id) && $open && (end($open)['created_at'] <= $now - pg_subscription_renewal_ask_wait())) {
+					$found[] = array('id' => $id, 'driver' => $row['driver'], 'card_ref' => $row['card_ref']);
+				}
+			}
+
+			return array_slice($found, 0, $count);
+		},
+		'left_kinds' => function ($id, $note_id) use (&$events) {
+			return array_column(array_filter($events, function ($event) use ($id, $note_id) {
+				return $event && ($event['subscription_id'] === (int) $id) && ($event['id'] > $note_id);
+			}), 'kind');
+		},
+		'left_order' => function ($payment, $user_id) use (&$service) {
+			return in_array($payment, array_column($service['orders'] ?? array(), 2), true) ? 880 : 0;
+		},
+		'left_told' => function ($id, $line, $once) use (&$service) {
+			$service['told'][] = $line;
 		},
 		'recorded' => function ($id, $transaction_id) use (&$service) {
 			return in_array($transaction_id, array_column($service['orders'] ?? array(), 2), true);
 		},
 		'log' => function ($message) {
 		},
-		'event' => function ($id, $kind, $order_id, $amount, $detail, $remote = '') use ($add) {
+		'event' => function ($id, $kind, $order_id, $amount, $detail, $remote = '') use ($add, &$service) {
+			if (($service['cut'] ?? '') === $kind) {
+				throw new RuntimeException('the run ends here');
+			}
+
 			return $add($id, $kind, $amount, $detail);
 		},
 		'mail' => function ($id, $event_id, $event, $before, $after) use (&$service) {
@@ -366,13 +399,120 @@ function test_renewal_ask_a_run_cut_short_asks_before_it_charges()
 	pg_assert_same(array(), $service['charges']);
 	pg_assert_same(0, $rows[7]['next_charge_at']);
 
-	// A note of the attempt before is no question.
+	// A note of the attempt before, whose outcome is written, is no question.
 	$rows = array(7 => renewal_ask_test_row(array('retry_count' => '1')));
-	$events = array($note);
+	$events = array($note, array('id' => 2, 'kind' => 'renewal_failed') + $note);
 	$service = array('charge' => renewal_ask_test_paid(), 'ask' => null);
 	renewal_ask_test_day($sent_at + 86400, $rows, $events, $service);
 	pg_assert_same(array(), $service['asks']);
 	pg_assert_same(1, count($service['charges']));
+}
+
+// A run that ends at $cut: before the order, or before an event of that kind.
+function renewal_ask_test_cut($cut, $now, array &$rows, array &$events, array &$service)
+{
+	$service['cut'] = $cut;
+
+	try {
+		renewal_ask_test_day($now, $rows, $events, $service);
+		pg_assert_true(false, 'the run was cut at ' . $cut);
+	} catch (RuntimeException $exception) {
+	}
+
+	$service['cut'] = '';
+}
+
+function test_renewal_ask_a_run_cut_after_the_row_moved_is_made_whole()
+{
+	$now = mktime(4, 0, 0, 3, 31, 2027);
+
+	// The money was taken and the row stands at the next month: the order and
+	// its event are written the next day, once, and no second charge is sent.
+	foreach (array('order' => 1, 'renewed' => 0) as $cut => $mailed) {
+		$rows = array(7 => renewal_ask_test_row());
+		$events = array();
+		$service = array('charge' => renewal_ask_test_paid(), 'ask' => renewal_ask_test_paid(), 'orders' => array());
+		renewal_ask_test_cut($cut, $now, $rows, $events, $service);
+		$next = $rows[7]['next_charge_at'];
+		pg_assert_same(array('renewal_sent'), renewal_ask_test_kinds($events), $cut);
+
+		renewal_ask_test_day($now + 86400, $rows, $events, $service);
+		pg_assert_same(array(array(7, 17688, 'pi_1')), $service['orders'], $cut . ': one order');
+		pg_assert_same(array('renewed'), renewal_ask_test_kinds($events), $cut . ': counted as a payment');
+		pg_assert_same($next, $rows[7]['next_charge_at'], $cut);
+		pg_assert_same(array('subscription_renewed'), $service['mails'], $cut);
+		renewal_ask_test_day($now + 2 * 86400, $rows, $events, $service);
+		pg_assert_same(1, count($service['charges']), $cut);
+		pg_assert_same(1, count($service['asks']), $cut);
+	}
+
+	// Refused: the customer is told, the row stays on its retry day.
+	$rows = array(7 => renewal_ask_test_row());
+	$events = array();
+	$service = array('charge' => array('success' => false, 'charge' => 'refused', 'error' => 'No'), 'ask' => array('success' => false, 'charge' => 'refused', 'error' => 'No'));
+	renewal_ask_test_cut('renewal_failed', $now, $rows, $events, $service);
+	$rows[7]['next_charge_at'] = $now + 5 * 86400;
+	renewal_ask_test_day($now + 86400, $rows, $events, $service);
+	pg_assert_same(array('renewal_failed'), renewal_ask_test_kinds($events));
+	pg_assert_same(array('subscription_failed'), $service['mails']);
+	pg_assert_same(1, $rows[7]['retry_count']);
+
+	// Held, and nothing says for what: asked about as any held row.
+	$rows = array(7 => renewal_ask_test_row());
+	$events = array();
+	$service = array('charge' => array('success' => false, 'unclear' => true), 'ask' => renewal_ask_test_paid(), 'orders' => array());
+	renewal_ask_test_cut('renewal_unclear', $now, $rows, $events, $service);
+	pg_assert_same(0, $rows[7]['next_charge_at']);
+	renewal_ask_test_day($now + 86400, $rows, $events, $service);
+	pg_assert_same(1, count($service['orders']));
+	pg_assert_true($rows[7]['next_charge_at'] > $now + 86400);
+
+	// The service says nothing: the staff are told, nothing is written.
+	$rows = array(7 => renewal_ask_test_row());
+	$events = array();
+	$service = array('charge' => renewal_ask_test_paid(), 'ask' => array('success' => false, 'unclear' => true), 'orders' => array());
+	renewal_ask_test_cut('order', $now, $rows, $events, $service);
+	renewal_ask_test_day($now + 86400, $rows, $events, $service);
+	pg_assert_same(array('renewal_sent'), renewal_ask_test_kinds($events));
+	pg_assert_same(1, count($service['told']));
+}
+
+function test_renewal_ask_a_charge_open_at_the_cancel_is_not_forgotten()
+{
+	$now = mktime(4, 0, 0, 3, 31, 2027);
+	$answers = array('paid' => renewal_ask_test_paid(), 'refused' => array('success' => false, 'charge' => 'refused', 'error' => 'No'), 'none' => array('success' => true, 'status' => 'none'));
+
+	foreach ($answers as $name => $answer) {
+		$rows = array(7 => renewal_ask_test_row());
+		$events = array();
+		$service = array('charge' => array('success' => false, 'unclear' => true), 'ask' => $answer, 'orders' => array());
+		renewal_ask_test_day($now, $rows, $events, $service);
+		$rows[7]['status'] = 'cancelled';
+		$events[] = array('id' => count($events) + 1, 'subscription_id' => 7, 'kind' => 'status_cancelled', 'amount' => 0, 'detail' => 'customer', 'created_at' => $now + 3600);
+
+		renewal_ask_test_day($now + 86400, $rows, $events, $service);
+		renewal_ask_test_day($now + 2 * 86400, $rows, $events, $service);
+		pg_assert_same(1, count($service['asks']), $name . ': asked until it is known');
+		pg_assert_same(($name === 'paid') ? 1 : 0, count($service['told'] ?? array()), $name . ': money taken for a cancelled subscription');
+		pg_assert_same(array(), $service['orders'], $name);
+		pg_assert_same(array(), $service['mails'], $name);
+		pg_assert_same('cancelled', $rows[7]['status'], $name);
+	}
+
+	// Cancelled in a period the charge had paid: that delivery is owed.
+	$rows = array(7 => renewal_ask_test_row());
+	$events = array();
+	$service = array('charge' => renewal_ask_test_paid(), 'ask' => renewal_ask_test_paid(), 'orders' => array());
+	renewal_ask_test_cut('order', $now, $rows, $events, $service);
+	$rows[7]['status'] = 'cancelled';
+	$events[] = array('id' => count($events) + 1, 'subscription_id' => 7, 'kind' => 'status_cancelled', 'amount' => 0, 'detail' => 'customer', 'created_at' => $now + 3600);
+	renewal_ask_test_day($now + 86400, $rows, $events, $service);
+	pg_assert_same(1, count($service['orders']));
+
+	// Ended without an answer after its days: told and closed by then.
+	$note = array('detail' => pg_subscription_renewal_reference(renewal_ask_test_row(), array()));
+	pg_assert_same('', pg_subscription_renewal_left_state(renewal_ask_test_row(array('status' => 'ended', 'next_charge_at' => '0')), $note, array('renewal_unclear', 'status_ended', 'renewal_failed')));
+	pg_assert_same('elsewhere', pg_subscription_renewal_left_state(renewal_ask_test_row(array('retry_count' => '1')), $note, array('card_moved')));
 }
 
 function test_renewal_ask_a_charge_that_cannot_be_written_down_is_not_sent()
@@ -438,6 +578,17 @@ function test_renewal_ask_reference()
 
 function test_renewal_ask_alerts_fit()
 {
+	$left = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/subscription_renewal_left.php');
+	preg_match_all("/'string' => '([^']+)'/", $left, $strings);
+	pg_assert_same(2, count($strings[1]));
+
+	foreach ($strings[1] as $string) {
+		foreach (array($string, pg_lang_map('tr')[$string] ?? str_repeat('?', 251)) as $text) {
+			$text = str_replace(array('{var:1}', '{var:2}', '{var:3}'), array('#1234567', 'iyzico', 'renewal-1234567-1806487200-0-56766b7c975a'), $text);
+			pg_assert_true(mb_strlen($text) <= 250, $text);
+		}
+	}
+
 	$lines = array(pg_subscription_renewals_unanswered_line(array(100001, 100002, 100003, 100004, 100005), 'stripe'));
 	pg_assert_contains('#100004 +1', $lines[0]);
 
