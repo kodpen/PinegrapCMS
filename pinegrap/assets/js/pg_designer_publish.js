@@ -168,7 +168,8 @@ var PgDesignerPublish = (function () {
     // page on the site and running variant that changed, and a new version only on its own tab
     // (it replaces a page on the site). A row is
     // { key, name, state: 'draft'|'scheduled'|'live'|'held'|'version', label, note, changed,
-    //   compare, locked, home, active, running, override, replaces, unnamed, unplaced }; `unnamed`: the page
+    //   compare, locked, home, active, running, override, replaces, unnamed, unplaced, switches };
+    //   `switches`: those of a form turned on it ('translate', 'collection'); `unnamed`: the page
     //   has no name, `name` is the words shown for none; `compare`: a page on the
     //   site that changed, offered "Compare with the live page"; `running`: a variant whose
     //   experiment runs; `override`: a held draft this
@@ -663,10 +664,14 @@ var PgDesignerPublish = (function () {
             }
         }
         item.appendChild(line);
-        // The second line: no content rights, the check's result, "Publish
-        // anyway".
+        // The second line: no content rights, the switches of a form turned
+        // on the page (nothing of them shows on it), the check's result,
+        // "Publish anyway".
         var sub = node('span', 'sd-publish-r2');
         if (r.locked) sub.appendChild(node('span', '', text('locked')));
+        (r.switches || []).forEach(function (name) {
+            sub.appendChild(node('span', 'sd-publish-block-text', text('switch-' + name)));
+        });
         if (r.unnamed && has(naming, r.key)) {
             var need = node('span', 'sd-publish-bad');
             need.id = nameId(r.key) + '-need';

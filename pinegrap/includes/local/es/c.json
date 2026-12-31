@@ -1430,6 +1430,8 @@
     "Changed your mind? Write to us on the reservation's page.": "¿Ha cambiado de opinión? Escríbanos en la página de la reserva.",
     "Changed your mind? Write to us under your selection before we start editing.": "¿Ha cambiado de opinión? Escríbanos debajo de su selección antes de que empecemos a editar.",
     "Changed {var:1} in a row of the table “{var:2}”.": "Se cambió {var:1} en una fila de la tabla “{var:2}”.",
+    "Changed: the \"Include in translation\" switch of a form field.": "Cambiado: el interruptor \"Incluir en la traducción\" de un campo del formulario.",
+    "Changed: the \"Use as a collection\" switch of a form.": "Cambiado: el interruptor \"Usar como colección\" de un formulario.",
     "Changed: {var:1}.": "Cambiado: {var:1}.",
     "Changelog": "Registro de cambios",
     "Changes": "Cambios",
