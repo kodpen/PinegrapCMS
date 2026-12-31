@@ -301,6 +301,16 @@ function test_subscription_bulk_counts_only_those_the_new_product_fits()
 	pg_assert_same(1, $seen['refused']['currency']);
 }
 
+function test_subscription_bulk_says_who_is_mailed_about_a_change()
+{
+	$all = pg_subscription_bulk_mail_text(true, false);
+	$some = pg_subscription_bulk_mail_text(false, true);
+	$none = pg_subscription_bulk_mail_text(false, false);
+	pg_assert_same($all, pg_subscription_bulk_mail_text(true, true), 'the mail about a change goes to each');
+	pg_assert_same(lang('The customer is e-mailed.'), $all);
+	pg_assert_same(3, count(array_unique(array($all, $some, $none))), 'with the mail about a price alone only a rise is mailed');
+}
+
 function test_subscription_bulk_knows_its_own_move_in_a_history()
 {
 	$skip = array('move' => 'skip', 'target' => 0);

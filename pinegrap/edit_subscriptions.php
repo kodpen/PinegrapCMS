@@ -364,7 +364,7 @@ if ($run) {
             $words = array(
                 lang(array('string' => 'From its next renewal each one is {var:1}, in the quantity it has now, at the price of that product.', 'vars' => array($product_name($shown['target'])))),
                 lang('A higher amount starts only once the customer was told of it in time.'),
-                pg_subscription_change_shop_mail_text(true),
+                pg_subscription_bulk_mail_text(pg_subscription_change_mails(), pg_subscription_price_mail_on()),
                 lang('One whose address, quantity, stock or form does not allow the new product is left as it is and named in the list.'),
             );
         } else {

@@ -223,6 +223,26 @@ function pg_subscription_bulk_state($move, $product_id, $target, $price, array $
     return hash('sha256', json_encode(array((string) $move, (int) $product_id, (int) $target, (int) $price, $items)));
 }
 
+/**
+ * Which customers hear of a change by mail, in words: the mail about a price
+ * stands in for the missing one about a change only where the amount goes up
+ * (pg_subscription_change_set()). Pure but for lang().
+ *
+ * @param bool $change_mail pg_subscription_change_mails()
+ * @param bool $price_mail  pg_subscription_price_mail_on()
+ * @return string plain text
+ */
+function pg_subscription_bulk_mail_text($change_mail, $price_mail)
+{
+    if ($change_mail) {
+        return lang('The customer is e-mailed.');
+    }
+
+    return $price_mail
+        ? lang('Only the customers whose amount goes up are e-mailed: no campaign profile with the action Subscription Changed is on.')
+        : lang('No e-mail tells the customer: no campaign profile with the action Subscription Changed is on.');
+}
+
 /* ---------------------------------------------------------------------------
    The files of a run
    --------------------------------------------------------------------------- */
