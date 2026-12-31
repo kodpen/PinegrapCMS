@@ -74,6 +74,10 @@ function db_value($sql)
 		return array(1 => '11', 4 => '14')[(int) $found[1]] ?? null;
 	}
 
+	if (strpos($sql, "kind = 'skip_taken_back'") !== false) {
+		return $GLOBALS['taken_back'] ?? null;
+	}
+
 	return (strpos($sql, 'FROM subscriptions AS s') !== false) ? 'Mug' : '';
 }
 function db_item($sql)
@@ -86,6 +90,11 @@ function db_item($sql)
 	if (preg_match("/FROM subscriptions WHERE id = '(\d+)'/", $sql, $found)) {
 		return array('id' => $found[1], 'order_id' => $found[1], 'order_item_id' => '5', 'product_id' => '7', 'user_id' => '0', 'status' => 'active', 'amount' => (string) $GLOBALS['amount'],
 			'currency' => $GLOBALS['currency'], 'next_charge_at' => (string) mktime(10, 0, 0, 3, 31, 2027), 'card_ref' => 'secret', 'driver' => 'stripe', 'quantity' => '1');
+	}
+
+	if (preg_match("/^SELECT s.id, s.product_id.*WHERE s.id = '(\d+)'/s", $sql, $found)) {
+		return array('id' => $found[1], 'product_id' => '7', 'driver' => 'stripe', 'status' => 'active', 'amount' => (string) $GLOBALS['amount'], 'currency' => $GLOBALS['currency'],
+			'next_charge_at' => (string) mktime(10, 0, 0, 3, 31, 2027), 'retry_count' => '0', 'contact_id' => '12', 'product_name' => 'MUG');
 	}
 
 	return (strpos($sql, 'SELECT amount, detail FROM subscription_events') !== false) ? $GLOBALS['notice'] : null;
@@ -124,6 +133,11 @@ function encode_url_path($path) { return rawurlencode($path); }
 // their own; a module gives way to what is defined above.
 function pg_subscription_renewal_first_order($row) { return array('order' => array('id' => $row['order_id'], 'contact_id' => 0, 'billing_email_address' => 'kunde@example.test'), 'item' => array(), 'vat' => array('id' => 'DE123')); }
 function pg_subscription_announce() {}
+function pg_subscription_price_pending($row) { return array('amount' => 111, 'date' => '2027-04-01', 'reason' => ''); }
+function pg_event_record($event, $payload) {
+	$GLOBALS['told'][] = array($event, $payload);
+	if (!empty($GLOBALS['event_fails'])) { throw new Exception('no queue'); }
+}
 function pg_subscription_account_email($row) { return ''; }
 
 foreach (array('lang_files', 'language_redirect', 'lang', 'translate', 'core', 'ecommerce', 'order_currency', 'order_completion', 'forms', 'widget_load', 'widget_helpers', 'widgets', 'email_campaign_profiles', 'mail', 'subscriptions', 'subscription_line', 'subscriptions_operator', 'subscriptions_account', 'subscription_vat', 'subscription_own_currency', 'subscription_customer_price', 'subscription_renewal', 'subscription_card_account', 'subscription_card_move', 'subscription_renewal_ask', 'subscription_skip') as $module) {
@@ -279,4 +293,45 @@ PHP
 	pg_assert_same('Tue 4 May, 14:05 May', $run['none'][2]);
 	pg_assert_same(array('4.5.2027', '4.5.2027 14:05', 'Di 4 Mai, 14:05 May', '2027-05-04'), $run['de'], 'German');
 	pg_assert_same($run['none'], $run['staff'], 'a part written for the site\'s own people');
+}
+
+// The two moments a flow can start on are told where the profile is asked,
+// each under the id of its subscription event, and to no webhook.
+function test_subscription_mails_language_flows_are_told()
+{
+	$run = subscription_mails_language_test_run(<<<'PHP'
+$told = array();
+$taken_back = 31;
+mail_of(3, 'price_notice');
+mail_of(3, 'changed');
+mail_of(3, 'charge_moved', 0, 'active', 'active', '2027-04-30');
+$out['told'] = $told;
+$told = array();
+$taken_back = null;
+mail_of(3, 'charge_moved', 0, 'active', 'active', '2027-04-30');
+mail_of(3, 'renewed', 11);
+mail_of(3, 'renewal_failed', 0, 'active', 'past_due');
+mail_of(3, 'status_cancelled', 0, 'active', 'cancelled');
+pg_subscription_mail_send(3, 0, 'changed', 'active', 'active');
+$out['none'] = $told;
+$event_fails = true;
+$out['fails'] = array(mail_of(3, 'changed'), $log);
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array('subscription.price_changed', 'subscription.updated', 'subscription.updated'), array_column($run['told'] ?? array(array(json_encode($run))), 0));
+	list($price, $changed, $moved) = array_column($run['told'], 1);
+
+	pg_assert_same(array('9', '9', '31'), array($price['_key'], $changed['_key'], $moved['_key']), 'a moved charge under the event that moved it');
+	pg_assert_same(array(234500, '2027-05-04', 'vat_id_confirmed'), array($price['new_amount'], $price['new_amount_date'], $price['new_amount_reason']), 'the notice\'s own amount, not the next one\'s');
+	pg_assert_same(array(3, 12), array($price['id'], $price['customer_id']));
+	pg_assert_same('2027-04-30', $moved['moved_from_date'], 'the day told before');
+	pg_assert_false(isset($changed['moved_from_date']));
+	pg_assert_same(0, count(preg_grep('/url|link|card/', array_keys($price + $moved))), 'no link among them');
+	pg_assert_same(array(), $run['none'], 'nothing for another event, one that was not written or a day nothing moved');
+	pg_assert_contains('Mug', $run['fails'][0], 'the mail goes whatever became of the event');
 }

@@ -23,7 +23,7 @@ module: subscription_change_shop
 - `pg_subscription_change_state()` is a mark of the goods, the answers, the amount, what was told, the charge day and what the change does. The panel form, My Account and the API post it back; another one now is refused as a moved amount. An assistant's card keeps the mark of the subscription it was made from (`from_goods`) and is out of date with another.
 
 ## Which mail goes out?
-- One: `subscription_updated` (`subscriptions-change-mail.md`), with the waiting amount in the price fields; its sentence goes to the end of a text that does not name it. When no profile of that action is on, the `subscription_price_changed` mail is sent for the notice. The screen says when neither goes.
+- One: `subscription_updated` (`subscriptions-change-mail.md`), with the waiting amount in the price fields; its sentence goes to the end of a text that does not name it. With no profile or flow for it, the `subscription_price_changed` mail is sent for the notice. The screen says when neither goes.
 
 ## What is not there?
 - No typed price, no other period (`plans/subscription-skip-change.md`), and no webhook of its own.

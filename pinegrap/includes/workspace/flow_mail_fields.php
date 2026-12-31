@@ -41,10 +41,12 @@ function ws_flow_mail_families()
     );
 
     return array(
-        'subscription.renewed'   => $subscription,
-        'subscription.failed'    => $subscription,
-        'subscription.cancelled' => $subscription,
-        'order.review_due'       => $review,
+        'subscription.renewed'       => $subscription,
+        'subscription.failed'        => $subscription,
+        'subscription.cancelled'     => $subscription,
+        'subscription.price_changed' => $subscription,
+        'subscription.updated'       => $subscription,
+        'order.review_due'           => $review,
     );
 }
 
