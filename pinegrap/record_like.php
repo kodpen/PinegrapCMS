@@ -26,6 +26,10 @@
 
 include('init.php');
 
+// Only pages of the site ask: the number in the answer is written as they
+// write it, in the language of the page and not of the panel.
+pg_visitor_request(true);
+
 $record_like_method = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? ''));
 
 $record_like_json = (strtolower((string) ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '')) === 'xmlhttprequest');

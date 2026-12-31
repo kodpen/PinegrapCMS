@@ -230,3 +230,14 @@ function test_record_likes_leave_the_stored_pages_alone()
 {
 	pg_assert_false(pg_page_cache_request_dirties('POST', 'record_like.php', true, false), 'the count follows after the lifetime');
 }
+
+// The number a script gets back is written with the separators of the page,
+// whose language can be another one than the panel's.
+function test_record_likes_the_answer_is_written_as_a_visitors_page()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/record_like.php');
+	$told = strpos($source, "\npg_visitor_request(true);");
+
+	pg_assert_true($told !== false, 'the door says that a visitor asks');
+	pg_assert_true($told < strpos($source, 'pg_record_like_count_shown('));
+}
