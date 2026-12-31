@@ -2573,7 +2573,7 @@ function pg_payment_stripe_setup_complete_with($order, $state, $settings, $http)
     $call = pg_payment_stripe_call($http, $settings, 'GET', '/v1/setup_intents/' . $intent_id, array('expand' => array('payment_method')));
 
     if (!$call['ok']) {
-        return pg_payment_stripe_setup_refused($order, '', $call['message'], $call['code'], $state, $call['type']);
+        return pg_payment_stripe_setup_refused($order, pg_payment_stripe_call_error($call, true), $call['message'], $call['code'], $state, $call['type']);
     }
 
     // Another SetupIntent than the one asked for says nothing of this order.
@@ -2677,9 +2677,9 @@ function pg_payment_stripe_setup_answer($order, $intent, $settings, $http, $can_
 }
 
 /**
- * pg_payment_stripe_visitor_error() for a card that was not kept: '' (the
- * general sentence of pg_payment_stripe_setup_refused()) when Stripe gave no
- * words, as there was no payment to speak of. Pure.
+ * pg_payment_stripe_visitor_error() for a card that was not kept: where that
+ * gives a payment's general sentence, this gives '' (the general sentence of
+ * pg_payment_stripe_setup_refused()), as there was no payment to speak of. Pure.
  *
  * @param string $code
  * @param string $message
@@ -2688,7 +2688,9 @@ function pg_payment_stripe_setup_answer($order, $intent, $settings, $http, $can_
  */
 function pg_payment_stripe_setup_error($code, $message, $type)
 {
-    return (($code === '') && ($message === '')) ? '' : pg_payment_stripe_visitor_error($code, $message, $type);
+    $known = pg_payment_stripe_known_error($code);
+
+    return (($known === '') && ($type === 'card_error')) ? $message : $known;
 }
 
 /**

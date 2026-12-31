@@ -608,26 +608,7 @@ function erp_invoice_order_returned($invoice_id, $order_id)
  */
 function erp_invoice_orders_read($invoices)
 {
-    $of = array();
-    $open = array();
-
-    foreach ($invoices as $invoice) {
-        $of[(int) $invoice['id']] = erp_invoice_orders_from($invoice, array());
-
-        if (!$of[(int) $invoice['id']]) {
-            $open[] = (int) $invoice['id'];
-        }
-    }
-
-    if ($open && erp_invoice_line_orders_ready()) {
-        foreach ((array) db_items("SELECT invoice_id, order_id FROM erp_invoice_items
-            WHERE invoice_id IN (" . implode(', ', $open) . ") AND order_id > 0
-            GROUP BY invoice_id, order_id
-            ORDER BY MIN(line_no) ASC, order_id ASC") as $line) {
-            $of[(int) $line['invoice_id']][] = (int) $line['order_id'];
-        }
-    }
-
+    $of = erp_invoices_orders($invoices);
     $ids = array();
 
     foreach ($of as $orders) {
@@ -802,7 +783,7 @@ function erp_invoice_orders_in_times()
 function erp_invoice_last_of_order($order_id)
 {
     return (int) db_value("SELECT MAX(i.id) FROM erp_invoices i
-        WHERE " . erp_invoice_orders_in_sql('i', "'" . (int) $order_id . "'") . " AND i.direction = 'sales' AND i.doc_type = 'invoice'");
+        WHERE " . erp_invoice_of_orders_sql((int) $order_id) . " AND i.direction = 'sales' AND i.doc_type = 'invoice'");
 }
 
 /**

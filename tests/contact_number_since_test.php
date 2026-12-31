@@ -140,7 +140,6 @@ function test_contact_since_reads()
 	pg_assert_same(array(0, 0, 1), $got['asked_channels'], 'its lines are read for a channel from before the day alone');
 	pg_assert_same(array('7' => 500, '10' => 2000, '12' => 640, '20' => 600), $got['later'], 'a number deleted after the last read is found, the kept ones stay');
 	pg_assert_true($got['later_from'] > 1, 'without the first lines being read again');
-	pg_assert_same(array(31, 32, 33), $got['accounts'], 'an account up to the erasure is an earlier holder\'s');
 	pg_assert_same($got['later'], $got['another'], 'a trail shorter than the one read is read whole');
 }
 

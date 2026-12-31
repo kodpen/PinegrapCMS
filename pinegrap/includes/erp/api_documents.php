@@ -1378,13 +1378,11 @@ function erp_api_order_invoice_check($order, $field = null)
     }
 
     if (((int) ($order['erp_account_id'] ?? 0) <= 0)
-        && ((int) db_value("SELECT id FROM erp_accounts WHERE contact_id = '" . (int) $order['contact_id'] . "' AND contact_id > 0 LIMIT 1") <= 0)) {
+        && (pg_contact_account_of_order($order)['id'] <= 0)) {
         $opens = ((int) $order['contact_id'] > 0) ? erp_account_data_for_contact((int) $order['contact_id'], $order) : null;
 
         if ($opens === null) {
-            api_fail_validation(((int) $order['contact_id'] > 0)
-                ? lang('The contact this order belongs to no longer exists, so there is no account to bill.')
-                : lang('This order is not linked to a contact, so there is no account to bill.'), $field);
+            api_fail_validation(erp_notice_text(erp_order_no_account_key($order)), $field);
         }
 
         if (erp_account_address_too_long($opens['address'])) {

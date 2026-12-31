@@ -1292,7 +1292,7 @@ function ws_assist_card_row_html($row, $pill)
     return '<div class="pg-card-inner-row ws-assist-row' . (!empty($row['for_good']) ? ' ws-assist-row-long' : '') . '" role="listitem">'
         . '<span class="pg-icon-tile pg-tone-' . h($row['tile']['tone']) . '" aria-hidden="true"><i class="bi ' . h($row['tile']['icon']) . '"></i></span>'
         . '<div class="ws-assist-row-text"><strong class="ws-assist-row-title" title="' . h($row['title']) . '">' . h($row['title']) . '</strong>'
-        . (((string) $row['line'] !== '') ? '<span class="pg-text-meta ws-assist-row-line">' . h($row['line']) . '</span>' : '') . ($row['pictures_html'] ?? '') . ($row['choices_html'] ?? '')
+        . (((string) $row['line'] !== '') ? '<span class="pg-text-meta ws-assist-row-line">' . h($row['line']) . '</span>' : '') . ($row['pictures_html'] ?? '') . ($row['sources_html'] ?? '') . ($row['choices_html'] ?? '')
         . (!empty($row['for_good']) ? '<span class="pg-text-meta">' . h($row['for_good']['help']) . '</span>' : '') . '</div>'
         . (($side !== '') ? '<div class="ws-assist-row-side">' . $side . '</div>' : '')
         . '</div>';
@@ -1468,6 +1468,12 @@ function ws_assist_cards_map($viewer, $ids, $changes)
             if (isset($pictures[(int) $row['change']]) && empty($row['closed']) && empty($entries[(int) $row['change']]['hidden'])) {
                 $card['rows'][$at]['pictures_html'] = $pictures[(int) $row['change']];
             }
+        }
+
+        // The pages a researched article was written from.
+        if (strpos((string) $job['config'], '"research":') !== false) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_research_record.php');
+            $card = ws_keeper_research_card($card, $job, $proposed[(int) $job['id']] ?? array(), $entries);
         }
 
         $config = json_decode((string) $job['config'], true);

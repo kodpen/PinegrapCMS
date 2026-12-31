@@ -3228,11 +3228,14 @@ function ws_ai_finish_answer($row, $state, $text, $steps, $content = '', $call_i
         $result = array('ok' => false, 'error' => 'The request asks for a task: call propose_task for it first, then call answer again.');
         $state['task_nudged'] = 1;
     } elseif (empty($state['proposals']['changes']) && empty($state['proposals']['pages']) && empty($state['proposals']['scheduled']) && empty($state['proposals']['flows']) && empty($state['canvas_done']) && empty($state['live_page_done']) && empty($state['screen_filled']) && empty($state['voice_done']) && empty($state['proposals']['memory']) && empty($state['done_nudged']) && ((int) ($row['note_id'] ?? 0) === 0) && (empty($state['design']) || !empty($state['tools_loaded']))
-        && ws_ai_claims_done($text, $state) && $room) {
+        && empty($state['answer_is_data']) && ws_ai_claims_done($text, $state) && $room) {
         // An answer that says a record was changed, with no change
         // proposed (a canvas or live page made or edited is done, not
         // proposed):
-        // nothing was changed, and the words must not say so.
+        // nothing was changed, and the words must not say so. The fields of
+        // the Site keeper's second check and of the writer's second try are
+        // no such words: their starts alone set the mark
+        // (ws_keeper_second_start(), ws_keeper_try_start()).
         $result = array('ok' => false, 'error' => 'You cannot change anything yourself, and nothing was changed. If the request asks for a change, find the record and propose it with propose_change, then answer that you propose it. Otherwise answer the request alone, without a word on whether anything was changed.');
         $state['done_nudged'] = 1;
     } elseif ($room && (($denied = ws_ai_denied_told($row, $state, $text)) !== '')) {
@@ -8928,7 +8931,7 @@ function ws_ai_settings_post($viewer, $action, $liveform, $user, $after_save = f
         return;
     }
 
-    ws_ai_settings_write($input, $liveform, $refuse);
+    ws_ai_settings_write($input, $liveform, $refuse, $viewer);
 }
 
 /**
@@ -8992,9 +8995,13 @@ function ws_ai_settings_check($input, $claude_app_id)
  * @param array    $input ws_ai_settings_input()
  * @param liveform $liveform
  * @param callable $refuse takes a sentence
+ * @param array    $viewer who saves
  */
-function ws_ai_settings_write($input, $liveform, $refuse)
+function ws_ai_settings_write($input, $liveform, $refuse, $viewer)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/standing_site_card.php');
+    $standing = ws_standing_site_apps();
+
     db("UPDATE config SET " . implode(', ', array(
         "ws_ai_enabled = '" . ($input['enabled'] ? 1 : 0) . "'",
         "ws_ai_app_id = '" . (int) $input['app_id'] . "'",
@@ -9006,6 +9013,11 @@ function ws_ai_settings_write($input, $liveform, $refuse)
 
     log_activity(lang('the Pinegrap AI connection of the workspace was changed'), (string) ($_SESSION['sessionusername'] ?? ''));
     $liveform->add_notice(lang('The Pinegrap AI settings were saved.'));
+    $standing = ws_standing_site_moved($viewer, $standing);
+
+    if ($standing !== '') {
+        $liveform->add_notice($standing);
+    }
 
     if (ws_ai_config()['license_set']) {
         $state = ws_ai_license_check(true);
@@ -9071,11 +9083,19 @@ function ws_ai_key_post($liveform, $user, $username, $refuse = null)
         return;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/standing_site_card.php');
+    $standing = ws_standing_site_apps();
+
     db("UPDATE config SET ws_ai_app_id = '" . (int) $made['id'] . "', ws_ai_error = '', ws_ai_hold_until = 0");
     ws_ai_config(true);
+    $standing = ws_standing_site_moved($user, $standing);
 
     log_activity(lang('the Pinegrap AI connection of the workspace was changed'), $username);
     $liveform->add_notice(lang('Pinegrap AI\'s key was made. It cannot sign in anywhere and needs no secret.'));
+
+    if ($standing !== '') {
+        $liveform->add_notice($standing);
+    }
 }
 
 /**

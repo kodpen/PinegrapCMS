@@ -201,8 +201,8 @@ function pg_visitors_content_read(array $period, $shop)
 }
 
 /**
- * The rows by kind. Articles and products are those the reader is told by
- * name (pg_content_named()), and the product groups stand among the
+ * The rows by kind. Articles, products and product groups are those the
+ * reader is told by name (pg_content_named()); the groups stand among the
  * products. Another form's records stand among the pages, for a reader told
  * every record; a record no longer there has no row, and the page that draws the records
  * leaves the pages.
@@ -216,7 +216,7 @@ function pg_visitors_content_read(array $period, $shop)
 function pg_visitors_content_split(array $rows, array $named, array $other, array $home)
 {
     $rows = array_filter($rows, function ($row) use ($named, $other) {
-        return !in_array($row['item_type'], array('form', 'product'), true) || isset($named[$row['item_type']][$row['item_id']])
+        return !in_array($row['item_type'], array('form', 'product', 'product_group'), true) || isset($named[$row['item_type']][$row['item_id']])
             || (($row['item_type'] === 'form') && isset($other[$row['item_id']]));
     });
     $kinds = array('page' => array(), 'article' => array(), 'product' => array());
@@ -801,17 +801,10 @@ function pg_visitors_content_data(array $period, array $user, array $request)
 
     $shop = defined('ECOMMERCE') && (ECOMMERCE === true);
     $read = pg_visitors_content_read($period, $shop);
-    $ids = pg_visitors_content_ids($read) + array('form' => array(), 'product' => array());
-    $named = pg_content_named($user, array('form' => $ids['form'], 'product' => $ids['product']));
+    $ids = pg_visitors_content_ids($read) + array('form' => array(), 'product' => array(), 'product_group' => array());
+    $named = pg_content_named($user, $ids);
     $unnamed = ((int) $user['role'] < 3) ? array_diff_key($ids['form'], $named['form']) : array();
     $other = $unnamed ? array_fill_keys(array_map('intval', (array) db_values("SELECT id FROM forms WHERE id IN (" . implode(',', $unnamed) . ")")), true) : array();
-
-    if (!empty($ids['product_group'])) {
-        $groups = array_flip(array_map('intval', (array) db_values("SELECT id FROM product_groups WHERE id IN (" . implode(',', $ids['product_group']) . ")" . pg_catalog_bin_live_sql('product_groups'))));
-        $read = array_filter($read, function ($row) use ($groups) {
-            return ($row['item_type'] !== 'product_group') || isset($groups[$row['item_id']]);
-        });
-    }
 
     $lists = pg_visitors_content_split($read, $named, $other, pg_visitor_records_home_ids());
 

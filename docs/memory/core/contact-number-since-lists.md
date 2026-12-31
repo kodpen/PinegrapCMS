@@ -26,12 +26,13 @@ module: contact_number_since
 - Change the sentence's words in no language: an old line would stop being a proof. When it has to be, the old wording stays as a second one in `pg_contact_since_line_ties()`; `tests/contact_number_since_test.php` holds each language's words and turns red.
 
 ## What does a save or a copy of a record do with its number?
-- A form that shows nobody sends the contact only once it was changed there; a save without it keeps the stored number (`ws_event_contact_pick()`).
-- A row copied from another with its contact number takes that row's day with it while the number was given again since, else the copy reads as today's holder's (`ws_personal_plan_save_time()`).
-- A plan item or a plan has no day of its tie: a contact chosen by hand on one older than the number's day is stored, and reads as nobody afterwards.
+- A form that shows nobody sends the contact only once it was changed there; else the stored number stays (`ws_event_contact_pick()`).
+- A row copied from another with its contact number takes that row's day with it, else the copy reads as today's holder's (`ws_personal_plan_save_time()`).
+- A plan item or a plan has no day of its tie: a contact chosen on one older than the number's day is stored, and reads as nobody.
 - A row in no table of `pg_privacy_old_tables()` asks `pg_contact_since_holds()` with its own day.
+- A stored score or figure changes at its job's next pass.
 
 ## How fast is it?
-- 300,000 orders and 100,000 contacts (MariaDB 10.11), without and with the condition: the list joined and searched by name 0.49 and 0.50 s, the search by tables 0.64 and 0.68 s, the customers 0.22 and 0.24 s. (confirmed 1, 2026-12-31)
+- 300,000 orders and 100,000 contacts (MariaDB), without and with the condition: the list joined and searched by name 0.49 and 0.50 s, the search by tables 0.64 and 0.68 s, the customers 0.22 and 0.24 s. (confirmed 1, 2026-12-31)
 
 Related: docs/memory/core/contact-number-since.md

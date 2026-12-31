@@ -646,6 +646,13 @@ function ws_assist_reading_label($tool, $kind)
         return $tools[$tool];
     }
 
+    if ((string) $tool === 'search_records') {
+        $types = ws_ref_types(array_fill_keys(array('ecommerce', 'contacts', 'users', 'erp', 'erp_cash', 'forms', 'calendars'), true));
+        $kinds = array('all' => lang('All kinds'), 'comment' => lang('Comment'));
+
+        return lang(array('string' => 'Search of records: {var:1}', 'vars' => (string) ($kinds[$kind] ?? ($types[$kind]['label'] ?? lang('Other')))));
+    }
+
     if ((string) $tool === 'read_watch') {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/watch_reads.php');
 

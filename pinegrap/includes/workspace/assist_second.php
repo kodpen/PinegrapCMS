@@ -32,6 +32,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_reading.php');
+
 /** Minutes "If it does not answer" waits: by default, at least and at most. */
 define('WS_ASSIST_FALLBACK_AFTER', 15);
 define('WS_ASSIST_FALLBACK_MIN', 5);
@@ -45,7 +47,8 @@ define('WS_ASSIST_SECOND_REASON_MAX', 200);
 
 /**
  * An assistant value the box keeps: Pinegrap AI, Claude, a model assistant,
- * an app agent or an MCP agent; '' for any other. Pure.
+ * an app agent or an MCP agent; '' for any other. One that was not read to its
+ * end stands as it is: a box that names a second is not one without. Pure.
  *
  * @param mixed $value
  * @return string
@@ -54,7 +57,7 @@ function ws_assist_second_key($value)
 {
     $value = is_string($value) ? trim($value) : '';
 
-    return (($value === 'ai') || ($value === 'claude') || preg_match('/^(model|agent|mcp):[1-9][0-9]{0,9}$/', $value)) ? $value : '';
+    return (($value === 'ai') || ($value === 'claude') || ws_keeper_reading('match', '/^(model|agent|mcp):[1-9][0-9]{0,9}$/', $value, $read) || !$read) ? $value : '';
 }
 
 /**
@@ -167,7 +170,8 @@ function ws_assist_second_note($ids)
 
 /**
  * The proposals a review request looks at, null for a request that is not
- * one. Pure.
+ * one. A note that was not read to its end is still a review, of none: no
+ * proposal gets a yes by it. Pure.
  *
  * @param string $note ws_ai_requests.note_text
  * @return int[]|null
@@ -178,9 +182,7 @@ function ws_assist_second_ids($note)
         return null;
     }
 
-    preg_match_all('/#([1-9][0-9]{0,9})/', (string) $note, $matches);
-
-    return array_values(array_unique(array_map('intval', $matches[1])));
+    return array_values(array_unique(array_map('intval', array_column(ws_keeper_reading('all', '/#([1-9][0-9]{0,9})/', $note, $read), 1))));
 }
 
 /**
@@ -197,7 +199,8 @@ function ws_assist_second_is($row)
 /**
  * The second assistant's answer read: a line "#<id> suitable" or "#<id> not
  * suitable: <reason>" for each proposal asked about. A proposal the answer
- * does not name clearly is set aside. Pure but for lang().
+ * does not name clearly is set aside, and so is every one where a line was not
+ * read to its end: it may have been the refusal. Pure but for lang().
  *
  * @param string $text
  * @param int[]  $ids
@@ -212,10 +215,14 @@ function ws_assist_second_verdicts($text, $ids)
         $out[$id] = array('ok' => false, 'reason' => lang('The second assistant gave no clear answer.'));
     }
 
-    foreach (preg_split('/\r\n|\r|\n/', (string) $text) as $line) {
+    $none = $out;
+
+    foreach (ws_keeper_reading('split', '/\r\n|\r|\n/', $text, $read) as $line) {
+        $match = ws_keeper_reading('match', '/#([1-9][0-9]{0,9})\W*(not\s+suitable|suitable)\b[\s.:;,\-\x{2013}\x{2014}]*(.*)$/iu', $line, $read);
+
         // A proposal once found not suitable is never turned suitable by a
         // later line of the same answer.
-        if (!preg_match('/#([1-9][0-9]{0,9})\W*(not\s+suitable|suitable)\b[\s.:;,\-\x{2013}\x{2014}]*(.*)$/iu', $line, $match) || !isset($out[(int) $match[1]])
+        if (!$match || !isset($out[(int) $match[1]])
             || isset($refused[(int) $match[1]])) {
             continue;
         }
@@ -230,7 +237,7 @@ function ws_assist_second_verdicts($text, $ids)
         $out[(int) $match[1]] = array('ok' => $ok, 'reason' => $ok ? '' : (($reason !== '') ? mb_substr($reason, 0, WS_ASSIST_SECOND_REASON_MAX) : lang('No reason given.')));
     }
 
-    return $out;
+    return $read ? $out : $none;
 }
 
 /**

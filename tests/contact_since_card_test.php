@@ -59,7 +59,7 @@ function test_contact_since_card()
 	pg_assert_same(array(2, 3), $got['search'], 'a submission is not found by a name of the card');
 	pg_assert_same(array(false, true, true), $got['waits'], 'a membership on the card is not what the order gave');
 	pg_assert_same(array('1' => array(false, false), '2' => array(true, true), '3' => array(true, true)), $got['carts'], 'the mail of a left cart would find nobody');
-	pg_assert_same(array('1' => null, '2' => 'ada@example.test', '3' => 'ten@example.test', '4' => 'ada@example.test'), $got['account'], 'an older account the card names is today\'s holder\'s');
+	pg_assert_same(array('1' => null, '2' => null, '3' => 'ten@example.test', '4' => 'ada@example.test'), $got['account'], 'an account the card names is today\'s holder\'s');
 	pg_assert_same($plan + array('picked' => 'Ada Holder'), $got['drawer'], 'a contact just picked has no day');
 	pg_assert_same($plan, $got['api'], 'one page may hold both');
 	pg_assert_same(array('untouched' => 7, 'same' => 7, 'chosen' => 10, 'cleared' => 0), $got['saved'], 'a save that leaves the customer alone keeps the number');

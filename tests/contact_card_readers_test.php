@@ -19,7 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 /**
  * The places that do not ask. A place not in it that reads a contact by a
  * record's number asks pg_contact_since_holds(), pg_contact_since_of() or
- * pg_contact_since_sql(); one that asks now is taken out of it.
+ * pg_contact_since_sql(); one that asks now is taken out of it. A join on an
+ * ERP account asks when the contact's card has to name the account too.
  *
  * given: the number is the reader's own, was just picked or just stored, or
  *        comes from a function that asked.
@@ -68,7 +69,6 @@ function _contact_card_readers_listed()
 		'fact' => array(
 			'includes/api/resources/leads.php' => array('api_lead_hot_page_sql'),
 			'includes/api/resources/reports.php' => array('api_customer_rhythm_page_query', 'api_reports_customer_rhythm'),
-			'includes/erp/accounts.php' => array('erp_account_link_contact'),
 			'includes/erp/api_resources.php' => array('erp_api_accounts_create', 'erp_api_accounts_update'),
 			'includes/fn/customer_rhythm_report.php' => array('pg_customer_rhythm_list_from'),
 			'includes/fn/feedback_sends.php' => array('pg_feedback_person_disabled'),
@@ -93,11 +93,8 @@ function _contact_card_readers_listed()
 			'includes/api/resources/cart_quotes.php' => array('api_cart_quote_select'),
 			'includes/erp/accounts.php' => array('erp_accounts_unlinked_contacts_sql'),
 			'includes/erp/books_start.php' => array('erp_order_to_invoice_counts'),
-			'includes/erp/drawer.php' => array('erp_drawer_account'),
 			'includes/erp/waybill_addresses.php' => array('erp_waybill_open_orders'),
-			'includes/fn/erp_account_address.php' => array('pg_erp_account_address', 'pg_erp_account_addresses'),
 			'includes/fn/erp_account_list.php' => array('pg_erp_account_list_source'),
-			'includes/fn/erp_account_postal.php' => array('pg_erp_postal_rows'),
 			'includes/fn/erp_order_invoice_list.php' => array('pg_erp_order_invoice_list_source'),
 			'includes/fn/order_group_left.php' => array('pg_order_group_left_take_out'),
 			'includes/fn/privacy_open_books.php' => array('pg_privacy_orders_to_invoice_sql'),
@@ -152,7 +149,7 @@ function _contact_card_function_at($source, $at)
 /** Whether a function asks whose record it is. */
 function _contact_card_asks($body)
 {
-	return preg_match('~pg_contact_since_|pg_record_file_contact_since_sql\\(|pg_submission_customer_earlier\\(~', $body) === 1;
+	return preg_match('~\bpg_contact_since(?:_\w+)?\(|pg_record_file_contact_since_sql\\(|pg_submission_customer_earlier\\(~', $body) === 1;
 }
 
 /** A source without its comment lines. */
@@ -235,6 +232,7 @@ function _contact_card_readers_in($source)
 		if ($read[1][0] === 'JOIN') {
 			$on = preg_split('~\b(?:LEFT|INNER|WHERE|ORDER|GROUP)\b~', $after)[0];
 			$reads_record = preg_match('~\bcontact_id\b~', $on) && !preg_match('~(?:xref|opt_in)\.contact_id~', $on);
+			$named = (bool) preg_match('~\berp_account_id = \w+\.id\b~', $on);
 		} else {
 			$where = preg_split('~\b(?:ORDER|LIMIT|GROUP)\b|;~', $after)[0];
 			$plain = preg_split('~\b(?:LEFT|INNER|JOIN)\b~', $where)[0];
@@ -244,10 +242,11 @@ function _contact_card_readers_in($source)
 				|| (preg_match('~\b' . $alias . '\.id\s*=\s*(?!xref|opt_in)[a-z_]+\.contact_id\b|\b(?!xref|opt_in)[a-z_]+\.contact_id\s*=\s*' . $alias . '\.id\b~', $plain) === 1)
 				|| (preg_match('~\bid\s*(?:=|IN)\s*[\'"(]~', $where) && (stripos($where, 'user_contact') === false)
 					&& preg_match('~\[\'(?:contact_id|subject_id|reference_id)\'\]~', $body));
+			$named = (bool) preg_match('~\berp_account_id = \w+\.id\b~', $plain);
 		}
 
 		if ($reads_record) {
-			$found[$function] = _contact_card_asks($body);
+			$found[$function] = $named || _contact_card_asks($body);
 		}
 	}
 
@@ -261,6 +260,7 @@ function test_contact_card_readers_are_found()
 	pg_assert_same(array('pg_a' => false), _contact_card_readers_in("\nfunction pg_a()\n{\n\treturn db_items(\"SELECT c.email_address FROM orders LEFT JOIN contacts AS c ON c.id = orders.contact_id WHERE orders.id = 1\");\n}\n"), 'a join');
 	pg_assert_same(array('pg_a' => false), _contact_card_readers_in("\nfunction pg_a()\n{\n\treturn db_item(\"SELECT * FROM contacts WHERE id = '\" . (int) \$order['contact_id'] . \"'\");\n}\n"), 'by the id of a row');
 	pg_assert_same(array('pg_b' => true), _contact_card_readers_in($asks), 'one that asks');
+	pg_assert_same(array('pg_a' => true), _contact_card_readers_in("\nfunction pg_a()\n{\n\treturn db_items(\"SELECT c.city FROM erp_accounts a JOIN contacts c ON (c.id = a.contact_id) AND (c.erp_account_id = a.id)\");\n}\n"), 'an account the card names');
 	pg_assert_same(array('' => false), _contact_card_readers_in("\$row = db_item(\"SELECT * FROM forms LEFT JOIN contacts ON forms.contact_id = contacts.id\");"), 'outside a function');
 	pg_assert_same(array(), _contact_card_readers_in("\nfunction pg_a()\n{\n\treturn db_items(\"SELECT id FROM user LEFT JOIN contacts ON contacts.id = user.user_contact\");\n}\n"), 'an account\'s own contact');
 	pg_assert_same(array('pg_a' => false), _contact_card_readers_in("\nfunction pg_a()\n{\n\treturn \"(SELECT c.email_address FROM contacts c WHERE c.id = a.contact_id)\";\n}\n"), 'a subquery on the record');

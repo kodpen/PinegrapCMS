@@ -110,6 +110,8 @@ function db_items($sql)
 	return $found;
 }
 
+$GLOBALS['contact_accounts'] = array(8 => array(3));
+require dirname(PG_FUNCTIONS_DIR) . '/tests/helpers/contact_account_plain.php';
 require $pg_dir . '/includes/authentication.php';
 require $pg_dir . '/includes/fn/pasted_address.php';
 require $pg_dir . '/includes/fn/sms.php';

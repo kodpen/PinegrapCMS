@@ -1976,7 +1976,7 @@ function ws_mcp_settings_post($viewer, $action, $liveform, $input = null)
             // The tool that takes the messages of a server that is an agent
             // itself (mcp_agent.php), by the rules just saved.
             if (function_exists('ws_mcp_agent_settings_save')) {
-                ws_mcp_agent_settings_save($server, $rules, $liveform, $post);
+                ws_mcp_agent_settings_save($server, $rules, $liveform, $post, $viewer);
             }
 
             return $anchor;

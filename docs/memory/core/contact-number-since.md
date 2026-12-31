@@ -26,7 +26,7 @@ module: contact_number_since
 - A place that reads a card by a record's contact number asks, or stands in the list of `tests/contact_card_readers_test.php`, also one that hands the number on.
 
 ## Which rows does a reader keep all the same?
-- A marketing refusal: it goes on stopping mail and SMS under the number.
+- A marketing refusal: it goes on stopping mail and SMS under the number. A permission does not go on.
 - What only prints a record's `contact_id`, and what writes.
 
 ## What is kept between requests?
@@ -40,6 +40,5 @@ module: contact_number_since
 ## How fast is it?
 - 100,000 contacts, 420,000 audit lines, 20,000 deleted numbers (MariaDB): first read 0.94 s, later 0.04 s; one number under 1 ms. (confirmed 1, 2026-12-31)
 - 10,000 erasures' lines: 57 ms once a request. (confirmed 1, 2026-12-31)
-- A query over 300,000 orders: 0.38 s without the condition, 0.40 s with it. (confirmed 1, 2026-12-31)
 
 Related: docs/memory/core/deleted-contact-old-number.md, docs/memory/core/audit-trail-contacts.md, docs/memory/core/privacy-log-retention.md

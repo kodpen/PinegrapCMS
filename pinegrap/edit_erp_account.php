@@ -79,8 +79,11 @@ if (!$_POST) {
         $liveform->assign_field_value('invoice_mail', ((int) ($account['invoice_mail'] ?? 1) === 1) ? '1' : '');
         $liveform->assign_field_value('credit_limit', function_exists('erp_credit_input_value') ? erp_credit_input_value((int) ($account['credit_limit'] ?? 0)) : '');
         $liveform->assign_field_value('currency', strtoupper(trim((string) $account['currency'])));
-        $liveform->assign_field_value('contact_id', (string) (int) $account['contact_id']);
-        $liveform->assign_field_value('opened_values', pg_form_opened_text($account, erp_account_form_opened_kinds()));
+        // A number that is not known to be its contact's is shown as no link,
+        // and left as it is by a save that picks nobody.
+        $contact_shown = in_array(pg_contact_account_holder($account_id, (int) $account['contact_id']), array('', 'theirs'), true) ? (int) $account['contact_id'] : 0;
+        $liveform->assign_field_value('contact_id', (string) $contact_shown);
+        $liveform->assign_field_value('opened_values', pg_form_opened_text(array('contact_id' => $contact_shown) + $account, erp_account_form_opened_kinds()));
     }
 
     // The contact the form is carrying: the linked one on a fresh visit, the
@@ -316,6 +319,19 @@ if (!$_POST) {
     </form>';
     }
 
+    // Whose account it is, when that has to be chosen.
+    $output_choice = erp_account_contact_choice_html($account, !$readonly);
+
+    if ($output_choice !== '') {
+        $output_address = '
+    <form action="' . $self_action . '" method="post" class="mt-7">
+        ' . get_token_field() . '
+        <input type="hidden" name="id" value="' . $account_id . '">
+        <input type="hidden" name="step" value="contact_choice">
+        ' . $output_choice . '
+    </form>' . $output_address;
+    }
+
     // The same for a person's postal address; its button only fills the form.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_account_postal.php');
     $output_postal = pg_erp_account_postal_html(pg_erp_account_postal($account_id), pg_erp_account_address_may_use($user), 'erp_account_form');
@@ -479,7 +495,7 @@ if (!$_POST) {
     // Every field of the form is one value. One posted as an array counts as
     // not given: (int) read an array id as 1 and saved over that account,
     // (string) wrote "Array" onto the card with a notice.
-    pg_request_single_values(array_merge(erp_account_form_single_fields(), array('id', 'step', 'contact_address', 'fx_currency', 'refund_elsewhere', 'back')));
+    pg_request_single_values(array_merge(erp_account_form_single_fields(), array('id', 'step', 'contact_address', 'contact_choice', 'fx_currency', 'refund_elsewhere', 'back')));
 
     // The Balance card's button, a form of its own beside the account's.
     if (($_POST['step'] ?? '') === 'fx_square') {
@@ -547,6 +563,26 @@ if (!$_POST) {
         go(PATH . SOFTWARE_DIRECTORY . '/edit_erp_account.php?id=' . $account_id . $send_to_query);
     }
 
+    // Whose account it is, answered on the notice above the form.
+    if (($_POST['step'] ?? '') === 'contact_choice') {
+        $account = erp_account((int) ($_POST['id'] ?? 0));
+
+        if (!is_array($account)) {
+            output_error(lang('The account could not be found.') . ' <a href="' . h($list_url) . '">' . lang('Accounts') . '</a>');
+            exit();
+        }
+
+        $chosen = erp_account_contact_choose($account, $_POST['contact_choice'] ?? '');
+
+        if ($chosen['success']) {
+            $liveform->add_notice(h($chosen['text']));
+        } else {
+            $liveform->mark_error('_error', h($chosen['text']));
+        }
+
+        go(PATH . SOFTWARE_DIRECTORY . '/edit_erp_account.php?id=' . (int) $account['id'] . $send_to_query);
+    }
+
     // The button of a refund whose money still pays another invoice, on this
     // screen's Balance card and on the invoice itself.
     if (($_POST['step'] ?? '') === 'refund_elsewhere') {
@@ -598,10 +634,16 @@ if (!$_POST) {
     }
 
     // The two the checks below read: one nobody changed here is the stored one.
-    foreach (erp_account_form_untouched($liveform, array(
+    $untouched = erp_account_form_untouched($liveform, array(
         'currency' => strtoupper(trim((string) $liveform->get_field_value('currency'))),
         'contact_id' => (int) $liveform->get_field_value('contact_id'),
-    )) as $column) {
+    ));
+
+    // The number the account carries already, picked, says whose the account is.
+    $picked = !in_array('contact_id', $untouched, true) && ((int) $liveform->get_field_value('contact_id') > 0)
+        && (pg_contact_account_holder($account_id, (int) $liveform->get_field_value('contact_id')) !== 'theirs');
+
+    foreach ($untouched as $column) {
         $liveform->assign_field_value($column, (string) $account[$column]);
     }
 
@@ -638,7 +680,7 @@ if (!$_POST) {
     erp_account_form_let_gone_contact_go($liveform, (int) $account['contact_id']);
     $contact_id = max(0, (int) $liveform->get_field_value('contact_id'));
 
-    if (($contact_id !== (int) $account['contact_id']) && ($liveform->check_form_errors() == false)) {
+    if ((($contact_id !== (int) $account['contact_id']) || $picked) && ($liveform->check_form_errors() == false)) {
         $linked = erp_account_link_contact($account_id, $contact_id);
 
         if (!$linked['success']) {

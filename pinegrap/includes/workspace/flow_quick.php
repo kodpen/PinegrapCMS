@@ -279,7 +279,8 @@ function ws_flow_quick_line_repeats($title, $line)
  * @param array $fill me (the person's id: the recipes' tasks and notices
  *                    are theirs until changed), today (YYYY-MM-DD),
  *                    site_language ('' for pg_tr_source_language()),
- *                    assist (ws_flow_quick_assist_fill())
+ *                    assist (ws_flow_quick_assist_fill()), cart_page
+ *                    (ws_flow_quick_cart_page())
  * @return array[] key, title, help (when it writes, '' for none), icon,
  *                 fits, steps, lacks (why its assistant's job cannot be
  *                 done), config, only_when, area
@@ -1141,8 +1142,38 @@ function ws_flow_quick_fill($viewer, $scheduled = null, $lists = null)
         'kinds'  => $kinds,
         'person_kinds' => $person_kinds,
         'assist' => ws_flow_quick_assist_fill($viewer, $lists['assist'] ?? null),
+        'cart_page' => isset($events['order.abandoned']) ? ws_flow_quick_cart_page() : '',
         'site'   => array('posts' => $lists['posts'] ?? true) + ws_flow_quick_site_fill($scheduled, array_keys($catalog)) + array('sms' => $sms, 'whatsapp' => $whatsapp),
     );
+}
+
+/**
+ * The address of the page that opens a left cart by its code (?r=): the
+ * cart's, else the page that holds cart and checkout in one, on a page any
+ * customer can open, whoever sets the flow up.
+ *
+ * @return string '' when the shop has no such page
+ */
+function ws_flow_quick_cart_page()
+{
+    $open = function ($folder_id) {
+        return !pg_page_is_draft($folder_id) && in_array(get_access_control_type($folder_id), array('public', 'guest', 'registration'), true);
+    };
+    $widgets = pg_sw_page_type_widgets();
+
+    foreach (array('shopping cart', 'express order') as $type) {
+        $page = pg_page_type_live_row($type, 'page_name, page_folder');
+
+        if (!$page || !$open((int) $page['page_folder'])) {
+            $page = pg_sw_first_viewable_page(pg_sw_widget_pages($widgets[$type]), $open, array(pg_sw_home_style_id()));
+        }
+
+        if ($page) {
+            return URL_SCHEME . HOSTNAME_SETTING . PATH . encode_url_path((string) $page['page_name']);
+        }
+    }
+
+    return '';
 }
 
 /**

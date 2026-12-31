@@ -3592,6 +3592,8 @@ function pg_designer_publish_sheet()
         'state-held'      => lang('Held by an experiment'),
         'variant-sees'    => lang('Visitors who get this variant see the change; the page stays a draft.'),
         'changed'         => lang('Changed'),
+        'switch-translate'  => lang('Changed: the "Include in translation" switch of a form field.'),
+        'switch-collection' => lang('Changed: the "Use as a collection" switch of a form.'),
         'chip-new'        => lang('New page'),
         'chip-version'    => lang('New version'),
         'going'           => lang('Going on the site'),

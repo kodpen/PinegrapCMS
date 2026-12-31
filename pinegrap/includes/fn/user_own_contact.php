@@ -52,7 +52,7 @@ function pg_user_shared_contact($user_id)
         'contact_id' => $contact_id,
         'others'     => array_map('strval', $others),
         'erp'        => pg_schema_has('erp_accounts')
-            && ((int) db_value("SELECT COUNT(*) FROM erp_accounts WHERE contact_id = '" . $contact_id . "'") > 0),
+            && (pg_contact_account($contact_id)['state'] !== 'none'),
     );
 }
 

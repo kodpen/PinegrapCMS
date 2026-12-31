@@ -15,7 +15,9 @@
 - erp-account-blank-currency.md: An ERP account whose currency column is empty is kept in the base currency; which doors could write one, why no money could be posted to it, the one function that reads it
 - erp-account-contact-address.md: An ERP account whose e-mail address is not its linked contact's: the notice with Use this address, the Accounts filter, the overdue digest, the API's contact_email [decision: here]
 - erp-account-contact-gone.md: ERP account whose linked contact was deleted: how the list, card and drawer read it, and what Create/Edit Account do when a picked contact is deleted before the save
-- erp-account-contact-link.md: ERP account to contact/user link: contact_id is the truth, mirror column, link function, account form card, prefilled add screen, an account opened from an order, bulk opening.
+- erp-account-contact-holder.md: Whose an ERP account is when its contact number was given out again: the card, the day of the account, undecided accounts, orders older than the number's day, the two buttons on the account form [decision: here]
+- erp-account-contact-link-writers.md: How the account's contact_id and the contact's erp_account_id are written: one transaction, the contact's row held, a new account saved with its link, updates by id against deadlocks.
+- erp-account-contact-link.md: ERP account to contact/user link: which side is asked, link function, account form card, prefilled add screen, an account opened from an order, bulk opening.
 - erp-account-country-rules.md: How the ERP applies a country's rules only to that country's accounts: tax number check and width, the tax id label, the Turkish address mapping (4.71) and the gates of Turkish-only features.
 - erp-account-csv-import-export.md: ERP account CSV import wizard (steps, matching, batches, defaults) and export profiles incl. Parasut XLSX templates and erp_export_log.
 - erp-account-csv-import-reading.md: How the ERP accounts CSV import reads a file (empty rows, sep= line, UTF-16) and matches rows: the e-mail rule across tax numbers, two rows of one file, TL/TRL currency, Turkish headings
@@ -509,6 +511,7 @@
 - garden-landscaper-hunt.md: Bug hunt of a garden landscaper with two crews (2026-12-29), from the request with photos to the care contract, the seams between site, calendar, quote, job, money, contracts and shop; one fault fixed
 - importer-quarter-hunt.md: Bug hunt of a firm that buys abroad in foreign money and sells at home, a quarter long (2026-12-25, PR #20438): what was fixed, what read clean, how costs beside the goods are entered, what was left [decision: decisions-made-product-354.md]
 - interior-designer-hunt.md: Bug hunt of one flat furnished by an interior designer (2026-12-28, #22996), from the enquiry to the last invoice: approval e-mail, furniture order late and changed; what was fixed, read clean, left
+- invoice-several-orders-edoc.md: An invoice of several orders as an e-document: what Paraşüt and İşbaşı are told of its orders, how its total is kept there, and the order screen's Paraşüt buttons on an order that shares an invoice
 - invoice-several-orders-lines.md: What a writer of invoice lines puts in erp_invoice_items.order_id (order's invoice, typed, return), and how it is read while the column is missing
 - invoice-several-orders-money.md: Money on an invoice of several orders: who is marked paid, the refusal of Payment Received, a service's payment, reminders, late fee, credit limit, store credit, which reader to ask
 - invoice-several-orders-outside.md: An invoice of several orders outside the panel: order_ids of the ERP API and its webhooks, marketplace invoice links, Xero and QuickBooks, the personal data export, the counter sale

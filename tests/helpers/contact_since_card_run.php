@@ -232,6 +232,7 @@ $pdo->exec("INSERT INTO user VALUES (41, 3, 8, 'eve@example.test')");
 $pdo->exec("INSERT INTO order_items (id, product_id, order_id) VALUES (11, 1, 1), (12, 1, 2), (13, 1, 3)");
 $pdo->exec("INSERT INTO erp_accounts VALUES (1, 7, 100), (2, 7, 900), (3, 10, 100), (4, 7, 100)");
 $pdo->exec("UPDATE contacts SET erp_account_id = 4 WHERE id = 7");
+$pdo->exec("UPDATE contacts SET erp_account_id = 3 WHERE id = 10");
 $out['author'] = array_map('pg_submitted_form_author_name', array(1, 2, 3));
 $out['search'] = array_map('intval', db_values('SELECT forms.id FROM forms WHERE ' . implode(' OR ', pg_sw_list_search_record_sql(array('submitter_name'), 'o')) . ' ORDER BY forms.id'));
 $out['waits'] = array_map(function ($id) { return pg_order_access_membership_waits($id, ($id === 3) ? 10 : 7, 41); }, array(1, 2, 3));

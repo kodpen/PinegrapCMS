@@ -8,8 +8,8 @@ description: Where the figures of the Content tab of visitors.php come from: vie
 - Landing pages are one kind of the table: visits, forms submitted, orders completed (only with `ECOMMERCE`) and the change; every name of the home page is one "Homepage" row; a record's address is named by its title (`pg_visitors_content_landing_records()`).
 
 ## Which records are named?
-- A row that names a record (an article, a product) follows the one rule of the dashboard's "Content moves" card: "Which records are named?" in `ui/dashboard-v2-moves-card.md` (`pg_content_named()`). Totals count every record.
-- The records are read 5,000 deep and the landing pages 200 deep, judged, then cut, so the lists stay full. A landing address whose record is not known goes out unless a page has that name. Pages and product groups are not judged.
+- A row that names a record (an article, a product, a product group) follows the one rule of the dashboard's "Content moves" card: "Which records are named?" in `ui/dashboard-v2-moves-card.md` (`pg_content_named()`). Totals count every record.
+- The records are read 5,000 deep and the landing pages 200 deep, judged, then cut, so the lists stay full. A landing address whose record is not known goes out unless a page has that name. Pages are not judged.
 
 ## Where do the figures come from?
 - Views: `visitor_content_hourly`, read by `pg_visitors_content_read()`. A page is one row per `page_id` (per recorded name when 0, a deleted page); an item one row per `item_id`, whichever page showed it. Both periods come in one read. Labels and links: `pg_visitor_label_content_rows()`, then `pg_visitor_record_apply()`. Added up by numbers, the names read for the rows shown (`visitors-large-site.md`).

@@ -1,0 +1,116 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for how a researched run of the Site keeper is told
+ * (includes/workspace/site_keeper_research_record.php): the three passes in
+ * the work's list with the searches and pages under the first, and the
+ * sources on the row of the article.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_record.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_outside.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/link_preview_written.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_research_record.php');
+
+function test_site_keeper_research_record_acts_are_told_once()
+{
+	$page = function ($address, $state, $facts = 0, $cut = false) {
+		return array('address' => $address, 'state' => $state, 'facts' => $facts, 'cut' => $cut);
+	};
+	$before = array('searches' => array('one'), 'pages' => array('https://a.example/' => $page('https://a.example/', 'read', 2)));
+	$after = array('searches' => array('one', 'two', 'three'), 'unanswered' => array(0, 2), 'pages' => $before['pages'] + array(
+		'https://b.example/x' => $page('https://b.example/led', 'read', 3, true), 'https://c.example/' => $page('https://c.example/', 'refused'), 'https://d.example/' => $page('https://d.example/', 'unread')));
+
+	pg_assert_same(array(
+		array('source' => 'search', 'name' => 'two'),
+		array('source' => 'search', 'name' => 'three', 'refused' => 'failed'),
+		array('source' => 'web', 'name' => 'b.example/led', 'facts' => 3, 'cut' => true),
+		array('source' => 'web', 'name' => 'c.example', 'refused' => 'refused'),
+		array('source' => 'web', 'name' => 'd.example', 'refused' => 'unread'),
+	), ws_keeper_research_acts($before, $after));
+	pg_assert_same(array(), ws_keeper_research_acts($after, $after));
+	unset($before['unanswered']);
+	pg_assert_same(array(), ws_keeper_research_acts($before, $before), 'a state kept before the list of them');
+}
+
+function test_site_keeper_research_record_draws_the_passes()
+{
+	$line = function ($kind, $values) {
+		return ws_assist_log_line(array('t' => 1000, 'kind' => $kind, 'values' => $values, 'tokens' => 0, 'item' => 0));
+	};
+	$log = $line('started', array()) . $line('pass', array('part' => 'research')) . $line('pass_read', array('source' => 'search', 'name' => 'olive <b>harvest</b>'))
+		. $line('pass_read', array('source' => 'search', 'name' => 'dates', 'refused' => 'failed')) . $line('pass_read', array('source' => 'web', 'name' => 'a.example/1', 'facts' => 1, 'cut' => true))
+		. $line('pass_read', array('source' => 'web', 'name' => 'b.example', 'facts' => 0)) . $line('pass_read', array('source' => 'web', 'name' => 'c.example', 'refused' => 'unread'))
+		. $line('pass', array('part' => 'writing', 'facts' => 4)) . $line('source_read', array('source' => 'web', 'name' => 'a.example/1', 'bytes' => 2150, 'cut' => false)) . $line('pass', array('part' => 'check'))
+		. $line('pass', array('part' => 'writing', 'facts' => 0));
+	$record = ws_assist_record_data(array('id' => 9, 'mode' => 'one', 'status' => 'done', 'outcome' => 'nothing', 'started_at' => 1000, 'finished_at' => 1010, 'log' => $log), array(), array(), array('assistant' => 'Pinegrap AI'), 1010);
+
+	pg_assert_same(array(
+		array('pass', 'bi-search', false, 'Research', ''),
+		array('web_searched', 'bi-globe', true, 'Searched the web', 'olive <b>harvest</b>'),
+		array('web_searched', 'bi-globe', true, 'The web was not searched', 'dates'),
+		array('pass_read', 'bi-link-45deg', true, 'Page read', 'a.example/1 · 1 fact · the rest did not fit'),
+		array('pass_read', 'bi-link-45deg', true, 'Page read', 'b.example · no facts taken'),
+		array('pass_read', 'bi-link-45deg', true, 'Source not read', 'c.example'),
+		array('pass', 'bi-pencil-square', false, 'Writing of the text', 'from 4 checked facts'),
+		array('source_read', 'bi-link-45deg', false, 'Source read', 'a.example/1 · 2.1 KB · untrusted data'),
+		array('pass', 'bi-clipboard-check', false, 'Check of the text', ''),
+		array('pass', 'bi-pencil-square', false, 'Writing of the text', 'the research found too few facts'),
+	), array_map(function ($row) {
+		return array($row['kind'], $row['icon'], $row['under'], $row['text'], $row['detail']);
+	}, array_slice($record['lines'], 1)));
+
+	$html = ws_assist_record_html($record, 'Job record');
+	pg_assert_same(5, substr_count($html, 'wsf-assist-line-under'));
+	pg_assert_contains('olive &lt;b&gt;harvest&lt;/b&gt;', $html);
+	pg_assert_same(array('a.example/1'), ws_link_preview_opened($log), 'a page of the research is no address the writer opened');
+}
+
+function test_site_keeper_research_record_sources_are_those_the_writer_read()
+{
+	$sheet = array(array('url' => 'https://a.example/1'), array('url' => 'https://a.example/1'), array('url' => 'https://b.example/2'), array('url' => 'javascript:alert(1)'));
+	$config = array('research' => array('sheet' => $sheet), 'read_addresses' => array('https://own.example/', 'https://a.example/1', 'javascript:alert(1)'));
+	pg_assert_same(array('https://a.example/1'), ws_keeper_research_sources($config));
+	pg_assert_same(array(array(), array(), array()), array(ws_keeper_research_sources(null), ws_keeper_research_sources(array('read_addresses' => array('https://a.example/1'))), ws_keeper_research_sources(array('research' => array('sheet' => $sheet)))));
+
+	$html = ws_keeper_research_sources_html(array('https://a.example/?q="><b>'));
+	pg_assert_contains('<a href="https://a.example/?q=&quot;&gt;&lt;b&gt;" target="_blank" rel="noopener noreferrer nofollow"', $html);
+	pg_assert_contains('>a.example/?q=&quot;&gt;&lt;b&gt;</a>', $html);
+	pg_assert_same('', ws_keeper_research_sources_html(array()));
+}
+
+function test_site_keeper_research_record_the_row_that_waits_names_them()
+{
+	$change = function ($id, $type, $record, $status) {
+		return array('id' => $id, 'record_type' => $type, 'record_id' => $record, 'status' => $status);
+	};
+	$rows = function ($ids) {
+		return array_map(function ($id) {
+			return array('change' => $id, 'title' => 'T', 'closed' => ($id === 9));
+		}, $ids);
+	};
+	pg_assert_same(array(1), ws_keeper_research_text_rows($rows(array(1, 2)), array($change(1, 'record_new', 7, 'applied'), $change(2, 'form', 7, 'pending'))), 'the draft is made, its publication waits');
+	pg_assert_same(array(0), ws_keeper_research_text_rows($rows(array(1)), array($change(1, 'record_new', 7, 'applied'))), 'a draft alone');
+	pg_assert_same(array(0, 1), ws_keeper_research_text_rows($rows(array(1, 2)), array($change(1, 'record_new', 0, 'pending'), $change(2, 'record_new', 0, 'pending'))), 'two still to be made');
+	pg_assert_same(array(), ws_keeper_research_text_rows($rows(array(1, 2, 3, 0)), array($change(1, 'form', 7, 'dismissed'), $change(2, 'form', 8, 'undone'), $change(3, 'product', 1, 'pending'))));
+
+	$job = array('config' => json_encode(array('research' => array('sheet' => array(array('url' => 'https://a.example/1'))), 'read_addresses' => array('https://a.example/1'))));
+	$changes = array($change(8, 'form', 1, 'pending'), $change(9, 'form', 2, 'pending'), $change(10, 'form', 3, 'pending'));
+	$card = ws_keeper_research_card(array('rows' => $rows(array(8, 9, 10))), $job, $changes, array(10 => array('hidden' => 1)));
+	pg_assert_same(array(true, false, false), array_map(function ($row) {
+		return isset($row['sources_html']);
+	}, $card['rows']), 'not for one who may not open the record or see its values');
+	$bare = array('rows' => $rows(array(8)));
+	pg_assert_same($bare, ws_keeper_research_card($bare, array('config' => '{"research":{"sheet":[]}}'), $changes, array()));
+}
