@@ -1,10 +1,10 @@
 ---
 name: one-invoice-several-orders-rulings
-description: Plan one-invoice-several-orders, rulings made while OI3-OI8 are written: one order of a joint invoice paid apart, a part payment, the e-document's total and tax, the rate
+description: Plan one-invoice-several-orders, rulings made while OI3-OI8 are written: one order of a joint invoice paid apart, a part payment, cancel and return, the rate; the e-document's are in its own file
 ---
 
 ## Why this file?
-- The plan's two files are full. These rulings bind the steps named. Each step's PR writes its own into `erp/invoice-several-orders.md`, and OI10 deletes this file with the other two.
+- The plan's two files are full. These rulings bind the steps named. Each step's PR writes its own into `erp/invoice-several-orders.md`, and OI10 deletes this file with the others. The e-document's rulings: `one-invoice-several-orders-edoc.md`.
 
 ## One order of a joint invoice is paid apart? (OI3; Architect, 2026-12-31)
 - Tried on a sandbox, orders of 120, 240 and 410 on one invoice of 770: Payment Received for many orders with a till asked 770 of each; saving the first wrote a receipt of 770, closed the invoice and marked that order alone paid. Without a till the order became paid and the invoice stayed open at 770.
@@ -13,11 +13,6 @@ description: Plan one-invoice-several-orders, rulings made while OI3-OI8 are wri
 - A part payment is the invoice's: until it is paid in full its orders show nothing received. Paid in full marks the remaining orders paid; one a service paid is left as it is.
 - Not taken: a receipt of one order's amount on the joint invoice that marks that order paid. Every part payment would then need an order's name, which the receipt screen does not ask.
 - Red test first with the three orders above.
-
-## The e-document's total and tax? (OI7; Architect, 2026-12-31)
-- A joint invoice's total is the sum of its orders' totals, to the minor unit. Tax is never worked out again as rate times total.
-- On the e-document the driver's shift of today carries the few minor units between (`erp/erp-parasut-invoice-lines.md`); an invoice that cannot reach the total is refused before it is sent, as today.
-- The step's test builds random joint invoices, 2 to 50 orders with mixed rates, and its PR carries how many reached the total and how many were refused. More than 1 refused in 100: the architect is told before it lands.
 
 ## Cancel, return and the rate? (OI4, OI7)
 - Cancel and return are in the plan: OI4 makes them true, since the code before it freed the header's order alone and a return line named no order.

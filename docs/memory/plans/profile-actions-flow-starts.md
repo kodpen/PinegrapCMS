@@ -19,13 +19,14 @@ priority: 6
 
 ## Which steps are there?
 The plan's holder marks lines `free`; a line without the word waits. Red tests first; a step reads its design file and its action's memory first.
-- PF1 (M) `free` The frame and the subscription family. The seven events in `pg_event_workspace_events()`, the start box's catalogue and outputs and the waiting rule, announced by nothing yet. The e-mail box's record fields for runs `subscription.failed`, `.renewed` and `.cancelled` start, with both links; the "Add value" group; the not-due line. Screen check.
+- PF1 (M) `free` The frame and the subscription family: the seven events, the start box's catalogue, outputs and waiting rule; the e-mail box's record fields for `subscription.failed`, `.renewed` and `.cancelled`; the "Add value" group; the not-due line. Screen check.
 - PF2 (M) `free` after PF1: `subscription.price_changed` and `subscription.updated` announced; their fields.
 - PF3 (M) `free` after PF1: `order.product_ordered` and `order.review_due`.
 - PF4 (M) `free` after PF1: `order.abandoned` and `credit.expiring`.
 - PF5 (M) `free` after PF1: `access.ending` with the box's days. Screen check.
+- PF4b (S) `free` after PF4: a flow's message to a left cart is a recovery touch (`profile-actions-flow-starts-rulings.md`).
 Steps PF2 to PF5 run side by side: each keeps to its action's files and a file of its own for its fields.
-- PF6 (M) `free` after PF2-PF5: the converter learns the seven and counts the fields PF1 to PF5 fill as filled; the update step that marks a new conversion; the dry-run report (`core/campaign-profile-overview.md`, "How is a new part added?").
+- PF6 (M) `free` after PF2-PF5 and PF4b: the converter learns the seven and counts the fields PF1 to PF5 fill as filled; the update step that marks a new conversion; the dry-run report (`core/campaign-profile-overview.md`, "How is a new part added?").
 - PF7 (M) `free` after PF2-PF5, beside PF6: the doors. A ready recipe for each of the seven in the quick setup; a warning's link to My Campaign Profiles leads to its recipe where no profile is left. Screen check.
 - PF8 (S) after PF6 and PF7, by the architect: `core/campaign-profile-flow-map.md`, `-gaps.md`, `-screens-left.md` and the overview written anew, the agent guide's and the user documentation's lines, these files deleted.
 
