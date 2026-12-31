@@ -111,11 +111,9 @@ function pg_designer_clicks_since($page_id, $to, $days)
 }
 
 /**
- * Of the records asked, those the person is told by name: articles and
- * products by the one rule (pg_content_named()), whatever the role, so a
- * record that is gone or not complete is not told either; a product group
- * that is not in the bin, with commerce on, and to a user (role 3) who does
- * not manage the shop only one that is on, as a product.
+ * Of the records asked, those the person is told by name, by the one rule
+ * (pg_content_named()) whatever the role, so a record that is gone or not
+ * complete is not told either.
  *
  * @param array $user
  * @param array $ids  form, product, product_group => ids
@@ -126,21 +124,13 @@ function pg_designer_clicks_told($user, array $ids)
     require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/moves.php');
 
     $ids += array('form' => array(), 'product' => array(), 'product_group' => array());
-    $named = pg_content_named($user, array('form' => $ids['form'], 'product' => $ids['product']));
-    $told = array(
+    $named = pg_content_named($user, $ids);
+
+    return array(
         'form' => array_values(array_intersect($ids['form'], array_keys($named['form']))),
         'product' => array_values(array_intersect($ids['product'], array_keys($named['product']))),
-        'product_group' => array(),
+        'product_group' => array_keys($named['product_group']),
     );
-
-    if ($ids['product_group'] && defined('ECOMMERCE') && (ECOMMERCE === true)) {
-        $all = ((int) $user['role'] < 3) || !empty($user['manage_ecommerce']);
-        $told['product_group'] = array_map('intval', (array) db_values(
-            "SELECT id FROM product_groups WHERE id IN (" . implode(',', array_map('intval', $ids['product_group'])) . ")"
-            . ($all ? '' : " AND enabled = '1'") . pg_catalog_bin_live_sql('product_groups')));
-    }
-
-    return $told;
 }
 
 /**

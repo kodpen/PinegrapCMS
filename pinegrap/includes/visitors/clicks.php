@@ -342,19 +342,44 @@ function pg_visitors_clicks_records(array $pages, array $period, $device, array 
     $asked = array();
     $ids = array();
     $counts = array();
+    $judged = null;
 
-    // A few more than are shown, as some may not be told to the person.
+    // A user (role 3) may not be told most of them, so all are judged before
+    // the cut.
+    if ((int) $user['role'] >= 3) {
+        foreach ($read as $row) {
+            $ids[$row['item_type']][(int) $row['item_id']] = (int) $row['item_id'];
+        }
+
+        $judged = pg_visitors_records_told($user, $ids);
+        $ids = array();
+    }
+
+    // A few more than are shown, as some may no longer be there.
     foreach ($read as $row) {
         $page_id = (int) $row['page_id'];
         $counts[$page_id] = ($counts[$page_id] ?? 0) + 1;
 
-        if ($counts[$page_id] <= PG_VISITORS_LIST_ROWS * 3) {
+        if (($judged !== null) && !isset($judged[$row['item_type']][(int) $row['item_id']])) {
+            continue;
+        }
+
+        if (count($asked[$page_id] ?? array()) < PG_VISITORS_LIST_ROWS * 3) {
             $asked[$page_id][] = array('item_type' => $row['item_type'], 'item_id' => (int) $row['item_id'], 'page_id' => $page_id, 'page_name' => '');
             $ids[$row['item_type']][(int) $row['item_id']] = (int) $row['item_id'];
         }
     }
 
-    $told = pg_visitors_records_told($user, $ids);
+    $told = array('form' => array(), 'product' => array(), 'product_group' => array());
+
+    if ($judged === null) {
+        $told = pg_visitors_records_told($user, $ids);
+    } else {
+        foreach ($ids as $type => $list) {
+            $told[$type] = array_intersect_key($judged[$type], $list);
+        }
+    }
+
     $figures = pg_page_clicks_records_on(array_map('array_keys', $told), array_keys($asked), $period['from'], $period['to'], $device);
     $named = array();
 

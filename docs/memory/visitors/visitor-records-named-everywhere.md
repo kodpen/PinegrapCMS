@@ -10,7 +10,8 @@ module: visitor_records
 
 ## Which product groups are named?
 - `pg_content_named()` answers them beside articles and products, from one query (`pg_content_named_groups()`): none from the Recycle Bin, none while commerce is off, and a user (role 3) who does not manage the shop is told only a group that is on.
-- The Content tab, Clicks, a group's own view and the designer's Clicks layer ask it as well; none holds a condition of its own.
+- The Content tab, Clicks, a group's own view and the designer's Clicks layer ask it as well; none holds a condition of its own (PR #23865). In Clicks a user's records are judged before the few of a page are cut.
+- It costs a user (role 3) one query a screen; the names of the records that now fill a list come on top.
 
 ## Where is it asked?
 - Lists by item: `pg_visitor_records_told_sql($first, $last, $user)` (`includes/fn/visitor_records.php`) judges the 5,000 most viewed items of the days in one call and gives a condition the list's own query carries; '' for roles 0 to 2, whose queries are unchanged. An item past the 5,000 is not listed.
