@@ -2410,6 +2410,8 @@ if (!$_POST) {
                 $refund_free_source = null;
             }
         } elseif ($refund_till !== null) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_refund.php');
             $erp_refund_dialog = erp_order_refund_dialog($refund_till['source'], $id, $refunded_amount_cents, $refund_remaining_cents, $charged_code, true)
                 . '<input type="hidden" name="refund_till" value="1"><input type="hidden" name="given_was" value="' . h(pg_order_refund_till_given($refund_till['source'])) . '" autocomplete="off">'
                 . (($refund_till['remaining'] > 0) ? '<p class="small fg-secondary mt-3 mb-0">' . h(lang('This order was paid at the counter. Give the money back there, from the till or on the card terminal, then record it here.') . ' ' . lang('This only records that you processed the refund; it does not move any money.')) . '</p>' : '');

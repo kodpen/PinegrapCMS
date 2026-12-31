@@ -66,6 +66,8 @@ function pg_order_refund_lines($order_id)
     pg_order_refund_lines_load();
 
     if (pg_order_refund_erp_on()) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+
         return erp_order_refund_lines((int) $order_id);
     }
 
@@ -298,6 +300,7 @@ function pg_order_refund_waiting_text($units)
 function pg_order_refund_lines_body(array $order, array $source, $amount, $whole, $sum_texts, $till, $keep = '')
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_stock.php');
+    pg_order_refund_lines_load();
 
     $waiting = pg_order_refund_waiting_text(pg_order_refund_units_waiting($order));
     $config = array(

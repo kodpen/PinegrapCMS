@@ -132,6 +132,8 @@ function pg_order_refund_till_moved($was, array $source)
  */
 function pg_order_refund_till_value($order_id, array $source, array $quantities, $amount, $returned)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_refund.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/erp/refund_cover.php');
 
     if ($source['source'] !== 'invoice') {
