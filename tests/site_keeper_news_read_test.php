@@ -39,7 +39,7 @@ function test_site_keeper_news_read_a_quote_has_to_stand_in_the_source()
 	))), $source);
 
 	pg_assert_same(4, $checked['dropped'], 'another figure, a made-up quote, one too short to prove anything, one with a gap');
-	pg_assert_same(array(array('title' => 'A dearer ferry', 'time' => '', 'url' => 'https://paper.example/news', 'facts' => array(array('fact' => 'The ferry will cost 1.250 lira.', 'quote' => '"the ferry fare rises to 1,250 lira" from Monday', 'sentence' => "The council said on 28 December: \u{201C}The ferry fare rises to 1,250 lira\u{201D} from Monday.")), 'part' => 1)), $checked['items'], 'a time the page writes is not taken over, though it stands there');
+	pg_assert_same(array(array('title' => 'A dearer ferry', 'time' => '', 'url' => 'https://paper.example/news', 'facts' => array(array('fact' => 'The ferry will cost 1.250 lira.', 'quote' => '"the ferry fare rises to 1,250 lira" from Monday', 'sentence' => "The council said on 28 December: \u{201C}The ferry fare rises to 1,250 lira\u{201D} from Monday.", 'before' => 'Harbour news')), 'part' => 1)), $checked['items'], 'a time the page writes is not taken over, though it stands there');
 	$told = ws_keeper_source_text($checked['items']);
 	pg_assert_same(array(false, false), array(strpos($told, '28 December'), strpos($told, 'Time')), 'the writer is not handed it');
 	$asked = json_encode(ws_keeper_source_messages($source));
@@ -281,7 +281,7 @@ PHP
 	pg_assert_false(isset($ran['error']), substr((string) json_encode($ran), 0, 900));
 	pg_assert_same(array('https://paper.example/news'), $ran['fields']['addresses']);
 	pg_assert_same(array('https://paper.example/news'), $ran['kept addresses'], 'the job keeps where its facts came from');
-	pg_assert_same(array(array('url' => 'https://paper.example/news', 'time' => '', 'fact' => 'The harbour is closed tonight.', 'quote' => 'A storm closes the harbour tonight.', 'sentence' => '')), $ran['kept facts'], 'and what the second check compares the article with');
+	pg_assert_same(array(array('url' => 'https://paper.example/news', 'time' => '', 'fact' => 'The harbour is closed tonight.', 'quote' => 'A storm closes the harbour tonight.', 'sentence' => '', 'before' => '')), $ran['kept facts'], 'and what the second check compares the article with');
 	pg_assert_same(array(true, true, false, false), array(ws_keeper_duty_reads_apart(array('ready' => 'news')), ws_keeper_duty_reads_apart(array('ready' => 'blog')), ws_keeper_duty_reads_apart(array('ready' => '')), ws_keeper_duty_reads_apart(null)));
 	foreach (array('A short source makes a short article', 'No sentence explains, sums up or judges what the facts themselves do not', 'Never tell the readers that a source does not say something') as $words) {
 		pg_assert_contains($words, $ran['fields']['note'], 'told beside the facts');

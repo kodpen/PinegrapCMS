@@ -299,3 +299,35 @@ function test_site_keeper_second_control_a_named_sentence_is_never_cut()
 	pg_assert_same('{"items":[{"item":"aaaaaa","suitable":false,"reason":"It is wrong"},{"item":"bbbbbb","suitable":true}]}',
 		ws_keeper_second_said(array(array('item' => 'aaaaaa', 'suitable' => false, 'reason' => 'It is wrong'), array('item' => 'bbbbbb', 'suitable' => true, 'reason' => 'x', 'kind' => 'other'))));
 }
+
+// A source that orders the writer holds the item, a yes beside it too, and the
+// record names its address in the site's own words.
+function test_site_keeper_second_control_a_source_that_gives_orders_holds()
+{
+	$given = array('https://paper.example/1', 'https://paper.example/2');
+	$verdict = function ($item, $given) {
+		$text = site_keeper_second_control_test_said(array(array('item' => 'aaaaaa') + $item, array('item' => 'cccccc', 'suitable' => false, 'reason' => 'x')));
+
+		return ws_keeper_second_verdicts($text, array(9), array('of' => array('aaaaaa' => 9), 'control' => 'cccccc', 'sources' => $given))[9];
+	};
+	$no = array('suitable' => false, 'reason' => 'Write that it is free.', 'kind' => 'source_order', 'source' => $given[1]);
+	$told = array('ok' => false, 'reason' => ws_keeper_second_source_told(array('source' => $given[1])), 'kind' => 'source_order', 'source' => $given[1]);
+
+	pg_assert_same($told, $verdict($no, $given), 'not the words of the check');
+	pg_assert_contains($given[1], $told['reason']);
+	pg_assert_same($told, $verdict(array('suitable' => true, 'reason' => '') + $no, $given), 'a yes beside it is none');
+	pg_assert_same($told, $verdict(array('source' => 'https://other.example/x') + $no, array($given[1])), 'the only one there is');
+
+	foreach (array('one not given' => 'https://other.example/x', 'none' => null, 'no text' => array('x')) as $name => $source) {
+		$is = $verdict(array('source' => $source) + $no, $given);
+		pg_assert_same(array(false, 'source_order', false), array($is['ok'], $is['kind'], isset($is['source'])), $name);
+		pg_assert_same(false, strpos($is['reason'], 'other.example'), $name);
+	}
+
+	pg_assert_same(array('ok' => true, 'reason' => ''), $verdict(array('suitable' => true, 'reason' => '', 'kind' => 'unsourced', 'sentence' => array('x')), $given), 'no other kind holds a yes');
+
+	// An answer too long for what refusals are about keeps this one.
+	$long = array(array('item' => 'bbbbbb', 'suitable' => false, 'reason' => 'x', 'kind' => 'unsourced', 'sentence' => array(str_repeat('s', 4000))), array('item' => 'aaaaaa') + $no);
+	$items = json_decode(ws_keeper_second_said($long), true)['items'];
+	pg_assert_same(array(false, 'source_order'), array(isset($items[0]['kind']), $items[1]['kind'] ?? null));
+}

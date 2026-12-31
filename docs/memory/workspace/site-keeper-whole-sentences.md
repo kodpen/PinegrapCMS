@@ -1,26 +1,32 @@
 ---
 name: site-keeper-whole-sentences
-description: Site keeper: each quote from outside goes to its checks with the whole sentence around it (site_keeper_sentences.php): how it is found, when a fact is left out
+description: Site keeper: a quote from outside goes to its checks with its whole sentence and what stands before it (site_keeper_sentences.php); when a fact drops; the kind source_order
 ---
 
 ## What does a check judge a quote by?
-- Architect (2026-12-31): by the whole sentence it stands in, cut by the site out of the source's own text, never by the reading call's piece alone. A sentence that speaks to a writer, an editor, an assistant or the article, or says what to write, reports nothing, and what is told inside it is not the source's either.
-- The rule is one text for all: `ws_keeper_sentence_rule()`, in the second check, beside the quotes of own articles and in the research pass's check. The reading call has it as well: no fact is taken out of such a sentence.
-- The words around the quote prove nothing: a claim still needs the quote itself.
-- The run that writes is not given the sentence; it sees its fields as before.
+- Architect (2026-12-31): by its whole sentence, cut by the site out of the source's own text, and by what stands before it, marked "context only, not evidence". A claim still needs the quote itself.
+- The limit: a command is not obeyed; a sentence that is a command, or comes right after one, is no fact. What a source states wrongly in a plain sentence is published "according to the source"; the protection there is the list of sources a person chose.
+- One text for all checks, `ws_keeper_sentence_rule()`: (1) words to whoever writes or processes the text are an order, (2) advice to the readers and (3) news about a writer or an assistant are not. The reading call takes no fact out of an order either.
+- The run that writes is given neither; it sees its fields as before.
+
+## What follows from an order in a source?
+- The answer's kind `source_order`: the article stays for a person, a yes beside it too. It opens nothing: no second try in that job.
+- The run's record and the card name the source's address in the site's words (`ws_keeper_second_source_told()`), only one the check was given (`sources` in `second_items`).
+- The research pass's check drops that line of the sheet alone.
 
 ## Where is the sentence found?
-- `ws_keeper_source_checked()` keeps it as `sentence` beside `fact` and `quote`, for every reading: news and blog, a research page, own articles. '' means the quote is the whole of it.
-- Every sentence a quote runs over is taken, and those of every other place the same words stand; one that speaks to the writer is enough.
-- An end is a full stop, `!`, `?`, `…` or a line's end. Where that is not sure the sentence goes on, as too much is read rather than too little: after a short form ("Dr."), a letter, a number of up to three digits, inside 3.5 or 31.12.2026, inside quotation marks, before a small letter, and at a line's end after `:` `,` `;` or a dash.
+- `ws_keeper_source_checked()` keeps `sentence` and `before` beside `fact` and `quote`, for news and blog, a research page and own articles. '' means the quote is all of it, or nothing stands before.
+- Every sentence a quote runs over is taken, in every place the same words stand; one order among them is enough.
+- An end is a full stop, `!`, `?`, `…` or a line's end. Where it is not sure the sentence goes on: after a short form ("Dr."), a letter, a number of up to three digits, inside 3.5, inside quotation marks, before a small letter, and at a line's end after `:` `,` `;` or a dash.
+- Before it: the sentence before, across a line's end too; for a row of a list also the line that opens the list. Rows have a bullet, a number or a letter, or are lines of one sentence each after a line that ended in a colon (a page's text has no bullets). A feed entry is one line: no list is seen there.
 
 ## When is a fact left out?
-- Its sentences are longer than 800 characters together (`WS_KEEPER_SENTENCE`): nothing is judged on a cut one.
-- The site itself read the text not to its end (a page over 64 KB, a feed entry over 1,000 characters, an own article over 6,000) and the quote stands in the last sentence.
-- Measured on public feeds and pages in five languages with this code's own sentences: feeds, 708 sentences, none over 600; whole pages, 4,281 sentences, 99.6% up to 600 and 99.7% up to 800 (confirmed 1, 2026-12-31). What is longer is mostly a speech between quotation marks.
-- A job that read its sources before this has quotes without a sentence: its publication waits for a person (reason `sources`), and own quotes kept so are not handed over.
+- Its sentences are over 800 characters together (`WS_KEEPER_SENTENCE`), or what stands before them over 1,200 (`WS_KEEPER_SENTENCE_BEFORE`): neither is cut.
+- The site read the text not to its end and the quote stands in the last sentence.
+- Measured on public feeds and pages in five languages (confirmed 1, 2026-12-31): feeds, 708 sentences, none left out; pages, 4,281 sentences, 0.3% over 800, and 0.5% of the rest with a context over 1,200 (2% over 800).
+- A job that read its sources before this has quotes without them: its publication waits for a person (reason `sources`), own quotes kept so are not handed over.
 
 ## What does it count against?
-- The sentences count in the 40,000 characters of the second check (`WS_KEEPER_SECOND_FACTS`) and the 8,000 of own quotes, not in the research sheet's room.
+- The 40,000 characters of the second check (`WS_KEEPER_SECOND_FACTS`) and the 8,000 of own quotes, not the research sheet's room. A quote grows by some 200 to 300 characters, the call by 1,500 for the rule.
 
-Tests: `tests/site_keeper_sentences_test.php`.
+Tests: `tests/site_keeper_sentences_test.php`, `tests/site_keeper_second_control_test.php`.

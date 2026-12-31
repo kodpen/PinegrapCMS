@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/site_keeper_second_twice_test.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second_try.php');
 
 /**
  * Runs a script in that world with one new article that waits. $refused()
@@ -103,7 +104,7 @@ PHP
 function test_site_keeper_second_try_only_for_a_sentence_without_a_source()
 {
 	$out = site_keeper_second_try_test_run(<<<'PHP'
-foreach (array('order', 'checker', 'other', '', 'made up') as $kind) { $refused(array('kind' => $kind)); $out['none'][$kind] = array($seen()['open'], $told, $state()); }
+foreach (array('order', 'checker', 'source_order', 'other', '', 'made up') as $kind) { $refused(array('kind' => $kind)); $out['none'][$kind] = array($seen()['open'], $told, $state()); }
 foreach (array('none' => array(), 'not in it' => array('It was made in 1991.'), 'one of two' => array('It was made in 1990.', 'It is red.')) as $name => $sentences) { $refused(array('sentence' => $sentences)); $out['none'][$name] = array($seen()['open'], $told, $state()); }
 $begin(); $says(array(1 => 'No source.')); $out['none']['no kind at all'] = array($seen()['open'], $told, $state());
 $begin(); $row = $start(); $ends($row, array(1 => 'x', 'control' => true)); $out['none']['an answer not to be relied on'] = array($seen()['open'], $told, $state());
@@ -126,7 +127,7 @@ PHP
 		pg_assert_same(array(0, 1, array(1 => 'pending 0')), $is, $name . ': waits for a person as before');
 	}
 
-	pg_assert_same(17, count($out['none']));
+	pg_assert_same(18, count($out['none']));
 	pg_assert_same(null, $out['chain']);
 }
 
@@ -198,4 +199,12 @@ function test_site_keeper_second_try_its_places()
 	pg_assert_contains('return ws_keeper_try_tools($tools);', $read('assist_jobs'));
 	pg_assert_contains('ws_keeper_try_said($call[\'args\'][\'edits\'])', $read('ai'));
 	pg_assert_contains('ws_keeper_try_is($row) ? ws_keeper_try_start($job)', $read('assist_second'));
+}
+
+function test_site_keeper_second_try_none_beside_a_source_that_gives_orders()
+{
+	$open = array('ok' => false, 'kind' => 'unsourced', 'sentence' => array('It is green.'));
+	pg_assert_true((bool) ws_keeper_try_opens(array(5 => $open, 6 => array('ok' => true))));
+	pg_assert_same(false, (bool) ws_keeper_try_opens(array(5 => $open, 6 => array('ok' => false, 'kind' => 'source_order'))), 'what else that source says is not to be trusted');
+	pg_assert_same(false, (bool) ws_keeper_try_opens(array(6 => array('ok' => true), 7 => 'x')));
 }

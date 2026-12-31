@@ -92,6 +92,18 @@ function ws_keeper_try_open($verdict)
 }
 
 /**
+ * Do the verdicts of a job open a try? None does beside a source that gives
+ * the writer orders: what else it says is not to be trusted. Pure.
+ *
+ * @param array $seen the job's second_seen
+ * @return bool
+ */
+function ws_keeper_try_opens($seen)
+{
+    return !in_array('source_order', array_column(array_filter($seen, 'is_array'), 'kind'), true) && array_filter($seen, 'ws_keeper_try_open');
+}
+
+/**
  * The proposal of a job a second try is asked for, and the sentences: a new
  * article that waits for the second check's no alone, a no for sentences
  * without a source, written by an assistant whose reading the site knows.
@@ -106,7 +118,7 @@ function ws_keeper_try_of($job)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allowance.php');
     $config = json_decode((string) $job['config'], true) ?: array();
 
-    if (isset($config['keeper_try']) || !array_filter((array) ($config['second_seen'] ?? array()), 'ws_keeper_try_open') || !ws_keeper_job_is($job)) {
+    if (isset($config['keeper_try']) || !ws_keeper_try_opens((array) ($config['second_seen'] ?? array())) || !ws_keeper_job_is($job)) {
         return null;
     }
 

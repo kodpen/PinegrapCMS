@@ -167,7 +167,7 @@ function ws_keeper_source_figures($text)
 
 /**
  * The fields the site lets through: a fact whose quote stands in its part of
- * the source and holds the fact's figures, kept with its whole sentence
+ * the source and holds the fact's figures, kept with its whole sentence and context
  * (ws_keeper_sentence_of(), none without one); a matter with such a fact, and of
  * a page with new lines only one whose quote is of such a line. The address
  * and the time are the site's own, never the reader's: a page has no time, as
@@ -220,7 +220,7 @@ function ws_keeper_source_checked($items, $source)
                 $new = $new || (strpos($one, $plain) !== false) || (strpos($plain, $one) !== false);
             }
 
-            $facts[] = array('fact' => $fact, 'quote' => $quote, 'sentence' => $sentence);
+            $facts[] = array('fact' => $fact, 'quote' => $quote) + $sentence;
         }
 
         $title = $line($item['title'] ?? '', WS_KEEPER_SOURCE_TITLE);

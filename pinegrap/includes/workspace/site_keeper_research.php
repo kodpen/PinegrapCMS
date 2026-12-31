@@ -513,7 +513,7 @@ function ws_keeper_research_facts($read, $day, $ways)
                 return null;
             }
 
-            $facts[] = array('url' => $read['url'], 'time' => ($item['time'] !== '') ? substr($item['time'], 0, 10) : $day, 'read' => $ways['today'], 'fact' => $fact['fact'], 'quote' => $fact['quote'], 'sentence' => $fact['sentence']);
+            $facts[] = array('url' => $read['url'], 'time' => ($item['time'] !== '') ? substr($item['time'], 0, 10) : $day, 'read' => $ways['today'], 'fact' => $fact['fact'], 'quote' => $fact['quote']) + ws_keeper_sentence_kept($fact);
         }
     }
 
