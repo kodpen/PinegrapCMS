@@ -538,15 +538,41 @@ function pg_payment_iyzico_basket($lines, $amount, $today = '')
 }
 
 /**
+ * The sentence for the visitor when the cause is the shop's: iyzico did not
+ * accept its keys (1000, 1001) or was not reached (curl_<n>). iyzico's and
+ * cURL's own words are for the log. Pure.
+ *
+ * @param mixed $error_code
+ * @return string '' for any other code
+ */
+function pg_payment_iyzico_shop_error($error_code)
+{
+    if (!pg_payment_iyzico_not_asked($error_code)) {
+        return '';
+    }
+
+    return (strpos((string) $error_code, 'curl_') === 0)
+        ? lang('The payment service could not be reached.')
+        : lang('This payment method is not available.');
+}
+
+/**
  * The sentence for the visitor when iyzico would not start a payment, with
- * iyzico's own reason when it gave one.
+ * iyzico's own reason when it gave one the visitor can act on.
  *
  * @param mixed  $error_message what the SDK read as errorMessage
  * @param string $raw           iyzico's answer as it came
+ * @param mixed  $error_code    iyzico's errorCode
  * @return string
  */
-function pg_payment_iyzico_start_error($error_message, $raw)
+function pg_payment_iyzico_start_error($error_message, $raw, $error_code)
 {
+    $shop = pg_payment_iyzico_shop_error($error_code);
+
+    if ($shop !== '') {
+        return $shop;
+    }
+
     $sentence = lang('Payment could not be initiated. Please try again.');
 
     if ($error_message !== '') {
@@ -1006,7 +1032,7 @@ function pg_payment_iyzico_authorize_with($order, $amount, $payment, $settings, 
             $log[] = pg_log_lang(array('string' => 'iyzico 3D Secure could not be started: status {var:1}, code {var:2}, message {var:3}. Answer: {var:4}', 'vars' => array((string) $status, (string) $error_code, (string) $error_message, substr($raw, 0, 1500))));
             $let_go();
 
-            return pg_payment_failure_logged(pg_payment_iyzico_start_error($error_message, $raw), $log);
+            return pg_payment_failure_logged(pg_payment_iyzico_start_error($error_message, $raw, $error_code), $log);
         }
 
         $log[] = pg_log_lang(array(
@@ -1678,7 +1704,7 @@ function pg_payment_pay_with_iyzico_authorize_with($order, $amount, $payment, $s
         $raw = (string) $result->getRawResult();
         $log[] = pg_log_lang(array('string' => 'Pay with iyzico could not be started: code {var:1}, message {var:2}. Answer: {var:3}', 'vars' => array((string) $error_code, (string) $error_message, substr($raw, 0, 1500))));
 
-        return pg_payment_failure_logged(pg_payment_iyzico_start_error($error_message, $raw), $log);
+        return pg_payment_failure_logged(pg_payment_iyzico_start_error($error_message, $raw, $error_code), $log);
     }
 
     // Before the visitor learns the page's address: a payment there can be
@@ -3308,12 +3334,14 @@ function pg_payment_iyzico_save_card_with($order, $payment, $settings, $known)
     // iyzico's own words only for iyzico's own refusal: what cURL says about
     // a lost request tells the visitor nothing.
     $refused = ($status !== '') && ($status !== 'success') && ($message !== '') && (strpos($code, 'curl_') !== 0);
+    $error = $refused
+        ? lang(array('string' => 'Your card could not be saved ({var:1}). Please try again or use another card.', 'vars' => array($message)))
+        : lang('Your card could not be saved. Please try again or use another card.');
 
     return array(
         'success' => false,
-        'error'   => $refused
-            ? lang(array('string' => 'Your card could not be saved ({var:1}). Please try again or use another card.', 'vars' => array($message)))
-            : lang('Your card could not be saved. Please try again or use another card.'),
+        // Refused keys: no other card would help.
+        'error'   => in_array($code, array('1000', '1001'), true) ? pg_payment_iyzico_shop_error($code) : $error,
         'raw'     => array('message' => $message, 'code' => $code),
         'log'     => array(pg_log_lang(array(
             'string' => 'iyzico did not save the card of order #{var:1}: code {var:2}, message {var:3}',

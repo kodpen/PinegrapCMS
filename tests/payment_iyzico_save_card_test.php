@@ -155,6 +155,15 @@ function test_payment_iyzico_save_card_refusal_gives_iyzicos_reason()
 	pg_assert_true(strpos($answer['log'][0], 'Kart numarası geçersizdir') !== false);
 }
 
+function test_payment_iyzico_save_card_refused_keys_are_not_named()
+{
+	payment_iyzico_test_http(array('/cardstorage/card' => array('status' => 'failure', 'errorCode' => '1001', 'errorMessage' => 'api bilgileri bulunamadı')));
+	$answer = payment_iyzico_save_card_test_run();
+
+	pg_assert_same(lang('This payment method is not available.'), $answer['error']);
+	pg_assert_contains('api bilgileri bulunamadı', $answer['log'][0]);
+}
+
 function test_payment_iyzico_save_card_lost_or_unusable_answer_is_a_plain_failure()
 {
 	$answers = array(

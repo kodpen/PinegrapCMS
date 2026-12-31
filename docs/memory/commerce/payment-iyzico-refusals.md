@@ -10,6 +10,7 @@ description: iyzico card refusals (PR #8517): the visitor sentence by error code
 - `plain`: a lost or stolen card and a fraud suspicion (10041, 10043, 10034), and a code that is not a bank's. The sentence stays "Payment could not be verified. Please try again." on the return and "Payment failed. Please try again." on the direct payment.
 - A code joins the card-side list only when iyzico's error list says the cardholder settles it; an unlisted code is `other`, which is never wrong.
 - Pay With Iyzico and the stored-card renewals keep their own sentences.
+- A payment that could not be started: "Payment could not be initiated… (iyzico's reason)"; refused keys (1000, 1001) "This payment method is not available.", iyzico not reached (`curl_<n>`) "The payment service could not be reached." (`pg_payment_iyzico_shop_error()`).
 
 ## Why does the sentence follow the code?
 - Owner (2026-11-10): a refusal is told by its code as above. "Payment could not be verified. Please try again." sent the visitor back to the same card, and an `other` code must not send them to their bank.
