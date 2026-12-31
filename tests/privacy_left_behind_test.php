@@ -240,8 +240,9 @@ function test_privacy_number_left_by_an_erasure()
 	// So does a rule, which nobody can answer.
 	$rule = pg_test_function_source('pg_privacy_rule_one');
 	pg_assert_contains("pg_privacy_address_left() + \$of_number['left']", $rule);
-	pg_assert_contains("pg_privacy_numbers_mark(\$of_number['numbers']);", $rule, 'marked, whoever else has it');
-	pg_assert_true(strpos($rule, 'pg_privacy_numbers_mark(') < strpos($rule, 'pg_contact_left_behind('), 'before the next contact is judged');
+	pg_assert_contains("array_map('pg_privacy_number_token', \$of_number['numbers'])", $rule, 'marked, whoever else has it');
+	pg_assert_contains("pg_privacy_address_marks(\$person['emails'], \$person['meant']['own'] ?? array(), pg_privacy_address_left_by())", $rule, 'an address too');
+	pg_assert_true(strpos($rule, 'pg_privacy_shared_mark(') < strpos($rule, 'pg_contact_left_behind('), 'before the next contact is judged');
 
 	if (($got = _privacy_left_behind_run()) !== null) {
 		pg_assert_same(array(array(array('491719999999')), 1), array($got['marked_by_a_rule'], $got['marked_none']));
@@ -266,6 +267,18 @@ function test_privacy_number_of_two_contacts_in_one_run()
 	foreach (array('first', 'last') as $order) {
 		pg_assert_same(array(array(), array()), $got['run_' . $order], $order);
 		pg_assert_same(array(array('491711234567')), $got['run_' . $order . '_lines'], $order . ': marked once');
+	}
+}
+
+function test_privacy_address_of_two_contacts_in_one_run()
+{
+	if (($got = _privacy_left_behind_run()) === null) {
+		return;
+	}
+
+	foreach (array('first', 'last') as $order) {
+		pg_assert_same(array('', ''), $got['address_run_' . $order], $order . ': neither takes what carries the address alone');
+		pg_assert_same(array(array('home@example.com')), $got['address_run_' . $order . '_lines'], $order . ': marked once');
 	}
 }
 

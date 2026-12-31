@@ -250,31 +250,30 @@ function pg_privacy_left_behind(array $before, array $kept = array())
 }
 
 /**
- * Marks numbers as shared whose records an erasure nobody was asked about
- * left out. Written at once, whatever batch is open; one marked within the
- * last day, as by the contact before in the same run, is not marked again.
+ * Marks addresses and numbers as shared whose records an erasure nobody was
+ * asked about left out. Written at once, whatever batch is open; one marked
+ * within the last day, as by the contact before in the same run, is not marked
+ * again.
  *
- * @param string[] $numbers  pg_sms_number(), those of one person
+ * @param string[] $marks  person tokens of one person: of addresses
+ *                         (pg_privacy_address_marks()) and of numbers
+ *                         (pg_privacy_number_token())
  * @param int|null $now
  * @return bool
  */
-function pg_privacy_numbers_mark(array $numbers, $now = null)
+function pg_privacy_shared_mark(array $marks, $now = null)
 {
-    if (!$numbers) {
-        return true;
-    }
+    $marks = array_values(array_unique(array_filter($marks, 'strlen')));
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/person_marks.php');
-
-    return _pg_privacy_left_behind_try(function () use ($numbers, $now) {
+    return !$marks || _pg_privacy_left_behind_try(function () use ($marks, $now) {
         $since = (($now === null) ? time() : (int) $now) - 86400;
-        $marks = array_filter(array_map(function ($number) use ($since) {
-            $kept = pg_privacy_marks_kept(pg_person_number_marks_of(array((string) $number)));
+        $marks = array_values(array_filter($marks, function ($mark) use ($since) {
+            $kept = pg_privacy_marks_kept(array($mark => $mark));
 
-            return (is_array($kept) && ($kept['at'] > $since)) ? '' : pg_privacy_number_token($number);
-        }, $numbers), 'strlen');
+            return !is_array($kept) || ($kept['at'] <= $since);
+        }));
 
-        return !$marks || pg_audit('leave', 'person', 0, array(), array('marks' => array_values($marks)), '');
+        return !$marks || pg_audit('leave', 'person', 0, array(), array('marks' => $marks), '');
     });
 }
 

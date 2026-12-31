@@ -15,7 +15,7 @@ module: privacy_numbers
 - The erasure's audit line counts them in `left` and marks the number, also with the tick (`pg_privacy_number_left()`).
 
 ## What of a caller that cannot ask?
-- The passive contacts rule takes neither these nor what carries the number alone. It counts both in `left` of its audit line and marks the number at once (`pg_privacy_numbers_mark()`), before the next contact is judged: two contacts of one number in one run, or in the next round, both leave its records.
+- The passive contacts rule takes neither these nor what carries the number alone. It counts both in `left` of its audit line and marks the number at once (`pg_privacy_shared_mark()`, `shared-marked-at-once.md`), before the next contact is judged: two contacts of one number in one run, or in the next round, both leave its records.
 - The mark at the end of a round (`pg_contact_left_behind()`) comes on top.
 
 ## Is a WhatsApp profile name a name?
