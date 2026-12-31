@@ -7,10 +7,10 @@ module: order_payment_received
 The three rules are in `invoice-several-orders.md`; this file says how the code keeps them.
 
 ## Who is marked paid and opened again?
-- `includes/erp/settlement.php`: paid in full, every order of the invoice goes through `pg_order_mark_paid()`, so mail, status, stock and points happen once for each. Part paid: none.
+- `includes/erp/settlement.php`: paid in full, every order of the invoice but one given back in full goes through `pg_order_mark_paid()`, so mail, status, stock and points happen once for each. Part paid: none.
 - A receipt taken back opens each of them by `pg_order_unmark_paid()`, whose own gate leaves an order a card service took money for.
 - A service never marks a waiting Offline Payment order (`pg_payment_notify_outcome()`: only the PayPal or Stripe payment it left pending), so an order it did mark keeps its `paid_at`.
-- What one order received reads 0 until the invoice is paid, then its own total: a part belongs to no order.
+- What one order received reads 0 until the invoice is paid, then its total less what was credited before.
 
 ## Where is a payment on one of the orders refused?
 - `pg_order_shared_invoice_refusal($order_id, $numbered)` is the one sentence; empty when the invoice is of one order, cancelled or paid. The number is named only to who may open invoices.

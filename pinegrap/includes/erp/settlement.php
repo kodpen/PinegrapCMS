@@ -350,6 +350,8 @@ function erp_invoice_exchange_received($invoice_id)
  *
  * Every order the invoice stands for follows it: all of them are paid with
  * the invoice and none by a part of it, and all wait again once it is short.
+ * One of several orders whose lines all went back is not paid by the money of
+ * the others, as its own invoice would not be.
  *
  * The order of an exchange follows the buyer's own money on the invoice
  * instead of its status, which the return's part keeps open
@@ -426,7 +428,13 @@ function erp_invoice_refresh_paid($invoice_id, $exchange_before = null)
     }
 
     if ($updated) {
-        foreach (erp_invoice_orders(array('id' => $invoice_id) + $invoice) as $order_id) {
+        $orders = erp_invoice_orders(array('id' => $invoice_id) + $invoice);
+
+        if (($status === 'paid') && (count($orders) > 1)) {
+            $orders = array_diff($orders, erp_invoice_orders_given_back($invoice_id));
+        }
+
+        foreach ($orders as $order_id) {
             erp_invoice_order_follows($order_id, (string) $invoice['status'], $status, $due, $exchange_before);
         }
     }

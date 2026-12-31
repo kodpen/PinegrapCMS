@@ -547,10 +547,8 @@ function erp_invoice_names_order_sql($alias, $order)
  */
 function erp_invoice_line_payable_sql($line)
 {
-    require_once(PG_FUNCTIONS_DIR . '/includes/erp/withholding.php');
-
     return '(' . $line . '.line_total - ' . $line . '.discount_amount + ' . $line . '.tax_total'
-        . (erp_invoice_lines_have_withholding() ? ' - ' . $line . '.withholding_amount' : '') . ')';
+        . (pg_schema_has('erp_invoice_items', 'withholding_amount') ? ' - ' . $line . '.withholding_amount' : '') . ')';
 }
 
 /**
@@ -596,6 +594,30 @@ function erp_invoice_order_returned($invoice_id, $order_id)
           AND d.doc_type = 'return'
           AND d.status <> 'cancelled'
           AND l.order_id = '" . (int) $order_id . "'");
+}
+
+/**
+ * The orders of an invoice whose lines all went back: the returns that stand
+ * give back what the order sold on it. An order of 0.00 gives no money back
+ * and is never among them.
+ *
+ * @param int $invoice_id
+ * @return int[]
+ */
+function erp_invoice_orders_given_back($invoice_id)
+{
+    $sum = "SELECT l.order_id, COALESCE(SUM(" . erp_invoice_line_payable_sql('l') . "), 0) AS amount FROM erp_invoice_items l";
+    $sold = array_column((array) db_items($sum . "
+        WHERE l.invoice_id = '" . (int) $invoice_id . "' AND l.order_id > 0
+        GROUP BY l.order_id"), 'amount', 'order_id');
+    $returned = array_column((array) db_items($sum . "
+        INNER JOIN erp_invoices d ON d.id = l.invoice_id
+        WHERE d.parent_invoice_id = '" . (int) $invoice_id . "' AND d.doc_type = 'return' AND d.status <> 'cancelled' AND l.order_id > 0
+        GROUP BY l.order_id"), 'amount', 'order_id');
+
+    return array_map('intval', array_keys(array_filter($returned, function ($amount, $order_id) use ($sold) {
+        return ((int) $amount > 0) && ((int) $amount >= (int) ($sold[$order_id] ?? 0));
+    }, ARRAY_FILTER_USE_BOTH)));
 }
 
 /**
