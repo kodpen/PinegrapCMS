@@ -82,7 +82,8 @@ function pg_product_stock_changed($product_id, $before, $after, $source, $locati
 }
 
 eval('function pg_schema_has($table, $column = "") { return PgGoodsKept\\pg_schema_has($table, $column); }
-	function pg_stock_waiting_leaving($order_id = null) { return PgGoodsKept\\pg_stock_waiting_leaving($order_id); }');
+	function pg_stock_waiting_leaving($order_id = null) { return PgGoodsKept\\pg_stock_waiting_leaving($order_id); }
+	function pg_bundle_return_stock() {}');
 
 $load = function ($source) {
 	eval('namespace PgGoodsKept; ' . $source);
@@ -92,6 +93,16 @@ foreach (array('stock_sales', 'stock_locations', 'bundles', 'stock_put_back_note
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php');
 	$load('?>' . preg_replace('/^\s*require_once\(.*\);\s*$/m', '', $source));
 }
+
+// The one function of the marketplace's module that drops units of a line.
+$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/outbound/orders.php');
+
+foreach (array('mp_order_line_drop', 'mp_order_line_returned_values', 'mp_order_line_returned_restore') as $name) {
+	$from = strpos($source, 'function ' . $name . '(');
+	$load(preg_replace('/^\s*require_once\(.*\);\s*$/m', '', substr($source, $from, strpos($source, "\n}\n", $from) + 3 - $from)));
+}
+
+function mp_line_cancel_choose_row($line, $items, $product_id, $rank) { return 0; }
 
 // Nothing was sent of any line.
 function pg_orders_units_to_send(array $order_ids)
@@ -163,6 +174,18 @@ $out = array(
 	'deleted, it waited itself' => story(array(array(LAMP, 3, 1), array(LAMP, 2, 0)), $delete),
 	'a deleted set' => story(array(array(SET, 1, 2), array(LAMP, 1, 0)), $delete),
 	'deleted, nobody waits' => story(array(array(LAMP, 3, 3), array(LAMP, 2, 2)), $delete),
+);
+
+// A marketplace drops one unit of the first order's line.
+$drop = function (array $ids) { mp_order_line_drop(array(), $ids[0], '101', array('order_item_id' => $ids[0]), 1); };
+
+$out += array(
+	'dropped, one waits' => story(array(array(LAMP, 3, 3), array(LAMP, 1, 0)), $drop),
+	'dropped, the rest was short' => story(array(array(LAMP, 4, 2), array(LAMP, 1, 0)), $drop),
+	'dropped, the rest has more than it needs' => story(array(array(LAMP, 3, 3), array(LAMP, 1, 1)), $drop),
+	'the only unit dropped' => story(array(array(LAMP, 1, 1), array(LAMP, 2, 0)), $drop),
+	'a set dropped, the other was short' => story(array(array(SET, 2, 3), array(LAMP, 2, 0)), $drop),
+	'nothing recorded' => story(array(array(LAMP, 3, 'NULL'), array(LAMP, 1, 1)), $drop),
 );
 
 echo '@@RESULT@@' . json_encode($out);

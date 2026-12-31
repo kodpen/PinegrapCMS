@@ -153,6 +153,23 @@ function pg_stock_taken_put_back($taken, $asked)
 }
 
 /**
+ * pg_stock_taken_put_back() of units that leave a line whose others stay on
+ * the order: what the sale took is for those first. A sale of four that took
+ * two gives nothing back when one is dropped. Pure.
+ *
+ * @param mixed $taken the row's stock_taken: null for not recorded
+ * @param int   $asked units that leave
+ * @param int   $keeps units that stay
+ * @return int
+ */
+function pg_stock_dropped_put_back($taken, $asked, $keeps)
+{
+    $units = pg_stock_taken_put_back($taken, $asked);
+
+    return (($taken === null) || ($taken === '')) ? $units : min($units, max(0, (int) $taken - max(0, (int) $keeps)));
+}
+
+/**
  * Lower a row's stock_taken by the units a cancel put back, so the same
  * cancel applied twice gives the stock back once. A row with nothing
  * recorded is left alone.
@@ -320,10 +337,10 @@ function pg_stock_put_back_units($table, $row_id, $product_id, $units, $location
 
     // The orders that already wait take the units first, as they take goods
     // that come in: one freed unit on open sale would also end a pre-order
-    // that is still owed. Not while the line's own order stands (a
-    // marketplace drops one line of it): the order would take back what it
-    // gives. A refund's units ($serves) it owes no more, and an order that is
-    // being deleted takes none (pg_stock_waiting_leaving()).
+    // that is still owed. Not while the line's own order stands:
+    // the order would take back what it gives. Units refunded or dropped by a
+    // marketplace ($serves) it owes no more, and an order that is being
+    // deleted takes none (pg_stock_waiting_leaving()).
     $table_name = ($table === 'order_item_components') ? 'order_item_components' : 'order_items';
     $order = db_item("SELECT orders.id, orders.status FROM " . $table_name . " INNER JOIN orders ON orders.id = " . $table_name . ".order_id WHERE " . $table_name . ".id = '" . (int) $row_id . "'");
     $leaves = $order && function_exists('pg_stock_waiting_leaving') && (pg_stock_waiting_leaving() === (int) $order['id']);

@@ -4,7 +4,7 @@
  *
  * Tests for the goods of an order that goes, wholly or in part, while other
  * orders wait for the same product (includes/fn/stock_waiting.php,
- * includes/fn/order_delete_stock.php).
+ * includes/fn/order_delete_stock.php, mp_order_line_drop()).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -54,5 +54,18 @@ function test_goods_kept_waiting_a_deleted_order_leaves_them_to_those_that_wait(
 		'deleted, it waited itself'   => array(0, array(0), array(1)),
 		'a deleted set'               => array(1, array(1), array(1)),
 		'deleted, nobody waits'       => array(3, array(3), array(2)),
+	));
+}
+
+// A unit the rest of the line still has to be sent with stays on it.
+function test_goods_kept_waiting_a_dropped_marketplace_unit()
+{
+	goods_kept_waiting_test_compare(array(
+		'dropped, one waits'                       => array(0, array(0), array(2, 1)),
+		'dropped, the rest was short'              => array(0, array(), array(2, 0)),
+		'dropped, the rest has more than it needs' => array(1, array(1), array(2, 1)),
+		'the only unit dropped'                    => array(0, array(0), array(1)),
+		'a set dropped, the other was short'       => array(0, array(0), array(2, 1)),
+		'nothing recorded'                         => array(1, array(1), array(0, 1)),
 	));
 }
