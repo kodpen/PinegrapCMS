@@ -1125,7 +1125,8 @@ function pg_privacy_request_input(array $request, array $choice = array())
  *                when the address is not shared), choice, left (records left
  *                out as they name nobody), accounts_left (ERP
  *                accounts left out, pg_privacy_person_accounts()), old_left
- *                (pg_privacy_old_left_text()), lists (pg_privacy_request_gather_lists()),
+ *                (pg_privacy_old_left_text()), number_named (records of the
+ *                number under another name), lists (pg_privacy_request_gather_lists()),
  *                raw and own (what the lists were made of: the answer names
  *                them again in the person's language),
  *                unsure_forms (pg_privacy_unsure_forms()), names_left (for
@@ -1161,7 +1162,7 @@ function pg_privacy_request_gather(array $request, array $operator, array $choic
         $dry['order_places'] = pg_privacy_places_count($dry);
         $dry['status'] = ($dry['status'] === 'unticked') ? 'not_found' : $dry['status'];
 
-        return array('work' => $dry['work'], 'people' => $dry['found']['people'] ?? array(), 'choice' => $choice, 'left' => (int) ($dry['left'] ?? 0), 'accounts_left' => count($dry['scope']['left_account_ids'] ?? array()), 'old_left' => (int) ($dry['found']['old']['left'] ?? 0), 'mode' => $mode, 'status' => $dry['status'], 'lists' => pg_privacy_request_gather_lists($mode, $dry, 1), 'raw' => array('tables' => $dry['tables'] ?? array(), 'order_places' => $dry['order_places']), 'own' => 1, 'requests' => isset($dry['requests']) ? $dry['requests'] : array(), 'links' => isset($dry['links']) ? $dry['links'] : array(),
+        return array('work' => $dry['work'], 'people' => $dry['found']['people'] ?? array(), 'choice' => $choice, 'left' => (int) ($dry['left'] ?? 0), 'accounts_left' => count($dry['scope']['left_account_ids'] ?? array()), 'old_left' => (int) ($dry['found']['old']['left'] ?? 0), 'number_named' => empty($dry['found']['choose']) ? (int) ($dry['found']['number']['named'] ?? 0) : 0, 'mode' => $mode, 'status' => $dry['status'], 'lists' => pg_privacy_request_gather_lists($mode, $dry, 1), 'raw' => array('tables' => $dry['tables'] ?? array(), 'order_places' => $dry['order_places']), 'own' => 1, 'requests' => isset($dry['requests']) ? $dry['requests'] : array(), 'links' => isset($dry['links']) ? $dry['links'] : array(),
             'to_invoice' => $dry['to_invoice'] ?? array(),
             'threads' => $dry['threads'], 'bookings' => $dry['bookings'], 'coming' => $dry['coming'], 'unsure_forms' => $dry['unsure_forms'],
             'gifts' => !empty($dry['gifts']) ? pg_privacy_gift_html($dry['gifts'], 'tick') : '',
@@ -1191,6 +1192,7 @@ function pg_privacy_request_gather(array $request, array $operator, array $choic
         $document = pg_privacy_export_document($found['person'], $collected, array());
         $out['accounts_left'] = (int) ($collected['accounts_left'] ?? 0);
         $out['old_left'] = (int) ($found['old']['left'] ?? 0);
+        $out['number_named'] = (int) ($found['number']['named'] ?? 0);
         $out['unsure_forms'] = $document['unsure_forms'] ?? array();
         $out['raw'] = array('counts' => pg_privacy_export_counts($document));
         $out['lists'] = pg_privacy_request_gather_lists($mode, $out['raw']);
@@ -1210,7 +1212,7 @@ function pg_privacy_request_gather(array $request, array $operator, array $choic
  */
 function pg_privacy_request_unsure($gathered)
 {
-    foreach (array('accounts_left', 'old_left', 'left', 'places', 'gifts', 'unsure_forms') as $key) {
+    foreach (array('accounts_left', 'old_left', 'number_named', 'left', 'places', 'gifts', 'unsure_forms') as $key) {
         if (!empty($gathered[$key])) {
             return true;
         }
@@ -1721,10 +1723,14 @@ function pg_privacy_request_answer_pane(array $request, $gathered, $draft = '')
     $number = is_array($gathered) ? ($gathered['people']['number'] ?? null) : null;
 
     // Said where the answer is written: the tick is in the folded step.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_numbers.php');
+
     if (is_array($number) && !$number['ticked']) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_numbers.php');
         $left .= '<div class="alert theme-warning small py-3">' . h(pg_privacy_number_text($number) . ' ' . lang('Left out unless it is ticked under Gather.')) . '</div>';
     }
+
+    $named = pg_privacy_number_named_text(is_array($gathered) ? (int) ($gathered['number_named'] ?? 0) : 0);
+    $left .= ($named !== '') ? '<div class="alert theme-warning small py-3">' . h($named) . '</div>' : '';
 
     // The submissions of a staff account that only the reader can place, said
     // where the answer is written: the gather step is folded by then.

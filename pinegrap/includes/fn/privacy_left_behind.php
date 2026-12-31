@@ -182,7 +182,9 @@ function pg_privacy_numbers_alone(array $numbers)
     $alone = array();
 
     foreach (array_chunk($numbers, 500) as $chunk) {
-        $rows = pg_privacy_number_rows($chunk);
+        $rows = array_map(function ($row) {
+            return pg_privacy_number_named($row['table'], $row);
+        }, pg_privacy_number_rows($chunk));
         $sorted = pg_privacy_numbers_sort($rows, array('contact_ids' => array(), 'user_ids' => array(), 'names' => array()), array(
             'contacts' => _pg_privacy_people_live('contacts', 'id', array_column($rows, 'contact_id')),
             'users'    => _pg_privacy_people_live('user', 'user_id', array_column($rows, 'user_id')),
@@ -242,7 +244,48 @@ function pg_privacy_left_behind_mark(array $before, array $kept = array())
  */
 function pg_privacy_left_behind(array $before, array $kept = array())
 {
-    if (!$before || !pg_audit_ready()) {
+    return !$before || _pg_privacy_left_behind_try(function () use ($before, $kept) {
+        return pg_privacy_left_behind_mark($before, $kept);
+    });
+}
+
+/**
+ * Marks addresses and numbers as shared whose records an erasure nobody was
+ * asked about left out. Written at once, whatever batch is open; one marked
+ * within the last day, as by the contact before in the same run, is not marked
+ * again.
+ *
+ * @param string[] $marks  person tokens of one person: of addresses
+ *                         (pg_privacy_address_marks()) and of numbers
+ *                         (pg_privacy_number_token())
+ * @param int|null $now
+ * @return bool
+ */
+function pg_privacy_shared_mark(array $marks, $now = null)
+{
+    $marks = array_values(array_unique(array_filter($marks, 'strlen')));
+
+    return !$marks || _pg_privacy_left_behind_try(function () use ($marks, $now) {
+        $since = (($now === null) ? time() : (int) $now) - 86400;
+        $marks = array_values(array_filter($marks, function ($mark) use ($since) {
+            $kept = pg_privacy_marks_kept(array($mark => $mark));
+
+            return !is_array($kept) || ($kept['at'] <= $since);
+        }));
+
+        return !$marks || pg_audit('leave', 'person', 0, array(), array('marks' => $marks), '');
+    });
+}
+
+/**
+ * Runs the writing of a mark: a failure is said and never stops the caller.
+ *
+ * @param callable $mark  gives whether the line was written
+ * @return bool
+ */
+function _pg_privacy_left_behind_try($mark)
+{
+    if (!pg_audit_ready()) {
         return true;
     }
 
@@ -250,7 +293,7 @@ function pg_privacy_left_behind(array $before, array $kept = array())
     pg_error_throws(true);
 
     try {
-        $written = pg_privacy_left_behind_mark($before, $kept);
+        $written = $mark();
         $why = 'the audit line was not written';
     } catch (\Throwable $error) {
         $written = false;
