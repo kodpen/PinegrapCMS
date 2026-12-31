@@ -12,10 +12,10 @@ module: payments, connections_screen
 - Stripe's label and page first: "In Stripe: Signing secret, on the webhook destination's page.", "In Stripe: API keys › Publishable key.", "In Stripe: API keys › Secret key.", then the prefix line. Stripe's labels stay in English in Turkish too (the Dashboard shows them so).
 
 ## What does the webhook help list?
-- "In Stripe: Developers › Workbench › Webhooks › Add destination…", "Events to tick:" the six events, and "Open the form with the events ticked": `https://dashboard.stripe.com[/test]/workbench/webhooks/create?events=<the six, comma-separated>`.
+- "In Stripe: Developers › Workbench › Webhooks › Add destination…", "Events to tick:" the seven events, and "Open the form with the events ticked": `https://dashboard.stripe.com[/test]/workbench/webhooks/create?events=<all, comma-separated>`.
 - The steps name Stripe's buttons in their order (Continue, Webhook endpoint, Continue, Endpoint URL, Create destination). A last line, `existing` of the guide, says how a destination that misses an event is completed (Edit destination › All events › Save destination); before, only a new one was described. The panel does not check which events a destination has.
 - What Stripe opens after Create destination was not seen, so no text says it (#23700).
-- One list: `pg_payment_stripe_webhook_events()` (`payment_intent.succeeded`, `payment_intent.payment_failed`, `setup_intent.succeeded`, `charge.refunded`, `charge.dispute.created`, `refund.failed`). `notify()` returns ignored for any event not in it, and a test checks its `case` lines equal the list. Adding an event to `notify()` means adding it to the list.
+- One list: `pg_payment_stripe_webhook_events()` (`payment_intent.succeeded`, `payment_intent.amount_capturable_updated`, `payment_intent.payment_failed`, `setup_intent.succeeded`, `charge.refunded`, `charge.dispute.created`, `refund.failed`). `notify()` returns ignored for any event not in it, and a test checks its `case` lines equal the list. Adding an event to `notify()` means adding it to the list.
 
 ## Which Dashboard links, in which mode?
 - "In your Stripe account: API keys · Webhooks." `/test` in the address when the saved keys are test keys (`pg_payment_stripe_key_mode()`: `pk_`/`sk_`/`rk_` + `test_`/`live_`, publishable key first), none for live keys.
