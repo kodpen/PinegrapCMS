@@ -863,6 +863,7 @@ function test_renewal_ask_iyzico_says_what_became_of_the_charge()
 		'the wallet is gone'        => array(array('/cardstorage/cards' => $failure('3005')), 'unsent', 1),
 		'the card is gone'          => array(array('/cardstorage/cards' => array('status' => 'success', 'cardDetails' => array())), 'refused', 1),
 		'before it was sent'        => array(array('/cardstorage/cards' => $wallet, '/payment/auth' => $failure('curl_7')), 'unsent', 2),
+		'paid without a number'     => array(array('/cardstorage/cards' => $wallet, '/payment/auth' => array('status' => 'success')), 'unclear', 2),
 		'after it was sent'         => array(array('/cardstorage/cards' => $wallet, '/payment/auth' => $failure('curl_28')), 'unclear', 2),
 		'a page after the charge'   => array(array('/cardstorage/cards' => $wallet), 'unclear', 2),
 		'its own error'             => array(array('/cardstorage/cards' => $wallet, '/payment/auth' => $failure('100001')), 'unclear', 2),
