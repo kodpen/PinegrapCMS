@@ -1467,7 +1467,7 @@
 - options-text-without-codes.md: Options "Text" of a content editor: shown without codes, typed words stored as text (_sdWordsOpen()); one icon per element (_sdIdIcon()); Compare's sentences (#21685)
 - order-form-schedule-open.md: Order Form's recurring_schedule opened into elements: heading, labels, hint and the three controls named by the server per product; what it does with a control taken away
 - order-form-widget.md: The Order Form widget (classic "order form" page type): handler and page row, list and drop-down layouts, row controls by name, flags, schedule section, what is left out.
-- order-preview-widget.md: The Order Preview widget (last classic checkout step): values from get_order_preview()'s custom-layout branch, page row, controls by name, sections, what is left out. [decision: here]
+- order-preview-widget.md: The Order Preview widget (last classic checkout step): values from get_order_preview()'s custom-layout branch, page row, controls by name, sections. [decision: here]
 - order-view-forms-hunt.md: Bug hunt of the order view's cancel and return request forms (2026-12-18): a deleted quantity box, the stale cancel notice, a failed cancel left silent; what read clean, what was left
 - order-view-not-found.md: Order view widget with no, unknown or foreign order id: message with a My Account link and a 404 with noindex; account order links skip order receipt e-mail pages
 - order-view-return-kept.md: A refused return request on the order view (widget and classic) comes back with the quantities, reason and note the customer sent; how the values travel and where they are read (PR #16475)
