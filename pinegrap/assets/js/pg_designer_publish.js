@@ -159,6 +159,13 @@ var PgDesignerPublish = (function () {
         return written(r) || (!!r && r.state === 'draft' && !!r.due && !!r.changed);
     }
 
+    // Whether an unticked page is held out of the save. One changed only by
+    // a shared component it shows has nothing to hold: the component is
+    // stored with every save, and its pages are written with it.
+    function holds(r) {
+        return goesLive(r) && r.shared !== 'only';
+    }
+
     // A row the sheet can check: not locked to this user, not held (an
     // experiment's variant, a bundle's draft, a draft waiting for approval)
     // unless it is a running variant that changed or an administrator chose
@@ -176,6 +183,7 @@ var PgDesignerPublish = (function () {
     // (it replaces a page on the site). A row is
     // { key, name, state: 'draft'|'scheduled'|'live'|'held'|'version', label, note, changed,
     //   compare, locked, home, active, running, override, replaces, unnamed, unplaced, switches };
+    //   `shared`: a shared component it shows changed, 'only' it or 'too';
     //   `switches`: those of a form turned on it ('translate', 'collection'); `unnamed`: the page
     //   has no name, `name` is the words shown for none; `compare`: a page on the
     //   site that changed, offered "Compare with the live page"; `running`: a variant whose
@@ -234,7 +242,7 @@ var PgDesignerPublish = (function () {
         var out = { publish: [], hold: [], versions: [], save: false, reasons: {}, checks: {}, missing: false, waiting: false };
         (rows || []).forEach(function (r) {
             if (!selectable(r, anyway, blocked)) {
-                if (r && !r.locked && has(blocked, r.key) && goesLive(r)) out.hold.push(r.key);
+                if (r && !r.locked && has(blocked, r.key) && holds(r)) out.hold.push(r.key);
                 return;
             }
             if (on[r.key] && has(pending, r.key)) out.waiting = true;
@@ -245,7 +253,7 @@ var PgDesignerPublish = (function () {
             }
             if (written(r)) {
                 if (on[r.key]) out.save = true;
-                else out.hold.push(r.key);
+                else if (holds(r)) out.hold.push(r.key);
             } else if (r.state === 'held') {
                 if (!on[r.key]) return;
                 out.publish.push(r.key);
@@ -253,7 +261,7 @@ var PgDesignerPublish = (function () {
                 out.save = true;
             } else if (r.state === 'draft' || r.state === 'scheduled') {
                 if (on[r.key]) { out.publish.push(r.key); out.save = true; }
-                else if (goesLive(r)) out.hold.push(r.key);
+                else if (holds(r)) out.hold.push(r.key);
             } else if (r.state === 'version') {
                 if (on[r.key]) { out.versions.push(r.key); out.save = true; }
             } else if (on[r.key]) {
@@ -681,6 +689,8 @@ var PgDesignerPublish = (function () {
         (r.switches || []).forEach(function (name) {
             sub.appendChild(node('span', 'sd-publish-block-text', text('switch-' + name)));
         });
+        // Ticked or not: its box does not keep the component off the site.
+        if (r.shared && written(r)) sub.appendChild(node('span', 'sd-publish-block-text', text('shared-shows')));
         if (r.unnamed && has(naming, r.key)) {
             var need = node('span', 'sd-publish-bad');
             need.id = nameId(r.key) + '-need';

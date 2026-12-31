@@ -3594,6 +3594,7 @@ function pg_designer_publish_sheet()
         'changed'         => lang('Changed'),
         'switch-translate'  => lang('Changed: the "Include in translation" switch of a form field.'),
         'switch-collection' => lang('Changed: the "Use as a collection" switch of a form.'),
+        'shared-shows'    => lang('The changes to shared components show on every page that uses them.'),
         'chip-new'        => lang('New page'),
         'chip-version'    => lang('New version'),
         'going'           => lang('Going on the site'),

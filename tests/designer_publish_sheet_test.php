@@ -131,6 +131,30 @@ function test_designer_publish_sheet_plan_due_draft()
 	pg_assert_contains("due: p.page_id > 0 && !p.pickedPending && _pgScheduleDue(p),", $js, 'the editor says which draft is due');
 }
 
+// A page changed only by a shared component it shows (`shared`: 'only') has
+// nothing a save could hold: the component is on the site with any save.
+// Unticked it is written with it and listed as on the site; a page with a
+// change of its own as well ('too') is held.
+function test_designer_publish_sheet_shared_component_change()
+{
+	$got = designer_publish_sheet_test_eval('(function () {'
+		. 'var r = [{ key: "a", name: "A", state: "live", changed: true, shared: "only" }, { key: "b", name: "B", state: "live", changed: true, shared: "too" }, { key: "c", name: "C", state: "live", changed: true, shared: "" }];'
+		. 'var p = PgDesignerPublish.plan(r, ["c"]), none = PgDesignerPublish.plan(r, []), bad = PgDesignerPublish.plan(r, ["c"], null, { blocked: { a: true } });'
+		. 'var o = PgDesignerPublish.outcome(r, [{ key: "a", draft: 0 }, { key: "b", draft: 0 }, { key: "c", draft: 0 }], p.hold);'
+		. 'return [p.hold, p.save, none.save, bad.hold, o.live, o.kept]; })()');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array(array('b'), true, false, array('b'), array('A', 'C'), array('B')), $got);
+
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	pg_assert_contains("shared: (p.page_id > 0 && _pgShowsChangedShared(t)) ? (_pgPageDirty(p) ? 'too' : 'only') : '',", $js, 'the editor says why the page is listed');
+	pg_assert_contains("text('shared-shows')", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_designer_publish.js'), 'the row says it');
+	pg_assert_contains("'shared-shows'", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/designer_screen.php'));
+}
+
 // A draft waiting for approval: held, unless an administrator checked it
 // with "Publish anyway" and a reason; without a reason the button stays off.
 function test_designer_publish_sheet_plan_publish_anyway()

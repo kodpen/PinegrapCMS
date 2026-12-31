@@ -107482,9 +107482,14 @@ const StyleDesigner = (function () {
     function _pgPageUnchanged(p, t, vr) {
         if (!(p.page_id > 0) || p.pickedPending) return false;
         if (vr && vr.orphaned && vr.orphaned.length) return false;
-        if (_pgPageDirty(p)) return false;
+        return !_pgPageDirty(p) && !_pgShowsChangedShared(t);
+    }
+
+    // Whether a tree shows a shared component waiting to be flushed, nested
+    // ones included.
+    function _pgShowsChangedShared(t) {
         var dirty = Object.keys(_sharedDirty).filter(function (k) { return !!_sharedDirty[k]; });
-        if (!dirty.length) return true;
+        if (!dirty.length) return false;
         var todo = {}, seen = {};
         collectSharedIds(t, todo);
         for (var guard = 0; guard < 16; guard++) {
@@ -107492,14 +107497,14 @@ const StyleDesigner = (function () {
             if (!ids.length) break;
             var next = {};
             for (var i = 0; i < ids.length; i++) {
-                if (_sharedDirty[ids[i]]) return false;
+                if (_sharedDirty[ids[i]]) return true;
                 seen[ids[i]] = true;
                 var c = _sharedCache[ids[i]];
                 if (c && c.tree) collectSharedIds(c.tree, next);
             }
             todo = next;
         }
-        return true;
+        return false;
     }
 
     // ── Serialise for save ────────────────────────────────────────────────
@@ -109181,6 +109186,9 @@ const StyleDesigner = (function () {
                 replaces: ver ? String(ver.live_name || '') : '',
                 replacesKey: ver ? 'p' + ver.live_page_id : '',
                 changed: changed,
+                // A shared component it shows changed: alone ('only') or
+                // beside changes of the page's own ('too').
+                shared: (p.page_id > 0 && _pgShowsChangedShared(t)) ? (_pgPageDirty(p) ? 'too' : 'only') : '',
                 // The switches of a form turned on it, named on the row.
                 switches: _swTurnedNames(p),
                 // Never saved: the sheet's chip says "New page".
