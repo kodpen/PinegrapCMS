@@ -9436,6 +9436,7 @@
     "The proposal no longer fits the page as it is now; ask again.": "La proposition ne correspond plus à la page actuelle ; redemandez.",
     "The proposal was changed. It still waits for a decision.": "La proposition a été changée. Elle attend toujours une décision.",
     "The proposal was edited": "La proposition a été modifiée",
+    "The proposal was left aside": "La proposition a été laissée de côté",
     "The proposal was not found.": "La proposition est introuvable.",
     "The proposed task “{var:1}” is shown without these assignees, who are not members of the team: {var:2}.": "La tâche proposée « {var:1} » est affichée sans ces personnes assignées, qui ne sont pas membres de l’équipe : {var:2}.",
     "The prototype cannot be drawn because the site has no encryption key.": "Le prototype ne peut pas être dessiné car le site n’a pas de clé de chiffrement.",
