@@ -1052,6 +1052,9 @@ if (!$_POST) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_line_state.php');
         $order_units = $ship_to_exists ? (pg_orders_units_to_send(array($id))[(int) $id] ?? array()) : array();
         $ship_marks_read = $ship_to_exists ? pg_order_ship_marks_read($id, 0, $order_units) : null;
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_setup_door.php');
+        $ship_mark_door = (pg_order_shipped_mail_status() === 'none') ? pg_mail_setup_door('order_shipped', $user) : '';
         $delivery_read = $ship_to_exists ? pg_delivery_told_order_read($id, $order_units) : null;
 
         // What whoever packs is told of the addresses' lines: units not in
@@ -1400,7 +1403,7 @@ if (!$_POST) {
                             <button type="submit" name="submit_mark_shipped" value="' . $ship_to_id . '" class="pg-button pg-button-quiet pg-button-sm" aria-describedby="pg_ship_mark_help_' . $ship_to_id . '"' . pg_order_ship_mark_ask_attribute($ship_mark['ask']) . '><i class="bi bi-truck" aria-hidden="true"></i>' . h(lang('Mark as shipped')) . '</button>
                             <p class="form-text fg-secondary mb-0 mt-2" id="pg_ship_mark_help_' . $ship_to_id . '">' . h(lang('Saves today as the ship date with the tracking numbers and stays on this order.')) . '</p>
                             ' . $ship_mark_waits . '
-                            ' . pg_order_ship_mark_mail_line(pg_order_shipped_mail_status(), pg_order_cancellation_mails_customer($head_order), $ship_mark_address) . '
+                            ' . pg_order_ship_mark_mail_line(pg_order_shipped_mail_status(), pg_order_cancellation_mails_customer($head_order), $ship_mark_address, $ship_mark_door) . '
                         </div>';
                 }
                   }

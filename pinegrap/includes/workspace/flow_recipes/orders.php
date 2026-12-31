@@ -26,6 +26,26 @@ function ws_flow_recipes_orders($make)
             $make->mail(lang('Thank you for your order'), array(lang('Hello {{customer}},'),
                 lang('Thank you for your order {{trigger.order_number}}. We will let you know when it is on its way.'))),
         ), lang('Goes out as soon as the order is placed.')),
+        // A shipment without a tracking number starts it too, and a part of
+        // the order that is still to come is said.
+        $make->recipe('order_shipped_mail', lang('Tell the customer the order is shipped'), 'bi-truck', array('event:order.shipped'), array(
+            $make->mail(lang(array('string' => 'Your order {var:1} has been shipped', 'vars' => array('^^order_number^^'))), array($make->greeting(),
+                lang(array('string' => 'Your order {var:1} has been shipped.', 'vars' => array('^^order_number^^')))
+                    . $make->when_filled(lang(array('string' => 'For: {var:1}', 'vars' => array('^^recipient_names^^'))), "\n")
+                    . $make->when_filled(lang(array('string' => 'Tracking number: {var:1}', 'vars' => array('^^tracking_numbers^^'))))
+                    . $make->when_filled(lang(array('string' => 'Track your parcel: {var:1}', 'vars' => array('^^tracking_url^^'))), "\n")
+                    . $make->when_filled(lang(array('string' => 'This is a part of your order. Still to come: {var:1}', 'vars' => array('^^still_to_come^^')))),
+                lang('Thank you for shopping with us.'))),
+        ), lang('Goes out as soon as an order is marked as shipped.')),
+        // Without a product named, an order of ten products would write ten
+        // e-mails.
+        $make->recipe('product_ordered', lang('Write about a product after it is ordered'), 'bi-box-seam', array('event:order.product_ordered'), array(
+            $make->wait(1),
+            $make->mail(lang('About your order: {{trigger.product_name}}'), array($make->greeting(),
+                lang('Thank you for ordering {{trigger.product_name}}. Your order number is {{trigger.order_number}}.'),
+                lang('If you have a question about it, write to us and we will help.')), 'marketing'),
+        ), lang('You say which product, by a word of its name. Goes out a day after the order, only to a customer who agreed to marketing e-mail. Add what is good to know about the product.'),
+            array('only_when' => array(array('field' => 'trigger.product_name', 'op' => 'contains', 'value' => '')))),
         // Asking for a review is commercial mail: it goes only to a customer
         // who agreed to it (ws_flow_mail_marketing_refusal()), and once an
         // order (ws_flow_mail_delivery_refusal()).

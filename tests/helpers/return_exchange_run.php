@@ -62,6 +62,9 @@ function db_items($sql)
 	}, db::$con->query($sql)->fetchAll(\PDO::FETCH_ASSOC));
 }
 
+function db_item($sql) { $rows = db_items($sql); return $rows ? $rows[0] : null; }
+// Member 3 has the account 1, 4 the account 2 and 5 the account 3.
+function pg_contact_account_of_order(array $order) { return array('id' => (int) (array(3 => 1, 4 => 2, 5 => 3)[(int) $order['contact_id']] ?? 0)); }
 function db_value($sql) { $rows = db_items($sql); return $rows ? reset($rows[0]) : ''; }
 function pg_schema_has($table, $column = '') { return ($column !== 'exchange_product_id') || db::$ready; }
 function pg_catalog_bin_ready() { return true; }
@@ -103,10 +106,10 @@ foreach (array('order_line_apart', 'returns', 'return_pieces') as $module) {
 
 db::$con = new \PDO('sqlite::memory:');
 db::$con->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
-db::$con->exec('CREATE TABLE orders (id INT, charged_currency TEXT, contact_id INT, user_id INT, erp_account_id INT, type TEXT)');
-db::$con->exec("INSERT INTO orders VALUES (5, '', 0, 0, 0, ''), (6, '', 0, 0, 0, ''), (70, '', 3, 9, 0, ''), (71, '', 3, 0, 0, ''), (72, '', 4, 9, 0, ''), (73, '', 0, 0, 1, ''), (74, '', 5, 9, 0, '')");
+db::$con->exec('CREATE TABLE orders (id INT, charged_currency TEXT, contact_id INT, user_id INT, erp_account_id INT, type TEXT, order_date INT DEFAULT 0)');
+db::$con->exec("INSERT INTO orders (id, charged_currency, contact_id, user_id, erp_account_id, type) VALUES (5, '', 0, 0, 0, ''), (6, '', 0, 0, 0, ''), (70, '', 3, 9, 0, ''), (71, '', 3, 0, 0, ''), (72, '', 4, 9, 0, ''), (73, '', 0, 0, 1, ''), (74, '', 5, 9, 0, '')");
 // A sale at the counter, and a marketplace's order that lost its row in the map.
-db::$con->exec("INSERT INTO orders VALUES (8, '', 0, 0, 0, 'local'), (9, '', 0, 0, 0, 'marketplace')");
+db::$con->exec("INSERT INTO orders (id, charged_currency, contact_id, user_id, erp_account_id, type) VALUES (8, '', 0, 0, 0, 'local'), (9, '', 0, 0, 0, 'marketplace')");
 // The first account is a member's, the second is closed, the third buys only for us.
 db::$con->exec('CREATE TABLE erp_accounts (id INT, contact_id INT, kind TEXT, status TEXT)');
 db::$con->exec("INSERT INTO erp_accounts VALUES (1, 3, 'customer', 'active'), (2, 4, 'customer', 'passive'), (3, 5, 'supplier', 'active')");

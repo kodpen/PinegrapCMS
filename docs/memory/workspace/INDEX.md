@@ -1058,6 +1058,7 @@
 - site-keeper-changed-told.md: Every change the Site keeper applied by itself is told by the site (site_keeper_changed_told.php): one mail a run, at once or in the summary, what a line says, what cannot be told waits [decision: here]
 - site-keeper-checks-numbers.md: Which numbers and plain-text addresses of a Site keeper's text are asked about (order #777777, /no-such-page) and which stay free (3 steps, a year, 24/7), in which languages [decision: here]
 - site-keeper-checks-unread-parts.md: What the Site keeper's checks of a template page, a change's pictures, names, whose words, article fields, the closed list and repeated acts answer of a text a pattern could not read to its end
+- site-keeper-checks-unread-sources.md: What the Site keeper does with a web source, a fact, a plan or a second answer that a pattern could not read to its end: it waits
 - site-keeper-checks-unread.md: What a check of a Site keeper's run says of a text a pattern could not read to its end (broken letters, a step limit): not clean, in every reading of site_keeper_proof.php that decides [decision: here]
 - site-keeper-checks.md: What a run of the Site keeper may claim (site_keeper_proof.php): an unopened record, a made-up number, link or amount, a web text without "Sources" are refused; what is left out of its report [decision: here]
 - site-keeper-covered-numbers.md: When a run of digits in a visitor's text is covered for the Site keeper as a card's or an identity number, what that costs in lists of prices and tracking numbers, how far it may be narrowed [decision: here]
@@ -1737,6 +1738,7 @@
 - workspace-flows-leave.md: Leaving a flow (flow_leave.php): leave rules in the graph, events offered, a run's subject, the hook by idx_subject, status left, the name window
 - workspace-flows-list-form-redraw.md: Flows, List view (phone): the open box's form is drawn again in its place after a change (drawOutlineForm(), issue #17828, PR #17849); drawSettings(true) for the side card alone; what is kept
 - workspace-flows-list.md: The Flows screen's flow list (#3172, #3222): table, start words with the next run, kept in a row after opening (#9127), converted flows, search, chips, Not converted group, the way back
+- workspace-flows-mail-recipes.md: Quick setup recipes for the automatic e-mails (left cart, review due, subscription changes, shipped…), and where a "no e-mail is set up" warning leads once no profile is left
 - workspace-flows-mail-starts.md: The seven flow starts of the shop's automatic e-mails (order.abandoned, order.review_due, credit.expiring, access.ending…); flows only, the _key, waiting
 - workspace-flows-mcp-box-writes.md: The MCP box with a tool that asks first (F8c-1 #3144, canvas F8c-2 #3321): asks the flow's owner in a channel, waits on approval:<id>, calls once with their own account and the approved arguments
 - workspace-flows-mcp-box.md: The MCP box of flows (F8a #3000, F8b #3028 canvas, answer 5): step kind mcp runs a connected server's tool through ws_mcp_tool_call() with the owner's account, its answer an output; asking first: F8c

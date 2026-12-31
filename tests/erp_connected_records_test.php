@@ -46,11 +46,11 @@ define('OUTPUT_PATH', '/site/');
 define('OUTPUT_SOFTWARE_DIRECTORY', 'pinegrap');
 define('MEMBER_ID_LABEL', 'Member ID');
 
-$contact = array('member_id' => '', 'file_id' => '9', 'image' => '', 'mobile_phone' => '', 'business_address_1' => 'Pier 4', 'business_address_2' => '', 'business_city' => 'Konak',
+$contact = array('erp_account_id' => '0', 'member_id' => '', 'file_id' => '9', 'image' => '', 'mobile_phone' => '', 'business_address_1' => 'Pier 4', 'business_address_2' => '', 'business_city' => 'Konak',
 	'business_state' => 'Izmir', 'business_zip_code' => '35000', 'business_country' => 'TR', 'tax_number' => '1234567890', 'tax_office' => 'Konak');
 $GLOBALS['rows'] = array(
 	'contacts' => array(
-		array('id' => '5', 'first_name' => 'Ada', 'last_name' => 'Byron', 'company' => 'Engine Ltd', 'email_address' => 'ada@example.test', 'business_phone' => '02320000005') + $contact,
+		array('id' => '5', 'first_name' => 'Ada', 'last_name' => 'Byron', 'company' => 'Engine Ltd', 'email_address' => 'ada@example.test', 'business_phone' => '02320000005') + array('erp_account_id' => '70') + $contact,
 		array('id' => '6', 'first_name' => 'Can', 'last_name' => 'Demir', 'company' => 'Mavi Ltd', 'email_address' => 'can@example.test', 'business_phone' => '02320000006') + $contact,
 		array('id' => '7', 'first_name' => '', 'last_name' => '', 'company' => '', 'email_address' => 'only@example.test', 'business_phone' => '') + $contact,
 	),
@@ -70,8 +70,13 @@ function lang($text) { return is_array($text) ? str_replace(array('{var:1}', '{v
 function pg_log_lang($text) { return lang($text); }
 function h($value) { return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8'); }
 function escape($value) { return addslashes((string) $value); }
+function pg_audit($type, $id, $action, $before = array(), $after = array()) {}
 function log_activity($text, $user = '') { $GLOBALS['log'][] = $text; }
 function erp_query($sql) { return true; }
+function erp_tx_begin() { return true; }
+function erp_tx_commit() { return true; }
+function erp_tx_rollback() { return true; }
+function erp_lock_rows($table, array $ids) { return true; }
 function erp_edoc_postcode_valid($postcode, $country) { return ($country !== 'TR') || (preg_match('/^\d{5}$/', $postcode) === 1); }
 function validate_contacts_access($user, $only_return = false) { return ($user['role'] < 3) || !empty($user['manage_contacts']); }
 // The contact groups of user 9 hold every contact, those of user 12 none.
@@ -90,6 +95,9 @@ function pg_contact_heading_name($contact)
 function db_items($sql)
 {
 	if (strpos($sql, 'REPLACE(') !== false) { return $GLOBALS['taken']; }
+	if (preg_match('/FROM erp_accounts WHERE id IN \(([\d,]+)\)/', $sql, $ask)) {
+		return array_values(array_filter($GLOBALS['rows']['erp_accounts'], function ($row) use ($ask) { return in_array($row['id'], explode(',', $ask[1]), true); }));
+	}
 	if (!preg_match("/FROM (\w+)\s+WHERE (\w+) = '(\d+)'(?: AND id <> '(\d+)')?/", $sql, $ask)) {
 		throw new Exception('unexpected query: ' . $sql);
 	}
@@ -111,6 +119,8 @@ function db_value($sql)
 	return $row ? $row[$column[1]] : '';
 }
 
+$GLOBALS['contact_accounts'] = array(5 => array(70));
+require dirname(PG_FUNCTIONS_DIR) . '/tests/helpers/contact_account_plain.php';
 require PG_FUNCTIONS_DIR . '/includes/erp/accounts.php';
 require PG_FUNCTIONS_DIR . '/includes/erp/connected_records.php';
 
@@ -211,7 +221,7 @@ function test_erp_connected_records_other_accounts_of_the_contact_only()
 // many): it is still the open one, and the others are listed.
 function test_erp_connected_records_open_account_is_its_own_wherever_it_stands()
 {
-	$run = erp_connected_records_run('for ($i = 1; $i <= PG_PERSON_ACCOUNTS_MAX; $i++) { $GLOBALS["rows"]["erp_accounts"][] = array("id" => (string) (200 + $i), "contact_id" => "5", "kind" => "customer", "title" => "Shop " . $i, "balance" => "0", "status" => "active"); }'
+	$run = erp_connected_records_run('for ($i = 1; $i <= PG_PERSON_ACCOUNTS_MAX; $i++) { $GLOBALS["contact_accounts"][5][] = 200 + $i; $GLOBALS["rows"]["erp_accounts"][] = array("id" => (string) (200 + $i), "contact_id" => "5", "kind" => "customer", "title" => "Shop " . $i, "balance" => "0", "status" => "active"); }'
 		. ' $last = 200 + PG_PERSON_ACCOUNTS_MAX; $say = function ($account_id, $user) { $records = erp_connected_records($account_id, 5, $user)["records"]; $own = array(); foreach ($records["accounts"] as $account) { if ($account["own"]) { $own[] = $account["id"]; } } return array($own, count($records["accounts"]), $records["more_accounts"] ?? null); };'
 		. ' $out = array($last, PG_PERSON_ACCOUNTS_MAX, $say($last, $clerk), $say($last, $admin), $say(70, $clerk));');
 
@@ -343,7 +353,7 @@ function test_erp_connected_records_places()
 
 	pg_assert_contains('erp_connected_records($account_id, (int) $liveform->get_field_value(\'contact_id\'), $user)', $read('edit_erp_account.php'), 'Edit Account');
 	pg_assert_contains('erp_connected_records(0, (int) $liveform->get_field_value(\'contact_id\'), $user)', $read('add_erp_account.php'), 'Create Account');
-	pg_assert_contains('erp_connected_records_html(erp_connected_records($account_id, (int) $account[\'contact_id\']))', $read('includes/erp/drawer.php'), 'the drawer');
+	pg_assert_contains('erp_connected_records_html(erp_connected_records($account_id, pg_contact_of_account($account_id)))', $read('includes/erp/drawer.php'), 'the drawer');
 	pg_assert_contains('erp_contact_search_scope($user, $from_contact)', $read('add_erp_account.php'), 'the filled form asks the same function');
 	pg_assert_contains('erp_account_data_filled_from_contact(', $read('add_erp_account.php'), 'and the save fills the gaps');
 

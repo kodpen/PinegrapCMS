@@ -92,6 +92,8 @@ function db_value($sql) {
 	}
 	return '';
 }
+$GLOBALS['contact_accounts'] = array(1 => array(10));
+require dirname(PG_FUNCTIONS_DIR) . '/tests/helpers/contact_account_plain.php';
 require PG_FUNCTIONS_DIR . '/includes/fn/config_text.php';
 require PG_FUNCTIONS_DIR . '/includes/local_sale.php';
 local_sale_erp_on();

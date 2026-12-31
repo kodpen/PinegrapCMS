@@ -20,6 +20,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_reading.php');
+
 /** Characters of facts, quotes and addresses the check is given; more are not handed over in part, the publication waits. */
 define('WS_KEEPER_SECOND_FACTS', 40000);
 
@@ -104,25 +106,28 @@ function ws_keeper_facts_of($configs)
  * Does one source give two figures for the same thing: two quotes of one
  * address in the same words that differ in one figure? A year says which of
  * several a sentence is about, so it is not asked. What is put in other words
- * is left to the check. Pure.
+ * is left to the check. Quotes that were not read to their end are not said to
+ * agree. Pure.
  *
- * @param array[] $facts
+ * @param array[]   $facts
+ * @param bool|null $read ws_keeper_reading()
  * @return bool
  */
-function ws_keeper_facts_apart($facts)
+function ws_keeper_facts_apart($facts, &$read = null)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_news_read.php');
+    $read = ($read === null) || $read;
     $seen = array();
 
     foreach ($facts as $fact) {
-        $quote = ws_keeper_source_plain($fact['quote']);
-        $figures = ws_keeper_source_figures($quote);
-        $words = $fact['url'] . "\n" . trim((string) preg_replace('/\d+(?:[.,]\d+)*/', '#', $quote), ' .,;:!?"\'');
+        $quote = ws_keeper_source_plain($fact['quote'], $read);
+        $figures = ws_keeper_source_figures($quote, $read);
+        $words = $fact['url'] . "\n" . trim(ws_keeper_reading('replace', '/\d++(?:[.,]\d++)*+/', $quote, $read, '#'), ' .,;:!?"\'');
 
         foreach ($seen[$words] ?? array() as $other) {
             $apart = array_diff_assoc($figures, $other);
 
-            if ((count($apart) === 1) && !preg_match('/^(?:19|20)\d\d$/', (string) reset($apart))) {
+            if ((count($apart) === 1) && !ws_keeper_reading('match', '/^(?:19|20)\d\d$/', (string) reset($apart), $read)) {
                 return true;
             }
         }
@@ -130,7 +135,7 @@ function ws_keeper_facts_apart($facts)
         $seen[$words][] = $figures;
     }
 
-    return false;
+    return !$read;
 }
 
 /**
@@ -152,7 +157,7 @@ function ws_keeper_facts_writers($records)
         }))[0] ?? array($kind);
 
         // A record without a kind or a number has a writer nobody can name.
-        $named = ((int) $id > 0) && preg_match('/\A[a-z_]+\z/', $kind);
+        $named = ((int) $id > 0) && ws_keeper_reading('match', '/\A[a-z_]+\z/', $kind, $read);
         $ids[$named ? implode("','", $of) : 'unknown'][(int) $id] = (int) $id;
     }
 
@@ -315,7 +320,11 @@ function ws_keeper_facts_shown($name, $args, $result)
         return array('shown' => array('unknown:1')) + $none;
     }
 
-    $records = ws_keeper_facts_in_text((string) json_encode($result, JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR));
+    // A broken letter is mended as the run is told it (ws_ai_tool_message()); a
+    // part that still cannot be written may have named any record.
+    $flags = JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR | (defined('JSON_INVALID_UTF8_SUBSTITUTE') ? JSON_INVALID_UTF8_SUBSTITUTE : 0); // phpcs:ignore PHPCompatibility.Constants.NewConstants.json_invalid_utf8_substituteFound -- guarded by defined()
+    $told = (string) json_encode($result, $flags);
+    $records = (json_last_error() === JSON_ERROR_NONE) ? ws_keeper_facts_in_text($told) : array('unknown:1');
 
     if (($way === 'rows') && ((int) $word('id') > 0)) {
         $records[] = 'form:' . (int) $word('id');
@@ -323,7 +332,9 @@ function ws_keeper_facts_shown($name, $args, $result)
 
     // Told without its words, a post is the source of nothing (ws_keeper_posts_bare()).
     if (($name === 'read_posts') && !empty($result['without_words'])) {
-        $records = array_diff($records, preg_replace('/^/', 'form:', $result['without_words']), preg_replace('/^/', 'page:', $result['without_words']));
+        foreach ((array) $result['without_words'] as $id) {
+            $records = array_diff($records, array('form:' . $id, 'page:' . $id));
+        }
     }
 
     // Titles without the records they are of.
@@ -338,13 +349,13 @@ function ws_keeper_facts_shown($name, $args, $result)
  * The records a text names by their tags. Pure.
  *
  * @param string $text
- * @return string[] kind:id
+ * @return string[] kind:id; "unknown:1" alone for a text that was not read to its end
  */
 function ws_keeper_facts_in_text($text)
 {
-    preg_match_all('/<#([a-z_]+:\d+)>/', (string) $text, $found);
+    $found = ws_keeper_reading('all', '/<#([a-z_]+:\d+)>/', $text, $read);
 
-    return array_values(array_unique($found[1]));
+    return $read ? array_values(array_unique(array_column($found, 1))) : array('unknown:1');
 }
 
 /**
@@ -451,7 +462,7 @@ function ws_keeper_facts_jobs($job, $changes)
     // What this job itself is still to make has no number and no writer before
     // it; any other record without a number has an unknown writer.
     $made = array_filter($changes, function ($change) use ($job) {
-        return ((int) $change['record_id'] !== 0) || !preg_match('/\A[a-z]+_new\z/', (string) $change['record_type'])
+        return ((int) $change['record_id'] !== 0) || !ws_keeper_reading('match', '/\A[a-z]+_new\z/', $change['record_type'], $read)
             || ((int) ($change['assist_job_id'] ?? 0) !== (int) $job['id']);
     });
     $jobs += ws_keeper_facts_writers(array_map(function ($change) {
@@ -656,8 +667,10 @@ function ws_keeper_facts_why($job, $change)
         return 'sources';
     }
 
-    if (ws_keeper_facts_apart($facts)) {
-        return 'apart';
+    $read = true;
+
+    if (ws_keeper_facts_apart($facts, $read)) {
+        return $read ? 'apart' : 'sources';
     }
 
     foreach ($jobs as $one) {

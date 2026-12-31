@@ -18,6 +18,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_reading.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_sentences.php');
+
 /** Tokens the check may write: a letter for each sentence and a number for each fact, on the longest sheet too. */
 define('WS_KEEPER_RESEARCH_CHECK_TOKENS', 6000);
 
@@ -26,18 +29,21 @@ define('WS_KEEPER_RESEARCH_CHECK_TOKENS', 6000);
  * those before them; the line that opens a list stands apart from the row a
  * source's text joins to it. Pure.
  *
- * @param array $fact
+ * @param array     $fact
+ * @param bool|null $read ws_keeper_reading()
  * @return string[]
  */
-function ws_keeper_research_check_beside($fact)
+function ws_keeper_research_check_beside($fact, &$read = null)
 {
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_sentences.php');
-    $whole = ((string) ($fact['sentence'] ?? '') !== '') ? $fact['sentence'] : preg_replace('/\s+/u', ' ', $fact['quote']);
+    $whole = ((string) ($fact['sentence'] ?? '') !== '') ? $fact['sentence'] : ws_keeper_reading('replace', '/\s+/u', $fact['quote'], $read, ' ');
     $out = array();
 
     foreach (explode("\n", $whole . "\n" . ($fact['before'] ?? '')) as $line) {
-        foreach (array_column((array) ws_keeper_sentences($line), 'text') ?: array($line) as $sentence) {
-            $out = array_merge($out, preg_split('/(?<=:)\s+(?=[\p{Lu}\p{N}*+\x{2022}\x{2013}\x{2014}-])/u', $sentence, 2) ?: array($sentence));
+        foreach ((array) ws_keeper_sentences($line, $read) as $sentence) {
+            $text = $sentence['text'];
+            $opens = ws_keeper_reading('match', '/:\s+(?=[\p{Lu}\p{N}*+\x{2022}\x{2013}\x{2014}-])/u', $text, $read, PREG_OFFSET_CAPTURE);
+            $at = $opens ? $opens[0][1] + 1 : strlen($text);
+            array_push($out, substr($text, 0, $at), (string) substr($text, $at));
         }
     }
 
@@ -50,15 +56,16 @@ function ws_keeper_research_check_beside($fact)
  * of each one whom it speaks to, as a sentence judged by its line alone passes
  * with the fact beside it. Pure.
  *
- * @param array[] $sheet
+ * @param array[]   $sheet
+ * @param bool|null $read  ws_keeper_reading()
  * @return array[] text, urls (the pages it stands on)
  */
-function ws_keeper_research_check_sentences($sheet)
+function ws_keeper_research_check_sentences($sheet, &$read = null)
 {
     $out = array();
 
     foreach ($sheet as $fact) {
-        foreach (ws_keeper_research_check_beside($fact) as $text) {
+        foreach (ws_keeper_research_check_beside($fact, $read) as $text) {
             $out[$text]['text'] = $text;
             $out[$text]['urls'][$fact['url']] = $fact['url'];
         }
@@ -73,20 +80,25 @@ function ws_keeper_research_check_sentences($sheet)
  * What the check is asked. Pure.
  *
  * @param array[] $sheet ws_keeper_research_begun()['sheet']
- * @return array[] messages
+ * @return array[] messages, none where a line was not read to its end: it would be judged unseen
  */
 function ws_keeper_research_check_messages($sheet)
 {
     $lines = array();
     $sentences = array();
+    $read = true;
 
     // No text of a page starts a line, so none makes a number of its own.
-    foreach (ws_keeper_research_check_sentences($sheet) as $at => $one) {
-        $sentences[] = preg_replace('/\s+/u', ' ', '[' . ($at + 1) . '] ' . $one['text']);
+    foreach (ws_keeper_research_check_sentences($sheet, $read) as $at => $one) {
+        $sentences[] = ws_keeper_reading('replace', '/\s+/u', '[' . ($at + 1) . '] ' . $one['text'], $read, ' ');
     }
 
     foreach (array_values($sheet) as $at => $fact) {
-        $lines[] = preg_replace('/\s+/u', ' ', ($at + 1) . '. ' . str_replace('"', "'", $fact['fact']) . ' | ' . ws_keeper_sentence_told($fact));
+        $lines[] = ws_keeper_reading('replace', '/\s+/u', ($at + 1) . '. ' . str_replace('"', "'", $fact['fact']) . ' | ' . ws_keeper_sentence_told($fact), $read, ' ');
+    }
+
+    if (!$read) {
+        return array();
     }
 
     $system = implode("\n", array_merge(array(
@@ -123,7 +135,7 @@ function ws_keeper_research_check_whom($sentences, $to)
 
     foreach (array_keys($sentences) as $at) {
         $one = $to[$at + 1] ?? null;
-        $whom[$at] = (is_string($one) && preg_match('/^\s*(?:w|writers?|r|readers?|n|nobody|u|undecided)\s*$/i', $one)) ? strtolower(trim($one)[0]) : '';
+        $whom[$at] = (is_string($one) && in_array(strtolower(trim($one)), array('w', 'writer', 'writers', 'r', 'reader', 'readers', 'n', 'nobody', 'u', 'undecided'), true)) ? strtolower(trim($one)[0]) : '';
     }
 
     return array_filter($whom, 'strlen') ? $whom : null;

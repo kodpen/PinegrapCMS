@@ -74,6 +74,14 @@ if (!$is_gateway_return) {
     $_POST['page_id'] = pg_checkout_back_page_id('order_preview', $_POST['page_id'] ?? '');
 }
 
+// Another button than the purchase one keeps the billing details typed so far.
+$preview_only = !$is_gateway_return && (isset($_POST['submit_apply_gift_card']) || isset($_POST['submit_store_credit']));
+
+if ($preview_only && isset($_POST['billing_asked'])) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_preview_billing.php');
+    pg_order_preview_billing_keep((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
+}
+
 // A changed "Use my store credit" choice (or its Update button) shows the
 // page again with the new totals; a purchase is never charged for a total
 // not seen.

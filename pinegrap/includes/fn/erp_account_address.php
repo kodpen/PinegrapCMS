@@ -57,7 +57,7 @@ function pg_erp_account_address($account_id)
 {
     $row = db_item("SELECT a.*, c.email_address AS contact_email
         FROM erp_accounts a
-        INNER JOIN contacts c ON c.id = a.contact_id
+        INNER JOIN contacts c ON (c.id = a.contact_id) AND (c.erp_account_id = a.id)
         WHERE a.id = '" . (int) $account_id . "' AND a.contact_id > 0 LIMIT 1");
     $offered = is_array($row) ? pg_erp_address_offered($row['email'], $row['contact_email']) : '';
 
@@ -88,7 +88,7 @@ function pg_erp_account_addresses($among = null)
     // Compared byte for byte: the columns' collation takes é for e.
     $rows = db_items("SELECT a.id, a.title, a.email, c.email_address AS contact_email
         FROM erp_accounts a
-        INNER JOIN contacts c ON c.id = a.contact_id
+        INNER JOIN contacts c ON (c.id = a.contact_id) AND (c.erp_account_id = a.id)
         WHERE a.contact_id > 0 AND c.email_address <> ''
             AND CAST(LOWER(TRIM(COALESCE(a.email, ''))) AS BINARY) <> CAST(LOWER(TRIM(c.email_address)) AS BINARY)"
             . (($among === null) ? '' : " AND a.id IN (" . implode(',', $among) . ")") . "

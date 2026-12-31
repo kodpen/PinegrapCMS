@@ -131,7 +131,7 @@ $out[] = local_sale_number_held(array("role" => 3, "id" => 8), "FR40303265045");
 function test_counter_sale_search_finds_a_contact_by_its_account()
 {
 	$sql = local_sale_account_or_sql('c.id', 'fr 40-303265045');
-	pg_assert_same(0, strpos($sql, ' OR c.id IN (SELECT a.contact_id FROM erp_accounts a WHERE a.contact_id > 0 AND ('), $sql);
+	pg_assert_same(0, strpos($sql, ' OR c.id IN (SELECT card.id FROM erp_accounts a JOIN contacts card ON (card.id = a.contact_id) AND (card.erp_account_id = a.id) WHERE ('), $sql);
 	pg_assert_contains("LIKE '%FR40303265045%'", $sql);
 
 	$sql = local_sale_account_or_sql('c.id', 'Suppl');

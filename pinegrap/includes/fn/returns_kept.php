@@ -192,7 +192,56 @@ function pg_return_kept_of_values($return_id, $order_item_id, array $values)
         $values[$product_id] += $price;
     }
 
-    return pg_return_kept_amounts($figures['worth']((int) $order_item_id), $values, $figures['step']);
+    $amounts = pg_return_kept_amounts($figures['worth']((int) $order_item_id), $values, $figures['step']);
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+    // What went back for the return already, an exchange order it paid included.
+    $given = (((int) ($return['refunded_at'] ?? 0) > 0) ? (int) ($return['refund_amount'] ?? 0) : 0)
+        + pg_order_return_paid_now((int) ($return['exchange_order_id'] ?? 0));
+
+    if ($given <= 0) {
+        return $amounts;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_kept_later.php');
+    $rows = pg_return_stock_part_rows(array($return['id']))[(int) $return['id']] ?? array();
+    $left_out = (int) $figures['estimate'] - $given
+        + pg_return_later_of_return((int) $order['id'], (int) $return['id'], $figures['step'])['amount'];
+
+    foreach (array_diff_key($rows, array((int) $order_item_id => true)) as $parts) {
+        $left_out -= array_sum(array_column($parts, 'kept_amount'));
+    }
+
+    return pg_return_kept_after_refund($amounts, $values, $rows[(int) $order_item_id] ?? array(), $left_out, $figures['step']);
+}
+
+/**
+ * What the kept parts of a set take off once the money of its return went
+ * back: no more than that refund left out, since this is what a later return
+ * of the parts gives back. Units that did not change keep their amounts. Pure.
+ *
+ * @param array $amounts  pg_return_kept_amounts() of what is said now
+ * @param array $values   product id => kept_quantity, as said now
+ * @param array $stored   product id => kept_quantity, kept_amount as they stand
+ * @param int   $left_out what the refund left out of the return's worth, minor units
+ * @param int   $step     the currency's smallest unit in hundredths
+ * @return array product id => amount
+ */
+function pg_return_kept_after_refund(array $amounts, array $values, array $stored, $left_out, $step = 1)
+{
+    $changed = array_filter(array_keys($values), function ($product_id) use ($values, $stored) {
+        return !isset($stored[$product_id]) || ((int) $stored[$product_id]['kept_quantity'] !== (int) $values[$product_id]['kept_quantity']);
+    });
+
+    if (!$changed) {
+        return array_map(function ($product_id) use ($stored) {
+            return (int) $stored[$product_id]['kept_amount'];
+        }, array_combine(array_keys($values), array_keys($values)));
+    }
+
+    $left_out = max(0, (int) $left_out);
+
+    return (array_sum($amounts) > $left_out) ? pg_tax_spread($left_out, $amounts, $step) : $amounts;
 }
 
 /**

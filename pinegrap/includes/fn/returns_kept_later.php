@@ -741,8 +741,9 @@ function pg_return_later_hand_off(array $figures, array $lines)
         return $erp;
     }
 
-    foreach (array_keys($lines) as $item_id) {
-        if (isset($figures['map'][$item_id])) {
+    foreach ($lines as $item_id => $parts) {
+        // Parts that give nothing back stand on no return invoice.
+        if (isset($figures['map'][$item_id]) && (array_sum(array_column($parts, 'amount')) > 0)) {
             $erp = array('invoice_id' => (int) $source['invoice_id'], 'invoice_number' => (string) $source['invoice_number'],
                 'quantities' => $erp['quantities'] + array((int) $figures['map'][$item_id] => 0));
         }

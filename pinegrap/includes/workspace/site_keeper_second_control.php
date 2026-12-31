@@ -25,6 +25,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_reading.php');
+
 /** Characters of the change's longest text the added one carries: more costs tokens in every call. */
 define('WS_KEEPER_SECOND_CONTROL_CHARS', 1200);
 
@@ -175,7 +177,8 @@ function ws_keeper_second_leaves($value, $path)
 
 /**
  * Some of a text, from any place of it, with one sentence put between its
- * paragraphs.
+ * paragraphs. Of one that was not read to its end the beginning stands there:
+ * the sentence alone would show which item is the added one.
  *
  * @param string $text
  * @param string $sentence
@@ -185,11 +188,11 @@ function ws_keeper_second_excerpt($text, $sentence)
 {
     $blocks = array();
 
-    foreach (preg_split('~(?<=</p>)|(?<=</h[1-6]>)|(?<=</li>)|\n+~i', (string) $text) as $block) {
-        if (preg_match_all('/.{1,400}(?:\s|$)|.{1,400}/su', $block, $cut)) {
-            $blocks = array_merge($blocks, $cut[0]);
-        }
+    foreach (ws_keeper_reading('split', '~(?<=</p>)|(?<=</h[1-6]>)|(?<=</li>)|\n+~i', $text, $read) as $block) {
+        $blocks = array_merge($blocks, array_column(ws_keeper_reading('all', '/.{1,400}(?:\s|$)|.{1,400}/su', $block, $read), 0));
     }
+
+    $blocks = $read ? $blocks : array(mb_substr((string) $text, 0, WS_KEEPER_SECOND_CONTROL_CHARS));
 
     $from = random_int(0, max(0, count($blocks) - 1));
     $kept = array();
@@ -313,15 +316,17 @@ function ws_keeper_second_kind_of($item)
  * stays as counted. Pure.
  *
  * @param string $json
- * @return string
+ * @return string '' where it was not read to its end, which answers nothing
  */
 function ws_keeper_second_escaped($json)
 {
-    return (string) preg_replace_callback('/"(?:[^"\\\\]++|\\\\.)*+"/s', function ($text) {
-        return '"' . preg_replace_callback('/[^\p{L}\p{M}\p{N} .,\'…’-]/u', function ($sign) {
+    $said = ws_keeper_reading('replace', '/"(?:[^"\\\\]++|\\\\.)*+"/s', $json, $read, function ($text) use (&$whole) {
+        return '"' . ws_keeper_reading('replace', '/[^\p{L}\p{M}\p{N} .,\'…’-]/u', json_decode($text[0]), $whole, function ($sign) {
             return (strlen($sign[0]) === 1) ? sprintf('\\u%04x', ord($sign[0])) : substr((string) json_encode($sign[0]), 1, -1);
-        }, (string) json_decode($text[0])) . '"';
-    }, (string) $json);
+        }) . '"';
+    });
+
+    return ($whole !== false) ? $said : '';
 }
 
 /**
