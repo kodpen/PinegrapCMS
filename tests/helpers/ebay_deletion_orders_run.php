@@ -69,7 +69,7 @@ foreach (array('pg_ebay_buyer_orders', 'pg_ebay_deletion_request', 'pg_ebay_reco
 }
 
 foreach (array(
-	'audit_log (id INTEGER PRIMARY KEY, created_at INT, entity_type, entity_id INT, action, label, before_json)',
+	'audit_log (id INTEGER PRIMARY KEY, created_at INT, entity_type, entity_id INT, action, label, before_json, after_json)',
 	'contacts (id INT, email_address, first_name, last_name, nickname)',
 	'orders (id INT, contact_id INT, order_date INT, order_number, billing_email_address)',
 	'bookings (id INT, order_id INT, created_at INT)',
@@ -83,7 +83,7 @@ foreach (array(
 }
 
 // The numbers 7, 8 and 9 were given again on day 500; 10 was given once.
-$pdo->exec("INSERT INTO audit_log VALUES (1, 500, 'contact', 7, 'delete', 'cem@example.test', '{}'), (2, 500, 'contact', 8, 'delete', 'cem@example.test', '{}'), (3, 500, 'contact', 9, 'delete', 'cem@example.test', '{}')");
+$pdo->exec("INSERT INTO audit_log VALUES (1, 500, 'contact', 7, 'delete', 'cem@example.test', '{}', NULL), (2, 500, 'contact', 8, 'delete', 'cem@example.test', '{}', NULL), (3, 500, 'contact', 9, 'delete', 'cem@example.test', '{}', NULL)");
 $pdo->exec("INSERT INTO contacts VALUES (7, 'ada@example.test', 'Ada', 'One', 'has_one'), (8, 'bea@example.test', 'Bea', 'None', 'has_none'), (9, '', 'Eva', 'Nowhere', 'no_address'),
 	(10, 'ten@example.test', 'Ten', 'Once', 'once'), (11, 'card@example.test', 'Lea', 'Card', 'only_a_card')");
 $pdo->exec("INSERT INTO orders VALUES (1, 7, 100, '1001', 'cem@example.test'), (2, 7, 200, '1002', 'cem@example.test'), (3, 7, 900, '1003', 'ada.order@example.test'),

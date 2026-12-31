@@ -122,7 +122,7 @@ _take('includes/fn/order_access_account.php', array('pg_order_access_membership_
 _take('includes/fn/order_completion.php', array('pg_order_rights_user_id', 'pg_order_rights_contact_id', 'pg_order_membership_lifetime', 'pg_order_membership_counted_end', 'pg_order_extended_until', 'pg_order_membership_renewal_until'));
 
 foreach (array(
-	'audit_log (id INTEGER PRIMARY KEY, created_at INT, entity_type, entity_id INT, action, label, before_json)',
+	'audit_log (id INTEGER PRIMARY KEY, created_at INT, entity_type, entity_id INT, action, label, before_json, after_json)',
 	'contacts (id INT, email_address, first_name, last_name, nickname, member_id, tax_number, tax_office, expiration_date DEFAULT \'2027-06-01\')',
 	"orders (id INT, contact_id INT, order_date INT, order_number DEFAULT '', last_modified_timestamp INT DEFAULT 1, user_id INT DEFAULT 0, status DEFAULT 'complete',
 		billing_first_name, billing_last_name, billing_company, billing_address_1, billing_address_2, billing_city, billing_state, billing_zip_code, billing_country,
@@ -139,7 +139,7 @@ foreach (array(
 	$pdo->exec('CREATE TABLE ' . $table);
 }
 
-$pdo->exec("INSERT INTO audit_log VALUES (1, 500, 'contact', 7, 'delete', 'cem@example.test', '{}')");
+$pdo->exec("INSERT INTO audit_log VALUES (1, 500, 'contact', 7, 'delete', 'cem@example.test', '{}', NULL)");
 $pdo->exec("INSERT INTO contacts (id, email_address, first_name, last_name, nickname, member_id, tax_number, tax_office) VALUES (7, 'ada@example.test', 'Ada', 'Holder', 'member7', 'M7', '7777777777', 'Office 7'), (10, 'ten@example.test', 'Ten', 'Once', 'member10', 'M10', '1010101010', 'Office 10')");
 // 1: the earlier holder's, 2: today's, 3: of a number given once, as old.
 $pdo->exec("INSERT INTO orders (id, contact_id, order_date, order_number) VALUES (1, 7, 100, '1001'), (2, 7, 900, '1002'), (3, 10, 100, '1003')");
