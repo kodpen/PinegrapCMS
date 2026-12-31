@@ -541,6 +541,33 @@ function test_order_completion_form_submitter_addresses()
 	pg_assert_same(array('buyer@example.com', 'watch@example.com'), pg_order_form_submitter_addresses('buyer@example.com', array('id' => '5', 'email_address' => 'watch@example.com')), 'the buyer, then the watcher');
 	pg_assert_same(array('buyer@example.com'), pg_order_form_submitter_addresses('buyer@example.com', array()), 'no watcher');
 	pg_assert_same(array('buyer@example.com'), pg_order_form_submitter_addresses('buyer@example.com', array('id' => '', 'email_address' => 'x@example.com')), 'a watcher not found');
+
+	// An order may hold no billing e-mail address: nobody is written to for it.
+	pg_assert_same(array(), pg_order_form_submitter_addresses('', array()), 'no address: no e-mail');
+	pg_assert_same(array(), pg_order_form_submitter_addresses(' ', array()), 'a blank address: no e-mail');
+	pg_assert_same(array('watch@example.com'), pg_order_form_submitter_addresses('', array('id' => '5', 'email_address' => 'watch@example.com')), 'no address: the watcher\'s copy alone');
+	pg_assert_same(array('buyer@example.com'), pg_order_form_submitter_addresses('buyer@example.com', array('id' => '5', 'email_address' => '')), 'a watcher without an address');
+}
+
+// The visit keeps the place it had when the order holds none.
+function test_order_completion_visit_place()
+{
+	$none = array('city' => '', 'state' => '', 'zip_code' => '', 'country' => '');
+
+	pg_assert_same(array(), pg_order_visit_place($none), 'no billing address: nothing to write');
+	pg_assert_same(array(), pg_order_visit_place(array('city' => ' ', 'state' => null) + $none), 'blank values are no address');
+	pg_assert_same(array('city' => 'Bursa', 'state' => '16', 'zip_code' => '16010', 'country' => 'TR'), pg_order_visit_place(array('city' => 'Bursa', 'state' => '16', 'zip_code' => '16010', 'country' => 'TR')), 'the billing address');
+	pg_assert_same(array('city' => 'Doha', 'state' => '', 'zip_code' => '', 'country' => 'QA'), pg_order_visit_place(array('city' => 'Doha', 'country' => 'QA') + $none), 'an address without a state and a zip code is written whole: no part of the old place stays beside it');
+}
+
+// The buyer in the log line and the notification: only what the order holds.
+function test_order_completion_customer_text()
+{
+	pg_assert_same('Ada Byron, ada@example.com', pg_order_complete_customer_text('Ada', 'Byron', 'ada@example.com'), 'name and address');
+	pg_assert_same('Byron, ada@example.com', pg_order_complete_customer_text('', 'Byron', 'ada@example.com'), 'no first name');
+	pg_assert_same('Ada Byron', pg_order_complete_customer_text('Ada', 'Byron', ''), 'no address');
+	pg_assert_same('ada@example.com', pg_order_complete_customer_text('', '', 'ada@example.com'), 'no name');
+	pg_assert_same('', pg_order_complete_customer_text('', '', ''), 'nobody named');
 }
 
 function test_order_completion_form_admin_addresses()
