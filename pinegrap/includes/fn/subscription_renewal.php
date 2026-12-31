@@ -2640,6 +2640,7 @@ function pg_subscription_mail_send($id, $event_id, $event, $status_before, $stat
             'action'        => $action,
             'order_id'      => pg_subscription_mail_order_id($row, $order_id),
             'contact_id'    => $first['order']['contact_id'],
+            'record'        => array('orders', (int) $first['order']['id']),
             'email_address' => ($email !== '') ? $email : $first['order']['billing_email_address'],
             'email_address_first' => ($email !== ''),
             'fields'        => $fields,

@@ -981,10 +981,7 @@ if (!$_POST) {
     $ship_mark_shown = false;
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_left.php');
     $units_left_marks = ($status === 'cancelled') ? array() : pg_units_left_marks($id);
-    $ship_mark_address = ((string) $contact_id !== '')
-        ? (string) db_value("SELECT email_address FROM contacts WHERE id = '" . e($contact_id) . "'")
-        : '';
-    $ship_mark_address = ($ship_mark_address !== '') ? $ship_mark_address : pg_privacy_shown_address($billing_email_address);
+    $ship_mark_address = pg_order_ship_mail_address(array('id' => $id, 'contact_id' => $contact_id, 'billing_email_address' => $billing_email_address));
     $unshipped_ships = false;
 
     if ($ship_to_exists == true) {

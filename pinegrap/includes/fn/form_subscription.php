@@ -739,6 +739,13 @@ function pg_fs_resend_ref($group_id)
  */
 function pg_fs_hold_submission($form_id, $contact_id, $group_id, $by_staff = false)
 {
+    if (pg_contact_since_of('forms', $form_id, $contact_id) !== (int) $contact_id) {
+        log_activity(pg_log_lang(array(
+            'string' => 'No confirmation e-mail was sent for form submission {var:1}: it belongs to an earlier holder of its contact number.',
+            'vars'   => array((string) (int) $form_id))));
+        return '';
+    }
+
     $email = pg_fs_contact_email($contact_id);
 
     if (pg_privacy_normalize_email($email) === '') {

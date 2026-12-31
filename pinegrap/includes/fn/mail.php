@@ -1739,6 +1739,8 @@ function pg_mail_body_ended($body, $format, $text)
 // purpose: 'commercial' or 'transactional' for the profiles of that purpose alone.
 // profile_id: The one profile to make a campaign of, on its own schedule.
 // contact_id: The ID of the contact that generated the action.
+// record: array(table, id) of the record the contact was read from. One of an earlier holder of the
+// contact number goes to the passed address alone, or to nobody (pg_contact_since_of()).
 // email_address: You can pass an email address for recipient, instead of the contact above.
 // If you pass both, then the contact email address will be used.
 // email_address_first: true uses the passed email address before the contact's; the contact's
@@ -1767,6 +1769,20 @@ function create_auto_email_campaigns($properties)
         pg_auto_campaigns_write($properties);
     });
 }
+
+// Tells the Site Log why a record brought no automatic e-mail: it is an earlier holder's of its
+// contact number and holds no address. Nothing when no profile would have made one.
+function pg_auto_campaign_earlier_log($action, $action_item_id, array $record)
+{
+    if ((int) db_value("SELECT COUNT(*) FROM email_campaign_profiles
+        WHERE (enabled = '1') AND (action = '" . e($action) . "') AND (action_item_id = '" . e($action_item_id) . "')") === 0) {
+        return;
+    }
+
+    log_activity(pg_log_lang(array(
+        'string' => 'No automatic e-mail ({var:1}) was made for record {var:2}: it belongs to an earlier holder of its contact number and has no e-mail address of its own.',
+        'vars'   => array((string) $action, $record[0] . ' ' . (int) $record[1]))), $_SESSION['sessionusername'] ?? '');
+}
 // Writes the campaigns create_auto_email_campaigns() was asked for, in the language it holds.
 function pg_auto_campaigns_write($properties)
 {
@@ -1784,6 +1800,7 @@ function pg_auto_campaigns_write($properties)
         'purpose'                          => '',
         'profile_id'                       => 0,
         'contact_id'                       => '',
+        'record'                           => null,
         'email_address'                    => '',
         'fields'                           => array(),
         'data'                             => array());
@@ -1799,6 +1816,13 @@ function pg_auto_campaigns_write($properties)
     $email_address = pg_privacy_shown_address($properties['email_address']);
     $fields = $properties['fields'];
     $data = $properties['data'];
+    if ($contact_id && $properties['record']) {
+        $contact_id = pg_contact_since_of($properties['record'][0], $properties['record'][1], $contact_id);
+
+        if (!$contact_id && !$email_address) {
+            pg_auto_campaign_earlier_log($action, $action_item_id, $properties['record']);
+        }
+    }
     // If a contact id was not passed and there is no email address, then abort.
     if (!$contact_id and !$email_address) {
         return;
@@ -3582,7 +3606,8 @@ function get_submitter_email_address($submitted_form_id)
     // If a submitter email address was not found from a
     // contact-to-contact email field, then check if there was a user that
     // submitted form.
-    if (!$submitter_email_address) {
+    // One typed in for an earlier holder of the contact number is not the account's either.
+    if (!$submitter_email_address && !pg_submission_customer_earlier($submitted_form_id)) {
         $submitter_email_address = db_value("SELECT user.user_email
 
             FROM forms
@@ -3626,6 +3651,9 @@ function get_submitter_email_address($submitted_form_id)
 // have save-for-later enabled.
 function pg_send_custom_form_notifications($custom_form_page_id, $form_id, $contact_id = 0, $require_save_for_later = false)
 {
+    $named_contact_id = (int) $contact_id;
+    $contact_id = pg_contact_since_of('forms', $form_id, $named_contact_id);
+
     // The record was just completed outside the site's form: a quiz gets its
     // score now, before an e-mail or a page in it shows the record.
     pg_cf_quiz_rescore($form_id);
@@ -3848,7 +3876,8 @@ function pg_send_custom_form_notifications($custom_form_page_id, $form_id, $cont
         create_auto_email_campaigns(array(
             'action' => 'custom_form_submitted',
             'action_item_id' => $custom_form['page_id'],
-            'contact_id' => $contact_id));
+            'contact_id' => $named_contact_id,
+            'record' => array('forms', (int) $form_id)));
     }
 
     return true;

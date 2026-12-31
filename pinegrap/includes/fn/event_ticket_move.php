@@ -706,6 +706,37 @@ function pg_event_ticket_move_when(array $side, $number)
 }
 
 /**
+ * The condition of the waiting messages about a date that are one person's,
+ * where their contact number was somebody else's before.
+ *
+ * @param int[]  $from    event, number
+ * @param int    $named   the contact number on the order
+ * @param int    $contact the same, 0 for an earlier holder's order
+ * @param string $address that order's own address
+ * @return string
+ */
+function pg_event_ticket_move_campaigns(array $from, $named, $contact, $address)
+{
+    $ids = array(0);
+
+    foreach ((array) db_items(
+        "SELECT email_campaigns.id, email_campaigns.created_timestamp, email_recipients.contact_id
+        FROM email_campaigns
+        INNER JOIN email_recipients ON email_recipients.email_campaign_id = email_campaigns.id
+        WHERE (email_campaigns.action = 'calendar_event_reserved') AND (email_campaigns.action_item_id = '" . (int) $from[0] . "')
+            AND (email_campaigns.calendar_event_recurrence_number = '" . (int) $from[1] . "') AND (email_campaigns.status IN ('ready', 'paused'))
+            AND (email_recipients.contact_id " . (($contact > 0) ? "= '" . (int) $named . "'" : "IN (0, " . (int) $named . ")) AND (" . pg_email_address_sql('email_recipients.email_address', $address)) . ")") as $row) {
+        $todays = ((int) $row['contact_id'] > 0) && pg_contact_since_holds($named, $row['created_timestamp']);
+
+        if ($todays === ($contact > 0)) {
+            $ids[] = (int) $row['id'];
+        }
+    }
+
+    return '(email_campaigns.id IN (' . implode(', ', $ids) . '))';
+}
+
+/**
  * The reminders of a moved reservation. Those timed from the old date's start
  * or end are cancelled and made anew for the new date, by the profiles its
  * event has; any other message about the reservation that still waits speaks
@@ -718,24 +749,31 @@ function pg_event_ticket_move_when(array $side, $number)
  */
 function pg_event_ticket_move_reminders(array $line, array $from, array $to)
 {
-    $contact = (int) $line['contact_id'];
+    $named = (int) $line['contact_id'];
 
-    if ($contact <= 0) {
+    if ($named <= 0) {
         return;
     }
 
+    // The orders of an earlier holder of the contact number are one person's
+    // where they name one address, and never today's holder's.
+    $contact = pg_contact_since_of('orders', $line['order_id'], $named);
+    $since = pg_contact_since_sql('orders', $named);
+    $address = ($contact > 0) ? '' : (string) db_value("SELECT billing_email_address FROM orders WHERE id = '" . (int) $line['order_id'] . "'");
+    $orders_of = "(orders.contact_id = '" . $named . "')" . (($contact > 0) ? $since
+        : " AND NOT ((1 = 1)" . $since . ") AND (" . pg_email_address_sql('orders.billing_email_address', $address) . ")");
     $of = "(order_items.calendar_event_id = '" . $from[0] . "') AND (order_items.recurrence_number = '" . $from[1] . "')";
     $stays = (int) db_value(
         "SELECT COUNT(*) FROM order_items
         INNER JOIN orders ON orders.id = order_items.order_id
-        WHERE " . $of . " AND (orders.contact_id = '" . $contact . "') AND (orders.status NOT IN ('incomplete', 'cancelled'))" . pg_order_item_active_sql() . "
+        WHERE " . $of . " AND " . $orders_of . " AND (orders.status NOT IN ('incomplete', 'cancelled'))" . pg_order_item_active_sql() . "
             AND (order_items.quantity > " . pg_calendar_event_returned_sql($of) . ")") > 0;
 
     if (!$stays) {
         $timed = "email_campaign_profiles.schedule_base IN ('calendar_event_start_time', 'calendar_event_end_time')";
         $waiting = " WHERE (email_campaigns.action = 'calendar_event_reserved') AND (email_campaigns.action_item_id = '" . $from[0] . "')
             AND (email_campaigns.calendar_event_recurrence_number = '" . $from[1] . "') AND (email_campaigns.status IN ('ready', 'paused'))
-            AND (email_recipients.contact_id = '" . $contact . "')";
+            AND " . (($since === '') ? "(email_recipients.contact_id = '" . $contact . "')" : pg_event_ticket_move_campaigns($from, $named, $contact, $address));
         $joins = "UPDATE email_campaigns
             INNER JOIN email_recipients ON email_recipients.email_campaign_id = email_campaigns.id
             LEFT JOIN email_campaign_profiles ON email_campaign_profiles.id = email_campaigns.email_campaign_profile_id";
@@ -753,7 +791,9 @@ function pg_event_ticket_move_reminders(array $line, array $from, array $to)
             'action'                           => 'calendar_event_reserved',
             'action_item_id'                   => $to[0],
             'calendar_event_recurrence_number' => $to[1],
-            'contact_id'                       => $contact,
+            'contact_id'                       => $named,
+            'record'                           => array('orders', (int) $line['order_id']),
+            'email_address'                    => $address,
             'order_id'                         => (int) $line['order_id'],
             'profile_id'                       => (int) $profile));
     }

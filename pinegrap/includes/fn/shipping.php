@@ -1032,6 +1032,7 @@ function pg_shipment_delivered_announce($ship_to_id, $time, $notify)
             'order_id'      => (int) $recipient['order_id'],
             'ending'        => pg_withdrawal_shipping_mail_ending((int) $recipient['order_id']),
             'contact_id'    => $recipient['contact_id'],
+            'record'        => array('orders', (int) $recipient['order_id']),
             'email_address' => $recipient['billing_email_address'],
             'fields'        => function () use ($recipient, $ship_to_id) {
                 return array_merge(

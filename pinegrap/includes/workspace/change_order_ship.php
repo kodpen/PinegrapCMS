@@ -432,7 +432,7 @@ function ws_order_ship_mail_warning($order_id, $address_id = 0)
 {
     ws_order_ship_load();
 
-    $order = db_item("SELECT contact_id, billing_email_address, " . (pg_schema_has('orders', 'type') ? 'type' : "'' AS type") . " FROM orders WHERE id = '" . (int) $order_id . "'");
+    $order = db_item("SELECT id, contact_id, billing_email_address, " . (pg_schema_has('orders', 'type') ? 'type' : "'' AS type") . " FROM orders WHERE id = '" . (int) $order_id . "'");
 
     $order = is_array($order) ? $order : array();
 

@@ -114,7 +114,7 @@ function pg_form_submitted_mail_submissions($contact_id)
         FROM forms
         INNER JOIN custom_form_pages ON custom_form_pages.page_id = forms.page_id
         LEFT JOIN user ON user.user_id = forms.user_id
-        WHERE (forms.contact_id = '" . $contact_id . "')
+        WHERE (forms.contact_id = '" . $contact_id . "')" . pg_contact_since_sql('forms', $contact_id) . "
             AND (" . $counts_from . " >= '" . (time() - pg_fs_ttl()) . "')
             AND (custom_form_pages.double_opt_in = 1)
             AND (custom_form_pages.contact_group_id > 0)
