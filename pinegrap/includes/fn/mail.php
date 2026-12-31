@@ -3062,8 +3062,9 @@ function email($properties)
     pg_smtp_tls_last_repair('');
 
     // The addresses nothing can be sent to, left out so the others get the
-    // message: address => reason.
+    // message: address => reason; and the reply addresses among them.
     $left_out = array();
+    $no_reply = array();
 
     // Set while the message is checked against what it was given: a failure
     // there is in the stored properties, so sending again fails the same way.
@@ -3261,7 +3262,7 @@ function email($properties)
                 $mail->addCustomHeader(pg_mail_bounce_header_name(), $bounce_way['header']);
             }
         }
-        pg_mail_add_people($mail, 'addReplyTo', $header_reply_to, '', $left_out);
+        pg_mail_add_people($mail, 'addReplyTo', $header_reply_to, '', $no_reply);
 
         $permanent = false;
 
@@ -3381,7 +3382,7 @@ function email($properties)
                 throw new Exception($delivery['error']);
             }
 
-            pg_mail_after_partly_sent($properties, $mail, $left_out);
+            pg_mail_after_partly_sent($properties, $mail, $left_out, $no_reply);
 
             return true;
         }
@@ -3409,7 +3410,7 @@ function email($properties)
                 }
             }
 
-            pg_mail_after_partly_sent($properties, $mail, $left_out);
+            pg_mail_after_partly_sent($properties, $mail, $left_out, $no_reply);
 
             return true;
         }
@@ -3452,7 +3453,7 @@ function email($properties)
         }
 
         if ($sent) {
-            pg_mail_after_partly_sent($properties, $mail, $left_out);
+            pg_mail_after_partly_sent($properties, $mail, $left_out, $no_reply);
         }
 
         return $sent;

@@ -5322,6 +5322,7 @@
     "The e-invoice is now marked as taken in by that purchase invoice.": "e-Fatura, o alış faturasıyla ERP'ye alınmış olarak işaretlendi.",
     "The e-invoice is waiting to be taken in again.": "e-Fatura yeniden ERP'ye alınmayı bekliyor.",
     "The e-mail": "E-posta",
+    "The e-mail \"{var:1}\" was sent without the reply address {var:2}: {var:3}": "\"{var:1}\" konulu e-posta, {var:2} yanıt adresi olmadan gönderildi: {var:3}",
     "The e-mail \"{var:1}\" was sent, but not to {var:2}: {var:3}": "\"{var:1}\" konulu e-posta gönderildi, ancak {var:2} adresine ulaştırılamadı: {var:3}",
     "The e-mail address \"{var:1}\" cannot be used and the row names nobody else, so it was not imported.": "\"{var:1}\" e-posta adresi kullanılamıyor ve satırda başka bilgi yok, bu yüzden içe aktarılmadı.",
     "The e-mail address \"{var:1}\" is longer than {var:2} characters, so the contact was imported without it.": "\"{var:1}\" e-posta adresi {var:2} karakterden uzun, bu yüzden kişi adressiz içe aktarıldı.",

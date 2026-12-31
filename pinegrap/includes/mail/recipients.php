@@ -192,14 +192,45 @@ function pg_mail_for_the_rest(array $properties, array $taken, array $refused)
 }
 
 /**
+ * What the activity log says of a message that went out: a line for each
+ * recipient who did not get it, and for each reply address it went without.
+ *
+ * @param string   $subject
+ * @param string[] $left_out address => reason
+ * @param string[] $no_reply address => reason
+ * @return string[]
+ */
+function pg_mail_left_out_lines($subject, array $left_out, array $no_reply)
+{
+    $lines = array();
+
+    foreach ($left_out as $address => $reason) {
+        $lines[] = pg_log_lang(array(
+            'string' => 'The e-mail "{var:1}" was sent, but not to {var:2}: {var:3}',
+            'vars'   => array($subject, $address, pg_mail_error_printable($reason, array())),
+        ));
+    }
+
+    foreach ($no_reply as $address => $reason) {
+        $lines[] = pg_log_lang(array(
+            'string' => 'The e-mail "{var:1}" was sent without the reply address {var:2}: {var:3}',
+            'vars'   => array($subject, $address, pg_mail_error_printable($reason, array())),
+        ));
+    }
+
+    return $lines;
+}
+
+/**
  * After a message went out: those refused for now are left to the job, and
  * the activity log names everybody else who did not get it.
  *
  * @param array         $properties
  * @param PgMailMessage $mail
  * @param string[]      $left_out address => reason
+ * @param string[]      $no_reply address => reason
  */
-function pg_mail_after_partly_sent(array $properties, $mail, array $left_out)
+function pg_mail_after_partly_sent(array $properties, $mail, array $left_out, array $no_reply = array())
 {
     $refused = $mail->refusedRecipients();
     $rest = $refused ? pg_mail_for_the_rest($properties, $mail->takenRecipients(), $refused) : null;
@@ -212,10 +243,7 @@ function pg_mail_after_partly_sent(array $properties, $mail, array $left_out)
         }
     }
 
-    foreach ($left_out as $address => $reason) {
-        log_activity(pg_mail_failure_unnamed(pg_log_lang(array(
-            'string' => 'The e-mail "{var:1}" was sent, but not to {var:2}: {var:3}',
-            'vars'   => array(pg_mail_subject_line($properties['subject'] ?? ''), $address, pg_mail_error_printable($reason, array())),
-        )), $properties['to'] ?? '', $properties));
+    foreach (pg_mail_left_out_lines(pg_mail_subject_line($properties['subject'] ?? ''), $left_out, $no_reply) as $line) {
+        log_activity(pg_mail_failure_unnamed($line, $properties['to'] ?? '', $properties));
     }
 }

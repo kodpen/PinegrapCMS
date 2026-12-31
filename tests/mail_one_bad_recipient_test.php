@@ -270,3 +270,18 @@ function test_mail_blocked_recipient_who_has_it_stops_nobody_else()
 	// The one who waited is blocked, the other has it: nothing to send.
 	pg_assert_same(null, pg_mail_queue_gate($two + array('delivered' => array('b@example.com')), $blocks(array('a@example.com'))));
 }
+
+// A reply address nothing can be sent to is no recipient who was missed.
+function test_mail_bad_reply_address_is_told_as_one()
+{
+	pg_assert_contains("pg_mail_add_people(\$mail, 'addReplyTo', \$header_reply_to, '', \$no_reply);", pg_test_function_source('email'));
+
+	$lines = pg_mail_left_out_lines('Order', array('gone@example.com' => '550 No such user'), array('nobody' => 'Invalid address'));
+
+	pg_assert_same(2, count($lines));
+	pg_assert_contains('gone@example.com', $lines[0]);
+	pg_assert_same(pg_log_lang(array(
+		'string' => 'The e-mail "{var:1}" was sent without the reply address {var:2}: {var:3}',
+		'vars'   => array('Order', 'nobody', 'Invalid address'),
+	)), $lines[1]);
+}
