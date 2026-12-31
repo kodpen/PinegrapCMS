@@ -201,7 +201,7 @@ function test_erp_invoice_orders_returns_a_corrected_shipment_reaches_a_shared_i
 	$ran = pg_test_php_run(<<<PHP
 \$dir = sys_get_temp_dir() . '/pg_ship_' . getmypid();
 mkdir(\$dir . '/includes/erp', 0700, true);
-file_put_contents(\$dir . '/includes/erp/bootstrap.php', '<?php');
+file_put_contents(\$dir . '/includes/erp/bootstrap.php', '<?php ');
 define('PG_FUNCTIONS_DIR', \$dir);
 define('ERP_ENABLED', true);
 // Order 22 stands on a shared invoice: no header names it.
