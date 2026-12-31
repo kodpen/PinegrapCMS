@@ -1153,7 +1153,7 @@ function erp_account_for_contact($contact_id, $created_by = 0, $order = null, &$
         return 0;
     }
 
-    $told = pg_contact_account($contact_id);
+    $told = pg_contact_account_of_order(array('contact_id' => $contact_id) + (array) $order);
     $undecided = $told['accounts'];
 
     if ($told['state'] !== 'none') {
@@ -1231,6 +1231,30 @@ function erp_account_for_contact($contact_id, $created_by = 0, $order = null, &$
 }
 
 /**
+ * Why an order that names no account has none to be billed to, for the
+ * notices of the invoice, the receipt and the delivery note.
+ *
+ * @param array $order  orders row: contact_id, order_date
+ * @return string  erp_notice_key()
+ */
+function erp_order_no_account_key($order)
+{
+    $contact_id = (int) ($order['contact_id'] ?? 0);
+
+    if ($contact_id <= 0) {
+        return erp_notice_key('no_contact');
+    }
+
+    if (pg_contact_account_of_order($order)['state'] !== 'undecided') {
+        return erp_notice_key('contact_missing');
+    }
+
+    $told = pg_contact_account($contact_id);
+
+    return ($told['state'] === 'undecided') ? erp_notice_key('account_undecided', array(implode(', #', $told['accounts']))) : erp_notice_key('order_before_contact');
+}
+
+/**
  * The fields erp_account_for_contact() opens a contact's account with: the
  * contact card, and for an account opened for an order, the gaps the card
  * leaves filled from the order's billing block. Nothing is written and GİB
@@ -1241,9 +1265,14 @@ function erp_account_for_contact($contact_id, $created_by = 0, $order = null, &$
  * @param int        $contact_id
  * @param array|null $order  The order being billed, with its billing_* columns
  * @return array|null  Fields for erp_account_save(), or null when the contact does not exist
+ *                     or none is opened for this order (erp_order_no_account_key())
  */
 function erp_account_data_for_contact($contact_id, $order = null)
 {
+    if (is_array($order) && (pg_contact_account_of_order(array('contact_id' => $contact_id) + $order)['state'] === 'undecided')) {
+        return null;
+    }
+
     $data = erp_account_data_from_contact($contact_id);
 
     if (($data !== null) && is_array($order)) {
@@ -1658,7 +1687,7 @@ function erp_contact_search($query, $limit = 15, $scope = 'names', $user_id = 0)
     }
 
     $rows = (array) db_items("SELECT c.id, c.first_name, c.last_name, c.company, c.business_country," . ($groups ? " (" . $reach_sql . ") AS in_reach," : "") . ($details ? " c.email_address, c.mobile_phone, c.business_phone, c.home_phone, c.business_city, c.business_state," : "") . "
-            (SELECT a.id FROM erp_accounts a WHERE a.contact_id = c.id ORDER BY a.id ASC LIMIT 1) AS account_id
+            c.erp_account_id
         FROM contacts c
         WHERE " . implode(' OR ', array_map(function ($column) use ($name_words) {
             return pg_name_search_sql($column, $name_words);
@@ -1668,6 +1697,7 @@ function erp_contact_search($query, $limit = 15, $scope = 'names', $user_id = 0)
         LIMIT " . $limit);
 
     $results = array();
+    $accounts = pg_contact_accounts(array_column($rows, 'id'));
 
     foreach ($rows as $row) {
         $open = $details && (!$groups || ((int) $row['in_reach'] === 1));
@@ -1684,7 +1714,7 @@ function erp_contact_search($query, $limit = 15, $scope = 'names', $user_id = 0)
             'id' => (int) $row['id'],
             'name' => ($name !== '') ? $name : ('#' . (int) $row['id']),
             'company' => trim((string) $row['company']),
-            'account_id' => (int) $row['account_id'],
+            'account_id' => $accounts[(int) $row['id']]['id'] ?? 0,
         );
 
         if ($open) {
@@ -1736,7 +1766,7 @@ function erp_contact_search_scope($user = null, $contact_id = 0)
         return 'none';
     }
 
-    if (((int) $contact_id > 0) && ((int) db_value("SELECT id FROM erp_accounts WHERE contact_id = '" . (int) $contact_id . "' LIMIT 1") > 0)) {
+    if (((int) $contact_id > 0) && (pg_contact_account_id($contact_id) > 0)) {
         return 'all';
     }
 
@@ -1761,7 +1791,8 @@ function erp_contact_search_scope($user = null, $contact_id = 0)
  * trail's line is the day of the link (pg_contact_account_day()).
  *
  * @param int $account_id
- * @param int $before  the contact linked until now, 0 for none
+ * @param int $before  the contact linked until now, 0 for none and for one
+ *                     the account carried the number of alone
  * @param int $after   the contact linked from now on, 0 for none
  * @return void
  */
@@ -1923,10 +1954,17 @@ function erp_account_link_contact($account_id, $contact_id)
         return $fail(lang('The account could not be found.'));
     }
 
+    $before = (int) ($account['contact_id'] ?? 0);
+
     if ($contact_id > 0) {
-        if (erp_account_contact_lock($contact_id) === null) {
+        $card = erp_account_contact_lock($contact_id);
+
+        if ($card === null) {
             return $fail(erp_account_contact_lock_error());
         }
+
+        // The number alone was no link: this is the day of it.
+        $before = (($before === $contact_id) && ($card !== $account_id)) ? 0 : $before;
 
         $other = erp_account_contact_other($contact_id, $account_id);
 
@@ -1941,7 +1979,7 @@ function erp_account_link_contact($account_id, $contact_id)
         return $fail(erp_db_error());
     }
 
-    erp_account_contact_log($account_id, (int) ($account['contact_id'] ?? 0), $contact_id);
+    erp_account_contact_log($account_id, $before, $contact_id);
 
     return array('success' => true, 'error' => '');
 }
@@ -2008,7 +2046,7 @@ function erp_accounts_unlinked_contacts_sql($select)
     return "SELECT " . $select . "
         FROM orders
         INNER JOIN contacts ON contacts.id = orders.contact_id
-        LEFT JOIN erp_accounts ON erp_accounts.contact_id = orders.contact_id
+        LEFT JOIN erp_accounts ON erp_accounts.contact_id = orders.contact_id" . pg_contact_account_earlier_sql('erp_accounts.id') . "
         WHERE orders.contact_id > 0 AND orders.status <> 'incomplete' AND erp_accounts.id IS NULL";
 }
 

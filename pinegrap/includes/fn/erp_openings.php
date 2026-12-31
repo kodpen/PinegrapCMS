@@ -855,6 +855,7 @@ function erp_openings_dates($account_id = 0, $contact_id = 0)
 {
     $dates = array('account' => array(), 'contact' => array());
     $one = array();
+    $linked = array();
 
     if ((int) $account_id > 0) {
         $one[] = "a.id = '" . (int) $account_id . "'";
@@ -872,7 +873,13 @@ function erp_openings_dates($account_id = 0, $contact_id = 0)
         $dates['account'][(int) $row['id']] = (string) $row['opened'];
 
         if ((int) $row['contact_id'] > 0) {
-            $dates['contact'][(int) $row['contact_id']] = (string) $row['opened'];
+            $linked[(int) $row['id']] = (int) $row['contact_id'];
+        }
+    }
+
+    foreach (pg_contact_accounts($linked) as $number => $told) {
+        if (isset($dates['account'][$told['id']])) {
+            $dates['contact'][$number] = $dates['account'][$told['id']];
         }
     }
 

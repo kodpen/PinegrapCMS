@@ -279,7 +279,7 @@ function pg_submitted_form_contacts_kept(array $contacts, array $form_ids, array
         }
 
         if (pg_schema_has('erp_accounts')) {
-            $keep(db_values("SELECT DISTINCT contact_id FROM erp_accounts WHERE contact_id IN (" . $in . ")"), 'erp');
+            $keep(array_values(array_unique(pg_contact_account_held($ids))), 'erp');
         }
 
         $keep(db_values("SELECT DISTINCT contact_id FROM forms WHERE (contact_id IN (" . $in . "))"

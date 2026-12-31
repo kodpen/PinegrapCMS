@@ -1128,11 +1128,7 @@ function local_sale_check_customer($user)
 
     $contact_id = $customer['contact_id'];
 
-    if (($contact_id <= 0) && local_sale_erp_on()) {
-        $contact_id = (int) db_value("SELECT contact_id FROM erp_accounts WHERE id = '" . $customer['account_id'] . "' LIMIT 1");
-    }
-
-    if (($contact_id <= 0) || pg_local_order_contact_open($user, $contact_id)) {
+    if (($contact_id > 0) ? pg_local_order_contact_open($user, $contact_id) : (!local_sale_erp_on() || pg_local_order_account_open($user, $customer['account_id']))) {
         return;
     }
 
@@ -1171,7 +1167,7 @@ function local_sale_billing_account()
     }
 
     if ($customer && ($customer['contact_id'] > 0)) {
-        return (int) db_value("SELECT id FROM erp_accounts WHERE contact_id = '" . $customer['contact_id'] . "' ORDER BY id ASC LIMIT 1");
+        return pg_contact_account_id($customer['contact_id']);
     }
 
     $walkin = defined('ERP_WALKIN_ACCOUNT_ID') ? (int) ERP_WALKIN_ACCOUNT_ID : 0;
@@ -1474,7 +1470,8 @@ function local_sale_quick_account($user, $data)
  * The condition, to append to a search of contacts, that finds a contact by
  * the ERP account it is linked to: by the title, e-mail address or phone
  * number of an active customer account, by the tax number of any. Its own
- * card may hold none of them.
+ * card may hold none of them. Only an account the contact's card names too:
+ * the number alone does not say whose it is (includes/fn/contact_account.php).
  *
  * @param string $column  the contact id column of the caller's query
  * @param string $text    what was typed
@@ -1484,7 +1481,7 @@ function local_sale_account_or_sql($column, $text)
 {
     $like = escape(escape_like(mb_substr((string) $text, 0, 100)));
 
-    return " OR " . $column . " IN (SELECT a.contact_id FROM erp_accounts a WHERE a.contact_id > 0 AND ("
+    return " OR " . $column . " IN (SELECT card.id FROM erp_accounts a JOIN contacts card ON (card.id = a.contact_id) AND (card.erp_account_id = a.id) WHERE ("
         . "(a.status = 'active' AND a.kind IN ('customer', 'both') AND (a.title LIKE '%" . $like . "%' OR a.email LIKE '%" . $like . "%'"
         . pg_email_search_or_sql(array('a.email'), $text) . pg_phone_search_or_sql(array('a.phone'), $text) . "))"
         . erp_tax_number_search_or_sql('a.tax_number', $text) . "))";

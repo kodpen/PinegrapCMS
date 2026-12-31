@@ -55,8 +55,8 @@ function db_value($sql) {
 	if (strpos($sql, 'SELECT erp_account_id FROM contacts') === 0) { return $mirror ? 40 : 0; }
 	throw new Exception('unexpected db_value: ' . $sql);
 }
+function erp_account_contact_other($contact_id, $account_id) { return (($contact_id === 3) && ($account_id !== 9)) ? array('id' => 9, 'title' => 'Holder') : null; }
 function db_item($sql) {
-	if (preg_match("/FROM erp_accounts WHERE contact_id = '(\d+)' AND id <> '(\d+)'/", $sql, $m)) { return (($m[1] === '3') && ($m[2] !== '9')) ? array('id' => 9, 'title' => 'Holder') : array(); }
 	throw new Exception('unexpected db_item: ' . $sql);
 }
 function erp_query($sql) { return true; }

@@ -134,6 +134,7 @@ require $pg_dir . '/includes/fn/pasted_address.php';
 require $pg_dir . '/includes/erp/ledger.php';
 require $pg_dir . '/includes/erp/withholding.php';
 require $pg_dir . '/includes/erp/document.php';
+require dirname($pg_dir) . '/tests/helpers/contact_account_plain.php';
 require $pg_dir . '/includes/erp/drawer.php';
 
 $drawer = ($type === 'invoice') ? erp_drawer_invoice(5) : erp_drawer_account(3);

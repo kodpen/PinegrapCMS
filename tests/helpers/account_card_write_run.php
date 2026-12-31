@@ -46,17 +46,22 @@ $before_lock = '';
 $locked = array();
 $logged = array();
 $since = array();
+$queries = 0;
 
 define('PG_FUNCTIONS_DIR', $pg_dir);
 require(PG_FUNCTIONS_DIR . '/includes/fn/contact_account.php');
 function pg_audit_ready() { return false; }
+function pg_contact_since($id) { global $since; return $since[$id] ?? 0; }
+function erp_notice_key($key, $vars = array()) { return array($key, $vars); }
+function h($text) { return htmlspecialchars((string) $text, ENT_QUOTES); }
 function pg_contact_since_list(array $ids) { global $since; return array_intersect_key($since, array_flip($ids)); }
 function lang($text) { return is_array($text) ? str_replace('{var:1}', ((array) $text['vars'])[0], $text['string']) : $text; }
 function pg_log_lang($text) { return lang($text); }
 function log_activity($text) {}
 function escape($text) { return str_replace("'", "''", (string) $text); }
 function erp_query($sql) {
-	global $pdo, $fails, $failed;
+	global $pdo, $fails, $failed, $queries;
+	$queries++;
 	if (($fails !== '') && (strpos($sql, $fails) !== false)) { return !($failed = true); }
 	return $pdo->query(str_replace(' FOR UPDATE', '', $sql));
 }
@@ -93,9 +98,9 @@ function state() {
 	);
 }
 
-$source = str_replace("\r\n", "\n", (string) file_get_contents($pg_dir . '/includes/erp/accounts.php'));
+$source = str_replace("\r\n", "\n", file_get_contents($pg_dir . '/includes/erp/accounts.php') . file_get_contents($pg_dir . '/includes/erp/account_form.php'));
 
-foreach (array('erp_account_contact_lock', 'erp_account_contact_lock_error', 'erp_account_for_contact', 'erp_account_link_contact', 'erp_account_card_write', 'erp_account_card_repair', 'erp_account_contact_other', 'erp_account_save_linked') as $name) {
+foreach (array('erp_account_contact_lock', 'erp_account_contact_lock_error', 'erp_account_for_contact', 'erp_account_link_contact', 'erp_account_card_write', 'erp_account_card_repair', 'erp_account_contact_other', 'erp_account_save_linked', 'erp_order_no_account_key', 'erp_account_contact_choice_html', 'erp_account_contact_choose') as $name) {
 	if (preg_match('/^function ' . $name . '\(.*?^}$/ms', $source, $found)) {
 		eval($found[0]);
 	}

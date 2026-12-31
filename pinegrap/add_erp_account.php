@@ -56,7 +56,7 @@ if (!$_POST) {
         $from_contact = is_scalar($_GET['contact_id'] ?? null) ? (int) $_GET['contact_id'] : 0;
 
         if ($from_contact > 0) {
-            $existing_id = (int) db_value("SELECT id FROM erp_accounts WHERE contact_id = '" . $from_contact . "' ORDER BY id ASC LIMIT 1");
+            $existing_id = pg_contact_account_id($from_contact);
 
             if ($existing_id > 0) {
                 $liveform->remove_form();
@@ -240,7 +240,7 @@ if (!$_POST) {
     $contact_id = max(0, (int) $liveform->get_field_value('contact_id'));
 
     if ($contact_id > 0) {
-        $other = db_item("SELECT id, title FROM erp_accounts WHERE contact_id = '" . $contact_id . "' LIMIT 1");
+        $other = erp_account_contact_other($contact_id, 0);
 
         if (is_array($other)) {
             $liveform->mark_error('contact_id', lang(array('string' => 'This contact is already linked to the account "{var:1}". Unlink it there first.', 'vars' => h($other['title']))));

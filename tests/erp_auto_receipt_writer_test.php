@@ -183,6 +183,8 @@ function erp_post_receipt($d) {
 	if ($d['invoice_id'] > 0) { erp_settlement_allocate(array('invoice_id' => $d['invoice_id'], 'account_txn_id' => (int) $pdo->lastInsertId(), 'amount' => min($d['amount'], erp_invoice_open_amount($d['invoice_id'])))); }
 	return array('success' => true, 'cash_id' => $id, 'error' => '');
 }
+$GLOBALS['contact_accounts'] = array(4 => array(40));
+require dirname(PG_FUNCTIONS_DIR) . '/tests/helpers/contact_account_plain.php';
 require $pg_dir . '/includes/fn/order_return_paid.php';
 require $pg_dir . '/includes/erp/invoice_orders.php';
 $bridge = file_get_contents($pg_dir . '/includes/erp/order_bridge.php');
@@ -190,6 +192,8 @@ foreach (array('erp_order_billable_statuses', 'erp_invoice_for_order', 'erp_orde
 	preg_match('/^function ' . $name . '\(.*?^\}/ms', $bridge, $m);
 	eval($m[0]);
 }
+preg_match('/^function erp_order_no_account_key\(.*?^\}/ms', file_get_contents($pg_dir . '/includes/erp/accounts.php'), $m);
+eval($m[0]);
 require_once $pg_dir . '/includes/fn/erp_settled.php';
 // The module's own files are read without what they load at their head.
 foreach (array('auto_receipts.php', 'auto_receipt_writer.php', 'auto_receipt_back.php') as $file) {

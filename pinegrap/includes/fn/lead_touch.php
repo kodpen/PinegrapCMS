@@ -182,8 +182,10 @@ function pg_lead_touch_earlier($kind, $contact_id, $act, $ref_id)
         return true;
     }
 
-    return pg_schema_has('erp_accounts', 'contact_id')
-        && ((int) db_value("SELECT COUNT(*) FROM erp_invoices WHERE account_id IN (SELECT id FROM erp_accounts WHERE contact_id = '" . $contact_id . "')
+    $account_id = pg_schema_has('erp_accounts', 'contact_id') ? pg_contact_account_id($contact_id) : 0;
+
+    return ($account_id > 0)
+        && ((int) db_value("SELECT COUNT(*) FROM erp_invoices WHERE account_id = '" . $account_id . "'
             AND direction = 'sales' AND doc_type = 'invoice' AND status = 'paid'" . $not('invoice')) > 0);
 }
 
@@ -439,8 +441,10 @@ function pg_lead_repair_rows(array $contact_ids)
     if (pg_schema_has('erp_accounts', 'contact_id')) {
         $accounts = array();
 
-        foreach ((array) db_items("SELECT id, contact_id FROM erp_accounts WHERE contact_id IN (" . $in . ")") as $account) {
-            $accounts[(int) $account['id']] = (int) $account['contact_id'];
+        foreach (pg_contact_accounts(explode(',', $in)) as $number => $account) {
+            if ($account['id'] > 0) {
+                $accounts[$account['id']] = $number;
+            }
         }
 
         $invoices = $accounts ? (array) db_items("SELECT id, account_id, direction, doc_type, status, updated_at FROM erp_invoices
@@ -540,8 +544,8 @@ function pg_lead_became_invoice($invoice_id)
         return 'not_ready';
     }
 
-    $contact_id = (int) db_value("SELECT a.contact_id FROM erp_invoices i JOIN erp_accounts a ON a.id = i.account_id
-        WHERE i.id = '" . (int) $invoice_id . "' AND i.direction = 'sales' AND i.doc_type = 'invoice'");
+    $contact_id = pg_contact_of_account((int) db_value("SELECT account_id FROM erp_invoices
+        WHERE id = '" . (int) $invoice_id . "' AND direction = 'sales' AND doc_type = 'invoice'"));
 
     return pg_lead_became('invoice', $contact_id, (int) $invoice_id);
 }

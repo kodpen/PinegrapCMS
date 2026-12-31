@@ -1,12 +1,13 @@
 ---
 name: erp-account-contact-link
-description: ERP account to contact/user link: contact_id is the truth, mirror column, link function, account form card, prefilled add screen, an account opened from an order, bulk opening.
+description: ERP account to contact/user link: which side is asked, link function, account form card, prefilled add screen, an account opened from an order, bulk opening.
 ---
 
 ## Which side is the truth of the account-contact link?
-- `erp_accounts.contact_id` is the truth; `contacts.erp_account_id` is a mirror. Read from the account side (`erp_connected_records()`); write both sides together with `erp_account_link_contact()`.
+- Neither alone: whose an account is, is asked of `includes/fn/contact_account.php` ([[erp-account-contact-holder]]). For a number never given out again the stored `erp_accounts.contact_id` answers, as ever.
+- Write both sides together with `erp_account_link_contact()`; `contacts.erp_account_id` is the contact's own word for its account.
 - One contact → one account; a contact linked to another account is rejected.
-- User chain: `user.user_contact → contacts.id → erp_accounts.contact_id`. `edit_user.php` has no ERP button; it is reached from the contact screen.
+- User chain: `user.user_contact → contacts.id →` `pg_contact_account_id()`. `edit_user.php` has no ERP button; it is reached from the contact screen.
 - `erp_account_save()` writes `contact_id` only when the key exists: see erp-account-save-partial-writes.
 
 ## How are both sides written?
@@ -29,4 +30,4 @@ description: ERP account to contact/user link: contact_id is the truth, mirror c
 - `erp_accounts.php` `erp_action=sync_contacts` → `erp_accounts_sync_contacts()` (confirmed POST): contacts with N orders but no account.
 - The candidate query uses `INNER JOIN contacts`: `orders.contact_id` can point at a deleted contact; if the count and the number opened disagree, that is the reason. `skipped` = exists but nameless card; `long_address` = the names whose address is too long (erp-account-whole-address.md).
 
-Related: docs/memory/erp/erp-account-contact-gone.md, docs/memory/erp/erp-account-contact-address.md, erp-account-save-partial-writes.md
+Related: docs/memory/erp/erp-account-contact-holder.md, docs/memory/erp/erp-account-contact-gone.md, docs/memory/erp/erp-account-contact-address.md, erp-account-save-partial-writes.md

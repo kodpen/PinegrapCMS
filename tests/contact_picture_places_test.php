@@ -49,6 +49,8 @@ define('MEMBER_ID_LABEL', 'Member ID');
 function erp_contact_search_scope($user, $id) { return 'all'; }
 function pg_contact_heading_name($contact) { return trim($contact['first_name'] . ' ' . $contact['last_name']); }
 function db_items($sql) { return array(); }
+function pg_contact_of_account($account_id) { return 0; }
+function pg_contact_account_all($contact_id) { return array(); }
 function erp_account_country($code = "") { return (string) $code; }
 function erp_address_from_checkout($city, $state, $country) { return array('district' => '', 'city' => '', 'state' => ''); }
 function pg_contact_picture_address($file_id) { return ((int) $file_id === 7) ? '/site/ayse.jpg?v=12' : ''; }

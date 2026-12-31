@@ -173,7 +173,7 @@ function erp_drawer_account($account_id)
 
     $address = implode(', ', array_filter(erp_address_lines($account, (string) $account['country_code'])));
 
-    $output_connected = erp_connected_records_html(erp_connected_records($account_id, (int) $account['contact_id']));
+    $output_connected = erp_connected_records_html(erp_connected_records($account_id, pg_contact_of_account($account_id)));
 
     $output_card = '
     <div class="d-flex align-items-baseline flex-wrap gap-3 mb-5">

@@ -381,7 +381,7 @@ function erp_auto_receipt_for_order_locked($order_id)
             return $fail(erp_notice_text(erp_notice_key('account_address_long', array(erp_account_address_max()))));
         }
 
-        return $fail(erp_notice_text(erp_notice_key(((int) $order['contact_id'] > 0) ? 'contact_missing' : 'no_contact')));
+        return $fail(erp_notice_text(erp_order_no_account_key($order)));
     }
 
     $money = $ask['money'];
