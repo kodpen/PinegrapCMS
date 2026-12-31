@@ -136,6 +136,47 @@ function ws_agent_tags()
 }
 
 /**
+ * The name of a registry agent by the key its requests, tasks and approvals
+ * carry, also one switched off since; a removed one reads as what it was,
+ * never as its key.
+ *
+ * @param string $key agent:<id> | model:<id>
+ * @return string
+ */
+function ws_agent_name_of_key($key)
+{
+    static $names = array();
+
+    $key = (string) $key;
+
+    if (!isset($names[$key])) {
+        $parsed = ws_agent_request_parse($key);
+        $row = $parsed ? ws_agent($parsed['id']) : null;
+
+        $names[$key] = ws_agent_name_shown($key, ($row && (ws_agent_request_value($row) === $key)) ? $row : null);
+    }
+
+    return $names[$key];
+}
+
+/**
+ * An agent's name, else its @handle, else what a removed one was. Pure but
+ * for lang().
+ *
+ * @param string     $key agent:<id> | model:<id>
+ * @param array|null $row ws_agents row, null when it is gone
+ * @return string
+ */
+function ws_agent_name_shown($key, $row)
+{
+    if ($row) {
+        return (trim((string) $row['name']) !== '') ? (string) $row['name'] : '@' . $row['handle'];
+    }
+
+    return (strpos((string) $key, 'model:') === 0) ? lang('AI assistant') : lang('The agent');
+}
+
+/**
  * The tags of a set of agents by their application. An application two
  * agents work through reads as the one its key resolves to (the first app
  * agent in id order, ws_agent_apps_taken()); a model agent only when no app
