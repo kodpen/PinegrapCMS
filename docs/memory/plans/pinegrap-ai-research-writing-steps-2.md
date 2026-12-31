@@ -15,16 +15,16 @@ description: RW3 of the plan pinegrap-ai-research-writing cut in four (RW3a-RW3d
 The plan's holder marks lines `free`; a line without the word waits.
 
 - RW3a (M) `free` The research pass, called by nothing yet. Red tests first.
-- RW3b (M) after RW3a: the writer that sees the sheet alone; its article waits for a person. Sandbox, stand-in provider.
+- RW3b (M) `free` after RW3a: the site's own pages out of the pass, then the writer that sees the sheet alone; its article waits for a person.
 - RW3c (S) after RW3b: the passes in the work's list, the sources on the card. Screen check.
 - RW3d (S) after RW3b, on the architect's word: a sheet's article is published by itself, counted first.
 
 ## RW3a, the research pass?
-- `includes/workspace/site_keeper_research.php`. Two tools and no other: `search_web` (6 a pass) and the read of an address a search of this pass found (8 a pass). The site fetches it (`ws_assist_outside_fetch()`), turns it into facts by the call without tools and checks them (`ws_keeper_source_checked()`).
-- `ws_keeper_job_stop()` is asked before each turn. The pass starts from the duty's words and the titles written already, nothing of a person.
-- Tests, with a stand-in for the model: an address no search found is refused; a page that gives an order gives no fact; no sentence of the pass is in the sheet; a pass at a limit ends with what it has.
+- `includes/workspace/site_keeper_research.php`, written (#23798): two tools and no other, `search_web` (6 a pass) and the read of an address a search of this pass found (8 a pass).
 
 ## RW3b, the writer?
+- First, the site's own page is no source: a search's results lose the site's own addresses before the pass sees them, and the read refuses one at every hop of a redirect. A refused read costs no page and puts nothing on the sheet.
+- One pure function knows the site's names (with and without `www`, the languages' domains). Why: a text is no proof of itself, and a visitor's comment is never kept as a quote (`workspace/site-keeper-own-quotes.md`).
 - A run of such a duty starts with the pass and goes on in a new context: its list of sources names the sheet's addresses beside the listed ones, a read of one answers with its kept facts (no fetch, no call), and it has no `search_web`.
 - The job's config says `research`, never `web_search`, so `ws_keeper_read_apart()` holds; `ws_keeper_after_web_named()` names the sheet's read. The duty's estimate counts the pass as it counts a listed address.
 - The article waits for a person with the reason `research`, one press publishes it, until RW3d.

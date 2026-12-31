@@ -816,7 +816,8 @@ function ws_assist_record_line_told($line, $items, $context, $reader)
  * @param array   $context ws_assist_record_sentence() context but title and place
  * @param array   $reader  sees (record type => bool), closed (record type => ids),
  *                         numbered (a closed record is told by kind and number)
- * @return array[] time, t, kind, icon, tone, text, detail, tokens, tokens_text
+ * @return array[] time, t, kind, icon, tone, text, detail, tokens, tokens_text,
+ *                 advisor, advisor_text
  */
 function ws_assist_record_rows($lines, $items, $total, $context, $reader)
 {
@@ -875,6 +876,7 @@ function ws_assist_record_rows($lines, $items, $total, $context, $reader)
             $index = count($rows) - 1;
             $rows[$index]['text'] = '[' . $run['first'] . '–' . $run['last'] . '/' . (int) $total . '] ' . lang('Skipped');
             $rows[$index]['tokens'] += (int) ($line['tokens'] ?? 0);
+            $rows[$index]['advisor'] += (int) ($line['advisor'] ?? 0);
             continue;
         }
 
@@ -893,11 +895,14 @@ function ws_assist_record_rows($lines, $items, $total, $context, $reader)
             'detail' => implode(' · ', array_filter(array_map('strval', $sentence['detail']), 'strlen')),
             'tokens' => (int) ($line['tokens'] ?? 0),
             'tokens_text' => '',
+            'advisor' => (int) ($line['advisor'] ?? 0),
+            'advisor_text' => '',
         );
     }
 
     foreach ($rows as $index => $row) {
         $rows[$index]['tokens_text'] = ws_assist_card_number($row['tokens']);
+        $rows[$index]['advisor_text'] = ws_assist_card_number($row['advisor']);
     }
 
     return $rows;
@@ -954,6 +959,8 @@ function ws_assist_record_data($job, $items, $changes, $reader, $now)
     }
 
     $tokens = isset($reader['tokens']) ? (int) $reader['tokens'] : (int) ($job['tokens_in'] ?? 0) + (int) ($job['tokens_out'] ?? 0);
+    // Beside the tokens, never in them.
+    $advisor = (int) array_sum(ws_assist_advisor_tokens($job['config'] ?? ''));
     $started = (int) ($job['started_at'] ?? 0);
     // An open job counts up to its last step, so a run read again while
     // nothing moved reads the same record (the run view polls more slowly).
@@ -979,6 +986,8 @@ function ws_assist_record_data($job, $items, $changes, $reader, $now)
             array('key' => 'tokens', 'label' => lang('tokens'), 'value' => $number($tokens)),
             array('key' => 'duration', 'label' => lang('duration'), 'value' => ($started > 0) ? ws_assist_record_duration($ended - $started) : '—'),
         ),
+        'advisor'  => $advisor,
+        'advisor_text' => $number($advisor),
         'lines'    => array(),
         'empty'    => '',
         'card_url' => (string) ($reader['card_url'] ?? ''),
@@ -1259,7 +1268,8 @@ function ws_assist_record_reader($viewer, $job, $edit)
  * A job's request has ended: its tokens go onto the record it worked on (a
  * list's item; a one-record job's only item) and the job's sum of all its
  * requests is written again, so the run record shows them while the job
- * still works.
+ * still works. The advisor's tokens of the request go onto the item's line in
+ * the log, beside them.
  *
  * @param array $row ws_ai_requests, with assist_job_id
  */
@@ -1282,7 +1292,36 @@ function ws_assist_request_tokens($row)
         db("UPDATE ws_assist_items SET tokens = '" . $spent . "' WHERE id = '" . $item . "'");
     }
 
+    $advisor = ($item > 0) ? ws_assist_advisor_tokens((string) db_value("SELECT config FROM ws_assist_jobs WHERE id = '" . $job_id . "'")) : array();
+
+    if ($advisor) {
+        ws_assist_advisor_put($job_id, $item, $advisor[(int) $row['id']] ?? 0);
+    }
+
     db("UPDATE ws_assist_jobs SET " . ws_assist_job_tokens_set($job_id) . " WHERE id = '" . $job_id . "'");
+}
+
+/**
+ * What a line cost: its tokens and, under them, the advisor's; '' where it
+ * cost neither. Pure but for lang().
+ *
+ * @param array $line ws_assist_record_rows()
+ * @return string
+ */
+function ws_assist_record_cost_html($line)
+{
+    $said = array();
+
+    if ((int) $line['tokens'] > 0) {
+        $said[] = lang(array('string' => '{var:1} tokens', 'vars' => $line['tokens_text']));
+    }
+
+    if ((int) $line['advisor'] > 0) {
+        $said[] = lang(array('string' => 'Advisor: {var:1} tokens', 'vars' => $line['advisor_text']));
+    }
+
+    return $said ? '<span class="pg-text-meta pg-tabular wsf-assist-line-tokens" title="' . h(implode(' · ', $said)) . '">' . (((int) $line['tokens'] > 0) ? h($line['tokens_text']) : '')
+        . (((int) $line['advisor'] > 0) ? '<span class="wsf-assist-line-advisor">' . h(lang(array('string' => 'Advisor: {var:1}', 'vars' => $line['advisor_text']))) . '</span>' : '') . '</span>' : '';
 }
 
 /**
@@ -1313,6 +1352,10 @@ function ws_assist_record_html($record, $kicker)
         $html .= '</div>';
     }
 
+    if ((int) ($record['advisor'] ?? 0) > 0) {
+        $html .= '<p class="pg-text-meta pg-tabular wsf-assist-advisor">' . h(lang(array('string' => 'Advisor: {var:1} tokens', 'vars' => $record['advisor_text']))) . '</p>';
+    }
+
     if ((string) $record['empty'] !== '') {
         $html .= '<p class="pg-text-2 wsf-assist-record-empty">' . h($record['empty']) . '</p>';
     } else {
@@ -1323,7 +1366,7 @@ function ws_assist_record_html($record, $kicker)
             $html .= '<div class="wsf-assist-line' . $tone . ' wsf-assist-' . h($line['kind']) . '" role="listitem"><time class="pg-tabular wsf-assist-line-time">' . h($line['time']) . '</time>'
                 . '<span class="pg-icon-tile wsf-assist-line-tile' . $tone . '" aria-hidden="true"><i class="bi ' . h($line['icon']) . '"></i></span>'
                 . '<span class="wsf-assist-line-text">' . h($line['text']) . (($line['detail'] !== '') ? '<span class="pg-text-meta"> · ' . h($line['detail']) . '</span>' : '') . '</span>'
-                . (((int) $line['tokens'] > 0) ? '<span class="pg-text-meta pg-tabular wsf-assist-line-tokens" title="' . h(lang(array('string' => '{var:1} tokens', 'vars' => $line['tokens_text']))) . '">' . h($line['tokens_text']) . '</span>' : '')
+                . ws_assist_record_cost_html($line)
                 . '</div>';
         }
 

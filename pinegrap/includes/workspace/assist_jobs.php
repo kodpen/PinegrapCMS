@@ -34,6 +34,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// ws_assist_config_change() for whoever loads this file alone.
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_advisor.php');
+
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
 
 /** Lines, and bytes, one job's log keeps. */
@@ -967,12 +970,14 @@ function ws_assist_proposed_count($job_id, $status = '')
  * @param int    $item   the item id, 0 for the job
  * @param int    $now
  * @param int[]  $open   items still being worked on, never folded
+ * @param int    $advisor the advisor's tokens, kept on the line above 0 only
  * @return array
  */
-function ws_assist_log_add($log, $kind, $values, $tokens, $item, $now, $open = array())
+function ws_assist_log_add($log, $kind, $values, $tokens, $item, $now, $open = array(), $advisor = 0)
 {
     $log = array_values((array) $log);
-    $log[] = array('t' => (int) $now, 'kind' => (string) $kind, 'values' => (array) $values, 'tokens' => (int) $tokens, 'item' => (int) $item);
+    $log[] = array('t' => (int) $now, 'kind' => (string) $kind, 'values' => (array) $values, 'tokens' => (int) $tokens, 'item' => (int) $item)
+        + (((int) $advisor > 0) ? array('advisor' => (int) $advisor) : array());
 
     while ((count($log) > WS_ASSIST_LOG_LINES) || (strlen((string) json_encode($log, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR)) > WS_ASSIST_LOG_BYTES)) {
         $folded = null;
@@ -992,12 +997,18 @@ function ws_assist_log_add($log, $kind, $values, $tokens, $item, $now, $open = a
         }
 
         if ($folded === null) {
-            $log[$fold] = array('t' => $log[$fold]['t'], 'kind' => 'record_read', 'values' => array('folded' => 1), 'tokens' => (int) $log[$fold]['tokens'], 'item' => 0);
+            $log[$fold] = array('t' => $log[$fold]['t'], 'kind' => 'record_read', 'values' => array('folded' => 1), 'tokens' => (int) $log[$fold]['tokens'], 'item' => 0)
+                + array_intersect_key($log[$fold], array('advisor' => 0));
             continue;
         }
 
         $log[$folded]['values']['folded']++;
         $log[$folded]['tokens'] += (int) $log[$fold]['tokens'];
+
+        if (isset($log[$fold]['advisor'])) {
+            $log[$folded]['advisor'] = (int) ($log[$folded]['advisor'] ?? 0) + (int) $log[$fold]['advisor'];
+        }
+
         array_splice($log, $fold, 1);
     }
 
@@ -1525,46 +1536,6 @@ function ws_assist_job($id)
 }
 
 /**
- * Changes a job's config as it stands now: written only over the text it was
- * read from, else read again, so two workers' changes both stay.
- *
- * @param int      $job_id
- * @param callable $change the config, decoded => the config; may run again
- * @return bool whether it stands as $change left it
- */
-function ws_assist_config_change($job_id, $change)
-{
-    for ($try = 0; $try < 8; $try++) {
-        $had = db_value("SELECT config FROM ws_assist_jobs WHERE id = '" . (int) $job_id . "'");
-        $config = json_decode((string) $had, true);
-
-        if (!is_array($config)) {
-            return false;
-        }
-
-        $new = (string) json_encode($change($config), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-
-        if ($new === (string) $had) {
-            return true;
-        }
-
-        if ($new === '') {
-            return false;
-        }
-
-        db_q("UPDATE ws_assist_jobs SET config = ? WHERE id = ? AND BINARY config = ?", array($new, (int) $job_id, (string) $had));
-
-        if ((int) mysqli_affected_rows(db::$con) === 1) {
-            return true;
-        }
-
-        usleep(20000 * ($try + 1));
-    }
-
-    return false;
-}
-
-/**
  * Adds a line to a job's log.
  *
  * @param int    $job_id
@@ -1606,7 +1577,7 @@ function ws_assist_log($job_id, $kind, $values = array(), $item = 0)
     }
 
     $lines = ws_assist_record_item_tokens($lines, $spent);
-    $lines = ws_assist_log_add($lines, $last['kind'], $last['values'], $last['tokens'], $last['item'], $last['t'], $open);
+    $lines = ws_assist_log_add($lines, $last['kind'], $last['values'], $last['tokens'], $last['item'], $last['t'], $open, (int) ($last['advisor'] ?? 0));
 
     db_q("UPDATE ws_assist_jobs SET log = ? WHERE id = ?", array(implode('', array_map('ws_assist_log_line', $lines)), (int) $job_id));
 }
