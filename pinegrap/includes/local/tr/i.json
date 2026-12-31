@@ -1528,6 +1528,7 @@
     "Invoice {var:1} total": "Fatura {var:1} toplamı",
     "Invoice {var:1} was e-mailed in the Workspace, on Claude's proposal.": "Fatura {var:1} Çalışma Alanı'nda Claude'un önerisiyle e-postalandı.",
     "Invoice {var:1} was issued in the Workspace, on Claude's proposal.": "Fatura {var:1} Çalışma Alanı'nda Claude'un önerisiyle kesildi.",
+    "Invoice {var:1} was written for {var:2} orders.": "{var:1} numaralı fatura {var:2} sipariş için yazıldı.",
     "Invoice {var:1}, {var:2}.": "Fatura {var:1}, {var:2}.",
     "Invoice {var:1}: covered by the unallocated money on the account ({var:2}) and by what you owe it ({var:3}).": "Fatura {var:1}: hesaptaki tahsis edilmemiş para ({var:2}) ile bu cariye olan borcunuz ({var:3}) karşılıyor.",
     "Invoice {var:1}: covered by the unallocated money on the account ({var:2}).": "Fatura {var:1}: hesaptaki tahsis edilmemiş para karşılıyor ({var:2}).",

@@ -1525,6 +1525,7 @@
     "Invoice {var:1} total": "Summe Rechnung {var:1}",
     "Invoice {var:1} was e-mailed in the Workspace, on Claude's proposal.": "Rechnung {var:1} wurde im Arbeitsbereich auf Vorschlag von Claude per E-Mail gesendet.",
     "Invoice {var:1} was issued in the Workspace, on Claude's proposal.": "Rechnung {var:1} wurde im Arbeitsbereich auf Vorschlag von Claude ausgestellt.",
+    "Invoice {var:1} was written for {var:2} orders.": "Rechnung {var:1} wurde für {var:2} Bestellungen geschrieben.",
     "Invoice {var:1}, {var:2}.": "Rechnung {var:1}, {var:2}.",
     "Invoice {var:1}: covered by the unallocated money on the account ({var:2}) and by what you owe it ({var:3}).": "Rechnung {var:1}: gedeckt durch das nicht zugeordnete Geld auf dem Konto ({var:2}) und durch das, was Sie ihm schulden ({var:3}).",
     "Invoice {var:1}: covered by the unallocated money on the account ({var:2}).": "Rechnung {var:1}: gedeckt durch das nicht zugeordnete Geld auf dem Konto ({var:2}).",
