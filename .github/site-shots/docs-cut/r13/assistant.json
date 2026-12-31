@@ -1,0 +1,11 @@
+{
+"slug": "assistant",
+"meta": "m",
+"ops": [
+{
+"op": "text",
+"old": "Claude or a model you connected yourself (",
+"new": "Claude or a model of your own that has passed its <a href=\"/workspace-cont#ai-assistant-model-assistants-test\">ability test</a> ("
+}
+]
+}

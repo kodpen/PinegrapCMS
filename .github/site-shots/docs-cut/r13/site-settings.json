@@ -1,0 +1,11 @@
+{
+"slug": "site-settings",
+"meta": "m",
+"ops": [
+{
+"op": "text",
+"old": "The last one sends a real question, so you know it works before anybody else does.",
+"new": "The last one tries it out before anybody else does. A model on your own key takes an <a href=\"/workspace-cont#ai-assistant-model-assistants-test\">ability test</a> there."
+}
+]
+}

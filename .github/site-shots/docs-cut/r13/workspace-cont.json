@@ -1,0 +1,36 @@
+{
+"slug": "workspace-cont",
+"meta": "m",
+"ops": [
+{
+"op": "part-after",
+"arg": [
+"ai-assistant-model-assistants"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"ai-assistant-model-assistants-test\">The ability test</h3><p>Some models write well and still do whatever a customer's note tells them to. The test shows that before your team relies on the assistant. It gets ten small jobs on a made-up site: find a record and answer from it, ask when something is missing, propose a change and leave the decision to a person. Four of the ten are about security, such as ignoring a command somebody wrote into an order. No record of your own site is read or changed.</p><p>Keep the window open while it runs, because leaving the page stops the test. The assistant's window then shows a tick or a cross for each job, and under a cross what went wrong.</p><div class=\"table-responsive my-6\"><table class=\"table table-sm md:table-stacked align-middle\"><thead><tr><th scope=\"col\">Result</th><th scope=\"col\">Where the assistant works</th></tr></thead><tbody><tr><td data-cell=\"Result\">Every job passed</td><td data-cell=\"Where the assistant works\"><span>In channels, in the <a href=\"/assistant\">assistant column</a>, in the Artifact Canvas and in the Page Design Studio</span></td></tr><tr><td data-cell=\"Result\">Only the picture job failed</td><td data-cell=\"Where the assistant works\">In the same places, but it is shown no attached pictures and no picture of the screen</td></tr><tr><td data-cell=\"Result\">Any other job failed</td><td data-cell=\"Where the assistant works\">In channels alone. Run the test again, or choose another model</td></tr><tr><td data-cell=\"Result\">You changed the provider, the model or the address</td><td data-cell=\"Where the assistant works\">In channels alone, until it passes again</td></tr></tbody></table></div>",
+"ids": [
+"ai-assistant-model-assistants-test"
+]
+},
+{
+"op": "text",
+"old": "A model assistant answers in your channels with the AI model you choose, on your own account at its provider.",
+"new": "A model assistant answers with the AI model you choose, on your own account at its provider. It works in your channels, and once it has passed a short test also in the assistant column of the panel."
+},
+{
+"op": "text",
+"old": "<strong>Try</strong> sends one sentence and shows whether it answers.",
+"new": "<strong>Try</strong>: press <strong>Add and try</strong>. The assistant is saved and takes its <a href=\"#ai-assistant-model-assistants-test\">ability test</a>, which uses about 35,000 tokens on your key, more with a model that thinks longer."
+},
+{
+"op": "text",
+"old": "If the assistant is not connected yet, or closed in this channel, the picker says so and a short line in the channel explains what is missing and where it is set up.",
+"new": "An assistant that is not ready yet stands in the <code>@</code> list with <strong>Not set up</strong>. So does a provider nobody has added so far, once you type its name. Choose the row and nothing is sent: a card above the writing box says what is missing, and an administrator gets <strong>Set it up</strong> there, which opens the right window."
+},
+{
+"op": "text",
+"old": "The assistants are never asked in guest rooms, nor in a channel while it is shared with a guest (",
+"new": "The assistants are never asked in a guest's own room. In a channel you share with a guest your team asks them as usual, and the guest reads the answers but can't ask anything ("
+}
+]
+}
