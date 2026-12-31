@@ -1137,21 +1137,27 @@ function erp_account_open($data)
  * @param string     $long_address  Set to the name the account would have had
  *                                  when it was not opened because the address
  *                                  is longer than an account holds, else ''
+ * @param int[]      $undecided     Set to the accounts that carry the contact's
+ *                                  number and nobody can tell to be the
+ *                                  contact's (pg_contact_account()): none is
+ *                                  opened beside them until staff choose
  * @return int  Account id, 0 when the contact does not exist or its account could not be opened
  */
-function erp_account_for_contact($contact_id, $created_by = 0, $order = null, &$long_address = '')
+function erp_account_for_contact($contact_id, $created_by = 0, $order = null, &$long_address = '', &$undecided = array())
 {
     $long_address = '';
+    $undecided = array();
     $contact_id = (int) $contact_id;
 
     if ($contact_id <= 0) {
         return 0;
     }
 
-    $existing = (int) db_value("SELECT id FROM erp_accounts WHERE contact_id = '" . $contact_id . "' LIMIT 1");
+    $told = pg_contact_account($contact_id);
+    $undecided = $told['accounts'];
 
-    if ($existing > 0) {
-        return $existing;
+    if ($told['state'] !== 'none') {
+        return ($told['repair'] && !erp_account_card_repair($contact_id, $told['id'])) ? 0 : $told['id'];
     }
 
     $data = erp_account_data_for_contact($contact_id, $order);
@@ -1751,7 +1757,8 @@ function erp_contact_search_scope($user = null, $contact_id = 0)
 
 /**
  * The line a changed contact link leaves on the site log and the audit
- * trail: the numbers alone, so an erased person's name is not kept here.
+ * trail: the numbers alone, so an erased person's name is not kept here. The
+ * trail's line is the day of the link (pg_contact_account_day()).
  *
  * @param int $account_id
  * @param int $before  the contact linked until now, 0 for none
@@ -1764,6 +1771,9 @@ function erp_account_contact_log($account_id, $before, $after)
         return;
     }
 
+    pg_audit(((int) $after > 0) ? 'contact_link' : 'contact_unlink', 'erp_account', (int) $account_id,
+        ((int) $before > 0) ? array('contact_id' => (int) $before) : array(), ((int) $after > 0) ? array('contact_id' => (int) $after) : array());
+
     if ((int) $before > 0) {
         log_activity(pg_log_lang(array('string' => 'contact #{var:1} was unlinked from erp account #{var:2}', 'vars' => array((int) $before, (int) $account_id))));
     }
@@ -1771,6 +1781,23 @@ function erp_account_contact_log($account_id, $before, $after)
     if ((int) $after > 0) {
         log_activity(pg_log_lang(array('string' => 'contact #{var:1} was linked to erp account #{var:2}', 'vars' => array((int) $after, (int) $account_id))));
     }
+}
+
+/**
+ * The account that stands in the way of linking a contact to this one: the
+ * contact's own, or one nobody can tell not to be.
+ *
+ * @param int $contact_id
+ * @param int $account_id  0 for a new one
+ * @return array|null id, title
+ */
+function erp_account_contact_other($contact_id, $account_id)
+{
+    $told = pg_contact_account($contact_id);
+    $others = array_values(array_diff(($told['id'] > 0) ? array($told['id']) : $told['accounts'], array((int) $account_id)));
+    $other = $others ? db_item("SELECT id, title FROM erp_accounts WHERE id = '" . $others[0] . "'") : null;
+
+    return is_array($other) ? $other : null;
 }
 
 /**
@@ -1832,11 +1859,41 @@ function erp_account_card_write($account_id, $contact_id)
 }
 
 /**
+ * Writes the account on the card of its contact, where the day of the number
+ * said the account is theirs and the card was silent. Asked again with the
+ * contact's row held. A failure rolls the caller's transaction back too.
+ *
+ * @param int $contact_id
+ * @param int $account_id
+ * @return bool
+ */
+function erp_account_card_repair($contact_id, $account_id)
+{
+    if (!erp_tx_begin()) {
+        // Taken, so the next write of this request does not answer with it.
+        erp_tx_error();
+
+        return false;
+    }
+
+    if ((erp_account_contact_lock($contact_id) !== null) && (pg_contact_account_id($contact_id) === (int) $account_id)
+        && erp_account_card_write($account_id, $contact_id) && erp_tx_commit()) {
+        return true;
+    }
+
+    erp_db_error();
+    erp_tx_rollback();
+
+    return false;
+}
+
+/**
  * Point an account at a contact, or at none.
  *
  * One contact, one account: a contact already linked to another card is
  * refused, because two ledgers for one customer is the mistake the link
- * exists to prevent. Both sides are written, the account's contact_id and the
+ * exists to prevent. An account of whoever had the contact's number before is
+ * no obstacle (pg_contact_account()). Both sides are written, the account's contact_id and the
  * contact's erp_account_id, in one transaction with the contact's row held -
  * and a contact that used to point at this account is let go. A refusal rolls
  * the caller's transaction back too.
@@ -1871,7 +1928,7 @@ function erp_account_link_contact($account_id, $contact_id)
             return $fail(erp_account_contact_lock_error());
         }
 
-        $other = db_item("SELECT id, title FROM erp_accounts WHERE contact_id = '" . $contact_id . "' AND id <> '" . $account_id . "' LIMIT 1");
+        $other = erp_account_contact_other($contact_id, $account_id);
 
         if (is_array($other)) {
             return $fail(lang(array('string' => 'This contact is already linked to the account "{var:1}". Unlink it there first.', 'vars' => $other['title'])));

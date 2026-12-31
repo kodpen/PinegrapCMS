@@ -51,7 +51,7 @@ function test_account_is_not_opened_when_the_card_is_not_written()
 function test_account_opened_a_moment_ago_by_another_request_is_taken()
 {
 	_account_card_check(array(20, array('cards' => array(20, 0, 9), 'accounts' => array(0, 3, 1), 'open' => 0)),
-		'$before_lock = "INSERT INTO erp_accounts VALUES (20, \'First\', 1, 0); UPDATE contacts SET erp_account_id = 20 WHERE id = 1"; echo json_encode(array(erp_account_for_contact(1), state()));');
+		'$before_lock = "INSERT INTO erp_accounts (id, title, contact_id, updated_at) VALUES (20, \'First\', 1, 0); UPDATE contacts SET erp_account_id = 20 WHERE id = 1"; echo json_encode(array(erp_account_for_contact(1), state()));');
 }
 
 function test_account_is_not_opened_for_a_contact_deleted_meanwhile()
@@ -105,4 +105,35 @@ function test_the_doors_that_make_an_account_save_and_link_it_together()
 	foreach (array('add_erp_account.php', 'includes/erp/api_resources.php') as $file) {
 		pg_assert_contains('erp_account_save_linked(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file);
 	}
+}
+
+// Account 8 carries the number of contact 1, whose card says nothing.
+function test_account_under_a_number_is_told_by_its_day()
+{
+	$start = '$pdo->exec("UPDATE erp_accounts SET contact_id = 1 WHERE id = 8"); ';
+	$answer = ' $id = erp_account_for_contact(1, 0, null, $long, $undecided); echo json_encode(array($id, $undecided, state()));';
+
+	_account_card_check(array(8, array(), array('cards' => array(8, 0, 9), 'accounts' => array(1, 3), 'open' => 0)), $start . '$since = array(1 => 99);' . $answer, 'newer: taken, and the card repaired');
+	_account_card_check(array(10, array(), array('cards' => array(10, 0, 9), 'accounts' => array(1, 3, 1), 'open' => 0)), $start . '$since = array(1 => 100);' . $answer, 'older: one of their own is opened');
+	_account_card_check(array(0, array(8), array('cards' => array(0, 0, 9), 'accounts' => array(1, 3), 'open' => 0)), $start . $answer, 'no day: none is opened, nothing is written');
+	_account_card_check(array(0, array(), array('cards' => array(0, 0, 9), 'accounts' => array(1, 3), 'open' => 0)), $start . '$since = array(1 => 99); $fails = "UPDATE contacts"; $id = erp_account_for_contact(1, 0, null, $long, $undecided); $fails = ""; echo json_encode(array($id, $undecided, state()));', 'the card could not be repaired');
+}
+
+function test_account_link_is_refused_by_the_contacts_own_account_alone()
+{
+	$start = '$pdo->exec("INSERT INTO erp_accounts (id, title, contact_id) VALUES (7, \'Before\', 1)"); ';
+	$answer = ' echo json_encode(array(erp_account_link_contact(8, 1)["success"], state()["cards"]));';
+
+	_account_card_check(array(true, array(8, 0, 9)), $start . '$since = array(1 => 100);' . $answer, 'an earlier holder\'s');
+	_account_card_check(array(false, array(0, 0, 9)), $start . '$since = array(1 => 99);' . $answer, 'theirs');
+	_account_card_check(array(false, array(0, 0, 9)), $start . $answer, 'nobody can tell');
+	_account_card_check(array(true, array(7, 0, 9)), $start . 'echo json_encode(array(erp_account_link_contact(7, 1)["success"], state()["cards"]));', 'the one that carries it is chosen');
+}
+
+// Numbers alone, one line for a link, a change of contact and an unlink.
+function test_account_link_leaves_a_line_the_day_is_read_from()
+{
+	$source = pg_test_function_source('erp_account_contact_log');
+	pg_assert_contains("'contact_link' : 'contact_unlink', 'erp_account', (int) \$account_id", $source);
+	pg_assert_false(strpos($source, 'title') !== false, 'no name');
 }

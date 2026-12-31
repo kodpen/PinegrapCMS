@@ -21,7 +21,7 @@ require_once(__DIR__ . '/php_run.php');
 
 /**
  * Contacts 1 and 2 have no account, 3 has the account 9; the account 8 has
- * no contact.
+ * no contact. $since is number => day of a number given again.
  *
  * @param string $code PHP that echoes one JSON value
  * @return mixed pg_test_php_run(), null without SQLite
@@ -36,16 +36,21 @@ function pg_test_account_card_write_run($code)
 $pdo = new PDO('sqlite::memory:');
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 $pdo->exec("CREATE TABLE contacts (id INTEGER PRIMARY KEY, erp_account_id INTEGER DEFAULT 0)");
-$pdo->exec("CREATE TABLE erp_accounts (id INTEGER PRIMARY KEY, title TEXT, contact_id INTEGER DEFAULT 0, updated_at INTEGER DEFAULT 0)");
+$pdo->exec("CREATE TABLE erp_accounts (id INTEGER PRIMARY KEY, title TEXT, contact_id INTEGER DEFAULT 0, updated_at INTEGER DEFAULT 0, created_at INTEGER DEFAULT 100)");
 $pdo->exec("INSERT INTO contacts VALUES (1, 0), (2, 0), (3, 9)");
-$pdo->exec("INSERT INTO erp_accounts VALUES (8, 'Free', 0, 0), (9, 'Third', 3, 0)");
+$pdo->exec("INSERT INTO erp_accounts (id, title, contact_id, updated_at) VALUES (8, 'Free', 0, 0), (9, 'Third', 3, 0)");
 $fails = '';
 $failed = false;
 $begins = true;
 $before_lock = '';
 $locked = array();
 $logged = array();
+$since = array();
 
+define('PG_FUNCTIONS_DIR', $pg_dir);
+require(PG_FUNCTIONS_DIR . '/includes/fn/contact_account.php');
+function pg_audit_ready() { return false; }
+function pg_contact_since_list(array $ids) { global $since; return array_intersect_key($since, array_flip($ids)); }
 function lang($text) { return is_array($text) ? str_replace('{var:1}', ((array) $text['vars'])[0], $text['string']) : $text; }
 function pg_log_lang($text) { return lang($text); }
 function log_activity($text) {}
@@ -90,7 +95,7 @@ function state() {
 
 $source = str_replace("\r\n", "\n", (string) file_get_contents($pg_dir . '/includes/erp/accounts.php'));
 
-foreach (array('erp_account_contact_lock', 'erp_account_contact_lock_error', 'erp_account_for_contact', 'erp_account_link_contact', 'erp_account_card_write', 'erp_account_save_linked') as $name) {
+foreach (array('erp_account_contact_lock', 'erp_account_contact_lock_error', 'erp_account_for_contact', 'erp_account_link_contact', 'erp_account_card_write', 'erp_account_card_repair', 'erp_account_contact_other', 'erp_account_save_linked') as $name) {
 	if (preg_match('/^function ' . $name . '\(.*?^}$/ms', $source, $found)) {
 		eval($found[0]);
 	}
