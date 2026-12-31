@@ -146,7 +146,7 @@ function test_workspace_quick_edit_says_what_the_writer_kept()
 	pg_assert_contains("'warnings' => \$saved['warnings']", $read('actions.php'), 'the drawer');
 	pg_assert_same(2, substr_count($read('commands.php'), "'warnings' => \$saved['warnings']"), 'the product and the order commands');
 
-	foreach (array('changes.php', 'scheduled.php', 'agent_tiers.php', 'bulk.php') as $file) {
+	foreach (array('changes.php', 'change_said_line.php', 'agent_tiers.php', 'bulk.php') as $file) {
 		pg_assert_contains('ws_change_notice_lines($done)', $read($file), $file);
 	}
 
