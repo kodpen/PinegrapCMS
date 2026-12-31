@@ -1345,6 +1345,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-488.md: Which approved steps did he pick? (owner, 2026-12-30 and 31, one card each)
 - decisions-made-product-488.md: What binds a session until the cut?
 - decisions-made-product-489.md: What do Save and Ctrl+S put on the site in the Page Design Studio? (owner, 2026-12-31, poll 13641)
+- decisions-made-product-489.md: What follows from it? (architect, 2026-12-31)
 - decisions-made-product-49.md: Do a customer's WhatsApp message and SMS land in a channel, and are they answered there? (owner, 2026-11-13, #9151)
 - decisions-made-product-49.md: Are the image editor's rows on a phone approved? (owner, 2026-11-13, #8863)
 - decisions-made-product-49.md: Can a layer go under the photo in the image editor? (owner, 2026-11-08, #9198)
