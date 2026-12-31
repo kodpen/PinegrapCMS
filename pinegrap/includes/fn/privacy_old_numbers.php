@@ -383,6 +383,30 @@ function pg_privacy_old_addresses()
 }
 
 /**
+ * The rows of one table, a channel tied by hand to the number it has as made
+ * on the day of the last tie: it is of whoever had the number then.
+ *
+ * @param string  $table
+ * @param array[] $rows  see pg_privacy_old_sort()
+ * @return array[]
+ */
+function pg_privacy_old_tied($table, array $rows)
+{
+    if (($table !== 'ws_channels') || !$rows) {
+        return $rows;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_number_since.php');
+    $ties = pg_contact_since_channel_ties(array_unique(array_column($rows, 'contact_id')), array_column($rows, 'id'));
+
+    foreach ($rows as $index => $row) {
+        $rows[$index]['made'] = max((int) $row['made'], $ties[(int) $row['id']]['at'] ?? 0);
+    }
+
+    return $rows;
+}
+
+/**
  * The records tied to the numbers of the deleted contacts, and to those of
  * the living ones that somebody else had before.
  *
@@ -429,7 +453,7 @@ function pg_privacy_old_records(array $lines, array $held = array(), array $emai
 
         $day = (($day !== '') && pg_schema_has($table, $day)) ? "`" . $day . "`" : '0';
         $known = (isset($addresses[$table]) && pg_schema_has($table, $addresses[$table])) ? ", (" . _pg_privacy_export_in($addresses[$table], $emails) . ") AS known" : '';
-        $sorted = pg_privacy_old_sort((array) db_items("SELECT " . $id . " AS id, contact_id, " . $day . " AS made" . $known . " FROM `" . $table . "` WHERE " . _pg_privacy_export_in('contact_id', $numbers)), $counted ? $spans : $nightly);
+        $sorted = pg_privacy_old_sort(pg_privacy_old_tied($table, (array) db_items("SELECT " . $id . " AS id, contact_id, " . $day . " AS made" . $known . " FROM `" . $table . "` WHERE " . _pg_privacy_export_in('contact_id', $numbers))), $counted ? $spans : $nightly);
 
         if ($sorted['ids']) {
             $old['rows'][$table] = $sorted['ids'];

@@ -103,7 +103,8 @@ function pg_order_tax_own($order)
 
 /**
  * The tax number and tax office an order goes by: its own, else its
- * contact card's. The one reader of the two.
+ * contact card's. The one reader of the two. An order of an earlier holder
+ * of the contact's number takes nothing from the card.
  *
  * @param mixed    $order      an orders row (id, contact_id) or an order id
  * @param int|null $contact_id the contact whose card answers; null for the order's
@@ -111,13 +112,19 @@ function pg_order_tax_own($order)
  */
 function pg_order_tax($order, $contact_id = null)
 {
+    $order_id = is_array($order) ? (int) ($order['id'] ?? 0) : (int) $order;
+
     if ($contact_id === null) {
         if (is_array($order) && array_key_exists('contact_id', $order)) {
             $contact_id = (int) $order['contact_id'];
         } else {
-            $order_id = is_array($order) ? (int) ($order['id'] ?? 0) : (int) $order;
             $contact_id = ($order_id > 0) ? (int) db_value("SELECT contact_id FROM orders WHERE id = '" . $order_id . "' LIMIT 1") : 0;
         }
+    }
+
+    // A sale that is no order yet is to the contact just picked.
+    if ($order_id > 0) {
+        $contact_id = pg_contact_since_of('orders', $order_id, $contact_id);
     }
 
     $own = pg_order_tax_own($order);
@@ -130,7 +137,8 @@ function pg_order_tax($order, $contact_id = null)
 
 /**
  * The columns pg_order_tax_joined() reads, for a query of orders joined to
- * their contacts: many orders are answered by the query that lists them.
+ * their contacts: many orders are answered by the query that lists them. The
+ * join takes pg_contact_since_sql('orders', …) in its condition.
  *
  * @param bool|null $ready pg_order_tax_ready(), null to ask it
  * @return string the columns, no comma around them
@@ -271,7 +279,8 @@ function pg_order_tax_settle($order_id)
 /**
  * Fills the orders placed before the columns were there with the number
  * their screen showed until then, the contact card's, for one range of ids.
- * An order that keeps a number, and a cart, are left alone.
+ * An order that keeps a number, one of an earlier holder of the contact's
+ * number, and a cart, are left alone.
  *
  * @param int $after the last id done
  * @param int $to    the last id of this range
@@ -284,7 +293,7 @@ function pg_order_tax_fill_range($after, $to)
         SET orders.tax_number = contacts.tax_number, orders.tax_office = contacts.tax_office
         WHERE (orders.id > ?) AND (orders.id <= ?) AND (orders.status <> 'incomplete')
             AND (orders.tax_number = '') AND (orders.tax_office = '')
-            AND ((contacts.tax_number <> '') OR (contacts.tax_office <> ''))", array((int) $after, (int) $to));
+            AND ((contacts.tax_number <> '') OR (contacts.tax_office <> ''))" . pg_contact_since_sql('orders', null), array((int) $after, (int) $to));
 
     return ($done === false) ? false : max(0, (int) mysqli_affected_rows(db::$con));
 }

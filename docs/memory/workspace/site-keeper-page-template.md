@@ -10,7 +10,7 @@ description: The Site keeper makes a new page as a copy of one template page a p
 - Another template or another folder is a difference that is asked again. Who may not design pages leaves both as they stood (`ws_keeper_plan_cut_new()`).
 
 ## Which page may be a template?
-- `ws_keeper_page_template_why()`: on the site, of the type standard, with a visual design; no legal page and no step of an order by its name, its title, the site's settings or a widget it shows; no form and no part for members; no script, frame or PHP of its own. Shared components are read too, nested ones included.
+- `ws_keeper_page_template_why()`: on the site, of the type standard, with a visual design; no legal page and no step of an order by its name, its title, the site's settings or a widget it shows; no form and no part for members; no script, frame or PHP of its own; nothing unread. Shared components are read too, nested ones included.
 - `ws_keeper_page_widgets()` is a list of what is allowed: a new kind of widget makes a page no template until it is added there. A form in the footer counts, a search box by address does not.
 - Counted over the 56 shipped templates (2026-12-28): each has pages that may be one, mostly About, Services, Questions and Home. (confirmed 1, 2026-12-28)
 

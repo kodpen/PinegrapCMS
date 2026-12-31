@@ -148,6 +148,13 @@ $tables['shared_components'][] = array('id' => 2, 'system_region_config' => json
 $tables['file_translation'][] = array('file_id' => 0, 'picture_file_id' => 0);
 $tables['submitted_form_info'][] = array('submitted_form_id' => 0, 'page_id' => 0, 'number_of_views' => 0, 'number_of_comments' => 0, 'newest_comment_id' => 0);
 
+// The sender's contact number was given again on this day.
+if (isset($argv[3])) {
+	$tables['contacts'][0]['email_address'] = 'ada@example.com';
+	$tables['audit_log'][] = array('id' => 1, 'entity_type' => 'contact', 'entity_id' => 90, 'action' => 'delete', 'created_at' => (int) $argv[3],
+		'label' => 'before@example.com', 'before_json' => '', 'after_json' => '');
+}
+
 run_tables($tables);
 
 $files = db_items("SELECT id, name, folder AS folder_id, attachment FROM files");
@@ -169,7 +176,7 @@ $ask = function ($who, $person) use (&$out, $files) {
 	$out['together'][$who] = array_values(array_map(function ($file) { return substr($file['name'], 0, -4); }, array_filter($files, function ($file) use ($many) { return $many[(int) $file['id']]['open']; })));
 };
 
-if (isset($argv[1])) {
+if (($argv[1] ?? '') !== '') {
 	$_SESSION = array();
 	$id = (int) $argv[1];
 

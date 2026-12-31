@@ -17136,6 +17136,13 @@ function upgrade_2026_11_0_version_end() {
 
 		install_note(lang('Stripe: add the event refund.failed to your webhook if it does not have it yet: open the destination in Webhooks, choose Edit destination, tick the event under All events and press Save destination. Without it the shop is not told when a refund fails later.'), 'do');
 
+		// Stripe sends it for a held payment only.
+		if (db_value("SELECT ecommerce_payment_gateway_transaction_type FROM config") === 'Authorize') {
+
+			install_note(lang('Stripe: your Transaction Type is Authorize, so add the event payment_intent.amount_capturable_updated to your webhook if it does not have it yet, in the same place. Without it an order stays open when the shopper approves the payment at the bank and does not come back.'), 'do');
+
+		}
+
 	}
 
 	if (in_array('payment_paypal', $services, true)) {

@@ -5,7 +5,7 @@ description: The last migration step of 2026.11.0 (11.0.457): notes of features 
 
 ## What does the last step of 2026.11.0 do?
 - It writes the notes of 28 features whose tables and columns came before them (#21213) and whose steps said nothing. Each was read against its landed PR; a deposit (#20387) and finer prices (#20596) were worded anew.
-- A shop with the new Stripe or PayPal Checkout set up (`connect_apps`) also reads that its webhook needs the event for a failed refund (#21172). 2026.4.10 had neither webhook, so this reaches sites of an earlier beta.
+- A shop with the new Stripe or PayPal Checkout set up (`connect_apps`) also reads that its webhook needs the event for a failed refund (#21172), and with Transaction Type "Authorize" the event of a held payment (`commerce/payment-stripe-held-message.md`). 2026.4.10 had neither webhook, so this reaches sites of an earlier beta.
 - It calls `pg_search_index_rebuild_soon()` and `pg_page_cache_bump()` once each, behind `function_exists()`. It has no schema change.
 
 ## Which notes still wait for their feature?
@@ -26,6 +26,6 @@ description: The last migration step of 2026.11.0 (11.0.457): notes of features 
 - Step 11.0.388 asked for the index once already and keeps a mark; this step keeps none, so Repair Software asks again each time.
 
 ## Where are its notes read?
-- Under "What changed on this site" on the Update screen, the two about a webhook under "To do after this update" (`platform/update-screen-notes.md`). Why an order line was sold without tax (#21157) is a technical line: only India's papers read it.
+- Under "What changed on this site" on the Update screen, those about a webhook under "To do after this update" (`platform/update-screen-notes.md`). Why an order line was sold without tax (#21157) is a technical line: only India's papers read it.
 
 Related: docs/memory/platform/update-screen-notes.md, docs/memory/release/how-to-add-migration.md, docs/memory/release/columns-ahead-schema-batch.md

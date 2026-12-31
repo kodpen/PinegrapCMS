@@ -230,7 +230,7 @@ switch ($_REQUEST['action'] ?? '') {
                 (" . pg_pick_payment_ready_sql() . ") AS payment_ready,
                 contacts.member_id
             FROM orders
-            LEFT JOIN contacts ON orders.contact_id = contacts.id
+            LEFT JOIN contacts ON orders.contact_id = contacts.id" . pg_contact_since_sql('orders', null) . "
             WHERE
                 " . pg_order_to_ship_sql() . "
                 AND NOT " . pg_order_proof_waits_sql() . "

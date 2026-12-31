@@ -20,6 +20,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_reading.php');
+
 /** The row of config_text with what each duty rested on at the last check, and the software it was checked on. */
 define('WS_KEEPER_TOOLS_ROW', 'ws_site_keeper_tools');
 
@@ -238,9 +240,10 @@ function ws_keeper_unlocks($operations)
  * @param string $action
  * @param int    $record_id
  * @param array  $fields the values it writes
+ * @param bool   $read   set to false where the name could not be read: the key tells nothing then
  * @return string
  */
-function ws_keeper_act_key($type, $action, $record_id, $fields)
+function ws_keeper_act_key($type, $action, $record_id, $fields, &$read = true)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_texts.php');
     $kinds = ws_outside_texts_kinds();
@@ -253,7 +256,7 @@ function ws_keeper_act_key($type, $action, $record_id, $fields)
 
     foreach ((((string) $action === 'create') && ((string) $type !== 'contact')) ? array('title', 'name', 'heading', 'subject') : array() as $field) {
         if (is_string($fields[$field] ?? null) && (trim($fields[$field]) !== '')) {
-            $says = mb_strtolower(trim((string) preg_replace('/\s+/u', ' ', $fields[$field])));
+            $says = mb_strtolower(trim(ws_keeper_reading('replace', '/\s+/u', $fields[$field], $read, ' ')));
             break;
         }
     }
@@ -280,7 +283,8 @@ function ws_keeper_act_says($fields)
 /**
  * Did this duty do the same act already? The journal's own rows are asked,
  * where each act stands before the run's next step, so a run that was cut and
- * goes on repeats nothing. One that was undone may be done again.
+ * goes on repeats nothing. One that was undone may be done again. A name that
+ * could not be read, its own or that of an act before it, may be the same.
  *
  * @param array $job    ws_assist_jobs row
  * @param array $change ws_ai_changes row
@@ -289,10 +293,11 @@ function ws_keeper_act_says($fields)
  */
 function ws_keeper_did_before($job, $change, $now)
 {
-    $key = ws_keeper_act_key($change['record_type'], $change['action'], $change['record_id'], ws_keeper_act_says($change['fields']));
+    $read = true;
+    $key = ws_keeper_act_key($change['record_type'], $change['action'], $change['record_id'], ws_keeper_act_says($change['fields']), $read);
 
-    if ($key === '') {
-        return false;
+    if (($key === '') || !$read) {
+        return !$read;
     }
 
     foreach ((array) db_items("SELECT c.record_id, c.fields FROM ws_ai_changes c INNER JOIN ws_assist_jobs j ON j.id = c.assist_job_id
@@ -302,7 +307,7 @@ function ws_keeper_did_before($job, $change, $now)
         // A new record's row may hold the number it was given since.
         $id = ((string) $change['action'] === 'create') ? $change['record_id'] : $row['record_id'];
 
-        if (ws_keeper_act_key($change['record_type'], $change['action'], $id, ws_keeper_act_says($row['fields'])) === $key) {
+        if ((ws_keeper_act_key($change['record_type'], $change['action'], $id, ws_keeper_act_says($row['fields']), $read) === $key) || !$read) {
             return true;
         }
     }

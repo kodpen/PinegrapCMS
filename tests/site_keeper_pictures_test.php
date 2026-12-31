@@ -134,6 +134,7 @@ $folders = array(3 => array('folder_parent' => 1, 'folder_timestamp' => 90), 1 =
 $open = true;
 function ws_assist_pl_io($what, $value) { return ($what === 'file') ? (($value === '/logo.png') ? 7 : 0) : $GLOBALS['open']; }
 function db_item($sql) { return preg_match("/folder_id = '(\d+)'/", $sql, $m) ? ($GLOBALS['folders'][(int) $m[1]] ?? null) : $GLOBALS['file']; }
+require $pg_dir . '/includes/workspace/site_keeper_reading.php';
 eval(preg_replace('/^\s*require_once\(.*$/m', '', substr((string) file_get_contents($pg_dir . '/includes/workspace/site_keeper_pictures.php'), 5)));
 $one = array('began' => 200, 'own' => array(8));
 $is = function ($src = '/logo.png', $more = array()) use ($one) { return ws_keeper_picture_stood($src, $more + $one) !== null; };
@@ -233,6 +234,7 @@ function ws_assist_picture_list($job_id) { return $GLOBALS['list']; }
 function db_items($sql) { return $GLOBALS['before']; }
 function db_item($sql) { return preg_match("/FROM files WHERE id = '(\d+)'/", $sql, $m) ? (isset($GLOBALS['rows'][(int) $m[1]]) ? $GLOBALS['rows'][(int) $m[1]] + array('folder' => 1, 'attachment' => 0) : null) : array('folder_parent' => 0, 'folder_timestamp' => 50); }
 function db_value($sql) { return (strpos($sql, 'created_at') !== false) ? 200 : (preg_match("/name = '([^']+)'/", $sql, $m) ? (array_column($GLOBALS['rows'], 'id', 'name')[$m[1]] ?? '') : ''); }
+require $pg_dir . '/includes/workspace/site_keeper_reading.php';
 eval(preg_replace('/^\s*require_once\(.*$/m', '', substr((string) file_get_contents($pg_dir . '/includes/workspace/site_keeper_pictures.php'), 5)));
 eval(pg_test_function_text('includes/workspace/assist_picture.php', 'ws_assist_picture_is'));
 eval(pg_test_function_text('includes/workspace/assist_jobs.php', 'ws_assist_change_fields'));
@@ -270,6 +272,7 @@ function ws_canvas_open_doc($id) { return $GLOBALS['docs'][$id] ?? null; }
 function ws_assist_change_fields($change) { return array_column(json_decode($change['fields'], true), 'name'); }
 function db_items($sql) { $GLOBALS['sql'] = $sql; return $GLOBALS['before']; }
 function db_value($sql) { return (strpos($sql, "'70'") !== false) ? '' : ((strpos($sql, "'50'") !== false) ? 'cover.png' : 'b-1.png'); }
+require $pg_dir . '/includes/workspace/site_keeper_reading.php';
 eval(preg_replace('/^\s*require_once\(.*$/m', '', substr((string) file_get_contents($pg_dir . '/includes/workspace/site_keeper_pictures.php'), 5)));
 eval(pg_test_function_text('includes/workspace/assist_picture.php', 'ws_assist_picture_is'));
 function ws_assist_picture_list($job_id) { return $GLOBALS['list'][$job_id] ?? array(); }

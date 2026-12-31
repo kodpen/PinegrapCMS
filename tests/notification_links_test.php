@@ -102,3 +102,24 @@ function test_notification_links_auto_invoice_asks_for_the_commerce_right()
 	pg_assert_false(pg_notification_auto_invoice_open_to(array('manage_erp' => false, 'manage_ecommerce' => true)), 'commerce only');
 	pg_assert_contains('pg_notification_auto_invoice_open_to($rights)', pg_test_function_source('pg_notification_visible'), 'the ladder asks it');
 }
+
+// An eBay account deletion: a request, one that names no order, and none.
+function test_notification_links_ebay_account_deletion()
+{
+	$row = function ($title, $kind) {
+		return pg_notification_display(array('id' => 1, 'action' => 'privacy_request', 'type' => 'warning', 'title' => $title, 'order_total' => $kind, 'timestamp' => (string) time()), 0);
+	};
+
+	$named = $row('12', 'marketplace');
+	pg_assert_contains('names their orders', $named['description']);
+	pg_assert_same('privacy_centre.php?view=requests&request=12', $named['url']);
+
+	$none = $row('12', 'marketplace_none_named');
+	pg_assert_false(strpos($none['description'], 'names their orders') !== false, 'no order is named');
+	pg_assert_contains('No order here is counted as theirs', $none['description']);
+	pg_assert_same($named['url'], $none['url']);
+
+	$no_address = $row('<b>member', 'marketplace_no_address');
+	pg_assert_contains('&lt;b&gt;member', $no_address['description'], 'the member is named, as text');
+	pg_assert_same('privacy_centre.php?view=requests', $no_address['url'], 'no request to open');
+}

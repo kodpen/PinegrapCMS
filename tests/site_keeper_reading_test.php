@@ -41,6 +41,13 @@ function _site_keeper_reading_files()
 		'site_keeper_shown.php'       => array(),
 		'memory_secrets.php'          => array(),
 		'site_keeper_brief_apart.php' => array(),
+		'site_keeper_page.php'        => array(),
+		'site_keeper_pictures.php'    => array(),
+		'site_keeper_second_names.php'=> array(),
+		'site_keeper_whose_words.php' => array(),
+		'site_keeper_article_fields.php'=> array(),
+		'site_keeper_alone_list.php'  => array(),
+		'site_keeper_guards.php'      => array(),
 		// Checks the name of a setting; one it cannot read is refused.
 		'site_keeper_second.php'      => array('ws_keeper_second_save' => 1),
 		'site_keeper_words.php'       => array(),

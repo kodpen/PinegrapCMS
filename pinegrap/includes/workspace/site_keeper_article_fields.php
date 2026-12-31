@@ -19,6 +19,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_reading.php');
+
 /**
  * The fields of a collection an article's writer fills, and which of the
  * others is the name under it. The text is every formatted text of the form,
@@ -65,7 +67,7 @@ function ws_keeper_article_roles($fields, $author)
             $writes[$name] = 'text';
         } elseif (($role === 'category') || ($line && in_array($names[$name], array('category', 'categories', 'tags', 'topics', 'keywords'), true))) {
             $writes[$name] = 'category';
-        } elseif (($type === 'file upload') && (($role === 'cover') || preg_match('/(^|_)(image|images|photo|photos|picture|pictures|cover|gallery)(_|$)/', $names[$name]))) {
+        } elseif (($type === 'file upload') && (($role === 'cover') || ws_keeper_reading('match', '/(^|_)(image|images|photo|photos|picture|pictures|cover|gallery)(_|$)/', $names[$name], $read))) {
             $writes[$name] = 'picture';
         } elseif (($area === '') && ($type === 'text area')) {
             $area = $name;
@@ -205,7 +207,8 @@ function ws_keeper_article_closed($job)
 }
 
 /**
- * The categories of an answer that exist, in the words they are kept in. Pure.
+ * The categories of an answer that exist, in the words they are kept in. An
+ * answer not read to its end is left whole. Pure.
  *
  * @param string   $given one or several, with commas between
  * @param string[] $kept  answers the field has already
@@ -217,12 +220,15 @@ function ws_keeper_article_categories($given, $kept)
     $out = array('kept' => array(), 'left' => array());
 
     foreach ((array) $kept as $answer) {
-        foreach (preg_split('/\s*[,;\n]\s*/u', trim((string) $answer), -1, PREG_SPLIT_NO_EMPTY) as $one) {
+        foreach (ws_keeper_reading('split', '/\s*[,;\n]\s*/u', trim((string) $answer), $unread, PREG_SPLIT_NO_EMPTY) as $one) {
             $known += array(mb_strtolower($one, 'UTF-8') => $one);
         }
     }
 
-    foreach (preg_split('/\s*[,;\n]\s*/u', trim((string) $given), -1, PREG_SPLIT_NO_EMPTY) as $one) {
+    $read = true;
+    $asked = ws_keeper_reading('split', '/\s*[,;\n]\s*/u', trim((string) $given), $read, PREG_SPLIT_NO_EMPTY);
+
+    foreach ($read ? $asked : array((string) $given) as $one) {
         $has = $known[mb_strtolower($one, 'UTF-8')] ?? null;
 
         if ($has === null) {

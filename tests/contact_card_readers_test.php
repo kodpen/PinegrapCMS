@@ -48,7 +48,6 @@ function _contact_card_readers_listed()
 			'includes/fn/form_gives.php' => array('pg_form_contact_part'),
 			'includes/fn/local_order.php' => array('pg_local_order_complete', 'pg_local_order_customer_read'),
 			'includes/fn/membership_activation.php' => array('pg_membership_activation_done', 'pg_membership_activation_staff'),
-			'includes/fn/order_receipt_notes.php' => array('pg_order_receipt_notes'),
 			'includes/fn/person_records.php' => array('pg_person_rows'),
 			'includes/fn/widgets_booking.php' => array('pg_booking_widget_visitor'),
 			'includes/fn/widgets_express_order.php' => array('_eo_prefill_billing_fields', '_eo_sms_box_shown'),
@@ -62,7 +61,6 @@ function _contact_card_readers_listed()
 			'includes/erp/api_resources.php' => array('erp_api_accounts_create', 'erp_api_accounts_update'),
 			'includes/fn/customer_rhythm_report.php' => array('pg_customer_rhythm_list_from'),
 			'includes/fn/feedback_sends.php' => array('pg_feedback_person_disabled'),
-			'includes/fn/form_account_mails.php' => array('pg_form_account_gift_missing'),
 			'includes/fn/lead_journey_store.php' => array('pg_lead_tie'),
 			'includes/fn/lead_tell.php' => array('pg_lead_alert_send'),
 			'includes/fn/marketing_refusal.php' => array('pg_marketing_refused_before'),
@@ -79,23 +77,15 @@ function _contact_card_readers_listed()
 		'listed' => array(
 			'add_erp_invoice.php' => array(''),
 			'includes/api/resources/cart_quotes.php' => array('api_cart_quote_select'),
-			'includes/api/resources/orders.php' => array('api_order_select'),
 			'includes/erp/books_start.php' => array('erp_order_to_invoice_counts'),
 			'includes/erp/waybill_addresses.php' => array('erp_waybill_open_orders'),
 			'includes/fn/cart_recovery_weak.php' => array('pg_cart_recovery_weak_orders'),
-			'includes/fn/ebay.php' => array('pg_ebay_buyer_orders'),
 			'includes/fn/erp_order_invoice_list.php' => array('pg_erp_order_invoice_list_source'),
 			'includes/fn/order_group_left.php' => array('pg_order_group_left_take_out'),
-			'includes/fn/order_tax_number.php' => array('pg_order_tax', 'pg_order_tax_fill_range'),
-			'includes/fn/parasut.php' => array('_parasut_create_invoice_claimed'),
 			'includes/fn/privacy_open_books.php' => array('pg_privacy_orders_to_invoice_sql'),
 			'includes/fn/seo.php' => array('pg_submitted_form_author_name'),
-			'includes/fn/subscription_vat.php' => array('pg_subscription_vat_rows_sql'),
-			'includes/fn/widgets.php' => array('_render_system_widget_order_view', 'pg_sw_standard_sql'),
-			'includes/record_files.php' => array('pg_record_file_page_view_records'),
 			'includes/workspace/refs.php' => array('ws_record_kinds'),
 			'includes/workspace/schedule.php' => array('ws_event_contact_of'),
-			'shipworks.php' => array(''),
 			'view_cart_quotes.php' => array(''),
 		),
 	);
@@ -149,7 +139,7 @@ function _contact_card_readers_in($source)
 		}
 
 		if ($reads_record) {
-			$found[$function] = $named || (preg_match('~\bpg_contact_since(?:_\w+)?\(~', $body) === 1) || (strpos($body, 'pg_submission_customer_earlier(') !== false);
+			$found[$function] = $named || (preg_match('~\bpg_contact_since(?:_\w+)?\(~', $body) === 1) || (strpos($body, 'pg_record_file_contact_since_sql(') !== false) || (strpos($body, 'pg_submission_customer_earlier(') !== false);
 		}
 	}
 

@@ -27,6 +27,7 @@ function erp_firm_second_person_run($body)
 	$script = <<<'PHP'
 error_reporting(E_ALL & ~E_DEPRECATED);
 define('PG_FUNCTIONS_DIR', $argv[1]);
+require_once(PG_FUNCTIONS_DIR . '/../tests/helpers/contact_since_none.php');
 define('ERP_ENABLED', true);
 define('ERP_WALKIN_ACCOUNT_ID', 9);
 define('BASE_CURRENCY_CODE', 'EUR');

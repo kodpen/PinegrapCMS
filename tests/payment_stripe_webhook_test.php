@@ -192,6 +192,67 @@ function test_payment_stripe_webhook_succeeded_on_a_complete_order_does_nothing(
 	pg_assert_same('', $outcome['alert']);
 }
 
+// A store that authorizes and captures later: Stripe names the hold once the
+// visitor approved it at the bank, whether or not they came back.
+function payment_stripe_webhook_test_hold($changes = array())
+{
+	return payment_stripe_webhook_test_notify(payment_stripe_webhook_test_event('payment_intent.amount_capturable_updated', payment_stripe_webhook_test_intent(array_merge(array(
+		'amount_received'   => 0,
+		'amount_capturable' => 4714,
+		'status'            => 'requires_capture',
+		'capture_method'    => 'manual',
+	), $changes))));
+}
+
+function test_payment_stripe_webhook_hold_completes_the_order_it_is_for()
+{
+	$order = array('id' => '438', 'status' => 'incomplete', 'transaction_id' => 'pi_3Abc', 'total' => '4714', 'reference_code' => 'AB12CD34EF', 'paid_at' => '0');
+	$answer = payment_stripe_webhook_test_hold();
+
+	pg_assert_true($answer['success']);
+	pg_assert_same('authorized', $answer['status']);
+	pg_assert_same('438', $answer['order_reference']);
+	pg_assert_same('pi_3Abc', $answer['transaction_id']);
+	pg_assert_same(4714, $answer['amount']);
+	pg_assert_contains('held', $answer['log'][0]);
+	pg_assert_true(pg_payment_notify_outcome('stripe', $answer, $order, 'TRY')['complete']);
+
+	// Another amount or currency completes nothing, and the staff hear of it.
+	foreach (array('amount' => array('amount' => 4700, 'amount_capturable' => 4700), 'currency' => array('currency' => 'usd')) as $case => $changes) {
+		$outcome = pg_payment_notify_outcome('stripe', payment_stripe_webhook_test_hold($changes), $order, 'TRY');
+		pg_assert_false($outcome['complete'], $case);
+		pg_assert_same('alerted', $outcome['status'], $case);
+		pg_assert_contains('not completed', $outcome['alert'], $case);
+	}
+
+	// The visitor's own return, or the same message, came first.
+	$placed = pg_payment_notify_outcome('stripe', $answer, array('status' => 'complete') + $order, 'TRY');
+	pg_assert_same('nothing', $placed['status']);
+	pg_assert_same('', $placed['alert']);
+
+	$cancelled = pg_payment_notify_outcome('stripe', $answer, array('status' => 'cancelled') + $order, 'TRY');
+	pg_assert_false($cancelled['complete']);
+	pg_assert_false($cancelled['mark_paid']);
+	pg_assert_same('alerted', $cancelled['status']);
+}
+
+function test_payment_stripe_webhook_hold_captured_in_part_is_not_used()
+{
+	$cases = array(
+		'a part captured'       => array('amount_received' => 1000, 'amount_capturable' => 3714),
+		'the rest let go'       => array('amount_received' => 1000, 'amount_capturable' => 0, 'status' => 'succeeded'),
+		'the hold cancelled'    => array('amount_capturable' => 0, 'status' => 'canceled'),
+		'no order'              => array('metadata' => array()),
+		'a subscription\'s own' => array('metadata' => array('subscription_id' => '7')),
+	);
+
+	foreach ($cases as $case => $changes) {
+		$answer = payment_stripe_webhook_test_hold($changes);
+		pg_assert_false($answer['success'], $case);
+		pg_assert_true(!empty($answer['raw']['ignored']), $case);
+	}
+}
+
 function test_payment_stripe_webhook_succeeded_on_an_incomplete_order_alerts()
 {
 	$answer = payment_stripe_webhook_test_notify(payment_stripe_webhook_test_event('payment_intent.succeeded', payment_stripe_webhook_test_intent()));
