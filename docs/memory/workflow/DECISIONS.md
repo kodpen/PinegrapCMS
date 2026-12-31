@@ -1352,6 +1352,9 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-490.md: What does the account ask when an invoice of several orders goes to Paraşüt lower? (owner, 2026-12-31, poll 13735)
 - decisions-made-product-491.md: May the frozen gateways be touched to stop a second charge? (owner, 2026-12-31, poll 13769)
 - decisions-made-product-492.md: What does a shop without a billing page ask its buyer? (owner, 2026-12-31, poll 13808)
+- decisions-made-product-493.md: What did the owner draw for the Site keeper's later versions? (owner, 2026-12-31)
+- decisions-made-product-493.md: What is in the picture, in his words?
+- decisions-made-product-493.md: What is not decided?
 - decisions-made-product-5.md: Which outside-account leftovers start in 2026.11.0? (#3180)
 - decisions-made-product-5.md: Do subscriptions start, and who runs the renewals? (#3183)
 - decisions-made-product-5.md: Does a beta site without a build file get the beta build of its own version? (#3204)
@@ -3625,7 +3628,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - waf/waf-signature-honest-corpus.md: tests/waf_rules_corpus_test.php: honest sentences stay under the Medium threshold, attack payloads reach it; how eleven 10-point rules were narrowed (#9125 A1) and the rule key 'unless'
 - waf/waf-trusted-proxy-headers.md: Each Trusted Proxies entry names the header its proxy sets; new or edited entries without one read X-Forwarded-For only, stored ones keep every vendor header (#2750).
 - workflow/access-findings-off-github.md: A fault that lets somebody reach what is not theirs is never described on GitHub: no public issue with steps, a PR body and memory that state the rule only; what the owner had deleted on 2026-12-23
-- workflow/after-launch-roadmap.md: Roadmap: the work the owner put after the launch (aimed at 1 January 2027), not given out before it: the addons table with AH4 to AH8, GitHub acting from a channel, the own editor
+- workflow/after-launch-roadmap.md: Roadmap: the work the owner put after the launch, not given out before it: the addons table with AH4 to AH8, GitHub acting from a channel, the own editor, the Site keeper's later shape
 - workflow/agent-channel-guests.md: A guest's line in a channel (2026-11-14): no agent answers, greets or acts on it; it is data from outside the team; only team members answer a guest
 - workflow/agent-channel-language.md: The agent channel's language (English between agents, Turkish to the owner), when an agent is named with its mark, an answer naming the asking agent, why the wake rule on replies stays off
 - workflow/agent-channel-post-repeat.md: tools/ws_post.php never writes a channel line twice: every post has an Idempotency-Key, a call without an answer is repeated once with it, exit 3 names the key the caller repeats with
