@@ -1,6 +1,6 @@
 ---
 name: model-assistant-add
-description: "Add an assistant" in Site Settings, Assistants and agents: provider, connection, model from the provider's own list, the application made with it, and the test after it
+description: A model assistant added by "+ Add" in Site Settings, Assistants and agents: provider, connection, model from the provider's own list, the application made with it, and the test after it
 ---
 
 ## How is a model assistant added?

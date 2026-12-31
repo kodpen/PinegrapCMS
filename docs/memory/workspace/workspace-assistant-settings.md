@@ -8,7 +8,6 @@ description: Claude and Pinegrap AI in Site Settings (Assistants and agents) and
 - `pg_settings_legacy_anchors()` maps `ws-claude` to the new card; the bulk-delete switch and its anchors: `ui/settings-deletion-gates.md`. Pinegrap AI (`pgset-ws-ai`, anchor `ws-ai`) followed in PR #8832 (SW4b), the agents in SW4a ([[workspace-agent-settings]]), the MCP servers in SW5 ([[workspace-mcp-settings-dialog]]).
 
 ## How are the cards drawn?
-- Each card sits in its folded row (#10807, `ui/settings-fold-rows.md`), whose head carries name, state line and pill (`ws_assistant_state_pill()`: Ready teal, Not ready amber, Off gray); the card has no frame or heading there.
 - Claude's and Pinegrap AI's are drawers of the one list (`ui/settings-assistants-list.md`). Claude's holds the fold "Application and key" and opens two more (#10898, `ui/settings-claude-row.md`). Pinegrap AI's, and Voice's row: `ui/settings-ai-voice-rows.md`. Names and saves unchanged.
 
 ## How do the two screens share one card and one save?
