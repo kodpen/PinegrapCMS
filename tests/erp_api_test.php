@@ -307,7 +307,7 @@ function test_erp_api_account_writes_can_be_rehearsed()
 		$stop = strpos($source, 'api_dry_run_stop(');
 
 		pg_assert_true($stop !== false, $handler . ' stops a rehearsal');
-		pg_assert_true($stop < strpos($source, 'erp_account_save('), $handler . ' stops before the card is written');
+		pg_assert_true($stop < strpos($source, ($id === 'erp.accounts.create') ? 'erp_account_save_linked(' : 'erp_account_save('), $handler . ' stops before the card is written');
 		pg_assert_true($stop > strpos($source, "'tax_number')"), $handler . ' checks the tax number first');
 
 		if (strpos($source, 'erp_account_link_contact(') !== false) {
@@ -317,7 +317,7 @@ function test_erp_api_account_writes_can_be_rehearsed()
 
 	$create = (string) file_get_contents((new ReflectionFunction('erp_api_accounts_create'))->getFileName());
 	$create = substr($create, strpos($create, 'function erp_api_accounts_create('));
-	$create = substr($create, 0, strpos($create, 'erp_account_save('));
+	$create = substr($create, 0, strpos($create, 'erp_account_save_linked('));
 
 	pg_assert_contains('erp_lock_refusal(', $create, 'the opening date is checked against the lock before anything is written');
 }

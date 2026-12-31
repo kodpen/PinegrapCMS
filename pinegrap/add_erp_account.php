@@ -257,16 +257,12 @@ if (!$_POST) {
     $fields = erp_account_data_filled_from_contact(erp_account_form_save_fields($liveform, $country_code, $currency, $contact_id,
         $payment_days, $overdue_notify_days, erp_default_country_code()), $contact_id, $left_out);
     $typed_number = trim((string) $liveform->get_field_value('tax_number'));
-    $result = erp_account_save(array('id' => 0) + $fields + array('created_by' => (int) $user['id']));
+    // The account and the contact name each other, or neither is written.
+    $result = erp_account_save_linked(array('id' => 0) + $fields + array('created_by' => (int) $user['id']));
 
     if (!$result['success']) {
-        $liveform->mark_error('_error', h($result['error']));
+        $liveform->mark_error(($result['field'] !== '') ? $result['field'] : '_error', h($result['error']));
         go(PATH . SOFTWARE_DIRECTORY . '/add_erp_account.php');
-    }
-
-    // The mirror on the contact, so its screen finds the account.
-    if ($contact_id > 0) {
-        erp_account_link_contact((int) $result['id'], $contact_id);
     }
 
     if ($opening !== 0) {

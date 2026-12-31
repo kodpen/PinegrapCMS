@@ -1127,7 +1127,8 @@ function erp_account_open($data)
  *
  * Both ends are written because both are read. The order bridge starts from a
  * contact and needs the account; a statement starts from the account and needs
- * the person.
+ * the person. They are written in one transaction: an account whose contact
+ * does not name it is not left behind.
  *
  * @param int        $contact_id
  * @param int        $created_by
@@ -1181,13 +1182,33 @@ function erp_account_for_contact($contact_id, $created_by = 0, $order = null, &$
     }
 
     $data['created_by'] = $created_by;
-    $result = erp_account_save($data);
 
-    if (!$result['success']) {
+    // After the question to GİB above: the contact's row is not held while
+    // another server answers.
+    if (!erp_tx_begin()) {
+        // Taken, so the next write of this request does not answer with it.
+        erp_tx_error();
+
         return 0;
     }
 
-    erp_query("UPDATE contacts SET erp_account_id = '" . (int) $result['id'] . "' WHERE id = '" . $contact_id . "'");
+    $card = erp_account_contact_lock($contact_id);
+
+    // Another request opened it since it was looked for above.
+    if (($card !== null) && ($card > 0) && ((int) (erp_account($card)['contact_id'] ?? 0) === $contact_id)) {
+        erp_tx_commit();
+
+        return $card;
+    }
+
+    $result = ($card === null) ? array('success' => false) : erp_account_save($data);
+
+    if (!$result['success'] || !erp_account_card_write((int) $result['id'], $contact_id) || !erp_tx_commit()) {
+        erp_db_error();
+        erp_tx_rollback();
+
+        return 0;
+    }
 
     if ($registered !== null) {
         erp_account_keep_taxpayer_answer((int) $result['id'], $registered);
@@ -1753,13 +1774,72 @@ function erp_account_contact_log($account_id, $before, $after)
 }
 
 /**
+ * Holds a contact's row until the caller's transaction ends, so two requests
+ * do not both give the contact an account, and reads the account its card
+ * names.
+ *
+ * @param int $contact_id
+ * @return int|null  0 for none; null when the contact is gone or the wait ran
+ *                   out (erp_db_error()), the caller expected to roll back
+ */
+function erp_account_contact_lock($contact_id)
+{
+    if (!erp_lock_rows('contacts', array((int) $contact_id))) {
+        return null;
+    }
+
+    // A locking read again: a plain one inside a longer transaction would
+    // answer as the card was when that transaction began.
+    $card = db_item("SELECT erp_account_id FROM contacts WHERE id = '" . (int) $contact_id . "' FOR UPDATE");
+
+    return is_array($card) ? (int) $card['erp_account_id'] : null;
+}
+
+/**
+ * Why erp_account_contact_lock() answered null: the database's reason, else
+ * that there is no such contact. Asked before the rollback.
+ *
+ * @return string  plain text
+ */
+function erp_account_contact_lock_error()
+{
+    $error = erp_db_error();
+
+    return ($error !== '') ? $error : lang('The contact could not be found.');
+}
+
+/**
+ * The contact's side of the link: the contact names the account, and whoever
+ * else named it lets go. Runs inside the caller's transaction.
+ *
+ * @param int $account_id
+ * @param int $contact_id  0 for none
+ * @return bool  false with the reason in erp_db_error()
+ */
+function erp_account_card_write($account_id, $contact_id)
+{
+    // By their ids: an update that looks for the account's number locks the
+    // place in the index where the next account's number goes, and two
+    // accounts opened at one moment would wait for each other.
+    $others = array_map('intval', array_column((array) db_items("SELECT id FROM contacts WHERE erp_account_id = '" . (int) $account_id . "' AND id <> '" . (int) $contact_id . "'"), 'id'));
+
+    if (!empty($others) && (erp_query("UPDATE contacts SET erp_account_id = 0 WHERE id IN (" . implode(',', $others) . ")") === false)) {
+        return false;
+    }
+
+    return ((int) $contact_id <= 0)
+        || (erp_query("UPDATE contacts SET erp_account_id = '" . (int) $account_id . "' WHERE id = '" . (int) $contact_id . "'") !== false);
+}
+
+/**
  * Point an account at a contact, or at none.
  *
  * One contact, one account: a contact already linked to another card is
  * refused, because two ledgers for one customer is the mistake the link
- * exists to prevent. Both sides are written - the account's contact_id is
- * the truth, the contact's erp_account_id is the mirror the contact screen
- * reads - and a contact that used to point at this account is let go.
+ * exists to prevent. Both sides are written, the account's contact_id and the
+ * contact's erp_account_id, in one transaction with the contact's row held -
+ * and a contact that used to point at this account is let go. A refusal rolls
+ * the caller's transaction back too.
  *
  * @param int $account_id
  * @param int $contact_id  0 to unlink
@@ -1770,39 +1850,91 @@ function erp_account_link_contact($account_id, $contact_id)
     $account_id = (int) $account_id;
     $contact_id = (int) $contact_id;
 
+    if (!erp_tx_begin()) {
+        return array('success' => false, 'error' => erp_tx_error());
+    }
+
+    $fail = function ($error) {
+        erp_tx_rollback();
+
+        return array('success' => false, 'error' => ((string) $error !== '') ? (string) $error : lang('The contact could not be linked to the account.'));
+    };
+
     $account = ($account_id > 0) ? erp_account($account_id) : null;
 
     if (!is_array($account)) {
-        return array('success' => false, 'error' => lang('The account could not be found.'));
+        return $fail(lang('The account could not be found.'));
     }
 
     if ($contact_id > 0) {
-        if ((int) db_value("SELECT COUNT(*) FROM contacts WHERE id = '" . $contact_id . "'") === 0) {
-            return array('success' => false, 'error' => lang('The contact could not be found.'));
+        if (erp_account_contact_lock($contact_id) === null) {
+            return $fail(erp_account_contact_lock_error());
         }
 
         $other = db_item("SELECT id, title FROM erp_accounts WHERE contact_id = '" . $contact_id . "' AND id <> '" . $account_id . "' LIMIT 1");
 
         if (is_array($other)) {
-            return array('success' => false, 'error' => lang(array('string' => 'This contact is already linked to the account "{var:1}". Unlink it there first.', 'vars' => $other['title'])));
+            return $fail(lang(array('string' => 'This contact is already linked to the account "{var:1}". Unlink it there first.', 'vars' => $other['title'])));
         }
     }
 
-    if (erp_query("UPDATE erp_accounts SET contact_id = '" . $contact_id . "', updated_at = '" . time() . "' WHERE id = '" . $account_id . "'") === false) {
-        return array('success' => false, 'error' => erp_db_error());
-    }
-
-    // The mirror: whoever pointed here and is not the new contact lets go;
-    // the new contact points here.
-    erp_query("UPDATE contacts SET erp_account_id = 0 WHERE erp_account_id = '" . $account_id . "' AND id <> '" . $contact_id . "'");
-
-    if ($contact_id > 0) {
-        erp_query("UPDATE contacts SET erp_account_id = '" . $account_id . "' WHERE id = '" . $contact_id . "'");
+    if ((erp_query("UPDATE erp_accounts SET contact_id = '" . $contact_id . "', updated_at = '" . time() . "' WHERE id = '" . $account_id . "'") === false)
+        || !erp_account_card_write($account_id, $contact_id)
+        || !erp_tx_commit()) {
+        return $fail(erp_db_error());
     }
 
     erp_account_contact_log($account_id, (int) ($account['contact_id'] ?? 0), $contact_id);
 
     return array('success' => true, 'error' => '');
+}
+
+/**
+ * Saves a new account and links it to its contact, or neither: the form's and
+ * the API's way of making one. Without a contact it is erp_account_save()
+ * alone.
+ *
+ * @param array $data  Fields for erp_account_save()
+ * @return array ['success' => bool, 'id' => int, 'error' => string,
+ *               'field' => 'contact_id' when the link is what failed, else '']
+ */
+function erp_account_save_linked($data)
+{
+    $contact_id = (int) ($data['contact_id'] ?? 0);
+
+    if ($contact_id <= 0) {
+        return erp_account_save($data) + array('field' => '');
+    }
+
+    $fail = function ($error, $field = '') {
+        erp_tx_rollback();
+
+        return array('success' => false, 'id' => 0, 'error' => ((string) $error !== '') ? (string) $error : lang('The contact could not be linked to the account.'), 'field' => $field);
+    };
+
+    if (!erp_tx_begin()) {
+        return array('success' => false, 'id' => 0, 'error' => erp_tx_error(), 'field' => '');
+    }
+
+    // The contact's row first, the account after it, as every writer of the
+    // link takes them.
+    if (erp_account_contact_lock($contact_id) === null) {
+        return $fail(erp_account_contact_lock_error(), 'contact_id');
+    }
+
+    $saved = erp_account_save($data);
+
+    if (!$saved['success']) {
+        return $fail($saved['error']);
+    }
+
+    $linked = erp_account_link_contact((int) $saved['id'], $contact_id);
+
+    if (!$linked['success']) {
+        return $fail($linked['error'], 'contact_id');
+    }
+
+    return erp_tx_commit() ? ($saved + array('field' => '')) : $fail(erp_db_error());
 }
 
 /**

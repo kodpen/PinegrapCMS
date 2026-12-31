@@ -46,7 +46,7 @@ define('OUTPUT_PATH', '/site/');
 define('OUTPUT_SOFTWARE_DIRECTORY', 'pinegrap');
 define('MEMBER_ID_LABEL', 'Member ID');
 
-$contact = array('member_id' => '', 'file_id' => '9', 'image' => '', 'mobile_phone' => '', 'business_address_1' => 'Pier 4', 'business_address_2' => '', 'business_city' => 'Konak',
+$contact = array('erp_account_id' => '0', 'member_id' => '', 'file_id' => '9', 'image' => '', 'mobile_phone' => '', 'business_address_1' => 'Pier 4', 'business_address_2' => '', 'business_city' => 'Konak',
 	'business_state' => 'Izmir', 'business_zip_code' => '35000', 'business_country' => 'TR', 'tax_number' => '1234567890', 'tax_office' => 'Konak');
 $GLOBALS['rows'] = array(
 	'contacts' => array(
@@ -72,6 +72,10 @@ function h($value) { return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8
 function escape($value) { return addslashes((string) $value); }
 function log_activity($text, $user = '') { $GLOBALS['log'][] = $text; }
 function erp_query($sql) { return true; }
+function erp_tx_begin() { return true; }
+function erp_tx_commit() { return true; }
+function erp_tx_rollback() { return true; }
+function erp_lock_rows($table, array $ids) { return true; }
 function erp_edoc_postcode_valid($postcode, $country) { return ($country !== 'TR') || (preg_match('/^\d{5}$/', $postcode) === 1); }
 function validate_contacts_access($user, $only_return = false) { return ($user['role'] < 3) || !empty($user['manage_contacts']); }
 // The contact groups of user 9 hold every contact, those of user 12 none.

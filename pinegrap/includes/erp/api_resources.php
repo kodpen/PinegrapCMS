@@ -649,18 +649,14 @@ function erp_api_accounts_create($params)
         'opening_date' => ($opening !== 0) ? $opening_date : null,
     ));
 
-    $saved = erp_account_save($data);
+    // Both sides of the link with it, the way the account form writes it.
+    $saved = erp_account_save_linked($data);
 
     if (empty($saved['success'])) {
-        api_fail_validation((string) $saved['error']);
+        api_fail_validation((string) $saved['error'], ($saved['field'] !== '') ? $saved['field'] : null);
     }
 
     $account_id = (int) $saved['id'];
-
-    if ($contact_id > 0) {
-        // Both sides of the link, the way the account form writes it.
-        erp_account_link_contact($account_id, $contact_id);
-    }
 
     if (erp_account_discount_rate_parse($discount_rate) > 0) {
         $discounted = erp_account_discount_save($account_id, $discount_rate);
