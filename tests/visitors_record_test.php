@@ -110,3 +110,19 @@ function test_visitors_record_scroll_depth_never_says_more_than_was_measured()
 	pg_assert_same(pg_visitors_percent(50, 0), $rows[3]['share']);
 	pg_assert_same(array(), pg_visitors_record_depth(array()), 'nothing without a measured view');
 }
+
+// The dashed line is the whole earlier day: only the figure beside it stops
+// at the hour the period has reached.
+function test_visitors_record_earlier_line_is_not_cut_at_this_hour()
+{
+	$row = function ($day, $hour, $views) {
+		return array('stat_date' => $day, 'stat_hour' => $hour, 'page_id' => 4, 'views' => $views);
+	};
+	$period = visitors_record_test_period('today');
+	$stats = pg_visitors_record_earlier(array($row('2026-11-15', 9, 5), $row('2026-11-15', 20, 7), $row('2026-11-16', 9, 3), $row('2026-11-14', 9, 8)), $period);
+	$series = pg_visitors_record_series($stats, array(), false, $period['previous_from'], $period['previous_to'], $period['grain']);
+
+	pg_assert_same(5, $series['2026-11-15 09:00']['visits']);
+	pg_assert_same(7, $series['2026-11-15 20:00']['visits'], 'after the hour of now');
+	pg_assert_same(24, count($series), 'the earlier day alone');
+}

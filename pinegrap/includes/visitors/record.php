@@ -188,6 +188,19 @@ function pg_visitors_record_window(array $rows, array $window)
 }
 
 /**
+ * The earlier period's views by day and hour, its last day whole, as the line
+ * of the Traffic section draws it. Pure.
+ *
+ * @param array[] $rows   pg_visitors_record_views()
+ * @param array   $period pg_visitor_period()
+ * @return array date => hour => visitors, page_views
+ */
+function pg_visitors_record_earlier(array $rows, array $period)
+{
+    return pg_visitors_record_window($rows, array('first' => $period['previous_from'], 'last' => $period['previous_to'], 'last_hour' => 23))['stats'];
+}
+
+/**
  * The series of the chart: the views, and the clicks of each day put at its
  * first hour, as the counter keeps no hours. Pure.
  *
@@ -503,7 +516,7 @@ function pg_visitors_record(array $period, array $user, array $asked)
         $chart = pg_visitors_overview_traffic(
             $period,
             pg_visitors_record_series($now['stats'], $sums['days'], $by_device, $period['from'], $period['to'], $period['grain']),
-            $period['compare'] ? pg_visitors_record_series($before['stats'], $old['days'], $by_device, $period['previous_from'], $period['previous_to'], $period['grain']) : array(),
+            $period['compare'] ? pg_visitors_record_series(pg_visitors_record_earlier($views, $period), $old['days'], $by_device, $period['previous_from'], $period['previous_to'], $period['grain']) : array(),
             array('id' => 'pg_visitors_record_chart', 'title' => lang('Views'), 'measures' => $measures)
         );
     }
