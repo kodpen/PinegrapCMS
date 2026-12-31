@@ -143,6 +143,12 @@ db_q("INSERT INTO audit_log (created_at, entity_type, entity_id, action, label, 
 $out['undecided'] = array(pg_contact_merge_undecided(array(50, 51)), pg_contact_merge_undecided(array(51, 50)), pg_contact_merge_undecided(array(50)));
 db::$con->exec('UPDATE contacts SET erp_account_id = 9 WHERE id = 51');
 $out['undecided'][] = pg_contact_merge_undecided(array(50, 51));
+
+// Two accounts under 53, whose card names the later one.
+db::$con->exec("INSERT INTO contacts VALUES (52, 'ida@example.test', 'Ida', 'Holder', 0), (53, 'ida@example.test', 'Ida', 'Holder', 11)");
+db::$con->exec("INSERT INTO erp_accounts VALUES (10, 53, 600), (11, 53, 700)");
+pg_contact_holders_move(array(53), 52);
+$out['of_two'] = array(array_map('intval', db_values('SELECT contact_id FROM erp_accounts WHERE id IN (10, 11) ORDER BY id')), (int) db_value('SELECT erp_account_id FROM contacts WHERE id = 52'));
 db::$con->exec('DELETE FROM erp_accounts WHERE id > 3');
 $left = pg_contact_merge_left(array(7, 9));
 $out['left'] = array_map(function ($entry) { return $entry['ids']; }, $left);

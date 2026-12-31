@@ -416,12 +416,12 @@ function pg_contact_holders_move($merged_ids, $keep_id)
             $values[] = $type_value;
         }
 
-        // The card that stays names the row that moves to it, never one found
-        // under its own number, which may be an earlier holder's. Written
-        // first: a merge that stops here still finds the row to move.
+        // The card that stays names the account the merged contact's card
+        // named, however many move with it, and never one found under its
+        // own number, which may be an earlier holder's. Written first: a
+        // merge that stops here still finds the row to move.
         if (isset($holder['mirror']) && pg_schema_has('contacts', $holder['mirror'])) {
-            $row_id = (int) db_value("SELECT id FROM " . $table . " WHERE " . $holder['column'] . " IN (" . implode(',', $merged_ids) . ")"
-                . (isset($left[$key]) ? " AND id NOT IN (" . implode(',', $left[$key]['ids']) . ")" : '') . " LIMIT 1");
+            $row_id = (int) key(pg_contact_account_held($merged_ids, true));
 
             if ($row_id > 0) {
                 db_q("UPDATE contacts SET " . $holder['mirror'] . " = ? WHERE id = ?", array((string) $row_id, (string) $keep_id)) or output_error(lang('Query failed.'));
