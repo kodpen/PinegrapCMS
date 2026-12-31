@@ -313,3 +313,39 @@ function test_picture_texts_screen_a_still_of_scenes_names_its_texts()
 	pg_assert_same(array_column(pg_picture_tr_doc_words($doc), 'node_id'), array_keys($r['names']), 'the node ids the store keeps for a still');
 	pg_assert_same(array(array('type' => 'text', 'name' => 'Headline', 'n' => 1), array('type' => 'text', 'name' => '', 'n' => 2)), array_values($r['names']), 'no scene stands before them');
 }
+
+// A save that leaves the canvas open: the list, and with it the Languages
+// button, follows what was saved.
+function test_picture_texts_screen_the_button_follows_a_save()
+{
+	$source = str_replace("\r", '', (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_artboard.js'));
+	pg_assert_same(1, preg_match('/^    Editor\.keptHooks\.push\(function \(result, mode\) \{\n.*?^    \}\);/ms', $source, $hook), 'a hook of its own');
+
+	$r = picture_texts_screen_node('var Editor = { keptHooks: [] };
+		' . (isset($hook[0]) ? $hook[0] : 'Editor.keptHooks.push(function () {});') . '
+		var kept = function (mode, id, more) {
+			var log = [], e = Object.assign({ langBtn: { hidden: true }, langFileId: 0, langBusy: false, opts: { fileId: 0 },
+				loadLanguages: function () { log.push("read " + this.langFileId); return { then: function (f) { f("list"); } }; },
+				languagesButton: function (data) { log.push("button " + data); }, showLanguages: function () { log.push("show"); } }, more);
+			Editor.keptHooks[0].call(e, { file: { id: id } }, mode);
+			return log;
+		};
+		out.new = kept("new", 9, { opts: { fileId: 9 } });
+		out.replace = kept("replace", 7, { langFileId: 7, opts: { fileId: 7 } });
+		out.copy = kept("copy", 8, { langFileId: 7, opts: { fileId: 7 } });
+		out.animation = kept("replace", 7, { langFileId: 5, opts: { fileId: 7 } });
+		out.elsewhere = kept("replace", 7, { langFileId: 0, opts: { fileId: 7, src: "x" } });
+		out.none = kept("new", 9, { langBtn: null, opts: { fileId: 9 } });
+		out.unread = kept("replace", 7, { opts: { fileId: 7 } });');
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(array('read 9', 'button list', 'show'), $r['new'], 'a new canvas is its own file from its first save on');
+	pg_assert_same(array('read 7', 'button list', 'show'), $r['replace'], 'the first text of a canvas, or the last taken out');
+	pg_assert_same(array('read 7', 'button list', 'show'), $r['unread']);
+	pg_assert_same(array(), $r['copy'], 'a copy leaves the canvas on its own file');
+	pg_assert_same(array(), $r['animation'], 'the list of the animation the canvas was opened from stays');
+	pg_assert_same(array(array(), array()), array($r['elsewhere'], $r['none']), 'a picture that is no file, an editor without the button');
+}
