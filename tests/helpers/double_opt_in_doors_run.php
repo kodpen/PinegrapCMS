@@ -173,6 +173,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_answers_unproven.php');
 
 require_once(__DIR__ . '/contact_insert_stand_in.php');
+require_once(__DIR__ . '/contact_since_none.php');
 
 // The product's functions, out of the files they are in.
 foreach (array(

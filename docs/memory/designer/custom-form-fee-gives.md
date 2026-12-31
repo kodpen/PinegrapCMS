@@ -26,10 +26,10 @@ module: form_gives, form_payments, form_finish
 - The folder is not named: its name is the note's or conversation's (docs/memory/platform/left-folder-rights.md).
 
 ## How is it given, and once?
-- `pg_form_gives_paid()`, called only by `pg_form_payment_mark_paid()` behind the UPDATE that sets `forms.paid_at` from 0, before `form.paid` and the e-mails. A second message or press finds no row to mark.
+- `pg_form_gives_paid()`, called only by `pg_form_payment_mark_paid()` behind the UPDATE that sets `forms.paid_at` from 0, before `form.paid` and the e-mails.
 - Group, key code and volunteer application of a known address sent signed out are given; its membership and folder wait for the link.
 - To the account and the contact the record holds (`forms.user_id`, `forms.contact_id`), never to who is signed in. Days count from the payment's day; the key code is made then.
-- A record sent before its contact number was today's holder's (`core/contact-number-since.md`) writes and makes no contact; the account gets its folder, the key code is made.
+- A record from before its contact number was today's holder's (`core/contact-number-since.md`) writes no contact; its account gets the folder.
 - A contact that is a member already keeps its number and a later or open end (`pg_form_membership_after_payment()`).
 - Double opt-in: the link is mailed at the payment, so the group waits for both.
 - Marketing e-mail refused between the send and the payment stays refused.
