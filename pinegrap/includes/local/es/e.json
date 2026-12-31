@@ -2302,6 +2302,7 @@
     "Every performance to come, nearest first. Choose an access performance to narrow the list, or open a production for its own dates.": "Todas las próximas funciones, primero las más cercanas. Elija una función accesible para reducir la lista, o abra una producción para ver sus propias fechas.",
     "Every period the site applies, and where each is set": "Todos los periodos que aplica el sitio, y dónde se define cada uno",
     "Every permission area becomes a set of tools. Read gives the list and view tools; Write also gives the tools that create, change and delete.": "Cada área de permisos se convierte en un conjunto de herramientas. Lectura da las herramientas de lista y vista; Escritura da además las que crean, cambian y eliminan.",
+    "Every permission shown is set to Proposes. Those among them that move money: {var:1} ({var:2}).": "Todos los permisos mostrados pasan a Propone. Los que mueven dinero: {var:1} ({var:2}).",
     "Every permission shown is set to Write. Those among them that move money: {var:1} ({var:2}).": "Todos los permisos mostrados están en Escribir. Los que mueven dinero: {var:1} ({var:2}).",
     "Every phone ships free, tracked, in recycled packaging.": "Todos los teléfonos se envían gratis, con seguimiento y en embalaje reciclado.",
     "Every photo belongs to the member who shared it.": "Cada foto pertenece al miembro que la compartió.",

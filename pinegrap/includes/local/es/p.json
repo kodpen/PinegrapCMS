@@ -1883,6 +1883,7 @@
     "Pinegrap AI may not be asked in the channel of this task.": "No se puede preguntar a Pinegrap AI en el canal de esta tarea.",
     "Pinegrap AI may not be asked in this channel.": "No se puede preguntar a Pinegrap AI en este canal.",
     "Pinegrap AI may not write posts: its application lacks the permission forms:write. An administrator grants it on its row in Site Settings > Assistants and agents.": "Pinegrap AI no puede escribir publicaciones: a su aplicación le falta el permiso forms:write. Un administrador lo concede en su fila de Configuración del sitio > Asistentes y agentes.",
+    "Pinegrap AI may search the web and read the pages it finds. Only the words searched for leave the site. Searches a day: {var:1}": "Pinegrap AI puede buscar en la web y leer las páginas que encuentra. Solo las palabras buscadas salen del sitio. Búsquedas al día: {var:1}",
     "Pinegrap AI needs an application of its own: the one chosen is Claude's.": "Pinegrap AI necesita una aplicación propia: la elegida es la de Claude.",
     "Pinegrap AI puts what they missed into a few sentences": "Pinegrap AI resume en unas pocas frases lo que se perdieron",
     "Pinegrap AI reads each submitted form and opens a task for sales or for support; spam ends there.": "Pinegrap AI lee cada formulario enviado y abre una tarea para ventas o para soporte; el spam termina ahí.",
