@@ -30,3 +30,5 @@ description: Canvas in-place text editing: button-label spaces, colour/date/file
 
 ## Where is it tested?
 - `tests/designer_inline_text_test.php` runs the helpers under Node with stub documents and checks where they are wired in.
+
+Ctrl+S while typing: `designer-inline-text-save-key.md`

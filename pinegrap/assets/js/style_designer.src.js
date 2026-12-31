@@ -7746,6 +7746,11 @@ const StyleDesigner = (function () {
         return place ? place[1].toLowerCase() : '';
     }
 
+    // Ctrl+S / Cmd+S. AltGr types a letter of its own on some keyboards.
+    function _sdIsSaveKey(e) {
+        return !!(e.ctrlKey || e.metaKey) && !e.altKey && _sdKeyLetter(e) === 's';
+    }
+
     // Whether the key is typed into a field or a text being written, where
     // it keeps doing what the browser does.
     function _sdKeyTyped(e) {
@@ -7840,7 +7845,7 @@ const StyleDesigner = (function () {
             // Ctrl+S / Cmd+S in the canvas, in a text being written too: the
             // editor's document never sees a key pressed in the iframe, and
             // the browser would offer to save the canvas as a file.
-            if ((e.ctrlKey || e.metaKey) && !e.altKey && _sdKeyLetter(e) === 's') {
+            if (_sdIsSaveKey(e)) {
                 e.preventDefault();
                 _sdSaveShortcut();
                 return;
@@ -20629,9 +20634,10 @@ const StyleDesigner = (function () {
                 if (sel) { sel.removeAllRanges(); sel.addRange(range); }
             } catch (err) {}
         });
-        s.addEventListener('blur', function() {
+        // The typed words into the tree, one undo step, at the end of the
+        // edit and before a Ctrl+S; Escape goes back to what is there.
+        var _vtTake = function() {
             var t = _sdInlinePlainText(s.textContent);
-            s.removeAttribute('contenteditable');
             if (node.props.text !== t) {
                 saveState();
                 node.props.text = t;
@@ -20640,8 +20646,14 @@ const StyleDesigner = (function () {
                 try { renderHtmlTree(); } catch (e) {}
                 try { renderProperties(); } catch (e) {}
             }
+        };
+        s.addEventListener('blur', function() {
+            s.removeAttribute('contenteditable');
+            _vtTake();
         });
         var _vtKeydown = function(e) {
+            // Goes on to the canvas's one save (_sdShortcutKeydown()).
+            if (_sdIsSaveKey(e)) { _vtTake(); return; }
             if (e.key === 'Enter') { e.preventDefault(); s.blur(); }
             else if (e.key === 'Escape') { e.preventDefault(); s.textContent = node.props.text || ''; s.blur(); }
             // Native <button> ancestors activate on Space → swallows the keystroke
@@ -25076,6 +25088,23 @@ const StyleDesigner = (function () {
                     }
                 };
 
+                // Before a Ctrl+S: what is typed so far becomes the text this
+                // edit started from, with an undo step back to the one before
+                // it. Escape then returns to the words of the save, and what
+                // is typed after it is a step of its own.
+                var takeForSave = function () {
+                    var typedText = _sdInlineEditValue(item.el, isRichText, keepsMarkup);
+                    if (typedText === origText || typedText === origShown) {
+                        node.props[item.prop] = origText;
+                        return;
+                    }
+                    node.props[item.prop] = origText = origShown = typedText;
+                    _sdSharedMarkEdited(node);
+                    renderProperties();
+                    _sdTreeRefresh(node);
+                    saveState();
+                };
+
                 item.el.addEventListener('blur', commit, { once: true });
                 var _ieKeydown = function (ke) {
                     // The listener outlives the session: a link or button
@@ -25083,6 +25112,8 @@ const StyleDesigner = (function () {
                     // keys here would starve the canvas shortcuts (Ctrl+Z
                     // after the edit) and replay an old Escape.
                     if (isCommitted) return;
+                    // Goes on to the canvas's one save (_sdShortcutKeydown()).
+                    if (_sdIsSaveKey(ke)) { takeForSave(); return; }
                     if (ke.key === 'Escape') {
                         isCommitted = true; // Prevent blur commit
                         liveTextObs.disconnect(); // Stop watching — user cancelled
@@ -25094,9 +25125,10 @@ const StyleDesigner = (function () {
                         item.el.style.userSelect = '';
                         if (toolbar) toolbar.style.display = 'none';
                         // Restore the original text that we snapshotted on
-                        // entry. liveTextObs may have already mutated
-                        // node.props during the cancelled session, so reset
-                        // both the prop and the DOM. Then drop the
+                        // entry, or the words of the last Ctrl+S.
+                        // liveTextObs may have already mutated node.props
+                        // during the cancelled session, so reset both the
+                        // prop and the DOM. Then drop the
                         // pre-emptive saveState so the cancellation doesn't
                         // pollute the undo history.
                         node.props[item.prop] = origText;
