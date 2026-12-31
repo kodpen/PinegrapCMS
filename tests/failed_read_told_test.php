@@ -168,16 +168,16 @@ JS
 function test_failed_read_of_a_difference_does_not_say_the_change_is_gone()
 {
 	$out = failed_read_run('var document = {}; function keepChoices() {} function node() { var parts = {}; return { setAttribute: function () {}, querySelector: function (name) { parts[name] = parts[name] || el(); if (name === ".drawer-header") { parts[name].querySelector = function () { return name2 = name2 || el(); }; } return parts[name]; } }; } var name2 = null, diff = null;'
-		. failed_read_part('workspace_assist.js', 'function loadDiff() {', "\n    }\n")
+		. failed_read_part('workspace_assist.js', 'function loadDiff(change) {', "\n    }\n")
 		. failed_read_part('workspace_assist.js', 'function fillDiff(answer) {', "\n    }\n"), <<<'JS'
 var h = { api: api, el: el, t: t };
-diff = { change: 1, node: node(), h: h };
-loadDiff();
+diff = { change: 0, turn: 0, node: node(), h: h };
+loadDiff(1);
 asked[0].no(lost);
 await wait();
 out.push(words(diff.node.querySelector('.drawer-body')));
-diff = { change: 2, node: node(), h: h };
-loadDiff();
+diff = { change: 0, turn: 0, node: node(), h: h };
+loadDiff(2);
 asked[1].yes({});
 await wait();
 out.push(words(diff.node.querySelector('.drawer-body')));
@@ -187,6 +187,22 @@ JS
 	if ($out !== null) {
 		pg_assert_same(array('no answer', 'assist_gone'), $out);
 	}
+}
+
+// The buttons act on the proposal on the screen: not on one still on its way,
+// and an earlier answer never takes the place of the one asked for last.
+function test_late_read_of_a_difference_is_not_what_the_buttons_act_on()
+{
+	$out = failed_read_run('var document = {}; function keepChoices() {} function chosen() { return []; } function asksFirst() { return Promise.resolve(true); } function appliedSaid() {} function node() { var parts = {}; return { setAttribute: function () {}, querySelectorAll: function () { return []; }, querySelector: function (name) { parts[name] = parts[name] || el(); if (name === ".drawer-header") { parts[name].querySelector = function () { return el(); }; } return parts[name]; } }; } var diff = null;'
+		. failed_read_part('workspace_assist.js', 'function loadDiff(change) {', "\n    }\n")
+		. failed_read_part('workspace_assist.js', 'function fillDiff(answer) {', "\n    }\n")
+		. failed_read_part('workspace_assist.js', 'function decide(button, action) {', "\n    }\n")
+		. failed_read_part('workspace_assist.js', 'function decided(shown', "\n    }\n")
+		. failed_read_part('workspace_assist.js', 'function diffClick(event) {', "\n    }\n"), <<<'JS'
+var h = { api: api, el: el, t: t, fail: fail };
+function press(what, change) {
+    var button = { tagName: 'BUTTON', disabled: false, getAttribute: function (name) { return (name === 'data-ws-diff') ? what : String(change || 0); } };
+    diffClick({ target: { closest: function () { return button; } } });
 }
 
 function test_failed_read_mail_list_keeps_the_answer_asked_for_last()
