@@ -26,6 +26,9 @@ module: widgets_order_preview
 - On Account: `pg_op_offer_on_account()`, never with a recurring line. Counted in `number_of_payment_methods`; making one method two drops the hidden `payment_method` of `$d['system']` (`init_payment_method()` reads it first).
 - One method alone is named where the radios would stand (`pg_op_single_method()`), not the card; the account alone opens section and button too ([[checkout-on-account-custom-layout]]).
 
+## Where does it ask the billing details?
+- On a site without a page that takes them, in place of the tree's billing details: `commerce/order-preview-asks-billing-widget.md` (#23925).
+
 ## What is left out?
 - Nothing: hosted card fields come with `$d['system']` (`commerce/payment-hosted-classic-pages.md`); currency picker [[checkout-currency-picker]].
 - A background, SEO score or search index render draws nothing (#4019); step links and post-save SEO: [[order-preview-step-links-and-installments]].
