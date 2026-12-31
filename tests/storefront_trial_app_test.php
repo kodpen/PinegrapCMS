@@ -121,7 +121,8 @@ function test_storefront_trial_state_of_each_answer()
 
 	foreach (array(
 		array('placed', 201, array('order_number' => 1001)),
-		array('placed', 410, $code('cart_closed')),
+		array('placed', 410, array('error' => array('code' => 'cart_closed', 'order_number' => 8123))),
+		array('closed', 410, $code('cart_closed')),
 		array('bank', 202, array('next_action' => array())),
 		array('waiting', 409, $code('cart_being_paid')),
 		array('open', 200, array('id' => 1)),
