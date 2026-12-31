@@ -69,7 +69,7 @@ function test_payment_second_try_lost_charge_is_not_charged_again()
 {
 	$stripe = new Payment_Second_Try_Stripe();
 	$order = payment_second_try_test_order();
-	$stripe->lose = array('#^POST /v1/payment_intents/pi_\w+/confirm$#');
+	$stripe->lose = array('#^POST /v1/payment_intents/pi_\w+/confirm$#', '#^GET #');
 	$first = payment_second_try_test_pay($stripe, $order, 'ctoken_1First', $did);
 
 	pg_assert_same('unclear', $first['status']);

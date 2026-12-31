@@ -1529,7 +1529,7 @@ function submit_order($type) {
 
         // A hold left by an earlier submit (the visitor came back from the
         // bank's page) or kept for a payment that came back refused is freed.
-        pg_stock_hold_release((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
+        pg_stock_hold_release_left((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
 
         // The checkout comes back with "Put it on my account" still chosen.
         if ($erp_on_account_requested) {
@@ -1908,6 +1908,7 @@ function submit_order($type) {
 
     if (!pg_payment_order_lock($payment_order_id)) {
         // The units stay held for the payment the other request makes.
+        pg_stock_hold_unclear($payment_order_id, true);
         $liveform->mark_error('payment_gateway', h(pg_payment_wait_busy_sentence()));
         header('Location: ' . URL_SCHEME . HOSTNAME . PATH . get_page_name($page_id));
         exit();
@@ -2119,11 +2120,13 @@ function submit_order($type) {
                 $legal_types_ticked());
         }
 
+        // An order that may have been paid keeps its units until the hold runs
+        // out, at the cart too.
+        pg_stock_hold_unclear($payment_order_id, $payment_answer['unclear']);
+
         if (!$payment_answer['success']) {
             $liveform->mark_error('payment_gateway', h($payment_answer['error']));
 
-            // An order that may have been paid keeps its units until the hold
-            // runs out.
             if (!$payment_answer['unclear']) {
                 pg_stock_hold_release($stock_hold_order_id);
             }

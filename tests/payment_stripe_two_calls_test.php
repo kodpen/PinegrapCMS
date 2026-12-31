@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once(__DIR__ . '/helpers/stripe_stand_in.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/payments/stripe.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/payment_earlier.php');
+require_once(__DIR__ . '/payment_unclear_second_try_test.php');
+require_once(__DIR__ . '/payment_stripe_test.php');
 
 const PAYMENT_TWO_CALLS_CONFIRM = '#^POST /v1/payment_intents/pi_\w+/confirm$#';
 
@@ -179,6 +181,21 @@ function test_payment_two_calls_lost_confirmation_is_never_a_second_charge()
 		pg_assert_same('pi_1Made', $third['transaction_id'], $label);
 		pg_assert_same(1, $shop->stripe->charged, $label);
 	}
+}
+
+function test_payment_two_calls_lost_confirmation_is_read()
+{
+	$stripe = new Payment_Second_Try_Stripe();
+	$stripe->lose = array(PAYMENT_TWO_CALLS_CONFIRM);
+	$order = payment_second_try_test_order();
+	$answer = payment_second_try_test_pay($stripe, $order, 'ctoken_1', $did);
+	pg_assert_same(array('placed', 1), array($answer['status'], $stripe->charged), 'Stripe says it was taken');
+
+	$shop = new Payment_Two_Calls_Shop();
+	$shop->stripe->lose = array(PAYMENT_TWO_CALLS_CONFIRM);
+	$shop->pay('ctoken_1');
+	pg_assert_same(1, count(preg_grep(PAYMENT_TWO_CALLS_CONFIRM, $shop->names())), 'confirmed once');
+	pg_assert_same('GET /v1/payment_intents/pi_1Made', $shop->names()[2], 'then only read');
 }
 
 function test_payment_two_calls_confirmation_that_never_arrived()

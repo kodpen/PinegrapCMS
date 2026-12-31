@@ -518,6 +518,38 @@ function pg_stock_hold_release($order_id)
 }
 
 /**
+ * Notes for the visit whether an order may have been paid without anybody
+ * knowing: the units it holds then outlast the visitor's way back to the cart,
+ * which a payment that was only left does not.
+ *
+ * @param int  $order_id
+ * @param bool $unclear  false once the payment is known not to be taken
+ * @return void
+ */
+function pg_stock_hold_unclear($order_id, $unclear)
+{
+    if ($unclear) {
+        $_SESSION['ecommerce']['stock_hold_unclear'] = (int) $order_id;
+    } else {
+        unset($_SESSION['ecommerce']['stock_hold_unclear']);
+    }
+}
+
+/**
+ * Frees the units of a payment the visitor left, when they are back at the
+ * cart. An order that may have been paid keeps them until they run out.
+ *
+ * @param int $order_id
+ * @return void
+ */
+function pg_stock_hold_release_left($order_id)
+{
+    if ((int) ($_SESSION['ecommerce']['stock_hold_unclear'] ?? 0) !== (int) $order_id) {
+        pg_stock_hold_release($order_id);
+    }
+}
+
+/**
  * The order's holds after a completed line took its units: a product's held
  * units drop by what the line took, a row taken in full goes. Units that
  * left the stock are no longer held, so no other checkout counts them twice

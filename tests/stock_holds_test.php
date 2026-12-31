@@ -321,7 +321,28 @@ function test_stock_holds_submit_releases_on_way_back()
 	pg_assert_same(substr_count($part, $back) - count($kept), preg_match_all('/pg_stock_hold_release\(\$stock_hold_order_id\);\s*' . preg_quote($back, '/') . '/', $part), 'each other way back releases the hold first');
 
 	$checks = stock_holds_test_between($submit, '// if an error or notice exists, then send user back to previous screen', '$stock_hold_order_id = ');
-	pg_assert_contains('pg_stock_hold_release((int) ($_SESSION[\'ecommerce\'][\'order_id\'] ?? 0));', $checks, 'a refused submit or return frees an earlier hold');
+	pg_assert_contains('pg_stock_hold_release_left((int) ($_SESSION[\'ecommerce\'][\'order_id\'] ?? 0));', $checks, 'a refused submit or return frees an earlier hold');
+}
+
+// A payment that was left gives its units back at the cart; one nobody knows
+// the result of does not, and a definite answer ends that.
+function test_stock_holds_unclear_payment_outlasts_the_cart()
+{
+	$kept = $_SESSION ?? null;
+	$_SESSION = array();
+
+	pg_stock_hold_unclear(42, true);
+	pg_assert_same(42, $_SESSION['ecommerce']['stock_hold_unclear']);
+	pg_stock_hold_unclear(42, false);
+	pg_assert_false(isset($_SESSION['ecommerce']['stock_hold_unclear']));
+	$_SESSION = $kept;
+
+	$submit = stock_holds_test_source('submit_order.php');
+	$answered = strpos($submit, "pg_stock_hold_unclear(\$payment_order_id, \$payment_answer['unclear']);");
+	pg_assert_true(($answered !== false) && ($answered < strpos($submit, "if (!\$payment_answer['success']) {")), 'every answer says whether it is known');
+
+	$busy = stock_holds_test_between($submit, 'if (!pg_payment_order_lock($payment_order_id)) {', 'exit();');
+	pg_assert_contains('pg_stock_hold_unclear($payment_order_id, true);', $busy, 'the other request may be paying');
 }
 
 // Completion deletes the order's holds once every line has taken its stock
@@ -344,7 +365,7 @@ function test_stock_holds_completion_releases_with_take()
 function test_stock_holds_cart_return_releases()
 {
 	foreach (array('get_shopping_cart.php', 'get_express_order.php') as $path) {
-		pg_assert_contains('pg_stock_hold_release((int) ($_SESSION[\'ecommerce\'][\'order_id\'] ?? 0));', stock_holds_test_source($path), $path . ' releases');
+		pg_assert_contains('pg_stock_hold_release_left((int) ($_SESSION[\'ecommerce\'][\'order_id\'] ?? 0));', stock_holds_test_source($path), $path . ' releases');
 	}
 }
 
@@ -357,9 +378,9 @@ function test_stock_holds_widget_cart_return_releases()
 	$cart = stock_holds_test_between($source, 'function _render_system_widget_shopping_cart(', 'check_inventory($_pg_cart_form_lf)');
 	$express = stock_holds_test_between($source, 'function _render_system_widget_express_order(', 'check_inventory($_eo_lf)');
 
-	pg_assert_contains('if ($_pg_cart_write) pg_stock_hold_release((int) ($_SESSION[\'ecommerce\'][\'order_id\'] ?? 0));', $cart, 'the cart widget releases');
-	pg_assert_contains('if ($_eo_write) pg_stock_hold_release((int) ($_SESSION[\'ecommerce\'][\'order_id\'] ?? 0));', $express, 'the express order widget releases');
-	pg_assert_true(strpos($express, 'pg_stock_hold_release') > strpos($express, 'exit();'), 'a payment return is forwarded before any release');
+	pg_assert_contains('if ($_pg_cart_write) pg_stock_hold_release_left((int) ($_SESSION[\'ecommerce\'][\'order_id\'] ?? 0));', $cart, 'the cart widget releases');
+	pg_assert_contains('if ($_eo_write) pg_stock_hold_release_left((int) ($_SESSION[\'ecommerce\'][\'order_id\'] ?? 0));', $express, 'the express order widget releases');
+	pg_assert_true(strpos($express, 'pg_stock_hold_release_left(') > strpos($express, 'exit();'), 'a payment return is forwarded before any release');
 }
 
 // A line's notice names the holds only when other checkouts hold units of a
