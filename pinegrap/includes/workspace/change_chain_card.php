@@ -56,6 +56,46 @@ function ws_change_chain_made($row)
 }
 
 /**
+ * Whether a chain was about a contact whose number is somebody else's: given
+ * again since the proposal, or older on a step's record that alone brought
+ * the contact in.
+ *
+ * @param array[] $rows  the chain's, in order
+ * @param string  $about "kind:id"
+ * @param array   $types ws_change_types()
+ * @return bool
+ */
+function ws_change_chain_about_moved($rows, $about, $types)
+{
+    list($kind, $id) = explode(':', $about) + array('', 0);
+
+    if (($kind !== 'contact') || (pg_contact_since((int) $id) === 0)) {
+        return false;
+    }
+
+    if (!ws_change_contacts_meant($rows[0], (int) $id)) {
+        return true;
+    }
+
+    foreach ($rows as $row) {
+        if (((string) $row['record_type'] === 'contact') && ((int) $row['record_id'] === (int) $id)) {
+            return false;
+        }
+    }
+
+    foreach ($rows as $row) {
+        $type = $types[(string) $row['record_type']] ?? array();
+
+        if (isset($type['hangs']['contact']) && ((int) $row['record_id'] > 0)
+            && (pg_contact_since_of((string) $type['table'], (int) $row['record_id'], (int) $id) !== (int) $id)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
  * The steps of a chain among the changes of an answer: each a plain line
  * that says the chain is applied as one, with none of a change's own
  * buttons. Undo stays where the kind has one and no later step stands on it.
@@ -330,7 +370,7 @@ function ws_change_chain_card($viewer, $chain_id, $entries = null)
     if (ws_change_chain_ref($about) > 0) {
         $about = $made[ws_change_chain_ref($about)] ?? '';
     } else {
-        $about = ($about !== '') ? '<#' . $about . '>' : '';
+        $about = (($about !== '') && !ws_change_chain_about_moved($rows, $about, $types)) ? '<#' . $about . '>' : '';
     }
 
     foreach (array_merge(array($about), $made) as $token) {
