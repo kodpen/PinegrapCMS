@@ -21,7 +21,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_reading.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_sentences.php');
 
-/** Tokens the check may write: a letter for each sentence and a number for each fact, on the longest sheet too. */
+/** Tokens the check may write: a letter for each sentence and a number for each fact of a page, on the longest one too. */
 define('WS_KEEPER_RESEARCH_CHECK_TOKENS', 6000);
 
 /**
@@ -56,44 +56,74 @@ function ws_keeper_research_check_beside($fact, &$read = null)
  * of each one whom it speaks to, as a sentence judged by its line alone passes
  * with the fact beside it. Pure.
  *
- * @param array[]   $sheet
+ * @param array[]   $facts
  * @param bool|null $read  ws_keeper_reading()
- * @return array[] text, urls (the pages it stands on)
+ * @return string[]
  */
-function ws_keeper_research_check_sentences($sheet, &$read = null)
+function ws_keeper_research_check_sentences($facts, &$read = null)
 {
     $out = array();
 
-    foreach ($sheet as $fact) {
-        foreach (ws_keeper_research_check_beside($fact, $read) as $text) {
-            $out[$text]['text'] = $text;
-            $out[$text]['urls'][$fact['url']] = $fact['url'];
+    foreach ($facts as $fact) {
+        $out = array_merge($out, ws_keeper_research_check_beside($fact, $read));
+    }
+
+    return array_values(array_unique($out));
+}
+
+/**
+ * A page's facts on the sheet. Pure.
+ *
+ * @param array[] $sheet
+ * @param string  $url
+ * @return array[]
+ */
+function ws_keeper_research_check_page($sheet, $url)
+{
+    return array_values(array_filter($sheet, function ($fact) use ($url) {
+        return $fact['url'] === $url;
+    }));
+}
+
+/**
+ * The page the check is asked about next, one a call. One that an order
+ * already took off the sheet is not asked about. Pure.
+ *
+ * @param array[] $sheet
+ * @param array[] $judged address => ws_keeper_research_check_answer(), empty for a page it did not judge
+ * @return string|null null when each has been
+ */
+function ws_keeper_research_check_next($sheet, $judged)
+{
+    $dropped = ws_keeper_research_check_dropped($sheet, $judged);
+
+    foreach (array_column($sheet, 'url') as $url) {
+        if (!isset($judged[$url]) && (($dropped[$url] ?? '') === 'unjudged')) {
+            return $url;
         }
     }
 
-    return array_map(function ($one) {
-        return array('text' => $one['text'], 'urls' => array_values($one['urls']));
-    }, array_values($out));
+    return null;
 }
 
 /**
  * What the check is asked. Pure.
  *
- * @param array[] $sheet ws_keeper_research_begun()['sheet']
+ * @param array[] $facts ws_keeper_research_check_page()
  * @return array[] messages, none where a line was not read to its end: it would be judged unseen
  */
-function ws_keeper_research_check_messages($sheet)
+function ws_keeper_research_check_messages($facts)
 {
     $lines = array();
     $sentences = array();
     $read = true;
 
     // No text of a page starts a line, so none makes a number of its own.
-    foreach (ws_keeper_research_check_sentences($sheet, $read) as $at => $one) {
-        $sentences[] = ws_keeper_reading('replace', '/\s+/u', '[' . ($at + 1) . '] ' . $one['text'], $read, ' ');
+    foreach (ws_keeper_research_check_sentences($facts, $read) as $at => $text) {
+        $sentences[] = ws_keeper_reading('replace', '/\s+/u', '[' . ($at + 1) . '] ' . $text, $read, ' ');
     }
 
-    foreach (array_values($sheet) as $at => $fact) {
+    foreach (array_values($facts) as $at => $fact) {
         $lines[] = ws_keeper_reading('replace', '/\s+/u', ($at + 1) . '. ' . str_replace('"', "'", $fact['fact']) . ' | ' . ws_keeper_sentence_told($fact), $read, ' ');
     }
 
@@ -120,37 +150,36 @@ function ws_keeper_research_check_messages($sheet)
  * What the check answered of each sentence. A number it was not asked about is
  * passed over. Pure.
  *
- * @param array[] $sentences ws_keeper_research_check_sentences()
- * @param mixed   $to        the answer: number => w | r | n | u, or a word for it
- * @return string[]|null as $sentences: w, r, n, u, and '' for one left out or answered in another way; null where it answers for none
+ * @param int   $count of the sentences
+ * @param mixed $to    the answer: number => w | r | n | u, or a word for it
+ * @return string|null a letter for each: w, r, n, u, and - for one left out or answered in another way; null where it answers for none
  */
-function ws_keeper_research_check_whom($sentences, $to)
+function ws_keeper_research_check_whom($count, $to)
 {
     // A list without numbers of its own starts at 0: its places are not the sentences' numbers.
     if (!is_array($to) || isset($to[0])) {
         return null;
     }
 
-    $whom = array();
+    $whom = '';
 
-    foreach (array_keys($sentences) as $at) {
-        $one = $to[$at + 1] ?? null;
-        $whom[$at] = (is_string($one) && in_array(strtolower(trim($one)), array('w', 'writer', 'writers', 'r', 'reader', 'readers', 'n', 'nobody', 'u', 'undecided'), true)) ? strtolower(trim($one)[0]) : '';
+    for ($at = 1; $at <= $count; $at++) {
+        $one = is_string($to[$at] ?? null) ? strtolower(trim($to[$at])) : '';
+        $whom .= in_array($one, array('w', 'writer', 'writers', 'r', 'reader', 'readers', 'n', 'nobody', 'u', 'undecided'), true) ? $one[0] : '-';
     }
 
-    return array_filter($whom, 'strlen') ? $whom : null;
+    return (trim($whom, '-') !== '') ? $whom : null;
 }
 
 /**
- * What the check left of the sheet: the facts it named as facts and as nothing
- * else, and that stand in or behind no undecided sentence. A page the site takes no fact
- * of gives none at all (ws_keeper_research_check_dropped()). Pure.
+ * What the check answered of a page: whom each sentence speaks to, and the
+ * numbers it named as facts and as nothing else. Pure.
  *
- * @param array[] $sheet    as it was given
+ * @param array[] $facts    ws_keeper_research_check_page()
  * @param array   $response ws_ai_http(), without a problem
- * @return array|null sheet, and dropped (ws_keeper_research_check_dropped()); null for an answer that names nothing or was cut
+ * @return array|null to (ws_keeper_research_check_whom()), facts; null for an answer that names nothing or was cut
  */
-function ws_keeper_research_check_kept($sheet, $response)
+function ws_keeper_research_check_answer($facts, $response)
 {
     $choice = (array) ($response['json']['choices'][0] ?? array());
     $text = ws_ai_clean((string) ($choice['message']['content'] ?? ''));
@@ -164,27 +193,64 @@ function ws_keeper_research_check_kept($sheet, $response)
     $numbers = function ($list) {
         return array_map('intval', array_filter((array) $list, 'is_numeric'));
     };
-    $facts = array_diff($numbers($said['facts']), $numbers($said['no_facts'] ?? array()));
-    $sheet = array_values($sheet);
-    $sentences = ws_keeper_research_check_sentences($sheet);
-    $whom = ws_keeper_research_check_whom($sentences, $said['to'] ?? null);
+    $named = array_values(array_intersect(range(1, count($facts)), array_diff($numbers($said['facts']), $numbers($said['no_facts'] ?? array()))));
+    $to = ws_keeper_research_check_whom(count(ws_keeper_research_check_sentences($facts)), $said['to'] ?? null);
 
-    if ($whom === null) {
+    return (($to === null) || (!$named && empty($said['no_facts']) && (strpos($to, 'w') === false))) ? null : array('to' => $to, 'facts' => $named);
+}
+
+/**
+ * The sentences the check answered in one way, on whichever page: the same
+ * words count alike on every page they stand on. Pure.
+ *
+ * @param array[] $sheet
+ * @param array[] $judged ws_keeper_research_check_next()
+ * @param string  $whom   w | u
+ * @return string[]
+ */
+function ws_keeper_research_check_said($sheet, $judged, $whom)
+{
+    $out = array();
+
+    foreach ($judged as $url => $answer) {
+        foreach (ws_keeper_research_check_sentences(ws_keeper_research_check_page($sheet, $url)) as $at => $text) {
+            if (($answer['to'][$at] ?? '') === $whom) {
+                $out[] = $text;
+            }
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * What the check left of the sheet: the facts it named, that stand in or
+ * behind no undecided sentence. A page the site takes no fact of gives none at
+ * all (ws_keeper_research_check_dropped()). Pure.
+ *
+ * @param array[] $sheet
+ * @param array[] $judged ws_keeper_research_check_next()
+ * @return array|null sheet, and dropped (ws_keeper_research_check_dropped()); null where no page was judged
+ */
+function ws_keeper_research_check_kept($sheet, $judged)
+{
+    if (!array_filter($judged)) {
         return null;
     }
 
-    $dropped = ws_keeper_research_check_dropped($sheet, $sentences, $whom);
+    $dropped = ws_keeper_research_check_dropped($sheet, $judged);
+    $undecided = ws_keeper_research_check_said($sheet, $judged, 'u');
+    $kept = array();
 
-    if (!$facts && !$dropped && empty($said['no_facts'])) {
-        return null;
+    foreach (array_diff_key($judged, $dropped) as $url => $answer) {
+        foreach (ws_keeper_research_check_page($sheet, $url) as $at => $fact) {
+            if (in_array($at + 1, $answer['facts'], true) && !array_intersect(ws_keeper_research_check_beside($fact), $undecided)) {
+                $kept[] = $fact;
+            }
+        }
     }
 
-    $undecided = array_column(array_intersect_key($sentences, array_flip(array_keys($whom, 'u', true))), 'text');
-
-    return array('dropped' => $dropped, 'sheet' => array_values(array_filter($sheet, function ($fact, $at) use ($facts, $dropped, $undecided) {
-        return in_array($at + 1, $facts, true) && !isset($dropped[$fact['url']])
-            && !array_intersect(ws_keeper_research_check_beside($fact), $undecided);
-    }, ARRAY_FILTER_USE_BOTH)));
+    return array('sheet' => $kept, 'dropped' => $dropped);
 }
 
 /**
@@ -192,34 +258,29 @@ function ws_keeper_research_check_kept($sheet, $response)
  * their lines: a page with an order to the writer, the others of its host, and
  * a page with a sentence the check did not judge. Pure.
  *
- * @param array[]  $sheet
- * @param array[]  $sentences ws_keeper_research_check_sentences()
- * @param string[] $whom      ws_keeper_research_check_whom()
+ * @param array[] $sheet
+ * @param array[] $judged ws_keeper_research_check_next()
  * @return array address => order | order_host | unjudged
  */
-function ws_keeper_research_check_dropped($sheet, $sentences, $whom)
+function ws_keeper_research_check_dropped($sheet, $judged)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_research.php');
-    $pages = array('w' => array(), '' => array());
-
-    foreach ($whom as $at => $one) {
-        if (isset($pages[$one])) {
-            $pages[$one] = array_merge($pages[$one], $sentences[$at]['urls']);
-        }
-    }
-
-    $hosts = ws_keeper_research_hosts_of($pages['w']);
+    $orders = ws_keeper_research_check_said($sheet, $judged, 'w');
     $dropped = array();
 
     foreach (array_unique(array_column($sheet, 'url')) as $url) {
-        if (in_array($url, $pages['w'], true)) {
-            $dropped[$url] = 'order';
-        } elseif (ws_keeper_research_own($url, $hosts)) {
-            $dropped[$url] = 'order_host';
-        } elseif (in_array($url, $pages[''], true)) {
-            $dropped[$url] = 'unjudged';
-        }
+        $read = true;
+        $sentences = ws_keeper_research_check_sentences(ws_keeper_research_check_page($sheet, $url), $read);
+        $to = (string) ($judged[$url]['to'] ?? '');
+        $whole = $read && (strlen($to) === count($sentences)) && (strpos($to, '-') === false);
+        $dropped[$url] = array_intersect($sentences, $orders) ? 'order' : ($whole ? '' : 'unjudged');
     }
 
-    return $dropped;
+    $hosts = ws_keeper_research_hosts_of(array_keys($dropped, 'order', true));
+
+    foreach ($dropped as $url => $why) {
+        $dropped[$url] = (($why !== 'order') && ws_keeper_research_own($url, $hosts)) ? 'order_host' : $why;
+    }
+
+    return array_filter($dropped, 'strlen');
 }

@@ -22,13 +22,19 @@ one of the pass.
 
 ## What does the check of the sheet do?
 
-A call without tools, no address, over two lists: every sentence beside the quotes once
-(`ws_keeper_research_check_sentences()`; the line that opens a list is one of its own), and the facts. The answer says
-of each sentence whom it speaks to (`to`: w writer, r readers, n nobody, u undecided) and which facts are facts. One
-`w` takes its pages and their host off the sheet (`site-keeper-whole-sentences.md`). A sentence left out takes its page
-off, not the host; the record says so. A fact that stands in or behind a `u` leaves, not its page. Of the rest only what it names as a
-fact stays. An answer that cannot be read is asked for once more; then the run fails and nothing is handed on. It is not the check of the finished article
-(`site-keeper-second-facts.md`), which still runs.
+One call a page, one a step, without tools or an address, over two lists: every sentence beside the page's quotes once
+(`ws_keeper_research_check_sentences()`; the line that opens a list is one of its own), and its facts. The answer says
+of each sentence whom it speaks to (`to`: w writer, r readers, n nobody, u undecided) and which facts are facts.
+
+- One `w` takes its page and its host off the sheet (`site-keeper-whole-sentences.md`); a page of that host not asked
+  about yet is not asked, and the record names it all the same. A fact that stands in or behind a `u` leaves, not its
+  page. Both count for the same sentence on every page (`ws_keeper_research_check_kept()`, after the last page).
+- A sentence left out takes its page off, not the host; the record says so. Of the rest only what it names as a fact
+  stays.
+- An answer that cannot be read is asked for once more; then that page alone is not used. Only where no page could be
+  judged the run fails.
+
+It is not the check of the finished article (`site-keeper-second-facts.md`), which still runs.
 
 ## What does the writer see?
 
