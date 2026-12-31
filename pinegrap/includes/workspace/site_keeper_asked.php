@@ -206,7 +206,14 @@ function ws_keeper_asked_above($said, $text)
         return ws_keeper_reading('replace', '/\s+/u', trim((string) $words), $read, ' ');
     };
 
-    if (($said === '') || ((strpos($plain($text), $plain($said)) !== false) && $read)) {
+    if (trim((string) $said) === '') {
+        return $text;
+    }
+
+    $whole = $plain($text);
+    $part = $plain($said);
+
+    if ($read && ($part !== '') && (strpos($whole, $part) !== false)) {
         return $text;
     }
 
