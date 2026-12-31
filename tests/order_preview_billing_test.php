@@ -182,3 +182,39 @@ function test_order_preview_billing_certificate_holds_without_a_box()
 	$asked = strpos($source, "if (\$billing_asked) {\n            pg_order_preview_billing_exempt((int) \$order_id);");
 	pg_assert_true(($settled > 0) && ($asked > $settled) && ($asked < strpos($source, 'update_order_item_taxes();')), 'only where the page asks, before the tax');
 }
+
+// The box "My billing address is the same as this shipping address." of the
+// shipping step takes the recipient's title and company too, and the page
+// shows neither: another person's name on it takes neither along.
+function test_order_preview_billing_shipping_box_names_another_person()
+{
+	$kept = array('order_id' => 5, 'billing_salutation' => 'Dr.', 'billing_first_name' => 'Rec', 'billing_last_name' => 'Doe', 'billing_company' => 'RecCo');
+	$none = array('billing_salutation' => '', 'billing_company' => '');
+	$own = array('billing_salutation' => 'Dr.', 'billing_company' => 'RecCo');
+	$person = 'pg_order_preview_billing_shipping_person';
+
+	pg_assert_same($none, $person(array('billing_first_name' => 'Cee', 'billing_last_name' => 'Doe'), $kept, 5));
+	pg_assert_same($own, $person(array('billing_first_name' => ' rec', 'billing_last_name' => 'DOE '), $kept, 5), 'the recipient, also after another name was refused');
+	pg_assert_same(array(), $person(array('billing_first_name' => 'Cee', 'billing_last_name' => 'Doe'), $kept, 6), 'another cart');
+	pg_assert_same(array(), $person(array('billing_first_name' => 'Cee', 'billing_last_name' => 'Doe'), null, 5), 'the box was not ticked');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/shipping_address_and_arrival.php');
+	$ticked = (int) strpos($source, "get_field_value('shipping_same_as_billing') == '1'");
+	pg_assert_true(strpos($source, 'pg_order_preview_billing_same_as_shipping(', $ticked) < strpos($source, 'No shipping method page', $ticked), 'kept where the box is read');
+}
+
+// The page does not show the address the box took, so nobody could correct it:
+// it follows the recipient it was taken from.
+function test_order_preview_billing_shipping_box_follows_its_recipient()
+{
+	$mine = array('id' => '3', 'address_1' => '9 Oak Rd', 'address_2' => '', 'city' => 'Austin', 'state' => 'TX', 'zip_code' => '78701', 'country' => 'US');
+	$other = array('id' => '4', 'address_1' => '1 Gift St') + $mine;
+	$address = 'pg_order_preview_billing_recipient_address';
+	$taken = $address(array(), array($mine), null);
+	$moved = array('address_1' => '99 Oak Rd') + $mine;
+
+	pg_assert_same('99 Oak Rd', $address($taken, array($moved), $taken, 3)['billing_address_1'] ?? null);
+	pg_assert_same('99 Oak Rd', $address($taken, array($moved, $other), $taken, 3)['billing_address_1'] ?? null, 'beside another recipient');
+	pg_assert_same(array(), $address($taken, array($other), $taken, 3), 'never the address of another one, once it is gone');
+	pg_assert_same('1 Gift St', $address(array(), array($other), $taken, 3)['billing_address_1'] ?? null, 'an emptied order takes its one recipient');
+}
