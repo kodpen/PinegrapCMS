@@ -4,11 +4,11 @@ description: The Publish sheet's suggestions view (PE3): "{n} suggestions" opens
 ---
 
 ## What opens it, and what does it show?
-- "{n} suggestions", "See them" (two or more blocking) and "Not checked" on a page card open the window's second view (`openKey` in `pg_designer_publish.js`); "Back to Publish" over the canvas reopens the sheet on it, with its choices kept (`designer-publish-sheet-coming-back.md`).
-- Head: Back (icon), the page's name, its counting line (`sugCount()`: "16 suggestions · none of them blocks publishing", "1 suggestion · it does not block publishing", "1 blocking, 15 suggestions", "{n} blocking", "Nothing left to look at", "Not checked"). No tile.
+- "{n} suggestions", "See them" (two or more blocking) on a page card open the window's second view (`openKey` in `pg_designer_publish.js`); "Back to Publish" over the canvas reopens the sheet on it, with its choices kept (`designer-publish-sheet-coming-back.md`).
+- Head: Back (icon), the page's name, its counting line (`sugCount()`: "16 suggestions · none of them blocks publishing", "1 suggestion · it does not block publishing", "1 blocking, 15 suggestions", "{n} blocking", "Nothing left to look at", "Could not be checked", "The draft did not render"); beside suggestions or blocking ones a missing answer adds "not everything could be checked". No tile.
 - Foot: "Back" left of the main button, which stays "Publish" / "Publish {n} pages"; no "More". Back gives the pick view with its ticks as they were, the focus on the card's button.
 - The template's set-up block and the hold note are hidden while it shows.
-- While the page is checked again ("Back to Publish" after a change, "Try again") the view stays, with "Checking…" as its body and counting line (`sugShows()`, `sugCount(sum, busy)`); before #15299 the pick view showed and the view jumped back when the answer came.
+- While the page is checked again ("Back to Publish" after a change, "Try again") the view stays, with "Waiting" or "Checking…" as its body and counting line (`sugShows()`, `sugCount(sum, busy)`); before #15299 the pick view showed and the view jumped back when the answer came.
 
 ## How are the groups drawn?
 - A segmented row (`.sd-pc-segs`): "All" with the count, then Links, Accessibility, Search engines, Weight, Content with theirs. A group with nothing to show (no finding, no failed check, no fixed or ignored finding, no weight bars) is disabled and dimmed. The choice is kept per page (`seg[key]` in the part).
