@@ -982,6 +982,7 @@
     "Carried the changes of \"{var:1}\" over into its draft": "Modifications de « {var:1} » reportées dans son brouillon",
     "Carried whole": "Repris en entier",
     "Carrier": "Transporteur",
+    "Carrier (the orders of this invoice went by different ones: {var:1}; write the one the document states)": "Transporteur (les commandes de cette facture sont parties avec des transporteurs différents : {var:1} ; saisissez celui que le document indique)",
     "Carrier Code": "Code du transporteur",
     "Carrier Labels": "Étiquettes transporteur",
     "Carrier Scorecard": "Fiche d’évaluation des transporteurs",

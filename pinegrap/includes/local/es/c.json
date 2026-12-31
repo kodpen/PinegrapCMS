@@ -982,6 +982,7 @@
     "Carried the changes of \"{var:1}\" over into its draft": "Cambios de \"{var:1}\" trasladados a su borrador",
     "Carried whole": "Trasladado completo",
     "Carrier": "Transportista",
+    "Carrier (the orders of this invoice went by different ones: {var:1}; write the one the document states)": "Transportista (los pedidos de esta factura salieron con distintos: {var:1}; escriba el que indica el documento)",
     "Carrier Code": "Código del transportista",
     "Carrier Labels": "Etiquetas del transportista",
     "Carrier Scorecard": "Evaluación de transportistas",

@@ -52,6 +52,9 @@ function test_workspace_change_order_parasut_runs_the_buttons_checks()
 	pg_assert_same(array('', '', null), workspace_change_order_parasut_test_plan('waybill', array(), array('goods' => 0)), 'nothing to ship');
 	pg_assert_same(array('', '', null), workspace_change_order_parasut_test_plan('waybill', array(), array('identity' => 'No tax number.')));
 	pg_assert_same(array('', '', null), workspace_change_order_parasut_test_plan('waybill', array(), array(), array('address_id' => 4)), 'one note for the whole order');
+	$shared = parasut_order_erp_invoice_shared(parasut_order_erp_invoice_record(null), array('full_number' => 'PGF2026000000003', 'edoc_status' => 'none'), 3);
+	pg_assert_same(array('', '', null), workspace_change_order_parasut_test_plan('invoice', array(), array('erp' => $shared)), 'an order on an invoice of several orders is not invoiced by itself');
+	pg_assert_same(array('', 'shipment', null), workspace_change_order_parasut_test_plan('waybill', array(), array('erp' => $shared)), 'its goods still ship by themselves');
 	pg_assert_false(ws_order_parasut_road('label') || ws_order_parasut_road('unbill'), 'the other actions are not its own');
 }
 
