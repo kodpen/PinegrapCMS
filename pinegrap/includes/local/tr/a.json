@@ -9712,6 +9712,8 @@
     "Arrive ten minutes before the start": "Başlangıçtan on dakika önce gelin",
     "Arrive ten minutes early with your ID and any earlier reports.": "Kimliğiniz ve varsa eski raporlarınızla on dakika erken gelin.",
     "Arrived broken": "Kırık geldi",
+    "Arrived, but not counted in this refund: {var:1}, worth {var:2}. No return can give this amount back any more. If the buyer has not had it yet, give it back another way, such as a bank transfer.": "Geldi ama bu iadede sayılmadı: {var:1}, tutarı {var:2}. Bu tutarı artık hiçbir iade talebi geri veremez. Alıcı henüz almadıysa başka bir yolla, örneğin havaleyle geri verin.",
+    "Arrived, but not counted in this refund: {var:1}, worth {var:2}. No return can give this amount back any more. If the buyer has not had it yet, give it back with the Refund button on the order's screen.": "Geldi ama bu iadede sayılmadı: {var:1}, tutarı {var:2}. Bu tutarı artık hiçbir iade talebi geri veremez. Alıcı henüz almadıysa siparişin ekranındaki İade düğmesiyle geri verin.",
     "Arrives in 2-4 working days.": "2-4 iş günü içinde ulaşır.",
     "Arrives with the 2026.4.10 upgrade": "2026.4.10 güncellemesiyle gelir",
     "Arrives with the 2026.4.4 upgrade": "2026.4.4 yükseltmesiyle gelir",

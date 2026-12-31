@@ -1041,6 +1041,8 @@ function pg_return_refund_undone($return_id, array $freed = array())
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_refund_unsent.php');
     pg_return_unsent_clear($return_id);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_kept_later.php');
+    pg_return_later_paid_clear($return_id);
 }
 
 /**

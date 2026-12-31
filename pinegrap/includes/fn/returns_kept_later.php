@@ -9,7 +9,8 @@
  * Such a return is an order_returns row like any other. Its order_return_items
  * row for the set has a quantity of 0, since the set itself is back already,
  * and its order_return_item_parts rows say which parts come: quantity units,
- * of which kept_quantity did not arrive after all.
+ * of which kept_quantity did not arrive after all and refunded_quantity were
+ * paid for by its refund, whatever was said of the arrival afterwards.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -29,10 +30,13 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_kept.php');
  *
  * @param array $rows return_id, status, shipped_at, received_at, refunded_at,
  *                    order_item_id, item_quantity (0: a later return),
- *                    product_id, quantity, kept_quantity, kept_amount
+ *                    product_id, quantity, kept_quantity, kept_amount,
+ *                    refunded_quantity (units the refund of a later return
+ *                    paid for; null or left out: those that arrived)
  * @return array order item id => product id => kept (list of return_id,
  *               units, amount: the returned sets, the first received first), later (return
- *               id => units that come back, refunded_at), open (units still
+ *               id => units that come back, paid (the units its money is
+ *               counted from), refunded_at), open (units still
  *               with the buyer that no return holds)
  */
 function pg_return_later_states(array $rows)
@@ -60,8 +64,10 @@ function pg_return_later_states(array $rows)
             continue;
         }
 
+        $units = (int) $row['quantity'] - $kept;
         $states[$item_id][$product_id]['later'][(int) $row['return_id']] = array(
-            'units'       => (int) $row['quantity'] - $kept,
+            'units'       => $units,
+            'paid'        => (((int) $row['refunded_at'] > 0) && isset($row['refunded_quantity'])) ? (int) $row['refunded_quantity'] : $units,
             'refunded_at' => (int) $row['refunded_at'],
         );
     }
@@ -120,20 +126,70 @@ function pg_return_later_worth(array $state, $return_id, $step = 1)
 {
     $own = $state['later'][(int) $return_id] ?? null;
 
-    if (($own === null) || ($own['units'] <= 0)) {
+    if (($own === null) || ($own['paid'] <= 0)) {
         return 0;
     }
 
+    $before = pg_return_later_paid_before($state, $return_id);
+
+    return max(0, pg_return_later_first($state['kept'], $before + $own['paid'], $step) - pg_return_later_first($state['kept'], $before, $step));
+}
+
+/**
+ * How many units of a part the refunds before a later return's own paid for.
+ * Pure.
+ *
+ * @param array $state     one part's of pg_return_later_states()
+ * @param int   $return_id the later return
+ * @return int
+ */
+function pg_return_later_paid_before(array $state, $return_id)
+{
+    $own = $state['later'][(int) $return_id];
     $before = 0;
 
     foreach ($state['later'] as $id => $later) {
         if (($id !== (int) $return_id) && ($later['refunded_at'] > 0)
             && (($own['refunded_at'] <= 0) || (array($later['refunded_at'], $id) < array($own['refunded_at'], (int) $return_id)))) {
-            $before += $later['units'];
+            $before += $later['paid'];
         }
     }
 
-    return max(0, pg_return_later_first($state['kept'], $before + $own['units'], $step) - pg_return_later_first($state['kept'], $before, $step));
+    return $before;
+}
+
+/**
+ * The units of a refunded later return that arrived without being paid for:
+ * said to be missing when its money went back, and here after all. No return
+ * can give their share any more, since none can name them again. A unit another
+ * refund paid for though it never arrived makes up for one. Pure.
+ *
+ * @param array $state     one part's of pg_return_later_states()
+ * @param int   $return_id the later return
+ * @param int   $step      the currency's smallest unit in hundredths
+ * @return array units, amount (minor units); 0 and 0 when nothing is owed
+ */
+function pg_return_later_unpaid(array $state, $return_id, $step = 1)
+{
+    $none = array('units' => 0, 'amount' => 0);
+    $own = $state['later'][(int) $return_id] ?? null;
+
+    if (($own === null) || ($own['refunded_at'] <= 0) || ($own['units'] <= $own['paid'])) {
+        return $none;
+    }
+
+    $refunded = array_filter($state['later'], function ($later) {
+        return $later['refunded_at'] > 0;
+    });
+    $came = array_sum(array_column($refunded, 'units'));
+    $paid = array_sum(array_column($refunded, 'paid'));
+    $before = pg_return_later_paid_before($state, $return_id);
+    $amount = min(
+        pg_return_later_first($state['kept'], $came, $step) - pg_return_later_first($state['kept'], $paid, $step),
+        pg_return_later_first($state['kept'], $before + $own['units'], $step) - pg_return_later_first($state['kept'], $before + $own['paid'], $step)
+    );
+
+    return ($amount > 0) ? array('units' => min($own['units'] - $own['paid'], $came - $paid), 'amount' => $amount) : $none;
 }
 
 /**
@@ -149,7 +205,9 @@ function pg_return_later_of_order($order_id, $order_item_id = 0)
         return array();
     }
 
-    return pg_return_later_states((array) db_items(
+    $counted = pg_return_later_paid_ready();
+    $exchanged = $counted && pg_schema_has('order_returns', 'exchange_order_id');
+    $rows = (array) db_items(
         "SELECT
             order_returns.id AS return_id,
             order_returns.status,
@@ -161,13 +219,122 @@ function pg_return_later_of_order($order_id, $order_item_id = 0)
             order_return_item_parts.product_id,
             order_return_item_parts.quantity,
             order_return_item_parts.kept_quantity,
-            order_return_item_parts.kept_amount
+            order_return_item_parts.kept_amount" . ($counted ? ",
+            order_return_item_parts.refunded_quantity" : "") . ($exchanged ? ",
+            order_returns.exchange_order_id,
+            order_returns.refund_amount,
+            order_returns.refund_unclear" : "") . "
         FROM order_returns
         INNER JOIN order_return_items ON order_return_items.return_id = order_returns.id
         INNER JOIN order_return_item_parts ON order_return_item_parts.return_item_id = order_return_items.id
         WHERE (order_returns.order_id = '" . (int) $order_id . "')" . (((int) $order_item_id > 0) ? "
             AND (order_return_items.order_item_id = '" . (int) $order_item_id . "')" : "") . "
-        ORDER BY order_returns.id, order_return_item_parts.id"));
+        ORDER BY order_returns.id, order_return_item_parts.id");
+
+    // An exchange order took all of the return's worth and was cancelled since:
+    // no money went back for its units yet, so those that are here count.
+    foreach ($rows as $index => $row) {
+        if (isset($row['refunded_quantity']) && ((int) ($row['exchange_order_id'] ?? 0) > 0) && ((int) $row['refund_amount'] === 0) && pg_return_exchange_freed($row)) {
+            $rows[$index]['refunded_quantity'] = null;
+        }
+    }
+
+    return pg_return_later_states($rows);
+}
+
+/**
+ * Whether the database keeps how many units a later return's refund paid for.
+ *
+ * @return bool
+ */
+function pg_return_later_paid_ready()
+{
+    return pg_schema_has('order_return_item_parts', 'refunded_quantity');
+}
+
+/**
+ * Keeps how many units of each kept part the refund of a later return pays
+ * for: those said to have arrived by then. Under the lock of the order's
+ * returns, which the stock of a return is said under too. A return of whole
+ * sets keeps none.
+ *
+ * @param int $return_id
+ * @return void
+ */
+function pg_return_later_paid_keep($return_id)
+{
+    if (pg_return_later_paid_ready()) {
+        db("UPDATE order_return_item_parts
+            INNER JOIN order_return_items ON order_return_items.id = order_return_item_parts.return_item_id
+            SET order_return_item_parts.refunded_quantity = order_return_item_parts.quantity - LEAST(order_return_item_parts.kept_quantity, order_return_item_parts.quantity)
+            WHERE (order_return_items.return_id = '" . (int) $return_id . "') AND (order_return_items.quantity = 0)");
+    }
+}
+
+/**
+ * Takes the figures off a later return whose refund did not go out: they are
+ * counted again when its money does go back.
+ *
+ * @param int $return_id
+ * @return void
+ */
+function pg_return_later_paid_clear($return_id)
+{
+    if (pg_return_later_paid_ready()) {
+        db("UPDATE order_return_item_parts
+            INNER JOIN order_return_items ON order_return_items.id = order_return_item_parts.return_item_id
+            SET order_return_item_parts.refunded_quantity = NULL
+            WHERE order_return_items.return_id = '" . (int) $return_id . "'");
+    }
+}
+
+/**
+ * What a refunded later return still owes for units that arrived after all,
+ * as the sentence its screen says: no return can give it. The order's own
+ * refund can where a payment service took the money, but not with the ERP on:
+ * it is chosen by whole lines there, and a part of a set is none.
+ *
+ * @param array $return pg_return_load()
+ * @return string plain text, '' when nothing is owed or left on the order
+ */
+function pg_return_later_unpaid_text(array $return)
+{
+    if (((int) ($return['refunded_at'] ?? 0) <= 0) || !in_array(0, array_map('intval', array_column((array) $return['items'], 'quantity')), true)) {
+        return '';
+    }
+
+    $step = pg_order_money_step((int) $return['order_id']);
+    $parts = array();
+    $amount = 0;
+
+    foreach (pg_return_later_of_order((int) $return['order_id']) as $of_line) {
+        foreach ($of_line as $product_id => $state) {
+            $unpaid = pg_return_later_unpaid($state, (int) $return['id'], $step);
+
+            if ($unpaid['amount'] > 0) {
+                $parts[] = array('product_id' => $product_id, 'units' => $unpaid['units']);
+                $amount += $unpaid['amount'];
+            }
+        }
+    }
+
+    $plan = $parts ? pg_return_refund_plan($return) : null;
+
+    if (($plan === null) || ((int) $plan['credit_remaining'] <= 0) || !pg_return_refund_order_open($plan['order']['status'])) {
+        return '';
+    }
+
+    $names = pg_return_kept_names(array_column($parts, 'product_id'), (int) $return['order_id']);
+
+    foreach ($parts as $index => $part) {
+        $parts[$index]['name'] = (string) pg_tr_data_text((string) $names[$part['product_id']]);
+    }
+
+    $vars = array(pg_return_kept_list($parts), pg_return_money_text(min($amount, (int) $plan['credit_remaining']), $plan['order']));
+
+    return (($plan['driver'] !== '') && !(defined('ERP_ENABLED') && ERP_ENABLED))
+        ? lang(array('string' => 'Arrived, but not counted in this refund: {var:1}, worth {var:2}. No return can give this amount back any more. If the buyer has not had it yet, give it back with the Refund button on the order\'s screen.', 'vars' => $vars))
+        : lang(array('string' => 'Arrived, but not counted in this refund: {var:1}, worth {var:2}. No return can give this amount back any more. If the buyer has not had it yet, give it back another way, such as a bank transfer.', 'vars' => $vars));
 }
 
 /**
@@ -566,13 +733,14 @@ function pg_return_later_shown(array $item)
 
 /**
  * What a later return's kept parts give back, line by line: the share taken
- * off the refund of the set they belong to.
+ * off the refund of the set they belong to. Once it is refunded, the units are
+ * those its refund paid for.
  *
  * @param int $order_id
  * @param int $return_id
  * @param int $step      the currency's smallest unit in hundredths
  * @return array amount, lines (order item id => product id => units, amount);
- *               only parts that came or are still to come
+ *               only parts that came, are still to come or were paid for
  */
 function pg_return_later_of_return($order_id, $return_id, $step = 1)
 {
@@ -584,7 +752,7 @@ function pg_return_later_of_return($order_id, $return_id, $step = 1)
 
     foreach (pg_return_later_of_order($order_id) as $item_id => $of_line) {
         foreach ($of_line as $product_id => $state) {
-            $units = $state['later'][(int) $return_id]['units'] ?? 0;
+            $units = $state['later'][(int) $return_id]['paid'] ?? 0;
 
             if ($units > 0) {
                 $amount = pg_return_later_worth($state, $return_id, $step);
