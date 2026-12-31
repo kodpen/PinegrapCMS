@@ -241,8 +241,8 @@ JS
 
 function test_failed_read_of_the_earlier_talk_is_told_under_its_button()
 {
-	$out = failed_read_run('var words2 = { failed: "failed" }, assistant = { key: "a" }, lines = [{ id: 9 }], earlier = true, earlierSay = "", drawn = [], sent = []; function send(data) { var one = { done: function (run) { one.yes = run; return one; }, fail: function (run) { one.no = run; return one; } }; sent.push(one); return one; } function draw() { drawn.push(earlierSay); } function designsNow(all) { return all; } function merge(a, b) { return a.concat(b); } function takeQuestions() {}'
-		. str_replace('words.failed', 'words2.failed', failed_read_part('pg_assistant_talk.js', 'function showEarlier() {', "\n        }\n")), <<<'JS'
+	$out = failed_read_run('var words2 = { failed: "failed", unread: "unread" }, assistant = { key: "a" }, lines = [{ id: 9 }], earlier = true, earlierSay = "", drawn = [], sent = []; function send(data) { var one = { done: function (run) { one.yes = run; return one; }, fail: function (run) { one.no = run; return one; } }; sent.push(one); return one; } function draw() { drawn.push(earlierSay); } function designsNow(all) { return all; } function merge(a, b) { return a.concat(b); } function takeQuestions() {}'
+		. str_replace(array('words.failed', 'words.unread'), array('words2.failed', 'words2.unread'), failed_read_part('pg_assistant_talk.js', 'function showEarlier() {', "\n        }\n")), <<<'JS'
 showEarlier();
 if (sent[0].no) { sent[0].no(); }
 showEarlier();
@@ -254,7 +254,34 @@ JS
 	);
 
 	if ($out !== null) {
-		pg_assert_same(array(array('failed', 'failed', ''), 2), $out);
+		pg_assert_same(array(array('unread', 'unread', ''), 2), $out);
+	}
+}
+
+// New conversation was pressed while the earlier lines were on their way:
+// they belong to the talk before it, and so does their failure.
+function test_late_read_of_the_earlier_talk_stays_out_of_a_new_conversation()
+{
+	$out = failed_read_run('var words2 = { failed: "failed", unread: "unread" }, assistant = { key: "a" }, lines = [{ id: 9 }], earlier = true, earlierSay = "", drawn = 0, sent = []; function send(data) { var one = { done: function (run) { one.yes = run; return one; }, fail: function (run) { one.no = run; return one; } }; sent.push(one); return one; } function draw() { drawn++; } function designsNow(all) { return all; } function merge(a, b) { return a.concat(b); } function takeQuestions() {}'
+		. str_replace(array('words.failed', 'words.unread'), array('words2.failed', 'words2.unread'), failed_read_part('pg_assistant_talk.js', 'function showEarlier() {', "\n        }\n")), <<<'JS'
+showEarlier();
+showEarlier();
+showEarlier();
+sent[0].yes({ status: 'success', data: { lines: [{ id: 1 }], earlier: true } });
+sent[1].yes({ status: 'success', data: { lines: [{ id: 1 }], earlier: true } });
+out.push(lines.length, drawn);
+lines = [];
+earlier = false;
+showEarlier();
+sent[2].no();
+lines = [{ id: 20 }];
+sent[3].yes({ status: 'success', data: { lines: [{ id: 1 }], earlier: true } });
+out.push(lines.length, earlier, drawn);
+JS
+	);
+
+	if ($out !== null) {
+		pg_assert_same(array(2, 1, 1, false, 1), $out);
 	}
 }
 
