@@ -150,6 +150,27 @@ function pg_subscription_renewal_message_about($answer, $row, array $io)
 }
 
 /**
+ * Whether a row waits for the outcome a message or an answer brings: held, or
+ * still due because the run that sent the charge was cut short before it
+ * could write anything. Asked under the renewal lock.
+ *
+ * @param array|null $row
+ * @param string     $driver
+ * @param array      $io sent_open
+ * @return bool
+ */
+function pg_subscription_renewal_awaits($row, $driver, array $io)
+{
+    if (pg_subscription_renewal_is_held($row, $driver)) {
+        return true;
+    }
+
+    return is_array($row) && isset($io['sent_open'])
+        && in_array((string) $row['status'], array('active', 'past_due'), true) && ((string) $row['driver'] === (string) $driver)
+        && pg_subscription_renewal_note_is_current(call_user_func($io['sent_open'], (int) $row['id']), $row);
+}
+
+/**
  * The staff alert's sentence about held renewals whose charge the service said
  * nothing about. At most 250 characters in every language.
  *

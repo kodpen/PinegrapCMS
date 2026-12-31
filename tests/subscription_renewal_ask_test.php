@@ -515,6 +515,34 @@ function test_renewal_ask_a_charge_open_at_the_cancel_is_not_forgotten()
 	pg_assert_same('elsewhere', pg_subscription_renewal_left_state(renewal_ask_test_row(array('retry_count' => '1')), $note, array('card_moved')));
 }
 
+function test_renewal_ask_a_message_of_a_run_cut_short_settles_the_due_row()
+{
+	$now = mktime(4, 0, 0, 3, 31, 2027);
+	$row = renewal_ask_test_row();
+	$note = array('id' => 1, 'subscription_id' => 7, 'kind' => 'renewal_sent', 'amount' => 17688, 'detail' => pg_subscription_renewal_reference($row, array('reference_code' => 'REF501')), 'created_at' => $now);
+	$message = array('raw' => array('subscription_id' => '7', 'renewal' => $note['detail'], 'reference_code' => 'REF501')) + renewal_ask_test_paid();
+	$rows = array(7 => $row);
+	$events = array($note);
+	$service = array('charge' => renewal_ask_test_paid(), 'ask' => renewal_ask_test_paid(), 'orders' => array(), 'now' => $now + 3600);
+	pg_assert_same('paid', pg_subscription_renewal_confirmed('stripe', 7, $message, $now + 3600, renewal_ask_test_io($rows, $events, $service)), 'not a payment nobody waits for');
+	renewal_ask_test_day($now + 86400, $rows, $events, $service);
+	pg_assert_same(1, count($service['orders']));
+	pg_assert_same(array(), $service['charges']);
+
+	$rows = array(7 => $row);
+	$events = array($note);
+	pg_assert_same('failed', pg_subscription_renewal_held_failed('stripe', 7, array('success' => false, 'error' => 'No') + $message, $now + 3600, renewal_ask_test_io($rows, $events, $service)));
+	pg_assert_same('1', (string) $rows[7]['retry_count']);
+
+	// Another charge's message leaves a due row alone.
+	$rows = array(7 => $row);
+	$events = array($note);
+	$message['raw']['renewal'] = 'renewal-7-1-0-aaaaaaaaaaaa';
+	$message['transaction_id'] = 'pi_2';
+	pg_assert_same('unrecorded', pg_subscription_renewal_confirmed('stripe', 7, $message, $now + 3600, renewal_ask_test_io($rows, $events, $service)));
+	pg_assert_same($row, $rows[7]);
+}
+
 function test_renewal_ask_a_charge_that_cannot_be_written_down_is_not_sent()
 {
 	$rows = array(7 => renewal_ask_test_row());

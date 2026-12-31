@@ -1865,8 +1865,9 @@ function pg_subscription_renewal_is_held($row, $driver)
  * authentication_required), or a pending or unclear charge went through.
  * Written as the cron writes a paid renewal: the row moves on, the order,
  * the event, with the service's payment id as the event's remote id so a
- * second delivery is refused by the unique key. A row that is not held (the
- * cron already took the payment off-session) is left alone.
+ * second delivery is refused by the unique key. A row that waits for nothing
+ * (the cron already took the payment off-session) is left alone; one still
+ * due for this very charge, whose run was cut short, is written too.
  *
  * @param string $driver
  * @param int    $id     the subscription
@@ -1897,7 +1898,7 @@ function pg_subscription_renewal_confirmed($driver, $id, $answer, $now, $io = nu
         return 'nothing';
     }
 
-    if (($about !== 'held') || !pg_subscription_renewal_is_held($row, $driver)) {
+    if (($about !== 'held') || !pg_subscription_renewal_awaits($row, $driver, $io)) {
         // A payment of this driver's row that no renewal holds: the row was
         // cancelled while it waited for the customer's confirmation, and the
         // customer confirmed afterwards. The cron's own paid charge is held
@@ -1980,7 +1981,7 @@ function pg_subscription_renewal_held_failed($driver, $id, $answer, $now, $io = 
 
     $row = call_user_func($io['read'], $id);
 
-    if (!pg_subscription_renewal_is_held($row, $driver) || (pg_subscription_renewal_message_about($answer, $row, $io) !== 'held')) {
+    if (!pg_subscription_renewal_awaits($row, $driver, $io) || (pg_subscription_renewal_message_about($answer, $row, $io) !== 'held')) {
         call_user_func($io['unlock'], $id);
 
         return 'nothing';
