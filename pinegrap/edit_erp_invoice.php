@@ -1268,8 +1268,12 @@ if (((string) $invoice['direction'] === 'sales')
     }
 
     $edoc_left_text = ($edoc_carrier === 'parasut')
-        ? erp_edoc_parasut_left_text((int) $invoice['grand_total'], erp_edoc_parasut_invoice_left($invoice, $lines), (string) $invoice['currency'])
+        ? erp_edoc_parasut_left_text((int) $invoice['grand_total'], ($edoc_left = erp_edoc_parasut_invoice_left($invoice, $lines)), (string) $invoice['currency'])
         : '';
+
+    if (($edoc_left_text !== '') && (count(erp_invoice_orders_from($invoice, $lines)) > 1)) {
+        $edoc_left_text = trim($edoc_left_text . ' ' . erp_remainder_lowered_note($invoice, erp_remainder_standing($invoice_id, true), erp_invoice_open_amount($invoice), $edoc_left));
+    }
 
     $output_edoc_buttons = '';
 

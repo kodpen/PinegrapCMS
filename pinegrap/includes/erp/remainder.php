@@ -12,9 +12,15 @@
  * invoice does not change: neither do its lines nor its tax. A supplier's
  * invoice is the mirror image, and what the supplier lets go is income.
  *
- * It is always somebody's press, never a job's, and only up to the limit the
- * store set (erp_remainder_limit in config_text, minor units of the base
- * currency, no row for never). An amount above the limit is a debt, not a remainder.
+ * It is somebody's press, never a job's, and only up to the limit the store
+ * set (erp_remainder_limit in config_text, minor units of the base currency,
+ * no row for never). An amount above the limit is a debt, not a remainder.
+ *
+ * One is written without a press (erp_remainder_lowered()): the minor units an
+ * invoice of several orders was issued lower for as an e-document. The
+ * customer owes what that document says, so the limit is not asked. Its
+ * entry's created_by is 0, which is how it is known, and it goes by itself
+ * once the document no longer stands.
  *
  * An invoice is never overpaid: an allocation takes no more than the invoice
  * is short of and the rest stays on the account. That money is the
@@ -292,6 +298,206 @@ function erp_remainder_question($invoice, $open, $account)
  */
 function erp_remainder_close($invoice_id, $created_by = 0, $seen = null)
 {
+    return erp_remainder_write($invoice_id, $created_by, function ($invoice, $open) use ($seen) {
+        $refusal = erp_remainder_refusal($invoice, $open, erp_remainder_limit());
+
+        if (($refusal === '') && ($seen !== null) && ((int) $seen !== $open)) {
+            $refusal = lang('What is open on this invoice has changed since the page was opened. Look at the amount again.');
+        }
+
+        return array('amount' => $open, 'refusal' => $refusal);
+    }, 'Remainder of {var:1} closed', 'erp remainder of {var:1} on invoice ({var:2}) was closed and given up');
+}
+
+/**
+ * Give up what an invoice was issued lower for as an e-document, never more
+ * than is open on it; nothing where it is paid in full. One entry a sending:
+ * one that somebody took back is not written again for the same document.
+ *
+ * @param int $invoice_id
+ * @param int $left  minor units the document is lower
+ * @param int $sent  when the document was sent (erp_invoices.edoc_sent_at)
+ * @return array ['success' => bool, 'amount' => int, 'error' => string]
+ */
+function erp_remainder_lowered($invoice_id, $left, $sent)
+{
+    return erp_remainder_write($invoice_id, 0, function ($invoice, $open) use ($left, $sent) {
+        return array('amount' => erp_remainder_lowered_waits((int) $invoice['id'], $left, $open, $sent), 'refusal' => '');
+    }, 'Remainder of {var:1} closed: its e-document was issued lower', 'erp remainder of {var:1} on invoice ({var:2}) was given up: its e-document was issued lower');
+}
+
+/**
+ * What erp_remainder_lowered() has left to give up: 0 once this sending has
+ * had its entry, taken back or not.
+ *
+ * @param int $invoice_id
+ * @param int $left  minor units the document is lower
+ * @param int $open  erp_invoice_open_amount()
+ * @param int $sent  erp_invoices.edoc_sent_at
+ * @return int
+ */
+function erp_remainder_lowered_waits($invoice_id, $left, $open, $sent)
+{
+    $amount = min(max(0, (int) $left), max(0, (int) $open));
+
+    if ($amount === 0) {
+        return 0;
+    }
+
+    $written = (int) db_value("SELECT COUNT(*) FROM erp_account_transactions
+        WHERE doc_type = 'remainder' AND doc_id = '" . (int) $invoice_id . "' AND created_by = 0 AND created_at >= '" . (int) $sent . "'");
+
+    return ($written > 0) ? 0 : $amount;
+}
+
+/**
+ * Take back what erp_remainder_lowered() gave up, once the document it stands
+ * on does not. Without such an entry there is nothing to do.
+ *
+ * @param int $invoice_id
+ * @param int $created_by
+ * @return array ['success' => bool, 'error' => string]
+ */
+function erp_remainder_lowered_take_back($invoice_id, $created_by = 0)
+{
+    $standing = erp_remainder_standing($invoice_id, true);
+
+    return ($standing === null)
+        ? array('success' => true, 'error' => '')
+        : erp_remainder_take_back((int) $standing['settlement_id'], (int) $created_by);
+}
+
+/**
+ * What an e-document's status asks of the entry: 'give' once it is issued,
+ * 'take' once it no longer stands, '' while it is on its way. Pure.
+ *
+ * @param string $status  erp_invoices.edoc_status
+ * @return string
+ */
+function erp_remainder_edoc_step($status)
+{
+    if ((string) $status === 'accepted') {
+        return 'give';
+    }
+
+    return in_array((string) $status, array('none', 'error', 'rejected', 'cancelled'), true) ? 'take' : '';
+}
+
+/**
+ * Minor units the document of an invoice of several orders is lower at
+ * Paraşüt, 0 for any other invoice or provider.
+ *
+ * @param array $invoice  an erp_invoices row
+ * @return int
+ */
+function erp_remainder_edoc_left($invoice)
+{
+    if (((string) $invoice['edoc_provider'] !== 'parasut') || ((string) $invoice['doc_type'] !== 'invoice') || ((string) $invoice['direction'] !== 'sales') || (count(erp_invoice_orders($invoice)) < 2)) {
+        return 0;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/edoc/parasut.php');
+
+    return (int) erp_edoc_parasut_invoice_left($invoice);
+}
+
+/**
+ * What the next question after an e-document's status gives up when the
+ * answer is that it was issued. It can close the invoice, so a caller that
+ * may not have an order paid is asked about it first.
+ *
+ * @param array $invoice  an erp_invoices row
+ * @return int  minor units
+ */
+function erp_remainder_edoc_may_give($invoice)
+{
+    $left = erp_remainder_edoc_left($invoice);
+
+    return ($left > 0) ? erp_remainder_lowered_waits((int) $invoice['id'], $left, erp_invoice_open_amount($invoice), (int) $invoice['edoc_sent_at']) : 0;
+}
+
+/**
+ * Have the entry of an invoice of several orders follow its e-document at
+ * Paraşüt: given up once the document is issued lower, taken back once it is
+ * deleted, cancelled or refused. The document's own status is already
+ * written, so nothing here stops it: what could not be written (the period
+ * is locked) leaves one line in the Site Log when the status changed.
+ *
+ * @param int  $invoice_id
+ * @param bool $changed     whether the status is another than before
+ * @param int  $created_by  who took the document back, 0 for nobody
+ * @return bool
+ */
+function erp_remainder_follows_edoc($invoice_id, $changed = true, $created_by = 0)
+{
+    $invoice = db_item("SELECT id, order_id, doc_type, direction, full_number, status, edoc_provider, edoc_status, edoc_sent_at
+        FROM erp_invoices WHERE id = '" . (int) $invoice_id . "' LIMIT 1");
+
+    if (!is_array($invoice) || ((string) $invoice['edoc_provider'] !== 'parasut') || ((string) $invoice['doc_type'] !== 'invoice') || ((string) $invoice['direction'] !== 'sales')) {
+        return true;
+    }
+
+    $step = erp_remainder_edoc_step((string) $invoice['edoc_status']);
+
+    if ($step === 'take') {
+        $done = erp_remainder_lowered_take_back((int) $invoice['id'], (int) $created_by);
+        $words = 'erp remainder on invoice ({var:1}) could not be taken back after its e-document: {var:2}';
+    } elseif ($step === 'give') {
+        $left = erp_remainder_edoc_left($invoice);
+        $done = ($left > 0) ? erp_remainder_lowered((int) $invoice['id'], $left, (int) $invoice['edoc_sent_at']) : array('success' => true);
+        $words = 'erp remainder on invoice ({var:1}) stays open, its e-document was issued lower: {var:2}';
+    } else {
+        return true;
+    }
+
+    if (empty($done['success']) && $changed) {
+        log_activity(pg_log_lang(array('string' => $words, 'vars' => array((string) $invoice['full_number'], (string) $done['error']))));
+    }
+
+    return !empty($done['success']);
+}
+
+/**
+ * What the e-Document card adds to the amount the document is lower: that it
+ * was taken off the account, or that it is still open here. '' where the
+ * document is not issued yet or nothing is open. Pure but for lang().
+ *
+ * @param array      $invoice   an erp_invoices row
+ * @param array|null $standing  erp_remainder_standing() of the document
+ * @param int        $open      erp_invoice_open_amount()
+ * @param int        $left      minor units the document is lower
+ * @return string
+ */
+function erp_remainder_lowered_note($invoice, $standing, $open, $left)
+{
+    $currency = (string) ($invoice['currency'] ?? '');
+
+    if (is_array($standing)) {
+        return lang(array('string' => '{var:1} was taken off the account, so the customer owes what the document says.', 'vars' => erp_money_out_currency((int) $standing['amount'], $currency)));
+    }
+
+    $open = min((int) $open, (int) $left);
+
+    if (($open <= 0) || (erp_remainder_edoc_step((string) ($invoice['edoc_status'] ?? '')) !== 'give')) {
+        return '';
+    }
+
+    return lang(array('string' => '{var:1} of it is still open on this invoice.', 'vars' => erp_money_out_currency($open, $currency)));
+}
+
+/**
+ * Write one remainder entry and allocate it to its invoice.
+ *
+ * @param int      $invoice_id
+ * @param int      $created_by
+ * @param callable $pick  function ($invoice, $open): amount, refusal; asked
+ *                        under the locks. An amount of 0 writes nothing
+ * @param string   $text  the entry's words, {var:1} the invoice's number
+ * @param string   $log   the audit trail's, {var:1} the amount, {var:2} the number
+ * @return array ['success' => bool, 'amount' => int, 'error' => string]
+ */
+function erp_remainder_write($invoice_id, $created_by, $pick, $text, $log)
+{
     $invoice_id = (int) $invoice_id;
     $today = date('Y-m-d');
 
@@ -334,20 +540,23 @@ function erp_remainder_close($invoice_id, $created_by = 0, $seen = null)
     }
 
     $open = erp_invoice_open_amount($invoice);
-    $refusal = erp_remainder_refusal($invoice, $open, erp_remainder_limit());
+    $picked = $pick($invoice, $open);
+    $amount = (int) $picked['amount'];
 
-    if (($refusal === '') && ($seen !== null) && ((int) $seen !== $open)) {
-        $refusal = lang('What is open on this invoice has changed since the page was opened. Look at the amount again.');
-    }
-
-    if ($refusal !== '') {
+    if ((string) $picked['refusal'] !== '') {
         erp_tx_rollback();
 
-        return $fail($refusal);
+        return $fail((string) $picked['refusal']);
+    }
+
+    if ($amount <= 0) {
+        erp_tx_rollback();
+
+        return array('success' => true, 'amount' => 0, 'error' => '');
     }
 
     $in_base = erp_document_in_base($invoice);
-    $amount_base = $open;
+    $amount_base = $amount;
 
     if (!$in_base) {
         $returned_base = (int) db_value("SELECT COALESCE(SUM(grand_total_base), 0) FROM erp_invoices
@@ -357,6 +566,11 @@ function erp_remainder_close($invoice_id, $created_by = 0, $seen = null)
             array_column((array) db_items("SELECT s.amount FROM " . pg_erp_settlements_sql("e.invoice_id = '" . $invoice_id . "'") . " s"), 'amount'),
             (float) $invoice['exchange_rate']
         );
+
+        // A part of what is open leaves the rest of the base total to the money.
+        if ($amount < $open) {
+            $amount_base = min($amount_base, (int) erp_remainder_worth($invoice, $amount));
+        }
     }
 
     $txn_id = erp_account_post(array(
@@ -364,7 +578,7 @@ function erp_remainder_close($invoice_id, $created_by = 0, $seen = null)
         'doc_date' => $today,
         'kind' => 'writeoff',
         'direction' => ((string) $invoice['direction'] === 'purchase') ? 'debit' : 'credit',
-        'amount' => $open,
+        'amount' => $amount,
         'currency' => (string) $invoice['currency'],
         'exchange_rate' => (float) $invoice['exchange_rate'],
         'exchange_rate_date' => (string) $invoice['exchange_rate_date'],
@@ -372,7 +586,7 @@ function erp_remainder_close($invoice_id, $created_by = 0, $seen = null)
         'amount_base' => $amount_base,
         'doc_type' => 'remainder',
         'doc_id' => $invoice_id,
-        'description' => lang(array('string' => 'Remainder of {var:1} closed', 'vars' => (string) $invoice['full_number'])),
+        'description' => lang(array('string' => $text, 'vars' => (string) $invoice['full_number'])),
         'created_by' => (int) $created_by,
     ));
 
@@ -380,7 +594,7 @@ function erp_remainder_close($invoice_id, $created_by = 0, $seen = null)
         'invoice_id' => $invoice_id,
         'account_txn_id' => $txn_id,
         'account_id' => $account_id,
-        'amount' => $open,
+        'amount' => $amount,
         'amount_base' => $amount_base,
         'doc_date' => $today,
         'created_by' => (int) $created_by,
@@ -390,7 +604,7 @@ function erp_remainder_close($invoice_id, $created_by = 0, $seen = null)
 
     // The receipts before it may have come at other rates, and this is what
     // closes the invoice.
-    if (!$in_base && erp_fx_auto_diff() && !erp_fx_post_difference($invoice, (int) $created_by)) {
+    if (!$in_base && ($amount === $open) && erp_fx_auto_diff() && !erp_fx_post_difference($invoice, (int) $created_by)) {
         return $undo();
     }
 
@@ -399,11 +613,11 @@ function erp_remainder_close($invoice_id, $created_by = 0, $seen = null)
     }
 
     log_activity(pg_log_lang(array(
-        'string' => 'erp remainder of {var:1} on invoice ({var:2}) was closed and given up',
-        'vars' => array(erp_money_out_currency($open, (string) $invoice['currency']), (string) $invoice['full_number']),
+        'string' => $log,
+        'vars' => array(erp_money_out_currency($amount, (string) $invoice['currency']), (string) $invoice['full_number']),
     )));
 
-    return array('success' => true, 'amount' => $open, 'error' => '');
+    return array('success' => true, 'amount' => $amount, 'error' => '');
 }
 
 /**
@@ -496,16 +710,19 @@ function erp_remainder_take_back($settlement_id, $created_by = 0)
 }
 
 /**
- * The closed remainder that stands on an invoice.
+ * The closed remainder that stands on an invoice, the last one written where
+ * a person closed what an e-document issued lower had left.
  *
- * @param int $invoice_id
+ * @param int  $invoice_id
+ * @param bool $lowered  only the one erp_remainder_lowered() wrote
  * @return array|null  settlement_id, amount, doc_date
  */
-function erp_remainder_standing($invoice_id)
+function erp_remainder_standing($invoice_id, $lowered = false)
 {
     $row = db_item("SELECT s.id AS settlement_id, s.amount, s.doc_date FROM " . pg_erp_settlements_sql("e.invoice_id = '" . (int) $invoice_id . "'") . " s
         INNER JOIN erp_account_transactions t ON t.id = s.account_txn_id
-        WHERE t.doc_type = 'remainder' LIMIT 1");
+        WHERE t.doc_type = 'remainder'" . ($lowered ? ' AND t.created_by = 0' : '') . "
+        ORDER BY s.id DESC LIMIT 1");
 
     return is_array($row) ? $row : null;
 }
@@ -557,9 +774,12 @@ function erp_remainder_after_return($invoice_id, $created_by = 0)
 
     if (!$taken['success']) {
         erp_lock_refused($taken['error']);
+
+        return false;
     }
 
-    return $taken['success'];
+    // One a person closed and one of the e-document may both stand.
+    return erp_remainder_after_return($invoice_id, $created_by);
 }
 
 /* ------------------------------------------------------------------ figures */

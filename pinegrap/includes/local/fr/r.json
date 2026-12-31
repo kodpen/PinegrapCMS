@@ -1342,6 +1342,7 @@
     "Reload": "Recharger",
     "Remainder of amounts booked in fractions before whole units, the balance in {var:1} is zero": "Reste de montants comptabilisés en fractions avant les unités entières, le solde en {var:1} est nul",
     "Remainder of {var:1} closed": "Reste de {var:1} clos",
+    "Remainder of {var:1} closed: its e-document was issued lower": "Reste de {var:1} clos : son document électronique a été émis pour moins",
     "Remainder of {var:1} open again": "Reste de {var:1} de nouveau ouvert",
     "Remaining Balance": "Solde restant",
     "Remaining Balance: {var:1}": "Solde restant : {var:1}",
