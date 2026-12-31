@@ -1484,14 +1484,16 @@ function ws_change_value($field, $value)
         case 'lines':
             // [at most, longest]. A list, or lines in one text; the empty list
             // takes them all away. An entry said twice is one, except in a
-            // field marked 'each', whose own check tells of it.
+            // field marked 'each', whose own check tells of it; there a comma
+            // before a digit is a quantity's, not the end of an entry.
             if (is_object($value) || (!is_array($value) && !is_scalar($value) && ($value !== null))) {
                 return null;
             }
 
             $lines = array();
+            $ends = (($field[4] ?? '') === 'each') ? '/[\r\n]+|,(?!\d)/' : '/[\r\n,]+/';
 
-            foreach ((is_array($value) ? $value : preg_split('/[\r\n,]+/', (string) $value)) as $line) {
+            foreach ((is_array($value) ? $value : preg_split($ends, (string) $value)) as $line) {
                 if (!is_scalar($line)) {
                     return null;
                 }

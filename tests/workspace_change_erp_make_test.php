@@ -95,6 +95,20 @@ function test_workspace_change_erp_make_keeps_a_line_named_twice_to_refuse_it()
 	}
 }
 
+// "76 x 1,5" in one text was read as one of 76 and one of product 5.
+function test_workspace_change_erp_make_reads_a_decimal_comma_in_one_text()
+{
+	$field = array('lines', array(200, 40), 'What went in', '', 'each');
+	$read = function ($text) use ($field) {
+		return array_map('array_values', ws_erp_make_lines(ws_change_value($field, $text)));
+	};
+
+	pg_assert_same(array(array(76, '1.5')), $read('76 x 1,5'));
+	pg_assert_same(array(array(76, '1.5'), array(79, '2')), $read('76 x 1,5, 79 x 2'));
+	pg_assert_same(array(array(76, '3'), array(79, '2')), $read("76 x 3,\n79 x 2"));
+	pg_assert_same(array(array(0, '?')), $read('76 x 3,79 x 2'), 'refused, not guessed');
+}
+
 function test_workspace_change_erp_make_input_is_the_erps()
 {
 	pg_assert_same(array(
