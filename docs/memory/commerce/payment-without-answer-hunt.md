@@ -9,6 +9,7 @@ module: payment_unanswered, payment_earlier, booking_deposit_pay, order_under_pa
 - A deposit whose payment had no answer, Pay pressed after the time was gone: "Please pick another one", the payment not asked about and forgotten by the visit. Now it is asked about first; the visitor picks another time only when nothing was taken.
 - A signed-in customer on another device read "Finish the payment where you started it" of a charge nobody can ask about (`payment-unanswered-mark.md`), beside an empty new cart. Now "Please do not pay again before the store has checked it."
 - PayPal Express opened again after an unanswered charge and a changed cart: "Nothing was charged. Please review your order and try again.", and the held units went. `pg_payment_return_hold()` now stops every Express return of a marked order with the true sentence and the alert.
+- A guest, or whoever opens the cart's link, read of such a cart that it "is being paid for right now", for days: now that the store is checking a payment made for it (#23973).
 
 ## What was tried on a sandbox?
 - An order with the mark, a day old: `/cart`, `/express-order`, My Account and its Retrieve link, the cart's own link as customer and as guest, View Order, its print, All Orders. The mark is printed nowhere; the customer's sentence at 1,440 and 390 px, light and dark (the sample site has no dark design).
@@ -21,7 +22,6 @@ module: payment_unanswered, payment_earlier, booking_deposit_pay, order_under_pa
 - A form's fee: lock, record deleted meanwhile, asked about before another way.
 
 ## What was left?
-- A guest who returns the next day in the same browser reads that the cart "is being paid for right now": what that browser may be told needs a decision (#23973).
 - A visitor who goes Back from an unanswered deposit and takes another time pays a second deposit: the staff have the alert of the first one, no door asks about it again.
 - The abandoned cart mail goes to a cart whose Stripe, PayPal or iyzico payment had no answer; opening it asks the service first (`payment-iyzico-earlier-payment.md`).
 - There is no payment of an invoice in My Account (`../erp/erp-not-built-on-purpose.md`). Not walked: subscription renewals (`subscriptions-renewal-not-sent.md`), a base currency move while an order is marked, any real service.

@@ -346,9 +346,41 @@ function test_order_under_payment_sentence_of_a_payment_without_an_answer()
 
 	pg_assert_contains('do not pay again', pg_order_under_payment_sentence(true, $mark, 1798700301));
 	pg_assert_same(pg_order_under_payment_sentence(true), pg_order_under_payment_sentence(true, $mark, 1798700300), 'its request may still run');
-	pg_assert_same(pg_order_under_payment_sentence(false), pg_order_under_payment_sentence(false, $mark, 1798786400), 'nobody else learns of the payment');
+	pg_assert_same(pg_order_under_payment_sentence(false), pg_order_under_payment_sentence(false, $mark, 1798700300), 'its request may still run');
 	pg_assert_same(pg_order_under_payment_sentence(true), pg_order_under_payment_sentence(true, 'pi_3Abc', 1798786400));
 	pg_assert_contains("SELECT user_id, transaction_id FROM orders", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/order_under_payment.php'));
+}
+
+// Whoever is not signed in to the account reads why the cart is closed, with
+// the browser's cookie or by a link alike, and nothing of the payment itself.
+function test_order_under_payment_guest_reads_why_an_unanswered_cart_is_closed()
+{
+	foreach (array('guest', 'account') as $who) {
+		$output = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/unanswered_cart_sentence_run.php') . ' ' . $who . ' 2>&1');
+		$run = json_decode((string) substr((string) strstr($output, '@@RESULT@@'), 10), true);
+
+		if (!is_array($run) || (strpos($output, '@@RESULT@@') !== 0)) {
+			throw new Exception('The helper failed: ' . $output);
+		}
+
+		foreach (array('cookie', 'link') as $way) {
+			list($opened, $text) = $run['unanswered'][$way];
+			pg_assert_same(false, $opened, $who . ', ' . $way);
+			pg_assert_same(array(false, pg_order_under_payment_sentence($who === 'account')), $run['going on'][$way], $who . ', ' . $way . ': the payment is going on');
+
+			if ($who === 'account') {
+				pg_assert_contains('your payment may have been taken', $text, $way);
+				continue;
+			}
+
+			pg_assert_contains('the store is checking a payment', $text, $way);
+			pg_assert_contains('If you paid', $text, $way);
+
+			foreach (array('right now', 'try again later', 'taken', 'Sage', 'service') as $not) {
+				pg_assert_false(strpos($text, $not) !== false, $way . ' does not say: ' . $not);
+			}
+		}
+	}
 }
 
 function test_order_under_payment_note_is_said_once()
