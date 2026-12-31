@@ -261,6 +261,7 @@ description: Generated from the module field of the memory files: each includes/
 - `consent_players`: [[cookie-consent-held-players]]
 - `consent_staff`: [[staff-answer-consent-rows]]
 - `consent_trail`: [[staff-answer-consent-rows]]
+- `contact_account`: [[erp-account-contact-holder]]
 - `contact_bookings`: [[bicycle-shop-hunt]], [[contact-card-bookings]], [[edit-contact-query-count]]
 - `contact_details_moved`: [[customer-address-changes-hunt]]
 - `contact_duplicates`: [[contact-duplicates-by-phone]], [[fifty-thousand-orders-hunt]]

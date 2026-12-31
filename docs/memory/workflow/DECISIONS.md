@@ -3020,6 +3020,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - designer/widget-translated-fields-list.md: The list of a form's text fields under "Include the contents in translation" of a record widget: each field's own switch, the mark for one that seems not printed and the one for staff-only
 - erp/bank-account-without-iban.md: A bank account without an IBAN on Open a Till and Edit Till: account number, bank code by country, SWIFT code; what is refused and who reads them
 - erp/erp-account-contact-address.md: An ERP account whose e-mail address is not its linked contact's: the notice with Use this address, the Accounts filter, the overdue digest, the API's contact_email
+- erp/erp-account-contact-holder.md: Whose an ERP account is when its contact number was given out again: the card, the day of the account, undecided accounts, orders older than the number's day, the two buttons on the account form
 - erp/erp-account-postal-address.md: A person's ERP account whose postal address is not its linked contact's: the notice on Edit Account, Fill in this address, the Accounts filter, how the two addresses are compared
 - erp/erp-account-whole-address.md: The Address of an ERP account holds both address lines of the contact or the order; over 255 characters the account is not opened and the shop is told, so its invoice and e-document lose nothing
 - erp/erp-accountant-pack.md: ERP accountant pack: the shared xlsx writer, where the ZIP is kept, the link token, the monthly job, and what a new record type must add to the pack.
