@@ -1276,6 +1276,8 @@ function pg_mail_queue_run($limit = 25, $seconds = 20, $only_id = 0)
         return $result;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/mail/recipients.php');
+
     $deadline = microtime(true) + $seconds;
 
     $max_attempts = pg_mail_max_attempts();
@@ -1318,10 +1320,12 @@ function pg_mail_queue_run($limit = 25, $seconds = 20, $only_id = 0)
         if (($update['status'] === 'failed') && (mysqli_affected_rows(db::$con) > 0)) {
             $result['failed']++;
 
-            $given_up[] = array('id' => (int) $row['id'], 'recipient' => $row['recipient'], 'reason' => $update['last_error']);
-
             // Only a row given up is read whole, for its outcome handler.
-            pg_mail_outcome_call(pg_mail_properties_decode(db_value("SELECT properties FROM mail_outbox WHERE id = '" . (int) $row['id'] . "'")), $row['id'], 'failed', $update['last_error'], '');
+            $lost = pg_mail_properties_decode(db_value("SELECT properties FROM mail_outbox WHERE id = '" . (int) $row['id'] . "'"));
+
+            $given_up[] = array('id' => (int) $row['id'], 'recipient' => pg_mail_missed_by($row['recipient'], $lost), 'reason' => $update['last_error']);
+
+            pg_mail_outcome_call($lost, $row['id'], 'failed', $update['last_error'], '');
         }
     }
 
@@ -1478,10 +1482,10 @@ function pg_mail_queue_run($limit = 25, $seconds = 20, $only_id = 0)
 
             log_activity(pg_log_lang(array(
                 'string' => 'An e-mail to {var:1} was given up after {var:2} attempts: {var:3}',
-                'vars'   => array($row['recipient'], $attempt, $error),
+                'vars'   => array(pg_mail_missed_by($row['recipient'], $kept), $attempt, $error),
             )), 'UNKNOWN');
 
-            $given_up[] = array('id' => $id, 'recipient' => $row['recipient'], 'reason' => $error);
+            $given_up[] = array('id' => $id, 'recipient' => pg_mail_missed_by($row['recipient'], $kept), 'reason' => $error);
 
             pg_mail_outcome_call($properties, $id, 'failed', $error, '');
 

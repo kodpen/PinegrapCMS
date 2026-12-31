@@ -3473,14 +3473,26 @@ function email($properties)
         $log = pg_log_lang(array('string' => 'The following email could not be delivered.')) . "\n\n";
         $log .= pg_log_lang(array('string' => 'Error')) . ': ' . $error . "\n\n";
         $log .= pg_log_lang(array('string' => 'Subject')) . ': ' . $subject . "\n";
-        $log .= pg_log_lang(array('string' => 'To')) . ': ' . (is_array($to) ? implode(', ', $to) : $to) . "\n";
 
-        if ($cc) {
-            $log .= pg_log_lang(array('string' => 'CC')) . ': ' . (is_array($cc) ? implode(', ', $cc) : $cc) . "\n";
+        // Who has it, from now or from an earlier attempt, is not named among
+        // those it could not be delivered to.
+        $have = array_merge((array) ($properties['delivered'] ?? array()), $mail->takenRecipients());
+        $missed = $have ? array(
+            'to'  => pg_mail_still_waiting(array('to' => $to, 'delivered' => $have)),
+            'cc'  => pg_mail_still_waiting(array('to' => $cc, 'delivered' => $have)),
+            'bcc' => pg_mail_still_waiting(array('to' => $bcc, 'delivered' => $have)),
+        ) : array('to' => $to, 'cc' => $cc, 'bcc' => $bcc);
+
+        if (!$have || $missed['to']) {
+            $log .= pg_log_lang(array('string' => 'To')) . ': ' . implode(', ', (array) $missed['to']) . "\n";
         }
 
-        if ($bcc) {
-            $log .= pg_log_lang(array('string' => 'BCC')) . ': ' . (is_array($bcc) ? implode(', ', $bcc) : $bcc) . "\n";
+        if ($missed['cc']) {
+            $log .= pg_log_lang(array('string' => 'CC')) . ': ' . implode(', ', (array) $missed['cc']) . "\n";
+        }
+
+        if ($missed['bcc']) {
+            $log .= pg_log_lang(array('string' => 'BCC')) . ': ' . implode(', ', (array) $missed['bcc']) . "\n";
         }
 
         $log .= pg_log_lang(array('string' => 'From')) . ': ' . ($from_name ? "$from_name <$from_email_address>" : $from_email_address) . "\n";

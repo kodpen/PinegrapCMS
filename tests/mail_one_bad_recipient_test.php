@@ -15,6 +15,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once __DIR__ . '/helpers/source_reader.php';
 require_once PG_FUNCTIONS_DIR . '/includes/mail/message.php';
 
 // A message whose server answers RCPT as $answers says (250 when unnamed) and
@@ -205,4 +206,38 @@ function test_mail_same_address_in_two_spellings_is_sent_once()
 	pg_assert_true($mail->send());
 	pg_assert_same(array(array('ali@xn--iek-1lab.example')), $server->sent);
 	pg_assert_same(array(), $left_out);
+}
+
+// Who still waits for a message, whatever the spelling of those who have it.
+function test_mail_still_waiting()
+{
+	require_once PG_FUNCTIONS_DIR . '/includes/mail/recipients.php';
+
+	$message = array('to' => 'Buyer@example.com', 'cc' => array('ali@çiçek.example', ''), 'bcc' => 'shop@example.com');
+
+	pg_assert_same(array('Buyer@example.com', 'ali@çiçek.example', 'shop@example.com'), pg_mail_still_waiting($message));
+	pg_assert_same(array('shop@example.com'), pg_mail_still_waiting($message + array('delivered' => array('buyer@example.com', 'ali@xn--iek-1lab.example'))));
+	pg_assert_same(array(), pg_mail_still_waiting(array('to' => 'a@example.com', 'delivered' => array('a@example.com'))));
+}
+
+// Staff read that the shop's copy was given up, not the mail of the buyer,
+// who has it; and the row names whom it waits for.
+function test_mail_given_up_names_who_did_not_get_it()
+{
+	require_once PG_FUNCTIONS_DIR . '/includes/fn/mail_queue.php';
+
+	$message = array('to' => 'buyer@example.com', 'bcc' => 'shop@example.com');
+
+	pg_assert_same('buyer@example.com', pg_mail_missed_by('buyer@example.com', $message));
+	pg_assert_same('shop@example.com', pg_mail_missed_by('buyer@example.com', $message + array('delivered' => array('buyer@example.com'))));
+	pg_assert_same('buyer@example.com', pg_mail_missed_by('buyer@example.com', false));
+
+	pg_assert_same('b@example.com: 451 Later; c@example.com: 0', pg_mail_refused_for_now(array(
+		'a@example.com' => array('code' => 550, 'reason' => '550 No such user'),
+		'b@example.com' => array('code' => 451, 'reason' => '451 Later'),
+		'c@example.com' => array('code' => 0, 'reason' => '0'),
+	)));
+
+	$run = pg_test_function_source('pg_mail_queue_run');
+	pg_assert_same(2, substr_count($run, "'recipient' => pg_mail_missed_by("));
 }

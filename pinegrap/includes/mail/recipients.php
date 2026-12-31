@@ -102,6 +102,68 @@ function pg_mail_with_delivered(array $properties, array $delivered)
 }
 
 /**
+ * The recipients of a message who do not have it yet, in To, Cc, Bcc order as
+ * they are written in it. Pure.
+ *
+ * @param array $properties
+ * @return string[]
+ */
+function pg_mail_still_waiting(array $properties)
+{
+    $one = function ($address) {
+        return strtolower(pg_email_one_spelling(trim((string) $address)));
+    };
+    $have = array_map($one, array_values((array) ($properties['delivered'] ?? array())));
+    $waiting = array();
+
+    foreach (array('to', 'cc', 'bcc') as $list) {
+        foreach ((array) ($properties[$list] ?? array()) as $address) {
+            if (($one($address) !== '') && !in_array($one($address), $have, true)) {
+                $waiting[] = (string) $address;
+            }
+        }
+    }
+
+    return $waiting;
+}
+
+/**
+ * Whom staff are told of when a stored message is given up: its recipient,
+ * or, when some have it, those who do not. The row itself keeps its recipient,
+ * by which a person's messages are found and erased. Pure.
+ *
+ * @param string      $recipient  mail_outbox.recipient
+ * @param array|false $properties
+ * @return string
+ */
+function pg_mail_missed_by($recipient, $properties)
+{
+    $waiting = (is_array($properties) && !empty($properties['delivered'])) ? pg_mail_still_waiting($properties) : array();
+
+    return $waiting ? implode(', ', $waiting) : (string) $recipient;
+}
+
+/**
+ * The reason a message for the rest is stored with: who was refused for now,
+ * and the server's answer. Pure.
+ *
+ * @param array[] $refused address => array('code', 'reason')
+ * @return string
+ */
+function pg_mail_refused_for_now(array $refused)
+{
+    $reasons = array();
+
+    foreach ($refused as $address => $answer) {
+        if ($answer['code'] < 500) {
+            $reasons[] = $address . ': ' . $answer['reason'];
+        }
+    }
+
+    return implode('; ', $reasons);
+}
+
+/**
  * The message for those the server refused for now (a 4xx answer), or null
  * when nobody is left: everybody who has it, and everybody refused for good,
  * is passed by. What the caller of the first message follows (its outcome,
@@ -142,7 +204,7 @@ function pg_mail_after_partly_sent(array $properties, $mail, array $left_out)
     $refused = $mail->refusedRecipients();
     $rest = $refused ? pg_mail_for_the_rest($properties, $mail->takenRecipients(), $refused) : null;
     $waits = ($rest !== null) && pg_mail_job_alive()
-        && (pg_mail_enqueue($rest, pg_mail_now_failed_state(implode('; ', array_column($refused, 'reason')), false, true)) > 0);
+        && (pg_mail_enqueue($rest, pg_mail_now_failed_state(pg_mail_refused_for_now($refused), false, true)) > 0);
 
     foreach ($refused as $address => $answer) {
         if (!$waits || ($answer['code'] >= 500)) {
