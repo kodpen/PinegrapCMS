@@ -79,7 +79,7 @@ function ws_flow_approval_wait($step, $approval_id, $text, $data) { $GLOBALS['wa
 define('WS_MESSAGE_MAX', 8000);
 // Functions of a file that is not loaded whole, their connection's own
 // calls answered by the rows above.
-function load_source($code) { eval(preg_replace('/^ *require_once.*\/(frame|change_open|report_ai|ai_draft_reads)\.php.*$/m', '', str_replace('mysqli_affected_rows(db::$con)', '$GLOBALS[\'changed\']', $code))); }
+function load_source($code) { eval(preg_replace('/^ *require_once.*\/(frame|assist_advisor|change_open|report_ai|ai_draft_reads)\.php.*$/m', '', str_replace('mysqli_affected_rows(db::$con)', '$GLOBALS[\'changed\']', $code))); }
 function load_functions($file, $names)
 {
 	$code = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file));
@@ -129,6 +129,7 @@ foreach (array('flow_assist_box', 'assist_areas', 'assist_deciders', 'assist_sec
 	require PG_FUNCTIONS_DIR . '/includes/workspace/' . $file . '.php';
 }
 
+load_source(substr((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/assist_advisor.php'), 5));
 load_source(substr((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/assist_jobs.php'), 5));
 
 require PG_FUNCTIONS_DIR . '/includes/workspace/assistant_memory.php';

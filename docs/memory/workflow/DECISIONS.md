@@ -1345,6 +1345,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-488.md: Which approved steps did he pick? (owner, 2026-12-30 and 31, one card each)
 - decisions-made-product-488.md: What binds a session until the cut?
 - decisions-made-product-489.md: What do Save and Ctrl+S put on the site in the Page Design Studio? (owner, 2026-12-31, poll 13641)
+- decisions-made-product-489.md: What follows from it? (architect, 2026-12-31)
 - decisions-made-product-49.md: Do a customer's WhatsApp message and SMS land in a channel, and are they answered there? (owner, 2026-11-13, #9151)
 - decisions-made-product-49.md: Are the image editor's rows on a phone approved? (owner, 2026-11-13, #8863)
 - decisions-made-product-49.md: Can a layer go under the photo in the image editor? (owner, 2026-11-08, #9198)
@@ -2380,7 +2381,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/order-line-proofs.md: Proofs of order lines, start here: a proof per line with versions, the buyer's answer by a signed link, an order that waits, the reminder; which file holds what, PF1 to PF4 with PRs, left out
 - commerce/order-line-tax-reason.md: order_items.tax_reason, the short code that says why an order line was sold without tax: the codes, their order, who writes it, why an empty one says nothing
 - commerce/order-mark-shipped.md: "Mark as shipped" on View Order's shipment card (DW1, #12335): what it writes, where it is drawn, the line about the shipping e-mail, the bulk confirmation's text, pg_order_shipped_mail_status()
-- commerce/order-opt-in-nobody-asked.md: What orders.opt_in (Opt-In on View Order) holds on an order whose buyer was not at a checkout: exchange, resend, renewal, counter sale, form fee, marketplace; the update step 11.0.466
+- commerce/order-opt-in-nobody-asked.md: What orders.opt_in (Opt-In on View Order) holds where the buyer was not asked: exchange, resend, renewal, counter sale, form fee, marketplace, a site without a billing page; step 11.0.466
 - commerce/order-own-tax-number.md: The tax number and tax office an order keeps itself (orders.tax_number, orders.tax_office): who writes them, the one reader, how the orders placed before were filled
 - commerce/order-paid-mail.md: The e-mail that tells a buyer their awaited payment was received (Payment Received, an ERP receipt, a service that pays later): when it goes and when not, its amount and link
 - commerce/order-part-refund-mail.md: A refund from View Order tells the buyer by e-mail (#19492): the box "Tell the buyer by e-mail" and the shop's sentence in the refund dialog, what the mail names, when none is sent
@@ -2587,6 +2588,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - core/contact-import-group-joins.md: Contact, user and platform (Shopify, Squarespace, Wix) imports announce the group joins they write, once a group after the file or run slice (architect 2026-12-13)
 - core/contact-import-member-update.md: Import Contacts, "Update the contacts whose member ID matches": what a row does with no, one or several matches, what an update leaves alone, how known people join the ticked groups
 - core/contact-import-opt-in.md: Opt In in a contact or user import: which cell is a yes, a no or no answer, the switch of a file without the column, a clear no written to every contact of the address, the counts
+- core/contact-merge-earlier-holder.md: Merging contacts: which records of the merged number stay where they are (those older than the day its holder got it), how many the question names, the tables without a day, the trail after it
 - core/contact-merge-note.md: A contact merge keeps every different note (Description), one under the other; notes that do not fit the column leave the group unmerged, with a notice (pg_contact_merge_note())
 - core/contact-number-since.md: Since when a contact number is today's holder's: a reader of a person's records by contact number leaves out what was made before that day, through one function; its list, limits, speed
 - core/contact-number.md: A new contact never takes a number used before: pg_contact_insert() is the only INSERT INTO contacts, the kept value in config_text contact_number_highest, its lock, its first value (11.0.464)
@@ -2889,6 +2891,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - designer/form-mail-option-text.md: The e-mails of a form made in the designer print a choice's text ("Istanbul"), not its stored value ("34"); a classic form prints the stored value as before, and what stays the value everywhere
 - designer/form-option-renamed-lists.md: A designed list, record page and feed after a choice is renamed: address and fixed filters, order, search, conditions, files, what is left
 - designer/form-try-canvas.md: "Try the form" on the canvas (board C3, FS4): the switch on a Custom Form's band, the part formtry and its pure runner PgFormTry, the 55 % fade while off, what is never saved
+- designer/form-widget-settles-pages.md: A form widget written by any door settles the fields of every page showing it at that moment, also a page the save does not write; which doors, the answers question, pages the saver may not edit
 - designer/help-centre-collections.md: Knowledge base (help centre): articles stay a collection; the ready "Help centre" set (Help Categories, Help Articles) with tab keys, field keys, pages and widgets for templates
 - designer/image-focus-overview.md: A picture's focus point ("Focus" in the options, "Set focus" on the canvas): why, what binds it, which file holds what
 - designer/layout-convert-widget-gap.md: What the layout converter does with a piece a page type's layout has and its widget lacks (LE10b to LE10d): a state, a carried setting, a page link, a second form or list; the guest button
@@ -2976,6 +2979,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - designer/signature-field-delete-lock.md: A signed Signature field, and an Information field of the signed document, is not deleted from a classic custom form (#14099): the count, both delete paths, the message
 - designer/signature-typed-name.md: Signing a signature form field by typing the name: what is posted, the server-drawn picture, the strokes column, allowed letters, where "not drawn" is said, the privacy export.
 - designer/site-from-brief.md: A whole site from one brief, the "Describe it" start: what it may and may not make, where it starts, what it costs, where nothing is stored, and which file holds each part
+- designer/site-run-check.md: The check of a "Describe it" run before "Site is ready" (SC7): sample buttons and renamed links fixed, every made page through the Publish check, what is left named on the last line
 - designer/site-search-record-rows.md: Site search finds a record by the Record rows its page shows (#20706): what the entry holds, what is left out, when a changed or deleted row renews it, other languages, cost
 - designer/sketch-overview.md: Start file of the Prototype view's Sketch tool: decisions, parts by label (Sketch, New page, Build the page, Page details, Describe the page, Read the picture), which file holds what
 - designer/sketch-page-details.md: "Page details" of a Prototype view sketch page (SK5): the More menu and palette row, the seven rows and defaults, checks, the sketch_details endpoint, where values are kept
@@ -3756,6 +3760,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/agent-tiers-hunt.md: Bug hunt of the agent risk tiers and undo (agent_tiers.php, 2026-12-19): stock and membership fields made tier 3, undo of a new contact or event refused after an edit; what read clean
 - workspace/agent-wakes.md: An app agent's scheduled wakes (every N minutes, once at a time) made by the general job, /wake in a channel, the agent-wake API routes, and the brief an app agent reads (A4b1, #8246)
 - workspace/agent-words-wake.md: An application's API message and an agent's answer wake the agents they name or answer: only a mention or a reply counts, the asking application named, the braked line once an hour
+- workspace/ai-advisor-tokens-of-a-job.md: The advisor's tokens of a job's calls (usage.advisor_tokens): where the job keeps them without a column, and where its record and the API show them
 - workspace/ai-features-pinegrap-ai.md: The AI features that answer inside a click run only with Pinegrap AI (owner 2026-11-29, poll 277): the thirteen calls, why a site chooses no other assistant, where a person does pick one
 - workspace/app-agent-own-application.md: Each application agent needs its own application: the Agents card refuses one another app agent works through, as its key resolves to one agent (#9741)
 - workspace/app-mail-send.md: An application key that sends Workspace e-mail by itself: the stored permission, pg_app_mail_send_verdict(), the gate's answers, the daily count, sent_app_id
@@ -3989,6 +3994,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/site-keeper-changed-told.md: Every change the Site keeper applied by itself is told by the site (site_keeper_changed_told.php): one mail a run, at once or in the summary, what a line says, what cannot be told waits
 - workspace/site-keeper-checks-numbers.md: Which numbers and plain-text addresses of a Site keeper's text are asked about (order #777777, /no-such-page) and which stay free (3 steps, a year, 24/7), in which languages
 - workspace/site-keeper-checks.md: What a run of the Site keeper may claim (site_keeper_proof.php): an unopened record, a made-up number, link or amount, a web text without "Sources" are refused; what is left out of its report
+- workspace/site-keeper-customers.md: How little of a customer reaches the Site keeper (site_keeper_customers.php): records about people by a closed list, a visitor's text covered and cut, where every answer passes
 - workspace/site-keeper-day-changes.md: What a run says and does when the site's "Changes a day" (Site Settings, Assistant jobs in flows) is used up: the one sentence for the Site keeper and a flow, a new record, "This week", the next day
 - workspace/site-keeper-dismissed.md: What a person's "Dismiss" of a proposal means to the Site keeper (site_keeper_dismissed.php): a lesson line, the field only proposed, the value and an article's subject not proposed again
 - workspace/site-keeper-duties.md: The Site keeper's duties as flows: how the stored permission makes them, which wake is the start box, the channel they report to, why nobody else lists, opens, saves, copies or runs one
@@ -4023,6 +4029,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/site-keeper-report-made.md: The Site keeper's words for an article or page it published (site_keeper_report_made.php) in the mail, the summary and on the card: its title, link, sources, Undo, one nobody could check
 - workspace/site-keeper-rhythm-proposal.md: The Site keeper proposes another rhythm for a duty of its own (site_keeper_rhythm.php, kind keeper_rhythm, tool propose_rhythm); a card with both costs, set by an administrator's press alone
 - workspace/site-keeper-second-control.md: The Site keeper's second check is asked and answered item by item, with one text made by code that it must refuse (site_keeper_second_control.php), and is given the names a run was shown
+- workspace/site-keeper-second-door.md: A yes of the Site keeper's second check opens a publication only with the very facts and text it was given; a publication needs two; whose facts stand behind a change, what a run opened included
 - workspace/site-keeper-second-facts.md: The Site keeper's second check reads the quotes of the sources an article was written from (site_keeper_second_facts.php), and which publication waits for want of them
 - workspace/site-keeper-second-pictures.md: What the Site keeper's second check is given of a change's pictures (site_keeper_pictures.php), and which pictures wait for a person because their words cannot be read
 - workspace/site-keeper-second.md: The Site keeper's second check before a write (site_keeper_second.php), one mail a matter to a customer, and what the quiet hours hold and a tick writes (site_keeper_held.php)

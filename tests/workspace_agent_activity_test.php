@@ -125,7 +125,7 @@ function test_workspace_agent_activity_place()
 function test_workspace_ai_usage_tokens()
 {
 	$t = function ($in, $out, $read = 0, $written = 0) {
-		return array('in' => $in, 'out' => $out, 'cache_read' => $read, 'cache_written' => $written);
+		return array('in' => $in, 'out' => $out, 'cache_read' => $read, 'cache_written' => $written, 'advisor' => 0);
 	};
 
 	pg_assert_same($t(120, 30), ws_ai_usage_tokens(array('usage' => array('prompt_tokens' => 120, 'completion_tokens' => 30, 'total_tokens' => 150))), 'the OpenAI shape');
@@ -139,34 +139,34 @@ function test_workspace_ai_usage_tokens()
 function test_workspace_ai_usage_tokens_cached()
 {
 	// OpenAI chat completions: prompt_tokens already holds the cached part.
-	pg_assert_same(array('in' => 2006, 'out' => 300, 'cache_read' => 1920, 'cache_written' => 0), ws_ai_usage_tokens(array('usage' => array(
+	pg_assert_same(array('in' => 2006, 'out' => 300, 'cache_read' => 1920, 'cache_written' => 0, 'advisor' => 0), ws_ai_usage_tokens(array('usage' => array(
 		'prompt_tokens' => 2006, 'completion_tokens' => 300, 'prompt_tokens_details' => array('cached_tokens' => 1920, 'audio_tokens' => 0),
 	))), 'OpenAI: cached_tokens is read, prompt_tokens kept');
 
 	// Responses: input_tokens holds input_tokens_details.cached_tokens.
-	pg_assert_same(array('in' => 5000, 'out' => 40, 'cache_read' => 4096, 'cache_written' => 0), ws_ai_usage_tokens(array('usage' => array(
+	pg_assert_same(array('in' => 5000, 'out' => 40, 'cache_read' => 4096, 'cache_written' => 0, 'advisor' => 0), ws_ai_usage_tokens(array('usage' => array(
 		'input_tokens' => 5000, 'output_tokens' => 40, 'input_tokens_details' => array('cached_tokens' => 4096),
 	))), 'Responses: cached_tokens from input_tokens_details');
 
 	// Anthropic: input_tokens is only what came after the last cache mark.
-	pg_assert_same(array('in' => 50 + 3000 + 200, 'out' => 90, 'cache_read' => 3000, 'cache_written' => 200), ws_ai_usage_tokens(array('usage' => array(
+	pg_assert_same(array('in' => 50 + 3000 + 200, 'out' => 90, 'cache_read' => 3000, 'cache_written' => 200, 'advisor' => 0), ws_ai_usage_tokens(array('usage' => array(
 		'input_tokens' => 50, 'output_tokens' => 90, 'cache_read_input_tokens' => 3000, 'cache_creation_input_tokens' => 200,
 		'cache_creation' => array('ephemeral_5m_input_tokens' => 200, 'ephemeral_1h_input_tokens' => 0),
 	))), 'Anthropic: the cached parts are added to in');
-	pg_assert_same(array('in' => 1250, 'out' => 10, 'cache_read' => 0, 'cache_written' => 1200), ws_ai_usage_tokens(array('usage' => array(
+	pg_assert_same(array('in' => 1250, 'out' => 10, 'cache_read' => 0, 'cache_written' => 1200, 'advisor' => 0), ws_ai_usage_tokens(array('usage' => array(
 		'input_tokens' => 50, 'output_tokens' => 10, 'cache_read_input_tokens' => null, 'cache_creation_input_tokens' => 1200,
 	))), 'Anthropic: a first request writes the cache');
-	pg_assert_same(array('in' => 50, 'out' => 10, 'cache_read' => 0, 'cache_written' => 0), ws_ai_usage_tokens(array('usage' => array(
+	pg_assert_same(array('in' => 50, 'out' => 10, 'cache_read' => 0, 'cache_written' => 0, 'advisor' => 0), ws_ai_usage_tokens(array('usage' => array(
 		'input_tokens' => 50, 'output_tokens' => 10, 'cache_read_input_tokens' => 0, 'cache_creation_input_tokens' => 0,
 	))), 'Anthropic: nothing cached');
 
 	// Gemini's own shape: promptTokenCount holds cachedContentTokenCount.
-	pg_assert_same(array('in' => 900, 'out' => 70, 'cache_read' => 512, 'cache_written' => 0), ws_ai_usage_tokens(array('usageMetadata' => array(
+	pg_assert_same(array('in' => 900, 'out' => 70, 'cache_read' => 512, 'cache_written' => 0, 'advisor' => 0), ws_ai_usage_tokens(array('usageMetadata' => array(
 		'promptTokenCount' => 900, 'candidatesTokenCount' => 60, 'thoughtsTokenCount' => 10, 'cachedContentTokenCount' => 512, 'totalTokenCount' => 970,
 	))), 'Gemini: usageMetadata');
 
 	// A cached figure larger than the input is held to it.
-	pg_assert_same(array('in' => 10, 'out' => 1, 'cache_read' => 10, 'cache_written' => 0), ws_ai_usage_tokens(array('usage' => array(
+	pg_assert_same(array('in' => 10, 'out' => 1, 'cache_read' => 10, 'cache_written' => 0, 'advisor' => 0), ws_ai_usage_tokens(array('usage' => array(
 		'prompt_tokens' => 10, 'completion_tokens' => 1, 'prompt_tokens_details' => array('cached_tokens' => 99),
 	))), 'never more cached than sent');
 }
@@ -176,12 +176,12 @@ function test_workspace_ai_usage_tokens_openai_shape_with_anthropic_keys()
 	// An OpenAI-compatible gateway in front of Claude (a custom address,
 	// OpenRouter) answers prompt_tokens, which already holds the cached
 	// part, and Anthropic's cache keys beside it: nothing is added twice.
-	pg_assert_same(array('in' => 3250, 'out' => 90, 'cache_read' => 3000, 'cache_written' => 0), ws_ai_usage_tokens(array('usage' => array(
+	pg_assert_same(array('in' => 3250, 'out' => 90, 'cache_read' => 3000, 'cache_written' => 0, 'advisor' => 0), ws_ai_usage_tokens(array('usage' => array(
 		'prompt_tokens' => 3250, 'completion_tokens' => 90, 'total_tokens' => 3340,
 		'cache_read_input_tokens' => 3000, 'cache_creation_input_tokens' => 200,
 		'prompt_tokens_details' => array('cached_tokens' => 3000),
 	))), 'prompt_tokens is the whole input');
-	pg_assert_same(array('in' => 1000, 'out' => 5, 'cache_read' => 800, 'cache_written' => 0), ws_ai_usage_tokens(array('usage' => array(
+	pg_assert_same(array('in' => 1000, 'out' => 5, 'cache_read' => 800, 'cache_written' => 0, 'advisor' => 0), ws_ai_usage_tokens(array('usage' => array(
 		'prompt_tokens' => 1000, 'completion_tokens' => 5, 'cache_read_input_tokens' => 800, 'cache_creation_input_tokens' => 0,
 	))), 'the cache key read when no details came');
 }
@@ -190,22 +190,22 @@ function test_workspace_ai_usage_tokens_thinking_left_out_of_the_answer()
 {
 	// Gemini's OpenAI address leaves the thinking out of completion_tokens;
 	// only total_tokens holds it, and it is paid for as output.
-	pg_assert_same(array('in' => 900, 'out' => 1460, 'cache_read' => 0, 'cache_written' => 0), ws_ai_usage_tokens(array('usage' => array(
+	pg_assert_same(array('in' => 900, 'out' => 1460, 'cache_read' => 0, 'cache_written' => 0, 'advisor' => 0), ws_ai_usage_tokens(array('usage' => array(
 		'prompt_tokens' => 900, 'completion_tokens' => 60, 'total_tokens' => 2360,
 	))), 'the rest of the total is thinking');
-	pg_assert_same(array('in' => 900, 'out' => 1400, 'cache_read' => 512, 'cache_written' => 0), ws_ai_usage_tokens(array('usage' => array(
+	pg_assert_same(array('in' => 900, 'out' => 1400, 'cache_read' => 512, 'cache_written' => 0, 'advisor' => 0), ws_ai_usage_tokens(array('usage' => array(
 		'prompt_tokens' => 900, 'total_tokens' => 2300, 'prompt_tokens_details' => array('cached_tokens' => 512),
 	))), 'also when nothing else was answered');
-	pg_assert_same(array('in' => 900, 'out' => 60, 'cache_read' => 0, 'cache_written' => 0), ws_ai_usage_tokens(array('usage' => array(
+	pg_assert_same(array('in' => 900, 'out' => 60, 'cache_read' => 0, 'cache_written' => 0, 'advisor' => 0), ws_ai_usage_tokens(array('usage' => array(
 		'prompt_tokens' => 900, 'completion_tokens' => 60, 'total_tokens' => 500,
 	))), 'a total below its parts is left aside');
-	pg_assert_same(array('in' => 900, 'out' => 0, 'cache_read' => 0, 'cache_written' => 0), ws_ai_usage_tokens(array('usage' => array(
+	pg_assert_same(array('in' => 900, 'out' => 0, 'cache_read' => 0, 'cache_written' => 0, 'advisor' => 0), ws_ai_usage_tokens(array('usage' => array(
 		'prompt_tokens' => 900, 'total_tokens' => 900,
 	))), 'nothing answered');
-	pg_assert_same(array('in' => 0, 'out' => 0, 'cache_read' => 0, 'cache_written' => 0), ws_ai_usage_tokens(array('usage' => array(
+	pg_assert_same(array('in' => 0, 'out' => 0, 'cache_read' => 0, 'cache_written' => 0, 'advisor' => 0), ws_ai_usage_tokens(array('usage' => array(
 		'total_tokens' => 900,
 	))), 'a total alone does not say what it was');
-	pg_assert_same(array('in' => 3250, 'out' => 90, 'cache_read' => 3000, 'cache_written' => 200), ws_ai_usage_tokens(array('usage' => array(
+	pg_assert_same(array('in' => 3250, 'out' => 90, 'cache_read' => 3000, 'cache_written' => 200, 'advisor' => 0), ws_ai_usage_tokens(array('usage' => array(
 		'input_tokens' => 50, 'output_tokens' => 90, 'cache_read_input_tokens' => 3000, 'cache_creation_input_tokens' => 200, 'total_tokens' => 9000,
 	))), 'Anthropic counts its thinking in output_tokens');
 }
@@ -213,14 +213,42 @@ function test_workspace_ai_usage_tokens_thinking_left_out_of_the_answer()
 function test_workspace_ai_usage_tokens_deepseek_and_gemini_held()
 {
 	// DeepSeek: prompt_tokens = prompt_cache_hit_tokens + prompt_cache_miss_tokens.
-	pg_assert_same(array('in' => 1200, 'out' => 30, 'cache_read' => 1024, 'cache_written' => 0), ws_ai_usage_tokens(array('usage' => array(
+	pg_assert_same(array('in' => 1200, 'out' => 30, 'cache_read' => 1024, 'cache_written' => 0, 'advisor' => 0), ws_ai_usage_tokens(array('usage' => array(
 		'prompt_tokens' => 1200, 'completion_tokens' => 30, 'prompt_cache_hit_tokens' => 1024, 'prompt_cache_miss_tokens' => 176,
 	))), 'DeepSeek: the cache hit is read');
 
 	// Gemini's own shape: a cached figure above the input is held to it.
-	pg_assert_same(array('in' => 100, 'out' => 1, 'cache_read' => 100, 'cache_written' => 0), ws_ai_usage_tokens(array('usageMetadata' => array(
+	pg_assert_same(array('in' => 100, 'out' => 1, 'cache_read' => 100, 'cache_written' => 0, 'advisor' => 0), ws_ai_usage_tokens(array('usageMetadata' => array(
 		'promptTokenCount' => 100, 'candidatesTokenCount' => 1, 'cachedContentTokenCount' => 4096,
 	))), 'Gemini: never more cached than sent');
+}
+
+// The advisor's tokens of a call come beside the usual figures, in none of
+// them: read by themselves, held to the same range, added to nothing.
+function test_workspace_ai_usage_tokens_advisor()
+{
+	$read = function ($usage) {
+		return ws_ai_usage_tokens(array('usage' => $usage + array('prompt_tokens' => 900, 'completion_tokens' => 60, 'total_tokens' => 960)));
+	};
+	$with = function ($advisor) {
+		return array('in' => 900, 'out' => 60, 'cache_read' => 0, 'cache_written' => 0, 'advisor' => $advisor);
+	};
+
+	pg_assert_same($with(41000), $read(array('advisor_tokens' => 41000)), 'the field is read and the other figures stay');
+	pg_assert_same($with(0), $read(array('advisor_tokens' => 0)), 'the advisor was not asked');
+	pg_assert_same($with(0), $read(array()), 'an answer without the field');
+	pg_assert_same($with(0), $read(array('advisor_tokens' => -5)), 'never below 0');
+	pg_assert_same($with(0), $read(array('advisor_tokens' => 'many')), 'words count nothing');
+	pg_assert_same($with(0), $read(array('advisor_tokens' => array(7))), 'a list counts nothing');
+	pg_assert_same($with(0), $read(array('advisor_tokens' => null)));
+	pg_assert_same($with(12), $read(array('advisor_tokens' => '12')), 'a numeric string is read');
+	pg_assert_same($with(12), $read(array('advisor_tokens' => 12.9)), 'a fraction is cut');
+	pg_assert_same($with(WS_AI_TOKENS_MAX), $read(array('advisor_tokens' => 1e20)), 'held to the range of the others');
+
+	pg_assert_same(array('in' => 80, 'out' => 9, 'cache_read' => 30, 'cache_written' => 0, 'advisor' => 5), ws_ai_usage_tokens(array('usage' => array(
+		'input_tokens' => 50, 'output_tokens' => 9, 'cache_read_input_tokens' => 30, 'advisor_tokens' => 5,
+	))), 'in the shape with the cache keys too');
+	pg_assert_same(0, ws_ai_usage_tokens(array('usageMetadata' => array('promptTokenCount' => 10, 'candidatesTokenCount' => 1)))['advisor'], 'a provider without the field');
 }
 
 function test_workspace_ai_tokens_periods()

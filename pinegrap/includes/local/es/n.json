@@ -654,6 +654,7 @@
     "New amount": "Nuevo importe",
     "New amount from the first renewal after you resume it: {var:1}": "Importe nuevo desde la primera renovación después de que la reanude: {var:1}",
     "New amount from {var:1}: {var:2}": "Nuevo importe desde el {var:1}: {var:2}",
+    "New amount in minor units": "Importe nuevo en unidades mínimas",
     "New amount: {var:1} (now {var:2}).": "Importe nuevo: {var:1} (ahora {var:2}).",
     "New amount: {var:1}. The customer is told its date at least {var:2} days before it is charged.": "Nuevo importe: {var:1}. Se comunica al cliente su fecha al menos {var:2} días antes del cobro.",
     "New amount: {var:1}. You are told its date here at least {var:2} days before it is charged.": "Nuevo importe: {var:1}. Se le comunica aquí su fecha al menos {var:2} días antes del cobro.",

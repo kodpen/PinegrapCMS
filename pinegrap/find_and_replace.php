@@ -883,6 +883,7 @@ if (!$_POST) {
         $number_of_replacements = 0;
         $too_long               = [];
         $held                   = [];
+        $form_messages          = [];
         $updates                = [];
 
         // First every new value is worked out; nothing is written while a
@@ -996,7 +997,13 @@ if (!$_POST) {
                     require_once(PG_FUNCTIONS_DIR . '/includes/designer_collab.php');
                     $saved = pg_tree_search_save_design($tree_id, $item['_tree'], (int) $user['id']);
                 } else {
+                    // A form widget's fields follow it on every page at once.
+                    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_widget_settle.php');
+                    $options_were = pg_form_widget_options(json_decode((string) db_value("SELECT tree_json FROM shared_components WHERE id = '" . $tree_id . "'"), true));
                     $saved = pg_tree_search_save_component($tree_id, $item['_tree']);
+                    if ($saved) {
+                        $form_messages = array_merge($form_messages, pg_form_widget_settle($tree_id, (int) $user['id'], array('options' => $options_were)));
+                    }
                 }
                 if ($saved) {
                     $number_of_items++;
@@ -1070,6 +1077,9 @@ if (!$_POST) {
             $liveform->add_notice(h(lang('Some values were not saved because they are longer than the field allows') . ': ' . implode(', ', $too_long)));
         }
 
+        foreach (array_unique($form_messages) as $form_message) {
+            $liveform->add_notice(h($form_message));
+        }
         if ($held) {
             $liveform->add_notice(h(lang('Some items were not changed because they are open in the Page Design Studio') . ': ' . implode(', ', $held)));
         }

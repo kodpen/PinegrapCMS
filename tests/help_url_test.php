@@ -126,7 +126,9 @@ function test_help_url_rows_open_their_own_section()
 		'add_erp_make'                  => 'erp-cont#makes',
 		'erp_make'                      => 'erp-cont#makes',
 		'erp_accountant'                => 'erp-cont#accountant-pack-invite',
+		'view_subscriptions'            => 'commerce#subscriptions',
 		'edit_subscription'             => 'commerce#subscriptions-change',
+		'edit_subscriptions'            => 'commerce#subscriptions-bulk',
 		'device_pairing'                => 'api#device-sessions-pairing',
 	);
 
@@ -210,7 +212,7 @@ function help_url_test_pages()
 		'commerce-cont', 'erp', 'erp-cont', 'workspace', 'workspace-cont', 'api',
 		'security', 'artifact-canvas', 'claude',
 		'site-keeper', 'assistant', 'flows', 'data-tables', 'store-automation',
-		'storefront-api',
+		'storefront-api', 'translated-pictures',
 	);
 }
 

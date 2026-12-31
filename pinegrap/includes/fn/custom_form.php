@@ -2177,6 +2177,10 @@ function pg_cf_translate_flag($wanted, $type, $stored = null)
  * id in $settings['__keep_answers'] stays too, marked as no longer asked:
  * from then on it is neither asked about nor in 'kept'.
  *
+ * With $settings['__fields_only'] a form that is there is left on or off as
+ * it is, and with $settings['__hold_fields'] no field is deleted, answered
+ * or not. A row and choices that already hold what is written are left alone.
+ *
  * Every field is an array with the keys pg_cf_load_page_fields() returns.
  * Returns array('written', 'created', 'deleted', 'orphaned', 'lost_values',
  * 'kept').
@@ -2193,7 +2197,8 @@ function pg_cf_sync_page_form($page_id, $fields, $form_name, $user_id, $settings
         $form_name = (string)db_value("SELECT page_name FROM page WHERE page_id = '$page_id' LIMIT 1");
     }
     $share_with = (isset($settings['__share_with']) && is_array($settings['__share_with'])) ? $settings['__share_with'] : array();
-    if (!pg_cf_ensure_form_page($page_id, $form_name, $share_with)) return $result;
+    if ((empty($settings['__fields_only']) || !db_value("SELECT page_id FROM custom_form_pages WHERE page_id = '$page_id' LIMIT 1"))
+        && !pg_cf_ensure_form_page($page_id, $form_name, $share_with)) return $result;
 
     // Guard rail, on the server where it counts: a form that belongs to a
     // LIVE page of its own is only rendered here, never rewritten from here.
@@ -2225,8 +2230,7 @@ function pg_cf_sync_page_form($page_id, $fields, $form_name, $user_id, $settings
     $existing = array();
     $old_list = array();
     foreach ((array)db_items(
-        "SELECT id, name, label, type, wysiwyg, contact_field, rss_field, office_use_only"
-         . ($has_translate ? ", translate_values" : "") . ($has_rules ? ", rules" : "") . " FROM form_fields
+        "SELECT * FROM form_fields
          WHERE page_id = '$page_id' AND form_type = 'custom'
          ORDER BY sort_order ASC, id ASC") as $row) {
         $existing[(int)$row['id']] = $row;
@@ -2333,13 +2337,15 @@ function pg_cf_sync_page_form($page_id, $fields, $form_name, $user_id, $settings
 
         if ($id > 0) {
             if (pg_form_field_leaves_index($existing[$id]['office_use_only'], $set['office_use_only'])) $leaves_index = true;
-            $pairs = array();
-            foreach ($set as $col => $val) {
-                $pairs[] = '`' . $col . '` = ' . (($val === null && $col === 'rules') ? 'NULL' : "'" . e($val) . "'");
+            if (!pg_cf_row_holds($existing[$id], $set)) {
+                $pairs = array();
+                foreach ($set as $col => $val) {
+                    $pairs[] = '`' . $col . '` = ' . (($val === null && $col === 'rules') ? 'NULL' : "'" . e($val) . "'");
+                }
+                $pairs[] = "user = '$user_id'";
+                $pairs[] = 'timestamp = UNIX_TIMESTAMP()';
+                db("UPDATE form_fields SET " . implode(', ', $pairs) . " WHERE id = '$id'");
             }
-            $pairs[] = "user = '$user_id'";
-            $pairs[] = 'timestamp = UNIX_TIMESTAMP()';
-            db("UPDATE form_fields SET " . implode(', ', $pairs) . " WHERE id = '$id'");
         } else {
             $set['form_type'] = 'custom';
             $set['page_id']   = $page_id;
@@ -2375,7 +2381,7 @@ function pg_cf_sync_page_form($page_id, $fields, $form_name, $user_id, $settings
     $may_go  = array_diff(pg_form_answers_word(isset($settings['__delete_answers']) ? $settings['__delete_answers'] : null), $stay);
     foreach ($gone as $id => $row) {
         $count = isset($answers[$id]) ? $answers[$id] : 0;
-        if ($count > 0 && !in_array((int)$id, $may_go, true)) {
+        if (($count > 0 || !empty($settings['__hold_fields'])) && !in_array((int)$id, $may_go, true)) {
             // Nobody said these answers may go: the row and its answers stay.
             // A question the person chose to take off that way is remembered
             // as such and reported no more.
@@ -2415,6 +2421,23 @@ function pg_cf_sync_page_form($page_id, $fields, $form_name, $user_id, $settings
     if ($leaves_index) pg_search_index_rebuild_soon();
 
     return $result;
+}
+
+/**
+ * Whether a stored row already holds these values, so writing them would
+ * change nothing. A column the row was not read with counts as different.
+ * Pure.
+ *
+ * @param array $row
+ * @param array $set column => value
+ * @return bool
+ */
+function pg_cf_row_holds($row, $set)
+{
+    foreach ($set as $col => $val) {
+        if (!array_key_exists($col, $row) || ($row[$col] === null) !== ($val === null) || (string)$row[$col] !== (string)$val) return false;
+    }
+    return true;
 }
 
 /**
@@ -2511,7 +2534,7 @@ function pg_cf_stored_choices($field_id)
     }
     $out = array();
     foreach ((array)db_items(
-        "SELECT id, label, value, email_address, upload_folder_id, target_form_field_id
+        "SELECT id, label, value, email_address, default_selected, sort_order, upload_folder_id, target_form_field_id
          FROM form_field_options WHERE form_field_id = '$field_id' ORDER BY sort_order, id") as $row) {
         $row['targets'] = isset($targets[(int)$row['id']]) ? $targets[(int)$row['id']] : array();
         $out[] = $row;
@@ -2908,6 +2931,14 @@ function pg_cf_write_field_options($page_id, $field_id, $type, $options)
                 'upload_folder_id'     => (string)$folder),
             'targets' => $target_values);
     }
+
+    // The choices are there as they are written: their rows stay.
+    $changed = count($stored) !== count($choices);
+    foreach ($choices as $i => $choice) {
+        $changed = $changed || !pg_cf_row_holds($stored[$i], array_diff_key($choice['row'], array('page_id' => true)))
+            || $stored[$i]['targets'] !== array_map('strval', $choice['targets']);
+    }
+    if (!$changed) return;
 
     // Old rows go whatever the new type is: a field that stopped being a pick
     // list must not keep choices nothing reads.
@@ -6296,6 +6327,38 @@ function _pg_cf_wanted_fields($widgets, $page_id, $existing)
 }
 
 /**
+ * The fields to write with what each renamed option was, read from the
+ * widget as it stood before (pg_form_widget_options()). A new option that
+ * took a renamed one's old text is told apart from it. Pure.
+ *
+ * @param array $wanted _pg_cf_wanted_fields()
+ * @param array $were   element id => array('value', 'label')
+ * @return array
+ */
+function pg_cf_options_were($wanted, $were)
+{
+    foreach ($wanted as $key => $field) {
+        $renamed = array();
+        $options = isset($field['options']) ? (array)$field['options'] : array();
+        foreach ($options as $i => $option) {
+            $was = (!empty($option['key']) && isset($were[$option['key']])) ? $were[$option['key']] : null;
+            if ($was === null || ($was['value'] === (string)$option['value'] && $was['label'] === (string)$option['label'])) continue;
+            // No address was typed: the choice keeps the one it has.
+            $options[$i]['choice'] = array('from' => $was, 'was' => '', 'mail' => '');
+            $renamed[] = $was['value'];
+        }
+        if (!$renamed) continue;
+        foreach ($options as $i => $option) {
+            if (!empty($option['key']) && !isset($were[$option['key']]) && in_array((string)$option['value'], $renamed, true)) {
+                $options[$i]['choice'] = array('from' => null, 'was' => '', 'mail' => '');
+            }
+        }
+        $wanted[$key]['options'] = $options;
+    }
+    return $wanted;
+}
+
+/**
  * Make the page's form_fields rows match what its custom_form widgets draw.
  *
  * Run on every page save, after the page tree is written. The field list is
@@ -6309,6 +6372,8 @@ function _pg_cf_wanted_fields($widgets, $page_id, $existing)
  *
  * $settings are the form-level settings the editor sent for this page (name,
  * notification address, confirmation...); an empty array writes none.
+ * With '__fields_only' (includes/fn/form_widget_settle.php) a form that is
+ * there keeps its row and its name, and no other page is written.
  *
  * A page with no form widget of its own is left untouched - the form it may
  * have had is not this function's to delete. Returns the writer's result plus
@@ -6324,6 +6389,10 @@ function pg_cf_reconcile_page_form($page_id, $user_id, $settings = array())
     if (empty($widgets)) return $none;
 
     $wanted = _pg_cf_wanted_fields($widgets, $page_id, pg_cf_load_page_fields($page_id));
+
+    // Whether this save is the one that creates the form (sample records go
+    // only into a form made just now).
+    $had_form = (bool)db_value("SELECT id FROM custom_form_pages WHERE page_id = '$page_id' LIMIT 1");
 
     // A widget saved with a name stands on all its pages under that name:
     // this page takes it, and so do the other pages it stands on.
@@ -6341,7 +6410,9 @@ function pg_cf_reconcile_page_form($page_id, $user_id, $settings = array())
         $mail_sent[$page_id] = true;
     }
     unset($settings['choice_mail']);
-    $shared = _pg_cf_widget_shared_name($widgets, $page_id);
+    if (!empty($settings['__options_were'])) $wanted = pg_cf_options_were($wanted, $settings['__options_were']);
+    $fields_only = !empty($settings['__fields_only']);
+    $shared = ($fields_only && $had_form) ? array('name' => '', 'pages' => array()) : _pg_cf_widget_shared_name($widgets, $page_id);
     if ($shared['name'] !== '') {
         $settings['form_name']    = pg_cf_free_form_name($shared['name'], $shared['pages']);
         $settings['__share_with'] = $shared['pages'];
@@ -6368,16 +6439,12 @@ function pg_cf_reconcile_page_form($page_id, $user_id, $settings = array())
         if ($form_name === '') $form_name = (string)db_value("SELECT page_name FROM page WHERE page_id = '$page_id' LIMIT 1");
     }
 
-    // Whether this save is the one that creates the form (sample records go
-    // only into a form made just now).
-    $had_form = (bool)db_value("SELECT id FROM custom_form_pages WHERE page_id = '$page_id' LIMIT 1");
-
     $res = pg_cf_sync_page_form($page_id, array_values($wanted), $form_name, (int)$user_id, $settings);
     $res['synced'] = true;
 
     // The same name on the widget's other pages that already have a form;
     // their fields, settings and submissions are left as they are.
-    if ($shared['name'] !== '' && empty($res['read_only'])) {
+    if ($shared['name'] !== '' && empty($res['read_only']) && !$fields_only) {
         $others = array_diff(array_map('intval', $shared['pages']), array($page_id));
         if ($others) {
             db("UPDATE custom_form_pages SET form_name = '" . e($settings['form_name']) . "'

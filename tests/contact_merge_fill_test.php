@@ -71,12 +71,12 @@ function test_contact_merge_group_opt_out_only_for_an_explicit_zero()
 	pg_assert_false(pg_contact_merge_group_opted_out('1'), 'an opt_in row of 1 is subscribed');
 }
 
-function test_merge_contacts_uses_the_shared_rules_in_both_branches()
+function test_merge_contacts_writes_every_group_the_same_way()
 {
 	$source = pg_test_function_source('merge_contacts');
 
-	pg_assert_same(2, substr_count($source, 'pg_contact_merge_columns('), 'both branches fill the blank columns');
-	pg_assert_same(2, substr_count($source, 'pg_contact_merge_write('), 'both branches write a merge the same way');
+	pg_assert_same(1, substr_count($source, 'pg_contact_merge_columns('), 'with an account or without one the blank columns are filled');
+	pg_assert_same(1, substr_count($source, 'pg_contact_merge_write('));
 }
 
 function test_contact_merge_group_plan_keeps_an_opt_out_without_a_membership()
@@ -253,7 +253,7 @@ function test_contact_merge_keeps_two_earning_affiliates_apart()
 	pg_assert_false(pg_contact_merge_affiliate_code_lost(array($approved, $row(5, '1', ' aaa ')), array('AAA')), 'the same code twice is one code');
 	pg_assert_false(pg_contact_merge_affiliate_code_lost(array($none, $row(5, '1', '')), array()), 'approved without a code is no affiliate');
 
-	pg_assert_same(2, substr_count(pg_test_function_source('merge_contacts'), 'pg_contact_merge_refused('), 'both branches ask before they merge');
+	pg_assert_same(1, substr_count(pg_test_function_source('pg_contact_merge_plan'), 'pg_contact_merge_refused('), 'every group is asked before it is merged');
 }
 
 // Both screens that merge say with one text what was merged and why a group

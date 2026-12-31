@@ -10,7 +10,7 @@ module: output
 - `<software>/llms.txt` has no file: the web server hands it to `router.php`, which defines `PG_AGENT_GUIDE_LIST` and requires `agent_guide.php`; it always answers the list. The site root's `/llms.txt` (Site Settings, SEO, AI Crawlers) is another file and is not touched.
 
 ## Which topics does the panel door list?
-- Those a connection owned by the signed-in user could reach: route ids whose scope `api_owner_scopes($user)` holds (scope `''` always), through `pg_agent_guide_listed()`. The panel topic reads the same user's screens (`agent-guide-panel.md`).
+- Those a connection owned by the signed-in user could reach: route ids whose scope `api_owner_scopes($user)` holds (scope `''` always), through `pg_agent_guide_listed()`: `pg_agent_guide_panel_listed($user)`, which the easy-to-miss lines ask too. The panel topic reads the same user's screens (`agent-guide-panel.md`).
 - Headers: `Cache-Control: private, no-cache` (the text differs per user), `ETag` of the digest with a 304, `X-Robots-Tag: noindex`.
 
 ## Where does the panel point at it?

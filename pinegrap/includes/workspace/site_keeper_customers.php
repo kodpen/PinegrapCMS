@@ -10,7 +10,8 @@
  * contact, a card, an account or an identity number is covered, and a text
  * is cut to a length, and the answer says so. What the site itself took out
  * of a source comes whole, covered line by line. A mail to a customer is filled by the site's template,
- * so the keeper needs none of it to write one.
+ * so the keeper needs none of it to write one. What a pattern could not read
+ * to its end is no clean text: it is closed whole (ws_keeper_unread()).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -23,6 +24,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_reading.php');
 
 /** The characters of one text a visitor wrote. */
 define('WS_KEEPER_VISITOR_TEXT_MAX', 600);
@@ -167,14 +169,46 @@ function ws_keeper_form_fields($result, $duty = '')
 }
 
 /**
+ * Counts the values an answer closes or leaves out because they could not be
+ * read: the number alone, for the run's record.
+ *
+ * @param int|null $more so many more; null begins anew
+ * @return int those counted until now, null: before it began anew
+ */
+function ws_keeper_unread($more = 0)
+{
+    static $count = 0;
+    $was = $count;
+    $count = ($more === null) ? 0 : ($count + (int) $more);
+
+    return ($more === null) ? $was : $count;
+}
+
+/**
+ * A job's config with so many more of them. Pure.
+ *
+ * @param array $config
+ * @param int   $more
+ * @return array
+ */
+function ws_keeper_unread_in($config, $more)
+{
+    $kept = (array) ($config['keeper'] ?? array());
+    $config['keeper'] = array('unread' => (int) ($kept['unread'] ?? 0) + (int) $more) + $kept;
+
+    return $config;
+}
+
+/**
  * Is this number an identity number of Turkey, by its check digits? Pure.
  *
  * @param string $digits
+ * @param bool   $read   ws_keeper_reading()
  * @return bool
  */
-function ws_keeper_identity_number($digits)
+function ws_keeper_identity_number($digits, &$read = null)
 {
-    if (!preg_match('/\A[1-9]\d{10}\z/', (string) $digits)) {
+    if (!ws_keeper_reading('match', '/\A[1-9]\d{10}\z/', $digits, $read)) {
         return false;
     }
 
@@ -189,36 +223,63 @@ function ws_keeper_identity_number($digits)
  * A text with what identifies or reaches a person covered. Pure.
  *
  * @param string $text
+ * @param bool   $read set to false where it was not read to its end
+ *                     (ws_keeper_reading()): the answer is then ''
  * @return string
  */
-function ws_keeper_contacts_covered($text)
+function ws_keeper_contacts_covered($text, &$read)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/memory_secrets.php');
-    $text = ws_memory_secret_plain($text);
-    $cover = function ($match) {
-        $digits = (string) preg_replace('/\D/', '', $match[0]);
-        $held = (strlen($digits) >= 14) ? (ws_memory_secret_card_scheme($digits) && ws_memory_secret_card_check($digits)) : ws_keeper_identity_number($digits);
+    $read = ($read === null) || $read;
+    $text = (string) $text;
+    // Broken letters are put right below, which can part what belongs together.
+    ws_keeper_reading('match', '/\A/u', $text, $read);
+    $plain = $read ? ws_memory_secret_plain($text) : '';
+
+    // It gives nothing where it gave up; so does a text nobody sees.
+    if (($plain === '') && ws_keeper_reading('match', '/[^\x{00AD}\x{200B}-\x{200F}\x{2060}\x{FEFF}]/u', $text, $read)) {
+        $read = false;
+    }
+
+    $cover = function ($match) use (&$read) {
+        $digits = ws_keeper_reading('replace', '/\D/', $match[0], $read, '');
+
+        if (strlen($digits) >= 14) {
+            $held = ws_memory_secret_card_scheme($digits) && ws_memory_secret_card_check($digits);
+            $read = $read && (preg_last_error() === PREG_NO_ERROR);
+        } else {
+            $held = ws_keeper_identity_number($digits, $read);
+        }
 
         return $held ? WS_KEEPER_COVERED : $match[0];
     };
 
-    $text = (string) preg_replace('/[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+/u', WS_KEEPER_COVERED, $text);
-    $text = (string) preg_replace('/(?<![\p{L}\p{N}])[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){3,7}(?: ?[A-Z0-9]{1,3})?(?![\p{L}\p{N}])/u', WS_KEEPER_COVERED, $text);
-    $text = (string) preg_replace_callback('/(?<!\d)\d(?:[ .-]?\d){10,18}(?!\d)/', $cover, $text);
+    $text = ws_keeper_reading('replace', '/[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+/u', $plain, $read, WS_KEEPER_COVERED);
+    $text = ws_keeper_reading('replace', '/(?<![\p{L}\p{N}])[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){3,7}(?: ?[A-Z0-9]{1,3})?(?![\p{L}\p{N}])/u', $text, $read, WS_KEEPER_COVERED);
+    $text = ws_keeper_reading('replace', '/(?<!\d)\d(?:[ .-]?\d){10,18}(?!\d)/', $text, $read, $cover);
     // A phone: ten digits and more in groups, or with its country's code.
-    return (string) preg_replace('/(?<![\p{L}\d])(?:\+\d{1,3}[ ().-]{0,3}|00\d{1,3}[ ().-]{1,3}|0 ?)\(?\d{2,4}\)?(?:[ ().\/-]{0,3}\d{2,4}){2,4}(?!\d)/u', WS_KEEPER_COVERED, $text);
+    $text = ws_keeper_reading('replace', '/(?<![\p{L}\d])(?:\+\d{1,3}[ ().-]{0,3}|00\d{1,3}[ ().-]{1,3}|0 ?)\(?\d{2,4}\)?(?:[ ().\/-]{0,3}\d{2,4}){2,4}(?!\d)/u', $text, $read, WS_KEEPER_COVERED);
+
+    return $read ? $text : '';
 }
 
 /**
  * A visitor's text, covered and on its length. What still reads as a secret
- * or a contact after that is left out whole. Pure.
+ * or a contact after that is left out whole, and so is a text that could not
+ * be read.
  *
  * @param string $text
  * @return string
  */
 function ws_keeper_visitor_text($text)
 {
-    $text = ws_keeper_contacts_covered($text);
+    $text = ws_keeper_contacts_covered($text, $read);
+
+    if (!$read) {
+        ws_keeper_unread(1);
+
+        return WS_KEEPER_COVERED;
+    }
 
     if (mb_strlen($text) > WS_KEEPER_VISITOR_TEXT_MAX) {
         $text = mb_substr($text, 0, WS_KEEPER_VISITOR_TEXT_MAX) . '…';
@@ -230,8 +291,9 @@ function ws_keeper_visitor_text($text)
 /**
  * A text the site put together and bounded itself, covered as a visitor's is
  * but on its whole length: a line that still reads as a secret goes alone,
- * and a paragraph only where its lines together make one. A data block
- * (pg_ai_data_block()) is framed anew after that. Pure.
+ * and a paragraph only where its lines together make one. With a line that
+ * could not be read the whole text is closed. A data block
+ * (pg_ai_data_block()) is framed anew after that.
  *
  * @param string $text
  * @return string
@@ -244,26 +306,45 @@ function ws_keeper_bounded_text($text)
     $covered = function ($part) {
         return (ws_memory_secret_kind($part) !== '') ? WS_KEEPER_COVERED : $part;
     };
-    $lines = array_map(function ($line) use ($covered) {
-        return $covered(ws_keeper_contacts_covered($line));
-    }, explode("\n", $body));
+    $read = true;
+    $lines = array();
 
-    $text = implode("\n\n", array_map($covered, explode("\n\n", implode("\n", $lines))));
+    foreach (explode("\n", $body) as $line) {
+        $line = ws_keeper_contacts_covered($line, $read);
+
+        if (!$read) {
+            break;
+        }
+
+        $lines[] = $covered($line);
+    }
+
+    $text = $read ? implode("\n\n", array_map($covered, explode("\n\n", implode("\n", $lines)))) : '';
+    $bare = pg_ai_data_unframed($text);
+
+    // A text with something in it comes back empty only where it was not read.
+    if (!$read || (($bare === '') && ($text !== ''))) {
+        ws_keeper_unread(1);
+        $text = $bare = WS_KEEPER_COVERED;
+    }
 
     // Covering takes letters out, so the frame is made last.
-    return ($open !== '') ? pg_ai_data_block(substr($open, 3, -4), $text) : pg_ai_data_unframed($text);
+    return ($open !== '') ? pg_ai_data_block(substr($open, 3, -4), $text) : $bare;
 }
 
 /**
  * A data block's opening line, its text and its closing line; of any other
- * text the two are ''. Pure.
+ * text, and of one that could not be read apart, the two are '' and the whole
+ * is its text. Pure.
  *
  * @param string $text
  * @return string[] open, body, close
  */
 function ws_keeper_block_parts($text)
 {
-    return preg_match('/\A(<<<([a-z0-9 ]+)>>>\n)(.*)(\n<<<end \2>>>)\z/s', (string) $text, $found) ? array($found[1], $found[3], $found[4]) : array('', (string) $text, '');
+    $found = ws_keeper_reading('match', '/\A(<<<([a-z0-9 ]+)>>>\n)(.*)(\n<<<end \2>>>)\z/s', $text, $read);
+
+    return $found ? array($found[1], $found[3], $found[4]) : array('', (string) $text, '');
 }
 
 /**
@@ -326,7 +407,7 @@ function ws_keeper_visitor_cut($part)
 /**
  * An answer that may hold a visitor's words: the parts named for a person
  * left out, every text through ws_keeper_visitor_text(); in a reading of the
- * site the team's notes too. Pure.
+ * site the team's notes too. A part whose name could not be read goes out.
  *
  * @param mixed  $part
  * @param string $kind   of read_site or read_module, '' for another answer
@@ -353,11 +434,13 @@ function ws_keeper_visitor_part($part, $kind = '', $fields = array(), $in = '')
     }
 
     foreach ($part as $key => $value) {
+        $read = true;
+
         if (($kind !== '') && is_string($key)) {
             // The note beside a list's rows, or beside what was read, is the tool's own.
             $own = ($in === '') && (isset($part['read']) || (($key === 'note') && isset($part['data'])));
 
-            if ((preg_match(WS_KEEPER_NOTE_PARTS, $key) && !$own && !in_array($key, $told, true)) || in_array($in . '/' . $key, $names, true)) {
+            if ((ws_keeper_reading('match', WS_KEEPER_NOTE_PARTS, $key, $read) && !$own && !in_array($key, $told, true)) || in_array($in . '/' . $key, $names, true)) {
                 continue;
             }
 
@@ -365,9 +448,12 @@ function ws_keeper_visitor_part($part, $kind = '', $fields = array(), $in = '')
         }
 
         // An address of the site's own is where to look, not where one lives.
-        $path = ($key === 'address') && is_string($value) && preg_match('~\A(?:https?://|/)~i', $value);
+        $path = ($key === 'address') && is_string($value) && ws_keeper_reading('match', '~\A(?:https?://|/)~i', $value, $read);
+        $person = is_string($key) && !$path && ws_keeper_reading('match', WS_KEEPER_PERSON_PARTS, $key, $read);
 
-        if (!is_string($key) || $path || !preg_match(WS_KEEPER_PERSON_PARTS, $key)) {
+        if (!$read) {
+            ws_keeper_unread(1);
+        } elseif (!$person) {
             $out[$key] = ws_keeper_visitor_part($value, $kind, $fields, (is_string($key) && !in_array($key, array('data', 'read'), true)) ? $key : $in);
         }
     }
@@ -414,7 +500,21 @@ function ws_keeper_answer($row, $name, $args, $result)
 {
     $job = (((int) ($row['assist_job_id'] ?? 0) > 0) && is_array($result)) ? ws_assist_job((int) $row['assist_job_id']) : null;
 
-    return ($job && pg_user_id_is_keeper($job['actor_id'] ?? 0)) ? ws_keeper_answer_of($name, $args, $result, (string) ($job['node_id'] ?? '')) : $result;
+    if (!$job || !pg_user_id_is_keeper($job['actor_id'] ?? 0)) {
+        return $result;
+    }
+
+    ws_keeper_unread(null);
+    $told = ws_keeper_answer_of($name, $args, $result, (string) ($job['node_id'] ?? ''));
+    $unread = ws_keeper_unread(null);
+
+    if ($unread > 0) {
+        ws_assist_config_change((int) $job['id'], function ($config) use ($unread) {
+            return ws_keeper_unread_in($config, $unread);
+        });
+    }
+
+    return $told;
 }
 
 /**
@@ -446,7 +546,11 @@ function ws_keeper_answer_of($name, $args, $result, $duty = '')
 
     if (($name === 'search_records') && is_array($result['results'] ?? null)) {
         foreach ($result['results'] as $index => $found) {
-            $of = preg_match('/\A<#([a-z_]+):\d+>\z/', (string) ($found['tag'] ?? ''), $tag) ? $tag[1] : $type;
+            $read = true;
+            $tag = ws_keeper_reading('match', '/\A<#([a-z_]+):\d+>\z/', $found['tag'] ?? '', $read);
+            // A tag that could not be read may be a person's.
+            $of = $read ? ($tag[1] ?? $type) : 'user';
+            ws_keeper_unread($read ? 0 : 1);
             $result['results'][$index] = isset($kinds[$of]) ? ws_keeper_customer_record((array) $found, $of) : $found;
         }
 

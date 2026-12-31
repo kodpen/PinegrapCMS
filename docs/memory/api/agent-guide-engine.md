@@ -5,17 +5,17 @@ module: agent_guide, agent_guide_start
 ---
 
 ## What is the guide, and where does a topic live?
-- `pg_agent_guide_registry()` (`includes/fn/agent_guide.php`) names nine topics: start, designer, 3d, content, forms, store, workspace, erp, panel. Each: title, when (one sentence), module (`''`, store, workspace, erp, `drawing_3d` while 3D is offered), tools (route id prefixes), file.
+- `pg_agent_guide_registry()` (`includes/fn/agent_guide.php`) names ten topics: start, designer, 3d, content, forms, store, workspace, erp, panel, easy_to_miss. Each: title, when (one sentence), module (`''`, store, workspace, erp, `drawing_3d` while 3D is offered), tools (route id prefixes), file.
 - Sub-topics (`<id>/<name>`, declared by `pg_agent_guide_<id>_subtopics()`): `designer/assistant-recipes.md`, `agent-guide-job-recipes.md`, `agent-guide-content-recipes.md`.
 - A topic's text is built by its own file, `includes/fn/agent_guide_<id>.php`, declaring `pg_agent_guide_<id>_sections()`: a list of `id` (`[a-z_]`), `heading`, `lines`. A line is text, or `array('text', 'module')` kept only while that module is on. A topic whose file is not there is not listed: adding a topic is adding its file.
-- Built in #10710 (plan ai-guide, AG1) with start; content, forms and store: `agent-guide-areas.md`; designer, workspace, erp and panel: their files, listed in `agent-guide-overview.md`.
+- Built in #10710; each topic's memory file is listed in `agent-guide-overview.md`.
 
 ## How does a line name a tool?
 - As `{tool:route.id}`; the engine writes the tool's name (dots as underscores). `tests/agent_guide_test.php` fails on a named route that is no route or no MCP tool, so a renamed route cannot leave the guide behind. Never type a tool name in a line by hand.
 - For a caller over `GET /guide` or `guide_read`, a tool its scopes do not cover is marked or its line left out: `agent-guide-tools-by-scope.md`.
 
 ## Who sees which topic?
-- `pg_agent_guide_listed()`: the file is there, the module is on, and a topic with tool prefixes is listed only to a caller whose scopes cover a route starting with one. start and panel (no prefixes) are listed to everyone.
+- `pg_agent_guide_listed()`: the file is there, the module is on, and a topic with tool prefixes is listed only to a caller whose scopes cover a route starting with one. start, panel and easy_to_miss (no prefixes) are listed to everyone.
 
 ## What does GET /guide answer?
 - `guide.read` (`includes/api/resources/guide.php`): `topic` and `section` optional. Answer `version`, `digest` (16 hex of sha256 of `text`), `topic`, `section`, `topics` (the listed ids), `text` (Markdown; headings end `(#section)`). Without topic: the topic list.
@@ -33,4 +33,4 @@ module: agent_guide, agent_guide_start
 
 ## Which sizes hold?
 - `pg_agent_guide_sizes()`, held by the test: topic list 1,536 bytes, a topic 4,096, the opening instructions 3,072. A subject that needs more is a second topic.
-- Measured: start 3,812 bytes with every module on (2026-12-30); the whole list 1,532 (2026-12-30): a further one needs shorter `when`s; the opening instructions 2,881 (the two guide lines 354).
+- Measured 2026-12-31: start 3,867 bytes with every module on; the whole list 1,534: a further one needs shorter `when`s; the opening instructions 2,881 (the two guide lines 354).

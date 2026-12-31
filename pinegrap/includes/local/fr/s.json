@@ -7038,6 +7038,7 @@
     "Store credit earned": "Avoir gagné",
     "Store credit earned by referrals": "Avoir gagné par parrainage",
     "Store credit earned: {var:1}": "Avoir gagné : {var:1}",
+    "Store credit ends soon": "Un avoir expire bientôt",
     "Store credit expired on {var:1} with {var:2} unused.": "Avoir expiré le {var:1} avec {var:2} non utilisés.",
     "Store credit expires": "L’avoir expire",
     "Store credit given": "Avoir accordé",

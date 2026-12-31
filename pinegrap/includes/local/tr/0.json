@@ -192,6 +192,7 @@
     "1 page": "1 sayfa",
     "1 page changed since the last publish": "Son yayından bu yana 1 sayfa değişti",
     "1 page could not be checked": "1 sayfa denetlenemedi",
+    "1 page could not be checked: run the Publish check before you publish.": "1 sayfa denetlenemedi: yayınlamadan önce Yayın denetimi'ni çalıştırın.",
     "1 page is made.": "1 sayfa yapıldı.",
     "1 page is made; the others wait as sketches.": "1 sayfa yapıldı; diğerleri taslak çizim olarak bekliyor.",
     "1 page is on the site": "1 sayfa sitede",

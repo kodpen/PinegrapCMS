@@ -3812,6 +3812,8 @@ function pg_designer_resolve_tab_values($value, $tab_ids)
  * tab: picking a page in a widget's settings writes the widget row at once
  * and leaves the page's own tree and settings as they were. Such a page is
  * read from its stored tree, and only when some widget still holds a key.
+ *
+ * Returns the ids of the widgets written.
  */
 function pg_designer_resolve_tab_refs($pages, $tab_ids)
 {
@@ -3825,7 +3827,7 @@ function pg_designer_resolve_tab_refs($pages, $tab_ids)
     // A '_' in the pattern matches any character, which only widens the
     // match; the tree walker reads the key exactly.
     $tree_like = "(tree_json LIKE '%\"page_id\":\"tab:%' OR tree_json LIKE '%\"ref\":\"tab:%')";
-    if (!(int)db_value("SELECT COUNT(*) FROM shared_components WHERE system_region_config LIKE '%\"tab:%' OR $tree_like")) return;
+    if (!(int)db_value("SELECT COUNT(*) FROM shared_components WHERE system_region_config LIKE '%\"tab:%' OR $tree_like")) return array();
     $sids = array();
     foreach ((array)$pages as $p) {
         if (!is_array($p)) continue;
@@ -3835,7 +3837,7 @@ function pg_designer_resolve_tab_refs($pages, $tab_ids)
             $find_ids(pg_page_tree_json((int)$p['page_id']), $sids);
         }
     }
-    if (empty($sids)) return;
+    if (empty($sids)) return array();
 
     // The components inside the ones found, level by level; a cycle or a
     // chain deeper than the renderer draws (8) stops here as it does there.
@@ -3850,6 +3852,7 @@ function pg_designer_resolve_tab_refs($pages, $tab_ids)
         $frontier = array_diff_key($nested, $sids);
         $sids += $frontier;
     }
+    $written = array();
     $rows = db_items("SELECT id, system_region_config, tree_json FROM shared_components
                       WHERE id IN (" . implode(',', array_keys($sids)) . ")
                         AND (system_region_config LIKE '%tab:%' OR $tree_like)");
@@ -3875,7 +3878,9 @@ function pg_designer_resolve_tab_refs($pages, $tab_ids)
             SET " . implode(', ', $set) . ",
                 updated_at = " . time() . "
             WHERE id = '" . (int)$row['id'] . "' LIMIT 1");
+        $written[] = (int)$row['id'];
     }
+    return $written;
 }
 
 /**
@@ -4527,7 +4532,8 @@ function pg_designer_screen_post($ctx)
     foreach ($id_map as $m) {
         if ($m['key'] !== '' && $m['page_id'] > 0) $tab_ids[$m['key']] = (int)$m['page_id'];
     }
-    pg_designer_resolve_tab_refs($pages, $tab_ids);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_widget_settle.php');
+    $tab_ref_widgets = pg_designer_resolve_tab_refs($pages, $tab_ids);
     pg_designer_resolve_page_tab_refs($pages, $id_map, $tab_ids, $locked_pages);
     // A design file limited to some pages names a page saved for the first
     // time by its tab, the same way (pg_design_asset_on_page()).
@@ -4559,12 +4565,7 @@ function pg_designer_screen_post($ctx)
             ));
         }
         if (!empty($cf_res['deleted'])) {
-            $warnings[] = lang(array(
-                'string' => '{var:1} form field{suffix:1} deleted, along with {var:2} submitted value{suffix:2}.',
-                'vars'   => array((int)$cf_res['deleted'], (int)$cf_res['lost_values']),
-                'suffix' => array((int)$cf_res['deleted'] === 1 ? '' : 's',
-                                  (int)$cf_res['lost_values'] === 1 ? '' : 's'),
-            ));
+            $warnings[] = pg_form_deleted_message($cf_res['deleted'], $cf_res['lost_values']);
         }
         // An answer that came in after the question was asked, for one.
         if (!empty($cf_res['kept']) && pg_designer_is_full($user)) {
@@ -4581,33 +4582,13 @@ function pg_designer_screen_post($ctx)
         $cf_set['__keep_answers'] = $form_answers_keep;
         pg_cf_reconcile_page_form($cf_page_id, $user['id'], $cf_set);
     }
-    foreach (pg_cf_notify_email_refused() as $cf_addresses) {
-        $warnings[] = lang(array(
-            'string' => 'The notification addresses of a form were not saved: {var:1}. Together they take at most 100 characters.',
-            'vars'   => array(strip_tags($cf_addresses)),
-        ));
-    }
-    if ($cf_refused = pg_cf_choice_mail_refused()) {
-        $warnings[] = lang(array(
-            'string' => 'These addresses for the choices of a form were not saved: {var:1}. Each has to be an e-mail address, and the addresses of one choice take at most 100 characters.',
-            'vars'   => array(strip_tags(implode(', ', $cf_refused))),
-        ));
-    }
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_upload_folder.php');
-    if (($cf_folder_refused = pg_form_upload_folder_refused_text()) !== '') $warnings[] = $cf_folder_refused;
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_binding_save.php');
-    if (($cf_binding_refused = pg_cf_contact_field_refused_text()) !== '') $warnings[] = $cf_binding_refused;
-    foreach (pg_cf_option_notes() as $cf_note) {
-        // Plain text where a message is markup: an option may be "a < b".
-        $cf_text = strtr($cf_note['text'], array('<' => '‹', '>' => '›'));
-        if ($cf_note['warning']) $warnings[] = $cf_text;
-        else $notes[] = $cf_text;
-    }
-    foreach (pg_cf_quiz_refused() as $cf_label) {
-        $warnings[] = lang(array(
-            'string' => 'The right answers of the field "{var:1}" do not fit in 255 characters and were not saved. The answer it had stays; a field that had none is not scored.',
-            'vars'   => array(strip_tags($cf_label)),
-        ));
+    $cf_said = pg_form_save_messages();
+    $warnings = array_merge($warnings, $cf_said['warnings']);
+    $notes = array_merge($notes, $cf_said['notes']);
+    // A form widget that named one of this save's new pages stands on other
+    // pages too, and their fields take the page only now.
+    foreach ($tab_ref_widgets as $cf_widget_id) {
+        $warnings = array_merge($warnings, pg_form_widget_settle($cf_widget_id, $user['id'], array('skip' => array_keys($cf_jobs))));
     }
 
     // The "Use as a collection" switch of a form a Form List View or Form

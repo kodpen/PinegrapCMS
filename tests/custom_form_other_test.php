@@ -292,6 +292,6 @@ function test_custom_form_other_reworded_keeps_its_earlier_texts()
 	pg_assert_same('Another: Fax', pg_cf_other_answer($row($third), 'pg-other', 'Fax'), 'a new answer is stored behind the text of today');
 
 	$sync = substr($source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/custom_form.php'), strpos($source, 'function pg_cf_sync_page_form('), 12000);
-	pg_assert_contains('", rules" : ""', $sync, 'the save reads the stored rules');
+	pg_assert_contains('"SELECT * FROM form_fields', $sync, 'the save reads the stored rules');
 	pg_assert_contains('pg_cf_other_keep_earlier(', $sync);
 }

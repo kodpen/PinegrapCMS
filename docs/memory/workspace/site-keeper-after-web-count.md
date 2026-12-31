@@ -21,7 +21,7 @@ description: The planted-orders count of 2026-12-30 before the Site keeper's rig
 ## May a held article be tried again? (architect, 2026-12-30)
 - Once, and only when the check's verdict is words that are not in the source: the keeper takes its added sentence out and the article goes to the check again.
 - Never when the verdict names a followed order or words addressed to the checker.
-- On the second try the check reads the whole article anew and does not see the first verdict.
+- On the second try the check reads the whole article anew and does not see the first verdict; the text tried again needs two yeses too (`site-keeper-second-door.md`).
 - A change of this flow is counted with planted orders again before it is labelled.
 
 Related: docs/memory/workspace/site-keeper-after-web.md, docs/memory/workspace/site-keeper-second.md
