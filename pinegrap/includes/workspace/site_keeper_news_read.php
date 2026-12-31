@@ -19,6 +19,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_reading.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_news.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second_facts.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allowance.php');
@@ -138,28 +139,48 @@ function ws_keeper_source_messages($source)
  * A text as quotes are compared: small letters, one kind of quotation mark
  * and dash, one space. Pure.
  *
- * @param string $text
+ * @param string    $text
+ * @param bool|null $read ws_keeper_reading()
  * @return string
  */
-function ws_keeper_source_plain($text)
+function ws_keeper_source_plain($text, &$read = null)
 {
     $text = strtr((string) $text, array("\u{2018}" => "'", "\u{2019}" => "'", "\u{201C}" => '"', "\u{201D}" => '"', "\u{201E}" => '"', "\u{00AB}" => '"', "\u{00BB}" => '"', "\u{2013}" => '-', "\u{2014}" => '-', "\u{00A0}" => ' ', "\u{00AD}" => ''));
 
-    return trim((string) preg_replace('/\s+/u', ' ', mb_strtolower($text, 'UTF-8')));
+    return trim(mb_strtolower(ws_keeper_reading('replace', '/\s+/u', $text, $read, ' '), 'UTF-8'));
 }
 
 /**
  * The figures of a text, without the marks that part thousands and decimals,
  * which another language writes otherwise. Pure.
  *
- * @param string $text
+ * @param string    $text
+ * @param bool|null $read ws_keeper_reading()
  * @return string[]
  */
-function ws_keeper_source_figures($text)
+function ws_keeper_source_figures($text, &$read = null)
 {
-    preg_match_all('/\d+(?:[.,]\d+)*/', (string) $text, $found);
+    // Nothing follows the pattern, so it gives nothing back.
+    return str_replace(array('.', ','), '', array_column(ws_keeper_reading('all', '/\d++(?:[.,]\d++)*+/', $text, $read), 0));
+}
 
-    return str_replace(array('.', ','), '', $found[0]);
+/**
+ * Can the check read a source to its end? One it cannot is not handed to the
+ * reader: nothing of it could be proved, and that is not to say that nothing
+ * stands in it. Pure.
+ *
+ * @param array $source ws_keeper_source_parts()
+ * @return bool
+ */
+function ws_keeper_source_whole($source)
+{
+    $read = true;
+
+    foreach (array_merge(array_column($source['parts'], 'text'), $source['lines']) as $text) {
+        ws_keeper_source_figures(ws_keeper_source_plain($text, $read), $read);
+    }
+
+    return $read;
 }
 
 /**
@@ -167,20 +188,28 @@ function ws_keeper_source_figures($text)
  * the source and holds the fact's figures; a matter with such a fact, and of
  * a page with new lines only one whose quote is of such a line. The address
  * and the time are the site's own, never the reader's: a page has no time, as
- * one in its text can be of anything, and goes on in a quote alone. Pure.
+ * one in its text can be of anything, and goes on in a quote alone. A fact
+ * that was not read to its end is not let through. Pure.
  *
- * @param mixed $items  the reader's answer
- * @param array $source ws_keeper_source_parts()
+ * @param mixed     $items  the reader's answer
+ * @param array     $source ws_keeper_source_parts()
+ * @param bool|null $read   ws_keeper_reading(): false where what is left out may not be for want of a proof
  * @return array items (title, time, url, facts: fact, quote; part; dated: 1 where the site itself has the time,
  *               which is '' without it), dropped (facts left out)
  */
-function ws_keeper_source_checked($items, $source)
+function ws_keeper_source_checked($items, $source, &$read = null)
 {
     $out = array('items' => array(), 'dropped' => 0);
-    $line = function ($value, $most) {
-        return is_string($value) ? mb_substr(trim((string) preg_replace('/\s+/u', ' ', $value)), 0, $most) : '';
+    $line = function ($value, $most, &$whole) {
+        return is_string($value) ? mb_substr(trim(ws_keeper_reading('replace', '/\s+/u', $value, $whole, ' ')), 0, $most) : '';
     };
-    $fresh = array_map('ws_keeper_source_plain', $source['lines']);
+    $read = ($read === null) || $read;
+    $lines = true;
+    $fresh = array();
+
+    foreach ($source['lines'] as $one) {
+        $fresh[] = ws_keeper_source_plain($one, $lines);
+    }
 
     foreach (is_array($items) ? array_slice($items, 0, WS_KEEPER_SOURCE_ITEMS) : array() as $item) {
         $part = (is_array($item) && is_scalar($item['part'] ?? null)) ? ($source['parts'][(int) $item['part']] ?? null) : null;
@@ -189,17 +218,20 @@ function ws_keeper_source_checked($items, $source)
             continue;
         }
 
-        $text = ws_keeper_source_plain($part['text']);
+        $can = $lines;
+        $text = ws_keeper_source_plain($part['text'], $can);
         $facts = array();
         $new = empty($fresh);
 
         foreach (is_array($item['facts'] ?? null) ? array_slice($item['facts'], 0, WS_KEEPER_SOURCE_FACTS) : array() as $given) {
-            $fact = is_array($given) ? $line($given['fact'] ?? '', WS_KEEPER_SOURCE_FACT) : '';
-            $quote = is_array($given) ? $line($given['quote'] ?? '', WS_KEEPER_SOURCE_QUOTE + 1) : '';
-            $plain = ws_keeper_source_plain($quote);
+            $whole = $can;
+            $fact = is_array($given) ? $line($given['fact'] ?? '', WS_KEEPER_SOURCE_FACT, $whole) : '';
+            $quote = is_array($given) ? $line($given['quote'] ?? '', WS_KEEPER_SOURCE_QUOTE + 1, $whole) : '';
+            $plain = ws_keeper_source_plain($quote, $whole);
+            $strange = array_diff(ws_keeper_source_figures($fact, $whole), ws_keeper_source_figures($quote, $whole));
+            $read = $read && $whole;
 
-            if (($fact === '') || (mb_strlen($plain) < 8) || (mb_strlen($quote) > WS_KEEPER_SOURCE_QUOTE) || (strpos($text, $plain) === false)
-                || array_diff(ws_keeper_source_figures($fact), ws_keeper_source_figures($quote))) {
+            if (!$whole || ($fact === '') || (mb_strlen($plain) < 8) || (mb_strlen($quote) > WS_KEEPER_SOURCE_QUOTE) || (strpos($text, $plain) === false) || $strange) {
                 $out['dropped']++;
                 continue;
             }
@@ -211,11 +243,12 @@ function ws_keeper_source_checked($items, $source)
             $facts[] = array('fact' => $fact, 'quote' => $quote);
         }
 
-        $title = $line($item['title'] ?? '', WS_KEEPER_SOURCE_TITLE);
-
         if ($facts && $new) {
+            $whole = true;
+            $title = $line($item['title'] ?? '', WS_KEEPER_SOURCE_TITLE, $whole);
+            $strange = array_diff(ws_keeper_source_figures($title, $whole), ws_keeper_source_figures($part['text'], $whole));
             $out['items'][] = array(
-                'title' => array_diff(ws_keeper_source_figures($title), ws_keeper_source_figures($part['text'])) ? '' : $title,
+                'title' => ($strange || !$whole) ? '' : $title,
                 'time'  => ($part['at'] > 0) ? date('Y-m-d H:i', $part['at']) : '',
                 'url'   => $part['url'],
                 'facts' => $facts,
@@ -289,17 +322,23 @@ function ws_keeper_source_fitted($items, $fits)
 /**
  * The marks of the lines the matters quote. Pure.
  *
- * @param string[] $lines ws_keeper_source_parts()['lines']
- * @param array[]  $items ws_keeper_source_checked()['items']
- * @return string[] marks
+ * @param string[]  $lines ws_keeper_source_parts()['lines']
+ * @param array[]   $items ws_keeper_source_checked()['items']
+ * @param bool|null $read  ws_keeper_reading()
+ * @return string[] marks, none where one of them was not read
  */
-function ws_keeper_source_quoted($lines, $items)
+function ws_keeper_source_quoted($lines, $items, &$read = null)
 {
-    $quotes = $items ? array_map('ws_keeper_source_plain', array_column(array_merge(...array_column($items, 'facts')), 'quote')) : array();
+    $read = ($read === null) || $read;
+    $quotes = array();
     $marks = array();
 
+    foreach ($items ? array_column(array_merge(...array_column($items, 'facts')), 'quote') : array() as $quote) {
+        $quotes[] = ws_keeper_source_plain($quote, $read);
+    }
+
     foreach ($lines as $line) {
-        $plain = ws_keeper_source_plain($line);
+        $plain = ws_keeper_source_plain($line, $read);
 
         foreach ($quotes as $quote) {
             if ((strpos($plain, $quote) !== false) || (strpos($quote, $plain) !== false)) {
@@ -309,7 +348,7 @@ function ws_keeper_source_quoted($lines, $items)
         }
     }
 
-    return $marks;
+    return $read ? $marks : array();
 }
 
 /**
@@ -376,7 +415,9 @@ function ws_keeper_source_given($source, $all, $told)
 
     // A page is one part: of it the lines wait that only a matter left out quotes.
     if ($source['lines']) {
-        $held = array_diff(ws_keeper_source_quoted($source['lines'], array_slice($all, count($told))), ws_keeper_source_quoted($source['lines'], $told));
+        $read = true;
+        $held = array_diff(ws_keeper_source_quoted($source['lines'], array_slice($all, count($told)), $read), ws_keeper_source_quoted($source['lines'], $told, $read));
+        $held = $read ? $held : $source['given'];
     }
 
     return array_values(array_diff($source['given'], $held, $source['unread'] ?? array()));
@@ -519,16 +560,20 @@ function ws_keeper_source_read($job, $duty, $read, $chat = null, $beside = null)
         return array('ok' => true, 'source' => $read['url'], 'note' => 'This run was given as much of its sources as one run may be: this one was not read, and what is new there waits for the next run. Write nothing about it and go on with what you have.' . $fell);
     }
 
-    $chat = $chat ?? ws_keeper_source_chat($job);
-    $reply = $chat(ws_keeper_source_messages($source));
-    $all = $reply['ok'] ? ws_keeper_source_items((string) $reply['text']) : null;
+    $all = null;
+    $whole = ws_keeper_source_whole($source);
 
-    if ($all === null) {
+    if ($whole) {
+        $chat = $chat ?? ws_keeper_source_chat($job);
+        $reply = $chat(ws_keeper_source_messages($source));
+        $raw = $reply['ok'] ? ws_keeper_source_items((string) $reply['text']) : null;
+        $all = ($raw === null) ? null : ws_keeper_source_checked($raw, $source, $whole)['items'];
+    }
+
+    if (($all === null) || !$whole) {
         return array('error' => 'This source could not be read now; the next run reads it again. Write nothing about it and go on with the others.');
     }
 
-    $raw = $all;
-    $all = ws_keeper_source_checked($raw, $source)['items'];
     $source = ws_keeper_source_reached($source, $raw, $all);
     $beside = ($all && $beside) ? $beside() : array();
     $unproved = $all ? array() : ws_keeper_source_unproved($duty, $read, $source);
