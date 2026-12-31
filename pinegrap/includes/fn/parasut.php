@@ -2415,7 +2415,7 @@ function parasut_export_shared_text($orders)
     $shown = implode(', ', array_slice($orders, 0, 10));
 
     if (count($orders) > 10) {
-        $shown = lang(array('string' => '{var:1} and {var:2} more', 'vars' => array($shown, count($orders) - 10)));
+        $shown = lang(array('string' => '{var:1}, and {var:2} more', 'vars' => array($shown, count($orders) - 10)));
     }
 
     return lang(array(
