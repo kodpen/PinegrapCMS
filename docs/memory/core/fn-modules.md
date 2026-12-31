@@ -1257,6 +1257,7 @@ description: Generated from the module field of the memory files: each includes/
 - `subscription_address_account`: [[subscriptions-address-hunt]], [[subscriptions-address-my-account]]
 - `subscription_address_shop`: [[subscriptions-address-hunt]], [[subscriptions-address-shop]]
 - `subscription_answers`: [[subscriptions-answers]]
+- `subscription_bulk`: [[subscriptions-bulk]]
 - `subscription_card_account`: [[subscriptions-card-of-earlier-account]]
 - `subscription_card_move`: [[subscriptions-card-moves-service]], [[subscriptions-card-of-earlier-account]], [[subscriptions-save-card-hunt]]
 - `subscription_card_saved`: [[subscriptions-overview]], [[subscriptions-save-card-checkout]], [[subscriptions-save-card-hunt]]
