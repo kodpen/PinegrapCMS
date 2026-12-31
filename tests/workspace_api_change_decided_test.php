@@ -35,7 +35,7 @@ function workspace_api_change_decided_test_run($call)
 		$code .= pg_test_function_source($name) . "\n";
 	}
 
-	$code = str_replace('mysqli_affected_rows(db::$con)', '1', $code);
+	$code = str_replace('mysqli_affected_rows(db::$con)', '$GLOBALS["took"]', $code);
 	$code = preg_replace('/^\s*require_once\(PG_FUNCTIONS_DIR[^\n]*\n/m', '', $code);
 
 	foreach (array('assist_deciders', 'assist_decide_record') as $name) {
@@ -53,12 +53,14 @@ $fresh = array('id' => 5, 'status' => 'pending', 'requested_by' => 1, 'decided_b
 $deciders = array('kind' => 'chosen', 'ids' => array(2, 4), 'need' => 'one');
 $held = '';
 $stale = false;
+// 0: somebody else took the change after it was checked.
+$took = 1;
 $people = array();
 foreach (array(1 => true, 2 => false, 3 => false, 4 => true) as $id => $opens) { $people[$id] = array('id' => $id, 'role' => 3, 'opens' => $opens); }
 function begin() { global $row, $fresh, $log, $names, $scopes, $dry; $row = $fresh; $log = array(); $names = array(); $scopes = null; $dry = false; }
 function lang($text) { return is_array($text) ? $text['string'] : $text; }
 function e($text) { return addslashes((string) $text); }
-function db($sql) { if (preg_match("/SET status = '([a-z]+)'/", $sql, $m)) { $GLOBALS['row']['status'] = $m[1]; } return true; }
+function db($sql) { if (!$GLOBALS['took']) { $GLOBALS['row']['status'] = 'applied'; return true; } if (preg_match("/SET status = '([a-z]+)'/", $sql, $m)) { $GLOBALS['row']['status'] = $m[1]; } return true; }
 function db_q($sql, $params = array()) { return true; }
 function db_item($sql) { return $GLOBALS['row']; }
 function db_items($sql) { return ($GLOBALS['row']['status'] === 'pending') ? array($GLOBALS['row']) : array(); }
@@ -198,6 +200,24 @@ function test_workspace_api_change_decided_waits_for_all()
 	pg_assert_same(array('ok', 'pending', 1, ''), $ran[0], 'the panel');
 	pg_assert_same(array('ok', 'pending', 1, ''), $ran[1], 'the API');
 	pg_assert_same(array('would be applied', 'pending', 0, ''), $ran[2]);
+}
+
+// A change no job decides that its record refuses ends at either door as the
+// press ends it: closed with its reason, not waiting on for a second press.
+function test_workspace_api_change_decided_refused_change_closes()
+{
+	$ran = workspace_api_change_decided_test_run('$fresh["assist_job_id"] = 0; $held = "The record changed."; $stale = true; $out = array($panel(1), $api(1), $api(1, null, true)); $held = "The record is gone."; $stale = false; $out[] = $panel(1); $out[] = $api(1); $out[] = $api(1, null, true);');
+
+	if ($ran === null) {
+		return;
+	}
+
+	pg_assert_same(array('The record changed.', 'stale', 0, '1'), $ran[0], 'the panel');
+	pg_assert_same(array('409 stale: The record changed.', 'stale', 0, '1'), $ran[1], 'the API');
+	pg_assert_same(array('409 stale: The record changed.', 'pending', 0, '1'), $ran[2], 'its dry run writes nothing');
+	pg_assert_same(array('The record is gone.', 'failed', 0, '1'), $ran[3], 'the panel');
+	pg_assert_same(array('422: The record is gone.', 'failed', 0, '1'), $ran[4], 'the API');
+	pg_assert_same(array('422: The record is gone.', 'pending', 0, '1'), $ran[5]);
 }
 
 // The API's own gates stay: the scope of the route, a person signed in on a
