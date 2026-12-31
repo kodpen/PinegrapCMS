@@ -1731,6 +1731,7 @@
     "Money on the account or what you owe it covers what is overdue.": "Vadesi geçeni hesaptaki para veya cariye olan borcunuz karşılıyor.",
     "Money on the account that is matched to no invoice lowered this fee by {var:1}, in its own currency and from the day it came in.": "Hesapta duran ve hiçbir faturaya tahsis edilmemiş para bu vade farkını {var:1} azalttı; para kendi para biriminde ve geldiği günden itibaren sayıldı.",
     "Money on the invoice came in inside the books locked up to {var:1} and cannot be taken off it, so the invoice cannot be cancelled; a return invoice takes it back.": "Faturadaki para {var:1} tarihine kadar kilitli defterler içinde gelmiştir ve faturadan ayrılamaz; bu yüzden fatura iptal edilemez, iade faturasıyla geri alınır.",
+    "Money on the lines is dated before that day: {var:1}. Choose an earlier day, or remove the allocation on its own screen first.": "Satırlardaki paranın tarihi o günden önce: {var:1}. Daha erken bir gün seçin veya önce tahsisi kendi ekranında kaldırın.",
     "Money out": "Para çıkışı",
     "Money out today": "Bugün çıkan",
     "Money paid for a customer and passed on, a fee or a duty: it is neither a sale nor a cost.": "Müşteri için ödenip ona yansıtılan para, bir harç ya da vergi: ne satıştır ne gider.",

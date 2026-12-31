@@ -11,6 +11,7 @@ description: The Site keeper's strip at the foot of the new dashboard's greeting
 ## What are its forms?
 - Running: pill "Running"; the jobs run today, the changes made, what waits for the person, the next wake; the day's use as a bar; "Open it" (Aç).
 - Paused: a grey pill "Paused", the sentence of the keeper screen's band, the day's use, "Open it". There is no button that lets it go on: that act has its confirmation on the keeper's screen.
+- Architect (2026-12-29): a paused keeper has a form of its own, here and in its settings row, and never reads "Set up the Site keeper"; the pause is the one it already had, nothing new.
 - Not set up: what it does and "Set up the Site keeper". This is a keeper never set up, one that ended, and one whose set-up stopped before anything was allowed (`ws_keeper_permission()['allowed']` is null).
 - A day whose share cannot be read (`from` is `unread`) has no bar: an empty or a full one would be a false figure.
 

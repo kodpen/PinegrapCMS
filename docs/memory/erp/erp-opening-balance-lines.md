@@ -21,7 +21,8 @@ module: erp_opening_lines, erp_opening_lines_form
 
 ## How is it corrected?
 - "Change" at the line: number, dates, amount and side, by the rules of `erp-opening-balance-correction.md` (period lock, log line with the old and the new). It is refused while money is on the line and names the receipts. 0 means nothing was owed.
-- `erp.accounts.update` refuses `opening_balance` for an account with lines.
+- The opening day is changed for all lines together: `erp-opening-lines-day.md`.
+- `erp.accounts.update` refuses `opening_balance` for an account with lines, not `opening_date` alone.
 
 ## Who reads the lines?
 - The aging report, its CSV and API, the dashboard's Receivables and Payables: `erp_opening_lines_joined()` puts the open lines among the invoices. The invoice list does not show them, so such an account's figures are not linked to it.

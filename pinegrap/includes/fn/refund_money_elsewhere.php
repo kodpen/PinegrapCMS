@@ -272,6 +272,32 @@ function pg_refund_elsewhere_nothing()
 }
 
 /**
+ * A receipt with what of it stands on the order's invoice, less what the other
+ * orders of that invoice are worth: that part is taken off the receipt whole,
+ * as if it had been paid apart. Pure.
+ *
+ * @param array $receipt amount, amount_base, own
+ * @param int   $amount  what of it stands on the invoice
+ * @param int   $others  what the other orders are worth and no receipt has
+ *                       paid yet; less by what this one pays of it
+ * @return array the receipt
+ */
+function pg_refund_elsewhere_own_part(array $receipt, $amount, &$others)
+{
+    $theirs = max(0, min((int) $others, (int) $amount));
+    $others -= $theirs;
+
+    if ($theirs > 0) {
+        $receipt['amount_base'] -= (int) round($receipt['amount_base'] * $theirs / $receipt['amount']);
+        $receipt['amount'] -= $theirs;
+    }
+
+    $receipt['own'] += (int) $amount - $theirs;
+
+    return $receipt;
+}
+
+/**
  * The reader behind both.
  *
  * @param int   $order_id
@@ -338,6 +364,13 @@ function pg_refund_elsewhere_read($order_id, $amount, array $payout, $gone = '')
         return $nothing;
     }
 
+    // Of an invoice of several orders the others' money is none of this one's:
+    // it neither covers this order's refund nor counts as received for it.
+    $others = array_map(function ($invoice) use ($order_id) {
+        return erp_invoice_shares_order($invoice, $order_id)
+            ? (int) $invoice['grand_total'] - erp_invoice_returned_total((int) $invoice['id']) - erp_invoice_order_sold((int) $invoice['id'], $order_id) + erp_invoice_order_returned((int) $invoice['id'], $order_id)
+            : 0;
+    }, array_column($own ? (array) db_items("SELECT id, order_id, grand_total FROM erp_invoices WHERE id IN (" . implode(',', $own) . ")") : array(), null, 'id'));
     $dates = array();
 
     foreach ((array) db_items("SELECT s.id, s.account_txn_id, s.invoice_id, s.amount, s.doc_date, i.full_number
@@ -345,7 +378,7 @@ function pg_refund_elsewhere_read($order_id, $amount, array $payout, $gone = '')
         INNER JOIN erp_invoices i ON i.id = s.invoice_id
         ORDER BY s.id DESC") as $row) {
         if (in_array((int) $row['invoice_id'], $own, true)) {
-            $receipts[(int) $row['account_txn_id']]['own'] += (int) $row['amount'];
+            $receipts[(int) $row['account_txn_id']] = pg_refund_elsewhere_own_part($receipts[(int) $row['account_txn_id']], (int) $row['amount'], $others[(int) $row['invoice_id']]);
         } else {
             $dates[(int) $row['id']] = array((string) $row['doc_date'], (int) $row['account_txn_id']);
             $receipts[(int) $row['account_txn_id']]['others'][] = array('settlement' => (int) $row['id'], 'id' => (int) $row['invoice_id'], 'full_number' => (string) $row['full_number'], 'amount' => (int) $row['amount']);

@@ -4,7 +4,7 @@ description: Site Settings › Assistants and agents, the window "<name>'s permi
 ---
 
 ## What is the window?
-- "Edit" on a line of the row "Permissions", and "Permissions" in Pinegrap AI's drawer: the areas of Application Access with their permissions, each on a track with the stops Off, Reads, Proposes and Without asking; None, All read, All propose; what it may do in three lines; where it may be asked.
+- "Edit" on a line of the row "Permissions", and "Permissions" in Pinegrap AI's drawer: the areas of Application Access with their permissions (an area whose module is off is left out, while the row Permissions always draws seven tiles), each on a track (an area given in part reads "Custom · 4 of 6") with the stops Off, Reads, Proposes and Without asking; None, All read, All propose; what it may do in three lines; where it may be asked.
 - It took the place of the row "Changes without asking" (#23708). The old address `#pgset-ws-standing` opens the row Permissions.
 - Its body is read when it is first opened (`permission-<key>`, `ui/settings-late-fields-save-path.md`), so it adds no query and no body to the pane's first request.
 
