@@ -73,7 +73,11 @@ function pg_order_shared_invoice_refusal_html($order_id, $opens)
 {
     $refusal = h(pg_order_shared_invoice_refusal($order_id, $opens));
 
-    return (($refusal !== '') && $opens)
-        ? $refusal . ' <a href="edit_erp_invoice.php?id=' . (int) erp_order_shared_invoice($order_id)['id'] . '">' . h(lang('Open the invoice')) . '</a>'
-        : $refusal;
+    if (($refusal === '') || !$opens) {
+        return $refusal;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_orders.php');
+
+    return $refusal . ' <a href="edit_erp_invoice.php?id=' . (int) erp_order_shared_invoice($order_id)['id'] . '">' . h(lang('Open the invoice')) . '</a>';
 }
