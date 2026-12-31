@@ -57,7 +57,7 @@ function pg_agent_guide_registry() {
 	$topics = array(
 		'start' => array(
 			'title'  => 'Start here',
-			'when'   => 'First: the site\'s parts, its tools, the rules of every call.',
+			'when'   => 'First: the site\'s parts, its tools, every call\'s rules.',
 			'module' => '',
 			'tools'  => array()
 		),
@@ -82,13 +82,13 @@ function pg_agent_guide_registry() {
 		),
 		'forms' => array(
 			'title'  => 'Forms and collections',
-			'when'   => 'Before writing a submission or a record.',
+			'when'   => 'Before writing a submission or record.',
 			'module' => '',
 			'tools'  => array('forms.')
 		),
 		'store' => array(
 			'title'  => 'Store',
-			'when'   => 'Before work on products, orders or the store\'s settings.',
+			'when'   => 'Before work on products, orders or store settings.',
 			'module' => 'store',
 			'tools'  => array('products.', 'product_groups.', 'inventory.', 'orders.', 'returns.', 'withdrawals.', 'store.')
 		),
@@ -106,7 +106,13 @@ function pg_agent_guide_registry() {
 		),
 		'panel' => array(
 			'title'  => 'The panel in a browser',
-			'when'   => 'For work in the person\'s signed-in browser, not through tools.',
+			'when'   => 'For the person\'s signed-in browser.',
+			'module' => '',
+			'tools'  => array()
+		),
+		'easy_to_miss' => array(
+			'title'  => 'Easy to miss',
+			'when'   => 'Features often overlooked.',
 			'module' => '',
 			'tools'  => array()
 		)
@@ -222,6 +228,22 @@ function pg_agent_guide_route_ids($routes, $scopes) {
 	}
 
 	return $ids;
+
+}
+
+// The ids of the topics listed for a signed-in panel user (validate_user()):
+// the ones a connection of theirs could reach, by the routes whose scope
+// api_owner_scopes() lets them hand on. It loads the API's schema.
+function pg_agent_guide_panel_listed($user) {
+
+	pg_api_panel_require('scopes');
+	pg_api_panel_require('schema');
+
+	return pg_agent_guide_listed(
+		pg_agent_guide_registry(),
+		pg_agent_guide_route_ids(api_schema(), api_owner_scopes($user)),
+		pg_agent_guide_modules_on()
+	);
 
 }
 
@@ -565,7 +587,7 @@ function pg_agent_guide_topic_text($registry, $id, $modules, $section_id = '', $
 // with its id and title.
 function pg_agent_guide_list_text($registry, $listed) {
 
-	$text = "# Guide topics\nRead start first, then an area's topic before the first work in it.\n\n";
+	$text = "# Guide topics\nRead start first; an area's topic before work in it.\n\n";
 
 	foreach ($listed as $id) {
 

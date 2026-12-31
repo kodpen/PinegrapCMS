@@ -18,7 +18,7 @@
  *   GET ?kind=<name>&request=resolve&values[]=<stored value>...
  *       {kind, request, items: [{value, text, state, ...}]}
  *   POST ?kind=<name>&request=upload&folder=<id>   (token, file)
- *       {item} or {error}
+ *       {item, line?} or {error}   (line: a help line as HTML, for a picture)
  *
  * An item is {id, value, text, type, folder}; value is what a pick stores.
  * The kind decides the types, the public condition and what is stored; the
