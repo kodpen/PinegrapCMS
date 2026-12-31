@@ -1354,6 +1354,16 @@ function get_order_receipt_content($properties) {
             $output_billing_information .= h($vat_billing['note']) . '<br />';
         }
 
+        // The block is left out of an order that was sent without billing details.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_billing.php');
+        $output_billing_information .= get_submitted_form_content_with_form_fields(array('type' => 'custom_billing_form', 'order_id' => $order_id, 'skip_empty' => true));
+        $output_billing_block = pg_order_billing_shown($output_billing_information)
+            ? '<div class="billing heading">' . lang('Billing Information') . '</div>
+            <div class="billing data" style="margin-bottom: 15px">
+                ' . $output_billing_information . '
+            </div>'
+            : '';
+
         $output_unconverted_total = '';
         $output_multicurrency_disclaimer = '';
 
@@ -1462,11 +1472,7 @@ function get_order_receipt_content($properties) {
             ' . $output_multicurrency_disclaimer . '
             ' . $output_recurring_products . '
             ' . $output_applied_offers . '
-            <div class="billing heading">' . lang('Billing Information') . '</div>
-            <div class="billing data" style="margin-bottom: 15px">
-                '. $output_billing_information . '
-                ' . get_submitted_form_content_with_form_fields(array('type' => 'custom_billing_form', 'order_id' => $order_id, 'skip_empty' => true)) . '
-            </div>
+            ' . $output_billing_block . '
             ' . (($order_note !== '') ? '<div class="billing heading">' . h(lang('Order note')) . '</div>
             <div class="billing data order_note" dir="auto" style="margin-bottom: 15px">' . pg_order_note_html($order_note) . '</div>' : '') . '
             ' . $output_applied_gift_cards . '

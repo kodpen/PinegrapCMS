@@ -85,7 +85,9 @@ function submit_order($type) {
         // the cart.
         $go_to_step = function ($next_step, $form_name, $field, $message, $query = '') {
             $kept = $_SESSION['ecommerce'];
-            $step_page_id = pg_checkout_next_page_id($next_step, $kept['shopping_cart_page_id'] ?? 0, $kept[$form_name . '_page_id'] ?? 0);
+            $step_page_id = ($form_name === 'billing_information')
+                ? pg_checkout_billing_page_id($kept)
+                : pg_checkout_next_page_id($next_step, $kept['shopping_cart_page_id'] ?? 0, $kept[$form_name . '_page_id'] ?? 0);
             $url = PATH . encode_url_path(pg_live_page_name($step_page_id)) . $query;
 
             if ($step_page_id <= 0) {
@@ -168,7 +170,7 @@ function submit_order($type) {
         // payment, which this same order was sent to without them.
         if (
             !$billing_complete
-            && (pg_checkout_next_page_id('shopping_cart', $_SESSION['ecommerce']['shopping_cart_page_id'] ?? 0, $_SESSION['ecommerce']['billing_information_page_id'] ?? 0) <= 0)
+            && (pg_checkout_billing_page_id($_SESSION['ecommerce'] ?? array()) <= 0)
         ) {
             $billing_complete = 1;
 
@@ -177,6 +179,11 @@ function submit_order($type) {
             if (!pg_payment_is_return_mode($_GET['mode'] ?? '')) {
                 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_opt_in.php');
                 pg_order_opt_in_unasked_write((int) ($_SESSION['ecommerce']['order_id'] ?? 0), (USER_LOGGED_IN && !$ghost) ? (int) USER_CONTACT_ID : 0);
+
+                // A signed-in buyer's order has the name and the e-mail
+                // address the receipt, the payment service and the store need.
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_billing.php');
+                pg_order_billing_unasked_write((int) ($_SESSION['ecommerce']['order_id'] ?? 0), (USER_LOGGED_IN && !$ghost) ? (int) USER_CONTACT_ID : 0);
             }
         }
         
