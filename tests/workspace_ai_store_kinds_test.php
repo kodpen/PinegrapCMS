@@ -374,6 +374,37 @@ function test_ws_ai_store_cart_quote_names_its_products()
 	pg_assert_contains('ws_ai_store_cart_quote_text(', pg_test_function_source('ws_ai_store_show'), 'the card and the decision show it');
 }
 
+// "12 x 2" twice kept 2 units, where the same lines sent to the API add up to
+// 4; the card says the sum the link will carry.
+function test_ws_ai_store_cart_quote_adds_up_a_product_named_twice()
+{
+	$field = array('lines', array(PG_CART_QUOTE_MAX_LINES, 40), 'Products', '', 'each');
+	$products = array(12 => array('id' => 12, 'name' => 'TS-1', 'short_description' => 'Blue shirt'));
+	$twice = ws_change_value($field, array('12 x 2', '12 x 2'));
+
+	pg_assert_contains("lang('Products'), '', 'each')", pg_test_function_source('ws_ai_store_kinds'));
+	pg_assert_same(array(array('product_id' => 12, 'quantity' => 4)), pg_cart_quote_lines_clean(ws_ai_store_cart_quote_lines($twice))['lines'], 'what is written');
+	pg_assert_same(array(array('product_id' => 12, 'quantity' => 4)), ws_ai_store_cart_quote_sums($twice), 'what the card shows');
+	pg_assert_same('Blue shirt (#12) × 4', ws_ai_store_cart_quote_text(ws_ai_store_cart_quote_sums($twice), $products));
+	pg_assert_same(array(array(12, ' × 4')), ws_change_named_numbers('lines', $field, $twice), 'and to a reader without the products');
+	pg_assert_contains('ws_ai_store_cart_quote_sums(', pg_test_function_source('ws_ai_store_show'));
+	pg_assert_same(array(array('product_id' => '', 'quantity' => '')), ws_ai_store_cart_quote_sums(array('shirt')), 'lines the quote refuses stay as they were given');
+}
+
+function test_ws_ai_store_cart_quote_reads_its_lines_in_one_text()
+{
+	$field = array('lines', array(PG_CART_QUOTE_MAX_LINES, 40), 'Products', '', 'each');
+	$two = array(array('product_id' => 12, 'quantity' => 2), array('product_id' => 14, 'quantity' => 1));
+
+	foreach (array('12 x 2, 14 x 1', "12 x 2\n14 x 1", "12 x 2,\r\n14 x 1\n", array('12 x 2', '14 x 1')) as $sent) {
+		pg_assert_same($two, ws_ai_store_cart_quote_sums(ws_change_value($field, $sent)), json_encode($sent));
+	}
+
+	foreach (array('12 x 2,14 x 1', '12 x 1,5', array('12 x 2', 'shirt')) as $sent) {
+		pg_assert_contains('100000', ws_ai_store_cart_quote_refusal('create', null, array('lines' => ws_change_value($field, $sent)), 1798000000), 'refused, not guessed: ' . json_encode($sent));
+	}
+}
+
 function test_ws_ai_store_cart_quote_keeps_a_less_than_sign()
 {
 	$products = array(12 => array('id' => 12, 'name' => 'C5', 'short_description' => 'Cable <5 m, red'));

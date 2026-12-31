@@ -33,7 +33,7 @@ function ws_return_open_fields()
 {
     return array(
         'order_id'      => array('ids', 'order', lang('Order'), ''),
-        'lines'         => array('lines', array(100, 40), lang('Items to Return'), ''),
+        'lines'         => array('lines', array(100, 40), lang('Items to Return'), '', 'each'),
         'reason'        => array('enum', array_keys(pg_return_reasons()), lang('Reason'), ''),
         'customer_note' => array('long', PG_RETURN_NOTE_MAX, lang('Customer\'s note'), ''),
         'notify'        => array('bool', 0, lang('E-mail the customer that the request was received'), ''),

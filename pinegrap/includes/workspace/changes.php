@@ -1491,9 +1491,8 @@ function ws_change_value($field, $value)
             }
 
             $lines = array();
-            $ends = (($field[4] ?? '') === 'each') ? '/[\r\n]+|,(?!\d)/' : '/[\r\n,]+/';
 
-            foreach ((is_array($value) ? $value : preg_split($ends, (string) $value)) as $line) {
+            foreach ((is_array($value) ? $value : preg_split(ws_change_lines_ends($field), (string) $value)) as $line) {
                 if (!is_scalar($line)) {
                     return null;
                 }
@@ -1724,6 +1723,18 @@ function ws_change_value($field, $value)
     }
 
     return null;
+}
+
+/**
+ * What ends an entry where a field of the type 'lines' comes as one text: a
+ * new line or a comma, in a field marked 'each' no comma before a digit. Pure.
+ *
+ * @param array $field
+ * @return string a pattern
+ */
+function ws_change_lines_ends($field)
+{
+    return (($field[4] ?? '') === 'each') ? '/[\r\n]+|,(?!\d)/' : '/[\r\n,]+/';
 }
 
 /**

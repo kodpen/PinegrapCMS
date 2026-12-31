@@ -192,7 +192,7 @@ function ws_ai_store_kinds()
                 'status' => array('enum', array('cancelled'), lang('Status'), 'status'),
             ),
             'create'   => array(
-                'lines'       => array('lines', array(PG_CART_QUOTE_MAX_LINES, 40), lang('Products'), ''),
+                'lines'       => array('lines', array(PG_CART_QUOTE_MAX_LINES, 40), lang('Products'), '', 'each'),
                 'contact_id'  => array('int', array(0, 2147483647), lang('Contact'), ''),
                 'valid_until' => array('date', 0, lang('Valid until'), ''),
             ),
@@ -569,6 +569,21 @@ function ws_ai_store_cart_quote_lines($lines)
     }
 
     return $out;
+}
+
+/**
+ * A cart quote's lines as they are written, a product named twice once with
+ * its quantities added up; lines the quote refuses as they were given. Pure.
+ *
+ * @param mixed $lines list of strings, as ws_change_value() made them
+ * @return array list of product_id, quantity
+ */
+function ws_ai_store_cart_quote_sums($lines)
+{
+    $given = ws_ai_store_cart_quote_lines($lines);
+    $clean = pg_cart_quote_lines_clean($given);
+
+    return ($clean['problem'] === '') ? $clean['lines'] : $given;
 }
 
 /**
@@ -1151,7 +1166,7 @@ function ws_ai_store_show($type, $name, $value, $record_id = 0)
     }
 
     if (($type === 'cart_quote') && ($name === 'lines')) {
-        $lines = ws_ai_store_cart_quote_lines($value);
+        $lines = ws_ai_store_cart_quote_sums($value);
 
         return ws_ai_store_cart_quote_text($lines, pg_cart_quote_products($lines));
     }
