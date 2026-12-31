@@ -6,6 +6,7 @@ module: assistant_panel
 
 ## Where does the person who applied a change read what its write has to say?
 - `ws_change_apply()` answers `warnings`, plain sentences ("5 units went to order 1042"); `ws_ai_change_apply` carries them to the browser of who pressed, nobody else. The channel's decision holds only what `notice` says; what `told` says, a leave's bookings, the names of tags left out and an account's ways in are for the presser alone.
+- Only when the change is written in their own name. Approved for the person a job runs for, `ws_assist_decided_said()` leaves the sentences out of the answer.
 - A channel, a discussion, a task's Assistant part, a job's work card and its difference drawer: `changeApplied(answer, word)` in `workspace.js`, lent as a helper. The sentences are a list in the Workspace's own question dialog with OK alone, under the word that the change was applied; it stays until it is closed, and is read out as it opens (`sentences: true` of `ask()`).
 - Nothing to say: the toast with the word; an empty word (the work card, which draws itself anew) says nothing.
 - The Assistant's column and the Studio: on the applied card, under its line, as a list. `ws_talk_card_said()` puts `said` on the card of the press, without what the card says already (choices, what was found, ways in). "Apply all" puts each card's own on it. The page keeps it by the change (`heard` in `pg_assistant_cards.js`), so a redraw does not lose it; a reload does.

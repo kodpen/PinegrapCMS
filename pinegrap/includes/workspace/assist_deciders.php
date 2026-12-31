@@ -420,7 +420,29 @@ function ws_assist_decide_count($viewer, $job, $settings, $id, $decision)
 
     $done = ws_assist_decide_apply($job, ($next === 'apply_all') ? $pending : array((int) $id), false, (int) $viewer['id']);
 
-    return $done[(int) $id] ?? array('ok' => false, 'error' => lang('Somebody has already decided about this proposal.'), 'stale' => false, 'decision_id' => 0);
+    return isset($done[(int) $id])
+        ? ws_assist_decided_said($done[(int) $id], (int) $job['actor_id'], (int) $viewer['id'])
+        : array('ok' => false, 'error' => lang('Somebody has already decided about this proposal.'), 'stale' => false, 'decision_id' => 0);
+}
+
+/**
+ * The answer of a change just written, for the person whose approval
+ * completed it: what the write had to say beside the change goes to them
+ * when it was written in their own name.
+ * Pure.
+ *
+ * @param array $done   ws_change_apply()'s answer
+ * @param int   $writer the person it was written for
+ * @param int   $by     who approved it
+ * @return array
+ */
+function ws_assist_decided_said($done, $writer, $by)
+{
+    if (((int) $writer !== (int) $by) && isset($done['warnings'])) {
+        $done['warnings'] = isset($done['bookings']['text']) ? array($done['bookings']['text']) : array();
+    }
+
+    return $done;
 }
 
 /**

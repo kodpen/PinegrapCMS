@@ -115,3 +115,17 @@ function test_workspace_change_applied_said_talk_card()
 	pg_assert_contains('ws_talk_card_said(', pg_test_function_source('ws_talk_decide'));
 	pg_assert_contains('ws_talk_card_said(', pg_test_function_source('ws_talk_decide_all'), 'Apply all says it on each card');
 }
+
+// The sentences go to who pressed when the change is written in their name.
+function test_workspace_change_applied_said_own_name()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_deciders.php');
+	$done = array('ok' => true, 'warnings' => array('One', 'B'), 'bookings' => array('text' => 'B', 'label' => 'Open', 'url' => '/b'));
+
+	pg_assert_same($done, ws_assist_decided_said($done, 7, 7), 'in their own name');
+	pg_assert_same(array_merge($done, array('warnings' => array('B'))), ws_assist_decided_said($done, 7, 8));
+	pg_assert_same(array('ok' => true, 'warnings' => array(), 'bookings' => null), ws_assist_decided_said(array('ok' => true, 'warnings' => array('One'), 'bookings' => null), 7, 8));
+	pg_assert_same(array('ok' => false, 'error' => 'No'), ws_assist_decided_said(array('ok' => false, 'error' => 'No'), 7, 8), 'a refusal as it is');
+
+	pg_assert_contains("ws_assist_decided_said(\$done[(int) \$id], (int) \$job['actor_id'], (int) \$viewer['id'])", pg_test_function_source('ws_assist_decide_count'));
+}
