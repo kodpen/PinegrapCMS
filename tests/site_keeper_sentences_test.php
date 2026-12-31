@@ -22,6 +22,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_own_quotes.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_research_check.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_news_read.php');
+require_once(__DIR__ . '/helpers/stopped_patterns.php');
 
 /** What the site keeps of one quote of a page or a feed, null where it is left out. */
 function site_keeper_sentences_test_fact($text, $quote, $cut = false)
@@ -67,6 +68,34 @@ function test_site_keeper_sentences_end_only_where_it_is_sure()
 	}
 
 	pg_assert_same(null, ws_keeper_sentences("a lamp \xC3 broken"), 'a text that cannot be read has none');
+}
+
+// Where a pattern gives up, there is no sentence: never a shorter one, nor a list without its opening line.
+function test_site_keeper_sentences_not_read_to_their_end_are_none()
+{
+	$text = "Points of the day:\n- He said: \"The lamp is green. It costs 40.\"\n- Dr. Vane opens the bridge on 3. May";
+	$whole = ws_keeper_sentence_index($text, false);
+	pg_assert_same(2, count($whole['sentences']));
+	$seen = array();
+
+	for ($steps = 0; $steps <= 60; $steps++) {
+		list($index, $read) = pg_test_patterns_stopped(function () use ($text) {
+			$read = null;
+
+			return array(ws_keeper_sentence_index($text, false, $read), $read);
+		}, $steps);
+		$seen[(int) $read] = true;
+		pg_assert_true(!$read || ($index === $whole), 'read to its end, it is what it was: ' . $steps);
+	}
+
+	pg_assert_same(array(0 => true, 1 => true), array_replace(array(0 => null, 1 => null), $seen), 'some limits stop it, some do not');
+	$read = true;
+	pg_assert_same(array(null, false), array(ws_keeper_sentences("a lamp \xC3 broken", $read), $read));
+
+	$source = ws_keeper_source_parts('The lamp is green tonight.', 'https://a.example/1', array());
+	$items = array(array('part' => 1, 'title' => 'x', 'facts' => array(array('fact' => 'It is so.', 'quote' => 'The lamp is green'))));
+	$source['parts'][1]['text'] .= " \xC3";
+	pg_assert_same(array(array(), false), array(ws_keeper_source_checked($items, $source, $read)['items'], $read), 'the fact is left out and the source is not read');
 }
 
 function test_site_keeper_sentences_without_an_end_drop_the_fact()

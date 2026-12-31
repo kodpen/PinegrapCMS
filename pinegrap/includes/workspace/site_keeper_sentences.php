@@ -18,6 +18,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_reading.php');
+
 /** The most characters of the sentences one quote stands in, together; a fact that needs more is left out. */
 define('WS_KEEPER_SENTENCE', 800);
 
@@ -33,22 +35,23 @@ define('WS_KEEPER_SENTENCE_SHORT', 'approx assoc ave blvd capt corp dept etc est
  * Does the full stop after this word end a sentence? Not after a number of up
  * to three digits (a day, an ordinal, "No. 5"), a letter, a short form. Pure.
  *
- * @param string $word what stands before the full stop, back to a space
+ * @param string    $word what stands before the full stop, back to a space
+ * @param bool|null $read ws_keeper_reading()
  * @return bool
  */
-function ws_keeper_sentence_ends($word)
+function ws_keeper_sentence_ends($word, &$read = null)
 {
-    $word = (string) preg_replace('/^[^\p{L}\p{N}]+/u', '', $word);
+    $word = ws_keeper_reading('replace', '/^[^\p{L}\p{N}]+/u', $word, $read, '');
 
-    if (preg_match('/^[\d.,:\/-]+$/', $word)) {
-        return strlen((string) preg_replace('/\D/', '', $word)) > 3;
+    if (ws_keeper_reading('match', '/^[\d.,:\/-]+$/', $word, $read)) {
+        return strlen(ws_keeper_reading('replace', '/\D/', $word, $read, '')) > 3;
     }
 
     $small = mb_strtolower($word, 'UTF-8');
 
     return ($word !== '') && (mb_strlen($word) > 1) && (strpos($word, '.') === false)
-        && !((mb_strlen($word) < 5) && preg_match('/^\p{Lu}/u', $word))
-        && !preg_match('/^[bcdfghjklmnpqrstvwxyzçğşñß]+$/u', $small)
+        && !((mb_strlen($word) < 5) && ws_keeper_reading('match', '/^\p{Lu}/u', $word, $read))
+        && !ws_keeper_reading('match', '/^[bcdfghjklmnpqrstvwxyzçğşñß]+$/u', $small, $read)
         && !in_array($small, explode(' ', WS_KEEPER_SENTENCE_SHORT), true);
 }
 
@@ -57,22 +60,23 @@ function ws_keeper_sentence_ends($word)
  * small letter, goes on in the next; "\x1F" stands where a colon at a line's
  * end led on, as before a list. Pure.
  *
- * @param string $text
+ * @param string    $text
+ * @param bool|null $read ws_keeper_reading()
  * @return string[]
  */
-function ws_keeper_sentence_lines($text)
+function ws_keeper_sentence_lines($text, &$read = null)
 {
     $lines = array();
 
-    foreach (preg_split('/[\r\n]+/', str_replace("\x1F", ' ', (string) $text)) as $line) {
-        $line = trim((string) preg_replace('/\s+/u', ' ', $line));
+    foreach (ws_keeper_reading('split', '/[\r\n]+/', str_replace("\x1F", ' ', (string) $text), $read) as $line) {
+        $line = trim(ws_keeper_reading('replace', '/\s+/u', $line, $read, ' '));
         $last = count($lines) - 1;
 
         if ($line === '') {
             continue;
         }
 
-        if (($last >= 0) && (preg_match('/[:,;(\x{2013}\x{2014}-]$/u', $lines[$last]) || preg_match('/^\p{Ll}/u', $line))) {
+        if (($last >= 0) && (ws_keeper_reading('match', '/[:,;(\x{2013}\x{2014}-]$/u', $lines[$last], $read) || ws_keeper_reading('match', '/^\p{Ll}/u', $line, $read))) {
             $lines[$last] .= ((substr($lines[$last], -1) === ':') ? "\x1F " : ' ') . $line;
         } else {
             $lines[] = $line;
@@ -86,44 +90,37 @@ function ws_keeper_sentence_lines($text)
  * The sentences of a text in their order, each whole: a speech between
  * quotation marks is not cut inside them. Pure.
  *
- * @param string $text
+ * @param string    $text
+ * @param bool|null $read ws_keeper_reading()
  * @return array[]|null text, line (which line it stands in), opens (a colon at a line's end led on in it);
- *                      null where the text could not be read
+ *                      null where the text was not read to its end
  */
-function ws_keeper_sentences($text)
+function ws_keeper_sentences($text, &$read = null)
 {
-    if (!mb_check_encoding((string) $text, 'UTF-8')) {
-        return null;
-    }
-
+    $whole = mb_check_encoding((string) $text, 'UTF-8');
     $out = array();
 
-    foreach (ws_keeper_sentence_lines($text) as $number => $line) {
+    foreach ($whole ? ws_keeper_sentence_lines($text, $whole) : array() as $number => $line) {
         // Quotation marks, and the ends a sentence can have.
-        $found = preg_match_all('/(?<=^|[\s(\[])["\x{201C}\x{201E}\x{00AB}](?=\S)|["\x{201C}\x{201D}\x{00BB}]|[.!?\x{2026}\x{061F}\x{06D4}]+[\'\x{2019})\]"\x{201C}\x{201D}\x{00BB}]*(?=\s+[^\s\p{Ll}])|[\x{3002}\x{FF01}\x{FF1F}]+/u', $line, $marks, PREG_OFFSET_CAPTURE);
-
-        if ($found === false) {
-            return null;
-        }
-
+        $marks = ws_keeper_reading('all', '/(?<=^|[\s(\[])["\x{201C}\x{201E}\x{00AB}](?=\S)|["\x{201C}\x{201D}\x{00BB}]|[.!?\x{2026}\x{061F}\x{06D4}]+[\'\x{2019})\]"\x{201C}\x{201D}\x{00BB}]*(?=\s+[^\s\p{Ll}])|[\x{3002}\x{FF01}\x{FF1F}]+/u', $line, $whole, PREG_OFFSET_CAPTURE);
         $from = 0;
         $open = false;
         $cuts = array();
 
-        foreach ($marks[0] as $mark) {
-            list($sign, $at) = $mark;
-            $end = preg_match('/^[.!?\x{2026}\x{061F}\x{06D4}\x{3002}\x{FF01}\x{FF1F}]/u', $sign);
+        foreach ($marks as $mark) {
+            list($sign, $at) = $mark[0];
+            $end = ws_keeper_reading('match', '/^[.!?\x{2026}\x{061F}\x{06D4}\x{3002}\x{FF01}\x{FF1F}]/u', $sign, $whole);
 
             if (!$end) {
-                $open = !$open && preg_match('/(?:^|[\s(\[])$/', substr($line, 0, $at));
+                $open = !$open && ws_keeper_reading('match', '/(?:^|[\s(\[])$/', substr($line, 0, $at), $whole);
                 continue;
             }
 
-            $open = $open && !preg_match('/["\x{201C}\x{201D}\x{00BB}]/u', $sign);
+            $open = $open && !ws_keeper_reading('match', '/["\x{201C}\x{201D}\x{00BB}]/u', $sign, $whole);
             $word = substr($line, $from, $at - $from);
             $word = (string) substr($word, (int) strrpos(' ' . $word, ' '));
 
-            if (!$open && (($sign[0] !== '.') || (strncmp($sign, '..', 2) === 0) || ws_keeper_sentence_ends($word))) {
+            if (!$open && (($sign[0] !== '.') || (strncmp($sign, '..', 2) === 0) || ws_keeper_sentence_ends($word, $whole))) {
                 $cuts[] = substr($line, $from, $at + strlen($sign) - $from);
                 $from = $at + strlen($sign);
             }
@@ -140,7 +137,9 @@ function ws_keeper_sentences($text)
         }
     }
 
-    return $out;
+    $read = (($read === null) || $read) && $whole;
+
+    return $whole ? $out : null;
 }
 
 /**
@@ -148,10 +147,11 @@ function ws_keeper_sentences($text)
  * of. A row starts with a bullet, a number or a letter; without one, the lines
  * of one sentence each after a line that ended in a colon are rows. Pure.
  *
- * @param array[] $sentences ws_keeper_sentences()
+ * @param array[]   $sentences ws_keeper_sentences()
+ * @param bool|null $read      ws_keeper_reading()
  * @return array[] the same with list: the opening sentence's place, null for none
  */
-function ws_keeper_sentence_lists($sentences)
+function ws_keeper_sentence_lists($sentences, &$read = null)
 {
     $in = array_count_values(array_column($sentences, 'line'));
     $marked = null;
@@ -160,7 +160,7 @@ function ws_keeper_sentence_lists($sentences)
     foreach ($sentences as $n => $sentence) {
         $same = ($n > 0) && ($sentences[$n - 1]['line'] === $sentence['line']);
 
-        if (preg_match('/^(?:[*+\x{2022}\x{2023}\x{25E6}\x{25AA}\x{25CF}\x{00B7}\x{2013}\x{2014}-]|\(?(?:\d{1,3}|\p{L})[.)])\s/u', $sentence['text'])) {
+        if (ws_keeper_reading('match', '/^(?:[*+\x{2022}\x{2023}\x{25E6}\x{25AA}\x{25CF}\x{00B7}\x{2013}\x{2014}-]|\(?(?:\d{1,3}|\p{L})[.)])\s/u', $sentence['text'], $read)) {
             $marked = ($marked === null) ? $n - 1 : $marked;
         } elseif (!$same) {
             $marked = null;
@@ -182,20 +182,20 @@ function ws_keeper_sentence_lists($sentences)
  * A text made ready to be asked for the sentences of its quotes. Words are
  * compared as ws_keeper_source_plain() has them. Pure.
  *
- * @param string $text
- * @param bool   $cut  whether the site read the text not to its end: its last sentence has none then
- * @return array sentences (text, plain, at: where it stands in plain, whole, list: ws_keeper_sentence_lists()), plain;
- *               empty where the text could not be read
+ * @param string    $text
+ * @param bool      $cut  whether the site read the text not to its end: its last sentence has none then
+ * @param bool|null $read ws_keeper_reading()
+ * @return array sentences (text, plain, at: where it stands in plain, whole, list: ws_keeper_sentence_lists()), plain
  */
-function ws_keeper_sentence_index($text, $cut)
+function ws_keeper_sentence_index($text, $cut, &$read = null)
 {
     $out = array('sentences' => array(), 'plain' => '');
-    $read = array_filter((array) ws_keeper_sentences($text), function ($sentence) {
-        return ws_keeper_source_plain($sentence['text']) !== '';
+    $all = array_filter((array) ws_keeper_sentences($text, $read), function ($sentence) use (&$read) {
+        return ws_keeper_source_plain($sentence['text'], $read) !== '';
     });
 
-    foreach (ws_keeper_sentence_lists(array_values($read)) as $sentence) {
-        $plain = ws_keeper_source_plain($sentence['text']);
+    foreach (ws_keeper_sentence_lists(array_values($all), $read) as $sentence) {
+        $plain = ws_keeper_source_plain($sentence['text'], $read);
         $out['plain'] .= ($out['plain'] !== '') ? ' ' : '';
         $out['sentences'][] = array('text' => $sentence['text'], 'plain' => $plain, 'at' => strlen($out['plain']), 'whole' => true, 'list' => $sentence['list']);
         $out['plain'] .= $plain;

@@ -226,7 +226,7 @@ function ws_keeper_source_checked($items, $source, &$read = null)
         $text = ws_keeper_source_plain($part['text'], $can);
         $facts = array();
         $new = empty($fresh);
-        $index = ws_keeper_sentence_index($part['text'], !empty($part['cut']));
+        $index = ws_keeper_sentence_index($part['text'], !empty($part['cut']), $can);
 
         foreach (is_array($item['facts'] ?? null) ? array_slice($item['facts'], 0, WS_KEEPER_SOURCE_FACTS) : array() as $given) {
             $whole = $can;

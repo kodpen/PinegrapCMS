@@ -37,6 +37,7 @@ function _site_keeper_reading_files()
 		'site_keeper_research_check.php' => array(),
 		'site_keeper_second_facts.php' => array(),
 		'site_keeper_news_read.php'   => array(),
+		'site_keeper_sentences.php'   => array(),
 		'site_keeper_plan.php'        => array(),
 		'site_keeper_second_try.php'  => array(),
 		'site_keeper_second_try_guard.php' => array(),
