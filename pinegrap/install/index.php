@@ -2649,7 +2649,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 		'id' => 'reinstall_software',
 		'value' => '1',
 		'class' => 'no-bs pg-checkbox'
-	)));
+	)), (!empty($_SESSION['software']['install']['reinstall_tables'])) ? (array) $_SESSION['software']['install']['reinstall_tables'] : array());
 
 	// The starter sites that ship with the software are offered separately from the backups that an
 	// administrator has made, so the person who is installing can tell the two apart.
@@ -4058,6 +4058,20 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			return problems;
 		}
 
+		// The question of the Summary about what the entered database holds: a site, tables of another
+		// program that would be replaced, or nothing. What was agreed to for one is asked again
+		// for the other.
+		function pg_install_show_reinstall(answer) {
+			var box = $("#pg_reinstall_box");
+			var tables = answer.tables || "";
+			var asked = (answer.state === "warning");
+			if ((!asked) || ($("#pg_reinstall_tables").text() !== tables)) { $("#reinstall_software").prop("checked", false); }
+			$("#pg_reinstall_tables").text(tables);
+			box.find("[data-kind=site]").toggleClass("d-none", tables !== "");
+			box.find("[data-kind=tables]").toggleClass("d-none", tables === "");
+			box.toggleClass("d-none", !asked);
+		}
+
 		// As soon as the database step is left we ask the server whether a site is already in that
 		// database, so the question about replacing it is asked here instead of after the install
 		// button was pressed.
@@ -4071,12 +4085,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 				db_password: $("#db_password").val(),
 				db_database: $("#db_database").val()
 			}, null, "json").done(function(answer) {
-				if (answer.state === "warning") {
-					$("#pg_reinstall_box").removeClass("d-none");
-				} else if (answer.state === "ok") {
-					$("#pg_reinstall_box").addClass("d-none");
-					$("#reinstall_software").prop("checked", false);
-				}
+				if ((answer.state === "ok") || (answer.state === "warning")) { pg_install_show_reinstall(answer); }
 			});
 		}
 
@@ -4108,8 +4117,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 				db_database: $("#db_database").val()
 			}, null, "json").done(function(answer) {
 				if ((answer) && ((answer.state === "ok") || (answer.state === "warning"))) {
-					$("#pg_reinstall_box").toggleClass("d-none", answer.state !== "warning");
-					if (answer.state === "ok") { $("#reinstall_software").prop("checked", false); }
+					pg_install_show_reinstall(answer);
 					next();
 					return;
 				}
@@ -5393,12 +5401,16 @@ else {
 					// initialize variable
 					$software_installed = false;
 
+					$install_live_tables = array();
+
 					// get all tables in database in order to determine if software is already installed in new database
 					$query = "SHOW TABLES";
 
 					$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
 
 					while ($row = mysqli_fetch_row($result)) {
+
+						$install_live_tables[] = $row[0];
 
 						if (($row[0] == 'config') || ($row[0] == 'page') || ($row[0] == 'user')) {
 
@@ -5407,6 +5419,11 @@ else {
 						}
 
 					}
+
+					// Tables of another program that the installation would replace.
+					$install_replaced_tables = pg_install_replaced_tables($install_live_tables, get_tables());
+
+					$_SESSION['software']['install']['reinstall_tables'] = $install_replaced_tables;
 
 					// if software is already installed in new database (the installation's own site,
 					// whose versions this request continues, is not one to confirm again)
@@ -5432,6 +5449,17 @@ else {
 
 						// else software is not already installed
 						
+					}
+					elseif (count($install_replaced_tables) > 0) {
+
+						$_SESSION['software']['install']['reinstall'] = true;
+
+						if ($liveform->get_field_value('reinstall_software') != '1') {
+
+							$liveform->mark_error('reinstall_software', h(pg_install_replaced_tables_text($install_replaced_tables)));
+
+						}
+
 					}
 					else {
 
@@ -7868,6 +7896,8 @@ function output_install_database_test() {
 
 	$table_count = 0;
 
+	$live_tables = array();
+
 	$result = @mysqli_query($connection, "SHOW TABLES");
 
 	if ($result != false) {
@@ -7875,6 +7905,8 @@ function output_install_database_test() {
 		while ($row = mysqli_fetch_row($result)) {
 
 			$table_count++;
+
+			$live_tables[] = $row[0];
 
 			if (($row[0] == 'config') || ($row[0] == 'page') || ($row[0] == 'user')) {
 
@@ -7888,7 +7920,18 @@ function output_install_database_test() {
 
 	@mysqli_close($connection);
 
-	if ($site_found == true) {
+	$replaced_tables = pg_install_replaced_tables($live_tables, get_tables());
+
+	if (count($replaced_tables) > 0) {
+
+		$response['state'] = 'warning';
+
+		$response['tables'] = pg_install_table_names_text($replaced_tables);
+
+		$response['message'] = pg_install_replaced_tables_text($replaced_tables);
+
+	}
+	elseif ($site_found == true) {
 
 		$response['state'] = 'warning';
 
