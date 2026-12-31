@@ -26,7 +26,7 @@ module: contact_number_since
 - A place that reads a card by a record's contact number asks, or stands in the list of `tests/contact_card_readers_test.php`.
 
 ## Which rows does a reader keep all the same?
-- A marketing refusal: it goes on stopping mail and SMS under the number. A permission does not go on.
+- A marketing refusal: it goes on stopping mail and SMS under the number.
 - What only prints a record's `contact_id`, and what writes.
 
 ## What is kept between requests?
@@ -36,7 +36,6 @@ module: contact_number_since
 - A number whose contact the passive contacts rule deleted: the rule's line names no number.
 - A number given again before the audit trail existed, or whose delete line is already gone: read as one holder's.
 - Once the retention empties a line, its name is gone, so a person who got their own number back counts as a new holder.
-- A score or figure stored earlier changes at its job's next pass.
 
 ## How fast is it?
 - 100,000 contacts, 420,000 audit lines, 20,000 deleted numbers (MariaDB 10.11): first read 0.94 s, later 0.04 s; one number under 1 ms. (confirmed 1, 2026-12-31)
