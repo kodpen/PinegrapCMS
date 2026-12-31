@@ -191,13 +191,15 @@ foreach (array(
 	'CREATE TABLE ws_mail_conversations (id INT, box_id INT DEFAULT 1, customer_email TEXT DEFAULT \'\', customer_name TEXT, customer_phone TEXT, contact_id INT, user_id INT, created_at INT)',
 	'CREATE TABLE ws_mail_items (id INT, conversation_id INT, direction TEXT, from_name TEXT)',
 	"INSERT INTO contacts (id, first_name, last_name, email_address, mobile_phone) VALUES (20, 'Hasan', 'Ay', 'hasan@example.com', '0171 5000010'), (21, 'Ilke', 'Er', 'ilke@example.com', '0171 5000011'), (22, 'Jale', 'Un', 'jale@example.com', '0171 5000012'),
-		(23, 'Kaan', 'Su', 'kaan@example.com', '0171 5000013'), (24, 'Lale', 'Oz', 'lale@example.com', '0171 5000014'), (25, 'Mert', 'Oz', 'mert@example.com', '0171 5000014')",
+		(23, 'Kaan', 'Su', 'kaan@example.com', '0171 5000013'), (24, 'Lale', 'Oz', 'lale@example.com', '0171 5000014'), (25, 'Mert', 'Oz', 'mert@example.com', '0171 5000014'),
+		(26, 'Nihal', 'Er', 'nihal@example.com', '0171 5000015')",
 	"INSERT INTO ws_mail_conversations (id, customer_name, customer_phone, contact_id, user_id, created_at) VALUES (801, 'Ayla', '491715000010', 1, 0, 300), (802, 'Haso', '491715000010', 20, 0, 300), (803, 'HASAN ay', '491715000010', 0, 0, 300), (804, 'Zeki', '491715000010', 99, 0, 300),
 		(805, '', '491715000010', 0, 9, 300), (806, 'Eski', '491715000010', 3, 0, 450), (807, 'Cem', '491715000010', 3, 0, 700),
 		(811, 'Ilk', '491715000011', 21, 0, 300), (812, 'ILK', '491715000011', 0, 0, 300), (813, 'Baska Biri', '491715000011', 0, 0, 300), (814, 'ilk abla', '491715000011', 0, 0, 300), (815, 'Ilk abla', '491719999998', 21, 0, 300),
 		(821, '', '491715000012', 0, 0, 300), (822, 'Jale Un', '491715000012', 0, 0, 300),
 		(831, 'Kaan', '491715000013', 23, 0, 300), (832, 'Kaan', '491715000013', 23, 0, 300), (833, 'Kaan', '491715000013', 23, 0, 300), (834, 'Ayla', '491715000013', 1, 0, 300),
-		(841, '', '491715000014', 24, 0, 300), (842, '', '491715000014', 25, 0, 300), (843, '', '491715000014', 0, 0, 300), (844, 'Zeki', '491715000014', 99, 0, 300)",
+		(841, '', '491715000014', 24, 0, 300), (842, '', '491715000014', 25, 0, 300), (843, '', '491715000014', 0, 0, 300), (844, 'Zeki', '491715000014', 99, 0, 300),
+		(851, 'NIHAL er', '491715000015', 99, 0, 300), (852, '', '491715000015', 99, 0, 300), (853, 'Nihos', '491715000015', 3, 0, 450), (854, 'nihos', '491719999997', 26, 0, 300)",
 	"INSERT INTO ws_mail_items VALUES (1, 831, 'in', 'Kaan'), (2, 831, 'in', 'Ali V'), (3, 832, 'in', 'Kaan'), (4, 832, 'out', 'Staff'), (5, 833, 'in', 'Kaan'), (6, 833, 'in', 'kaan  SU'), (7, 833, 'in', 'Kaptan'), (8, 834, 'in', 'Ayla'), (9, 834, 'in', 'Ali V')",
 	"INSERT INTO whatsapp_inbox VALUES (640, 300, '491715000013', 'Kaptan', 23), (641, 300, '491715000013', 'Kaan', 23)",
 	"INSERT INTO record_revisions VALUES (1, 101, '{\"201\":[\"Line@example.com\"]}'), (2, 102, '{\"201\":[\"line@example.com\"],\"202\":[\"line@example.com\"]}'), (3, 103, '{\"202\":[\"line@example.com\"]}')",
@@ -308,7 +310,7 @@ function of_talks(array $input)
 	);
 }
 
-foreach (array('hasan' => 20, 'ilke' => 21, 'jale' => 22, 'kaan' => 23, 'lale' => 24) as $who => $id) {
+foreach (array('hasan' => 20, 'ilke' => 21, 'jale' => 22, 'kaan' => 23, 'lale' => 24, 'nihal' => 26) as $who => $id) {
 	$got['talks'][$who] = of_talks(array('contact_id' => $id));
 	$got['talks'][$who . '_ticked'] = of_talks(array('contact_id' => $id, 'number_only' => true));
 }
