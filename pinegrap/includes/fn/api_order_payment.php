@@ -192,7 +192,14 @@ function pg_api_order_pay($order_id, array $what, array $io = array())
             'recurring'   => $io['recurring']($order_id),
             'customer_id' => (int) $what['customer_id'],
             'ip'          => $what['address'],
-            'opened'      => $write,
+            // The write says nothing of an order that was completed meanwhile, so
+            // the row is read back: one that does not keep the id is not charged.
+            'opened'      => function ($id) use ($write, $io, $order_id) {
+                $write($id);
+                $kept = $io['order']($order_id);
+
+                return is_array($kept) && ((string) $kept['status'] === 'incomplete') && ((string) $kept['transaction_id'] === (string) $id);
+            },
             'dropped'     => function () use ($write) {
                 $write('');
             },

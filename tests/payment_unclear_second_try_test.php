@@ -24,7 +24,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/payment_earlier.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/api_order_payment.php');
 
 // One confirm over the storefront API; $order is the row it reads and writes.
-function payment_second_try_test_pay($stripe, &$order, $token, &$did)
+function payment_second_try_test_pay($stripe, &$order, $token, &$did, array $io = array())
 {
 	$did = array();
 	$note = function ($what) use (&$did) {
@@ -34,7 +34,7 @@ function payment_second_try_test_pay($stripe, &$order, $token, &$did)
 	return pg_api_order_pay(438, array(
 		'method' => 'Credit/Debit Card', 'driver' => 'stripe', 'totals' => array('total' => 4714), 'acceptance' => '', 'address' => '', 'token' => $token,
 		'return_to' => '', 'app_id' => 7, 'customer_id' => 0,
-	), array(
+	), $io + array(
 		'order'     => function () use (&$order) { return $order; },
 		'write'     => function ($id, $totals, $method, $driver, $acceptance, $address, $transaction_id) use (&$order) {
 			$order = array('transaction_id' => $transaction_id, 'payment_method' => $method) + $order;
@@ -79,6 +79,29 @@ function test_payment_second_try_lost_charge_is_not_charged_again()
 	$stripe->lose = array();
 	payment_second_try_test_pay($stripe, $order, 'ctoken_2Second', $did);
 	pg_assert_same(1, $stripe->charged, 'a new card token is no new payment');
+}
+
+function test_payment_second_try_order_that_does_not_keep_the_payment_is_not_charged()
+{
+	foreach (array('completed meanwhile' => array('status' => 'complete', 'transaction_id' => 'pi_other'), 'the id was not written' => array(), 'gone' => null) as $label => $meanwhile) {
+		$stripe = new Payment_Second_Try_Stripe();
+		$order = payment_second_try_test_order();
+		$answer = payment_second_try_test_pay($stripe, $order, 'ctoken_1First', $did, array(
+			// As pg_order_placing_figures(): true, also when no row was changed.
+			'write' => function ($id, $totals, $method, $driver, $acceptance, $address, $transaction_id) use (&$order, $meanwhile) {
+				if ($transaction_id !== '') {
+					$order = ($meanwhile === null) ? null : $meanwhile + $order;
+				}
+
+				return true;
+			},
+		));
+
+		pg_assert_same('declined', $answer['status'], $label);
+		pg_assert_same(0, $stripe->charged, $label);
+		pg_assert_same(array(), preg_grep('#/confirm$#', $stripe->calls), $label . ': no confirm is sent');
+		pg_assert_same(1, count(preg_grep('#/cancel$#', $stripe->calls)), $label . ': the opened payment is cancelled');
+	}
 }
 
 function test_payment_second_try_waits_while_the_service_does_not_say()

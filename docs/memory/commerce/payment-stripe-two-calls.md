@@ -6,7 +6,7 @@ module: payments, payment_earlier
 
 ## In what order does a charge go? (`pg_payment_stripe_pay_with()`)
 - Create the PaymentIntent (key `pg-pi-`, BLIK `pg-pi-blik-`), write its id into `orders.transaction_id`, confirm it (key `pg-pi-confirm-`, `pg-pi-blik-confirm-`). Cards, a held payment, wallets, Link, local methods, BLIK and a plan's first charge go this way.
-- The caller hands over the writing in `$payment['opened']` and `['dropped']` (`pg_payment_order_keeps()`); the website also writes method, figures and documents then. An order that cannot keep the id is not charged.
+- The caller hands over the writing in `$payment['opened']` and `['dropped']` (`pg_payment_order_keeps()`); the website also writes method, figures and documents then. The row is read back: an order that does not hold the id, or is no longer `incomplete`, is not charged and the payment is cancelled (`pg_api_order_pay()` does the same; its write answers true also when it changed no row).
 - Not this way: a renewal is one call repeated under its key (`pg_payment_stripe_charge_call()`), a card saved without a charge is a SetupIntent.
 - Why: created and confirmed in one call, a lost answer left no id on the order, and a second try charged again.
 

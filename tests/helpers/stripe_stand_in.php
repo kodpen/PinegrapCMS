@@ -35,6 +35,7 @@ class Payment_Second_Try_Stripe
 {
 	public $intents = array();
 	public $by_key = array();
+	public $calls = array();
 	public $charged = 0;
 	public $lose = array();
 	public $refuse = false;
@@ -43,6 +44,7 @@ class Payment_Second_Try_Stripe
 	public function http()
 	{
 		return function ($secret, $method, $path, $params, $key) {
+			$this->calls[] = $method . ' ' . $path;
 			$body = $this->answer($method, $path, $params, $key);
 
 			foreach ($this->lose as $lost) {
