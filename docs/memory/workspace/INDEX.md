@@ -1118,6 +1118,7 @@
 - site-keeper-second-door.md: A yes of the Site keeper's second check opens a publication only with the very facts and text it was given; a publication needs two; whose facts stand behind a change, what a run opened included [decision: here]
 - site-keeper-second-facts.md: The Site keeper's second check reads the quotes of the sources an article was written from (site_keeper_second_facts.php), and which publication waits for want of them [decision: here]
 - site-keeper-second-pictures.md: What the Site keeper's second check is given of a change's pictures (site_keeper_pictures.php), and which pictures wait for a person because their words cannot be read [decision: here]
+- site-keeper-second-twice-count.md: The count of 2026-12-31 on the landed code of the Site keeper's second check asking twice (#23792): what two yeses let through, what clean articles lost, what the second question costs
 - site-keeper-second-ways.md: Which ways of reading of a Site keeper's run count as sources for its second check (ws_keeper_facts_ways()); what a new tool or kind has to name
 - site-keeper-second.md: The Site keeper's second check before a write (site_keeper_second.php), one mail a matter to a customer, and what the quiet hours hold and a tick writes (site_keeper_held.php) [decision: here]
 - site-keeper-seen.md: "Seen" on the Site keeper's urgent mails (site_keeper_seen.php), the next address, the administrators, "Away until"

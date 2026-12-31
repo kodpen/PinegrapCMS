@@ -141,6 +141,7 @@
 - mobile-api-shelved.md: Team-device API work for the closed-source Pinegrap Mobile app (restarted 2026-10-24 outside this repo): what exists (M1–M7), M8 given out beside the other plans, decisions, how its needs arrive
 - named-tax-parts.md: Plan (owner 2026-12-24, poll 477): a tax zone holds any number of named taxes (GST + QST, CGST + SGST), an order keeps each one's amount, every paper and report names them; steps NT1-NT8
 - one-invoice-several-orders-readers.md: Plan one-invoice-several-orders, steps OI2-OI9: the files each reader step converts, what every step proves, the door's screen in words
+- one-invoice-several-orders-rulings.md: Plan one-invoice-several-orders, rulings made while OI3-OI8 are written: one order of a joint invoice paid apart, a part payment, the e-document's total and tax, the rate
 - one-invoice-several-orders.md: Plan (#20545; owner 2026-12-28, into 2026.11.0 on 2026-12-30): one sales invoice for several orders of one account, made on Orders without an Invoice; steps OI1-OI10
 - open-version-schema-census.md: Plan (owner 2026-12-15): before the launch, every table, column, index and row that only 2026.11.0's migration adds and nothing uses any more leaves the step that adds it
 - panel-fluent-drawing.md: Plan (2026-12-21): the panel stays fluent in a browser without graphics acceleration; steps FL1 a covered page stands still, FL2 the light drawing, FL3 the census and its test
