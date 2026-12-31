@@ -104,17 +104,20 @@ function erp_order_returned_invoice_free($order_id)
  * each with its returns.
  *
  * @param int $order_id
- * @return array rows of id, full_number, gift_card_total, returns (rows of id
- *               and full_number)
+ * @return array erp_invoices rows with returns (rows of id and full_number)
  */
 function erp_order_invoices_let_go($order_id)
 {
-    $current = erp_invoice_for_order((int) $order_id);
+    $ids = array_diff(erp_invoices_of_order((int) $order_id), array(erp_invoice_for_order((int) $order_id)));
     $invoices = array();
 
-    foreach ((array) db_items("SELECT id, full_number, grand_total, gift_card_total FROM erp_invoices
-        WHERE order_id = '" . (int) $order_id . "' AND direction = 'sales' AND doc_type = 'invoice' AND status NOT IN ('cancelled', 'draft') AND id <> '" . $current . "'
-        ORDER BY id") as $invoice) {
+    foreach ($ids ? (array) db_items("SELECT * FROM erp_invoices
+        WHERE id IN (" . implode(',', $ids) . ") AND direction = 'sales' AND doc_type = 'invoice' AND status NOT IN ('cancelled', 'draft')
+        ORDER BY id") : array() as $invoice) {
+        if (count(erp_invoice_orders($invoice)) > 1) {
+            continue;
+        }
+
         $returns = erp_invoice_returns((int) $invoice['id']);
 
         if (erp_order_flow_returned_in_full((int) $invoice['grand_total'], erp_invoice_returned_total((int) $invoice['id']), count($returns))) {

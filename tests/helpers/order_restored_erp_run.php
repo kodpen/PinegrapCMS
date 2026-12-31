@@ -48,6 +48,7 @@ function pg_log_lang($text) { return lang($text); }
 function log_activity($text) { $GLOBALS['did'][] = 'log: ' . $text; }
 function db_items($sql) { global $pdo; return $pdo->query($sql)->fetchAll(\PDO::FETCH_ASSOC); }
 function db_item($sql) { return db_items($sql)[0] ?? null; }
+function db_values($sql) { return array_map(function ($row) { return reset($row); }, db_items($sql)); }
 function db_value($sql) { $row = db_item($sql); return $row ? reset($row) : null; }
 function erp_query($sql) { global $pdo; return $pdo->exec($sql); }
 function erp_db_error() { return 'error'; }
@@ -67,7 +68,7 @@ function erp_settlement_allocate($data) { $GLOBALS['did'][] = 'tied ' . $data['a
 
 // The functions of the real files these stories go through.
 foreach (array(
-	'invoice_orders' => array('erp_invoice_of_order', 'erp_invoice_last_of_order'),
+	'invoice_orders' => array('erp_invoice_of_order', 'erp_invoice_last_of_order', 'erp_invoices_of_order'),
 	'order_bridge' => array('erp_invoice_for_order'),
 	'returns' => array('erp_invoice_returns', 'erp_invoice_returned_total'),
 	'order_flow' => array('erp_order_flow_invoice_row', 'erp_order_flow_returned_in_full', 'erp_order_flow_money_count'),
