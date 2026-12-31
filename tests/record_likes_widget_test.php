@@ -345,3 +345,12 @@ function test_record_likes_widget_a_count_shown_when_not_empty_comes_with_the_fi
 	pg_assert_false(strpos($html, 'data-pg-record-like-count') !== false, 'the script leaves the field alone');
 	pg_assert_contains("pg_sw_form_yields(array('record_like_count' => true), \$custom_form_page_id)", pg_test_function_source('_render_system_widget_form_item_view'));
 }
+
+function test_record_likes_widget_the_preview_draws_for_its_visitor()
+{
+	foreach (array('pg_record_like_mode', 'pg_record_like_state') as $name) {
+		$source = pg_test_function_source($name);
+		pg_assert_contains('pg_preview_as_viewer()', $source, $name . ' asks who the page is drawn for');
+		pg_assert_false(strpos($source, 'USER_LOGGED_IN') !== false, $name . ' does not read the operator');
+	}
+}

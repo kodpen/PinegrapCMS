@@ -330,7 +330,8 @@ function pg_record_like_mode($cfg, $widget_id, $page_id, $email)
         return 'ended';
     }
 
-    return (defined('USER_LOGGED_IN') && (USER_LOGGED_IN == true) && defined('USER_ID') && ((int) USER_ID > 0)) ? 'press' : 'sign_in';
+    // In the designer's Preview, the visitor chosen there.
+    return pg_preview_as_viewer()['signed_in'] ? 'press' : 'sign_in';
 }
 
 /**
@@ -518,7 +519,8 @@ function pg_record_like_drawn($template)
  */
 function pg_record_like_state($record)
 {
-    $user_id = (defined('USER_LOGGED_IN') && (USER_LOGGED_IN == true) && defined('USER_ID')) ? (int) USER_ID : 0;
+    $viewer = pg_preview_as_viewer();
+    $user_id = $viewer['signed_in'] ? $viewer['id'] : 0;
     $result = db_q("SELECT COUNT(*), SUM(user_id = ?) FROM record_likes WHERE form_id = ?", array((string) $user_id, (string) (int) $record['id']));
     $row = $result ? mysqli_fetch_row($result) : null;
 
