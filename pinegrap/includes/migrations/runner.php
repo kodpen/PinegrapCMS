@@ -2415,7 +2415,9 @@ function install_count_label($count) {
 // the current user; ALL PRIVILEGES on everything or on this database is the usual case,
 // on a name pattern (`shop\_%`) what phpMyAdmin gives (includes/fn/install_grants.php).
 // Returns array('state' => ok|warning|unknown, 'missing' => array()).
-function install_check_grants() {
+//
+// $database and $required are the ones of the upgrade when left out.
+function install_check_grants($database = null, $required = null) {
 
 	$rows = array();
 
@@ -2456,8 +2458,8 @@ function install_check_grants() {
 
 	return pg_install_grants_state(
 		$rows,
-		defined('DB_DATABASE') ? DB_DATABASE : '',
-		array('SELECT', 'INSERT', 'UPDATE', 'DELETE', 'CREATE', 'DROP', 'ALTER', 'INDEX'),
+		($database !== null) ? $database : (defined('DB_DATABASE') ? DB_DATABASE : ''),
+		($required !== null) ? $required : array('SELECT', 'INSERT', 'UPDATE', 'DELETE', 'CREATE', 'DROP', 'ALTER', 'INDEX'),
 		((int) $settings['lower_case_table_names'] !== 0),
 		(strtoupper($settings['partial_revokes']) === 'ON')
 	);

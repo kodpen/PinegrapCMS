@@ -5398,6 +5398,17 @@ else {
 
 					}
 
+					// So is a user without the rights the installation needs.
+					require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_grants.php');
+
+					$install_grants_problem = pg_install_grants_refusal(install_check_grants($liveform->get_field_value('db_database'), pg_install_grants_needed()), $liveform->get_field_value('db_username'), $liveform->get_field_value('db_database'));
+
+					if ($install_grants_problem != '') {
+
+						$liveform->mark_error('db_username', h($install_grants_problem));
+
+					}
+
 					// initialize variable
 					$software_installed = false;
 
@@ -5724,14 +5735,21 @@ else {
 			}
 
 			// Update the charset for the db so that when future tables are created,
-			// they will have the correct charset.
-			db(
+			// they will have the correct charset. A server that refuses it says why: db() would
+			// end the request without an answer for the screen.
+			if (!@mysqli_query(db::$con,
 
 			"ALTER DATABASE `" . e($liveform->get_field_value('db_database')) . "`
 
 				CHARACTER SET = " . $character_set . "
 
-				COLLATE = " . $character_set . "_unicode_ci");
+				COLLATE = " . $character_set . "_unicode_ci")) {
+
+				$liveform->mark_error('db_database', h(lang('The database could not be prepared for the installation. MySQL error') . ': ' . mysqli_error(db::$con)));
+
+				return_to_form();
+
+			}
 
 			add_install_step(lang('Set the character set'), $character_set . '_unicode_ci');
 
@@ -7882,6 +7900,25 @@ function output_install_database_test() {
 	if ($server_problem != '') {
 
 		$response['message'] = h($server_problem);
+
+		@mysqli_close($connection);
+
+		print json_encode($response);
+
+		exit();
+
+	}
+
+	// so is a user without the rights the installation needs, which would stop it half way
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_grants.php');
+
+	db::$con = $connection;
+
+	$grants_problem = pg_install_grants_refusal(install_check_grants($test_database, pg_install_grants_needed()), $test_username, $test_database);
+
+	if ($grants_problem != '') {
+
+		$response['message'] = $grants_problem;
 
 		@mysqli_close($connection);
 
