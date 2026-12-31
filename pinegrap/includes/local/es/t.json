@@ -4521,6 +4521,7 @@
     "The contact is already an approved affiliate.": "El contacto ya es un afiliado aprobado.",
     "The contact of the customer joins this group.": "El contacto del cliente se une a este grupo.",
     "The contact of the record": "El contacto del registro",
+    "The contact of this conversation no longer has this number. Somebody else may read your answer.": "El contacto de esta conversación ya no tiene este número. Es posible que otra persona lea su respuesta.",
     "The contact of this row was deleted while the import stood still, so the row was not imported.": "El contacto de esta fila se eliminó mientras la importación estaba detenida, por lo que la fila no se importó.",
     "The contact record was not found.": "No se encontró el registro de contacto.",
     "The contact that will be created": "El contacto que se creará",
