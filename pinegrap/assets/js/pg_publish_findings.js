@@ -410,10 +410,12 @@ var PgPublishFindings = (function () {
         return sort(merge(found, isObject(seo) ? seo.concepts : null));
     }
 
-    // A page's result: state 'block' (n blocking), 'look' (n to look at) or
-    // 'ready'; a check that failed is counted apart and changes no state.
+    // A page's result: state 'block' (n blocking), 'look' (n to look at),
+    // 'unread' (nothing found, but a check gave no answer) or 'ready'. The
+    // failed checks are counted apart, as `unread` or, for the weight of a
+    // draft that did not render, as `unrendered`.
     function summary(found) {
-        var out = { state: 'ready', block: 0, look: 0, failed: 0, groups: {} };
+        var out = { state: 'ready', block: 0, look: 0, failed: 0, unread: 0, unrendered: 0, groups: {} };
 
         GROUPS.forEach(function (g) { out.groups[g] = 0; });
         list(found).filter(isObject).forEach(function (f) {
@@ -421,11 +423,15 @@ var PgPublishFindings = (function () {
                 out[f.level]++;
             }
 
+            if (f.level === 'failed') {
+                out[f.code === 'weight_failed' ? 'unrendered' : 'unread']++;
+            }
+
             if (Object.prototype.hasOwnProperty.call(out.groups, f.group)) {
                 out.groups[f.group]++;
             }
         });
-        out.state = out.block ? 'block' : (out.look ? 'look' : 'ready');
+        out.state = out.block ? 'block' : (out.look ? 'look' : (out.failed ? 'unread' : 'ready'));
 
         return out;
     }

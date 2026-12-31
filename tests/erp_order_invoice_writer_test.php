@@ -17,11 +17,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
-// The body of the writer, up to its closing brace.
-function erp_order_invoice_writer_test_body()
+// The body of a function of the writer, up to its closing brace.
+function erp_order_invoice_writer_test_body($name = 'erp_invoice_from_order_locked')
 {
 	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/order_bridge.php'));
-	$from = strpos($source, 'function erp_invoice_from_order_locked(');
+	$from = strpos($source, 'function ' . $name . '(');
 
 	if ($from === false) {
 		return '';
@@ -64,7 +64,8 @@ function test_erp_order_invoice_writer_refusal_reads_as_the_card()
 // note; any other order with no note.
 function test_erp_order_invoice_writer_writes_the_reverse_charge_note()
 {
-	pg_assert_contains("notes = '\" . escape(erp_order_invoice_notes(\$order)) . \"'", erp_order_invoice_writer_test_body(), 'the invoice row carries the note');
+	pg_assert_contains("'notes' => erp_order_invoice_notes(\$order)", erp_order_invoice_writer_test_body(), 'the note is handed to the row\'s writer');
+	pg_assert_contains("notes = '\" . escape(\$head['notes']) . \"'", erp_order_invoice_writer_test_body('erp_order_invoice_write'), 'the invoice row carries it');
 
 	pg_assert_same('', erp_order_invoice_notes(array('vat_id' => '')), 'no confirmed id, no note');
 	pg_assert_same('', erp_order_invoice_notes(null), 'no order, no note');

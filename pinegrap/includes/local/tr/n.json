@@ -5263,6 +5263,7 @@
     "not enough free disk space": "diskte yeterli boş yer yok",
     "not estimated (counted as {var:1})": "süre tahmini yok ({var:1} sayılır)",
     "not every record of the tag was looked at": "etiketin kayıtlarının tümüne bakılmadı",
+    "not everything could be checked": "bir bölümü denetlenemedi",
     "not fetched yet": "henüz alınmadı",
     "not found": "bulunamadı",
     "not given": "belirtilmedi",

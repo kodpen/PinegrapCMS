@@ -798,6 +798,7 @@
     "{n} of {max}": "{n} von {max}",
     "{n} of {m} texts translated": "{n} von {m} Texten übersetzt",
     "{n} pages are on the site": "{n} Seiten sind auf der Website",
+    "{n} pages could not be checked": "{n} Seiten konnten nicht geprüft werden",
     "{n} pages that do not fit": "{n} Seiten, die nicht passen",
     "{n} pages to publish": "{n} Seiten zu veröffentlichen",
     "{n} pages to publish, {b} held back by a blocking finding": "{n} Seiten zu veröffentlichen, {b} durch einen blockierenden Befund zurückgehalten",

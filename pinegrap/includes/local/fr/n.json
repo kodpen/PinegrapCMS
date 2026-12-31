@@ -5263,6 +5263,7 @@
     "not enough free disk space": "espace disque libre insuffisant",
     "not estimated (counted as {var:1})": "non estimé (compté comme {var:1})",
     "not every record of the tag was looked at": "tous les enregistrements de l’étiquette n’ont pas été regardés",
+    "not everything could be checked": "tout n’a pas pu être vérifié",
     "not fetched yet": "pas encore récupéré",
     "not found": "introuvable",
     "not given": "non indiqué",

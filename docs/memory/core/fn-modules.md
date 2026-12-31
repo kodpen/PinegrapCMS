@@ -1046,7 +1046,7 @@ description: Generated from the module field of the memory files: each includes/
 - `prototype_status`: [[prototype-status-lens]]
 - `prototype_verdicts`: [[prototype-approval]], [[prototype-approval-hold]], [[prototype-approval-hunt]], [[prototype-approval-review]], [[prototype-approval-round-two]], [[prototype-approval-store]]
 - `prototype_visitors`: [[prototype-visitors-lens]]
-- `publish_weight`: [[designer-publish-weight]], [[designer-publish-weight-seo-check]], [[publish-check-server-hunt]]
+- `publish_weight`: [[designer-publish-check-queue]], [[designer-publish-weight]], [[designer-publish-weight-seo-check]], [[publish-check-server-hunt]]
 - `push_broker`: [[api-native-push]]
 - `qr`: [[qr-code-picture]], [[qr-code-scanner]], [[qr-codes-hunt]], [[qr-reader-hunt]]
 - `quickbooks`: [[quickbooks-connection]], [[quickbooks-hunt]]
