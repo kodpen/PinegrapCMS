@@ -7,8 +7,13 @@
  * pg_contact_holders() (includes/fn/contacts.php); and the SMS marketing
  * answer the contact that stays is given.
  *
- * Loaded by pg_contact_merge_write() with its own require_once: no other
- * request needs it.
+ * A record somebody else made while the merged number was theirs is not the
+ * merged person's (includes/fn/contact_number_since.php): it stays where it
+ * is, tied to nobody. pg_contact_merge_left() finds those records for the
+ * move and for the question asked before it, which says how many they are.
+ *
+ * Loaded by the merge and its question with their own require_once: no
+ * other request needs it.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -107,12 +112,15 @@ function pg_contact_merge_keep_sms_answer($keep_id, array $merged_ids, array $ch
         return;
     }
 
-    $in = implode(',', array_map('intval', array_merge(array($keep_id), $merged_ids)));
+    $ids = array_map('intval', array_merge(array($keep_id), $merged_ids));
+    $in = implode(',', $ids);
+    // Neither a yes nor an order of an earlier holder of a number is the
+    // person's; a no of one still counts, as for every reader of the log.
     $rows = db_items(
         "SELECT id, created_at, contact_id, channel, purpose, status, source, ip, user_agent
         FROM consent_log
         WHERE (channel = 'sms')
-            AND (contact_id IN (" . $in . "))");
+            AND (contact_id IN (" . $in . "))" . pg_contact_since_sql('consent_log', $ids, '', "consent_log.status = 'refused'"));
     is_array($rows) or output_error(lang('Query failed.'));
     $per_contact = array();
     $said = array();
@@ -133,7 +141,7 @@ function pg_contact_merge_keep_sms_answer($keep_id, array $merged_ids, array $ch
 
     $contacts = db_items("SELECT id, mobile_phone, home_country, business_country FROM contacts WHERE id IN (" . $in . ")");
     $placed = db_items(
-        "SELECT orders.id, orders.contact_id, orders.billing_phone_number, orders.billing_country
+        "SELECT orders.id, orders.contact_id, orders.order_date, orders.billing_phone_number, orders.billing_country
         FROM orders
         WHERE (orders.contact_id IN (" . $in . ")) AND " . pg_sms_checkout_order_sql('orders'));
     (is_array($contacts) && is_array($placed)) or output_error(lang('Query failed.'));
@@ -145,7 +153,11 @@ function pg_contact_merge_keep_sms_answer($keep_id, array $merged_ids, array $ch
         $mobiles[(int) $id] = pg_sms_number($contact['mobile_phone'], pg_sms_contact_countries($contact));
     }
 
-    foreach ($placed as $order) {
+    foreach (pg_contact_since_rows('orders', $placed) as $order) {
+        if ((int) $order['contact_id'] === 0) {
+            continue;
+        }
+
         $orders[(int) $order['contact_id']] = array((int) $order['id'], pg_sms_number($order['billing_phone_number'], (string) $order['billing_country']));
     }
 
@@ -172,8 +184,151 @@ function pg_contact_merge_keep_sms_answer($keep_id, array $merged_ids, array $ch
 }
 
 /**
+ * The column that says when a holder's rows were made: '' when the table
+ * has none, null for rows a nightly pass works out again, which are today's
+ * holder's whenever they were made. Pure.
+ *
+ * @param string $table
+ * @param array  $holder one of pg_contact_holders()
+ * @return string|null
+ */
+function pg_contact_holder_day($table, array $holder)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_old_numbers.php');
+    $old = pg_privacy_old_tables()[$table] ?? null;
+
+    if ($old === null) {
+        return (string) ($holder['day'] ?? '');
+    }
+
+    return $old[2] ? $old[1] : null;
+}
+
+/**
+ * The rows of one holder with a column for the contact that stay where they
+ * are: made before their number was today's holder's.
+ *
+ * @param string $table
+ * @param array  $holder one of pg_contact_holders()
+ * @param array  $since  number => day (pg_contact_since_list())
+ * @return int[] ids of the rows
+ */
+function pg_contact_holder_left($table, array $holder, array $since)
+{
+    $day = pg_contact_holder_day($table, $holder);
+
+    if (!$since || ($day === null)) {
+        return array();
+    }
+
+    $where = ($table === 'erp_accounts')
+        ? pg_contact_since_account_older($since)
+        : pg_contact_since_older($holder['column'], $day, $since);
+
+    foreach (isset($holder['type']) ? $holder['type'] : array() as $type_column => $type_value) {
+        $where .= " AND (" . $type_column . " = '" . e($type_value) . "')";
+    }
+
+    if ($table !== 'orders') {
+        return array_map('intval', (array) db_values("SELECT id FROM " . $table . " WHERE " . $where));
+    }
+
+    // The order of a fee not paid yet has no day of its own.
+    $rows = pg_contact_since_rows('orders', (array) db_items("SELECT id, contact_id, order_date FROM orders WHERE " . $where));
+
+    return array_map('intval', array_column(array_filter($rows, function ($row) {
+        return (int) $row['contact_id'] === 0;
+    }), 'id'));
+}
+
+/**
+ * Of the merged contacts, those that had their number when a record was
+ * made: only their ids in it are re-pointed.
+ *
+ * @param int[] $merged_ids
+ * @param int   $at
+ * @return int[]
+ */
+function pg_contact_merge_holding(array $merged_ids, $at)
+{
+    return array_values(array_filter($merged_ids, function ($id) use ($at) {
+        return pg_contact_since_holds($id, $at);
+    }));
+}
+
+/**
+ * Every record a merge leaves where it is, because an earlier holder of the
+ * merged number made it. Asked before the merged contacts are deleted.
+ *
+ * @param array $merged_ids the contacts merged away
+ * @return array holder key => table and ids of the records; the result of a
+ *               flow's box is counted as its run
+ */
+function pg_contact_merge_left(array $merged_ids)
+{
+    $since = pg_contact_since_list($merged_ids);
+    $left = array();
+
+    foreach ($since ? pg_contact_holders() : array() as $key => $holder) {
+        $table = isset($holder['table']) ? $holder['table'] : $key;
+
+        if (!in_array($holder['merge'], array('move', 'one', 'cells', 'flow'), true) || !pg_schema_has($table, $holder['column'])) {
+            continue;
+        }
+
+        $ids = array();
+
+        if ($holder['merge'] === 'cells') {
+            foreach (pg_contact_holders_wtable_rows(array_keys($since), $table) as $row) {
+                $stay = array_diff(array_keys($since), pg_contact_merge_holding(array_keys($since), $row['made']));
+
+                if (pg_contact_wtable_cells_moved($row['types'], $row['cells'], $stay, 0) !== null) {
+                    $ids[] = (int) $row['id'];
+                }
+            }
+        } elseif ($holder['merge'] === 'flow') {
+            foreach (pg_contact_holders_flow_rows(array_keys($since), $table, $holder['column'], $holder['day']) as $row) {
+                $stay = array_diff(array_keys($since), pg_contact_merge_holding(array_keys($since), $row['made']));
+
+                if (pg_contact_flow_row_moved($table, $row, $stay, 0) !== null) {
+                    $ids[] = (int) $row['record'];
+                }
+            }
+        } else {
+            $ids = pg_contact_holder_left($table, $holder, $since);
+        }
+
+        if ($ids) {
+            $left[$key] = array('table' => ($table === 'ws_flow_run_steps') ? 'ws_flow_runs' : $table, 'ids' => array_values(array_unique($ids)));
+        }
+    }
+
+    return $left;
+}
+
+/**
+ * How many records pg_contact_merge_left() names, each once. Pure.
+ *
+ * @param array $left
+ * @return int
+ */
+function pg_contact_merge_left_records(array $left)
+{
+    $records = array();
+
+    foreach ($left as $entry) {
+        foreach ($entry['ids'] as $id) {
+            $records[$entry['table'] . ' ' . $id] = true;
+        }
+    }
+
+    return count($records);
+}
+
+/**
  * Re-points the rows of every "move" and "one" holder from the merged
- * contacts to the contact that stays. Runs before the merged contacts are
+ * contacts to the contact that stays, but for the records an earlier holder
+ * of a merged number made (pg_contact_merge_left()). Runs before the merged contacts are
  * deleted, so a merge stopped half-way leaves no row naming a deleted
  * contact that the next merge would not move.
  *
@@ -189,6 +344,8 @@ function pg_contact_holders_move($merged_ids, $keep_id)
     if (($keep_id <= 0) || !$merged_ids) {
         return;
     }
+
+    $left = pg_contact_merge_left($merged_ids);
 
     foreach (pg_contact_holders() as $key => $holder) {
         $table = isset($holder['table']) ? $holder['table'] : $key;
@@ -217,11 +374,12 @@ function pg_contact_holders_move($merged_ids, $keep_id)
         }
 
         if ($holder['merge'] === 'flow') {
-            pg_contact_holders_move_flow($merged_ids, $keep_id, $table, $holder['column']);
+            pg_contact_holders_move_flow($merged_ids, $keep_id, $table, $holder['column'], $holder['day']);
             continue;
         }
 
-        $where = $holder['column'] . " IN (" . implode(',', $merged_ids) . ")";
+        $where = $holder['column'] . " IN (" . implode(',', $merged_ids) . ")"
+            . (isset($left[$key]) ? " AND id NOT IN (" . implode(',', $left[$key]['ids']) . ")" : '');
         $values = array((string) $keep_id);
 
         foreach (isset($holder['type']) ? $holder['type'] : array() as $type_column => $type_value) {
@@ -229,15 +387,19 @@ function pg_contact_holders_move($merged_ids, $keep_id)
             $values[] = $type_value;
         }
 
-        db_q("UPDATE " . $table . " SET " . $holder['column'] . " = ? WHERE " . $where, $values) or output_error(lang('Query failed.'));
-
+        // The card that stays names the row that moves to it, never one found
+        // under its own number, which may be an earlier holder's. Written
+        // first: a merge that stops here still finds the row to move.
         if (isset($holder['mirror']) && pg_schema_has('contacts', $holder['mirror'])) {
-            $row_id = (int) db_value("SELECT id FROM " . $table . " WHERE " . $holder['column'] . " = '" . $keep_id . "' LIMIT 1");
+            $row_id = (int) db_value("SELECT id FROM " . $table . " WHERE " . $holder['column'] . " IN (" . implode(',', $merged_ids) . ")"
+                . (isset($left[$key]) ? " AND id NOT IN (" . implode(',', $left[$key]['ids']) . ")" : '') . " LIMIT 1");
 
             if ($row_id > 0) {
                 db_q("UPDATE contacts SET " . $holder['mirror'] . " = ? WHERE id = ?", array((string) $row_id, (string) $keep_id)) or output_error(lang('Query failed.'));
             }
         }
+
+        db_q("UPDATE " . $table . " SET " . $holder['column'] . " = ? WHERE " . $where, $values) or output_error(lang('Query failed.'));
     }
 }
 
@@ -367,19 +529,38 @@ function pg_contact_flow_context_moved(array $context, array $merged_ids, $keep_
 
 /**
  * Re-points the contacts named inside the JSON a flow still goes on with,
- * so a run that waits finds the contact that stays. A run's context is read
- * while the run is open, or failed (its box may be tried again); a finished
- * run keeps what it was started with. The values of a box are read once it
- * is done, and a queued start or event until it is taken. Rows are narrowed
- * by the text JSON writes for an id, then decided in PHP.
+ * so a run that waits finds the contact that stays; the ids of an earlier
+ * holder of a merged number stay.
  *
  * @param int[]  $merged_ids  the contacts merged away, none of them the one that stays
  * @param int    $keep_id     the contact that stays
  * @param string $table       ws_flow_runs | ws_flow_run_steps | ws_scheduled_queue | ws_events_in
  * @param string $column      its JSON column
+ * @param string $day         the holder's day
  * @return void
  */
-function pg_contact_holders_move_flow(array $merged_ids, $keep_id, $table, $column)
+function pg_contact_holders_move_flow(array $merged_ids, $keep_id, $table, $column, $day)
+{
+    foreach (pg_contact_holders_flow_rows($merged_ids, $table, $column, $day) as $row) {
+        $kept = pg_contact_flow_row_moved($table, $row, pg_contact_merge_holding($merged_ids, $row['made']), $keep_id);
+        $json = ($kept === null) ? false : json_encode($kept, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION);
+
+        if ($json !== false) {
+            db_q("UPDATE " . $table . " SET " . $column . " = ? WHERE id = ? AND " . pg_contact_flow_open_sql($table), array($json, (string) $row['id'])) or output_error(lang('Query failed.'));
+        }
+    }
+}
+
+/**
+ * Which rows a flow still goes on with. A run's context is read while the
+ * run is open, or failed (its box may be tried again); a finished run keeps
+ * what it was started with. The values of a box are read once it is done,
+ * and a queued start or event until it is taken. Pure.
+ *
+ * @param string $table
+ * @return string condition, '' for another table
+ */
+function pg_contact_flow_open_sql($table)
 {
     $open = array(
         'ws_flow_runs'       => "status IN ('running', 'waiting', 'failed')",
@@ -388,61 +569,89 @@ function pg_contact_holders_move_flow(array $merged_ids, $keep_id, $table, $colu
         'ws_events_in'       => "taken_at = 0",
     );
 
-    if (!isset($open[$table])) {
-        return;
-    }
-
-    $where = array();
-    $values = array();
-
-    foreach ($merged_ids as $merged_id) {
-        foreach (array('%:' . (int) $merged_id . ',%', '%:' . (int) $merged_id . '}%', '%:"' . (int) $merged_id . '"%') as $like) {
-            $where[] = $column . " LIKE ?";
-            $values[] = $like;
-        }
-    }
-
-    $result = db_q("SELECT id, " . $column . " AS kept" . (($table === 'ws_events_in') ? ', event' : '') . "
-        FROM " . $table . " WHERE " . $open[$table] . " AND (" . implode(' OR ', $where) . ")", $values) or output_error(lang('Query failed.'));
-    $rows = array();
-
-    while ($row = mysqli_fetch_assoc($result)) {
-        $rows[] = $row;
-    }
-
-    foreach ($rows as $row) {
-        $kept = json_decode((string) $row['kept'], true);
-
-        if (!is_array($kept)) {
-            continue;
-        }
-
-        if ($table === 'ws_flow_runs') {
-            $kept = pg_contact_flow_context_moved($kept, $merged_ids, $keep_id);
-        } elseif ($table === 'ws_events_in') {
-            $kept = pg_contact_flow_payload_moved((string) $row['event'], $kept, $merged_ids, $keep_id);
-        } else {
-            $part = ($table === 'ws_flow_run_steps') ? 'data' : 'payload';
-            $moved = is_array($kept[$part] ?? null) ? pg_contact_flow_payload_moved((string) ($kept['event'] ?? ''), $kept[$part], $merged_ids, $keep_id) : null;
-            $kept = ($moved === null) ? null : array_merge($kept, array($part => $moved));
-        }
-
-        $json = ($kept === null) ? false : json_encode($kept, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION);
-
-        if ($json !== false) {
-            db_q("UPDATE " . $table . " SET " . $column . " = ? WHERE id = ? AND " . $open[$table], array($json, (string) $row['id'])) or output_error(lang('Query failed.'));
-        }
-    }
+    return $open[$table] ?? '';
 }
 
 /**
- * Re-points the contact links in workflow table cells. The rows are narrowed
- * by the text JSON writes for an id (after a colon, before a comma or the
- * closing brace), then decided in PHP; each row is written against the
- * revision it was read at and read again, up to three times, when it changed
- * meanwhile. The bumped revision tells an open screen to reload the row.
- * The rows in the tables' bins (ws_wtable_row_bin) are re-pointed the same
- * way, so a restored row links to the contact that stays.
+ * The JSON of one row of pg_contact_holders_flow_rows() with the contacts
+ * pointed at another one. Pure.
+ *
+ * @param string $table
+ * @param array  $row   kept (the decoded JSON), event
+ * @param int[]  $ids   the contacts to re-point
+ * @param int    $to
+ * @return array|null null when nothing changed
+ */
+function pg_contact_flow_row_moved($table, array $row, array $ids, $to)
+{
+    $kept = $row['kept'];
+
+    if ($table === 'ws_flow_runs') {
+        return pg_contact_flow_context_moved($kept, $ids, $to);
+    }
+
+    if ($table === 'ws_events_in') {
+        return pg_contact_flow_payload_moved((string) $row['event'], $kept, $ids, $to);
+    }
+
+    $part = ($table === 'ws_flow_run_steps') ? 'data' : 'payload';
+    $moved = is_array($kept[$part] ?? null) ? pg_contact_flow_payload_moved((string) ($kept['event'] ?? ''), $kept[$part], $ids, $to) : null;
+
+    return ($moved === null) ? null : array_merge($kept, array($part => $moved));
+}
+
+/**
+ * The rows a flow still goes on with whose JSON may name one of the
+ * contacts, narrowed by the text JSON writes for an id and decoded.
+ *
+ * @param int[]  $ids
+ * @param string $table
+ * @param string $column its JSON column
+ * @param string $day    the holder's day; a box's result has its run's
+ * @return array[] id, kept (array), event, made, record (the row, or the run
+ *                 of a box's result)
+ */
+function pg_contact_holders_flow_rows(array $ids, $table, $column, $day)
+{
+    $open = pg_contact_flow_open_sql($table);
+
+    if ($open === '') {
+        return array();
+    }
+
+    $where = array();
+
+    foreach ($ids as $id) {
+        foreach (array(':' . (int) $id . ',', ':' . (int) $id . '}', ':"' . (int) $id . '"') as $written) {
+            $where[] = $column . " LIKE '%" . $written . "%'";
+        }
+    }
+
+    $step = ($table === 'ws_flow_run_steps');
+    $rows = array();
+
+    foreach ((array) db_items("SELECT id, " . $column . " AS kept, "
+        . (($table === 'ws_events_in') ? 'event' : "''") . " AS event, "
+        . ($step ? "run_id" : "id") . " AS record, "
+        . ($step ? "(SELECT ws_flow_runs." . $day . " FROM ws_flow_runs WHERE ws_flow_runs.id = ws_flow_run_steps.run_id)" : $day) . " AS made
+        FROM " . $table . " WHERE " . $open . " AND (" . implode(' OR ', $where) . ")") as $row) {
+        $row['kept'] = json_decode((string) $row['kept'], true);
+
+        if (is_array($row['kept'])) {
+            $rows[] = $row;
+        }
+    }
+
+    return $rows;
+}
+
+/**
+ * Re-points the contact links in workflow table cells; each row is written
+ * against the revision it was read at and read again, up to three times,
+ * when it changed meanwhile. The bumped revision tells an open screen to
+ * reload the row. The rows in the tables' bins (ws_wtable_row_bin) are
+ * re-pointed the same way, so a restored row links to the contact that
+ * stays. A link of an earlier holder of a merged number stays.
  *
  * @param int[]  $merged_ids  the contacts merged away, none of them the one that stays
  * @param int    $keep_id     the contact that stays
@@ -451,68 +660,15 @@ function pg_contact_holders_move_flow(array $merged_ids, $keep_id, $table, $colu
  */
 function pg_contact_holders_move_wtable_cells(array $merged_ids, $keep_id, $table = 'ws_wtable_rows')
 {
-    $table = ($table === 'ws_wtable_row_bin') ? 'ws_wtable_row_bin' : 'ws_wtable_rows';
-
-    if (!pg_schema_has('ws_wtable_columns', 'type') || !pg_schema_has($table, 'cells')) {
-        return;
-    }
-
-    $where = array();
-    $values = array();
-
-    foreach ($merged_ids as $merged_id) {
-        $where[] = "cells LIKE ?";
-        $where[] = "cells LIKE ?";
-        $values[] = '%:' . (int) $merged_id . ',%';
-        $values[] = '%:' . (int) $merged_id . '}%';
-    }
-
-    $condition = "(" . implode(" OR ", $where) . ")";
     $pending = null;
-    $types = array();
 
-    for ($attempt = 0; $attempt < 3; $attempt++) {
-        if ($pending === array()) {
-            break;
-        }
-
-        $sql = "SELECT id, table_id, revision, cells FROM " . $table . " WHERE " . $condition;
-        $row_values = $values;
-
-        if ($pending !== null) {
-            $sql .= " AND id IN (" . implode(',', array_fill(0, count($pending), '?')) . ")";
-            $row_values = array_merge($row_values, array_map('strval', $pending));
-        }
-
-        $result = db_q($sql, $row_values) or output_error(lang('Query failed.'));
-        $rows = array();
-
-        while ($row = mysqli_fetch_assoc($result)) {
-            $rows[] = $row;
-        }
-
+    for ($attempt = 0; ($attempt < 3) && ($pending !== array()); $attempt++) {
+        $rows = pg_contact_holders_wtable_rows($merged_ids, $table, $pending);
         $pending = array();
 
         foreach ($rows as $row) {
-            $table_id = (int) $row['table_id'];
-
-            if (!isset($types[$table_id])) {
-                $types[$table_id] = array();
-                $columns = db_q("SELECT id, type FROM ws_wtable_columns WHERE table_id = ?", array((string) $table_id)) or output_error(lang('Query failed.'));
-
-                while ($column = mysqli_fetch_assoc($columns)) {
-                    $types[$table_id][(string) $column['id']] = (string) $column['type'];
-                }
-            }
-
-            $cells = is_string($row['cells']) ? json_decode($row['cells'], true) : null;
-            $cells = is_array($cells) ? pg_contact_wtable_cells_moved($types[$table_id], $cells, $merged_ids, $keep_id) : null;
-
-            if ($cells === null) {
-                continue;
-            }
-
-            $json = json_encode((object) $cells, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION);
+            $cells = pg_contact_wtable_cells_moved($row['types'], $row['cells'], pg_contact_merge_holding($merged_ids, $row['made']), $keep_id);
+            $json = ($cells === null) ? false : json_encode((object) $cells, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION);
 
             if ($json === false) {
                 continue;
@@ -528,4 +684,50 @@ function pg_contact_holders_move_wtable_cells(array $merged_ids, $keep_id, $tabl
             }
         }
     }
+}
+
+/**
+ * The workflow table rows whose cells may link to one of the contacts,
+ * narrowed by the text JSON writes for an id (after a colon, before a comma
+ * or the closing brace) and decoded.
+ *
+ * @param int[]      $ids
+ * @param string     $table ws_wtable_rows | ws_wtable_row_bin
+ * @param int[]|null $only  ids of the rows to read again
+ * @return array[] id, revision, cells (array), types (column id => type), made
+ */
+function pg_contact_holders_wtable_rows(array $ids, $table, $only = null)
+{
+    if (!in_array($table, array('ws_wtable_rows', 'ws_wtable_row_bin'), true) || !pg_schema_has('ws_wtable_columns', 'type') || !pg_schema_has($table, 'cells')) {
+        return array();
+    }
+
+    $where = array();
+
+    foreach ($ids as $id) {
+        $where[] = "cells LIKE '%:" . (int) $id . ",%'";
+        $where[] = "cells LIKE '%:" . (int) $id . "}%'";
+    }
+
+    $rows = array();
+    $types = array();
+
+    foreach ((array) db_items("SELECT id, table_id, revision, cells, created_at AS made FROM " . $table . " WHERE (" . implode(' OR ', $where) . ")"
+        . ($only ? " AND id IN (" . implode(',', array_map('intval', $only)) . ")" : '')) as $row) {
+        $table_id = (int) $row['table_id'];
+        $row['cells'] = json_decode((string) $row['cells'], true);
+
+        if (!is_array($row['cells'])) {
+            continue;
+        }
+
+        if (!isset($types[$table_id])) {
+            $types[$table_id] = array_column((array) db_items("SELECT id, type FROM ws_wtable_columns WHERE table_id = '" . $table_id . "'"), 'type', 'id');
+        }
+
+        $row['types'] = $types[$table_id];
+        $rows[] = $row;
+    }
+
+    return $rows;
 }

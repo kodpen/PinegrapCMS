@@ -81,7 +81,7 @@ function ws_change_form_contact_now($record)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_merged_into.php');
     $id = (int) ($record['contact_id'] ?? 0);
-    $id = ($id > 0) ? (int) pg_contact_merged_into($id) : 0;
+    $id = ($id > 0) ? (int) pg_contact_merged_into($id, (int) ($record['submitted_timestamp'] ?? 0)) : 0;
 
     return ($id > 0) ? (int) db_value("SELECT id FROM contacts WHERE id = '" . $id . "'") : 0;
 }

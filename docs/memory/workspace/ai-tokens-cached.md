@@ -4,7 +4,7 @@ description: How an assistant answer's usage is read for each provider (OpenAI, 
 ---
 
 ## What does `ws_ai_usage_tokens()` give?
-- `in` (everything sent, the cached part included), `out`, `cache_read` (input the provider read from its prompt cache) and `cache_written` (input Anthropic wrote to it), all ints, never below 0. Pure; `includes/workspace/agent_activity.php`; tests `tests/workspace_agent_activity_test.php`.
+- `in` (everything sent, the cached part included), `out`, `cache_read` (input the provider read from its prompt cache) and `cache_written` (input Anthropic wrote to it), all ints, never below 0. Also `advisor` (`usage.advisor_tokens`), which is in none of the others: `ai-advisor-tokens-of-a-job.md`. Pure; `includes/workspace/agent_activity.php`; tests `tests/workspace_agent_activity_test.php`.
 
 ## How is each provider's usage read?
 - OpenAI chat completions (also Gemini's OpenAI endpoint): `prompt_tokens` / `completion_tokens`; `prompt_tokens` already holds `prompt_tokens_details.cached_tokens`. Without details: DeepSeek's `prompt_cache_hit_tokens`, then `cache_read_input_tokens`.

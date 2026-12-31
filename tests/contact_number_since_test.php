@@ -147,6 +147,8 @@ function _contact_since_readers()
 		'includes/fn/audiences.php' => array('pg_audience_sql_condition', 'pg_audience_sql_visits'),
 		'includes/fn/cart_quotes.php' => array('pg_cart_quote_panel_rows'),
 		'includes/fn/cart_recovery.php' => array('pg_cart_recovery_left_cart'),
+		'includes/fn/contact_merge_move.php' => array('pg_contact_merge_keep_sms_answer', 'pg_contact_holder_left', 'pg_contact_merge_holding'),
+		'includes/fn/contact_merged_into.php' => array('pg_contact_merged_into'),
 		'includes/fn/courses_admin.php' => array('pg_course_first_orders_sources'),
 		'includes/fn/customer_quantity_limit.php' => array('pg_customer_quantity_contact'),
 		'includes/fn/customer_rhythm_pass.php' => array('pg_customer_rhythm_job_run'),

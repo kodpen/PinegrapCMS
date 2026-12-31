@@ -9,7 +9,7 @@ description: GET /workspace/assist-jobs/{id}, an assistant box's job read (state
 ## What does the read answer?
 - Route `workspace.assist_jobs.get`, workspace:read, object `WorkspaceAssistJob`; also an MCP tool. Built on the run view's record (`ws_assist_record_data()`), so the log's sentences are the record's.
 - Fields: ids (flow, run, node), `box` and `flow_name` from the job's config, `assistant` key and `assistant_name`, `mode`, `trial`, `status` (row), `state` (card's), `outcome` (null while open), `channel_id`, `card_message_id`.
-- `progress` from `ws_assist_counts()` plus `total` items; `tokens` input, output, total (an open job's total is its requests' sum now); `questions` one per item that asked (choices, answer, `open` while the item is still `question`); `log` rows {at, kind, text, detail, tokens}; `log_empty` when no started line; `summary` and `error` by `workspace-flows-assist-told.md`.
+- `progress` from `ws_assist_counts()` plus `total` items; `tokens` input, output, total (an open job's total is its requests' sum now) and `advisor`, in none of the three (`ai-advisor-tokens-of-a-job.md`); `questions` one per item that asked (choices, answer, `open` while the item is still `question`); `log` rows {at, kind, text, detail, tokens, advisor}; `log_empty` when no started line; `summary` and `error` by `workspace-flows-assist-told.md`.
 
 ## Who reaches a job?
 - `ws_assist_api_job_access()`: a reader of its run (`ws_flow_run_for()` + `ws_api_flow_run_reachable()`; edit access sees errors), else a reader of its card's channel (Claude's application only where Claude may be asked), else 404 "Job".
