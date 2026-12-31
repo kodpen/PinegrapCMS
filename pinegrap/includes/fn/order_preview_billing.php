@@ -355,19 +355,6 @@ function pg_order_preview_billing_missing(array $asked, array $order, array $nee
 }
 
 /**
- * Whether the page an order is sent from asks the buyer's details: every
- * order preview does, the classic page and the designer's widget, also one
- * that was drawn before it had the fields.
- *
- * @param mixed $page_id
- * @return bool
- */
-function pg_order_preview_billing_page_asks($page_id)
-{
-    return true;
-}
-
-/**
  * Reads what was posted, checks it and writes it on the order: the buyer's
  * part of a purchase. A page drawn before it had the fields posts none of
  * them: it comes back with them, and nothing is written.
