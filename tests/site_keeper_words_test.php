@@ -27,6 +27,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_mend.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_words.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/stopped_patterns.php');
 
 function &site_keeper_words_test_site()
 {
@@ -456,4 +457,56 @@ function test_site_keeper_words_the_mail_fields_of_a_product_are_nobody_s_to_all
 	}
 
 	pg_assert_true(isset(ws_keeper_never_topics()['mails']), 'and the step says so');
+}
+
+// What a pattern could not read to its end is not the same on both sides.
+function test_site_keeper_words_that_cannot_be_read_do_not_pass()
+{
+	$long = '<!-- ' . str_repeat('red lamp ', 2000);
+
+	foreach (array(
+		'a broken text'     => array("Teh\xC3 lamp", "The\xC3 lamp", null),
+		'a long text'       => array('Teh ' . $long, 'The ' . $long, 1000),
+		'at once'           => array('Teh lamp', 'The lamp', 0),
+	) as $what => $case) {
+		foreach (array('a:text', 'a:markdown') as $key) {
+			$read = null;
+			$keep = function () use ($case, $key, &$read) {
+				return ws_keeper_words_keep(array($key => $case[0]), array($key => $case[1]), $read);
+			};
+			pg_assert_false(($case[2] === null) ? $keep() : pg_test_patterns_stopped($keep, $case[2]), $what . ', ' . $key);
+			pg_assert_same(false, $read, $what . ', ' . $key);
+		}
+
+		if ($case[2] !== null) {
+			$read = null;
+			pg_assert_true(ws_keeper_words_keep(array('a:markdown' => $case[0]), array('a:markdown' => $case[1]), $read), $what . ' that is read');
+			pg_assert_same(true, $read);
+		}
+	}
+
+	// The lines and the marks in them, each reading alone.
+	foreach (array('ws_keeper_words_marks' => 'One <b>', 'ws_keeper_words_lines' => '# One', 'ws_keeper_words_inline' => '**One**') as $name => $text) {
+		$read = null;
+		$found = $name($text, $read);
+		pg_assert_same(true, $read, $name);
+		pg_assert_true((bool) array_filter($found), $name);
+		pg_test_patterns_stopped(function () use ($name, $text, &$read) {
+			return $name($text, $read);
+		});
+		pg_assert_same(false, $read, $name);
+	}
+}
+
+function test_site_keeper_words_that_cannot_be_read_are_not_saved()
+{
+	site_keeper_words_test_load();
+	$site = &site_keeper_words_test_site();
+	$site = array('tree' => site_keeper_words_test_tree());
+	$saved = pg_test_patterns_stopped(function () {
+		return \PgKeeperWordsTest\ws_keeper_words_saved(site_keeper_words_test_keeper(), 5, array('sd_2:text' => 'We receive guests'));
+	});
+	pg_assert_same(null, $saved['tree']);
+	pg_assert_true($saved['error'] !== '', 'nothing is written');
+	$site = array();
 }

@@ -20,6 +20,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_reading.php');
+
 /**
  * The kinds of record looked up: their table, its number, the column their
  * right stands on (a folder, a menu), the types of a proposed change that
@@ -299,9 +301,9 @@ function ws_keeper_words_unasked_columns($entry)
     $known = ws_change_types()[(string) $entry['record_type']]['fields'] ?? array();
 
     return ((string) $entry['action'] === 'update') ? array_map(function ($field) use ($known) {
-        $column = preg_replace('/^__sale_/', '', (string) ($known[(string) ($field['name'] ?? '')][3] ?? ''));
+        $column = ws_keeper_reading('replace', '/^__sale_/', $known[(string) ($field['name'] ?? '')][3] ?? '', $read, '');
 
-        // Kept elsewhere than in the record's row: which text it is, is not told.
+        // Kept elsewhere than in the record's row, or not read: which text it is, is not told.
         return (($column !== '') && (strpos($column, '__') !== 0)) ? $column : '*';
     }, (array) json_decode((string) $entry['fields'], true)) : array('*');
 }
@@ -343,22 +345,36 @@ function ws_keeper_words_saves($versions)
  * words up in them. Pure.
  *
  * @param array|null $tree
+ * @param bool       $read ws_keeper_reading()
  * @return string
  */
-function ws_keeper_words_letters($tree)
+function ws_keeper_words_letters($tree, &$read = null)
 {
-    return (string) preg_replace('/[^\p{L}\p{M}\p{N}]+/u', '', mb_strtolower(implode(' ', ws_keeper_words_texts($tree)), 'UTF-8'));
+    return ws_keeper_reading('replace', '/[^\p{L}\p{M}\p{N}]+/u', mb_strtolower(implode(' ', ws_keeper_words_texts($tree, $read)), 'UTF-8'), $read, '');
 }
 
 /**
- * The texts of a page's layout. Pure.
+ * The texts of a page's layout. One that is no layout, or a text whose tags
+ * could not be told from its words, is not read. Pure.
  *
  * @param array|null $tree
+ * @param bool       $read ws_keeper_reading()
  * @return string[]
  */
-function ws_keeper_words_texts($tree)
+function ws_keeper_words_texts($tree, &$read = null)
 {
-    return array_map(function ($text) {
+    $read = (($read === null) || $read) && is_array($tree);
+
+    return array_map(function ($text) use (&$read) {
+        if ((($text['format'] ?? '') === 'inline') && (strpos($text['value'], '<') !== false)) {
+            // Where the pattern gives up, the first hands back the text as it
+            // is, its tags as words, and the second hands back nothing.
+            pg_tree_search_inline_split($text['value']);
+            $read = $read && (preg_last_error() === PREG_NO_ERROR) && (pg_tree_search_inline_attrs($text['value'], function () {
+                return null;
+            }) !== null);
+        }
+
         return implode(' ', $text['runs']);
     }, is_array($tree) ? pg_tree_search_texts($tree) : array());
 }
@@ -366,16 +382,18 @@ function ws_keeper_words_texts($tree)
 /**
  * Has a page's layout a word that stood in none of its versions before?
  * Another colour or order, a word taken away, blocks joined or letters made
- * bold bring none. Pure.
+ * bold bring none. The answer counts only where $read stays true, for this
+ * layout and for what stood. Pure.
  *
  * @param array|null $tree
  * @param string     $stood ws_keeper_words_letters() of the versions before
+ * @param bool       $read  ws_keeper_reading()
  * @return bool
  */
-function ws_keeper_words_anew($tree, $stood)
+function ws_keeper_words_anew($tree, $stood, &$read = null)
 {
-    foreach (preg_split('/[^\p{L}\p{M}\p{N}]+/u', mb_strtolower(implode(' ', ws_keeper_words_texts($tree)), 'UTF-8'), -1, PREG_SPLIT_NO_EMPTY) ?: array() as $word) {
-        if ((preg_match('/\p{L}/u', $word) === 1) && (strpos($stood, $word) === false)) {
+    foreach (ws_keeper_reading('split', '/[^\p{L}\p{M}\p{N}]+/u', mb_strtolower(implode(' ', ws_keeper_words_texts($tree, $read)), 'UTF-8'), $read, PREG_SPLIT_NO_EMPTY) as $word) {
+        if ((strpos($stood, $word) === false) && ws_keeper_reading('match', '/\p{L}/u', $word, $read)) {
             return true;
         }
     }
@@ -386,7 +404,8 @@ function ws_keeper_words_anew($tree, $stood)
 /**
  * When the site's own hand last wrote a page's text in the designer, of the
  * saves since another hand wrote it: only where there is one are the layouts
- * read. Where the versions of that time are gone, no word is known to be new.
+ * read. Where the versions of that time are gone, or one could not be read, no
+ * word is known to be new.
  *
  * @param int      $id
  * @param int      $place its folder
@@ -408,6 +427,7 @@ function ws_keeper_words_designed($id, $place, $since, $until)
 
     $stood = array();
     $wrote = 0;
+    $read = true;
 
     foreach ($versions as $version) {
         if (((int) $version['revision_no'] > max(array_keys($saves))) || isset($stood[$version['tree_hash']])) {
@@ -416,11 +436,13 @@ function ws_keeper_words_designed($id, $place, $since, $until)
 
         $tree = json_decode((string) db_value("SELECT page_tree_json FROM page_revisions WHERE page_id = '" . (int) $id . "' AND revision_no = '" . (int) $version['revision_no'] . "'"), true);
 
-        if (isset($saves[$version['revision_no']]) && ws_keeper_words_anew($tree, implode("\n", $stood))) {
-            $wrote = (int) $version['created_at'];
-        }
+        $anew = isset($saves[$version['revision_no']]) && ws_keeper_words_anew($tree, implode("\n", $stood), $read);
+        $wrote = ($anew && $read) ? (int) $version['created_at'] : $wrote;
+        $stood[$version['tree_hash']] = ws_keeper_words_letters($tree, $read);
 
-        $stood[$version['tree_hash']] = ws_keeper_words_letters($tree);
+        if (!$read) {
+            break;
+        }
     }
 
     return $wrote;
@@ -430,7 +452,8 @@ function ws_keeper_words_designed($id, $place, $since, $until)
  * The marks of a page copied in the designer, by the words it was first saved
  * with: a tab is copied at one time and saved at another. Words no version
  * of the original had are its saver's; the others are of the hand that wrote
- * the version they stood in last.
+ * the version they stood in last. Where a version could not be read, the text
+ * counts as another hand's.
  *
  * @param int      $id
  * @param int      $from  the original
@@ -452,11 +475,18 @@ function ws_keeper_words_copied($id, $from, $at, $marks, $row, $own)
     $tree = json_decode((string) $first['page_tree_json'], true);
     $until = $at['at'];
     $stood = '';
+    $read = true;
+    $unread = array_values(array_unique(array_merge($marks, array('page_text'))));
 
     foreach ($versions as $version) {
-        $letters = ws_keeper_words_letters(json_decode((string) $version['page_tree_json'], true));
+        $letters = ws_keeper_words_letters(json_decode((string) $version['page_tree_json'], true), $read);
+        $anew = ws_keeper_words_anew($tree, $letters, $read);
 
-        if (!ws_keeper_words_anew($tree, $letters)) {
+        if (!$read) {
+            return $unread;
+        }
+
+        if (!$anew) {
             $then = ws_keeper_words_marked('page', ws_keeper_words_events('page', $from, ws_keeper_words_places('page', array($from))[$from] ?? 0, $row, array('at' => $until) + $at), $row);
 
             return array_values(array_unique(array_merge(array_diff($marks, array('page_text')), array_intersect($then, array('page_text')))));
@@ -466,7 +496,13 @@ function ws_keeper_words_copied($id, $from, $at, $marks, $row, $own)
         $until = (int) $version['created_at'] - 1;
     }
 
-    return ($own && ((int) end($versions)['revision_no'] === 1) && ws_keeper_words_anew($tree, $stood)) ? array_values(array_diff($marks, array('page_text'))) : $marks;
+    $anew = ws_keeper_words_anew($tree, $stood, $read);
+
+    if (!$read) {
+        return $unread;
+    }
+
+    return ($own && ((int) end($versions)['revision_no'] === 1) && $anew) ? array_values(array_diff($marks, array('page_text'))) : $marks;
 }
 
 /**

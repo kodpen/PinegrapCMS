@@ -23,6 +23,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_photo.php');
 require_once(__DIR__ . '/helpers/php_run.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/stopped_patterns.php');
 
 // Every text of a photo's record a person outside writes, each with a mark.
 function site_keeper_photo_record($over = array())
@@ -134,4 +135,40 @@ PHP
 	pg_assert_contains('Photo by &lt;Maria&gt;', $out[0]);
 	pg_assert_contains('Its picture is a free photo no person has looked at yet. See whether it suits the site:', $out[0]);
 	pg_assert_same(false, strpos($out[1], '<img'));
+}
+
+// Content rules that could not be read to their end leave no photo.
+function test_site_keeper_photo_waits_for_rules_that_cannot_be_read()
+{
+	$long = 'Write short sentences and name no ' . str_repeat('a', 3900) . ' beside a photo.';
+
+	foreach (array('a broken text' => array("Write short sentences.\xC3", null), 'a long text' => array($long, 1000), 'at once' => array('Write short sentences.', 0)) as $what => $case) {
+		$read = null;
+		$ask = function () use ($case, &$read) {
+			return ws_keeper_photo_ruled_out($case[0], $read);
+		};
+		pg_assert_same(true, ($case[1] === null) ? $ask() : pg_test_patterns_stopped($ask, $case[1]), $what);
+		pg_assert_same(false, $read, $what);
+	}
+
+	foreach (array('' => false, 'Write short sentences.' => false, 'No photos.' => true) as $rules => $closed) {
+		$read = null;
+		pg_assert_same($closed, ws_keeper_photo_ruled_out($rules, $read), $rules);
+		pg_assert_same(true, $read, $rules);
+	}
+}
+
+function test_site_keeper_photo_tells_the_run_why_none_is_taken()
+{
+	eval('namespace PgKeeperPhotoTest; class R { public static $rules = ""; } function ws_keeper_outside_is($job) { return false; } function ws_content_rules() { return R::$rules; }
+		function ws_keeper_photo_ruled_out($rules, &$read = null) { return \ws_keeper_photo_ruled_out($rules, $read); } '
+		. preg_replace('/^\s*require_once\(.*$/m', '', pg_test_function_source('ws_keeper_photo_closed')));
+	$closed = function ($rules) {
+		\PgKeeperPhotoTest\R::$rules = $rules;
+
+		return \PgKeeperPhotoTest\ws_keeper_photo_closed(array('id' => 1));
+	};
+	pg_assert_same('', $closed('Write short sentences.'));
+	pg_assert_contains('ask for drawn pictures', $closed('No photos.'));
+	pg_assert_contains('could not be read', $closed("Write short sentences.\xC3"));
 }
