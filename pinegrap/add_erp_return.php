@@ -82,7 +82,7 @@ if (!$_POST) {
     // Opened from the invoice itself, not after a refund on the order: goods
     // the order did not send yet are given back there.
     require_once(PG_FUNCTIONS_DIR . '/includes/erp/return_unsent.php');
-    $unsent = (($refund_key === '') && ($back_order_id < 1)) ? erp_return_unsent($invoice, $lines) : array('units' => 0, 'lines' => null);
+    $unsent = (($refund_key === '') && ($back_order_id < 1)) ? erp_return_unsent($invoice, $lines) : array('units' => 0, 'lines' => null, 'orders' => array());
 
     if ($liveform->field_in_session('issue_date') == false) {
         $liveform->assign_field_value('issue_date', prepare_form_data_for_output(date('Y-m-d'), 'date'));
@@ -143,8 +143,13 @@ if (!$_POST) {
     // The parts of returned sets the buyer kept come off the document: said
     // beside the line, by the quantities the form opens with.
     $kept = erp_return_kept_lines($invoice, $lines, $chosen, erp_return_hand_off_return($invoice_id, $refund_key));
-    $part_ids = array_map('array_keys', array_merge(array_column($kept, 'parts'), array_values($later)));
-    $kept_names = $part_ids ? pg_return_kept_names(array_merge(...$part_ids), $invoice['order_id']) : array();
+    $part_ids = array();
+
+    foreach ($lines as $line) {
+        $part_ids[(int) $line['id']] = array_merge(array_keys($kept[(int) $line['id']]['parts'] ?? array()), array_keys($later[(int) $line['id']] ?? array()));
+    }
+
+    $kept_names = erp_return_part_names($invoice, $lines, $part_ids);
     $output_lines = '';
 
     // Sizes of one product share their name: the code tells which line comes back.
@@ -153,7 +158,10 @@ if (!$_POST) {
     // Opened from the invoice itself, not after a refund on the order.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_tickets.php');
     $output_tickets = (($refund_key === '') && ($back_order_id < 1)) ? pg_return_erp_tickets_note($invoice, $user) : '';
-    $output_unsent = erp_return_unsent_html($unsent['units'], (int) $invoice['order_id'], ((int) $user['role'] < 3) || !empty($user['manage_ecommerce']));
+    // Whose each line is, on an invoice of several orders.
+    $order_numbers = (count($orders = erp_invoice_orders_from($invoice, $lines)) > 1) ? pg_return_order_numbers($orders) : array();
+    $output_unsent = erp_return_unsent_html($unsent['units'], (int) $invoice['order_id'], ((int) $user['role'] < 3) || !empty($user['manage_ecommerce']),
+        array_intersect_key($order_numbers, array_flip($unsent['orders'])));
 
     foreach ($lines as $line) {
         $returned = (float) $line['returned_qty'];
@@ -161,18 +169,19 @@ if (!$_POST) {
 
         foreach ($kept[(int) $line['id']]['parts'] ?? array() as $product_id => $part) {
             $output_kept .= '<div class="small fg-secondary">' . h(lang(array('string' => 'less {var:1} × {var:2} kept: {var:3}',
-                'vars' => array($part['units'], $kept_names[$product_id], erp_money_out_currency($part['amount'], (string) $invoice['currency']))))) . '</div>';
+                'vars' => array($part['units'], $kept_names[(int) $line['id']][$product_id], erp_money_out_currency($part['amount'], (string) $invoice['currency']))))) . '</div>';
         }
 
         foreach ($later[(int) $line['id']] ?? array() as $product_id => $part) {
             $output_kept .= '<div class="small">' . h(lang(array('string' => 'Parts that come back: {var:1}',
-                'vars' => array($part['units'] . ' × ' . $kept_names[$product_id] . ' (' . erp_money_out_currency($part['amount'], (string) $invoice['currency']) . ')')))) . '</div>';
+                'vars' => array($part['units'] . ' × ' . $kept_names[(int) $line['id']][$product_id] . ' (' . erp_money_out_currency($part['amount'], (string) $invoice['currency']) . ')')))) . '</div>';
         }
 
         $output_lines .= '
             <tr>
                 <td class="align-middle fg-secondary d-none sm:d-table-cell">' . (int) $line['line_no'] . '</td>
                 <td class="align-middle">' . h($line['description']) . erp_line_code_html($codes[(int) $line['product_id']] ?? '', $line['description'])
+                    . (isset($order_numbers[(int) $line['order_id']]) ? '<div class="small fg-secondary">' . h(lang(array('string' => 'Order #{var:1}', 'vars' => array((string) $order_numbers[(int) $line['order_id']])))) . '</div>' : '')
                     . (($returned > 0) ? '<div class="small fg-warning sm:d-none">' . lang('Already Returned') . ': ' . h(erp_quantity_text($returned)) . '</div>' : '') . $output_kept . '</td>
                 <td class="align-middle text-end text-nowrap">' . erp_quantity_unit_html($line['quantity'], (string) $line['unit_code']) . '</td>
                 <td class="align-middle text-end text-nowrap d-none sm:d-table-cell ' . (($returned > 0) ? 'fg-warning' : 'fg-secondary') . '">' . h(erp_quantity_text($returned)) . '</td>

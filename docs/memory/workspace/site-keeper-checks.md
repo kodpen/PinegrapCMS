@@ -28,4 +28,4 @@ description: What a run of the Site keeper may claim (site_keeper_proof.php): an
 - For the keeper's runs alone, no other job.
 
 Tests: `tests/site_keeper_proof_test.php`.
-Related: docs/memory/workspace/site-keeper-reads.md, docs/memory/workspace/site-content-reading.md
+Related: docs/memory/workspace/site-keeper-checks-unread.md, docs/memory/workspace/site-keeper-reads.md

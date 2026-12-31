@@ -74,6 +74,7 @@
     "Valid ticket": "Geçerli bilet",
     "Valid tickets": "Geçerli biletler",
     "Valid tickets on this invoice's order: {var:1}. A return written here corrects the invoice alone: the tickets stay valid and their places taken. To take tickets back, record the return on the order; its return invoice follows from there.": "Bu faturanın siparişindeki geçerli biletler: {var:1}. Burada yazılan iade yalnızca faturayı düzeltir: biletler geçerli, yerleri dolu kalır. Biletleri geri almak için iadeyi siparişe kaydedin; iade faturası oradan devam eder.",
+    "Valid tickets on this invoice's orders: {var:1}. A return written here corrects the invoice alone: the tickets stay valid and their places taken. To take tickets back, record the return on their order; its return invoice follows from there.": "Bu faturanın siparişlerindeki geçerli biletler: {var:1}. Burada yazılan iade yalnızca faturayı düzeltir: biletler geçerli, yerleri dolu kalır. Biletleri geri almak için iadeyi kendi siparişinde kaydedin; iade faturası oradan gelir.",
     "Valid until": "Geçerlilik tarihi",
     "Valid until {var:1}": "{var:1} tarihine kadar geçerli",
     "Validate": "Doğrula",

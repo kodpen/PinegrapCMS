@@ -16,7 +16,7 @@ description: The order's documents card (Delivery Note, e-Delivery Note) and New
 - `erp_waybill_addresses_send()` holds a lock and reads the note again, so a second click sends nothing twice.
 
 ## How does New Delivery Note ask for the address?
-- `add_erp_waybill.php?order_id=` or `?invoice_id=` of an order's invoice: several addresses with goods on no note are listed to choose from; the last one left opens filled without asking. `&ship_to_id=` names one; one with nothing left goes to its note, an unknown one goes back to the list with the reason.
+- `add_erp_waybill.php?order_id=` or `?invoice_id=` of an order's invoice: several addresses with goods on no note are listed to choose from; the last one left opens filled without asking. `&ship_to_id=` names one; one with nothing left goes to its note, an unknown one goes back to the list with the reason. An invoice of several orders asks for the order first ([[invoice-several-orders-waybills]]).
 - The form carries `ship_to_id`, and a refused save keeps it. After a save the note's page says how many addresses are left, with "Write the next one".
 
 ## Where does the answer of a card's step appear?

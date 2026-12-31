@@ -28,11 +28,14 @@ if (!defined('PG_ERP_ENTRY')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_orders.php');
 
 /**
  * Whether an order's payment has a receipt: money that stands on its invoice
  * or was recorded for the order, and did not all go back. A gift card's part
- * and a closed remainder are no receipt. The one reader of this question.
+ * and a closed remainder are no receipt. An invoice of several orders counts
+ * with the order's own share, once it is paid. The one reader of this
+ * question.
  *
  * @param int $order_id
  * @return bool
@@ -49,7 +52,9 @@ function erp_order_payment_has_receipt($order_id)
     $in = 0;
     $out = 0;
 
-    if ($invoice_id > 0) {
+    if (($invoice_id > 0) && (erp_order_shared_invoice($order_id) !== null)) {
+        $in = pg_order_erp_received($order_id);
+    } elseif ($invoice_id > 0) {
         $in = (int) db_value("SELECT " . pg_erp_settled_sql("e.invoice_id = '" . $invoice_id . "'
             AND NOT EXISTS (SELECT 1 FROM erp_account_transactions t WHERE t.id = e.account_txn_id AND t.doc_type IN ('gift_card', 'remainder'))", '', 'amount_base'));
     }
@@ -339,6 +344,12 @@ function erp_auto_receipt_for_order_locked($order_id)
         return array('skipped' => $ask['skipped']);
     }
 
+    // Which order a receipt pays is not kept on an invoice of several orders:
+    // a person records it there (erp_auto_receipt_shared_waits()).
+    if (erp_order_shared_invoice($order_id) !== null) {
+        return array('skipped' => 'shared');
+    }
+
     // The receipts on an exchange order's invoice may pay the return's part,
     // or only some of the difference: the rest of it has none yet.
     $rest = erp_auto_receipt_exchange_rest($order, $ask['amount']);
@@ -510,6 +521,42 @@ function erp_auto_receipt_waits_again(array $order, $received)
 }
 
 /**
+ * The note of an order paid on its own whose invoice of several orders was
+ * cancelled: no receipt was written while it stood on that invoice, and none
+ * is written afterwards.
+ *
+ * @param array $order orders row
+ * @return string HTML, '' when there is nothing to say
+ */
+function erp_auto_receipt_freed_note(array $order)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+    $order_id = (int) $order['id'];
+
+    if (((int) $order['paid_at'] <= 0) || !in_array((string) $order['status'], erp_order_billable_statuses(), true)
+        || (pg_order_money_asked($order) <= 0) || (erp_invoice_of_order($order_id) > 0)) {
+        return '';
+    }
+
+    $invoices = erp_sales_invoices_of_order($order_id);
+    $number = $invoices ? (string) db_value("SELECT full_number FROM erp_invoices
+        WHERE id IN (" . implode(', ', $invoices) . ") AND order_id = 0 AND status = 'cancelled'
+        ORDER BY id DESC LIMIT 1") : '';
+
+    if (($number === '') || erp_order_payment_has_receipt($order_id)) {
+        return '';
+    }
+
+    $account_id = erp_order_invoice_account_id($order);
+
+    return erp_auto_receipt_note_html(
+        lang(array('string' => 'This order was paid while it stood on invoice {var:1} with other orders. That invoice was cancelled, and the payment has no receipt.', 'vars' => array($number))),
+        erp_can_record_receipt() ? array(array('label' => lang('Record a Receipt'), 'url' => 'add_erp_receipt.php?direction=collection&'
+            . (($account_id > 0) ? 'account_id=' . $account_id . '&' : '') . 'back_order=' . $order_id)) : array()
+    );
+}
+
+/**
  * What the order's ERP card says about its payment's receipt: that none was
  * written for want of a till, with the way to the setting and to recording it
  * by hand, that one still stands while the order waits for its payment again,
@@ -520,6 +567,12 @@ function erp_auto_receipt_waits_again(array $order, $received)
  */
 function erp_auto_receipt_card_note($order_id)
 {
+    $waits = erp_auto_receipt_shared_note($order_id);
+
+    if ($waits !== '') {
+        return $waits;
+    }
+
     if (!erp_auto_receipts_ready()) {
         return '';
     }
@@ -542,6 +595,10 @@ function erp_auto_receipt_card_note($order_id)
 
     // Said with the switch off too: the receipt it is about was written.
     $back = erp_auto_receipt_back_note($order);
+
+    if ($back === '') {
+        $back = erp_auto_receipt_freed_note($order);
+    }
 
     if (($back !== '') || !erp_auto_receipts_settings()['on']) {
         return $back;
@@ -583,6 +640,66 @@ function erp_auto_receipt_card_note($order_id)
         erp_auto_receipt_method_label($ask['method']),
         $ask['money']['currency']
     ), $links);
+}
+
+/**
+ * Whether the payment a service took for one order still waits for its receipt
+ * on the invoice the order shares. A receipt of the order's total is that
+ * payment, one receipt for one order, and so is one of all the paid orders
+ * together, as a service pays out. Pure.
+ *
+ * @param int   $order_id
+ * @param array $paid      paid orders of the open invoice: id => total, the
+ *                         first paid first
+ * @param int[] $receipts  what each receipt pays on the invoice
+ * @return bool
+ */
+function erp_auto_receipt_shared_waits($order_id, array $paid, array $receipts)
+{
+    if (!isset($paid[$order_id]) || ((int) $paid[$order_id] <= 0) || in_array(array_sum($paid), array_map('intval', $receipts), true)) {
+        return false;
+    }
+
+    $same = array_keys(array_map('intval', $receipts), (int) $paid[$order_id], true);
+    $place = array_search((int) $order_id, array_keys($paid, $paid[$order_id]), true);
+
+    return $place >= count($same);
+}
+
+/**
+ * The note of an order paid through a service while the invoice it shares with
+ * other orders is open: the invoice has no receipt of that money yet.
+ *
+ * @param int $order_id
+ * @return string HTML, '' when there is nothing to say
+ */
+function erp_auto_receipt_shared_note($order_id)
+{
+    $shared = pg_schema_has('orders', 'paid_at') ? erp_order_shared_invoice($order_id) : null;
+
+    if (($shared === null) || !in_array($shared['status'], array('issued', 'partially_paid'), true)) {
+        return '';
+    }
+
+    $paid = array_map('intval', array_column((array) db_items("SELECT id, total FROM orders
+        WHERE id IN (" . implode(', ', $shared['orders']) . ") AND paid_at > 0 AND status <> 'cancelled'
+        ORDER BY paid_at ASC, id ASC"), 'total', 'id'));
+
+    if (!isset($paid[(int) $order_id])) {
+        return '';
+    }
+
+    $receipts = array_column((array) db_items("SELECT s.amount FROM " . pg_erp_settlements_sql("e.invoice_id = '" . (int) $shared['id'] . "'") . " s
+        INNER JOIN erp_account_transactions t ON t.id = s.account_txn_id AND t.doc_type = 'collection'"), 'amount');
+
+    if (!erp_auto_receipt_shared_waits((int) $order_id, $paid, $receipts)) {
+        return '';
+    }
+
+    return erp_auto_receipt_note_html(
+        lang(array('string' => 'This order was paid on its own, but invoice {var:1}, which it shares with other orders, has no receipt of that payment. Record it on the invoice, or the invoice stays open.', 'vars' => array($shared['full_number']))),
+        erp_can_record_receipt() ? array(array('label' => lang('Record a Receipt'), 'url' => 'add_erp_receipt.php?direction=collection&invoice_id=' . (int) $shared['id'] . '&back_order=' . (int) $order_id)) : array()
+    );
 }
 
 /**

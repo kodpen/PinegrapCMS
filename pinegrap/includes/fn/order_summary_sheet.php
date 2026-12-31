@@ -110,13 +110,12 @@ function pg_order_customer_invoice_url($order_id)
         return '';
     }
 
-    $invoice_id = (int) db_value("SELECT erp_invoice_id FROM orders WHERE id = '" . (int) $order_id . "' LIMIT 1");
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+    $invoice_id = erp_invoice_of_order($order_id);
 
     if ($invoice_id <= 0) {
         return '';
     }
-
-    require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
 
     $document = erp_storefront_document($account['id'], $invoice_id);
 

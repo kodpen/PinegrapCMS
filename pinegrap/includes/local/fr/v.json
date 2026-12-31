@@ -74,6 +74,7 @@
     "Valid ticket": "Billet valide",
     "Valid tickets": "Billets valides",
     "Valid tickets on this invoice's order: {var:1}. A return written here corrects the invoice alone: the tickets stay valid and their places taken. To take tickets back, record the return on the order; its return invoice follows from there.": "Billets valables sur la commande de cette facture : {var:1}. Un retour écrit ici ne corrige que la facture : les billets restent valables et leurs places prises. Pour reprendre des billets, enregistrez le retour sur la commande ; sa facture de retour en découle.",
+    "Valid tickets on this invoice's orders: {var:1}. A return written here corrects the invoice alone: the tickets stay valid and their places taken. To take tickets back, record the return on their order; its return invoice follows from there.": "Billets valables sur les commandes de cette facture : {var:1}. Un retour écrit ici ne corrige que la facture : les billets restent valables et leurs places prises. Pour reprendre des billets, enregistrez le retour sur leur commande ; la facture de retour en découle.",
     "Valid until": "Valable jusqu’au",
     "Valid until {var:1}": "Valable jusqu’au {var:1}",
     "Validate": "Valider",

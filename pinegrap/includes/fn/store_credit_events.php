@@ -4,7 +4,8 @@
  *
  * Store credit webhook events: credit.issued, credit.used and credit.expired,
  * announced through pg_announce() by the writers of includes/fn/store_credit.php,
- * the order completion's redemption and the expiry pass. The card's code is
+ * the order completion's redemption and the expiry pass, and credit.expiring,
+ * which starts flows alone. The card's code is
  * never in a payload: it can still pay at a checkout.
  *
  * @author      Erdal Güral (Kodpen)
@@ -57,8 +58,28 @@ function pg_credit_event_data(array $card, array $extra = array())
 }
 
 /**
- * Announce a store credit event for a card bound to a customer. A plain
- * gift card (user_id 0) is not store credit and is never announced.
+ * A card bound to a customer as its events tell it, null for a gone one and
+ * for a plain gift card (user_id 0), which is not store credit.
+ *
+ * @param int $card_id
+ * @return array|null  pg_credit_event_data()'s row
+ */
+function pg_credit_event_card($card_id)
+{
+    $card = db_item(
+        "SELECT gift_cards.id, gift_cards.user_id, gift_cards.kind, gift_cards.reason, gift_cards.amount,
+            gift_cards.balance, gift_cards.expires_at, COALESCE(user.user_contact, 0) AS customer_id,
+            contacts.first_name, contacts.last_name
+        FROM gift_cards
+        LEFT JOIN user ON user.user_id = gift_cards.user_id
+        LEFT JOIN contacts ON contacts.id = user.user_contact
+        WHERE gift_cards.id = '" . (int) $card_id . "'");
+
+    return (is_array($card) && ((int) $card['user_id'] > 0)) ? $card : null;
+}
+
+/**
+ * Announce a store credit event for a card bound to a customer.
  *
  * @param string $event  credit.issued | credit.used | credit.expired
  * @param int    $card_id
@@ -70,18 +91,28 @@ function pg_credit_announce($event, $card_id, array $extra = array())
         return;
     }
 
-    $card = db_item(
-        "SELECT gift_cards.id, gift_cards.user_id, gift_cards.kind, gift_cards.reason, gift_cards.amount,
-            gift_cards.balance, gift_cards.expires_at, COALESCE(user.user_contact, 0) AS customer_id,
-            contacts.first_name, contacts.last_name
-        FROM gift_cards
-        LEFT JOIN user ON user.user_id = gift_cards.user_id
-        LEFT JOIN contacts ON contacts.id = user.user_contact
-        WHERE gift_cards.id = '" . (int) $card_id . "'");
+    $card = pg_credit_event_card($card_id);
 
-    if (!is_array($card) || ((int) $card['user_id'] <= 0)) {
+    if ($card === null) {
         return;
     }
 
     pg_announce((string) $event, pg_credit_event_data($card, $extra));
+}
+
+/**
+ * Tells the flows that a card is about to end (credit.expiring), with the
+ * values of credit.issued. The key is the card and its end: one whose end
+ * was moved on is told again before the new one.
+ *
+ * @param int $card_id
+ * @return void
+ */
+function pg_credit_expiring_announce($card_id)
+{
+    $card = pg_credit_event_card($card_id);
+
+    if ($card !== null) {
+        pg_event_record('credit.expiring', pg_credit_event_data($card) + array('_key' => (int) $card['id'] . ':' . (int) $card['expires_at']));
+    }
 }

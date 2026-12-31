@@ -888,6 +888,7 @@
     "Left off, as the buyer has not approved the proof yet: {var:1}.": "Weggelassen, da der Käufer den Korrekturabzug noch nicht freigegeben hat: {var:1}.",
     "Left off, as they are not in the shop yet: {var:1}.": "Weggelassen, da noch nicht im Shop: {var:1}.",
     "Left off, they are paused when you save and stay listed under Sends.": "Bleibt dies aus, werden sie beim Speichern pausiert und stehen weiter unter „Sendungen“.",
+    "Left on the card": "Rest auf der Karte",
     "Left out": "Ausgelassen",
     "Left out because the account card would refuse them:": "Ausgelassen, weil das Kontoblatt sie ablehnen würde:",
     "Left out for safety: {1}": "Aus Sicherheitsgründen ausgelassen: {1}",

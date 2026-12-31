@@ -319,7 +319,7 @@ function ws_approval_agent_row($value)
 
 /**
  * How an agent asked is named in the result and on the card: its @handle,
- * or the value when its row is gone.
+ * or what it was when its row is gone (ws_agent_name_of_key()).
  *
  * @param string $value
  * @return string
@@ -332,7 +332,7 @@ function ws_approval_agent_label($value)
         return (string) $row['name'];
     }
 
-    return $row ? '@' . (string) $row['handle'] : (string) $value;
+    return $row ? '@' . (string) $row['handle'] : ws_agent_name_of_key($value);
 }
 
 /**
@@ -777,7 +777,7 @@ function ws_approval_agents_card($approval_ids)
             'id'       => 0,
             'agent'    => true,
             'value'    => (string) $row['agent'],
-            'name'     => $agent ? (string) $agent['name'] : (string) $row['agent'],
+            'name'     => ($agent && ((string) $agent['name'] !== '')) ? (string) $agent['name'] : ws_agent_name_of_key($row['agent']),
             'handle'   => ($agent && ((string) $agent['handle'] !== '')) ? '@' . (string) $agent['handle'] : '',
             'icon'     => 'bi-robot',
             'decision' => (string) $row['decision'],

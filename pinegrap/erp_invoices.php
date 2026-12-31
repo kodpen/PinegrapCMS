@@ -218,7 +218,8 @@ if ($_POST && ((string) ($_POST['erp_action'] ?? '') === 'counter_not_taken')) {
     } elseif (erp_counter_payment_not_taken((int) ($_POST['counter_invoice_id'] ?? 0))) {
         $liveform->add_notice(lang('The invoice is owed again: the money was not taken at the counter.'));
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_group_left.php');
-        pg_order_group_left_tell($liveform, (int) db_value("SELECT order_id FROM erp_invoices WHERE id = '" . (int) $_POST['counter_invoice_id'] . "'"));
+        $counter_orders = erp_invoice_orders((array) db_item("SELECT id, order_id FROM erp_invoices WHERE id = '" . (int) $_POST['counter_invoice_id'] . "' LIMIT 1") + array('id' => 0, 'order_id' => 0));
+        pg_order_group_left_tell($liveform, (count($counter_orders) > 1) ? $counter_orders : (int) reset($counter_orders));
     } else {
         $liveform->mark_error('_error', lang('Nothing was changed: the invoice is no longer waiting for a counter payment to be recorded.'));
     }
@@ -367,11 +368,10 @@ $where = !empty($conditions) ? (' WHERE ' . implode(' AND ', $conditions)) : '';
 // the dashboard links that open it count the whole register.
 $invoice_limit = 500;
 
-$invoices = (array) db_items("SELECT i.*, a.title AS live_account_title, o.order_number, o.id AS order_exists,
+$invoices = (array) db_items("SELECT i.*, a.title AS live_account_title,
         " . erp_aging_due_sql('i') . " AS effective_due
     FROM erp_invoices i
     LEFT JOIN erp_accounts a ON i.account_id = a.id
-    LEFT JOIN orders o ON i.order_id = o.id
     " . $where . "
     ORDER BY i.issue_date DESC, i.id DESC
     LIMIT " . $invoice_limit);
@@ -448,6 +448,8 @@ $on_road = erp_invoices_on_road(array_column($invoices, 'id'), $today);
 // What the returns of the rows give back, one read for the whole list.
 $returned_totals = erp_invoices_returned_totals($invoices);
 
+$invoice_orders = erp_invoice_orders_read($invoices);
+
 foreach ($invoices as $invoice) {
     $id = (int) $invoice['id'];
     $status = (string) $invoice['status'];
@@ -465,7 +467,7 @@ foreach ($invoices as $invoice) {
     $output_number = '<a href="' . $output_link_url . '" class="pg-link-body-emphasis" data-pg-open>'
         . ($is_draft ? '<span class="fg-secondary fst-italic">' . lang('Draft') . '</span>' : h($invoice['full_number'])) . '</a>';
 
-    $order_cell = erp_order_link_html($invoice['order_id'], $invoice['order_number'], $invoice['order_exists'] !== null);
+    $order_cell = erp_invoice_orders_links($invoice_orders[$id]);
 
     // Figures in the document's own currency; a foreign document also shows
     // what its total came to in the base currency.

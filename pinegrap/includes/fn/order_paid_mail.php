@@ -330,7 +330,10 @@ function pg_order_paid_mail_counter_paid_at($order_id)
         return 0;
     }
 
-    if (pg_order_paid_mail_counter_undone($order_id)) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_orders.php');
+
+    // A counter sale has an invoice of its own.
+    if (pg_order_paid_mail_counter_undone($order_id) || (erp_order_shared_invoice($order_id) !== null)) {
         return 0;
     }
 

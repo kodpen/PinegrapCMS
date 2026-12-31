@@ -121,7 +121,7 @@ function test_no_tax_invoice_and_credit_note_name_the_reason()
 
 	pg_assert_same('', erp_order_return_notes(5, array(array('tax_rate' => '19.000'))), 'only taxed goods come back');
 	pg_assert_same('', erp_order_return_notes(0, array(array('tax_rate' => '0.000'))), 'an invoice without an order');
-	pg_assert_contains("erp_order_return_notes((int) \$parent['order_id'], \$built['lines'])", buyer_pays_no_tax_test_source('includes/erp/returns.php'));
+	pg_assert_contains("erp_order_return_notes(\$order_id, \$order_lines)", buyer_pays_no_tax_test_source('includes/erp/returns.php'));
 }
 
 function test_no_tax_api_order_says_tax_exempt()

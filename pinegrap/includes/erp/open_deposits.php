@@ -21,6 +21,7 @@ if (!defined('PG_ERP_ENTRY')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_orders.php');
 
 // How many receipts an invoice names at most; the rest is counted.
 if (!defined('ERP_OPEN_DEPOSITS_SHOWN')) {
@@ -341,7 +342,7 @@ function erp_account_open_deposits($account_id, $currency, $is_sales)
  * it, otherwise its number alone (erp_receipt_link_html()).
  *
  * @param array     $held        erp_open_deposits()
- * @param array     $invoice     direction, order_id, account_id
+ * @param array     $invoice     id, direction, order_id, account_id
  * @param string    $currency    the invoice's currency
  * @param bool|null $can_open    may open a receipt; null reads the viewer's right
  * @param bool|null $can_record  may allocate; null reads the viewer's right
@@ -375,6 +376,7 @@ function erp_open_deposits_html(array $held, $invoice, $currency, $can_open = nu
 
     $is_sales = ((string) $invoice['direction'] === 'sales');
     $total = erp_money_out_currency((int) $held['total'], $currency);
+    $own_orders = erp_invoice_orders($invoice);
     $rows = '';
 
     foreach ($held['rows'] as $row) {
@@ -385,7 +387,7 @@ function erp_open_deposits_html(array $held, $invoice, $currency, $can_open = nu
             '<b class="text-nowrap">' . h(erp_money_out_currency((int) $row['named'], $currency)) . '</b>',
         );
 
-        if (((int) ($row['order_id'] ?? 0) > 0) && ((int) $row['order_id'] !== (int) ($invoice['order_id'] ?? 0)) && ((string) $row['order_number'] !== '')) {
+        if (((int) ($row['order_id'] ?? 0) > 0) && !in_array((int) $row['order_id'], $own_orders, true) && ((string) $row['order_number'] !== '')) {
             $facts[] = h(lang(array('string' => 'Order #{var:1}', 'vars' => (string) $row['order_number'])));
         }
 

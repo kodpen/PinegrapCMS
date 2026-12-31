@@ -47,6 +47,7 @@ $pdo->exec("CREATE TABLE orders (id INTEGER, total INTEGER, status TEXT, erp_on_
 $pdo->exec("CREATE TABLE erp_accounts (id INTEGER, credit_limit INTEGER, balance INTEGER)");
 $pdo->exec("INSERT INTO erp_accounts VALUES (7, 10000000, 0)");
 $pdo->exec("CREATE TABLE erp_invoices (id INTEGER, account_id INTEGER, order_id INTEGER, direction TEXT, doc_type TEXT, status TEXT)");
+$pdo->exec("CREATE TABLE erp_invoice_items (id INTEGER, invoice_id INTEGER, order_id INTEGER)");
 // On the account already: 1,000.00 EUR at 50 (50,000.00 TRY) and 10,000.00 TRY.
 $pdo->exec("INSERT INTO orders VALUES (1, 100000, 'complete', 1, 7, 0, 'EUR', 50), (2, 1000000, 'complete', 1, 7, 0, '', 0)");
 // At the checkout: one in EUR, one in the base currency, one whose rate is not known.

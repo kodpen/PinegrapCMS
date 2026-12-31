@@ -502,7 +502,18 @@ if (!$_POST) {
         // The button sits under the Summary's lines, inside the screen's form, so
         // it posts this separate form through its form attribute: a form
         // inside a form is dropped by the browser.
-        if ($payment_order && $may_open_orders && ($form_payment['state'] === 'unpaid') && pg_order_awaiting_payment($payment_order)) {
+        $payment_waits = $payment_order && $may_open_orders && ($form_payment['state'] === 'unpaid') && pg_order_awaiting_payment($payment_order);
+        $payment_shared_invoice = '';
+
+        // Recorded on the invoice the order shares with others, not here.
+        if ($payment_waits) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_payment_received.php');
+            $payment_shared_invoice = pg_order_shared_invoice_refusal_html((int) $payment_order['id'], ((int) $user['role'] < 3) || !empty($user['manage_erp']));
+        }
+
+        if ($payment_shared_invoice !== '') {
+            $output_payment .= pg_submitted_form_status_row(lang('Invoice'), $payment_shared_invoice);
+        } elseif ($payment_waits) {
             // The payment asked about, which the press records or nothing: the
             // part the gift cards left unpaid comes before the order's own.
             $payment_row = (array) db_item("SELECT * FROM orders WHERE id = '" . (int) $payment_order['id'] . "'");
@@ -734,6 +745,7 @@ if (!$_POST) {
     // arrived: the order screen's Payment Received (pg_order_mark_paid()),
     // which marks the record paid and announces form.paid.
     if (!empty($_POST['record_offline_payment'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_payment_received.php');
         $form_payment = pg_form_payment_record($id);
         $payment_order = $form_payment ? $form_payment['order'] : null;
 
@@ -745,6 +757,8 @@ if (!$_POST) {
         if (!$payment_order || ($form_payment['state'] !== 'unpaid') || !pg_order_awaiting_payment($payment_order)) {
             $liveform->mark_error('_error', lang('This order is not awaiting payment.'));
         } elseif (($payment_refusal = pg_order_payment_shown_refusal($payment_order, is_string($_POST['payment_part'] ?? null) ? $_POST['payment_part'] : '')) !== '') {
+            $liveform->mark_error('_error', h($payment_refusal));
+        } elseif (($payment_refusal = pg_order_shared_invoice_refusal((int) $payment_order['id'], ((int) $user['role'] < 3) || !empty($user['manage_erp']))) !== '') {
             $liveform->mark_error('_error', h($payment_refusal));
         } else {
             $audit_before = pg_audit_fetch('orders', $payment_order['id']);

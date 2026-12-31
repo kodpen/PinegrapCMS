@@ -122,6 +122,40 @@ function test_erp_profit_goods_lost_after_a_return_invoice()
 	pg_assert_same(20000 - 18000, $report['totals']['net'], 'three chairs bought, two paid for');
 }
 
+// Orders 1 and 2 on one invoice, a chair of order 2 returned on it: the two
+// chairs order 1 lost keep their cost in the invoice.
+function test_erp_profit_goods_lost_on_an_invoice_of_several_orders()
+{
+	$shop = erp_profit_goods_lost_test_order(array('erp_invoice_id' => 21));
+	$shop['orders'][] = array('id' => 2, 'order_number' => 102, 'erp_invoice_id' => 21) + $shop['orders'][0];
+	$shop['order_items'][] = array('id' => 12, 'order_id' => 2) + $shop['order_items'][0];
+	$given_back = function ($order_id) use ($shop) {
+		$sold = array('id' => 31, 'invoice_id' => 21, 'product_id' => 1, 'quantity' => 3, 'line_total' => 30000, 'order_id' => 1);
+
+		return erp_profit_goods_lost_test_shop($shop + array(
+			'line_orders' => 1,
+			'erp_invoices' => array(
+				array('id' => 21, 'issue_date' => '2026-03-06', 'currency' => 'EUR', 'grand_total' => 60000, 'grand_total_base' => 60000),
+				array('id' => 22, 'doc_type' => 'return', 'parent_invoice_id' => 21, 'issue_date' => '2026-04-12', 'currency' => 'EUR', 'grand_total' => 10000, 'grand_total_base' => 10000),
+			),
+			'erp_invoice_items' => array($sold, array('id' => 32, 'order_id' => 2) + $sold,
+				array('id' => 33, 'invoice_id' => 22, 'product_id' => 1, 'quantity' => 1, 'line_total' => 10000, 'parent_line_id' => 30 + $order_id, 'order_id' => $order_id)),
+		));
+	};
+
+	$figures = $given_back(2);
+
+	if ($figures === null) {
+		return;
+	}
+
+	$report = $figures['lost']['invoices'];
+	pg_assert_same(array(30000, 0, 12000), array($report['totals']['cogs'], $report['totals']['goods_lost'], $report['parts']['returns']['held']), 'the return is of the other order');
+
+	$report = $given_back(1)['lost']['invoices'];
+	pg_assert_same(array(30000, 6000, 6000), array($report['totals']['cogs'], $report['totals']['goods_lost'], $report['parts']['returns']['held']), 'its own return takes the cost of one back');
+}
+
 function test_erp_profit_goods_lost_of_counts_and_short_picks()
 {
 	$may = erp_profit_goods_lost_test_time('2026-05-02');

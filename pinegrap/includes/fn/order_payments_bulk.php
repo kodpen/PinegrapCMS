@@ -105,7 +105,8 @@ function pg_order_payments_till_currency($stored, $base, $fx_on)
  * @param bool $receipts whether a receipt is to be recorded: the amount is
  *                       then what the order's open invoice asks for
  * @return array|null order (the row), number, reason
- *                    (pg_order_payments_left_reason(), or 'nothing' when
+ *                    (pg_order_payments_left_reason(), 'shared' for an order
+ *                    whose invoice stands for others too, or 'nothing' when
  *                    nothing is left to pay), invoice (the open invoice's row
  *                    or null), currency, amount (minor units), mailed (the
  *                    buyer is told by e-mail once it is recorded); null when
@@ -130,6 +131,14 @@ function pg_order_payments_read($order_id, $receipts)
     );
 
     if ($out['reason'] !== '') {
+        return $out;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_payment_received.php');
+
+    if (pg_order_shared_invoice_refusal((int) $order_id, false) !== '') {
+        $out['reason'] = 'shared';
+
         return $out;
     }
 
@@ -807,6 +816,9 @@ function pg_order_payments_left_texts(array $left)
                 break;
             case 'service':
                 $text = lang(array('string' => '{var:1} order(s) wait for a card or a payment service; open the order to record it', 'vars' => $vars));
+                break;
+            case 'shared':
+                $text = lang(array('string' => '{var:1} order(s) stand on one invoice together with other orders; record the payment on that invoice', 'vars' => $vars));
                 break;
             case 'nothing':
                 $text = lang(array('string' => '{var:1} order(s) have nothing left to pay', 'vars' => $vars));
