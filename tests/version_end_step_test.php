@@ -46,6 +46,8 @@ $connect = false;
 $services = array();
 function install_table_exists($table) { return ($table === "connect_apps") && $GLOBALS["connect"]; }
 function db_values($sql) { return $GLOBALS["services"]; }
+$type = "Authorize & Capture";
+function db_value($sql) { return $GLOBALS["type"]; }
 function install_note($text) { $GLOBALS["said"]["notes"][] = $text; }
 require $pg_dir . "/includes/migrations/2026.11.0.php";
 upgrade_2026_11_0_version_end();
@@ -64,6 +66,12 @@ foreach (array("none" => array(), "stripe" => array("payment_stripe"), "both" =>
 	upgrade_2026_11_0_version_end();
 	$out[$case] = array(count($said["notes"]) - $bare, count(preg_grep("/^Stripe: /", $said["notes"])), count(preg_grep("/^PayPal: /", $said["notes"])));
 }
+$type = "Authorize";
+foreach (array("held" => array("payment_stripe"), "held_paypal" => array("payment_paypal")) as $case => $services) {
+	$said = array("notes" => array(), "index" => 0, "pages" => 0);
+	upgrade_2026_11_0_version_end();
+	$out[$case] = array(count($said["notes"]) - $bare, count(preg_grep("/^Stripe: .*payment_intent\\.amount_capturable_updated/", $said["notes"])));
+}
 echo json_encode($out);');
 
 	if ($run === null) {
@@ -76,4 +84,6 @@ echo json_encode($out);');
 	pg_assert_same(array(0, 0, 0), $run['none'], 'no payment service, no word about its webhook');
 	pg_assert_same(array(1, 1, 0), $run['stripe']);
 	pg_assert_same(array(2, 1, 1), $run['both']);
+	pg_assert_same(array(2, 1), $run['held'], 'a shop that authorizes and captures later is told of the event of a held payment');
+	pg_assert_same(array(1, 0), $run['held_paypal']);
 }

@@ -25,7 +25,7 @@ module: order_billing, checkout_next_page
 - Terms and legal documents (asked and kept alike), `opt_in`, recipient and shipping cost, tax of shipped goods, stock, the payment method, a free order (no method kept), the contact made for a guest (`opt_in` 0, `opt_in_unasked` 1).
 
 ## What was left?
-- `order_completion.php` was held by another PR: the submitter e-mail of a product's form goes out to an empty address, and the visit's city, state, zip code and country are emptied (#23849).
+- The submitter e-mail to an empty address and the emptied visit are mended: `order-without-address-mail-and-visit.md` (#23849).
 - Questions for the architect: a guest cannot place a cash-on-delivery order with the SMS code on (the code goes to the billing phone, which nobody asks); iyzico and PayTR are sent an empty name and e-mail address for a guest (read, not tried).
 - Layouts generated from the shipped templates of the receipt and View Order still print an empty "Billing" block with "Phone:": the layout converter knows no such condition.
 

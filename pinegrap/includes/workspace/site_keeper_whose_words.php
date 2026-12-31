@@ -22,6 +22,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 define('WS_KEEPER_WORDS_LEFT_OUT', 'Titles, names and descriptions that came from outside the site are left out; the record\'s number stands.');
 
+// In the place of a text of a page tool the names could not be taken out of.
+define('WS_KEEPER_WORDS_NOT_READ', 'This text is left out: it could not be read to its end.');
+
 define('WS_KEEPER_WORDS_MENU', 'A menu with menu_drawn stands on no page: changing an item there changes nothing visitors see, so propose none.');
 
 define('WS_KEEPER_WORDS_UNSIGNED', 'The description of an event is left out where nobody of the site is known to have written it. A person who opens the event and saves it makes it the site\'s own.');
@@ -32,6 +35,7 @@ define('WS_KEEPER_WORDS_UNSIGNED', 'The description of an event is left out wher
 define('WS_KEEPER_WORDS_NONE', '^[{]("[^"]+": ?("[-0-9.,: ]*"|-?[0-9.]+|null|true|false),? ?)+[}]$');
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_last_hand.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_reading.php');
 
 /**
  * The lists looked through: tool => kind => what a row is about. Pure.
@@ -104,8 +108,12 @@ function ws_keeper_words_record($row, $kind)
     }
 
     // A line of a search has its tag alone.
-    if (!isset($row['id']) && preg_match('/^<#([a-z_]+:\d+)>$/', is_string($row['tag'] ?? null) ? $row['tag'] : '', $found)) {
-        return $found[1];
+    $read = true;
+    $found = isset($row['id']) ? array() : ws_keeper_reading('match', '/^<#([a-z_]+:\d+)>$/', is_string($row['tag'] ?? null) ? $row['tag'] : '', $read);
+
+    // Nor does a tag that was not read tell which record it is.
+    if ($found || !$read) {
+        return $found[1] ?? '';
     }
 
     $id = (int) ($row['page_id'] ?? (isset($row['fields'], $row['records']) ? ($row['collection'] ?? 0) : 0));
@@ -241,7 +249,8 @@ function ws_keeper_words_clean($answer, $kind, $own, $signed = array())
 /**
  * The marks of a run whose duty an event began, where its text is filled with
  * values of a record known to be of another hand. A run without them opens
- * that record itself, or not. Pure but for the function given.
+ * that record itself, or not. A text not read to its end counts as filled.
+ * Pure but for the function given.
  *
  * @param array         $run     ws_flow_runs row
  * @param string        $text    the duty's, its values not filled
@@ -252,7 +261,9 @@ function ws_keeper_words_start($run, $text, $foreign = null)
 {
     $context = ws_flow_run_context($run);
 
-    if (((string) ($context['trigger'] ?? '') !== 'event') || !preg_match(WS_STEP_VALUE_PATTERN, (string) $text)) {
+    $filled = ws_keeper_reading('match', WS_STEP_VALUE_PATTERN, $text, $read);
+
+    if (((string) ($context['trigger'] ?? '') !== 'event') || (!$filled && $read)) {
         return array();
     }
 
@@ -268,9 +279,10 @@ function ws_keeper_words_start($run, $text, $foreign = null)
  * @param string $name
  * @param array  $args
  * @param array  $result
+ * @param bool   $read   set to false where the answer could not be read for the others it names
  * @return array kind => ids
  */
-function ws_keeper_words_opened($name, $args, $result)
+function ws_keeper_words_opened($name, $args, $result, &$read = true)
 {
     list($name, $args) = ws_keeper_page_read($name, $args);
 
@@ -293,9 +305,12 @@ function ws_keeper_words_opened($name, $args, $result)
     }
 
     $out = array($kinds[$type] => array($id));
-    preg_match_all('/<#([a-z_]+):(\d+)>/', (string) json_encode($result, JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR), $found, PREG_SET_ORDER);
+    // A text with a broken letter is kept in it, or the answer counts as not read.
+    $flags = JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR | (defined('JSON_INVALID_UTF8_SUBSTITUTE') ? JSON_INVALID_UTF8_SUBSTITUTE : 0); // phpcs:ignore PHPCompatibility.Constants.NewConstants.json_invalid_utf8_substituteFound -- guarded by defined()
+    $text = json_encode($result, $flags);
+    $read = $read && (json_last_error() === JSON_ERROR_NONE);
 
-    foreach ($found as $one) {
+    foreach (ws_keeper_reading('all', '/<#([a-z_]+):(\d+)>/', $text, $read) as $one) {
         if (isset($kinds[$one[1]])) {
             $out[$kinds[$one[1]]][] = (int) $one[2];
         }
@@ -385,10 +400,14 @@ function ws_keeper_words_page_tool($name, $result, $own)
     $before = $result;
     $cut = function ($key, $rules) use (&$result) {
         if (is_string($result[$key] ?? null)) {
+            $read = true;
+
             foreach ($rules as $pattern => $with) {
-                // A text the pattern cannot be tried on is not told.
-                $result[$key] = (string) preg_replace($pattern, $with, $result[$key]);
+                $result[$key] = ws_keeper_reading('replace', $pattern, $result[$key], $read, $with);
             }
+
+            // Not told, and not as an empty text either.
+            $result[$key] = $read ? $result[$key] : WS_KEEPER_WORDS_NOT_READ;
         }
     };
     // A shared component stands on a page with its name.
@@ -444,9 +463,12 @@ function ws_keeper_words_judged($name, $args, $result, $foreign, $texts, $writte
         return array('result' => $result, 'outside' => $unsigned);
     }
 
-    // An error opened nothing.
-    foreach (empty($result['error']) ? ws_keeper_words_opened($name, $args, $result) : array() as $type => $of) {
-        $others = $foreign($type, $of);
+    $read = true;
+
+    // An error opened nothing. What an answer names that was not read is not
+    // known to be the site's own.
+    foreach (empty($result['error']) ? ws_keeper_words_opened($name, $args, $result, $read) : array() as $type => $of) {
+        $others = $read ? $foreign($type, $of) : $of;
 
         if ($others) {
             return array('result' => $result, 'outside' => $type . ':' . (int) reset($others));

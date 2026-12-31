@@ -635,7 +635,7 @@ function _pg_privacy_ws_decisions_write(array $row, array $ids, $whole)
         $copy = ($copy > 0) ? ws_message($copy) : null;
 
         if (is_array($copy) && ((int) $copy['deleted_at'] === 0)) {
-            _pg_privacy_ws_message_write($copy, $body);
+            _pg_privacy_ws_message_write($copy, $body, (int) $message['created_at']);
         }
     }
 }
@@ -644,16 +644,18 @@ function _pg_privacy_ws_decisions_write(array $row, array $ids, $whole)
  * Writes a system message's new words, with what is kept of the old ones by
  * its number: a forwarded copy and a reader's highlight.
  *
- * @param array  $message ws_messages
- * @param string $body
+ * @param array    $message ws_messages
+ * @param string   $body
+ * @param int|null $at      when the words were written, for a channel's copy
+ *                          made later; null for the message's own day
  */
-function _pg_privacy_ws_message_write(array $message, $body)
+function _pg_privacy_ws_message_write(array $message, $body, $at = null)
 {
     $id = (int) $message['id'];
 
     db("UPDATE ws_messages SET body = '" . e($body) . "' WHERE id = '" . $id . "'");
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
-    ws_refs_store('message', $id, (int) $message['channel_id'], ws_tokens($body));
+    ws_refs_store('message', $id, (int) $message['channel_id'], ws_tokens($body), (int) ($at ?? $message['created_at']));
     ws_highlights_remap(array('id' => 0), $message, (string) $message['body'], $body);
     ws_message_touch($id);
 

@@ -1854,6 +1854,9 @@ function pg_order_complete_lines($order_id, array $lines, array $order)
     // The lines whose access waits for the payment (pg_order_paid_access_open()).
     $access_waits = array();
 
+    // The products whose product_ordered campaigns the order has started.
+    $campaign_products = array();
+
     foreach ($lines as $product) {
         $quantity = $product['quantity'];
         $contact_group_id = $product['contact_group_id'];
@@ -2046,7 +2049,7 @@ function pg_order_complete_lines($order_id, array $lines, array $order)
         }, true);
 
         if (($order['product_campaigns'] ?? true) !== false) {
-            pg_order_complete_line_campaigns($product, $contact_id, $order_id);
+            pg_order_complete_line_campaigns($product, $contact_id, $order_id, $campaign_products);
         }
     }
 
@@ -4730,7 +4733,8 @@ function pg_order_form_insert_query($page_id, $user_id, $contact_id, $reference_
 /**
  * Who gets the submitter e-mail of a form an order line created: the
  * billing address, then the line's watcher when one was found; each gets a
- * copy of their own. Pure.
+ * copy of their own. An order may hold no billing e-mail address, and an
+ * empty address is nobody to write to. Pure.
  *
  * @param string $billing_email_address
  * @param array  $watcher               pg_order_line_watcher()
@@ -4738,9 +4742,13 @@ function pg_order_form_insert_query($page_id, $user_id, $contact_id, $reference_
  */
 function pg_order_form_submitter_addresses($billing_email_address, array $watcher)
 {
-    $addresses = array($billing_email_address);
+    $addresses = array();
 
-    if (!empty($watcher['id'])) {
+    if (trim((string) $billing_email_address) !== '') {
+        $addresses[] = $billing_email_address;
+    }
+
+    if (!empty($watcher['id']) && (trim((string) $watcher['email_address']) !== '')) {
         $addresses[] = $watcher['email_address'];
     }
 
@@ -5423,15 +5431,27 @@ function pg_order_complete_line_email_page(array $line, $billing_email_address, 
 /**
  * Starts the product_ordered auto e-mail campaigns of the line's product,
  * naming the order as pg_order_complete_campaigns() does, and the flows that
- * wait for an ordered product (pg_order_product_ordered_event()).
+ * wait for an ordered product (pg_order_product_ordered_event()). Once for each
+ * product of an order: a product on two lines (other choices, another
+ * recipient) is written about once.
  *
  * @param array $line       product_id, product_name, short_description, quantity
  * @param int   $contact_id the order's contact
  * @param int   $order_id
+ * @param array $done       the products the order's lines before it told of, as
+ *                          keys; the line's product joins them
  * @return void
  */
-function pg_order_complete_line_campaigns(array $line, $contact_id, $order_id)
+function pg_order_complete_line_campaigns(array $line, $contact_id, $order_id, array &$done)
 {
+    $product_id = (int) $line['product_id'];
+
+    if (isset($done[$product_id])) {
+        return;
+    }
+
+    $done[$product_id] = true;
+
     create_auto_email_campaigns(array(
         'action' => 'product_ordered',
         'order_id' => (int) $order_id,
@@ -5985,9 +6005,29 @@ function pg_order_complete_abandoned_campaigns($order_id, $contact_id, $billing_
 }
 
 /**
+ * The place an order writes on its visit: the billing city, state, zip code
+ * and country, all four together, so no part of an earlier place stays
+ * beside a new one; array() when the order holds none of them. Pure.
+ *
+ * @param array $billing city, state, zip_code, country
+ * @return array column => value
+ */
+function pg_order_visit_place(array $billing)
+{
+    $place = array();
+
+    foreach (array('city', 'state', 'zip_code', 'country') as $column) {
+        $place[$column] = trim((string) ($billing[$column] ?? ''));
+    }
+
+    return (implode('', $place) === '') ? array() : $place;
+}
+
+/**
  * Marks the visit the order was placed in as one that completed an order:
  * its total grows by the order's, and the billing city, state, zip code and
- * country are kept. Nothing without visitor tracking or a visit (a bot, a
+ * country are kept; an order without them leaves the place the visit had
+ * (pg_order_visit_place()). Nothing without visitor tracking or a visit (a bot, a
  * post without a page view first, a payment service's message).
  *
  * @param int   $visitor_id the visit's visitors.id, 0 for none
@@ -6001,24 +6041,20 @@ function pg_order_complete_visitor($visitor_id, $total, array $billing)
         return;
     }
 
+    $place = pg_order_visit_place($billing);
+
     db_q(
         "UPDATE visitors
         SET
             order_completed = '1',
-            order_total = order_total + ?,
+            order_total = order_total + ?," . (($place === array()) ? '' : "
             city = ?,
             state = ?,
             zip_code = ?,
-            country = ?,
+            country = ?,") . "
             stop_timestamp = UNIX_TIMESTAMP()
         WHERE id = ?",
-        array(
-            (int) round($total),
-            (string) $billing['city'],
-            (string) $billing['state'],
-            (string) $billing['zip_code'],
-            (string) $billing['country'],
-            (string) $visitor_id)) or output_error('Query failed.');
+        array_merge(array((int) round($total)), array_values($place), array((string) $visitor_id))) or output_error('Query failed.');
 }
 
 /**
@@ -6046,6 +6082,23 @@ function pg_order_complete_money_text($amount, $money, $base_symbol)
 }
 
 /**
+ * The buyer as the log line and the notification of an order name them:
+ * "Ada Byron, ada@example.com", only the parts the order holds; '' for an
+ * order that names nobody. Pure.
+ *
+ * @param string $first_name
+ * @param string $last_name
+ * @param string $email_address
+ * @return string
+ */
+function pg_order_complete_customer_text($first_name, $last_name, $email_address)
+{
+    $name = trim($first_name . ' ' . $last_name);
+
+    return implode(', ', array_filter(array($name, trim((string) $email_address)), 'strlen'));
+}
+
+/**
  * The activity log line and the panel's new_order notification of a
  * completed order.
  *
@@ -6060,13 +6113,13 @@ function pg_order_complete_money_text($amount, $money, $base_symbol)
  */
 function pg_order_complete_announce($order_id, $order_number, $total, array $billing, $money = null)
 {
-    $customer = $billing['first_name'] . ' ' . $billing['last_name'] . ', ' . $billing['email_address'];
+    $customer = pg_order_complete_customer_text($billing['first_name'], $billing['last_name'], $billing['email_address']);
 
     // A market order's total in its own currency: the base symbol put the
     // euros of a euro order down as lira.
     $total_text = pg_order_complete_money_text($total, $money, defined('BASE_CURRENCY_SYMBOL') ? BASE_CURRENCY_SYMBOL : '');
 
-    log_activity(pg_log_lang(array('string' => 'Order was completed')) . ' (' . $order_number . ', ' . $total_text . ', ' . $customer . ').');
+    log_activity(pg_log_lang(array('string' => 'Order was completed')) . ' (' . $order_number . ', ' . $total_text . (($customer !== '') ? ', ' . $customer : '') . ').');
 
     create_notification(array(
         'action' => 'new_order',

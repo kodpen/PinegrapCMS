@@ -19,6 +19,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_reading.php');
+
 /** Characters of all names together, kept with a job and given to the check. */
 define('WS_KEEPER_SECOND_NAMES', 4000);
 
@@ -27,7 +29,8 @@ define('WS_KEEPER_SECOND_NAME', 300);
 define('WS_KEEPER_SECOND_NAME_WORDS', 4);
 
 /**
- * The names in a tool's answer that are long enough to say something. Pure.
+ * The names in a tool's answer that are long enough to say something. One that
+ * could not be read is among them as it stands, its broken letters mended. Pure.
  *
  * @param string $name   the tool
  * @param array  $args
@@ -44,12 +47,21 @@ function ws_keeper_names_in($name, $args, $result)
     }
 
     array_walk_recursive($result, function ($value, $key) use (&$out) {
-        if (is_string($value) && preg_match('/(?:^|_)(?:name|title|label|description|alt|caption|heading|subject|page|file)\z/', (string) $key)) {
-            $value = trim((string) preg_replace('/\s+/u', ' ', $value));
+        $read = true;
 
-            if (count(preg_split('/[\s_\-]+/u', $value) ?: array()) >= WS_KEEPER_SECOND_NAME_WORDS) {
-                $out[] = mb_substr($value, 0, WS_KEEPER_SECOND_NAME);
-            }
+        if (!is_string($value) || (!ws_keeper_reading('match', '/(?:^|_)(?:name|title|label|description|alt|caption|heading|subject|page|file)\z/', $key, $read) && $read)) {
+            return;
+        }
+
+        $name = trim(ws_keeper_reading('replace', '/\s+/u', $value, $read, ' '));
+        $words = count(ws_keeper_reading('split', '/[\s_\-]+/u', $name, $read));
+
+        if (!$read) {
+            $name = trim(strtr(mb_convert_encoding($value, 'UTF-8', 'UTF-8'), "\r\n\t", '   '));
+        }
+
+        if (($name !== '') && (!$read || ($words >= WS_KEEPER_SECOND_NAME_WORDS))) {
+            $out[] = mb_substr($name, 0, WS_KEEPER_SECOND_NAME);
         }
     });
 

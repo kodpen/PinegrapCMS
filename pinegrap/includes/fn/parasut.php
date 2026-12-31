@@ -4832,10 +4832,8 @@ function _parasut_create_invoice_claimed($order_id, &$notices)
 
     // Fetch full order.
     $query = "SELECT
-                orders.*,
-                contacts.company AS contact_company" . parasut_order_stock_returned_sql() . "
+                orders.*" . parasut_order_stock_returned_sql() . "
               FROM orders
-              LEFT JOIN contacts ON orders.contact_id = contacts.id
               WHERE orders.id = '" . escape($order_id) . "'
               LIMIT 1";
     $result = mysqli_query(db::$con, $query) or output_error('Query failed.');

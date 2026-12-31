@@ -488,6 +488,7 @@ if ($vp_person !== null) {
             . '<button type="submit" form="vp_people_form" name="submit_left" value="' . (int) $vp_person['id'] . '" class="pg-button pg-button-danger" data-confirm-content="' . h(lang('The volunteer is marked as left and takes no new shifts. Their coming shifts are given up and go to the waitlist. Their hours stay.')) . '">' . h(lang('Mark as left')) . '</button>';
     }
 
+    $vp_links = pg_volunteer_person_links($vp_person, pg_can_open_contact($user, (int) $vp_person['card_id']));
     $vp_profile = '
     <dialog class="drawer drawer-end" id="vp_profile" aria-labelledby="vp_profile_title" style="width:min(520px,100%);--pg-drawer-height:85vh" data-open="1">
         <div class="d-flex flex-column h-100">
@@ -506,7 +507,7 @@ if ($vp_person !== null) {
                     . $line(lang('Skills'), h(implode(', ', $vp_person['skills'])))
                     . $line(lang('Free days'), h($vp_person['hours'] ? implode(', ', array_intersect_key($days, $vp_person['hours'])) : lang('Any day')))
                     . $line(lang('Shift calls'), h($vp_person['calls'] ? lang('On') : lang('Off')))
-                    . '<div class="pg-card-inner-row"><a class="pg-link" href="edit_contact.php?id=' . (int) $vp_person['contact_id'] . '">' . h(lang('Open the contact')) . '</a>' . (((int) $vp_person['form_id'] > 0) ? ' · <a class="pg-link" href="edit_submitted_form.php?id=' . (int) $vp_person['form_id'] . '">' . h(lang('Open the application')) . '</a>' : '') . '</div>
+                    . (($vp_links !== '') ? '<div class="pg-card-inner-row">' . $vp_links . '</div>' : '') . '
                 </div>
                 <h6 class="pg-field-label">' . h(lang('Documents')) . '</h6>
                 ' . (($documents !== '') ? '<div class="pg-card-inner mb-5">' . $documents . '</div>' : '<p class="pg-text-meta mb-5">' . h(lang('No documents yet.')) . '</p>') . '

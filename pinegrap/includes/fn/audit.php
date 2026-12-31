@@ -47,13 +47,14 @@ function pg_audit_limits()
 }
 
 /**
- * Whether the 11.0.16 table is there.
+ * Whether the 11.0.16 table is there. get_file.php asks as well, where
+ * pg_schema_has() is not loaded.
  *
  * @return bool
  */
 function pg_audit_ready()
 {
-    return pg_schema_has('audit_log', 'after_json');
+    return function_exists('pg_schema_has') ? pg_schema_has('audit_log', 'after_json') : pg_auth_column_exists('audit_log', 'after_json');
 }
 
 /**

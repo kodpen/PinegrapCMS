@@ -1213,6 +1213,26 @@ function pg_record_file_site_zone()
 }
 
 /**
+ * pg_contact_since_sql() for the records asked about, so a record of an
+ * earlier holder of its contact's number has no sender here either, as in the
+ * widget (pg_sw_standard_sql()). get_file.php has none of what it asks: it is
+ * loaded only for a filter that reads the contact.
+ *
+ * @param string $ids   the forms.id list, as SQL
+ * @param string $where the filters' condition
+ * @return string ' AND …', '' when no number was given again
+ */
+function pg_record_file_contact_since_sql($ids, $where)
+{
+    if (strpos($where, 'submitter_contact.') === false) return '';
+    foreach (array('audit' => 'pg_audit_ready', 'privacy' => 'pg_privacy_normalize_email', 'contact_number_since' => 'pg_contact_since_sql') as $file => $function) {
+        if (!function_exists($function)) require_once(PG_FUNCTIONS_DIR . '/includes/fn/' . $file . '.php');
+    }
+    $contacts = array_column(pg_record_file_rows("SELECT DISTINCT contact_id FROM forms WHERE (id IN (" . $ids . ")) AND (contact_id > 0)"), 'contact_id');
+    return $contacts ? pg_contact_since_sql('forms', $contacts) : '';
+}
+
+/**
  * The records of its form a record view's filters, and its rule on records
  * that are not complete, let through for one reader. Its access setting is
  * the caller's to ask.
@@ -1247,7 +1267,7 @@ function pg_record_file_page_view_records($cfg, $page_id, $form_ids, $viewer)
         return "SELECT forms.id FROM forms" . ($clause['where'] === '' ? '' : "
          LEFT JOIN user AS submitter ON forms.user_id = submitter.user_id
          LEFT JOIN user AS last_modifier ON forms.last_modified_user_id = last_modifier.user_id
-         LEFT JOIN contacts AS submitter_contact ON (forms.contact_id = submitter_contact.id) AND (forms.contact_id > 0)
+         LEFT JOIN contacts AS submitter_contact ON (forms.contact_id = submitter_contact.id) AND (forms.contact_id > 0)" . pg_record_file_contact_since_sql($ids, $clause['where']) . "
          LEFT JOIN submitted_form_info ON ((forms.id = submitted_form_info.submitted_form_id) AND (submitted_form_info.page_id = '" . (int)$page_id . "'))
          LEFT JOIN comments AS newest_comment ON submitted_form_info.newest_comment_id = newest_comment.id") . "
          WHERE (forms.id IN (" . $ids . "))

@@ -368,7 +368,7 @@ function pg_sw_standard_sql($tokens, $detail_page_id, $skip = array())
         $join .= " LEFT JOIN user AS last_modifier ON forms.last_modified_user_id = last_modifier.user_id";
     }
     if (isset($needed['submitter_contact'])) {
-        $join .= " LEFT JOIN contacts AS submitter_contact ON (forms.contact_id = submitter_contact.id) AND (forms.contact_id > 0)";
+        $join .= " LEFT JOIN contacts AS submitter_contact ON (forms.contact_id = submitter_contact.id) AND (forms.contact_id > 0)" . pg_contact_since_sql('forms', null);
     }
     if (isset($needed['submitted_form_info'])) {
         $join .= " LEFT JOIN submitted_form_info"
@@ -10148,7 +10148,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     // Defensive: missing contact row returns empty, never fatals.
     $member_id = '';
     if (!empty($order['contact_id'])) {
-        $member_id = (string)db_value("SELECT member_id FROM contacts WHERE id = '" . (int)$order['contact_id'] . "' LIMIT 1");
+        $member_id = (string)db_value("SELECT member_id FROM contacts WHERE id = '" . (int)pg_contact_since_rows('orders', array($order))[0]['contact_id'] . "' LIMIT 1");
     }
 
     // The buyer's note.

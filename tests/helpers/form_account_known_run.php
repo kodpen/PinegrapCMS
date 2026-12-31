@@ -45,6 +45,7 @@ function lang($text) { return is_array($text) ? str_replace(array('{var:1}', '{v
 function get_absolute_time($time) { return date('Y-m-d', $time['timestamp']); }
 function pg_order_mail_lang($order, $build) { return $build(); }
 function pg_form_payment_ready() { return true; }
+function pg_contact_since_sql($table, $contacts, $alias = '', $keep = '') { return ''; }
 function pg_form_payment_ended_sql($table = 'forms') { return "''"; }
 function pg_form_payment_taken_back_sql($table = 'forms') { return '0'; }
 function pg_email_address_sql($column, $address) { return $column . " = '" . $address . "'"; }

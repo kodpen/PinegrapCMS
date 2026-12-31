@@ -91,8 +91,8 @@ function order_flow_starts_assert($expected, $script, $message)
 	pg_assert_same($expected, $run, $message);
 }
 
-// The second line of a product tells the same, so the key starts one run for
-// it. Nothing names a person: the run asks the order who its customer is.
+// Order 12 has product 7 on two lines: one start, with the units of both.
+// Nothing names a person: the run asks the order who its customer is.
 function test_order_flow_starts_a_product_was_ordered()
 {
 	$start = function ($product, $name, $units) {
@@ -102,24 +102,55 @@ function test_order_flow_starts_a_product_was_ordered()
 		));
 	};
 
-	order_flow_starts_assert(array($start(7, 'Coffee', 5), $start(7, 'Coffee', 5), $start(8, 'M-1', 1)), <<<'PHP'
+	order_flow_starts_assert(array($start(7, 'Coffee', 5), $start(8, 'M-1', 1)), <<<'PHP'
+$done = array();
+
 foreach (array(array(7, 'Coffee', 2), array(7, 'Coffee', 3), array(8, '', 1)) as $line) {
-	pg_order_complete_line_campaigns(array('product_id' => (string) $line[0], 'product_name' => ($line[0] === 7) ? 'C-1' : 'M-1', 'short_description' => $line[1], 'quantity' => $line[2]), 9, '12');
+	pg_order_complete_line_campaigns(array('product_id' => (string) $line[0], 'product_name' => ($line[0] === 7) ? 'C-1' : 'M-1', 'short_description' => $line[1], 'quantity' => $line[2]), 9, '12', $done);
 }
 
 $out = $told;
 PHP
-	, 'each line with its product\'s units in the order');
+	, 'each product once, with its units in the order');
+}
+
+// A customer is written to once about a product, however many lines of the
+// order it is on: with other choices, for another recipient.
+function test_order_flow_starts_one_campaign_for_each_product_of_an_order()
+{
+	order_flow_starts_assert(array(array('12:7'), array('12:7', '12:8'), array('12:7', '13:7')), <<<'PHP'
+foreach (array(array(12 => array(7, 7)), array(12 => array(7, 8, '7')), array(12 => array(7), 13 => array(7))) as $orders) {
+	$profiles = array();
+
+	foreach ($orders as $order_id => $products) {
+		$done = array();
+
+		foreach ($products as $product_id) {
+			pg_order_complete_line_campaigns(array('product_id' => $product_id, 'product_name' => 'C-1', 'quantity' => 1), 9, $order_id, $done);
+		}
+	}
+
+	$out[] = array_map(function ($call) { return $call['order_id'] . ':' . $call['action_item_id']; }, $profiles);
+}
+PHP
+	, 'one product on two lines; two products; one product in two orders');
+
+	// The completion keeps one list for all lines of the order.
+	$lines = pg_test_function_source('pg_order_complete_lines');
+	$list = strpos($lines, '$campaign_products = array();');
+	pg_assert_true(($list !== false) && ($list < strpos($lines, 'foreach ($lines as $product)')), 'the list starts before the lines');
+	pg_assert_contains('pg_order_complete_line_campaigns($product, $contact_id, $order_id, $campaign_products);', $lines, 'and every line has it');
 }
 
 function test_order_flow_starts_the_profiles_call_stays()
 {
 	order_flow_starts_assert(array(array(array('action' => 'product_ordered', 'order_id' => 12, 'action_item_id' => 7, 'contact_id' => 9)), array(), 0, 0), <<<'PHP'
 $waits = false;
-pg_order_complete_line_campaigns(array('product_id' => 7, 'product_name' => 'C-1', 'short_description' => 'Coffee', 'quantity' => 2), 9, 12);
+$done = array();
+pg_order_complete_line_campaigns(array('product_id' => 7, 'product_name' => 'C-1', 'short_description' => 'Coffee', 'quantity' => 2), 9, 12, $done);
 $out = array($profiles, $told, $reads);
 $waits = true;
-pg_order_complete_line_campaigns(array('product_id' => 0), 9, 12);
+pg_order_complete_line_campaigns(array('product_id' => 0), 9, 12, $done);
 $out[] = count($told);
 PHP
 	, 'no flow waiting: nothing told and nothing read; a line without a product');

@@ -334,6 +334,7 @@ function ws_flow_leave_booking_contacts($ids)
 
 /**
  * The contact of a record with a person: an order's, a form's or a booking's.
+ * An earlier holder's order or form has none (pg_contact_since_of()).
  *
  * @param string $type
  * @param int    $id
@@ -342,7 +343,9 @@ function ws_flow_leave_booking_contacts($ids)
 function ws_flow_leave_contact_of($type, $id)
 {
     if (in_array((string) $type, array('order', 'form'), true) && ((int) $id > 0)) {
-        return (int) db_value("SELECT contact_id FROM " . (((string) $type === 'order') ? 'orders' : 'forms') . " WHERE id = '" . (int) $id . "'");
+        $table = ((string) $type === 'order') ? 'orders' : 'forms';
+
+        return pg_contact_since_of($table, $id, db_value("SELECT contact_id FROM " . $table . " WHERE id = '" . (int) $id . "'"));
     }
 
     if (((string) $type === 'booking') && ((int) $id > 0)) {
@@ -374,9 +377,9 @@ function ws_flow_leave_contacts_of($rows)
 
     $contacts = array();
 
-    foreach (array('order' => 'orders', 'form' => 'forms') as $type => $table) {
+    foreach (array('order' => array('orders', 'order_date'), 'form' => array('forms', 'submitted_timestamp')) as $type => list($table, $day)) {
         if (!empty($ids[$type])) {
-            foreach ((array) db_items("SELECT id, contact_id FROM " . $table . " WHERE id IN (" . implode(', ', $ids[$type]) . ")") as $item) {
+            foreach (pg_contact_since_rows($table, (array) db_items("SELECT id, contact_id, " . $day . " FROM " . $table . " WHERE id IN (" . implode(', ', $ids[$type]) . ")")) as $item) {
                 $contacts[$type][(int) $item['id']] = (int) $item['contact_id'];
             }
         }
