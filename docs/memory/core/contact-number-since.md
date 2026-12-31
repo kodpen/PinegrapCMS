@@ -6,6 +6,7 @@ module: contact_number_since
 
 ## Which records under a contact number are today's holder's?
 - Architect (2026-12-30): those made since the number is theirs. A record from before the last `delete` line of the number belongs to whoever had it then, and every reader that shows, sends or counts a person's records by their number leaves it out.
+- Architect (2026-12-31): the line of an erasure that deleted the contact counts as such a line, by the `contact_ids` in it, those already in the trail too (`pg_contact_since_erased()`). It names nobody, so it is always another holder's. One not finished counts once `deleted` says the contacts went.
 - What a merge may have brought and cannot be told apart is left out too: the rows an erasure leaves out (`deleted-contact-old-number.md`).
 - A number never given again answers 0 and is read as before. So does one whose every line is of the holder themselves: same address, no other name.
 
@@ -32,12 +33,14 @@ module: contact_number_since
 - `config_text` `contact_numbers_deleted`: the numbers with a `delete` line, up to the audit line named first in it; the next read takes the later lines only. It holds numbers, no person. Emptied, it is built again.
 
 ## What can it not find?
+- A number whose contact the passive contacts rule deleted: the rule's line names no number.
 - A number given again before the audit trail existed, or whose delete line is already gone: read as one holder's.
 - Once the retention empties a line, its name is gone, so a person who got their own number back counts as a new holder.
 - A score or figure stored earlier changes at its job's next pass.
 
 ## How fast is it?
 - 100,000 contacts, 420,000 audit lines, 20,000 numbers with a delete line, 200 given again (MariaDB 10.11): the first read 0.94 s, later ones 0.04 s; one number under 1 ms, 1,000 numbers 9 ms. (confirmed 1, 2026-12-31)
+- The erasures' lines are read once a request: 57 ms with 10,000 of them, the next number 0.3 ms. (confirmed 1, 2026-12-31)
 - A query over 300,000 orders of everybody: 0.38 s without the condition, 0.40 s with it. (confirmed 1, 2026-12-31)
 
 Related: docs/memory/core/deleted-contact-old-number.md, docs/memory/core/audit-trail-contacts.md, docs/memory/core/privacy-log-retention.md
