@@ -3042,6 +3042,7 @@
     "{var:1} record not checked": "Registro {var:1} sin comprobar",
     "{var:1} record(s) as they were. Kept until {var:2}.": "{var:1} registro(s) como estaban. Se conservan hasta el {var:2}.",
     "{var:1} record(s) of the old table could not be copied to the new one": "{var:1} registro(s) de la tabla antigua no se pudieron copiar a la nueva",
+    "{var:1} record(s) stay where they are: they were made before the contact number became its present contact's, so they belong to whoever had the number before.": "{var:1} registros se quedan donde están: se crearon antes de que el número de contacto fuera de su contacto actual, por lo que pertenecen a quien tenía el número antes.",
     "{var:1} records": "{var:1} registros",
     "{var:1} records are read and never changed": "{var:1} registros se leen y nunca se cambian",
     "{var:1} records are tied to the number of a deleted contact and are left out: it cannot be told whether they are this person's.": "{var:1} registros están vinculados al número de un contacto eliminado y se dejan fuera: no se puede saber si son de esta persona.",

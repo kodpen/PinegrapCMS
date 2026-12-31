@@ -269,7 +269,7 @@ description: Generated from the module field of the memory files: each includes/
 - `contact_import_consent`: [[contact-import-consent-headings]]
 - `contact_list`: [[contact-call-number]], [[contact-delete-notice-groups]], [[contact-groups-counted-together]], [[contact-list-duplicates-view]], [[contact-list-filters]], [[contact-list-names]], [[contact-list-phone-heading]], [[contact-list-two-tabs]], [[contact-merge-role]], [[contact-user-list-view-kept]], [[contact-user-role-groups]], [[contacts-list-hunt]], [[contacts-list-large-site]], [[lead-hot-contacts]], [[lead-hot-contacts-followed-by]], [[lead-journey-hunt]], [[panel-image-alt]]
 - `contact_list_edit`: [[contacts-quick-edit-hunt]], [[list-table-quick-edit-contacts]]
-- `contact_merge_move`: [[bulk-edits-and-merge-hunt]], [[contact-holders]], [[contact-holders-flow-runs]]
+- `contact_merge_move`: [[bulk-edits-and-merge-hunt]], [[contact-holders]], [[contact-holders-flow-runs]], [[contact-merge-earlier-holder]]
 - `contact_merged_into`: [[contact-merged-into]], [[trade-fair-contacts-hunt]]
 - `contact_number`: [[contact-number]]
 - `contact_number_since`: [[contact-number-since]]

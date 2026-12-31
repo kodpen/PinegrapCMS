@@ -84,8 +84,7 @@ function test_merge_contacts_leaves_different_names_unless_ticked_by_hand()
 	$merge = pg_test_function_source('merge_contacts');
 
 	pg_assert_contains('$by_hand = false', $merge, 'a caller that says nothing leaves them');
-	pg_assert_contains('$by_hand ? array() : pg_contact_merge_different_names($contacts)', $merge);
-	pg_assert_same(2, substr_count($merge, "array('names')"), 'both branches ask');
+	pg_assert_contains('$by_hand ? array() : pg_contact_merge_different_names($contacts)', pg_test_function_source('pg_contact_merge_plan'));
 
 	pg_assert_contains('merge_contacts($contacts_to_merge, $refused_groups)', pg_test_read_source(PG_FUNCTIONS_DIR . '/view_contacts.php'), 'Merge is not by hand');
 	pg_assert_contains('merge_contacts($selected_contacts, $refused_groups, true)', pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_contacts.php'), 'Merge Selected is');

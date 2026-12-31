@@ -560,6 +560,30 @@ function pg_contact_duplicates_by_address(array $contacts)
 }
 
 /**
+ * The contacts the Merge button of the duplicates view merges: every contact
+ * the list's filter holds, not only the page shown, that shares its address
+ * with another of them. Its question counts by the same rows.
+ *
+ * @param array $list_filter pg_contact_list_filter()
+ * @return array rows of pg_contact_merge_select()
+ */
+function pg_contact_duplicates_to_merge(array $list_filter)
+{
+    $result = db_q(
+        "SELECT " . pg_contact_merge_select(pg_contact_merge_optional_columns(pg_contact_merge_schema_columns())) . "
+        " . $list_filter['from'] . "
+        " . $list_filter['where'] . "
+        ORDER BY contacts.email_address ASC", $list_filter['params']) or output_error(lang('Query failed.'));
+    $contacts = array();
+
+    while ($row = mysqli_fetch_assoc($result)) {
+        $contacts[] = $row;
+    }
+
+    return pg_contact_duplicates_by_address($contacts);
+}
+
+/**
  * The groups of ticked contacts that a shared phone number joins, for "Merge
  * Selected": the ones it merges, which its question names one by one, and
  * how many it leaves. A group is left when it is past the ten the question

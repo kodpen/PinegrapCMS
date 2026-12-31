@@ -3042,6 +3042,7 @@
     "{var:1} record not checked": "Enregistrement {var:1} non vérifié",
     "{var:1} record(s) as they were. Kept until {var:2}.": "{var:1} enregistrement(s) dans leur état d’avant. Conservés jusqu’au {var:2}.",
     "{var:1} record(s) of the old table could not be copied to the new one": "{var:1} enregistrement(s) de l’ancienne table n’ont pas pu être copiés dans la nouvelle",
+    "{var:1} record(s) stay where they are: they were made before the contact number became its present contact's, so they belong to whoever had the number before.": "{var:1} enregistrements restent où ils sont : ils ont été créés avant que le numéro de contact ne devienne celui de son contact actuel et appartiennent donc à la personne qui avait ce numéro auparavant.",
     "{var:1} records": "{var:1} enregistrements",
     "{var:1} records are read and never changed": "{var:1} enregistrements sont lus et jamais modifiés",
     "{var:1} records are tied to the number of a deleted contact and are left out: it cannot be told whether they are this person's.": "{var:1} enregistrements sont liés au numéro d’un contact supprimé et sont laissés de côté : impossible de savoir s’ils concernent cette personne.",
