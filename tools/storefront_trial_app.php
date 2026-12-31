@@ -236,7 +236,7 @@ function storefront_trial_money($amount, $currency)
  *
  * @param int   $status HTTP status, 0 for no answer
  * @param array $answer the decoded body
- * @return string open, bank, waiting, placed, refused or lost
+ * @return string open, bank, waiting, placed, closed, refused or lost
  */
 function storefront_trial_state($status, array $answer)
 {
@@ -250,8 +250,9 @@ function storefront_trial_state($status, array $answer)
 		return 'bank';
 	}
 
+	// Without an order number the cart was cancelled or removed.
 	if (($status === 410) && ($code === 'cart_closed')) {
-		return 'placed';
+		return isset($answer['error']['order_number']) ? 'placed' : 'closed';
 	}
 
 	if (($status === 409) && ($code === 'cart_being_paid')) {
@@ -735,7 +736,9 @@ function storefront_trial_show_cart($ref)
 	}
 
 	if ($state === 'placed') {
-		$html .= storefront_trial_show_placed($cart, isset($call['answer']['error']['order_number']) ? $call['answer']['error']['order_number'] : '-') . ($confirm ? $again : '');
+		$html .= storefront_trial_show_placed($cart, $call['answer']['error']['order_number']) . ($confirm ? $again : '');
+	} elseif ($state === 'closed') {
+		$html .= '<div class="told">The shop cancelled or removed the cart: no order came of it. Start a new one.</div>';
 	} elseif ($state === 'waiting') {
 		$html .= '<div class="told">The cart is being paid: the shop does not know the end yet.</div>' . $look . $again;
 
