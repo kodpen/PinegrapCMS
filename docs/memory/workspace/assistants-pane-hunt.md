@@ -10,6 +10,7 @@ description: Bug hunt of the assistants pane, the permission window with its fou
 - Permission window: a stop moved in a window shut with its X was not written by the pane's Save, which said saved. It is written now.
 - Permission window: the locked fourth stop of a paused assistant said "This is always asked first". It says that the assistant is not switched on.
 - The search field of a drawer that scrolls: opening it scrolled the whole settings dialog out of sight (`pg_fields.js`).
+- An agent's drawer shut with its X: the pane's Save said saved and the agent was unchanged. It is written now (`workspace/agent-window-save.md`).
 
 ## What read clean?
 - The stops: what each writes, a manager on an application above theirs (looks only), a refused save (choices kept), two people in one window, the page after a save.
@@ -18,7 +19,6 @@ description: Bug hunt of the assistants pane, the permission window with its fou
 - An MCP server's alias has only that server's tools and proposes no change of the site.
 
 ## What was left?
-- An agent's drawer shut with its X: the pane's Save says saved and the agent is unchanged (#23851).
 - On the page without the settings window the other fields of the pane still take the last save.
 - Not tried: a real assistant's run (the sandbox reaches no model), the Site keeper's own row.
 

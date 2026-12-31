@@ -4,7 +4,7 @@ description: The daily digest's setting (DD1): its row in Site Settings › Assi
 ---
 
 ## Where is it set?
-- Site Settings › Assistants and agents, the folded row "Daily digest", after Pinegrap AI (`ws_assistants_fold_order()`). Opened, one column: the switch "Write a daily digest", "Written by", "Hour", "Channel" (help "Everybody who reads the channel sees the digest."), "What it covers". Card `#pgset-ws-digest`, drawn by `ws_digest_settings_card_html()` in `includes/workspace/digest.php`; an administrator's, disabled for others.
+- Site Settings › Assistants and agents, the folded row "Daily digest", second in "Runs by itself" (`ws_assistants_fold_order()`). Opened, one column: the switch "Write a daily digest", "Written by", "Hour", "Channel" (help "Everybody who reads the channel sees the digest."), "What it covers". Card `#pgset-ws-digest`, drawn by `ws_digest_settings_card_html()` in `includes/workspace/digest.php`; an administrator's, disabled for others.
 - Why: owner (2026-12-10) wants the digest switched on in the settings (`workflow/decisions-made-product-201.md`), plan `assistant-daily-digest`, step DD1.
 - Told in this row alone: Claude's drawer says nothing of the digest (`ui/settings-claude-row.md`).
 

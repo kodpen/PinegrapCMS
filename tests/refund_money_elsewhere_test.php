@@ -84,6 +84,34 @@ function test_refund_elsewhere_a_receipt_of_several_orders()
 	pg_assert_same(0, pg_refund_elsewhere_count(array(refund_elsewhere_test_receipt(9000, 4000, array(array(5, 'E-5', 5000)))), refund_elsewhere_test_order(4000), array(), refund_elsewhere_test_refund(4000))['amount']);
 }
 
+// One receipt of 385.90 paid an invoice of four orders. Goods worth 36.17 of
+// one of them went back; that much was freed and pays a later invoice. The
+// 349.73 still on the shared invoice is what the other three are worth.
+function test_refund_elsewhere_money_of_the_other_orders_of_the_invoice()
+{
+	$receipt = function ($others) {
+		$row = refund_elsewhere_test_receipt(38590, 0, array(array(9, 'Z9', 3617)));
+
+		return pg_refund_elsewhere_own_part($row, 34973, $others);
+	};
+	$asked = function ($others, $amount) use ($receipt) {
+		return pg_refund_elsewhere_count(array($receipt($others)), refund_elsewhere_test_order(3617), array(), refund_elsewhere_test_refund($amount))['amount'];
+	};
+
+	pg_assert_same(3617, $asked(34973, 3617), 'all of the order\'s money pays the later invoice');
+	pg_assert_same(0, $asked(34973 - 3617, 3617), 'its money still stands on the shared invoice');
+	pg_assert_same(1000, $asked(34973 - 2617, 3617), 'a part of it does');
+	pg_assert_same(38590, $receipt(0)['amount'], 'an invoice of its own: nothing is anybody else\'s');
+
+	// Two receipts: the second pays what the first left of the others' worth.
+	$others = 30000;
+	$first = pg_refund_elsewhere_own_part(array('amount' => 20000, 'amount_base' => 24000, 'own' => 0), 20000, $others);
+	$second = pg_refund_elsewhere_own_part(array('amount' => 15000, 'amount_base' => 18000, 'own' => 0), 15000, $others);
+
+	pg_assert_same(array(0, 0, 0), array($first['amount'], $first['amount_base'], $first['own']));
+	pg_assert_same(array(5000, 6000, 5000, 0), array($second['amount'], $second['amount_base'], $second['own'], $others));
+}
+
 function test_refund_elsewhere_money_of_another_order_here()
 {
 	$foreign = array('foreign' => true) + refund_elsewhere_test_receipt(10000, 4000, array(array(3, 'A-1', 6000)));

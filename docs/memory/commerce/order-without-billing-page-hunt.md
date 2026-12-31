@@ -26,7 +26,7 @@ module: order_billing, checkout_next_page
 
 ## What was left?
 - The submitter e-mail to an empty address and the emptied visit are mended: `order-without-address-mail-and-visit.md` (#23849).
-- Questions for the architect: a guest cannot place a cash-on-delivery order with the SMS code on (the code goes to the billing phone, which nobody asks); iyzico and PayTR are sent an empty name and e-mail address for a guest (read, not tried).
+- Closed since: the Order Preview asks the buyer's details on such a site (#23872, #23925, `order-preview-asks-billing-rule.md`). A guest's cash-on-delivery order with the SMS code is placed, and iyzico and PayTR are sent the name, e-mail address, phone and address (stand-in services).
 - Layouts generated from the shipped templates of the receipt and View Order still print an empty "Billing" block with "Phone:": the layout converter knows no such condition.
 
 Tests: `tests/submit_order_incomplete_step_test.php`, `tests/order_billing_test.php`, `tests/auto_registration_order_test.php`, `tests/order_preview_session_steps_test.php`.

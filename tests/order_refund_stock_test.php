@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_sales.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_restore_stock.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_stock.php');
 
 function _order_refund_stock_source($path)

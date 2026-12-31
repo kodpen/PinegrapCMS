@@ -305,8 +305,8 @@ function test_order_part_title_schema()
 // out of stock notice, which is about the product and not the order.
 function test_order_part_title_no_reader_names_a_part_by_todays_product()
 {
-	$known = array('includes/fn/order_list.php pg_order_list_bundle_name_sql', 'includes/fn/pick_waves.php pg_pick_pack_bundle_components',
-		'includes/fn/stock_sales.php pg_order_stock_again_rows');
+	$known = array('includes/fn/order_list.php pg_order_list_bundle_name_sql', 'includes/fn/order_restore_stock.php pg_order_stock_again_rows',
+		'includes/fn/pick_waves.php pg_pick_pack_bundle_components');
 	$found = array();
 
 	foreach (order_line_title_test_files() as $path => $source) {
@@ -365,7 +365,7 @@ function order_line_title_test_product_readers()
 		'get_page_content.php: get_page_content' => 'Google Analytics counts a product\'s sales',
 		'includes/dashboard/widgets/widget_3.php: pg_dashboard_best_sellers_sql' => 'best sellers, a row a product',
 		'includes/fn/order_line_title.php: pg_order_line_titles_keep' => 'writes the title',
-		'includes/fn/stock_sales.php: pg_order_stock_again_rows' => 'the product whose stock is short',
+		'includes/fn/order_restore_stock.php: pg_order_stock_again_rows' => 'the product whose stock is short',
 		'mailchimp.php: mailchimp_sync_orders' => 'sends the shop\'s product records',
 		'view_orders.php: ' => 'best sellers, a row a product',
 	);

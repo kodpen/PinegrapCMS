@@ -203,7 +203,8 @@ function pg_campaign_sent_event($channel, $id, $type)
 // digits, '' for a user known only by username), profile_name, type (text,
 // image, button and Meta's others), body (the text, a caption or a button's
 // title, cut to 1000 characters) and contact_id (0 for a number no contact
-// has). Never the media or the wamid.
+// has, or several with nothing to say which of them wrote). Never the media
+// or the wamid.
 function pg_whatsapp_received_event($inbox_id, $message, $contact_id)
 {
     $message = is_array($message) ? $message : array();

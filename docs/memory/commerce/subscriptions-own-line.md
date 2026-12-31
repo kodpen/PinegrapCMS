@@ -30,4 +30,4 @@ module: subscription_line
 ## Is it personal data?
 - `line_answers` is emptied by the erasure with the card, and handed out with the subscriptions of the export.
 
-Related: docs/memory/commerce/subscriptions-renewal.md, docs/memory/commerce/subscriptions-skip.md, docs/memory/plans/subscription-skip-change.md
+Related: docs/memory/commerce/subscriptions-renewal.md, docs/memory/commerce/subscriptions-skip.md, docs/memory/commerce/subscriptions-overview.md
