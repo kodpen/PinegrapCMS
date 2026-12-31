@@ -7510,7 +7510,8 @@ function pg_order_new_account_for_customer($audience, $ghost)
  * The copies of an order receipt e-mail: one to the customer with the BCC
  * addresses, or, when the customer's copy carries a link that is theirs alone
  * (to set a password, to withdraw from the order), that copy alone and one
- * copy for each BCC address.
+ * copy for each BCC address. An order without an e-mail address has the store's
+ * copies alone: a message with a BCC and nobody it is sent to does not go.
  *
  * @param string $customer_email_address
  * @param array  $bcc_email_addresses
@@ -7520,12 +7521,13 @@ function pg_order_new_account_for_customer($audience, $ghost)
 function pg_order_receipt_copies($customer_email_address, $bcc_email_addresses, $apart)
 {
     $bcc_email_addresses = array_values(array_filter((array) $bcc_email_addresses, 'strlen'));
+    $has_customer = (trim((string) $customer_email_address) !== '');
 
-    if (!$apart || (count($bcc_email_addresses) === 0)) {
+    if ($has_customer && (!$apart || (count($bcc_email_addresses) === 0))) {
         return array(array('to' => (string) $customer_email_address, 'bcc' => $bcc_email_addresses, 'audience' => 'customer'));
     }
 
-    $copies = array(array('to' => (string) $customer_email_address, 'bcc' => array(), 'audience' => 'customer'));
+    $copies = $has_customer ? array(array('to' => (string) $customer_email_address, 'bcc' => array(), 'audience' => 'customer')) : array();
 
     foreach ($bcc_email_addresses as $email_address) {
         $copies[] = array('to' => (string) $email_address, 'bcc' => array(), 'audience' => 'store');
