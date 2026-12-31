@@ -1909,7 +1909,10 @@ function erp_order_invoice_take_waybill($order_id, $invoice_id, $write_back = tr
         return array();
     }
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_restored.php');
+    if (!function_exists('erp_order_invoices_let_go')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_restored.php');
+    }
+
     $let_go = array_map('intval', array_column(erp_order_invoices_let_go($order_id), 'id'));
     $written_back = array();
 
