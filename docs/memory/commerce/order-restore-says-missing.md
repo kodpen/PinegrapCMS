@@ -1,6 +1,6 @@
 ---
 name: order-restore-says-missing
-description: What Restore Order says it could not give back, before and after: units missing in stock, the booking that stays cancelled, the subscription not started again; the one list of sentences and what the Workspace still lacks
+description: What Restore Order says it could not give back, before and after: units missing in stock, the booking that stays cancelled, the subscription; one list of sentences, what the Workspace lacks
 module: order_restore_said, stock_sales
 ---
 

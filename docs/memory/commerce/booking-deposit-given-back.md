@@ -26,7 +26,7 @@ module: booking_deposit_back
 - A refund made on the payment service's own screen is not written on the order, so the label stays "Deposit paid" until staff record it; the bell line goes all the same.
 
 ## What does a restore of the order do?
-- It does not book the booking again: its time may be taken. Restore Order says so (`order-restore-says-missing.md`). `pg_booking_deposit_mark_paid()` called again changes nothing on a booking already marked paid.
+- It does not book the booking again: its time may be taken. Restore Order says so. `pg_booking_deposit_mark_paid()` called again changes nothing on a booking already marked paid.
 
 Tests: `tests/booking_deposit_back_test.php`
 
