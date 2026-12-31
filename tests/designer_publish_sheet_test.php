@@ -109,6 +109,28 @@ function test_designer_publish_sheet_plan_choices()
 	pg_assert_same(array('publish' => array(), 'hold' => array('b'), 'versions' => array(), 'save' => true, 'reasons' => array(), 'checks' => array(), 'missing' => false, 'waiting' => false), $got[2], 'an unchanged live page checked saves the design');
 }
 
+// A draft whose publish time has come (`due`) goes on the site with the save
+// that writes it. Left unticked, or held back by a blocking finding, its
+// changes are held; ticked it is published; unchanged it is not written.
+function test_designer_publish_sheet_plan_due_draft()
+{
+	$got = designer_publish_sheet_test_eval('(function () {'
+		. 'var due = [{ key: "x", name: "Due", state: "draft", changed: true, due: true }, { key: "y", name: "Kept", state: "draft", changed: false, due: true }, { key: "z", name: "Live", state: "live", changed: true }];'
+		. 'return [PgDesignerPublish.plan(due, ["z"]), PgDesignerPublish.plan(due, ["x", "z"]), PgDesignerPublish.plan(due, ["z"], null, { blocked: { x: true } })]'
+		. '.map(function (p) { return [p.publish, p.hold]; }); })()');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array(array(), array('x')), $got[0], 'unticked');
+	pg_assert_same(array(array('x'), array()), $got[1], 'ticked');
+	pg_assert_same(array(array(), array('x')), $got[2], 'blocked');
+
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	pg_assert_contains("due: p.page_id > 0 && !p.pickedPending && _pgScheduleDue(p),", $js, 'the editor says which draft is due');
+}
+
 // A draft waiting for approval: held, unless an administrator checked it
 // with "Publish anyway" and a reason; without a reason the button stays off.
 function test_designer_publish_sheet_plan_publish_anyway()

@@ -102984,7 +102984,8 @@ const StyleDesigner = (function () {
     function _pgDraftSaveTip(p, note) {
         var text = note ? _sdT('Saves the design.') + ' ' + note
                  : (_pgVariantRunning(p) ? _sdT('Saves the design. Visitors who get this variant see the change at once.')
-                                         : _sdT('Saves the design. This page stays a draft, off the site.'));
+                 : (_pgScheduleDue(p) ? _sdT('Saves the design. The publish time of this page has passed: it goes on the site with this save.')
+                                      : _sdT('Saves the design. This page stays a draft, off the site.')));
         return _pgDesignOnSite() ? text + ' ' + _sdT('Changed pages on the site wait for Publish; the design\'s styles go on the site at once.') : text;
     }
     // What a draft's save did: `pages` a page went on the site with it (one
@@ -108860,6 +108861,11 @@ const StyleDesigner = (function () {
     function _pgScheduleAhead(v) {
         return _pgScheduleReady() && typeof v === 'string' && v.length >= 16 && v.slice(0, 16) > _pgScheduleSiteNow();
     }
+    // A draft whose publish time has come: the save that writes it puts it
+    // on the site (pg_page_schedule_plan()).
+    function _pgScheduleDue(p) {
+        return _pgScheduleReady() && !!p.page_draft && !!p.page_publish_at && !_pgScheduleAhead(p.page_publish_at);
+    }
 
     // A time for a badge's title: the wall clock it names, in the site's date
     // order and clock.
@@ -108958,8 +108964,9 @@ const StyleDesigner = (function () {
                 key: p.key,
                 // A page whose draft switch was turned counts as one of the
                 // site either way: writing it takes it off or puts it on. A
-                // running experiment's variant is a draft visitors see.
-                live: changed && (!p.page_draft || !_pgStoredDraft(p) || _pgVariantRunning(p)),
+                // running experiment's variant is a draft visitors see, and
+                // a draft whose publish time has come is published by a save.
+                live: changed && (!p.page_draft || !_pgStoredDraft(p) || _pgVariantRunning(p) || _pgScheduleDue(p)),
                 stored: p.page_id > 0 && !p.pickedPending,
                 changed: changed,
                 locked: p.access === 'locked'
@@ -109169,6 +109176,8 @@ const StyleDesigner = (function () {
                 // Its visitors see a save at once: the sheet offers the
                 // change of a variant whose experiment runs.
                 running: state === 'held' && _pgVariantRunning(p),
+                // A save that writes this draft puts it on the site.
+                due: p.page_id > 0 && !p.pickedPending && _pgScheduleDue(p),
                 replaces: ver ? String(ver.live_name || '') : '',
                 replacesKey: ver ? 'p' + ver.live_page_id : '',
                 changed: changed,

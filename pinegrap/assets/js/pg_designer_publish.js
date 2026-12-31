@@ -152,6 +152,13 @@ var PgDesignerPublish = (function () {
         return !!r && ((r.state === 'live' && !!r.changed) || variantChanged(r));
     }
 
+    // Whether a save that writes the page changes the site though its box is
+    // not ticked: the above, and a changed draft whose publish time has
+    // come. Not ticked, such a page is held out of the save.
+    function goesLive(r) {
+        return written(r) || (!!r && r.state === 'draft' && !!r.due && !!r.changed);
+    }
+
     // A row the sheet can check: not locked to this user, not held (an
     // experiment's variant, a bundle's draft, a draft waiting for approval)
     // unless it is a running variant that changed or an administrator chose
@@ -172,7 +179,7 @@ var PgDesignerPublish = (function () {
     //   `switches`: those of a form turned on it ('translate', 'collection'); `unnamed`: the page
     //   has no name, `name` is the words shown for none; `compare`: a page on the
     //   site that changed, offered "Compare with the live page"; `running`: a variant whose
-    //   experiment runs; `override`: a held draft this
+    //   experiment runs; `due`: a draft whose publish time has come; `override`: a held draft this
     //   person may publish anyway with a reason; `replaces`, `replacesKey`: a version's live
     //   page name and its tab's key.
     function defaults(rows, check) {
@@ -209,7 +216,8 @@ var PgDesignerPublish = (function () {
     // running variants left out of the save, `versions` the new versions published by their
     // bundles after the save (saved as drafts in it), `save` whether there
     // is anything to do. An unchecked
-    // draft is saved as it is, off the site. A held draft checked with
+    // draft is saved as it is, off the site; one whose publish time has come
+    // (`due`) would go on it, so its changes are held too. A held draft checked with
     // "Publish anyway" is published with its reason (`reasons`); without
     // one, `missing` keeps the button off.
     // `check` is the Publish check's state: `pending` the ticked pages still
@@ -226,7 +234,7 @@ var PgDesignerPublish = (function () {
         var out = { publish: [], hold: [], versions: [], save: false, reasons: {}, checks: {}, missing: false, waiting: false };
         (rows || []).forEach(function (r) {
             if (!selectable(r, anyway, blocked)) {
-                if (r && !r.locked && has(blocked, r.key) && written(r)) out.hold.push(r.key);
+                if (r && !r.locked && has(blocked, r.key) && goesLive(r)) out.hold.push(r.key);
                 return;
             }
             if (on[r.key] && has(pending, r.key)) out.waiting = true;
@@ -245,6 +253,7 @@ var PgDesignerPublish = (function () {
                 out.save = true;
             } else if (r.state === 'draft' || r.state === 'scheduled') {
                 if (on[r.key]) { out.publish.push(r.key); out.save = true; }
+                else if (goesLive(r)) out.hold.push(r.key);
             } else if (r.state === 'version') {
                 if (on[r.key]) { out.versions.push(r.key); out.save = true; }
             } else if (on[r.key]) {
