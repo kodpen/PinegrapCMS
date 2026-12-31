@@ -122,13 +122,14 @@ function pg_order_state_mails_withdraw($order_id, $cancelled_at)
 /**
  * What follows a restore for the customer: the e-mails the cancellation
  * withdrew start again, and a customer it wrote to is told that the order
- * stands. Nothing here stops the restore.
+ * stands, or what of it is missing. Nothing here stops the restore.
  *
- * @param int $order_id
- * @param int $cancelled_at the orders.cancelled_at the restore cleared
+ * @param int   $order_id
+ * @param int   $cancelled_at the orders.cancelled_at the restore cleared
+ * @param array $found        what the restore met (pg_order_restore_cancelled())
  * @return void
  */
-function pg_order_state_mails_restored($order_id, $cancelled_at)
+function pg_order_state_mails_restored($order_id, $cancelled_at, array $found = array())
 {
     $order_id = (int) $order_id;
     $cancelled_at = (int) $cancelled_at;
@@ -162,7 +163,7 @@ function pg_order_state_mails_restored($order_id, $cancelled_at)
             return;
         }
 
-        $sent = pg_order_state_restored_mail_send($order, $to);
+        $sent = pg_order_state_restored_mail_send($order, $to, $found);
     } catch (Throwable $error) {
         pg_order_state_mails_error('Restore e-mail of order ' . $order_id, $error);
         $sent = false;
@@ -282,11 +283,16 @@ function pg_order_state_cancel_mail_refused_sql($order_id, $cancelled_at, $subje
  * The body of the e-mail that says a restored order stands, in the frame of
  * the shop's other order e-mails. Pure but for lang().
  *
- * @param array $data customer, order_number, from_name (plain text)
+ * @param array $data customer, order_number, from_name (plain text), missing
+ *                    (pg_order_restored_missing(), left out for an order that
+ *                    came back whole)
  * @return string HTML
  */
 function pg_order_state_restored_mail_body(array $data)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_restored_missing.php');
+
+    $missing = pg_order_restored_missing_html($data['missing'] ?? array());
     $customer = (string) ($data['customer'] ?? '');
 
     $paragraph = function ($html) {
@@ -300,7 +306,7 @@ function pg_order_state_restored_mail_body(array $data)
         . $paragraph(h(lang(array(
             'string' => 'We wrote to you that your order #{var:1} was cancelled. The cancellation has been taken back: your order stands.',
             'vars'   => array((string) ($data['order_number'] ?? ''))))))
-        . $paragraph(h(lang('You do not need to order again.')))
+        . (($missing !== '') ? $missing : $paragraph(h(lang('You do not need to order again.'))))
         . '<p style="margin:16px 0 0;color:#666;font-size:12px;">' . h((string) ($data['from_name'] ?? '')) . '</p>'
         . '</div></body></html>';
 }
@@ -311,10 +317,12 @@ function pg_order_state_restored_mail_body(array $data)
  *
  * @param array  $order orders row
  * @param string $to    pg_order_mail_address()
+ * @param array  $found what the restore met (pg_order_restore_cancelled())
  * @return bool sent or queued
  */
-function pg_order_state_restored_mail_send(array $order, $to)
+function pg_order_state_restored_mail_send(array $order, $to, array $found = array())
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_restored_missing.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_address.php');
 
     $customer = pg_person_name($order['billing_first_name'] ?? '', $order['billing_last_name'] ?? '', $order['billing_country'] ?? '');
@@ -322,7 +330,7 @@ function pg_order_state_restored_mail_send(array $order, $to)
         ? ORGANIZATION_NAME
         : (defined('HOSTNAME_SETTING') ? HOSTNAME_SETTING : 'Pinegrap');
 
-    $mail = pg_order_mail_lang($order, function () use ($order, $customer, $from_name) {
+    $mail = pg_order_mail_lang($order, function () use ($order, $customer, $from_name, $found) {
         $order_number = pg_order_log_number($order);
 
         return array(
@@ -331,6 +339,7 @@ function pg_order_state_restored_mail_send(array $order, $to)
                 'customer'     => $customer,
                 'order_number' => $order_number,
                 'from_name'    => $from_name,
+                'missing'      => pg_order_restored_missing((int) $order['id'], $found),
             )),
         );
     });

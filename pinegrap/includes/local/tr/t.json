@@ -13141,6 +13141,7 @@
     "These are Files that were uploaded with a Submitted Form or a Comment.": "Bunlar, Gönderilen Form veya Yorum ile yüklenen Dosyalardır.",
     "These are Public Pages that appear in the sitemap.xml file so search engines can find them.": "Bunlar, arama motorlarının bulabilmesi için sitemap.xml dosyasında görünen Genel Sayfalardır.",
     "These are Public Pages that are able to broadcast RSS feeds.": "Bunlar, RSS beslemelerini yayınlayabilen Genel Sayfalardır.",
+    "These are missing from your order at the moment:": "Siparişinizde şu an eksik olanlar:",
     "These are not browser origins: {var:1}. An origin is https:// and a host, such as https://app.example.com, or the fixed origin of an app shell.": "Bunlar tarayıcı kökeni değil: {var:1}. Köken https:// ve bir alan adıdır, örneğin https://app.example.com, ya da bir uygulama kabuğunun sabit kökenidir.",
     "These are not fixed yet:": "Bunlar henüz düzeltilmedi:",
     "These are not the instructions the site gives out now. Read them again with GET /workspace/claude/instructions and follow the new text.": "Bunlar sitenin şu an verdiği talimatlar değil. Talimatları GET /workspace/claude/instructions ile yeniden okuyun ve yeni metne uyun.",

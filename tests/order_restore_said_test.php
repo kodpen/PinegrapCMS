@@ -64,8 +64,8 @@ function test_order_restore_said_products_once()
 	);
 
 	pg_assert_same(array(
-		array('product_id' => 4, 'label' => 'Lamp <5 W', 'asked' => 3, 'had' => 1, 'closed' => ''),
-		array('product_id' => 5, 'label' => 'SKU-4', 'asked' => 2, 'had' => 0, 'closed' => ''),
+		array('product_id' => 4, 'name' => 'Lamp <5 W', 'label' => 'Lamp <5 W', 'asked' => 3, 'had' => 1, 'closed' => ''),
+		array('product_id' => 5, 'name' => 'SKU-4', 'label' => 'SKU-4', 'asked' => 2, 'had' => 0, 'closed' => ''),
 	), pg_order_stock_restore_products($rows, array(4 => 1)));
 
 	pg_assert_same('Lamp <5 W (Depot)', pg_order_stock_restore_products(array($row), array(), 'Depot')[0]['label'], 'the location the figure is of');
@@ -143,7 +143,7 @@ function test_order_restore_said_stock_found()
 	}
 
 	foreach ($stories as $name => $story) {
-		$row = array(array('product_id' => 1, 'label' => 'Lamp', 'asked' => $story[1], 'had' => $story[2], 'closed' => ''));
+		$row = array(array('product_id' => 1, 'name' => 'Lamp', 'label' => 'Lamp', 'asked' => $story[1], 'had' => $story[2], 'closed' => ''));
 		pg_assert_same($row, $seen[$name]['preview'], $name . ': the question');
 		pg_assert_same($row, $seen[$name]['restored']['products'], $name . ': the restore');
 	}

@@ -1,7 +1,7 @@
 ---
 name: order-restored-mail-missing
 description: The e-mail "Your order stands" to the customer of a restored order names what could not be given back in place of "You do not need to order again"
-module: order_state_mails
+module: order_restored_missing
 ---
 
 ## What does the customer read when a restore could not give everything back?

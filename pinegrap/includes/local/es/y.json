@@ -1011,6 +1011,7 @@
     "Your booking requests, their status and our answers, newest first.": "Sus solicitudes de reserva, su estado y nuestras respuestas, las más recientes primero.",
     "Your booking requests, their status and the booking office's answers, newest first.": "Sus solicitudes de reserva, su estado y las respuestas de la oficina de reservas, las más recientes primero.",
     "Your booking requests, their status and the reception's answers, newest first.": "Sus solicitudes de reserva, su estado y las respuestas de recepción, las más recientes primero.",
+    "Your booking stays cancelled: {var:1}.": "Su reserva sigue cancelada: {var:1}.",
     "Your brewery tours": "Sus visitas a la cervecería",
     "Your brief and references are seen only by the studio.": "Su encargo y sus referencias solo los ve el estudio.",
     "Your brief is seen only by the network.": "Su encargo solo lo ve la red.",
