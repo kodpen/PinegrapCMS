@@ -938,10 +938,15 @@
     }
 
     // Whether a start on a shipment hears one without a tracking number too,
-    // in words; '' for every other box.
-    function trackingNote(node) {
+    // in words, or the days before the last day of access one waits for; ''
+    // for every other box.
+    function startNote(node) {
         var events = (node.kind === 'event') ? stepLists().events : null;
         var info = events ? events.list[node.config.event] : null;
+
+        if (info && info.days_before) {
+            return t('fl_days_before_meta', node.config.days_before || info.days_before.first);
+        }
 
         return (info && info.untracked) ? (node.config.untracked ? info.untracked.on : info.untracked.off) : '';
     }
@@ -1087,7 +1092,7 @@
                 ? channelStages(config.channel_id).filter(function (stage) { return String(stage[0]) === String(config.status); })[0] : null;
 
 
-            return happening ? [happening, column ? column[1] : '', trackingNote(node)].filter(Boolean).join(' · ') : t('fl_when_none');
+            return happening ? [happening, column ? column[1] : '', startNote(node)].filter(Boolean).join(' · ') : t('fl_when_none');
         }
 
         if (node.kind === 'lead') {
@@ -4870,7 +4875,7 @@
         var meta = metaOf(node);
         var missing = titleMissing(node);
         var titleNode = box.querySelector('.wsf-node-title');
-        var note = trackingNote(node);
+        var note = startNote(node);
         var under = (title || missing) ? meta : '';
         var heading = headingOf(node);
 
@@ -12624,11 +12629,16 @@
             config.status = '';
             config.channel_id = 0;
             delete config.untracked;
+            delete config.days_before;
 
             // On for a box that starts hearing shipments now; a box kept
             // without the setting stays as it was.
             if (events.list[config.event] && events.list[config.event].untracked) {
                 config.untracked = true;
+            }
+
+            if (events.list[config.event] && events.list[config.event].days_before) {
+                config.days_before = events.list[config.event].days_before.first;
             }
 
             refreshNode(node);
@@ -12683,6 +12693,10 @@
                 refreshNode(node);
             });
             box.appendChild(field(info.untracked.label, untracked, info.untracked.help));
+        }
+
+        if (info.days_before) {
+            box.appendChild(field(t('fl_days_before'), daysInput(node, 'days_before', info.days_before.first, info.days_before.max), t('fl_days_before_help')));
         }
 
         if (info.channel) {
@@ -12830,20 +12844,30 @@
         box.appendChild(field(t('fl_row_column'), column, t('fl_row_column_help')));
     }
 
-    // A box on customers who stopped ordering: the days since their last
-    // order (1 to WS_FLOW_NO_ORDER_DAYS_MAX).
-    function noOrderFields(box, node) {
+    // A start's number of days, 1 to max, kept in the setting `key`. Leaving
+    // the field shows the number that is kept.
+    function daysInput(node, key, first, max) {
         var days = el('input', 'pg-input pg-input-sm wsf-number');
 
         days.type = 'number';
         days.min = '1';
-        days.max = '3650';
-        days.value = String(node.config.days || 30);
+        days.max = String(max);
+        days.value = String(node.config[key] || first);
         days.addEventListener('input', function () {
-            node.config.days = clamp(parseInt(days.value, 10) || 1, 1, 3650);
+            node.config[key] = clamp(parseInt(days.value, 10) || 1, 1, max);
             refreshNode(node);
         });
-        box.appendChild(field(t('fl_no_order_days'), days, t('fl_no_order_days_help')));
+        days.addEventListener('change', function () {
+            days.value = String(node.config[key] || first);
+        });
+
+        return days;
+    }
+
+    // A box on customers who stopped ordering: the days since their last
+    // order (1 to WS_FLOW_NO_ORDER_DAYS_MAX).
+    function noOrderFields(box, node) {
+        box.appendChild(field(t('fl_no_order_days'), daysInput(node, 'days', 30, 3650), t('fl_no_order_days_help')));
     }
 
     // The names a web address box reads, as the server keeps them

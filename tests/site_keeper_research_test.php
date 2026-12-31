@@ -42,7 +42,8 @@ function site_keeper_research_facts($facts, $part = 1)
  * A pass over stand-ins.
  *
  * @param array $turns  each turn of the model: a list of array(tool, args), or its closing words
- * @param array $with   found (results of each search), pages (address => answer), read (callable: text => reader's answer), stop (string[] a turn)
+ * @param array $with   found (results of each search), pages (address => answer), read (callable: text => reader's answer), stop (string[] a turn),
+ *                      own (the site's hosts)
  * @param array $seen   out: turns, searched, opened, read
  * @return array
  */
@@ -50,48 +51,54 @@ function site_keeper_research_run($turns, $with, &$seen = null)
 {
 	$seen = array('turns' => array(), 'searched' => array(), 'opened' => array(), 'read' => array(), 'stops' => 0);
 
-	return ws_keeper_research_pass(
-		array('name' => 'Harbour articles', 'does' => 'Writes about the harbour.', 'text' => 'A post a week'),
-		array('The old pier'),
-		array(
-			'today' => '2026-12-31',
-			'turn' => function ($messages, $tools, $choice) use ($turns, &$seen) {
-				$seen['turns'][] = array('messages' => $messages, 'tools' => $tools, 'choice' => $choice);
-				$said = $turns[count($seen['turns']) - 1] ?? end($turns);
+	$ways = array(
+		'today' => '2026-12-31',
+		'own' => $with['own'] ?? array('site.example'),
+		'turn' => function ($messages, $tools, $choice) use ($turns, &$seen) {
+			$seen['turns'][] = array('messages' => $messages, 'tools' => $tools, 'choice' => $choice);
+			$said = $turns[count($seen['turns']) - 1] ?? end($turns);
 
-				if (isset($said['problem'])) {
-					return $said + array('response' => array());
-				}
+			if (isset($said['problem'])) {
+				return $said + array('response' => array());
+			}
 
-				$message = is_string($said) ? array('content' => $said) : array('content' => 'PASS WORDS beside a call', 'tool_calls' => array_map(function ($call, $at) use (&$seen) {
-					return array('id' => 'c' . count($seen['turns']) . '_' . $at, 'type' => 'function', 'function' => array('name' => $call[0], 'arguments' => is_string($call[1]) ? $call[1] : json_encode($call[1])));
-				}, $said, array_keys($said)));
+			$message = is_string($said) ? array('content' => $said) : array('content' => 'PASS WORDS beside a call', 'tool_calls' => array_map(function ($call, $at) use (&$seen) {
+				return array('id' => 'c' . count($seen['turns']) . '_' . $at, 'type' => 'function', 'function' => array('name' => $call[0], 'arguments' => is_string($call[1]) ? $call[1] : json_encode($call[1])));
+			}, $said, array_keys($said)));
 
-				return array('problem' => '', 'response' => array('http' => 200, 'json' => array('choices' => array(array('message' => $message)))));
-			},
-			'search' => function ($body) use ($with, &$seen) {
-				$seen['searched'][] = $body;
-				$found = $with['found'] ?? array();
+			return array('problem' => '', 'response' => array('http' => 200, 'json' => array('choices' => array(array('message' => $message)))));
+		},
+		'search' => function ($body) use ($with, &$seen) {
+			$seen['searched'][] = $body;
+			$found = $with['found'] ?? array();
 
-				return array('http' => 200, 'json' => array('results' => array_map(function ($url, $day) {
-					return array('title' => 'SNIPPET TITLE', 'url' => $url, 'snippet' => 'SNIPPET WORDS', 'published' => $day);
-				}, array_keys($found), $found)));
-			},
-			'web' => function ($url) use ($with, &$seen) {
-				$seen['opened'][] = $url;
+			return array('http' => 200, 'json' => array('results' => array_map(function ($url, $day) {
+				return array('title' => 'SNIPPET TITLE', 'url' => $url, 'snippet' => 'SNIPPET WORDS', 'published' => $day);
+			}, array_keys($found), $found)));
+		},
+		'web' => function ($url) use ($with, &$seen) {
+			$seen['opened'][] = $url;
 
-				return $with['pages'][$url] ?? array('ok' => false, 'status' => 404, 'body' => '', 'error' => '', 'headers' => array());
-			},
-			'read' => function ($messages) use ($with, &$seen) {
-				$seen['read'][] = $messages;
+			return $with['pages'][$url] ?? array('ok' => false, 'status' => 404, 'body' => '', 'error' => '', 'headers' => array());
+		},
+		'read' => function ($messages) use ($with, &$seen) {
+			$seen['read'][] = $messages;
 
-				return isset($with['read']) ? $with['read']($messages[1]['content']) : site_keeper_research_facts(array(array('The harbour opens at 8.', 'The harbour opens at 8 in the morning.')));
-			},
-			'stop' => function () use ($with, &$seen) {
-				return $with['stop'][$seen['stops']++] ?? '';
-			},
-		)
+			return isset($with['read']) ? $with['read']($messages[1]['content']) : site_keeper_research_facts(array(array('The harbour opens at 8.', 'The harbour opens at 8 in the morning.')));
+		},
+		'stop' => function () use ($with, &$seen) {
+			return $with['stop'][$seen['stops']++] ?? '';
+		},
 	);
+	$state = ws_keeper_research_begun(array('name' => 'Harbour articles', 'does' => 'Writes about the harbour.', 'text' => 'A post a week'), array('The old pier'), '2026-12-31');
+
+	do {
+		$ended = ws_keeper_research_go($state, $ways);
+		// As it is kept between two steps.
+		$state = json_decode((string) json_encode($state), true);
+	} while ($ended === null);
+
+	return $ended + array('sheet' => $state['sheet'], 'searches' => $state['searches'], 'pages' => array_values($state['pages']));
 }
 
 function site_keeper_research_last($seen)
@@ -202,6 +209,89 @@ function test_site_keeper_research_a_redirect_leads_to_a_found_address_alone()
 	array_splice($turns, 2, 0, array(array(array('read_web_page', array('address' => $other)))));
 	$ran = site_keeper_research_run($turns, array('found' => array(SITE_KEEPER_RESEARCH_A => '', $other => ''), 'pages' => $pages), $seen);
 	pg_assert_same(array(1, 1, 2), array(count($ran['sheet']), count($ran['pages']), count($seen['opened'])));
+}
+
+function test_site_keeper_research_knows_the_sites_own_hosts()
+{
+	// The Hostname, and one the site had before or answers at beside it.
+	$hosts = ws_keeper_research_hosts_of(array('Site.Example:443', 'www.site-de.example', 'çiçek.example', '', 'localhost'));
+
+	foreach (array('https://site.example/page', 'http://www.site.example/', 'https://SITE.example:8443/x?y=1', 'https://site.example./page', 'https://site-de.example/seite', 'https://www.site-de.example/', 'https://xn--iek-1lab.example/', 'https://www.çiçek.example/a') as $url) {
+		pg_assert_same(true, ws_keeper_research_own($url, $hosts), $url);
+	}
+
+	// A subdomain the site does not know, a name that only ends or begins as its own does, and no address at all.
+	foreach (array('https://blog.site.example/page', 'https://mysite.example/', 'https://site.example.org/', 'https://paper.example/site.example', 'https://paper.example/?u=https://site.example/', '', 'mailto:a@site.example') as $url) {
+		pg_assert_same(false, ws_keeper_research_own($url, $hosts), $url);
+	}
+
+	pg_assert_same(false, ws_keeper_research_own('https://site.example/', array()));
+}
+
+function test_site_keeper_research_takes_no_page_of_the_site_itself()
+{
+	$own = array('https://site.example/news', 'https://www.site.example/news', 'https://site-de.example/news');
+	$sub = 'https://blog.site.example/news';
+	$pages = array($sub => site_keeper_research_page(SITE_KEEPER_RESEARCH_BODY));
+
+	foreach ($own as $url) {
+		$pages[$url] = site_keeper_research_page(SITE_KEEPER_RESEARCH_BODY);
+	}
+
+	$ran = site_keeper_research_run(array(
+		array(array('search_web', array('query' => 'harbour'))),
+		array_map(function ($url) {
+			return array('read_web_page', array('address' => $url));
+		}, $own),
+		array(array('read_web_page', array('address' => $sub))),
+		'end',
+	), array('own' => array('site.example', 'site-de.example'), 'found' => array_fill_keys($own, '') + array($sub => ''), 'pages' => $pages), $seen);
+
+	$found = end($seen['turns'][1]['messages'])['content'];
+	pg_assert_contains('blog.site.example', $found);
+
+	foreach ($own as $url) {
+		pg_assert_same(false, strpos(str_replace('\\/', '/', $found), $url), $url . ' is not among what was found');
+	}
+
+	pg_assert_same(3, substr_count((string) json_encode($seen['turns'][2]['messages']), 'this is a page of this site, not a source'));
+	pg_assert_same(array($sub), $seen['opened'], 'a subdomain the site does not know is a site like any other');
+	pg_assert_same(array($sub), array_column($ran['pages'], 'address'), 'a page of its own takes none of the pages');
+	pg_assert_same(array($sub), array_column($ran['sheet'], 'url'));
+}
+
+function test_site_keeper_research_a_redirect_to_the_site_itself_is_no_source()
+{
+	$to = function ($url) {
+		return array('ok' => false, 'status' => 302, 'body' => '', 'error' => '', 'headers' => array('location' => $url));
+	};
+	$middle = 'https://paper.example/middle';
+	$home = 'https://www.site.example/harbour';
+	$found = $pages = $calls = array();
+
+	for ($i = 1; $i <= 8; $i++) {
+		$url = 'https://paper.example/' . $i;
+		$found[$url] = '';
+		$pages[$url] = site_keeper_research_page(SITE_KEEPER_RESEARCH_BODY);
+		$calls[] = array('read_web_page', array('address' => $url));
+	}
+
+	$ran = site_keeper_research_run(array(
+		array(array('search_web', array('query' => 'harbour'))),
+		array(array('read_web_page', array('address' => SITE_KEEPER_RESEARCH_A)), array('read_web_page', array('address' => SITE_KEEPER_RESEARCH_A))),
+		$calls,
+		'end',
+	), array(
+		'found' => array(SITE_KEEPER_RESEARCH_A => '', $middle => '', $home => '') + $found,
+		'pages' => array(SITE_KEEPER_RESEARCH_A => $to($middle), $middle => $to($home), $home => site_keeper_research_page(SITE_KEEPER_RESEARCH_BODY)) + $pages,
+	), $seen);
+
+	pg_assert_same(array(SITE_KEEPER_RESEARCH_A, $middle), array_slice($seen['opened'], 0, 2));
+	pg_assert_same(false, in_array($home, $seen['opened'], true), 'the page of the site is not asked');
+	pg_assert_same(10, count($seen['opened']), 'the way there is walked once, and all eight pages are still read');
+	pg_assert_contains('this is a page of this site, not a source', (string) json_encode($seen['turns'][2]['messages']));
+	pg_assert_same(array_keys($found), array_column($ran['pages'], 'address'));
+	pg_assert_same(array_keys($found), array_column($ran['sheet'], 'url'));
 }
 
 function test_site_keeper_research_an_order_gives_no_fact()
@@ -390,9 +480,28 @@ function test_site_keeper_research_ends_when_the_model_fails()
 	pg_assert_contains('not one of your tools', json_encode($seen['turns'][1]['messages']));
 }
 
+function test_site_keeper_research_knows_whether_a_search_was_answered()
+{
+	$mute = function ($codes) {
+		$state = ws_keeper_research_begun(array('name' => 'A', 'does' => '', 'text' => ''), array(), '2026-12-31');
+		$out = array($state['mute']);
+
+		foreach ($codes as $code) {
+			ws_keeper_research_search($state, array('query' => 'harbour'), array('own' => array(), 'search' => function () use ($code) {
+				return array('http' => $code, 'json' => ($code === 200) ? array('results' => array()) : array('error' => 'down'));
+			}));
+			$out[] = $state['mute'];
+		}
+
+		return $out;
+	};
+	$down = ws_ai_web_sentence('unavailable', 0, time());
+	pg_assert_same(array(null, $down, $down), $mute(array(503, 503)));
+	pg_assert_same(array(null, $down, '', ''), $mute(array(503, 200, 503)), 'an answer without a result is one');
+}
+
 function test_site_keeper_research_is_pinegrap_ais_alone()
 {
-	$ran = ws_keeper_research(array('id' => 1, 'assistant' => 'agent:4'), array('name' => 'x'), array());
-
-	pg_assert_same(array('off', '', array(), array(), array()), array($ran['ended'], $ran['why'], $ran['sheet'], $ran['searches'], $ran['pages']));
+	pg_assert_false(ws_keeper_research_may(array('id' => 1, 'assistant' => 'agent:4')));
+	pg_assert_false(ws_keeper_research_may(array('id' => 1, 'assistant' => 'model:4')));
 }

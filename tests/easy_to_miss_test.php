@@ -306,3 +306,16 @@ function test_easy_to_miss_places_are_wired()
 	$script = (string)file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_picker.js');
 	pg_assert_contains('uploadsLine(', $script);
 }
+
+// The recipe is named to a reader whose guide lists its topic; another one
+// reads the sentence and the places alone.
+function test_easy_to_miss_topic_names_a_recipe_that_opens()
+{
+	$section = pg_agent_guide_easy_to_miss_build(pg_easy_to_miss())[0];
+
+	pg_assert_contains('Recipe: content/translated-picture', pg_agent_guide_section_text($section, array(), null, array('start', 'content', 'easy_to_miss')));
+
+	$text = pg_agent_guide_section_text($section, array(), null, array('start', 'easy_to_miss'));
+	pg_assert_contains('Shown in the panel: ', $text);
+	pg_assert_same(false, strpos($text, 'Recipe'), 'no recipe that answers not found');
+}

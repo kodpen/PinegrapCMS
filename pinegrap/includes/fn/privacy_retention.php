@@ -119,14 +119,16 @@ function pg_privacy_rule_record_cutoff($now)
  * old, while its submission or the consent line read back from it stands. The
  * delete line of a contact whose number a contact has now stays too, emptied
  * (pg_audit_retention_empty_query()): it says since when the number is that
- * contact's (includes/fn/contact_number_since.php). Pure.
+ * contact's (includes/fn/contact_number_since.php); so does the line of an
+ * erasure that deleted such a contact (pg_audit_retention_erased()). Pure.
  *
- * @param int $cutoff  from the Security screen's years
- * @param int $keep    pg_privacy_rule_record_cutoff()
- * @param int $batch
+ * @param int   $cutoff  from the Security screen's years
+ * @param int   $keep    pg_privacy_rule_record_cutoff()
+ * @param int   $batch
+ * @param int[] $stay    ids of the erasures' lines that stay
  * @return string
  */
-function pg_audit_retention_delete_query($cutoff, $keep, $batch)
+function pg_audit_retention_delete_query($cutoff, $keep, $batch, array $stay = array())
 {
     return "DELETE FROM audit_log
         WHERE (created_at < '" . (int) $cutoff . "')
@@ -134,7 +136,8 @@ function pg_audit_retention_delete_query($cutoff, $keep, $batch)
             EXISTS (SELECT 1 FROM forms WHERE forms.id = audit_log.entity_id)
             OR EXISTS (SELECT 1 FROM consent_log WHERE consent_log.source = CONCAT('form:', audit_log.entity_id))
         ))
-        AND NOT " . pg_audit_retention_number_sql() . "
+        AND NOT " . pg_audit_retention_number_sql() . ($stay ? "
+        AND (id NOT IN (" . implode(', ', array_map('intval', $stay)) . "))" : '') . "
         AND (
             (created_at < '" . (int) $keep . "')
             OR NOT ((entity_type = 'privacy_rule') OR ((entity_type = 'person') AND (action IN ('erase', 'leave'))))
@@ -169,6 +172,54 @@ function pg_audit_retention_empty_query($cutoff, $batch)
         AND " . pg_audit_retention_number_sql() . "
         AND ((label <> '') OR (before_json IS NOT NULL) OR (after_json IS NOT NULL))
         LIMIT " . max(1, (int) $batch);
+}
+
+/**
+ * What stays of the line of an erasure once it is past its keep: the numbers
+ * a contact has now, as pg_contact_since_erased_ids() reads them. Pure.
+ *
+ * @param int[] $ids
+ * @return string
+ */
+function pg_audit_retention_erased_json(array $ids)
+{
+    return (string) json_encode(array('contact_ids' => implode(',', $ids), 'deleted' => array('contacts' => count($ids))));
+}
+
+/**
+ * The lines of erasures past their keep that say since when a number is the
+ * contact's who has it now. Each is cut down to its day and those numbers:
+ * who erased and from which address go as they would have with the line.
+ *
+ * @param int $before the earlier of the two cutoffs
+ * @return int[]|null their ids; null when a write failed
+ */
+function pg_audit_retention_erased($before)
+{
+    $stay = array();
+    $numbers = array();
+
+    foreach (pg_contact_since_erased() as $line) {
+        if ($line['created_at'] < (int) $before) {
+            $numbers[$line['entity_id']][] = $line['id'];
+        }
+    }
+
+    foreach (array_chunk(array_keys($numbers), 1000) as $chunk) {
+        foreach ((array) db_values("SELECT id FROM contacts WHERE id IN (" . implode(', ', $chunk) . ") ORDER BY id") as $id) {
+            foreach ($numbers[(int) $id] as $line) {
+                $stay[$line][] = (int) $id;
+            }
+        }
+    }
+
+    foreach ($stay as $line => $ids) {
+        if (db_q("UPDATE audit_log SET after_json = ?, request_id = '', user_id = 0, username = '', ip = '', label = '' WHERE id = ?", array(pg_audit_retention_erased_json($ids), (string) $line)) === false) {
+            return null;
+        }
+    }
+
+    return array_keys($stay);
 }
 
 /**
@@ -254,9 +305,15 @@ function pg_privacy_retention_run($seconds = 5)
     // and rule runs stay at least three years.
     $audit_cutoff = pg_audit_ready() ? pg_privacy_retention_cutoff(pg_audit_retention_years(), $now) : 0;
     $audit_through = ($audit_cutoff === 0);
+    $record_cutoff = pg_privacy_rule_record_cutoff($now);
+    $stay = $audit_through ? array() : pg_audit_retention_erased(min($audit_cutoff, $record_cutoff));
+
+    if ($stay === null) {
+        return $result;
+    }
 
     while (!$audit_through && (microtime(true) < $deadline)) {
-        if (db_q(pg_audit_retention_delete_query($audit_cutoff, pg_privacy_rule_record_cutoff($now), $limits['batch'])) === false) {
+        if (db_q(pg_audit_retention_delete_query($audit_cutoff, $record_cutoff, $limits['batch'], $stay)) === false) {
             return $result;
         }
 

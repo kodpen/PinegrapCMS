@@ -90,6 +90,7 @@ function ws_assist_record_tile($kind, $values)
         'passed'      => array('bi-arrow-left-right', 'amber'),
         'second_asked' => array('bi-eye', ''),
         'second'      => array('bi-eye', ''),
+        'second_try'  => array('bi-scissors', ''),
     );
     $tile = $tiles[$kind] ?? array('bi-dot', '');
 
@@ -615,6 +616,11 @@ function ws_assist_record_sentence($line, $context)
         case 'passed':
         case 'second_asked':
         case 'second': return ws_assist_second_record_sentence((string) $line['kind'], $line);
+
+        case 'second_try':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second_try.php');
+
+            return array('text' => ws_keeper_try_words((string) ($values['state'] ?? ''), (string) ($values['why'] ?? '')), 'detail' => array());
 
         // A record's checks of the instruction (assist_record_new.php).
         case 'checks': return ws_assist_checks_record_sentence($values);

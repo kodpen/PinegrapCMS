@@ -148,7 +148,11 @@ StyleDesigner.definePart('cleanup', function (K) {
         var v = C.view(state.host.dirty(), state.busy && !state.answer, state.answer);
         var body = '', foot = '';
         var close = '<button type="button" class="btn btn-sm btn-outline theme-secondary" data-bs-dismiss="dialog">' + esc(_sdT('Close')) + '</button>';
-        if (v === 'save') {
+        var waits = v === 'save' ? state.host.waiting() : '';
+        if (waits) {
+            body = _cuState('<span class="bi bi-rocket-takeoff sd-cu-state-icon" aria-hidden="true"></span>', _sdT('Publish the changed pages first'),
+                waits + ' ' + _sdT('Clean up reads the saved design. With unsaved changes it could call something unused that you have just put to use.'));
+        } else if (v === 'save') {
             body = _cuState('<span class="bi bi-floppy sd-cu-state-icon" aria-hidden="true"></span>', _sdT('Save the design first'),
                 _sdT('Clean up reads the saved design. With unsaved changes it could call something unused that you have just put to use.'),
                 '<button type="button" class="btn btn-sm btn-outline theme-secondary" data-cu="save">' + esc(_sdT('Save and look again')) + '</button>');

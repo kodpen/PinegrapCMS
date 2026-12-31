@@ -74,6 +74,8 @@ foreach ($wanted as $file => $names) {
 			// The files these name are read above; a function named as a
 			// string is looked for outside the namespace.
 			$code = preg_replace('/^\s*require_once\(.*$/m', '', $match[0]);
+			// Each site of this run has a trail of its own.
+			$code = ($name === 'pg_contact_since_erased') ? str_replace('static $lines', '$lines', $code) : $code;
 			eval('namespace PgPrivacyOldNumbers; ' . str_replace("array_map('pg_", "array_map(__NAMESPACE__ . '\\pg_", $code));
 		}
 	}
@@ -220,6 +222,11 @@ $bora = array('id' => 7, 'first_name' => 'Bora', 'last_name' => 'Su', 'email_add
 site($records + array('contacts' => array($bora), 'audit_log' => array($gone)));
 $out['again'] = ask($ada);
 $out['again_holder'] = ask(array('email' => 'bora@example.com'));
+// The one before was erased: the trail has the erasure's line, none of theirs.
+$erased = array('entity_type' => 'person', 'after_json' => json_encode(array('contact_ids' => '6,7', 'deleted' => array('contacts' => 2)))) + line('erase', 0, 1000);
+site($records + array('contacts' => array($bora), 'audit_log' => array($erased)));
+$out['erased_holder'] = ask(array('email' => 'bora@example.com'));
+$out['erased_then'] = array(pg_privacy_number_then(7, 500), pg_privacy_number_then(7, 1500));
 site($records + array('audit_log' => array($gone, line('delete', 7, 2000, 'bora@example.com', 'Bora', 'Su'))));
 $out['again_gone'] = ask($ada);
 $out['again_gone_holder'] = ask(array('email' => 'bora@example.com'));

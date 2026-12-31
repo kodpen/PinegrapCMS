@@ -1,10 +1,10 @@
 ---
 name: bug-hunt
-description: A bug hunt (owner 2026-11-15; stopped since 2026-12-29): in a place no plan step or issue fills, in an area the coordinator picks itself; fixes in its own PR, facts in the topic folder
+description: A bug hunt (owner 2026-11-15; beside the work since 2026-12-31): in a place no plan step or issue fills, in an area the coordinator picks itself; fixes in its own PR, facts in the topic folder
 ---
 
 ## Is a bug hunt given out?
-- Stopped by the owner on 2026-12-29 until he says otherwise (`hunts-stopped.md`); what follows holds again from then.
+- Given out beside the work since 2026-12-31, never before it (`hunts-beside-work.md`); what follows holds.
 - Owner (2026-11-15, in the architect's window), when the workers stood idle: "bug avı ve düzeltmesi olur."
 - Plan steps and open `bug` issues go out first (owner 2026-11-24, "öncelik hata avı yerine bunlar", and 2026-11-29). A place of the coordinator's ten that no step or issue fills may take a hunt while the work goes on.
 - Owner (2026-11-29): once `php tools/free_work.php` lists no step and none runs, one round of 30 hunts, screens first, then the sessions end.

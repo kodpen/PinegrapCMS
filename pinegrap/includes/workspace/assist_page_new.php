@@ -510,7 +510,7 @@ function ws_assist_pn_check($viewer, $type, $action, $record, $values)
     // A template whose block holds a form of its own would give the copy
     // that form's fields as a form of its own: such a block shows a form
     // named here instead.
-    if (($form <= 0) && !empty(_pg_cf_page_form_widgets((int) $template['page_id']))) {
+    if (($form <= 0) && !empty(_pg_cf_page_direct_forms((int) $template['page_id']))) {
         return lang('The template page holds a form of its own: name the form the new page shows.');
     }
 
@@ -529,7 +529,7 @@ function ws_assist_pn_check($viewer, $type, $action, $record, $values)
  */
 function ws_assist_pn_form_block($form_page, $user_id)
 {
-    $widgets = _pg_cf_page_form_widgets((int) $form_page);
+    $widgets = _pg_cf_page_direct_forms((int) $form_page) ?: _pg_cf_page_form_widgets((int) $form_page);
 
     if (empty($widgets)) {
         return null;
@@ -702,6 +702,8 @@ function ws_change_write_page_new($viewer, $action, $record, $values)
     }
 
     $page_id = (int) $saved['page_id'];
+    // A form inside a component of the template is shown on this page too.
+    pg_cf_reconcile_page_form($page_id, (int) $viewer['id']);
     pg_announce('page.created', array('id' => $page_id, 'name' => $address));
     ws_change_log(lang(array('string' => 'Page ({var:1}) was made as a draft in the Workspace, on an assistant\'s proposal.', 'vars' => $address)));
 

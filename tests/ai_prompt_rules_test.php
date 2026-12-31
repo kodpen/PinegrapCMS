@@ -35,6 +35,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan_ask.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_news_read.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_research.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_research_check.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_short.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
@@ -78,6 +79,7 @@ function ai_prompt_rules_test_builders()
 		'includes/workspace/site_keeper_plan_ask.php' => array('ws_keeper_ask_messages', 'writer'),
 		'includes/workspace/site_keeper_news_read.php' => array('ws_keeper_source_messages', 'writer'),
 		'includes/workspace/site_keeper_research.php' => array('ws_keeper_research_start', 'writer'),
+		'includes/workspace/site_keeper_research_check.php' => array('ws_keeper_research_check_messages', 'writer'),
 		'includes/translate/engine_ai.php'       => array('pg_tr_ai_instructions', 'writer'),
 		'includes/fn/ai_write.php'               => array('pg_ai_write_messages', 'writer'),
 		'includes/fn/document_sort.php'          => array('pg_document_sort_messages', 'writer'),

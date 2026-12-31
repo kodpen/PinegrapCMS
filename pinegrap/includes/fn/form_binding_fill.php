@@ -47,7 +47,8 @@ function pg_form_binding_lost($wanted, $fields, $binding)
 }
 
 /**
- * The pages whose layout holds one of these widgets.
+ * The pages whose layout holds one of these widgets, or a component that
+ * holds one.
  *
  * @param int[] $widgets shared_components ids
  * @return int[]
@@ -59,7 +60,7 @@ function pg_form_binding_pages($widgets)
 
     // A longer id that starts with this one matches too: such a page has no
     // control with the binding, or is one of the pages wanted.
-    foreach ($widgets as $id) {
+    foreach (pg_shared_component_holders((array) $widgets) as $id) {
         $holds[] = $tree . " LIKE '%\"sharedId\":" . (int) $id . "%'";
         $holds[] = $tree . " LIKE '%\"sharedId\":\"" . (int) $id . "%'";
     }

@@ -48,7 +48,7 @@ function pg_agent_guide_easy_to_miss_build($rows) {
 			'lines'   => array(
 				$row['line'],
 				'Shown in the panel: ' . implode('; ', $at) . '.',
-				'Recipe: ' . $row['recipe']
+				array('topic' => pg_agent_guide_split($row['recipe'])[0], 'text' => 'Recipe: ' . $row['recipe'])
 			)
 		);
 

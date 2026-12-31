@@ -8,9 +8,14 @@ module: order_ship_mark
 - `pg_event_flow_mails($event)` (`includes/fn/order_ship_mark.php`): the published graph starts on the event and at least one Send an e-mail box to the record's person, or to an address read from the run, can send: a text body, or a page body whose page is there. One such box is enough.
 - `pg_event_flow_mail_pages($graph, $event)` (pure) names what the boxes send, 0 for a text. A flow with a text ends the search; else the pages of all the flows are read in one query. `pg_event_flow_mails_of($graph, $event, $there)` is the pure rule.
 
+## When does it count only if it mails at every run?
+- `pg_event_flow_mails($event, true)`, for a caller whose own mail stays away when a flow counts. `pg_event_flow_box_sure()` (pure): every arrow into the mail box comes from the start itself (a return arrow aside), the start has no filter, the flow no leave rule; the box goes to the record's person, not as marketing, with no sending hours. Any box in between can fail, and a failure skips what is behind it; a Wait can be stopped by hand. `{{…}}` addresses are not sure.
+- Only the two subscription events ask it; a shipment and a booking ask whether a flow may mail.
+
 ## Who asks?
 - The shipment card and "Mark Shipped Selected" (`order-mark-shipped.md`), the Workspace's ship change, `customer_notice` of the Site API (`api/api-order-shipment-notice.md`).
 - `pg_booking_flow_mails()`: the line before and after a booking is moved, confirmed or cancelled, the Bookings settings, and whether the site is given its own profile of a booking action (`booking-mail-profiles.md`).
+- `pg_subscription_told_by_mail()`: whether the customers are told of a price change or a changed subscription (at every run; `workspace/workspace-flows-subscription-change.md`).
 
 ## What does a run do with a page that is gone?
 - Deleted: the box fails with "That page could not be found." and nobody is mailed.

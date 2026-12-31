@@ -802,6 +802,12 @@ function ws_keeper_plan_check($answer, $duties, $lists, $assistant, $report_to =
             $checked['tokens_run'] = (int) $checked['tokens_run'] + (count($checked['web']) + (empty($checked['after_web']) ? 0 : 1)) * WS_KEEPER_SOURCE_TOKENS;
         }
 
+        // So does each page its research may read (site_keeper_research_run.php).
+        if (($assistant === 'ai') && !empty($checked['web_search']) && ws_keeper_duty_reads_apart($checked)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_research.php');
+            $checked['tokens_run'] = (int) $checked['tokens_run'] + WS_KEEPER_RESEARCH_PAGES * WS_KEEPER_SOURCE_TOKENS;
+        }
+
         $out[] = ($entry === null) ? $checked : ws_keeper_duty_settle(ws_keeper_duty($checked), $lists['tier3']);
     }
 

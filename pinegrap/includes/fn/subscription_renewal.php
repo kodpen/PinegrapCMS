@@ -2534,10 +2534,11 @@ function pg_subscription_mail_order_id($row, $order_id)
 
 /**
  * Starts the mail of a subscription event through the campaign profiles of
- * its action (create_auto_email_campaigns()). Only an event that was written
- * mails: a webhook delivered twice writes no second event, so the customer
- * gets one mail per event. With no enabled profile for the action nothing is
- * sent. A failure here never stops the renewal that called it.
+ * its action (create_auto_email_campaigns()), and the flows that start on a
+ * price change or a change (pg_subscription_flow_announce()). Only an event
+ * that was written mails: a webhook delivered twice writes no second event, so
+ * the customer gets one mail per event. With no enabled profile for the action
+ * nothing is sent. A failure here never stops the renewal that called it.
  *
  * The fields are worded inside create_auto_email_campaigns(), which holds the
  * language of the order named to it: never that of the job, the staff or the
@@ -2635,6 +2636,8 @@ function pg_subscription_mail_send($id, $event_id, $event, $status_before, $stat
                     : array()
             );
         };
+
+        pg_subscription_flow_announce($id, $event_id, $event, $action, $status_before, $order_id, $notice, $moved);
 
         create_auto_email_campaigns(array(
             'action'        => $action,
@@ -2789,19 +2792,11 @@ function pg_subscription_announce($id, $event, $status_before, $status_after, $o
     }
 
     try {
-        $row = db_item("SELECT s.id, s.product_id, s.driver, s.status, s.amount, s.currency, s.next_charge_at, s.retry_count,
-                COALESCE(u.user_contact, 0) AS contact_id, COALESCE(p.name, '') AS product_name
-            FROM subscriptions AS s
-            LEFT JOIN user AS u ON u.user_id = s.user_id
-            LEFT JOIN products AS p ON p.id = s.product_id
-            WHERE s.id = '" . e((int) $id) . "'");
+        $row = pg_subscription_row_for_event($id, $order_id);
 
-        if (!$row) {
+        if ($row === null) {
             return false;
         }
-
-        $row['order_number'] = ((int) $order_id > 0) ? (string) db_value("SELECT order_number FROM orders WHERE id = '" . e((int) $order_id) . "'") : '';
-        $row['price_pending'] = pg_subscription_price_pending($row);
 
         pg_announce($name, pg_subscription_webhook_data($row, (int) $row['contact_id'], $event, $status_before, $order_id) + (array) $beside);
     } catch (\Throwable $exception) {
@@ -2814,6 +2809,96 @@ function pg_subscription_announce($id, $event, $status_before, $status_after, $o
     }
 
     return true;
+}
+
+/**
+ * The subscription as it stands now, as an event about it is written from
+ * (pg_subscription_webhook_data()), with its contact_id.
+ *
+ * @param int $id
+ * @param int $order_id the order the event is about, 0 for none
+ * @return array|null null when the subscription is gone
+ */
+function pg_subscription_row_for_event($id, $order_id)
+{
+    $row = db_item("SELECT s.id, s.product_id, s.driver, s.status, s.amount, s.currency, s.next_charge_at, s.retry_count,
+            COALESCE(u.user_contact, 0) AS contact_id, COALESCE(p.name, '') AS product_name
+        FROM subscriptions AS s
+        LEFT JOIN user AS u ON u.user_id = s.user_id
+        LEFT JOIN products AS p ON p.id = s.product_id
+        WHERE s.id = '" . e((int) $id) . "'");
+
+    if (!$row) {
+        return null;
+    }
+
+    $row['order_number'] = ((int) $order_id > 0) ? (string) db_value("SELECT order_number FROM orders WHERE id = '" . e((int) $order_id) . "'") : '';
+    $row['price_pending'] = pg_subscription_price_pending($row);
+
+    return $row;
+}
+
+/**
+ * Tells the flows of a price change and of a change. They are for flows alone,
+ * so nothing goes to the webhooks, and each is kept only while a live flow
+ * waits for it (pg_event_record()). The subscription event's id is the key: a
+ * flow starts once for it. A failure here never stops the mail.
+ *
+ * @param int        $id
+ * @param int        $event_id
+ * @param string     $event         subscription_events.kind, or charge_moved
+ * @param string     $action        pg_subscription_mail_action()
+ * @param string     $status_before
+ * @param int        $order_id
+ * @param array|null $notice        amount and detail of a price_notice event
+ * @param string     $moved         Y-m-d, the day told before of a charge_moved
+ * @return void
+ */
+function pg_subscription_flow_announce($id, $event_id, $event, $action, $status_before, $order_id, $notice, $moved)
+{
+    $names = array('subscription_price_changed' => 'subscription.price_changed', 'subscription_updated' => 'subscription.updated');
+
+    if (!isset($names[$action])) {
+        return;
+    }
+
+    try {
+        // The mail about a moved charge is asked for without the id of the
+        // event that moved it.
+        if ((string) $event === 'charge_moved') {
+            $event_id = (int) db_value("SELECT MAX(id) FROM subscription_events
+                WHERE (subscription_id = '" . e((int) $id) . "') AND (kind = 'skip_taken_back')");
+        }
+
+        $row = ((int) $event_id > 0) ? pg_subscription_row_for_event($id, $order_id) : null;
+
+        if ($row === null) {
+            return;
+        }
+
+        $data = pg_subscription_webhook_data($row, (int) $row['contact_id'], $event, $status_before, $order_id);
+
+        // The amount this notice tells; another one may come before it.
+        if ($action === 'subscription_price_changed') {
+            $parts = pg_subscription_notice_parts($notice['detail'] ?? '');
+            $data = array(
+                'new_amount'        => (int) ($notice['amount'] ?? 0),
+                'new_amount_date'   => $parts['date'],
+                'new_amount_reason' => pg_subscription_notice_reason_code($parts['reason']),
+            ) + $data;
+        }
+
+        if ((string) $moved !== '') {
+            $data['moved_from_date'] = (string) $moved;
+        }
+
+        pg_event_record($names[$action], $data + array('_key' => (string) (int) $event_id));
+    } catch (\Throwable $exception) {
+        log_activity(pg_log_lang(array(
+            'string' => 'The flows could not be told of subscription {var:1}: {var:2}',
+            'vars'   => array((int) $id, $exception->getMessage()),
+        )), 'UNKNOWN');
+    }
 }
 
 /* ---------------------------------------------------------------------------

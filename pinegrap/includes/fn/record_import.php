@@ -1288,6 +1288,8 @@ function pg_record_import_write_part($user, $token, $state, $until)
 
         // An erasure that begins waits for this part to end.
         $erased = pg_record_import_erased_at();
+        $complete = false;
+        $changed = array();
 
         while ((microtime(true) < $until) && (pg_record_import_erased_at() === $erased) && (($text = fgets($plan)) !== false)) {
             $entry = json_decode($text, true);
@@ -1336,7 +1338,13 @@ function pg_record_import_write_part($user, $token, $state, $until)
                 continue;
             }
 
-            if ($reason !== '') {
+            if ($reason === '') {
+                if ($entry['kind'] === 'new') {
+                    $complete = $complete || !empty($entry['complete']);
+                } else {
+                    $changed[] = (int) $entry['id'];
+                }
+            } else {
                 $told = pg_record_import_line_write($skipped, array('kind' => 'skipped', 'line' => $entry['line'], 'key' => $entry['key'], 'id' => $entry['id'] ?? 0, 'code' => $entry['code'] ?? '', 'reason' => $reason));
 
                 if (!$told) {
@@ -1352,6 +1360,12 @@ function pg_record_import_write_part($user, $token, $state, $until)
         $ended = $state['given_up'] || ($state['offset'] >= (int) @filesize(pg_record_import_path($token, 'plan')));
         fclose($plan);
         fclose($skipped);
+
+        // The texts of the part's complete records go to the languages that
+        // translate on save, all in one reading of the form.
+        if ($complete || ($changed && db_value("SELECT id FROM forms WHERE id IN (" . implode(',', $changed) . ") AND complete = '1' LIMIT 1"))) {
+            pg_tr_records_saved($state['page_id'], (int) $user['id']);
+        }
 
         if ($ended) {
             $state['status'] = 'done';
@@ -1518,7 +1532,7 @@ function pg_record_import_write_locked($user, $form, $fields, $entry, $restore)
     log_activity(lang(array('string' => 'submitted form (form name: {var:1}, reference code: {var:2}) was modified', 'vars' => array((string) $form['form_name'], $record['reference_code']))), (string) ($user['username'] ?? ''));
 
     if (!empty($record['complete'])) {
-        pg_tr_records_saved($record['page_id'], $user_id);
+        pg_tr_records_saved($record['page_id'], $user_id, false);
     }
 
     return '';
@@ -1565,7 +1579,7 @@ function pg_record_import_write_new($user, $form, $fields, $entry, $code)
     log_activity(lang(array('string' => 'submitted form (form name: {var:1}, reference code: {var:2}) was created', 'vars' => array((string) $form['form_name'], $created['reference_code']))), (string) ($user['username'] ?? ''));
 
     if (!empty($entry['complete'])) {
-        pg_tr_records_saved($form['page_id'], (int) $user['id']);
+        pg_tr_records_saved($form['page_id'], (int) $user['id'], false);
     }
 
     return '';

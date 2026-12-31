@@ -50,7 +50,7 @@ function site_keeper_apply_test_change($type, $to, $action = 'update', $id = 5)
 
 /**
  * ws_keeper_apply_why() as it stands in the source, with the database
- * answered by $world: trial, level, status, run, outside, switch, open, made,
+ * answered by $world: trial, level, unpaused (the level without the pause), status, run, outside, switch, open, made,
  * read, now, wrote, duty.
  */
 function site_keeper_apply_test_why($change, $world = array())
@@ -67,7 +67,7 @@ function site_keeper_apply_test_why($change, $world = array())
 			function db_value($sql) { return S::$w["run"]; }
 			function db_items($sql) { return S::$w["wrote"]; }
 			function e($text) { return $text; }
-			function ws_assist_gate() { return S::$w["level"]; }
+			function ws_assist_gate($job) { return empty($job["as_unpaused"]) ? S::$w["level"] : (S::$w["unpaused"] ?: S::$w["level"]); }
 			function ws_change_types() { return \site_keeper_apply_test_types(); }
 			function ws_outside_words_read($job) { return S::$w["outside"]; }
 			function ws_assist_job_settings($job) { return array("outside_texts" => S::$w["switch"]); }
@@ -82,7 +82,7 @@ function site_keeper_apply_test_why($change, $world = array())
 			function ws_keeper_record_marks($type, $id, $types) { return S::$w["now"]; }');
 	}
 
-	\PgKeeperApplyTest\S::$w = $world + array('older' => false, 'allows' => 'apply', 'refused' => '', 'trial' => 0, 'level' => 'apply', 'status' => 'running', 'run' => 'waiting', 'outside' => false, 'switch' => false, 'open' => false, 'made' => false, 'told' => true, 'large' => false, 'held' => '', 'unheard' => false, 'web' => false, 'no' => false,
+	\PgKeeperApplyTest\S::$w = $world + array('unpaused' => '', 'older' => false, 'allows' => 'apply', 'refused' => '', 'trial' => 0, 'level' => 'apply', 'status' => 'running', 'run' => 'waiting', 'outside' => false, 'switch' => false, 'open' => false, 'made' => false, 'told' => true, 'large' => false, 'held' => '', 'unheard' => false, 'web' => false, 'no' => false,
 		'duty' => array('key' => 'a'), 'wrote' => array(), 'now' => array('title' => 'm1', 'price' => 'm2'), 'read' => array('page:5' => array('title' => 'm1'), 'product:5' => array('price' => 'm2')));
 
 	return \PgKeeperApplyTest\ws_keeper_apply_why(array('id' => 7, 'run_id' => 3), $change, 1000);
@@ -122,6 +122,43 @@ function test_site_keeper_apply_what_stops_a_change()
 	pg_assert_same('changed', site_keeper_apply_test_why($change, array('now' => null)), 'the record is gone');
 }
 
+// The pause of a kind undone in two runs is named only where nothing else
+// holds the change, and its question lets nothing through.
+function test_site_keeper_apply_names_the_pause_and_not_the_permission()
+{
+	$change = site_keeper_apply_test_change('page', array('title' => 'New'));
+
+	foreach (array('apply' => 'undone', 'propose' => 'undone', 'read' => 'permission', 'off' => 'permission') as $unpaused => $why) {
+		pg_assert_same($why, site_keeper_apply_test_why($change, array('level' => 'read', 'unpaused' => $unpaused)), $unpaused);
+	}
+
+	pg_assert_same('', site_keeper_apply_test_why($change, array('unpaused' => 'apply')), 'a lesson deleted: written as before');
+	pg_assert_same('stopped', site_keeper_apply_test_why($change, array('level' => 'read', 'unpaused' => 'apply', 'status' => 'stopped')));
+	$said = ws_keeper_why_said('undone');
+	pg_assert_contains('notebook', $said, 'the card names where it is ended');
+	pg_assert_contains('this one waits for you', $said, 'deleting a lesson writes no waiting change');
+
+	// ws_keeper_leave() cuts what the card says at 250 characters.
+	pg_assert_true(mb_substr($said, 0, 250) === $said, 'en');
+
+	foreach (array('tr', 'de', 'es', 'fr') as $language) {
+		$texts = json_decode((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/local/' . $language . '/p.json'), true);
+		$text = (string) ($texts[$said] ?? '');
+		pg_assert_true(($text !== '') && (mb_strlen($text) <= 250), $language);
+	}
+
+	$asks = array();
+
+	foreach (glob(PG_FUNCTIONS_DIR . '/includes/workspace/*.php') as $file) {
+		if (strpos((string) file_get_contents($file), "'as_unpaused' =>") !== false) {
+			$asks[] = basename($file);
+		}
+	}
+
+	pg_assert_same(array('site_keeper_apply.php'), $asks);
+	pg_assert_same(1, substr_count(pg_test_function_source('ws_keeper_apply_why'), "'as_unpaused'"), 'asked for the reason alone');
+}
+
 // The right to publish after reading the web passes the words from outside,
 // and nothing else of the guard.
 function test_site_keeper_apply_the_right_after_the_web_passes_the_words_alone()
@@ -143,7 +180,7 @@ function test_site_keeper_apply_every_reason_has_its_words()
 	$codes = array_diff(array_unique($found[1]), array('proposes', 'publish', 'second_waits', 'agent', 'apart', 'sources', 'drawn')); // the last four: site_keeper_second_facts_test.php, site_keeper_second_test.php
 	sort($codes);
 
-	pg_assert_same(array('address', 'assistant', 'broken', 'changed', 'day', 'dismissed', 'embed', 'large', 'links', 'made', 'mailed', 'open', 'own', 'permission', 'quiet', 'repeated', 'replaced', 'second', 'service', 'stopped', 'trial', 'twin', 'unchecked', 'unread', 'unseen', 'untold', 'words', 'yes'), $codes);
+	pg_assert_same(array('address', 'assistant', 'broken', 'changed', 'day', 'dismissed', 'embed', 'large', 'links', 'made', 'mailed', 'open', 'own', 'permission', 'quiet', 'repeated', 'replaced', 'research', 'second', 'service', 'stopped', 'trial', 'twin', 'unchecked', 'undone', 'unread', 'unseen', 'untold', 'words', 'yes'), $codes);
 
 	foreach ($codes as $code) {
 		pg_assert_true(ws_keeper_why_said($code) !== '', $code);

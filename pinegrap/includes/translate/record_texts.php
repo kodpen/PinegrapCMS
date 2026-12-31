@@ -264,6 +264,32 @@ function pg_tr_widget_records_saved($before)
         }
     }
 
+    pg_tr_form_records_drop($form_page_id);
+}
+
+/**
+ * The records of every form no widget includes in the translation any more
+ * leave the store, as after a switch turned off: its last list was deleted,
+ * or saved by a road that does not ask pg_tr_widget_records_saved().
+ *
+ * @param int[] $included the forms a widget includes (pg_tr_record_forms())
+ */
+function pg_tr_forms_records_left(array $included)
+{
+    foreach ((array) db_values("SELECT DISTINCT owner_id FROM translation_uses WHERE owner_type = 'form_records'") as $form_page_id) {
+        if (!in_array((int) $form_page_id, array_map('intval', $included), true)) {
+            pg_tr_form_records_drop((int) $form_page_id);
+        }
+    }
+}
+
+/**
+ * All the records of a form leave the store.
+ *
+ * @param int $form_page_id
+ */
+function pg_tr_form_records_drop($form_page_id)
+{
     pg_tr_texts_drop(pg_tr_texts_add_uses(array('uses' => array(), 'strings' => array()), $form_page_id, '1 = 1'));
 }
 
@@ -345,8 +371,9 @@ function pg_tr_texts_drop(array $texts, $previous = false)
             continue;
         }
 
-        db("DELETE FROM translations WHERE string_id IN ($free)");
+        // The texts first: pg_tr_save_translation() writes for a text that is there.
         db("DELETE FROM translation_strings WHERE id IN ($free)");
+        db("DELETE FROM translations WHERE string_id IN ($free)");
 
         if ($previous) {
             db("UPDATE translation_uses SET prev_string_id = 0 WHERE prev_string_id IN ($free)");

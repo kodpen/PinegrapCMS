@@ -779,13 +779,27 @@ function ws_flow_event_takes_untracked($event)
 }
 
 /**
+ * Does an event start box take "Days before the last day" (days_before)?
+ * Pure.
+ *
+ * @param string $event
+ * @return bool
+ */
+function ws_flow_event_takes_days($event)
+{
+    return (string) $event === 'access.ending';
+}
+
+/**
  * The settings of a box that starts a flow, as its rule keeps them; unknown
  * keys are dropped. Pure: ws_flow_anchor_check() asks the rest.
  *
  * schedule: date (YYYY-MM-DD), time (HH:MM), repeat, every, days (1-7),
  *           until ('' or YYYY-MM-DD)
  * event:    event, page_id (a form), status ('' for any), channel_id;
- *           untracked (true) with order.shipped alone, kept only when on
+ *           untracked (true) with order.shipped alone, kept only when on;
+ *           days_before (1 to PG_EVENT_DAYS_BEFORE_MAX) with access.ending
+ *           alone
  * join:     channel_id (0 for any public channel)
  * row:      table_id, what (created, updated, deleted), column_id (a change
  *           counts only when it writes this column; 0 for any, and 0 for
@@ -837,6 +851,10 @@ function ws_flow_anchor_normalize($kind, $config)
             // too. A box without the key hears a recorded number alone.
             if (ws_flow_event_takes_untracked($event['event']) && !empty($config['untracked'])) {
                 $event['untracked'] = true;
+            }
+
+            if (ws_flow_event_takes_days($event['event'])) {
+                $event['days_before'] = pg_event_days_before($config['days_before'] ?? null);
             }
 
             // A flow an e-mail campaign profile became keeps the profile and

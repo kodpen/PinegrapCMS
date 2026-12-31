@@ -531,6 +531,35 @@ function pg_form_payment_pending_forget($page_id)
 }
 
 /**
+ * The payment of a fee or a deposit the visitor came back from, when the
+ * service said that it came to nothing: refused, with no wait left and no
+ * doubt whether the money was taken. Pure.
+ *
+ * @param array $order  the orders row
+ * @param array $answer pg_payment_answer() of complete()
+ * @return string its id, '' while it may have been paid
+ */
+function pg_form_payment_refused_id($order, array $answer)
+{
+    return (empty($answer['success']) && empty($answer['unclear']) && empty($answer['state'])) ? (string) ($order['transaction_id'] ?? '') : '';
+}
+
+/**
+ * Whether the payment an open order was sent away with may have been paid, as
+ * far as the visitor's session knows. Pure.
+ *
+ * @param array $order   the orders row
+ * @param array $pending the session's open payment (refused: an id)
+ * @return bool
+ */
+function pg_form_payment_may_be_paid($order, array $pending)
+{
+    $payment = (string) ($order['transaction_id'] ?? '');
+
+    return ($payment !== '') && ($payment !== (string) ($pending['refused'] ?? ''));
+}
+
+/**
  * Whether the record an open payment is for was deleted since: no payment is
  * started for it any more.
  *
@@ -728,8 +757,9 @@ function pg_form_payment_retry_html($page_id, array $pending, array $order)
           . '<p>' . h(lang('Your submission is saved. Complete the payment to send it.')) . '</p>';
 
     // A payment the service is still confirming (the visitor came back from
-    // its page before its message arrived) is not offered blindly again.
-    if ((string) ($order['transaction_id'] ?? '') !== '') {
+    // its page before its message arrived) is not offered blindly again; one
+    // it refused is.
+    if (pg_form_payment_may_be_paid($order, $pending)) {
         $html .= '<div class="alert alert-info" role="status">' . h(lang('If you have just paid, the payment may take a moment to be confirmed. Reload this page before paying again.')) . '</div>';
     }
 
@@ -1140,6 +1170,7 @@ function pg_form_payment_return($page_id)
 
     $answer = pg_payment_call($key, 'complete', array($order, (int) $order['total'], $_POST, $pending['state']));
     $pending['state'] = $answer['state'];
+    $pending['refused'] = pg_form_payment_refused_id($order, $answer);
     pg_form_payment_pending_set($page_id, $pending);
 
     pg_form_payment_respond($page_id, pg_form_payment_answered($order, (string) $order['payment_method'], $answer, $key, true), true);

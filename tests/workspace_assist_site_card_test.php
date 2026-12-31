@@ -256,6 +256,57 @@ function test_workspace_assist_site_card_do_not_touch_long_list_and_other_roles(
 
 // In Turkish an imperative reads as "the touch list": the name says that the
 // records are not to be touched, in the card, the box and the search words.
+
+// Two administrators with the drawer open: a save writes what was ticked off
+// and added in it, never the list as it stood when it was drawn.
+function test_workspace_assist_site_card_never_two_people_at_once()
+{
+	$entry = function ($text) {
+		$part = explode(':', $text);
+
+		return array('type' => $part[0], 'id' => (int) $part[1]);
+	};
+	$saved = function ($stored, $ticked, $was, $add = '') use ($entry) {
+		$post = array('ws_assist_never_list' => '1', 'ws_assist_never' => array_merge($ticked, ($was === null) ? array() : array('was:' . $was)), 'ws_assist_never_add' => $add);
+		$out = ws_assist_site_input($post, ws_assist_site_normalize(array('never' => array_map($entry, $stored))));
+
+		return implode(' ', array_map(function ($one) {
+			return $one['type'] . ':' . $one['id'];
+		}, $out['never']));
+	};
+
+	pg_assert_same('page:1 page:2 page:9', $saved(array('page:1', 'page:2', 'page:9'), array('page:1', 'page:2'), 'page:1,page:2'), 'a record somebody added meanwhile stays');
+	pg_assert_same('page:1 page:9', $saved(array('page:1', 'page:2', 'page:9'), array('page:1'), 'page:1,page:2'), 'beside one ticked off here');
+	pg_assert_same('page:1 page:9 file:3', $saved(array('page:1', 'page:9'), array('page:1'), 'page:1', 'file:3'), 'and one added here');
+	pg_assert_same('page:9 file:3', $saved(array('page:9'), array(), '', 'file:3'), 'a list that was empty when it was drawn');
+	pg_assert_same('page:1', $saved(array('page:1'), array('page:1', 'page:2'), 'page:1,page:2'), 'one taken off meanwhile stays off');
+	pg_assert_same('page:1', $saved(array('page:1', 'page:9'), array('page:1'), null), 'a form drawn before the mark saves as it did');
+
+	$drawer = ws_settings_assist_never_drawer(workspace_assist_site_card_test_never(2), true);
+	pg_assert_contains('name="ws_assist_never[]" value="was:page:1,page:2"', $drawer, 'the mark goes under the name of the boxes, so the settings window keeps or renews them together');
+	pg_assert_contains('value="was:"', ws_settings_assist_never_drawer(workspace_assist_site_card_test_never(0), true));
+}
+
+// A list that is full takes no more: the save says so instead of losing it.
+function test_workspace_assist_site_card_never_full_is_refused()
+{
+	$stored = ws_assist_site_normalize(array('never' => array_map(function ($id) {
+		return array('type' => 'page', 'id' => $id);
+	}, range(1, WS_ASSIST_SITE_NEVER_MAX))));
+	$ticked = array_map(function ($id) {
+		return 'page:' . $id;
+	}, range(1, WS_ASSIST_SITE_NEVER_MAX));
+	$post = array('ws_assist_never_list' => '1', 'ws_assist_never' => array_merge($ticked, array('was:' . implode(',', $ticked))));
+
+	pg_assert_same('', ws_assist_site_never_refused($post, $stored), 'full and left as it is');
+	pg_assert_contains((string) WS_ASSIST_SITE_NEVER_MAX, ws_assist_site_never_refused(array('ws_assist_never_add' => 'file:3') + $post, $stored), 'one more');
+	unset($post['ws_assist_never'][0]);
+	pg_assert_same('', ws_assist_site_never_refused(array('ws_assist_never_add' => 'file:3') + $post, $stored), 'one ticked off for it');
+
+	$save = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/workspace_assistants.save.php');
+	pg_assert_true(strpos($save, '= ws_assist_site_never_refused(') < strpos($save, '= ws_claude_settings_save('), 'asked before anything is written');
+}
+
 function test_workspace_assist_site_card_do_not_touch_in_turkish()
 {
 	$words = array();

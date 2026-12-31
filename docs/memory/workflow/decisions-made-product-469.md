@@ -5,7 +5,7 @@ description: Decisions made, product part 469 (2026-12-29, architect): unit pric
 
 ## Where are the rules and the earlier parts?
 - `decisions-made.md`; the generated `DECISIONS.md` lists every part's entries. The part before: `decisions-made-product-468.md`.
-- All of this part is the architect's, ruled on 2026-12-29 in the round that closes the open issues (`hunts-stopped.md`), each on a coordinator's proposal. None changes the schema.
+- All of this part is the architect's, ruled on 2026-12-29 in the round that closes the open issues (`hunts-beside-work.md`), each on a coordinator's proposal. None changes the schema.
 
 ## Can a shelf label carry the price per kilo or litre? (#23392)
 - Yes. The label designer gets the fields "Unit price" and "Content". The shipped shelf label draws the unit price line by itself for a product that has a content, as the product page does, and nothing for one without.

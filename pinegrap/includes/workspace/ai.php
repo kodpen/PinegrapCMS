@@ -1931,8 +1931,9 @@ function ws_ai_test_site($row = array(), $set = null)
  * How many calls of the model a request has: an assistant's job its own
  * number, a list's for each record (assist_jobs.php), any other
  * WS_AI_MAX_STEPS; the rounds of look and mend (ai_look_rounds.php), the
- * calls of its side reads (ai_side_read.php) and those the hint to make one
- * chain was short of (ai_chain_apart.php) come on top.
+ * calls of its side reads (ai_side_read.php), the steps of its research
+ * (site_keeper_research_run.php) and those the hint to make one chain was
+ * short of (ai_chain_apart.php) come on top.
  *
  * @param array $row
  * @param array $state
@@ -1941,7 +1942,7 @@ function ws_ai_test_site($row = array(), $set = null)
 function ws_ai_request_turns($row, $state)
 {
     return (((int) ($row['assist_job_id'] ?? 0) > 0) ? ws_assist_turns($row) : WS_AI_MAX_STEPS) + (int) ($state['look_turns'] ?? 0)
-        + (int) ($state['aside_turns'] ?? 0) + (int) ($state['chain_turns'] ?? 0);
+        + (int) ($state['aside_turns'] ?? 0) + (int) ($state['research_turns'] ?? 0) + (int) ($state['chain_turns'] ?? 0);
 }
 
 /**
@@ -1964,14 +1965,14 @@ function ws_ai_step($row)
 
         // Reached and answered with an error each time: that is said.
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_refusal.php');
-        $last = ws_ai_refusal_last();
+        $last = ws_ai_refusal_last() ?: ws_ai_loop_sentence('unreachable');
 
-        if ($last !== '') {
-            ws_ai_finish_fail($row, $last);
-            return 'done';
+        if ((int) ($row['assist_job_id'] ?? 0) > 0) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_research_run.php');
+            $last = ws_keeper_research_lost($row, $last);
         }
 
-        ws_ai_finish_fail($row, ws_ai_loop_sentence('unreachable'));
+        ws_ai_finish_fail($row, $last);
         return 'done';
     }
 
@@ -2060,6 +2061,14 @@ function ws_ai_step($row)
         return 'done';
     }
 
+    // A run of the Site keeper that researches first: its writer has no turn
+    // before that ended.
+    if (!empty($state['research'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_research_run.php');
+
+        return ws_keeper_research_step($row, $state, $steps);
+    }
+
     // The last turn is an answer in words, with no tool to call. Cards that
     // belong in one chain are told of first, and the turn keeps its tools.
     if ($steps >= $most - 1) {
@@ -2097,7 +2106,7 @@ function ws_ai_step($row)
         // The first turn has to use a tool - to look something up, or to
         // answer through the answer tool: a small model otherwise tends to
         // give up in words before it has read anything.
-        'tool_choice' => ($steps === 0) ? 'required' : 'auto',
+        'tool_choice' => ($steps === (int) ($state['research_turns'] ?? 0)) ? 'required' : 'auto',
         'temperature' => 0.2,
         // gpt-oss thinks before it answers; a short think is what the
         // model server's speed allows (ignored by models that do not).
@@ -2352,6 +2361,9 @@ function ws_ai_step($row)
             if (isset($call['args']['items']) && ((int) ($row['assist_job_id'] ?? 0) > 0) && ws_assist_second_is($row)) {
                 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second.php');
                 $said = ws_keeper_second_said($call['args']['items']);
+            } elseif (isset($call['args']['edits']) && ((int) ($row['assist_job_id'] ?? 0) > 0) && ws_assist_second_is($row)) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second_try.php');
+                $said = ws_keeper_try_is($row) ? ws_keeper_try_said($call['args']['edits']) : $said;
             }
 
             // A model assistant's emoji for the asking message; with no words

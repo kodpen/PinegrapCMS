@@ -132,7 +132,7 @@ function pg_page_copy_form_widget_row($widget, $page_name)
  */
 function pg_page_copy_own_form_widgets($to_page_id, $user_id, &$made = array())
 {
-    $widgets = pg_multi_page_design_ready() ? _pg_cf_page_form_widgets($to_page_id) : array();
+    $widgets = pg_multi_page_design_ready() ? _pg_cf_page_direct_forms($to_page_id) : array();
 
     if (!$widgets) {
         return;

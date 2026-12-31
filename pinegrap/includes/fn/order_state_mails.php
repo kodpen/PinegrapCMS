@@ -361,8 +361,10 @@ function pg_order_state_restored_mail_send(array $order, $to)
  * purchase, so nothing was asked. Also of one whose pre-ordered units, for
  * which the request waited, were refunded instead of sent
  * (pg_review_order_refunded()). Only when the customer was told of the
- * shipment, and once per order (pg_review_request_start()). Nothing here
- * stops the payment or the refund.
+ * shipment, and once per order (pg_review_request_start()); on a shop that
+ * sends no such e-mail the waiting flows alone are asked
+ * (pg_order_review_due_for_flows_alone()). Nothing here stops the payment or
+ * the refund.
  *
  * @param int $order_id
  * @return void
@@ -376,14 +378,17 @@ function pg_order_state_review_on_payment($order_id)
     }
 
     try {
-        if (!db_value(pg_order_state_shipped_mail_sql($order_id))) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_flow_starts.php');
+        $told = (bool) db_value(pg_order_state_shipped_mail_sql($order_id));
+
+        if (!$told && !pg_order_review_due_for_flows_alone($order_id)) {
             return;
         }
 
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipment_correction.php');
 
         if (!empty(pg_shipment_correction_state_read($order_id)['shipped'])) {
-            pg_review_request_start($order_id);
+            pg_review_request_start($order_id, !$told);
         }
     } catch (Throwable $error) {
         pg_order_state_mails_error('Review request of order ' . $order_id, $error);

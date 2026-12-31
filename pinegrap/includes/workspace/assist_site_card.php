@@ -240,8 +240,10 @@ function ws_settings_assist_never_drawer($v, $in_dialog)
 {
     $form = h((string) $v['form']);
     $rows = '';
+    $was = array();
 
     foreach ((array) $v['never'] as $index => $entry) {
+        $was[] = $entry['type'] . ':' . (int) $entry['id'];
         $rows .= '
                         <div class="pg-value-row"><input type="checkbox" class="pg-checkbox" form="' . $form . '" name="ws_assist_never[]" value="' . h($entry['type'] . ':' . (int) $entry['id']) . '" id="ws_assist_never_' . (int) $index . '" checked>'
             . '<label class="pg-value-row-text pg-text-2" for="ws_assist_never_' . (int) $index . '">' . h($entry['label']) . '</label></div>';
@@ -249,6 +251,7 @@ function ws_settings_assist_never_drawer($v, $in_dialog)
 
     $body = '
                     <input type="hidden" form="' . $form . '" name="ws_assist_never_list" value="1">
+                    <input type="hidden" form="' . $form . '" name="ws_assist_never[]" value="' . h('was:' . implode(',', $was)) . '">
                     <p class="pg-field-help mt-0">' . h(lang('No assistant job changes these records, whatever its box allows; they are still read.')) . '</p>
                     <div class="pg-card-inner mb-5">' . (($rows !== '') ? $rows : '<div class="pg-value-row pg-text-meta">' . h(lang('No record yet')) . '</div>') . '
                     </div>

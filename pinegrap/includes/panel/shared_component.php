@@ -235,7 +235,7 @@ function pg_panel_shared_component($request, $action)
             if ($sc_form['refusal'] !== null) {
                 respond($sc_form['refusal']);
             }
-            if ($sc_form['opts']) {
+            if ($sc_form['tree']) {
                 $sc_carried = pg_designer_tree_encode(pg_form_widget_carry_ids(json_decode($sc_tree, true), $sc_form['tree']));
                 if ($sc_carried !== '') {
                     $sc_tree = $sc_carried;

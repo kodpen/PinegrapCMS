@@ -327,7 +327,7 @@ function test_site_log_payment_driver_lines_translated()
 	// the visitor reads the sentence the driver picks for it.
 	$checkout = (string) file_get_contents(PG_FUNCTIONS_DIR . '/submit_order.php');
 	$shown = substr_count($checkout, '$payment_gateway_error_message = lang($payment_gateway_error);')
-		+ substr_count($checkout, 'mark_error(\'payment_gateway\', h(pg_payment_stripe_classic_error($e)))');
+		+ substr_count($checkout, '$payment_gateway_sentence = pg_payment_stripe_classic_error($e);');
 
 	pg_assert_true($shown > 0, 'the checkout builds its gateway errors from parts');
 	pg_assert_same($shown, substr_count($checkout, 'log_activity(pg_log_lang($payment_gateway_error)'), 'one log line per error shown');

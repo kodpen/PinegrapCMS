@@ -72,6 +72,6 @@ if (waf_table_has_column('config', 'api_enabled')) {
 
         require_once(PG_FUNCTIONS_DIR . '/includes/api/device_switch.php');
 
-        api_device_switch_save(post_value('api_team_devices') ? true : false, USER_ID, $_SESSION['sessionusername']);
+        api_device_switch_save(post_value('api_team_devices') ? true : false, array('id' => USER_ID, 'role' => USER_ROLE), $_SESSION['sessionusername']);
     }
 }

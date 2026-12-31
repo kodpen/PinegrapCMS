@@ -159,7 +159,7 @@ function test_workspace_flow_mail_fields_a_notice_to_others_goes_on()
 	);
 
 	foreach ($cases as $case => $over) {
-		foreach (array('subscription.failed', 'subscription.renewed', 'subscription.cancelled') as $event) {
+		foreach (array('subscription.failed', 'subscription.renewed', 'subscription.cancelled', 'subscription.price_changed', 'subscription.updated') as $event) {
 			$world = workspace_flow_mail_fields_world(array('event' => $event, 'payload' => array('order_number' => 'S-7')));
 			$world['config']['recipient'] = 'typed';
 			$world['config']['subject'] = 'Notice [[^^subscription_product^^||about a subscription]]';
@@ -219,10 +219,10 @@ function test_workspace_flow_mail_fields_are_no_start_values()
 
 	$data = array_keys(pg_subscription_webhook_data(array('id' => 7), 5, 'confirm_needed', 'active', 0, 1900000000));
 
-	foreach (array_keys(ws_flow_mail_families()) as $event) {
+	foreach (preg_grep('/^(subscription|access)\./', array_keys(ws_flow_mail_families())) as $event) {
 		$outputs = array_column(ws_flow_event_outputs($event), 'key');
 
-		foreach (array('subscription_card_url', 'subscription_confirm_url', 'subscription_card_reason') as $key) {
+		foreach (array('subscription_card_url', 'subscription_confirm_url', 'subscription_card_reason', 'subscription_change_reason', 'access_buy_url') as $key) {
 			pg_assert_false(in_array($key, $outputs, true), $event . ' starts without ' . $key);
 			pg_assert_false(in_array($key, $data, true), 'the webhook goes without ' . $key);
 		}
@@ -231,13 +231,103 @@ function test_workspace_flow_mail_fields_are_no_start_values()
 	pg_assert_same(0, count(preg_grep('/url|link/', $data)), 'no address of any kind in the webhook');
 }
 
+// A run a told price started; the amount charged until its date stands beside
+// the new one.
+function workspace_flow_mail_fields_price_world(array $over = array())
+{
+	return array_replace(workspace_flow_mail_fields_world(array('row' => array('status' => 'active'))), array(
+		'event'   => 'subscription.price_changed',
+		'payload' => array('id' => 7, 'customer_id' => 5, 'new_amount' => 1500, 'new_amount_date' => '2099-05-04'),
+		'told'    => array(array('kind' => 'price_notice', 'amount' => 1500, 'detail' => '2099-05-04 vat_ended')),
+		'config'  => array('subject' => 'S', 'body' => 'now=^^subscription_amount^^ new=[[^^subscription_new_amount^^||none]] from=^^subscription_new_date^^ card=^^subscription_card_url^^ confirm=[[^^subscription_confirm_url^^||none]] why=^^subscription_change_reason^^'),
+	), $over);
+}
+
+function test_workspace_flow_mail_fields_price_change()
+{
+	$sent = pg_test_flow_mail_fields_run(workspace_flow_mail_fields_price_world());
+
+	if ($sent === null) {
+		return;
+	}
+
+	$body = $sent['mail']['body'] ?? json_encode($sent);
+	pg_assert_contains('now=12.50 EUR new=15.00 EUR from=2099-05-04/ card= confirm=none why=The EU VAT service (VIES) no longer confirms the VAT id DE123', $body, 'told, with its reason and no link');
+
+	// The newest notice is the one that counts when the mail goes.
+	$later = pg_test_flow_mail_fields_run(workspace_flow_mail_fields_price_world(array('told' => array(
+		array('kind' => 'price_notice', 'amount' => 1700, 'detail' => '2099-06-04'), array('kind' => 'price_notice', 'amount' => 1500, 'detail' => '2099-05-04')))));
+	pg_assert_contains('new=17.00 EUR from=2099-06-04/', $later['mail']['body'], 'told again meanwhile');
+
+	$left_out = pg_test_flow_mail_fields_run(workspace_flow_mail_fields_price_world(array('config' => array('subject' => 'S', 'body' => 'Hello'))));
+	pg_assert_same(0, strpos($left_out['mail']['body'], "Hello\n\nThe EU VAT service"), 'the reason ends a text that leaves it out');
+	$typed = pg_test_flow_mail_fields_run(workspace_flow_mail_fields_price_world(array('config' => array('recipient' => 'typed', 'subject' => 'S', 'body' => 'Hello'))));
+	pg_assert_same('Hello', $typed['mail']['body'], 'and no mail to anybody else');
+}
+
+// Settled by a change, or the subscription is over: the customer is not
+// written to, anybody else is, with no new amount.
+function test_workspace_flow_mail_fields_price_change_that_no_longer_applies()
+{
+	$row = workspace_flow_mail_fields_price_world()['row'];
+	$cases = array(
+		'settled by a change' => array('told' => array(array('kind' => 'changed', 'amount' => 1250, 'detail' => ''))),
+		'cancelled'           => array('row' => array('status' => 'cancelled') + $row),
+		'ended'               => array('row' => array('status' => 'ended') + $row),
+	);
+
+	foreach ($cases as $case => $over) {
+		$world = workspace_flow_mail_fields_price_world($over);
+		$sent = pg_test_flow_mail_fields_run($world);
+
+		if ($sent === null) {
+			return;
+		}
+
+		pg_assert_same(null, $sent['mail'] ?? null, $case . ': no mail');
+		pg_assert_same('The price change the customer was to be told of no longer applies, so nothing was sent.', $sent['not_due'] ?? $sent, $case);
+
+		$world['config']['recipient'] = 'typed';
+		$typed = pg_test_flow_mail_fields_run($world);
+		pg_assert_same('now=12.50 EUR new=none from= card= confirm=none why=', $typed['mail']['body'] ?? $typed, $case . ': a notice to others goes');
+	}
+}
+
+function test_workspace_flow_mail_fields_change()
+{
+	$world = workspace_flow_mail_fields_price_world(array('event' => 'subscription.updated', 'told' => array(), 'payload' => array('id' => 7, 'customer_id' => 5)));
+
+	foreach (array('no confirmation asked' => array('kind' => 'renewed', 'detail' => ''), 'a confirmation asked' => $world['newest']) as $case => $newest) {
+		$plain = pg_test_flow_mail_fields_run(array('newest' => $newest) + $world);
+
+		if ($plain === null) {
+			return;
+		}
+
+		pg_assert_same('now=12.50 EUR new=none from= card= confirm=none why=', $plain['mail']['body'] ?? $plain, $case);
+	}
+
+	$dearer = pg_test_flow_mail_fields_run(array('told' => array(array('kind' => 'price_notice', 'amount' => 1500, 'detail' => '2099-05-04'))) + $world);
+	pg_assert_same('now=12.50 EUR new=15.00 EUR from=2099-05-04/ card= confirm=none why=New amount from 2099-05-04/: 15.00 EUR.', rtrim($dearer['mail']['body'] ?? json_encode($dearer)), 'a rise with the change');
+
+	$world['payload']['moved_from_date'] = '2099-04-30';
+	$moved = pg_test_flow_mail_fields_run(array('moved' => 'skip_taken_back') + $world);
+	pg_assert_contains('why=The skipped delivery is made after all: the next charge is on ' . date('Y-m-d', 1900000000) . '/, not on 2099-04-30/.', $moved['mail']['body'] ?? json_encode($moved), 'a moved charge');
+
+	foreach (array('skipped again' => array('moved' => 'skipped'), 'charged since' => array('moved' => 'renewed'), 'cancelled since' => array('moved' => 'skip_taken_back', 'row' => array('status' => 'cancelled') + $world['row'])) as $case => $over) {
+		$old = pg_test_flow_mail_fields_run($over + $world);
+		pg_assert_contains('why=', $old['mail']['body'] ?? json_encode($old), $case);
+		pg_assert_false(strpos($old['mail']['body'], 'made after all'), $case . ': the moved day is no longer said');
+	}
+}
+
 function test_workspace_flow_mail_fields_words_of_the_editor()
 {
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_mail_fields.php');
 	require_once(PG_FUNCTIONS_DIR . '/includes/forms/email_campaign_profile_form.php');
 
 	$words = ws_flow_mail_family_words();
-	$meanings = pg_email_campaign_profile_subscription_fields();
+	$meanings = pg_email_campaign_profile_subscription_fields() + pg_access_ending_field_meanings();
 
 	pg_assert_same(array_keys(ws_flow_mail_families()), array_keys($words), 'every start with a family');
 	pg_assert_same(array('subscription_product', 'subscription_quantity', 'subscription_amount', 'subscription_next_date', 'subscription_card_url', 'subscription_card_reason', 'subscription_confirm_url'),
@@ -245,9 +335,17 @@ function test_workspace_flow_mail_fields_words_of_the_editor()
 	pg_assert_same(array('subscription_product', 'subscription_quantity', 'subscription_amount', 'subscription_next_date', 'order_number'), array_column($words['subscription.renewed'], 'key'), 'a renewal');
 	pg_assert_same(array('subscription_product', 'subscription_quantity', 'subscription_amount', 'subscription_next_date'), array_column($words['subscription.cancelled'], 'key'), 'a cancellation');
 
+	foreach (array('subscription.price_changed', 'subscription.updated') as $event) {
+		pg_assert_same(array('subscription_product', 'subscription_quantity', 'subscription_amount', 'subscription_next_date', 'subscription_new_amount', 'subscription_new_date', 'subscription_change_reason'),
+			array_column($words[$event], 'key'), $event);
+	}
+
 	foreach ($words as $event => $list) {
 		foreach ($list as $word) {
-			pg_assert_same($meanings[$word['key']], $word['word'], $event . ': the profile form\'s words for ' . $word['key']);
+			if (strpos($event, 'subscription.') === 0) {
+				pg_assert_same($meanings[$word['key']], $word['word'], $event . ': the profile form\'s words for ' . $word['key']);
+			}
+
 			pg_assert_true($word['label'] !== '', 'a name for its chip');
 		}
 	}

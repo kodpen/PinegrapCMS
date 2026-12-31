@@ -123,6 +123,9 @@ function test_privacy_old_numbers_of_the_holder_of_today()
 	_privacy_old_numbers_takes(array(array(90), array(190), array()), $got['again_holder'], 'the holder of today');
 	pg_assert_same(array(array(7), 1, array(), array()), array($got['again_holder']['contacts'], $got['again_holder']['old_left'], $got['again_holder']['texts'], $got['again_holder']['lines']), 'the contact is theirs, what has no day is counted, texts are not theirs by the number');
 
+	pg_assert_same($got['again_holder'], $got['erased_holder'], 'the holder before was erased: the same');
+	pg_assert_same(array(0, 7), $got['erased_then']);
+
 	// What a merge brought along cannot be told from what was there.
 	_privacy_old_numbers_takes(array(array(90), array(190), array()), $got['joined'], 'with a contact merged in');
 	pg_assert_same(array(4, array(2)), array($got['joined']['old_left'], $got['joined']['lines']), 'counted: an order, two submissions, a mail');

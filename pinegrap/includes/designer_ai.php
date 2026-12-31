@@ -8340,6 +8340,14 @@ function pg_design_ai_write_component($user, $component, $tree, $as_stored = nul
 
     db("UPDATE shared_components SET tree_json = '" . e($json) . "', updated_at = " . time() . " WHERE id = '" . $id . "' LIMIT 1");
 
+    // A form that came into it or left it changes the pages' fields. Nobody
+    // is asked about answers here, so no field is deleted.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_widget_settle.php');
+
+    if (pg_form_component_forms($component['tree_json']) !== pg_form_component_forms($json)) {
+        pg_form_widget_settle($id, (int) $user['id'], array('holder' => true, 'hold' => true));
+    }
+
     if (function_exists('pg_audit_record')) {
         pg_audit_record('update', 'shared_components', $id, $before);
     }

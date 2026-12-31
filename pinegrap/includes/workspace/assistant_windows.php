@@ -247,6 +247,7 @@ function ws_assistant_window_starters()
         'ws_assist_followup_add'         => 'a flow\'s assistant job has the tools its box allows (ws_assist_job_tools())',
         'ws_assist_job_begin'            => array('job'),
         'ws_assist_second_request'       => 'the second reading of a flow\'s job only reads (ws_assist_second_tools())',
+        'ws_keeper_try_ask'              => 'the Site keeper\'s second try takes sentences out of its own article and only answers (ws_keeper_try_tools())',
         'ws_proposal_store'              => 'an application posts a finished proposal; nothing is asked of an assistant',
     );
 }

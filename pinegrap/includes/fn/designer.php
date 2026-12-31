@@ -692,7 +692,7 @@ function pg_shared_component_reach_read(array $ids, $fetch)
         }
     }
     for ($depth = 0; $depth < 8 && $level; $depth++) {
-        $rows = call_user_func($fetch, "SELECT id, tree_json FROM shared_components WHERE id IN (" . implode(',', $level) . ")");
+        $rows = call_user_func($fetch, "SELECT id, tree_json, system_region_config FROM shared_components WHERE id IN (" . implode(',', $level) . ")");
         $level = array();
         foreach ((is_array($rows) ? $rows : array()) as $row) {
             $tree = json_decode((string)$row['tree_json'], true);
@@ -709,6 +709,27 @@ function pg_shared_component_reach_read(array $ids, $fetch)
         }
     }
     return array_values($seen);
+}
+
+/**
+ * The way back of pg_shared_component_reach_read(): the ids themselves and
+ * every component placing one of them, through as many levels as a page
+ * draws, each once. One query a level.
+ *
+ * @param int[] $ids
+ * @return int[]
+ */
+function pg_shared_component_holders(array $ids)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/tree_search.php');
+    $held = $level = array_values(array_unique(array_filter(array_map('intval', $ids), function ($id) { return $id > 0; })));
+    // The page places the outermost one, so seven levels hold the eighth.
+    for ($depth = 0; $depth < 7 && $level; $depth++) {
+        $found = array_map('intval', (array)db_values("SELECT id FROM shared_components WHERE " . pg_tree_search_shared_ref_sql('tree_json', $level)));
+        $level = array_values(array_diff($found, $held));
+        $held  = array_merge($held, $level);
+    }
+    return $held;
 }
 
 // Whether the shared component row is still there.
@@ -5237,6 +5258,14 @@ function pg_designer_save_page($style_id, $page, $user, $dry_run = false)
     if ($check_reason !== '' && $page_id > 0 && !$draft_plan['want']) {
         log_activity(lang(array('string' => 'page ({var:1}) was published with a blocking Publish check finding: {var:2}',
             'vars' => array($name, $check_reason))), isset($_SESSION['sessionusername']) ? $_SESSION['sessionusername'] : '');
+    } elseif ($check_reason !== '' && $page_id > 0 && function_exists('pg_experiment_variant_hold')) {
+        // A running experiment's variant stays a draft, but its visitors
+        // see the save: the reason is asked for it too.
+        $check_variant = pg_experiment_variant_hold($page_id);
+        if ($check_variant && $check_variant['status'] === 'running') {
+            log_activity(lang(array('string' => 'variant page ({var:1}) was saved with a blocking Publish check finding: {var:2}',
+                'vars' => array($name, $check_reason))), isset($_SESSION['sessionusername']) ? $_SESSION['sessionusername'] : '');
+        }
     }
 
     // Un-migrated database: the only place the tree can live is the style.

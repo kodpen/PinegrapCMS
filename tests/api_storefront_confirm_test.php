@@ -53,6 +53,7 @@ function test_storefront_confirm_refuses_and_leaves_the_order_open()
 	$expected = array(
 		'moving'         => '409 prices_updating',
 		'missing'        => '409 checkout_incomplete city total 100',
+		'unpriced'       => '409 checkout_incomplete arrival_date',
 		'error'          => '409 order_refused total 100',
 		'warning'        => '409 order_refused total 100',
 		'higher'         => '409 total_changed total total 101',
