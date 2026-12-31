@@ -6700,6 +6700,7 @@
     "The invoice has not become an e-document at Paraşüt yet.": "La factura aún no se ha convertido en documento electrónico en Paraşüt.",
     "The invoice has not been made official, so it is cancelled; its number stays in the register as cancelled.": "La factura no se ha hecho oficial, así que se cancela; su número se queda en el registro como cancelado.",
     "The invoice has not gone to the provider, so it is not official yet: move it to today and send it again. Its due date moves by the same number of days.": "La factura no ha ido al proveedor, así que aún no es oficial: pásela a hoy y envíela de nuevo. Su fecha de vencimiento se mueve el mismo número de días.",
+    "The invoice holds other orders too, so it is not cancelled for one of them. A return invoice takes back the lines of this order.": "La factura incluye también otros pedidos, así que no se anula por uno de ellos. Las líneas de este pedido las retira una factura de devolución.",
     "The invoice is addressed to tax number {var:1}, not to the store's ({var:2}).": "La factura está dirigida al número fiscal {var:1}, no al de la tienda ({var:2}).",
     "The invoice is already dated today.": "La factura ya tiene fecha de hoy.",
     "The invoice is at Paraşüt but has not become an e-document; hand it to GİB again.": "La factura está en Paraşüt, pero no se ha convertido en documento electrónico; entréguela de nuevo a GİB.",

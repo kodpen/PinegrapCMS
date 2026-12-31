@@ -6702,6 +6702,7 @@
     "The invoice has not become an e-document at Paraşüt yet.": "Fatura Paraşüt'te henüz e-belgeye dönüşmedi.",
     "The invoice has not been made official, so it is cancelled; its number stays in the register as cancelled.": "Fatura resmileşmedi, bu yüzden iptal edilir; numarası kayıtlarda iptal olarak kalır.",
     "The invoice has not gone to the provider, so it is not official yet: move it to today and send it again. Its due date moves by the same number of days.": "Fatura henüz sağlayıcıya gitmediği için resmileşmedi: tarihini bugüne alıp yeniden gönderin. Vade tarihi de aynı gün sayısı kadar kayar.",
+    "The invoice holds other orders too, so it is not cancelled for one of them. A return invoice takes back the lines of this order.": "Faturada başka siparişler de var, bu yüzden tek sipariş için iptal edilmez. Bu siparişin kalemlerini bir iade faturası geri alır.",
     "The invoice is addressed to tax number {var:1}, not to the store's ({var:2}).": "Fatura mağazanın vergi numarasına ({var:2}) değil, {var:1} numarasına kesilmiş.",
     "The invoice is already dated today.": "Faturanın tarihi zaten bugün.",
     "The invoice is at Paraşüt but has not become an e-document; hand it to GİB again.": "Fatura Paraşüt'te ama e-belgeye dönüşmemiş; GİB'e yeniden gönderin.",

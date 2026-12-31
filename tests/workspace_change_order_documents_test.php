@@ -395,13 +395,15 @@ $out = array();
 foreach (array(1, 2) as $id) {
 	$facts = ws_order_document_facts('return_inv', array('order' => array('id' => $id), 'invoice' => array('id' => 9)), array('erp_cash' => true));
 	$out[] = array($facts['left'], $facts['returned']['id'] ?? null);
+	$kept = $facts['kept'];
 }
-print json_encode($out);
+print json_encode(array_merge($out, array($kept)));
 PHP
 	);
 
 	pg_assert_same(array(350, null), $ran[0], 'part of the first order came back');
 	pg_assert_same(array(0, 11), $ran[1], 'the second is returned in full, by its own return invoice');
+	pg_assert_contains('holds other orders too', $ran[2], 'a cancel would take the invoice from the other orders');
 }
 
 // The screen's step names what it made; nothing it said before changes.

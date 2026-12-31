@@ -6700,6 +6700,7 @@
     "The invoice has not become an e-document at Paraşüt yet.": "Die Rechnung ist bei Paraşüt noch nicht zum E-Dokument geworden.",
     "The invoice has not been made official, so it is cancelled; its number stays in the register as cancelled.": "Die Rechnung wurde nicht amtlich gemacht, daher wird sie storniert; ihre Nummer bleibt als storniert im Register.",
     "The invoice has not gone to the provider, so it is not official yet: move it to today and send it again. Its due date moves by the same number of days.": "Die Rechnung ging nicht an den Anbieter und ist daher noch nicht amtlich: Verschieben Sie sie auf heute und senden Sie sie erneut. Ihr Fälligkeitsdatum verschiebt sich um dieselbe Anzahl Tage.",
+    "The invoice holds other orders too, so it is not cancelled for one of them. A return invoice takes back the lines of this order.": "Die Rechnung enthält auch andere Bestellungen, daher wird sie nicht für eine davon storniert. Eine Retourenrechnung nimmt die Positionen dieser Bestellung zurück.",
     "The invoice is addressed to tax number {var:1}, not to the store's ({var:2}).": "Die Rechnung ist an die Steuernummer {var:1} adressiert, nicht an die des Shops ({var:2}).",
     "The invoice is already dated today.": "Die Rechnung ist bereits auf heute datiert.",
     "The invoice is at Paraşüt but has not become an e-document; hand it to GİB again.": "Die Rechnung liegt bei Paraşüt, ist aber nicht zum E-Dokument geworden; übergeben Sie sie erneut an die GİB.",

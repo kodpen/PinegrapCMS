@@ -415,7 +415,9 @@ function ws_order_document_facts($action, $state, $viewer)
         $facts['returned'] = end($own);
     }
 
-    if ($returns) {
+    if ($shared) {
+        $facts['kept'] = lang('The invoice holds other orders too, so it is not cancelled for one of them. A return invoice takes back the lines of this order.');
+    } elseif ($returns) {
         $facts['kept'] = lang('Return invoices were written against it, so it is not cancelled any more. A return invoice takes back the rest.');
     } elseif (erp_lock_refusal((string) $row['issue_date']) !== '') {
         $facts['kept'] = erp_lock_refusal((string) $row['issue_date']) . ' ' . lang('A return invoice takes it back.');
