@@ -15,7 +15,7 @@ module: order_preview_billing, order_sent_again
 - The country the page writes for the tax stayed on an order whose taxed line was taken out: the receipt named a country nobody had typed (`pg_order_preview_billing_drawn_place()`).
 
 ## What read clean? (sandbox, 2026-12-31)
-- 3-D Secure paid, returned twice, refused and sent again under another name: one order, one receipt mail, the contact under the last name.
+- 3-D Secure and Pay With Iyzico paid and returned twice; 3-D Secure refused and sent again under another name: one order, one receipt mail, the contact under the last name.
 - PayTR: the message twice, never back, refused and then paid offline, two attempts with different names (the last name counts, the second payment is told to the store).
 - A ticket product and a pre-order; the automatic invoice of a guest and of a signed-in buyer: name, address and tax number as typed or on the contact.
 - The abandoned cart reminder of a refused guest who takes marketing mail: to the typed address, cancelled once ordered. Its link in another browser asks the details again.
@@ -26,7 +26,7 @@ module: order_preview_billing, order_sent_again
 - An order for another person carries the signed-in buyer's tax number and is invoiced to their firm: #24009, needs a decision.
 - A guest here gets no reminder: nobody asks about marketing mail (`order-opt-in-nobody-asked.md`), and the reminder is one.
 - A VAT number confirmed on a billing page that is taken away while the cart is open stays for up to a day, also for another country typed here. Read only.
-- Not walked: an event's reservation with places, Pay With Iyzico, a deposit in the booking widget.
+- Not walked: an event's reservation with places, a deposit in the booking widget.
 
 Tests: `tests/order_preview_billing_test.php`, `tests/order_sent_again_test.php`, `tests/order_preview_widget_test.php`.
 
