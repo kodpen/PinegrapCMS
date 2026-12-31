@@ -18,6 +18,9 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/payment_unanswered.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/payment_earlier.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_under_payment.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php');
 
 // A stand-in order row and what was done around it.
 function payment_unanswered_charge_test_io(&$order, &$did)
@@ -95,6 +98,15 @@ function test_payment_unanswered_charge_never_left()
 	pg_assert_true(pg_payment_unanswered_never_left(28, 0));
 	pg_assert_false(pg_payment_unanswered_never_left(28, 412));
 	pg_assert_false(pg_payment_unanswered_never_left(0, 0));
+
+	// Where the size is not known, cURL's words tell a connection that never
+	// stood from an answer that never came.
+	pg_assert_true(pg_payment_unanswered_never_left(28, null, 'Connection timed out after 300001 milliseconds'));
+	pg_assert_true(pg_payment_unanswered_never_left(28, null, 'Resolving timed out after 300001 milliseconds'));
+	pg_assert_false(pg_payment_unanswered_never_left(28, null, 'Operation timed out after 300001 milliseconds with 0 bytes received'));
+	pg_assert_false(pg_payment_unanswered_never_left(28, null, 'SSL connection timeout'));
+	pg_assert_false(pg_payment_unanswered_never_left(56, null, 'Connection timed out'));
+	pg_assert_false(pg_payment_unanswered_never_left(28, 412, 'Connection timed out after 300001 milliseconds'));
 }
 
 function test_payment_unanswered_charge_refusals()
@@ -122,6 +134,7 @@ function test_payment_unanswered_charge_refusals()
 		array('authorizenet', '4,1,253,Your order has been received.,,P,20'),
 		array('authorizenet', '<html><head>a,b,c,d</head></html>'),
 		array('clearcommerce', '<html>502</html>'),
+		array('clearcommerce', '<a><CcErrCode DataType="S32">1</CcErrCode><Text DataType="String">Approved.</Text></a>'),
 		array('firstdata', '<html>502</html>'),
 		array('payflow', array('RESULT' => '104', 'RESPMSG' => 'Timeout waiting for processor response')),
 		array('payflow', array('RESULT' => '126', 'RESPMSG' => 'Under review')),
@@ -208,4 +221,159 @@ function test_payment_unanswered_charge_changed_order_starts_none()
 	pg_assert_false(pg_payment_unanswered_begin($read, 'sage', '', payment_unanswered_charge_test_io($order, $did)));
 	pg_assert_same('unanswered-sage-1798600000', $order['transaction_id']);
 	pg_assert_same(array(), $did);
+}
+
+function payment_unanswered_charge_test_marked($way = 'sage', $row = array())
+{
+	return $row + array(
+		'id' => 46, 'status' => 'incomplete', 'order_number' => '', 'total' => '12350', 'payment_method' => 'Credit/Debit Card',
+		'transaction_id' => pg_payment_unanswered_value($way, 'EC-1AB23456CD789012E', 1798700000),
+	);
+}
+
+function test_payment_unanswered_charge_met_by_a_later_try()
+{
+	$io = array(
+		'call'   => function () { pg_assert_true(false, 'no service is asked'); },
+		'change' => function () { pg_assert_true(false, 'the mark stays'); },
+	);
+
+	foreach (array('', 'stripe', 'paypal', 'iyzico') as $key) {
+		$earlier = pg_payment_earlier(payment_unanswered_charge_test_marked(), 12350, $key, array(), $io);
+
+		pg_assert_same('unanswered', $earlier['driver'], $key);
+		pg_assert_same('Credit/Debit Card', $earlier['method'], $key);
+		pg_assert_false($earlier['answer']['success'], $key);
+		pg_assert_true($earlier['answer']['unclear'], $key);
+		pg_assert_false($earlier['unpaid'], $key);
+
+		// The request that put the mark may have died untold: the line the
+		// staff are alerted with comes with every later try.
+		$line = pg_payment_unclear_line('unanswered', 46, $earlier['answer']);
+		pg_assert_true(strpos($line, 'Sage') !== false, $key);
+		pg_assert_true(pg_payment_notice_names_order(array($line), 46), $key);
+	}
+
+	pg_assert_same('PayPal Express Checkout', pg_payment_earlier(payment_unanswered_charge_test_marked('express'), 12350, '', array(), $io)['method']);
+	pg_assert_same('', pg_payment_earlier_driver(payment_unanswered_charge_test_marked('sage', array('status' => 'complete'))));
+}
+
+function test_payment_unanswered_charge_alert_is_once_a_day_an_order()
+{
+	$told = array();
+	$io = array(
+		'order'        => function () { return array('status' => 'incomplete', 'transaction_id' => ''); },
+		'told'         => function () use (&$told) { return $told; },
+		'number_taken' => function () { return false; },
+		'alert'        => function ($code, $detail, $subject) use (&$told) {
+			$told[] = $detail;
+
+			return array('sent' => true);
+		},
+	);
+	$order = payment_unanswered_charge_test_marked();
+	$line = pg_payment_unclear_line('unanswered', 46, pg_payment_unanswered_met($order));
+
+	pg_assert_true(pg_payment_unclear_alert($line, $order, false, $io));
+	pg_assert_false(pg_payment_unclear_alert($line, $order, false, $io));
+	pg_assert_false(pg_payment_unclear_alert(pg_payment_unanswered_line('Sage', 46, 'cURL 28'), $order, false, $io), 'the first answer and a later try are one matter');
+	pg_assert_same(1, count($told));
+}
+
+function test_payment_unanswered_charge_order_is_under_payment()
+{
+	$io = array(
+		'kept'    => function () { return ''; },
+		'keep'    => function () { pg_assert_true(false, 'nothing to keep'); },
+		'look'    => function () { pg_assert_true(false, 'no service is asked'); },
+		'earlier' => function () { pg_assert_true(false, 'no service is asked'); },
+		'now'     => 1798700100,
+	);
+
+	pg_assert_same('open', pg_order_under_payment_state(payment_unanswered_charge_test_marked(), $io, false));
+	pg_assert_same('open', pg_order_under_payment_state(payment_unanswered_charge_test_marked('express'), $io, true));
+}
+
+function test_payment_unanswered_charge_express_return_is_the_orders_own()
+{
+	pg_assert_same('EC-1AB23456CD789012E', pg_payment_reference_key('unanswered-EC-1AB23456CD789012E-1798700000'));
+	pg_assert_same('unanswered-sage-1798700000', pg_payment_reference_key('unanswered-sage-1798700000'));
+	pg_assert_true(pg_payment_is_current(payment_unanswered_charge_test_marked('express'), 'EC-1AB23456CD789012E'));
+	pg_assert_false(pg_payment_is_current(payment_unanswered_charge_test_marked('express'), 'EC-9AB23456CD789012E'));
+}
+
+function test_payment_unanswered_charge_deletion_names_the_service()
+{
+	$did = array();
+	$done = pg_payment_earlier_before_delete(payment_unanswered_charge_test_marked('payflow'), array(
+		'log'   => function ($line) use (&$did) { $did[] = 'log'; },
+		'alert' => function ($line, $order) use (&$did) { $did[] = 'alert'; },
+	));
+
+	pg_assert_true($done['delete']);
+	pg_assert_true(strpos($done['message'], 'PayPal Payflow Pro') !== false);
+	pg_assert_true(strpos($done['message'], 'unanswered-') === false);
+	pg_assert_same(array('log', 'alert'), $did);
+}
+
+function test_payment_unanswered_charge_no_completed_order_keeps_a_mark()
+{
+	$order = payment_unanswered_charge_test_marked();
+
+	pg_assert_same('', pg_order_payment_completion_transaction($order, array())['transaction_id']);
+	pg_assert_same('T1', pg_order_payment_completion_transaction($order, array('transaction_id' => 'T1'))['transaction_id']);
+	pg_assert_same('pi_1', pg_order_payment_completion_transaction(array('transaction_id' => 'pi_1') + $order, array())['transaction_id']);
+
+	// The checkout writes what the way answered, an empty id too.
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/submit_order.php');
+	pg_assert_true(preg_match("/pg_order_complete\\((?:(?!\\n    \\)).)*'transaction_id'\\s*=> \\\$transaction_id/s", $source) === 1);
+}
+
+function test_payment_unanswered_charge_mark_is_no_transaction_number()
+{
+	pg_assert_same('', pg_payment_unanswered_shown('unanswered-sage-1798700000'));
+	pg_assert_same('', pg_payment_unanswered_shown(null));
+	pg_assert_same('pi_1', pg_payment_unanswered_shown('pi_1'));
+}
+
+function test_payment_unanswered_charge_staff_take_the_mark_off()
+{
+	$order = payment_unanswered_charge_test_marked();
+	$log = array();
+	$free = true;
+	$io = array(
+		'lock'   => function ($id) use (&$free) { return $free; },
+		'unlock' => function ($id) {},
+		'change' => payment_unanswered_charge_test_io($order, $did)['change'],
+		'stock'  => function ($id) use (&$log) { $log[] = 'stock'; },
+		'log'    => function ($line) use (&$log) { $log[] = $line; },
+	);
+
+	// Another request pays the order right now.
+	$free = false;
+	pg_assert_false(pg_payment_unanswered_staff_lift(46, $order['transaction_id'], $io)['ok']);
+	$free = true;
+
+	// An old page, whose mark another one has replaced.
+	pg_assert_false(pg_payment_unanswered_staff_lift(46, 'unanswered-sage-1798600000', $io)['ok']);
+
+	// Only a mark is taken off.
+	$order['transaction_id'] = 'pi_1';
+	pg_assert_false(pg_payment_unanswered_staff_lift(46, 'pi_1', $io)['ok']);
+	pg_assert_same('pi_1', $order['transaction_id']);
+
+	$order = payment_unanswered_charge_test_marked('sage', array('status' => 'complete'));
+	pg_assert_false(pg_payment_unanswered_staff_lift(46, $order['transaction_id'], $io)['ok']);
+	pg_assert_same(array(), $log);
+
+	$order = payment_unanswered_charge_test_marked();
+	pg_assert_true(pg_payment_unanswered_staff_lift(46, $order['transaction_id'], $io)['ok']);
+	pg_assert_same('', $order['transaction_id']);
+	pg_assert_same(2, count($log));
+	pg_assert_true(strpos($log[1], '#46') !== false);
+
+	// Express goes back to the payment the buyer approved.
+	$order = payment_unanswered_charge_test_marked('express');
+	pg_assert_true(pg_payment_unanswered_staff_lift(46, $order['transaction_id'], $io)['ok']);
+	pg_assert_same('EC-1AB23456CD789012E', $order['transaction_id']);
 }

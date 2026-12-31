@@ -13,6 +13,11 @@
  * it stands the order starts no other charge, whichever way it is paid
  * (pg_payment_earlier()).
  *
+ * The mark takes the place of what the field held before. A refusal puts that
+ * back, as this request read it. Staff who take the mark off later put back
+ * what the mark itself carries: the token of a PayPal Express payment, nothing
+ * for the other ways, whose earlier value was settled before the charge.
+ *
  * The gateway bodies call pg_payment_unanswered_no_answer() where no answer
  * came and pg_payment_unanswered_refused() where one did. Neither returns
  * while the money may have been taken.
@@ -99,18 +104,49 @@ function pg_payment_unanswered_read($transaction_id)
 }
 
 /**
+ * The mark as the screens, exports and the API show orders.transaction_id: it
+ * is no transaction number. Pure.
+ *
+ * @param mixed $transaction_id
+ * @return string '' for a mark
+ */
+function pg_payment_unanswered_shown($transaction_id)
+{
+    return (pg_payment_unanswered_read($transaction_id) === null) ? (string) $transaction_id : '';
+}
+
+/**
+ * The orders without a mark, as SQL. Pure.
+ *
+ * @return string a condition over `orders`
+ */
+function pg_payment_unanswered_none_sql()
+{
+    return "(COALESCE(orders.transaction_id, '') NOT LIKE 'unanswered-%')";
+}
+
+/**
  * Whether cURL failed before the request left the server. A timeout may have
- * sent it, unless the transfer says that nothing went out. Pure.
+ * sent it, unless the transfer says that nothing went out, or cURL's words
+ * say that the name was not resolved or no connection stood. Pure.
  *
  * @param int      $errno        curl_errno()
  * @param int|null $request_size CURLINFO_REQUEST_SIZE, null when not known
+ * @param string   $error        curl_error()
  * @return bool
  */
-function pg_payment_unanswered_never_left($errno, $request_size = null)
+function pg_payment_unanswered_never_left($errno, $request_size = null, $error = '')
 {
     // No proxy, host or connection, or no TLS session.
-    return in_array((int) $errno, array(5, 6, 7, 35, 51, 58, 59, 60, 77), true)
-        || (((int) $errno !== 0) && ($request_size !== null) && ((int) $request_size === 0));
+    if (in_array((int) $errno, array(5, 6, 7, 35, 51, 58, 59, 60, 77), true)) {
+        return true;
+    }
+
+    if ($request_size !== null) {
+        return ((int) $errno !== 0) && ((int) $request_size === 0);
+    }
+
+    return ((int) $errno === 28) && (preg_match('/^(Resolving|Connection) timed out/', (string) $error) === 1);
 }
 
 /**
@@ -125,38 +161,58 @@ function pg_payment_unanswered_never_left($errno, $request_size = null)
  */
 function pg_payment_unanswered_is_refusal($way, $answer)
 {
-    $text = is_string($answer) ? $answer : '';
-    $fields = is_array($answer) ? $answer : array();
+    // field => what it says at a refusal, every one of them; '' is the whole
+    // answer. Classic Stripe answers with an exception
+    // (pg_payment_stripe_classic_unclear()).
+    // Payflow -1: no connection to the host; 104: the processor did not
+    // answer; 126: held for review. PayPal 10001: its internal error; 10415:
+    // the token was paid already.
+    $paypal = array('ACK' => '/^Failure(WithWarning)?$/D', 'L_ERRORCODE0' => '/^(?!(10001|10415)$)[0-9]+$/D');
+    $refusals = array(
+        'authorizenet'  => array('' => '/^[\s"|]*[23](\.0)?[\s"|]*,/'),
+        'clearcommerce' => array('' => '/<CcErrCode DataType="S32">(?!1<)[^<]+<|^(?!.*<CcErrCode ).*<Text DataType="String">[^<]+</s'),
+        'firstdata'     => array('' => '/<(r_error|r_message)>[^<]+</'),
+        'payflow'       => array('RESULT' => '/^(-1|(?!(104|126)$)[1-9][0-9]*)$/D'),
+        'paymentspro'   => $paypal,
+        'express'       => $paypal,
+        'sage'          => array('' => '/^\x02[EX]/'),
+    );
 
-    switch ($way) {
-        case 'authorizenet':
-            return preg_match('/^[\s"|]*[23](\.0)?[\s"|]*,/', $text) === 1;
+    $fields = is_array($answer) ? $answer : array('' => $answer);
 
-        case 'clearcommerce':
-            return preg_match('/<(CcErrCode DataType="S32"|Text DataType="String")>[^<]+</', $text) === 1;
-
-        case 'firstdata':
-            return preg_match('/<(r_error|r_message)>[^<]+</', $text) === 1;
-
-        case 'payflow':
-            $result = $fields['RESULT'] ?? '';
-
-            // -1: no connection to the host. 104: the processor did not
-            // answer. 126: held for review.
-            return is_scalar($result) && (preg_match('/^-?[0-9]+$/D', (string) $result) === 1)
-                && (((int) $result > 0) || ((int) $result === -1)) && !in_array((int) $result, array(104, 126), true);
-
-        case 'paymentspro':
-        case 'express':
-            // 10001: PayPal's internal error. 10415: the token was paid already.
-            return in_array($fields['ACK'] ?? '', array('Failure', 'FailureWithWarning'), true)
-                && !in_array((string) ($fields['L_ERRORCODE0'] ?? ''), array('', '10001', '10415'), true);
-
-        case 'sage':
-            return preg_match('/^\x02[EX]/', $text) === 1;
+    foreach ($refusals[$way] ?? array() as $field => $says) {
+        if (!isset($fields[$field]) || !is_scalar($fields[$field]) || (preg_match($says, (string) $fields[$field]) !== 1)) {
+            return false;
+        }
     }
 
-    return false;
+    return isset($refusals[$way]);
+}
+
+/**
+ * When the marked charge was sent, as staff read it.
+ *
+ * @param array $mark pg_payment_unanswered_read()
+ * @return string
+ */
+function pg_payment_unanswered_when($mark)
+{
+    return get_absolute_time(array('timestamp' => (int) $mark['at'], 'format' => 'plain_text'));
+}
+
+/**
+ * The answer for a try to pay an order that has the mark: nothing new is
+ * started. Its line is what the staff are alerted with, since the request that
+ * put the mark may have ended before it told anyone.
+ *
+ * @param array $order the orders row
+ * @return array pg_payment_answer()
+ */
+function pg_payment_unanswered_met($order)
+{
+    $mark = pg_payment_unanswered_read($order['transaction_id'] ?? '');
+
+    return pg_payment_answer('', pg_payment_return_unanswered(pg_payment_unanswered_ways()[$mark['way']], (int) $order['id'], pg_payment_unanswered_when($mark), array()));
 }
 
 /**
@@ -249,22 +305,20 @@ function pg_payment_unanswered_no_answer($errno, $error, $request_size = null)
         return;
     }
 
-    if (pg_payment_unanswered_never_left($errno, $request_size)) {
+    if (pg_payment_unanswered_never_left($errno, $request_size, $error)) {
         pg_payment_unanswered_lift();
 
         return;
     }
 
     $detail = ((int) $errno !== 0) ? 'cURL ' . (int) $errno . ': ' . $error : (string) $error;
-    $line = pg_log_lang(array(
-        'string' => '{var:1} did not answer the payment of order #{var:2} ({var:3}): the money may have been taken. Look for the payment on {var:1}\'s own screen before the customer pays again.',
-        'vars'   => array(pg_payment_unanswered_ways()[$held['way']], (int) $held['order']['id'], ($detail !== '') ? $detail : '-')));
+    $answer = pg_payment_return_unanswered(pg_payment_unanswered_ways()[$held['way']], (int) $held['order']['id'], ($detail !== '') ? $detail : '-', array());
 
-    call_user_func($held['io']['log'], $line);
-    call_user_func($held['io']['alert'], $line, $held['order']);
+    call_user_func($held['io']['log'], $answer['log'][0]);
+    call_user_func($held['io']['alert'], $answer['log'][0], $held['order']);
     call_user_func($held['io']['keep'], (int) $held['order']['id']);
     pg_payment_unanswered_held(false);
-    call_user_func($held['io']['leave'], lang('No answer came from the payment service, so your payment may have been taken. Please do not pay again before the store has checked it.'));
+    call_user_func($held['io']['leave'], $answer['error']);
 }
 
 /**
@@ -287,4 +341,53 @@ function pg_payment_unanswered_refused($answer)
     } else {
         pg_payment_unanswered_no_answer(0, '');
     }
+}
+
+/**
+ * Takes the mark off an order for a member of staff who looked at the
+ * provider's own screen. Only the mark that was shown, only on an incomplete
+ * order, and not while a request pays it.
+ *
+ * @param int    $order_id
+ * @param string $mark     the mark the screen showed
+ * @param array  $io       stand-ins for tests: lock(order id), unlock(order
+ *                         id), change(order id, from, to), stock(order id),
+ *                         log(line)
+ * @return array ok, text (plain)
+ */
+function pg_payment_unanswered_staff_lift($order_id, $mark, $io = array())
+{
+    $io += array(
+        'lock'   => function ($order_id) {
+            return pg_payment_order_lock($order_id, 0);
+        },
+        'unlock' => 'pg_payment_order_unlock',
+        'change' => 'pg_payment_wait_change',
+        'stock'  => function ($order_id) {
+            pg_stock_hold_unclear($order_id, false);
+        },
+        'log'    => 'log_activity',
+    );
+    $read = pg_payment_unanswered_read($mark);
+
+    if (($read !== null) && !call_user_func($io['lock'], (int) $order_id)) {
+        return array('ok' => false, 'text' => lang('A payment for this order is being processed right now. Open the order again in a few minutes.'));
+    }
+
+    $done = ($read !== null) && call_user_func($io['change'], (int) $order_id, (string) $mark, $read['token']);
+
+    if ($done) {
+        call_user_func($io['stock'], (int) $order_id);
+        call_user_func($io['log'], pg_log_lang(array(
+            'string' => 'Order #{var:1} can be paid again: the payment sent to {var:2} on {var:3}, which had no answer, was checked on {var:2}\'s own screen.',
+            'vars'   => array((int) $order_id, pg_payment_unanswered_ways()[$read['way']], pg_payment_unanswered_when($read)))));
+    }
+
+    if ($read !== null) {
+        call_user_func($io['unlock'], (int) $order_id);
+    }
+
+    return $done
+        ? array('ok' => true, 'text' => lang('The order can be paid again.'))
+        : array('ok' => false, 'text' => lang('The payment of this order has changed since this page was opened. Nothing was changed.'));
 }
