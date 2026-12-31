@@ -94,6 +94,19 @@ function test_workspace_ai_allowance_ask_without_an_answer()
 	pg_assert_same(2, $read['asked'], 'an asking without an answer spends the turn');
 }
 
+function test_workspace_ai_allowance_ask_after_a_refusal_with_an_old_count()
+{
+	$read = workspace_ai_allowance_ask_run('unread');
+
+	if ($read === null) {
+		return;
+	}
+
+	pg_assert_false($read['spent'], 'nothing is left: held');
+	pg_assert_true($read['raised'], 'raised by less than the old count had left: the question runs');
+	pg_assert_false($read['held']);
+}
+
 function test_workspace_ai_allowance_ask_leaves_other_holds()
 {
 	foreach (array('month', 'passing') as $case) {
