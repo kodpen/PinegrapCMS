@@ -1059,19 +1059,27 @@ function ws_assist_log_line($line)
 /**
  * Whether the model assistant or Pinegrap AI has used up its tokens: a
  * model assistant's month at its token_limit, Pinegrap AI's day at the
- * licence's limit. A job it fails then is left unfinished, not failed. Pure.
+ * licence's limit. A job it fails then is left unfinished, not failed. A
+ * count kept from a day that has ended says nothing of this one. Pure.
  *
  * @param string     $agent_refusal ws_agent_token_refusal() of a model assistant, '' for none
  * @param array|null $quota         pg_ai_quota() for Pinegrap AI, null for a model assistant
+ * @param int        $now           0 where the caller knows the count is of this day
  * @return bool
  */
-function ws_assist_tokens_spent($agent_refusal, $quota)
+function ws_assist_tokens_spent($agent_refusal, $quota, $now = 0)
 {
     if ((string) $agent_refusal !== '') {
         return true;
     }
 
-    return is_array($quota) && !empty($quota['enabled']) && ((int) $quota['limit'] > 0) && ((int) $quota['used'] >= (int) $quota['limit']);
+    if (!is_array($quota) || empty($quota['enabled']) || ((int) $quota['limit'] <= 0) || ((int) $quota['used'] < (int) $quota['limit'])) {
+        return false;
+    }
+
+    $resets = (int) ($quota['resets_at'] ?? 0);
+
+    return ($resets <= 0) || ((int) $now < $resets);
 }
 
 /**
@@ -3312,7 +3320,7 @@ function ws_assist_request_failed($row, $reason)
     $model = (strpos((string) $row['agent'], 'model:') === 0) ? ws_model_agent_row(ws_model_agent_id_of($row['agent'])) : null;
     $ai = ((string) $row['agent'] === 'ai');
     $refusal = ($model && function_exists('ws_agent_token_refusal')) ? ws_agent_token_refusal($model) : '';
-    $spent = ws_assist_tokens_spent($refusal, $ai && function_exists('pg_ai_quota') ? pg_ai_quota() : null)
+    $spent = ws_assist_tokens_spent($refusal, $ai && function_exists('pg_ai_quota') ? pg_ai_quota() : null, time())
         || ($ai && !pg_user_id_is_keeper($job['actor_id']) && ws_assist_site_ai_spent());
 
     if ($spent && $ai && pg_user_id_is_keeper($job['actor_id'])) {
