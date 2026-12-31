@@ -288,7 +288,7 @@ if ($run) {
 
         foreach ($lines as $row) {
             $customer = $customers[$row['id']] ?? null;
-            $name = $customer ? ((trim((string) $customer['customer_name']) !== '') ? (string) $customer['customer_name'] : (string) $customer['customer_email']) : '';
+            $name = $customer ? pg_subscription_operator_customer_text($customer) : '';
             $list_rows[] = array('id' => $row['id'], 'cells' => array(
                 'subscription' => pg_list_cell('<a href="' . h('view_subscriptions.php?id=' . $row['id'] . '&send_to=' . urlencode(REQUEST_URL)) . '" data-pg-open aria-label="' . h(lang('Subscription') . ' #' . $row['id']) . '">#' . $row['id'] . '</a>', 'align-middle', array('data-pg-sort-value' => $row['id'])),
                 'customer' => pg_list_cell(h($name)),

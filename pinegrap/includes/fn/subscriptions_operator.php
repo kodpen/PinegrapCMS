@@ -372,6 +372,29 @@ function pg_subscription_customer_email_sql()
 }
 
 /**
+ * A subscription's customer in one line: the name on the first order in the
+ * order of its country, else the account's username, else the e-mail address,
+ * else the account's number. Pure but for lang().
+ *
+ * @param array $row a pg_subscription_operator_select_sql() row
+ * @return string plain text
+ */
+function pg_subscription_operator_customer_text($row)
+{
+    foreach (array(
+        pg_person_name($row['billing_first_name'] ?? '', $row['billing_last_name'] ?? '', $row['billing_country'] ?? ''),
+        trim((string) ($row['customer_username'] ?? '')),
+        pg_privacy_shown_address($row['customer_email'] ?? '', 'words'),
+    ) as $name) {
+        if ((string) $name !== '') {
+            return (string) $name;
+        }
+    }
+
+    return '#' . (int) ($row['user_id'] ?? 0);
+}
+
+/**
  * The columns the list and the row page read: the subscription, its product's
  * name and code, the customer on the first order and their account.
  *
