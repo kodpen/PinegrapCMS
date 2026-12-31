@@ -155,6 +155,38 @@ function pg_payment_wait_change($order_id, $from, $to)
 }
 
 /**
+ * How an order keeps the payment a driver opens before it takes the money, for
+ * a driver whose service gives the payment an id first. Part of authorize()'s
+ * $payment.
+ *
+ * @param array         $order the orders row
+ * @param callable|null $write writes the id with whatever the caller knows of
+ *                             the order (id); null writes the id alone
+ * @return array opened (id): false when the order did not take it, and the
+ *               money is then not taken; dropped (id): after a definite
+ *               refusal the order keeps no payment again
+ */
+function pg_payment_order_keeps($order, $write = null)
+{
+    $order_id = (int) ($order['id'] ?? 0);
+
+    return array(
+        'opened'  => function ($id) use ($order, $order_id, $write) {
+            if ($write !== null) {
+                $write($id);
+            } else {
+                pg_payment_wait_change($order_id, (string) ($order['transaction_id'] ?? ''), $id);
+            }
+
+            return (string) db_value("SELECT transaction_id FROM orders WHERE id = '" . $order_id . "' AND status = 'incomplete'") === (string) $id;
+        },
+        'dropped' => function ($id) use ($order_id) {
+            pg_payment_wait_change($order_id, $id, '');
+        },
+    );
+}
+
+/**
  * Lets one request at a time pay an order: a second tab waits for the first
  * one's answer, then finds the order as that left it. Held until
  * pg_payment_order_unlock() or the end of the request.

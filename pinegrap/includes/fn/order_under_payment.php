@@ -42,7 +42,7 @@ const PG_ORDER_UNDER_PAYMENT_KEEP = 60;
  * @param int   $order_id
  * @param array $io stand-ins: lock, unlock, order, look, earlier, complete,
  *                  record, log, alert, kept, keep, let_go,
- *                  mine; now
+ *                  known, mine; now
  * @param bool  $ask_again true for the visit that started the payment: it has
  *                  just been to the service, so no kept answer is used
  * @param bool  $opening   true when somebody takes the cart over: a payment
@@ -126,6 +126,7 @@ function pg_order_under_payment_state($order, array $io, $ask_again)
 
     if ($answer['success'] && ($answer['status'] === 'none')) {
         $state = 'free';
+        $io['known']((int) $order['id']);
     } elseif ($answer['success'] && in_array($answer['status'], array('paid', 'authorized'), true)) {
         $state = pg_order_under_payment_taken($order, $answer, $driver, $io);
     }
@@ -210,6 +211,10 @@ function pg_order_under_payment_io()
             return pg_payment_unclear_alert($line, $order, false);
         },
         'let_go'   => 'pg_payment_let_go',
+        // Not taken after all: the units it held need not wait any more.
+        'known'    => function ($order_id) {
+            pg_stock_hold_unclear($order_id, false);
+        },
         'mine'     => 'pg_order_payment_is_mine',
         'kept'     => 'pg_order_under_payment_kept',
         'keep'     => 'pg_order_under_payment_keep',

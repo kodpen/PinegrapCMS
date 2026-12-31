@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/stripe_stand_in.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/payments/stripe.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/payments/paypal.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/payments/callback.php');
@@ -75,7 +76,7 @@ function test_payment_silent_stripe_earlier_payment_that_is_no_payment_of_the_or
 	$cases = array(
 		'given back already' => array(200, payment_silent_test_stripe_old(array('latest_charge' => array('id' => 'ch_1', 'refunded' => true, 'amount_refunded' => 4714)))),
 		'another order'      => array(200, payment_silent_test_stripe_old(array('metadata' => array('order_id' => '439')))),
-		'declined'           => array(200, payment_silent_test_stripe_old(array('status' => 'requires_payment_method'))),
+		'cancelled'          => array(200, payment_silent_test_stripe_old(array('status' => 'canceled'))),
 		'not on this account' => array(404, array('error' => array('code' => 'resource_missing', 'message' => 'No such payment_intent'))),
 	);
 
@@ -84,7 +85,7 @@ function test_payment_silent_stripe_earlier_payment_that_is_no_payment_of_the_or
 
 		pg_assert_true($answer['success'], $label);
 		pg_assert_same('pi_3Abc', $answer['transaction_id'], $label . ': the new card is charged');
-		pg_assert_same(array('GET /v1/payment_intents/pi_1Old', 'POST /v1/payment_intents'), payment_silent_test_stripe_paths(), $label);
+		pg_assert_same(array('GET /v1/payment_intents/pi_1Old', 'POST /v1/payment_intents', 'POST /v1/payment_intents/pi_3Abc/confirm'), payment_silent_test_stripe_paths(), $label);
 	}
 }
 
@@ -128,7 +129,7 @@ function test_payment_silent_stripe_first_payment_asks_nothing_first()
 {
 	foreach (array(array('transaction_id' => ''), array('status' => 'complete'), array('transaction_id' => '5O190127TN364715T')) as $order) {
 		payment_silent_test_stripe_again(array('POST /v1/payment_intents' => array(200, payment_stripe_test_intent())), 4714, $order);
-		pg_assert_same(array('POST /v1/payment_intents'), payment_silent_test_stripe_paths());
+		pg_assert_same(array('POST /v1/payment_intents', 'POST /v1/payment_intents/pi_3Abc/confirm'), payment_silent_test_stripe_paths());
 	}
 }
 
@@ -136,13 +137,20 @@ function test_payment_silent_stripe_first_payment_asks_nothing_first()
    Stripe: the charge itself is not answered
    --------------------------------------------------------------------------- */
 
-// The charge answers what $charges holds, in turn; the last one stays.
+// The confirmation, and the look after it, answer what $charges holds, in turn;
+// the last one stays.
 function payment_silent_test_stripe_charge($charges, $payment = null, $settings = array())
 {
 	$GLOBALS['payment_silent_test_keys'] = array();
 
 	$http = function ($secret_key, $method, $path, $params, $idempotency_key) use (&$charges) {
-		$GLOBALS['payment_silent_test_keys'][] = $idempotency_key;
+		$opened = payment_stripe_test_opened($method, $path, $params);
+
+		if ($opened !== null) {
+			return array('status' => 200, 'body' => $opened, 'error' => '');
+		}
+
+		$GLOBALS['payment_silent_test_keys'][] = $method . ' ' . $path;
 
 		return (count($charges) > 1) ? array_shift($charges) : $charges[0];
 	};
@@ -155,7 +163,7 @@ function payment_silent_test_stripe_charge($charges, $payment = null, $settings 
 		$http));
 }
 
-function test_payment_silent_stripe_lost_charge_is_asked_again_under_its_key()
+function test_payment_silent_stripe_lost_charge_is_asked_about_and_not_sent_again()
 {
 	$lost = array('status' => 0, 'body' => null, 'error' => 'Operation timed out');
 
@@ -164,8 +172,7 @@ function test_payment_silent_stripe_lost_charge_is_asked_again_under_its_key()
 
 		pg_assert_true($answer['success'], $label . ': the first charge\'s result is read');
 		pg_assert_same('pi_3Abc', $answer['transaction_id'], $label);
-		pg_assert_same(2, count($GLOBALS['payment_silent_test_keys']), $label);
-		pg_assert_same($GLOBALS['payment_silent_test_keys'][0], $GLOBALS['payment_silent_test_keys'][1], $label . ': one charge at Stripe');
+		pg_assert_same(array('POST /v1/payment_intents/pi_3Abc/confirm', 'GET /v1/payment_intents/pi_3Abc'), $GLOBALS['payment_silent_test_keys'], $label . ': one charge at Stripe');
 	}
 }
 
