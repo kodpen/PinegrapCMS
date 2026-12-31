@@ -184,7 +184,7 @@ function pg_order_membership_bought_lines(array $contact_ids, $except_order_id =
         WHERE
             (
                 ($site AND (orders.user_id IN ($account WHERE contacts.id IN ($ids))))
-                OR ((orders.contact_id IN ($ids)) AND NOT ($site AND (orders.user_id IN ($account))))
+                OR ((orders.contact_id IN ($ids))" . pg_contact_since_sql('orders', $contact_ids) . " AND NOT ($site AND (orders.user_id IN ($account))))
             )
             AND (orders.id <> '" . (int) $except_order_id . "')
             AND (orders.status NOT IN ('incomplete', 'cancelled'))" . pg_order_gave_sql() . ($typed ? "

@@ -43,6 +43,7 @@ set_error_handler(function ($severity, $message, $file, $line) {
 });
 
 define('PG_FUNCTIONS_DIR', dirname(dirname(__DIR__)) . '/pinegrap');
+require_once(__DIR__ . '/contact_since_none.php');
 define('ECOMMERCE', true);
 define('ECOMMERCE_SHIPPING', true);
 define('ECOMMERCE_CREDIT_DEBIT_CARD', false);

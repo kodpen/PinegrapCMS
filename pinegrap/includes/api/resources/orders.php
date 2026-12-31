@@ -145,7 +145,8 @@ function api_order_present($row, $items = null, $shipments = null) {
 		'modified_at_unix' => isset($row['last_modified_timestamp']) ? (int)$row['last_modified_timestamp'] : 0,
 		'customer' => array(
 			'contact_id' => ($row['contact_id'] > 0) ? (int)$row['contact_id'] : null,
-			'member_id'  => isset($row['member_id']) ? $row['member_id'] : null,
+			// The contact's own, not of one who got the number after the order.
+			'member_id'  => (isset($row['member_id']) && pg_contact_since_holds($row['contact_id'], $row['order_date'])) ? $row['member_id'] : null,
 			'first_name' => $row['billing_first_name'],
 			'last_name'  => $row['billing_last_name'],
 			'email'      => pg_privacy_shown_address($row['billing_email_address'], 'api'),
@@ -888,6 +889,9 @@ function api_orders_list($params) {
 	$states = api_orders_shipping_states($rows);
 
 	$chain = api_orders_follow_chain($rows);
+
+	// Read for the page, so api_order_present() asks nothing for each order.
+	pg_contact_since_list(array_column($rows, 'contact_id'));
 
 	$addresses = api_orders_list_names_addresses(api_request_input()) ? api_orders_addresses(array_column($rows, 'id')) : null;
 

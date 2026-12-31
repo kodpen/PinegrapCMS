@@ -1270,21 +1270,21 @@ function pg_cart_quote_panel_rows($contact_id = 0, $limit = PG_CART_QUOTE_PANEL_
     $where = array();
 
     if ((int) $contact_id > 0) {
-        $where[] = "q.contact_id = '" . (int) $contact_id . "'";
+        $where[] = "q.contact_id = '" . (int) $contact_id . "'" . pg_contact_since_sql('cart_quotes', $contact_id, 'q');
     }
 
     if ((int) $quote_id > 0) {
         $where[] = "q.id = '" . (int) $quote_id . "'";
     }
 
-    $rows = (array) db_items("SELECT q.*, c.id AS contact_found, c.first_name, c.last_name, c.company, c.business_country, u.user_username AS creator, o.status AS order_status
+    $rows = pg_contact_since_rows('cart_quotes', (array) db_items("SELECT q.*, c.id AS contact_found, c.first_name, c.last_name, c.company, c.business_country, u.user_username AS creator, o.status AS order_status
         FROM cart_quotes AS q
         LEFT JOIN contacts AS c ON c.id = q.contact_id
         LEFT JOIN user AS u ON u.user_id = q.created_by
         LEFT JOIN orders AS o ON o.id = q.order_id
         " . ($where ? "WHERE " . implode(" AND ", $where) : "") . "
         ORDER BY q.id DESC
-        LIMIT " . max(1, (int) $limit));
+        LIMIT " . max(1, (int) $limit)));
 
     if (!$rows) {
         return array();

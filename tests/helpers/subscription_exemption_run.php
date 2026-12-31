@@ -29,6 +29,7 @@ $case += array('zone' => 'UTC', 'allow' => true, 'needs' => false, 'certificates
 
 date_default_timezone_set($case['zone']);
 define('PG_FUNCTIONS_DIR', dirname(__DIR__, 2) . '/pinegrap');
+require_once(__DIR__ . '/contact_since_none.php');
 define('PG_INIT_LOADED', true);
 define('DB_CONNECTED', true);
 define('ECOMMERCE', true);

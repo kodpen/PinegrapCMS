@@ -24,6 +24,7 @@ if (PHP_SAPI !== 'cli') {
 // A notice of a newer PHP must not stand before the JSON.
 error_reporting(E_ALL & ~E_DEPRECATED);
 define('PG_FUNCTIONS_DIR', dirname(dirname(__DIR__)) . '/pinegrap');
+require_once(__DIR__ . '/contact_since_none.php');
 define('ECOMMERCE', true);
 define('PATH', '/');
 
@@ -42,7 +43,7 @@ foreach (array(
 	'import_items (id INTEGER PRIMARY KEY, import_id INTEGER, kind, item_id INTEGER, source_key)',
 	'contacts (id INTEGER PRIMARY KEY AUTOINCREMENT, first_name, last_name, email_address, company, business_address_1, business_address_2, business_city, business_state, business_country, business_zip_code, business_phone, mobile_phone, description, home_country, opt_in INTEGER, opt_in_unasked INTEGER, iys_sms_status, user, timestamp)',
 	'consent_log (id INTEGER PRIMARY KEY, created_at INTEGER, person_token, user_id INTEGER, contact_id INTEGER, channel, purpose, status, source, ip, user_agent)',
-	'orders (id INTEGER PRIMARY KEY, contact_id INTEGER, type, status, billing_phone_number, billing_country, follows_kind TEXT DEFAULT \'\')',
+	'orders (id INTEGER PRIMARY KEY, contact_id INTEGER, order_date INTEGER DEFAULT 0, type, status, billing_phone_number, billing_country, follows_kind TEXT DEFAULT \'\')',
 ) as $table) {
 	$pdo->exec('CREATE TABLE ' . $table);
 }

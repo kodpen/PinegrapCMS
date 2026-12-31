@@ -380,8 +380,9 @@ function pg_lead_journey_read($contact_id, array $rights, $user_ids = null)
 {
     $contact_id = (int) $contact_id;
     $limit = PG_LEAD_JOURNEY_READ;
+    $visited = pg_contact_since_sql('lead_visits', $contact_id);
     $visits = (array) db_items("SELECT id, started_at, channel, campaign, landing_page, pages FROM lead_visits
-        WHERE contact_id = '" . $contact_id . "' ORDER BY started_at DESC, id DESC LIMIT " . $limit);
+        WHERE contact_id = '" . $contact_id . "'" . $visited . " ORDER BY started_at DESC, id DESC LIMIT " . $limit);
 
     if (!$visits) {
         return null;
@@ -396,13 +397,13 @@ function pg_lead_journey_read($contact_id, array $rights, $user_ids = null)
 
     // The visits are the newest ones: a full read may leave the first out.
     $earliest = (count($visits) >= $limit) ? db_item("SELECT id, started_at, channel, campaign, landing_page FROM lead_visits
-        WHERE contact_id = '" . $contact_id . "' AND started_at > 0 ORDER BY started_at, id LIMIT 1") : null;
+        WHERE contact_id = '" . $contact_id . "' AND started_at > 0" . $visited . " ORDER BY started_at, id LIMIT 1") : null;
     $first = pg_lead_journey_first_touch($earliest ? array($earliest) : $visits);
 
     $campaigns = array();
 
     foreach ((array) db_items("SELECT id, kind, at, ref_id, detail FROM contact_journey
-        WHERE contact_id = '" . $contact_id . "' ORDER BY at DESC, id DESC LIMIT " . $limit) as $row) {
+        WHERE contact_id = '" . $contact_id . "'" . pg_contact_since_sql('contact_journey', $contact_id) . " ORDER BY at DESC, id DESC LIMIT " . $limit) as $row) {
         $kind = pg_lead_journey_row_kind($row);
 
         if ($kind !== null) {
@@ -428,7 +429,7 @@ function pg_lead_journey_read($contact_id, array $rights, $user_ids = null)
         foreach ((array) db_items("SELECT f.id, f.page_id, f.submitted_timestamp, p.page_folder, c.form_name FROM forms f
             LEFT JOIN page p ON p.page_id = f.page_id
             LEFT JOIN custom_form_pages c ON c.page_id = f.page_id
-            WHERE f.contact_id = '" . $contact_id . "' AND f.complete = 1 ORDER BY f.submitted_timestamp DESC LIMIT " . $limit) as $form) {
+            WHERE f.contact_id = '" . $contact_id . "' AND f.complete = 1" . pg_contact_since_sql('forms', $contact_id, 'f') . " ORDER BY f.submitted_timestamp DESC LIMIT " . $limit) as $form) {
             if (!isset($rights['folder']) || call_user_func($rights['folder'], (int) ($judged[(int) $form['page_id']] ?? $form['page_folder']))) {
                 $rows[] = array('kind' => 'form', 'id' => (int) $form['id'], 'at' => (int) $form['submitted_timestamp'], 'name' => (string) $form['form_name'], 'url' => 'edit_submitted_form.php?id=' . (int) $form['id']);
             }
@@ -437,7 +438,7 @@ function pg_lead_journey_read($contact_id, array $rights, $user_ids = null)
 
     if (!empty($rights['orders'])) {
         foreach ((array) db_items("SELECT id, order_number, order_date, status, total" . pg_order_card_rate_select_sql() . " FROM orders
-            WHERE contact_id = '" . $contact_id . "' AND status IN ('complete', 'exported') ORDER BY order_date DESC LIMIT " . $limit) as $order) {
+            WHERE contact_id = '" . $contact_id . "' AND status IN ('complete', 'exported')" . pg_contact_since_sql('orders', $contact_id) . " ORDER BY order_date DESC LIMIT " . $limit) as $order) {
             $rows[] = array('kind' => 'order', 'id' => (int) $order['id'], 'at' => (int) $order['order_date'], 'name' => (string) $order['order_number'], 'url' => 'view_order.php?id=' . (int) $order['id'], 'amount' => (int) $order['total'], 'amount_text' => pg_order_money($order, (int) $order['total']));
         }
     }

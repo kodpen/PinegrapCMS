@@ -23,6 +23,7 @@ ini_set('display_errors', '1');
 date_default_timezone_set('Europe/Istanbul');
 
 define('PG_FUNCTIONS_DIR', dirname(__DIR__, 2) . '/pinegrap');
+require_once(__DIR__ . '/contact_since_none.php');
 define('EMAIL_ADDRESS', 'shop@example.test');
 
 class told_db
@@ -58,7 +59,7 @@ function db_items($sql)
 {
 	// Whose address the mail goes to is asked of the user table.
 	if (strpos($sql, 'LEFT JOIN user ON') !== false) {
-		return array(array('id' => '5', 'billing_email_address' => 'ann@example.test', 'user_id' => '7', 'order_date' => '0', 'type' => '', 'contact_email_address' => '', 'account_id' => null, 'account_created' => null));
+		return array(array('id' => '5', 'billing_email_address' => 'ann@example.test', 'user_id' => '7', 'contact_id' => '0', 'order_date' => '0', 'type' => '', 'contact_email_address' => '', 'account_id' => null, 'account_created' => null));
 	}
 
 	told_db::$reads++;

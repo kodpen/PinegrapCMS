@@ -586,7 +586,11 @@ if (
                 LIMIT 1)
             AND " . pg_abandoned_order_lines_sql(pg_order_item_active_sql()));
 
-    foreach ($orders as $order) {
+    // A cart left by whoever had the contact's number before is not theirs.
+    foreach (pg_contact_since_rows('orders', (array) $orders) as $order) {
+        if ((int) $order['contact_id'] === 0) {
+            continue;
+        }
 
         // If an order abandoned auto campaign has already been created in the last
         // week for this same customer (for a different order), then don't create

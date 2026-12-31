@@ -1,0 +1,326 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Since when a contact number is today's holder's. An old database server can
+ * give the number of a deleted contact out again, and the records of the one
+ * who had it before still carry it. A record belongs to whoever had the
+ * number on the day it was made, so a reader that shows, sends or counts a
+ * person's records by their contact number leaves out those made up to the
+ * last delete line of the number in the audit trail: the rows an erasure
+ * leaves out for the same person (includes/fn/privacy_old_numbers.php).
+ *
+ * Every reader takes its condition from pg_contact_since_sql(), puts the rows
+ * it has read through pg_contact_since_rows(), or asks pg_contact_since_holds()
+ * about one record. A number never given again adds
+ * nothing to a query. One given again before the audit trail was kept, or
+ * whose delete line is gone, cannot be found.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+/**
+ * The day a number became its holder's: that of its last delete line, 0 when
+ * every line is of the holder themselves (the same address and no other
+ * name), who only got their own number back. Pure.
+ *
+ * @param array[] $lines   the delete lines: at, email, first_name, last_name
+ * @param array   $contact who has the number now: email, first_name, last_name
+ * @return int
+ */
+function pg_contact_since_day(array $lines, array $contact)
+{
+    $since = 0;
+    $others = false;
+
+    foreach ($lines as $line) {
+        $since = max($since, (int) $line['at']);
+        $same = ((string) $contact['email'] !== '') && ((string) $line['email'] === (string) $contact['email'])
+            && !pg_privacy_people_shared(array($line, $contact));
+        $others = $others || !$same;
+    }
+
+    return $others ? $since : 0;
+}
+
+/**
+ * Of these contact numbers, those somebody else had before, with the day each
+ * became today's holder's. Asked once a request for a number; one no contact
+ * has now is nobody's and is not in the answer.
+ *
+ * @param int[] $contact_ids
+ * @return array  number => day
+ */
+function pg_contact_since_list(array $contact_ids)
+{
+    static $known = array();
+
+    $ids = array_values(array_unique(array_filter(array_map('intval', $contact_ids), function ($id) {
+        return $id > 0;
+    })));
+    $ask = array_values(array_filter($ids, function ($id) use ($known) {
+        return !isset($known[$id]);
+    }));
+
+    if ($ask && pg_audit_ready()) {
+        foreach (array_chunk($ask, 1000) as $chunk) {
+            $known = pg_contact_since_read($chunk) + array_fill_keys($chunk, 0) + $known;
+        }
+    }
+
+    return array_filter(array_intersect_key($known, array_flip($ids)));
+}
+
+/**
+ * pg_contact_since_list() read from the audit trail, by its index on the
+ * record a line is of.
+ *
+ * @param int[] $ids
+ * @return array  number => day
+ */
+function pg_contact_since_read(array $ids)
+{
+    $lines = array();
+
+    foreach ((array) db_items("SELECT id, entity_id, created_at, label FROM audit_log WHERE (entity_type = 'contact') AND (action = 'delete') AND (entity_id IN (" . implode(', ', $ids) . "))") as $row) {
+        $lines[(int) $row['entity_id']][] = $row;
+    }
+
+    if (!$lines) {
+        return array();
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_people.php');
+    $since = array();
+
+    foreach ((array) db_items("SELECT id, email_address, first_name, last_name FROM contacts WHERE id IN (" . implode(', ', array_keys($lines)) . ")") as $contact) {
+        $contact['email'] = pg_privacy_normalize_email($contact['email_address']);
+        $told = array();
+
+        foreach ($lines[(int) $contact['id']] as $row) {
+            $line = array('at' => (int) $row['created_at'], 'email' => pg_privacy_normalize_email($row['label']));
+
+            // The names are read only where the address is the holder's.
+            if (($line['email'] !== '') && ($line['email'] === $contact['email'])) {
+                $before = json_decode((string) db_value("SELECT before_json FROM audit_log WHERE id = '" . (int) $row['id'] . "'"), true);
+                $line['first_name'] = (string) ($before['first_name'] ?? '');
+                $line['last_name'] = (string) ($before['last_name'] ?? '');
+            }
+
+            $told[] = $line;
+        }
+
+        $since[(int) $contact['id']] = pg_contact_since_day($told, $contact);
+    }
+
+    return $since;
+}
+
+/**
+ * Since when a contact number is today's holder's.
+ *
+ * @param int $contact_id
+ * @return int  0 when nobody else had it
+ */
+function pg_contact_since($contact_id)
+{
+    return pg_contact_since_list(array($contact_id))[(int) $contact_id] ?? 0;
+}
+
+/**
+ * Every number given again, for a job or a list that reads the records of
+ * all contacts. Read once a request.
+ *
+ * @return array  number => day
+ */
+function pg_contact_since_all()
+{
+    static $all = null;
+
+    if ($all === null) {
+        $all = array();
+
+        foreach (pg_audit_ready() ? array_chunk(pg_contact_since_deleted(), 1000) : array() as $chunk) {
+            $all += pg_contact_since_list((array) db_values("SELECT id FROM contacts WHERE id IN (" . implode(', ', $chunk) . ")"));
+        }
+    }
+
+    return $all;
+}
+
+/**
+ * The numbers with a delete line. No index finds those lines, so the numbers
+ * are kept with the last line read and only the lines after it are read. The
+ * last thousand are read again: a line of a longer transaction shows late.
+ *
+ * @return int[]
+ */
+function pg_contact_since_deleted()
+{
+    $kept = pg_contact_since_kept(pg_config_text('contact_numbers_deleted'));
+    $last = (int) db_value("SELECT MAX(id) FROM audit_log");
+
+    // A trail shorter than the one read is another one: read whole.
+    if ($last < $kept['line']) {
+        $kept = pg_contact_since_kept('');
+    }
+
+    $found = db_values("SELECT DISTINCT entity_id FROM audit_log WHERE (id > '" . max(0, $kept['line'] - 1000) . "') AND (id <= '" . $last . "') AND (entity_type = 'contact') AND (action = 'delete')");
+
+    if (!is_array($found)) {
+        return $kept['ids'];
+    }
+
+    $ids = array_values(array_unique(array_merge($kept['ids'], array_map('intval', $found))));
+
+    if ((count($ids) > count($kept['ids'])) || ($last >= $kept['line'] + 1000)) {
+        // Too long a list is not saved and the trail is read whole each time.
+        pg_config_text_save('contact_numbers_deleted', pg_contact_since_keep($last, $ids));
+    }
+
+    return $ids;
+}
+
+/**
+ * The text pg_contact_since_deleted() keeps: the last line read and the
+ * numbers in order, each as its distance from the one before. Pure.
+ *
+ * @param int   $line
+ * @param int[] $ids
+ * @return string
+ */
+function pg_contact_since_keep($line, array $ids)
+{
+    sort($ids);
+    $steps = array();
+    $before = 0;
+
+    foreach ($ids as $id) {
+        $steps[] = base_convert((string) ($id - $before), 10, 36);
+        $before = $id;
+    }
+
+    return (int) $line . ':' . implode(',', $steps);
+}
+
+/**
+ * pg_contact_since_keep() read back; a text it did not write is an empty
+ * list, so the trail is read whole. Pure.
+ *
+ * @param string $text
+ * @return array line, ids
+ */
+function pg_contact_since_kept($text)
+{
+    if (!preg_match('/^([0-9]+):([0-9a-z,]*)$/D', (string) $text, $part)) {
+        return array('line' => 0, 'ids' => array());
+    }
+
+    $ids = array();
+    $before = 0;
+
+    foreach (($part[2] === '') ? array() : explode(',', $part[2]) as $step) {
+        $before += (int) base_convert($step, 36, 10);
+        $ids[] = $before;
+    }
+
+    return array('line' => (int) $part[1], 'ids' => $ids);
+}
+
+/**
+ * Whether a record made then under this number is today's holder's.
+ *
+ * @param int $contact_id
+ * @param int $at          when the record was made, 0 when it does not say
+ * @return bool
+ */
+function pg_contact_since_holds($contact_id, $at)
+{
+    $since = pg_contact_since($contact_id);
+
+    return ($since === 0) || ((int) $at > $since);
+}
+
+/**
+ * The condition that leaves out the records of a table made before their
+ * number was today's holder's, to be put after the reader's own by contact.
+ *
+ * @param string         $table    one of pg_privacy_old_tables()
+ * @param int|int[]|null $contacts the numbers the reader looks for, null for
+ *                                 every contact's
+ * @param string         $alias    the table's name in the query, its own when ''
+ * @param string         $keep     a condition of the rows that stay however old
+ * @return string  ' AND …', '' when none of the numbers was given again
+ */
+function pg_contact_since_sql($table, $contacts, $alias = '', $keep = '')
+{
+    $since = ($contacts === null) ? pg_contact_since_all() : pg_contact_since_list((array) $contacts);
+
+    return $since ? pg_contact_since_condition($table, $since, $alias, $keep) : '';
+}
+
+/**
+ * pg_contact_since_sql() for days already read. A row that does not say when
+ * it was made is left out. IS NOT TRUE keeps the rows without a contact. Pure.
+ *
+ * @param string $table
+ * @param array  $since  number => day
+ * @param string $alias
+ * @param string $keep
+ * @return string
+ */
+function pg_contact_since_condition($table, array $since, $alias = '', $keep = '')
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_old_numbers.php');
+
+    $day = pg_privacy_old_tables()[$table][1];
+    $name = (($alias === '') ? $table : $alias) . '.';
+    $made = '(' . $name . 'contact_id IN (' . implode(', ', array_map('intval', array_keys($since))) . '))';
+
+    if ($day !== '') {
+        $days = '';
+
+        foreach ($since as $id => $at) {
+            $days .= ' WHEN ' . (int) $id . ' THEN ' . (int) $at;
+        }
+
+        $made .= ' AND (' . $name . $day . ' <= CASE ' . $name . 'contact_id' . $days . ' END)';
+    }
+
+    return ' AND (' . (($keep === '') ? '' : '(' . $keep . ') OR ') . '(' . $made . ') IS NOT TRUE)';
+}
+
+/**
+ * Rows of a table already read, with contact_id 0 on those made before their
+ * number was today's holder's: the record stays, its contact is nobody.
+ *
+ * @param string  $table one of pg_privacy_old_tables() with a day
+ * @param array[] $rows  with contact_id and the table's day
+ * @return array[]
+ */
+function pg_contact_since_rows($table, array $rows)
+{
+    $since = pg_contact_since_list(array_column($rows, 'contact_id'));
+
+    if (!$since) {
+        return $rows;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_old_numbers.php');
+    $day = pg_privacy_old_tables()[$table][1];
+
+    foreach ($rows as $index => $row) {
+        if (isset($since[(int) $row['contact_id']]) && ((int) $row[$day] <= $since[(int) $row['contact_id']])) {
+            $rows[$index]['contact_id'] = 0;
+        }
+    }
+
+    return $rows;
+}

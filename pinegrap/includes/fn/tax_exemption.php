@@ -116,7 +116,7 @@ function pg_contact_tax_exemptions($contact_id)
         return array();
     }
 
-    $rows = db_items("SELECT country, state, valid_until FROM contact_tax_exemptions WHERE contact_id = '" . (int) $contact_id . "'");
+    $rows = db_items("SELECT country, state, valid_until FROM contact_tax_exemptions WHERE contact_id = '" . (int) $contact_id . "'" . pg_contact_since_sql('contact_tax_exemptions', $contact_id));
 
     return is_array($rows) ? $rows : array();
 }
@@ -690,7 +690,7 @@ function pg_tax_exemptions_of_contacts(array $contact_ids)
     }
 
     $rows = db_items("SELECT id, contact_id, country, state, certificate_number, valid_until, note
-        FROM contact_tax_exemptions WHERE contact_id IN (" . implode(', ', $ids) . ") ORDER BY contact_id, id");
+        FROM contact_tax_exemptions WHERE contact_id IN (" . implode(', ', $ids) . ")" . pg_contact_since_sql('contact_tax_exemptions', $ids) . " ORDER BY contact_id, id");
 
     foreach (is_array($rows) ? $rows : array() as $row) {
         $found[(int) $row['contact_id']][] = $row;

@@ -7,13 +7,13 @@ module: privacy_old_numbers
 ## Which records of a deleted contact does an erasure find?
 - Architect (2026-12-30): those tied to its old number too. The number is read only from the contact's `delete` lines in the audit trail, found by the address in the line's label; no column keeps it.
 - `pg_privacy_export_find()` answers them in `old` (row ids by table, `numbers`, `left`), so export, erasure, a request's Answer tab and the retention rules see the same person.
-- Old numbers never go into `person['contact_ids']`: they travel as row ids (`old_<table>_ids` in the scope). A new reader by contact uses `pg_privacy_scope_contact_rows()`.
+- Old numbers never go into `person['contact_ids']`: they travel as row ids (`old_<table>_ids` in the scope). A reader by contact uses `pg_privacy_scope_contact_rows()`.
 
 ## What if the number was given out again?
 - Old MySQL and MariaDB versions can give the highest number again after a restart, so a row is taken only when its day is after the delete line of the number's holder before and not after the person's own.
 - A row without a day is taken only when nobody else ever had the number; otherwise it is left out.
-- Left-out rows are counted (`left`) and told as a warning on the erasure, the export and the Answer tab. The notice then does not say that the person has been erased; the status stays `ok`. The erasure's audit line holds the count alone as `old_number_left`; `left` there is a shared address's.
-- Texts and cells that name a contact by number use only numbers nobody else had (`old_contact_ids`); what they leave is not counted.
+- Left-out rows are counted (`left`) and told as a warning on the erasure, the export and the Answer tab. The notice then does not say the person has been erased. The erasure's audit line holds the count alone as `old_number_left`; `left` there is a shared address's.
+- Texts and cells that name a contact by number use only numbers nobody else had (`old_contact_ids`).
 
 ## What of the person who holds the number today?
 - Architect (2026-12-30): a record belongs to whoever held the number on the day it was made. A search for today's holder takes no record made before a `delete` line of the same number: export, erasure, a request's Answer tab and the retention rules alike.
@@ -25,18 +25,19 @@ module: privacy_old_numbers
 ## What about a shared address?
 - The deleted contact's name counts when the names on the address are counted: another name asks "Who is meant?"; a merged contact is no second person.
 - The old number's records stand with those that carry only the address, never ticked by itself.
-- A retention rule or a job cannot ask: on a shared address it takes nothing from the old number. With one name on the address it takes them.
+- A retention rule or a job cannot ask: on a shared address it takes nothing from the old number.
 
 ## How long does the link last?
-- As long as the delete line: `config.audit_log_retention_years`, 2 years by default, 1 to 10, or 0 for no limit. Without the line nothing leads to the records.
+- As long as the delete line: `config.audit_log_retention_years`, 2 years by default, 0 for no limit. Without it nothing leads to the records.
+- Architect (2026-12-30): the line of a number a contact has now is not deleted. Its label and fields are emptied; number, action and day stay (`contact-number-since.md`).
 - An erasure clears the label of the line, so what it left out is not found by the address again.
 
 ## How fast is it?
-- The label has no index; the search reads the contact `delete` lines. Whole search (MariaDB 10.11): 28 ms with 50,000 lines and 86 ms with 200,000 that hold no fields; 350 ms with 100,000 that hold 1.5 KB each. (confirmed 1, 2026-12-30)
+- The label has no index; the search reads the contact `delete` lines. Whole search (MariaDB 10.11): 86 ms with 200,000 lines without fields; 350 ms with 100,000 of 1.5 KB. (confirmed 1, 2026-12-30)
 - Today's holder, 200,000 contacts and 620,000 lines: 238 ms before the check of the number, 245 ms with it; 340 ms for a number given again. (confirmed 1, 2026-12-30)
 
 ## What does the API's customer delete leave?
-- Forms, the order's copy, site chats and the audit line. An erasure request is finished in the panel, under Personal data erasure.
+- Forms, the order's copy, site chats and the audit line. Personal data erasure finishes a request.
 
 Pinned by `tests/privacy_old_numbers_test.php`.
 
