@@ -56,6 +56,7 @@ function order_follow_names_test_run($steps)
 
 	return pg_test_php_run(<<<'PHP'
 define('PG_FUNCTIONS_DIR', $pg_dir);
+require_once(PG_FUNCTIONS_DIR . '/../tests/helpers/contact_since_none.php');
 $pdo = new PDO('sqlite::memory:');
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 $pdo->exec("CREATE TABLE orders (id INTEGER, order_number TEXT, status TEXT, user_id INTEGER, type TEXT DEFAULT '', contact_id INTEGER DEFAULT 0, follows_order_id INTEGER DEFAULT 0, follows_kind TEXT DEFAULT '',

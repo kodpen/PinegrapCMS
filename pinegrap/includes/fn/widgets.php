@@ -1216,7 +1216,7 @@ function pg_sw_index_form_data($data_rows)
                     'type'    => $type,
                     'wysiwyg' => (!empty($data_row['field_wysiwyg']) && $type === 'text area') ? 1 : 0,
                     // Whether the field's answers are translated
-                    // (form_fields.translate_values); read before the column
+                    // (pg_tr_field_on_column()); read before the column
                     // existed, they are.
                     'translate' => (isset($data_row['field_translate']) && (string)$data_row['field_translate'] === '0') ? 0 : 1,
                 );
@@ -3058,7 +3058,7 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
             form_fields.page_id AS field_page_id,"
             . (pg_coll_ready() ? " form_fields.collection_kind AS field_coll_kind," : "")
             . (pg_schema_has('form_fields', 'rules') ? " form_fields.rules AS field_rules," : "")
-            . (pg_schema_has('form_fields', 'translate_values') ? " form_fields.translate_values AS field_translate," : "") . "
+            . pg_tr_field_on_column() . "
             files.name          AS file_name
          FROM form_data
          LEFT JOIN form_fields ON form_data.form_field_id = form_fields.id
@@ -4768,7 +4768,7 @@ function _render_system_widget_form_item_view($custom_form_page_id, $tree_json, 
                 form_fields.page_id AS field_page_id,"
                 . (pg_coll_ready() ? " form_fields.collection_kind AS field_coll_kind," : "")
                 . (pg_schema_has('form_fields', 'rules') ? " form_fields.rules AS field_rules," : "")
-                . (pg_schema_has('form_fields', 'translate_values') ? " form_fields.translate_values AS field_translate," : "") . "
+                . pg_tr_field_on_column() . "
                 files.name          AS file_name
              FROM form_data
              LEFT JOIN form_fields ON form_data.form_field_id = form_fields.id

@@ -81,6 +81,17 @@ function test_event_places_restore_never_above_the_event()
 	pg_assert_same(array(10, array(array(1, 3)), array()), $run['quiet'], 'a right count is not logged');
 }
 
+// The question before a restore reads what the restore reads.
+function test_event_places_restore_question_figures()
+{
+	$run = event_places_restore_test_run();
+	pg_assert_same(array(array(array(4, 1)), array(array(4, 4))), $run['question'], 'a family ticket with one place free, and with four');
+	pg_assert_same(array(array(1, 3, 6, 3), array(1, 4, 2, 10)), $run['question dates'], 'a date a row, its lines summed');
+	pg_assert_same(array(array(4, 2)), $run['question rows'], 'several rows of a date');
+	pg_assert_same(array(array(), array()), $run['question none'], 'no place is taken: none is named');
+	pg_assert_same(array(), $run['question wrong'], 'every restore above took what the question said');
+}
+
 function test_event_places_restore_given()
 {
 	pg_assert_same(2, pg_reservation_spots_given(4, 2, 10), 'room');

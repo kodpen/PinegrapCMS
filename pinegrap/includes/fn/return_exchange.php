@@ -37,8 +37,10 @@ function pg_return_exchange_ready()
 }
 
 /**
- * Whether a wish can be asked for on an order. A marketplace runs the
- * exchanges of its own orders.
+ * Whether the lines of an order can be exchanged: a wish asked for on its
+ * return, an exchange order made from it. A marketplace runs the exchanges of
+ * its own orders, and no exchange order is made for a counter sale. Every
+ * form, call and card asks this and has no condition of its own.
  *
  * @param int $order_id
  * @return bool
@@ -54,8 +56,17 @@ function pg_return_exchange_open($order_id)
     }
 
     if (!isset($open[$order_id])) {
-        $open[$order_id] = !pg_schema_has('marketplace_order_map', 'order_id')
-            || !db_value("SELECT id FROM marketplace_order_map WHERE order_id = '" . $order_id . "' LIMIT 1");
+        $closed = array();
+
+        if (pg_schema_has('orders', 'type')) {
+            $closed[] = "EXISTS (SELECT 1 FROM orders WHERE (id = '" . $order_id . "') AND (type IN ('local', 'marketplace')))";
+        }
+
+        if (pg_schema_has('marketplace_order_map', 'order_id')) {
+            $closed[] = "EXISTS (SELECT 1 FROM marketplace_order_map WHERE order_id = '" . $order_id . "')";
+        }
+
+        $open[$order_id] = !$closed || !db_value("SELECT (" . implode(' OR ', $closed) . ")");
     }
 
     return $open[$order_id];

@@ -785,7 +785,7 @@ function api_customer_consents_sql($contact_id, $before, $rows, $before_at = 0) 
 
 	return "SELECT id, created_at, channel, purpose, status, source
 		FROM consent_log
-		WHERE ((contact_id = '" . $contact_id . "')
+		WHERE ((contact_id = '" . $contact_id . "'" . pg_contact_since_sql('consent_log', $contact_id) . ")
 				OR ((user_id > 0) AND user_id IN (SELECT user_id FROM user WHERE user_contact = '" . $contact_id . "')))
 			AND (channel <> 'cookie')"
 		. (((int)$before > 0) ? " AND ((created_at < '" . (int)$before_at . "') OR ((created_at = '" . (int)$before_at . "') AND (id < '" . (int)$before . "')))" : '') . "

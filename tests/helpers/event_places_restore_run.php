@@ -5,7 +5,8 @@
  * Runs the real pg_order_event_places_cancelled() and
  * pg_order_event_places_restored() on the shop of event_places_shop.php and
  * prints what each story leaves as JSON after @@RESULT@@. Entry 1 has ten
- * places; order 1 is sold on its date 3.
+ * places; order 1 is sold on its date 3. Each restore is asked before it runs
+ * what it would take (pg_order_event_places_restore_preview()).
  *
  * Not a test file: tests/event_places_restore_test.php runs it as a process of its own.
  *
@@ -29,6 +30,8 @@ class tickets
 {
 	public static $on = true;
 	public static $mailed = array();
+	public static $asked = array();
+	public static $wrong = array();
 }
 
 function pg_event_tickets_on() { return tickets::$on; }
@@ -44,13 +47,20 @@ function pg_config_text_save($name, $value)
 	return true;
 }
 
-take('event_tickets', array('pg_event_tickets_places_left'));
+take('event_tickets', array('pg_event_tickets_places_left', 'pg_event_ticket_unit_stands_sql'));
 take('ecommerce', array('pg_order_event_places', 'pg_order_event_places_lines', 'pg_order_event_places_on', 'pg_order_event_places_move', 'pg_order_event_places_cancelled',
 	'pg_order_event_places_restored', 'pg_order_event_places_ticketed_lines'));
 
+// What the question before a restore says: the places asked and free, a date a row.
+function asked($id)
+{
+	return array_map(function ($place) {
+		return array($place['asked'], $place['free']);
+	}, pg_order_event_places_restore_preview($id));
+}
+
 // Named as callbacks, and asked for with function_exists(), which look outside the namespace.
 eval('function pg_reservation_spots_counted($event_id, $date) { return PgTicketMove\\pg_reservation_spots_counted($event_id, $date); }
-	function pg_reservation_spots_over($event_id, $date) { return PgTicketMove\\pg_reservation_spots_over($event_id, $date); }
 	function pg_event_tickets_on() { return PgTicketMove\\pg_event_tickets_on(); }
 	function pg_stock_notify_event_freed(array $dates) { return PgTicketMove\\pg_stock_notify_event_freed($dates); }');
 
@@ -89,10 +99,18 @@ function cancel($id, $on)
 function restore($id, $on)
 {
 	tickets::$on = $on;
+	$before = (int) db_value('SELECT SUM(number_of_remaining_spots) FROM remaining_reservation_spots');
+	tickets::$asked = asked($id);
 	db_q("UPDATE orders SET status = 'complete' WHERE id = ?", array($id));
 	$back = (int) db_value("SELECT COUNT(*) FROM event_tickets WHERE state = 'void' AND order_item_id = " . (int) $id);
 	db_q("UPDATE event_tickets SET state = 'valid' WHERE order_item_id = ?", array($id));
 	pg_order_event_places_restored($id, $back ? array($id => $back) : array());
+	$took = $before - (int) db_value('SELECT SUM(number_of_remaining_spots) FROM remaining_reservation_spots');
+	$said = array_sum(array_map('min', tickets::$asked));
+
+	if ($said !== $took) {
+		tickets::$wrong[] = array($said, $took);
+	}
 
 	return left(1, 3);
 }
@@ -163,5 +181,44 @@ $out['typed higher'] = cancel(1, true);
 sold(false, 2);
 db::$log = array();
 $out['quiet'] = array(cancel(1, true), tickets::$mailed, db::$log);
+
+// A family of four, restored with one place free and with four.
+foreach (array(9, 6) as $others) {
+	sold(true, 1, 2);
+	cancel(1, true);
+	order(2, true, $others);
+	restore(1, true);
+	$out['question'][] = tickets::$asked;
+}
+
+// Two lines of one order on one date are one figure, another date its own.
+sold(true, 1, 2);
+line(2, 1, 2, 1, 3);
+line(3, 1, 2, 1, 4);
+db_q('UPDATE order_items SET order_id = 1');
+db_q('UPDATE event_tickets SET order_id = 1');
+cancel(1, true);
+order(4, true, 7);
+$out['question dates'] = array_map(function ($place) {
+	return array($place['event_id'], $place['date'], $place['asked'], $place['free']);
+}, pg_order_event_places_restore_preview(1));
+
+// Several rows of a date count as the restore reads them.
+sold(true, 1, 2);
+cancel(1, true);
+order(2, true, 8);
+db_q('INSERT INTO remaining_reservation_spots VALUES (1, 3, 5)');
+$out['question rows'] = asked(1);
+
+// Nothing to take: tickets off, or a cancel that kept the places.
+sold(true, 2);
+cancel(1, true);
+tickets::$on = false;
+$out['question none'] = array(asked(1));
+sold(true, 2);
+cancel(1, false);
+tickets::$on = true;
+$out['question none'][] = asked(1);
+$out['question wrong'] = tickets::$wrong;
 
 echo '@@RESULT@@' . json_encode($out);

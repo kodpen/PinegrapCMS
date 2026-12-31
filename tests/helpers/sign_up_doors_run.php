@@ -22,6 +22,7 @@ if (PHP_SAPI !== 'cli') {
 }
 
 define('PG_FUNCTIONS_DIR', dirname(dirname(__DIR__)) . '/pinegrap');
+require_once(__DIR__ . '/contact_since_none.php');
 
 foreach (array('CAPTCHA' => false, 'STRONG_PASSWORD' => false, 'ORGANIZATION_NAME' => 'My Shop', 'EMAIL_ADDRESS' => 'shop@example.com', 'PATH' => '/', 'SOFTWARE_DIRECTORY' => 'pinegrap',
 	'URL_SCHEME' => 'https://', 'HOSTNAME_SETTING' => 'shop.example', 'FORGOT_PASSWORD_LINK' => true, 'MEMBER_ID_LABEL' => 'Member ID', 'OPT_IN_LABEL' => 'News?') as $name => $value) {

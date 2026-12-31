@@ -141,7 +141,7 @@
 - mobile-api-shelved.md: Team-device API work for the closed-source Pinegrap Mobile app (restarted 2026-10-24 outside this repo): what exists (M1–M7), M8 given out beside the other plans, decisions, how its needs arrive
 - named-tax-parts.md: Plan (owner 2026-12-24, poll 477): a tax zone holds any number of named taxes (GST + QST, CGST + SGST), an order keeps each one's amount, every paper and report names them; steps NT1-NT8
 - one-invoice-several-orders-readers.md: Plan one-invoice-several-orders, steps OI2-OI9: the files each reader step converts, what every step proves, the door's screen in words
-- one-invoice-several-orders.md: Plan (#20545; owner 2026-12-28, into 2026.11.0 on 2026-12-30): one sales invoice for several orders of one account, made on Orders without an Invoice; the model, the rules, steps OI1-OI10
+- one-invoice-several-orders.md: Plan (#20545; owner 2026-12-28, into 2026.11.0 on 2026-12-30): one sales invoice for several orders of one account, made on Orders without an Invoice; steps OI1-OI10
 - open-version-schema-census.md: Plan (owner 2026-12-15): before the launch, every table, column, index and row that only 2026.11.0's migration adds and nothing uses any more leaves the step that adds it
 - panel-fluent-drawing.md: Plan (2026-12-21): the panel stays fluent in a browser without graphics acceleration; steps FL1 a covered page stands still, FL2 the light drawing, FL3 the census and its test
 - picture-texts-in-place-screen.md: Plan picture-texts-in-place, PLT2: the Languages list's "Texts" button and the open row in words: buttons, source beside translation, "Same", the save, keys, a phone
@@ -164,6 +164,8 @@
 - pinegrap-ai-mail-actions.md: Plan (owner 2026-12-23): Pinegrap AI closes, reopens and hands on e-mail conversations, many at once, and names an e-mail by its subject and sender, never by a number; steps MA1-MA3
 - pinegrap-ai-product-pictures.md: Plan (owner 2026-12-22): Pinegrap AI makes products with pictures: guide lines and name fields, pictures in bulk rows, a placeholder, a no-picture warning, pictures for many products; AP1-AP5
 - pinegrap-ai-research-writing-platform.md: RW0 of the plan pinegrap-ai-research-writing: what the gateway ai.pinegrap.com answered on 2026-12-30 (search, the advisor's fields, the running code) and what is still open
+- pinegrap-ai-research-writing-steps-2.md: RW3 of the plan pinegrap-ai-research-writing cut in four (RW3a-RW3d): the research pass and its source sheet, the writer that sees the sheet alone, what waits until the count
+- pinegrap-ai-research-writing-steps-3.md: RW2b of the plan pinegrap-ai-research-writing in words: the field of a chat answer that names the advisor's tokens, where a job keeps them and where its record shows them
 - pinegrap-ai-research-writing-steps.md: Steps RW2-RW4 of the plan pinegrap-ai-research-writing in words: the advisor's line on the licence card and the settings row, the writing duty's three passes and its source sheet, its ceiling
 - pinegrap-ai-research-writing.md: Plan pinegrap-ai-research-writing (RW0-RW4), open: Pinegrap AI reaches the internet through the gateway, an advisor counted apart, an article written from a source sheet in three passes
 - privacy-request-by-api.md: Plan (owner 2026-12-30, poll 13513): a connected system opens a personal data erasure request over the API and a person decides it in the Privacy centre; the route's rules, steps PRA1-PRA2
@@ -172,6 +174,9 @@
 - product-attribute-kinds-shop.md: What the shop's pages do in the plan product-attribute-kinds: selectors by kind on the product page, dots on a list's cards and filter, the view switch, what leaves the shop
 - product-attribute-kinds-steps.md: Steps AK1-AK11 of the plan product-attribute-kinds: the model, the attribute form, the two product pages, the list, Edit Product, the view switch, what leaves the shop, pictures
 - product-attribute-kinds.md: Plan (owner 2026-12-25): product attributes get a kind (colour, swatch, buttons), a use (choice, quality, a way to look at the product) and a meaning; pictures get an order and an alt text
+- profile-actions-flow-starts-events.md: Plan PF, the seven events: its name, the place that announces each, its key, its start values, who is written to, the lines of the start box, the days of access.ending
+- profile-actions-flow-starts-mail.md: Plan PF, the e-mail box: an action's fields built at send from the run's record, the two subscription links, the not-due line, what never leaves the box, the converter, the doors
+- profile-actions-flow-starts.md: Plan PF: the seven e-mail campaign profile actions without a flow start get one, the e-mail box fills their fields and the two subscription links at send, their profiles convert; decisions and steps
 - qr-reader-own.md: Plan (owner 2026-12-24, poll 433): a QR reader of our own in JavaScript, no library, first for the event door on iPhone Safari, made so other screens can use it; steps QR1-QR4
 - release-signing-keys-second-signature.md: Plan release-signing-keys: why a release carries a second, post-quantum signature (SLH-DSA-SHA2-192s, checked in plain PHP) beside the curve; what PHP can verify, the size
 - release-signing-keys.md: Plan (owner 2026-12-16): a release is verified with two signatures, ECDSA P-384 and SLH-DSA-SHA2-192s; the software's side, steps RK1-RK5, what the owner's side gives

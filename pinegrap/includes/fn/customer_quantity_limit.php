@@ -445,7 +445,7 @@ function pg_customer_quantity_contact($contact_id)
     $user_id = $account ? (int) $account['user_id'] : 0;
     $email = $account ? (string) $account['user_email'] : (string) db_value("SELECT email_address FROM contacts WHERE id = '" . $contact_id . "'");
     $orders = pg_offer_customer_orders_sql($user_id, $email, $contact_id);
-    $own = "((orders.type = 'local') AND (orders.contact_id = '" . $contact_id . "'))";
+    $own = "((orders.type = 'local') AND (orders.contact_id = '" . $contact_id . "')" . pg_contact_since_sql('orders', $contact_id) . ")";
 
     return array(
         'sql'   => ($orders === '') ? $own : "(" . $own . " OR " . $orders . ")",

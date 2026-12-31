@@ -58,11 +58,12 @@ function pg_user_shown_records(array $user_ids, array $viewer, $with_link = true
     // index by person, so what follows reads by form. Grouped by an
     // expression, as the index on page_id would lead to every row one by one,
     // several times slower than reading the table through.
+    $made = pg_contact_since_sql('forms', $contact_ids);
     $forms = pg_user_shown_records_read(
         'SELECT forms.page_id, MAX(' . $by_user . ' AND (forms.contact_id = 0) AND (forms.ip_address = 0)) AS asked
         FROM forms' . (($access['sql'] !== '') ? ' INNER JOIN page ON page.page_id = forms.page_id' : '') . '
         WHERE (forms.complete = 1)
-            AND (' . $by_user . ($contact_ids ? ' OR ' . _pg_privacy_export_in('forms.contact_id', $contact_ids) : '') . ')'
+            AND (' . $by_user . ($contact_ids ? ' OR (' . _pg_privacy_export_in('forms.contact_id', $contact_ids) . $made . ')' : '') . ')'
             . (($access['sql'] !== '') ? ' AND ' . $access['sql'] : '') . '
         GROUP BY forms.page_id + 0',
         $access['params']);
@@ -90,7 +91,15 @@ function pg_user_shown_records(array $user_ids, array $viewer, $with_link = true
     $asked = array_filter(array_column(array_filter($forms, function ($form) use ($shown) {
         return isset($shown[(int) $form['page_id']]);
     }), 'asked'));
-    $own = pg_privacy_export_forms_where($user_ids, $contact_ids, array(), 'forms.', $asked ? pg_privacy_member_accounts($user_ids) : array());
+    $members = $asked ? pg_privacy_member_accounts($user_ids) : array();
+    $own = pg_privacy_export_forms_where($user_ids, ($made === '') ? $contact_ids : array(), array(), 'forms.', $members);
+
+    // Only what is found by the contact number is held to its day: the
+    // account's own submissions stay.
+    if ($made !== '') {
+        $own = '(' . $own . ' OR (' . _pg_privacy_export_in('forms.contact_id', $contact_ids) . $made . '))';
+    }
+
     $answer = array('count' => 0, 'link' => '');
     $first = null;
 

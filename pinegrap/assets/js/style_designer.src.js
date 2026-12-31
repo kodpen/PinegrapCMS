@@ -2266,10 +2266,11 @@ const StyleDesigner = (function () {
      *   wysiwyg             a text area visitors fill in with the rich-text
      *                       editor; absent, the field row keeps its own flag
      *                       (one set on the classic field screen survives)
-     *   translate           false: the answers of a text box or text area are
-     *                       left out of translation (icon names, codes,
-     *                       JSON); absent, the field row keeps its own flag
-     *                       (form_fields.translate_values, new fields on)
+     *   translate           0 or false: the answers of a text box or text
+     *                       area are left out of translation (icon names,
+     *                       codes, JSON); 2: switched on by hand; else the
+     *                       default (_cfTranslateAnswer()). The first value of
+     *                       a new row (form_fields.translate_values) only
      *   rules               visitor rules (form_fields.rules): min_date
      *                       'today' on a day picker, not_before {field,
      *                       same_day} on a date box, required_when and
@@ -2825,16 +2826,48 @@ const StyleDesigner = (function () {
         return !!hit && hit.type === 'text area' && _cfFlagOn(hit.wysiwyg);
     }
 
+    // ── "Include in translation" of a field
+    // Twin of pg_tr_field_on() (includes/fn/translate.php): 0 is off and 2 on,
+    // both turned by hand; 1 is a switch nobody turned, off for a field only
+    // staff see on a form that is no collection. No value (the column is
+    // missing) is on.
+    function _cfTranslateAnswer(value, office, collection) {
+        if (value === undefined || value === null) return true;
+        value = _cfTranslateValue(value);
+        return value === 1 ? (!office || !!collection) : value === 2;
+    }
+
+    // Twin of pg_cf_translate_value(): a stored value or a control's
+    // _cf.translate as 0, 1 or 2.
+    function _cfTranslateValue(v) {
+        if (v === undefined || v === null || v === true) return 1;
+        v = String(v);
+        return (v === '0' || v === 'false' || v === '') ? 0 : (v === '2' ? 2 : 1);
+    }
+
+    // What the default of a field's switch is asked with in the Form Field
+    // panel: the control's own staff-only mark, saved or not, and the page's
+    // collection switch.
+    function _cfTranslateAsked(lead, value) {
+        var rec = (lead.props && lead.props._cf) || {}, p = _pgActivePage();
+        return _cfTranslateAnswer(value, rec.office_use_only,
+            p && (p.page_id > 0 ? _swFormCollOn(p.page_id) : _cfFlagOn((p.formSettings || {}).collection)));
+    }
+
     // Whether the answers of a text box or text area are included in
     // translation. The field's row decides (with a switch turned and not
-    // saved yet, _swTrFieldOn()); the control's _cf.translate is the first
+    // saved yet, _swTrField); the control's _cf.translate is the first
     // value of a field that has no row (pg_cf_translate_flag()).
     function _cfTranslateOn(lead) {
         var hit = _cfStoredRow(lead);
-        if (hit) return _swTrFieldOn(_pgActivePage().page_id, hit);
+        if (hit) {
+            var mine = (_swTrField[_pgActivePage().page_id] || {})[hit.id];
+            return mine === undefined ? _cfTranslateAsked(lead, hit.translate_values) : !!mine;
+        }
         var rec = (lead.props && lead.props._cf) || {};
-        return typeof rec.translate === 'boolean' ? rec.translate : true;
+        return _cfTranslateAsked(lead, _cfTranslateValue(rec.translate));
     }
+    // ── end of a field's "Include in translation"
 
     // The kinds a collection field may have beyond its type, and the field
     // types each is given to: twin of pg_coll_kinds() in
@@ -3536,7 +3569,7 @@ const StyleDesigner = (function () {
             // Only a person who may change the form turns a field that has a
             // row; its switch waits until the row is read.
             var trRow = _cfStoredRow(lead), trForm = trRow ? _swFormCollRow(_pgActivePage().page_id) : null;
-            if (trRow && !_customFormsCache) _fetchCustomForms(_sdSchedulePropsRefresh);
+            if (!_customFormsCache) _fetchCustomForms(_sdSchedulePropsRefresh);
             var trShut = !!trForm && String(trForm.may_fields) !== '1';
             html += '<div class="sd-prop-row"><div class="sd-prop-control">' +
                     _cfSwitch('sd-cf-translate', _cfTranslateOn(lead), _sdT('Include in translation'), trRow === undefined || trShut) +
@@ -5132,10 +5165,10 @@ const StyleDesigner = (function () {
             // A field that has a row keeps the switch there; the save writes it.
             var hit = _cfStoredRow(lead);
             if (hit) {
-                _swTrFieldSet(_pgActivePage().page_id, hit.id, el.checked);
+                _swTrFieldSet(_pgActivePage().page_id, hit.id, el.checked, _cfTranslateAsked(lead, hit.translate_values));
                 return;
             }
-            _cfRec(lead).translate = !!el.checked;
+            _cfRec(lead).translate = el.checked ? 2 : 0;
             commit(true);
         });
         on('sd-cf-contact', 'change', function (el) {
@@ -5754,7 +5787,7 @@ const StyleDesigner = (function () {
             rec.quiz_question      = !!f.quiz_question;
             rec.quiz_answer        = f.quiz_answer || '';
             if (kind === 'textarea') rec.wysiwyg = _cfFlagOn(f.wysiwyg);
-            if (f.translate !== undefined) rec.translate = _cfFlagOn(f.translate);
+            if (f.translate !== undefined) rec.translate = _cfTranslateValue(f.translate);
             if (f.kind) rec.kind = String(f.kind);
             if (parseInt(f.reference_page_id || 0, 10) > 0) rec.ref = parseInt(f.reference_page_id, 10);
 
@@ -5889,6 +5922,8 @@ const StyleDesigner = (function () {
         if (!el || !el.classList || !el.classList.contains('sd-sw-form-coll')) return;
         _swFormCollSet(el.dataset.form, el.checked);
         if (typeof _pgTabsRender === 'function') _pgTabsRender();
+        // A staff-only field's "Include in translation" goes with it.
+        if (typeof renderProperties === 'function') renderProperties();
     });
     document.addEventListener('change', function (e) {
         var el = e.target;
@@ -5917,8 +5952,10 @@ const StyleDesigner = (function () {
     var _swTrField = {};
     var _swTrFieldSent = {};   // what the save in flight carries
 
-    // Turned back to what the row holds, a switch is no change any more.
-    function _swTrFieldSet(formId, fieldId, on) {
+    // Turned back to what the row answers, a switch is no change any more.
+    // `was`: that answer where the caller knows better than the row (a
+    // staff-only mark not saved yet).
+    function _swTrFieldSet(formId, fieldId, on, was) {
         formId  = parseInt(formId, 10) || 0;
         fieldId = parseInt(fieldId, 10) || 0;
         if (!formId || !fieldId) return;
@@ -5926,7 +5963,7 @@ const StyleDesigner = (function () {
         var mine = _swTrField[formId] || (_swTrField[formId] = {});
         // A save in flight may be about to change the row.
         var sent = (_swTrFieldSent[formId] || {})[fieldId];
-        if (row && sent === undefined && _swTrRowOn(row) === !!on) delete mine[fieldId];
+        if (row && sent === undefined && (was === undefined ? _swTrRowOn(formId, row) : was) === !!on) delete mine[fieldId];
         else mine[fieldId] = on ? 1 : 0;
         if (!Object.keys(mine).length) delete _swTrField[formId];
         _pgTabsRender();
@@ -5943,7 +5980,7 @@ const StyleDesigner = (function () {
                 if (wrote[id] === undefined) refused = true;
                 if (mine[id] === sent[id]) delete mine[id];
                 (_formFieldsCache[formId] || []).forEach(function (ff) {
-                    if (String(ff.id) === id && wrote[id] !== undefined) ff.translate_values = String(wrote[id]);
+                    if (String(ff.id) === id && wrote[id] !== undefined) ff.translate_values = wrote[id] ? '2' : '0';
                 });
             });
             if (_swTrField[formId] && !Object.keys(mine).length) delete _swTrField[formId];
@@ -6007,11 +6044,11 @@ const StyleDesigner = (function () {
     // and not saved yet, else its row (on where the column is missing).
     function _swTrFieldOn(formId, ff) {
         var mine = (_swTrField[formId] || {})[ff.id];
-        return mine === undefined ? _swTrRowOn(ff) : !!mine;
+        return mine === undefined ? _swTrRowOn(formId, ff) : !!mine;
     }
 
-    function _swTrRowOn(ff) {
-        return ff.translate_values === undefined || ff.translate_values === null || _cfFlagOn(ff.translate_values);
+    function _swTrRowOn(formId, ff) {
+        return _cfTranslateAnswer(ff.translate_values, _cfFlagOn(ff.office_use_only), _swFormCollOn(formId));
     }
 
     function _cfEnsureForeign(formPageId, cb) {

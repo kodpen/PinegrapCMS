@@ -217,6 +217,8 @@ function pg_order_follow_rate(array $first, $item_id, array $product, $now)
  */
 function pg_order_follow_columns(array $first, $kind, $code, $now)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_opt_in.php');
+
     $order = $first['order'];
     $columns = array(
         'status'           => 'incomplete',
@@ -226,6 +228,7 @@ function pg_order_follow_columns(array $first, $kind, $code, $now)
         'currency_code'    => (string) $order['currency_code'],
         'follows_order_id' => (int) $order['id'],
         'follows_kind'     => (string) $kind,
+        'opt_in'           => pg_order_opt_in_carried($order['opt_in'] ?? 0, $order['billing_email_address']),
     );
 
     // The first order's currency at the first order's rate: what was paid

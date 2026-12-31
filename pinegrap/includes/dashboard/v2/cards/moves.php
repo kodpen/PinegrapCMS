@@ -495,8 +495,7 @@ function pg_content_moves_names(array $lists)
 
     if ($ids['product']) {
         foreach ((array) db_items("SELECT id, name, short_description FROM products WHERE id IN (" . implode(',', $ids['product']) . ")") as $product) {
-            $name = trim((string) $product['name']);
-            $names['product'][(int) $product['id']] = array(($name !== '') ? $name : trim((string) $product['short_description']), '');
+            $names['product'][(int) $product['id']] = array(trim(pg_product_store_name($product['short_description'], $product['name'])), '');
         }
     }
 

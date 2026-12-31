@@ -474,7 +474,7 @@
 - event-date-back-notice.md: Unremove of a cancelled date offers "Notify the people who reserved": who held a place when it was cancelled, what the e-mail says of their reservation now, why nobody gets it twice
 - event-day-door-hunt.md: Bug hunt of an event's day at its door (#19207): two phones, a lost connection, a guest without a code, a wrong check-in, the numbers and the survey
 - event-page-head.md: The head of a designed event page: canonical address, title and description per event and date; 404 for a date that is not there, noindex for the bare page (#20674)
-- event-places-restore-note.md: How a restored order knows whether its cancel gave the event places back: the config_text note event_places_back_<order id>, older orders without it, and the bound on a date's free places
+- event-places-restore-note.md: How a restored order knows whether its cancel gave the event places back (note event_places_back_<order id>), orders without it, a date's bound, and what the Restore Order question says [decision: here]
 - event-refunded-places-read.md: One read of the units of an event's order lines that refunds took (pg_calendar_event_returned_sql()): returns and the order screen's refunds by lines, who reads it, which refunds free no place
 - event-reservations-hunt.md: Bug hunt of calendar event reservations and tickets (2026-12-12): the oversold place count, the removed date left in the cart, the duplicate places row (#15309), what read clean
 - event-ticket-changes-api.md: The API writes on an order reservation (move to another date, fewer pieces), what they ask, a call sent twice, a dry run, and the events reservation moved, reduced and day closed [decision: here]
@@ -856,6 +856,7 @@
 - order-mark-shipped.md: "Mark as shipped" on View Order's shipment card (DW1, #12335): what it writes, where it is drawn, the line about the shipping e-mail, the bulk confirmation's text, pg_order_shipped_mail_status() [decision: here]
 - order-no-certificate-on-file.md: "No certificate on file": the mark of an order sold tax-exempt by the box with no certificate behind it, on View Orders, View Order, the order export and the API's order (certificate_on_file)
 - order-nothing-to-pay-hunt.md: Bug hunt of an order whose total is 0 (free product, whole discount, gift cards): paid_at stays 0, how it is told from an unpaid order, what was fixed, what read clean
+- order-opt-in-nobody-asked.md: What orders.opt_in (Opt-In on View Order) holds on an order whose buyer was not at a checkout: exchange, resend, renewal, counter sale, form fee, marketplace; the update step 11.0.466 [decision: here]
 - order-oversold-warning.md: Oversold warning (#10682): a sale line short of stock with back orders off raises one oversold bell line per order; the order screen notes "Taken from stock: a of b" [decision: decisions-made-product-181.md]
 - order-own-tax-number-papers.md: Which papers, exports, API answers and webhooks of an order name the order's own tax number, which number a renewal's VAT check asks about, and what still reads the contact card
 - order-own-tax-number.md: The tax number and tax office an order keeps itself (orders.tax_number, orders.tax_office): who writes them, the one reader, how the orders placed before were filled [decision: here]
@@ -896,7 +897,7 @@
 - order-report-screen.md: view_order_report.php: default filters (no carts, no cancelled orders), one group row per name, cart figures and shipping, form state after a save error, order date filter parsing.
 - order-rest-goods-back.md: An order whose every line was given back asks for its unpaid rest (gift_card_short) no more: the one rule in PHP and SQL, who asks it, who reads the raw column, the revenue, and what is left [decision: decisions-made-product-416.md]
 - order-restore.md: Restore Order of a cancelled order: the one path pg_order_restore_cancelled(), what it gives back, and its refusal of an order refunded in full (#17076) [decision: here]
-- order-return-exchange-wish.md: The buyer's wish on a return line, "Money back" or "Another size or colour" (order_return_items.exchange_product_id): which variants are offered, who may ask, where it is read
+- order-return-exchange-wish.md: The buyer's wish on a return line, "Money back" or "Another size or colour" (order_return_items.exchange_product_id): which variants are offered, who may ask, where it is read [decision: here]
 - order-return-on-account.md: A return of an unpaid order put on the customer's account: no refund, enter 0, the return invoice is the credit; what staff and the customer read [decision: decisions-made-product-351.md]
 - order-return-period-kept.md: An order keeps the shop's own return period it was sold under (orders.return_period_days): who writes it, who reads it, what NULL means, what a shorter setting does to orders already placed
 - order-returns-after-a-repair.md: A return of an old order: a repaired piece sent back and returned again (Goods went back to the customer), the return period after a later parcel, the address its e-mails use, an issued gift card [decision: here]
@@ -1473,6 +1474,7 @@
 - subscriptions-address-shop.md: The delivery address of a subscription on the panel's Subscriptions screen and over the Site API: the "Change address" dialog, the addresses route, the move with dry_run, who reads it [decision: here]
 - subscriptions-affiliate-commission.md: A store-run subscription's recurring affiliate commission is written from each paid renewal order, not by the calendar (#12769); legacy gateway profiles keep the calendar job [decision: here]
 - subscriptions-answers.md: The product form answers a subscription's next order carries, as the shop sees them: the subscription's page, GET /subscriptions/{id}, and the notice after a corrected order
+- subscriptions-bulk.md: Skip one delivery or change the product for all subscriptions of a product (#20546): the screen, the run in pieces, how it is taken up again, what a refused subscription says [decision: decisions-made-schema-136.md]
 - subscriptions-card-moves-service.md: "Update card" after the shop changed its payment service saves the card at the new one and moves the subscription there: the switch, held renewals, the old card, what each driver can do
 - subscriptions-card-of-earlier-account.md: A subscription whose card belongs to an earlier account of the same service (a shop changed its Stripe or iyzico account): the renewal waits, the customer saves a new card, the shop sees it
 - subscriptions-change-mail.md: The mail after a subscription's goods are changed: campaign profile action subscription_updated ("Subscription Changed"), sent once the lock is let go, which amount it names [decision: here]

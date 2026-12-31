@@ -1034,16 +1034,18 @@ function pg_customer_rhythm_select($sql, $params = array())
 function pg_customer_rhythm_contact_row($contact_id, $email)
 {
     $keys = pg_privacy_customer_keys(((string) $email !== '') ? array((string) $email) : array(), array((int) $contact_id));
+    $since = pg_contact_since($contact_id);
 
     foreach ($keys as $key) {
         $rows = pg_customer_rhythm_select("SELECT * FROM customer_rhythm WHERE customer_key = ?", array($key));
 
-        if ($rows) {
+        // One under the contact counts the orders since the number is theirs.
+        if ($rows && ((substr($key, 0, 1) !== 'c') || ((int) $rows[0]['last_order_at'] > $since))) {
             return $rows[0];
         }
     }
 
-    $rows = pg_customer_rhythm_select("SELECT * FROM customer_rhythm WHERE contact_id = ? ORDER BY last_order_at DESC LIMIT 1", array((int) $contact_id));
+    $rows = pg_customer_rhythm_select("SELECT * FROM customer_rhythm WHERE contact_id = ? AND last_order_at > ? ORDER BY last_order_at DESC LIMIT 1", array((int) $contact_id, $since));
 
     if ($rows || ((int) $contact_id <= 0)) {
         return $rows ? $rows[0] : null;
@@ -1068,7 +1070,8 @@ function pg_customer_rhythm_contact_row($contact_id, $email)
 
 /**
  * The latest orders a condition on the orders table finds, with what the
- * counting rule and the customer's key are worked out from.
+ * counting rule and the customer's key are worked out from; one made before
+ * its contact's number was today's holder's has no contact.
  *
  * @param string $where
  * @param array  $params
@@ -1089,7 +1092,7 @@ function _pg_customer_rhythm_orders_read($where, $params)
 
     $orders = array();
 
-    foreach (pg_customer_rhythm_select("SELECT " . implode(', ', $columns) . " FROM orders WHERE (" . $where . ") AND (status IN ('complete', 'exported')) AND (order_date > 0) ORDER BY order_date DESC, id DESC LIMIT " . PG_CUSTOMER_RHYTHM_CUSTOMER_ORDERS, $params) as $order) {
+    foreach (pg_contact_since_rows('orders', pg_customer_rhythm_select("SELECT " . implode(', ', $columns) . " FROM orders WHERE (" . $where . ") AND (status IN ('complete', 'exported')) AND (order_date > 0) ORDER BY order_date DESC, id DESC LIMIT " . PG_CUSTOMER_RHYTHM_CUSTOMER_ORDERS, $params)) as $order) {
         $orders[(int) $order['id']] = $order;
     }
 
@@ -1168,7 +1171,7 @@ function pg_customer_rhythm_customer_orders($row)
     $found = $last;
 
     if ($last && (trim((string) $last[0]['billing_email_address']) === '') && ((int) $last[0]['contact_id'] > 0)) {
-        $found = pg_customer_rhythm_select("SELECT DISTINCT CAST(billing_email_address AS BINARY) AS billing_email_address FROM orders WHERE (contact_id = ?) AND (billing_email_address <> '')", array((int) $last[0]['contact_id']));
+        $found = pg_customer_rhythm_select("SELECT DISTINCT CAST(billing_email_address AS BINARY) AS billing_email_address FROM orders WHERE (contact_id = ?) AND (billing_email_address <> '')" . pg_contact_since_sql('orders', $last[0]['contact_id']), array((int) $last[0]['contact_id']));
     }
 
     $address = '';

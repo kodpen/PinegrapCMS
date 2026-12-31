@@ -203,7 +203,8 @@ function local_sale_resume($user, $order_id, $contact_id, $account_id, $tax_exem
  * work on $_SESSION['ecommerce']['order_id'], against the counter's cart:
  * the site's cart id is put aside and given back afterwards, whatever the
  * writer did. A cart the writer creates is marked a local order at once, so
- * it never shows as an online cart (reminders, the order list).
+ * it never shows as an online cart (reminders, the order list), and says no
+ * to marketing mail, as nobody is asked at a till.
  *
  * @param callable $writer
  * @return mixed what the writer returned
@@ -235,7 +236,7 @@ function local_sale_with_cart($writer)
         $_SESSION['ecommerce']['local_sale_order_id'] = $written_id;
 
         if (($written_id !== $cart_id) && pg_schema_has('orders', 'type')) {
-            db("UPDATE orders SET type = 'local' WHERE id = '" . $written_id . "' AND status = 'incomplete'");
+            db("UPDATE orders SET type = 'local', opt_in = 0 WHERE id = '" . $written_id . "' AND status = 'incomplete'");
         }
     }
 

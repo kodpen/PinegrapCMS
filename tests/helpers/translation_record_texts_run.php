@@ -85,8 +85,8 @@ function db_q($sql, $values = array())
 	return db_items($sql) ?: true;
 }
 
-function pg_schema_has($table, $column = '') { return (strpos($table, 'translat') === 0) || ($column === 'translate_values'); }
-function pg_tr_load() { }
+function pg_schema_has($table, $column = '') { return (strpos($table, 'translat') === 0) || in_array($column, array('translate_values', 'collection'), true); }
+function pg_time_limit($seconds) { }
 function pg_coll_rows_held_ids($ids, $many = false) { return array(); }
 function pg_picture_tr_store_ready() { return true; }
 function pg_picture_tr_ready() { return false; }
@@ -125,6 +125,7 @@ function pg_rt_load($file, array $names)
 }
 
 pg_rt_load('includes/fn/core.php', array('pg_dom_html'));
+require_once PG_FUNCTIONS_DIR . '/includes/fn/translate.php';
 require_once PG_FUNCTIONS_DIR . '/includes/translate/store.php';
 require_once PG_FUNCTIONS_DIR . '/includes/translate/extract.php';
 require_once PG_FUNCTIONS_DIR . '/includes/translate/content.php';
@@ -135,7 +136,8 @@ foreach (array(
 	'translations (id INTEGER PRIMARY KEY, string_id INTEGER, language, text)',
 	'forms (id INTEGER PRIMARY KEY, page_id INTEGER, reference_code, address_name, complete)',
 	'form_data (id INTEGER PRIMARY KEY, form_id INTEGER, form_field_id INTEGER, data, file_id INTEGER DEFAULT 0)',
-	'form_fields (id INTEGER PRIMARY KEY, page_id INTEGER, type, wysiwyg, sort_order, translate_values INTEGER)',
+	'form_fields (id INTEGER PRIMARY KEY, page_id INTEGER, type, wysiwyg, sort_order, translate_values INTEGER, office_use_only INTEGER DEFAULT 0)',
+	'custom_form_pages (page_id INTEGER, collection INTEGER)',
 	'shared_components (id INTEGER PRIMARY KEY, system_region_config)',
 	'files (id INTEGER PRIMARY KEY, name, attachment)',
 ) as $table) {
@@ -148,7 +150,7 @@ $pg_rt_answers = array(
 	13 => array(1 => 'Blue kite', 2 => '<p>First of thirteen</p><p>Second of thirteen</p>', 3 => 'Note of thirteen'),
 );
 
-$pg_rt_db->exec("INSERT INTO form_fields VALUES (1, 7, 'text box', 0, 1, 1), (2, 7, 'text area', 1, 2, 1), (3, 7, 'text area', 0, 3, 1)");
+$pg_rt_db->exec("INSERT INTO form_fields (id, page_id, type, wysiwyg, sort_order, translate_values) VALUES (1, 7, 'text box', 0, 1, 1), (2, 7, 'text area', 1, 2, 1), (3, 7, 'text area', 0, 3, 1)");
 
 foreach ($pg_rt_answers as $id => $answers) {
 	$pg_rt_db->exec("INSERT INTO forms VALUES ($id, 7, 'REF$id', '', '1')");
@@ -351,6 +353,23 @@ switch ($argv[1]) {
 		break;
 
 	case 'field_saved':
+		pg_tr_form_fields_saved(7);
+		break;
+
+	// The field is one only staff see and nobody saved its form: the next
+	// reading of the records, in a form and in a collection, the switch opened.
+	case 'staff_read':
+	case 'staff_read_collection':
+	case 'staff_read_opened':
+		db('UPDATE form_fields SET office_use_only = 1' . (($argv[1] === 'staff_read_opened') ? ', translate_values = 2' : '') . ' WHERE id = 1');
+		db('INSERT INTO custom_form_pages VALUES (7, ' . (($argv[1] === 'staff_read_collection') ? 1 : 0) . ')');
+		pg_tr_extract_form_records(7);
+		break;
+
+	// The form stops being a collection.
+	case 'staff_collection_off':
+		db('UPDATE form_fields SET office_use_only = 1 WHERE id = 1');
+		db('INSERT INTO custom_form_pages VALUES (7, 0)');
 		pg_tr_form_fields_saved(7);
 		break;
 

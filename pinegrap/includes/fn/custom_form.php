@@ -610,9 +610,10 @@ function pg_cf_load_page_fields($page_id)
         foreach ((array)db_items(
             "SELECT id, translate_values FROM form_fields
              WHERE page_id = '$page_id' AND form_type = 'custom'") as $t) {
-            $translate_by_field[(int)$t['id']] = ((int)$t['translate_values'] === 1);
+            $translate_by_field[(int)$t['id']] = (int)$t['translate_values'];
         }
     }
+    $collects = $translate_by_field && pg_tr_form_collects($page_id);
     $validation_by_field = array();
     if ($has_validation) {
         foreach ((array)db_items(
@@ -668,7 +669,9 @@ function pg_cf_load_page_fields($page_id)
             'multiple'        => ((int)$r['multiple'] === 1),
             'office_use_only' => ((int)$r['office_use_only'] === 1),
             'wysiwyg'         => ((int)$r['wysiwyg'] === 1),
-            'translate'       => isset($translate_by_field[$id]) ? $translate_by_field[$id] : true,
+            // The stored value (0, 1, 2) and what it means for this field.
+            'translate'       => isset($translate_by_field[$id]) ? $translate_by_field[$id] : 1,
+            'translate_on'    => pg_tr_field_on(isset($translate_by_field[$id]) ? $translate_by_field[$id] : null, $r['office_use_only'], $collects),
             'kind'            => isset($kind_by_field[$id]) ? $kind_by_field[$id][0] : '',
             'reference_page_id' => isset($kind_by_field[$id]) ? $kind_by_field[$id][1] : 0,
             'rss_field'       => (string)$r['rss_field'],
@@ -2119,26 +2122,38 @@ function pg_cf_rich_text_flag($wanted, $type, $stored = null)
 }
 
 /**
- * The `translate_values` column a designed field is written with: 1 when the
- * answers given in the field are listed for translation and translated where
- * a widget shows them (pg_tr_extract_form_records(), pg_tr_record_fields()),
- * 0 when they are left as they were typed (icon names, codes, JSON).
+ * The value of `translate_values` a control's `_cf.translate` stands for: 0
+ * (or false) switched off, 2 switched on by hand, anything else 1, a switch
+ * nobody turned (pg_tr_field_on()). `true` is 1: a converted classic layout
+ * has it on every field that was not switched off. Pure.
+ */
+function pg_cf_translate_value($said)
+{
+    if (is_array($said)) return 1;
+    if ($said !== null && !$said) return 0;
+    return ($said !== true && (string)$said === '2') ? 2 : 1;
+}
+
+/**
+ * The `translate_values` column a designed field is written with: whether
+ * the answers given in the field are listed for translation and translated
+ * where a widget shows them, as pg_tr_field_on() reads it.
  *
  * Only a text box or a text area has its answers translated, so any other
  * field is 1. The row is the record: $stored, with `translate_values` when
- * the column was read, keeps its flag whatever the design says, so an open
+ * the column was read, keeps its value whatever the design says, so an open
  * tab or an earlier version of the page never puts a switch back
  * (pg_tr_field_switch_set() writes it). $wanted, the control's
- * `_cf.translate`, is the first value of a new row; null means the control
- * does not say, and the field is included.
+ * `_cf.translate` (pg_cf_translate_value()), is the first value of a new
+ * row; null means the control does not say.
  */
 function pg_cf_translate_flag($wanted, $type, $stored = null)
 {
     if (!in_array((string)$type, array('text box', 'text area'), true)) return 1;
     if (is_array($stored) && isset($stored['translate_values'])) {
-        return ((string)$stored['translate_values'] === '0') ? 0 : 1;
+        return pg_cf_translate_value((string)$stored['translate_values']);
     }
-    return ($wanted === null || $wanted) ? 1 : 0;
+    return pg_cf_translate_value($wanted);
 }
 
 /**
@@ -2283,9 +2298,9 @@ function pg_cf_sync_page_form($page_id, $fields, $form_name, $user_id, $settings
             $set['validation_message'] = mb_substr((string)(isset($f['regex_message']) ? $f['regex_message'] : ''), 0, 255);
         }
         if ($has_translate) {
-            // A row that is there keeps its flag; the control's is the first
-            // value of a new one. A field saved as another type is written
-            // as 1 and comes back included.
+            // A row that is there keeps its value; the control's is the first
+            // one of a new row. A field saved as another type is written as
+            // 1 and comes back with the default.
             $set['translate_values'] = pg_cf_translate_flag(
                 array_key_exists('translate', $f) ? $f['translate'] : null, $type,
                 ($id > 0 && isset($existing[$id])) ? $existing[$id] : null);
@@ -2375,10 +2390,6 @@ function pg_cf_sync_page_form($page_id, $fields, $form_name, $user_id, $settings
         pg_form_answers_delete_field((int)$id);
     }
 
-    // Fields taken out of the translation, or no text fields any more.
-    require_once(PG_FUNCTIONS_DIR . '/includes/translate/record_texts.php');
-    pg_tr_form_fields_saved($page_id);
-
     // The pretty URL state before the settings are written: turning it on,
     // or moving the Title role or a slug kind to another field, renames the
     // records.
@@ -2386,6 +2397,11 @@ function pg_cf_sync_page_form($page_id, $fields, $form_name, $user_id, $settings
 
     foreach ($old_list as $i => $row) $old_list[$i]['gone'] = !isset($kept[$row['id']]);
     pg_cf_write_form_settings($page_id, $settings, $old_list, $written_list);
+
+    // Fields taken out of the translation, or no text fields any more. After
+    // the settings: whether the form is a collection has a say.
+    require_once(PG_FUNCTIONS_DIR . '/includes/translate/record_texts.php');
+    pg_tr_form_fields_saved($page_id);
 
     // After the settings: a mail body still the generated one is written new
     // there, one the operator changed only has its variables renamed.
@@ -5589,7 +5605,7 @@ function _pg_cf_node_record($node)
         'quiz_question'      => !empty($cf['quiz_question']),
         'quiz_answer'        => isset($cf['quiz_answer']) ? (string)$cf['quiz_answer'] : '',
         'wysiwyg'            => array_key_exists('wysiwyg', $cf) ? !empty($cf['wysiwyg']) : null,
-        'translate'          => array_key_exists('translate', $cf) ? !empty($cf['translate']) : null,
+        'translate'          => array_key_exists('translate', $cf) ? pg_cf_translate_value($cf['translate']) : null,
         'url_param'          => (isset($cf['url_param']) && is_scalar($cf['url_param'])) ? trim((string)$cf['url_param']) : '',
         // A collection field's kind and the form a reference points into
         // (pg_coll_field_kind(), pg_coll_field_reference()).

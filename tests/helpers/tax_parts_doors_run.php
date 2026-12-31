@@ -31,6 +31,7 @@ $case += array('include' => 0, 'step' => 1, 'currency' => 'CAD', 'certificates' 
 
 date_default_timezone_set('UTC');
 define('PG_FUNCTIONS_DIR', dirname(__DIR__, 2) . '/pinegrap');
+require_once(__DIR__ . '/contact_since_none.php');
 define('PG_INIT_LOADED', true);
 define('PG_TAX_AREA_SHRUNK', 'tax_area_shrunk_at');
 define('DB_CONNECTED', true);

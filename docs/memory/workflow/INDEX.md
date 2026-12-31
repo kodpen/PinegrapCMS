@@ -510,6 +510,9 @@
 - decisions-made-product-484.md: Decisions made, product part 484 (2026-12-30, owner): every open GitHub issue is finished in 2026.11.0, the enhancement too; the bulk subscription move and one invoice for several orders come forward
 - decisions-made-product-485.md: Decisions made, product part 485 (2026-12-30, owner poll 13553): a new list or record widget of a collection comes with "Include the contents in translation" on; running sites keep theirs
 - decisions-made-product-486.md: Decisions made, product part 486 (2026-12-30, owner poll 13573): one invoice for several orders takes only orders on account on which nothing was received yet
+- decisions-made-product-487.md: Decisions made, product part 487 (2026-12-30, owner poll 13602): the seven automatic e-mails no flow could start get flow starts before 2026.11.0 is cut; no door back to the profile screen
+- decisions-made-product-488.md: Decisions made, product part 488 (2026-12-30, owner): until 2026.11.0 is cut only fixes are new work; which approved steps not yet begun are written before the cut, picked one by one
+- decisions-made-product-489.md: Decisions made, product part 489 (2026-12-31, owner poll 13641): in the Page Design Studio Save and Ctrl+S put only the open page on the site; other live pages' changes wait for Publish
 - decisions-made-product-49.md: Decisions list, product part 49 (2026-11-13 on): a customer's WhatsApp message and SMS land in a channel and are answered as an e-mail is (#9151); the image editor's phone rows approved (#8863)
 - decisions-made-product-5.md: Decisions list, product part 5 (2026-10-29 evening on): the outside-account leftovers all start, subscriptions start with store-run renewals, vendor API client: beta builds, widget 14
 - decisions-made-product-50.md: Decisions list, product part 50 (2026-11-13 on): the site search on a page in another language is developed further, its gaps closed by a plan (#9216)

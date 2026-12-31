@@ -38,6 +38,7 @@ function _csba_run($script, $file_request = false)
 
 	return pg_test_php_run('$file_request = ' . var_export($file_request, true) . ";\n" . <<<'PHP'
 define('PG_FUNCTIONS_DIR', $pg_dir);
+require_once(PG_FUNCTIONS_DIR . '/../tests/helpers/contact_since_none.php');
 define('ECOMMERCE', true);
 define('URL_SCHEME', 'https://');
 define('HOSTNAME_SETTING', 'shop.example');

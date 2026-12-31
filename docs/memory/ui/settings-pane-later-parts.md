@@ -19,15 +19,16 @@ description: Assistants and agents pane made light: an agent drawer's Requests r
 - `pg_settings_later_script()` (printed with the Agents card, bound once) watches `class`/`open` changes: a `.pg-sm-drawer.is-open`, `dialog[open]` or `.pg-set-fold-item.is-open` holding a `[data-pg-set-later]` box reads its address and puts the answer's `html` in place. A failed read: "This part could not be loaded." and "Try again".
 - `settings_pane.php?pane=…&part=…` (GET, `&page=1` from the page path for its form id): past the pane's gate, lets go of the session, `pg_settings_pane_part()` (`includes/settings/later.php`) calls the pane's reader from `pg_settings_later_readers()`; an unknown part answers 404.
 - Agents: part `agent-requests-<id>` → `ws_settings_agents_later_part()` (`agents_settings.php`), which reads that agent's figures alone. Part `agent-test-<id>`: an application agent's Security test (`workspace/agent-security-test-card.md`). A part in place sends the document the event `pg-set-later`.
+- Part `keeper`: `ui/settings-keeper-row.md`.
 - `ws_agents_settings_connected()` reads each provider's key once a request.
 - Style: `.pg-set-later` in `backend.src.css`, before Mailboxes' rules.
 
 ## Why may the Requests come later?
-- They hold no posted field: their buttons (`ws_agent_request_cancel`, `_retry`, `_knock`) are named submit buttons, posted only when pressed. A Save before the drawer opened posts the same fields as before. Pinned by `tests/settings_pane_later_test.php`. PR #17343.
-- Parts with posted fields (agent and server forms, the switches of "Show all N" of Canvas templates) stay in the first draw.
+- They hold no posted field: their buttons (`ws_agent_request_cancel`, `_retry`, `_knock`) are named submit buttons, posted only when pressed. A Save before the drawer opened posts the same fields as before. Pinned by `tests/settings_pane_later_test.php`.
+- Parts with posted fields (forms, the switches of "Show all N" of Canvas templates) stay in the first draw.
 
 ## What is left, with its figure?
 - 75 queries: the request's base 13; Voice 15 (one `config_text` read a setting); the Claude card 7; Add an agent 7; Pinegrap AI 5; Flows 4; each model agent's `token_limit` 1; the openai key 4 more outside the form; `ws_agents`, `config`, the request counts and `api_apps` read twice.
-- The guides (0 queries, 15 kB), the Claude and Pinegrap AI request drawers (0 queries beyond the card) and the MCP server drawers (0 queries, 14 kB each) stay drawn: a later read saves nothing.
+- The guides (0 queries, 15 kB), the Claude and Pinegrap AI request drawers (0 queries beyond the card) and the MCP server drawers (0 queries, 14 kB each) stay drawn.
 
 Related: docs/memory/ui/settings-pane-cost.md, docs/memory/ui/settings-fold-rows.md, docs/memory/workspace/agent-activity.md, docs/memory/platform/database-answers-slowly.md

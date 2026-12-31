@@ -99,6 +99,12 @@ function api_feedback_responses_query(array $filters) {
 
 	}
 
+	if (!empty($filters['contact_id'])) {
+
+		$sql .= pg_contact_since_sql('feedback_responses', $filters['contact_id'], 'r');
+
+	}
+
 	foreach (array('survey_id' => 'r.survey_id', 'contact_id' => 'r.contact_id') as $key => $column) {
 
 		if (!empty($filters[$key])) {

@@ -13,6 +13,7 @@ description: Plan pinegrap-ai-research-writing (RW0-RW4), open: Pinegrap AI reac
 - Owner (2026-12-29): Pinegrap AI must reach the internet.
 - Owner (2026-12-29): an advisor is added as a model of its own and counted apart in the panel. Until the platform counts it, the service's instructions name no advisor and none is switched on.
 - Owner (2026-12-29): what was talked through is kept as a plan even while shut, "kapalı da olsa eklensin".
+- Owner (2026-12-30): RW2 to RW4 are written before 2026.11.0 is cut (`workflow/decisions-made-product-488.md`).
 - Not decided, to ask him: whether a site may switch the advisor off, whether it has a day's limit of its own, the ceiling of a writing duty.
 
 ## What holds in every step?
@@ -26,12 +27,14 @@ description: Plan pinegrap-ai-research-writing (RW0-RW4), open: Pinegrap AI reac
 ## Which steps?
 - RW0, the platform, not this repository: answered on 2026-12-30 (`pinegrap-ai-research-writing-platform.md`). Its fields: `workspace/pinegrap-ai-gateway-search.md`, `workspace/pinegrap-ai-gateway-licence-fields.md`.
 - RW1 = ALB9 of `assistant-looks-back-steps-2.md`: `search_web` and `read_web_page`. It stays in that plan; RW0 gives it its fields.
-- RW2 (M) after RW0: the advisor's tokens apart. Screen check.
-- RW3 (L, cut into steps when given out) after RW1: the writing duty in three passes.
-- RW4 (S) after RW3: a ceiling of its own for a writing duty, the figure asked of the owner first.
+- RW2 (M): the advisor's tokens apart. Its card line, settings row and tests landed with PC2 of `pinegrap-ai-campaigns` (#23684); a run's record is RW2b.
+- Done: RW2 #23684
+- RW2b (S) `free`: a job's record names the advisor's tokens of its calls (`pinegrap-ai-research-writing-steps-3.md`). Screen check.
+- RW3 after RW1, cut in four, RW3a to RW3d (`pinegrap-ai-research-writing-steps-2.md`): the writing duty in three passes.
+- RW4 (S) after RW3: a ceiling of its own for a writing duty, the figure asked of the owner first, with what RW3b's runs took.
 - Screens and passes in words: `pinegrap-ai-research-writing-steps.md`.
 
 ## When?
-- Open since 2026-12-30: RW0 is answered, RW1 and RW2 can be given out. A site offers search only while the licence answer carries `searches_daily` above 0, so a step may land before the gateway's release. No release holds it (owner 2026-12-29, `workflow/decisions-made-product-464.md`).
+- Open since 2026-12-30: RW0 is answered, RW1 and RW2 have landed, RW3a is free. A site offers search only while the licence answer carries `searches_daily` above 0, so a step may land before the gateway's release. No release holds it (owner 2026-12-29, `workflow/decisions-made-product-464.md`).
 - The plan's holder marks lines `free`; a line without the word waits. The architect marks the chain when the answers are in.
 - RW3 belongs with the keeper that works through agents of their own role (`site-keeper-coordinator-direction.md`): its three passes are the first such agents.

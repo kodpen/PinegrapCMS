@@ -586,7 +586,11 @@ if (
                 LIMIT 1)
             AND " . pg_abandoned_order_lines_sql(pg_order_item_active_sql()));
 
-    foreach ($orders as $order) {
+    // A cart left by whoever had the contact's number before is not theirs.
+    foreach (pg_contact_since_rows('orders', (array) $orders) as $order) {
+        if ((int) $order['contact_id'] === 0) {
+            continue;
+        }
 
         // If an order abandoned auto campaign has already been created in the last
         // week for this same customer (for a different order), then don't create
@@ -1590,6 +1594,16 @@ pg_list_run_sweep();
 // Files that wait between two steps of an import, and the marks of erased
 // addresses beside them (includes/fn/import_erased_marks.php): a day.
 pg_import_waiting_sweep();
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
+
+pg_job_part('subscription_runs');
+try {
+// The runs of a skip or a change for every subscription of a product
+// (includes/fn/subscription_bulk.php): 30 days after their last line.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_bulk.php');
+pg_subscription_bulk_sweep();
 } catch (Throwable $pg_job_thrown) {
     pg_job_part_failed($pg_job_thrown);
 }

@@ -22,14 +22,14 @@ description: Plan (owner 2026-12-30): a picture's texts are translated in the Ar
 - Who may open the Translations screen (a manager and above: the test `words_url` makes today in `pg_picture_tr_languages_answer()`), with the file's edit right the list already asks (`pg_picture_tr_source_file()`).
 - Anybody else who may open the list reads the texts with their boxes closed. The server refuses their save with 403 whatever the screen shows.
 
-## Which steps? (claim as `[plan:picture-texts-in-place] PLT<n> — <topic>`)
+## Which steps?
 The plan's holder marks lines `free`; a line without the word waits. They follow each other.
 
 - PLT1 (M) `free` The server: the one function of the hand save, the three fields and `may_write`, the action `picture_language_texts`. Tests first. No screen.
 
 - PLT2 (M) `free` after PLT1: the row's line of buttons, "Texts", the open row, the save, the draw after it, the keys. Screen check in the PR body.
 
-- PLT3 (S) `free` after PLT2: an animation's list (its texts in the order of its scenes, `core/picture-text-animation-language.md`), a picture of 60 texts (the list scrolls, the open row's head stays in sight), and the walk of the whole road on a sandbox: a canvas of five texts on a page, two languages, the texts written here, both pictures drawn, the page opened in both.
+- PLT3 (S) `free` after PLT2 (`workflow/decisions-made-product-488.md`): an animation's list (its texts in the order of its scenes, `core/picture-text-animation-language.md`), a picture of 60 texts (the list scrolls, the open row's head stays in sight), the open row's help link, and the walk of the whole road on a sandbox: a canvas of five texts on a page, two languages, the texts written here, both pictures drawn, the page opened in both.
 
 - PLT4 (S) after PLT3, by the architect: `core/picture-text-translation-draw.md` written anew for the list, a line in `core/picture-text-overview.md`, the panel steps of the agent guide's recipe for a picture with translated words, the drawing and this plan's files deleted.
 

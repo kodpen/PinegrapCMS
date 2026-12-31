@@ -2194,7 +2194,9 @@ if (!$_POST) {
     // Its place in a pre-order's limit may have been sold since.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/preorder_restore.php');
     $order_preorder_over = (($status === 'cancelled') && !$order_restore_refused) ? pg_preorder_restore_over_text($id) : '';
-    $output_restore_button = pg_order_view_restore_button($status, $order_stock_returned ? pg_order_stock_again_units($id) : 0, $order_restore_refused ? pg_order_restore_refused_text($id) : false, $order_subscriptions_stopped, $order_preorder_over);
+    // And its event places.
+    $order_event_places = (($status === 'cancelled') && !$order_restore_refused) ? pg_order_view_restore_places_text(pg_order_view_restore_places($id)) : '';
+    $output_restore_button = pg_order_view_restore_button($status, $order_stock_returned ? pg_order_stock_again_units($id) : 0, $order_restore_refused ? pg_order_restore_refused_text($id) : false, $order_subscriptions_stopped, $order_preorder_over, $order_event_places);
 
     // if multi currency is enabled, output miscellaneous fieldset with currency information
     if ((ECOMMERCE_MULTICURRENCY === true) || ($charged_code !== '')) {

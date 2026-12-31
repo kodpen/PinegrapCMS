@@ -148,7 +148,8 @@ $query =
         http_referer,
         ip_address,
         currency_code,
-        offline_payment_allowed)
+        offline_payment_allowed,
+        opt_in)
     VALUES (
         UNIX_TIMESTAMP(),
         UNIX_TIMESTAMP(),
@@ -165,7 +166,9 @@ $query =
         ?,
         IFNULL(INET_ATON(?), 0),
         ?,
-        ?)";
+        ?,
+        1)";
+// opt_in is what the checkout's box starts with until it is answered.
 $result = db_q($query, array(
     (string) $user_id,
     (string) $contact_id,

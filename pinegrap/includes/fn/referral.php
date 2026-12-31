@@ -503,7 +503,7 @@ function pg_referral_referrer($contact_id, $order_id = 0)
         'affiliate_approved' => (int) $row['affiliate_approved'],
         'orders'             => (int) db_value(
             "SELECT COUNT(*) FROM orders
-            WHERE (" . pg_order_rights_orders_sql((int) $row['user_id']) . " OR (contact_id = '" . (int) $row['contact_id'] . "'))
+            WHERE (" . pg_order_rights_orders_sql((int) $row['user_id']) . " OR (contact_id = '" . (int) $row['contact_id'] . "'" . pg_contact_since_sql('orders', (int) $row['contact_id']) . "))
                 AND (status IN ('complete', 'exported'))" . pg_order_own_sale_sql() . "
                 AND (id <> '" . (int) $order_id . "')"),
     );

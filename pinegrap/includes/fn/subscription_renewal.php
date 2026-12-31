@@ -1200,7 +1200,7 @@ function pg_subscription_renewal_first_order($row, $day = null)
             billing_salutation, billing_first_name, billing_last_name, billing_company,
             billing_address_1, billing_address_2, billing_city, billing_state,
             billing_zip_code, billing_country, billing_phone_number, billing_fax_number,
-            billing_email_address, custom_field_1, custom_field_2, po_number, tax_exempt"
+            billing_email_address, custom_field_1, custom_field_2, po_number, opt_in, tax_exempt"
             . (pg_schema_has('orders', 'prices_include_tax') ? ', prices_include_tax' : '')
             . (pg_vat_order_ready() ? ', vat_id, vat_checked_at, vat_request_id' : '')
             . (pg_schema_has('orders', 'tax_number') ? ', tax_number, tax_office' : '')
@@ -1576,12 +1576,15 @@ function pg_subscription_renewal_order_write($row, $first, $answer, $now)
     // Without tax only while the buyer's VAT id or exemption holds for this amount.
     $order = pg_subscription_renewal_tax_order($order, $first['vat'] ?? null, $item['today']['rate'] ?? null, pg_subscription_renewal_line_rate($item, $figures));
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_opt_in.php');
+
     $columns = array(
         'status'         => 'incomplete',
         'reference_code' => generate_order_reference_code(),
         'user_id'        => (int) $order['user_id'],
         'contact_id'     => (int) $order['contact_id'],
         'currency_code'  => (string) $order['currency_code'],
+        'opt_in'         => pg_order_opt_in_carried($order['opt_in'] ?? 0, $order['billing_email_address']),
     ) + pg_subscription_renewal_currency_columns($order, pg_order_charged_for(pg_subscription_renewal_charged_code($row, $order), $now));
 
     foreach (array('billing_salutation', 'billing_first_name', 'billing_last_name', 'billing_company',

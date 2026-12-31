@@ -169,6 +169,18 @@ function test_page_copy_form_carries_a_closed_switch_and_never_an_opened_one()
 		pg_assert_same(0, $out[$road]['asked'], $road . ': nothing closed');
 	}
 
+	// Staff-only fields: one closed by hand is carried, the default closes
+	// nothing opened by hand on the live page, and nothing is opened.
+	foreach (array('staff', 'staff_draft_collection') as $road) {
+		pg_assert_same(array('shut' => 0, 'opened' => 1, 'plain' => 1, 'own' => 2, 'new' => 1, 'new_open' => 2),
+			array_combine(array_keys($out[$road]['rows']), array_column($out[$road]['rows'], 0)), $road);
+		pg_assert_same(1, count($out[$road]['log']), $road . ': the field opened in the draft is named');
+		pg_assert_contains('Opened', $out[$road]['log'][0] ?? '', $road);
+	}
+
+	pg_assert_same(0, $out['staff_live_collection']['rows']['shut'][0], 'a collection: closed by hand is carried');
+	pg_assert_same(array(), $out['staff_live_collection']['log'], 'a collection: every other one is on there');
+
 	pg_assert_same(array(0, 0), $out['type']['rows']['opened']);
 	pg_assert_same(array(1, 0), $out['taken_back']['rows']['closed']);
 }
