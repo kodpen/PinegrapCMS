@@ -249,7 +249,7 @@ function pg_rt_read($record)
 	db("INSERT INTO translations (string_id, language, text) SELECT id, 'tr', 'translated' FROM translation_strings WHERE id NOT IN (SELECT string_id FROM translations)");
 }
 
-if (strpos($argv[1], 'reworded') === 0) {
+if ((strpos($argv[1], 'reworded') === 0) || (strpos($argv[1], 'saved') === 0)) {
 	db("INSERT INTO shared_components VALUES (1, '" . e($pg_rt_widget) . "')");
 }
 
@@ -383,6 +383,22 @@ switch ($argv[1]) {
 		pg_tr_widget_records_saved($pg_rt_widget);
 		break;
 
+	// The last list of the form is deleted: the next reading of the forms, or
+	// of a page with a list that does not include the records.
+	case 'widget_deleted':
+		pg_tr_forms_records_left(pg_tr_record_forms());
+		break;
+
+	case 'widget_deleted_other':
+		db("INSERT INTO shared_components VALUES (2, '" . e($pg_rt_widget) . "')");
+		pg_tr_forms_records_left(pg_tr_record_forms());
+		break;
+
+	case 'widget_off_read':
+		db("INSERT INTO shared_components VALUES (1, '" . e($pg_rt_off) . "')");
+		pg_tr_extract_widget_records($pg_rt_off);
+		break;
+
 	case 'reworded_once':
 		pg_rt_reword(12, 2, '<p>First, new</p><p>Second of twelve</p>');
 		break;
@@ -456,6 +472,16 @@ switch ($argv[1]) {
 			db("UPDATE form_data SET data = '<p>' || form_id || ' $pg_rt_text</p><p>Second</p>' WHERE form_field_id = 2");
 			pg_tr_store_owner_segments('form_records', 7, pg_tr_form_record_segments(7));
 			db("INSERT INTO translations (string_id, language, text) SELECT id, 'tr', 'translated' FROM translation_strings WHERE id NOT IN (SELECT string_id FROM translations)");
+		}
+		break;
+
+	// Two records saved in one request, as an import and a job do.
+	case 'saved_twice':
+		require_once PG_FUNCTIONS_DIR . '/includes/translate/jobs.php';
+
+		foreach (array(12, 13) as $pg_rt_id) {
+			db("UPDATE form_data SET data = 'Title of $pg_rt_id' WHERE form_id = $pg_rt_id AND form_field_id = 1");
+			pg_tr_scope_extract('records:7');
 		}
 		break;
 

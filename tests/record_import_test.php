@@ -263,6 +263,20 @@ function test_record_import_write_does_what_the_edit_screen_does()
 	pg_assert_true(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/job.php'), 'pg_record_import_sweep()') !== false, 'the kept files end');
 }
 
+// One reading of the form for a part: each record on its own would read the
+// whole form again, and the texts of all of a part go out together.
+function test_record_import_texts_go_to_the_languages_once_a_part()
+{
+	$part = record_import_test_source('pg_record_import_write_part');
+
+	pg_assert_same(1, substr_count($part, 'pg_tr_records_saved('), 'once a part');
+	pg_assert_true(strpos($part, 'pg_tr_records_saved(') > strpos($part, 'fclose($plan)'), 'after its last line');
+
+	foreach (array('pg_record_import_write_locked' => "pg_tr_records_saved(\$record['page_id'], \$user_id, false)", 'pg_record_import_write_new' => "pg_tr_records_saved(\$form['page_id'], (int) \$user['id'], false)") as $name => $call) {
+		pg_assert_contains($call, record_import_test_source($name), $name . ': the pictures alone');
+	}
+}
+
 // A line that adds a record, cut off at any place: its reference code is kept
 // before the record is made, so the record is found again.
 function test_record_import_new_line_is_added_once_and_whole()
