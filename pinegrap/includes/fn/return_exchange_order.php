@@ -433,9 +433,10 @@ function pg_return_exchange_difference_charged($difference, $include, $charged, 
  *
  * @param array $return pg_return_load()'s
  * @param int   $now
- * @return array|null null where the card has no place: a marketplace's order,
- *                    a counter sale, an order that is gone, a database not
- *                    updated yet. Else return_id, first (pg_order_follow_first()), plan,
+ * @return array|null null where the card has no place: an order whose lines
+ *                    cannot be exchanged (pg_return_exchange_open()), one
+ *                    that is gone, a database not updated yet. Else
+ *                    return_id, first (pg_order_follow_first()), plan,
  *                    sale and earlier (pg_return_exchange_order_price()),
  *                    worth, charged (delivery), refusal (plain text, '' when
  *                    an order can be made) and lines: order item id => id,
@@ -458,7 +459,7 @@ function pg_return_exchange_order_read($return, $now)
     $first = pg_order_follow_first($order_id);
     $plan = $first ? pg_return_refund_plan($return) : null;
 
-    if (($plan === null) || $plan['counter'] || ((string) ($first['order']['type'] ?? '') === 'marketplace')) {
+    if ($plan === null) {
         return null;
     }
 
