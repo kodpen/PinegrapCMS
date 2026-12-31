@@ -7901,6 +7901,20 @@ function ws_api_changes_present($viewer, $rows)
         }
     }
 
+    // Who decides on a job's changes, by the box's own answer, as on its card.
+    $jobs = array();
+
+    foreach ($rows as $row) {
+        if (((int) ($row['assist_job_id'] ?? 0) > 0) && ($row['status'] === 'pending') && isset($entries[(int) $row['id']])) {
+            $jobs[(int) $row['assist_job_id']][(int) $row['id']] = $entries[(int) $row['id']];
+        }
+    }
+
+    foreach ($jobs as $job_id => $asked) {
+        $job = (function_exists('ws_assist_ready') && ws_assist_ready()) ? ws_assist_job($job_id) : null;
+        $entries = ($job ? ws_assist_decide_entries($viewer, $job, $asked) : array()) + $entries;
+    }
+
     $people = ws_people(array_unique(array_filter($people_ids)));
     // A record is named to an application by its scopes (change_scopes.php).
     $scopes = ws_change_reader_scopes();
@@ -8214,6 +8228,7 @@ function ws_api_change_refused($result, $change = null)
         lang('Only the person who asked Claude can apply this change.'),
         lang('Only the person who asked Pinegrap AI can set this change aside.'),
         lang('Only the person who asked Claude can set this change aside.'),
+        lang('Only the people the job names decide on this change.'),
         lang('You may not change a record of this kind.'),
         lang('Your account can read the ERP but not change anything in it.'),
         lang('You cannot post in that channel.'),
@@ -8296,7 +8311,12 @@ function ws_api_changes_apply($params)
     $action = (string) ($checked['change']['action'] ?? 'update');
 
     if (!$checked['mcp'] && ($action !== 'bulk')) {
-        $laid = ws_change_apply_record_check($viewer, $checked['change']);
+        // A job's change whose box names who decides is laid against the
+        // record by the function that decides it in the panel too, as the
+        // person the job runs for: here for a dry run, else as it is written.
+        $decided = function_exists('ws_assist_decide_laid') && (ws_assist_decide_context($checked['change']) !== null);
+        $laid = !$decided ? ws_change_apply_record_check($viewer, $checked['change'])
+            : (api_dry_run_requested() ? ws_assist_decide_laid($viewer, $checked['change']) : array('ok' => true));
 
         if (!$laid['ok']) {
             ws_api_change_refused($laid, $change);
