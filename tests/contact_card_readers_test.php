@@ -50,14 +50,13 @@ function _contact_card_readers_listed()
 			'includes/fn/email_address_moved.php' => array('pg_email_move_waiting_mail'),
 			'includes/fn/form_finish.php' => array('pg_form_finish_pay'),
 			'includes/fn/form_gives.php' => array('pg_form_contact_part'),
-			'includes/fn/local_order.php' => array('pg_local_order_complete', 'pg_local_order_customer', 'pg_local_order_customer_read'),
+			'includes/fn/local_order.php' => array('pg_local_order_complete', 'pg_local_order_customer'),
 			'includes/fn/membership_activation.php' => array('pg_membership_activation_confirm', 'pg_membership_activation_done', 'pg_membership_activation_staff'),
 			'includes/fn/order_placing.php' => array('pg_order_placing_contact'),
-			'includes/fn/person_records.php' => array('pg_person_rows'),
 			'includes/fn/tax_exemption.php' => array('pg_checkout_exempt_open'),
 			'includes/fn/widgets_booking.php' => array('pg_booking_widget_visitor'),
 			'includes/fn/widgets_express_order.php' => array('_eo_prefill_billing_fields', '_eo_sms_box_shown'),
-			'includes/local_sale.php' => array('local_sale_account_stands', 'local_sale_billing_name', 'local_sale_render_customer'),
+			'includes/local_sale.php' => array('local_sale_billing_name', 'local_sale_render_customer'),
 			'includes/workspace/ai_agenda_kinds.php' => array('ws_ai_agenda_form_customer'),
 			'includes/workspace/ai_store_kinds.php' => array('ws_ai_store_check'),
 			'includes/workspace/flow_mail_campaign.php' => array('ws_flow_mail_campaign_action'),
@@ -144,7 +143,7 @@ function _contact_card_function_at($source, $at)
 /** Whether a function asks whose record it is. */
 function _contact_card_asks($body)
 {
-	return preg_match('~\bpg_contact_since(?:_\w+)?\(|pg_record_file_contact_since_sql\\(|pg_submission_customer_earlier\\(|pg_contact_accounts_theirs\\(~', $body) === 1;
+	return preg_match('~\bpg_contact_since(?:_\w+)?\(|pg_record_file_contact_since_sql\\(|pg_submission_customer_earlier\\(|pg_contact_accounts_theirs\\(|pg_contact_of_account\\(~', $body) === 1;
 }
 
 /** A source without its comment lines. */

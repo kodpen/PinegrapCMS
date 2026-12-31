@@ -229,7 +229,6 @@ function _contact_since_readers()
 		'includes/workspace/flow_mail_fields_cart.php' => array('ws_flow_mail_cart_row'),
 		'includes/workspace/flow_mail_person.php' => array('ws_flow_mail_person'),
 		'includes/workspace/flow_no_order.php' => array('ws_flow_no_order_scan'),
-		'includes/workspace/flow_quote_person.php' => array('ws_flow_quote_person'),
 		'includes/workspace/flow_record_get.php' => array('ws_step_record_get_read'),
 		'includes/workspace/flow_records_find.php' => array('ws_step_records_find_source'),
 		'includes/workspace/flow_sms_box.php' => array('ws_step_sms_person'),
