@@ -6496,7 +6496,7 @@ function ws_scheduled_change($viewer, $row, $action)
     // without a channel, for the flow's owner; what such a box hands to the
     // boxes after it is `own`, without it.
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_said_line.php');
-    $said_beside = ws_change_said_beside($type, (int) $action['id'], $done, $ways_in_shown ? '' : $ways_in);
+    $said_beside = ws_change_said_beside($type, (int) $action['id'], ws_change_notice_lines($done), $done, $ways_in_shown ? '' : $ways_in);
     $beside = $said_beside ? '. ' . implode(' ', array_column($said_beside, 'text')) : '';
     $own = $text;
     $log .= $beside;

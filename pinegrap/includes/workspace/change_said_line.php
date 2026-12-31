@@ -25,15 +25,16 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  *
  * @param string $type
  * @param int    $id      the record changed
- * @param array  $done    ws_change_write()'s: notice, told, bookings, kinds
+ * @param string[] $notice ws_change_notice_lines()
+ * @param array  $done    ws_change_write()'s: told, bookings, kinds
  * @param string $ways_in an account's other ways in (ws_ways_in_after()), ''
  *                        for none or where the line itself says them
  * @return array[] ws_change_said_list()
  */
-function ws_change_said_beside($type, $id, $done, $ways_in = '')
+function ws_change_said_beside($type, $id, $notice, $done, $ways_in = '')
 {
     $bookings = $done['bookings'] ?? null;
-    $lines = array_merge(ws_change_notice_lines($done), (array) ($done['told'] ?? array()), ($bookings !== null) ? array($bookings['text']) : array(), array((string) $ways_in));
+    $lines = array_merge($notice, (array) ($done['told'] ?? array()), ($bookings !== null) ? array($bookings['text']) : array(), array((string) $ways_in));
 
     return ws_change_said_list($lines, (array) ($done['kinds'] ?? array()) + ws_change_said_kinds($ways_in, array((string) $type => (int) $id)), $bookings);
 }
