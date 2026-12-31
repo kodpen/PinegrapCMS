@@ -402,6 +402,12 @@ function ws_change_said_answer($viewer, $done, $row, $scopes = null, $as = 'said
         return $done;
     }
 
+    // A bulk change is only started by the press: it may still be written, or
+    // may have written nothing.
+    if (($as === 'said') && empty($done['warnings']) && ((string) ($row['status'] ?? '') !== 'applied')) {
+        return $done;
+    }
+
     $read = ws_change_said_read($viewer, $row, $scopes, $as);
     // What could not be kept with the change is of no known kind.
     $unkept = !$read['lines'] && !$read['held'] && !empty($done['warnings']);

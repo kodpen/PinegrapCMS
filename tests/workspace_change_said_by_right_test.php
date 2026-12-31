@@ -156,6 +156,20 @@ function test_workspace_change_said_job_answer()
 	pg_assert_same($ran['out'][3], $ran['out'][4], 'a write that said nothing answers both alike');
 }
 
+// A bulk change is only started by the approval: while it is written, and
+// where every record was refused, nobody is told that it was applied.
+function test_workspace_change_said_bulk_not_applied()
+{
+	$ran = workspace_change_said_test_run('$row["assist_job_id"] = 4; $row["action"] = "bulk"; $row["decided_by"] = 2; $out = array();
+		foreach (array("applying", "failed", "stale", "applied") as $status) { $row["status"] = $status; $out[] = ws_change_said_answer($people[2], array("ok" => true), $row)["warnings"] ?? array(); } return $out;');
+
+	if ($ran === null) {
+		return;
+	}
+
+	pg_assert_same(array(array(), array(), array(), array('The change was applied.')), $ran['out']);
+}
+
 // A sentence no writer gave a kind goes to the person it was written for.
 function test_workspace_change_said_without_a_kind()
 {
