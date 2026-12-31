@@ -95,13 +95,14 @@ $number = function ($figure) {
 // What a look at a move shows and a start is held against.
 $look = function () use ($product_id, $move, $target_id) {
     $rows = ($product_id > 0) ? pg_subscription_bulk_rows($product_id, $move) : array();
-    $targets = ($move === 'change') ? pg_subscription_bulk_targets($rows) : array();
+    $offers = ($move === 'change') ? pg_subscription_bulk_offers($rows) : null;
+    $targets = $offers ? array_replace(...array_values($offers)) : array();
     $target = isset($targets[$target_id]) ? $target_id : 0;
     $price = ($target > 0) ? (int) db_value("SELECT price FROM products WHERE id = '" . $target . "'") : 0;
     $items = pg_subscription_bulk_items($rows);
 
     return array('rows' => $rows, 'targets' => $targets, 'target' => $target, 'price' => $price, 'items' => $items,
-        'seen' => pg_subscription_bulk_preview($move, $rows), 'state' => pg_subscription_bulk_state($move, $product_id, $target, $price, $items));
+        'seen' => pg_subscription_bulk_preview($move, $rows, null, $offers, $target), 'state' => pg_subscription_bulk_state($move, $product_id, $target, $price, $items));
 };
 
 if ($posted) {
