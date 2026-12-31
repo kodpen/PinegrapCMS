@@ -7,7 +7,7 @@ module: booking_settings, user_left_behind
 ## Who says that bookings fall on a leave or a day off?
 - Every way that saves a plan item of kind `leave` or `holiday` with somebody there to read the answer; the item is saved as before. The sentence, the count and the rule of who is told are those of the calendar's notice ([[leave-names-bookings]]).
 - `/away` (`/izin`): under "Leave written on the plan", seen by the writer alone, with the link "Open the bookings".
-- Site Settings, Team and working hours, Working calendar, adding a day off: a warning beside "The holiday was added", without a link, as that dialog draws a message as plain text.
+- Site Settings, Team and working hours, Working calendar, adding a day off or a person's leave: a warning beside "The holiday was added" or "The leave was added", without a link, as that dialog draws a message as plain text.
 - `POST /workspace/plan-items` and `/workspace/plan-items/{id}`: a sentence in `warnings`, in a dry run too.
 - A plan item card of Pinegrap AI: the calendar's notice to the person who presses Apply. It is `bookings` in the writer's answer, not `notice`: a notice also goes into the channel's decision, which people without a right to the bookings read. Applied by "Apply all" or under a leave given for the job, it is not said.
 - A holiday calendar read from an address says nothing: nobody is there to read it.

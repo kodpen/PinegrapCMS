@@ -122,7 +122,7 @@ echo
         'extra classes' => 'contacts pg-measure-list',
         'icon' => 'contacts',
         'heading' => lang('Volunteers'),
-        'help' => 'contacts',
+        'help' => 'contacts#volunteers',
         'heading_description' => lang('Volunteer programmes: who applies, who is active, and their shifts.'),
         'breadcrumb' => array(
             array('label' => lang('Contacts'), 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_contacts.php'),

@@ -10,7 +10,7 @@ module: campaign_profile_switch
 
 ## Which decisions bind it?
 - One flow per chain; a chain converts whole or stays whole; owner and the switch moment S with its window of 60 s: [[campaign-profile-flow-switch]].
-- What no flow box covers, and the six actions with no start box (a later plan): [[campaign-profile-flow-gaps]].
+- What no flow box covers, and the actions with no start box (plan `plans/profile-actions-flow-starts.md`): [[campaign-profile-flow-gaps]].
 
 ## Which file holds which part?
 - Profile action, delay and send time against the flow boxes: [[campaign-profile-flow-map]]; purpose, consent, recipient and sender against the e-mail box: [[campaign-profile-flow-email]].

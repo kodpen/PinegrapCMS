@@ -52,7 +52,7 @@ function widget_settings_two_windows_test_node($names, $steps)
 
 function test_widget_settings_form_binding_changes_the_form_alone()
 {
-	$answer = widget_settings_two_windows_test_node(array('_swFormBound'), <<<'JS'
+	$answer = widget_settings_two_windows_test_node(array('_swFormBound', '_swNewRecordWidget'), <<<'JS'
 out.other = _swFormBound({ regionType: 'form_item_view', custom_form_page_id: 3, detail_page_id: 9, items_per_page: 33, filters: [1] }, 4);
 out.same = _swFormBound({ regionType: 'form_list_view', custom_form_page_id: 4, detail_page_id: 9 }, 4);
 out.older = _swFormBound({ regionType: 'blog_list', form_page_id: 3, detail_page_id: 9 }, 4);
@@ -159,7 +159,7 @@ function test_widget_settings_have_one_writer()
 {
 	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_same(1, substr_count($js, "sub_action: 'update_config'"), 'no row sends the settings its window holds');
-	pg_assert_contains('_patchSysCfg(sid, function (cfg) { _swFormBound(cfg, newFormId); }', $js, 'the form binding');
+	pg_assert_contains('_patchSysCfg(sid, function (cfg) { _swFormBound(cfg, newFormId, _swFormCollOn(newFormId)); }', $js, 'the form binding');
 	pg_assert_contains('cfg.sort_options = _swListSwitched(had, keys, key, on, seen, 0);', $js, 'the sort options');
 	pg_assert_contains('cfg[key] = _swListSwitched(cfg[key], all, value, on, seen, max);', $js, 'the calendars and the comment pages');
 	pg_assert_contains('cfg[key] = _swRowsChanged(cfg[key], change);', $js, 'the filters');

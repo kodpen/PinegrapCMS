@@ -76,6 +76,7 @@ function pg_privacy_request_labels()
             'staff'       => lang('Staff'),
             'form'        => lang('Public form'),
             'marketplace' => lang('Marketplace'),
+            'api'         => lang('Application'),
         ),
         'results' => array(
             'sent'    => lang('Answer sent'),
@@ -470,12 +471,26 @@ function pg_privacy_request_handlers()
 }
 
 /**
- * Add a request typed in by staff, or one a marketplace sent (an eBay
- * account deletion notice, includes/fn/ebay.php).
+ * The query of an address's open erasure request, the soonest due first.
+ *
+ * @param string $email
+ * @return string
+ */
+function pg_privacy_request_open_erasure_query($email)
+{
+    return "SELECT * FROM privacy_requests
+        WHERE " . pg_email_address_sql('email', $email) . " AND (kind = 'erasure') AND " . pg_privacy_request_counts_where() . "
+        ORDER BY due_at ASC, id ASC LIMIT 1";
+}
+
+/**
+ * Add a request typed in by staff, one a marketplace sent (an eBay account
+ * deletion notice, includes/fn/ebay.php) or one an application opened (POST
+ * /privacy/requests).
  *
  * @param array  $input     see pg_privacy_request_from_input()
  * @param array  $operator  id
- * @param string $source    'staff' or 'marketplace'
+ * @param string $source    'staff', 'marketplace' or 'api'
  * @return array  errors, id
  */
 function pg_privacy_request_add(array $input, array $operator, $source = 'staff')
@@ -488,8 +503,8 @@ function pg_privacy_request_add(array $input, array $operator, $source = 'staff'
 
     $row = $out['row'];
 
-    if ($source === 'marketplace') {
-        $row['source'] = 'marketplace';
+    if (in_array($source, array('marketplace', 'api'), true)) {
+        $row['source'] = $source;
     }
     $row = pg_privacy_request_person($row['email'], $row['name'] ?? '') + $row;
 
@@ -1562,6 +1577,10 @@ function pg_privacy_request_source_text($source, $text, $proof = '')
 
     if ($source === 'marketplace') {
         return ($text === 'address') ? lang('From the buyer\'s latest order') : lang('eBay sent this when its member closed their eBay account; the message names their orders here. Erase what the orders no longer need.');
+    }
+
+    if ($source === 'api') {
+        return ($text === 'address') ? lang('Sent by an application, not proven') : lang('An application sent this request. Nobody here checked who asks: check before you answer.');
     }
 
     return ($text === 'address') ? lang('Proven by its link') : lang('The address was proven by its link. Ask for more only when the request is about somebody else.');

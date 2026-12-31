@@ -80,6 +80,10 @@ function db_value($sql)
 		return 1;
 	}
 
+	if ($sql === 'SELECT last_insert_rowid()') {
+		return S::$pdo->query($sql)->fetchColumn();
+	}
+
 	if (strpos($sql, 'FROM user') === false) {
 		throw new Exception('Not expected: ' . $sql);
 	}
@@ -153,6 +157,7 @@ if (S::$in['door'] === 'link') {
 		exit;
 	}
 
+	require_once __DIR__ . '/contact_insert_stand_in.php';
 	define('ENCRYPTION_KEY', 'a key of the test');
 	define('REGISTRATION_CONTACT_GROUP_ID', 0);
 	define('REMEMBER_ME', false);

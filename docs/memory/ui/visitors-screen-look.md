@@ -4,7 +4,7 @@ description: How the Visitors overview is drawn: reference pictures, cards, one 
 ---
 
 ## What should it look like?
-- The pictures beside this note (sandbox data, "Last 30 days", comparison on) are the reference (owner, 2026-11-04): `visitors-screen-look/wide-light.webp` (1440 px), `phone-dark.webp` (390 px), `menu.webp` (the flyout, light). A PR that changes the look replaces them.
+- The pictures beside this note (sandbox data, "Last 30 days", comparison on) are the reference (owner, 2026-11-04): `visitors-screen-look/wide-light.webp` (1440 px), `phone-dark.webp` (390 px), `menu.webp` (the flyout, light), these three from #23573 with a Turkish panel; `content-light.webp` (the Content tab at 1440 px, English panel, 2026-12-30). A PR that changes the look replaces them.
 
 ## What does a section look like?
 - Cards: [[visitors-tab-cards]], [[visitors-search-experience-cards]].

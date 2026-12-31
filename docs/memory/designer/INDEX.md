@@ -1923,6 +1923,7 @@
 - widget-starters.md: W20b layout starters (#3179): style-neutral layouts per widget kind shipped as files, the gallery's fourth source, how the editor builds one, the kinds, the binding test [decision: decisions-made-product-4.md]
 - widget-switch-hunt.md: The widget switch of the designer's Options panel read in the running designer: two faults opened as issues, what read clean, what was left
 - widget-switch-in-options.md: The widget switch in the designer's Options panel: from a part inside a system widget to the widget's options and back, the remembered part, when it is forgotten [decision: decisions-made-product-269.md]
+- widget-translated-by-default.md: When a new form list or form item view widget comes with "Include the contents in translation" on: the one rule and its designer twin, the places that write the key, what a missing key means [decision: here]
 - widget-translated-fields-list.md: The list of a form's text fields under "Include the contents in translation" of a record widget: each field's own switch, the mark for one that seems not printed and the one for staff-only [decision: here]
 - widgets-billing-information-hunt.md: Bug hunt of the Billing Information system widget (2026-12-06): tax number box width, a guest's tax number on a return visit, the opt-in mark; three faults fixed, what read clean
 - widgets-placement-hunt.md: Bug hunt of a system widget's per-placement content (widgets_placement.php, 2026-12-08): what was read, the three faults fixed in pg_sw_placement_clean(), what was left and why

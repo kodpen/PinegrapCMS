@@ -1123,31 +1123,32 @@ function ws_may_override($viewer, $department_id)
  */
 function ws_can_assign_to($rights, $user_ids)
 {
+    return $rights['member']
+        && !array_diff(array_map('intval', (array) $user_ids), ws_assignable_ids($rights, $user_ids));
+}
+
+/**
+ * Those of these people this person may hand work to (ws_can_assign_to()),
+ * for a list that offers them.
+ *
+ * @param array $rights
+ * @param int[] $user_ids
+ * @return int[]
+ */
+function ws_assignable_ids($rights, $user_ids)
+{
     if (!$rights['member']) {
-        return false;
+        return array();
     }
 
-    $others = array();
+    $user_ids = array_values(array_unique(array_map('intval', (array) $user_ids)));
+    $own = array((int) $rights['id']);
 
-    foreach ((array) $user_ids as $user_id) {
-        if ((int) $user_id !== (int) $rights['id']) {
-            $others[] = (int) $user_id;
-        }
+    if ($rights['assign'] || !array_diff($user_ids, $own)) {
+        return $user_ids;
     }
 
-    if (empty($others) || $rights['assign']) {
-        return true;
-    }
-
-    $led = ws_led_people($rights['id']);
-
-    foreach ($others as $user_id) {
-        if (!in_array($user_id, $led, true)) {
-            return false;
-        }
-    }
-
-    return true;
+    return array_values(array_intersect($user_ids, array_merge($own, ws_led_people($rights['id']))));
 }
 
 /**

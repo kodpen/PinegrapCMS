@@ -1,11 +1,11 @@
 ---
 name: one-invoice-several-orders
-description: Plan (#20545; owner 2026-12-28, into 2026.11.0 on 2026-12-30): one sales invoice for several orders of one account, made on Orders without an Invoice; the model, the rules, steps OI1-OI10
+description: Plan (#20545; owner 2026-12-28, into 2026.11.0 on 2026-12-30): one sales invoice for several orders of one account, made on Orders without an Invoice; steps OI1-OI10
 ---
 
 ## What is asked?
-- Owner (2026-12-28, poll 614): one invoice for several orders of one account; in 2026.11.0 by his word of 2026-12-30 (`workflow/decisions-made-product-415.md`, `-484.md`). A café buys on account four times a month and gets one invoice.
-- Today an invoice is made from one order: four papers a month, or one typed invoice whose lines take the goods out of stock again.
+- Owner (2026-12-28, poll 614): one invoice for several orders of one account; in 2026.11.0 by his words of 2026-12-30 (`workflow/decisions-made-product-415.md`, `-484.md`, `-488.md`). A café buys on account four times a month and gets one invoice.
+- Today an invoice is made from one order: four papers a month, or one typed invoice that takes the goods out of stock again.
 
 ## How is it kept? (Architect, 2026-12-30)
 - Owner (2026-12-30, poll 13562): `erp_invoice_items.order_id` (INT UNSIGNED NOT NULL DEFAULT 0, `KEY idx_order`), a new step of 2026.11.0 (`workflow/decisions-made-schema-145.md`).
@@ -32,17 +32,17 @@ description: Plan (#20545; owner 2026-12-28, into 2026.11.0 on 2026-12-30): one 
 
 ## What are the steps? The architect marks lines `free`.
 - OI1 (M) `free` The column's step and baseline line; the module and its tests; `erp_invoice_from_order_locked()` writes each line's order. Memory `erp/invoice-several-orders.md`.
-- OI2 (M) after OI1: `erp_invoice_from_orders()` with the refusals above, called by nothing yet; the stock group of `one-invoice-several-orders-readers.md`.
-- OI3 (M) after OI2: the money group.
-- OI4 (M) after OI2: returns and cancel.
-- OI5 (M) after OI2: screens, print, mail.
-- OI6 (M) after OI2: delivery notes.
-- OI7 (M) after OI2: e-documents.
-- OI8 (M) after OI2: the rest. OI3 to OI8 run side by side.
-- OI9 (M) after OI3-OI8: the door and the source test, as that file says.
+- OI2 (M) `free` after OI1: `erp_invoice_from_orders()` with the refusals above, called by nothing yet; the stock group of `one-invoice-several-orders-readers.md`.
+- OI3 (M) `free` after OI2: the money group.
+- OI4 (M) `free` after OI2: returns and cancel.
+- OI5 (M) `free` after OI2: screens, print, mail.
+- OI6 (M) `free` after OI2: delivery notes.
+- OI7 (M) `free` after OI2: e-documents.
+- OI8 (M) `free` after OI2: the rest. OI3 to OI8 run side by side.
+- OI9 (M) `free` after OI3-OI8: the door and the source test, as that file says.
 - OI10 (S) after OI9, by the architect: close-out; both files are deleted.
 
 ## What is left out?
-- An account setting "One invoice a month" that writes the draft itself; an API route that makes one (the API reads it); orders with money received. Each is the owner's to ask for.
+- An account setting "One invoice a month" that writes the draft itself; an API route that makes one (the API reads it); orders with money received.
 
 Related: [[erp-order-documents-flow]], [[erp-books-start-date]]

@@ -222,7 +222,7 @@ function pg_email_campaign_profile_subscription_fields()
         'subscription_next_date' => lang('the date of the next charge'),
         'subscription_card_url' => lang('a link where the customer updates the card (failed charges)'),
         'subscription_card_reason' => lang('why the card has to be saved again, when the payment service does not have it any more (failed charges); a text that leaves it out gets it at its end'),
-        'subscription_confirm_url' => lang('a link where the customer confirms the charge with the bank (failed charges)'),
+        'subscription_confirm_url' => lang('a link where the customer confirms the charge, only when the bank asks for it; empty for any other failed charge, so use it inside [[...||...]], where the text after || is then printed'),
         'order_number' => lang('the number of the renewal order (renewed)'),
         'subscription_new_amount' => lang('the new amount of each charge (price change)'),
         'subscription_new_date' => lang('the date the new amount takes effect (price change)'),

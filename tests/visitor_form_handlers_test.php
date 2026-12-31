@@ -109,8 +109,8 @@ function test_custom_form_guest_rows_bind_numbers()
 	pg_assert_contains("(int) \$file_id,", $source, 'field row file id');
 	$part = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/form_gives.php');
 	pg_assert_contains("user = '\" . (int) \$user_id . \"',", $part, 'contact update');
-	pg_assert_contains("user = ?,\n                        timestamp = UNIX_TIMESTAMP()\";\n            \$result = db_q(\$query, array((int) \$user_id))", $part, 'new contact');
-	pg_assert_contains("description = '',\n                        \" . pg_cf_new_contact_opt_in_sql(\$sign_up_group_id)", $part, 'new contact names its description');
+	pg_assert_contains("user = ?,\n                timestamp = UNIX_TIMESTAMP()\",\n                array((int) \$user_id))", $part, 'new contact');
+	pg_assert_contains("description = '',\n                \" . pg_cf_new_contact_opt_in_sql(\$sign_up_group_id)", $part, 'new contact names its description');
 	pg_assert_contains("\$expiration_date = '0000-00-00';", $part, 'offer code with no end date');
 	pg_assert_contains("'\" . (defined('USER_ID') ? (int) USER_ID : 0) . \"',", $part, 'offer code user');
 }
@@ -123,5 +123,5 @@ function test_billing_guest_rows_bind_numbers()
 	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/billing_information.php');
 
 	pg_assert_contains("    \$user_id = 0;\n    \$contact_id = 0;\n", $source, 'a guest has user 0');
-	pg_assert_contains("\"INSERT INTO contacts\n            SET\n                description = '',\n", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/checkout_contact.php'), 'new contact names its description');
+	pg_assert_contains("pg_contact_insert(\n            \"description = '',\n", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/checkout_contact.php'), 'new contact names its description');
 }

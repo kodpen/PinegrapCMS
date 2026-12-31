@@ -560,24 +560,33 @@
         return card;
     }
 
-    // "Do not touch": the site's entries (marked site, kept), the box's
-    // own with ×, the add row that searches by name, the note.
+    // "Do not touch": the site's list, shown and kept, then the box's own
+    // entries with ×, the add row that searches by name, the note.
     function drawNever(box, node, h) {
         var K = h.K;
         var t = K.t;
         var part = K.el('div', 'mb-5');
+        var site = h.offer.never || [];
+        var kept = K.el('div', 'wsf-assist-chips');
         var chips = K.el('div', 'wsf-assist-chips');
 
         part.appendChild(K.el('div', 'pg-field-label', t('fl_assist_never')));
-        (h.offer.never || []).forEach(function (entry) {
+        site.forEach(function (entry) {
             var chip = K.lookButton('pg-button pg-button-quiet pg-button-sm', '', 'bi-lock');
 
             chip.appendChild(K.el('span', 'text-truncate', entry.label));
-            chip.appendChild(K.el('span', 'wsf-assist-chip-meta', t('fl_assist_never_site')));
+            chip.title = entry.label;
             chip.tabIndex = -1;
             chip.setAttribute('aria-disabled', 'true');
-            chips.appendChild(chip);
+            kept.appendChild(chip);
         });
+
+        if (site.length) {
+            part.appendChild(K.el('div', 'pg-text-meta mb-1', t('fl_assist_never_site')));
+            part.appendChild(kept);
+            part.appendChild(K.el('div', 'pg-text-meta mt-3 mb-1', t('fl_assist_never_own')));
+        }
+
         node.config.never.forEach(function (entry) {
             var label = entry.label || ('#' + entry.id);
             var chip = K.lookButton('pg-button pg-button-quiet pg-button-sm', '', 'bi-lock');

@@ -2231,8 +2231,8 @@ function pg_contact_quick_save($user_id, $first_name, $last_name, $mobile_phone 
     } else {
         // The form asks for no opt-in, so the new contact starts opted out; the
         // other contacts of the address keep theirs.
-        db("INSERT INTO contacts
-            SET
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_number.php');
+        $contact_id = pg_contact_insert("
                 first_name = '" . e($first) . "',
                 last_name = '" . e($last) . "',
                 mobile_phone = '" . e($phone) . "',
@@ -2241,12 +2241,6 @@ function pg_contact_quick_save($user_id, $first_name, $last_name, $mobile_phone 
                 file_id = '" . $file_id . "',
                 user = '" . $user_id . "',
                 timestamp = UNIX_TIMESTAMP()");
-
-        $contact_id = (int) mysqli_insert_id(db::$con);
-
-        if ($contact_id <= 0) {
-            return array('ok' => false, 'error' => lang('Your name could not be saved.'));
-        }
 
         pg_audit_site_record('create', 'contacts', $contact_id);
 
