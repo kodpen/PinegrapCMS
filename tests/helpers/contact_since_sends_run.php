@@ -200,9 +200,9 @@ foreach (array(
 	$pdo->exec('CREATE TABLE ' . $table);
 }
 
-$pdo->exec("INSERT INTO audit_log VALUES (1, 500, 'contact', 7, 'delete', 'cem@example.test', '{}')");
+$pdo->exec("INSERT INTO audit_log VALUES (1, 500, 'contact', 7, 'delete', 'cem@example.test', '{}', NULL)");
 $pdo->exec("INSERT INTO contacts VALUES (7, 'ada@example.test', 'Ada', 'Holder', '+905550000007', 'TR', '', 1)");
-$pdo->exec("INSERT INTO audit_log VALUES (2, " . (time() - 10 * 86400) . ", 'contact', 8, 'delete', '', '{}')");
+$pdo->exec("INSERT INTO audit_log VALUES (2, " . (time() - 10 * 86400) . ", 'contact', 8, 'delete', '', '{}', NULL)");
 $pdo->exec("INSERT INTO contacts (id, email_address) VALUES (8, 'eight@example.test'), (9, 'nine@example.test')");
 $pdo->exec("INSERT INTO user VALUES (1, 'staff@example.test', 1, 'yes', 0, 1)");
 // 1: the earlier holder's with an address of its own, 2: without, 3: today's.
