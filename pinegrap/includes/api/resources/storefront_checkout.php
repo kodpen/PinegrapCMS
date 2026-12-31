@@ -157,8 +157,10 @@ function api_storefront_checkout_columns() {
 
 // What the website's checkout would still ask of the cart, each with the name
 // it is sent by. $recipients as the cart's answer tells them, $forms as
-// pg_product_form_cart_missing() does. Pure.
-function api_storefront_checkout_missing($order, $needs, $recipients, $offered, $filled, $today, $forms = array()) {
+// pg_product_form_cart_missing() does. $asked: the billing columns the site's
+// Order Preview asks (pg_order_preview_billing_asked()), empty where a page of
+// the site takes them all. Pure.
+function api_storefront_checkout_missing($order, $needs, $recipients, $offered, $filled, $today, $forms = array(), $asked = array()) {
 
 	$missing = array();
 	$names = array('billing_email_address' => 'email') + array_flip(api_storefront_checkout_columns());
@@ -169,7 +171,9 @@ function api_storefront_checkout_missing($order, $needs, $recipients, $offered, 
 
 	}
 
-	foreach (pg_order_billing_missing($order, $needs) as $column => $message) {
+	$billing = pg_order_billing_missing($order, $needs);
+
+	foreach ($asked ? array_intersect_key($billing, array_flip($asked)) : $billing as $column => $message) {
 
 		$missing[] = array('field' => $names[$column], 'recipient_id' => null, 'message' => $message);
 
@@ -300,10 +304,11 @@ function api_storefront_checkout_state($order_id, $messages = array(), $credit =
 	$offered = empty($recipients) ? array() : pg_arrival_dates_offered();
 	$text = function ($column) use ($order) { return (string)$order[$column]; };
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_preview_billing.php');
 	$tax = pg_order_tax_own($order_id);
 	$totals = null;
 	$missing = api_storefront_checkout_missing($order, pg_ship_to_address_needs($text('billing_country')), $recipients, $offered,
-		api_storefront_checkout_filled($order_id), date('Y-m-d'), pg_product_form_cart_missing($order_id));
+		api_storefront_checkout_filled($order_id), date('Y-m-d'), pg_product_form_cart_missing($order_id), pg_order_preview_billing_asked($order_id));
 
 	// The sum exists once nothing that decides it is missing. The tax is not
 	// taken before: a delivery without an address yet would be taxed as none.

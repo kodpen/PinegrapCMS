@@ -44,6 +44,8 @@ function test_storefront_confirm_asks_the_website_checks_and_places_once()
 	pg_assert_same('201 1001 nothing_due -', $run['nothing due'][0], 'no method is kept');
 	pg_assert_same('201 1001 awaiting_payment -', $run['card fell short'][0], 'a gift card that no longer covers it');
 	pg_assert_same('placed 100 Offline Payment  ', $run['no documents'][1][10], 'a shop without documents');
+	pg_assert_same(array('address of the recipient', 'contact, null'), array_slice($run['address not asked'][1], 8, 2), 'a site that asks no billing address');
+	pg_assert_same($run['placed'], $run['address asked']);
 	pg_assert_same(array('rehearsed placed', array_slice($checks, 0, 7)), $run['rehearsed'], 'a rehearsal holds no stock and writes no contact');
 }
 

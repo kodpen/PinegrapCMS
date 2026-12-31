@@ -204,6 +204,8 @@ function pg_stock_hold_release_left($order_id) { said('hold freed'); }
 function update_order_item_prices() { said('priced'); }
 function apply_offers_to_cart() {}
 function pg_order_placing_contact($order_id, $user_id, $contact_id, $opt_in) { said('contact, ' . json_encode($opt_in)); }
+function pg_order_preview_billing_asked($order_id) { return S::$says['asked'] ?? array(); }
+function pg_order_preview_billing_from_recipient($order_id) { said('address of the recipient'); }
 function pg_market_cart_seal($order_id) { said('sealed'); }
 function pg_order_placing_acceptance($order_id, $accepted, $address) { return implode(',', $accepted) . ' ' . $address; }
 function pg_order_placing_complete($order_id, $totals, $method, $acceptance, $address)
@@ -259,6 +261,8 @@ $out = array(
 	'answered'        => asked(array(), array('opt_in' => true, 'accepted_documents' => array('contract', 'preinfo', 'kvkk', 'x'), 'use_store_credit' => false)),
 	'nothing due'     => asked(array('total' => 0), array('total' => 0, 'method' => 'PayPal Checkout')),
 	'card fell short' => asked(array('total' => 0, 'short' => '5'), array('total' => 0)),
+	'address not asked' => asked(array('asked' => array('billing_email_address'))),
+	'address asked'   => asked(array('asked' => array('billing_email_address', 'billing_country'))),
 	'no documents'    => asked(array('documents' => false), array('accepted_documents' => array())),
 );
 
