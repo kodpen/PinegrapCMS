@@ -606,6 +606,16 @@ function test_renewal_ask_a_settled_payment_without_an_order_is_said()
 	pg_assert_contains('pi_1', end($events)['detail'], 'and so does the history');
 }
 
+function test_renewal_ask_each_payment_without_a_renewal_is_told()
+{
+	// The alert is raised once a day for one subject: without one the second
+	// subscription's payment that day was told to nobody.
+	$callback = file_get_contents(PG_FUNCTIONS_DIR . '/includes/payments/callback.php');
+	$renewal = substr($callback, strpos($callback, 'function pg_payment_callback_renewal('), 2600);
+	pg_assert_same(2, substr_count($renewal, "pg_ops_alert('payment_notice', \$line, \$subject);"));
+	pg_assert_contains('$subject = \'renewal_\' . (int) $answer[\'raw\'][\'subscription_id\'] . \'_\' . $answer[\'transaction_id\'];', $renewal);
+}
+
 function test_renewal_ask_a_charge_that_cannot_be_written_down_is_not_sent()
 {
 	$rows = array(7 => renewal_ask_test_row());
