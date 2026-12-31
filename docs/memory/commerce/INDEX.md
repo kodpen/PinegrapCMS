@@ -108,6 +108,7 @@
 - booking-buffers.md: Buffers between two bookings (#10805): the larger of the two sides counts, in either order; a Workspace event or holiday keeps only the new service's buffers [decision: decisions-made-schema-105.md]
 - booking-calendar-uid.md: The UID of a booking's .ics keeps the Hostname the booking was made under (config_text booking_uid_hosts, #17988); why a list and not one fixed domain; which other calendar files were checked
 - booking-cancel-deposit-order.md: The unpaid deposit order of a cancelled booking (#22845): when it is cancelled too, "Also cancel the unpaid order" in Edit Booking, which orders stay, what the lists say [decision: decisions-made-product-444.md]
+- booking-cancel-series-hunt.md: Bug hunt of what follows a cancelled or moved booking or series: the unpaid deposit order, the notes on the day, the door's entries of a moved series, events of one name
 - booking-contact.md: Settings › Bookings › Contact for bookings: whom a customer reaches once a booking can no longer be changed online; what page, mails and texts say then; start reminders 48 and 2
 - booking-deposit-gateway-return.md: Which ways to pay a deposit and a form's fee offer, and a gateway's return: the session cookie as SameSite=None before authorize(), the return sent twice (#12588, #22186)
 - booking-deposit-given-back.md: A booking whose deposit order was refunded or cancelled (#19474): Deposit refunded, Deposit partly refunded, Deposit order cancelled, and the switch "Also cancel the booking" on the order's cancel [decision: decisions-made-product-444.md]
@@ -495,7 +496,7 @@
 - event-tickets-page.md: Event tickets (TK2): the holder's page tickets.php behind the signed link, each ticket's QR and code, void ones without a QR, print, .ics; the my account tickets section, flag and account.tickets list
 - event-tickets-returns-which.md: Which tickets of a line a refund voids (#20508): the pieces the return names, else unchecked first and highest unit first; the refund by lines, a recorded return after it, a restore [decision: decisions-made-product-362.md]
 - event-tickets-returns.md: Event tickets and refunds (#10756, #19209): a refunded return or refund by lines voids the units' tickets, unchecked first, gives the places back once, tells the waiting list [decision: here]
-- event-tickets-series-moved.md: A series whose first day or repeat pattern changes after people were entered at the door: the entries go with their day, a coming date never reads "Checked in" (#23242)
+- event-tickets-series-moved.md: The door's entries of a series whose days move, or that starts or stops repeating, go with their day; a coming date never reads "Checked in" (#23242, #23917)
 - event-tickets-series.md: Series tickets (#10755): a repeating event with shared places, one ticket for the series, entered once per date in event_ticket_checkins (11.0.267); page, .ics, API, export [decision: here]
 - event-tickets-waiting-list-requests.md: The event waiting list's request (who may ask, the line, the answers) and the mail when a place frees (pg_stock_notify_event_freed(), claim, queue)
 - event-tickets-waiting-list.md: Event tickets TK4: a cancelled order's places back (tickets on), taken again on restore; the waiting list of a full date in stock_notify (11.0.248), its line, request, send and the product/event split [decision: here]
