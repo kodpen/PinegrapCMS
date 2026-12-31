@@ -511,8 +511,8 @@ function pg_privacy_number_named_text($count)
     }
 
     return ((int) $count === 1)
-        ? lang('1 record of the phone number carries another name and is left out. A search for the number finds it.')
-        : lang(array('string' => '{var:1} records of the phone number carry another name and are left out. A search for the number finds them.', 'vars' => array(pg_format_number((int) $count, 0))));
+        ? lang('1 record of the phone number carries another name and is left out.')
+        : lang(array('string' => '{var:1} records of the phone number carry another name and are left out.', 'vars' => array(pg_format_number((int) $count, 0))));
 }
 
 /**

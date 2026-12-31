@@ -26,4 +26,4 @@ module: privacy_people
 
 Tests: `tests/privacy_tied_records_test.php`.
 
-Related: docs/memory/core/address-shared-once.md, docs/memory/core/tied-record-goes-by-owner.md, docs/memory/core/privacy-retention-rules.md
+Related: docs/memory/core/number-names-counted.md, docs/memory/core/address-shared-once.md, docs/memory/core/tied-record-goes-by-owner.md, docs/memory/core/privacy-retention-rules.md

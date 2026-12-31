@@ -3066,7 +3066,7 @@
     "{var:1} records match the filters.": "Süzgeçlere {var:1} kayıt uyuyor.",
     "{var:1} records match the filters; none was tried.": "Süzgeçlere {var:1} kayıt uyuyor; hiçbiri denenmedi.",
     "{var:1} records match the filters; records {var:2}–{var:3} were tried.": "Süzgeçlere {var:1} kayıt uyuyor; {var:2}–{var:3}. kayıtlar denendi.",
-    "{var:1} records of the phone number carry another name and are left out. A search for the number finds them.": "Telefon numarasının {var:1} kaydında başka bir ad yazıyor, bu kayıtlar dışarıda bırakılır. Numarayla arayınca bulunurlar.",
+    "{var:1} records of the phone number carry another name and are left out.": "Telefon numarasının {var:1} kaydında başka bir ad yazıyor, bu kayıtlar dışarıda bırakılır.",
     "{var:1} records of this address are left out: they carry only the address, or the name of somebody who is not ticked.": "Bu adresin {var:1} kaydı dışarıda bırakıldı: yalnızca adresi ya da işaretlenmemiş birinin adını taşıyorlar.",
     "{var:1} records reach the period": "{var:1} kayıt süreyi dolduruyor",
     "{var:1} records read. Nothing was written.": "{var:1} kayıt okundu. Hiçbir şey yazılmadı.",
