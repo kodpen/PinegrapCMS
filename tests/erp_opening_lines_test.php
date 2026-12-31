@@ -67,6 +67,20 @@ function test_erp_opening_lines_read_refuses_what_it_cannot_book()
 	pg_assert_same(1, count($read['errors']), 'an unreadable date alone is not an empty row');
 }
 
+// 29 February of a year without one, or letters: the box is not empty and the
+// day is not early, so neither of those is said.
+function test_erp_opening_lines_read_says_a_day_cannot_be_read()
+{
+	$message = function ($more) {
+		return erp_opening_lines_read(array(erp_opening_lines_test_typed($more)), '2026-12-31', 'TRY')['errors'][0];
+	};
+
+	pg_assert_same(array('date', 'Please enter a valid date.'), $message(array('date' => null)), 'the date');
+	pg_assert_same(array('due_date', 'Please enter a valid date.'), $message(array('due_date' => null)), 'the due date');
+	pg_assert_same(array('date', 'Enter the date of the old document.'), $message(array('date' => '')), 'an empty box');
+	pg_assert_same(array('due_date', 'The due date is not before the date of the document.'), $message(array('due_date' => '2026-11-02')), 'an early day');
+}
+
 function test_erp_opening_lines_age_by_their_due_dates()
 {
 	$row = array('id' => 9, 'account_id' => 3, 'title' => 'Cari 3', 'direction' => 'debit', 'amount' => 100000, 'amount_base' => 5000000, 'currency' => 'EUR',

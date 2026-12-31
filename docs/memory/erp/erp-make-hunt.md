@@ -11,7 +11,7 @@ module: erp_make_list
 - The card merged two equal lines into one: "79 x 24" twice used 24 instead of being refused as the panel and the API do. The lists of `erp_make` are marked `'each'` in `ws_change_value()`, which keeps every entry.
 - A list sent as one text broke at a decimal comma: "76 x 1,5" was read as one of 76 and one of product 5. In an `'each'` field a comma before a digit ends no entry.
 - The card did not name the materials without a cost, which the form's result and the API's dry run (`uncosted`) do: `ws_erp_make_create_warning()`.
-- A make undone on a card after a sale did not say that the stock no longer held all the pieces: now in the decision, in the words of the make's screen.
+- A make undone on a card after a sale did not say that the stock no longer held all the pieces: now on the card and in the answer, in the words of the make's screen.
 - The New make form that came back refused, or filled by "Enter it again", showed no code: sizes with one name could not be told apart. Its rows carry `data-erp-sku`.
 
 ## What was tried and read right?
@@ -24,7 +24,7 @@ module: erp_make_list
 ## What was left?
 - The product search of the form shows the stock of all locations, the refusal counts the default one; the result under the lists says so while typing.
 - After the default location is changed, an undo takes the made goods from the new one and says how many were not there, as a purchase's cancel does.
-- A channel's card shows none of the `warnings` an apply answers with, so the orders that waited for the made goods are not named there (issue #23901). A return's lines on a card still merge equal entries (#23902).
+- A channel's card shows none of the `warnings` an apply answers with, so the orders that waited for the made goods are not named there (issue #23901).
 - Not tried: MySQL, a base currency other than the dollar, 200 lines, the read-only right. Materials bought in euros and orders that wait were walked by `commerce/chocolate-maker-hunt.md`, not again here.
 
 Tests: `tests/workspace_change_erp_make_test.php`, `tests/erp_make_screens_test.php`. Related: docs/memory/erp/erp-make-rules.md, docs/memory/erp/erp-make-api.md, docs/memory/erp/erp-make-screens.md

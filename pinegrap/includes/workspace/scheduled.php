@@ -6444,7 +6444,8 @@ function ws_scheduled_change($viewer, $row, $action)
         ? lang(array('string' => '{var:1} deleted', 'vars' => '“' . $name . '”'))
         : lang(array('string' => '{var:1} changed ({var:2})', 'vars' => array('“' . $name . '”', implode(', ', $lines))));
     // Nobody is at the screen: what the writer has to say beside the change
-    // goes with the run's line, the log and the decision.
+    // goes with the log and a flow's box, never into a channel, whose readers
+    // may not all read what each sentence names (change_said.php).
     $notice = ws_change_notice_lines($done);
     $beside = $notice ? '. ' . implode(' ', $notice) : '';
     $text .= $beside;
@@ -6462,8 +6463,7 @@ function ws_scheduled_change($viewer, $row, $action)
         $named = ws_change_decision_named($viewer, $type, $record, $channel, array('action' => $change['action'], 'id' => (int) $action['id'], 'values' => $values));
         $said = ws_scheduled_change_said($types, $type, $change['action'], $change['fields'], $values, $record, (int) $action['id'], $done, (string) $row['name'], $label, $named,
             ws_ai_pk_own_talk($channel, (int) $viewer['id']));
-        $said['body'] = implode("\n", array_merge(array($said['body']), $named ? $notice : array()));
-        $text = $said['text'] . ($named ? $beside : '');
+        $text = $said['text'];
     }
 
     // A product taken off sale that goes on being sold: nobody is at the

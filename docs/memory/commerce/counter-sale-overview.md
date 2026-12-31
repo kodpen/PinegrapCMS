@@ -24,7 +24,7 @@ description: Start file of the counter sale notes (Create Order, add_order.php, 
 - The buyer's phone on the order, and who does not write to it: `counter-sale-buyer-phone.md`.
 - The order screen of a counter sale (Walk-in customer, Sold by, Payment): `counter-sale-order-screen.md`.
 - Which address the sale's e-mails go to, and the mail when it is paid later: `order-mails-contact-address.md`.
-- Goods brought back, recorded by staff: `counter-sale-returns.md`.
+- Goods brought back, recorded by staff: `counter-sale-returns.md`; a unit never handed over, refunded from the till: `counter-sale-refund-by-lines.md`.
 - A product that requires another (a deposit): `counter-sale-required-product.md`.
 - A customer's list of codes and quantities pasted at once: `counter-sale-pasted-list.md`.
 - A pre-order whose day is still to come is sold and waits to be handed over: `counter-sale-preorder.md`.

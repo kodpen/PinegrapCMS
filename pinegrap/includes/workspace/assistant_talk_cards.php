@@ -1011,7 +1011,7 @@ function ws_talk_change_card($change, $icon)
         'compare'     => ($here && !$bulk && !$mcp && (($action !== 'create') || $cut) && !empty($compare) && empty($change['hidden'])) ? $compare : array(),
         // A card of a kind with rows: every row under "Compare".
         'table'       => ($here && !$mcp && (!$folds || $sets) && empty($change['hidden'])) ? ws_talk_change_table($change) : null,
-    );
+    ) + (!empty($change['beside']) ? array('said' => $change['beside']) : array());
 }
 
 /**
@@ -1482,7 +1482,7 @@ function ws_talk_twin_lines($viewer, $talk, $message_id)
  * person who pressed (ws_change_apply()'s warnings): said, a list of text,
  * the bookings a leave falls on with their label and url. What the card says
  * already (its choices, what was found, the account's ways in) is left out;
- * with nothing left the card has no said. Pure.
+ * with nothing left the card stays as it is. Pure.
  *
  * @param array $card   ws_talk_change_card()
  * @param array $answer the data of ws_ai_change_apply: warnings, bookings
@@ -1490,7 +1490,7 @@ function ws_talk_twin_lines($viewer, $talk, $message_id)
  */
 function ws_talk_card_said($card, $answer)
 {
-    $there = array_merge((array) ($card['chosen'] ?? array()), (array) ($card['found']['lines'] ?? array()), array_column((array) ($card['ways_in']['pieces'] ?? array()), 'text'));
+    $there = ws_change_said_there($card);
     $bookings = $answer['bookings'] ?? null;
     $said = array();
 

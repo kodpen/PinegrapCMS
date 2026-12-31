@@ -111,6 +111,7 @@ function pg_staff_load($file, array $only = array())
 
 pg_staff_load('ad_click_ids.php');
 pg_staff_load('ad_conversions.php');
+require PG_FUNCTIONS_DIR . '/includes/fn/payment_unanswered.php';
 pg_staff_load('cart_recovery.php');
 pg_staff_load('privacy.php', array('pg_consent_staff_session'));
 pg_staff_load('lead_journey.php', array('pg_lead_session_is_staff'));
@@ -119,7 +120,7 @@ $left = time() - 8 * 3600;
 
 foreach (array(
 	'CREATE TABLE config_text (name TEXT PRIMARY KEY, value TEXT)',
-	"CREATE TABLE orders (id INTEGER PRIMARY KEY, contact_id INT, user_id INT DEFAULT 4, status TEXT DEFAULT 'incomplete', type TEXT DEFAULT 'online', order_date INT, reference_code TEXT, currency_code TEXT DEFAULT 'TRY', charged_currency TEXT DEFAULT '', payment_currency_code TEXT DEFAULT '', order_number TEXT DEFAULT '', billing_email_address TEXT DEFAULT 'ece@example.com', billing_phone_number TEXT DEFAULT '', billing_country TEXT DEFAULT '')",
+	"CREATE TABLE orders (id INTEGER PRIMARY KEY, contact_id INT, user_id INT DEFAULT 4, status TEXT DEFAULT 'incomplete', type TEXT DEFAULT 'online', order_date INT, reference_code TEXT, currency_code TEXT DEFAULT 'TRY', charged_currency TEXT DEFAULT '', transaction_id TEXT DEFAULT '', payment_currency_code TEXT DEFAULT '', order_number TEXT DEFAULT '', billing_email_address TEXT DEFAULT 'ece@example.com', billing_phone_number TEXT DEFAULT '', billing_country TEXT DEFAULT '')",
 	'CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INT, product_id INT, product_name TEXT, quantity INT, price INT, saved_for_later INT DEFAULT 0)',
 	'CREATE TABLE products (id INTEGER PRIMARY KEY, enabled INT, inventory INT, backorder INT, inventory_quantity INT, minimum_quantity INT)',
 	'CREATE TABLE contacts (id INTEGER PRIMARY KEY, email_address TEXT)',

@@ -270,7 +270,7 @@ function pg_sw_list_search_record_sql($columns, $query)
 
             case 'submitter_name':
                 $sql[] = "EXISTS (SELECT 1 FROM contacts contact_q
-                                  WHERE contact_q.id = forms.contact_id
+                                  WHERE contact_q.id = forms.contact_id" . pg_contact_since_sql('forms', null) . "
                                     AND " . pg_sw_submitter_name_sql('contact_q') . " LIKE '" . e(pg_list_like_pattern($query)) . "')";
                 break;
 

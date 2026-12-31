@@ -52,9 +52,8 @@ function ws_personal_plan_contact_save($viewer, $plan_id, $contact_id)
 
     db("UPDATE ws_personal_plans SET contact_id = '" . (int) $pick['contact_id'] . "', updated_at = '" . time() . "'
         WHERE id = '" . (int) $plan['id'] . "' AND user_id = '" . $user_id . "'");
-    $plan['contact_id'] = (int) $pick['contact_id'];
 
-    return array('ok' => true, 'contact' => ws_event_contact_of($viewer, $plan));
+    return array('ok' => true, 'contact' => ws_event_contact_of($viewer, array('contact_id' => (int) $pick['contact_id'])));
 }
 
 /**

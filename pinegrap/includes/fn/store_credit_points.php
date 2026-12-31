@@ -770,12 +770,12 @@ function pg_credit_points_take_back($user_id, $points, $order_number)
  *
  * @param int  $points
  * @param int  $user_id
- * @param bool $open  false once a restore gave the points back
- * @return string  '' for no points or no account
+ * @param bool $open  false once a restore gave the points back, or none of them
+ * @return string  '' for no points taken or no account
  */
 function pg_credit_points_record_note($points, $user_id, $open = true)
 {
-    if (((int) $points <= 0) || ((int) $user_id <= 0)) {
+    if ((((int) $points <= 0) && $open) || ((int) $user_id <= 0)) {
         return '';
     }
 
@@ -927,9 +927,29 @@ function pg_credit_points_order_cancelled(array $order)
 }
 
 /**
+ * The points a restore gives back of those the cancellation took: not those
+ * of units refunded while the order was cancelled, whose refund noted the
+ * lines and took no points (pg_order_refund_book()). Pure.
+ *
+ * @param int   $recorded pg_credit_points_record_open()'s points
+ * @param array $lines    pg_credit_points_order_lines()
+ * @param array $notes    notes of the refunds made after the record
+ * @return int
+ */
+function pg_credit_points_of_restore($recorded, array $lines, array $notes)
+{
+    $units = pg_credit_points_screen_noted(array_filter($notes, function ($note) {
+        return pg_credit_points_marked(array($note)) === 0;
+    }));
+
+    return max(0, (int) $recorded - pg_credit_points_of_lines($lines, $units, true));
+}
+
+/**
  * A restore gives back the reward points the order's cancellation recorded,
  * to the account they came from, and closes the record. The recorded figure
- * is given, not today's. What came off a points card comes back as points,
+ * is given, not today's, less the units refunded since
+ * (pg_credit_points_of_restore()). What came off a points card comes back as points,
  * the card stays as it is. An order cancelled without a record gives none.
  *
  * @param array $order  id, order_number
@@ -944,16 +964,19 @@ function pg_credit_points_order_restored(array $order)
             return 0;
         }
 
+        $notes = db_values("SELECT notes FROM order_refunds WHERE (order_id = '" . (int) $order['id'] . "') AND (refund_type = 'refund') AND (id > '" . (int) $record['id'] . "') AND (notes LIKE '%lines:%')");
+        $points = pg_credit_points_of_restore($record['points'], pg_credit_points_order_lines($order['id']), is_array($notes) ? $notes : array());
+
         // Closed first, guarded by the open note: of two at once one gives.
         $closed = db_q(
             "UPDATE order_refunds SET notes = ? WHERE id = ? AND notes = ?",
-            array(pg_credit_points_record_note($record['points'], $record['user_id'], false), (int) $record['id'], $record['notes']));
+            array(pg_credit_points_record_note($points, $record['user_id'], false), (int) $record['id'], $record['notes']));
 
-        if (!$closed || (mysqli_affected_rows(db::$con) !== 1)) {
+        if (!$closed || (mysqli_affected_rows(db::$con) !== 1) || ($points <= 0)) {
             return 0;
         }
 
-        $given = db_q("UPDATE user SET user_reward_points = user_reward_points + ? WHERE user_id = ?", array($record['points'], $record['user_id']));
+        $given = db_q("UPDATE user SET user_reward_points = user_reward_points + ? WHERE user_id = ?", array($points, $record['user_id']));
 
         // Not written: the record stays open. An account deleted since has
         // nobody to give the points to.
@@ -969,9 +992,9 @@ function pg_credit_points_order_restored(array $order)
 
         log_activity(pg_log_lang(array(
             'string' => 'Reward points of order #{var:1} given back: {var:2} points.',
-            'vars'   => array(pg_order_log_number($order), $record['points']))));
+            'vars'   => array(pg_order_log_number($order), $points))));
 
-        return $record['points'];
+        return $points;
     });
 }
 

@@ -458,7 +458,7 @@ function ws_order_money_write($viewer, $action, $order_id, $values, $seen = arra
  * @param array $viewer
  * @param int   $order_id
  * @param array $values
- * @return array ok, error, made, told
+ * @return array ok, error, made, told, kinds
  */
 function ws_order_paid_write($viewer, $order_id, $values)
 {
@@ -476,7 +476,8 @@ function ws_order_paid_write($viewer, $order_id, $values)
         pg_order_cancel_unlock($order_id);
     }
 
-    return ($why !== '') ? array('ok' => false, 'error' => $why) : array('ok' => true, 'error' => '', 'made' => null, 'told' => array(lang('Payment recorded.')));
+    return ($why !== '') ? array('ok' => false, 'error' => $why) : array('ok' => true, 'error' => '', 'made' => null)
+        + ws_change_said_told(array(array(array('order' => (int) $order_id), array(lang('Payment recorded.')))));
 }
 
 /**
@@ -487,7 +488,7 @@ function ws_order_paid_write($viewer, $order_id, $values)
  * @param array $viewer
  * @param int   $order_id
  * @param array $values
- * @return array ok, error, made, told
+ * @return array ok, error, made, told, kinds
  */
 function ws_order_credit_write($viewer, $order_id, $values)
 {
@@ -499,19 +500,19 @@ function ws_order_credit_write($viewer, $order_id, $values)
     }
 
     $vars = array(pg_return_money_text($done['amount'], $read['state']['order']), pg_return_money_text($done['credit']));
-    $told = array($done['mailed']
+    $told = array(array(array('order' => (int) $order_id), array($done['mailed']
         ? lang(array('string' => 'The refund of {var:1} was given as store credit of {var:2}. The customer was told by e-mail.', 'vars' => $vars))
-        : lang(array('string' => 'The refund of {var:1} was given as store credit of {var:2}, but the e-mail to the customer could not be sent.', 'vars' => $vars)));
+        : lang(array('string' => 'The refund of {var:1} was given as store credit of {var:2}, but the e-mail to the customer could not be sent.', 'vars' => $vars)))));
 
     // Store credit whose receipt is not tied to the order is still on the
     // customer's account; whoever sees the documents card is told.
     if (defined('ERP_ENABLED') && ERP_ENABLED && !empty($viewer['erp'])) {
         require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
         require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_flow.php');
-        $told = array_values(array_filter(array($told[0], erp_order_credit_message((int) $order_id)), 'strlen'));
+        $told[] = array(array('order' => (int) $order_id, 'erp_account' => 0), array(erp_order_credit_message((int) $order_id)));
     }
 
-    return array('ok' => true, 'error' => '', 'made' => null, 'told' => $told);
+    return array('ok' => true, 'error' => '', 'made' => null) + ws_change_said_told($told);
 }
 
 /**

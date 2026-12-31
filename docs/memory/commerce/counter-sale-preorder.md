@@ -18,7 +18,9 @@ module: counter_handover
 - View Order says how many can be handed over and how many are still on pre-order. "Hand over the goods" (`hand_over_goods.php`) writes `shipped_quantity`, in parts too, never more than was set aside. A form opened before another hand-over changes nothing (its hidden `was`). It waits for a return or a refund being saved for the order, as the take-back does (`pg_counter_locked()`).
 - One recorded by mistake is taken back: `counter-sale-take-back.md`.
 - A line whose proof the buyer has not approved is not handed over: the approval or a refund frees it (`order-line-proofs-delivery-note.md`).
-- A refund by lines needs a payment through a service: a cash sale has no door for a unit not handed over (#23899).
+
+## What if the buyer does not want a unit that waits?
+- Refund on View Order, by lines, with the ERP on: `counter-sale-refund-by-lines.md` (#23899). The unit waits no more, and goods that come in are not kept for it.
 
 ## What do the other screens say?
 - The receipt shows the pre-order while a unit waits. A return takes what was handed over ("1 of 3 sent"); a cancelled sale gives back what was set aside, nothing for units that never came.

@@ -190,6 +190,31 @@ function test_order_refund_rights_note_markers()
 	pg_assert_contains('in_array((int) $expired_gift_card[\'id\'], $refunded_gift_cards, true)', $restore);
 }
 
+// A refund settled while its order was cancelled names its lines and no
+// cards, which the cancellation had expired: a restore leaves as many stopped.
+function test_order_refund_rights_cards_refunded_while_cancelled()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_rights.php');
+
+	$card = function ($id, $item, $number, $balance = 1000) {
+		return array('id' => $id, 'order_item_id' => $item, 'quantity_number' => $number, 'amount' => 1000, 'balance' => $balance, 'expiration_date' => '2026-12-30');
+	};
+	$cards = array($card(1, 11, 1), $card(2, 11, 2), $card(3, 12, 1));
+	$ids = function ($notes, $kept, $of = null, $day = '2026-12-31') use ($cards) {
+		return pg_order_refund_cards_unmarked(($of === null) ? $cards : $of, array_map(function ($note) use ($day) {
+			return array('notes' => $note, 'day' => $day);
+		}, $notes), $kept, '2026-12-31');
+	};
+
+	pg_assert_same(array(2), $ids(array('lines:11=1'), array(11 => 1, 12 => 1)), 'the last unit\'s card');
+	pg_assert_same(array(2, 1, 3), $ids(array('lines:11=1', 'lines:11=1', 'lines:12=1'), array(11 => 0, 12 => 0)), 'one refund after the other');
+	pg_assert_same(array(), $ids(array('gift-cards:9 lines:11=1'), array(11 => 1, 12 => 1)), 'a refund that names its cards');
+	pg_assert_same(array(), $ids(array(), array(11 => 2, 12 => 1)), 'no refund');
+	pg_assert_same(array(), $ids(array('lines:12=1'), array(12 => 0), array($card(3, 12, 1, 200))), 'a used card is nobody\'s to take');
+	pg_assert_same(array(), $ids(array('lines:11=1'), array(11 => 1), null, '2026-12-30'), 'valid on the day of the refund, which kept it');
+	pg_assert_contains('pg_order_refund_cards_unmarked(', pg_test_function_source('pg_order_refund_cards_stopped_ids'));
+}
+
 // The list cancels without the order's box, so what was already spent from
 // the cards the orders sold is said with the outcome, in one sentence.
 function test_order_refund_rights_used_cards_of_cancelled_orders()

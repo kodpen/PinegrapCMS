@@ -27,7 +27,7 @@ function test_custom_form_closed_for_visitors_only()
 function test_custom_form_closed_asked_before_the_form_is_drawn()
 {
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
-	$body = substr($source, strpos($source, 'function _render_system_widget_custom_form('), 9000);
+	$body = substr($source, strpos($source, 'function _render_system_widget_custom_form('), 12000);
 	$closed = strpos($body, 'pg_cf_form_closed($cf_page_row, $mode)');
 	pg_assert_true($closed !== false, 'the renderer asks');
 	pg_assert_true(strpos($body, 'SELECT form_name, enabled,') !== false, 'with the form\'s switch read');

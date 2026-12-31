@@ -852,7 +852,7 @@ function pg_order_export_order_cells(array $order, array $answers, array $look, 
 
     foreach (array('transaction_id', 'authorization_code', 'special_offer_code', 'reference_code', 'tracking_code', 'utm_source', 'utm_medium',
         'utm_campaign', 'utm_term', 'utm_content', 'member_id', 'affiliate_code') as $name) {
-        $cells[] = csv_cell($order[$name]);
+        $cells[] = csv_cell(($name === 'transaction_id') ? pg_payment_unanswered_shown($order[$name]) : $order[$name]);
     }
 
     if ($look['currency']) {

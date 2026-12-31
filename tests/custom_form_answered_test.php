@@ -97,7 +97,7 @@ function test_cf_answered_asked_by_both_draws_and_the_post()
 	pg_assert_true(strpos($classic, 'pg_cf_answered_screen(') !== false, 'the classic page');
 
 	$widgets = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
-	$body = substr($widgets, strpos($widgets, 'function _render_system_widget_custom_form('), 9000);
+	$body = substr($widgets, strpos($widgets, 'function _render_system_widget_custom_form('), 12000);
 	$asked = strpos($body, 'pg_cf_answered_screen(');
 	pg_assert_true($asked !== false, 'the designed form');
 	pg_assert_true(strpos($body, "_confirmation'] === 'true'") < $asked, 'after the confirmation of the answer just sent');

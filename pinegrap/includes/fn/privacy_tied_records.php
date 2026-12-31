@@ -234,7 +234,8 @@ function pg_privacy_message_about($about)
 
 /**
  * Messages with the contact and the account of the record each is about,
- * where the message names no contact itself. A message about an order or a
+ * where the message names no contact itself, and the name on it (about_name;
+ * an ERP account's is mostly a company's and is not read). A message about an order or a
  * form went to its own customer only when the record carries the address or
  * number it was sent to: a guest's ticket or a note to staff goes to
  * somebody else.
@@ -281,6 +282,7 @@ function pg_privacy_message_owners(array $rows)
         if (($owner !== null) && (!isset($sent_to[$one['table']]) || in_array((string) $row['value'], $to, true) || in_array(pg_privacy_normalize_email($row['value']), $to, true))) {
             $rows[$index]['contact_id'] = (int) $owner['contact_id'];
             $rows[$index]['user_id'] = (int) $owner['user_id'];
+            $rows[$index]['about_name'] = ($one['table'] === 'erp_accounts') ? '' : (string) $owner['name'];
         }
     }
 

@@ -237,7 +237,8 @@ function pg_privacy_people_own(array $mine, array $others)
  * The tables a person is looked up in by address, number or a key of them,
  * and how each says whose a record is: email (the address column), contact,
  * user, name (columns, or SQL where a column alone would mislead), about (the
- * column that names the record a message was sent about). One person's
+ * column that names the record a message was sent about), profile (the name a
+ * sender gave themselves, which is no name of theirs). One person's
  * address alone takes every row of a table with by_address. A table that is
  * not here says nothing of the person.
  *
@@ -272,7 +273,7 @@ function pg_privacy_address_owners()
         'email_recipients'      => array('contact' => 'contact_id'),
         'feedback_responses'    => array('contact' => 'contact_id'),
         'whatsapp_outbox'       => array('contact' => 'contact_id', 'about' => 'reference'),
-        'whatsapp_inbox'        => array('contact' => 'contact_id'),
+        'whatsapp_inbox'        => array('contact' => 'contact_id', 'profile' => 'profile_name'),
         'sms_outbox'            => array('about' => 'reference'),
         'mail_outbox'           => array('about' => 'properties'),
         'membership_activations' => array('contact' => 'contact_id', 'user' => 'user_id'),
@@ -465,7 +466,8 @@ function _pg_privacy_people_live($table, $column, array $ids)
 
 /**
  * The records of a table that hold one of some values, each with whose it
- * is: id, value, contact_id, user_id, name.
+ * is: id, value, contact_id, user_id, name; profile of a table that has one,
+ * about_name of messages.
  *
  * @param string $table
  * @param string $column
@@ -502,7 +504,7 @@ function _pg_privacy_address_rows($table, $column, array $values, $only = '')
     $rows = (array) db_items("SELECT id, " . $column . " AS value,
             " . ((isset($owners['contact']) && $has($owners['contact'])) ? $owners['contact'] : '0') . " AS contact_id,
             " . ((isset($owners['user']) && $has($owners['user'])) ? $owners['user'] : '0') . " AS user_id,
-            " . ($names ? "CONCAT_WS(' ', " . implode(', ', $names) . ")" : "''") . " AS name" . (($about !== '') ? ", created_at AS made, " . $about . " AS about" : '') . "
+            " . ($names ? "CONCAT_WS(' ', " . implode(', ', $names) . ")" : "''") . " AS name" . ((isset($owners['profile']) && $has($owners['profile'])) ? ", " . $owners['profile'] . " AS profile" : '') . (($about !== '') ? ", created_at AS made, " . $about . " AS about" : '') . "
         FROM `" . $table . "`
         WHERE " . $where . (($only !== '') ? ' AND ' . $only : ''));
 
@@ -548,11 +550,16 @@ function _pg_privacy_address_ids($table, array $rows, array $meant, array $at = 
     $left = array();
     $by = array();
 
+    if (!empty($meant['by_number'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_numbers.php');
+    }
+
     foreach (pg_privacy_tied_since($table, $rows) as $row) {
+        $row = empty($meant['by_number']) ? $row : pg_privacy_number_named($table, $row);
         $by_name = $name_first && (pg_privacy_name_fold($row['name']) !== '');
         $is = pg_privacy_row_is_meant($by_name ? 0 : pg_privacy_held_contact($table, $row, $meant), $by_name ? 0 : (int) $row['user_id'], $row['name'], $meant, $live);
 
-        if (($is === null) && in_array(mb_strtolower((string) $row['value']), $own, true)) {
+        if (($is === null) && (in_array(mb_strtolower((string) $row['value']), $own, true) || (!empty($meant['by_number']) && ($row['profile'] !== '') && in_array($row['profile'], $meant['profiles'], true)))) {
             $is = true;
         }
 
@@ -901,7 +908,7 @@ function pg_privacy_people_fields(array $people, $ticked, $address_only, $id = '
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_numbers.php');
     }
 
-    $number_row = !is_array($number) ? '' : $row('number_only', '1', $number['ticked'], lang('Also the records that carry only the phone number'), pg_privacy_number_text($number))
+    $number_row = !is_array($number) ? '' : $row('number_only', '1', $number['ticked'], lang('Also the records that carry only the phone number'), trim(pg_privacy_number_text($number) . ' ' . pg_privacy_number_named_text($number['named'] ?? 0)))
         . '<input type="hidden" name="number_shown" value="1">';
 
     // Only a number is shared: the person is clear, nobody else is listed.
@@ -997,7 +1004,8 @@ function pg_privacy_people_hidden(array $input)
 
 /**
  * The card of the export and erasure screens that asks who is meant; ''
- * when neither the address nor a number is shared.
+ * when neither the address nor a number is shared. Records of the number
+ * under another name are said where there is no tick to say it beside.
  *
  * @param string $action  the screen the form goes to
  * @param array  $found   pg_privacy_export_find()
@@ -1009,8 +1017,13 @@ function pg_privacy_people_hidden(array $input)
  */
 function pg_privacy_people_card($action, array $found, array $input, $sent, $left)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_numbers.php');
+    $named_text = (empty($found['choose']) && empty($found['people']['number'])) ? pg_privacy_number_named_text($found['number']['named'] ?? 0) : '';
+    $named_text = ($named_text !== '') ? '
+            <div class="alert theme-warning">' . h($named_text) . '</div>' : '';
+
     if (empty($found['people'])) {
-        return '';
+        return $named_text;
     }
 
     $hidden = '';
@@ -1021,7 +1034,7 @@ function pg_privacy_people_card($action, array $found, array $input, $sent, $lef
 
     $left_text = empty($found['choose']) ? pg_privacy_address_left_text($left) : '';
 
-    return '
+    return $named_text . '
             <div class="card mb-12">
                 <div class="card-body">'
         . (($sent && !empty($found['choose'])) ? '<div class="alert theme-danger" role="alert">' . h($found['people']['people'] ? pg_privacy_people_none_text() : lang('Nothing is ticked. Nobody is named at this address any more: only its records can be ticked.')) . '</div>' : '')

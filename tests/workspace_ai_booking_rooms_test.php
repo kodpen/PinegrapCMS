@@ -181,7 +181,7 @@ function test_workspace_ai_booking_rooms_closed_one_names_its_bookings()
 
 	$write = pg_test_function_source('ws_ai_br_write');
 	pg_assert_true(strpos($write, 'ws_ai_br_left(') < strpos($write, 'api_booking_room_save('), 'counted against the room as it was');
-	pg_assert_contains("'told' => array(\$left)", $write);
+	pg_assert_contains("ws_change_said_told(array(array(array('booking' => 0), array(\$left))))", $write, 'by the right to the bookings');
 }
 
 // A card waits over midnight: the days that went by are no change of the room.

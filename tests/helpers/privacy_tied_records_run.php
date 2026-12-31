@@ -91,6 +91,7 @@ function pg_privacy_erase_tables()
 	return array(
 		'sms_outbox'         => array('find' => array('recipient' => 'phones')),
 		'whatsapp_outbox'    => array('find' => array('recipient' => 'phones', 'contact_id' => 'contact_ids')),
+		'whatsapp_inbox'     => array('find' => array('from_number' => 'phones', 'contact_id' => 'contact_ids')),
 		'waiting_tickets'    => array('find' => array('contact_id' => 'contact_ids', 'email' => 'emails', 'phone' => 'phones')),
 		'feedback_responses' => array('find' => array('contact_id' => 'contact_ids', 'person_hash' => 'feedback_hashes')),
 		'email_recipients'   => array('find' => array('contact_id' => 'contact_ids', 'email_address' => 'emails')),
@@ -118,6 +119,7 @@ foreach (array(
 	'CREATE TABLE orders (id INT, billing_first_name TEXT, billing_last_name TEXT, billing_email_address TEXT, billing_phone_number TEXT, billing_country TEXT, contact_id INT, user_id INT, order_date INT)',
 	'CREATE TABLE sms_outbox (id INT, created_at INT, recipient TEXT, reference TEXT)',
 	'CREATE TABLE whatsapp_outbox (id INT, created_at INT, recipient TEXT, contact_id INT, reference TEXT)',
+	'CREATE TABLE whatsapp_inbox (id INT, received_at INT, from_number TEXT, profile_name TEXT, contact_id INT)',
 	'CREATE TABLE waiting_tickets (id INT, name TEXT, email TEXT, phone TEXT, contact_id INT, joined_at INT)',
 	'CREATE TABLE feedback_responses (id INT, person_hash TEXT, contact_id INT, created_at INT)',
 	'CREATE TABLE email_recipients (id INT, email_address TEXT, contact_id INT)',
@@ -162,6 +164,17 @@ foreach (array(
 	"INSERT INTO forms VALUES (101, 7, 1, 0, 1, 300), (102, 7, 1, 0, 1, 300), (103, 7, 0, 0, 1, 300), (104, 7, 2, 0, 1, 300)",
 	"INSERT INTO form_fields VALUES (201, 7, 'email_address', 'email address'), (202, 7, '', 'email address')",
 	"INSERT INTO form_data VALUES (301, 101, 0, 201, 'line@example.com'), (302, 102, 0, 202, 'line@example.com'), (303, 103, 0, 202, 'line@example.com'), (304, 0, 11, 205, 'line@example.com'), (305, 0, 17, 205, 'line@example.com')",
+	// Numbers: Berk's, with records in Ayşe's name; Can's alone; Deniz's, with
+	// WhatsApp names; Eda's; two without a name; a family's.
+	"INSERT INTO contacts (id, first_name, last_name, email_address, mobile_phone) VALUES (6, 'Berk', 'Su', 'berk@example.com', '0171 5000001'), (8, 'Can', 'Tan', 'can@example.com', '0171 5000002'), (9, 'Deniz', 'Ak', 'deniz@example.com', '0171 5000003'),
+		(10, 'Eda', 'Oz', 'eda@example.com', '0171 5000004'), (11, '', '', 'nameless@example.com', '0171 5000005'), (12, '', '', 'nobody@example.com', '0171 5000006'), (13, 'Fatma', 'Un', 'fatma@example.com', '0171 5000007'), (14, 'Galip', 'Un', 'galip@example.com', '0171 5000007')",
+	"INSERT INTO orders VALUES (701, 'Ayşe', 'Er', 'ayse@example.com', '01715000001', 'DE', 0, 0, 300)",
+	"INSERT INTO waiting_tickets VALUES (601, 'Ayşe Er', '', '491715000001', 0, 300), (602, 'BERK  su', '', '491715000001', 0, 300), (603, 'can tan', '', '491715000002', 0, 300), (604, 'Ali Er', '', '491715000005', 0, 300), (605, 'Ali Er', '', '491715000006', 0, 300), (606, 'Veli Er', '', '491715000006', 0, 300)",
+	"INSERT INTO sms_outbox VALUES (611, 300, '491715000001', NULL), (612, 300, '491715000001', 'order:701:shipped'), (613, 300, '491715000002', NULL), (614, 300, '491715000002', 'erp_overdue:408'), (615, 300, '491715000005', NULL), (616, 300, '491715000006', NULL)",
+	'ALTER TABLE erp_accounts ADD COLUMN title TEXT DEFAULT \'\'',
+	"INSERT INTO erp_accounts VALUES (408, '', 0, 300, 'Tan Ltd')",
+	"INSERT INTO whatsapp_inbox VALUES (621, 300, '491715000001', '', 0), (622, 300, '491715000002', '', 0), (623, 300, '491715000003', 'Dnz', 9), (624, 300, '491715000003', 'DNZ', 0), (625, 300, '491715000003', 'deniz ak', 0), (626, 300, '491715000003', 'Yildiz AS', 0), (627, 300, '491715000003', '', 0),
+		(628, 300, '491719000000', 'eda abla', 10), (629, 300, '491715000004', 'Eda Abla', 0), (630, 300, '491715000007', 'Un ailesi', 13), (631, 300, '491715000007', 'Un ailesi', 14), (632, 300, '491715000007', 'Un ailesi', 0)",
 	"INSERT INTO record_revisions VALUES (1, 101, '{\"201\":[\"Line@example.com\"]}'), (2, 102, '{\"201\":[\"line@example.com\"],\"202\":[\"line@example.com\"]}'), (3, 103, '{\"202\":[\"line@example.com\"]}')",
 ) as $sql) {
 	state::$pdo->exec($sql);
@@ -215,6 +228,22 @@ function taken(array $input, $table = '')
 	return $got;
 }
 
+/** What a number's records come to: those taken, and what is said of the rest. */
+function of_number(array $input)
+{
+	$got = taken($input);
+	$number = pg_privacy_export_find($input)['number'] ?? null;
+
+	return array(
+		'asked'    => is_array($number),
+		'taken'    => array_merge($got['waiting_tickets'], $got['sms_outbox'], $got['whatsapp_inbox']),
+		'left'     => $number['left'] ?? 0,
+		'named'    => $number['named'] ?? 0,
+		'profiles' => $number['profiles'] ?? 0,
+		'marked'   => function_exists(__NAMESPACE__ . '\\pg_privacy_number_left') ? pg_privacy_number_left(array('number' => $number)) : array(),
+	);
+}
+
 $got = array('bora' => taken(array('contact_id' => 2)), 'by_address' => taken(array('email' => 'line@example.com')), 'ayla' => taken(array('contact_id' => 1)));
 /** The key of a name, as the form of its tick sends it. */
 function tick($name)
@@ -233,4 +262,11 @@ $got['name'] = array(
 $got['lines'] = function_exists(__NAMESPACE__ . '\\pg_privacy_tied_contact_lines') ? pg_privacy_tied_contact_lines(array('line@example.com'), array(2)) : array();
 $got['accounts'] = function_exists(__NAMESPACE__ . '\\pg_privacy_tied_accounts')
 	? pg_privacy_tied_accounts(array('meant' => pg_privacy_whose(pg_privacy_export_find(array('contact_id' => 2))), 'emails' => array('line@example.com'))) : array();
+$got['number'] = array();
+
+foreach (array('berk' => array('contact_id' => 6), 'ayse' => array('email' => 'ayse@example.com'), 'can' => array('contact_id' => 8), 'deniz' => array('contact_id' => 9), 'eda' => array('contact_id' => 10), 'one_name' => array('contact_id' => 11), 'two_names' => array('contact_id' => 12), 'fatma' => array('contact_id' => 13)) as $who => $input) {
+	$got['number'][$who] = of_number($input);
+	$got['number'][$who . '_ticked'] = of_number($input + array('number_only' => true));
+}
+
 echo json_encode($got);

@@ -259,6 +259,16 @@ function pg_test_functions_define(array $named, $namespace = '', $change = null,
 	}
 
 	$functions = pg_test_functions_followed($named, $own);
+
+	// What a write has to say goes through the pure functions of one file.
+	$said = 'includes/workspace/change_said.php';
+
+	if (!isset($named[$said]) && preg_match_all('/\bws_change_said_\w+(?=\()/', implode("\n", $functions), $used)) {
+		$functions += pg_test_functions_followed(array($said => array_filter(array_values(array_unique($used[0])), function ($name) use ($prefix) {
+			return !function_exists($prefix . $name);
+		})), $own);
+	}
+
 	$code = implode("\n", $functions);
 
 	foreach (array_keys($functions) as $name) {

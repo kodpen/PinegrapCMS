@@ -6,7 +6,7 @@ module: calendar_event_waits, calendar_event_back, contacts
 
 ## What happens to a parcel recorded while an order's Tracking Numbers are being applied?
 - It stays. `ws_change_write_order()` sends the numbers the proposal was laid against (`$record['__tracking_numbers']`) as `tracking_numbers_shown`, as View Order does, so `pg_shipment_prune()` removes only those (#20110). Before, a parcel an import, the API or View Order recorded between the check and the write was removed.
-- The answer names such a parcel in one sentence (the writer's `notice`: the decision and the warning beside the card).
+- The answer names such a parcel in one sentence (the writer's `notice`: the card and the answer, by the reader's right, [[workspace-change-said-by-right]]).
 
 ## When does a proposal to delete a contact get refused?
 - When a user account or an ERP account holds the contact, or a finished order of it has no invoice yet (#22804; its number is told to the asker alone): `ws_change_delete_blocked()` asks `pg_contact_delete_refusals()` when the proposal is made and when it is applied, and `ws_change_write_contact()` asks again before the DELETE. The sentences are the shared ones of Edit Contact (#19128).

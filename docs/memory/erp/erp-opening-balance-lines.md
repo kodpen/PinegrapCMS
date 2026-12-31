@@ -25,7 +25,7 @@ module: erp_opening_lines, erp_opening_lines_form
 
 ## Who reads the lines?
 - The aging report, its CSV and API, the dashboard's Receivables and Payables: `erp_opening_lines_joined()` puts the open lines among the invoices. The invoice list does not show them, so such an account's figures are not linked to it.
-- What money is unallocated: `erp_aging_unallocated()`, `erp_account_open_deposits()` and the late fee's history (`erp_held_money_histories()`) count a line as an open document.
+- What money is unallocated: `erp_aging_unallocated()`, `erp_account_open_deposits()` and the late fee's history (`erp_held_money_histories()`) count a line as an open document; the fee sets that money against an older line first (`erp-late-fee.md`).
 - The overdue reminders: `erp-opening-lines-reminders.md`.
 - The statement names each by its number and due date; the receipt's paper lists it with its number.
 - A receipt in the API: `settlements[].opening_line_id`, with `invoice_id` 0. Allocating to a line through the API is not there.

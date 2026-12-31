@@ -26,6 +26,6 @@ module: order_under_payment, payment_earlier, cart_link_owner
 | iyzico, Pay with iyzico | taken for another total | its page or bank step open | `FAILURE`, closed |
 | PayTR | other total or part returned | inquiry says 004 (not found) | wholly returned |
 
-- No answer, no keys or an answer nobody can read: `open`.
+- No answer, no keys or an answer nobody can read: `open`. So is an order marked as sent to a gateway that cannot be asked (`payment-unanswered-mark.md`).
 
 Test: `tests/order_under_payment_test.php`. Related: commerce/cart-link-order-owner.md, commerce/payment-asked-before-close.md, commerce/order-completion-from-payment.md

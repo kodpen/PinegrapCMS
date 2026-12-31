@@ -25119,6 +25119,7 @@
                     });
 
                     self.foundNode(card, done, change.found);
+                    self.besideNode(card, change.beside);
 
                     // Applied at once within the agent's tier: a member who
                     // may change the record puts it back for 7 days.
@@ -25133,8 +25134,8 @@
 
                                 undo.disabled = true;
 
-                                api('ws_agent_change_undo', { change_id: change.id }).then(function () {
-                                    toast(t('change_undo_done'), 'success');
+                                api('ws_agent_change_undo', { change_id: change.id }).then(function (answer) {
+                                    changeApplied(answer, t('change_undo_done'));
                                     self.sync();
                                 }).catch(function (error) {
                                     undo.disabled = false;
@@ -25147,12 +25148,13 @@
                     }
                 } else if (change.status === 'undone') {
                     card.appendChild(el('div', 'ws-draft-done', t('change_undone', change.undone_by, change.undone) + ((change.bulk && change.bulk.said) ? ' ' + change.bulk.said : '')));
+                    self.besideNode(card, change.beside);
                 } else if (change.status === 'dismissed') {
                     card.appendChild(el('div', 'ws-draft-done', (change.error && !change.decided_by) ? change.error : t('change_dismissed', change.decided_by)));
                 } else if (change.status === 'stale') {
                     card.appendChild(el('div', 'ws-draft-done fg-emphasis-warning', change.proposer ? t('proposal_change_stale', change.proposer) : proposerText(message, self.channel, { ai: 'ai_change_stale', claude: 'change_stale', named: 'proposal_change_stale' })));
                 } else if (change.status === 'failed') {
-                    card.appendChild(el('div', 'ws-draft-done fg-emphasis-danger', t('change_failed', change.error)));
+                    card.appendChild(el('div', 'ws-draft-done fg-emphasis-danger', change.hidden ? change.error : t('change_failed', change.error)));
                 }
 
                 box.appendChild(card);
@@ -25163,6 +25165,28 @@
 
         // What was found on an applied card: how many on its line, each in a
         // list under it, and the asker's button that has them mended.
+        // What the write had to say beside the change, as the server gives it
+        // to this reader (change_said.php).
+        besideNode: function (card, lines) {
+            if (!lines || !lines.length) {
+                return;
+            }
+
+            var list = card.appendChild(el('ul', 'pg-text-meta mt-1 mb-0'));
+
+            lines.forEach(function (one) {
+                var item = list.appendChild(el('li', '', one.text));
+
+                if (one.url) {
+                    var link = el('a', '', one.label);
+
+                    link.href = one.url;
+                    item.appendChild(document.createTextNode(' '));
+                    item.appendChild(link);
+                }
+            });
+        },
+
         foundNode: function (card, line, found) {
             var self = this;
 

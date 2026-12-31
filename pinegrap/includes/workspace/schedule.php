@@ -1617,12 +1617,19 @@ function ws_event_department_of($scope, $row, $can_edit)
  * hidden when they may not, so the form keeps it without telling who it is.
  *
  * @param array $viewer
- * @param array $event a ws_events row
- * @return array|null id, label, hidden; null when it names nobody
+ * @param array $event the row of an item or of a plan; only contact_id
+ *                     for a contact just picked, which has no day
+ * @return array|null id, label, hidden; null when it names nobody, or an
+ *                    earlier holder of the contact's number
  */
 function ws_event_contact_of($viewer, $event)
 {
     $contact_id = (int) ($event['contact_id'] ?? 0);
+
+    if (isset($event['created_at']) && !pg_contact_since_holds($contact_id, (int) $event['created_at'])) {
+        return null;
+    }
+
     $row = ($contact_id > 0) ? db_item("SELECT id, first_name, last_name, company, email_address, business_country FROM contacts WHERE id = '" . $contact_id . "'") : null;
 
     if (!is_array($row)) {

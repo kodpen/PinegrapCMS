@@ -263,7 +263,8 @@ function ws_erp_make_lines_text($lines, $products)
  * @param string     $action
  * @param array|null $record
  * @param array      $values
- * @return array ok, error, id, notice (the units the stock did not hold), told (the orders that waited)
+ * @return array ok, error, id, notice (the units the stock did not hold),
+ *               told (the orders that waited), kinds (change_said.php)
  */
 function ws_change_write_erp_make($viewer, $action, $record, $values)
 {
@@ -296,11 +297,11 @@ function ws_change_write_erp_make($viewer, $action, $record, $values)
 
     $place = pg_stock_has_locations() ? (string) pg_stock_location_name(pg_stock_default_location()) : '';
 
-    // The decision names the products already, so their units go into it; the
-    // orders that took some are told to who pressed alone.
-    return array('ok' => true, 'error' => '', 'id' => $id,
-        'notice' => implode("\n", ws_erp_make_plain(erp_stock_shortage_texts((array) $done['short'], $place, 'erp_stock_counts.php', ($action === 'create') ? 'make_saved' : 'make_undone'))),
-        'told' => ws_erp_make_plain(erp_stock_waiting_notices()));
+    $short = ws_erp_make_plain(erp_stock_shortage_texts((array) $done['short'], $place, 'erp_stock_counts.php', ($action === 'create') ? 'make_saved' : 'make_undone'));
+    $told = ws_change_said_told(array(array(array('order' => 0, 'product' => 0), erp_stock_waiting_notices())));
+
+    return array('ok' => true, 'error' => '', 'id' => $id, 'notice' => implode("\n", $short), 'told' => $told['told'],
+        'kinds' => $told['kinds'] + ws_change_said_kinds($short, array('erp_make' => $id, 'product' => 0)));
 }
 
 /**
