@@ -6,7 +6,8 @@
  * typed into a button label is kept (written with the editing command, read
  * back as a plain space), a label of a colour, date or file input does not
  * open the browser's chooser, bound text does not advertise a double-click
- * edit, and the canvas document carries the same <html lang> as the export.
+ * edit, Ctrl+S in a text being written saves it and leaves it open, and the
+ * canvas document carries the same <html lang> as the export.
  * The helpers are cut out of assets/js/style_designer.src.js and run under Node
  * with stub documents; on a machine without Node those cases are skipped.
  *
@@ -194,6 +195,154 @@ function test_designer_inline_text_doc_lang()
 // Where the helpers are wired in: the canvas document, the export and the
 // code view print the same lang; both Space branches use the shared helper;
 // the canvas click guard stops a chooser label; the hint skips bound text.
+// Ctrl+S in a text being written. $kind 'label' types in the label span of a
+// button (_createVirtualText()), 'text' in a plain text and 'rich' in a rich
+// one (setupInlineEditing()); each expression in $steps answers one value.
+// null without Node.
+function designer_inline_text_test_save($kind, $steps)
+{
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		return null;
+	}
+
+	$source = designer_inline_text_test_source();
+	$inline = designer_inline_text_test_fn($source, 'setupInlineEditing');
+	$from = strpos($inline, 'var origText = ');
+	$to = strpos($inline, 'item.el._sdEditKeydown = _ieKeydown;');
+	pg_assert_true(($from !== false) && ($to !== false) && ($from < $to), 'the in-place edit session is found');
+
+	$script = 'var tree = { props: { text: "old" } }, node = tree, undoStack = [], saves = [], observer = null, edited = 0;'
+		. 'function saveState() { undoStack.push(node.props.text); }'
+		. 'function updateUndoRedoState() {} function renderProperties() {} function renderHtmlTree() {} function renderCanvas() {}'
+		. 'function _sdTreeRefresh() {} function _sdLivePreviewSchedule() {} function _sdRenderNode() {}'
+		. 'function _sdSharedMarkEdited() { edited++; } function _sdInlineSelect() {} function _sdMayEdit() { return true; }'
+		. 'function _sdInsertEditSpace() {} function _ensureRteToolbar() { return { style: {} }; }'
+		. 'function _sdInlinePlainText(s) { return String(s); } function _sdTextIsBound() { return false; }'
+		. 'function _sdInlineEditValue(el) { return el._text; }'
+		. 'function _sdKeyTyped() { return true; }'
+		// The save takes what the tree holds.
+		. 'function _sdSaveShortcut() { saves.push(node.props.text); }'
+		. 'function setTimeout() {}'
+		. 'function Obs(fn) { observer = fn; this.observe = function () {}; this.disconnect = function () { observer = null; }; }'
+		. 'var canvasDoc = {}, canvasIframe = { contentWindow: { MutationObserver: Obs } };'
+		. 'function stubEl() { var el = { _text: "old", _on: {}, _attr: {}, style: {}, isConnected: true, tagName: "SPAN", ownerDocument: {},'
+		. '  addEventListener: function (t, f) { (el._on[t] = el._on[t] || []).push(f); }, setAttribute: function (k, v) { el._attr[k] = v; },'
+		. '  removeAttribute: function (k) { delete el._attr[k]; }, closest: function () { return null; }, focus: function () {},'
+		. '  fire: function (t, e) { (el._on[t] || []).slice().forEach(function (f) { f.call(el, e); }); }, blur: function () { el.fire("blur", {}); } };'
+		. ' ["textContent", "innerHTML"].forEach(function (k) { Object.defineProperty(el, k, { get: function () { return el._text; }, set: function (v) { el._text = v; } }); });'
+		. ' return el; }'
+		. designer_inline_text_test_fn($source, '_sdKeyLetter')
+		. (strpos($source, 'function _sdIsSaveKey(') !== false ? designer_inline_text_test_fn($source, '_sdIsSaveKey') : '')
+		. substr($source, $f = strpos($source, '    function _sdShortcutKeydown('), strpos($source, '            // View mode: every shortcut below', $f) - $f) . '}'
+		. designer_inline_text_test_fn($source, '_createVirtualText')
+		. 'var el;'
+		. ($kind === 'label'
+			? 'el = _createVirtualText({ createElement: stubEl, createRange: function () { throw 1; } }, node);'
+				. ' el.fire("dblclick", { preventDefault: function () {}, stopPropagation: function () {} });'
+			: 'el = stubEl(); (function (item, isRichText) { var keepsMarkup = false, _labelFor = null, _chrome = [], _restoreChrome = function () {};'
+				. ' el.contentEditable = "true"; ' . substr($inline, $from, $to - $from) . ' })({ el: el, prop: "text" }, ' . ($kind === 'rich' ? 'true' : 'false') . ');')
+		. 'function type(t) { el._text = t; if (observer) observer(); return t; }'
+		. 'function open() { return el.contentEditable === "true" || el._attr.contenteditable === "true"; }'
+		// A key goes to the text first, then to the canvas unless stopped.
+		. 'function key(k, mods) { var e = { key: k, code: "", stopped: false, prevented: false,'
+		. '  preventDefault: function () { e.prevented = true; }, stopPropagation: function () { e.stopped = true; } };'
+		. ' Object.keys(mods || {}).forEach(function (m) { e[m] = mods[m]; });'
+		. ' el.fire("keydown", e); if (!e.stopped && e.key !== "Escape") _sdShortcutKeydown(e); return e; }'
+		. 'var ctrl = { ctrlKey: true }, cmd = { metaKey: true };'
+		. 'console.log(JSON.stringify([' . implode(',', array_map(function ($c) {
+			return '(' . $c . ')';
+		}, $steps)) . ']));';
+
+	$file = tempnam(sys_get_temp_dir(), 'pginlinesave');
+	file_put_contents($file, $script);
+	$out = array();
+	exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	unlink($file);
+
+	pg_assert_same(0, $code, $kind . ': ' . implode("\n", $out));
+
+	return json_decode(implode("\n", $out), true);
+}
+
+// The key reaches the editor's one save, once, with the words just typed;
+// the browser's own dialog stays closed and the text stays open.
+function test_designer_inline_text_save_key_saves()
+{
+	foreach (array('label', 'text', 'rich') as $kind) {
+		$answer = designer_inline_text_test_save($kind, array(
+			'type("one"), key("s", ctrl).prevented',
+			'saves.slice()',
+			'open()',
+			'edited > 0',
+			'type("two"), key("S", cmd).prevented',
+			'saves.slice()',
+			'open()',
+		));
+
+		if ($answer === null) {
+			return;
+		}
+
+		pg_assert_same(array(true, array('one'), true, true, true, array('one', 'two'), true), $answer, $kind . ': Ctrl+S and Cmd+S save the typed words once and leave the text open');
+	}
+}
+
+// Every other key stays with the text.
+function test_designer_inline_text_save_key_alone_passes()
+{
+	foreach (array('label', 'text', 'rich') as $kind) {
+		$answer = designer_inline_text_test_save($kind, array(
+			'["z", "n", "y"].map(function (k) { return key(k, ctrl).stopped; })',
+			'["n", "s", "Delete", "Backspace", "ArrowUp"].map(function (k) { return key(k).stopped; })',
+			'key("s", { ctrlKey: true, altKey: true }).stopped',
+			'saves.length',
+		));
+
+		if ($answer === null) {
+			return;
+		}
+
+		pg_assert_same(array(array(true, true, true), array(true, true, true, true, true), true, 0), $answer, $kind . ': the other keys do not reach the canvas');
+	}
+}
+
+// After a save Escape goes back to the saved words, not to the ones before
+// them, and the undo steps still lead back to the first text.
+function test_designer_inline_text_escape_after_save()
+{
+	foreach (array('label', 'text', 'rich') as $kind) {
+		$answer = designer_inline_text_test_save($kind, array(
+			'type("one"), key("s", ctrl), key("Escape"), [el._text, node.props.text, undoStack]',
+		));
+
+		if ($answer === null) {
+			return;
+		}
+
+		pg_assert_same(array(array('one', 'one', array('old'))), $answer, $kind . ': Escape right after a save keeps the saved words');
+
+		$answer = designer_inline_text_test_save($kind, array(
+			'type("one"), key("s", ctrl), type("two"), key("Escape"), [el._text, node.props.text, undoStack]',
+		));
+		pg_assert_same(array(array('one', 'one', array('old'))), $answer, $kind . ': Escape takes back only what was typed after the save');
+
+		$answer = designer_inline_text_test_save($kind, array(
+			'type("one"), key("s", ctrl), type("two"), el.blur(), [node.props.text, undoStack]',
+		));
+		pg_assert_same(array(array('two', array('old', 'one'))), $answer, $kind . ': the words typed after the save are a step of their own');
+
+		$answer = designer_inline_text_test_save($kind, array(
+			'key("s", ctrl), el.blur(), [saves, node.props.text, undoStack]',
+			'edited',
+		));
+		pg_assert_same(array(array(array('old'), 'old', array()), 0), $answer, $kind . ': a save with nothing typed leaves no undo step');
+	}
+}
+
 function test_designer_inline_text_wiring()
 {
 	$source = designer_inline_text_test_source();

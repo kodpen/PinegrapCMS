@@ -48,6 +48,7 @@ function db_items($sql) { return db($sql)->fetchAll(PDO::FETCH_ASSOC); }
 function db_item($sql) { $rows = db_items($sql); return $rows ? $rows[0] : null; }
 function db_value($sql) { $row = db_item($sql); return $row ? reset($row) : null; }
 function pg_schema_has($table, $column = '') { return true; }
+function pg_contact_since_sql($table, $contacts, $alias = '', $keep = '') { return ''; }
 function pg_session_signed_in() { global $pg_unproven_input; return !empty($pg_unproven_input['signed_in']); }
 function pg_session_user_id($session) { return 5; }
 function pg_user_email_verified_at_column() { return true; }

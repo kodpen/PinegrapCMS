@@ -494,6 +494,9 @@ function pg_feature_pages_write($style_id, $user, $starters)
     require_once(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
     pg_designer_resolve_tab_refs($pages, $tab_ids);
     pg_designer_resolve_page_tab_refs($pages, $tab_id_map, $tab_ids);
+    // The new design's own header or footer may hold a form.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_widget_settle.php');
+    foreach ($tab_ids as $page_id) pg_form_page_settle($page_id, (int)$user['id']);
     if (function_exists('pg_search_index_refresh_soon')) pg_search_index_refresh_soon();
     return $out;
 }

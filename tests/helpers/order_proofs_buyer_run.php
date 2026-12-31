@@ -58,6 +58,7 @@ class db
 	public static $queries = 0;
 }
 
+function pg_order_item_preorder_ready() { return false; }
 function lang($value)
 {
 	foreach (is_array($value) ? $value['vars'] : array() as $at => $var) {

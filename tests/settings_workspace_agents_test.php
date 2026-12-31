@@ -108,7 +108,7 @@ function test_settings_workspace_agents_form_shows_the_kind_fields()
 
 	// No form of its own: fields by id, named buttons in the drawer's foot.
 	pg_assert_contains("return 'ws_agent[' . \$id . '][' . \$field . ']';", $form, 'the names');
-	pg_assert_contains("return '<div class=\"ws-agent-form\">' . \$body . '</div>';", $form, 'no form of its own');
+	pg_assert_contains("return '<div class=\"ws-agent-form\">' . \$mark . \$body . '</div>';", $form, 'no form of its own');
 	pg_assert_false(strpos($form, '<form') !== false, 'never a form');
 	pg_assert_false(strpos($form, 'ws_agents_settings_buttons($agent') !== false, 'the buttons stand in the drawer\'s foot');
 	$buttons = settings_workspace_agents_test_function('includes/workspace/agents_settings.php', 'ws_agents_settings_buttons');
@@ -125,8 +125,8 @@ function test_settings_workspace_agents_save_module()
 	$save = settings_workspace_agents_test_source('includes/settings/workspace_assistants.save.php');
 
 	pg_assert_contains("post_value('ws_agent_save')", $save, 'the drawer\'s save');
-	pg_assert_contains("\$liveform->mark_error('ws_agent[' . \$ws_agent_id . '][' .", $save, 'a refusal is marked on the drawer\'s field');
-	pg_assert_true(strpos($save, '$ws_agent = ws_agents_settings_check(') < strpos($save, '$ws_refused = ws_claude_settings_save('), 'the agent is checked before anything is written');
+	pg_assert_contains("\$liveform->mark_error('ws_agent[' . \$ws_agents['refused']['id'] . '][' .", $save, 'a refusal is marked on the drawer\'s field');
+	pg_assert_true(strpos($save, '$ws_agents = ws_agent_window_check(') < strpos($save, '$ws_refused = ws_claude_settings_save('), 'the agent is checked before anything is written');
 	pg_assert_true(strpos($save, '    ws_digest_save($ws_digest);') < strpos($save, '    $ws_saved_id = ws_agents_settings_write($ws_viewer, $ws_agent, $ws_standing);'), 'and written with the rest');
 
 	foreach (array('agent_delete', 'agent_request_cancel', 'agent_request_retry', 'agent_request_knock') as $action) {

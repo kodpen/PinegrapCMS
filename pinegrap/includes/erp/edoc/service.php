@@ -1234,6 +1234,8 @@ function erp_edoc_invoice_provider_cancel($invoice_id, $reason = '', $user_id = 
             updated_at = '" . time() . "'
         WHERE id = '" . $invoice_id . "'");
 
+    erp_remainder_follows_edoc($invoice_id, true, (int) $user_id);
+
     log_activity(pg_log_lang(array('string' => 'erp invoice ({var:1}) was taken back at {var:2}', 'vars' => array((string) $invoice['full_number'], (string) erp_edoc_info($provider)['label']))));
 
     if (function_exists('erp_event_invoice')) {
@@ -1695,6 +1697,8 @@ function erp_edoc_invoice_poll($invoice_id)
     $set = array_merge($set, $gone);
 
     erp_query("UPDATE erp_invoices SET " . implode(', ', $set) . " WHERE id = '" . $invoice_id . "'");
+
+    erp_remainder_follows_edoc($invoice_id, ($status !== $before) || ($gone !== array()));
 
     // The card the provider put the invoice on, when the account has none yet.
     if (!empty($result['party']) && is_array($result['party']) && function_exists('erp_edoc_account_link_from_invoice')) {

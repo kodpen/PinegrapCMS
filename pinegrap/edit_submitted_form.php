@@ -1047,6 +1047,7 @@ if (!$_POST) {
                 rss_field,
                 label,
                 type,
+                multiple,
                 wysiwyg,
                 contact_field,
                 required,
@@ -1085,8 +1086,14 @@ if (!$_POST) {
         $stored_answers = array();
         $untouched_answers = array();
 
-        foreach (db_items("SELECT form_field_id, data FROM form_data WHERE form_id = '" . (int) $id . "' ORDER BY id") as $stored_row) {
+        $stored_files = array();
+
+        foreach (db_items("SELECT form_field_id, data, file_id FROM form_data WHERE form_id = '" . (int) $id . "' ORDER BY id") as $stored_row) {
             $stored_answers[(int) $stored_row['form_field_id']][] = (string) $stored_row['data'];
+
+            if ((int) $stored_row['file_id'] > 0) {
+                $stored_files[(int) $stored_row['form_field_id']] = true;
+            }
         }
 
         $site_rule_kinds = $submitted_forms_manager ? array() : pg_reference_visitor_kinds(pg_coll_field_kinds((int) $page_id), $stored_answers, $liveform);
@@ -1210,12 +1217,16 @@ if (!$_POST) {
             }
 
             $not_asked = false;
+            $keeps_file = false;
 
             if (($field['type'] != 'file upload') && ($field['type'] != 'signature')) {
                 $stored_answer = $stored_answers[(int) $field['id']] ?? array();
                 $not_asked = pg_submitted_form_not_asked($liveform->get_field_value($field['id']), $stored_answer);
 
-                if ($not_asked || pg_submitted_form_answer_untouched($field, $liveform->get_field_value($field['id']), $stored_answer)) {
+                $untouched = pg_submitted_form_answer_untouched($field, $liveform->get_field_value($field['id']), $stored_answer, isset($stored_files[(int) $field['id']]));
+                $keeps_file = $untouched && isset($stored_files[(int) $field['id']]);
+
+                if ($not_asked || $untouched) {
                     $untouched_answers[] = $field['id'];
                 }
             } else if ($field['type'] == 'file upload') {
@@ -1234,10 +1245,12 @@ if (!$_POST) {
             // saved for later a form somebody completed meanwhile,
             // then determine if field appeared on form and should be required.
             // Staff correcting a complete submission are not asked for the
-            // answer to a question its sender never saw.
+            // answer to a question its sender never saw, and a file given
+            // while the question asked for one is an answer.
             if (
                 $field['required']
                 and !$spared
+                and !$keeps_file
                 and
                 (
                     $liveform->field_in_session('complete_button')

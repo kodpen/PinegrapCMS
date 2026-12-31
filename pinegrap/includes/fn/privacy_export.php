@@ -949,9 +949,18 @@ function pg_privacy_export_find(array $input)
     $live = array_intersect($found['person']['contact_ids'], array_keys($contacts));
     $held = pg_privacy_held_numbers($found['person']['contact_ids'], $live);
     $lines = pg_privacy_old_lines($found['person']['emails'], array_diff($found['person']['contact_ids'], $live, array_keys($held)));
-    $kept = pg_privacy_old_kept($lines, $contacts, pg_privacy_address_kept($found['person']['emails']));
+    // So does a name on a record of the address that no contact and no account
+    // holds: whoever had the address before may have left it.
+    $names = pg_privacy_address_names($found['person']['emails']);
+    $named = array_values($contacts);
 
-    if (($kept === null) && !pg_privacy_people_shared($contacts)) {
+    foreach ($names as $one) {
+        $named[] = array('first_name' => $one['counts'] ? $one['name'] : '');
+    }
+
+    $kept = pg_privacy_old_kept($lines, $named, pg_privacy_address_kept($found['person']['emails']));
+
+    if (($kept === null) && !pg_privacy_people_shared($named)) {
         return pg_privacy_people_with_numbers(pg_privacy_old_add($found, $lines, $held), $input);
     }
 
@@ -960,7 +969,7 @@ function pg_privacy_export_find(array $input)
         _pg_privacy_export_in('user_email', $found['person']['emails']),
     )));
 
-    $found = pg_privacy_people_narrow(array('person' => $found['person'], 'users' => $users, 'contacts' => $contacts), pg_privacy_export_seed($input), $input, $kept);
+    $found = pg_privacy_people_narrow(array('person' => $found['person'], 'users' => $users, 'contacts' => $contacts), pg_privacy_export_seed($input), $input, $kept, $names);
 
     return pg_privacy_people_with_numbers(pg_privacy_old_add($found, $lines, $held), $input);
 }
@@ -1001,10 +1010,11 @@ function pg_privacy_export_collect(array $found, $operator_id = 0, $sent_to = ''
     $contact_ids = pg_privacy_scope_plain_contacts(array('contact_ids' => $person['contact_ids']) + pg_privacy_old_scope($found));
     $emails = $person['emails'];
     $limit = pg_privacy_export_row_limit();
-    // Who is meant when several people share the address, null otherwise: a
-    // record found by an address, a number or a key of one goes through it.
-    $meant = isset($found['meant']) ? $found['meant'] : null;
+    // Who is meant: a record found by an address, a number or a key of one
+    // goes through it.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_people.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_tied_records.php');
+    $meant = pg_privacy_whose($found);
     // The rows tied to the person's contacts, or to the number of one that
     // was deleted before.
     $old = $found['old']['rows'] ?? array();
@@ -1514,10 +1524,10 @@ function pg_privacy_export_collect(array $found, $operator_id = 0, $sent_to = ''
     if (pg_schema_has('customer_rhythm', 'customer_key')) {
         // A rhythm is worked out over every order of an address: with a
         // shared one it is several people's.
-        $rhythm_shared = is_array($meant) && !$meant['address_only'];
+        $rhythm_shared = !$meant['address_only'];
         $rhythm_keys = pg_privacy_customer_keys($rhythm_shared ? $meant['own'] : $emails, $person['contact_ids']);
         $rhythm_where = _pg_privacy_export_any(array(
-            _pg_privacy_export_in('customer_key', $rhythm_keys),
+            !empty($meant['one']) ? pg_privacy_address_where('customer_rhythm', 'customer_key', $rhythm_keys, $meant) : _pg_privacy_export_in('customer_key', $rhythm_keys),
             $rhythm_shared ? '' : $by_contact('customer_rhythm'),
         ));
 
@@ -1681,7 +1691,7 @@ function pg_privacy_export_collect(array $found, $operator_id = 0, $sent_to = ''
         $tokens = pg_person_marks($emails);
 
         $consent_where = _pg_privacy_export_any(array(
-            pg_privacy_address_where('consent_log', 'person_token', $tokens, is_array($meant) ? array('own' => pg_person_marks($meant['own'])) + $meant : null),
+            pg_privacy_address_where('consent_log', 'person_token', $tokens, array('own' => pg_person_marks($meant['own'])) + $meant),
             _pg_privacy_export_in('user_id', $user_ids),
             $by_contact('consent_log'),
         ));
@@ -1712,7 +1722,7 @@ function pg_privacy_export_collect(array $found, $operator_id = 0, $sent_to = ''
     // The bounce record of the person's addresses: whether mail to them is
     // stopped and why (includes/fn/mail_bounces.php).
     if (pg_schema_has('mail_bounces', 'suppressed')) {
-        $bounce_where = pg_privacy_address_where('mail_bounces', 'address', pg_mail_bounce_spellings_of($emails), is_array($meant) ? array('own' => pg_mail_bounce_spellings_of($meant['own'])) + $meant : null);
+        $bounce_where = pg_privacy_address_where('mail_bounces', 'address', pg_mail_bounce_spellings_of($emails), array('own' => pg_mail_bounce_spellings_of($meant['own'])) + $meant);
         $sections['mail_bounces'] = _pg_privacy_export_select("SELECT id, address, kind, source, soft_count, first_at, last_at, message_id, campaign_id, suppressed, cleared_at FROM mail_bounces WHERE " . $bounce_where . " ORDER BY id", ($bounce_where !== '') ? array(1) : array());
     }
 
@@ -2041,8 +2051,8 @@ function pg_privacy_export_document_mail(array $row, $own, array $emails)
  * @param int[]    $contact_ids
  * @param string[] $emails
  * @param bool     $has_type  whether orders.type exists
- * @param array|null $meant   who is meant when the address is shared; the
- *                            orders are then read, so it is no longer pure
+ * @param array|null $meant   pg_privacy_whose(); the orders are then read, so
+ *                            it is no longer pure
  * @return string  '' when there is nothing to look for
  */
 function pg_privacy_export_orders_where(array $user_ids, array $contact_ids, array $emails, $has_type, $meant = null)
@@ -2168,7 +2178,7 @@ function pg_privacy_export_named_rows(array $cells)
  * @param int[]    $user_ids
  * @param int[]    $contact_ids
  * @param string[] $emails
- * @param array|null $meant  who is meant when the address is shared
+ * @param array|null $meant  pg_privacy_whose()
  * @param int[]    $held  requests left out: kept for their answer alone
  * @param array    $old   rows of pg_privacy_old_records()
  * @return string  a SELECT without LIMIT, '' when the person has nothing to find them by
@@ -2181,7 +2191,7 @@ function pg_privacy_export_requests_sql(array $user_ids, array $contact_ids, arr
     $where = _pg_privacy_export_any(array(
         is_array($meant) ? pg_privacy_address_where('privacy_requests', 'email', $emails, $meant) : _pg_privacy_export_in('email', $emails),
         // A request is tied to a contact by its address alone.
-        is_array($meant) ? '' : pg_privacy_contact_rows_where('privacy_requests', $contact_ids, $old),
+        (is_array($meant) && empty($meant['one'])) ? '' : pg_privacy_contact_rows_where('privacy_requests', $contact_ids, $old),
         _pg_privacy_export_in('user_id', _pg_privacy_export_ids($user_ids)),
     ));
 

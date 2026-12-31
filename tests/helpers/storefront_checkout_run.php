@@ -94,7 +94,7 @@ function pg_buyer($set = null) { static $buyer = null; $buyer = ($set === null) 
 function api_ok($data, $status = 200) { throw new Answered((string) $status); }
 function pg_market_cart_place($set) {}
 // The first step of the answer: the call was taken.
-function pg_stock_hold_release($order_id) { throw new Answered('taken'); }
+function pg_stock_hold_release_left($order_id) { throw new Answered('taken'); }
 function db_item($sql) { return api_row($sql); }
 function pg_checkout_tax_number($number, $country) { return trim($number); }
 

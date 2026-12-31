@@ -276,6 +276,41 @@ function pg_counter_handover_read($order_item_id)
 }
 
 /**
+ * Runs a change of a line's handed over units under its order's return and
+ * refund locks: a return or a refund saved meanwhile would count on the same
+ * units.
+ *
+ * @param int      $order_item_id
+ * @param callable $change        given the order's id; answers why not
+ * @return string what $change answered, or that a refund is being saved
+ */
+function pg_counter_locked($order_item_id, callable $change)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns.php');
+
+    $order_id = (int) db_value("SELECT order_id FROM order_items WHERE id = '" . (int) $order_item_id . "'");
+    $locks = array();
+    $refusal = null;
+
+    foreach (pg_return_refund_lock_names($order_id) as $lock) {
+        if ((int) db_value("SELECT GET_LOCK('" . e($lock) . "', 5)") !== 1) {
+            $refusal = lang('A return or a refund is being saved for this order. Try again in a moment.');
+            break;
+        }
+
+        $locks[] = $lock;
+    }
+
+    $refusal = $refusal ?? $change($order_id);
+
+    foreach (array_reverse($locks) as $lock) {
+        db_value("SELECT RELEASE_LOCK('" . e($lock) . "')");
+    }
+
+    return $refusal;
+}
+
+/**
  * Hands units of a line over: they count as sent from now on. The line must
  * still stand where the screen read it, so two people at two tills hand a
  * unit over once.
@@ -287,6 +322,14 @@ function pg_counter_handover_read($order_item_id)
  * @return string '' when it was done, else why not, plain text
  */
 function pg_counter_hand_over($order_item_id, $units, $was, $log_user)
+{
+    return pg_counter_locked($order_item_id, function () use ($order_item_id, $units, $was, $log_user) {
+        return _pg_counter_hand_over($order_item_id, $units, $was, $log_user);
+    });
+}
+
+/** pg_counter_hand_over() under the order's locks. */
+function _pg_counter_hand_over($order_item_id, $units, $was, $log_user)
 {
     $order_item_id = (int) $order_item_id;
     $units = (int) $units;
@@ -461,30 +504,9 @@ function pg_counter_take_back_refusal($order_id, $line)
  */
 function pg_counter_take_back($order_item_id, $units, $was, $log_user)
 {
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns.php');
-
-    $order_item_id = (int) $order_item_id;
-    $order_id = (int) db_value("SELECT order_id FROM order_items WHERE id = '" . $order_item_id . "'");
-
-    // A return or a refund saved meanwhile would count on the same units.
-    $locks = array();
-
-    foreach (pg_return_refund_lock_names($order_id) as $lock) {
-        if ((int) db_value("SELECT GET_LOCK('" . e($lock) . "', 5)") !== 1) {
-            $refusal = lang('A return or a refund is being saved for this order. Try again in a moment.');
-            break;
-        }
-
-        $locks[] = $lock;
-    }
-
-    $refusal = $refusal ?? _pg_counter_take_back($order_id, $order_item_id, (int) $units, (int) $was, $log_user);
-
-    foreach (array_reverse($locks) as $lock) {
-        db_value("SELECT RELEASE_LOCK('" . e($lock) . "')");
-    }
-
-    return $refusal;
+    return pg_counter_locked($order_item_id, function ($order_id) use ($order_item_id, $units, $was, $log_user) {
+        return _pg_counter_take_back($order_id, (int) $order_item_id, (int) $units, (int) $was, $log_user);
+    });
 }
 
 /** pg_counter_take_back() under the order's locks. */

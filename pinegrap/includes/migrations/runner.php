@@ -201,6 +201,33 @@ function install_migration_file($number) {
 
 }
 
+// Whether the step of a version is not on the server although the version has one, as an upload
+// that stopped or skipped a file leaves it. A version without a file is a code-only release
+// otherwise, so only the versions install_heavy_tables() names, or $stepped, are known to have one.
+function install_step_missing($number, $stepped = array()) {
+
+	if ((!isset(install_heavy_tables()[$number]) && !in_array($number, $stepped, true)) || (install_migration_file($number) !== '')) {
+
+		return false;
+
+	}
+
+	install_include_legacy();
+
+	return !function_exists(install_upgrade_function($number));
+
+}
+
+// What the operator does about a version's file that is missing or cut.
+function install_step_file_text($number) {
+
+	return lang(array(
+		'string' => 'The file {var:1} did not reach the server whole. Upload it again from the software package into the same folder on the server, then start again.',
+		'vars' => array('includes/migrations/' . $number . '.php')
+	));
+
+}
+
 // Loads the file of a version. A syntax error in the file is a ParseError in PHP 7+, which
 // is caught here and reported with the file and line, so a broken migration stops its own
 // version and nothing else.
@@ -221,7 +248,8 @@ function install_load_migration($number) {
 	} catch (Throwable $e) {
 
 		throw new InstallUpgradeException(
-			basename($path) . ' ' . lang(array('string' => 'line {var:1}', 'vars' => $e->getLine())) . ': ' . $e->getMessage());
+			(($e instanceof ParseError) ? install_step_file_text($number) . ' ' : '')
+				. basename($path) . ' ' . lang(array('string' => 'line {var:1}', 'vars' => $e->getLine())) . ': ' . $e->getMessage());
 
 	}
 
@@ -1940,6 +1968,12 @@ function install_run_upgrades($versions, $from_key, $options = array()) {
 
 			try {
 
+				if (install_step_missing($number, isset($options['stepped']) ? $options['stepped'] : array())) {
+
+					throw new InstallUpgradeException(install_step_file_text($number));
+
+				}
+
 				install_load_migration($number);
 
 				$function = install_upgrade_function($number);
@@ -2381,7 +2415,9 @@ function install_count_label($count) {
 // the current user; ALL PRIVILEGES on everything or on this database is the usual case,
 // on a name pattern (`shop\_%`) what phpMyAdmin gives (includes/fn/install_grants.php).
 // Returns array('state' => ok|warning|unknown, 'missing' => array()).
-function install_check_grants() {
+//
+// $database and $required are the ones of the upgrade when left out.
+function install_check_grants($database = null, $required = null) {
 
 	$rows = array();
 
@@ -2422,8 +2458,8 @@ function install_check_grants() {
 
 	return pg_install_grants_state(
 		$rows,
-		defined('DB_DATABASE') ? DB_DATABASE : '',
-		array('SELECT', 'INSERT', 'UPDATE', 'DELETE', 'CREATE', 'DROP', 'ALTER', 'INDEX'),
+		($database !== null) ? $database : (defined('DB_DATABASE') ? DB_DATABASE : ''),
+		($required !== null) ? $required : array('SELECT', 'INSERT', 'UPDATE', 'DELETE', 'CREATE', 'DROP', 'ALTER', 'INDEX'),
 		((int) $settings['lower_case_table_names'] !== 0),
 		(strtoupper($settings['partial_revokes']) === 'ON')
 	);

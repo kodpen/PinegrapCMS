@@ -205,6 +205,8 @@ function pg_payment_stripe_prepare($order, $amount)
 
 function pg_payment_stripe_authorize($order, $amount, $payment)
 {
+    $payment = (is_array($payment) ? $payment : array()) + pg_payment_order_keeps($order);
+
     return pg_payment_stripe_authorize_with($order, $amount, $payment, pg_payment_stripe_settings(), 'pg_payment_stripe_request');
 }
 
@@ -212,13 +214,17 @@ function pg_payment_stripe_earlier($order, $amount, $context)
 {
     $settings = pg_payment_stripe_order_settings(pg_payment_stripe_settings(), $order);
 
-    // An order keeps a PaymentIntent only once its card was confirmed and the
-    // visitor sent to the bank (pg_payment_started_order_values()).
+    // An order keeps its PaymentIntent from before the card is confirmed.
     if ($settings['secret_key'] === '') {
         return pg_payment_earlier_unknown('Stripe', (int) pg_payment_stripe_order_value($order, 'id'), pg_payment_stripe_order_value($order, 'transaction_id'), pg_payment_no_keys_message());
     }
 
     $earlier = pg_payment_stripe_earlier_with($order, $amount, $settings, 'pg_payment_stripe_request');
+
+    // Another service takes the new payment, or none does.
+    if ($earlier['open'] !== null) {
+        $earlier = pg_payment_stripe_open_ended($order, $earlier, $settings, 'pg_payment_stripe_request');
+    }
 
     return ($earlier['answer'] !== null) ? $earlier['answer'] : array('success' => true, 'status' => 'none', 'log' => $earlier['log']);
 }
@@ -960,6 +966,184 @@ function pg_payment_stripe_charge_call($http, $settings, $params, $idempotency_k
 }
 
 /**
+ * Whether a PaymentIntent waits for a card: nothing was taken with it.
+ * A confirmation still under way at Stripe reads the same. Pure.
+ *
+ * @param array $intent
+ * @return bool
+ */
+function pg_payment_stripe_intent_open($intent)
+{
+    return in_array($intent['status'] ?? '', array('requires_payment_method', 'requires_confirmation'), true);
+}
+
+/**
+ * Ends a PaymentIntent that took nothing. One that was taken meanwhile is not
+ * given back here: Stripe refuses, and it is asked about again.
+ *
+ * @param string   $intent_id
+ * @param array    $settings
+ * @param callable $http
+ * @return string '' once it is cancelled, else why it is not
+ */
+function pg_payment_stripe_end_open($intent_id, $settings, $http)
+{
+    $call = pg_payment_stripe_call($http, $settings, 'POST', '/v1/payment_intents/' . $intent_id . '/cancel', array('cancellation_reason' => 'abandoned'));
+
+    if ($call['ok'] && (($call['body']['status'] ?? '') === 'canceled')) {
+        return '';
+    }
+
+    return ($call['message'] !== '') ? $call['message'] : 'HTTP ' . $call['status'];
+}
+
+/**
+ * Ends the open PaymentIntent pg_payment_stripe_earlier_with() found.
+ *
+ * @param array    $order
+ * @param array    $earlier
+ * @param array    $settings
+ * @param callable $http
+ * @return array as pg_payment_stripe_earlier_with(), with nothing open: an
+ *               unclear answer while Stripe does not end it
+ */
+function pg_payment_stripe_open_ended($order, $earlier, $settings, $http)
+{
+    $intent_id = (string) $earlier['open']['id'];
+    $refusal = pg_payment_stripe_end_open($intent_id, $settings, $http);
+    $earlier['open'] = null;
+
+    if ($refusal !== '') {
+        $earlier['answer'] = pg_payment_earlier_unknown('Stripe', (int) pg_payment_stripe_order_value($order, 'id'), $intent_id, $refusal);
+    }
+
+    return $earlier;
+}
+
+/**
+ * Whether an open PaymentIntent is what a new one would be. One made for a
+ * Customer is not: the new card has a Customer of its own. Pure.
+ *
+ * @param array $intent
+ * @param array $params what the new one would be created with
+ * @return bool
+ */
+function pg_payment_stripe_open_fits($intent, $params)
+{
+    $types = is_array($intent['payment_method_types'] ?? null) ? $intent['payment_method_types'] : array();
+    $wanted = $params['payment_method_types'];
+    sort($types);
+    sort($wanted);
+
+    return ((int) ($intent['amount'] ?? 0) === $params['amount'])
+        && (strtolower((string) ($intent['currency'] ?? '')) === $params['currency'])
+        && ((string) ($intent['capture_method'] ?? '') === ($params['capture_method'] ?? 'automatic'))
+        && empty($intent['customer']) && empty($intent['setup_future_usage'])
+        && !isset($params['customer']) && ($types === $wanted);
+}
+
+/**
+ * Pays an order in two calls: the PaymentIntent is created, the order keeps
+ * its id ($payment['opened']), and only then is it confirmed. Whatever
+ * happens to the second answer, the next try finds the payment by that id.
+ *
+ * @param array      $order
+ * @param int        $amount    hundredths
+ * @param array      $payment   opened, dropped: pg_payment_order_keeps()
+ * @param array      $params    what the intent is created with
+ * @param array      $confirm   what it is confirmed with
+ * @param array      $keys      create, confirm: the calls' idempotency keys,
+ *                              the second one completed with the intent's id
+ * @param array|null $open      the order's open intent, taken again when it fits
+ * @param callable   $words     what the visitor reads of a refused call: (call)
+ * @param array      $settings
+ * @param callable   $http
+ * @param array      $page_step pg_payment_stripe_intent_answer()
+ * @return array an answer
+ */
+function pg_payment_stripe_pay_with($order, $amount, $payment, $params, $confirm, $keys, $open, $words, $settings, $http, $page_step = array())
+{
+    $refused = function ($call) use ($order, $words) {
+        return pg_payment_stripe_refused($order, $words($call), $call['message'], $call['code'], array(), $call['type']);
+    };
+    $intent_id = '';
+
+    if ($open !== null) {
+        if (pg_payment_stripe_open_fits($open, $params)) {
+            $intent_id = (string) $open['id'];
+        } else {
+            $ended = pg_payment_stripe_open_ended($order, array('open' => $open, 'answer' => null), $settings, $http);
+
+            if ($ended['answer'] !== null) {
+                return $ended['answer'];
+            }
+        }
+    }
+
+    $made = ($intent_id === '');
+
+    if ($made) {
+        $call = pg_payment_stripe_charge_call($http, $settings, $params, $keys['create']);
+
+        // An idempotency_error says that this token was sent before with other
+        // values, not how that payment went.
+        if ($call['type'] === 'idempotency_error') {
+            return pg_payment_stripe_charge_unanswered($order, $call);
+        }
+
+        if (!$call['ok']) {
+            return $refused($call);
+        }
+
+        $intent_id = (isset($call['body']['id']) && is_string($call['body']['id']) && (preg_match('/^pi_[A-Za-z0-9]{1,250}$/D', $call['body']['id']) === 1)) ? $call['body']['id'] : '';
+
+        // Nothing is confirmed that is not what was asked for.
+        if (($intent_id === '') || ((int) ($call['body']['amount'] ?? 0) !== $params['amount'])
+            || (strtolower((string) ($call['body']['currency'] ?? '')) !== $params['currency'])) {
+            if ($intent_id !== '') {
+                pg_payment_stripe_end_open($intent_id, $settings, $http);
+            }
+
+            return pg_payment_stripe_refused($order, lang('The payment was not accepted.'), 'PaymentIntent ' . ($intent_id !== '' ? $intent_id : '(none)') . ' does not match the order', '');
+        }
+    }
+
+    // An order that does not keep the payment is not charged with it.
+    if (isset($payment['opened']) && ($payment['opened']($intent_id) === false)) {
+        pg_payment_stripe_end_open($intent_id, $settings, $http);
+
+        return pg_payment_failure(pg_payment_wait_busy_sentence());
+    }
+
+    $call = pg_payment_stripe_call($http, $settings, 'POST', '/v1/payment_intents/' . $intent_id . '/confirm', $confirm, $keys['confirm'] . sha1($intent_id . '|' . $keys['create']));
+
+    // The answer was lost, or the payment is past being confirmed (an earlier
+    // confirmation arrived after all): it is asked about, never sent again.
+    if (pg_payment_stripe_charge_unclear($call) || ($call['type'] === 'idempotency_error') || in_array($call['code'], array('payment_intent_unexpected_state', 'lock_timeout'), true)) {
+        $read = pg_payment_stripe_read_intent($intent_id, $settings, $http);
+
+        // Open: the confirmation may still be on its way, unless this new
+        // intent already says that its card was refused.
+        if (!$read['ok'] || (pg_payment_stripe_intent_open($read['body']) && (!$made || empty($read['body']['last_payment_error'])))) {
+            return pg_payment_stripe_charge_unanswered($order, $call);
+        }
+
+        $call = $read;
+    }
+
+    $answer = $call['ok'] ? pg_payment_stripe_intent_answer($order, $amount, $call['body'], $settings, $http, true, $page_step) : $refused($call);
+
+    // A definite refusal leaves the order as it was before the payment. A
+    // request that never left keeps the intent for the next try.
+    if (empty($answer['success']) && empty($answer['unclear']) && !$call['unsent'] && isset($payment['dropped'])
+        && (!empty($answer['raw']['ended']) || (pg_payment_stripe_end_open($intent_id, $settings, $http) === ''))) {
+        $payment['dropped']($intent_id);
+    }
+
+    return $answer;
+}
+
+/**
  * Whether a charge (or a refund) that did not succeed may still have moved the money: no
  * answer to a request that left the server, a server error, a 2xx that
  * cannot be read, or the same charge still running at Stripe. Pure.
@@ -1369,15 +1553,15 @@ function pg_payment_stripe_prepare_with($order, $amount, $settings)
 
 /**
  * Charges (or holds) the order's total with the ConfirmationToken the
- * Payment Element made, in one call: the PaymentIntent is created and
- * confirmed together.
+ * Payment Element made (pg_payment_stripe_pay_with()).
  *
  * @param array    $order    orders row
  * @param int      $amount   hundredths: the order total
  * @param array    $payment  token (the ConfirmationToken's id), return_url,
  *                           recurring (the order has a recurring line: a
  *                           Customer is made and the card kept for it),
- *                           customer_id (the store's user id, 0 for a guest)
+ *                           customer_id (the store's user id, 0 for a guest),
+ *                           opened, dropped (pg_payment_order_keeps())
  * @param array    $settings pg_payment_stripe_settings()
  * @param callable $http
  * @return array an answer: paid, authorized, pending, or redirect to the
@@ -1401,7 +1585,7 @@ function pg_payment_stripe_authorize_with($order, $amount, $payment, $settings, 
         return $earlier['answer'];
     }
 
-    $answer = pg_payment_stripe_charge_with($order, $amount, $payment, $settings, $http);
+    $answer = pg_payment_stripe_charge_with($order, $amount, $payment, $settings, $http, $earlier['open']);
     $answer['log'] = array_merge($earlier['log'], (isset($answer['log']) && is_array($answer['log'])) ? $answer['log'] : array());
 
     return $answer;
@@ -1409,25 +1593,27 @@ function pg_payment_stripe_authorize_with($order, $amount, $payment, $settings, 
 
 /**
  * What became of the PaymentIntent an order still incomplete keeps from an
- * earlier attempt (written when the visitor was sent to the bank's page).
+ * earlier attempt (written before its card is confirmed).
  *
  * One taken, held or processing for the order's total pays the order: the
  * visitor is not charged again. One for another total is given back, and one
  * still waiting at the bank is cancelled, so that it cannot be paid later
- * beside the new payment. One that was refunded, declined or cancelled, or
- * that is not this order's, is left alone. When Stripe does not say, nothing
- * new is charged.
+ * beside the new payment. One still waiting for a card is given to the
+ * caller, which takes it again or ends it. One that was refunded or
+ * cancelled, or that is not this order's, is left alone. When Stripe does not
+ * say, nothing new is charged.
  *
  * @param array    $order    orders row (status, transaction_id, total)
  * @param int      $amount   hundredths the order totals now
  * @param array    $settings
  * @param callable $http
  * @return array answer (what authorize() answers, null to go on with a new
- *               payment), log (lines for the activity log)
+ *               payment), open (the intent that waits for a card, or null),
+ *               log (lines for the activity log)
  */
 function pg_payment_stripe_earlier_with($order, $amount, $settings, $http)
 {
-    $go_on = array('answer' => null, 'log' => array());
+    $go_on = array('answer' => null, 'open' => null, 'log' => array());
     $intent_id = pg_payment_stripe_order_value($order, 'transaction_id');
     $order_id = pg_payment_stripe_order_value($order, 'id');
 
@@ -1448,7 +1634,7 @@ function pg_payment_stripe_earlier_with($order, $amount, $settings, $http)
             'payment_intent' => $intent_id,
             'order_id'       => $order_id,
             'amount'         => (int) pg_payment_stripe_order_value($order, 'total'),
-        ), $call['type']), 'log' => array());
+        ), $call['type']), 'log' => array()) + $go_on;
     }
 
     $intent = $call['body'];
@@ -1472,7 +1658,7 @@ function pg_payment_stripe_earlier_with($order, $amount, $settings, $http)
         $answer = pg_payment_stripe_intent_answer($order, $amount, $intent, $settings, $http, false);
         $answer['log'] = array(pg_log_lang(array('string' => 'Order #{var:1} was already paid by payment {var:2}, whose result had not reached the store: it was not charged again.', 'vars' => array((int) $order_id, $intent_id))));
 
-        return array('answer' => $answer, 'log' => array());
+        return array('answer' => $answer) + $go_on;
     }
 
     if (in_array($status, array('succeeded', 'requires_capture', 'processing', 'requires_action'), true)) {
@@ -1480,13 +1666,22 @@ function pg_payment_stripe_earlier_with($order, $amount, $settings, $http)
 
         // The money may still be there: nothing new is started beside it.
         if (!$void['cancelled']) {
-            return array('answer' => pg_payment_earlier_kept($order_id, $void['log'], $void['message']), 'log' => array());
+            return array('answer' => pg_payment_earlier_kept($order_id, $void['log'], $void['message'])) + $go_on;
         }
 
-        return array('answer' => null, 'log' => $void['log']);
+        return array('log' => $void['log']) + $go_on;
     }
 
-    return $go_on;
+    if (pg_payment_stripe_intent_open($intent)) {
+        return array('open' => array('id' => $intent_id) + $intent) + $go_on;
+    }
+
+    if ($status === 'canceled') {
+        return $go_on;
+    }
+
+    // A state this driver does not know says nothing of the money.
+    return array('answer' => pg_payment_earlier_unknown('Stripe', (int) $order_id, $intent_id, 'PaymentIntent ' . ($status !== '' ? $status : '(no status)'))) + $go_on;
 }
 
 /**
@@ -1542,8 +1737,18 @@ function pg_payment_stripe_look_with($order, $amount, $settings, $http)
         return ($by_clock && ((int) $settings['time'] - $since >= pg_payment_look_seconds())) ? $none + array('raw' => array('withdraw' => true)) : $waiting;
     }
 
-    if (!in_array($status, array('succeeded', 'requires_capture'), true)) {
+    // Took nothing. One whose confirmation Stripe has not answered may still
+    // be on its way: whoever finds the order free ends it there first.
+    if (pg_payment_stripe_intent_open($intent)) {
+        return empty($intent['last_payment_error']) ? $none + array('raw' => array('withdraw' => true)) : $none;
+    }
+
+    if ($status === 'canceled') {
         return $none;
+    }
+
+    if (!in_array($status, array('succeeded', 'requires_capture'), true)) {
+        return pg_payment_earlier_unknown('Stripe', (int) $order_id, $intent_id, 'PaymentIntent ' . $status);
     }
 
     $charge = (isset($intent['latest_charge']) && is_array($intent['latest_charge'])) ? $intent['latest_charge'] : array();
@@ -1576,14 +1781,15 @@ function pg_payment_stripe_look_with($order, $amount, $settings, $http)
  * @param array    $payment
  * @param array    $settings the order's own (pg_payment_stripe_order_settings())
  * @param callable $http
+ * @param array|null $open   the order's intent that still waits for a card
  * @return array an answer
  */
-function pg_payment_stripe_charge_with($order, $amount, $payment, $settings, $http)
+function pg_payment_stripe_charge_with($order, $amount, $payment, $settings, $http, $open = null)
 {
     // A BLIK code the checkout drew its own field for takes the place of the
     // Payment Element's token.
     if (is_array($payment) && isset($payment['blik_code']) && is_string($payment['blik_code']) && (trim($payment['blik_code']) !== '')) {
-        return pg_payment_stripe_blik_authorize_with($order, $amount, $payment, $settings, $http);
+        return pg_payment_stripe_blik_authorize_with($order, $amount, $payment, $settings, $http, $open);
     }
 
     $token = (is_array($payment) && isset($payment['token']) && is_string($payment['token'])) ? trim($payment['token']) : '';
@@ -1602,19 +1808,20 @@ function pg_payment_stripe_charge_with($order, $amount, $payment, $settings, $ht
     $params = array(
         'amount'               => $units,
         'currency'             => $settings['currency'],
-        'confirm'              => true,
-        'confirmation_token'   => $token,
         'payment_method_types' => pg_payment_stripe_method_types($settings['currency'], $settings, !empty($payment['recurring'])),
-        // The checkout follows an address (redirect_to_url), never a step
-        // Stripe.js would have to show in the page.
-        'use_stripe_sdk'       => false,
         'capture_method'       => $settings['capture'],
         'metadata'             => array(
             'order_id'       => $order_id,
             'reference_code' => pg_payment_stripe_order_value($order, 'reference_code'),
         ),
+    );
+    $confirm = array(
+        'confirmation_token' => $token,
+        // The checkout follows an address (redirect_to_url), never a step
+        // Stripe.js would have to show in the page.
+        'use_stripe_sdk'     => false,
         // The charge's balance transaction carries the fee Stripe kept.
-        'expand'               => array('payment_method', 'latest_charge.balance_transaction'),
+        'expand'             => array('payment_method', 'latest_charge.balance_transaction'),
     );
 
     // The billing e-mail as the description, as the classic Stripe code sends.
@@ -1627,7 +1834,7 @@ function pg_payment_stripe_charge_with($order, $amount, $payment, $settings, $ht
     $return_url = (isset($payment['return_url']) && is_string($payment['return_url'])) ? $payment['return_url'] : '';
 
     if ($return_url !== '') {
-        $params['return_url'] = $return_url;
+        $confirm['return_url'] = $return_url;
     }
 
     if (!empty($payment['recurring'])) {
@@ -1644,23 +1851,13 @@ function pg_payment_stripe_charge_with($order, $amount, $payment, $settings, $ht
     // A second post of the same token (a double click, a retried request) is
     // the same request to Stripe, which answers it with the first result
     // instead of charging again.
-    $call = pg_payment_stripe_charge_call($http, $settings, $params, 'pg-pi-' . sha1($order_id . '|' . $token . '|' . $units));
-
-    // An idempotency_error says that this token was sent before with other
-    // values, not how that charge went.
-    if (pg_payment_stripe_charge_unclear($call) || (($call['body']['error']['type'] ?? '') === 'idempotency_error')) {
-        return pg_payment_stripe_charge_unanswered($order, $call);
-    }
-
-    if (!$call['ok']) {
-        return pg_payment_stripe_refused($order, pg_payment_stripe_call_error($call), $call['message'], $call['code'], array(), $call['type']);
-    }
-
-    return pg_payment_stripe_intent_answer($order, $amount, $call['body'], $settings, $http, true);
+    return pg_payment_stripe_pay_with($order, $amount, $payment, $params, $confirm,
+        array('create' => 'pg-pi-' . sha1($order_id . '|' . $token . '|' . $units), 'confirm' => 'pg-pi-confirm-'),
+        $open, 'pg_payment_stripe_call_error', $settings, $http);
 }
 
 /**
- * Pays the order's total with BLIK: the intent is created and confirmed with
+ * Pays the order's total with BLIK: the intent is created, then confirmed with
  * the code the visitor typed. Stripe answers it waiting for the visitor's
  * approval in the bank's app (requires_action, blik_authorize), and the
  * answer is the page they wait on. The code is sent to Stripe only: it is
@@ -1668,13 +1865,14 @@ function pg_payment_stripe_charge_with($order, $amount, $payment, $settings, $ht
  *
  * @param array    $order
  * @param int      $amount   hundredths: the order total
- * @param array    $payment  blik_code, return_url, recurring
+ * @param array    $payment  blik_code, return_url, recurring, opened, dropped
  * @param array    $settings
  * @param callable $http
+ * @param array|null $open   the order's intent that still waits for a payment
  * @return array an answer: redirect with html (the waiting page) and state
  *               for complete(); paid when Stripe has the result at once
  */
-function pg_payment_stripe_blik_authorize_with($order, $amount, $payment, $settings, $http)
+function pg_payment_stripe_blik_authorize_with($order, $amount, $payment, $settings, $http, $open = null)
 {
     // The order's own currency: its amounts are kept in it (order_currency.php).
     $settings = pg_payment_stripe_order_settings($settings, $order);
@@ -1707,14 +1905,15 @@ function pg_payment_stripe_blik_authorize_with($order, $amount, $payment, $setti
     $params = array(
         'amount'                 => $units,
         'currency'               => $settings['currency'],
-        'confirm'                => true,
         'payment_method_types'   => array('blik'),
-        'payment_method_data'    => $method_data,
-        'payment_method_options' => array('blik' => array('code' => $code)),
         'metadata'               => array(
             'order_id'       => $order_id,
             'reference_code' => pg_payment_stripe_order_value($order, 'reference_code'),
         ),
+    );
+    $confirm = array(
+        'payment_method_data'    => $method_data,
+        'payment_method_options' => array('blik' => array('code' => $code)),
         'expand'                 => array('payment_method', 'latest_charge.balance_transaction'),
     );
 
@@ -1722,33 +1921,27 @@ function pg_payment_stripe_blik_authorize_with($order, $amount, $payment, $setti
         $params['description'] = $email;
     }
 
-    // A code is used once: the same code posted twice is the same request,
-    // which Stripe answers with the first result.
-    $call = pg_payment_stripe_charge_call($http, $settings, $params, 'pg-pi-blik-' . sha1($order_id . '|' . $code . '|' . $units));
-
-    if (pg_payment_stripe_charge_unclear($call)) {
-        return pg_payment_stripe_charge_unanswered($order, $call);
-    }
-
-    if (!$call['ok']) {
-        // A refusal of the payment itself (402) is BLIK's: the code is a
-        // decline code or an error code, and BLIK's sentences take either.
-        // Anything else (Stripe not reached, a request it would not take)
-        // keeps the general sentence.
-        $error = (($call['status'] === 402) || in_array($call['code'], array('code_invalid', 'code_expired'), true))
+    // A refusal of the payment itself (402) is BLIK's: the code is a decline
+    // code or an error code, and BLIK's sentences take either. Anything else
+    // (Stripe not reached, a request it would not take) keeps the general
+    // sentence.
+    $words = function ($call) {
+        return (($call['status'] === 402) || in_array($call['code'], array('code_invalid', 'code_expired'), true))
             ? pg_payment_stripe_blik_error($call['code'], $call['code'])
             : pg_payment_stripe_call_error($call);
+    };
 
-        return pg_payment_stripe_refused($order, $error, $call['message'], $call['code'], array(), $call['type']);
-    }
-
-    return pg_payment_stripe_intent_answer($order, $amount, $call['body'], $settings, $http, true, array(
-        'publishable_key' => $settings['publishable_key'],
-        'locale'          => $settings['locale'],
-        'return_url'      => $return_url,
-        'script'          => 'https://js.stripe.com/v3/',
-        'bundle'          => function_exists('pg_js_bundle_tags') ? pg_js_bundle_tags('assets/js/payment_hosted.min.js', false) : '',
-    ));
+    // A code is used once: the same code posted twice is the same request,
+    // which Stripe answers with the first result.
+    return pg_payment_stripe_pay_with($order, $amount, $payment, $params, $confirm,
+        array('create' => 'pg-pi-blik-' . sha1($order_id . '|' . $code . '|' . $units), 'confirm' => 'pg-pi-blik-confirm-'),
+        $open, $words, $settings, $http, array(
+            'publishable_key' => $settings['publishable_key'],
+            'locale'          => $settings['locale'],
+            'return_url'      => $return_url,
+            'script'          => 'https://js.stripe.com/v3/',
+            'bundle'          => function_exists('pg_js_bundle_tags') ? pg_js_bundle_tags('assets/js/payment_hosted.min.js', false) : '',
+        ));
 }
 
 /**
@@ -1914,21 +2107,20 @@ function pg_payment_stripe_intent_answer($order, $amount, $intent, $settings, $h
     $status = (isset($intent['status']) && is_string($intent['status'])) ? $intent['status'] : '';
     $units = pg_payment_stripe_amount($amount, $settings['currency']);
 
+    // Another payment, amount, currency or status than was asked for says
+    // nothing of the money.
+    $unreadable = function ($detail) use ($order) {
+        return pg_payment_stripe_charge_unanswered($order, array('message' => $detail, 'status' => 200, 'code' => ''));
+    };
+
     $belongs = (preg_match('/^pi_[A-Za-z0-9]{1,250}$/', $intent_id) === 1)
         && (isset($intent['object']) && ($intent['object'] === 'payment_intent'))
         && (isset($intent['metadata']['order_id']) && ((string) $intent['metadata']['order_id'] === $order_id))
         && (isset($intent['amount']) && ((int) $intent['amount'] === $units))
         && (isset($intent['currency']) && (strtolower((string) $intent['currency']) === $settings['currency']));
 
-    // Another payment, amount or currency than was asked for, with money taken,
-    // held or on its way, says nothing of the visitor's own: no refusal, or
-    // they would pay a second time.
-    if (!$belongs && in_array($status, array('succeeded', 'requires_capture', 'processing'), true)) {
-        return pg_payment_stripe_charge_unanswered($order, array('message' => 'PaymentIntent ' . ($intent_id !== '' ? $intent_id : '(none)') . ' does not match the order', 'status' => 200, 'code' => ''));
-    }
-
     if (!$belongs) {
-        return pg_payment_stripe_refused($order, lang('The payment service gave an answer that cannot be read. Check the payment on the service\'s own screen before trying again.'), 'PaymentIntent ' . ($intent_id !== '' ? $intent_id : '(none)') . ' does not match the order', '');
+        return $unreadable('PaymentIntent ' . ($intent_id !== '' ? $intent_id : '(none)') . ' does not match the order');
     }
 
     $card = pg_payment_stripe_card_details($intent);
@@ -1985,18 +2177,22 @@ function pg_payment_stripe_intent_answer($order, $amount, $intent, $settings, $h
             // A step this checkout cannot show (or a 3-D Secure or bank page
             // the visitor came back from without finishing): the intent is
             // let go.
-            pg_payment_stripe_void_with($intent_id, $settings, $http);
+            $void = pg_payment_stripe_void_with($intent_id, $settings, $http);
+
+            if (!$void['cancelled']) {
+                return $unreadable('PaymentIntent ' . $intent_id . ': ' . $void['message']);
+            }
 
             $blik_waiting = isset($next['type']) && ($next['type'] === 'blik_authorize');
             $method_refused = pg_payment_stripe_method_refused(pg_payment_stripe_intent_method_type($intent));
 
-            return pg_payment_stripe_refused(
+            return array_replace_recursive(pg_payment_stripe_refused(
                 $order,
                 ($blik_waiting && !$can_redirect)
                     ? lang('The BLIK payment was not approved in time. Please get a new code and try again.')
                     : ($can_redirect ? lang('This payment needs a step this checkout cannot show. Please choose another payment method.') : (($method_refused !== '') ? $method_refused : lang('Your card could not be verified. Please try again or use another card.'))),
                 'PaymentIntent ' . $intent_id . ' still requires action' . (isset($next['type']) && is_string($next['type']) ? ' (' . $next['type'] . ')' : ''),
-                '');
+                ''), array('raw' => array('ended' => true)));
 
         case 'requires_payment_method':
             $error = (isset($intent['last_payment_error']) && is_array($intent['last_payment_error'])) ? $intent['last_payment_error'] : array();
@@ -2028,7 +2224,7 @@ function pg_payment_stripe_intent_answer($order, $amount, $intent, $settings, $h
             return pg_payment_stripe_refused($order, lang('The payment was cancelled.'), 'PaymentIntent ' . $intent_id . ' was canceled', '');
     }
 
-    return pg_payment_stripe_refused($order, lang('The payment was not accepted.'), 'PaymentIntent ' . $intent_id . ' is ' . ($status !== '' ? $status : '(no status)'), '');
+    return $unreadable('PaymentIntent ' . $intent_id . ' is ' . ($status !== '' ? $status : '(no status)'));
 }
 
 /**

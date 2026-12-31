@@ -473,6 +473,19 @@
         }
     }
 
+    // What the write of a change this person applied had to say, by the
+    // change: the server says it once, in the answer of the press, and a card
+    // drawn again keeps it while the page is open.
+    var heard = {};
+
+    function hear(data) {
+        if (data && data.said) {
+            heard[data.id] = data.said;
+        }
+
+        return (data && data.status === "applied") ? heard[data.id] : null;
+    }
+
     // Whether the focus is nowhere: the button that held it was drawn over.
     function focusLost() {
         return !document.activeElement || (document.activeElement === document.body);
@@ -694,6 +707,7 @@
             trouble.hidden = true;
 
             way.then(function (after) {
+                hear(after);
                 if (!after) {
                     buttons.forEach(function (one) {
                         one.disabled = false;
@@ -739,6 +753,10 @@
                 var focus = next.length ? next[Math.min(own.place, next.length - 1)] : (fresh.querySelector(".pg-assistant-card-foot button") || fresh.querySelector("button") || fresh);
                 if (focus === fresh) {
                     fresh.tabIndex = -1;
+                }
+                // Read out with what now holds the focus.
+                if (heard[after.id]) {
+                    focus.setAttribute("aria-describedby", "pg_assistant_told_" + after.id);
                 }
                 focus.focus();
             }, function (message) {
@@ -844,6 +862,22 @@
                 left.appendChild(el("li", "", one));
             });
             notes.push(left);
+        }
+
+        var said = hear(data);
+        if (said) {
+            var told = el("ul", "pg-text-meta pg-assistant-card-row pg-assistant-card-told");
+            told.id = "pg_assistant_told_" + data.id;
+            said.forEach(function (one) {
+                var line = told.appendChild(el("li", "", one.text));
+                if (one.url) {
+                    var link = el("a", "", one.label);
+                    link.href = one.url;
+                    line.appendChild(document.createTextNode(" "));
+                    line.appendChild(link);
+                }
+            });
+            notes.push(told);
         }
 
         if (data.found) {

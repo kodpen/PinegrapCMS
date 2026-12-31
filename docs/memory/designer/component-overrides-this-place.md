@@ -13,7 +13,7 @@ module: component_overrides
 - A changed row has the panel's `.sd-chg-reset` dot with "Reset to the component"; the holder stops the click so the panel's own reset never runs for these rows. The section head is filled by the part (`_sdSectHeadExtras()`).
 
 ## What does the canvas do?
-- `_sdCoCanvasWire()` adds capture listeners on such a place only. A click on an open element selects the place and focuses its row (`_sdCoFocus`). A double click on an open text types in place (`typeIn()`; a plain text is read as words, a markup text as its HTML); a double click on another element does nothing.
+- `_sdCoCanvasWire()` adds capture listeners on such a place only. A click on an open element selects the place and focuses its row (`_sdCoFocus`). A double click on an open text types in place (`typeIn()`; a plain text is read as words, a markup text as its HTML; Ctrl+S: `designer-inline-text-save-key.md`); a double click on another element does nothing.
 - A selected place's open elements get `.sd-co-open-el` (`_sdCoOutline()`, run from `_sdPlaceSelectedChrome()`).
 
 ## Why is the rest of the component read-only?

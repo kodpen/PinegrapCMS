@@ -19,6 +19,7 @@ description: How the queue's outcome reaches a Workspace mail (ws_mail_send_outc
 - A file of its messages that cannot be read now (`ws_mail_send_files()`: Files row deleted, object store silent): `email()` would skip it and the mail leave without it (#12706). Reason "The file … could not be read, so the e-mail was not sent.", Send again.
 
 ## Who may press Send again?
+- Those who have the mail from the attempt before (a colleague in Cc while the customer's address was refused) are passed by: `core/mail-one-bad-recipient.md`.
 - Action `ws_mail_resend`: anyone who may send from the item's channel (`ws_mail_can_answer()`, team only), the same rule as sending; the conversation is the channel's. Hourly limit and the bounce list again. One press counts: `failed` → `queued` only where the row still reads failed. Refused while the box is switched off.
 
 ## And a mail whose queue row is gone?

@@ -225,6 +225,7 @@
 - erp-mail-attachments.md: Which files an ERP invoice's e-mail carries and under which names (erp_mail_invoice_attachments()), and what the API's rehearsal of it (erp.invoices.email, X-Dry-Run) names and does not foresee
 - erp-mail-failed-bell.md: The bell notice (mail_failed) of automatic ERP invoice e-mails that did not leave: one names its customer, several ring once with their number, and who sees it [decision: here]
 - erp-make-api.md: Makes in the external API and MCP (/erp/makes: list, read, create, undo), erp.make.created and erp.make.cancelled, make_id in erp.stock.moves, and the assistant's kind erp_make
+- erp-make-hunt.md: Bug hunt of the ERP's makes (2026-12-31), as a small producer uses them, over the panel, the API, MCP and an assistant's card: what was fixed, what read right, what was left
 - erp-make-ledger.md: A make (goods in, other goods out, no recipe) in the stock ledger: tables erp_makes, erp_make_items, kinds make_out, make_in, make_undo, the average cost, undoing, Opening costs [decision: decisions-made-product-417.md, decisions-made-schema-138.md]
 - erp-make-rules.md: The rules of a make (goods used, goods made) in includes/erp/makes.php: checking, saving, undoing, reading, what is refused, the lock, how the cost is shared, the events
 - erp-make-screens.md: The screens of a make: Make entries (erp_makes.php), New make (add_erp_make.php) and one make with Undo (erp_make.php), the live result, a form sent twice, the line editor's attributes, speed
@@ -511,6 +512,7 @@
 - garden-landscaper-hunt.md: Bug hunt of a garden landscaper with two crews (2026-12-29), from the request with photos to the care contract, the seams between site, calendar, quote, job, money, contracts and shop; one fault fixed
 - importer-quarter-hunt.md: Bug hunt of a firm that buys abroad in foreign money and sells at home, a quarter long (2026-12-25, PR #20438): what was fixed, what read clean, how costs beside the goods are entered, what was left [decision: decisions-made-product-354.md]
 - interior-designer-hunt.md: Bug hunt of one flat furnished by an interior designer (2026-12-28, #22996), from the enquiry to the last invoice: approval e-mail, furniture order late and changed; what was fixed, read clean, left
+- invoice-several-orders-door.md: Where a person makes one invoice for several orders: "One invoice for the selected orders" on Orders without an Invoice, its review window, and the test that guards erp_invoices.order_id
 - invoice-several-orders-edoc.md: An invoice of several orders as an e-document: what Paraşüt and İşbaşı are told of its orders, how its total is kept there, and the order screen's Paraşüt buttons on an order that shares an invoice
 - invoice-several-orders-lines.md: What a writer of invoice lines puts in erp_invoice_items.order_id (order's invoice, typed, return), and how it is read while the column is missing
 - invoice-several-orders-money.md: Money on an invoice of several orders: who is marked paid, the refusal of Payment Received, a service's payment, reminders, late fee, credit limit, store credit, which reader to ask
@@ -531,6 +533,7 @@
 - purchase-order-above-minimum.md: New purchase order from Minimum stock offers one more than what is missing, as a count at the minimum is still Low (#22807) [decision: decisions-made-product-439.md]
 - quote-revised-three-times-hunt.md: The bug hunt of one ERP sales quote from its template to its invoice (2026-12-23), revised three times on the way: five faults fixed, what read clean and what was left (PR #18999)
 - records-inspection-hunt.md: Bug hunt of a tax inspection (2026-12-23, PR #19194): two years of invoices, returns, receipts, expenses and counts from the lists, ERP Export, the Accountant pack and the reports
+- remainder-edoc-lowered.md: The kurus an invoice of several orders loses at Paraşüt is given up on the account when its e-document is issued: when it is written, what takes it back, a closed period, what does not count it [decision: here]
 - repair-counter-to-warranty-hunt.md: Second bug hunt of a repair workshop with a shop (2026-12-24, #20256), walked in a browser from the counter to the warranty claim: five faults fixed, what read clean, what was left
 - repair-workshop-hunt.md: Bug hunt (2026-12-23, PR #19116) of a repair workshop, from the request to the repair under guarantee; two search faults fixed (Accounts, Invoices), what read clean, what was left
 - self-storage-year-hunt.md: Bug hunt of a self-storage firm's year (2026-12-25): 180 units let by the month, card and transfer, a move, a January rise, late payers, leavers, a firm, an heir; fixed, read clean, left

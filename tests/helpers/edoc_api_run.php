@@ -205,7 +205,7 @@ function erp_edoc_isbasi_request($method, $path, $body = null, $context = array(
 require_once PG_FUNCTIONS_DIR . '/includes/erp/money.php';
 eval('?>' . str_replace('function erp_edoc_drivers(', 'function erp_edoc_drivers_unused(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/edoc/registry.php')));
 
-foreach (array('waybills', 'document', 'order_bridge', 'invoice_manual', 'rules') as $file) {
+foreach (array('waybills', 'document', 'order_bridge', 'invoice_manual', 'rules', 'remainder') as $file) {
 	require_once PG_FUNCTIONS_DIR . '/includes/erp/' . $file . '.php';
 }
 

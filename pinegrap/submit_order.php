@@ -1556,7 +1556,7 @@ function submit_order($type) {
 
         // A hold left by an earlier submit (the visitor came back from the
         // bank's page) or kept for a payment that came back refused is freed.
-        pg_stock_hold_release((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
+        pg_stock_hold_release_left((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
 
         // The checkout comes back with "Put it on my account" still chosen.
         if ($erp_on_account_requested) {
@@ -1934,8 +1934,9 @@ function submit_order($type) {
     $payment_order_id = (int) ($_SESSION['ecommerce']['order_id'] ?? 0);
 
     if (!pg_payment_order_lock($payment_order_id)) {
+        // The units stay held for the payment the other request makes.
+        pg_stock_hold_unclear($payment_order_id, true);
         $liveform->mark_error('payment_gateway', h(pg_payment_wait_busy_sentence()));
-        pg_stock_hold_release($stock_hold_order_id);
         header('Location: ' . URL_SCHEME . HOSTNAME . PATH . get_page_name($page_id));
         exit();
     }
@@ -1943,14 +1944,18 @@ function submit_order($type) {
     $payment_order = db_item("SELECT * FROM orders WHERE id = '" . $payment_order_id . "'");
     $payment_order = is_array($payment_order) ? $payment_order : array();
 
-    // The request this one waited for completed the order: its receipt.
-    if (in_array((string) ($payment_order['status'] ?? ''), array('complete', 'exported'), true)) {
+    // An order another request completed: its receipt.
+    $show_receipt = function () use ($liveform, $type_value, $page_id, $next_page_id, $payment_order_id) {
         $_SESSION['ecommerce']['completed_order_id'] = $payment_order_id;
         unset($_SESSION['ecommerce']['order_id']);
         $liveform->remove_form($type_value);
 
         header('Location: ' . pg_order_next_page_url($page_id, $next_page_id, $payment_order_id));
         exit();
+    };
+
+    if (in_array((string) ($payment_order['status'] ?? ''), array('complete', 'exported'), true)) {
+        $show_receipt();
     }
 
     // The order may have been paid already by a payment it was sent away
@@ -2009,6 +2014,54 @@ function submit_order($type) {
     }
 
     if ($payment_driver !== '') {
+        // The order keeps the payment the service finishes, so the service's
+        // own message about it finds the order even when the visitor never
+        // returns. It also keeps the payment method, the figures the total is
+        // made of and the checkout page, which that message's completion reads.
+        $payment_order_keep = function ($payment_started) use ($liveform, $payment_driver, $subtotal, $discount, $tax, $shipping, $gift_card_discount, $surcharge, $settings_page_id, $legal_types_ticked, $total_at) {
+            $payment_started_query = pg_order_payment_started_query(
+                (int) ($_SESSION['ecommerce']['order_id'] ?? 0),
+                $payment_started,
+                array(
+                    'payment_method' => (string) $liveform->get_field_value('payment_method'),
+                    'payment_driver' => $payment_driver,
+                    'subtotal' => $subtotal,
+                    'discount' => $discount,
+                    'tax' => $tax,
+                    'shipping' => $shipping,
+                    'gift_card_discount' => $gift_card_discount,
+                    'surcharge' => $surcharge,
+                    'checkout_page_id' => (int) $settings_page_id,
+                    // The boxes the visitor ticked, with their address
+                    // and browser, for the documents a later completion
+                    // keeps, and the language the checkout was served
+                    // in, which that completion mails the receipt in.
+                    // Written on every store: with the documents and the
+                    // KVKK notice off it keeps only the language and
+                    // marks that no document was shown.
+                    // The rate a market's order was sealed at goes with it.
+                    'legal_acceptance' => pg_base_move_sealed_json(pg_order_legal_acceptance_json(
+                        $legal_types_ticked(),
+                        pg_auth_request_address(),
+                        $_SERVER['HTTP_USER_AGENT'] ?? '',
+                        $total_at,
+                        pg_tr_active() ? pg_tr_language() : '',
+                        pg_legal_documents_enabled() || pg_legal_kvkk_enabled(),
+                        pg_legal_acceptance_source()),
+                        $_SESSION['ecommerce']['sealed_rate'] ?? null,
+                        (int) ($_SESSION['ecommerce']['order_id'] ?? 0)),
+                ),
+                array_values(array_filter(array('checkout_page_id', 'legal_acceptance', 'payment_driver'), function ($column) {
+                    return pg_schema_has('orders', $column);
+                })));
+
+            if ($payment_started_query !== null) {
+                db_q($payment_started_query['sql'], $payment_started_query['params']) or output_error('Query failed.');
+            }
+        };
+
+        $payment_asked_about = (string) ($payment_order['transaction_id'] ?? '');
+
         if ($payment_earlier['answer'] !== null) {
             $payment_answer = $payment_earlier['answer'];
         } elseif ($payment_return) {
@@ -2052,11 +2105,22 @@ function submit_order($type) {
                 'token'                    => (isset($_POST['payment_token']) && is_string($_POST['payment_token'])) ? $_POST['payment_token'] : '',
                 // BLIK's code, typed into the checkout's own field.
                 'blik_code'                => $payment_blik_code,
-            );
+            ) + pg_payment_order_keeps($payment_order, function ($id) use ($payment_order_keep, $total, &$payment_asked_about) {
+                $payment_asked_about = (string) $id;
+                $payment_order_keep(array('transaction_id' => $id, 'total' => (int) round((float) $total)));
+            });
 
             $payment_answer = $card_save
                 ? pg_payment_call($payment_driver, 'save_card', array($payment_order, $payment_request))
                 : pg_payment_call($payment_driver, 'authorize', array($payment_order, $total, $payment_request));
+        }
+
+        // No answer came, but the service's message completed the order.
+        if ($payment_answer['unclear']
+            && pg_payment_unclear_settled(array('transaction_id' => $payment_asked_about), true,
+                db_item("SELECT status, transaction_id FROM orders WHERE id = '" . $payment_order_id . "'"))) {
+            unset($_SESSION['ecommerce']['payment_state'][$payment_driver]);
+            $show_receipt();
         }
 
         // What the driver keeps for the visitor's return stays in the session,
@@ -2098,9 +2162,17 @@ function submit_order($type) {
                 $legal_types_ticked());
         }
 
+        // An order that may have been paid keeps its units until the hold runs
+        // out, at the cart too.
+        pg_stock_hold_unclear($payment_order_id, $payment_answer['unclear']);
+
         if (!$payment_answer['success']) {
             $liveform->mark_error('payment_gateway', h($payment_answer['error']));
-            pg_stock_hold_release($stock_hold_order_id);
+
+            if (!$payment_answer['unclear']) {
+                pg_stock_hold_release($stock_hold_order_id);
+            }
+
             header('Location: ' . URL_SCHEME . HOSTNAME . PATH . get_page_name($page_id));
             exit();
         }
@@ -2112,53 +2184,10 @@ function submit_order($type) {
             // completes the order later carries no visitor.
             pg_ad_conversion_payment_step((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
 
-            // The order keeps the payment the service now finishes, so the
-            // service's own message about it finds the order even when the
-            // visitor never returns.
-            // It also keeps the payment method, the figures the total is made
-            // of and the checkout page, which that message's completion reads.
             $payment_started = pg_payment_started_order_values($payment_answer, $total);
 
             if ($payment_started !== null) {
-                $payment_started_query = pg_order_payment_started_query(
-                    (int) ($_SESSION['ecommerce']['order_id'] ?? 0),
-                    $payment_started,
-                    array(
-                        'payment_method' => (string) $liveform->get_field_value('payment_method'),
-                        'payment_driver' => $payment_driver,
-                        'subtotal' => $subtotal,
-                        'discount' => $discount,
-                        'tax' => $tax,
-                        'shipping' => $shipping,
-                        'gift_card_discount' => $gift_card_discount,
-                        'surcharge' => $surcharge,
-                        'checkout_page_id' => (int) $settings_page_id,
-                        // The boxes the visitor ticked, with their address
-                        // and browser, for the documents a later completion
-                        // keeps, and the language the checkout was served
-                        // in, which that completion mails the receipt in.
-                        // Written on every store: with the documents and the
-                        // KVKK notice off it keeps only the language and
-                        // marks that no document was shown.
-                        // The rate a market's order was sealed at goes with it.
-                        'legal_acceptance' => pg_base_move_sealed_json(pg_order_legal_acceptance_json(
-                            $legal_types_ticked(),
-                            pg_auth_request_address(),
-                            $_SERVER['HTTP_USER_AGENT'] ?? '',
-                            $total_at,
-                            pg_tr_active() ? pg_tr_language() : '',
-                            pg_legal_documents_enabled() || pg_legal_kvkk_enabled(),
-                            pg_legal_acceptance_source()),
-                            $_SESSION['ecommerce']['sealed_rate'] ?? null,
-                            (int) ($_SESSION['ecommerce']['order_id'] ?? 0)),
-                    ),
-                    array_values(array_filter(array('checkout_page_id', 'legal_acceptance', 'payment_driver'), function ($column) {
-                        return pg_schema_has('orders', $column);
-                    })));
-
-                if ($payment_started_query !== null) {
-                    db_q($payment_started_query['sql'], $payment_started_query['params']) or output_error('Query failed.');
-                }
+                $payment_order_keep($payment_started);
             }
 
             pg_order_sent_to_pay_log($reference_code);

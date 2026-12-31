@@ -224,7 +224,9 @@ function erp_outsider_software_text(array $row, array $facts)
     }
 
     if ($doc_type === 'remainder') {
-        return lang(array('string' => 'Remainder of {var:1} closed', 'vars' => $number));
+        return ((int) ($row['created_by'] ?? 1) === 0)
+            ? lang(array('string' => 'Remainder of {var:1} closed: its e-document was issued lower', 'vars' => $number))
+            : lang(array('string' => 'Remainder of {var:1} closed', 'vars' => $number));
     }
 
     if (($doc_type === 'cancel') && ((string) ($row['kind'] ?? '') === 'writeoff')) {

@@ -11,7 +11,7 @@ description: Save and Ctrl+S in the visual editor write only the open page to th
 - Not held: a page never saved, or picked from another design and not saved here yet. There is no stored row of this design to keep, so the save writes it.
 - A draft switch turned on another tab waits too, either way (`_pgStoredDraft()` reads the stored state from the baseline), and the answer leaves a held page's state alone (`_pgTabsAfterSave()`).
 - Finding (sandbox, 2026-12-31): a held page whose own form widget got a new field shows that field on the site at once, but the form has no row for it until the page is published. The sheet's unchecked rows do the same (confirmed 1, 2026-12-31).
-- As before: every draft of the design is saved off the site; shared components and the design's styles go on the site at once.
+- Every draft of the design is saved off the site; shared components and the design's styles go on the site at once.
 
 ## Who saves this way?
 - "Publish this page", "Save this page as a draft" and "Take every page of the design off the site": `_pgSetDraft()` without a `hold` holds every changed live page but its own (`_pgSaveHoldNow(keys)`).
@@ -27,7 +27,8 @@ description: Save and Ctrl+S in the visual editor write only the open page to th
 ## What does Ctrl+S do in the editor?
 - `_sdSaveShortcut()`: nothing while the main button is disabled, a message while a save runs (`designer-save-publish-focus.md`). The code view's own save is tried first (`_sdCodeSaveShortcut()`).
 - `#style_designer_form` carries `disable_shortcut`, so the panel-wide shortcut leaves it alone (`ui/panel-save-shortcut.md`). The editor listens on the window in the capture phase and on the canvas document (`_sdShortcutKeydown()`: the editor never sees a key pressed in the iframe, and the browser would offer to save the canvas as a file); both call `_sdSaveShortcut()`.
-- A node's note (`.sd-note-overlay`) and the panel's Settings modal (`#pg_settings_modal`) keep their own Ctrl+S: the window listener returns when focus is inside them.
+- In a text being written: `designer-inline-text-save-key.md`.
+- A node's note (`.sd-note-overlay`) and the panel's Settings modal (`#pg_settings_modal`) keep their own Ctrl+S.
 
 ## How is a toolbar button's hint changed?
 - With `_sdSetButtonTitle(el, text)`. The panel gives every titled element one hover popover at load, from the title it has then (`pgBindTitlePopovers()`, `backend.js`); a `title` written later never reaches that popover and adds the browser's own tooltip beside it.

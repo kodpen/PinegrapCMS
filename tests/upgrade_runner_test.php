@@ -379,3 +379,46 @@ PHP
 	pg_assert_same(array_fill(0, 6, array()), $result['answers']);
 	pg_assert_true($result['ok'] && ($result['undone'] === array()) && ($result['end'] === ''), 'a step the files no longer have is let go');
 }
+
+// The file with the step of a version that is known to have one did not reach the
+// server: the version is reported and left for the next run. It used to be written as
+// applied, with the database as it was.
+function test_upgrade_runner_stops_at_a_version_without_its_file()
+{
+	$result = upgrade_runner_test_run(<<<'PHP'
+$versions = array(array('number' => '9001.1'), array('number' => '9001.7'), array('number' => '9001.8'));
+$result = install_run_upgrades($versions, 0, array('stepped' => array('9001.8')));
+return array('result' => $result, 'version' => $GLOBALS['fake']['version']);
+PHP
+	);
+
+	pg_assert_true(isset($result['result']), 'the loop answers: ' . (isset($result['raw']) ? $result['raw'] : ''));
+
+	if (!isset($result['result'])) {
+		return;
+	}
+
+	pg_assert_same(array('9001.7'), $result['result']['applied'], 'a version that brings code alone is applied');
+	pg_assert_same('9001.8', $result['result']['failed']);
+	pg_assert_contains('includes/migrations/9001.8.php', $result['result']['error'], 'the file to upload is named');
+	pg_assert_same('9001.7', $result['version'], 'config.version stays at the version before');
+}
+
+// Today's versions that are named as having a step all have it.
+function test_upgrade_runner_finds_every_named_step()
+{
+	$result = upgrade_runner_test_run(<<<'PHP'
+install_include_legacy();
+$lost = array();
+foreach (install_get_versions() as $version) {
+	if (install_step_missing($version['number'])) {
+		$lost[] = $version['number'];
+	}
+}
+return array('lost' => $lost, 'named' => count(install_heavy_tables()));
+PHP
+	);
+
+	pg_assert_same(array(), isset($result['lost']) ? $result['lost'] : $result);
+	pg_assert_true(isset($result['named']) && ($result['named'] > 0));
+}

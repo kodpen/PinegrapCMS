@@ -9001,6 +9001,7 @@
     "Answered": "Yanıtlandı",
     "Answered a survey": "Bir anketi yanıtladı",
     "Answered another way": "Başka bir yolla yanıtlandı",
+    "Answered before the question changed: {var:1}": "Soru değişmeden önce verilen yanıt: {var:1}",
     "Answered by": "Yanıtlayan",
     "Answered by (buyer or staff)": "Yanıtlayan (buyer: alıcı, staff: personel)",
     "Answered by e-mail": "E-posta ile yanıtlandı",

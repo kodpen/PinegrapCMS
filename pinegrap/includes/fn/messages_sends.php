@@ -969,6 +969,7 @@ function pg_messages_sends_list_source($user, $params, $now = null)
             }
 
             $bounced = pg_mail_queue_bounced(pg_mail_queue_bounce_candidates($mail, 'state', 'source'));
+            $missed = pg_mail_queue_missed(array_column($mail, 'rid'));
             $sent_apps = pg_mail_queue_sent_apps(array_map(function ($row) {
                 return (int) $row['rid'];
             }, array_filter($mail, function ($row) {
@@ -981,6 +982,10 @@ function pg_messages_sends_list_source($user, $params, $now = null)
 
                 if (($parts !== null) && ($parts['branch'] === 'mail') && isset($bounced[$parts['id']])) {
                     $record['bounce'] = $bounced[$parts['id']];
+                }
+
+                if (($parts !== null) && ($parts['branch'] === 'mail') && isset($missed[$parts['id']])) {
+                    $record['recipient'] = $missed[$parts['id']];
                 }
 
                 if (($parts !== null) && ($parts['branch'] === 'mail') && isset($sent_apps[$parts['id']])) {

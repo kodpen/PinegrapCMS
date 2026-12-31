@@ -117,6 +117,22 @@ async function run() {
     out.applied_no_button = !t.button("Apply");
     out.focus_on_card = t.holder.querySelector('[data-change="12"]').contains(small.document.activeElement);
 
+    // What its write had to say stays on the applied card, as text, also
+    // when the talk is drawn again, and is read with the button in focus.
+    t = talk([OTHER, answer(2, [card(31, "pending")])]);
+    t.enter();
+    t.press("Apply");
+    t.last("assistant_talk_decide").answers({status: "success", data: {card: card(31, "applied", {said: [{text: "5 units <b>went</b>."}, {text: "Bookings.", label: "Open", url: "/b"}]}), bulk: null}});
+    await settle();
+    var lines = function () { return t.holder.querySelector('[data-change="31"]').querySelectorAll("li").map(function (one) { return one.textContent; }).join("|"); };
+    out.said_shown = lines();
+    out.said_read = !!small.document.activeElement.getAttribute("aria-describedby");
+    t.sync([OTHER_AFTER, answer(2, [card(31, "applied")])]);
+    out.said_kept = lines();
+    t.enter();
+    t.sync([OTHER, answer(2, [card(31, "undone")])]);
+    out.said_gone_undone = lines();
+
     // Refused: the sentence stands on the card on the screen.
     t = talk([OTHER, answer(2, [card(12, "pending")])]);
     t.enter();

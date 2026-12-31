@@ -344,8 +344,63 @@ function ws_mail_phone_ingest_place($conversation, $conversation_channel, $box_c
 }
 
 /**
+ * Whether the contact of a phone conversation no longer has its number: whoever
+ * writes from it now is somebody else, and so is whoever reads an answer. A
+ * conversation without a contact names nobody who could have lost it.
+ *
+ * @param array|null $conversation ws_mail_conversations row
+ * @return bool
+ */
+function ws_mail_phone_number_left($conversation)
+{
+    if (!is_array($conversation) || ((int) $conversation['contact_id'] <= 0)) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_phone_held.php');
+
+    return !pg_contact_phone_held((int) $conversation['contact_id'], (int) $conversation['created_at'], (string) $conversation['customer_phone']);
+}
+
+/**
+ * The contact of a conversation opened because the earlier one's contact no
+ * longer has the number: the only one that has it as its mobile number, 0 for
+ * none or several, as nothing says which of them wrote.
+ *
+ * @param string $digits E.164 digits
+ * @return int
+ */
+function ws_mail_phone_new_contact($digits)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/sms.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/sms_inbox.php');
+    $contacts = pg_sms_number_contacts((string) $digits);
+
+    return (count($contacts) === 1) ? (int) $contacts[0] : 0;
+}
+
+/**
+ * Two messages of one number that arrive at the same moment are taken one
+ * after the other, so the second joins the conversation the first opened.
+ * GET_LOCK names belong to the whole database server, hence the database. A
+ * message that waited ten seconds goes on without the lock.
+ *
+ * @param int    $box_id
+ * @param string $digits E.164 digits
+ * @param bool   $take   false gives it back
+ */
+function ws_mail_phone_turn($box_id, $digits, $take = true)
+{
+    $name = "CONCAT('pg_ws_phone_', MD5(CONCAT(DATABASE(), ':', '" . (int) $box_id . ':' . e((string) $digits) . "')))";
+
+    db_value($take ? "SELECT GET_LOCK(" . $name . ", 10)" : "SELECT RELEASE_LOCK(" . $name . ")");
+}
+
+/**
  * Brings a received WhatsApp message into the box's channel: it joins the
- * newest conversation of the number that is not closed, or opens one. The
+ * newest conversation of the number that is not closed, or opens one, also
+ * when that conversation's contact no longer has the number
+ * (ws_mail_phone_number_left()). The
  * whatsapp_inbox row stays as it is (the contact's history); this adds the
  * conversation, whose people are told by it (mail_notice.php).
  *
@@ -391,16 +446,22 @@ function ws_mail_phone_ingest($box, $message, $now)
         return array_merge($result, array('status' => 'held'));
     }
 
+    ws_mail_phone_turn($box_id, $digits);
+
     $conversation = db_item("SELECT * FROM ws_mail_conversations
         WHERE box_id = '" . $box_id . "' AND customer_phone = '" . e($digits) . "' AND status <> 'closed'
         ORDER BY id DESC LIMIT 1");
     $conversation = is_array($conversation) ? $conversation : null;
+    $left = ws_mail_phone_number_left($conversation);
+    $conversation = $left ? null : $conversation;
     $place = ws_mail_phone_ingest_place($conversation, $conversation ? ws_channel((int) $conversation['channel_id']) : null,
         ws_channel((int) $box['channel_id']));
     $conversation = $place['conversation'];
     $channel = $place['channel'];
 
     if (!$channel) {
+        ws_mail_phone_turn($box_id, $digits, false);
+
         return array_merge($result, array('reason' => 'no_channel'));
     }
 
@@ -418,6 +479,7 @@ function ws_mail_phone_ingest($box, $message, $now)
     // at the same moment (a webhook Meta sends again before the first one
     // ended): it is the duplicate, so its stop word is not written twice.
     if ($item_id <= 0) {
+        ws_mail_phone_turn($box_id, $digits, false);
         $existing = (int) db_value("SELECT id FROM ws_mail_items WHERE box_id = '" . $box_id . "' AND rfc_message_hash = '" . e($hash) . "'");
 
         return ($existing > 0)
@@ -429,6 +491,7 @@ function ws_mail_phone_ingest($box, $message, $now)
     $opened = !$conversation;
 
     if ($conversation) {
+        ws_mail_phone_turn($box_id, $digits, false);
         $conversation_id = (int) $conversation['id'];
         $card = ws_message((int) $conversation['message_id']);
         $parent_id = ($card && ((int) $card['channel_id'] === (int) $channel['id']) && ((int) $card['deleted_at'] === 0)) ? (int) $card['id'] : 0;
@@ -447,7 +510,7 @@ function ws_mail_phone_ingest($box, $message, $now)
             db("UPDATE ws_mail_conversations SET message_id = '" . (int) $message_id . "' WHERE id = '" . $conversation_id . "'");
         }
     } else {
-        $contact_id = max(0, (int) $message['contact_id']);
+        $contact_id = $left ? ws_mail_phone_new_contact($digits) : max(0, (int) $message['contact_id']);
 
         db_q("INSERT INTO ws_mail_conversations (box_id, channel_id, subject, customer_email, customer_name, customer_phone, contact_id, user_id,
                 status, first_in_at, last_in_at, created_at, updated_at)
@@ -459,6 +522,7 @@ function ws_mail_phone_ingest($box, $message, $now)
         $message_id = ws_mail_message_write($channel['id'], 0, $item_id, $body, 0, '', $now);
 
         db("UPDATE ws_mail_conversations SET message_id = '" . (int) $message_id . "' WHERE id = '" . $conversation_id . "'");
+        ws_mail_phone_turn($box_id, $digits, false);
 
         // The door it came in by (mail_priority.php).
         if (function_exists('ws_mail_source_set')) {
@@ -1230,6 +1294,8 @@ function ws_mail_phone_resend($viewer, $item)
  * @param int    $conversation_id
  * @param string $transport whatsapp | sms
  * @return array ok, error, to, name, seconds, window (the sentence),
+ *               number_left (a sentence when the conversation's contact no
+ *               longer has the number, '' otherwise; the answer still goes),
  *               templates (pg_whatsapp_reply_templates(), after the 24 hours),
  *               file_field (the picker field's markup, inside them), max
  *               (the longest text)
@@ -1262,6 +1328,8 @@ function ws_mail_phone_reply_form($viewer, $conversation_id, $transport = 'whats
         'name'    => (string) $target['conversation']['customer_name'],
         'seconds' => (int) $target['seconds'],
         'window'  => $sms ? pg_sms_reply_window_text($target['seconds']) : pg_whatsapp_window_text($target['seconds']),
+        'number_left' => ws_mail_phone_number_left($target['conversation'])
+            ? lang('The contact of this conversation no longer has this number. Somebody else may read your answer.') : '',
         'templates' => ($sms || ($target['seconds'] > 0)) ? array() : pg_whatsapp_reply_templates(),
         // The panel's file field: a file of Files the writer may open.
         'file_field' => (!$sms && ($target['seconds'] > 0) && function_exists('pg_picker_field'))

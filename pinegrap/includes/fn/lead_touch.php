@@ -760,7 +760,8 @@ function pg_lead_customer_orders(array $rows)
  * customer's revenue. With commerce on, each customer row is judged by its
  * order (pg_lead_customer_read()): a row taken over by a later order counts
  * in that order's period, so a row before the period is read when a counting
- * order of the contact falls in it.
+ * order of the contact falls in it. Two people who had one contact number are
+ * two contacts here (includes/fn/contact_number_since.php).
  *
  * @param int    $from
  * @param int    $to    the first second after the period
@@ -779,6 +780,12 @@ function pg_lead_sources_read($from, $to, $touch)
     $visit = ($touch === 'last') ? 'j.last_visit_id' : 'j.first_visit_id';
     $customer = "'" . PG_LEAD_JOURNEY_CUSTOMER . "'";
     $earlier = '';
+    $given = pg_contact_since_all();
+    $whose = function ($contact_id, $at) use ($given) {
+        return (isset($given[(int) $contact_id]) && ((int) $at <= $given[(int) $contact_id])) ? -(int) $contact_id : (int) $contact_id;
+    };
+    // An earlier holder's row is no first row of today's.
+    $another = $given ? " AND NOT ((" . pg_contact_since_older('e.contact_id', 'e.at', $given) . ") AND NOT (" . pg_contact_since_older('j.contact_id', 'j.at', $given) . "))" : '';
 
     if ($commerce) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_insights.php');
@@ -794,7 +801,7 @@ function pg_lead_sources_read($from, $to, $touch)
         FROM contact_journey j
         LEFT JOIN lead_visits v ON v.id = " . $visit . "
         WHERE j.kind IN ('" . PG_LEAD_JOURNEY_LEAD . "', " . $customer . ") AND ((j.at >= '" . $from . "' AND j.at < '" . $to . "')" . $earlier . ")
-            AND NOT EXISTS (SELECT 1 FROM contact_journey e WHERE e.contact_id = j.contact_id AND e.kind = j.kind AND (e.at < j.at OR (e.at = j.at AND e.id < j.id)))");
+            AND NOT EXISTS (SELECT 1 FROM contact_journey e WHERE e.contact_id = j.contact_id AND e.kind = j.kind AND (e.at < j.at OR (e.at = j.at AND e.id < j.id))" . $another . ")");
 
     // Every customer row of the leads' contacts, to tell whether each lead
     // became a customer at or after it.
@@ -815,8 +822,12 @@ function pg_lead_sources_read($from, $to, $touch)
     }
 
     $orders = $commerce ? pg_lead_customer_orders(array_merge($found, $customers)) : array('own' => array(), 'others' => array());
-    $judge = function ($row) use ($orders) {
-        return pg_lead_customer_read($row, $orders['own'][(int) $row['ref_id']] ?? null, $orders['others'][(int) $row['contact_id']] ?? array());
+    $judge = function ($row) use ($orders, $whose) {
+        $others = array_filter($orders['others'][(int) $row['contact_id']] ?? array(), function ($order) use ($row, $whose) {
+            return $whose($row['contact_id'], $order['order_date']) === $whose($row['contact_id'], $row['at']);
+        });
+
+        return pg_lead_customer_read($row, $orders['own'][(int) $row['ref_id']] ?? null, $others);
     };
     $became = array();
 
@@ -824,7 +835,7 @@ function pg_lead_sources_read($from, $to, $touch)
         $read = $judge($row);
 
         if ($read !== null) {
-            $became[(int) $row['contact_id']][] = $read['at'];
+            $became[$whose($row['contact_id'], $row['at'])][] = $read['at'];
         }
     }
 
@@ -844,7 +855,7 @@ function pg_lead_sources_read($from, $to, $touch)
 
             $revenue = $read['revenue'];
         } else {
-            foreach ($became[(int) $row['contact_id']] ?? array() as $at) {
+            foreach ($became[$whose($row['contact_id'], $row['at'])] ?? array() as $at) {
                 $converted = $converted || ($at >= (int) $row['at']);
             }
         }

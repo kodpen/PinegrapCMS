@@ -24,10 +24,12 @@ require_once(__DIR__ . '/helpers/function_text.php');
 require_once(__DIR__ . '/helpers/stopped_patterns.php');
 
 /**
- * The check files whose deciding readings all go through ws_keeper_reading(),
- * each with the functions that still use a pattern of their own: how often,
- * and why it decides nothing. A file joins the list with the change that
- * brings its readings over.
+ * The functions that still use a pattern of their own, by file: how often,
+ * and why no check calls a text clean by it. Every file of the Site keeper is
+ * looked at (_site_keeper_reading_all()): one that is not named here, a new
+ * one too, reads through ws_keeper_reading() alone. "box" is a duty's key
+ * taken off its box, for a list or a summary; "refused" a value that is
+ * refused, or not offered, when the pattern does not find it whole.
  */
 function _site_keeper_reading_files()
 {
@@ -66,12 +68,103 @@ function _site_keeper_reading_files()
 		// Whether a value holds words: one it cannot read does, and waits.
 		'site_keeper_last_hand.php'   => array('ws_keeper_words_in' => 2),
 		'site_keeper_photo.php'       => array(),
+		// refused
+		'site_keeper.php'             => array('ws_site_keeper_assistant_refusal' => 1),
+		// The number of a list in a link; the addresses typed, refused.
+		'site_keeper_allow.php'       => array('ws_keeper_allow_duty_html' => 1, 'ws_keeper_allow_action' => 1),
+		// refused
+		'site_keeper_allowance.php'   => array('ws_keeper_allowance_save' => 1),
+		// refused
+		'site_keeper_article_wake.php' => array('ws_keeper_article_refused' => 1),
+		// The first lines of the voice, for the screen.
+		'site_keeper_articles.php'    => array('ws_keeper_voice_shown' => 1),
+		// An article that was not read is not shown to be public, so it is not given.
+		'site_keeper_articles_read.php' => array('ws_keeper_articles_plain' => 1),
+		// Whether a request names the keeper: no word of the site's own is added else.
+		'site_keeper_asked.php'       => array('ws_keeper_asked' => 1),
+		// box
+		'site_keeper_changed_told.php' => array('ws_keeper_changes_into' => 1),
+		// The records a line names, in place of its words; how many a list has.
+		'site_keeper_context.php'     => array('ws_keeper_pointers' => 1, 'ws_keeper_list_total' => 1),
+		// refused
+		'site_keeper_digest.php'      => array('ws_keeper_ready_duty' => 1),
+		// A duty's name in a link.
+		'site_keeper_digest_job.php'  => array('ws_keeper_digest_part_lines' => 1),
+		// A time that was not read is none, and an entry without one counts as new.
+		'site_keeper_feed.php'        => array('ws_keeper_feed_time' => 1),
+		// Marks a row as opened before; without the mark the run looks again.
+		'site_keeper_goes_on.php'     => array('ws_keeper_row_record' => 1),
+		// Whom a duty names; without a name the administrators get the task.
+		'site_keeper_hand_over.php'   => array('ws_keeper_hand_to' => 1),
+		// refused
+		'site_keeper_lacking.php'     => array('ws_keeper_lacking_apps' => 1, 'ws_keeper_lacking_give' => 1),
+		// An address as it is told and written; a tool that is refused.
+		'site_keeper_look_after.php'  => array('ws_keeper_look_word' => 1, 'ws_keeper_look_own' => 1, 'ws_keeper_look_mend_refused' => 1),
+		// refused: a host or a picture's address that was not read is none.
+		'site_keeper_news.php'        => array('ws_keeper_news_host_root' => 1, 'ws_keeper_news_pictures_may' => 1),
+		// Which of two sentences refuses a record.
+		'site_keeper_notebook.php'    => array('ws_keeper_note_run' => 1),
+		// box
+		'site_keeper_pages_changed.php' => array('ws_keeper_pages_into' => 1),
+		// refused; a duty's key that is made anew.
+		'site_keeper_plan_ask.php'    => array('ws_keeper_lists' => 2, 'ws_keeper_duties_input' => 1),
+		// A list's name in a sentence.
+		'site_keeper_plan_difference.php' => array('ws_keeper_note_text' => 1),
+		// A title for a list; how the sentence of an article's end is set.
+		'site_keeper_posts.php'       => array('ws_keeper_post_title' => 1, 'ws_keeper_marked_texts' => 1),
+		// box
+		'site_keeper_publish.php'     => array('ws_keeper_own_told' => 1),
+		// box
+		'site_keeper_report_made.php' => array('ws_keeper_made_into' => 1),
+		// refused: a source shown on the card is a web address.
+		'site_keeper_research_record.php' => array('ws_keeper_research_sources' => 1),
+		// When a run's card is posted.
+		'site_keeper_run_card.php'    => array('ws_keeper_card_late' => 1),
+		// What a screen says is missing; box
+		'site_keeper_running.php'     => array('ws_keeper_running_lack' => 1, 'ws_keeper_last_runs' => 1),
+		// box; a run's closing words with the records' titles.
+		'site_keeper_runs.php'        => array('ws_keeper_runs_rows_html' => 1, 'ws_keeper_run_words' => 1),
+		// refused
+		'site_keeper_seen.php'        => array('ws_keeper_seen_mark' => 1, 'ws_keeper_seen_save' => 1),
+		// An error that was not read counts as silence, which is tried again and told.
+		'site_keeper_silent.php'      => array('ws_keeper_service_answered' => 1),
+		// refused: a wake without a matter or a time.
+		'site_keeper_single_wakes.php' => array('ws_site_keeper_wake_matter' => 1, 'ws_site_keeper_wake_time' => 1),
+		// The kind of a change in a line of a mail.
+		'site_keeper_tell.php'        => array('ws_keeper_tell_changes' => 1),
+		// A title in a brief.
+		'site_keeper_twins.php'       => array('ws_keeper_title_cut' => 1),
+		// box
+		'site_keeper_worth.php'       => array('ws_keeper_worth_key' => 1),
 	);
+}
+
+/**
+ * The files whose readings a change of its own brings over. One of them that
+ * stands in the list above is looked at.
+ */
+function _site_keeper_reading_not_yet()
+{
+	return array('assist_second.php', 'site_keeper_news_read.php', 'site_keeper_plan.php', 'site_keeper_research.php', 'site_keeper_research_check.php',
+		'site_keeper_second_control.php', 'site_keeper_second_facts.php', 'site_keeper_second_try_guard.php');
+}
+
+/** Every file looked at, with the functions above. */
+function _site_keeper_reading_all()
+{
+	$named = _site_keeper_reading_files();
+	$there = array_map('basename', array_merge(glob(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper*.php'), glob(PG_FUNCTIONS_DIR . '/includes/workspace/assist_second*.php')));
+	// The shared function itself.
+	$there = array_diff($there, array('site_keeper_reading.php'), array_diff(_site_keeper_reading_not_yet(), array_keys($named)));
+
+	return $named + array_fill_keys($there, array());
 }
 
 function test_site_keeper_reading_every_check_reads_that_way()
 {
-	foreach (_site_keeper_reading_files() as $file => $free) {
+	pg_assert_true(count(_site_keeper_reading_all()) > 100, 'the files were found');
+
+	foreach (_site_keeper_reading_all() as $file => $free) {
 		$own = array();
 		$in = '';
 		$waits = false;

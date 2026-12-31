@@ -74,7 +74,7 @@ function api_dry_run_requested() { return S::$dry; }
 function api_fail_server($message = '') { throw new Refused('500 server_error'); }
 function pg_buyer($set = null) { return array('id' => S::$buyer); }
 // The first step that writes.
-function pg_stock_hold_release($order_id) { throw new Refused('refreshed'); }
+function pg_stock_hold_release_left($order_id) { throw new Refused('refreshed'); }
 function api_storefront_too_many($seconds, $message) { throw new Refused('429 rate_limited'); }
 function pg_schema_has($table, $column = '') { return true; }
 function pg_encryption_key_own() { return 'test-key'; }

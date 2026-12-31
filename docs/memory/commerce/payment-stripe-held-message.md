@@ -16,11 +16,15 @@ module: payments
 - Its destination in Stripe needs the event: the connection page lists it with the others (`ui/connections-stripe-page.md`). The last step of 2026.11.0 says so under "To do after this update" to a shop on Stripe whose Transaction Type is "Authorize". A destination without it works as before, and no screen calls it broken: the panel does not know which events a destination has.
 
 ## What is an answer that does not match the order? (`pg_payment_stripe_intent_answer()`)
-- Another order, amount or currency, while the status is `succeeded`, `requires_capture` or `processing`: `unclear` through `pg_payment_stripe_charge_unanswered()`, the answer of a lost reply too: "Please do not pay again before the store has checked it.", a Site Log line that names the payment, and the alert (`payment-unclear-alert.md`). Before, it was told as a refusal and the shopper paid again.
-- In any other status nothing was taken: still a refusal.
-- What the checkout does after an unclear answer is the same for every cause: the API keeps the stock held, the website's way back lets it go (`stock-holds-placing.md`), and a new try is a new charge.
+- Another order, amount or currency, in any status, or a status this code does not know: `unclear`, the answer of a lost reply too: "Please do not pay again before the store has checked it.", a Site Log line that names the payment, and the alert (`payment-unclear-alert.md`). Before, it was told as a refusal and the shopper paid again.
+- After an unclear answer the website and the API do the same: the units stay held for the 15 minutes (`stock-holds-placing.md`), and the next try asks about this payment before it charges (`payment-stripe-two-calls.md`).
+
+## What if the message comes while the confirm still runs?
+- The message waits up to 10 s for the order's lock, then answers 503 `busy` and Stripe sends it again. The shopper gets the receipt, the API 201: one order, one charge, one mail.
+- Where the database gives no lock, the message completes the order beside the confirm. A confirm left without an answer then finds it placed by its own payment (`pg_payment_unclear_settled()`): the receipt, or 410 `cart_closed` with the order number, and no alert.
 
 ## Tests?
-- `tests/payment_held_message_test.php`: the receiver itself, with the message twice, beside the return and not matching. `tests/payment_stripe_webhook_test.php` (`_hold_*`), `tests/payment_stripe_test.php` (`_taken_intent_that_does_not_match_is_unclear`). Walked against a stand-in for Stripe, not the real service: message alone, twice, with the return, after the return, during a charge without 3-D Secure.
+- `tests/payment_held_message_test.php`: the receiver itself, with the message twice, beside the return and not matching. `tests/payment_stripe_webhook_test.php` (`_hold_*`), `payment_stripe_test.php` (`_an_intent_that_does_not_match_is_unclear`).
+- `payment_unclear_second_try_test.php` (`_message_that_comes_first_*`). Walked against a stand-in for Stripe, not the real service: message alone, twice, with the return, after the return, during a charge without 3-D Secure.
 
 Related: docs/memory/commerce/payment-driver-stripe.md, docs/memory/commerce/payment-lost-answers.md, docs/memory/commerce/payment-return-after-message.md

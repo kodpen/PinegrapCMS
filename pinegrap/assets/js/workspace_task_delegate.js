@@ -341,25 +341,6 @@
             }).catch(function () {});
         }
 
-        // A task has no decision message to say the warnings in, so they
-        // stay on the screen until they are read.
-        function told(answer, change) {
-            var warnings = (answer && answer.warnings) || [];
-
-            if (!warnings.length) {
-                h.toast(h.t(change.agent ? 'mcp_agent_sent' : 'dg_change_done'), 'success');
-                return;
-            }
-
-            var said = h.el('ul', 'small mb-0');
-
-            warnings.forEach(function (line) {
-                said.appendChild(h.el('li', '', line));
-            });
-
-            h.ask(h.t('dg_change_done'), '', false, said, { info: true });
-        }
-
         function run(item) {
             var row = h.el('div', 'ws-task-note ws-task-delegate-run');
             var main = h.el('div', 'ws-task-note-main');
@@ -398,7 +379,7 @@
             main.appendChild(madeBoxes[item.id]);
 
             if (item.changes && item.changes.length) {
-                cards = cards || h.changeCards({ task_id: task.id, sync: decided, told: told });
+                cards = cards || h.changeCards({ task_id: task.id, sync: decided, applied: h.t('dg_change_done') });
 
                 var box = cards(item.changes, item.agent === 'ai', (item.agent === 'claude') ? '' : item.assistant.name);
 

@@ -121,11 +121,17 @@ function ws_keeper_matter_task($job, $matter)
  *
  * @param mixed $text
  * @param int   $max
+ * @param bool  $read ws_keeper_reading(); what was not read keeps its tags
  * @return string
  */
-function ws_keeper_handed_words($text, $max)
+function ws_keeper_handed_words($text, $max, &$read = null)
 {
-    return ws_keeper_one_line(preg_replace('/<[@#!][^<>]*>|[<>]/u', ' ', is_scalar($text) ? (string) $text : ''), $max);
+    $text = is_scalar($text) ? (string) $text : '';
+    $done = true;
+    $plain = ws_keeper_reading('replace', '/<[@#!][^<>]*>|[<>]/u', $text, $done, ' ');
+    $read = (($read === null) || $read) && $done;
+
+    return ws_keeper_one_line($done ? $plain : $text, $max, $read);
 }
 
 /**
@@ -198,9 +204,9 @@ function ws_keeper_hand_over_run($job, $args, $now)
         return array('error' => 'This run has handed over ' . WS_KEEPER_HANDED_PER_RUN . ' times already. Say the rest in your answer.');
     }
 
-    $about = ws_keeper_handed_words($args['about'] ?? '', 80);
-    $saw = ws_keeper_handed_words($args['saw'] ?? '', WS_KEEPER_HANDED_TEXT_MAX);
-    $tried = ws_keeper_handed_words($args['tried'] ?? '', WS_KEEPER_HANDED_TEXT_MAX);
+    $about = ws_keeper_handed_words($args['about'] ?? '', 80, $read);
+    $saw = ws_keeper_handed_words($args['saw'] ?? '', WS_KEEPER_HANDED_TEXT_MAX, $read);
+    $tried = ws_keeper_handed_words($args['tried'] ?? '', WS_KEEPER_HANDED_TEXT_MAX, $read);
 
     if (($about === '') || ($saw === '')) {
         return array('error' => 'Say what it is about and what you saw.');
@@ -213,7 +219,7 @@ function ws_keeper_hand_over_run($job, $args, $now)
         return array('error' => 'Refused: name only records opened in this run, as kind:id.');
     }
 
-    $refused = ws_keeper_line_refusal(array('about' => $about, 'text' => $saw . ' ' . $tried), '', ws_keeper_opened_names($opened));
+    $refused = ws_keeper_line_refusal(array('about' => $about, 'text' => $saw . ' ' . $tried), '', ws_keeper_opened_names($opened), $read);
 
     if ($refused !== '') {
         return array('error' => 'Refused: ' . $refused);

@@ -1370,8 +1370,8 @@ function pg_contact_delete_refusal_list(array $ids, array $user_rows, array $erp
 /**
  * The contacts of $ids with a finished order that waits for its invoice, by
  * the rule of the list "Orders without an Invoice". Without its contact such
- * an order has no buyer and nobody can invoice it. None while accounting is
- * off.
+ * an order has no buyer and nobody can invoice it. One an earlier holder of
+ * the number placed is not the contact's. None while accounting is off.
  *
  * @param array  $ids contact ids
  * @param string $and one more condition on orders, '' for none
@@ -1393,7 +1393,7 @@ function pg_contact_orders_to_invoice(array $ids, $and = '')
     $rows = db_items("SELECT orders.contact_id, COUNT(*) AS waiting,
             SUBSTRING_INDEX(GROUP_CONCAT(COALESCE(NULLIF(orders.order_number, 0), orders.id) ORDER BY orders.id SEPARATOR ','), ',', 3) AS numbers
         FROM orders
-        WHERE orders.contact_id IN (" . implode(',', $ids) . ") AND " . erp_order_to_invoice_sql('waiting') . (($and !== '') ? " AND " . $and : '') . "
+        WHERE orders.contact_id IN (" . implode(',', $ids) . ") AND " . erp_order_to_invoice_sql('waiting') . (($and !== '') ? " AND " . $and : '') . pg_contact_since_sql('orders', $ids) . "
         GROUP BY orders.contact_id");
     $waiting = array();
 

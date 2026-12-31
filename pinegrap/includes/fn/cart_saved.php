@@ -403,7 +403,7 @@ function pg_cart_saved_open()
 
     // Units held for a payment the visitor left are free again, as when the
     // cart page is opened in the same visit.
-    pg_stock_hold_release((int) $order['id']);
+    pg_stock_hold_release_left((int) $order['id']);
 
     // The next cart page says so once (pg_cart_saved_on_page()).
     $_SESSION['ecommerce']['cart_saved_opened'] = (int) $order['id'];

@@ -67,7 +67,7 @@ if (!$_POST) {
 
             // Opened from an order's documents card: what the card leaves
             // empty comes from that order's billing block, as the order's
-            // first invoice would open the account (erp_account_data_for_contact()).
+            // first invoice would open the account (erp_account_form_prefill()).
             // Only an order of this contact counts.
             $from_order = is_scalar($_GET['order_id'] ?? null) ? (int) $_GET['order_id'] : 0;
             $order = ($from_order > 0)
@@ -77,19 +77,7 @@ if (!$_POST) {
             // A contact the viewer may not open is named on the form and no
             // more; the order's own billing block still fills it for who may
             // open the order. The save takes the rest from the contact.
-            if (erp_contact_search_scope($user, $from_contact) === 'all') {
-                $prefill = erp_account_data_for_contact($from_contact, is_array($order) ? $order : null);
-            } else {
-                $prefill = erp_account_data_from_contact($from_contact);
-
-                if (is_array($prefill)) {
-                    $prefill = erp_account_data_names_only($prefill);
-
-                    if (is_array($order) && USER_MANAGE_ECOMMERCE) {
-                        $prefill = erp_account_data_with_order($prefill, $order, $from_contact);
-                    }
-                }
-            }
+            $prefill = erp_account_form_prefill($from_contact, $order, erp_contact_search_scope($user, $from_contact) === 'all', USER_MANAGE_ECOMMERCE);
 
             if (is_array($prefill)) {
                 foreach (array('title', 'tax_number', 'tax_office', 'email', 'phone', 'address', 'district', 'city', 'state', 'postcode', 'language') as $field) {

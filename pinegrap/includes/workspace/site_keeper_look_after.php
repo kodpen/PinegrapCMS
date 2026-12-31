@@ -34,6 +34,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_apply.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_reading.php');
 
 /** Seconds one address may take, and all the addresses of one look. */
 define('WS_KEEPER_LOOK_SECONDS', 5);
@@ -231,14 +232,20 @@ function ws_keeper_look_own($address, $from)
         $address = $scheme . ':' . $address;
     } elseif ($address[0] === '/') {
         $address = $scheme . '://' . $host . $address;
-    } elseif (!preg_match('/^[a-z][a-z0-9+.-]*:/i', $address)) {
+    } elseif (!ws_keeper_reading('match', '/^[a-z][a-z0-9+.-]*:/i', $address, $read)) {
+        if (!$read) {
+            return '';
+        }
+
         $path = (string) ($page['path'] ?? '/');
         $address = $scheme . '://' . $host . substr($path, 0, (int) strrpos($path, '/') + 1) . $address;
     }
 
     $parts = @parse_url($address);
     $plain = function ($name) {
-        return preg_replace('/^www\./', '', strtolower((string) $name));
+        $name = strtolower((string) $name);
+
+        return (strncmp($name, 'www.', 4) === 0) ? (string) substr($name, 4) : $name;
     };
 
     if (!is_array($parts) || !in_array(strtolower((string) ($parts['scheme'] ?? '')), array('http', 'https'), true)
@@ -289,7 +296,9 @@ function ws_keeper_look_read($html, $url)
 
         for ($at = $picture->parentNode; $own && $at && ($at->nodeType === XML_ELEMENT_NODE); $at = $at->parentNode) {
             $to = ($at->nodeName === 'a') ? ws_keeper_look_own($at->getAttribute('href'), $url) : '';
-            $leads = ($to !== '') && !preg_match('/\.(?:jpe?g|png|gif|webp|avif|svg)(?:\?|$)/i', $to) && ($to !== ws_keeper_look_own($url, $url));
+            $read = true;
+            // Of a link that was not read nobody knows that the picture is another page's.
+            $leads = ($to !== '') && !ws_keeper_reading('match', '/\.(?:jpe?g|png|gif|webp|avif|svg)(?:\?|$)/i', $to, $read) && $read && ($to !== ws_keeper_look_own($url, $url));
 
             if ($leads || in_array($at->nodeName, array('header', 'footer', 'nav', 'noscript', 'template'), true) || pg_visitor_hidden($at)) {
                 $own = false;

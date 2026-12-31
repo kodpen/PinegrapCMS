@@ -669,6 +669,10 @@ function pg_coll_pages_make($req, $user)
 
     if ($what === 'collection') {
         pg_cf_reconcile_page_form($page_id, (int) $user['id'], array('form_name' => trim((string) $req['collection']), 'collection' => 1));
+    } else {
+        // The design's header or footer may hold a form.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_widget_settle.php');
+        pg_form_page_settle($page_id, (int) $user['id']);
     }
 
     if ($what === 'detail' && !empty($req['list_widget_id'])) {

@@ -105,16 +105,19 @@ function pg_privacy_key_code_note_ids(array $numbers)
 
 /**
  * The letters sent to an address that is still readable: those of the
- * person's accounts, and any other sent to one of their addresses.
+ * person's accounts, and any other sent to one of their addresses, but not
+ * one of an account that is somebody else's (pg_privacy_tied_accounts()).
  *
  * @param array $scope account_ids, plain_emails
  * @return int[]
  */
 function pg_privacy_letter_ids(array $scope)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_tied_records.php');
+    $tied = _pg_privacy_export_in('account_id', pg_privacy_tied_accounts($scope));
     $where = _pg_privacy_export_any(array(
         _pg_privacy_export_in('account_id', $scope['account_ids']),
-        $scope['plain_emails'] ? pg_email_addresses_sql('sent_to', $scope['plain_emails']) : '',
+        $scope['plain_emails'] ? '(' . pg_email_addresses_sql('sent_to', $scope['plain_emails']) . (($tied !== '') ? ' AND NOT ' . $tied : '') . ')' : '',
     ));
     $ids = array();
 

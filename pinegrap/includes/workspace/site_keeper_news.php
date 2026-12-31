@@ -220,17 +220,21 @@ function ws_keeper_news_names_keep($duty, $feed, $text)
 /**
  * A page's line as it is compared, '' for one that says nothing: a clock is
  * left out, a short line's figures too ("5 minutes ago", "31 readers"), and
- * what then has hardly a letter is a menu or a counter. Pure.
+ * what then has hardly a letter is a menu or a counter. One that was not read
+ * to its end is compared as it stands. Pure.
  *
  * @param string $line
  * @return string
  */
 function ws_keeper_news_line($line)
 {
-    $line = (string) preg_replace('/\b\d{1,2}:\d{2}(?::\d{2})?\b/', '', mb_strtolower((string) $line, 'UTF-8'));
-    $line = trim((string) preg_replace('/\s+/u', ' ', (mb_strlen($line) < 40) ? (string) preg_replace('/\d+/', '', $line) : $line));
+    $whole = mb_strtolower((string) $line, 'UTF-8');
+    $line = ws_keeper_reading('replace', '/\b\d{1,2}:\d{2}(?::\d{2})?\b/', $whole, $read, '');
+    $line = (mb_strlen($line) < 40) ? ws_keeper_reading('replace', '/\d+/', $line, $read, '') : $line;
+    $line = trim(ws_keeper_reading('replace', '/\s+/u', $line, $read, ' '));
+    $says = ws_keeper_reading('match', '/^\PL*+(?:\pL\PL*+){8}/u', $line, $read);
 
-    return ((int) preg_match_all('/\pL/u', $line) < 8) ? '' : $line;
+    return $read ? ($says ? $line : '') : trim($whole);
 }
 
 /**
@@ -394,6 +398,7 @@ function ws_keeper_news_look($kept, $urls, $before, $now, $read, $spent, $given 
         return ($sources[$a]['at'] - $sources[$b]['at']) ?: ($place[$a] - $place[$b]);
     });
     $new = array();
+    $whole = array();
 
     foreach ($order as $url) {
         if ($spent() >= WS_KEEPER_NEWS_TIME) {
@@ -401,12 +406,14 @@ function ws_keeper_news_look($kept, $urls, $before, $now, $read, $spent, $given 
         }
 
         $answer = $read($url);
+        $entries = $answer['ok'] ? ws_keeper_feed_entries($answer['text'], 0, WS_KEEPER_FEED_ENTRIES, $whole[$url]) : null;
+        // A feed that was not read to its end is not one without news.
+        $answer = (($whole[$url] ?? true) === false) ? array('ok' => false, 'refused' => 'failed') : $answer;
         $fresh = false;
         $one = $sources[$url];
         // What came while it could not be read is no old entry.
         $since = ($one['good'] > 0) ? $one['good'] : $one['at'];
         $marks = $answer['ok'] ? ws_keeper_news_marks($answer['text'], $one['known'] ? $since : 0) : array();
-        $entries = $answer['ok'] ? ws_keeper_feed_entries($answer['text']) : null;
         $below = $entries ? ws_keeper_news_below($answer['text'], $one['known'] ? $since : 0) : array('marks' => array(), 'next' => array());
         // A feed that answers once with a page or without an entry drops nothing yet: the site may be at work there.
         $pause = $answer['ok'] && $one['feed'] && $one['wait'] && !$entries && ($one['bad'] === '');
@@ -667,7 +674,7 @@ function ws_keeper_news_told_marks($text, $told)
 {
     return array_map('ws_keeper_news_entry_mark', array_filter((array) ws_keeper_feed_entries($text), function ($entry) use ($told) {
         // A run was told the address it may ask (ws_assist_outside_safer()).
-        return ($entry['url'] !== '') && array_intersect(array($entry['url'], (string) preg_replace('#^http:#', 'https:', $entry['url'])), $told);
+        return ($entry['url'] !== '') && array_intersect(array($entry['url'], (strncmp($entry['url'], 'http:', 5) === 0) ? 'https:' . substr($entry['url'], 5) : $entry['url']), $told);
     }));
 }
 

@@ -17702,7 +17702,7 @@ function pg_erp_member_account()
         return $account;
     }
 
-    $row = db_item("SELECT id, kind, status FROM erp_accounts WHERE contact_id = '" . $contact_id . "'" . pg_contact_since_sql('erp_accounts', $contact_id) . " ORDER BY id ASC LIMIT 1");
+    $row = db_item("SELECT id, kind, status FROM erp_accounts WHERE id = '" . pg_contact_account_id($contact_id) . "'");
 
     if (is_array($row)) {
         $account = array('id' => (int) $row['id'], 'kind' => (string) $row['kind'], 'status' => (string) $row['status']);

@@ -18,6 +18,10 @@ description: What a Pinegrap AI request does when the gateway refuses a call for
 - While held, a waiting request's line (`ws_ai_request_state()`) is "Waiting: <hold reason>. Next try: <time>." (`ws_time_label()`: the day too when it is not today), the request taken before the hold included, never "Pinegrap AI is working on it".
 - A request asked during the hold waits, then runs: at the hold's end, or earlier when the day's allowance was raised (`workspace-ai-allowance-asked-again.md`).
 
+## How long do the settings say it?
+- Pinegrap AI's drawer and the list of MCP servers show the day's sentence until its hold is over (`ws_ai_error_now()`, #23921); a failed call and the month's budget are shown until a call is answered.
+- A job that fails after the day turned is no more "out of tokens" by the count of the day before (`ws_assist_tokens_spent()` with the time).
+
 ## What happens to an answer an earlier step already wrote?
 - `ws_ai_written_answer()` reads the words of the conversation's last model turn (not tool calls written as text); `ws_ai_quota_close()` delivers them through `ws_ai_deliver()` instead of failing. Seen on dev 2026-12-20: a direct-chat answer written in the first step was lost when the next step was refused.
 
