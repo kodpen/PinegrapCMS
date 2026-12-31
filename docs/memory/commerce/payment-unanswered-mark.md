@@ -10,26 +10,26 @@ module: payment_unanswered, payment_unanswered_panel
 
 ## When does it go?
 - Taken: the completion writes the gateway's own id over it. A payment that names no id leaves the field empty; no placed order keeps a mark.
-- Refused by the service: off, the stock hold is released. Every code that can be read is a refusal, except those of `pg_payment_unanswered_unclear_codes()` (one line each with its meaning). Known limit: an unclear code that is not listed counts as a refusal; the list was not checked against the providers' documents.
-- Paid without a transaction number (null or blank; "0" is a number) at Payflow Pro, Payments Pro or PayPal Express: held as no answer (`pg_payment_unanswered_taken()`, after the ways). Their bodies only look for an error, so a proxy's error page passed for a payment and the order was placed (2026.4.10 too). No such rule for the others: they name their success.
+- Refused by the service: off, the stock hold is released. Every code that can be read is a refusal, except those of `pg_payment_unanswered_unclear_codes()` (one line each with its meaning). Known limit: an unclear code not listed counts as a refusal; the list was not checked against the providers' documents.
+- Paid without a transaction number (null or blank; "0" is a number) at Payflow Pro, Payments Pro or PayPal Express: held as no answer (`pg_payment_unanswered_taken()`, after the ways). Their bodies only look for an error, so a proxy's error page passed for a payment (2026.4.10 too). The others name their success.
 - The request never left the server (name not resolved, not connected, `request_size` 0): off, today's error. A timeout is no such case.
 - Anything else: the mark and the stock hold stay (the hold runs out by itself), the buyer reads "Please do not pay again before the store has checked it.", staff get the `payment_notice` alert. The service's words go to the Site Log and the alert, never to the buyer; no other part of the answer is logged.
 - A request that died after the charge left told nobody, so the next try that meets the mark raises the same alert (once a day an order).
 
 ## What can the buyer do meanwhile?
-- That cart takes no new payment, by any method; a PayPal Express return opened again stops at its start with the same sentence. The visit that paid keeps the cart; another visit lets go of it and starts a new one. The mark is the order's, not the visitor's.
-- Signed in to the order's account elsewhere, the buyer reads that sentence too, five minutes after the charge was sent. Anybody else reads that the cart is being paid for.
+- That cart takes no new payment, by any method; a PayPal Express return opened again stops at its start with the same sentence. The visit that paid keeps the cart; another visit lets go of it and starts a new one.
+- Signed in to the order's account elsewhere, the buyer reads that sentence too, five minutes after the charge was sent. Anybody else, with the cart's cookie or its link, reads that the store is checking a payment made for the cart and to ask it before ordering again if they paid (architect, 2026-12-31: never who, how much or how). Within the five minutes both read that the payment is open.
 - No abandoned-cart reminder goes out for it (`pg_abandoned_order_lines_sql()`).
 
 ## Who takes it off by hand?
-- View Order shows a note with "I Checked: Allow Payment" to whoever may open the order. Its question says: look on the gateway's screen, give the money back there if it was taken, then allow. It takes off only the mark the page showed, not while a payment runs, and the Site Log names who did it. No button completes the order.
+- View Order shows a note with "I Checked: Allow Payment" to whoever may open the order. It asks to look on the gateway's screen and give taken money back first. It takes off only the mark the page showed, not while a payment runs, and the Site Log names who did it. No button completes the order.
 - Deleting such an order warns and alerts, as for any payment nobody can ask about (`payment-asked-before-close.md`).
 
 ## Where is it not shown?
-- `pg_payment_unanswered_shown()` empties it wherever a transaction number is printed: View Order, its print, the export, the API, the buyer's order page and invoice. A new screen that prints `transaction_id` calls it. The order search and the report filter still read the field.
+- `pg_payment_unanswered_shown()` empties it wherever a transaction number is printed: View Order, its print, the export, the API, the buyer's order page and invoice. A new screen that prints `transaction_id` calls it.
 
 ## What of the six frozen gateways?
-- Two lines each in `submit_order.php`: `pg_payment_unanswered_no_answer()` where no answer came, `pg_payment_unanswered_refused()` before the error is told. Nothing else of them changes (`payment-driver-layer-decisions.md`).
+- Two lines each in `submit_order.php`: `pg_payment_unanswered_no_answer()` where no answer came, `pg_payment_unanswered_refused()` before the error is told. Nothing else changes (`payment-driver-layer-decisions.md`).
 - Payflow Pro over COM or `pfpro` has no cURL number: no answer there always counts as unclear.
 - Recurring profiles asked for after the order is placed are outside the mark.
 
