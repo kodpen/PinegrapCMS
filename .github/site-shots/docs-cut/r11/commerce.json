@@ -1,0 +1,60 @@
+{
+"slug": "commerce",
+"meta": "meta",
+"ops": [
+{
+"op": "text",
+"old": "With <strong>Credit/Debit Card</strong> turned on, the customer types",
+"new": "With <strong>Cards</strong> turned on, the customer types"
+},
+{
+"op": "text",
+"old": "Do not change or share it: numbers encrypted with an old key can no longer be read and show as <strong>[decryption error]</strong>. To replace it, turn on <strong>Reset Encryption Key</strong> in <strong>Site Settings › Ecommerce › Payment methods</strong> (it appears when <strong>Credit/Debit Card</strong> is on) and save; Pinegrap writes a new key to <code>data/config.php</code> and re-encrypts the stored numbers. The file must be writable and OpenSSL must be enabled.",
+"new": "Do not change it by hand or share it: numbers encrypted with an old key can no longer be read and show as <strong>[decryption error]</strong>. To replace it, turn on <strong>Reset the encryption key</strong> in <strong>Site Settings › Accounts and sign-in › Encryption key</strong> and save; Pinegrap writes a new key to <code>data/config.php</code> and seals the stored numbers again with it. The file must be writable and OpenSSL must be enabled."
+},
+{
+"op": "text",
+"old": "in tables** off in the commerce settings",
+"new": "in tables** off in the commerce settings"
+},
+{
+"op": "text",
+"old": "(<strong>Enable Barcode Feature</strong> and <strong>Default Barcode Type</strong> in",
+"new": "(<strong>Barcodes</strong> and <strong>Default barcode type</strong> in"
+},
+{
+"op": "text",
+"old": "<strong>Gift Cards &amp; Rewards</strong> and set",
+"new": "<strong>Rewards</strong> and set"
+},
+{
+"op": "rx",
+"list": [
+[
+"Enable Barcode Feature",
+"Barcodes"
+],
+[
+"Default Barcode Type",
+"Default barcode type"
+],
+[
+"Next Order Number",
+"Next order number"
+],
+[
+"Show Product Images in Tables",
+"Show product images in tables"
+],
+[
+"Accept Gift Cards",
+"Accept gift cards"
+],
+[
+"Reset Encryption Key",
+"Reset the encryption key"
+]
+]
+}
+]
+}

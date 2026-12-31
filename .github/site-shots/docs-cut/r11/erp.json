@@ -1,0 +1,11 @@
+{
+"slug": "erp",
+"meta": "meta",
+"ops": [
+{
+"op": "text",
+"old": "Open Site Settings › Accounting › <strong>ERP</strong>.",
+"new": "Open Site Settings › Accounting › <strong>Documents</strong>."
+}
+]
+}

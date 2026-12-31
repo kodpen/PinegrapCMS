@@ -1,0 +1,20 @@
+{
+"slug": "workspace",
+"meta": "meta",
+"ops": [
+{
+"op": "text",
+"old": "Under <strong>Feature Options</strong>, switch on <strong>Enable Workspace</strong>.",
+"new": "Under <strong>Modules</strong>, switch on <strong>Workspace</strong>."
+},
+{
+"op": "rx",
+"list": [
+[
+"Enable Workspace",
+"Workspace"
+]
+]
+}
+]
+}

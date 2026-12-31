@@ -1,0 +1,54 @@
+{
+"slug": "system",
+"meta": "meta",
+"ops": [
+{
+"op": "section-intro",
+"arg": [
+"system-tools"
+],
+"html": "<p class=\"d-flex flex-wrap align-items-center gap-2 text-sm fg-3 mb-6\">Access: <span class=\"chip theme-subtle\">Administrator</span><span class=\"chip theme-subtle\">Designer</span><span class=\"chip theme-subtle\">Manager</span></p><p>The maintenance tools have their own item in the main menu, <strong>System tools</strong>, with every tool listed under its group. The same list opens as a screen from the <strong>System tools</strong> row at the end of the Site Settings list.</p><ul><li><span><strong>Monitoring</strong>: <strong>Site Log</strong> (see <a href=\"/introduction#site-log\">Site Log</a>), <strong>Audit trail</strong> (see <a href=\"/security#audit-trail\">Audit Trail</a>) and <strong>Sessions</strong> (see <a href=\"/users#sessions\">Sessions</a>).</span></li><li><span><strong>Connections</strong>: <strong>Application Access</strong> (see <a href=\"/api\">API</a>), <strong>Connections</strong> (see <a href=\"/site-settings#connected-accounts\">Connected Accounts</a>) and, with e-commerce on, <strong>Marketplaces</strong>.</span></li><li><span><strong>Store Lists</strong>, with e-commerce on: <strong>All Referral Sources</strong> and <strong>All Currencies</strong>.</span></li><li><span><strong>Jobs</strong>: <strong>Check for Updates</strong> (the <a href=\"/system#software-update\">Software Updater</a>), <strong>Repair Software</strong> for administrators (see <a href=\"/site-settings#repair-software\">Repair Software</a>), <strong>System Informations</strong>, <strong>Performance Log</strong> (only while performance monitoring is on), <strong>Clean Up</strong> (in the Maintenance scan), <strong>Database Engine</strong> (see <a href=\"/system#database-engine\">Database Engine</a>), <strong>Purge Cache</strong>, <strong>Mail queue</strong> (see <a href=\"/site-settings#mail-queue\">Mail queue</a>), <strong>Design examples</strong> for administrators and designers, and, while the install folder is on the server, <strong>Reinstall or Upgrade</strong> (see <a href=\"/installation#upgrading\">Upgrading</a>).</span></li><li><span><strong>Infrastructure</strong>: <strong>Backup Manager</strong> (see <a href=\"/site-settings#backups\">Backups</a>) and <strong>Cloudflare Tools</strong> for administrators when Cloudflare is connected (see <a href=\"/site-settings#cloudflare\">Cloudflare</a>). The configuration file is edited on the server, not from the panel (see <a href=\"/installation#configuration\">Configuration</a>).</span></li></ul><p>Most of these tools can also be reached from the <strong>System Status</strong> card on the <a href=\"/introduction#welcome\">dashboard</a>.</p>",
+"ids": []
+},
+{
+"op": "text",
+"old": "open <strong>Site Settings</strong> and choose <strong>Check for Updates</strong> in the <strong>Jobs</strong> group. If there is nothing new, you return to Site Settings with the message",
+"new": "open <strong>System tools</strong> in the main menu and choose <strong>Check for Updates</strong> under <strong>Jobs</strong>. If there is nothing new, you see the message"
+},
+{
+"op": "text",
+"old": "Requests go through the <strong>Proxy Address</strong> of Site Settings › General when one is set.",
+"new": "Requests go through the <strong>Outgoing proxy</strong> of Site Settings › General when one is set."
+},
+{
+"op": "text",
+"old": "<strong>Password Hint</strong>, <strong>Strong Password</strong>, <strong>CAPTCHA Protection</strong>",
+"new": "<strong>Password Hint</strong>, <strong>Strong Password</strong>, <strong>CAPTCHA Protection</strong>"
+},
+{
+"op": "text",
+"old": "with the command shown in <strong>Setup Instructions</strong>,",
+"new": "with the command shown under <strong>How to schedule it</strong>,"
+},
+{
+"op": "text",
+"old": "choose an image under <strong>Application Icon</strong> in the <strong>Installed Application</strong> part of <strong>Site Settings › SEO</strong>",
+"new": "choose an image under <strong>Application Icon</strong> in <strong>Site Settings › SEO › Site icon</strong>"
+},
+{
+"op": "text",
+"old": "Open it from the <strong>Jobs</strong> group of Site Settings",
+"new": "Open it from <strong>System tools</strong>, under <strong>Jobs</strong>,"
+},
+{
+"op": "text",
+"old": "› <strong>Maintenance Mode</strong>.",
+"new": "› <strong>Maintenance mode</strong>."
+},
+{
+"op": "text",
+"old": "› <strong>Alerts</strong>:",
+"new": "› <strong>Operations alerts</strong>:"
+}
+]
+}

@@ -1,0 +1,21 @@
+{
+"slug": "visitors",
+"meta": "meta",
+"ops": [
+{
+"op": "text",
+"old": "is entered in the visitor tracking settings.",
+"new": "is entered on Google Analytics' page of Connections."
+},
+{
+"op": "text",
+"old": "for the <strong>Tracking Code Duration</strong> set in the visitor tracking settings",
+"new": "for the number of days set under <strong>Remember a tracking code for</strong> in the visitor tracking settings"
+},
+{
+"op": "text",
+"old": "contains the <strong>Pay Per Click Tracking Code Flag</strong> from",
+"new": "contains the <strong>Paid tracking code mark</strong> from"
+}
+]
+}

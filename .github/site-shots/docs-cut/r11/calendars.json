@@ -1,0 +1,15 @@
+{
+"slug": "calendars",
+"meta": "meta",
+"ops": [
+{
+"op": "rx",
+"list": [
+[
+"Enable Calendars",
+"Calendars"
+]
+]
+}
+]
+}

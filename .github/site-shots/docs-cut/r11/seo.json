@@ -1,0 +1,16 @@
+{
+"slug": "seo",
+"meta": "meta",
+"ops": [
+{
+"op": "text",
+"old": "Enter an <strong>IndexNow Key</strong> in <strong>Site Settings › SEO</strong>, or click <strong>Generate</strong> to create one.",
+"new": "The key is kept on IndexNow's page of Connections, where <strong>Generate</strong> makes one for you; <strong>Connect in Connections</strong> beside <strong>IndexNow</strong> in <strong>Site Settings › SEO</strong> leads there."
+},
+{
+"op": "text",
+"old": "<a href=\"/security#bot-filtering\">Security › Bot Filtering</a>",
+"new": "<a href=\"/security#bot-filtering\">Security › Bot Filtering</a>"
+}
+]
+}

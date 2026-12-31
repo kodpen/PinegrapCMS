@@ -1,0 +1,33 @@
+{
+"slug": "pages",
+"meta": "meta",
+"ops": [
+{
+"op": "text",
+"old": "<strong>Enable Mobile Mode</strong> / <strong>Enable Desktop Mode</strong>: shown when <strong>Enable Mobile</strong> is on",
+"new": "<strong>Enable Mobile Mode</strong> / <strong>Enable Desktop Mode</strong>: shown when <strong>Mobile view</strong> is on"
+},
+{
+"op": "text",
+"old": "Groups appear only when their feature is on: Forms (<strong>Enable Forms</strong>) and Calendars (<strong>Enable Calendars</strong>) in <strong>Site Settings › Features</strong>,",
+"new": "Groups appear only when their feature is on: Forms and Calendars with their switches under <strong>Modules</strong> in <strong>Site Settings › Features</strong>,"
+},
+{
+"op": "rx",
+"list": [
+[
+"Enable Mobile(?! Mode)",
+"Mobile view"
+],
+[
+"Enable Forms",
+"Forms"
+],
+[
+"Enable Calendars",
+"Calendars"
+]
+]
+}
+]
+}

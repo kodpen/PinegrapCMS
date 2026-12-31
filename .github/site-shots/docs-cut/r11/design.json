@@ -1,0 +1,28 @@
+{
+"slug": "design",
+"meta": "meta",
+"ops": [
+{
+"op": "text",
+"old": "Nothing appears unless <strong>Enable Mobile</strong> is on.",
+"new": "Nothing appears unless <strong>Mobile view</strong> is on."
+},
+{
+"op": "rx",
+"list": [
+[
+"Enable Mobile(?! Mode)",
+"Mobile view"
+],
+[
+"Enable Ads",
+"Ads"
+],
+[
+"Enable Social Networking",
+"Sharing buttons"
+]
+]
+}
+]
+}

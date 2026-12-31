@@ -1,0 +1,25 @@
+{
+"slug": "users",
+"meta": "meta",
+"ops": [
+{
+"op": "text",
+"old": "when <strong>Enable Reward Program</strong> is on",
+"new": "when <strong>Reward program</strong> is on"
+},
+{
+"op": "text",
+"old": "shown when <strong>Allow Offline Payments</strong> is on",
+"new": "shown when <strong>Offline payments</strong> is on"
+},
+{
+"op": "rx",
+"list": [
+[
+"Enable Reward Program",
+"Reward program"
+]
+]
+}
+]
+}

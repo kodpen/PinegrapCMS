@@ -1,0 +1,16 @@
+{
+"slug": "files",
+"meta": "meta",
+"ops": [
+{
+"op": "text",
+"old": "<strong>Site Settings › Features</strong> (Image Optimization), using",
+"new": "<strong>Site Settings › Features › Images</strong>, using"
+},
+{
+"op": "text",
+"old": "under <strong>Site Settings › Features</strong>, in the Image Optimization section (see",
+"new": "under <strong>Site Settings › Features › Images</strong> (see"
+}
+]
+}

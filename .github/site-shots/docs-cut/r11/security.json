@@ -1,0 +1,395 @@
+{
+"slug": "security",
+"meta": "meta",
+"ops": [
+{
+"op": "part-replace",
+"arg": [
+"security-layers"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"security-layers\">How the layers fit together</h3><p>Each request passes through these checks, in this order:</p><ol><li><span><strong>Allowed IP addresses</strong> skip every other rule.</span></li><li><span><strong>Banned IP addresses</strong> and, in Block mode, automatic bans are refused. Addresses that are already banned are turned away before the database is even opened, so a flood from a banned address costs almost nothing.</span></li><li><span><strong>Excluded paths</strong> skip the checks below.</span></li><li><span><strong>Bot filtering</strong> sorts the visitor by user agent: attack tools, known bad crawlers, verified search engines, generic HTTP clients and unknown bots.</span></li><li><span>The <strong>country restriction</strong> refuses requests from the countries you listed, if you use it.</span></li><li><span><strong>Rate limits</strong> count requests per address.</span></li><li><span><strong>Attack signature scanning</strong> inspects query strings, form data, cookies and headers of visitors who are not signed in.</span></li></ol><p>Security headers are sent on every response, independently of the firewall. Sign-in protection (failed-attempt limits, the arithmetic question and password reset limits) also works on its own, so switching the firewall off to investigate a problem never switches off the limit on password guessing.</p>",
+"ids": [
+"security-layers"
+]
+},
+{
+"op": "part-replace",
+"arg": [
+"firewall-modes"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"firewall-modes\">Monitor and Block modes</h3><ul><li><span><strong>Monitor</strong> (record only, block nothing new). The Firewall Log fills with everything blocking would have stopped, marked <strong>Would block</strong> or <strong>Would rate limit</strong>. Visitors are not affected. Start here.</span></li><li><span><strong>Block</strong> (reject attacking requests). Attacks receive a <code>403</code> response, requests over a rate limit receive <code>429</code>, and repeat offenders are banned temporarily.</span></li></ul><p>Addresses you banned by hand are the exception to Monitor mode: they are refused there too, and only switching the firewall off releases them. The firewall's own automatic bans wait while you are in Monitor mode. They apply again when you switch back to Block, if they have not run out by then.</p>",
+"ids": [
+"firewall-modes"
+]
+},
+{
+"op": "part-replace",
+"arg": [
+"firewall-bans"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"firewall-bans\">Automatic temporary bans</h3><p>With <strong>Automatic temporary bans</strong> on, an address that causes <strong>Ban After</strong> firewall events within ten minutes is banned for <strong>Ban Duration</strong> minutes instead of being blocked one request at a time. Bans are only placed in Block mode and always expire. A burst that runs into a rate limit counts as one event a minute, so a busy page or an office that signs in together is slowed down for a moment, not banned.</p><p>An address banned again after its ban has run out is banned four times as long each time (for example 1 hour, 4 hours, 16 hours, 64 hours), up to <strong>Longest Ban</strong>. An attack that goes on during a ban does not lengthen it; coming back after it does. Bans for going over a rate limit always last the base time. Releasing a ban from the <a href=\"/security#waf-log-bans\">Firewall Log</a> resets this ladder. For IPv6, a ban can cover the whole <code>/64</code> network, unless that network contains an allowed address.</p><p>An address a staff member signed in from within the last day is never banned automatically; the log says <strong>Would ban</strong> instead. When a ban is placed, the people who receive <a href=\"/system#system-status-alerts\">operations alerts</a> get an e-mail with the address, the rule, the events before the ban and a link to the log.</p><p>Current automatic bans are listed under <strong>See the bans</strong> in the <strong>Addresses</strong> row and on the Firewall Log, where you can release them. Saving Site Settings never clears them.</p><p>If you are banned from your own site, somebody with access to the server can lift the ban from the command line, in the software folder: <code>php waf_unban.php</code> followed by the address, or <code>--all</code> for every automatic ban in force.</p>",
+"ids": [
+"firewall-bans"
+]
+},
+{
+"op": "part-replace",
+"arg": [
+"firewall-proxies"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"firewall-proxies\">Trusted proxies and excluded paths</h3><ul><li><span><strong>Trusted proxies</strong>: the addresses of your own load balancer or CDN. Only these may declare a visitor address through forwarding headers, because those headers are easy to forge. Cloudflare is recognised automatically. If the site sits behind a proxy that is not listed, every visitor appears to share one address.</span></li><li><span><strong>Excluded paths</strong>: script names or URL paths that skip the bot policy, the country restriction, the rate limits and signature scanning. An address on the banned list is still refused on them. They are matched against the path only, never the query string, so nobody can claim an exemption by appending text to a URL. Use them for payment gateway callbacks, where a lost request means a lost paid order, and for your own licence or update endpoint if this site serves other Pinegrap installations.</span></li></ul>",
+"ids": [
+"firewall-proxies"
+]
+},
+{
+"op": "section-intro",
+"arg": [
+"bot-filtering"
+],
+"html": "<p>Bot filtering decides which automated visitors may crawl the site. It is part of the firewall: while <strong>Use the firewall</strong> is off, no bot is blocked, and in Monitor mode bots are only recorded as <strong>Would block</strong>. Two rows of <strong>Site Settings › Firewall and HTTPS</strong> hold the switches: <strong>Firewall</strong> (crawler verification and attack tools) and <strong>Bots</strong> (<strong>Block unknown bots</strong> and your own lists). What AI crawlers may do is set in <strong>Site Settings › SEO › AI crawlers</strong>.</p>",
+"ids": []
+},
+{
+"op": "part-replace",
+"arg": [
+"bot-filtering-ai"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"bot-filtering-ai\">AI assistants and AI search</h3><p>The switches for AI tools are in <a href=\"/site-settings#seo-ai-crawlers\">Site Settings › SEO › AI crawlers</a>, under <strong>Firewall</strong>:</p><ul><li><span><strong>Allow AI Assistant Fetchers</strong>: ChatGPT-User, Claude-User and Perplexity-User fetch a single page at the moment a person asks the assistant about your site. Allowing them lets your pages appear as sources in AI answers.</span></li><li><span><strong>Allow AI Search Indexers</strong>: OAI-SearchBot and Claude-SearchBot index pages for AI search results, the way a search engine crawler does.</span></li><li><span><strong>Allow AI training</strong> decides about training crawlers such as GPTBot, ClaudeBot, CCBot, Amazonbot and Bytespider. With it off, the firewall refuses them. With it on, they are let in like any other visitor: rate limits, bans and the attack scan still apply, and they are not counted in the visitor statistics.</span></li></ul><p>With <strong>Verify search engine crawlers</strong> on, each request of the first two groups is checked against the IP address list the AI company publishes, so a scraper that merely uses the name is blocked as a forgery. Agents that sign their requests, such as ChatGPT's browser, are recognised by that signature. While no list has been downloaded yet, these bots get no crawler privileges and are handled like unknown bots.</p><p>The API, the <a href=\"/api#mcp\">MCP server</a> and the OAuth sign-in accept a caller by the credentials it presents, so bot filtering does not apply to them: an AI assistant that works for a person through a connector, such as Claude-User, is not refused there as a forged bot even when it calls from addresses outside the published lists. Attack tools are still blocked on these addresses, and rate limits and the banned list still apply.</p>",
+"ids": [
+"bot-filtering-ai"
+]
+},
+{
+"op": "part-replace",
+"arg": [
+"bot-filtering-ip-lists-update"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"bot-filtering-ip-lists-update\">Keeping the bot IP lists current</h3><p>The published lists (OpenAI ChatGPT-User, OpenAI SearchBot, Anthropic and Perplexity) are refreshed automatically: while staff use the panel, and daily when the <strong>Bot IP lists</strong> job is selected under <a href=\"/site-settings#general-cron-jobs\">Site Settings › Updates and maintenance › Scheduled jobs</a> (see <a href=\"/system#cron\">Scheduled Jobs</a>). Under the AI switches you see how old each list is. <strong>Update Bot IP Lists</strong> downloads them right away and also saves the settings on the screen. A failed download keeps the previous list.</p>",
+"ids": [
+"bot-filtering-ip-lists-update"
+]
+},
+{
+"op": "section-intro",
+"arg": [
+"ip-lists"
+],
+"html": "<p>The <strong>Addresses</strong> row under <strong>Site Settings › Firewall and HTTPS</strong> holds your own allow and block decisions. They are checked before every other firewall rule. Behind a CDN they are matched against the real visitor address, not the edge server, provided the edge is listed under <strong>Trusted proxies</strong> (Cloudflare is recognised automatically).</p><ul><li><span><strong>Allowed IP addresses</strong> (never blocked): these addresses skip every firewall rule, and the lock after failed sign-ins as well. Add your office or VPN address before you switch blocking on.</span></li><li><span><strong>Banned IP addresses</strong> (always blocked): refused in Block and in Monitor mode, before the database is even opened. An allowed address always wins over a banned one. An entry that covers the address you are using yourself is not saved.</span></li><li><span><strong>Active automatic bans</strong>: <strong>See the bans</strong> lists the bans the firewall placed, with the reason and the time each one ends. <strong>Release</strong> lifts one.</span></li></ul><p>Blocked e-mail addresses are kept in another place; see <a href=\"/security#ip-lists-blocked-email\">below</a>.</p>",
+"ids": []
+},
+{
+"op": "part-replace",
+"arg": [
+"ip-lists-blocked-email"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"ip-lists-blocked-email\">Blocked e-mail addresses</h3><p>The list is under <strong>Site Settings › Accounts and sign-in › Forms and spam</strong>. Enter a whole address or a domain, for example <code>spam@example.com</code>, <code>tempmail.com</code> or <code>@disposable.net</code>. One domain entry closes a whole disposable-mail service. A blocked address:</p><ul><li>cannot register or become a member through any form;</li><li>cannot connect or sign in with a Google, Microsoft or Apple account;</li><li>cannot sign in, if it belongs to a member (User role). Staff accounts are not blocked this way, so a typo can never lock you out of the screen that holds the list; remove or demote a staff account instead;</li><li>gets no account from a custom form submission or an order. The submission is still stored and the order still goes through.</li></ul><p>When you save a new entry, members with that address are signed out of their open sessions.</p>",
+"ids": [
+"ip-lists-blocked-email"
+]
+},
+{
+"op": "section-intro",
+"arg": [
+"security-scan"
+],
+"html": "<p class=\"d-flex flex-wrap align-items-center gap-2 text-sm fg-3 mb-6\">Access: <span class=\"chip theme-subtle\">Administrator</span><span class=\"chip theme-subtle\">Designer</span><span class=\"chip theme-subtle\">Manager</span></p><p>The <strong>Security Scan</strong> looks for signs that someone got into the site: planted files, foreign scripts in stored content, new staff accounts and keys, and risky server settings. It only reads. It never deletes, moves or blocks anything by itself, and a file moves only when you choose <strong>Quarantine</strong>.</p><p>It is part of the <strong>Maintenance scan</strong>, which runs every day unless you choose weekly, monthly or <strong>By hand only</strong> in its <strong>Schedule</strong> row. The scan works in small steps in the scheduled task and goes on where it stopped, so it never slows or blocks a visitor. It is not an antivirus: it compares the site with what this release of Pinegrap ships and stores, and reports what does not fit.</p><p>Find it in <strong>Site Settings › Maintenance scan</strong>. The top shows the last scan and a <strong>Scan now</strong> button, <strong>Problems</strong> lists the open findings together with the other things the scan found, and <strong>Quarantine and ignored</strong> holds the ones you have dealt with. The Firewall card on the dashboard also shows the last scan and the open findings by severity, with <strong>Scan now</strong> and <strong>See the findings</strong>.</p>",
+"ids": []
+},
+{
+"op": "part-replace",
+"arg": [
+"security-scan-alerts"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"security-scan-alerts\">Alerts and API</h3><p>A new High or Critical finding sends an <a href=\"/system#system-status-alerts\">operations alert</a>. The same finding is told once; if it goes away and comes back later, you hear about it again. Medium and Low findings never send an alert, and in development mode no alert is sent.</p><p>Connected apps and AI agents can read the scan with <code>GET /security-scan</code> (scope <code>system:read</code>) or the MCP tool <code>security_scan_read</code>: whether the site is at risk, the open findings by severity, the last run and the findings themselves. Quarantine, Ignore and Scan now are never available through the API.</p>",
+"ids": [
+"security-scan-alerts"
+]
+},
+{
+"op": "section-intro",
+"arg": [
+"login-protection"
+],
+"html": "<p>Sign-in protection guards the control panel sign-in, member and registration sign-ins and password resets. It is set in the <strong>Sign-in attempts</strong> row under <strong>Site Settings › Accounts and sign-in</strong> and works whether or not the firewall is on. Password rules are in the row above it, <strong>Passwords and sessions</strong>, whose <strong>Sessions</strong> button opens the <a href=\"/users#sessions\">Sessions</a> screen.</p>",
+"ids": []
+},
+{
+"op": "part-replace",
+"arg": [
+"login-protection-options"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"login-protection-options\">Passwords and sessions</h3><ul><li><span><strong>Require a strong password</strong>: a new or changed password needs at least ten characters, a capital letter, two numbers and a symbol.</span></li><li><span><strong>Password hint</strong>: lets people store a hint, which only staff can read. The hint may not contain the password; the System Status card counts an enabled hint as a risk.</span></li><li><span><strong>Remember me</strong>: the sign-in screens offer to keep the person signed in on that device.</span></li><li><span><strong>Forgot password link</strong>: the sign-in screens link to the forgotten password screen.</span></li></ul><p>See <a href=\"/site-settings#security-session\">Site Settings</a> for every field.</p>",
+"ids": [
+"login-protection-options"
+]
+},
+{
+"op": "section-intro",
+"arg": [
+"spam-protection"
+],
+"html": "<p>Spam protection keeps bots from filling in your public forms, such as contact, registration and comment forms, on any server, with or without a CDN in front. It is set in the <strong>Forms and spam</strong> row under <strong>Site Settings › Accounts and sign-in</strong>.</p>",
+"ids": []
+},
+{
+"op": "part-replace",
+"arg": [
+"two-step-verification-key"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"two-step-verification-key\">The encryption key</h3><p>The authenticator keys are stored encrypted with the encryption key in <code>data/config.php</code> (<code>ENCRYPTION_KEY</code>). Without one, two-step verification cannot be turned on: the setting is disabled and the account page says so. Create a key with <strong>Reset the encryption key</strong> in <strong>Site Settings › Accounts and sign-in › <a href=\"/site-settings#security-encryption-key\">Encryption key</a></strong>.</p><p>Resetting the key later is safe for two-step verification: the authenticator keys are sealed again with the new key in the same save, and people go on using the codes they have. Losing the key is not. If <code>data/config.php</code> is restored without it, or the line is removed by hand, accounts with two-step verification are still asked for a code and only recovery codes are accepted, until it is turned off on their user screen and they set it up again.</p>",
+"ids": [
+"two-step-verification-key"
+]
+},
+{
+"op": "section-intro",
+"arg": [
+"sign-in-with-google"
+],
+"html": "<p>Visitors can sign in with their Google account, with no password. Each site uses its own Google Cloud project; no third-party library or script is loaded.</p><p>Google, Microsoft and Apple share one sign-in flow and one row of settings, <strong>Sign in with Google, Microsoft and Apple</strong>. The row holds a switch for each of them; the application you register with the provider is typed on that provider's page of <a href=\"/site-settings#connected-accounts\">Connections</a>.</p>",
+"ids": []
+},
+{
+"op": "part-replace",
+"arg": [
+"sign-in-with-google-setup"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"sign-in-with-google-setup\">Setting it up</h3><ol><li><span>In the Google Cloud Console, open <strong>APIs &amp; Services</strong>, then <strong>Credentials</strong>, and create an OAuth client ID of the type <strong>Web application</strong>.</span></li><li><span>In Pinegrap, open <strong>Site Settings › Accounts and sign-in › Sign in with Google, Microsoft and Apple</strong> and click <strong>Set up in Connections</strong> beside Google. Under <strong>Connection details</strong> the page shows two redirect addresses with a <strong>Copy</strong> button. The one that ends in <code>google_auth.php</code> is for signing in, the other for connected accounts.</span></li><li><span>Add both addresses to the OAuth client under <strong>Authorized redirect URIs</strong>, exactly as shown.</span></li><li><span>Paste the client ID and the client secret into <strong>Sign in with Google application</strong> and save. The secret is stored encrypted and never shown again.</span></li><li><span>Go back to the row in Site Settings, switch on <strong>Sign in with Google</strong> and save.</span></li></ol>",
+"ids": [
+"sign-in-with-google-setup"
+]
+},
+{
+"op": "section-intro",
+"arg": [
+"sign-in-with-microsoft-and-apple"
+],
+"html": "<p>Next to Google, people can sign in with a Microsoft account (work, school or personal) or with their Apple ID. Both are off until you turn them on under <strong>Site Settings › Accounts and sign-in › Sign in with Google, Microsoft and Apple</strong>. Each site registers its own application with Microsoft and Apple. The site keeps no tokens from them; it only reads the identity they confirm.</p>",
+"ids": []
+},
+{
+"op": "part-replace",
+"arg": [
+"sign-in-with-microsoft-setup"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"sign-in-with-microsoft-setup\">Setting up Microsoft</h3><p>Sign in with Microsoft uses the Microsoft application on Microsoft's page of Connections, the same one the other Microsoft features use. Until it is set up, the switch reads <strong>Not set up</strong> and the button stays hidden. Its <strong>Directory (tenant)</strong> setting decides who can sign in: <code>common</code> lets work, school and personal accounts in, <code>organizations</code> only work and school accounts.</p><ol><li><span>In the Microsoft Entra admin center, open <strong>App registrations</strong> and create an application, or open the one your site already uses. For personal accounts to sign in, its supported account types must be <strong>Accounts in any organizational directory and personal Microsoft accounts</strong>.</span></li><li><span>In Pinegrap, click <strong>Set up in Connections</strong> beside Microsoft. The page shows two redirect addresses: the one that ends in <code>signin.php</code> is for signing in, the one that ends in <code>connect.php</code> for connected accounts.</span></li><li><span>In the application, under <strong>Authentication</strong>, add both as Web redirect URIs.</span></li><li><span>Under <strong>Certificates &amp; secrets</strong>, create a client secret and copy its value to the page in Connections, together with the <strong>Application (client) ID</strong>. A client secret expires, so note the date.</span></li><li><span>For work and school accounts, under <strong>Token configuration</strong>, add the optional claim <code>xms_edov</code> to the ID token.</span></li><li><span>Switch on <strong>Sign in with Microsoft</strong> in Site Settings and save.</span></li></ol><p>No further API permission is needed: the sign-in asks only for <code>openid</code>, <code>email</code> and <code>profile</code>, and the person consents. A personal account's address counts as verified. A work or school address counts only when the directory confirms that it owns the domain, which is what the <code>xms_edov</code> claim says; without it, work and school accounts are refused.</p>",
+"ids": [
+"sign-in-with-microsoft-setup"
+]
+},
+{
+"op": "part-replace",
+"arg": [
+"sign-in-with-apple-setup"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"sign-in-with-apple-setup\">Setting up Apple</h3><p>Apple needs an Apple Developer Program membership. Its application is only used for signing people in and has a page of its own in Connections, <strong>Sign in with Apple</strong>. <strong>Set up in Connections</strong> in the sign-in row leads there.</p><ol><li><span>In the Apple Developer account, under <strong>Certificates, Identifiers &amp; Profiles</strong>, make sure there is an App ID with Sign in with Apple turned on. Then register a <strong>Services ID</strong> and turn on Sign in with Apple for it.</span></li><li><span>Configure the Services ID with that primary App ID, the site's domain and the address shown in <strong>Return URL (add this to the Services ID)</strong> on the page. It ends in <code>signin.php</code>.</span></li><li><span>Under <strong>Keys</strong>, create a key with Sign in with Apple enabled and download the <code>.p8</code> file. Apple offers it only once.</span></li><li><span>On the page in Connections, enter the <strong>Services ID</strong>, the <strong>Team ID</strong> (ten characters, at the top right of the developer account), the <strong>Key ID</strong> (ten characters, shown with the key) and the contents of the <code>.p8</code> file in <strong>Private key (.p8)</strong>. Click <strong>Save</strong>.</span></li><li><span>Switch on <strong>Sign in with Apple</strong> in Site Settings and save.</span></li><li><span>Under <strong>Sign in with Apple for Email Communication</strong> in the developer account, register the domain the site sends e-mail from. People can hide their address behind an Apple relay address, and without this step messages to those addresses do not arrive.</span></li></ol><p>The private key is kept encrypted with the site's key and never shown again; afterwards the field reads <strong>Stored. Leave empty to keep it.</strong> A Team ID or Key ID that is not ten letters and digits, or a key that is not a Sign in with Apple key, shows an error and nothing is saved.</p>",
+"ids": [
+"sign-in-with-apple-setup"
+]
+},
+{
+"op": "text",
+"old": "<strong>Session &amp; Password</strong>",
+"new": "<strong>Passwords and sessions</strong>"
+},
+{
+"op": "text",
+"old": "<strong>Device</strong>,",
+"new": "<strong>Sign-in attempts</strong>, <strong>Devices</strong>,"
+},
+{
+"op": "text",
+"old": "<strong>Registration &amp; Membership</strong>",
+"new": "<strong>Registration and membership</strong>"
+},
+{
+"op": "text",
+"old": "An account security page designed before this version",
+"new": "An account security page designed before 2026.11.0"
+},
+{
+"op": "text",
+"old": "in the <strong>HTTPS and Security Headers</strong> card of",
+"new": "in the <strong>HTTPS</strong> row of"
+},
+{
+"op": "text",
+"old": "<strong>Firewall Log</strong> in the <strong>Firewall</strong> card or",
+"new": "<strong>Open the firewall log</strong> in the <strong>Logs</strong> row or"
+},
+{
+"op": "text",
+"old": "opens the <strong>HTTPS and Security Headers</strong> card",
+"new": "opens the <strong>HTTPS</strong> row"
+},
+{
+"op": "text",
+"old": "The <strong>HTTPS and Security Headers</strong> card under",
+"new": "The <strong>HTTPS</strong> row under"
+},
+{
+"op": "text",
+"old": "You set it up under <strong>Site Settings › Firewall and HTTPS › Firewall</strong>. The <strong>Firewall Log</strong> button in the card header opens the <a href=\"/security#waf-log\">Firewall Log</a>.",
+"new": "You set it up under <strong>Site Settings › Firewall and HTTPS › Firewall</strong>. <strong>Open the firewall log</strong> in the <strong>Logs</strong> row opens the <a href=\"/security#waf-log\">Firewall Log</a>."
+},
+{
+"op": "text",
+"old": "The <strong>Country Restriction</strong> card under",
+"new": "The <strong>Countries</strong> row under"
+},
+{
+"op": "text",
+"old": "It comes with version 2026.4.10.",
+"new": ""
+},
+{
+"op": "text",
+"old": "find the <strong>Spam Protection</strong> card",
+"new": "open <strong>Forms and spam</strong>"
+},
+{
+"op": "text",
+"old": "On the Spam Protection card, click",
+"new": "In that row, click"
+},
+{
+"op": "text",
+"old": "Go back to the card and choose the provider",
+"new": "Go back to the row and choose the provider"
+},
+{
+"op": "text",
+"old": "On the <strong>Two-Step Verification</strong> card, tick",
+"new": "Under <strong>Two-step verification</strong>, switch on"
+},
+{
+"op": "text",
+"old": "The <strong>Device</strong> card under",
+"new": "The <strong>Devices</strong> row under"
+},
+{
+"op": "text",
+"old": "card <strong>Audit Trail</strong>, field <strong>Keep audit trail lines for</strong>",
+"new": "row <strong>Audit trail</strong>, field <strong>Keep lines for</strong>"
+},
+{
+"op": "text",
+"old": "the <strong>Sign in with Google, Microsoft and Apple</strong> card in",
+"new": "the <strong>Sign in with Google, Microsoft and Apple</strong> row in"
+},
+{
+"op": "rx",
+"list": [
+[
+"Enable Firewall",
+"Use the firewall"
+],
+[
+"Block Unknown Bots",
+"Block unknown bots"
+],
+[
+"Allowed IP Addresses",
+"Allowed IP addresses"
+],
+[
+"Banned IP Addresses",
+"Banned IP addresses"
+],
+[
+"Blocked Email Addresses",
+"Blocked e-mail addresses"
+],
+[
+"Automatic Temporary Bans",
+"Automatic temporary bans"
+],
+[
+"Trusted Proxies",
+"Trusted proxies"
+],
+[
+"Excluded Paths",
+"Excluded paths"
+],
+[
+"Attack Signature Scanning",
+"Attack signature scanning"
+],
+[
+"Rate Limiting",
+"Rate limiting"
+],
+[
+"Block Penetration Testing Tools",
+"Block penetration testing tools"
+],
+[
+"Verify Search Engine Crawlers",
+"Verify search engine crawlers"
+],
+[
+"Allowed Bots",
+"Allowed bots"
+],
+[
+"Blocked Bots",
+"Blocked bots"
+],
+[
+"Report Only",
+"Report only"
+],
+[
+"Send Security Headers",
+"Send security headers"
+],
+[
+"Refuse Framing by Other Sites",
+"Refuse framing by other sites"
+],
+[
+"Plain-text Block Log",
+"Plain-text block log"
+],
+[
+"Limit Failed Sign-in Attempts",
+"Limit failed sign-ins"
+],
+[
+"Failed Attempts",
+"Failed attempts"
+],
+[
+"Counted Over",
+"Counted over"
+],
+[
+"Locked Out For",
+"Locked out for"
+],
+[
+"Ask a Question After",
+"Ask a question after"
+],
+[
+"Require Strong Password",
+"Require a strong password"
+],
+[
+"Allow Remember Me",
+"Remember me"
+],
+[
+"CAPTCHA Type",
+"CAPTCHA type"
+],
+[
+"Reset Encryption Key",
+"Reset the encryption key"
+]
+]
+}
+]
+}

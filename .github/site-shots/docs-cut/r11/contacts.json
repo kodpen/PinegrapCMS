@@ -1,0 +1,33 @@
+{
+"slug": "contacts",
+"meta": "meta",
+"ops": [
+{
+"op": "text",
+"old": "only when <strong>Enable Parasut Configuration</strong> is on in the commerce settings",
+"new": "only when <strong>Use Paraşüt</strong> is on in <strong>Site Settings › Accounting › E-Invoice</strong>"
+},
+{
+"op": "text",
+"old": "appears only when <strong>Enable Affiliate Program</strong> is on in the commerce settings",
+"new": "appears only when the affiliate programme is turned on in <strong>Site Settings › Ecommerce</strong>"
+},
+{
+"op": "rx",
+"list": [
+[
+"Member ID Label",
+"Member ID label"
+],
+[
+"Send Expiration Warning E-mail to Members",
+"Send an expiration warning to members"
+],
+[
+"Automatically Approve Affiliates",
+"Approve affiliates automatically"
+]
+]
+}
+]
+}

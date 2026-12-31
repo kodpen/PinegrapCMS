@@ -1,0 +1,52 @@
+{
+"slug": "chat",
+"meta": "meta",
+"ops": [
+{
+"op": "text",
+"old": "Live chat is off until you turn on <strong>Enable Live Chat</strong> in <strong>Site Settings › Communication › Chat</strong>. The site bubble additionally needs <strong>Enable Site Chat Bubble</strong>",
+"new": "Live chat is off until you switch on <strong>Chat</strong> in <strong>Site Settings › Communication</strong>. The site bubble has a switch of its own there, <strong>Chat bubble on the site</strong>"
+},
+{
+"op": "text",
+"old": "Site conversations reach the <strong>Site Chat Operator</strong>.",
+"new": "Site conversations reach the person chosen under <strong>Who answers visitors</strong>."
+},
+{
+"op": "text",
+"old": "Conversations are not deleted automatically. The <strong>Chat Retention Period</strong> setting is stored, but no cleanup runs on it at present, so delete conversations yourself when you no longer need them, for example to honor a visitor's request to erase their data.",
+"new": "Conversations stay until somebody deletes them. To have old site conversations deleted on their own, turn on the <strong>Site chats</strong> rule in the <a href=\"/contacts#privacy-centre\">Privacy centre</a>: it removes site conversations older than the period you set, with their messages and attachments. It is off until you turn it on. Conversations between colleagues are never touched by it."
+},
+{
+"op": "text",
+"old": "Members do not need a Site Chat Operator to be selected,",
+"new": "Members do not need anybody chosen under <strong>Who answers visitors</strong>,"
+},
+{
+"op": "text",
+"old": "The options appear once <strong>Enable Live Chat</strong> is on, and the site bubble options once <strong>Enable Site Chat Bubble</strong> is on.",
+"new": "The options appear once <strong>Chat</strong> is on, and the options of the bubble once <strong>Chat bubble on the site</strong> is on."
+},
+{
+"op": "drop-row",
+"text": "The value is stored, but conversations are currently not removed automatically"
+},
+{
+"op": "rx",
+"list": [
+[
+"Enable Live Chat",
+"Chat"
+],
+[
+"Enable Site Chat Bubble",
+"Chat bubble on the site"
+],
+[
+"Site Chat Operator",
+"Who answers visitors"
+]
+]
+}
+]
+}

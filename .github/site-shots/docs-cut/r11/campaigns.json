@@ -1,0 +1,11 @@
+{
+"slug": "campaigns",
+"meta": "meta",
+"ops": [
+{
+"op": "text",
+"old": "Open <strong>SMTP Settings</strong> (<a href=\"/site-settings#smtp-settings\">SMTP settings</a>) and, in the <strong>Campaign</strong> card,",
+"new": "Open <strong>Site Settings › E-mail › Campaign mail</strong> (<a href=\"/site-settings#smtp-settings\">E-mail settings</a>) and"
+}
+]
+}

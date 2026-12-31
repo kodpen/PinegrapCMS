@@ -1,0 +1,15 @@
+{
+"slug": "forms",
+"meta": "meta",
+"ops": [
+{
+"op": "rx",
+"list": [
+[
+"Enable Forms",
+"Forms"
+]
+]
+}
+]
+}

@@ -1,0 +1,24 @@
+{
+"slug": "introduction",
+"meta": "meta",
+"ops": [
+{
+"op": "text",
+"old": "Appears when <strong>Enable Workspace</strong> is on.",
+"new": "Appears when <strong>Workspace</strong> is switched on in Site Settings › Features."
+},
+{
+"op": "drop-row",
+"text": "License subscription details. Administrators only, and only when a Subscription ID is set."
+},
+{
+"op": "rx",
+"list": [
+[
+"Enable Workspace",
+"Workspace"
+]
+]
+}
+]
+}

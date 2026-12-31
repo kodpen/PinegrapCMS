@@ -1,0 +1,16 @@
+{
+"slug": "api",
+"meta": "meta",
+"ops": [
+{
+"op": "text",
+"old": "<strong>Setup Instructions</strong> on that card shows the exact commands for your server.",
+"new": "<strong>How to schedule it</strong> on that card shows the exact commands for your server."
+},
+{
+"op": "text",
+"old": "The <strong>Product Feeds</strong> card in Site Settings › Ecommerce",
+"new": "The <strong>Product feeds</strong> row in Site Settings › Ecommerce"
+}
+]
+}

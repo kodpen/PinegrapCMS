@@ -1,0 +1,21 @@
+{
+"slug": "installation",
+"meta": "meta",
+"ops": [
+{
+"op": "text",
+"old": "Set up e-mail: <a href=\"/site-settings#smtp-settings\">SMTP Settings</a>.",
+"new": "Set up e-mail: <a href=\"/site-settings#smtp-settings\">Site Settings › E-mail</a>."
+},
+{
+"op": "text",
+"old": "See <a href=\"/site-settings#smtp-settings\">SMTP Settings</a>.",
+"new": "See <a href=\"/site-settings#smtp-settings\">Site Settings › E-mail</a>."
+},
+{
+"op": "text",
+"old": "Do not change it: stored secrets can no longer be read with a different key.",
+"new": "Do not change it by hand: stored secrets can no longer be read with a different key. To get a new key, use <a href=\"/site-settings#security-encryption-key\">Reset the encryption key</a>."
+}
+]
+}

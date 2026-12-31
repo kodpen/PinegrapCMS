@@ -1,0 +1,15 @@
+{
+"slug": "ads",
+"meta": "meta",
+"ops": [
+{
+"op": "rx",
+"list": [
+[
+"Enable Ads",
+"Ads"
+]
+]
+}
+]
+}

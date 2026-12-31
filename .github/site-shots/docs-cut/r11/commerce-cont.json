@@ -1,0 +1,50 @@
+{
+"slug": "commerce-cont",
+"meta": "meta",
+"ops": [
+{
+"op": "text",
+"old": "Open Site Settings › Ecommerce › <strong>Payment Methods</strong>, and under <strong>Credit/Debit Card</strong> set the <strong>Payment Gateway</strong> to Stripe.",
+"new": "Open Site Settings › Ecommerce › <strong>Payment methods</strong>, and under <strong>Cards</strong> set the <strong>Payment gateway</strong> to Stripe."
+},
+{
+"op": "text",
+"old": "Turn PayTR on in Site Settings › Ecommerce › <strong>Payment Methods</strong> and save.",
+"new": "Turn PayTR on in Site Settings › Ecommerce › <strong>Payment methods</strong> and save."
+},
+{
+"op": "text",
+"old": "<strong>Enable Iyzipay Protected Currency</strong>",
+"new": "<strong>iyzico protected currency</strong>"
+},
+{
+"op": "rx",
+"list": [
+[
+"Recipient Mode",
+"Recipient mode"
+],
+[
+"Allow Tax-Exempt",
+"Allow tax-exempt"
+],
+[
+"Tax-Exempt Label",
+"Tax-exempt label"
+],
+[
+"Multi-Currency",
+"Multi-currency"
+],
+[
+"is <strong>Multi-Recipient",
+"is <strong>Several recipients"
+],
+[
+"^Multi-Recipient$",
+"Several recipients"
+]
+]
+}
+]
+}

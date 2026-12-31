@@ -1,0 +1,71 @@
+{
+"slug": "pages-cont",
+"meta": "meta",
+"ops": [
+{
+"op": "text",
+"old": "Appears only when <strong>Allow Offline Payments</strong> is on",
+"new": "Appears only when <strong>Offline payments</strong> is on"
+},
+{
+"op": "text",
+"old": "Turn on <strong>Enable Affiliate Program</strong> and",
+"new": "Switch on <strong>Turn on the affiliate programme</strong> and"
+},
+{
+"op": "text",
+"old": "group appears only when <strong>Enable Affiliate Program</strong> is on (**Site",
+"new": "group appears only when the affiliate programme is turned on (**Site"
+},
+{
+"op": "text",
+"old": "are available only when <strong>Enable Affiliate Program</strong> is on in",
+"new": "are available only when the affiliate programme is turned on in"
+},
+{
+"op": "rx",
+"list": [
+[
+"Enable Auto Dialogs",
+"Auto dialogs"
+],
+[
+"Recipient Mode",
+"Recipient mode"
+],
+[
+"Allow Tax-Exempt",
+"Allow tax-exempt"
+],
+[
+"Tax-Exempt Label",
+"Tax-exempt label"
+],
+[
+"Member ID Label",
+"Member ID label"
+],
+[
+"Membership Contact Group",
+"Membership contact group"
+],
+[
+"Automatically Approve Affiliates",
+"Approve affiliates automatically"
+],
+[
+"Default Commission Rate",
+"Default commission rate"
+],
+[
+"Affiliate Contact Group",
+"Affiliate contact group"
+],
+[
+"Group Offer",
+"Group offer"
+]
+]
+}
+]
+}
