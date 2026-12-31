@@ -63,3 +63,28 @@ function test_order_preview_widget_skips_seo_render()
 	pg_assert_true(strpos($body, 'pg_seo_rendering()') !== false, 'the SEO render draws no order');
 	pg_assert_true(strpos($body, 'UPDATE_SEARCH_INDEX') !== false, 'the search index render draws no order');
 }
+
+// The cart's next page may be the order preview itself: its own address is no
+// step the shopper can go back to.
+function test_order_preview_billing_change_link_leads_to_a_billing_form()
+{
+	$run = function ($takes) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_order_preview.php');
+		$cut = '';
+
+		foreach (array('pg_op_step_page_id', 'pg_op_step_url') as $name) {
+			$from = strpos($source, 'function ' . $name . '(');
+			$cut .= substr($source, $from, strpos($source, "\n}\n", $from) + 3 - $from);
+		}
+
+		$code = 'define("PATH", "/shop/"); $_SESSION = array("ecommerce" => array("billing_information_page_id" => "5", "shipping_address_and_arrival_page_id" => "5"));'
+			. 'function get_page_name($id) { return "step"; } function encode_url_path($path) { return $path; }'
+			. 'function pg_checkout_page_takes_billing($id) { return ' . ($takes ? 'true' : 'false') . '; }' . $cut
+			. 'echo json_encode(array(pg_op_step_url("billing_information_page_id"), pg_op_step_url("shipping_address_and_arrival_page_id")));';
+
+		return json_decode((string) shell_exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($code)), true);
+	};
+
+	pg_assert_same(array('/shop/step', '/shop/step'), $run(true), 'a page with the billing form');
+	pg_assert_same(array('', '/shop/step'), $run(false), 'the order preview itself: no link for billing, the shipping step as before');
+}

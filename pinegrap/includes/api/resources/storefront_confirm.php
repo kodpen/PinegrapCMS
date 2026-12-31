@@ -53,10 +53,8 @@ function api_storefront_confirm_refuse($code, $message, $checkout, $field = null
 // What of the checkout stands in the way of the order, null for nothing:
 // code, message, field. A warning says that the cart is no longer the one the
 // shopper saw, as a notice does on the website. $charged is the total of the
-// way the order is paid. Pure.
+// way the order is paid. A checkout with something missing has no totals. Pure.
 function api_storefront_confirm_obstacle($checkout, $total, $charged = null) {
-
-	$charged = (int)(($charged === null) ? $checkout['totals']['total'] : $charged);
 
 	if (!empty($checkout['missing'])) {
 
@@ -78,6 +76,7 @@ function api_storefront_confirm_obstacle($checkout, $total, $charged = null) {
 
 	}
 
+	$charged = (int)(($charged === null) ? $checkout['totals']['total'] : $charged);
 	$refusal = pg_order_total_refusal(array((int)($checkout['totals']['subtotal'] ?? 0), $charged));
 
 	if ($refusal !== '') {

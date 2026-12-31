@@ -306,6 +306,10 @@ function db_values($sql) { return array_map(function ($row) { return reset($row)
 require_once $pg_dir . '/includes/fn/custom_form.php';
 require_once $pg_dir . '/includes/fn/custom_form_kind.php';
 require_once $pg_dir . '/includes/fn/form_date_order.php';
+foreach (array('_vt_collect_shared_ids', 'pg_shared_component_reach_read') as $name) {
+	preg_match('/^function ' . $name . '\(.*?^\}/ms', file_get_contents($pg_dir . '/includes/fn/designer.php'), $found);
+	eval($found[0]);
+}
 $pdo->exec("CREATE TABLE form_fields (id INTEGER PRIMARY KEY, page_id INT, form_type TEXT, name TEXT, type TEXT, rules TEXT, sort_order INT)");
 $pdo->exec("CREATE TABLE shared_components (id INTEGER PRIMARY KEY, tree_json TEXT, system_region_config TEXT)");
 $pdo->exec("CREATE TABLE page (page_id INTEGER PRIMARY KEY, page_name TEXT)");

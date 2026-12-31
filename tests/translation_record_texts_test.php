@@ -327,3 +327,49 @@ function test_translation_record_texts_screens()
 	pg_assert_same(2, substr_count($source, 'pg_tr_widget_records_saved($sc_cfg_before)'));
 	pg_assert_same(2, preg_match_all('/\$sc_cfg_before = db_value.*?UPDATE shared_components.*?pg_tr_widget_records_saved\(\$sc_cfg_before\)/s', $source));
 }
+
+// The second record saved in one request is read as the first one is.
+function test_translation_record_texts_saved_one_after_the_other()
+{
+	$run = translation_record_texts_test_run('saved_twice');
+
+	if ($run !== null) {
+		pg_assert_same(array(), array_values(array_diff(array('Title of 12', 'Title of 13'), $run['strings_left'])), 'both titles are in the store');
+	}
+}
+
+// A list deleted, not switched off: the first reading that finds the form in
+// no list lets its records' texts go as the switch does.
+function test_translation_record_texts_last_list_deleted()
+{
+	$gone = translation_record_texts_test_run('widget_switched');
+
+	foreach (array('widget_deleted', 'widget_off_read') as $road) {
+		$run = translation_record_texts_test_run($road);
+
+		if ($run !== null) {
+			pg_assert_same($gone['uses_gone'], $run['uses_gone'], $road . ': uses');
+			pg_assert_same($gone['strings_gone'], $run['strings_gone'], $road . ': texts');
+			pg_assert_same(0, $run['orphans'], $road . ': translations');
+		}
+	}
+
+	translation_record_texts_test_gone('widget_deleted_other', array(), array());
+	$forms = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/translate/content.php');
+	pg_assert_true(preg_match('/^function pg_tr_extract_forms\(.*?\n\}\n/ms', (string) $forms, $match) === 1, 'the reading of the forms');
+	pg_assert_contains('pg_tr_forms_records_left($record_forms)', $match[0], 'asked by it');
+}
+
+// The share card's picture says the record's title when it has no text of its
+// own: on a translated page in the page's language, as the card's title does.
+function test_translation_record_texts_share_card_picture()
+{
+	pg_tr_load();
+
+	$lookup = function ($text) {
+		return ($text === 'Red kite') ? array('Uçurtma "kırmızı"', 'text') : null;
+	};
+	$html = '<head><meta property="og:title" content="Red kite"><meta property="og:image" content="/a.jpg"><meta property="og:image:alt" content="Red kite"><meta property="og:image:alt" content="A lake"></head>';
+
+	pg_assert_same(str_replace('"Red kite"', '"Uçurtma &quot;kırmızı&quot;"', $html), pg_tr_render_db_words($html, $lookup), 'the title twice, another text as it is');
+}

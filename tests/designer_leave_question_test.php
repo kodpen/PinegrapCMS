@@ -36,7 +36,7 @@ function designer_leave_question_run($script)
 
 	$dirty = _test_blocks_slice('    function _pgPageDirty(p) {', '    // ── end of lazy dirty checks');
 	$leave = _test_blocks_slice('    var _pgLeaveStart = null;', '    // ── end of leaving');
-	$is_dirty = _test_blocks_slice('    function isDirty() {', '    // ── Leaving');
+	$is_dirty = _test_blocks_slice('    function isDirty(hold) {', '    // ── Leaving');
 	pg_assert_true(($dirty !== '') && ($leave !== '') && ($is_dirty !== ''), 'the designer has the leave check beside isDirty()');
 
 	$js = 'var _sdEditEpoch = 1, _activeKey = "new1", tree = { type: "root", children: [] };'

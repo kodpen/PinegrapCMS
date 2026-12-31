@@ -997,7 +997,7 @@ function ws_events_watched($event)
  * when it wrote the rule's column, if it names one; a mention rule (a
  * flow's mention box) a message of its channel.
  *
- * @param array  $rule    type event: event, page_id, status, channel_id; type row: event, table_id, column_id; type mention: event, channel_id
+ * @param array  $rule    type event: event, page_id, status, channel_id, days_before; type row: event, table_id, column_id; type mention: event, channel_id
  * @param string $event
  * @param array  $payload
  * @return bool
@@ -1026,6 +1026,11 @@ function ws_events_rule_matches($rule, $event, $payload)
 
     if ($rule['type'] === 'mention') {
         return function_exists('ws_flow_mention_rule_matches') && ws_flow_mention_rule_matches($rule, $payload);
+    }
+
+    // Each number of days is told of on its own, and a box hears its own.
+    if (ws_flow_event_takes_days($event) && ((int) ($payload['days_before'] ?? 0) !== pg_event_days_before($rule['days_before'] ?? null))) {
+        return false;
     }
 
     if (((string) ($rule['status'] ?? '') !== '') && (ws_events_filter_value($event, $payload) !== (string) $rule['status'])) {
@@ -2452,6 +2457,10 @@ function ws_events_js_config($viewer)
                 'on'    => lang('tracked or not'),
                 'off'   => lang('only when tracked'),
             );
+        }
+
+        if (ws_flow_event_takes_days($key)) {
+            $list[$key]['days_before'] = array('first' => PG_EVENT_DAYS_BEFORE, 'max' => PG_EVENT_DAYS_BEFORE_MAX);
         }
 
         // The contact groups, read only for someone who may wait for it.

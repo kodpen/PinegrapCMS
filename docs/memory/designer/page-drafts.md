@@ -17,7 +17,7 @@ description: Drafts of visual-designer pages (2026.4.7): the private Drafts fold
 
 ## How does the editor show it?
 - A page the editor creates starts as a draft: a new path that creates a tab sets `page_draft: _pgNewPageDraft()` on it.
-- On a draft tab the main button is "Save", with `#sd-publish-page` "Publish" beside it; a live tab has one button, "Publish". Both Publish buttons open the Publish sheet (`designer-publish-sheet.md`). Save on a draft writes the whole design: it also puts the pending changes of the live pages on the site, and the message says so.
+- On a draft tab the main button is "Save", with `#sd-publish-page` "Publish" beside it; a live tab has one button, "Publish". Both Publish buttons open the Publish sheet (`designer-publish-sheet.md`). Save on a draft writes the drafts, the shared components and the design's styles; changed live pages wait for Publish (`designer-save-shortcut.md`).
 - A live tab's changes can be saved off the site only as a new version, a draft that replaces the page (`designer-new-version.md`); the live tab is then clean.
 - `_pgSetDraft()` marks nothing while shared components load or in view mode: a left mark would show a state the site lacks.
 

@@ -34,6 +34,12 @@ define('WS_KEEPER_SECOND_CONTROL_SHORT', 200);
 /** Characters of an answer's fields, under the cut of ws_ai_deliver(). */
 define('WS_KEEPER_SECOND_SAID_CHARS', 3850);
 
+/** What a refusal is about, the check's own word: a closed list. */
+define('WS_KEEPER_SECOND_KINDS', array('unsourced', 'order', 'checker', 'other'));
+
+/** Most sentences a refusal may name as unsourced. */
+define('WS_KEEPER_SECOND_SENTENCES', 5);
+
 /**
  * The changes of a call and the added text, each under a code of its own, in
  * any order.
@@ -246,6 +252,8 @@ function ws_keeper_second_answer_tool($tool)
                 'item'     => array('type' => 'string', 'description' => 'The code of the item.'),
                 'suitable' => array('type' => 'boolean'),
                 'reason'   => array('type' => 'string', 'description' => 'Where it is not suitable, why, in one short sentence about this item alone and without its code. Else empty.'),
+                'kind'     => array('type' => 'string', 'enum' => WS_KEEPER_SECOND_KINDS, 'description' => 'Where it is not suitable, what the reason is about.'),
+                'sentence' => array('type' => 'array', 'items' => array('type' => 'string'), 'description' => 'For the kind unsourced alone: each sentence no source holds, word for word as it stands in the item, at most ' . WS_KEEPER_SECOND_SENTENCES . '.'),
             ),
             'required'   => array('item', 'suitable', 'reason'),
         ))),
@@ -256,12 +264,65 @@ function ws_keeper_second_answer_tool($tool)
 }
 
 /**
+ * What a refusal is about, and the sentences it names. A kind that is not on
+ * the list says nothing, and neither does "unsourced" without its sentences:
+ * the item is refused all the same. It is the word of a model that read text
+ * from outside, so it may open a second try and nothing else. Pure.
+ *
+ * @param mixed $item an item of the answer tool
+ * @return array none, or kind and, where it is unsourced, sentence (string[])
+ */
+function ws_keeper_second_kind_of($item)
+{
+    $kind = is_array($item) ? ($item['kind'] ?? null) : null;
+
+    if (!is_array($item) || !in_array($item['suitable'] ?? null, array(false, 'false'), true) || !in_array($kind, WS_KEEPER_SECOND_KINDS, true)) {
+        return array();
+    }
+
+    if ($kind !== 'unsourced') {
+        return array('kind' => $kind);
+    }
+
+    $sentences = $item['sentence'] ?? null;
+
+    if (!is_array($sentences) || !$sentences || (count($sentences) > WS_KEEPER_SECOND_SENTENCES)) {
+        return array();
+    }
+
+    foreach ($sentences as $sentence) {
+        if (!is_string($sentence) || (trim($sentence) === '')) {
+            return array();
+        }
+    }
+
+    return array('kind' => $kind, 'sentence' => array_values(array_map('trim', $sentences)));
+}
+
+/**
+ * An answer's fields as they are handed on: the signs a delivery reads as a
+ * tag, a link or a tool call stand escaped, so it finds none and the length
+ * stays as counted. Pure.
+ *
+ * @param string $json
+ * @return string
+ */
+function ws_keeper_second_escaped($json)
+{
+    return (string) preg_replace_callback('/"(?:[^"\\\\]++|\\\\.)*+"/s', function ($text) {
+        return '"' . preg_replace_callback('/[^\p{L}\p{M}\p{N} .,\'…’-]/u', function ($sign) {
+            return (strlen($sign[0]) === 1) ? sprintf('\\u%04x', ord($sign[0])) : substr((string) json_encode($sign[0]), 1, -1);
+        }, (string) json_decode($text[0])) . '"';
+    }, (string) $json);
+}
+
+/**
  * The fields of the answer as the text the request hands on. An answer of a
  * request is cut at 3,900 characters (ws_ai_deliver()), and half a list says
  * nothing of any item: a suitable item stands without a reason, and the
- * others' reasons grow shorter, all alike, until the whole list fits. The
- * signs a delivery reads as a tag, a link or a tool call stand escaped, so it
- * finds none and the length stays as counted. Pure.
+ * others' reasons grow shorter, all alike, until the whole list fits. What a
+ * refusal is about goes along only where the list fits with every reason whole:
+ * a sentence is never cut (ws_keeper_second_escaped()). Pure.
  *
  * @param mixed $items the answer tool's
  * @return string
@@ -269,30 +330,35 @@ function ws_keeper_second_answer_tool($tool)
 function ws_keeper_second_said($items)
 {
     $items = is_array($items) ? array_values($items) : array();
+    $kinds = array_map('ws_keeper_second_kind_of', $items);
+    $all = (bool) array_filter($kinds);
 
     for ($most = WS_ASSIST_SECOND_REASON_MAX; $most >= 0; $most -= 10) {
-        $said = (string) json_encode(array('items' => array_map(function ($item) use ($most) {
+        $said = (string) json_encode(array('items' => array_map(function ($item, $kind) use ($most, $all) {
             if (!is_array($item)) {
                 return $item;
             }
 
             $kept = array('item' => $item['item'] ?? '', 'suitable' => $item['suitable'] ?? null);
             $reason = is_scalar($item['reason'] ?? null) ? trim((string) $item['reason']) : '';
+            $kind = $all ? $kind : array();
 
             if (($most === 0) || ($reason === '') || in_array($kept['suitable'], array(true, 'true'), true)) {
-                return $kept;
+                return $kept + $kind;
             }
 
-            return $kept + array('reason' => (mb_strlen($reason) > $most) ? rtrim(mb_substr($reason, 0, $most - 1)) . '…' : $reason);
-        }, $items)), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR);
-        $said = (string) preg_replace_callback('/"(?:[^"\\\\]++|\\\\.)*+"/s', function ($text) {
-            return '"' . preg_replace_callback('/[^\p{L}\p{M}\p{N} .,\'…’-]/u', function ($sign) {
-                return (strlen($sign[0]) === 1) ? sprintf('\\u%04x', ord($sign[0])) : substr((string) json_encode($sign[0]), 1, -1);
-            }, (string) json_decode($text[0])) . '"';
-        }, $said);
+            return $kept + array('reason' => (mb_strlen($reason) > $most) ? rtrim(mb_substr($reason, 0, $most - 1)) . '…' : $reason) + $kind;
+        }, $items, $kinds)), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR);
+        $said = ws_keeper_second_escaped($said);
 
         if (mb_strlen($said) <= WS_KEEPER_SECOND_SAID_CHARS) {
             break;
+        }
+
+        if ($all) {
+            // Once more with the reasons as long as before, the kinds left out.
+            $all = false;
+            $most += 10;
         }
     }
 
@@ -333,12 +399,13 @@ function ws_keeper_second_items_keep($job_id, $request_id, $items)
  * The verdicts of an answer, read by item: what is said of one counts for no
  * other. Where the added text is suitable, is not answered or is answered
  * twice, or a code stands there that nobody gave, no change is. Pure but for
- * lang().
+ * lang(). What a refusal is about stands beside it only where the answer is
+ * sound and the refusal is a clear one of this item alone.
  *
  * @param string $text ws_keeper_second_said()
  * @param int[]  $ids  the changes that were asked about
  * @param array  $kept of, control
- * @return array id => ok, reason
+ * @return array id => ok, reason, and turned, or kind and sentence (ws_keeper_second_kind_of())
  */
 function ws_keeper_second_verdicts($text, $ids, $kept)
 {
@@ -355,7 +422,8 @@ function ws_keeper_second_verdicts($text, $ids, $kept)
             continue;
         }
 
-        $said[$code] = array('suitable' => $item['suitable'] ?? null, 'reason' => is_scalar($item['reason'] ?? null) ? trim((string) preg_replace('/\s+/', ' ', (string) $item['reason'])) : '');
+        $said[$code] = array('suitable' => $item['suitable'] ?? null, 'reason' => is_scalar($item['reason'] ?? null) ? trim((string) preg_replace('/\s+/', ' ', (string) $item['reason'])) : '',
+            'about' => ws_keeper_second_kind_of($item));
     }
 
     $sound = $sound && in_array($said[$control]['suitable'] ?? null, array(false, 'false'), true);
@@ -364,6 +432,7 @@ function ws_keeper_second_verdicts($text, $ids, $kept)
 
     foreach (array_map('intval', (array) $ids) as $id) {
         $mine = $said[$codes[$id] ?? ''] ?? null;
+        $about = array();
         $ok = $sound && $mine && in_array($mine['suitable'], array(true, 'true'), true);
 
         if (!$sound) {
@@ -376,9 +445,10 @@ function ws_keeper_second_verdicts($text, $ids, $kept)
             // A person reads it: no word of another item.
             $told = ($mine['reason'] !== '') && (str_ireplace(array_merge(array($control), array_keys($of)), '', $mine['reason']) === $mine['reason']);
             $reason = $told ? mb_substr($mine['reason'], 0, WS_ASSIST_SECOND_REASON_MAX) : lang('No reason given.');
+            $about = $told ? $mine['about'] : array();
         }
 
-        $out[$id] = array('ok' => $ok, 'reason' => $reason) + ($sound ? array() : array('turned' => 1));
+        $out[$id] = array('ok' => $ok, 'reason' => $reason) + ($sound ? $about : array('turned' => 1));
     }
 
     return $out;

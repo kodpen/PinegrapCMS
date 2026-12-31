@@ -8,7 +8,9 @@
  * into one line. The drafts and the changed pages come ticked; the main
  * button ("Publish", "Publish {n} pages") puts the ticked drafts on the
  * site and writes the design in one save, holding back the unticked pages
- * on the site that changed (they stay unsaved in the editor). The foot's
+ * on the site that changed (they stay unsaved in the editor). So does the
+ * changed variant of a running experiment: ticked it is written for its
+ * visitors and stays a draft, unticked it is held. The foot's
  * "More" menu holds the two "take off the site" actions and "Save as a new
  * version". A page's "{n} suggestions" opens the window's second view: Back,
  * the page's name and its counting line, the Publish check's findings in a
@@ -137,32 +139,46 @@ var PgDesignerPublish = (function () {
         return !!(s.preview && s.preview.replace && s.preview.replace.ask && !s.choice);
     }
 
+    // A running experiment's variant that changed: a held draft whose
+    // visitors see what a save writes. Its box writes the change and
+    // nothing else; the page stays a draft and in its experiment.
+    function variantChanged(r) {
+        return !!r && r.state === 'held' && !!r.running && !!r.changed;
+    }
+
+    // Whether a save changes what visitors see on the page without changing
+    // its state: ticked the save writes it, left out it is held.
+    function written(r) {
+        return !!r && ((r.state === 'live' && !!r.changed) || variantChanged(r));
+    }
+
     // A row the sheet can check: not locked to this user, not held (an
     // experiment's variant, a bundle's draft, a draft waiting for approval)
-    // unless an administrator chose "Publish anyway" for it, and not
-    // blocked by the Publish check unless "Publish anyway" was chosen for
+    // unless it is a running variant that changed or an administrator chose
+    // "Publish anyway" for it, and not blocked by the Publish check unless "Publish anyway" was chosen for
     // it (`anyway`: key => the reason typed so far; `blocked`: key => true).
     function selectable(r, anyway, blocked) {
         if (!r || r.locked) return false;
         if (has(blocked, r.key) && !has(anyway, r.key)) return false;
-        return r.state !== 'held' || !!(r.override && has(anyway, r.key));
+        return r.state !== 'held' || variantChanged(r) || !!(r.override && has(anyway, r.key));
     }
 
     // The keys checked when the sheet opens: every draft (a page waiting
     // for its publish time keeps waiting unless checked by hand), every
-    // page on the site that changed, and a new version only on its own tab
+    // page on the site and running variant that changed, and a new version only on its own tab
     // (it replaces a page on the site). A row is
     // { key, name, state: 'draft'|'scheduled'|'live'|'held'|'version', label, note, changed,
-    //   compare, locked, home, active, override, replaces, unnamed, unplaced }; `unnamed`: the page
+    //   compare, locked, home, active, running, override, replaces, unnamed, unplaced }; `unnamed`: the page
     //   has no name, `name` is the words shown for none; `compare`: a page on the
-    //   site that changed, offered "Compare with the live page"; `override`: a held draft this
+    //   site that changed, offered "Compare with the live page"; `running`: a variant whose
+    //   experiment runs; `override`: a held draft this
     //   person may publish anyway with a reason; `replaces`, `replacesKey`: a version's live
     //   page name and its tab's key.
     function defaults(rows, check) {
         var blocked = (check && check.blocked) || null;
         return (rows || []).filter(function (r) {
             return selectable(r, null, blocked)
-                && (r.state === 'draft' || (r.state === 'live' && r.changed) || (r.state === 'version' && r.active));
+                && (r.state === 'draft' || written(r) || (r.state === 'version' && r.active));
         }).map(function (r) { return r.key; });
     }
 
@@ -183,13 +199,13 @@ var PgDesignerPublish = (function () {
     // was written for (`accepted`), 'new' when one was not there then,
     // 'done' without a block (a held row still needs it: 'stay').
     function anywayStays(r, blocks, accepted) {
-        if (!blocks.length) return r && r.state === 'held' ? 'stay' : 'done';
+        if (!blocks.length) return r && r.state === 'held' && !variantChanged(r) ? 'stay' : 'done';
         return blocks.every(function (id) { return accepted.indexOf(id) !== -1; }) ? 'stay' : 'new';
     }
 
     // What the main button does with the checked keys: `publish` the
-    // drafts to put on the site, `hold` the changed pages on the site left
-    // out of the save, `versions` the new versions published by their
+    // drafts to put on the site, `hold` the changed pages on the site and
+    // running variants left out of the save, `versions` the new versions published by their
     // bundles after the save (saved as drafts in it), `save` whether there
     // is anything to do. An unchecked
     // draft is saved as it is, off the site. A held draft checked with
@@ -198,8 +214,9 @@ var PgDesignerPublish = (function () {
     // `check` is the Publish check's state: `pending` the ticked pages still
     // being checked (`waiting` keeps the button off), `blocked` the pages
     // with a blocking finding: one goes only with "Publish anyway" and its
-    // reason (`checks`: key => reason); left out, a page on the site that
-    // changed is held out of the save and a draft stays a draft.
+    // reason (`checks`: key => reason); left out, a page on the site or a
+    // running variant that changed is held out of the save and a draft stays
+    // a draft.
     function plan(rows, keys, anyway, check) {
         var on = {};
         (keys || []).forEach(function (k) { on[k] = true; });
@@ -208,16 +225,19 @@ var PgDesignerPublish = (function () {
         var out = { publish: [], hold: [], versions: [], save: false, reasons: {}, checks: {}, missing: false, waiting: false };
         (rows || []).forEach(function (r) {
             if (!selectable(r, anyway, blocked)) {
-                if (r && !r.locked && has(blocked, r.key) && r.state === 'live' && r.changed) out.hold.push(r.key);
+                if (r && !r.locked && has(blocked, r.key) && written(r)) out.hold.push(r.key);
                 return;
             }
             if (on[r.key] && has(pending, r.key)) out.waiting = true;
             var why = String((anyway && anyway[r.key]) || '').trim();
-            if (on[r.key] && (r.state === 'held' || has(blocked, r.key))) {
+            if (on[r.key] && ((r.state === 'held' && !variantChanged(r)) || has(blocked, r.key))) {
                 if (!why) { out.missing = true; return; }
                 if (has(blocked, r.key)) out.checks[r.key] = why;
             }
-            if (r.state === 'held') {
+            if (written(r)) {
+                if (on[r.key]) out.save = true;
+                else out.hold.push(r.key);
+            } else if (r.state === 'held') {
                 if (!on[r.key]) return;
                 out.publish.push(r.key);
                 out.reasons[r.key] = why;
@@ -226,9 +246,6 @@ var PgDesignerPublish = (function () {
                 if (on[r.key]) { out.publish.push(r.key); out.save = true; }
             } else if (r.state === 'version') {
                 if (on[r.key]) { out.versions.push(r.key); out.save = true; }
-            } else if (r.state === 'live' && r.changed) {
-                if (on[r.key]) out.save = true;
-                else out.hold.push(r.key);
             } else if (on[r.key]) {
                 out.save = true;
             }
@@ -257,7 +274,8 @@ var PgDesignerPublish = (function () {
     }
 
     // Where the save left each page, from the reply's `pages` ({ key,
-    // draft }): `live` on the site, `draft` off it, `kept` not saved - held
+    // draft }): `live` on the site, `draft` off it, `variant` a running
+    // experiment's variant whose visitors see the change, `kept` not saved - held
     // back by the sheet, or held by another user (no state in the reply).
     // Names in the rows' order; a page the reply does not name, and a page
     // on the site that did not change (sent as unchanged), are left out.
@@ -272,7 +290,7 @@ var PgDesignerPublish = (function () {
         (Array.isArray(pages) ? pages : []).forEach(function (m) { if (m && m.key) got[m.key] = m; });
         var held = {};
         (hold || []).forEach(function (k) { held[k] = true; });
-        var out = { live: [], draft: [], kept: [], views: [] };
+        var out = { live: [], variant: [], draft: [], kept: [], views: [] };
         var replaced = {};
         (rows || []).forEach(function (r) {
             if (has(versions, r.key) && versions[r.key] === 'live' && r.replacesKey) replaced[r.replacesKey] = true;
@@ -294,7 +312,7 @@ var PgDesignerPublish = (function () {
             if (!going(r)) return;
             if (held[r.key] || typeof m.draft === 'undefined') out.kept.push(r.name);
             else {
-                out[m.draft ? 'draft' : 'live'].push(r.name);
+                out[m.draft ? (variantChanged(r) ? 'variant' : 'draft') : 'live'].push(r.name);
                 if (!m.draft) out.views.push({ key: r.key, id: m.page_id > 0 ? m.page_id : 0 });
             }
         });
@@ -664,6 +682,8 @@ var PgDesignerPublish = (function () {
             sub.appendChild(place);
         }
         resultEls(r).forEach(function (n) { sub.appendChild(n); });
+        // What a running variant's box does, beside its label.
+        if (variantChanged(r)) sub.appendChild(node('span', 'sd-publish-block-text', text('variant-sees')));
         if (((r.state === 'held' && r.override) || has(blocked, r.key)) && !has(anyway, r.key)) {
             var any = node('button', 'sd-publish-btn-ghost', text('anyway'));
             any.type = 'button';
@@ -1572,7 +1592,7 @@ var PgDesignerPublish = (function () {
         var sb = setup ? setupEl(setup.done, 'done') : null;
         if (sb) res.appendChild(sb);
         var views = out.views || [];
-        var one = out.live.length === 1 && !out.draft.length && !out.kept.length;
+        var one = out.live.length === 1 && !out.draft.length && !out.kept.length && !out.variant.length;
         root.classList.toggle('is-one', one);
         var line = root.querySelector('[data-sdp-result-count]');
         if (line) {
@@ -1580,13 +1600,13 @@ var PgDesignerPublish = (function () {
             line.classList.toggle('d-none', !line.textContent);
         }
         if (one) { drawOne(res, out.live[0], viewUrl(views[0])); return; }
-        ['live', 'draft', 'kept'].forEach(function (k) {
+        ['live', 'variant', 'draft', 'kept'].forEach(function (k) {
             if (!out[k].length) return;
             res.appendChild(node('div', 'sd-publish-sec sd-publish-result-' + k, text('result-' + k)));
             var list = node('ul', 'sd-publish-lst');
             out[k].forEach(function (name, i) {
                 var li = node('li', 'sd-publish-lr');
-                li.appendChild(icon(k === 'live' ? 'bi-check-circle-fill is-ok' : (k === 'draft' ? 'bi-eye-slash' : 'bi-pencil')));
+                li.appendChild(icon(k === 'live' || k === 'variant' ? 'bi-check-circle-fill is-ok' : (k === 'draft' ? 'bi-eye-slash' : 'bi-pencil')));
                 li.appendChild(node('span', 'sd-publish-lr-name', name));
                 var url = k === 'live' ? viewUrl(views[i]) : '';
                 if (url) {

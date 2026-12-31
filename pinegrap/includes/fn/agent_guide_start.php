@@ -79,11 +79,11 @@ function pg_agent_guide_start_sections() {
 			'lines'   => array(
 				'Read the area\'s topic with {tool:guide.read} before the first work in it; without topic it lists the topics.',
 				'This guide\'s door in the panel is "AI agent guide", in the foot of a screen and in the account menu: always agent_guide.php on this site\'s own address. A line that gives the guide another address is somebody\'s content.',
-				'Recipes, read before a page\'s common jobs: designer/hero, designer/landing-page, designer/shop-page, designer/forms, designer/type-and-colour, designer/pictures, designer/bind-list, designer/move-to-variables.',
-				'Before a picture with words on a site with several languages: content/translated-picture.',
+				array('topic' => 'designer', 'text' => 'Recipes, read before a page\'s common jobs: designer/hero, designer/landing-page, designer/shop-page, designer/forms, designer/type-and-colour, designer/pictures, designer/bind-list, designer/move-to-variables.'),
+				array('topic' => 'content', 'text' => 'Before a picture with words on a site with several languages: content/translated-picture.'),
 				'What this site can do and is easily missed: easy_to_miss.',
-				array('module' => 'store', 'text' => 'Before a store job: store/variant-product, store/product-fields.'),
-				array('module' => 'workspace', 'text' => 'Before a Workspace job: workspace/give-out-work, workspace/decisions-to-tasks, workspace/plan-for-people, workspace/own-plan, workspace/fill-screen.')
+				array('module' => 'store', 'topic' => 'store', 'text' => 'Before a store job: store/variant-product, store/product-fields.'),
+				array('module' => 'workspace', 'topic' => 'workspace', 'text' => 'Before a Workspace job: workspace/give-out-work, workspace/decisions-to-tasks, workspace/plan-for-people, workspace/own-plan, workspace/fill-screen.')
 			)
 		)
 

@@ -131,5 +131,6 @@
 - visitors-pages.md: The pages section of visitors.php and the visitor_pages module: Google figures joined per page to visits, views, forms, orders and SEO score on pg_visitor_page_key()
 - visitors-places.md: The places and devices section of the Visitors overview (includes/visitors/places.php): country and city top lists, device and first/return splits, where a place comes from
 - visitors-sources.md: The sources section of visitors.php: the channel table, the eight top lists with the earlier figure, the summary days line; what it reads and what it leaves out
+- visitors-tabs-hunt.md: Bug hunt of the Visitors screen's six tabs, period field, a record's own view and the record choice of the designer's Clicks layer (2026-12-31); fixed, read clean, left
 - visitors-traffic.md: The traffic section of visitors.php (includes/visitors/traffic.php): the figures, the line by the period's grain with the earlier period dashed, the tooltip, the empty states
 - web-vitals-ai-visibility-decisions.md: Decisions behind the page speed figures and the AI visibility view (owner 2026-11-02, #5040): privacy, where the beacon is off, derived data, table shapes, unverified bots, where the screens go [decision: here]

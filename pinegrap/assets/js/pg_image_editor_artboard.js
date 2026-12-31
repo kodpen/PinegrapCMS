@@ -2132,6 +2132,26 @@
         this.loadLanguages().then(function (data) { self.languagesButton(data); });
     };
 
+    // A save that leaves the canvas open: a new canvas is its own file from
+    // now on, a canvas may have its first text or a photo its first document,
+    // so the list is read again and the button follows it. A copy leaves the
+    // canvas on its file; the list of an animation it was opened from, an
+    // SVG and a presentation have none of the canvas's own.
+    Editor.keptHooks.push(function (result, mode) {
+        var self = this, file = result.file || {}, id = (mode === 'copy') ? 0 : (Number(file.id) || 0);
+
+        if (!this.langBtn || !id || this.opts.src || this.svgFileId || (file.kind === 'pptx')
+            || ((mode !== 'new') && this.langFileId && (Number(this.langFileId) !== id))) {
+            return;
+        }
+
+        this.langFileId = id;
+        this.loadLanguages().then(function (data) {
+            self.languagesButton(data);
+            self.showLanguages();
+        });
+    });
+
     // Hidden only for a list that came with nothing to draw (or a picture
     // that is no file); null is a list that could not be read.
     Editor.prototype.languagesButton = function (data) {

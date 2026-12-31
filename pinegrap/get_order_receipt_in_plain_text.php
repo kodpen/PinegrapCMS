@@ -1004,8 +1004,11 @@ function get_order_receipt_in_plain_text_content($order_id)
         'company' => $billing_company, 'address_1' => $billing_address_1, 'address_2' => $billing_address_2,
         'city' => $billing_city, 'state' => $billing_state, 'zip_code' => $billing_zip_code,
         'country' => $billing_country_code, 'country_label' => $billing_country,
-    ), 'receipt')) . "\n" .
-        lang('Phone') . ': ' . $billing_phone_number . "\n";
+    ), 'receipt')) . "\n";
+
+    if ($billing_phone_number) {
+        $output_billing_information .= lang('Phone') . ': ' . $billing_phone_number . "\n";
+    }
 
     if ($billing_fax_number) {
         $output_billing_information .= lang('Fax') . ': ' . $billing_fax_number . "\n";
@@ -1052,6 +1055,16 @@ function get_order_receipt_in_plain_text_content($order_id)
     if ($output_billing_form != '') {
         $output_billing_form .= "\n";
     }
+
+    // The block is left out of an order that was sent without billing details.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_billing.php');
+    $output_billing_block = pg_order_billing_shown($output_billing_information . $output_billing_form)
+        ? lang('Billing Information') . ':' . "\n" .
+            '-------------------------' . "\n" .
+            $output_billing_information .
+            $output_billing_form .
+            "\n"
+        : '';
 
     $output_applied_gift_cards = '';
     
@@ -1148,11 +1161,7 @@ function get_order_receipt_in_plain_text_content($order_id)
         $output_exchange_due .
         $output_recurring_charges .
         $output_applied_offers .
-        lang('Billing Information') . ':' . "\n" .
-        '-------------------------' . "\n" .
-        $output_billing_information .
-        $output_billing_form .
-        "\n" .
+        $output_billing_block .
         $output_order_note .
         $output_applied_gift_cards .
         $output_payment_information .

@@ -80,7 +80,7 @@ function get_folders_in_folder() { return array(); }
 function pg_sw_away_of($node) { return 0; }
 function _component($id)
 {
-	return isset($GLOBALS['components'][$id]) ? array('id' => $id, 'name' => 'Part ' . $id, 'tree_json' => $GLOBALS['components'][$id]) : null;
+	return isset($GLOBALS['components'][$id]) ? array('id' => $id, 'name' => 'Part ' . $id, 'system_region_config' => '', 'tree_json' => $GLOBALS['components'][$id]) : null;
 }
 function db_item($sql)
 {
@@ -106,6 +106,7 @@ function db($sql)
 require $pg_dir . '/includes/fn/page_facts.php';
 require $pg_dir . '/includes/fn/tree_search.php';
 require $pg_dir . '/includes/fn/designer.php';
+require $pg_dir . '/includes/fn/custom_form.php';
 require $pg_dir . '/includes/designer_ai.php';
 function _proposal($id, $ops)
 {

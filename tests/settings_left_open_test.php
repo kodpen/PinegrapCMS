@@ -153,6 +153,11 @@ function test_settings_left_open_the_dialog_asks_before_it_posts()
 	pg_assert_contains('again: 1', $m[0] ?? '');
 	pg_assert_contains('pgSettingsKeepOthers(', $m[0] ?? '');
 
+	// A drawer's fields name the form they belong to: in a form without that id
+	// they belong to none, and what somebody else saved there is written over.
+	pg_assert_same(1, preg_match('/^    function drawnFields\(answer\) \{.*?^    \}$/ms', $script, $m));
+	pg_assert_contains('box.id = form.id;', $m[0] ?? '');
+
 	$pane = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/settings_pane.php');
 
 	pg_assert_contains("isset(\$_GET['again'])", $pane, 'the pane is read again without handing anything over');

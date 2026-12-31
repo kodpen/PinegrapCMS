@@ -221,6 +221,11 @@ function ws_flow_event_takes_untracked()
 	return false;
 }
 
+function ws_flow_event_takes_days()
+{
+	return false;
+}
+
 function ws_flow_anchor_kinds()
 {
 	return array('event' => array('label' => 'When something happens'));

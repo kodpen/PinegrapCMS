@@ -45,7 +45,7 @@ function test_translate_menu_items_while_one_is_open()
 {
 	$jobs = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/translate/jobs.php');
 
-	pg_assert_contains("(\$waiting > 0) && !\$menu) ? array() : pg_tr_pending_string_ids(", $jobs, 'only a menu opens a second one');
+	pg_assert_contains("(\$waiting > 0) && !\$several) ? array() : pg_tr_pending_string_ids(", $jobs, 'only a menu or a form\'s records open a second one');
 	pg_assert_contains("\$pending = array_diff(\$pending, ", $jobs, 'without the texts an open one carries');
 }
 

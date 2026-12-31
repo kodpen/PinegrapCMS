@@ -271,6 +271,24 @@ function test_storefront_cart_gets_the_prices_of_its_owner_alone()
 	pg_assert_same(array('guest_cart_guest' => 'refreshed', 'guest_cart_customer' => '500 server_error', 'own_cart' => 'refreshed', 'own_cart_guest' => '500 server_error', 'other_cart' => '500 server_error'), _storefront_cart_run()['refresh']);
 }
 
+// The cart page writes the schedule when it is shown or updated; without it
+// the card is charged once and no subscription is made of the line.
+function test_storefront_cart_writes_the_schedule_of_a_recurring_line()
+{
+	pg_assert_same(array(
+		1 => 'Yearly 5 today',
+		2 => 'Monthly 0 in 3 days',
+		3 => ' 0 0000-00-00',
+		4 => 'Weekly 0 in 3 days',
+		5 => 'Quarterly 2 in 3 days',
+		6 => ' 0 0000-00-00',
+		7 => 'Yearly 5 today',
+		8 => ' 0 0000-00-00',
+		9 => 'Quarterly 2 2999-01-01',
+	), _storefront_cart_run()['schedules'], 'the product\'s own, the shopper\'s kept, a passed start alone moved; not a line of no schedule, of another cart or saved for later');
+	pg_assert_true(preg_match('/api_storefront_cart_schedules\(\$order_id\);\s+update_order_item_prices\(\);\s+apply_offers_to_cart\(\);/', file_get_contents(dirname(__DIR__) . '/pinegrap/includes/api/storefront_cart.php')) === 1, 'before the cart is priced');
+}
+
 function _storefront_key_run()
 {
 	static $answers = null;

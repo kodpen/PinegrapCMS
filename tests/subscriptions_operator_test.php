@@ -449,6 +449,22 @@ function test_subscription_product_name_reads_the_name_the_buyer_knows()
 	pg_assert_same('', $names[7], 'nothing left to read, never NULL');
 }
 
+function test_subscription_operator_customer_always_has_a_name()
+{
+	$row = array('user_id' => '12', 'customer_name' => 'Ada Brown', 'billing_first_name' => 'Ada', 'billing_last_name' => 'Brown', 'billing_country' => 'US',
+		'customer_username' => 'ada', 'customer_email' => 'ada@example.test');
+	pg_assert_same('Ada Brown', pg_subscription_operator_customer_text($row));
+	$row = array('customer_name' => '', 'billing_first_name' => '', 'billing_last_name' => '') + $row;
+	pg_assert_same('ada', pg_subscription_operator_customer_text($row), 'the account');
+	pg_assert_same('ada@example.test', pg_subscription_operator_customer_text(array('customer_username' => '') + $row));
+	pg_assert_same(lang('Erased'), pg_subscription_operator_customer_text(array('customer_username' => '', 'customer_email' => str_repeat('ab12', 16)) + $row), 'never the token of an erased person');
+	pg_assert_same('#12', pg_subscription_operator_customer_text(array('customer_username' => '', 'customer_email' => '') + $row));
+
+	foreach (array('edit_subscription.php', 'edit_subscriptions.php') as $screen) {
+		pg_assert_contains('pg_subscription_operator_customer_text(', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $screen), $screen);
+	}
+}
+
 function test_subscription_operator_list_shows_the_name_and_keeps_the_code()
 {
 	$sql = pg_subscription_operator_select_sql();

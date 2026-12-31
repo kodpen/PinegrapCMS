@@ -53,6 +53,7 @@ require_once(dirname(__FILE__) . '/includes/fn/api_app_reach.php');
 require_once(dirname(__FILE__) . '/includes/api/devices.php');
 require_once(dirname(__FILE__) . '/includes/api/cors.php');
 require_once(dirname(__FILE__) . '/includes/oauth/server.php');
+require_once(dirname(__FILE__) . '/includes/workspace/standing_site_card.php');
 
 $liveform = new liveform('api_settings');
 
@@ -635,6 +636,11 @@ if ($_POST) {
 					updated_timestamp = UNIX_TIMESTAMP()
 				WHERE id = '" . $app_id . "'");
 
+			// What an assistant does without asking goes with its permission.
+			if (!ws_standing_site_follow($user, $app_id, $existing['scopes'])) {
+				$liveform->add_error(lang('What an assistant may do without asking could not be saved.'));
+			}
+
 			if (is_array($mail_send) && is_array($mail_before)) {
 				api_app_mail_send_write($app_id, $name, $mail_before, $mail_send, $_SESSION['sessionusername']);
 			}
@@ -1087,6 +1093,9 @@ if ($_POST) {
 			db("DELETE FROM api_apps WHERE id = '" . $app_id . "'");
 
 			pg_audit_record('delete', 'api_apps', $app_id, $audit_before);
+
+			// Nothing is held any more, so no standing permission rests on it.
+			ws_standing_site_follow($user, $app_id, '');
 
 			// The devices signed in through it are signed out with it.
 			api_devices_revoke_app($app_id);

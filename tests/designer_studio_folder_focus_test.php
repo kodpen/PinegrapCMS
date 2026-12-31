@@ -139,7 +139,7 @@ function test_studio_preview_style_addresses_and_addresses_left_alone()
 function _test_studio_focus_save($steps)
 {
 	$functions = '';
-	foreach (array('_sdSaveButtonBusy', '_sdSaveRunning', 'saveAjax', '_saveAjaxImpl', '_sdSaveMoveNone', '_sdSaveReply', '_sdSaveRefusal', '_pgPublishSheet') as $name) {
+	foreach (array('_sdSaveButtonBusy', '_sdSaveRunning', 'saveAjax', '_saveAjaxImpl', '_sdSaveMoveNone', '_sdSaveReply', '_sdSaveRefusal', '_pgPublishHasSheet', '_pgPublishSheet') as $name) {
 		$functions .= _test_studio_focus_function($name);
 	}
 
@@ -175,7 +175,7 @@ var none = function () {};
 var _sharedLoadInFlight = 0, _collab = { mayEdit: true }, _pages = [], _sharedCache = {}, _sharedDirty = {}, _design = null,
 	_activeKey = 'a', _styleBaseline = null, _pgSaveHold = {}, _sharedFlushPromise = null, _sdFormAnswersWord = [], _sdFormAnswersStop = {}, _sdChangedStop = {}, _suppressUnloadWarn = false, _sdSaveLost = null, _sdSaveMove = null;
 var _sdCodeFlush = none, _sdLgCancel = none, _sdSharedCatchEdits = none, _sdAutosaveFlush = none, _sdSharedBasesHeld = none, _pgStyleAdopt = none, _sdLegacyRegionForget = none,
-	_pgTabsAfterSave = none, _pgSentMark = function () { return {}; }, _pgChangedSince = function () { return { style: null, pages: [] }; }, _pgPageDirty = none, _pgPageByKey = none, _pgSaveRefused = function () { return []; }, _pgSaveHoldWith = function (hold) { return hold; }, _pgKeepUnsaved = none, _pgTemplateReplace = null, _pgTemplateReplaceApply = none, _pgPublishSaid = { warnings: [], notes: [] }, _sdSavedToast = none, _sdShowSaveMessages = none, _sdSaveComponentOnly = none, _pgPublishFocusKeep = none;
+	_pgTabsAfterSave = none, _pgSentMark = function () { return {}; }, _pgChangedSince = function () { return { style: null, pages: [] }; }, _pgPageDirty = none, _pgPageByKey = none, _pgSaveRefused = function () { return []; }, _pgSaveHoldWith = function (hold) { return hold; }, _pgKeepUnsaved = none, _pgTemplateReplace = null, _pgTemplateReplaceApply = none, _pgPublishSaid = { warnings: [], notes: [] }, _sdSavedToast = none, _sdShowSaveMessages = none, _sdSaveComponentOnly = none, _pgPublishFocusKeep = none, _pgWaitingCount = function () { return 0; }, _pgWaitingText = none;
 var _sdComponentOnly = function () { return false; }, _pgActiveIsDraft = function () { return true; }, _sdAutosaveSid = function () { return ''; },
 	prepareFormData = function () { return true; }, _sdAutosaveStore = function () { return null; }, _sdIsContentLevel = function () { return false; },
 	_sdSiteLegalAfterSave = function () { return Promise.resolve(); }, _pgSavedMessage = function () { return ''; }, _pgSavedViewUrl = function () { return ''; },

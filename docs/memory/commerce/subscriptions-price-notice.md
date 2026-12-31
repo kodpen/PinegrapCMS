@@ -20,8 +20,8 @@ module: subscription_renewal
 - The renewal order's line moves with it (`pg_subscription_renewal_figures()`): the product's price and today's tax rate (`subscriptions-renewal-tax-rate.md`).
 
 ## Which mail?
-- `pg_subscription_mail_action('price_notice')` → `subscription_price_changed`, sent by `pg_subscription_mail_send()` like the other subscription mails (no profile → no mail, and the panel says so: `subscriptions-customer-price.md`).
-- Fields: six of `pg_subscription_mail_fields()` (`^^subscription_amount^^` is what is charged until the new date: `pg_subscription_price_before()`) plus `^^subscription_new_amount^^` and `^^subscription_new_date^^` (type date) and `^^subscription_change_reason^^` from `pg_subscription_price_mail_fields()`.
+- `pg_subscription_mail_action('price_notice')` → `subscription_price_changed`, sent by `pg_subscription_mail_send()` (no profile → no mail; or by a flow: `workspace/workspace-flows-subscription-change.md`).
+- Fields: `pg_subscription_mail_fields()` (`^^subscription_amount^^` is what is charged until the new date: `pg_subscription_price_before()`) plus `^^subscription_new_amount^^` and `^^subscription_new_date^^` (date) and `^^subscription_change_reason^^` from `pg_subscription_price_mail_fields()`.
 - Step 11.0.132 `upgrade_2026_11_0_subscription_price_notice()` appends the action to `email_campaign_profiles.action` and `email_campaigns.action` (skipped when present).
 - The profile form offers it as a commerce action (#3520): `action_item_id` 0.
 

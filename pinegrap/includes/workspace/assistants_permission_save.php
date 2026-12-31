@@ -22,6 +22,39 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistants_permission_window.php');
 
 /**
+ * The windows a save of the pane writes: the one whose Save was pressed, then
+ * every other one something was moved in and that was shut without its Save.
+ * Pure.
+ *
+ * @param array       $post
+ * @param string|null $pressed the key of the window whose Save was pressed
+ * @return string[] keys as ws_permission_window_subject() takes them
+ */
+function ws_permission_window_sent($post, $pressed)
+{
+    $of = function ($field) use ($post) {
+        return is_array($post[$field] ?? null) ? $post[$field] : array();
+    };
+    $keys = is_string($pressed) ? array($pressed) : array();
+
+    foreach ($of('ws_permission_was') as $key => $was) {
+        $choices = $of('ws_permission')[$key] ?? null;
+
+        if (is_array($was) && is_array($choices) && (array_intersect_key($choices, $was) != array_intersect_key($was, $choices))) {
+            $keys[] = (string) $key;
+        }
+    }
+
+    foreach ($of('ws_permission_asked_was') as $key => $was) {
+        if (($was === '1') !== isset($of('ws_permission_asked')[$key])) {
+            $keys[] = (string) $key;
+        }
+    }
+
+    return array_values(array_unique($keys));
+}
+
+/**
  * Checks a window's save. Only what was moved is looked at.
  *
  * @param array      $viewer

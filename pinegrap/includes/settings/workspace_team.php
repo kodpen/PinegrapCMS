@@ -240,7 +240,8 @@ if (ws_workdays_ready()) {
         }
     }
 
-    $ws_holiday_rows = ws_holidays_list_rows($ws_departments, $ws_button, ws_leaves_kept($ws_viewer));
+    $ws_leaves = ws_leaves_kept($ws_viewer);
+    $ws_holiday_rows = ws_holidays_list_rows($ws_departments, $ws_button, $ws_leaves);
     $ws_holidays_html = $ws_holiday_rows
         ? $ws_list('ws-holidays', $ws_holiday_rows, lang('Days off'))
         : '<p class="pg-text-meta mb-0">' . h(lang('No holiday or leave written yet.')) . '</p>';
@@ -283,7 +284,7 @@ if (ws_workdays_ready()) {
                 ' . $ws_feeds_html . '
             </div>
         </div>
-    </div>' . get_date_picker_format() . pg_fields_script()) + ws_team_fold_calendar(ws_team_fold_facts_calendar(ws_holiday_year((int) date('Y')), $ws_feed_rows));
+    </div>' . get_date_picker_format() . pg_fields_script()) + ws_team_fold_calendar(ws_team_fold_facts_calendar(ws_holiday_year((int) date('Y')), $ws_feed_rows, count($ws_holiday_rows) - count($ws_leaves), count($ws_leaves)));
 }
 
 // "Give leave" on a member's row chooses that member in the add drawer, and

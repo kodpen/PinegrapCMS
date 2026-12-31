@@ -251,7 +251,9 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
     }
 
     // Undone by people in two runs of the duty (site_keeper_lesson.php).
-    if ($duty && $change) {
+    // as_unpaused is no column: ws_keeper_apply_why() asks whether the pause
+    // alone stands in the way.
+    if ($duty && $change && empty($job['as_unpaused'])) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_lesson.php');
         $allowed = ws_keeper_paused($duty['key'], $type, $action) ? ws_assist_level_min($allowed, 'read') : $allowed;
     }
@@ -366,6 +368,11 @@ function ws_assist_job_tools($row, $types)
     // The second pair of eyes reads only (assist_second.php).
     if (ws_assist_second_is($row)) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second_try.php');
+
+        if (ws_keeper_try_is($row)) {
+            return ws_keeper_try_tools($tools);
+        }
 
         return ws_keeper_job_is($job) ? ws_keeper_second_tools(ws_assist_second_tools($tools)) : ws_assist_second_tools($tools);
     }
@@ -2394,6 +2401,12 @@ function ws_assist_start($row, $asker, $logs = true)
     if ($keeper) {
         $state['keeper_told'] = $keeper_told;
         $state['keeper_mends'] = $mends;
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_research_run.php');
+        $duty = ($logs && !$mends && ($follow === null)) ? ws_keeper_job_duty($job) : null;
+
+        if (ws_keeper_research_starts($job, $duty)) {
+            $state['research'] = ws_keeper_research_open($job, $duty);
+        }
     }
 
     if ($rules) {
@@ -3229,13 +3242,21 @@ function ws_assist_deliver($row, $text, $rows, $channel, $pages = array())
     $job = ws_assist_job((int) $row['assist_job_id']);
     $card = $job ? (int) $job['message_id'] : 0;
 
-    // The second pair of eyes writes no change.
-    $rows = ws_assist_second_is($row) ? array() : $rows;
+    // The second pair of eyes writes no change. Of the Site keeper's second
+    // try the site makes the proposal, in the place of the first one.
+    $instead = 0;
+
+    if (ws_assist_second_is($row)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second_try.php');
+        $try = $job && ws_keeper_try_is($row);
+        $rows = $try ? ws_keeper_try_rows($job, $text) : array();
+        $instead = $try ? ws_keeper_try_change($job) : 0;
+    }
 
     // The Site keeper adds no second proposal of what waits already.
     if ($job && pg_user_id_is_keeper($job['actor_id'])) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_waiting.php');
-        $rows = ws_keeper_rows_kept($job, $rows);
+        $rows = ws_keeper_rows_kept($job, $rows, $instead);
 
         // Its changes name the card they stand on.
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_run_card.php');

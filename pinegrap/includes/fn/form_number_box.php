@@ -267,14 +267,13 @@ function pg_form_number_box_lost($wanted, $fields)
  */
 function pg_form_number_box_broken($layout)
 {
-    if (!preg_match_all('/"sharedId":\s*"?([0-9]+)/', (string) $layout, $found)) {
-        return false;
-    }
-
-    $rows = db_items("SELECT tree_json, system_region_config FROM shared_components
-        WHERE (id IN (" . implode(', ', array_unique(array_map('intval', $found[1]))) . ")) AND (system_region_config LIKE '%custom_form%')") ?: array();
+    list(, $rows) = _pg_cf_placed_components(json_decode((string) $layout, true));
 
     foreach ($rows as $row) {
+        if (strpos((string) $row['system_region_config'], 'custom_form') === false) {
+            continue;
+        }
+
         $config = json_decode((string) $row['system_region_config'], true);
 
         if (!is_array($config) || ((($config['regionType'] ?? '') === 'custom_form') && !is_array(json_decode((string) $row['tree_json'], true)))) {

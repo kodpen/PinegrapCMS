@@ -211,3 +211,24 @@ function test_picture_language_texts_one_save_for_both_screens()
 	pg_assert_false(strpos($action, 'pg_tr_result_check(') !== false, 'and keeps no check of its own');
 	pg_assert_contains('pg_picture_tr_texts_answer($request, $user)', pg_test_function_source('pg_image_editor_action_picture_language_texts'), 'the editor\'s action');
 }
+
+// The list may have been read from an earlier save of the picture: the
+// answer says which document its row is of.
+function test_picture_language_texts_the_answer_names_its_document()
+{
+	$r = picture_language_texts_run('$ask = function () {
+			list($payload) = pg_picture_tr_texts_answer(array("file_id" => 7, "language" => "de", "texts" => array(array("string" => 2, "text" => "Nur heute", "drawn" => ""))), array("id" => 5, "role" => 2));
+
+			return isset($payload["hash"]) ? $payload["hash"] : null;
+		};
+		$out = array($ask());
+		$test_live["hash"] = str_repeat("b", 40);
+		$out[] = $ask();
+		list($list) = pg_picture_tr_languages_answer(array("file_id" => 7), array("id" => 5, "role" => 2));
+		$out[] = $list["hash"];
+		echo json_encode($out);');
+
+	if ($r !== null) {
+		pg_assert_same(array(str_repeat('a', 40), str_repeat('b', 40), str_repeat('b', 40)), $r);
+	}
+}

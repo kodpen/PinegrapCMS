@@ -39,7 +39,7 @@ function site_keeper_second_twice_test_run($script)
 $pdo = pg_test_sqlite(); $ceiling = 1000; $marks = array(); $told = 0; $checker = 'ai'; $before_ask = null; $out = array();
 $pdo->exec('CREATE TABLE ws_assist_jobs (id INTEGER PRIMARY KEY, status TEXT, assistant TEXT, actor_id INT, channel_id INT, message_id INT, node_id TEXT, config TEXT, tokens INT, log TEXT)');
 $pdo->exec('CREATE TABLE ws_ai_requests (id INTEGER PRIMARY KEY, channel_id INT, message_id INT, note_text TEXT, requested_by INT, status TEXT, agent TEXT, created_at INT, assist_job_id INT, tokens INT DEFAULT 0)');
-$pdo->exec('CREATE TABLE ws_ai_changes (id INTEGER PRIMARY KEY, assist_job_id INT, request_id INT, status TEXT, chain_id INT DEFAULT 0, record_type TEXT, record_id INT, action TEXT, fields TEXT)');
+$pdo->exec('CREATE TABLE ws_ai_changes (id INTEGER PRIMARY KEY, assist_job_id INT, request_id INT, status TEXT, chain_id INT DEFAULT 0, record_type TEXT, record_id INT, action TEXT, fields TEXT, reason TEXT, snapshot TEXT, error TEXT, decided_by INT DEFAULT 0, decided_at INT)');
 $pdo->exec('CREATE TABLE ws_assist_items (id INTEGER PRIMARY KEY, job_id INT, record_type TEXT, record_id INT)');
 
 function e($text) { return str_replace("'", "''", (string) $text); }
@@ -59,7 +59,8 @@ function ws_assist_config_change($id, $change) {
 }
 function ws_assist_job_tokens_set($id) { return 'tokens = (SELECT SUM(tokens) FROM ws_ai_requests WHERE assist_job_id = ' . (int) $id . ')'; }
 function ws_assist_log($id, $kind, $values, $item = 0) {
-	$GLOBALS['lines'][] = array('second_asked' => 'asked ' . implode(' ', (array) ($values['changes'] ?? array())), 'second' => ($values['change'] ?? '') . (empty($values['ok']) ? ' no: ' . ($values['reason'] ?? '') : ' yes'), 'not_applied' => ($values['change'] ?? '') . ' waits: ' . ($values['why'] ?? ''))[$kind];
+	$GLOBALS['lines'][] = array('second_asked' => 'asked ' . implode(' ', (array) ($values['changes'] ?? array())), 'second' => ($values['change'] ?? '') . (empty($values['ok']) ? ' no: ' . ($values['reason'] ?? '') : ' yes'), 'not_applied' => ($values['change'] ?? '') . ' waits: ' . ($values['why'] ?? ''),
+		'second_try' => 'try ' . ($values['state'] ?? '') . rtrim(' ' . ($values['why'] ?? '')), 'decided' => ($values['change'] ?? '') . ' ' . ($values['status'] ?? ''), 'proposed' => ($values['change'] ?? '') . ' proposed')[$kind];
 }
 function ws_ai_viewer($id) { return array('id' => $id); }
 function ws_model_agent_row($id) { return null; }
@@ -77,7 +78,17 @@ function ws_keeper_checked_told($job, $now) { $GLOBALS['told']++; }
 function ws_assist_job_settle($id) {
 	if (!db_value("SELECT COUNT(*) FROM ws_ai_requests WHERE status = 'queued'")) { db("UPDATE ws_assist_jobs SET status = 'waiting'"); }
 }
-function ws_keeper_job_stop($job, $changes, $now) { return ((int) db_value('SELECT SUM(tokens) FROM ws_ai_requests') >= $GLOBALS['ceiling']) ? 'ceiling' : ''; }
+function ws_keeper_look_mends($job) { return $GLOBALS['mends'] ?? true; }
+function ws_keeper_facts_jobs($job, $changes) { return $GLOBALS['writers'] ?? array(array('assistant' => 'ai')); }
+function ws_keeper_facts_unseen($assistant) { return $assistant === 'mcp:1'; }
+function ws_keeper_facts_behind($jobs) { return $GLOBALS['facts'] ?? array('a fact'); }
+function ws_keeper_facts_apart($facts) { return $GLOBALS['apart'] ?? false; }
+function ws_keeper_article_closed($job) { return true; }
+function ws_keeper_article_form($form, $closed) { return ($form === 7) ? array('writes' => array('head' => 'title', 'body' => 'text'), 'names' => array('head', 'body', 'day')) : null; }
+function ws_keeper_dismissed_told($by, $ids, $now) { }
+function ws_assist_request_tokens($row) { db('UPDATE ws_assist_jobs SET ' . ws_assist_job_tokens_set((int) $row['assist_job_id'])); }
+function ws_assist_item($job, $type, $id, $label, $status) { return 0; }
+function ws_keeper_job_stop($job, $changes, $now, $log = true) { return ((int) db_value('SELECT SUM(tokens) FROM ws_ai_requests') >= $GLOBALS['ceiling']) ? 'ceiling' : ''; }
 function ws_keeper_second_assistant($own, $now) { return $GLOBALS['checker']; }
 function ws_keeper_second_needed() { return true; }
 function ws_keeper_second_hidden() { return array(); }
@@ -100,12 +111,15 @@ function ws_assist_apply_at_once($job, $actor, $change, $item) {
 	if ($why === '') { db("UPDATE ws_ai_changes SET status = 'applied' WHERE id = " . (int) $change['id']); return true; }
 	ws_assist_log(1, 'not_applied', array('change' => $change['id'], 'why' => $why)); return false;
 }
-define('WS_ASSIST_SECOND_MARK', '[second pair of eyes]'); define('WS_ASSIST_SECOND_REASON_MAX', 200);
-foreach (array('assist_second', 'site_keeper_second_control', 'site_keeper_second', 'site_keeper_held', 'site_keeper_after_web', 'assist_picture_languages') as $file) {
+define('WS_ASSIST_SECOND_MARK', '[second pair of eyes]'); define('WS_ASSIST_SECOND_REASON_MAX', 200); define('WS_KEEPER_SECOND_KINDS', array('unsourced', 'order', 'checker', 'other')); define('WS_KEEPER_SECOND_SENTENCES', 5); define('WS_KEEPER_TRY_NOTE', WS_ASSIST_SECOND_MARK . ' second try');
+foreach (array('site_keeper_second', 'site_keeper_second_control', 'site_keeper_second_try_guard') as $file) { preg_match_all('/^define\(.WS_KEEPER_(?!SECOND_KINDS|SECOND_SENTENCES).*?\);$/ms', file_get_contents($pg_dir . '/includes/workspace/' . $file . '.php'), $defines); eval(implode("\n", $defines[0])); }
+foreach (array('assist_second', 'site_keeper_second_control', 'site_keeper_second', 'site_keeper_held', 'site_keeper_after_web', 'assist_picture_languages', 'site_keeper_second_try_guard', 'site_keeper_second_try') as $file) {
 	foreach (pg_test_functions_of_file('includes/workspace/' . $file . '.php') as $name => $text) {
 		if (!function_exists($name)) { eval(preg_replace('/^\s*require_once\(.*$/m', '', $text)); }
 	}
 }
+eval(preg_replace('/^\s*require_once\(.*$/m', '', pg_test_functions_of_file('includes/workspace/assist_deciders.php')['ws_assist_decide_set_aside']));
+foreach (array('pg_ai_data_unframed', 'pg_ai_data_block') as $name) { eval(pg_test_functions_of_file('includes/fn/ai_prompts.php')[$name]); }
 
 $kinds_of = array('article' => array('form', 'update', '[{"name":"complete","to":true}]'), 'page' => array('page_publish', 'update', '[{"name":"published","to":true}]'), 'title' => array('page', 'update', '[{"name":"title","to":"x"}]'),
 	'new article' => array('record_new', 'create', '[]'), 'new page' => array('page_new', 'create', '[{"name":"publish","to":1}]'), 'new draft' => array('page_new', 'create', '[{"name":"publish","to":0}]'));

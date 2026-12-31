@@ -107,19 +107,30 @@ function pg_subscription_bulk_rows($product_id, $move)
 /**
  * How many of the rows the move can be made on now, and why not on the
  * others. A change meets the address, the stock and the product's form only
- * when it is made. Pure.
+ * when it is made. Pure but for the default base.
  *
- * @param string   $move
- * @param array[]  $rows pg_subscription_bulk_rows()
- * @param int|null $now
+ * @param string      $move
+ * @param array[]     $rows   pg_subscription_bulk_rows()
+ * @param int|null    $now
+ * @param array|null  $offers for a change: pg_subscription_bulk_offers()
+ * @param int         $target the product to change to, 0 while none is chosen
+ * @param string|null $base   the store's currency; null is the site's
  * @return array total, can and refused (code => how many, the most first)
  */
-function pg_subscription_bulk_preview($move, array $rows, $now = null)
+function pg_subscription_bulk_preview($move, array $rows, $now = null, $offers = null, $target = 0, $base = null)
 {
     $refused = array();
 
     foreach ($rows as $row) {
         $code = ($move === 'change') ? pg_subscription_change_refusal($row, $now) : pg_subscription_skip_refusal($row, $now);
+
+        if (($code === '') && ($offers !== null)) {
+            if (!pg_subscription_price_comparable($row, $base)) {
+                $code = 'currency';
+            } elseif (((int) $target > 0) && !isset($offers[pg_subscription_bulk_kind($row)][(int) $target])) {
+                $code = 'product';
+            }
+        }
 
         if ($code !== '') {
             $refused[$code] = ($refused[$code] ?? 0) + 1;
@@ -148,31 +159,38 @@ function pg_subscription_bulk_refusal_text($move, $code)
 }
 
 /**
- * The products the rows can be changed to: what a row of each kind (its
- * period, its number of payments, delivered or not) is offered, before its
- * address and the stock are looked at.
+ * What decides which products a row is offered, before its address and the
+ * stock are looked at: its product, period, number of payments, currency and
+ * whether it is delivered. Pure.
+ *
+ * @param array $row a pg_subscription_bulk_rows() row for a change
+ * @return string
+ */
+function pg_subscription_bulk_kind($row)
+{
+    return implode('|', array($row['change_product_id'], $row['period'], $row['recurring_number_of_payments'], ((int) $row['change_ship_to_id'] > 0) ? 1 : 0, $row['currency']));
+}
+
+/**
+ * The products each kind of row can be changed to.
  *
  * @param array[] $rows pg_subscription_bulk_rows() for a change
- * @return array[] product id => pg_subscription_change_product_columns()
+ * @return array[] pg_subscription_bulk_kind() => product id =>
+ *                 pg_subscription_change_product_columns()
  */
-function pg_subscription_bulk_targets(array $rows)
+function pg_subscription_bulk_offers(array $rows)
 {
-    $kinds = array();
-    $products = array();
+    $offers = array();
 
     foreach ($rows as $row) {
-        if (pg_subscription_change_refusal($row) === '') {
-            $kinds[implode('|', array($row['change_product_id'], $row['period'], $row['recurring_number_of_payments'], ((int) $row['change_ship_to_id'] > 0) ? 1 : 0, $row['currency']))] = $row;
+        $kind = pg_subscription_bulk_kind($row);
+
+        if (!isset($offers[$kind]) && (pg_subscription_change_refusal($row) === '')) {
+            $offers[$kind] = array_column(pg_subscription_change_products_on_sale($row), null, 'id');
         }
     }
 
-    foreach ($kinds as $row) {
-        foreach (pg_subscription_change_products_on_sale($row) as $product) {
-            $products[(int) $product['id']] = $product;
-        }
-    }
-
-    return $products;
+    return $offers;
 }
 
 /**
@@ -203,6 +221,38 @@ function pg_subscription_bulk_items(array $rows)
 function pg_subscription_bulk_state($move, $product_id, $target, $price, array $items)
 {
     return hash('sha256', json_encode(array((string) $move, (int) $product_id, (int) $target, (int) $price, $items)));
+}
+
+/**
+ * The words over what the move does, which follow the list of those it is not
+ * made on. Pure but for lang().
+ *
+ * @param array $seen pg_subscription_bulk_preview()
+ * @return string plain text, '' when it is made on all of them
+ */
+function pg_subscription_bulk_lead_text(array $seen)
+{
+    return $seen['refused'] ? lang('On the others:') : '';
+}
+
+/**
+ * Which customers hear of a change by mail, in words: the mail about a price
+ * stands in for the missing one about a change only where the amount goes up
+ * (pg_subscription_change_set()). Pure but for lang().
+ *
+ * @param bool $change_mail pg_subscription_change_mails()
+ * @param bool $price_mail  pg_subscription_price_mail_on()
+ * @return string plain text
+ */
+function pg_subscription_bulk_mail_text($change_mail, $price_mail)
+{
+    if ($change_mail) {
+        return lang('The customer is e-mailed.');
+    }
+
+    return $price_mail
+        ? lang('Only the customers whose amount goes up are e-mailed: no campaign profile with the action Subscription Changed is on.')
+        : lang('No e-mail tells the customer: no campaign profile with the action Subscription Changed is on.');
 }
 
 /* ---------------------------------------------------------------------------

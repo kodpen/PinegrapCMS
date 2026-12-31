@@ -56,6 +56,78 @@ function pg_order_billing_write($order_id, array $values)
 }
 
 /**
+ * Who a signed-in buyer's order is billed to where the site has no page that
+ * asks: the name, the company, the phone and the e-mail address of the
+ * buyer's own contact, with which the billing page starts its form. What the
+ * order holds already stays. The address is left out: it decides the tax, and
+ * the buyer has seen the total without it. Pure.
+ *
+ * @param array $order   the columns below, of the order
+ * @param array $contact salutation, first_name, last_name, company, business_phone, email_address
+ * @return array column => value, only what the order takes
+ */
+function pg_order_billing_from_contact(array $order, array $contact)
+{
+    $from = array(
+        'billing_salutation'    => 'salutation',
+        'billing_first_name'    => 'first_name',
+        'billing_last_name'     => 'last_name',
+        'billing_company'       => 'company',
+        'billing_phone_number'  => 'business_phone',
+        'billing_email_address' => 'email_address',
+    );
+    $takes = array();
+
+    foreach ($from as $column => $contact_column) {
+        $value = trim((string) ($contact[$contact_column] ?? ''));
+
+        if (($value === '') || (trim((string) ($order[$column] ?? '')) !== '')) {
+            continue;
+        }
+
+        if (($column === 'billing_email_address') && !validate_email_address($value)) {
+            continue;
+        }
+
+        $takes[$column] = $value;
+    }
+
+    return $takes;
+}
+
+/**
+ * pg_order_billing_from_contact() written on the order.
+ *
+ * @param int $order_id
+ * @param int $contact_id the signed-in buyer's own contact, 0 for a guest
+ * @return void
+ */
+function pg_order_billing_unasked_write($order_id, $contact_id)
+{
+    $contact = ((int) $contact_id > 0)
+        ? db_item("SELECT salutation, first_name, last_name, company, business_phone, email_address FROM contacts WHERE id = '" . (int) $contact_id . "'")
+        : null;
+    $order = $contact ? db_item("SELECT " . implode(', ', pg_order_billing_columns()) . " FROM orders WHERE id = '" . (int) $order_id . "'") : null;
+    $takes = $order ? pg_order_billing_from_contact($order, $contact) : array();
+
+    if ($takes) {
+        db_q('UPDATE orders SET ' . implode(' = ?, ', array_keys($takes)) . ' = ? WHERE id = ?', array_merge(array_values($takes), array((string) (int) $order_id)));
+    }
+}
+
+/**
+ * Whether an order's page has anything to say under Billing Information: an
+ * order sent without a billing page may have no name, address or number. Pure.
+ *
+ * @param string $billing the block's lines, HTML or plain text
+ * @return bool
+ */
+function pg_order_billing_shown($billing)
+{
+    return trim(str_replace(array('&nbsp;', "\xc2\xa0"), ' ', strip_tags((string) $billing))) !== '';
+}
+
+/**
  * What the checkout still asks of a cart's billing data. Pure.
  *
  * @param array $order the billing columns of the order
