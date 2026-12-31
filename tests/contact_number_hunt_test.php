@@ -74,3 +74,17 @@ function test_contact_number_hunt_lead_sources_count_each_holder()
 	pg_assert_same(array(array(3, 'direct', true), array(3, 'email', false), array(3, 'social', false), array(4, 'direct', false)), $got['sources'],
 		'the new holder\'s lead counts and bought; the earlier one\'s did not');
 }
+
+// An order that waits for its invoice holds the deletion of its buyer, not of
+// whoever got the buyer's number since.
+function test_contact_number_hunt_an_earlier_holders_order_holds_nobody_else()
+{
+	$got = _contact_number_hunt_run();
+	pg_assert_true(is_array($got), 'the helper answers');
+
+	if (!is_array($got) || !empty($got['skipped'])) {
+		return;
+	}
+
+	pg_assert_same(array(array(2), array(3)), $got['waiting'], 'the holder\'s own orders; a number never given again as before');
+}

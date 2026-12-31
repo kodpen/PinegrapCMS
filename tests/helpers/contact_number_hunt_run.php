@@ -101,7 +101,7 @@ $pdo->exec("CREATE TABLE ws_messages (channel_id INT, kind TEXT, sender_kind TEX
 $pdo->exec("CREATE TABLE lead_browsers (id INT, contact_id INT, tied_at INT, created_at INT)");
 $pdo->exec("CREATE TABLE lead_visits (id INT, browser_id INT, contact_id INT, started_at INT)");
 $pdo->exec("CREATE TABLE contact_journey (contact_id INT, kind INT, at INT, visit_id INT)");
-$pdo->exec("INSERT INTO orders VALUES (1, 7, 300), (2, 7, 700)");
+$pdo->exec("INSERT INTO orders VALUES (1, 7, 300), (2, 7, 700), (3, 8, 300)");
 $pdo->exec("INSERT INTO ws_channels VALUES (11, 7, 300), (12, 7, 300), (13, 7, 700)");
 $pdo->exec("INSERT INTO ws_messages VALUES (12, 'system', 'system', '<@user:1> tied this channel to <#contact:7>.', 600)");
 $pdo->exec("INSERT INTO lead_browsers VALUES (21, 7, 100, 50), (22, 7, 650, 50)");
@@ -128,5 +128,21 @@ $out['sources'] = array_map(function ($row) {
 	return array($row['kind'], $row['channel'], $row['converted']);
 }, pg_lead_sources_read(0, 1000, 'first'));
 sort($out['sources']);
+
+// The orders that hold a contact's deletion: the query as it is asked.
+define('ERP_ENABLED', true);
+
+function erp_order_to_invoice_sql($which) { return "(orders.order_date > 0)"; }
+function _asked_items($sql) { $GLOBALS['sql'] = $sql; return array(); }
+
+preg_match('/^function pg_contact_orders_to_invoice\(.*?^\}$/ms', str_replace("\r", '', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/contacts.php')), $found);
+eval(preg_replace(array('/^\s*require_once\(.*$/m', '/db_items\(/'), array('', '_asked_items('), $found[0]));
+$out['waiting'] = array();
+
+foreach (array(array(7), array(8)) as $ids) {
+	pg_contact_orders_to_invoice($ids);
+	preg_match('/\bWHERE (.*)\bGROUP BY/s', $sql, $where);
+	$out['waiting'][] = array_map('intval', db_values('SELECT id FROM orders WHERE ' . $where[1] . ' ORDER BY id'));
+}
 
 echo json_encode($out);
