@@ -238,3 +238,12 @@ function visitors_tabs_test_palette_rows()
 
 	return $found[1];
 }
+
+// Words for screen readers are placed absolutely: a table's box holds them,
+// or they stay past its edge and the page scrolls sideways on a phone.
+function test_visitors_tables_hold_their_hidden_words()
+{
+	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/pg_visitors.src.css');
+
+	pg_assert_true(preg_match('/\n  \.pg-visitors \.pg-report-frame-body \{\s*position: relative;/', $css) === 1);
+}

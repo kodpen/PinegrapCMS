@@ -595,8 +595,8 @@
     scroll-margin-top: calc(var(--pg-navbar-h, 3.5rem) + 1rem);
   }
 
-  /* The words for screen readers in the cells scroll with the table. */
-  .pg-visitors-records .pg-report-frame-body {
+  /* The words for screen readers in the cells scroll with their table. */
+  .pg-visitors .pg-report-frame-body {
     position: relative;
   }
 
