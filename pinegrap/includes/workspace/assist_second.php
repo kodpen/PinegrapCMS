@@ -708,7 +708,9 @@ function ws_assist_second_start($row, $asker)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second.php');
 
     if (ws_keeper_job_is($job)) {
-        return ws_keeper_second_start($row, $job);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second_try.php');
+
+        return ws_keeper_try_is($row) ? ws_keeper_try_start($job) : ws_keeper_second_start($row, $job);
     }
 
     $brief = ws_assist_second_brief_text($row, $job, $asker, 'Call answer once with the lines as its text; call fail when you cannot look at them at all.');
@@ -917,10 +919,15 @@ function ws_assist_second_keep_own($row, $verdicts, $gone)
         }
     }
 
-    // The run is told of once, after the second question.
+    // The run is told of once, after the last question and the one try to take
+    // out what no source holds.
     if ($keeper && (!$actor || !ws_keeper_second_again($job, $actor, $again))) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_tell.php');
-        ws_keeper_checked_told($job, time());
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second_try.php');
+
+        if (!$actor || !ws_keeper_try_ask($job)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_tell.php');
+            ws_keeper_checked_told($job, time());
+        }
     }
 
     ws_message_touch((int) $job['message_id']);
@@ -958,6 +965,15 @@ function ws_assist_second_answered($row, $text)
     // The Site keeper's check answers in fields, by the codes of its call.
     if (pg_user_id_is_keeper($row['requested_by'] ?? 0)) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second_try.php');
+
+        // The text it was asked for once more, not a verdict.
+        if (ws_keeper_try_is($row)) {
+            ws_keeper_try_answered($row);
+
+            return true;
+        }
+
         $config = json_decode((string) (ws_assist_job((int) $row['assist_job_id'])['config'] ?? ''), true);
         ws_assist_second_keep($row, ws_keeper_second_verdicts($text, $ids, (array) ($config['second_items'][(int) $row['id']] ?? array())));
 
@@ -981,6 +997,14 @@ function ws_assist_second_failed($row, $reason)
 {
     if (!ws_assist_second_is($row)) {
         return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second_try.php');
+
+    if (ws_keeper_try_is($row)) {
+        ws_keeper_try_failed($row);
+
+        return true;
     }
 
     $verdicts = array();
