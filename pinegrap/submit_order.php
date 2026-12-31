@@ -85,7 +85,9 @@ function submit_order($type) {
         // the cart.
         $go_to_step = function ($next_step, $form_name, $field, $message, $query = '') {
             $kept = $_SESSION['ecommerce'];
-            $step_page_id = pg_checkout_next_page_id($next_step, $kept['shopping_cart_page_id'] ?? 0, $kept[$form_name . '_page_id'] ?? 0);
+            $step_page_id = ($form_name === 'billing_information')
+                ? pg_checkout_billing_page_id($kept)
+                : pg_checkout_next_page_id($next_step, $kept['shopping_cart_page_id'] ?? 0, $kept[$form_name . '_page_id'] ?? 0);
             $url = PATH . encode_url_path(pg_live_page_name($step_page_id)) . $query;
 
             if ($step_page_id <= 0) {
@@ -168,7 +170,7 @@ function submit_order($type) {
         // payment, which this same order was sent to without them.
         if (
             !$billing_complete
-            && (pg_checkout_next_page_id('shopping_cart', $_SESSION['ecommerce']['shopping_cart_page_id'] ?? 0, $_SESSION['ecommerce']['billing_information_page_id'] ?? 0) <= 0)
+            && (pg_checkout_billing_page_id($_SESSION['ecommerce'] ?? array()) <= 0)
         ) {
             $billing_complete = 1;
 

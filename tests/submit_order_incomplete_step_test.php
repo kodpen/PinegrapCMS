@@ -24,7 +24,7 @@ require_once(__DIR__ . '/checkout_cart_order_next_page_test.php');
 // Answers the address and the forms that carry the error.
 function submit_order_step($recipient, $shipping_id, $billing_id, $without = array(), $mode = null)
 {
-	$site = checkout_next_site();
+	$site = checkout_next_site() + array(60 => array('preview', 'order preview', 1));
 
 	foreach ($without as $id) {
 		unset($site[$id]);
@@ -48,6 +48,11 @@ function submit_order_step($recipient, $shipping_id, $billing_id, $without = arr
 		function pg_payment_return_method($mode) { return ""; }
 		function pg_payment_return_gate($type_value, $mode) {}
 		function pg_order_checkout_page_id($page_id) { return 0; }
+		function pg_page_off_site_folder_ids() { return array(9); }
+		function pg_page_tree_json($page_id) { return ""; }
+		function pg_sw_tree_shared_ids($tree) { return array(); }
+		function pg_seo_rendering($on = null) { return false; }
+		function db_item($sql) { return null; }
 		function pg_ship_to_active_sql() { return ""; }
 		function pg_sw_cart_url() { return "/shop/cart"; }
 		$_GET["mode"] = "' . (($mode !== null) ? $mode : ($recipient ? '' : 'iyzipay_threeds_return')) . '";
@@ -126,5 +131,26 @@ function test_payment_return_without_a_page_for_billing_details_goes_on()
 		pg_assert_same(array('/shop/billing', array('billing_information')), submit_order_step(0, 11, 20, array(), $mode), $mode . ': a billing page is still asked for');
 		pg_assert_same(array('/shop/express', array('express_order')), submit_order_step(0, 11, 20, array(20), $mode), $mode . ': an express order page is still asked for');
 		pg_assert_same(array('/shop/cart', array('shopping_cart')), submit_order_step(8, 10, 99, array(11, 20, 31), $mode), $mode . ': the shipping is still asked for');
+	}
+}
+
+// The cart's or the shipping method's next page may be the order preview
+// itself: the session then keeps that page as the billing step's.
+function test_order_preview_kept_as_the_billing_step_takes_no_billing_details()
+{
+	foreach (array(60 => 'the order preview', 50 => 'a page without the form') as $kept => $name) {
+		$on = submit_order_step(0, 11, $kept, array(20, 31), '');
+
+		if ($on === null) {
+			return;
+		}
+
+		pg_assert_contains('USER_LOGGED_IN', (string) ($on['error'] ?? ''), $name . ', no billing page: the order goes on');
+
+		$back = submit_order_step(0, 11, $kept, array(20, 31), 'stripe_return');
+		pg_assert_contains('USER_LOGGED_IN', (string) ($back['error'] ?? ''), $name . ', no billing page: so does its payment');
+
+		pg_assert_same(array('/shop/billing', array('billing_information')), submit_order_step(0, 11, $kept, array(), ''), $name . ': the site\'s billing page asks');
+		pg_assert_same(array('/shop/express', array('express_order')), submit_order_step(0, 11, $kept, array(20), ''), $name . ': else its express order page');
 	}
 }
