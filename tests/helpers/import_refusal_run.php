@@ -94,6 +94,8 @@ function pg_audit_actor() { return array('source' => $GLOBALS['actor']); }
 function pg_announce_consent_changed($id, $row) { $GLOBALS['told'][] = $id; }
 function _pg_privacy_erase_shared_emails($emails, $scope) { return array_values(array_intersect($emails, array('erased_held@example.org'))); }
 
+require_once(__DIR__ . '/contact_insert_stand_in.php');
+
 // Functions of modules that need the whole site, taken out of them.
 foreach (array(
 	'includes/fn/consent.php' => array('pg_consent_category_letters'),
@@ -109,7 +111,7 @@ foreach (array(
 
 	foreach ($names as $name) {
 		if (preg_match('/^function ' . $name . '\(.*?^}/ms', $source, $found)) {
-			eval(str_replace('mysqli_insert_id(db::$con)', 'insert_id()', $found[0]));
+			eval(str_replace(array('mysqli_insert_id(db::$con)', PG_TEST_CONTACT_NUMBER_LOAD), array('insert_id()', ''), $found[0]));
 		}
 	}
 }
@@ -122,7 +124,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/software_languages.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_unasked.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/sms.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/import_check.php');
-eval('?>' . str_replace('mysqli_insert_id(db::$con)', 'insert_id()', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/import/write_contact.php')));
+eval('?>' . str_replace(array('mysqli_insert_id(db::$con)', PG_TEST_CONTACT_NUMBER_LOAD), array('insert_id()', ''), (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/import/write_contact.php')));
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/consent_trail.php');
 pg_sms_site_country('GB');
 

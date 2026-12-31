@@ -228,6 +228,7 @@
     "1 record carries only the address and is left out: it cannot be told whose it is.": "1 registro solo lleva la dirección y se deja fuera: no se puede saber de quién es.",
     "1 record carries only the phone number.": "1 registro solo lleva el número de teléfono.",
     "1 record in 1 section": "1 registro en 1 sección",
+    "1 record is read and never changed": "1 registro se lee y nunca se cambia",
     "1 record is tied to the number of a deleted contact and is left out: it cannot be told whether it is this person's.": "1 registro está vinculado al número de un contacto eliminado y se deja fuera: no se puede saber si es de esta persona.",
     "1 record matches the filters.": "1 registro coincide con los filtros.",
     "1 record matches the filters; it was not tried.": "1 registro coincide con los filtros; no se probó.",

@@ -135,7 +135,7 @@ function test_create_contact_opt_in_screen_order()
 		'pg_contact_form_new_opt_in($_POST)',
 		'pg_contact_form_address_refused($_POST[\'email_address\'])',
 		'pg_contact_form_new_opt_in_columns($opt_in_answer, $address_refused)',
-		'"INSERT INTO contacts (',
+		'pg_contact_insert(',
 		'pg_contact_form_new_opt_in_keep($contact_id',
 		'pg_announce_contact_created($contact_id);',
 		'pg_contact_form_new_opt_in_pass_on($contact_id',

@@ -1118,7 +1118,7 @@
 - site-keeper-second.md: The Site keeper's second check before a write (site_keeper_second.php), one mail a matter to a customer, and what the quiet hours hold and a tick writes (site_keeper_held.php) [decision: here]
 - site-keeper-seen.md: "Seen" on the Site keeper's urgent mails (site_keeper_seen.php), the next address, the administrators, "Away until"
 - site-keeper-services.md: The connected services (MCP servers) of a Site keeper's duty: a person's tick for each on the step "Permission", what a duty does without it, what a tick covers, where it is kept [decision: here]
-- site-keeper-short-source.md: Site keeper: why a short source makes a short article, where the run is told so, and which date the second check takes without a quote (the feed's own "Time:" line); #23679
+- site-keeper-short-source.md: Site keeper: why a short source makes a short article, which date the second check takes without a quote (the feed's own "Time:" line), why a page's time is handed to nobody; #23679
 - site-keeper-shown.md: The Site keeper is given a form record visitors read (an article, a post) whole, and cannot change a field it is not given; what the second check is not shown (site_keeper_shown.php)
 - site-keeper-silent.md: The Site keeper while its assistant does not answer (site_keeper_silent.php): no failure of the duty, one mail after a day, how an outage is told from an answer with an error [decision: here]
 - site-keeper-single-wakes.md: The Site keeper's single wakes (site_keeper_single_wakes.php, ws_site_keeper_wakes): the tool set_wake and its limits, one for a matter, taken once, a note's outside-words mark, pause and end [decision: here]
@@ -1252,6 +1252,7 @@
 - workflow-tables-views-hunt.md: Bug hunt of the Data table views, pickers, downloads, My tables and the customer card's rows (#15613 to #15723; hunt #15892): what was fixed, what read clean, what was left
 - workflow-tables.md: Workflow tables (11.0.110, #2746): the four ws_wtable* tables column by column, ws_wtable_access(), column changes, person/link cells for privacy; map: workflow-tables-overview.md [decision: decisions-made-schema-82.md]
 - working-calendar-hunt.md: Bug hunt of the working calendar (workdays.php: the week, days off, the next working day, holiday calendar addresses), 2026-12-08, #14306: two faults fixed, what read clean
+- working-calendar-person-leave.md: One person's leave given in Site Settings (Working calendar, "Give leave"), on the board's plus button and in the Work Calendar: what is written, who is offered, what the list shows
 - workload-plan-hunt.md: Bug hunt of the Workspace workload plan (includes/workspace/schedule.php, 2026-12-05, #13637): four faults fixed, what read clean
 - workspace-agent-preamble.md: The site preamble an MCP agent (switch ws_mcp_servers.agent_preamble, 11.0.111, off by default) and an outside app (GET /workspace/messages/{id}/preamble) get, and what stays out
 - workspace-agent-replies.md: Replies over the API (parent_id on workspace.messages.create, parent_id on the message object) and "no answer needed" on Claude's answer route (no_answer): what each takes and refuses
@@ -1595,7 +1596,7 @@
 - workspace-flows-assist-deciders-unread.md: A person chosen on "Limits and approval" who may not read the kinds of records an assistant box proposes on: the warning as the flow is checked and published, the line on their work card
 - workspace-flows-assist-deciders.md: Who decides on an assistant job's proposals (flow's owner, chosen people one or all, everyone in the channel), When the time ends (Close / Apply), Partial approval
 - workspace-flows-assist-diff.md: Difference drawer of an assistant job's proposal ("See the difference"): head, field tabs, marked word diff, Why / Where it looked / Rule followed, Edit by a decider
-- workspace-flows-assist-do-not-touch.md: The row "Do not touch" of the Site Settings card "Assistant jobs in flows": what it says (Turkish "Dokunulmayacak kayıtlar"), its drawer, the posted names and the record search
+- workspace-flows-assist-do-not-touch.md: Site Settings › Assistants and agents, the row "Do not touch" (Turkish "Dokunulmayacaklar"): the site's list for flow boxes and the Site keeper, who can only add to it, its drawer, the posted names
 - workspace-flows-assist-drawing.md: Pictures of the "Complete with an assistant" box's screens (workspace/flows-assist-drawing/): which picture shows which part, and the rule that a change to one of its screens opens its picture first [decision: decisions-made-workspace-63.md]
 - workspace-flows-assist-fallback.md: "If it does not answer" of the assistant box (fallback): when a job's own request is silent past its minutes, the hourly look hands the job once to a second assistant from the record it stopped at [decision: decisions-made-product-191.md]
 - workspace-flows-assist-filter-chip.md: The filter chips under "Which records" of a "Complete with an assistant" box on the flow canvas: which filter draws its own number (days, times) and from where (#14390)
@@ -1873,7 +1874,7 @@
 - workspace-hash-picker.md: The # list of Workspace writing boxes (PR #14682): Recent, kinds as cells, a picked kind, words grouped by kind, a row's end and status pill, the key line
 - workspace-highlights-not-saved-replies.md: Why message highlights (ws_highlights) and saved replies (ws_saved_replies) stay two features with two tables: what each keeps, where they differ, the owner's question of 2026-11-16 [decision: here]
 - workspace-holiday-feed-overrides.md: Holiday calendar addresses (ws_ical_events()): which yearly rules stay one yearly row and which are read as their days (BYDAY, UNTIL, COUNT, INTERVAL, EXDATE, a moved year); DURATION; cancelled days
-- workspace-holiday-settings.md: The Working calendar card in Site Settings (Team and working hours) and on Workspace Settings: one request reader and one save, button and field names, drawers, old anchors
+- workspace-holiday-settings.md: The Working calendar card in Site Settings (Team and working hours) and on Workspace Settings: one request reader and one save, button and field names, drawers, old anchors [decision: here]
 - workspace-keyboard-rows.md: Workspace div rows act as buttons through pressKeys() (Enter and Space), the inbox Join shortcut takes keys, planning board hours print through hoursText()
 - workspace-link-preview-card.md: The link preview card under a Workspace message (#9900): payload fields, where messageNode draws it and where not, the live redraw, "Remove preview" for the writer only, what is left out
 - workspace-link-preview-own-address.md: Which addresses of the site's own get no link preview card in a Workspace message (panel screen, file, unknown name), how the site's hosts are told, cards kept from before (#22262)

@@ -93,7 +93,7 @@ function test_form_finish_both_doors_call_one_function()
 	pg_assert_contains('$gives = pg_form_gives(array(', $go);
 	pg_assert_contains('$gives = pg_form_gives(array(', $finish);
 
-	foreach (array('INSERT INTO contacts', 'INSERT INTO key_codes', 'INSERT INTO aclfolder') as $gift) {
+	foreach (array('pg_contact_insert(', 'INSERT INTO key_codes', 'INSERT INTO aclfolder') as $gift) {
 		pg_assert_same(false, strpos($go . $finish . $screen, $gift), 'no copy of what a form gives: ' . $gift);
 	}
 

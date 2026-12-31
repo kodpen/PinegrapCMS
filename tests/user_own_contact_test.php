@@ -89,8 +89,8 @@ function test_user_own_contact_create_contact_is_the_same_write()
 	$screen = pg_test_lf((string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_user.php'));
 
 	pg_assert_contains("pg_user_contact_make(\$audit_user_id, (string) (\$saved_user['user_email'] ?? ''), (int) \$user['id'])", $screen);
-	pg_assert_same(false, strpos($screen, 'INSERT INTO contacts'), 'no insert of its own');
-	pg_assert_same(1, substr_count((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/user_own_contact.php'), 'INSERT INTO contacts'));
+	pg_assert_same(false, strpos($screen, 'pg_contact_insert('), 'no insert of its own');
+	pg_assert_same(1, substr_count((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/user_own_contact.php'), 'pg_contact_insert('));
 
 	if (($a = user_own_contact_run()) === null) {
 		return;

@@ -3,9 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Asks pg_file_open() for the files sent with messages, over an in-memory
- * SQLite copy of the tables it reads, and prints the answers as JSON after
- * @@RESULT@@. The modules are the real ones with their mysqli calls turned to
- * the copy. A process of its own, because it declares the database helpers.
+ * SQLite copy of the tables it reads (file_open_tables.php), and prints the
+ * answers as JSON after @@RESULT@@.
  *
  *   php message_file_readers_run.php                 every account, asked for
  *                                                    another person's request
@@ -30,69 +29,7 @@ ini_set('display_errors', '1');
 date_default_timezone_set('Australia/Sydney');
 
 define('PG_FUNCTIONS_DIR', dirname(__DIR__, 2) . '/pinegrap');
-
-class db { public static $con = true; }
-class S { public static $pdo; public static $queries = 0; }
-
-function run_query($con, $sql)
-{
-	S::$queries++;
-
-	if (stripos(ltrim($sql), 'SET ') === 0) {
-		return true;
-	}
-
-	// Which columns are there.
-	if (preg_match("/information_schema.*TABLE_NAME = '(\w+)'.*COLUMN_NAME = '(\w+)'/s", $sql, $m)) {
-		$sql = "SELECT 1 FROM pragma_table_info('" . $m[1] . "') WHERE name = '" . $m[2] . "'";
-	}
-
-	// No product form was sent with an order here.
-	if (preg_match('/^SHOW COLUMNS FROM order/', $sql)) {
-		return false;
-	}
-
-	// Where SQLite reads the same words another way.
-	$sql = strtr($sql, array('AS BINARY)' => 'AS BLOB)', '"Complete"' => "'Complete'", 'ELSE ""' => "ELSE ''", " > 0), '') = '1'" => " > 0), '') = 1"));
-
-	try {
-		return S::$pdo->query($sql);
-	} catch (PDOException $e) {
-		// A table of a module this copy leaves out.
-		if (preg_match('/no such table: (ws_|chat_|volunteer|order)/', $e->getMessage())) {
-			return false;
-		}
-
-		throw new Exception($e->getMessage() . "\n" . $sql);
-	}
-}
-
-function run_fetch($result) { $row = $result->fetch(PDO::FETCH_ASSOC); return $row ? $row : null; }
-function run_num_rows($result) { return count($result->fetchAll()); }
-function run_escape($con, $value) { return escape($value); }
-function escape($value) { return str_replace("'", "''", (string) $value); }
-function db_items($sql) { $result = run_query(true, $sql); return $result ? $result->fetchAll(PDO::FETCH_ASSOC) : array(); }
-function db_item($sql) { $rows = db_items($sql); return $rows ? $rows[0] : null; }
-function db_value($sql) { $row = db_item($sql); return $row ? reset($row) : null; }
-
-foreach (array('/includes/authentication.php', '/includes/fn/file_open.php', '/includes/record_files.php') as $module) {
-	eval('?>' . strtr(file_get_contents(PG_FUNCTIONS_DIR . $module), array(
-		'mysqli_query(' => 'run_query(', 'mysqli_fetch_assoc(' => 'run_fetch(', 'mysqli_num_rows(' => 'run_num_rows(',
-		'mysqli_real_escape_string(' => 'run_escape(',
-		"class_exists('db', false)" => 'true',
-		// Loaded here already.
-		"require_once(PG_FUNCTIONS_DIR . '/includes/record_files.php');" => '',
-		'dirname(__FILE__)' => var_export(PG_FUNCTIONS_DIR . '/includes', true))));
-}
-
-// From PHP 8.4 the driver has a class of its own; 8.5 deprecates the older
-// name of createFunction().
-$driver = class_exists('Pdo\\Sqlite') ? 'Pdo\\Sqlite' : 'PDO';
-S::$pdo = new $driver('sqlite::memory:');
-S::$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-$function = method_exists(S::$pdo, 'createFunction') ? 'createFunction' : 'sqliteCreateFunction';
-S::$pdo->$function('FIND_IN_SET', function ($needle, $list) { $at = array_search((string) $needle, explode(',', (string) $list), true); return ($at === false) ? 0 : $at + 1; });
-S::$pdo->$function('CONCAT_WS', function () { $parts = func_get_args(); $glue = array_shift($parts); return implode($glue, array_filter($parts, function ($part) { return $part !== null; })); });
+require(__DIR__ . '/file_open_tables.php');
 
 $public = array('folder_parent' => 0, 'folder_access_control_type' => 'public');
 $tables = array(
@@ -201,7 +138,7 @@ foreach ($pages as $id => $made) {
 		'published' => $more['published'] ?? 1, 'file_id' => $id, 'name' => '', 'message' => 'Hello', 'created_timestamp' => 1764900000);
 
 	if (($more['page_type'] ?? '') === 'form item view') {
-		$tables['form_item_view_pages'][] = array('page_id' => $id, 'custom_form_page_id' => 100, 'submitter_security' => $more['security'] ?? 1,
+		$tables['form_item_view_pages'][] = array('page_id' => $id, 'custom_form_page_id' => 100, 'submitter_security' => $more['security'] ?? 1, 'layout' => '', 'id' => $id,
 			'submitted_form_editable_by_registered_user' => $more['members_edit'] ?? 0, 'collection' => 'a');
 	}
 }
@@ -211,15 +148,7 @@ $tables['shared_components'][] = array('id' => 2, 'system_region_config' => json
 $tables['file_translation'][] = array('file_id' => 0, 'picture_file_id' => 0);
 $tables['submitted_form_info'][] = array('submitted_form_id' => 0, 'page_id' => 0, 'number_of_views' => 0, 'number_of_comments' => 0, 'newest_comment_id' => 0);
 
-foreach ($tables as $table => $rows) {
-	S::$pdo->exec('CREATE TABLE ' . $table . ' (' . implode(', ', array_map(function ($column) {
-		return $column . (preg_match('/(^|_)(id|user|folder|parent|rights|timestamp|role|at|complete|published|comments|security|attachment|style)$/', $column) ? ' INT' : ' TEXT COLLATE NOCASE');
-	}, array_keys($rows[0]))) . ')');
-
-	foreach ($rows as $row) {
-		S::$pdo->prepare('INSERT INTO ' . $table . ' (' . implode(', ', array_keys($row)) . ') VALUES (' . rtrim(str_repeat('?, ', count($row)), ', ') . ')')->execute(array_values($row));
-	}
-}
+run_tables($tables);
 
 $files = db_items("SELECT id, name, folder AS folder_id, attachment FROM files");
 $out = array('open' => array(), 'queries' => array());

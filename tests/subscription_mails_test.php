@@ -225,6 +225,19 @@ function test_subscription_mails_campaign_row_copies_the_profile_action()
 	pg_assert_same($filled, $listed, 'the form lists the fields the mails fill in');
 }
 
+// The three failed charges share one profile and only the one the bank wants
+// confirmed has the confirmation link, so its line says when it is empty.
+function test_subscription_mails_confirm_link_line_says_when_it_is_empty()
+{
+	foreach (array('renewal_failed', 'card_unknown', 'confirm_needed') as $event) {
+		pg_assert_same('subscription_failed', pg_subscription_mail_action($event, 'active', 'past_due'), $event . ': the same profile');
+	}
+
+	$line = pg_email_campaign_profile_subscription_fields()['subscription_confirm_url'];
+	pg_assert_contains('only when the bank asks for it; empty for any other failed charge', $line);
+	pg_assert_contains('[[...||...]]', $line);
+}
+
 // The price change mail is sent only to a profile of its action, so the form
 // offers that action, shows its fields when it is picked and lets it be saved.
 function test_subscription_mails_profile_form_offers_the_price_change_action()

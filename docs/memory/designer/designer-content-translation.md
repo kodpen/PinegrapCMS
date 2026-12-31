@@ -20,6 +20,7 @@ description: Which texts of a designer node enter the site translation (pg_tr_no
 
 ## How are form records translated?
 - A `form_list_view` / `form_item_view` widget with `translate_records` on includes its form's records: `pg_tr_extract_form_records($form_page_id)` (`includes/translate/content.php`) stores the text boxes and text areas of every complete record (owner type `form_records`, in the Forms group of the Translations screen); a form no widget includes any more keeps none.
+- Which new widgets come with it on: [[widget-translated-by-default]].
 - At render the widget passes the raw values through `pg_tr_record_fields()`, before it escapes them and turns line breaks into `<br>`.
 
 ## Can a caller load extract.php alone?

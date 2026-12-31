@@ -62,15 +62,13 @@ function pg_checkout_contact_take($order_id, $user_id, $contact_id, $billing_who
     if (!$contact_id) {
         // The contact starts opted out: an answer of the e-mail box is
         // written below. description is NOT NULL with no default, so it is named.
-        $query =
-            "INSERT INTO contacts
-            SET
-                description = '',
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_number.php');
+        $contact_id = pg_contact_insert(
+            "description = '',
                 " . pg_contact_opt_in_sql(false, true, 0) . ",
                 user = ?,
-                timestamp = UNIX_TIMESTAMP()";
-        $result = db_q($query, array((string) $user_id)) or output_error('Query failed.');
-        $contact_id = mysqli_insert_id(db::$con);
+                timestamp = UNIX_TIMESTAMP()",
+            array((string) $user_id)) or output_error('Query failed.');
         $made = true;
 
         if (!$billing_whole) {

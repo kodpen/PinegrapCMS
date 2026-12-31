@@ -28,7 +28,7 @@ function ws_assistants_fold_groups()
 {
     return array(
         array('key' => 'ws-who', 'label' => lang('Who works'), 'rows' => array('ws-agents')),
-        array('key' => 'ws-may', 'label' => lang('What they are allowed to do'), 'rows' => array('ws-permissions', 'ws-content-rules')),
+        array('key' => 'ws-may', 'label' => lang('What they are allowed to do'), 'rows' => array('ws-permissions', 'ws-never', 'ws-content-rules')),
         array('key' => 'ws-runs', 'label' => lang('Runs by itself'), 'rows' => array('ws-keeper', 'ws-digest', 'ws-assist')),
         array('key' => 'ws-tools', 'label' => lang('Tools and output'), 'rows' => array('ws-mcp', 'ws-voice', 'ws-canvas-templates')),
         array('key' => 'ws-using', 'label' => lang('Usage'), 'rows' => array('ws-use')),
@@ -85,6 +85,8 @@ function ws_assistants_fold_face($key)
             return array('name' => lang('Site keeper'), 'icon' => 'bi-house-check', 'tone' => 'pg-tone-teal');
         case 'ws-digest':
             return array('name' => lang('Daily digest'), 'icon' => 'bi-journal-text', 'tone' => 'pg-tone-teal');
+        case 'ws-never':
+            return array('name' => lang('Do not touch'), 'icon' => 'bi-lock', 'tone' => 'pg-tone-rose');
         case 'ws-content-rules':
             return array('name' => lang('Content rules'), 'icon' => 'bi-card-checklist', 'tone' => 'pg-tone-amber');
         case 'ws-agents':
@@ -359,7 +361,7 @@ function ws_assistants_list_asks($tone)
  * "Show all N" under a cut list, opening the part's drawer
  * (ws_settings_assistants_all_drawer()); '' when nothing was cut.
  *
- * @param string $key   ws-mcp, ws-agents or ws-canvas-templates
+ * @param string $key   a row whose list may be cut, ws-mcp or ws-never
  * @param int    $count every row of the list
  * @param int    $limit
  * @return string HTML
@@ -380,7 +382,7 @@ function ws_assistants_show_all_html($key, $count, $limit = 5)
  * actions the rows have in the pane. Its own drawer buttons (a server's
  * Tools and settings, an agent's Edit) open the dialog's drawers over it.
  *
- * @param string $key       ws-mcp, ws-agents or ws-canvas-templates
+ * @param string $key       a row whose list may be cut, ws-mcp or ws-never
  * @param string $body      every row, as markup
  * @param bool   $in_dialog drawn in the settings dialog
  * @param string $foot      buttons kept in view under the rows, as markup

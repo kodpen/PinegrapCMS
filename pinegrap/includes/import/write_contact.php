@@ -40,6 +40,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/marketing_refusal.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_number.php');
 
 /**
  * The contacts columns an item may fill.
@@ -306,16 +307,11 @@ function pg_import_write_contact($item, $import)
         $sets[] = $column . " = '" . e($value) . "'";
     }
 
-    db("INSERT INTO contacts SET " . implode(', ', $sets) . ",
+    pg_contact_numbers_ahead();
+    $contact_id = pg_contact_insert(implode(', ', $sets) . ",
         " . pg_contact_opt_in_sql($asked, true, $opt_in) . ",
         user = '" . $user_id . "',
         timestamp = UNIX_TIMESTAMP()");
-
-    $contact_id = (int) mysqli_insert_id(db::$con);
-
-    if ($contact_id <= 0) {
-        return array('result' => 'failed', 'id' => 0, 'reason' => lang('The contact could not be saved.'));
-    }
 
     // The answer the shop had, granted or refused, with the import as where
     // it came from; no address of this request is recorded for it. A yes that
