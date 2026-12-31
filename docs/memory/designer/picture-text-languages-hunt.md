@@ -16,7 +16,7 @@ module: picture_translation
 - The page: og:image, its size, the JSON-LD and the picture itself follow a drawn, an emptied and a resized picture (tried on a product page).
 - In a sandbox at 1,440 and 390 px, light and dark: no translation, the longest text, a refused text, a lost connection, the question on leaving, 60 texts, a language added later.
 
-## What is left?
-- An animation's copy and a photo were read in code, not made again in the sandbox.
+## What did the second hunt walk (2026-12-31)?
+- An animation, a photo, a file copied, replaced, binned and restored, and a language switched off, each with a language's row open.
 
 Related: docs/memory/core/picture-text-languages-texts.md, docs/memory/core/picture-translation-hunt.md
