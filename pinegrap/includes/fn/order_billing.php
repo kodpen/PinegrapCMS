@@ -116,6 +116,18 @@ function pg_order_billing_unasked_write($order_id, $contact_id)
 }
 
 /**
+ * Whether an order's page has anything to say under Billing Information: an
+ * order sent without a billing page may have no name, address or number. Pure.
+ *
+ * @param string $billing the block's lines, HTML or plain text
+ * @return bool
+ */
+function pg_order_billing_shown($billing)
+{
+    return trim(str_replace(array('&nbsp;', "\xc2\xa0"), ' ', strip_tags((string) $billing))) !== '';
+}
+
+/**
  * What the checkout still asks of a cart's billing data. Pure.
  *
  * @param array $order the billing columns of the order

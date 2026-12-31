@@ -1338,6 +1338,17 @@ function get_order_preview_content($properties) {
             $output_billing_information .= h($vat_billing['note']) . '<br />';
         }
 
+        // The block is left out where nothing was given and no page takes it.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_billing.php');
+        $output_billing_information .= get_submitted_form_content_with_form_fields(array('type' => 'custom_billing_form', 'order_id' => $order_id));
+        $output_billing_change = pg_op_change_link_html(pg_op_step_url('billing_information_page_id'));
+        $output_billing_block = (($output_billing_change !== '') || pg_order_billing_shown($output_billing_information))
+            ? '<div class="billing heading">' . h(lang('Billing Information')) . ' &nbsp;' . $output_billing_change . '</div>
+                <div class="billing data" style="margin-bottom: 15px">
+                    ' . $output_billing_information . '
+                </div>'
+            : '';
+
         $output_applied_gift_cards = '';
         
         // If gift cards are enabled and there is at least one applied gift card, then output them.
@@ -1863,11 +1874,7 @@ function get_order_preview_content($properties) {
                 ' . $output_multicurrency_disclaimer . '
                 ' . $output_recurring_products . '
                 ' . $output_applied_offers . '
-                <div class="billing heading">' . h(lang('Billing Information')) . ' &nbsp;' . pg_op_change_link_html(pg_op_step_url('billing_information_page_id')) . '</div>
-                <div class="billing data" style="margin-bottom: 15px">
-                    ' . $output_billing_information . '
-                    ' . get_submitted_form_content_with_form_fields(array('type' => 'custom_billing_form', 'order_id' => $order_id)) . '
-                </div>
+                ' . $output_billing_block . '
                 ' . $output_applied_gift_cards . '
                 ' . $output_payment_information . '
                 ' . $output_terms . '

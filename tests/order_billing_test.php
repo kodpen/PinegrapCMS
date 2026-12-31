@@ -125,3 +125,14 @@ function test_order_billing_unasked_is_written_on_the_way_out()
 
 	pg_assert_true(($way_out !== false) && (strpos($block, 'pg_order_billing_unasked_write(') > $way_out), 'before the buyer leaves for a payment page');
 }
+
+function test_order_billing_block_is_shown_with_something_in_it()
+{
+	pg_assert_false(pg_order_billing_shown("<br /><br />\n &nbsp; "), 'line breaks alone');
+	pg_assert_false(pg_order_billing_shown("\n\n"), 'plain text without a line');
+	pg_assert_true(pg_order_billing_shown('<br />ada@example.test<br />'), 'an address');
+
+	foreach (array('get_order_preview.php', 'get_order_receipt.php', 'get_view_order_screen_content.php', 'get_order_receipt_in_plain_text.php') as $file) {
+		pg_assert_contains('pg_order_billing_shown($output_billing_information', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file);
+	}
+}
