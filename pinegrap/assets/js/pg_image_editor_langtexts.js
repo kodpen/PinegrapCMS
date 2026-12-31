@@ -9,7 +9,8 @@
  * translated then and which a page waits for is drawn at once. A refused
  * text keeps its box with the message under it, one changed elsewhere shows
  * the newer words, and leaving a changed box asks once. A reader without the
- * right to translate sees the boxes closed.
+ * right to translate sees the boxes closed. The row's head, the two columns'
+ * names and the help link, stays in sight while a long list scrolls.
  *
  * The open row outlives the list's redraws: its node, the words typed, the
  * focus and the scroll stay when a draw reads the list again.
@@ -131,6 +132,13 @@
         });
     };
 
+    // The head line's link to the documentation's section on these texts, in
+    // a new tab; null on a site that has no documentation address.
+    function helpLink() {
+        return X.config().helpTexts ? el('a', { class: 'pgie-ibtn sm pgie-langhelp', href: X.config().helpTexts, target: '_blank', rel: 'noopener',
+            title: t('help'), 'aria-label': t('help') + ': ' + t('langTexts') }, [X.icon('help')]) : null;
+    }
+
     // The nodes of the open row, made once: a head line, a line a text, the
     // foot.
     Editor.prototype.buildLangTexts = function (data) {
@@ -174,7 +182,7 @@
                 e.stopPropagation();
                 self.saveLangTexts();
             }
-        } }, [el('div', { class: 'pgie-langtexts-head' }, [el('span', { text: put('langTextsSource', { language: data.source_name || '' }) }), el('span', { text: o.name })])]
+        } }, [el('div', { class: 'pgie-langtexts-head' }, [el('span', { text: put('langTextsSource', { language: data.source_name || '' }) }), el('span', { text: o.name }), helpLink()])]
             .concat(o.lines.map(function (line) { return line.node; }), [
                 o.error,
                 el('div', { class: 'pgie-langtexts-foot' }, [el('p', { class: 'pgie-note', text: t(write ? 'langTextsShared' : 'langTextsRole') }), o.cancel, o.save])

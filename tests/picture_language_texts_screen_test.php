@@ -142,6 +142,66 @@ function test_picture_texts_screen_button_status_and_names()
 	pg_assert_same(array(), $r['none']);
 }
 
+// An animation's row: the strings its save stores are the boxes of its row,
+// scene after scene as they play whichever scene is open, and the words two
+// scenes share are one box, at the first of them.
+function test_picture_texts_screen_an_animations_texts_follow_its_scenes()
+{
+	pg_tr_load();
+	$text = function ($id, $words) {
+		return array('id' => $id, 'type' => 'text', 'text' => $words, 'x' => 10, 'y' => 10, 'w' => 200, 'h' => 40);
+	};
+	$layers = array(
+		's1' => array($text('a', 'Summer opening'), $text('b', 'Free entry')),
+		's2' => array($text('a', 'Bring a friend'), $text('c', ' Free entry ')),
+		's3' => array($text('d', 'See you there'), $text('e', 'Summer opening')),
+	);
+	$listed = function ($order, $open) use ($layers) {
+		$doc = array('v' => 1, 'artboard' => array('width' => 640, 'height' => 360), 'scene' => $open, 'layers' => $layers[$open], 'scenes' => array());
+
+		foreach ($order as $id) {
+			$doc['scenes'][] = ($id === $open) ? array('id' => $id) : array('id' => $id, 'layers' => $layers[$id]);
+		}
+
+		$texts = array();
+
+		foreach (pg_picture_tr_anim_words($doc) as $word) {
+			$texts[] = array('id' => $word['node_id'], 'field' => $word['field'], 'text' => null, 'string' => $word['position'] + 1, 'source' => $word['text']);
+		}
+
+		$r = picture_texts_screen_node('out.boxes = M.languageTextBoxes(' . json_encode($texts) . ').map(function (box) { return box.nodes.join() + "=" + box.source; });');
+
+		return ($r === null) ? null : $r['boxes'];
+	};
+	$played = $listed(array('s1', 's2', 's3'), 's2');
+
+	if ($played === null) {
+		return;
+	}
+
+	pg_assert_same(array('s1:a=Summer opening', 's1:b=Free entry', 's2:a=Bring a friend', 's3:d=See you there'), $played, 'the scenes as they play, a word of two scenes once');
+	pg_assert_same($played, $listed(array('s1', 's2', 's3'), 's3'), 'the open scene does not come first');
+	pg_assert_same(array('s3:d=See you there', 's3:e=Summer opening', 's1:b=Free entry', 's2:a=Bring a friend'), $listed(array('s3', 's1', 's2'), 's2'), 'a scene moved to the front brings its words');
+}
+
+// The open row's head stays at the top of the list that scrolls, over a
+// ground of its own, and holds the help link, on a phone too.
+function test_picture_texts_screen_the_head_stays_and_holds_the_help()
+{
+	$css = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/pg_image_editor.src.css');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_langtexts.js');
+	$config = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/image_editor.php');
+
+	pg_assert_same(1, preg_match('/^\.pgie-langtexts-head \{([^}]*position: sticky;[^}]*)\}/m', $css, $head), 'the head is sticky');
+	pg_assert_contains('top: 0;', $head[1]);
+	pg_assert_contains('background: var(--pgie-surface);', $head[1], 'the texts do not show through it');
+	pg_assert_same(0, preg_match('/\.pgie-langtexts-head \{\s*display: none;/', $css), 'a phone keeps it');
+	pg_assert_same(1, preg_match('/^\.pgie-langtext,\n\.pgie-langcell > \* \{[^}]*scroll-margin-top: /m', $css), 'a text scrolled to is not under the head');
+
+	pg_assert_contains("'helpTexts'      => pg_help_url(array('topic' => 'translated-pictures#texts-in-place')),", $config);
+	pg_assert_contains('X.config().helpTexts ? ', $js, 'no link where a private-labelled site has no address');
+}
+
 function test_picture_texts_screen_every_label_is_there()
 {
 	$js = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_langtexts.js');

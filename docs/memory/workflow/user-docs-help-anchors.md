@@ -1,6 +1,6 @@
 ---
 name: user-docs-help-anchors
-description: Help anchors of get_help_url.php on pinegrap.com: commerce-cont#markets to write, where the Artifact Canvas anchors are used, two rows corrected, how to recheck
+description: Help anchors of get_help_url.php on pinegrap.com: commerce-cont#markets and translated-pictures#texts-in-place to write, where the Artifact Canvas anchors are used, two rows corrected, how to recheck
 ---
 
 ## What is a missing help anchor?
@@ -9,6 +9,7 @@ description: Help anchors of get_help_url.php on pinegrap.com: commerce-cont#mar
 
 ## Which sections are still to write?
 - `commerce-cont#markets`: the Markets screen (`view_markets.php`, 11.0.286), new and not written yet.
+- `translated-pictures#texts-in-place`: the open row of the Artifact Canvas's Languages list (2026.11.0). The page is not among the live ones either (`user-docs-pages.md`), so the link needs it published with the release.
 - Before it, none since 2026-11-23: the 27 missing anchors (the 25 of 2026-11-10 plus `calendars#ticket-check-in` and `erp#profitability`) were written in the 2026.11.0 round (`plans/user-docs-2026-11.md`), each section under its anchor.
 
 ## Which anchors wait for a row?
