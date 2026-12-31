@@ -22,6 +22,7 @@ module: returns_kept_later
 ## What of the return invoice?
 - `includes/erp/return_kept_later.php`: a line of the part's own product, `parent_line_id` the set's invoice line, its tax inside the share. It does not raise the set line's `returned_qty`. It never credits more than is left of the set's line, tax included.
 - Opened from the return (`return_id` of the hand-off) the set's line comes with 0 and the parts beside it. A second press credits nothing.
+- View Order's "Issue the return invoice" finds the part whose refund somebody else made, the first refunded first (`erp_return_later_waiting()`, #23891). Before, that form had only the set's empty line, so whoever refunds without the ERP left a paper nobody could write.
 - It is written also when every set of the line is back already.
 
 ## Who else counts it?

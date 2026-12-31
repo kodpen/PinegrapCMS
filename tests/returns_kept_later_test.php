@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/returns_only_sent_test.php');
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/returns.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/return_kept_later.php');
@@ -264,6 +265,30 @@ function test_returns_kept_later_hands_over_only_parts_with_money()
 
 	pg_assert_same(array(3, array(51 => 0)), array($handed(720)['invoice_id'], $handed(720)['quantities']));
 	pg_assert_same($figures['erp'], $handed(0), 'its money went back with the set: no return invoice opens');
+}
+
+// The person who issues the return invoice is not always the one who refunded:
+// the order's own button finds the parts that wait, the first refunded first.
+function test_returns_kept_later_found_from_the_order()
+{
+	if (!function_exists('PgKeptWaiting\\erp_return_later_waiting')) {
+		eval('namespace PgKeptWaiting;
+function pg_returns_ready() { return true; }
+function db_items($sql) { return array_map(function ($id) { return array("id" => $id); }, array_keys($GLOBALS["kept_waiting"])); }
+function erp_return_later_parts(array $parent, array $lines, $id) { return $GLOBALS["kept_waiting"][$id]; }
+' . pg_test_function_source('erp_return_later_waiting'));
+	}
+
+	$parts = array(51 => array(90 => array('units' => 1, 'amount' => 1155)));
+
+	$GLOBALS['kept_waiting'] = array(4 => array(), 6 => $parts, 8 => $parts);
+	pg_assert_same(array('return_id' => 6, 'quantities' => array(51 => 0)), \PgKeptWaiting\erp_return_later_waiting(array(), array(), 5), 'the fourth stands on its paper');
+	$GLOBALS['kept_waiting'] = array(4 => array());
+	pg_assert_same(array('return_id' => 0, 'quantities' => array()), \PgKeptWaiting\erp_return_later_waiting(array(), array(), 5));
+	unset($GLOBALS['kept_waiting']);
+
+	$screen = pg_test_read_source(PG_FUNCTIONS_DIR . '/add_erp_return.php');
+	pg_assert_same(1, preg_match("/erp_return_later_waiting\\(.*?erp_return_hand_off_keep\\(\\\$invoice_id, \\\$waiting\\['quantities'\\], \\\$waiting\\['return_id'\\]\\)/s", $screen), 'the form opens as after the refund');
 }
 
 // Whatever the rounding, the lines of a set never add up to more than it was

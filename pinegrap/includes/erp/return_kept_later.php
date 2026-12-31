@@ -94,6 +94,34 @@ function erp_return_later_parts(array $parent, array $parent_lines, $return_id)
 }
 
 /**
+ * The refunded return of an order whose kept parts stand on no return invoice
+ * yet, the first one refunded: whoever issues it is not always the one who
+ * refunded, and the hand-off of the refund is in that person's session.
+ *
+ * @param array $parent       the sale's erp_invoices row
+ * @param array $parent_lines erp_returnable_lines()
+ * @param int   $order_id
+ * @return array return_id (0 for none), quantities (invoice line id => 0, as
+ *               pg_return_later_hand_off() names the lines)
+ */
+function erp_return_later_waiting(array $parent, array $parent_lines, $order_id)
+{
+    foreach (pg_returns_ready() ? (array) db_items("SELECT DISTINCT order_returns.id, order_returns.refunded_at
+        FROM order_returns
+        INNER JOIN order_return_items ON order_return_items.return_id = order_returns.id
+        WHERE (order_returns.order_id = '" . (int) $order_id . "') AND (order_returns.refunded_at > 0) AND (order_return_items.quantity = 0)
+        ORDER BY order_returns.refunded_at, order_returns.id") : array() as $row) {
+        $parts = erp_return_later_parts($parent, $parent_lines, (int) $row['id']);
+
+        if ($parts) {
+            return array('return_id' => (int) $row['id'], 'quantities' => array_fill_keys(array_keys($parts), 0));
+        }
+    }
+
+    return array('return_id' => 0, 'quantities' => array());
+}
+
+/**
  * One part that comes back, as a line of a return invoice: worth its amount,
  * tax included. It takes its share of the set's taxes, never more than earlier
  * returns left of them, and all of what is left when it takes the last of the
