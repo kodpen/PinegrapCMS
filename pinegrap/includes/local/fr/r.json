@@ -3348,6 +3348,7 @@
     "rates": "tarifs",
     "ratings": "notes",
     "reacted {var:1}": "a réagi {var:1}",
+    "read as the e-mail is sent": "lus à l’envoi de l’e-mail",
     "read from the file": "lu dans le fichier",
     "read from the pasted text · {var:1} word": "lu dans le texte collé · {var:1} mot",
     "read from the pasted text · {var:1} words": "lu dans le texte collé · {var:1} mots",

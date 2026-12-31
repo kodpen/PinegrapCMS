@@ -2586,6 +2586,13 @@ function ws_step_run($run, $step, $node, $graph, $owner)
     // page's data (flow_mail_campaign.php).
     if ($kind === 'email') {
         $action = ws_flow_mail_campaign_action($action, $config, $owner, $run, $values, $mail_person);
+
+        // Its moment passed while the run waited: nothing goes, the run goes
+        // on.
+        if ($action['not_due'] !== '') {
+            ws_flow_step_settle($step, 'running', 'done', 'done', $action['not_due'], array('sent' => 0));
+            return;
+        }
     }
 
     // A line in somebody's inbox names the flow it comes from: the notice
@@ -3032,6 +3039,15 @@ function ws_flow_box_try($viewer, $flow, $data)
         // window from the last run that sent to now, which nothing moves.
         if ($kind === 'list_records') {
             return ws_step_list_records_try($action, $flow) + array('outcome' => 'done', 'empty' => $tried['empty']) + $answer;
+        }
+
+        // A chosen run's mail that would not go now, as the run says it.
+        if (($kind === 'email') && $known && (($config['recipient'] ?? '') !== 'group')) {
+            $not_due = ws_flow_mail_campaign_action($action, $config, $owner, $run, $values, array())['not_due'];
+
+            if ($not_due !== '') {
+                return array('outcome' => 'done', 'said' => $not_due, 'idle' => true) + $answer;
+            }
         }
 
         // An e-mail to a contact group is mailed to the person trying alone;

@@ -1,0 +1,226 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the ^^fields^^ a flow's e-mail box builds from the record that
+ * started the run (includes/workspace/flow_mail_fields.php and its
+ * subscription family): what a campaign profile on the same moment fills,
+ * read as the mail is sent, the two links in the mail to the customer alone
+ * and nowhere else, the sentence of a mail that is not due, and what the
+ * editor offers.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/flow_mail_fields_run.php');
+
+// A run a failed charge the bank wants confirmed started, changed by $over.
+function workspace_flow_mail_fields_world(array $over = array())
+{
+	return array_replace_recursive(array(
+		'event'   => 'subscription.failed',
+		'payload' => array('id' => 7, 'customer_id' => 5, 'order_id' => null, 'order_number' => '', 'product_name' => 'Coffee box', 'amount' => 1250),
+		'row'     => array('id' => 7, 'user_id' => 3, 'order_id' => 40, 'status' => 'past_due', 'amount' => 1250, 'currency' => 'EUR', 'next_charge_at' => 1900000000),
+		'newest'  => array('kind' => 'confirm_needed', 'detail' => 'https://pay.example/confirm/abc', 'created_at' => 1),
+		'account' => 'account@example.com',
+		'contact' => 'contact@example.com',
+		'config'  => array(
+			'subject' => 'Card ^^subscription_card_url^^ [[^^subscription_confirm_url^^||no link]] ^^subscription_product^^',
+			'body'    => '^^subscription_quantity^^ x ^^subscription_product^^ ^^subscription_amount^^ ^^subscription_next_date^^ card=^^subscription_card_url^^ confirm=[[^^subscription_confirm_url^^||none]] order=^^order_number^^',
+		),
+	), $over);
+}
+
+// The answer of the helper, failing with what the process said.
+function workspace_flow_mail_fields_sent(array $over = array())
+{
+	$sent = pg_test_flow_mail_fields_run(workspace_flow_mail_fields_world($over));
+
+	if (is_array($sent) && isset($sent['error'])) {
+		pg_assert_same('', $sent['error'], 'the box ran');
+	}
+
+	return $sent;
+}
+
+function test_workspace_flow_mail_fields_fill_as_the_profile_does()
+{
+	$sent = workspace_flow_mail_fields_sent();
+
+	if ($sent === null) {
+		return;
+	}
+
+	$body = $sent['mail']['body'];
+	pg_assert_contains('2 x Coffee box 12.50 EUR ' . date('Y-m-d', 1900000000) . '/', $body, 'product, quantity, amount and next charge');
+	pg_assert_contains('card=https://shop.example/pinegrap/subscription_card.php?s=7&t=', $body, 'the card link');
+	pg_assert_contains('confirm=https://pay.example/confirm/abc', $body, 'the confirm link');
+	pg_assert_same(array('account@example.com'), $sent['mail']['to'], 'to the account\'s address');
+
+	$renewed = workspace_flow_mail_fields_sent(array('event' => 'subscription.renewed', 'payload' => array('order_id' => 44), 'row' => array('status' => 'active'), 'newest' => array('kind' => 'renewed', 'detail' => '')));
+	pg_assert_contains('card= confirm=none order=R-1042', $renewed['mail']['body'], 'the renewal order, no link');
+
+	$cancelled = workspace_flow_mail_fields_sent(array('event' => 'subscription.cancelled', 'row' => array('status' => 'cancelled', 'next_charge_at' => 0)));
+	pg_assert_contains('2 x Coffee box 12.50 EUR  card= confirm=none order=', $cancelled['mail']['body'], 'cancelled: no next charge, no link');
+}
+
+// The run keeps the subject and the result of the box: neither holds a link,
+// nor does what the run was started with.
+function test_workspace_flow_mail_fields_links_are_in_the_mail_alone()
+{
+	$sent = workspace_flow_mail_fields_sent();
+
+	if ($sent === null) {
+		return;
+	}
+
+	pg_assert_same('Card  no link Coffee box', $sent['mail']['subject'], 'the subject takes the else part');
+
+	foreach (array('result', 'context') as $kept) {
+		$text = json_encode($sent[$kept], JSON_UNESCAPED_SLASHES);
+		pg_assert_false(strpos($text, 'pay.example'), $kept . ' without the confirm link');
+		pg_assert_false(strpos($text, 'subscription_card.php'), $kept . ' without the card link');
+	}
+}
+
+// Nobody but the customer gets a link: not an address typed in the box, not
+// a copy.
+function test_workspace_flow_mail_fields_links_go_to_the_customer_alone()
+{
+	foreach (array('typed' => array('recipient' => 'typed'), 'copied' => array('bcc' => 'copy@example.com')) as $case => $config) {
+		$sent = workspace_flow_mail_fields_sent(array('config' => $config));
+
+		if ($sent === null) {
+			return;
+		}
+
+		pg_assert_contains('2 x Coffee box 12.50 EUR', $sent['mail']['body'], $case . ': the other fields');
+		pg_assert_contains('card= confirm=none', $sent['mail']['body'], $case . ': no link');
+	}
+}
+
+// A box after a Wait reads the subscription as it is then.
+function test_workspace_flow_mail_fields_are_read_as_the_mail_goes()
+{
+	$paid = workspace_flow_mail_fields_sent(array('row' => array('status' => 'active'), 'newest' => array('kind' => 'renewed', 'detail' => '')));
+
+	if ($paid === null) {
+		return;
+	}
+
+	pg_assert_contains('confirm=none', $paid['mail']['body'], 'paid meanwhile: no confirm link');
+
+	$ended = workspace_flow_mail_fields_sent(array('row' => array('status' => 'ended')));
+	pg_assert_contains('card= confirm=none', $ended['mail']['body'], 'ended meanwhile: neither link');
+
+	$unknown = workspace_flow_mail_fields_sent(array('newest' => array('kind' => 'card_unknown', 'detail' => ''), 'config' => array('body' => 'Hello')));
+	pg_assert_true(strlen($unknown['mail']['body']) > strlen("Hello\n\n"), 'the reason at the end of a text that leaves it out');
+	pg_assert_same(0, strpos($unknown['mail']['body'], "Hello\n\n"), 'after the text');
+}
+
+function test_workspace_flow_mail_fields_not_due()
+{
+	$gone = workspace_flow_mail_fields_sent(array('item' => false));
+
+	if ($gone === null) {
+		return;
+	}
+
+	pg_assert_same(null, $gone['mail'], 'the first order gone: no mail');
+	pg_assert_same('The subscription or the order it began with is no longer there, so nothing was sent.', $gone['not_due']);
+
+	$refused = workspace_flow_mail_fields_sent(array('readable' => false, 'config' => array('recipient' => 'typed')));
+	pg_assert_same(null, $refused['mail'], 'the owner may not read the order: no mail');
+	pg_assert_contains('may not read the record', $refused['not_due']);
+
+	$steps = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/steps.php');
+	pg_assert_contains("ws_flow_step_settle(\$step, 'running', 'done', 'done', \$action['not_due'], array('sent' => 0));", $steps, 'the run says it and goes on');
+	pg_assert_contains("return array('outcome' => 'done', 'said' => \$not_due, 'idle' => true) + \$answer;", $steps, 'and so does a try');
+}
+
+function test_workspace_flow_mail_fields_person()
+{
+	$sent = workspace_flow_mail_fields_sent(array('language' => 'de'));
+
+	if ($sent === null) {
+		return;
+	}
+
+	pg_assert_same('de', $sent['person']['language'], 'written in the language of the orders');
+	pg_assert_contains('/de ', $sent['mail']['body'], 'its date too');
+
+	$no_account = workspace_flow_mail_fields_sent(array('account' => ''));
+	pg_assert_same(array('contact@example.com'), $no_account['mail']['to'], 'no address on the account: the contact\'s');
+
+	$no_contact = workspace_flow_mail_fields_sent(array('account' => '', 'payload' => array('customer_id' => null)));
+	pg_assert_same(array('billing@example.com'), $no_contact['mail']['to'], 'no contact: the order the subscription began with');
+}
+
+// A start of another kind builds nothing, and its box sends as it did.
+function test_workspace_flow_mail_fields_other_starts()
+{
+	$sent = workspace_flow_mail_fields_sent(array('event' => 'order.created', 'payload' => array('id' => 40), 'config' => array('subject' => 'Hi', 'body' => 'Hi ^^subscription_card_url^^')));
+
+	if ($sent === null) {
+		return;
+	}
+
+	pg_assert_same('Hi ^^subscription_card_url^^', $sent['mail']['body'], 'a name nothing fills stays as typed');
+	pg_assert_same('', $sent['not_due']);
+}
+
+// The start values and the webhook of a subscription's event hold no field
+// the box builds as a link.
+function test_workspace_flow_mail_fields_are_no_start_values()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_mail_fields.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_anchors.php');
+
+	$data = array_keys(pg_subscription_webhook_data(array('id' => 7), 5, 'confirm_needed', 'active', 0, 1900000000));
+
+	foreach (array_keys(ws_flow_mail_families()) as $event) {
+		$outputs = array_column(ws_flow_event_outputs($event), 'key');
+
+		foreach (array('subscription_card_url', 'subscription_confirm_url', 'subscription_card_reason') as $key) {
+			pg_assert_false(in_array($key, $outputs, true), $event . ' starts without ' . $key);
+			pg_assert_false(in_array($key, $data, true), 'the webhook goes without ' . $key);
+		}
+	}
+
+	pg_assert_same(0, count(preg_grep('/url|link/', $data)), 'no address of any kind in the webhook');
+}
+
+function test_workspace_flow_mail_fields_words_of_the_editor()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_mail_fields.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/forms/email_campaign_profile_form.php');
+
+	$words = ws_flow_mail_family_words();
+	$meanings = pg_email_campaign_profile_subscription_fields();
+
+	pg_assert_same(array_keys(ws_flow_mail_families()), array_keys($words), 'every start with a family');
+	pg_assert_same(array('subscription_product', 'subscription_quantity', 'subscription_amount', 'subscription_next_date', 'subscription_card_url', 'subscription_card_reason', 'subscription_confirm_url'),
+		array_column($words['subscription.failed'], 'key'), 'a failed charge');
+	pg_assert_same(array('subscription_product', 'subscription_quantity', 'subscription_amount', 'subscription_next_date', 'order_number'), array_column($words['subscription.renewed'], 'key'), 'a renewal');
+	pg_assert_same(array('subscription_product', 'subscription_quantity', 'subscription_amount', 'subscription_next_date'), array_column($words['subscription.cancelled'], 'key'), 'a cancellation');
+
+	foreach ($words as $event => $list) {
+		foreach ($list as $word) {
+			pg_assert_same($meanings[$word['key']], $word['word'], $event . ': the profile form\'s words for ' . $word['key']);
+			pg_assert_true($word['label'] !== '', 'a name for its chip');
+		}
+	}
+
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
+	pg_assert_contains("valuesListGroup(list, mailFieldsName(), t('fl_values_at_send'), mailFields(node)", $js, 'a group named after the start\'s event');
+	pg_assert_contains("\$steps['mail_fields'] = function_exists('ws_flow_mail_family_words') ? ws_flow_mail_family_words() : array();",
+		(string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/flows.php'), 'given to the editor');
+}

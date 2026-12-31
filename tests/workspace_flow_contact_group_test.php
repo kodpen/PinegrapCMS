@@ -44,7 +44,7 @@ function test_workspace_flow_contact_group_own_add_does_not_start_its_flow()
 
 	$start = ws_flow_contact_group_test_source('ws_events_start');
 	pg_assert_contains("ws_events_own_group_add(\$event, \$added_by, \$item['flow_id'])", $start);
-	pg_assert_contains("unset(\$payload['_depth'], \$payload['_flow'])", $start);
+	pg_assert_contains("unset(\$payload['_depth'], \$payload['_flow'], \$payload['_key'])", $start);
 }
 
 // The joined event carries the flow that made the change, only when one did.

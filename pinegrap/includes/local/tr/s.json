@@ -7036,6 +7036,7 @@
     "Store credit earned": "Kazanılan mağaza kredisi",
     "Store credit earned by referrals": "Davetlerle kazanılan mağaza kredisi",
     "Store credit earned: {var:1}": "Kazanılan mağaza kredisi: {var:1}",
+    "Store credit ends soon": "Mağaza kredisinin süresi yakında doluyor",
     "Store credit expired on {var:1} with {var:2} unused.": "Mağaza kredisinin süresi {var:1} tarihinde doldu; {var:2} kullanılmadan kaldı.",
     "Store credit expires": "Mağaza kredisinin süresi dolar",
     "Store credit given": "Verilen mağaza kredisi",
