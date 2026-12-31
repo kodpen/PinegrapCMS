@@ -46,7 +46,7 @@ function pg_visitors_record_asked(array $request)
 /**
  * Of the records asked, those the Content tab lists for the person: articles
  * and products told by name (pg_content_named()), other forms' records for a
- * manager and up, product groups that are there, the shop's only with
+ * manager and up, product groups not in the recycle bin, the shop's only with
  * commerce on.
  *
  * @param array $user id, role, manage_ecommerce
@@ -76,7 +76,7 @@ function pg_visitors_records_told(array $user, array $ids)
     }
 
     if ($ids['product_group'] && defined('ECOMMERCE') && (ECOMMERCE === true)) {
-        $told['product_group'] = array_fill_keys(array_map('intval', (array) db_values("SELECT id FROM product_groups WHERE id IN (" . implode(',', $ids['product_group']) . ")")), 0);
+        $told['product_group'] = array_fill_keys(array_map('intval', (array) db_values("SELECT id FROM product_groups WHERE id IN (" . implode(',', $ids['product_group']) . ")" . pg_catalog_bin_live_sql('product_groups'))), 0);
     }
 
     return $told;

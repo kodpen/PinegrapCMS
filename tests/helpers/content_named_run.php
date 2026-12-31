@@ -60,7 +60,7 @@ for ($id = 101; $id <= 130; $id++) {
 $pdo->exec("INSERT INTO products VALUES (1, 1, 100, 'LAMP-01', 'Desk Lamp', 'desk-lamp'), (2, 0, 100, 'CHAIR-02', ' ', 'chair'), (3, 0, 100, '', 'Stool', 'stool')");
 
 // Product 1 stands in group 2, product 2 in groups 2 and 3; group 4 is off
-// sale and group 5 is no longer there.
+// sale and in the recycle bin, and group 5 is no longer there.
 $pdo->exec('CREATE TABLE product_groups (id INTEGER PRIMARY KEY, name TEXT, short_description TEXT, enabled INTEGER, address_name TEXT)');
 $pdo->exec("INSERT INTO product_groups VALUES (2, 'Lamps', 'All our lamps', 1, 'lamps'), (3, '', 'Chairs', 1, 'chairs'), (4, 'Old', '', 0, 'old')");
 $pdo->exec('CREATE TABLE products_groups_xref (product INTEGER, product_group INTEGER, sort_order INTEGER)');
@@ -70,7 +70,7 @@ foreach (array(1, 2, 11, 21, 31, 99) as $id) {
 	$pdo->exec("INSERT INTO visitor_content_hourly (stat_date, stat_hour, page_id, page_name, item_type, item_id, views) VALUES ('2026-12-20', 2, 21, 'a/r-" . $id . "', 'form', " . $id . ", 40)");
 }
 
-$pdo->exec("INSERT INTO visitor_content_hourly (stat_date, stat_hour, page_id, page_name, item_type, item_id, views) VALUES ('2026-12-20', 3, 50, 'about', '', 0, 5), ('2026-12-20', 3, 60, 'shop', 'product', 1, 30), ('2026-12-20', 3, 60, 'shop', 'product', 2, 30), ('2026-12-20', 3, 60, 'shop', 'product_group', 2, 30), ('2026-12-20', 3, 60, 'shop', 'product_group', 5, 30)");
+$pdo->exec("INSERT INTO visitor_content_hourly (stat_date, stat_hour, page_id, page_name, item_type, item_id, views) VALUES ('2026-12-20', 3, 50, 'about', '', 0, 5), ('2026-12-20', 3, 60, 'shop', 'product', 1, 30), ('2026-12-20', 3, 60, 'shop', 'product', 2, 30), ('2026-12-20', 3, 60, 'shop', 'product_group', 2, 30), ('2026-12-20', 3, 60, 'shop', 'product_group', 5, 30), ('2026-12-20', 3, 60, 'shop', 'product_group', 4, 30)");
 
 // The two days before: record 1 rose, record 11 and product 1 fell, and what
 // nobody but some may see rose the most.
@@ -111,7 +111,7 @@ function pg_page_judged_folder_sql($folders) { return $folders ? 'page.page_fold
 function pg_form_content_context() { return array('blog_page_id' => 0, 'collections' => true); }
 function pg_form_content_sql($table) { return $table . '.page_id IN (10, 20)'; }
 function pg_designer_not_binned_sql($column) { return ' AND ' . $column . ' <> 9'; }
-function pg_catalog_bin_live_sql($table) { return ''; }
+function pg_catalog_bin_live_sql($table) { return ($table === 'product_groups') ? ' AND product_groups.id <> 4' : ''; }
 function pg_form_reference_has_record_page($form_page_id) { return (int) $form_page_id === 10; }
 function pg_reference_shown_sql($form_page_id, $strict) { return 'forms.id < 10'; }
 function encode_url_path($path) { return $path; }
