@@ -219,7 +219,7 @@ function test_workspace_flow_mail_fields_are_no_start_values()
 
 	$data = array_keys(pg_subscription_webhook_data(array('id' => 7), 5, 'confirm_needed', 'active', 0, 1900000000));
 
-	foreach (array_keys(ws_flow_mail_families()) as $event) {
+	foreach (preg_grep('/^subscription\./', array_keys(ws_flow_mail_families())) as $event) {
 		$outputs = array_column(ws_flow_event_outputs($event), 'key');
 
 		foreach (array('subscription_card_url', 'subscription_confirm_url', 'subscription_card_reason') as $key) {
@@ -246,6 +246,10 @@ function test_workspace_flow_mail_fields_words_of_the_editor()
 	pg_assert_same(array('subscription_product', 'subscription_quantity', 'subscription_amount', 'subscription_next_date'), array_column($words['subscription.cancelled'], 'key'), 'a cancellation');
 
 	foreach ($words as $event => $list) {
+		if (strpos($event, 'subscription.') !== 0) {
+			continue;
+		}
+
 		foreach ($list as $word) {
 			pg_assert_same($meanings[$word['key']], $word['word'], $event . ': the profile form\'s words for ' . $word['key']);
 			pg_assert_true($word['label'] !== '', 'a name for its chip');

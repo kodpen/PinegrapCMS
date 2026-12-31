@@ -170,6 +170,7 @@ function _contact_since_readers()
 		'includes/fn/widgets_billing_information.php' => array('_render_system_widget_billing_information'),
 		'includes/fn/widgets_express_order.php' => array('_eo_render_saved_address_select'),
 		'includes/iys/client.php' => array('pg_iys_push_rows_held', 'pg_iys_apply_sms_changes'),
+		'includes/workspace/flow_mail_fields_cart.php' => array('ws_flow_mail_cart_row'),
 		'job.php' => array(''),
 		'mailchimp.php' => array('mailchimp_sync_orders'),
 	);

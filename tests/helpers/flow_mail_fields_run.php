@@ -2,7 +2,8 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Sends the e-mail box of a flow's run about a subscription in a process of
+ * Sends the e-mail box of a flow's run about a subscription, a left cart or
+ * store credit in a process of
  * its own: the box's action is made and carried out by the real functions,
  * over records given by the test, and the mail and the result the run keeps
  * are read back. Not a test file: a test requires it.
@@ -25,7 +26,12 @@ require_once(__DIR__ . '/php_run.php');
  *                     newest event), account (the account's address), contact
  *                     (the contact's address, null for none), readable (the
  *                     owner's right to the order), language (of the orders),
- *                     config (the box's settings beside its recipient)
+ *                     config (the box's settings beside its recipient);
+ *                     subject (the run's record, a contact when not given);
+ *                     cart (a left cart's row, null for a gone one), again
+ *                     (its contact's number was given again), empty, lapsed,
+ *                     ordered, called_off, disabled (what stops a reminder);
+ *                     card (a store credit card's row, null for a gone one)
  * @return array|null mail (null when none went), result, action, person,
  *                    languages (each the texts were built in)
  */
@@ -40,7 +46,9 @@ define('OUTPUT_PATH', '/');
 define('OUTPUT_SOFTWARE_DIRECTORY', 'pinegrap');
 define('WS_STEP_TRIGGER', 'trigger');
 define('DATE_FORMAT', 'month_day');
-$world += array('row' => null, 'item' => true, 'newest' => null, 'account' => '', 'contact' => null, 'readable' => true, 'language' => '', 'config' => array());
+$world += array('row' => null, 'item' => true, 'newest' => null, 'account' => '', 'contact' => null, 'readable' => true, 'language' => '', 'config' => array(), 'subject' => array('contact', 5), 'cart' => null, 'again' => false, 'empty' => false, 'lapsed' => false, 'ordered' => false, 'called_off' => false, 'disabled' => false, 'card' => null);
+define('ECOMMERCE', true);
+define('PG_CREDIT_EXPIRING_DAYS', 7);
 $mail = null;
 $held = null;
 $languages = array();
@@ -51,6 +59,8 @@ function h($text) { return htmlspecialchars((string) $text, ENT_QUOTES); }
 function db_item($sql) {
 	global $world;
 	if (strpos($sql, 'FROM subscriptions') !== false) { return $world['row']; }
+	if (strpos($sql, 'orders.reference_code') !== false) { return $world['cart']; }
+	if (strpos($sql, 'FROM gift_cards') !== false) { return $world['card']; }
 	if (strpos($sql, 'FROM contacts') !== false) { return ($world['contact'] === null) ? null : array('email' => $world['contact'], 'contact_id' => 5, 'first_name' => 'Deniz', 'last_name' => 'Example'); }
 	if (strpos($sql, 'FROM orders') !== false) { return array('email' => 'billing@example.com', 'contact_id' => 0, 'type' => ''); }
 	throw new Exception('db_item: ' . $sql);
@@ -60,8 +70,19 @@ function db_value($sql) {
 	if (strpos($sql, 'SELECT order_id FROM subscriptions') === 0) { return $world['row']['order_id'] ?? null; }
 	if (strpos($sql, 'SELECT PRODUCT_NAME') === 0) { return 'Coffee box'; }
 	if (strpos($sql, 'SELECT order_number') === 0) { return 'R-1042'; }
+	if (strpos($sql, 'SELECT user.user_email') === 0) { return $world['card']['user_email'] ?? null; }
+	if (strpos($sql, 'SELECT orders.id FROM orders WHERE') === 0) { return $world['empty'] ? null : 7; }
+	if (strpos($sql, 'SELECT id FROM email_campaigns') === 0) { return $world['called_off'] ? 1 : null; }
 	throw new Exception('db_value: ' . $sql);
 }
+function pg_contact_since_rows($table, $rows) { global $world; if ($world['again']) { $rows[0]['contact_id'] = 0; } return $rows; }
+function pg_cart_left_ordered_since($order) { global $world; return $world['ordered']; }
+function pg_abandoned_order_lines_sql($active) { return '1 = 1'; }
+function pg_order_item_active_sql() { return ''; }
+function pg_abandoned_order_places_lapsed($id) { global $world; return $world['lapsed']; }
+function pg_email_campaign_account_disabled($action, $email) { global $world; return $world['disabled']; }
+function pg_credit_ready() { return true; }
+function pg_credit_mail_content($id) { global $world; return $world['card'] ? array('card' => $world['card'], 'fields' => pg_credit_mail_fields(array('left' => '12.50', 'last_day' => 'May 3', 'account_url' => 'https://shop.example/account'))) : null; }
 function pg_subscriptions_ready() { return true; }
 function pg_subscription_product_name_sql() { return 'PRODUCT_NAME'; }
 function pg_subscription_renewal_first_order($row) { global $world; return $world['item'] ? array('order' => array(), 'item' => array('quantity' => 2)) : null; }
@@ -83,7 +104,7 @@ function pg_email_one_spelling($text) { return $text; }
 function pg_person_name() { return 'Deniz Example'; }
 function pg_contact_of_address($email) { return 0; }
 function pg_withdrawal_flow_url() { return ''; }
-function ws_step_record_get_read($owner, $kind, $id) { global $world; return ((($kind === 'order') && $world['readable']) || ($kind === 'contact')) ? array('id' => $id) : null; }
+function ws_step_record_get_read($owner, $kind, $id) { global $world; return ($world['readable'] || (($kind === 'contact') && !$world['card'])) ? array('id' => $id) : null; }
 function ws_scheduled_fill($text, $context) { return $text; }
 function ws_scheduled_fill_cut($text, $limit) { return $text; }
 function ws_scheduled_text_limits() { return array('email_subject' => 250, 'email_body' => 20000); }
@@ -106,6 +127,10 @@ $read('workspace/flow_mail_person');
 $read('workspace/flow_mail_campaign');
 $read('workspace/flow_mail_fields');
 $read('workspace/flow_mail_fields_subscription');
+$read('workspace/flow_mail_fields_cart');
+$read('workspace/flow_mail_fields_credit');
+$read('fn/store_credit_mails', array('pg_credit_mail_fields', 'pg_credit_mail_field_meanings'));
+$read('fn/store_credit', array('pg_credit_card_open'));
 $read('workspace/scheduled', array('ws_scheduled_do'));
 $read('workspace/watch', array('ws_events_record_of'));
 $read('fn/mail', array('replace_variables', 'pg_auto_campaign_unless_named', 'pg_mail_body_ended', 'pg_mail_merge_contact_fields'));
@@ -115,7 +140,7 @@ $read('fn/subscription_card_account', array('pg_subscription_card_unknown_text')
 function ws_flow_run_context($run) { return json_decode($run['context'], true); }
 
 $owner = array('id' => 1, 'role' => 0);
-$run = array('id' => 9, 'subject_type' => 'contact', 'subject_id' => 5, 'started_at' => 1, 'context' => json_encode(array('event' => $world['event'], 'event_payload' => $world['payload'])));
+$run = array('id' => 9, 'subject_type' => $world['subject'][0], 'subject_id' => $world['subject'][1], 'started_at' => 1, 'context' => json_encode(array('event' => $world['event'], 'event_payload' => $world['payload'])));
 $config = $world['config'] + array('recipient' => 'record_person', 'to' => 'staff@example.com', 'subject' => '', 'body' => '', 'page_id' => 0, 'bcc' => '');
 $person = ($config['recipient'] === 'record_person') ? ws_flow_mail_person($owner, $run) : array();
 $action = ws_flow_mail_campaign_action(array('type' => 'email', 'to' => array(($person['email'] ?? '') ?: $config['to'])) + $config, $config, $owner, $run, array('trigger' => $world['payload']), $person);

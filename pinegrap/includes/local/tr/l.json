@@ -888,6 +888,7 @@
     "Left off, as the buyer has not approved the proof yet: {var:1}.": "Alıcı provasını henüz onaylamadığı için dışarıda bırakıldı: {var:1}.",
     "Left off, as they are not in the shop yet: {var:1}.": "Henüz mağazada olmadığı için yazılmadı: {var:1}.",
     "Left off, they are paused when you save and stay listed under Sends.": "Kapalı bırakılırsa kaydettiğinizde duraklatılırlar ve Gönderimler altında listede kalırlar.",
+    "Left on the card": "Kartta kalan",
     "Left out": "Dışarıda bırakıldı",
     "Left out because the account card would refuse them:": "Cari kartı kabul etmeyeceği için alınmayanlar:",
     "Left out for safety: {1}": "Güvenlik için çıkarıldı: {1}",

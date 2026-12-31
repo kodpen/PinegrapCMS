@@ -196,6 +196,11 @@ function test_staff_filled_cart_what_gets_no_row()
 
 	pg_assert_same(array(), $run['campaigns'], 'a shop without the reminder');
 
+	// Without a profile a live flow may still remind of the cart.
+	$run = staff_filled_cart_run(array(array('flow' => true), array('sql' => 'DELETE FROM email_campaign_profiles'), $staff, $touch));
+	pg_assert_same(array(array(7, 'order_abandoned', 'automatic', 'cancelled', 0)), staff_filled_cart_campaigns($run), 'a flow waits');
+	pg_assert_same(array(8), array_map('intval', $run['due']), 'the flows are told of the customer\'s own cart alone');
+
 	foreach (array("UPDATE orders SET type = 'local'", "UPDATE orders SET status = 'complete'", 'DELETE FROM orders') as $sql) {
 		pg_assert_same(array(), staff_filled_cart_run(array(array('sql' => $sql), $staff, $touch))['campaigns'], $sql);
 	}

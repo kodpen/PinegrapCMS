@@ -888,6 +888,7 @@
     "Left off, as the buyer has not approved the proof yet: {var:1}.": "Se dejó fuera, porque el comprador todavía no aprobó la prueba: {var:1}.",
     "Left off, as they are not in the shop yet: {var:1}.": "Se dejó fuera, porque aún no está en la tienda: {var:1}.",
     "Left off, they are paused when you save and stay listed under Sends.": "Si se dejan desactivados, se ponen en pausa al guardar y siguen en la lista de Envíos.",
+    "Left on the card": "Restante en la tarjeta",
     "Left out": "Omitido",
     "Left out because the account card would refuse them:": "Se omiten porque la tarjeta de la cuenta los rechazaría:",
     "Left out for safety: {1}": "Se omite por seguridad: {1}",

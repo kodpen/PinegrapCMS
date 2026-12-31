@@ -31,6 +31,8 @@ $pg_staff_db->createFunction('UNIX_TIMESTAMP', 'time');
 $pg_staff_db->createFunction('GREATEST', 'max');
 $pg_staff_asked = array();
 $pg_staff_count = false;
+// A live flow waits for left carts.
+$pg_staff_flow = false;
 
 function db_q($sql, array $params = array())
 {
@@ -75,6 +77,9 @@ function pg_consent_choices() { return array('marketing' => empty($_COOKIE['refu
 function pg_order_amount_currency($order, $base) { return $base; }
 function pg_phone_number_pasted($phone) { return trim($phone); }
 function pg_config_text($name) { return (string) (pg_staff_rows("SELECT value FROM config_text WHERE name = '" . $name . "'")[0]['value'] ?? ''); }
+function pg_flows_enabled() { return true; }
+function pg_event_workspace_waiting_rules($event, $flows_only = false) { return array(); }
+function pg_event_workspace_kept($event, $workspace_on, $rules) { global $pg_staff_flow; return $pg_staff_flow; }
 function waf_client_ip() { return $_SERVER['REMOTE_ADDR']; }
 
 class db { public static $con = null; }
@@ -142,6 +147,8 @@ $_SERVER['HTTP_USER_AGENT'] = '';
 foreach ((array) json_decode((string) $argv[1], true) as $step) {
 	if (isset($step['sql'])) {
 		$pg_staff_db->exec($step['sql']);
+	} elseif (isset($step['flow'])) {
+		$pg_staff_flow = $step['flow'];
 	} elseif (isset($step['session'])) {
 		$_SESSION = $step['session'];
 	} elseif (isset($step['cookies'])) {

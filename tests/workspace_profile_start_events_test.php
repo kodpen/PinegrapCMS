@@ -35,7 +35,7 @@ function workspace_profile_start_events_list()
  */
 function workspace_profile_start_events_unannounced()
 {
-	return workspace_profile_start_events_list();
+	return array_values(array_diff(workspace_profile_start_events_list(), array('order.abandoned', 'credit.expiring')));
 }
 
 /**
@@ -106,6 +106,16 @@ function test_workspace_profile_start_events_are_announced_by_nothing_yet()
 		foreach (workspace_profile_start_events_unannounced() as $event) {
 			pg_assert_same(0, preg_match('/pg_event_record\(\s*\'' . preg_quote($event, '/') . '\'/', $source), $path . ' announces ' . $event);
 		}
+	}
+}
+
+// Each announced event has one place that announces it.
+function test_workspace_profile_start_events_are_announced_once()
+{
+	$sources = implode("\n", workspace_profile_start_events_sources());
+
+	foreach (array_diff(workspace_profile_start_events_list(), workspace_profile_start_events_unannounced()) as $event) {
+		pg_assert_same(1, preg_match_all('/pg_event_record\(\s*\'' . preg_quote($event, '/') . '\'/', $sources), $event);
 	}
 }
 

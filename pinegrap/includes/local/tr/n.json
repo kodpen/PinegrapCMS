@@ -2188,6 +2188,7 @@
     "No flow can be started here. A flow is listed once it is published, started by hand, and its owner may write in this channel.": "Burada başlatılabilecek akış yok. Bir akış yayımlandığında, elle başlatılan bir akış olduğunda ve sahibi bu kanala yazabildiğinde listelenir.",
     "No flow can be started in this channel.": "Bu kanalda başlatılabilecek bir akış yok.",
     "No flow chosen": "Akış seçilmedi",
+    "No flow could be told that the store credit of card {var:1} ends soon: {var:2}": "{var:1} numaralı kartın mağaza kredisinin yakında dolacağı akışlara bildirilemedi: {var:2}",
     "No flow goes past this": "Hiçbir akış bunu geçemez",
     "No flow matches.": "Eşleşen akış yok.",
     "No flow starts an assistant's job": "Hiçbir akış asistan işi başlatmaz",

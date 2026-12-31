@@ -319,8 +319,9 @@ function ws_flow_address_held_line($context)
  * @param array $owner     the flow's owner, on the staff
  * @param array $run       ws_flow_runs row
  * @param bool  $marketing whether what is written is marketing
- * @return array email, contact_id, error ('' when found); a quote's and a
- *               subscription's with language
+ * @return array email, contact_id, error ('' when found); a quote's, a
+ *               subscription's, a left cart's and store credit's with
+ *               language
  */
 function ws_flow_mail_person($owner, $run, $marketing = false)
 {
@@ -410,6 +411,19 @@ function ws_flow_mail_person($owner, $run, $marketing = false)
             $person = ws_flow_mail_subscription_person((array) ($context['event_payload'] ?? array()), $email);
             $email = $person['email'];
             $language = array_intersect_key($person, array('language' => true));
+        }
+
+        if ((($context['event'] ?? '') === 'order.abandoned') && function_exists('ws_flow_mail_cart_person')) {
+            $person = ws_flow_mail_cart_person((array) ($context['event_payload'] ?? array()));
+            $email = $person['email'];
+            $contact_id = $person['contact_id'];
+            $language = array('language' => $person['language']);
+        }
+
+        if ((strpos((string) ($context['event'] ?? ''), 'credit.') === 0) && function_exists('ws_flow_mail_credit_person')) {
+            $person = ws_flow_mail_credit_person((array) ($context['event_payload'] ?? array()), $email);
+            $email = $person['email'];
+            $language = array('language' => $person['language']);
         }
     }
 

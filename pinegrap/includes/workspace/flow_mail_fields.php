@@ -34,11 +34,25 @@ function ws_flow_mail_families()
         'build' => 'ws_flow_mail_subscription_build',
         'words' => 'ws_flow_mail_subscription_words',
     );
+    $cart = array(
+        'file'  => 'flow_mail_fields_cart.php',
+        'build' => 'ws_flow_mail_cart_build',
+        'words' => 'ws_flow_mail_cart_words',
+    );
+    $credit = array(
+        'file'  => 'flow_mail_fields_credit.php',
+        'build' => 'ws_flow_mail_credit_build',
+        'words' => 'ws_flow_mail_credit_words',
+    );
 
     return array(
         'subscription.renewed'   => $subscription,
         'subscription.failed'    => $subscription,
         'subscription.cancelled' => $subscription,
+        'order.abandoned'        => $cart,
+        'credit.issued'          => $credit,
+        'credit.expiring'        => $credit,
+        'credit.expired'         => $credit,
     );
 }
 
