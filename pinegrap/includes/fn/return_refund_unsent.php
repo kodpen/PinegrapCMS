@@ -30,7 +30,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
  * @param array $line     the line in pg_units_to_send(), this return not
  *                        counted
  * @param int   $quantity units this return names
- * @param array $others   the line's other refunded returns: returned (their
+ * @param array $others   the line's other returns that count before it
+ *                        (pg_return_unsent_names_sent()): returned (their
  *                        units), unsent (those of them that had not left)
  * @return int|null null when nobody knows what was sent
  */
@@ -49,7 +50,26 @@ function pg_return_unsent_units(array $line, $quantity, array $others)
 }
 
 /**
- * The same of every line of a stored return that is about to be refunded.
+ * Whether another return of the order has the first claim on the units that
+ * were sent: it is refunded, or its goods came back or are still to come while
+ * those of the return asked about are not wanted. Pure.
+ *
+ * @param array $other    order_returns row: status and the stamps
+ * @param bool  $waived   its goods are not wanted back either
+ * @param bool  $received the goods of the return asked about are here
+ * @return bool
+ */
+function pg_return_unsent_names_sent(array $other, $waived, $received)
+{
+    if ((int) $other['refunded_at'] > 0) {
+        return true;
+    }
+
+    return pg_return_holds_goods($other) && (((int) $other['received_at'] > 0) || (!$received && !$waived));
+}
+
+/**
+ * pg_return_unsent_units() of every line of a stored return that is about to be refunded.
  *
  * @param array $return pg_return_load(), not refunded yet
  * @return array order line id => units or null; empty before the column exists
@@ -67,12 +87,21 @@ function pg_return_unsent_count(array $return)
     $others = array();
     $out = array();
 
-    foreach ((array) db_items("SELECT order_return_items.order_item_id, SUM(order_return_items.quantity) AS returned, SUM(COALESCE(order_return_items.unsent_quantity, 0)) AS unsent
+    $rows = (array) db_items("SELECT order_return_items.order_item_id, order_return_items.quantity, order_return_items.unsent_quantity,
+            order_returns.id, order_returns.status, order_returns.shipped_at, order_returns.received_at, order_returns.refunded_at
         FROM order_return_items
         INNER JOIN order_returns ON order_returns.id = order_return_items.return_id
-        WHERE (order_returns.order_id = '" . $order_id . "') AND (order_returns.refunded_at > 0) AND (order_returns.id != '" . (int) $return['id'] . "')
-        GROUP BY order_return_items.order_item_id") as $row) {
-        $others[(int) $row['order_item_id']] = $row;
+        WHERE (order_returns.order_id = '" . $order_id . "') AND (order_returns.id != '" . (int) $return['id'] . "')
+        ORDER BY order_returns.id");
+    $waived = pg_return_goods_waived_at(array_column($rows, 'id'));
+    $received = ((int) ($return['received_at'] ?? 0) > 0);
+
+    foreach ($rows as $row) {
+        if (pg_return_unsent_names_sent($row, isset($waived[(int) $row['id']]), $received)) {
+            $id = (int) $row['order_item_id'];
+            $others[$id]['returned'] = ($others[$id]['returned'] ?? 0) + (int) $row['quantity'];
+            $others[$id]['unsent'] = ($others[$id]['unsent'] ?? 0) + (((int) $row['refunded_at'] > 0) ? (int) $row['unsent_quantity'] : 0);
+        }
     }
 
     foreach ($items as $item) {

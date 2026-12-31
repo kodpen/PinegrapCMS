@@ -41,5 +41,32 @@ function test_return_refund_less_is_said_on_the_return_invoice()
 
 	pg_assert_same(1, preg_match("/new liveform\('add_erp_return'\);.*?go\(/s", $source, $hand_off), 'the hand-off');
 	pg_assert_contains('pg_return_refund_less_text(', $hand_off[0]);
-	pg_assert_contains("\$refund_asked['suggested']", $hand_off[0], 'the figure the card showed');
+	pg_assert_contains('pg_return_refund_less_worth((array) $refund_asked)', $hand_off[0], 'what the return invoice credits');
+	pg_assert_contains("in_array(0, \$erp['quantities'], true)", $hand_off[0], 'the lines of kept parts are handed over with 0');
+}
+
+// A part of a set that came back later has no quantity box on that screen.
+function test_return_refund_less_asks_for_no_lower_quantity_of_parts()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_refund_less.php');
+	$money = function ($cents) {
+		return '<' . $cents . '>';
+	};
+
+	pg_assert_contains('0.5', pg_return_refund_less_text(500, 1155, $money));
+	$text = pg_return_refund_less_text(500, 1155, $money, true);
+	pg_assert_same(false, strpos($text, '0.5'), 'nothing to lower');
+	pg_assert_contains('<655>', $text);
+	pg_assert_same('', pg_return_refund_less_text(1155, 1155, $money, true));
+}
+
+// 47.99 of goods, 35.98 paid by card and the rest by a gift card: the payment
+// service gave back all it can, and 12.01 is still owed.
+function test_return_refund_less_counts_what_a_gift_card_paid()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_refund_less.php');
+
+	pg_assert_same(4799, pg_return_refund_less_worth(array('rest' => 4799, 'remaining' => 3598, 'suggested' => 3598, 'credit_remaining' => 9598)));
+	pg_assert_same(3598, pg_return_refund_less_worth(array('rest' => 4799, 'remaining' => 3598, 'suggested' => 3598, 'credit_remaining' => 3598)), 'no more than the order holds');
+	pg_assert_same(0, pg_return_refund_less_worth(array()));
 }

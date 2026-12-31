@@ -97,7 +97,7 @@ function pg_person_contact_id($type, $id)
             return (int) db_value("SELECT user_contact FROM user WHERE user_id = '" . $id . "'");
 
         case 'erp_account':
-            return (defined('ERP_ENABLED') && ERP_ENABLED) ? (int) db_value("SELECT contact_id FROM erp_accounts WHERE id = '" . $id . "'") : 0;
+            return (defined('ERP_ENABLED') && ERP_ENABLED) ? pg_contact_of_account($id) : 0;
     }
 
     return 0;
@@ -135,7 +135,7 @@ function pg_person_rows($type, $id)
         $contact_id = (int) ($own['user_contact'] ?? 0);
     } elseif ($type === 'erp_account') {
         $own = db_item($account_sql . " WHERE id = '" . $id . "'");
-        $contact_id = (int) ($own['contact_id'] ?? 0);
+        $contact_id = is_array($own) ? pg_contact_of_account($id) : 0;
     }
 
     if (($type !== 'contact') && !is_array($own)) {
@@ -159,8 +159,10 @@ function pg_person_rows($type, $id)
 
         $users = (array) db_items($user_sql . " WHERE user_contact = '" . $contact_id . "' ORDER BY user_id LIMIT " . (PG_PERSON_USERS_MAX + 2));
 
-        if ($erp) {
-            $accounts = (array) db_items($account_sql . " WHERE contact_id = '" . $contact_id . "' ORDER BY status = 'active' DESC, id LIMIT " . (PG_PERSON_ACCOUNTS_MAX + 2));
+        $account_ids = $erp ? pg_contact_account_all($contact_id) : array();
+
+        if ($account_ids) {
+            $accounts = (array) db_items($account_sql . " WHERE id IN (" . implode(',', $account_ids) . ") ORDER BY status = 'active' DESC, id LIMIT " . (PG_PERSON_ACCOUNTS_MAX + 2));
         }
     }
 

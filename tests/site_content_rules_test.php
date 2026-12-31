@@ -266,7 +266,7 @@ function test_site_content_rules_settings_row()
 
 	$save = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/workspace_assistants.save.php');
 	pg_assert_contains("if (\$ws_admin && isset(\$_POST['ws_content_rules'])", $save, 'an administrator\'s alone');
-	pg_assert_true(strpos($save, "mark_error('ws_content_rules'") < strpos($save, 'ws_claude_settings_save($ws_claude)'), 'checked before anything is written');
+	pg_assert_true(strpos($save, "mark_error('ws_content_rules'") < strpos($save, 'ws_claude_settings_save($ws_claude, $ws_viewer)'), 'checked before anything is written');
 	pg_assert_contains('log_activity(', pg_test_function_source('ws_content_rules_save'), 'with its Site Log line');
 
 	// No assistant and no application may write it.

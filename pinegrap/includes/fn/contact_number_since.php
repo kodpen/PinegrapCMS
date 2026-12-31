@@ -428,29 +428,6 @@ function pg_contact_since_older($column, $day, array $since)
 }
 
 /**
- * The ERP accounts under a number that are an earlier holder's: older than
- * the day of the number, and not named by the card of its contact. An account
- * may be older than that day and still today's holder's, linked to them later;
- * their card names it then (contacts.erp_account_id). erp_accounts.contact_id
- * alone does not tell, as it stays when a contact is deleted.
- *
- * @param array  $since number => day, not empty
- * @param string $alias the name of erp_accounts in the query
- * @return string  true for such an account; NULL for one without a contact
- */
-function pg_contact_since_account_older(array $since, $alias = 'erp_accounts')
-{
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_old_numbers.php');
-    $older = pg_contact_since_older($alias . '.contact_id', $alias . '.' . pg_privacy_old_tables()['erp_accounts'][1], $since);
-
-    if (!pg_schema_has('contacts', 'erp_account_id')) {
-        return $older;
-    }
-
-    return $older . ' AND NOT EXISTS (SELECT 1 FROM contacts AS card WHERE (card.id = ' . $alias . '.contact_id) AND (card.erp_account_id = ' . $alias . '.id))';
-}
-
-/**
  * pg_contact_since_sql() for days already read. A row that does not say when
  * it was made is left out. IS NOT TRUE keeps the rows without a contact. Pure.
  *

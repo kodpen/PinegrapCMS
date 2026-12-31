@@ -91,6 +91,8 @@ function ws_assist_record_tile($kind, $values)
         'second_asked' => array('bi-eye', ''),
         'second'      => array('bi-eye', ''),
         'second_try'  => array('bi-scissors', ''),
+        'pass'        => array('bi-pencil-square', 'violet'),
+        'pass_read'   => array('bi-link-45deg', ''),
     );
     $tile = $tiles[$kind] ?? array('bi-dot', '');
 
@@ -100,6 +102,8 @@ function ws_assist_record_tile($kind, $values)
         $tile = array('bi-eye-slash', 'rose');
     } elseif (ws_assist_record_is_search($kind, $values)) {
         $tile = array('bi-globe', '');
+    } elseif ($kind === 'pass') {
+        $tile[0] = array('research' => 'bi-search', 'check' => 'bi-clipboard-check')[(string) ($values['part'] ?? '')] ?? $tile[0];
     } elseif (($kind === 'decided') && ((string) ($values['status'] ?? '') === 'applied') && empty($values['nothing'])) {
         $tile = array('bi-check2-all', 'teal');
     } elseif ($kind === 'visited') {
@@ -480,6 +484,12 @@ function ws_assist_record_sentence($line, $context)
             $detail[] = isset($values['design']) ? lang('Page design') : lang(array('string' => 'change #{var:1}', 'vars' => (int) ($values['change'] ?? 0)));
             $text = !empty($values['nothing']) ? lang('Nothing was changed.') : (($status === 'applied') ? lang('The change was applied') : (in_array($status, array('dismissed', 'rejected'), true) ? lang('The change was dismissed') : lang('Change not applied')));
 
+            // Nobody decided on it and nothing failed: a newer proposal replaced
+            // it, or it was itself the newer one and the first one stayed.
+            if ($status === 'replaced') {
+                $text = !empty($values['aside']) ? lang('The proposal was left aside') : lang('A newer proposal took its place');
+            }
+
             return array('text' => $text, 'detail' => $detail);
 
         case 'approved':
@@ -589,6 +599,13 @@ function ws_assist_record_sentence($line, $context)
 
         case 'source_read': return ws_assist_record_is_search('source_read', $values) ? ws_assist_record_searched($values) : ws_assist_record_source_read($values);
 
+        // The passes of a run that researched, and what the research read.
+        case 'pass':
+        case 'pass_read':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_research_record.php');
+
+            return ws_keeper_research_sentence((string) $line['kind'], $values);
+
         // A large change of the Site keeper (site_keeper_restore.php).
         case 'restore':
             return array('text' => lang(array('string' => '{var:1} records changed: from here on only what "Undo this run" can put back', 'vars' => (int) ($values['records'] ?? 0))), 'detail' => array());
@@ -631,8 +648,9 @@ function ws_assist_record_sentence($line, $context)
 
 /**
  * Is a log line a search of the web (ai_web_search.php)? It is kept with the
- * kind of a read from outside, and its source is "search": its name is the
- * words searched for, no source that was opened. Pure.
+ * kind of a read from outside, or of what a research read, and its source is
+ * "search": its name is the words searched for, no source that was opened.
+ * Pure.
  *
  * @param string $kind
  * @param array  $values
@@ -640,7 +658,7 @@ function ws_assist_record_sentence($line, $context)
  */
 function ws_assist_record_is_search($kind, $values)
 {
-    return ((string) $kind === 'source_read') && (($values['source'] ?? '') === 'search');
+    return in_array((string) $kind, array('source_read', 'pass_read'), true) && (($values['source'] ?? '') === 'search');
 }
 
 /**
@@ -897,6 +915,8 @@ function ws_assist_record_rows($lines, $items, $total, $context, $reader)
             'kind'   => isset($values['folded']) ? 'folded' : (ws_assist_record_is_search($kind, $values) ? 'web_searched' : $kind),
             'icon'   => $tile['icon'],
             'tone'   => $tile['tone'],
+            // What the research read stands under its line.
+            'under'  => ($kind === 'pass_read'),
             'text'   => (string) $sentence['text'],
             'detail' => implode(' · ', array_filter(array_map('strval', $sentence['detail']), 'strlen')),
             'tokens' => (int) ($line['tokens'] ?? 0),
@@ -1369,7 +1389,7 @@ function ws_assist_record_html($record, $kicker)
 
         foreach ($record['lines'] as $line) {
             $tone = ($line['tone'] !== '') ? ' pg-tone-' . h($line['tone']) : '';
-            $html .= '<div class="wsf-assist-line' . $tone . ' wsf-assist-' . h($line['kind']) . '" role="listitem"><time class="pg-tabular wsf-assist-line-time">' . h($line['time']) . '</time>'
+            $html .= '<div class="wsf-assist-line' . $tone . ' wsf-assist-' . h($line['kind']) . (!empty($line['under']) ? ' wsf-assist-line-under' : '') . '" role="listitem"><time class="pg-tabular wsf-assist-line-time">' . h($line['time']) . '</time>'
                 . '<span class="pg-icon-tile wsf-assist-line-tile' . $tone . '" aria-hidden="true"><i class="bi ' . h($line['icon']) . '"></i></span>'
                 . '<span class="wsf-assist-line-text">' . h($line['text']) . (($line['detail'] !== '') ? '<span class="pg-text-meta"> · ' . h($line['detail']) . '</span>' : '') . '</span>'
                 . ws_assist_record_cost_html($line)

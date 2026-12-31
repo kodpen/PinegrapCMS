@@ -258,7 +258,12 @@ function ws_keeper_try_start($job)
         return array('ok' => false, 'error' => lang('The change is too long for the second check.'), 'state' => null);
     }
 
-    return array('ok' => true, 'error' => '', 'state' => ws_assist_second_state('You take sentences out of an article of a website. You write nothing new and can look nothing up: work with what you are given.', $text, array()));
+    $state = ws_assist_second_state('You take sentences out of an article of a website. You write nothing new and can look nothing up: work with what you are given.', $text, array());
+    // Its replacements quote the article and are read by field
+    // (ws_keeper_try_rows()): "removed" in a sentence claims nothing.
+    $state['answer_is_data'] = 1;
+
+    return array('ok' => true, 'error' => '', 'state' => $state);
 }
 
 /**
@@ -445,7 +450,7 @@ function ws_keeper_try_ends($job, $second, $state, $why = '')
     if ($second) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_deciders.php');
         ws_assist_decide_set_aside($job, array((int) $second['id']), 0, ws_keeper_try_words($state, $why));
-        ws_assist_log((int) $job['id'], 'decided', array('change' => (int) $second['id'], 'status' => 'replaced'));
+        ws_assist_log((int) $job['id'], 'decided', array('change' => (int) $second['id'], 'status' => 'replaced', 'aside' => 1));
     }
 
     ws_assist_log((int) $job['id'], 'second_try', array('change' => ws_keeper_try_change($job), 'state' => $state) + (($why !== '') ? array('why' => $why) : array()));

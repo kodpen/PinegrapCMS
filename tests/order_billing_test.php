@@ -119,7 +119,7 @@ function test_order_billing_unasked_is_written_on_the_way_out()
 	);
 
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/submit_order.php');
-	$from = (int) strpos($source, '// A site without a page that takes the billing details still sells');
+	$from = (int) strpos($source, '// A site without a page that takes the billing details asks them on');
 	$block = substr($source, $from, (int) strpos($source, '// If billing info is not complete, show error.') - $from);
 	$way_out = strpos($block, "if (!pg_payment_is_return_mode(");
 

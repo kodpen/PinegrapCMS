@@ -380,6 +380,7 @@
 - assistant-side-read-sum.md: A total over the rows of a list Pinegrap AI read ("the last 50 orders") is the site's own sum, per currency, over exactly the rows looked at; how refunds and cancelled orders count in it
 - assistant-side-read-whole-texts.md: How a side read judges a long text it saw only the start of: rows left open, shown once more with their texts whole, up to 12,000 characters; a text longer still stays "not judged"
 - assistant-side-read.md: A side read of Pinegrap AI and model assistants (read_aside): many records or pages read for one question in a conversation of its own, whose summary alone reaches the request
+- assistant-standing-leave-application.md: What an assistant may do "Without asking" for the whole site is taken back when it works through another application: which saves do it, what stays, what the message says
 - assistant-standing-leave.md: "Allow for good" on an assistant's change card and the two switches on Settings, Assistants: whose work a standing permission covers, who gives it, when it holds, how it is taken back
 - assistant-stored-picture.md: An assistant gives a stored post (kinds form, record_new) or a stored page (kind page) a picture by a file's id - who may use the file, what the card shows, what becomes of the old one, undo
 - assistant-studio-made-cards.md: What an assistant makes from the Page Design Studio's Assistant tab (canvas, video, document, live page): where file and card stand, who draws, Claude's routes
@@ -1057,6 +1058,7 @@
 - site-keeper-changed-told.md: Every change the Site keeper applied by itself is told by the site (site_keeper_changed_told.php): one mail a run, at once or in the summary, what a line says, what cannot be told waits [decision: here]
 - site-keeper-checks-numbers.md: Which numbers and plain-text addresses of a Site keeper's text are asked about (order #777777, /no-such-page) and which stay free (3 steps, a year, 24/7), in which languages [decision: here]
 - site-keeper-checks-unread-parts.md: What the Site keeper's checks of a template page, a change's pictures, names, whose words, article fields, the closed list and repeated acts answer of a text a pattern could not read to its end
+- site-keeper-checks-unread-sources.md: What the Site keeper does with a web source, a fact, a plan or a second answer that a pattern could not read to its end: it waits
 - site-keeper-checks-unread.md: What a check of a Site keeper's run says of a text a pattern could not read to its end (broken letters, a step limit): not clean, in every reading of site_keeper_proof.php that decides [decision: here]
 - site-keeper-checks.md: What a run of the Site keeper may claim (site_keeper_proof.php): an unopened record, a made-up number, link or amount, a web text without "Sources" are refused; what is left out of its report [decision: here]
 - site-keeper-covered-numbers.md: When a run of digits in a visitor's text is covered for the Site keeper as a card's or an identity number, what that costs in lists of prices and tracking numbers, how far it may be narrowed [decision: here]
@@ -1067,6 +1069,7 @@
 - site-keeper-dismissed.md: What a person's "Dismiss" of a proposal means to the Site keeper (site_keeper_dismissed.php): a lesson line, the field only proposed, the value and an article's subject not proposed again [decision: decisions-made-product-433.md]
 - site-keeper-duties.md: The Site keeper's duties as flows: how the stored permission makes them, which wake is the start box, the channel they report to, why nobody else lists, opens, saves, copies or runs one [decision: here]
 - site-keeper-emergency.md: The Site keeper's emergency step: the maintenance page on when the integrity alert is raised, allowed by a person; when it acts, when it rests, the mail, the one exception to person_only
+- site-keeper-empty-list.md: Site keeper, a feed of which no fact was proved: the run is given the entries' own addresses to read, which addresses, how many, and why they are no source yet [decision: here]
 - site-keeper-gate.md: The Site keeper's permission at the gate of its jobs (site_keeper_gate.php): what is read and done, what the job's log says was not done, which tools a keeper is not given, who decides on a proposal [decision: decisions-made-product-432.md, decisions-made-product-436.md]
 - site-keeper-gateway-mark.md: The header X-Pinegrap-Actor on the Site keeper's own calls to the gateway, its extra allowance beside the licence's day, how it goes on while the day's hold stops everybody else (#23668)
 - site-keeper-goes-on.md: A Site keeper's run has 40 turns of the model, a cut run says which ceiling cut it, the next run goes on in the list where it stopped, and a duty cut twice at the same place is named [decision: here]
@@ -1116,6 +1119,7 @@
 - site-keeper-report-made.md: The Site keeper's words for an article or page it published (site_keeper_report_made.php) in the mail, the summary and on the card: its title, link, sources, Undo, one nobody could check [decision: here]
 - site-keeper-report.md: The Site keeper's report by e-mail (site_keeper_report.php): the mail at once and what it may say, once a day a matter, who gets it, in which language, quiet hours, the trial week [decision: decisions-made-product-421.md, decisions-made-product-436.md, decisions-made-product-451.md]
 - site-keeper-research-pass.md: The Site keeper's research pass (site_keeper_research.php): two tools, only addresses its own searches found, checked facts with quotes on the sheet, how it ends [decision: here]
+- site-keeper-research-record.md: A researched run of the Site keeper in the work's list: lines for research, writing and check, its searches and pages under the first; "Sources" on the article's row of the work card
 - site-keeper-research-writer.md: How a Site keeper's article is written from its research: when a run starts with the pass, the check of the sheet, what the writer sees and reads, how a failed research ends, why the article waits
 - site-keeper-restore.md: The way back of a large change of the Site keeper (site_keeper_restore.php): past 50 records in a run only what "Undo this run" can put back is written, and why a page design needs no rule here
 - site-keeper-rhythm-proposal.md: The Site keeper proposes another rhythm for a duty of its own (site_keeper_rhythm.php, kind keeper_rhythm, tool propose_rhythm); a card with both costs, set by an administrator's press alone [decision: here]
@@ -1734,6 +1738,7 @@
 - workspace-flows-leave.md: Leaving a flow (flow_leave.php): leave rules in the graph, events offered, a run's subject, the hook by idx_subject, status left, the name window
 - workspace-flows-list-form-redraw.md: Flows, List view (phone): the open box's form is drawn again in its place after a change (drawOutlineForm(), issue #17828, PR #17849); drawSettings(true) for the side card alone; what is kept
 - workspace-flows-list.md: The Flows screen's flow list (#3172, #3222): table, start words with the next run, kept in a row after opening (#9127), converted flows, search, chips, Not converted group, the way back
+- workspace-flows-mail-recipes.md: Quick setup recipes for the automatic e-mails (left cart, review due, subscription changes, shipped…), and where a "no e-mail is set up" warning leads once no profile is left
 - workspace-flows-mail-starts.md: The seven flow starts of the shop's automatic e-mails (order.abandoned, order.review_due, credit.expiring, access.ending…); flows only, the _key, waiting
 - workspace-flows-mcp-box-writes.md: The MCP box with a tool that asks first (F8c-1 #3144, canvas F8c-2 #3321): asks the flow's owner in a channel, waits on approval:<id>, calls once with their own account and the approved arguments
 - workspace-flows-mcp-box.md: The MCP box of flows (F8a #3000, F8b #3028 canvas, answer 5): step kind mcp runs a connected server's tool through ws_mcp_tool_call() with the owner's account, its answer an output; asking first: F8c

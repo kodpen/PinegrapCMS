@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/returns_only_sent_test.php');
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/returns.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/return_kept_later.php');
@@ -254,6 +255,42 @@ function test_returns_kept_later_invoice_line_with_coupon_and_tax()
 	pg_assert_same(null, erp_return_part_line(returns_kept_later_test_sold(), $all, 90, array('units' => 1, 'amount' => 1), 'Knob'));
 }
 
+function test_returns_kept_later_hands_over_only_parts_with_money()
+{
+	$figures = array('erp' => array('invoice_id' => 0, 'invoice_number' => '', 'quantities' => array()), 'credited' => null, 'map' => array(7 => 51),
+		'source' => array('source' => 'invoice', 'invoice_id' => 3, 'invoice_number' => 'A3'));
+	$handed = function ($amount) use ($figures) {
+		return pg_return_later_hand_off($figures, array(7 => array(90 => array('units' => 1, 'amount' => $amount))));
+	};
+
+	pg_assert_same(array(3, array(51 => 0)), array($handed(720)['invoice_id'], $handed(720)['quantities']));
+	pg_assert_same($figures['erp'], $handed(0), 'its money went back with the set: no return invoice opens');
+}
+
+// The person who issues the return invoice is not always the one who refunded:
+// the order's own button finds the parts that wait, the first refunded first.
+function test_returns_kept_later_found_from_the_order()
+{
+	if (!function_exists('PgKeptWaiting\\erp_return_later_waiting')) {
+		eval('namespace PgKeptWaiting;
+function pg_returns_ready() { return true; }
+function db_items($sql) { return array_map(function ($id) { return array("id" => $id); }, array_keys($GLOBALS["kept_waiting"])); }
+function erp_return_later_parts(array $parent, array $lines, $id) { return $GLOBALS["kept_waiting"][$id]; }
+' . pg_test_function_source('erp_return_later_waiting'));
+	}
+
+	$parts = array(51 => array(90 => array('units' => 1, 'amount' => 1155)));
+
+	$GLOBALS['kept_waiting'] = array(4 => array(), 6 => $parts, 8 => $parts);
+	pg_assert_same(array('return_id' => 6, 'quantities' => array(51 => 0)), \PgKeptWaiting\erp_return_later_waiting(array(), array(), 5), 'the fourth stands on its paper');
+	$GLOBALS['kept_waiting'] = array(4 => array());
+	pg_assert_same(array('return_id' => 0, 'quantities' => array()), \PgKeptWaiting\erp_return_later_waiting(array(), array(), 5));
+	unset($GLOBALS['kept_waiting']);
+
+	$screen = pg_test_read_source(PG_FUNCTIONS_DIR . '/add_erp_return.php');
+	pg_assert_same(1, preg_match("/erp_return_later_waiting\\(.*?erp_return_hand_off_keep\\(\\\$invoice_id, \\\$waiting\\['quantities'\\], \\\$waiting\\['return_id'\\]\\)/s", $screen), 'the form opens as after the refund');
+}
+
 // Whatever the rounding, the lines of a set never add up to more than it was
 // sold for, nor their taxes to more than its tax.
 function test_returns_kept_later_invoice_lines_add_up()
@@ -273,6 +310,25 @@ function test_returns_kept_later_invoice_lines_add_up()
 
 		pg_assert_same(array($paid, $figures[2]), array(returns_kept_later_test_payable($back), $back['tax_total']));
 	}
+}
+
+// Two sets of 47.99 with 8.00 tax each: the first came back without two mugs,
+// 24.89 with 4.15 tax. The mugs come one by one, then the second set.
+function test_returns_kept_later_tax_of_a_set_given_back_part_by_part()
+{
+	$sold = returns_kept_later_test_sold(array('line_total' => 7998, 'discount_amount' => 0, 'tax_total' => 1600));
+	$back = array('line_total' => 2074, 'tax_total' => 415) + array_fill_keys(array('discount_amount', 'tax2_amount', 'withholding_amount'), 0);
+
+	foreach (array(1155, 1155) as $amount) {
+		$line = erp_return_part_line($sold, $back, 90, array('units' => 1, 'amount' => $amount), 'Mug');
+		pg_assert_same($amount, returns_kept_later_test_payable($line));
+
+		foreach ($back as $field => $sum) {
+			$back[$field] = $sum + $line[$field];
+		}
+	}
+
+	pg_assert_same(array(4799, 800), array(returns_kept_later_test_payable($back), $back['tax_total']), 'the first set is back with its own tax, no cent more');
 }
 
 function test_returns_kept_later_stock_moves_of_the_part()

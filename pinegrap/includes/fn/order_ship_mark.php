@@ -265,16 +265,17 @@ function pg_order_ship_mail_address($order)
  * @param  string $status  pg_order_shipped_mail_status()
  * @param  bool   $mails   pg_order_cancellation_mails_customer() of the order
  * @param  string $address the address the e-mail goes to
+ * @param  string $door    pg_mail_setup_door(), where "Set it up" leads
  * @return string HTML
  */
-function pg_order_ship_mark_mail_line($status, $mails, $address)
+function pg_order_ship_mark_mail_line($status, $mails, $address, $door = 'view_email_campaign_profiles.php')
 {
     if (!$mails || ($status === 'flow')) {
         return '';
     }
 
     if ($status !== 'ready') {
-        return pg_order_ship_mark_mail_warning();
+        return pg_order_ship_mark_mail_warning($door);
     }
 
     $address = trim((string) $address);
@@ -291,13 +292,14 @@ function pg_order_ship_mark_mail_line($status, $mails, $address)
  * The warning that no shipping e-mail is set up, with "Set it up". Pure but
  * for lang().
  *
+ * @param  string $door pg_mail_setup_door()
  * @return string HTML
  */
-function pg_order_ship_mark_mail_warning()
+function pg_order_ship_mark_mail_warning($door)
 {
     return '<p class="form-text fg-emphasis-warning mb-0"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>'
         . h(lang('No shipping e-mail is set up: the customer will not be told.'))
-        . ' <a href="view_email_campaign_profiles.php">' . h(lang('Set it up')) . '</a></p>';
+        . ' <a href="' . h($door) . '">' . h(lang('Set it up')) . '</a></p>';
 }
 
 /**

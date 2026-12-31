@@ -22,6 +22,9 @@ module: contact_number_since
 - A kind that takes no such line (`ws_channel_state_line_due()`) has only its own day.
 - Change the sentence's words in no language: an old line would stop being a proof. When it has to be, the old wording stays as a second one in `pg_contact_since_line_ties()`; `tests/contact_number_since_test.php` holds each language's words and turns red.
 
+## What of a score or figure stored earlier?
+- It changes at its job's next pass.
+
 ## How fast is it?
 - 300,000 orders and 100,000 contacts (MariaDB 10.11), without and with the condition: the list joined and searched by name 0.49 and 0.50 s, the search by tables 0.64 and 0.68 s, the customers 0.22 and 0.24 s. (confirmed 1, 2026-12-31)
 

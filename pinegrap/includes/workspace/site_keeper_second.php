@@ -252,6 +252,11 @@ function ws_keeper_second_ask_of($job, $which)
         }
     }
 
+    if ($ids) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_research_record.php');
+        ws_keeper_research_check_log($job);
+    }
+
     return ($ids && ws_assist_second_request($job, ws_keeper_second_assistant((string) $job['assistant'], time()), $ids)) ? $ids : array();
 }
 
@@ -639,7 +644,12 @@ function ws_keeper_second_start($row, $job)
         return array('ok' => false, 'error' => lang('The second check cannot be given the sources this was written from, so it waits for a person.'), 'state' => null);
     }
 
-    return array('ok' => true, 'error' => '', 'state' => ws_assist_second_state('You check changes of a website before they are written. You change nothing, propose nothing and can look nothing up: judge by what you are given.', $text, array()));
+    $state = ws_assist_second_state('You check changes of a website before they are written. You change nothing, propose nothing and can look nothing up: judge by what you are given.', $text, array());
+    // Its answer is read by item (ws_keeper_second_verdicts()), never as words
+    // on its own work: "removed" in a reason claims nothing.
+    $state['answer_is_data'] = 1;
+
+    return array('ok' => true, 'error' => '', 'state' => $state);
 }
 
 /**

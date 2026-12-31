@@ -1697,9 +1697,7 @@ function erp_invoice_from_order_locked($order_id, $options = array())
         // Two different situations, and telling them apart is the difference
         // between "link this order to somebody" and "that person's record is
         // gone" - the second cannot be put right from the order screen.
-        return $fail(((int) $order['contact_id'] > 0)
-            ? erp_notice_key('contact_missing')
-            : erp_notice_key('no_contact'));
+        return $fail(erp_order_no_account_key($order));
     }
 
     $built = erp_order_invoice_build($order, $sold['items']);
@@ -2129,7 +2127,7 @@ function erp_auto_invoice_buyer_tax_number($order)
  * the order names, else the contact's account. 0 when there is none yet, and
  * a first invoice then opens it from the contact card.
  *
- * @param array $order  orders row: erp_account_id, contact_id
+ * @param array $order  orders row: erp_account_id, contact_id, order_date
  * @return int
  */
 function erp_order_invoice_account_id($order)
@@ -2138,7 +2136,7 @@ function erp_order_invoice_account_id($order)
     $contact_id = (int) ($order['contact_id'] ?? 0);
 
     if (($account_id <= 0) && ($contact_id > 0)) {
-        $account_id = (int) db_value("SELECT id FROM erp_accounts WHERE contact_id = '" . $contact_id . "' LIMIT 1");
+        $account_id = pg_contact_account_of_order($order)['id'];
     }
 
     return max(0, $account_id);

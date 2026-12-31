@@ -674,7 +674,11 @@ function erp_storefront_documents($account_id, $limit = 50)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_exchange_money.php');
     $orders = erp_overdue_orders($rows);
-    $paid = erp_storefront_paid_ids($rows, $orders);
+    // At most what the reminders ask for: of an invoice of several orders the
+    // unpaid ones alone, nothing (no entry) once its orders are paid.
+    $owed = array_column(erp_overdue_unpaid_documents(array_map(function ($row) {
+        return array('open' => (int) $row['grand_total']) + $row;
+    }, $rows), $orders), 'open', 'id');
     $exchange = erp_exchange_orders_asked($orders);
 
     foreach ($rows as $index => $row) {
@@ -685,7 +689,8 @@ function erp_storefront_documents($account_id, $limit = 50)
             && (((string) $row['issue_date'] > $today) || ((int) $row['paid_total'] <= 0));
         $returned = $asked ? erp_invoice_returned_total((int) $row['id']) : 0;
 
-        $rows[$index] = erp_storefront_document_figures($row, $aged, $today, $returned, isset($paid[(int) $row['id']]), $exchange[(int) $row['order_id']] ?? null) + $row;
+        $rows[$index] = erp_storefront_document_figures($row, $aged, $today, $returned, !isset($owed[$row['id']]),
+            $exchange[(int) $row['order_id']] ?? $owed[$row['id']] ?? null) + $row;
     }
 
     $lines = erp_storefront_opening_documents($account_id);
@@ -775,11 +780,12 @@ function erp_storefront_paid_orders_off($position, $paid, $held)
  * @param string     $today     Y-m-d
  * @param int        $returned  erp_invoice_returned_total() of an invoice
  *                              without an aging row
- * @param bool       $order_paid  its order is paid (erp_storefront_paid_ids()):
+ * @param bool       $order_paid  its orders are paid (erp_overdue_unpaid_documents()):
  *                              the customer owes nothing on it, though the
  *                              ledger waits for the receipt
- * @param int|null   $at_most   what the buyer of an exchange order still owes
- *                              (erp_exchange_orders_asked()), null for another
+ * @param int|null   $at_most   what the buyer still owes of it: of an exchange
+ *                              order erp_exchange_orders_asked(), of an invoice
+ *                              of several orders the unpaid ones; null for no limit
  * @return array  open, open_base, days, state (erp_storefront_document_state())
  */
 function erp_storefront_document_figures($row, $aged, $today, $returned = 0, $order_paid = false, $at_most = null)

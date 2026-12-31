@@ -13,7 +13,7 @@ description: Site keeper: the one second try of a new article refused for senten
 
 ## What does the writer get, and answer?
 - Its own article and the sentences as they stand in it, marked as data, and a fixed text of the site. Never the reason or any other word of the check.
-- Replacements (`edits`: part, from, to), not an article: the site makes the second proposal of them (`ws_keeper_try_rows()`), with every other field as it was.
+- Replacements (`edits`: field, from, to), not an article: the site makes the second proposal of them (`ws_keeper_try_rows()`), with every other field as it was.
 - Its request carries the mark of the second check (`WS_KEEPER_TRY_NOTE`), so it reads nothing, writes nothing, does not decide how the job ended and counts on the keeper's share.
 
 ## What may the second text change?
@@ -24,6 +24,7 @@ description: Site keeper: the one second try of a new article refused for senten
 - The first goes aside before the second is asked about, by nobody (`decided_by` 0), with "A shorter text took its place." and the check's reason: both stay on the card. `ws_keeper_older_aside()` is not used: it finds an older proposal by likeness, and two new records are never alike.
 - `ws_assist_decide_set_aside()` changes a pending row only and says nothing, so the first is read again: where a person approved or refused it meanwhile their word stands, and the second is set aside and never asked about.
 - A second text that breaks a rule is set aside, the first waits as before, and the run's record says which rule. No answer, a failure or an ended time: the first waits and the job is not failed.
+- In the run's record both are `decided` with the status `replaced`: the first reads "A newer proposal took its place", a second text set aside carries `aside` and reads "The proposal was left aside". "Change not applied" is only for one that failed.
 - Where the duty has its most waiting, the first is not counted against the second (`$instead` of `ws_keeper_rows_kept()`).
 - The run is told of once, after the last answer (`ws_keeper_checked_told()`).
 

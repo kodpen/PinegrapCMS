@@ -63,11 +63,12 @@ function lang($text) { return is_array($text) ? $text['string'] : $text; }
 function db_items($sql)
 {
 	$GLOBALS['sql'][] = $sql;
-	preg_match('/FROM (\w+) WHERE (\w+) = \'(\d+)\'/', $sql, $ask);
+	preg_match('/FROM (\w+) WHERE (\w+) (?:= \'(\d+)\'|IN \(([\d,]+)\))/', $sql, $ask);
 	$table = array('contacts' => 'contacts', 'user' => 'users', 'erp_accounts' => 'accounts');
+	$values = explode(',', $ask[4] ?? $ask[3]);
 
-	return array_values(array_filter($GLOBALS[$table[$ask[1]]], function ($row) use ($ask) {
-		return (string) $row[$ask[2]] === $ask[3];
+	return array_values(array_filter($GLOBALS[$table[$ask[1]]], function ($row) use ($ask, $values) {
+		return in_array((string) $row[$ask[2]], $values, true);
 	}));
 }
 function db_item($sql) { $rows = db_items($sql); return $rows ? $rows[0] : null; }
@@ -96,6 +97,8 @@ define('MEMBER_ID_LABEL', 'Member ID');
 function escape($value) { return addslashes((string) $value); }
 function waf_table_has_column($table, $column) { return false; }
 
+$GLOBALS['contact_accounts'] = array(5 => array(70, 71), 7 => array(81));
+require dirname(PG_FUNCTIONS_DIR) . '/tests/helpers/contact_account_plain.php';
 require PG_FUNCTIONS_DIR . '/includes/fn/person_records.php';
 
 $direct = array('direct_names' => true);
@@ -441,7 +444,7 @@ function test_person_records_ledger_line_tells_the_accounts_apart()
 // A contact with more users or accounts than are read: the card says so.
 function test_person_records_what_is_left_out_is_said()
 {
-	$run = person_records_test_run('$more = function ($users, $accounts) { for ($i = 0; $i < $users; $i++) { $GLOBALS["users"][] = array("user_id" => (string) (100 + $i), "user_username" => "u" . $i, "user_email" => "", "user_role" => "3", "user_contact" => "7"); } for ($i = 0; $i < $accounts; $i++) { $GLOBALS["accounts"][] = array("id" => (string) (200 + $i), "contact_id" => "7", "kind" => "customer", "title" => "A" . $i, "balance" => "0", "status" => "active"); } };'
+	$run = person_records_test_run('$more = function ($users, $accounts) { for ($i = 0; $i < $users; $i++) { $GLOBALS["users"][] = array("user_id" => (string) (100 + $i), "user_username" => "u" . $i, "user_email" => "", "user_role" => "3", "user_contact" => "7"); } for ($i = 0; $i < $accounts; $i++) { $GLOBALS["contact_accounts"][7][] = 200 + $i; $GLOBALS["accounts"][] = array("id" => (string) (200 + $i), "contact_id" => "7", "kind" => "customer", "title" => "A" . $i, "balance" => "0", "status" => "active"); } };'
 		. ' $card = function ($viewer) use ($direct) { return pg_person_records_card_html(pg_person_records("contact", 7, $direct + $viewer)); };'
 		. ' $count = function ($html) { return array(substr_count($html, "pg-contact-card"), substr_count($html, "edit_erp_account.php"), substr_count($html, "Only the first of them are listed.")); };'
 		. ' $more(PG_PERSON_USERS_MAX, PG_PERSON_ACCOUNTS_MAX - 1); $out[] = $count($card($admin)); $more(1, 0); $out[] = $count($card($admin)); $more(0, 1); $out[] = $count($card($admin)); $out[] = $count($card($nobody));'

@@ -3232,6 +3232,7 @@
     "from the start of the list": "desde el principio de la lista",
     "from the variants": "de las variantes",
     "from {var:1}": "desde {var:1}",
+    "from {var:1} checked fact{suffix:1}": "a partir de {var:1} dato(s) comprobado(s)",
     "from {var:1} files": "de {var:1} archivos",
     "from {var}": "desde {var}",
     "from {var} px": "desde {var} px",

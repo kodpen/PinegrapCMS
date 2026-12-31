@@ -10,6 +10,7 @@ description: When Pinegrap AI's answer is refused as a claim of a change it neve
 - `open`: the same, and a sentence with a day or an hour, or a record's number beside its state, tells a record.
 - The assistant's own act ("güncelledim", "I have changed") is never read as a record's.
 - Every other verb is recognised only as the assistant's own act (`ws_ai_done_own_told()`): "I have taken it off sale", "iptal ettim". Before, "I have cancelled the order" passed above a card that still waited (#21909). The passive ("has been cancelled", "iptal edildi") and "we shipped" also tell a record, so they pass.
+- Two answers are fields, not words: `ws_keeper_second_start()` (the check) and `ws_keeper_try_start()` (the writer's second try) set `answer_is_data` and the rule leaves them alone; "removed" in one sent it back (#23874). Set nowhere else.
 
 ## A new action of a change kind: what must be added?
 - Its words in `ws_ai_done_acts()` (action => English, Turkish) and its line in `workspace_ai_done_claim_acts()` of the test, which fails without them. A new verb of `update` is seen by no test: add it by hand.

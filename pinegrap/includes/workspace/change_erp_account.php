@@ -264,7 +264,7 @@ function ws_change_ea_contact_refusal($action, $account_id, $contact_id)
 
     // Whoever proposes or applies this kind reads every account
     // (ws_change_allowed()), so the account may be named.
-    $other = db_item("SELECT id, title FROM erp_accounts WHERE contact_id = '" . (int) $contact_id . "' AND id <> '" . (int) $account_id . "' ORDER BY id ASC LIMIT 1");
+    $other = erp_account_contact_other($contact_id, $account_id);
 
     if (!is_array($other) || empty($other)) {
         return '';
@@ -466,7 +466,7 @@ function ws_change_ea_save($data, $links)
         // not both give the contact an account: the second waits here and
         // reads what the first wrote.
         erp_query("SELECT id FROM contacts WHERE id = '" . $contact_id . "' FOR UPDATE");
-        $other = db_item("SELECT id FROM erp_accounts WHERE contact_id = '" . $contact_id . "' AND id <> '" . $id . "' LIMIT 1 FOR UPDATE");
+        $other = erp_account_contact_other($contact_id, $id);
 
         if (is_array($other) && !empty($other)) {
             $refusal = ws_change_ea_contact_refusal($new ? 'create' : 'update', $id, $contact_id);

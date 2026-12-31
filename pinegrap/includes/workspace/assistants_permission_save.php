@@ -122,13 +122,14 @@ function ws_permission_window_check($viewer, $subject, $post, $groups)
  * Application Access in between is not lost; read once more when it was. What
  * hangs on a permission goes with it, as Application Access does it.
  *
+ * @param array  $viewer
  * @param array  $app      ws_permission_window_subject()['app']
  * @param array  $moved    ws_permission_window_moved()
  * @param array  $groups   api_scope_groups()
  * @param string $username
  * @return bool
  */
-function ws_permission_window_write($app, $moved, $groups, $username)
+function ws_permission_window_write($viewer, $app, $moved, $groups, $username)
 {
     $id = (int) $app['id'];
     $before = pg_audit_fetch('api_apps', $id);
@@ -160,6 +161,11 @@ function ws_permission_window_write($app, $moved, $groups, $username)
     if (!$written) {
         return false;
     }
+
+    // Every assistant on this application loses what stood on a write
+    // permission it no longer holds; the stops of this window's own assistant
+    // are written after it (ws_permission_window_leaves()).
+    ws_standing_site_follow($viewer, $id, $stored);
 
     $lost = array_diff($held, $scopes);
 
@@ -232,7 +238,7 @@ function ws_permission_window_save($viewer, $subject, $checked, $groups, $livefo
     }
 
     if ($checked['moved']) {
-        if (!ws_permission_window_write($subject['app'], $checked['moved'], $groups, $username)) {
+        if (!ws_permission_window_write($viewer, $subject['app'], $checked['moved'], $groups, $username)) {
             $warn(lang('The permissions could not be saved. Please try again.'));
 
             return;
