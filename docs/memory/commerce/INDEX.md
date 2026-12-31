@@ -902,6 +902,7 @@
 - order-report-ready-strip.md: The order report's ready reports strip and entries (region, over time, payment method, source, offer), the &days= period, the Ecommerce summary card's See all (#8724)
 - order-report-screen.md: view_order_report.php: default filters (no carts, no cancelled orders), one group row per name, cart figures and shipping, form state after a save error, order date filter parsing.
 - order-rest-goods-back.md: An order whose every line was given back asks for its unpaid rest (gift_card_short) no more: the one rule in PHP and SQL, who asks it, who reads the raw column, the revenue, and what is left [decision: decisions-made-product-416.md]
+- order-restore-says-missing.md: What Restore Order says it could not give back, before and after: units missing in stock, the booking that stays cancelled, the subscription; one list of sentences, what the Workspace lacks
 - order-restore.md: Restore Order of a cancelled order: the one path pg_order_restore_cancelled(), what it gives back, and its refusal of an order refunded in full (#17076) [decision: here]
 - order-return-exchange-wish.md: The buyer's wish on a return line, "Money back" or "Another size or colour" (order_return_items.exchange_product_id): which variants are offered, who may ask, where it is read [decision: here]
 - order-return-on-account.md: A return of an unpaid order put on the customer's account: no refund, enter 0, the return invoice is the credit; what staff and the customer read [decision: decisions-made-product-351.md]
