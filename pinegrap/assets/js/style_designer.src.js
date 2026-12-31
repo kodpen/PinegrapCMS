@@ -108459,7 +108459,8 @@ const StyleDesigner = (function () {
     function _pgActiveIsDraft()   { var a = _pgActivePage(); return _pgDraftsReady() && !!(a && a.page_draft); }
 
     // hold: keys of changed pages on the site to leave out of the save (the
-    // Publish sheet's unchecked rows, _pgPublishRows()). report: the sheet's
+    // Publish sheet's unchecked rows, _pgPublishRows()); without it, every
+    // changed one but `keys` (_pgSaveHoldNow()). report: the sheet's
     // callback, given the save's reply, or null when no save ran.
     function _pgSetDraft(keys, on, hold, report) {
         var _unreported = report;
@@ -108539,7 +108540,7 @@ const StyleDesigner = (function () {
                 _pgTabsRender();
             };
             saveAjax({
-                hold: hold || [],
+                hold: hold || _pgSaveHoldNow(list.map(function (p) { return p.key; })),
                 reportSaved: report,
                 successMessage: function (data) {
                     var n = applied(data).length;
@@ -108778,11 +108779,11 @@ const StyleDesigner = (function () {
     // styles are written.
 
     // The keys to hold. rows: { key, live, stored, changed, locked } per tab;
-    // front: the key of the tab in front. A page never saved in this design
+    // written: the keys the save is for. A page never saved in this design
     // has no stored row the server could keep, so it is not held.
-    function _pgSaveHoldKeys(rows, front) {
+    function _pgSaveHoldKeys(rows, written) {
         return rows.filter(function (r) {
-            return r.key !== front && r.live && r.stored && r.changed && !r.locked;
+            return written.indexOf(r.key) === -1 && r.live && r.stored && r.changed && !r.locked;
         }).map(function (r) { return r.key; });
     }
 
@@ -108794,19 +108795,21 @@ const StyleDesigner = (function () {
         return m ? m[1] === '1' : !!p.page_draft;
     }
 
-    function _pgSaveHoldNow() {
+    // keys: the pages the save is for; without them, the page in front.
+    function _pgSaveHoldNow(keys) {
         return _pgSaveHoldKeys(_pages.map(function (p) {
             var changed = _pgPageDirty(p);
             return {
                 key: p.key,
                 // A page whose draft switch was turned counts as one of the
-                // site either way: writing it takes it off or puts it on.
-                live: changed && (!p.page_draft || !_pgStoredDraft(p)),
+                // site either way: writing it takes it off or puts it on. A
+                // running experiment's variant is a draft visitors see.
+                live: changed && (!p.page_draft || !_pgStoredDraft(p) || _pgVariantRunning(p)),
                 stored: p.page_id > 0 && !p.pickedPending,
                 changed: changed,
                 locked: p.access === 'locked'
             };
-        }), _activeKey);
+        }), keys || [_activeKey]);
     }
 
     function _pgSaveOpenPage(opts) {

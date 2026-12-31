@@ -45,6 +45,7 @@ function _test_save_open_page_node($code)
 	file_put_contents($file, "var _sdT = function (s, v) { return s.replace('{var}', v); };\n"
 		. "var _pages = [], _activeKey = '', saved = [];\n"
 		. "function _pgPageDirty(p) { return !!p.changed; }\n"
+		. "function _pgVariantRunning(p) { return !!p.running; }\n"
 		. "function saveAjax(opts) { saved.push(opts); }\n"
 		. substr($js, $a, $b - $a) . "\nvar out = null;\n" . $code . "\nconsole.log(JSON.stringify(out));");
 	$out = array();
@@ -63,8 +64,8 @@ function test_designer_save_holds_the_other_live_pages()
 		var row = function (key, more) { return Object.assign({ key: key, live: true, stored: true, changed: true, locked: false }, more || {}); };
 		var rows = [row('p1'), row('p2'), row('p3', { changed: false }), row('p4', { live: false }), row('p5', { live: false }),
 			row('new1', { stored: false }), row('p6', { locked: true })];
-		var go = function (front) { return _pgSaveHoldKeys(rows, front); };
-		out = { live: go('p1'), other: go('p2'), clean: go('p3'), draft: go('p4'), fresh: go('new1'), none: _pgSaveHoldKeys([], '') };");
+		var go = function (front) { return _pgSaveHoldKeys(rows, [front]); };
+		out = { live: go('p1'), other: go('p2'), clean: go('p3'), draft: go('p4'), fresh: go('new1'), none: _pgSaveHoldKeys([], []) };");
 
 	if ($out === null) {
 		return;
@@ -93,10 +94,16 @@ function test_designer_save_reads_the_tabs()
 			{ key: 'p5', page_id: 5, page_draft: 0, changed: true, baseline: base(0), access: 'locked' },
 			{ key: 'p6', page_id: 6, page_draft: 0, changed: true, baseline: base(0), pickedPending: true },
 			{ key: 'p7', page_id: 7, page_draft: 1, changed: true, baseline: null },
+			{ key: 'p8', page_id: 8, page_draft: 1, changed: true, baseline: base(1), running: true },
+			{ key: 'p9', page_id: 9, page_draft: 1, changed: false, baseline: base(1), running: true },
 			{ key: 'n1', page_id: 0, page_draft: 0, changed: true, baseline: null }
 		];
 		var go = function (front) { _activeKey = front; return _pgSaveHoldNow(); };
-		out = { draft: go('p2'), live: go('p1'), off: go('p3') };
+		out = { draft: go('p2'), live: go('p1'), off: go('p3'), variant: go('p8') };
+		_activeKey = 'p2';
+		out.one = _pgSaveHoldNow(['p1']);
+		out.two = _pgSaveHoldNow(['p1', 'p4']);
+		out.front = (_activeKey = 'p1', _pgSaveHoldNow(['p2']));
 		_activeKey = 'p1';
 		var opts = { button: 'b' };
 		_pgSaveOpenPage(opts);
@@ -109,10 +116,14 @@ function test_designer_save_reads_the_tabs()
 		return;
 	}
 
-	pg_assert_same(array('p1', 'p3', 'p4'), $out['draft']);
-	pg_assert_same(array('p3', 'p4'), $out['live']);
-	pg_assert_same(array('p1', 'p4'), $out['off'], 'taken off the site from its own tab');
-	pg_assert_same(array(array('button' => 'b', 'hold' => array('p3', 'p4'))), $out['saved'], 'the save goes with the pages held');
+	pg_assert_same(array('p1', 'p3', 'p4', 'p8'), $out['draft'], 'a running variant is seen by visitors, so it waits');
+	pg_assert_same(array('p3', 'p4', 'p8'), $out['live']);
+	pg_assert_same(array('p1', 'p4', 'p8'), $out['off'], 'taken off the site from its own tab');
+	pg_assert_same(array('p1', 'p3', 'p4'), $out['variant'], 'a running variant in front is written');
+	pg_assert_same(array('p3', 'p4', 'p8'), $out['one'], 'publishing one page holds the others, not that one');
+	pg_assert_same(array('p3', 'p8'), $out['two']);
+	pg_assert_same(array('p1', 'p3', 'p4', 'p8'), $out['front'], 'the page in front waits when another one is published');
+	pg_assert_same(array(array('button' => 'b', 'hold' => array('p3', 'p4', 'p8'))), $out['saved'], 'the save goes with the pages held');
 	pg_assert_same(array('button' => 'b'), $out['opts'], 'the caller\'s options stay as given');
 	pg_assert_same(array('', '1 changed page waits for Publish.', '3 changed pages wait for Publish.'), $out['said']);
 	pg_assert_same(2, $out['count'], 'a page closed meanwhile is not counted');
@@ -127,6 +138,8 @@ function test_designer_save_open_page_wiring()
 	pg_assert_contains('if (_pgActiveIsDraft()) { _pgSaveOpenPage(opts); return; }', $js, 'Save on a draft');
 	pg_assert_contains('_pgSaveOpenPage({ button: b, onSuccess: function () { done(); }, onError: function () { done(); } });', $js, 'the phone preview\'s Save');
 	pg_assert_contains('saveAjax: _pgSaveOpenPage,', $js, 'the public API');
+	pg_assert_contains('hold: hold || _pgSaveHoldNow(list.map(function (p) { return p.key; })),', $js,
+		'one page published or taken off the site');
 	pg_assert_contains('if (p && typeof m.draft !== \'undefined\' && !_pgSaveHold[p.key]) {', $js,
 		'a held page keeps the state the person chose beside a publish time');
 }
