@@ -2288,7 +2288,7 @@ function ws_refs_resolve($viewer, $tokens)
         // MCP servers' aliases are only read when an application other than
         // the two assistants is drawn.
         $taken = null;
-        $agents = function_exists('ws_agent_tags') ? ws_agent_tags() : array();
+        $agents = function_exists('ws_agent_tags_drawn') ? ws_agent_tags_drawn($ids['app']) : array();
 
         foreach ($ids['app'] as $id) {
             if (($taken === null) && ($id !== $claude_app_id) && ($id !== $ai_app_id) && isset($apps[$id])) {

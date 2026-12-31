@@ -2803,7 +2803,7 @@ function ws_message_tell_apps($channel, $message_id, $tokens, $edited = false)
     }
 
     $taken = function_exists('ws_mcp_servers') ? array_column(ws_mcp_servers(), 'alias') : array();
-    $agents = function_exists('ws_agent_tags') ? ws_agent_tags() : array();
+    $agents = function_exists('ws_agent_tags_drawn') ? ws_agent_tags_drawn($ids) : array();
     $label = function ($app_id) use ($apps, $taken, $agents) {
         return ws_app_tag($app_id, $apps[$app_id] ?? null, 0, 0, $taken, $agents)['label'];
     };

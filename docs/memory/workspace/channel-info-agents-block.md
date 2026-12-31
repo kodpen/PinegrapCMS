@@ -10,7 +10,7 @@ description: Channel info's one agents block over Info and Activity (#11617): wh
 
 ## What does a row show at rest?
 - `assets/js/workspace_channel_activity.js`: a `button.ws-agents-rowhead` with the face (`.ws-agent-dot` for working, waiting, not seen, paused), line 1 name and role, line 2 the state's word, " · " and one thing (`agentsLine()`), a context ring (amber from 90%), a chevron only while pointed at, focused or open.
-- Working: the note, else "for <asker>, since HH:MM", else since. Waiting: "2 requests in its queue". Not seen: `seen_rest`. Ready: the model, "· reported 7 d ago" amber when stale, "no report yet". Paused: the word, dimmed. An assistant (Claude, Pinegrap AI, a model agent): "Assistant · always ready", no dot, no ring.
+- Working: the note, else "for <asker>, since HH:MM", else since. Waiting: "2 requests in its queue". Not seen: `seen_rest`. Ready: the model, "· reported 7 d ago" amber when stale, "no report yet". Paused: the word, dimmed. An assistant: "Assistant · always ready", no dot or ring; a paused one as Paused.
 - Before the read lands: `channelAgents()`, rows word only. After, `agentsRows()` joins by id and the read's agents are the registry rows (added ones show, removed go; assistants stay, #11817).
 - Order: working, waiting, not seen, ready, paused, then the assistants. Past six: six and `button.ws-agents-more` "3 more" (`agentsShown()`).
 
