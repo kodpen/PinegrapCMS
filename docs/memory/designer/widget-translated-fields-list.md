@@ -13,7 +13,7 @@ description: The list of a form's text fields under "Include the contents in tra
 - The form's field (`form_fields.translate_values`), so it holds for every widget that shows that form. Saved with the design, written to the column alone, with the edit right to the form's page; closed for a person without it (`custom-form-translate-switch.md`, "Where is it set?").
 
 ## What do the marks on a row mean?
-- "Only the staff sees this field": the field is for office use only. The switch still shows what is stored.
+- "Only the staff sees this field": the field is for office use only. Its switch comes off unless the form is a collection (`staff-field-translation-default.md`).
 - "Seems not to be shown by this widget": a guess from the widget's own layout: no element of it seems to print the field. It switches nothing off by itself.
 
 ## Does a switched-off field keep a record's page out of the search engines?

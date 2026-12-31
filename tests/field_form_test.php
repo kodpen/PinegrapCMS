@@ -160,6 +160,29 @@ function test_field_form_new_field_defaults()
 	pg_assert_same('', pg_field_form_checked($field['wysiwyg']), 'not checked');
 }
 
+// "Include in translation" as the form draws it, and what a save stores: a
+// switch nobody turned keeps the stored value, a turned one is 2 or 0.
+function test_field_form_translate_switch()
+{
+	foreach (array(
+		// stored, staff only, collection => shown, goes off with "staff only"
+		array('1', '0', false, 1, 1), array('1', '1', false, 0, 1), array('1', '1', true, 1, 0),
+		array('2', '1', false, 1, 0), array('0', '0', false, 0, 0), array(null, '1', false, 1, 1),
+	) as $case) {
+		$columns = pg_field_form_translate_columns($case[0], $case[1], $case[2]);
+		pg_assert_same(array('translate_values' => $case[3], 'translate_values_shown' => $case[3], 'translate_default' => $case[4]), $columns, json_encode($case));
+	}
+
+	$staff = pg_field_form_translate_columns('1', '1', false);
+	pg_assert_same(1, pg_field_form_translate_value(null, '0', $staff, '1'), 'left as drawn: the default');
+	pg_assert_same(2, pg_field_form_translate_value('1', '0', $staff, '1'), 'opened by hand');
+	pg_assert_same(0, pg_field_form_translate_value(null, '1', $staff, '1'), 'closed by hand');
+	pg_assert_same(2, pg_field_form_translate_value('1', '1', $staff, '2'), 'opened before and left');
+	pg_assert_same(0, pg_field_form_translate_value(null, '0', $staff, '0'), 'closed before and left');
+	pg_assert_same(1, pg_field_form_translate_value(null, null, $staff, '1'), 'a post without the drawn value: the stored field\'s');
+	pg_assert_same(2, pg_field_form_translate_value('1', null, $staff, '1'));
+}
+
 function test_field_form_add_screen_uses_shared_form()
 {
 	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/add_field.php');
