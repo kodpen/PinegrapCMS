@@ -168,17 +168,17 @@ function pg_booking_deposit_contact($booking)
     }
 
     $name = pg_booking_name_split($booking['name'] ?? '');
-    $written = db_q("INSERT INTO contacts SET first_name = ?, last_name = ?, email_address = ?, mobile_phone = ?, " . pg_contact_opt_in_sql(false, true, 0) . ", timestamp = UNIX_TIMESTAMP()", array(
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_number.php');
+    $contact_id = pg_contact_insert("first_name = ?, last_name = ?, email_address = ?, mobile_phone = ?, " . pg_contact_opt_in_sql(false, true, 0) . ", timestamp = UNIX_TIMESTAMP()", array(
         mb_substr($name['first_name'], 0, 50),
         mb_substr($name['last_name'], 0, 50),
         mb_substr((string) ($booking['email'] ?? ''), 0, 100),
         mb_substr((string) ($booking['phone'] ?? ''), 0, 50)));
 
-    if (!$written) {
+    if ($contact_id === 0) {
         return 0;
     }
 
-    $contact_id = (int) mysqli_insert_id(db::$con);
     pg_audience_door_join($contact_id, pg_audience_orders_group_id());
 
     return $contact_id;

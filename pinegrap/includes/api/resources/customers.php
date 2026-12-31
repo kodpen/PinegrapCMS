@@ -1873,9 +1873,9 @@ function api_customers_create($params) {
 
 	api_dry_run_stop('created', 'customer', array('fields' => count($set)));
 
-	api_exec("INSERT INTO contacts SET " . implode(', ', $set));
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_number.php');
 
-	$id = (int)api_insert_id();
+	$id = pg_contact_insert(implode(', ', $set));
 
 	api_customer_sync_opt_in($id, isset($params['email']) ? $params['email'] : '', api_customer_opt_in_sent($params));
 

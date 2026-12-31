@@ -324,12 +324,14 @@ function ws_keeper_allow_touch_held($duty)
 /**
  * "Do not touch": what the duty leaves alone, a switch each, on unless a
  * person turned it off for this duty. Open where a line holds back what the
- * duty may change by its name.
+ * duty may change by its name. The site's own list stands above them and is
+ * only shown: it holds for every duty.
  *
- * @param array $duty ws_keeper_duty()
+ * @param array   $duty ws_keeper_duty()
+ * @param array[] $site ws_assist_site_never_named()
  * @return string HTML, '' for a duty that changes nothing
  */
-function ws_keeper_allow_touch_html($duty)
+function ws_keeper_allow_touch_html($duty, $site = array())
 {
     $lines = ws_keeper_touch_lines($duty);
     $held = $lines ? ws_keeper_allow_touch_held($duty) : array();
@@ -343,8 +345,19 @@ function ws_keeper_allow_touch_html($duty)
             !$line['off'], ' data-touch="' . h($line['key']) . '"', isset($held[$line['key']]));
     }
 
+    $listed = '';
+
+    foreach ($site as $entry) {
+        $listed .= '<span class="pg-pill pg-tone-gray max-w-100"><span class="text-truncate">' . h($entry['label']) . '</span></span>';
+    }
+
+    if ($listed !== '') {
+        $listed = '<div class="mb-5" data-ws-keeper-site-never><div class="pg-group-label mb-2">' . h(lang('The site\'s list')) . '</div><div class="d-flex flex-wrap gap-2">' . $listed . '</div></div>'
+            . '<div class="pg-group-label mb-2">' . h(lang('Added for this duty')) . '</div>';
+    }
+
     return ($rows === '') ? '' : pg_sub_fold(lang('Do not touch'), lang(array('string' => '{var:1} of {var:2} on', 'vars' => array($on, count($lines)))),
-        '<p class="pg-text-2">' . h(lang('These hold whatever else is allowed. Turn one off only where this duty has to change it.')) . '</p><div class="pg-set-fold">' . $rows . '</div>', '', (bool) $held);
+        $listed . '<p class="pg-text-2">' . h(lang('These hold whatever else is allowed. Turn one off only where this duty has to change it.')) . '</p><div class="pg-set-fold">' . $rows . '</div>', '', (bool) $held);
 }
 
 /**
@@ -479,7 +492,7 @@ function ws_keeper_allow_duty_html($viewer, $duty, $assistant, $job = null, $pro
         . (($changes !== '') ? '<div class="pg-group-label ws-keeper-may-label">' . h(lang('What I do by myself')) . '</div><div class="pg-set-fold">' . $changes . '</div>' : '')
         . ws_keeper_services_html($duty)
         . ws_keeper_allow_alone_html($shown, $off)
-        . ws_keeper_allow_touch_html($duty)
+        . ws_keeper_allow_touch_html($duty, function_exists('ws_assist_site_never_named') ? ws_assist_site_never_named($viewer) : array())
         . ($proposes ? '' : ws_keeper_allow_publishing_html($duty))
         . ($held ? '<div class="alert theme-warning small py-3 mb-0" data-ws-keeper-held>' . implode('<br>', array_map(function ($note) use ($viewer) {
             return h(ws_keeper_note_text($note)) . (($note['code'] === 'untranslated') ? ws_keeper_translated_link($viewer, preg_match('/^form:(\d+) /', (string) $note['about'], $form) ? (int) $form[1] : 0) : '');

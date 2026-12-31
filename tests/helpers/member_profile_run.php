@@ -28,7 +28,7 @@ foreach (array('pg_sw_posted_control', 'pg_my_account_profile_tax_columns', 'pg_
 	$code .= substr($widgets, $start, strpos($widgets, "\n}\n", $start) - $start + 3);
 }
 eval('namespace Member; ' . $code);
-eval('namespace Member; ' . substr(file_get_contents($pg_dir . '/includes/fn/member_profile.php'), 5));
+eval('namespace Member; ' . str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_number.php');", '', substr(file_get_contents($pg_dir . '/includes/fn/member_profile.php'), 5)));
 
 class db { public static $con = null; }
 class Shop { public static $account; public static $contact; public static $log; public static $fail; }
@@ -48,7 +48,7 @@ function db_q($sql, array $params = array()) {
 }
 function mysqli_fetch_assoc($result) { return $result[0]; }
 function mysqli_num_rows($result) { return count($result); }
-function mysqli_insert_id($con) { return 77; }
+function pg_contact_insert($set, array $params) { return db_q('INSERT INTO contacts SET ' . $set, $params) ? 77 : 0; }
 function db_item($sql) { return array('refused' => '1', 'opted_in' => '1'); }
 function pg_contact_refused_sql() { return "opt_in = '0'"; }
 function pg_email_address_sql($column, $address) { return $column . " = '" . $address . "'"; }

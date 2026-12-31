@@ -127,6 +127,7 @@ function pg_fs_hold_submission($form_id, $contact_id, $group_id, $by_staff = fal
 // --- the product's functions -------------------------------------------------
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_unasked.php');
+require_once(__DIR__ . '/contact_insert_stand_in.php');
 
 $sources = '';
 
@@ -143,8 +144,8 @@ foreach ($found as $function) {
 	}
 
 	$code = str_replace(
-		array('mysqli_query(', 'mysqli_affected_rows(', 'mysqli_insert_id(', 'mysqli_num_rows('),
-		array('run_query(', 'run_affected(', 'run_insert_id(', 'count('), $function[0]);
+		array('mysqli_query(', 'mysqli_affected_rows(', 'mysqli_insert_id(', 'mysqli_num_rows(', PG_TEST_CONTACT_NUMBER_LOAD),
+		array('run_query(', 'run_affected(', 'run_insert_id(', 'count(', ''), $function[0]);
 
 	$code = str_replace(array("require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_join_mail.php');", "require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_submitted_mail.php');"), '', $code);
 

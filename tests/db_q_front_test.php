@@ -58,7 +58,7 @@ function db_q_front_test_calls($path)
 			continue;
 		}
 
-		if ($token[0] !== T_STRING || !in_array($token[1], array('mysqli_query', 'db_q'), true)) {
+		if ($token[0] !== T_STRING || !in_array($token[1], array('mysqli_query', 'db_q', 'pg_contact_insert'), true)) {
 			continue;
 		}
 
@@ -108,7 +108,8 @@ function db_q_front_test_calls($path)
 
 		$calls[] = array(
 			'line' => $token[2],
-			'call' => $token[1],
+			// A contact written with values goes to db_q() inside pg_contact_insert().
+			'call' => ($token[1] === 'pg_contact_insert') ? (isset($arguments[1]) ? 'db_q' : 'db') : $token[1],
 			'text' => $sql,
 			'sql' => ($token[1] === 'db_q' && $arguments[0] === '$query') ? $query : $arguments[0],
 			'values' => isset($arguments[1]) ? $arguments[1] : '',

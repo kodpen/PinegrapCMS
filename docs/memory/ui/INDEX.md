@@ -1626,6 +1626,7 @@
 - visitors-clicks-section.md: The Clicks and scrolling section of the Visitors overview (includes/visitors/clicks.php, CM3): the switch-off empty state, the pages list, a page's own view, the device filter, labels as text [decision: here]
 - visitors-content-tab.md: The Content tab of Visitors (PR #23632): rising and falling cards of the chosen period, the rule line, the records table with its kind, collection, search and export in its own head
 - visitors-modern-drawing.md: The drawing of the Visitors redraw: three sheets on the look's tokens (the frame and Overview, the Content tab, a record's own view), what each board holds and how the pictures are made [decision: decisions-made-product-464.md]
+- visitors-overview.md: Start file of the Visitors screen (visitors.php): the decisions that bind it, what is counted by record, when a record rises or falls, and which file holds each part [decision: decisions-made-product-464.md]
 - visitors-record-view.md: A record's own view in Visitors (visitors.php?tab=content&record=form.55, PR #23683): its figures, who may open it, which rows lead to it, its cost
 - visitors-screen-look.md: How the Visitors overview is drawn: reference pictures, cards, one change column, folding lists, quiet dashes, anchors, calm charts, the menu's tab links, the traps [decision: here]
 - visitors-screen.md: The Visitors screen (visitors.php): the period and its query string, the section loader and contract, the shell helpers, its CSS/JS bundles, the Visitors menu and panel search [decision: decisions-made-product-24.md]

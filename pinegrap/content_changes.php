@@ -198,7 +198,7 @@ echo
 pg_page_shell(array(
         'title'               => lang('Waiting Content Changes'),
         'icon'                => 'page',
-        'help'                => 'visual-page-editor#editor',
+        'help'                => 'pages#editing-page-content-approval',
         'heading'             => lang('Waiting Content Changes'),
         'heading_description' => lang('Changes that wait for a designer.'),
     )) . '
