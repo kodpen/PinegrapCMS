@@ -181,13 +181,33 @@ function ws_erp_make_refusal($action, $record, $values)
  */
 function ws_erp_make_warning($action, $record, $values)
 {
-    if (ws_erp_make_refusal($action, $record, $values) !== '') {
+    if (!ws_erp_make_load() || (ws_erp_make_refusal($action, $record, $values) !== '')) {
         return '';
     }
 
     return ($action === 'create')
-        ? lang('What went in leaves the stock and what came out enters it with its cost. A saved make is not changed: undo it, then enter it again.')
+        ? ws_erp_make_create_warning((array) (erp_make_check(ws_erp_make_input($values))['make']['uncosted'] ?? array()))
         : lang('What went in comes back into the stock at the cost it left with, and what came out leaves the stock, dated today. Goods sold since keep the cost they took, and their count does not go below 0.');
+}
+
+/**
+ * What the press of a new make does, after the products it uses that have no
+ * cost, which the form of a new make names too. Pure but for lang().
+ *
+ * @param string[] $uncosted of erp_make_check()
+ * @return string
+ */
+function ws_erp_make_create_warning(array $uncosted)
+{
+    $text = lang('What went in leaves the stock and what came out enters it with its cost. A saved make is not changed: undo it, then enter it again.');
+
+    if (!$uncosted) {
+        return $text;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/make_screen.php');
+
+    return lang(array('string' => 'No cost is known for {var:1}: it counts as 0 here.', 'vars' => erp_make_names($uncosted, 5))) . ' ' . $text;
 }
 
 /**

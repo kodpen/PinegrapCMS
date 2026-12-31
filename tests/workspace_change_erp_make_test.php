@@ -152,6 +152,19 @@ function test_workspace_change_erp_make_always_asks()
 	pg_assert_true(in_array('erp_make', ws_change_erp_types(), true), 'the read-only right of the ERP is refused it');
 }
 
+// The form of a new make names them before the press; the card said nothing.
+function test_workspace_change_erp_make_card_names_the_products_without_a_cost()
+{
+	$sentence = lang('What went in leaves the stock and what came out enters it with its cost. A saved make is not changed: undo it, then enter it again.');
+
+	pg_assert_same($sentence, ws_erp_make_create_warning(array()));
+
+	$text = ws_erp_make_create_warning(array('Paper', 'Ribbon'));
+	pg_assert_contains(lang(array('string' => 'No cost is known for {var:1}: it counts as 0 here.', 'vars' => 'Paper, Ribbon')), $text);
+	pg_assert_contains($sentence, $text);
+	pg_assert_contains('ws_erp_make_create_warning(', pg_test_function_source('ws_erp_make_warning'));
+}
+
 // Each write is the ERP's own function, and no table is written here.
 function test_workspace_change_erp_make_writes_through_the_erp()
 {
