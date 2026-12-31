@@ -13,8 +13,11 @@ description: The step "Permission" of the Site keeper: why what was left out doe
 - The default is `summary`; `at_once` only where the duty's own words ask to be told at once. The code reads any other value as `summary` (`ws_keeper_duty()`), and the site itself makes a duty `at_once` when a right to publish is newly given (`site_keeper_permission.php`).
 
 ## What was counted?
-- With a real model, 15 plans of duties that publish: without the line 10 items denied the mail; with it 0 of 15.
-- A duty that asks for an e-mail to newsletter customers: with the line the true limit was still written, 6 of 6.
+- With a real model, 15 plans of duties that publish: without the line 10 items denied the mail; with it 0 of 15, and the report read `at_once` in all 15 (confirmed 2, 2026-12-31).
+- A duty that asks for an e-mail to newsletter customers: with the line the true limit was still written, 6 of 6 (confirmed 2, 2026-12-31).
+- Three duties that do not speak of e-mail gave `summary`, 3 of 3; before the line all three gave `at_once`.
+- The second count was made on the landed code: the questions built on a copy and asked of a real model, the functions the screen calls counted, the screen not opened. The rest of the plan was the same in the 15 that publish: the right to publish, the sources, the log level.
+- In 3 of the 21 plans `cannot` says that a person sets how many articles a day. True, and its box is in the plan: no fault.
 - A closed list of words that hid such items on the screen (#23763) removed 0 of the 10, as real sentences always hold a word more; it could also hide a true limit. It is gone.
 
 ## Why does an old plan still show it?
