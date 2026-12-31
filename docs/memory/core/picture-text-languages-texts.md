@@ -11,13 +11,13 @@ module: image_editor
 
 ## What does an open row show?
 - One box a string: two layers with the same words are one box, both layer names under the source ("Button label, Text 6"). The column head is the source language's name, `source_name` of the action `picture_languages`.
-- An empty box has an amber edge, "Not translated" and "Same", which puts the source word into it for a brand name.
-- The list's notes are hidden while a row is open, to leave the room to the boxes.
+- An empty box: an amber edge, "Not translated" and "Same", which takes the source word (a brand name).
+- The list's notes are hidden while a row is open.
 - Without `may_write` the boxes are closed, with "Translations are written by a manager of the site." and Close alone.
 
 ## In which order does an animation's row show its texts?
 - In the order the save stored them (`translation_uses.position`): scene after scene as played, each scene's bottom layer first; words met again in a later scene stay at their first place (`pg_picture_tr_anim_words()`, `picture-text-animation-language.md`).
-- The name under a source counts within its scene, so "Text 1" can stand under several texts.
+- The name under a source starts with its scene ("Scene 2, Text 1"), a named layer's too; words of two scenes name the first. One scene: the name alone.
 
 ## What stays in sight in a long list?
 - The head: the two columns' names and the help link (`position: sticky`, #23801); on a phone the language's name and the link. A text reached by Tab or by a save's answer stops below it (`scroll-margin-top`).

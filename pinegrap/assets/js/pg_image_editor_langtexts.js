@@ -204,9 +204,10 @@
     };
 
     // What a text is called under its source: its layer's name, else
-    // "Text 2", or "Sticker".
+    // "Text 2", or "Sticker"; in a picture of several scenes after its
+    // scene, "Scene 2, Text 1".
     function nameOf(name) {
-        return !name ? '' : (name.name || (t('layer_' + name.type) + (name.n ? ' ' + name.n : '')));
+        return !name ? '' : (name.scene ? put('sceneName', { n: name.scene }) + ', ' : '') + (name.name || (t('layer_' + name.type) + (name.n ? ' ' + name.n : '')));
     }
 
     // The open row's nodes as its boxes stand: the missing edge, "Same",

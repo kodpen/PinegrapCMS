@@ -184,6 +184,40 @@ function test_picture_texts_screen_an_animations_texts_follow_its_scenes()
 	pg_assert_same(array('s3:d=See you there', 's3:e=Summer opening', 's1:b=Free entry', 's2:a=Bring a friend'), $listed(array('s3', 's1', 's2'), 's2'), 'a scene moved to the front brings its words');
 }
 
+// In a picture of several scenes a text's name carries its scene's number, as
+// the scene strip counts them whichever scene is open; a picture of one scene
+// has the names alone.
+function test_picture_texts_screen_an_animations_names_carry_their_scene()
+{
+	$r = picture_texts_screen_node('var text = function (id, name) { return name ? { id: id, type: "text", name: name } : { id: id, type: "text" }; };
+		var layers = [[text("a"), text("b", "Title")], [text("a"), text("b", "Title")], [text("a"), text("b", "Title"), { id: "s", type: "sticker" }]];
+		var doc = function (open) { return { scene: "s" + (open + 1), layers: layers[open], scenes: layers.map(function (l, i) { return (i === open) ? { id: "s" + (i + 1) } : { id: "s" + (i + 1), layers: l }; }) }; };
+		out.names = M.languageTextNames(doc(1));
+		out.last = M.languageTextNames(doc(2));
+		out.single = M.languageTextNames({ scene: "s1", layers: layers[2], scenes: [{ id: "s1" }] });
+		out.still = M.languageTextNames({ layers: layers[2] });');
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(7, count($r['names']));
+	pg_assert_same(7, count(array_unique(array_map('json_encode', $r['names']))), 'no two texts of three scenes are called the same');
+	pg_assert_same(array('type' => 'text', 'name' => '', 'n' => 1, 'scene' => 2), $r['names']['s2:a'], 'the open scene has its place, not the first');
+	pg_assert_same(array('type' => 'text', 'name' => 'Title', 'n' => 2, 'scene' => 3), $r['names']['s3:b'], 'a name the layer was given carries its scene too');
+	pg_assert_same(array('type' => 'sticker', 'name' => '', 'n' => 0, 'scene' => 3), $r['names']['s3:s']);
+	pg_assert_same($r['names'], $r['last'], 'the open scene changes no name');
+	pg_assert_same(array(
+		'a' => array('type' => 'text', 'name' => '', 'n' => 1),
+		'b' => array('type' => 'text', 'name' => 'Title', 'n' => 2),
+		's' => array('type' => 'sticker', 'name' => '', 'n' => 0),
+	), $r['still']);
+	pg_assert_same($r['still'], $r['single'], 'one scene is named as a picture without scenes');
+
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_langtexts.js');
+	pg_assert_contains("(name.scene ? put('sceneName', { n: name.scene }) + ', ' : '')", $js, 'the row says it before the name');
+}
+
 // The open row's head stays at the top of the list that scrolls, over a
 // ground of its own, and holds the help link, on a phone too.
 function test_picture_texts_screen_the_head_stays_and_holds_the_help()
