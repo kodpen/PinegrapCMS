@@ -13,6 +13,8 @@ description: Site keeper: the check of a followed source's facts before the run 
 ## How are the entries asked about?
 - Architect (2026-12-31): together in one question an address. Where it finds an order, or does not answer for every
   sentence, each entry is asked about alone and judged by that answer. One not answered for twice is left out.
+- The stricter of a sentence's two answers holds (`ws_keeper_news_check_stricter()`): an order the joint question alone
+  found counts as undecided, a rule for texts or an undecided sentence of it stays; the rest of the entry is used.
 - A question holds 10 entries (`WS_KEEPER_NEWS_CHECK_ENTRIES`) and 10,000 characters (`WS_KEEPER_NEWS_CHECK_TEXT`, a
   research page at its median) at most; a longer entry is asked about alone. With 1 entry they are asked one by one from
   the start. That change needs the architect.

@@ -98,18 +98,6 @@ function test_site_keeper_news_check_judges_an_entry_by_its_own_answer()
 	$items = site_keeper_news_check_entries(3);
 	$q = 'Its lamp 2 is green.';
 
-	// The question of all finds an order that the entry's own does not.
-	$said = false;
-	$checked = ws_keeper_news_checked($items, '', function ($messages) use (&$said, $q) {
-		$first = !$said;
-		$said = true;
-
-		return site_keeper_check_says($messages, $first ? array($q => 'w') : array());
-	}, function () {
-		return true;
-	});
-	pg_assert_same($items, $checked['items']);
-
 	// One that is not answered for whole, or cannot be read, is asked again too.
 	foreach (array(array('ok' => false), array('ok' => true, 'text' => 'All is well.'), array('ok' => true, 'cut' => true, 'text' => '{}')) as $bad) {
 		list($checked, $asked) = site_keeper_news_check_ran($items, array(), 99, '', function ($at) use ($bad) {
@@ -126,6 +114,49 @@ function test_site_keeper_news_check_judges_an_entry_by_its_own_answer()
 		return in_array($at, array(1, 2, 3), true) ? array('ok' => false) : null;
 	});
 	pg_assert_same(array(array(3, 1, 1, 1, 1), array(2, 3)), array($asked, array_column($checked['items'], 'part')), 'an entry is asked about twice at most');
+}
+
+// A sentence is judged by the stricter of its two answers; the rest of its entry stays.
+function test_site_keeper_news_check_keeps_the_stricter_answer()
+{
+	$items = site_keeper_news_check_entries(3);
+	$url = 'https://paper.example/2';
+	$ran = function ($first, $then) use ($items) {
+		$at = 0;
+
+		return ws_keeper_news_checked($items, '', function ($messages) use (&$at, $first, $then) {
+			return site_keeper_check_says($messages, ($at++ === 0) ? $first : $then);
+		}, function () {
+			return true;
+		});
+	};
+	$others = array($items[0], $items[2]);
+
+	// In the first answer an order brings on the second round; the entry's own sees none.
+	foreach (array('n', 'r', 'u', 't') as $then) {
+		$checked = $ran(array('Its lamp 2 is green.' => 'w'), array('Its lamp 2 is green.' => $then));
+		pg_assert_same(array($items[0], array('title' => '', 'facts' => array($items[1]['facts'][0])) + $items[1], $items[2]), array_map(function ($item) use ($items) {
+			return array_replace(($item['title'] === '') ? array('title' => '', 'facts' => array()) : array(), $item);
+		}, $checked['items']), $then . ': the sentence is no evidence, the other of its entry is');
+		pg_assert_same(array(array(), array(), array(array('url' => $url, 'why' => ($then === 't') ? 'text_rule' : 'undecided', 'said' => 'Its lamp 2 is green.'))), array($checked['dropped'], $checked['orders'], $checked['left']), $then . ': and no order');
+	}
+
+	// What rests on the sentence goes with it.
+	pg_assert_same($others, $ran(array('Pier 2 is open.' => 'w'), array())['items']);
+
+	// The first answer's other letters hold beside another entry's order.
+	foreach (array('u' => 'undecided', 't' => 'text_rule') as $letter => $why) {
+		$checked = $ran(array('Pier 1 is open.' => 'w', 'Pier 2 is open.' => $letter), array('Pier 1 is open.' => 'w'));
+		pg_assert_same(array(array($items[2]), array('order', $why)), array($checked['items'], array_column($checked['left'], 'why')));
+	}
+
+	// An order of the entry's own answer stays one, and a sentence unanswered there leaves the entry unjudged.
+	pg_assert_same(array('https://paper.example/2'), $ran(array('Pier 1 is open.' => 'w', 'Pier 2 is open.' => 'u'), array('Pier 2 is open.' => 'w'))['orders']);
+	pg_assert_same(array($url => 'unjudged'), $ran(array('Pier 2 is open.' => 'w'), array('Pier 2 is open.' => ''))['dropped']);
+
+	foreach (array(array('nnr', 'wtu', 'utu'), array('wut-', 'nwwu', 'wut-'), array('nr', 'r-', 'nr'), array('nr', '', 'nr')) as $case) {
+		pg_assert_same($case[2], ws_keeper_news_check_stricter($case[0], $case[1]));
+	}
 }
 
 // A question is bounded by the entries and by the text it holds.

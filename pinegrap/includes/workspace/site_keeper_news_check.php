@@ -97,10 +97,32 @@ function ws_keeper_news_check_groups($sheet, $entries = WS_KEEPER_NEWS_CHECK_ENT
 }
 
 /**
+ * The letters of an entry asked about twice: a sentence no order stands in by
+ * its own answer keeps the letter that makes it no evidence, whichever answer
+ * gave it; an order the first answer alone found counts as undecided. Pure.
+ *
+ * @param string $own   ws_keeper_research_check_whom(), asked about alone
+ * @param string $first the same sentences, asked about beside other entries; '' for none
+ * @return string
+ */
+function ws_keeper_news_check_stricter($own, $first)
+{
+    foreach (str_split($first) as $at => $letter) {
+        if (in_array($own[$at] ?? '', array('n', 'r'), true) && (strpos('w' . WS_KEEPER_RESEARCH_CHECK_NONE, $letter ?: '-') !== false)) {
+            $own[$at] = ($letter === 'w') ? 'u' : $letter;
+        }
+    }
+
+    return $own;
+}
+
+/**
  * Asks about every entry. Several stand in one question; where it finds an
  * order, or does not answer for each of their sentences, they are asked about
- * one by one, and each is judged by that answer alone. An entry that is not
- * answered for twice, or that there is no room to ask about, stays unjudged.
+ * one by one, and each is judged by that answer, or by the first one where
+ * that was the stricter of a sentence (ws_keeper_news_check_stricter()). An
+ * entry that is not answered for twice, or that there is no room to ask about,
+ * stays unjudged.
  *
  * @param array[]  $sheet ws_keeper_news_check_sheet()
  * @param callable $ask   given messages, answers as pg_ai_chat()
@@ -122,6 +144,8 @@ function ws_keeper_news_check_judged($sheet, $ask, $may)
     };
 
     foreach (ws_keeper_news_check_groups($sheet) as $keys) {
+        $said = array();
+
         if (count($keys) > 1) {
             $said = $may() ? $asked($keys) : array(null);
             $letters = implode('', array_column(array_filter($said), 'to'));
@@ -132,10 +156,10 @@ function ws_keeper_news_check_judged($sheet, $ask, $may)
             }
         }
 
-        foreach ($keys as $key) {
-            $said = $may() ? $asked(array($key))[0] : null;
-            $said = (($said === null) && $may()) ? $asked(array($key))[0] : $said;
-            $judged[$key] = (array) $said;
+        foreach ($keys as $at => $key) {
+            $own = $may() ? $asked(array($key))[0] : null;
+            $own = (($own === null) && $may()) ? $asked(array($key))[0] : $own;
+            $judged[$key] = $own ? array('to' => ws_keeper_news_check_stricter($own['to'], $said[$at]['to'] ?? '')) + $own : array();
         }
     }
 
