@@ -981,6 +981,7 @@ description: Generated from the module field of the memory files: each includes/
 - `privacy_left_behind`: [[address-shared-once]], [[shared-marked-at-once]]
 - `privacy_mail_conversations`: [[privacy-rule-customer-conversations]]
 - `privacy_names_left`: [[erasure-workspace-names]], [[privacy-copied-texts]], [[privacy-erasure-shared-row]]
+- `privacy_number_talks`: [[conversation-by-number-owner]]
 - `privacy_numbers`: [[number-names-counted]], [[shared-phone-number-tick]]
 - `privacy_old_numbers`: [[deleted-contact-old-number]]
 - `privacy_open_books`: [[allotment-society-hunt]], [[erasure-open-books]]
