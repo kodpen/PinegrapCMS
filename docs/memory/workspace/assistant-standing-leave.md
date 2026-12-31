@@ -32,7 +32,7 @@ module: user_write, assistant_panel_context
 
 ## How is it taken back?
 - A person's: the assistant window, opened Context row, "What it may do without asking". A channel's: the same list in the agent's settings of Channel settings. The site's: another stop in its window; the other two stay.
-- The site's of every assistant on an application goes with it or its write permission, whichever screen writes it (`ws_standing_site_follow()`): the window's Reads and Off. One given again is "Proposes"; "Without asking" is chosen anew.
+- The site's goes with the write permission of the assistant's application or with that application, whichever screen writes it (`ws_standing_site_follow()`). One given again is "Proposes"; "Without asking" is chosen separately.
 - It goes with a deleted or erased person, as owner and as giver, and with a removed channel, agent or MCP server (`ws_standing_forget()`).
 
 ## What is written down?
