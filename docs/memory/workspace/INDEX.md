@@ -1767,6 +1767,7 @@
 - workspace-flows-retry-waiting.md: How a flow's waiting box (assistant job, agent, Pinegrap AI, Write a post) tries again after a failure, when a try is not repeated, late answers, the shared token budget
 - workspace-flows-return-arrow-canvas.md: Return arrows on the flow canvas (#15787): made by drawing to a box before, the count row, dashed round its boxes with a ↺ n pill, the List view line, a box's pass in a run
 - workspace-flows-return-arrows.md: Flow arrows that lead back (#15630): the back count on an arrow, what the graph check refuses (bad_return), the walk of the returned boxes at passes 1..n, values read at a pass
+- workspace-flows-review-due-start.md: "Flow starts for a due review (order.review_due) and an ordered product (order.product_ordered): where each is announced, once a record, the review fields and links, when no mail is due"
 - workspace-flows-row-add-to-cell.md: Adding to a cell in the change-row flow box (PR #7408): "+3" in a number or money cell adds to the row read at write time, on its revision
 - workspace-flows-row-box.md: The row start box of flows (#3064): a table row added, changed or deleted starts the flow; rule type row, ws_event() in ws_wtable_row_announce(), the table gate, cells as trigger values
 - workspace-flows-row-cell-written.md: cell_<id>_text beside cell_<id> in flows: a Data table's choice, money and date as the table writes them, for texts; which rows lists carry it, the room it takes, what a type change says
