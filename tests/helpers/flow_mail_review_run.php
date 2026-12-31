@@ -39,6 +39,7 @@ define('URL_SCHEME', 'https://');
 define('HOSTNAME_SETTING', 'shop.example');
 define('PATH', '/');
 define('WS_STEP_TRIGGER', 'trigger');
+require_once(PG_FUNCTIONS_DIR . '/../tests/helpers/contact_since_none.php');
 $mail = null;
 $held = '';
 
