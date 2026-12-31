@@ -69,9 +69,11 @@ function erp_api_invoice_cards_gate($invoice_id, $paid, $returned, $field)
         return;
     }
 
-    $invoice = db_item("SELECT order_id, grand_total, paid_total FROM erp_invoices WHERE id = '" . (int) $invoice_id . "' LIMIT 1");
+    $invoice = db_item("SELECT id, order_id, grand_total, paid_total FROM erp_invoices WHERE id = '" . (int) $invoice_id . "' LIMIT 1");
 
-    if (!is_array($invoice) || ((int) $invoice['order_id'] <= 0)) {
+    $order_ids = is_array($invoice) ? erp_invoice_orders($invoice) : array();
+
+    if (!$order_ids) {
         return;
     }
 
@@ -79,7 +81,7 @@ function erp_api_invoice_cards_gate($invoice_id, $paid, $returned, $field)
 
     if (erp_invoice_paid_status((int) $invoice['paid_total'] + (int) $paid, $due, (int) $invoice['grand_total']) === 'paid') {
         require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/order_payment_refund.php');
-        api_orders_payment_cards_gate((int) $invoice['order_id'], $field);
+        api_orders_payment_cards_gate($order_ids, $field);
     }
 }
 
@@ -417,7 +419,7 @@ function erp_api_receipts_unallocate($params)
     }
 
     // Read while the allocation still stands.
-    $orders = array_intersect_key(erp_txn_orders_to_wait($ledger_id), array((int) $settlement['id'] => true));
+    $orders = erp_orders_to_wait_of(erp_txn_orders_to_wait($ledger_id), (int) $settlement['id']);
 
     api_dry_run_stop('unallocated', 'erp_receipt', array(
         'id' => (int) $row['id'],

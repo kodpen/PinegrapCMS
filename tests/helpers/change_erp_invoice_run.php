@@ -251,6 +251,7 @@ pg_test_functions_define(array(
 	'includes/erp/invoice_manual.php'           => array('erp_invoice_issue', 'erp_invoice_draft_digest'),
 	'includes/erp/products.php'                 => array(),
 	'includes/erp/on_behalf.php'                => array(),
+	'includes/erp/invoice_orders.php'           => array(),
 	'includes/erp/money.php'                    => array(),
 	'includes/fn/order_payment_received.php'    => array('pg_order_payment_received_offered'),
 	'includes/fn/ecommerce.php'                 => array('pg_order_awaiting_payment'),

@@ -211,6 +211,26 @@ function erp_order_link_html($order_id, $order_number, $exists, $class = '', $ca
 }
 
 /**
+ * The orders an invoice stands for, each as erp_order_link_html().
+ *
+ * @param array  $invoice  erp_invoices row (id, order_id)
+ * @param string $class    class of the links
+ * @return string[]  empty on a typed invoice
+ */
+function erp_invoice_order_links_html($invoice, $class = '')
+{
+    $ids = erp_invoice_orders($invoice);
+    $numbers = $ids ? array_column((array) db_items("SELECT id, order_number FROM orders WHERE id IN (" . implode(', ', $ids) . ")"), 'order_number', 'id') : array();
+    $links = array();
+
+    foreach ($ids as $id) {
+        $links[] = erp_order_link_html($id, $numbers[$id] ?? '', array_key_exists($id, $numbers), $class);
+    }
+
+    return $links;
+}
+
+/**
  * Whether the viewer may open a receipt (erp_receipt.php): the screen is
  * cash-gated, so a role-3 clerk needs USER_MANAGE_ERP_CASH.
  *

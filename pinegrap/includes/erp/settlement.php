@@ -33,6 +33,7 @@ if (!defined('PG_ERP_ENTRY')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_orders.php');
 
 /**
  * The words for the stored invoice statuses, shared by every screen that
@@ -305,17 +306,24 @@ function erp_invoice_stops_being_paid($before, $after, $due)
 }
 
 /**
- * The buyer's own money on the invoice of an exchange order now.
+ * The buyer's own money on the invoice of an exchange order now. An order a
+ * return paid a part of stands on an invoice of its own.
  *
  * @param int $invoice_id
- * @return int 0 for the invoice of any other order
+ * @return int 0 for the invoice of any other order, or of several
  */
 function erp_invoice_exchange_received($invoice_id)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
 
-    return !pg_order_exchange_received_ready() ? 0
-        : pg_order_exchange_received((int) db_value("SELECT order_id FROM erp_invoices WHERE id = '" . (int) $invoice_id . "' LIMIT 1"));
+    if (!pg_order_exchange_received_ready()) {
+        return 0;
+    }
+
+    $invoice = db_item("SELECT id, order_id FROM erp_invoices WHERE id = '" . (int) $invoice_id . "' LIMIT 1");
+    $orders = is_array($invoice) ? erp_invoice_orders($invoice) : array();
+
+    return (count($orders) === 1) ? pg_order_exchange_received($orders[0]) : 0;
 }
 
 /**
@@ -339,6 +347,9 @@ function erp_invoice_exchange_received($invoice_id)
  * since both change the answer.
  *
  * A cancelled or draft invoice keeps its status - neither is waiting to be paid.
+ *
+ * Every order the invoice stands for follows it: all of them are paid with
+ * the invoice and none by a part of it, and all wait again once it is short.
  *
  * The order of an exchange follows the buyer's own money on the invoice
  * instead of its status, which the return's part keeps open
@@ -392,13 +403,6 @@ function erp_invoice_refresh_paid($invoice_id, $exchange_before = null)
             updated_at = '" . time() . "'
         WHERE id = '" . $invoice_id . "'") !== false);
 
-    // A receipt that settles the invoice is the confirmed payment moment for a
-    // bank transfer or a card charged by hand, so the order is marked paid here, through the same helper
-    // the order screen's Payment Received button uses (a no-op once paid_at is
-    // set, and it logs the activity). Runs inside the caller's transaction, so
-    // it rolls back with the receipt. Only an offline order and a card the
-    // store charges by hand are touched: any other card order already carries
-    // the gateway's date.
     // Paid is a moment worth announcing once: when the status arrives there,
     // not on every refresh that finds it still there.
     if ($updated && ($status === 'paid') && ((string) $invoice['status'] !== 'paid')) {
@@ -411,16 +415,44 @@ function erp_invoice_refresh_paid($invoice_id, $exchange_before = null)
         }
     }
 
-    if ($updated && ((int) $invoice['order_id'] > 0) && !in_array($status, array('cancelled', 'draft'), true)) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
-
-        if (pg_order_exchange_follows_invoice((int) $invoice['order_id'], $exchange_before)) {
-            return $updated;
+    if ($updated) {
+        foreach (erp_invoice_orders(array('id' => $invoice_id) + $invoice) as $order_id) {
+            erp_invoice_order_follows($order_id, (string) $invoice['status'], $status, $due, $exchange_before);
         }
     }
 
-    if ($updated && ($status === 'paid') && ((int) $invoice['order_id'] > 0) && function_exists('pg_order_mark_paid')) {
-        $order_id = (int) $invoice['order_id'];
+    return $updated;
+}
+
+/**
+ * Has one order of an invoice follow the invoice's status.
+ *
+ * A receipt that settles the invoice is the confirmed payment moment for a
+ * bank transfer or a card charged by hand, so the order is marked paid here,
+ * through the same helper the order screen's Payment Received button uses (a
+ * no-op once paid_at is set, and it logs the activity). Runs inside the
+ * caller's transaction, so it rolls back with the receipt. Only an offline
+ * order and a card the store charges by hand are touched: any other card order
+ * already carries the gateway's date.
+ *
+ * @param int      $order_id
+ * @param string   $before          the invoice's status before
+ * @param string   $after           its status now
+ * @param int      $due             what it asks for, its returns off
+ * @param int|null $exchange_before erp_invoice_refresh_paid()
+ * @return void
+ */
+function erp_invoice_order_follows($order_id, $before, $after, $due, $exchange_before)
+{
+    if (!in_array($after, array('cancelled', 'draft'), true)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+
+        if (pg_order_exchange_follows_invoice($order_id, $exchange_before)) {
+            return;
+        }
+    }
+
+    if (($after === 'paid') && function_exists('pg_order_mark_paid')) {
         $order_row = db_item("SELECT payment_method, transaction_id, order_date, type FROM orders WHERE id = '" . $order_id . "' LIMIT 1");
 
         if (is_array($order_row) && (((string) $order_row['payment_method'] === 'Offline Payment') || pg_order_card_by_hand($order_row))) {
@@ -430,7 +462,7 @@ function erp_invoice_refresh_paid($invoice_id, $exchange_before = null)
         // A counter sale has no payment method; one left owed keeps paid_at 0,
         // and the receipt that closes its own invoice is the payment it
         // waited for.
-        if (((string) $invoice['status'] !== 'paid') && is_array($order_row) && pg_order_is_counter_sale($order_row)) {
+        if (($before !== 'paid') && is_array($order_row) && pg_order_is_counter_sale($order_row)) {
             pg_order_paid_access_open($order_id);
             pg_order_paid_mail($order_id);
         }
@@ -439,17 +471,14 @@ function erp_invoice_refresh_paid($invoice_id, $exchange_before = null)
     // The way back: a cancelled receipt, a removed allocation or a bounced
     // cheque leaves the invoice short, and its order waits for the payment
     // again, whoever had marked it paid.
-    if ($updated && ((int) $invoice['order_id'] > 0) && function_exists('pg_order_unmark_paid')
-        && erp_invoice_stops_being_paid((string) $invoice['status'], $status, $due)) {
-        pg_order_unmark_paid((int) $invoice['order_id'], 0);
+    if (function_exists('pg_order_unmark_paid') && erp_invoice_stops_being_paid($before, $after, $due)) {
+        pg_order_unmark_paid($order_id, 0);
 
         // Its buyer hears of one payment, not of each time it is recorded.
-        if (pg_order_is_counter_sale(db_item("SELECT type FROM orders WHERE id = '" . (int) $invoice['order_id'] . "'"))) {
-            pg_order_paid_mail_counter_undone((int) $invoice['order_id'], true);
+        if (pg_order_is_counter_sale(db_item("SELECT type FROM orders WHERE id = '" . $order_id . "'"))) {
+            pg_order_paid_mail_counter_undone($order_id, true);
         }
     }
-
-    return $updated;
 }
 
 /**
@@ -459,33 +488,45 @@ function erp_invoice_refresh_paid($invoice_id, $exchange_before = null)
  *
  * @param int $account_txn_id
  * @return array settlement id => array('id' => order id, 'order_number' => string,
- *               and 'counter_sale' => true for one)
+ *               and 'counter_sale' => true for one); the further orders of an
+ *               invoice of several under "settlement id:order id"
+ *               (erp_orders_to_wait_of())
  */
 function erp_txn_orders_to_wait($account_txn_id)
 {
     $exchanges = erp_txn_exchanges_to_wait($account_txn_id);
     $orders = array();
 
-    foreach ((array) db_items("SELECT s.id, s.amount, i.id AS invoice_id, i.status, i.grand_total, i.paid_total,
-            o.id AS order_id, o.order_number, o.type AS order_type
+    $rows = (array) db_items("SELECT s.id, s.amount, i.id AS invoice_id, i.order_id, i.status, i.grand_total, i.paid_total
         FROM " . pg_erp_settlements_sql("e.account_txn_id = '" . (int) $account_txn_id . "'") . " s
         INNER JOIN erp_invoices i ON s.invoice_id = i.id
-        INNER JOIN orders o ON i.order_id = o.id
         WHERE i.status = 'paid'
+        ORDER BY s.id ASC");
+    $of = erp_invoices_orders(array_map(function ($row) {
+        return array('id' => $row['invoice_id'], 'order_id' => $row['order_id']);
+    }, $rows));
+    $ids = $of ? array_unique(array_merge(...array_values($of))) : array();
+    $paid = !$ids ? array() : array_column((array) db_items("SELECT o.id, o.order_number, o.type FROM orders o
+        WHERE o.id IN (" . implode(', ', $ids) . ")
           AND ((o.payment_method = 'Offline Payment') OR (" . pg_order_card_by_hand_sql('o') . " AND (o.paid_at > o.order_date)) OR (o.type = 'local'))
           AND o.paid_at > 0
-          AND o.status IN ('complete', 'exported')
-        ORDER BY s.id ASC") as $row) {
-        if (isset($exchanges[(int) $row['order_id']])) {
-            continue;
-        }
+          AND o.status IN ('complete', 'exported')"), null, 'id');
 
+    foreach ($rows as $row) {
         $due = (int) $row['grand_total'] - erp_invoice_returned_total((int) $row['invoice_id']);
         $status = erp_invoice_paid_status((int) $row['paid_total'] - (int) $row['amount'], $due);
 
-        if (erp_invoice_stops_being_paid((string) $row['status'], $status, $due)) {
-            $orders[(int) $row['id']] = array('id' => (int) $row['order_id'], 'order_number' => (string) $row['order_number'])
-                + (((string) $row['order_type'] === 'local') ? array('counter_sale' => true) : array());
+        if (!erp_invoice_stops_being_paid((string) $row['status'], $status, $due)) {
+            continue;
+        }
+
+        foreach ($of[(int) $row['invoice_id']] as $order_id) {
+            if (!isset($paid[$order_id]) || isset($exchanges[$order_id])) {
+                continue;
+            }
+
+            $orders[isset($orders[(int) $row['id']]) ? $row['id'] . ':' . $order_id : (int) $row['id']] = array('id' => $order_id, 'order_number' => (string) $paid[$order_id]['order_number'])
+                + (((string) $paid[$order_id]['type'] === 'local') ? array('counter_sale' => true) : array());
         }
     }
 
@@ -496,6 +537,20 @@ function erp_txn_orders_to_wait($account_txn_id)
     }
 
     return $orders;
+}
+
+/**
+ * The orders of erp_txn_orders_to_wait() that one allocation keeps paid. Pure.
+ *
+ * @param array $orders        erp_txn_orders_to_wait()
+ * @param int   $settlement_id
+ * @return array the same rows
+ */
+function erp_orders_to_wait_of(array $orders, $settlement_id)
+{
+    return array_filter($orders, function ($key) use ($settlement_id) {
+        return (int) $key === (int) $settlement_id;
+    }, ARRAY_FILTER_USE_KEY);
 }
 
 /**
@@ -521,7 +576,7 @@ function erp_txn_exchanges_to_wait($account_txn_id)
             " . pg_erp_settled_exchange_sql('o') . " AS received, " . $without . " AS without
         FROM " . pg_erp_settlements_sql("e.account_txn_id = '" . (int) $account_txn_id . "'") . " s
         INNER JOIN erp_invoices i ON s.invoice_id = i.id
-        INNER JOIN orders o ON i.order_id = o.id
+        INNER JOIN orders o ON " . erp_invoice_one_order_sql('i') . " = o.id
         WHERE o.follows_kind = 'exchange' AND o.return_paid > 0
         ORDER BY s.id ASC") as $row) {
         $asks = ((int) $row['gift_card_short'] === 0) && in_array((string) $row['status'], array('complete', 'exported'), true)
@@ -940,7 +995,7 @@ function erp_store_credit_posted($order_id, $account_id = 0)
             COALESCE(SUM(CASE WHEN t.kind <> 'fx_diff' THEN 0 WHEN t.direction = 'debit' THEN t.amount_base ELSE -t.amount_base END), 0) AS difference
         FROM erp_account_transactions t
         LEFT JOIN erp_account_transactions r ON t.kind = 'fx_diff' AND r.kind = 'fx_diff' AND r.doc_type = 'cancel' AND r.doc_id = t.id
-        WHERE ((t.doc_type = 'store_credit' AND t.direction = 'debit' AND t.doc_id IN (SELECT i.id FROM erp_invoices i WHERE i.order_id = '" . $order_id . "'))
+        WHERE ((t.doc_type = 'store_credit' AND t.direction = 'debit' AND t.doc_id IN (" . erp_order_documents_in($order_id) . "))
             OR (t.doc_type = 'store_credit_order' AND t.doc_id = '" . $order_id . "' AND r.id IS NULL))"
           . (((int) $account_id > 0) ? " AND t.account_id = '" . (int) $account_id . "'" : '')) : null;
 
@@ -994,9 +1049,11 @@ function erp_store_credit_refunded($order_id)
  * The money of one order as the ERP recorded it: its receipts, allocated to
  * the invoice or recorded for the order, and the payments back. The one
  * reader of the order card's Refund step and of a refund given as store
- * credit. The gift card part is not in it.
+ * credit. The gift card part is not in it. The receipts of an invoice of
+ * several orders are all in it, whichever of them is asked for: what of them
+ * is one order's says erp_order_money_own_rows().
  *
- * @param array $invoice   id, currency, exchange_rate
+ * @param array $invoice   id, order_id, currency, exchange_rate
  * @param int   $order_id
  * @return array receipts, refunds: rows with doc_date, amount, amount_base,
  *               currency (erp_order_flow_money_currency()), exchange_rate and
@@ -1045,19 +1102,91 @@ function erp_order_money_rows($invoice, $order_id)
 }
 
 /**
+ * erp_order_money_rows() with no more of an invoice of several orders than
+ * the order's own: its share of the invoice's receipts, none before the
+ * invoice is paid (pg_order_erp_received_amount_sql()), and the receipts
+ * recorded for the order itself, which alone have an id.
+ *
+ * @param array $invoice   id, order_id, currency, exchange_rate
+ * @param int   $order_id
+ * @return array receipts, refunds
+ */
+function erp_order_money_own_rows($invoice, $order_id)
+{
+    $rows = erp_order_money_rows($invoice, $order_id);
+
+    if (erp_invoice_is_shared($invoice)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/cash_on_delivery.php');
+        $own = array_filter($rows['receipts'], function ($receipt) {
+            return isset($receipt['id']);
+        });
+        $rows['receipts'] = array_merge(erp_order_money_share(array_values(array_diff_key($rows['receipts'], $own)), pg_order_erp_received($order_id)), array_values($own));
+    }
+
+    return $rows;
+}
+
+/**
+ * One order's share of the receipts of an invoice of several orders: every
+ * receipt pays each order in the same proportion, and the shares of a receipt
+ * come to the order's money without a unit lost to rounding. Pure.
+ *
+ * @param array $receipts  amount, amount_base
+ * @param int   $own       the order's money, in minor units
+ * @return array  the receipts that have a share, with it
+ */
+function erp_order_money_share($receipts, $own)
+{
+    $all = array_sum(array_map('intval', array_column($receipts, 'amount')));
+    $rows = array();
+    $sum = array('amount' => 0, 'amount_base' => 0);
+    $given = $sum;
+
+    foreach (($all > 0) ? $receipts : array() as $receipt) {
+        foreach (array_keys($sum) as $column) {
+            $sum[$column] += (int) $receipt[$column];
+            $receipt[$column] = (int) round($sum[$column] * min($all, max(0, (int) $own)) / $all) - $given[$column];
+            $given[$column] += $receipt[$column];
+        }
+
+        if ($receipt['amount'] !== 0) {
+            $rows[] = $receipt;
+        }
+    }
+
+    return $rows;
+}
+
+/**
+ * What an invoice asks for one of its orders: all of it, or of an invoice of
+ * several orders that order's total.
+ *
+ * @param array $invoice   id, order_id, grand_total
+ * @param int   $order_id
+ * @return int minor units of the invoice's currency
+ */
+function erp_invoice_order_total($invoice, $order_id)
+{
+    return erp_invoice_is_shared($invoice)
+        ? (int) db_value("SELECT total FROM orders WHERE id = '" . (int) $order_id . "' LIMIT 1")
+        : (int) ($invoice['grand_total'] ?? 0);
+}
+
+/**
  * The order's money on the account in the invoice's currency
  * (erp_store_credit_money_count()).
  *
- * @param array $invoice id, order_id, currency, exchange_rate, grand_total
+ * @param array $invoice  id, order_id, currency, exchange_rate, grand_total
+ * @param int   $order_id
  * @return array in, out, limit, base, gap
  */
-function erp_store_credit_order_money($invoice)
+function erp_store_credit_order_money($invoice, $order_id)
 {
-    $rows = erp_order_money_rows($invoice, (int) $invoice['order_id']);
+    $rows = erp_order_money_own_rows($invoice, $order_id);
     $currency = erp_order_flow_money_currency($invoice);
     $rate = (float) $invoice['exchange_rate'];
 
-    return erp_store_credit_money_count($rows['receipts'], $rows['refunds'], $currency, $rate, (int) ($invoice['grand_total'] ?? 0), function ($code, $date) use ($currency, $rate) {
+    return erp_store_credit_money_count($rows['receipts'], $rows['refunds'], $currency, $rate, erp_invoice_order_total($invoice, $order_id), function ($code, $date) use ($currency, $rate) {
         return erp_fx_day_rate($code, $date, $currency, $rate);
     }, erp_home_step(array((int) ($invoice['grand_total_base'] ?? db_value("SELECT grand_total_base FROM erp_invoices WHERE id = '" . (int) $invoice['id'] . "' LIMIT 1")))));
 }
@@ -1152,15 +1281,16 @@ function erp_store_credit_entry($given, $posted, $money, $rate)
  * entries; the first open day when that one is locked (erp_fx_open_day()).
  *
  * @param array  $invoice  id, order_id, currency, exchange_rate, issue_date
+ * @param int    $order_id
  * @param string $entry    the day of the entry just written, '' for none
  * @return string  Y-m-d
  */
-function erp_store_credit_settled_day($invoice, $entry)
+function erp_store_credit_settled_day($invoice, $order_id, $entry)
 {
-    $rows = erp_order_money_rows($invoice, (int) $invoice['order_id']);
+    $rows = erp_order_money_own_rows($invoice, $order_id);
     $given = (string) db_value("SELECT MAX(doc_date) FROM erp_account_transactions
-        WHERE doc_type = 'store_credit' AND direction = 'debit'
-          AND doc_id IN (SELECT id FROM erp_invoices WHERE order_id = '" . (int) $invoice['order_id'] . "')");
+        WHERE (doc_type = 'store_credit' AND direction = 'debit' AND doc_id IN (" . erp_order_documents_in($order_id) . "))"
+        . (erp_invoice_is_shared($invoice) ? " OR (doc_type = 'store_credit_order' AND kind <> 'fx_diff' AND doc_id = '" . (int) $order_id . "')" : ''));
 
     return erp_fx_open_day(max(array_merge(array((string) $invoice['issue_date'], (string) $entry, $given),
         array_map('strval', array_column($rows['receipts'], 'doc_date')), array_map('strval', array_column($rows['refunds'], 'doc_date')))));
@@ -1180,7 +1310,11 @@ function erp_store_credit_settled_day($invoice, $entry)
  * payment part that has no receipt yet is written with the receipt
  * (erp_store_credit_catch_up()).
  *
- * @param array $data invoice_id, gift_card and payment (minor units of the
+ * On an invoice of several orders the refund is one order's: the caller names
+ * it, and the entries name the order, as those of a cancelled order do.
+ *
+ * @param array $data invoice_id, order_id (needed on an invoice of several
+ *                    orders), gift_card and payment (minor units of the
  *                    order's currency), created_by; payment null: what the
  *                    order's refunds gave and the account does not carry yet
  * @return bool
@@ -1206,7 +1340,23 @@ function erp_store_credit_given($data)
         return false;
     }
 
+    $shared = erp_invoice_is_shared($invoice);
+    $order_id = $shared ? (int) ($data['order_id'] ?? 0) : erp_invoice_one_order($invoice);
+
+    if ($shared && !in_array($order_id, erp_invoice_orders($invoice), true)) {
+        return false;
+    }
+
     $returns = erp_invoice_returns($invoice_id);
+
+    // The other orders' returns are not this one's paper.
+    if ($shared) {
+        $named = erp_invoices_of_order($order_id);
+        $returns = array_filter($returns, function ($return) use ($named) {
+            return in_array((int) $return['id'], $named, true);
+        });
+    }
+
     $document = empty($returns) ? $invoice : end($returns);
     $entries = array();
     $day = date('Y-m-d');
@@ -1218,18 +1368,18 @@ function erp_store_credit_given($data)
         $entries[] = $take + array('doc_type' => 'gift_card');
     }
 
-    $posted = erp_store_credit_posted((int) $invoice['order_id']);
+    $posted = erp_store_credit_posted($order_id);
     $given = isset($data['payment'])
         ? $posted['amount'] + (int) $data['payment']
-        : erp_store_credit_refunded((int) $invoice['order_id']);
+        : erp_store_credit_refunded($order_id);
 
     if (($given > $posted['amount']) || $posted['withdrawn']) {
-        $entries[] = erp_store_credit_entry($given, $posted, erp_store_credit_order_money($invoice), (float) $invoice['exchange_rate'])
-            + array('doc_type' => 'store_credit');
+        $entries[] = erp_store_credit_entry($given, $posted, erp_store_credit_order_money($invoice, $order_id), (float) $invoice['exchange_rate'])
+            + ($shared ? array('doc_type' => 'store_credit_order', 'doc_id' => $order_id) : array('doc_type' => 'store_credit'));
     }
 
     foreach ($entries as $entry) {
-        $entry += array('difference' => 0);
+        $entry += array('difference' => 0, 'doc_id' => (int) $document['id']);
 
         if (($entry['amount'] > 0) && (erp_account_post(array(
             'account_id' => $account_id,
@@ -1243,7 +1393,7 @@ function erp_store_credit_given($data)
             'exchange_rate_source' => (string) $invoice['exchange_rate_source'],
             'amount_base' => $entry['base'],
             'doc_type' => $entry['doc_type'],
-            'doc_id' => (int) $document['id'],
+            'doc_id' => $entry['doc_id'],
             'description' => (string) $document['full_number'] . ' - ' . lang('Store credit'),
             'created_by' => $created_by,
         )) === false)) {
@@ -1254,7 +1404,7 @@ function erp_store_credit_given($data)
         // the order, as the one of a cancelled order does.
         if (($entry['difference'] !== 0) && erp_fx_auto_diff() && (erp_account_post(array(
             'account_id' => $account_id,
-            'doc_date' => erp_store_credit_settled_day($invoice, ($entry['amount'] > 0) ? $day : ''),
+            'doc_date' => erp_store_credit_settled_day($invoice, $order_id, ($entry['amount'] > 0) ? $day : ''),
             'kind' => 'fx_diff',
             'direction' => ($entry['difference'] > 0) ? 'debit' : 'credit',
             'amount' => abs($entry['difference']),
@@ -1263,7 +1413,7 @@ function erp_store_credit_given($data)
             'exchange_rate_source' => 'base',
             'amount_base' => abs($entry['difference']),
             'doc_type' => 'store_credit_order',
-            'doc_id' => (int) $invoice['order_id'],
+            'doc_id' => $order_id,
             'description' => lang(array('string' => 'Exchange difference on {var:1}', 'vars' => (string) $document['full_number'])),
             'created_by' => $created_by,
         )) === false)) {
@@ -1360,7 +1510,7 @@ function erp_store_credit_order_accounts($order)
     $accounts = array(erp_order_invoice_account_id($order));
 
     foreach ((array) db_items("SELECT account_id FROM erp_invoices
-        WHERE order_id = '" . $order_id . "' AND direction = 'sales' AND doc_type = 'invoice'") as $row) {
+        WHERE id IN (" . erp_order_documents_in($order_id) . ") AND direction = 'sales' AND doc_type = 'invoice'") as $row) {
         $accounts[] = (int) $row['account_id'];
     }
 
@@ -1477,6 +1627,7 @@ function erp_store_credit_cancelled_given($order, $gift_card, $payment, $created
 
     return erp_store_credit_given(array(
         'invoice_id' => $invoice_id,
+        'order_id' => (int) $order['id'],
         'gift_card' => $gift_card,
         'payment' => $payment,
         'created_by' => (int) $created_by,
@@ -1490,7 +1641,7 @@ function erp_store_credit_cancelled_given($order, $gift_card, $payment, $created
  * order. Nothing to do for an order without such a refund, nor for one that
  * is not cancelled and has no standing invoice: its next invoice writes it.
  *
- * @param int $order_id   0: the order of the invoice
+ * @param int $order_id   0: every order of the invoice
  * @param int $invoice_id the invoice the money went to, 0 for none
  * @param int $created_by
  * @return bool false only when a write failed
@@ -1500,7 +1651,15 @@ function erp_store_credit_catch_up($order_id, $invoice_id, $created_by = 0)
     $order_id = (int) $order_id;
 
     if (($order_id <= 0) && ((int) $invoice_id > 0)) {
-        $order_id = (int) db_value("SELECT order_id FROM erp_invoices WHERE id = '" . (int) $invoice_id . "' LIMIT 1");
+        $invoice = db_item("SELECT id, order_id FROM erp_invoices WHERE id = '" . (int) $invoice_id . "' LIMIT 1");
+
+        foreach (is_array($invoice) ? erp_invoice_orders($invoice) : array() as $order_id) {
+            if (!erp_store_credit_catch_up($order_id, $invoice_id, $created_by)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     if (($order_id <= 0) || !pg_schema_has('order_refunds', 'refund_type')) {
@@ -1531,7 +1690,7 @@ function erp_store_credit_catch_up($order_id, $invoice_id, $created_by = 0)
 
     return is_array($order)
         ? erp_store_credit_order_given($order, null, (int) $created_by)
-        : erp_store_credit_given(array('invoice_id' => $invoice_id, 'created_by' => (int) $created_by));
+        : erp_store_credit_given(array('invoice_id' => $invoice_id, 'order_id' => $order_id, 'created_by' => (int) $created_by));
 }
 
 /**

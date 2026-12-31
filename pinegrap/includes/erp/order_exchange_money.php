@@ -67,18 +67,19 @@ function erp_order_exchange_shift($away, $away_moved, $paid, $paid_moved, $retur
 function erp_order_exchange_moved($first_id, $exchange_id = 0)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_orders.php');
     $first_id = (int) $first_id;
 
     return (int) db_value("SELECT COALESCE(SUM(s.amount), 0)
-        FROM " . pg_erp_settlements_sql("e.invoice_id IN (SELECT i.id FROM erp_invoices i INNER JOIN orders o ON o.id = i.order_id
+        FROM " . pg_erp_settlements_sql("e.invoice_id IN (SELECT i.id FROM erp_invoices i INNER JOIN orders o ON o.id = " . erp_invoice_one_order_sql('i') . "
             WHERE o.follows_order_id = '" . $first_id . "' AND o.follows_kind = 'exchange'" . (((int) $exchange_id > 0) ? " AND o.id = '" . (int) $exchange_id . "'" : '') . "
               AND i.doc_type = 'invoice' AND i.status <> 'cancelled')") . " s
         INNER JOIN erp_account_transactions t ON t.id = s.account_txn_id AND t.doc_type = 'collection'
         INNER JOIN erp_cash_transactions c ON c.id = t.doc_id
         INNER JOIN erp_invoices n ON n.id = s.invoice_id
-        INNER JOIN orders x ON x.id = n.order_id
+        INNER JOIN orders x ON x.id = " . erp_invoice_one_order_sql('n') . "
         WHERE t.created_at < x.order_date OR c.order_id = '" . $first_id . "' OR s.account_txn_id IN (SELECT first.account_txn_id
-            FROM " . pg_erp_settlements_sql("e.invoice_id IN (SELECT f.id FROM erp_invoices f WHERE f.order_id = '" . $first_id . "')", true) . " first)");
+            FROM " . pg_erp_settlements_sql("e.invoice_id IN (" . erp_order_documents_in($first_id) . ")", true) . " first)");
 }
 
 /**
@@ -191,7 +192,7 @@ function erp_order_exchange_given($first_id)
             continue;
         }
 
-        $rows = erp_order_money_rows($invoice, $order_id);
+        $rows = erp_order_money_own_rows($invoice, $order_id);
 
         if (!$rows['refunds']) {
             continue;

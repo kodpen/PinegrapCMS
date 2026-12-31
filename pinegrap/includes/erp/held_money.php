@@ -324,23 +324,27 @@ function erp_held_money_day_sums($moves, $docs, $credits, $base, $fx_on)
  * for the held money: their whole amount on the day the payment came. Money
  * on the account may be the receipt of that very order, so it is no money
  * left for another invoice. Of an exchange order's invoice it is the part its
- * buyer does not owe (erp_exchange_invoice_reductions()). Pure.
+ * buyer does not owe (erp_exchange_invoice_reductions()), and of an invoice
+ * of several orders what the paid ones come to
+ * (erp_overdue_shared_reductions()). Pure.
  *
  * @param array  $docs    documents with id, order_id, grand_total
  * @param array  $orders  erp_overdue_orders()
  * @param string $as_of   Y-m-d, the last day asked for
- * @param array  $credits what is booked on them: [[invoice_id, day, amount], ...]
+ * @param array  $credits what is booked on them: [[invoice_id, day, amount], ...],
+ *                        a return invoice's with returned
  * @return array  [[invoice_id, day, amount], ...]
  */
 function erp_held_money_paid_credits($docs, $orders, $as_of, $credits = array())
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_exchange_money.php');
     $asked = erp_exchange_orders_asked($orders);
+    $shared = erp_overdue_shared_orders($orders);
     $booked = array();
 
-    if ($asked) {
+    if ($asked || $shared) {
         foreach ($credits as $credit) {
-            $booked[(int) $credit['invoice_id']][] = array('date' => (string) $credit['day'], 'amount' => (int) $credit['amount']);
+            $booked[(int) $credit['invoice_id']][] = array('date' => (string) $credit['day'], 'amount' => (int) $credit['amount'], 'returned' => !empty($credit['returned']));
         }
     }
 
@@ -349,7 +353,13 @@ function erp_held_money_paid_credits($docs, $orders, $as_of, $credits = array())
     $off = array();
 
     foreach ($docs as $doc) {
-        if (!isset($unpaid[$doc['id']])) {
+        if (((int) $doc['order_id'] <= 0) && isset($shared[(int) $doc['id']])) {
+            foreach (erp_overdue_shared_reductions($shared[(int) $doc['id']], $booked[(int) $doc['id']] ?? array()) as $row) {
+                if ($row['date'] <= (string) $as_of) {
+                    $off[] = array('invoice_id' => $doc['id'], 'day' => $row['date'], 'amount' => $row['amount']);
+                }
+            }
+        } elseif (!isset($unpaid[$doc['id']])) {
             $day = date('Y-m-d', (int) $paid_at[(int) $doc['order_id']]);
 
             if ($day <= (string) $as_of) {
@@ -435,7 +445,7 @@ function erp_held_money_histories($account_id, $as_of)
         (array) db_items("SELECT s.invoice_id, s.doc_date AS day, SUM(s.amount) AS amount FROM "
             . pg_erp_settlement_days_sql("e.doc_date <= '" . $day . "' AND e.invoice_id IN (SELECT i.id " . $docs . ")") . " s
             GROUP BY s.invoice_id, s.doc_date"),
-        (array) db_items("SELECT r.parent_invoice_id AS invoice_id, r.issue_date AS day, SUM(r.grand_total) AS amount FROM erp_invoices r
+        (array) db_items("SELECT r.parent_invoice_id AS invoice_id, r.issue_date AS day, SUM(r.grand_total) AS amount, 1 AS returned FROM erp_invoices r
             WHERE r.doc_type = 'return' AND r.status <> 'cancelled' AND r.issue_date <= '" . $day . "'
               AND r.parent_invoice_id IN (SELECT i.id " . $docs . ")
             GROUP BY r.parent_invoice_id, r.issue_date")

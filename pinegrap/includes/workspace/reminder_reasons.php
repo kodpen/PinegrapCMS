@@ -37,7 +37,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 function ws_reminder_reasons($rows, $orders, $now)
 {
     $unpaid = array_map('erp_overdue_row_key', erp_overdue_unpaid_documents($rows, $orders));
-    $cancelled = erp_overdue_cancelled_orders($orders);
+    $cancelled = erp_overdue_cancelled_documents($rows, $orders);
     $reasons = array('covered' => array(), 'paid' => array(), 'cancelled' => array(), 'later' => array());
 
     foreach ($rows as $row) {
@@ -45,7 +45,7 @@ function ws_reminder_reasons($rows, $orders, $now)
             $reasons['covered'][erp_fx_money_currency($row)][] = $row;
         } elseif (!in_array(erp_overdue_row_key($row), $unpaid, true)) {
             $reasons['paid'][0][] = $row;
-        } elseif (isset($cancelled[(int) ($row['order_id'] ?? 0)])) {
+        } elseif (isset($cancelled[erp_overdue_row_key($row)])) {
             $reasons['cancelled'][0][] = $row;
         } elseif ((int) ($row['snoozed_until'] ?? 0) > $now) {
             $reasons['later'][date('Y-m-d', (int) $row['snoozed_until'])][] = $row;

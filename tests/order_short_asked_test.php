@@ -78,7 +78,7 @@ $out = array();
 PHP
 	. pg_test_function_source('pg_order_item_active_sql') . pg_test_function_source('pg_order_line_refunded_sql') . pg_test_function_source('pg_order_line_returned_sql')
 	. pg_test_function_source('pg_order_line_given_back_sql') . pg_test_function_source('pg_order_gift_card_short_waits') . pg_test_function_source('pg_order_gift_card_short_waits_sql')
-	. pg_test_function_source('pg_order_cod_remainder') . pg_test_function_source('erp_overdue_unpaid_documents') . pg_test_function_source('erp_overdue_document_at_most')
+	. pg_test_function_source('pg_order_cod_remainder') . pg_test_function_source('erp_overdue_unpaid_documents') . pg_test_function_source('erp_overdue_shared_orders') . pg_test_function_source('erp_overdue_document_at_most')
 	. 'require $pg_dir . "/includes/fn/order_return_paid.php";' . "\n" . $steps . "\necho json_encode(\$out);");
 }
 
