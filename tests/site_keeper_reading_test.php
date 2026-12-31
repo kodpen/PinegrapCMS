@@ -37,6 +37,7 @@ function _site_keeper_reading_files()
 		'site_keeper_after_web.php'   => array('ws_keeper_after_web_stays_said' => 1),
 		'site_keeper_customers.php'   => array(),
 		'site_keeper_shown.php'       => array(),
+		'memory_secrets.php'          => array(),
 		'site_keeper_brief_apart.php' => array(),
 		// Checks the name of a setting; one it cannot read is refused.
 		'site_keeper_second.php'      => array('ws_keeper_second_save' => 1),
