@@ -22,7 +22,7 @@ module: order_restore_said, order_restore_stock, stock_sales
 - "The booking stays cancelled: <service · time>.", with a link for who may open it. A booking kept at the cancel stands: nothing is said.
 
 ## Does the customer's e-mail wait for staff?
-- No. It goes inside the restore, with its text unchanged; the question before it is where staff read the shortage.
+- No. It goes inside the restore; the question before it is where staff read the shortage. What it says is missing: `order-restored-mail-missing.md`.
 
 ## What of the Workspace?
 - `ws_change_write_order()` still builds its own notice (key code, withdrawal, pre-order limit, event places): it does not name the missing stock, the booking or the subscription. It has to read `pg_order_restore_sentences()`, each sentence with the kind of record it speaks of (`workspace-change-said-by-right.md`, #23938).

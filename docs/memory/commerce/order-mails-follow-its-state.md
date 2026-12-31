@@ -20,7 +20,7 @@ module: order_state_mails
 - A shipment or a delivery taken back while the order was cancelled: its e-mail stays cancelled.
 
 ## Does the customer hear of a restore? (#19131)
-- Yes, "Your order #… stands", when the cancellation mailed them: the same conditions (the setting, not a marketplace order, an address, the site's sender), and no cancellation e-mail of that cancel that the queue keeps as failed or blocked (`pg_order_state_cancel_mail_refused()`). Nothing otherwise.
+- Yes, "Your order #… stands" (with what is missing, `order-restored-mail-missing.md`), when the cancellation mailed them: the same conditions (the setting, not a marketplace order, an address, the site's sender), and no cancellation e-mail of that cancel that the queue keeps as failed or blocked (`pg_order_state_cancel_mail_refused()`). Nothing otherwise.
 - In the language the customer ordered in (`pg_order_mail_lang()`), queued with the source `order:<id>`.
 - A mail that could not go never stops the restore: the Site Log has a line and View Order shows a warning (`pg_order_state_restored_unsent()`). The API and the Workspace leave the Site Log line only.
 
