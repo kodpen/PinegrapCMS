@@ -126,3 +126,20 @@ function ws_assist_decide_waits_for($job, $pending)
 
     return implode(', ', array_filter($left, 'strlen'));
 }
+
+/**
+ * Whether a waiting change waits for the person it was proposed to: always,
+ * but for a change of a job whose box names who decides, where it is theirs
+ * only while they are one of those people and have not approved it.
+ *
+ * @param array $viewer
+ * @param array $change ws_ai_changes row, pending
+ * @return bool
+ */
+function ws_assist_decide_mine($viewer, $change)
+{
+    $context = ws_assist_decide_context($change);
+
+    return ($context === null) || (ws_assist_decider_may($viewer, $context['job'], $context['settings'], $change, 'apply')
+        && !in_array((int) $viewer['id'], ws_assist_approvals_of(ws_assist_log_lines((string) $context['job']['log']), (int) $change['id']), true));
+}

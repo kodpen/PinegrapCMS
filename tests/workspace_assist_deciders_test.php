@@ -22,6 +22,7 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(__DIR__ . '/helpers/php_run.php');
+require_once(__DIR__ . '/helpers/function_text.php');
 
 function workspace_assist_deciders_test_source($function)
 {
@@ -215,5 +216,29 @@ echo json_encode(array(ws_assist_decide_waits_for($job("owner"), array(5)), ws_a
 
 	if ($ran !== null) {
 		pg_assert_same(array(null, '', 'Mehmet, Zehra', 'Zehra', 'Mehmet, Zehra'), $ran);
+	}
+}
+
+// The dashboard's Assistant card and GET /workspace/my-day count a job's
+// change for the person it runs for only while that person decides on it.
+function test_workspace_assist_deciders_waits_for_the_person()
+{
+	$ran = pg_test_php_run('$context = null; $may = true;
+function ws_assist_decide_context($change) { return $GLOBALS["context"]; }
+function ws_assist_decider_may($viewer, $job, $settings, $change, $decision) { return $GLOBALS["may"] && ($decision === "apply"); }
+function ws_assist_log_lines($log) { return json_decode($log, true); }
+' . pg_test_function_source('ws_assist_approvals_of') . pg_test_function_source('ws_assist_decide_mine') . '
+$mine = function () { return ws_assist_decide_mine(array("id" => 2), array("id" => 5)); };
+$out = array($mine()); $context = array("job" => array("log" => "[]"), "settings" => array()); $out[] = $mine(); $may = false; $out[] = $mine(); $may = true;
+$context["job"]["log"] = json_encode(array(array("kind" => "approved", "values" => array("change" => 5, "by" => 2)))); $out[] = $mine(); echo json_encode($out);');
+
+	if ($ran !== null) {
+		pg_assert_same(array(true, true, false, false), $ran, 'no job or the asker decides; one of the chosen; others alone; approved already');
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_day.php');
+
+	foreach (array('includes/dashboard/v2/cards/ai.php' => 'pg_dashboard_v2_ai_proposals', 'includes/workspace/api_day.php' => 'ws_api_my_day_get_for') as $file => $function) {
+		pg_assert_contains('ws_assist_decide_mine($viewer, $change)', pg_test_function_text($file, $function), $function);
 	}
 }
