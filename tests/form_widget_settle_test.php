@@ -244,6 +244,27 @@ function test_fws_a_renamed_option_keeps_its_row()
 		'the address goes with the option, not with the text');
 }
 
+function test_fws_the_pages_own_save_after_it_keeps_every_address()
+{
+	// The editor read the page before the widget was written: its "from" is
+	// the text each choice had then, which is another choice's text by now.
+	_test_fws_same(array('Berlin' => 'paris@example.test', 'Paris' => 'berlin@example.test', 'Rome' => 'rome@example.test'), '
+		test_write(array("branch" => array("id" => "n5", "options" => array("o1" => "Berlin", "o2" => "Paris"))));
+		function validate_email_address($text) { return strpos($text, "@") !== false; }
+		$pdo->exec("UPDATE form_field_options SET email_address = LOWER(value) || \'@example.test\'");
+		test_write(array("branch" => array("id" => "n5", "options" => array("o1" => "Paris", "o2" => "Berlin", "o3" => "Rome"))));
+		$entry = function ($value, $from, $was, $mail) {
+			return array("field" => "branch", "value" => $value, "label" => $value, "from" => $from === null ? null : array("value" => $from, "label" => $from), "was" => $was, "mail" => $mail);
+		};
+		pg_cf_reconcile_page_form(1, 1, array("choice_mail" => array(
+			$entry("Paris", "Berlin", "berlin@example.test", "berlin@example.test"),
+			$entry("Berlin", "Paris", "paris@example.test", "paris@example.test"),
+			$entry("Rome", null, "", "rome@example.test"))));
+		$out = array();
+		foreach (db_items("SELECT value, email_address FROM form_field_options WHERE page_id = 1 ORDER BY value") as $row) $out[$row["value"]] = $row["email_address"];
+		echo json_encode($out);', 'swapped choices keep their addresses, a new one gets the address typed for it');
+}
+
 // ── The answers ────────────────────────────────────────────────────────
 
 function test_fws_a_field_with_answers_is_asked_about()

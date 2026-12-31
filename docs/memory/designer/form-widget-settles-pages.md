@@ -6,10 +6,11 @@ module: form_widget_settle, custom_form, form_answers
 
 ## When do the fields of a page follow its form widget?
 - When the widget is written (PR #23810; architect 2026-12-31), not when the page is. The widget is a shared component: its change is on the site at once.
-- Symptom before: a page not written with the widget refused its visitors for a required field that was gone ("Phone is required."), and an added field had no row, so its answer was lost.
+- Symptom before: a page not written with the widget refused its visitors for a required field that was gone ("Phone is required."), or one that was renamed, and an added field had no row, so its answer was lost.
 - `pg_form_widget_settle()` calls `pg_cf_reconcile_page_form()` with `__fields_only` for each page placing the widget, of any design, the Recycle Bin too, from the page's stored tree.
 - The page's row stays, and its form's: name, switched off, addresses. Only a mail text generated from the fields is written new, as at a page save.
 - A page the same save writes after it finds its rows and choices as they should be and writes none (`pg_cf_row_holds()`).
+- The time of the widget's save on a sandbox with 50 pages showing it: about 0.3 s, 0.03 s before (measured 2026-12-31).
 
 ## Which doors write a widget?
 - The panel's `shared_component` `update` (the designer's save) and `update_config`, Find & Replace, and `pg_designer_resolve_tab_refs()` (a page made in the same save). A new door that changes a form widget's controls calls it too; one that changes only names, addresses or ids does not. No API or MCP call writes a widget's tree.
