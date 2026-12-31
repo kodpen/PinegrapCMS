@@ -144,7 +144,7 @@ function _contact_card_function_at($source, $at)
 /** Whether a function asks whose record it is. */
 function _contact_card_asks($body)
 {
-	return preg_match('~\bpg_contact_since(?:_\w+)?\(|pg_record_file_contact_since_sql\\(|pg_submission_customer_earlier\\(~', $body) === 1;
+	return preg_match('~\bpg_contact_since(?:_\w+)?\(|pg_record_file_contact_since_sql\\(|pg_submission_customer_earlier\\(|pg_contact_accounts_theirs\\(~', $body) === 1;
 }
 
 /** A source without its comment lines. */
