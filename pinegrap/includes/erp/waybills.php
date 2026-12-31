@@ -779,23 +779,25 @@ function erp_waybill_address_note(array $waybills, $ship_to_id)
 /**
  * The notes tied to an invoice that keep another from being tied to it. Pure.
  *
- * An order has one invoice and a note for each address, so the notes of the
- * invoice's own order are left to erp_waybill_address_note(). Any other
- * invoice takes one note.
+ * An order has one invoice, its own or one it shares, and a note for each
+ * address, so the notes of the invoice's orders are left to
+ * erp_waybill_address_note(). Any other invoice takes one note.
  *
- * @param array $waybills          erp_waybills_for_invoice() rows
- * @param int   $order_id          The order of the note being written
- * @param int   $invoice_order_id  The order the invoice was written from
+ * @param array     $waybills        erp_waybills_for_invoice() rows
+ * @param int       $order_id        The order of the note being written
+ * @param int|int[] $invoice_orders  erp_invoice_orders(), or the one order
  * @return array
  */
-function erp_waybill_invoice_other_notes(array $waybills, $order_id, $invoice_order_id)
+function erp_waybill_invoice_other_notes(array $waybills, $order_id, $invoice_orders)
 {
-    if (((int) $order_id <= 0) || ((int) $order_id !== (int) $invoice_order_id)) {
+    $invoice_orders = array_map('intval', (array) $invoice_orders);
+
+    if (((int) $order_id <= 0) || !in_array((int) $order_id, $invoice_orders, true)) {
         return $waybills;
     }
 
-    return array_values(array_filter($waybills, function ($waybill) use ($order_id) {
-        return ((int) ($waybill['order_id'] ?? 0) !== (int) $order_id);
+    return array_values(array_filter($waybills, function ($waybill) use ($invoice_orders) {
+        return !in_array((int) ($waybill['order_id'] ?? 0), $invoice_orders, true);
     }));
 }
 
@@ -922,8 +924,19 @@ function erp_waybill_create_locked($data)
         $named = db_item("SELECT id, full_number, account_id, order_id, direction, doc_type, status FROM erp_invoices WHERE id = '" . (int) $header['invoice_id'] . "' LIMIT 1");
 
         if (is_array($named) && ((string) $named['status'] !== 'cancelled')) {
+            $invoice_orders = erp_invoice_orders($named);
+
+            // A note of no order would list goods the orders' notes list too.
+            if (count($invoice_orders) > 1) {
+                $pick = erp_invoice_waybill_pick((string) $named['full_number'], $invoice_orders, $header['order_id']);
+
+                if ($pick['code'] !== '') {
+                    return $fail($pick['error'], '_error', $pick['code']);
+                }
+            }
+
             $refusal = erp_waybill_invoice_refusal($named, (int) $header['account_id'],
-                erp_waybill_invoice_other_notes(erp_waybills_for_invoice((int) $named['id']), $header['order_id'], (int) $named['order_id']));
+                erp_waybill_invoice_other_notes(erp_waybills_for_invoice((int) $named['id']), $header['order_id'], $invoice_orders));
 
             if ($refusal !== '') {
                 return $fail($refusal);
@@ -1039,7 +1052,8 @@ function erp_waybill_create_locked($data)
  * shipment date and the carrier when its own are empty - the VUK 509 fields
  * an e-archive document has to state. Nothing that already says something is
  * overwritten: a date the order screen recorded, a carrier the invoice
- * already named, stand.
+ * already named, stand. An invoice of several orders takes neither from one
+ * order's note, but what all of them say (erp_invoice_orders_shipment()).
  *
  * @param int $waybill_id
  * @return array  Keys present for what was written: 'order_ship_date',
@@ -1068,19 +1082,27 @@ function erp_waybill_write_back($waybill_id)
     }
 
     if ((int) $waybill['invoice_id'] > 0) {
-        $invoice = db_item("SELECT id, status, shipment_date, carrier_title, carrier_vkn FROM erp_invoices WHERE id = '" . (int) $waybill['invoice_id'] . "' LIMIT 1");
+        $invoice = db_item("SELECT id, order_id, status, shipment_date, carrier_title, carrier_vkn FROM erp_invoices WHERE id = '" . (int) $waybill['invoice_id'] . "' LIMIT 1");
 
         if (is_array($invoice) && ((string) $invoice['status'] !== 'cancelled')) {
             $sets = array();
+            $says = $waybill;
+            $invoice_orders = erp_invoice_orders($invoice);
+
+            if (count($invoice_orders) > 1) {
+                $says = erp_invoice_orders_shipment($invoice_orders);
+                $ship_date = $says['shipment_date'];
+                $has_ship_date = ($ship_date !== '0000-00-00');
+            }
 
             if ($has_ship_date && (((string) $invoice['shipment_date'] === '') || ((string) $invoice['shipment_date'] === '0000-00-00'))) {
                 $sets[] = "shipment_date = '" . escape($ship_date) . "'";
                 $written['invoice_shipment_date'] = $ship_date;
             }
-            if ((trim((string) $invoice['carrier_title']) === '') && (trim((string) $waybill['carrier_title']) !== '')) {
-                $sets[] = "carrier_title = '" . escape(mb_substr((string) $waybill['carrier_title'], 0, 255)) . "'";
-                $sets[] = "carrier_vkn = '" . escape(mb_substr((string) $waybill['carrier_vkn'], 0, 32)) . "'";
-                $written['invoice_carrier'] = (string) $waybill['carrier_title'];
+            if ((trim((string) $invoice['carrier_title']) === '') && (trim((string) $says['carrier_title']) !== '')) {
+                $sets[] = "carrier_title = '" . escape(mb_substr((string) $says['carrier_title'], 0, 255)) . "'";
+                $sets[] = "carrier_vkn = '" . escape(mb_substr((string) $says['carrier_vkn'], 0, 32)) . "'";
+                $written['invoice_carrier'] = (string) $says['carrier_title'];
             }
 
             if ($sets !== array()) {
@@ -1096,7 +1118,8 @@ function erp_waybill_write_back($waybill_id)
  * What a delivery note for an invoice would say, before anything is written.
  *
  * An invoice written from an order hands over to the order's reading, with
- * the invoice attached. A typed invoice gives its own lines and its account's
+ * the invoice attached; one of several orders to that of the order asked for
+ * (erp_invoice_waybill_pick()). A typed invoice gives its own lines and its account's
  * address; the carrier and the shipment date are what the invoice already
  * states, when it states them.
  *
@@ -1104,10 +1127,13 @@ function erp_waybill_write_back($waybill_id)
  * @param int  $created_by
  * @param bool $open_account  See erp_waybill_data_from_order()
  * @param int  $ship_to_id    See erp_waybill_data_from_order()
+ * @param int  $order_id      Which order of an invoice of several; 0 where
+ *                            $ship_to_id says it
  * @return array ['success' => bool, 'data' => array, 'error' => string,
- *               'code' => string, for an order's invoice]
+ *               'code' => string, for an order's invoice: also
+ *               order_required and order_unknown]
  */
-function erp_waybill_data_from_invoice($invoice_id, $created_by = 0, $open_account = true, $ship_to_id = 0)
+function erp_waybill_data_from_invoice($invoice_id, $created_by = 0, $open_account = true, $ship_to_id = 0, $order_id = 0)
 {
     $invoice_id = (int) $invoice_id;
 
@@ -1130,8 +1156,18 @@ function erp_waybill_data_from_invoice($invoice_id, $created_by = 0, $open_accou
         return $fail(lang('A delivery note is written for a sale; a purchase bill has none.'));
     }
 
-    if ((int) $invoice['order_id'] > 0) {
-        $from_order = erp_waybill_data_from_order((int) $invoice['order_id'], $created_by, $open_account, $ship_to_id);
+    $invoice_orders = erp_invoice_orders($invoice);
+
+    if ($invoice_orders) {
+        $address_order_id = ((count($invoice_orders) > 1) && ((int) $order_id <= 0) && ((int) $ship_to_id > 0))
+            ? (int) db_value("SELECT order_id FROM ship_tos WHERE id = '" . (int) $ship_to_id . "' LIMIT 1") : 0;
+        $pick = erp_invoice_waybill_pick((string) $invoice['full_number'], $invoice_orders, $order_id, $address_order_id);
+
+        if ($pick['code'] !== '') {
+            return array('code' => $pick['code']) + $fail($pick['error']);
+        }
+
+        $from_order = erp_waybill_data_from_order($pick['order_id'], $created_by, $open_account, $ship_to_id);
 
         if ($from_order['success']) {
             $from_order['data']['invoice_id'] = $invoice_id;
@@ -1215,7 +1251,7 @@ function erp_waybills_for_invoice($invoice_id)
  * Why a delivery note cannot be tied to an invoice, or '' when it can: the
  * note is for what that invoice sold, so the invoice has to be a sales
  * invoice of the note's account with no note yet. One invoice, one note; an
- * order's invoice takes one for each address
+ * invoice of orders takes one for each of their addresses
  * (erp_waybill_invoice_other_notes()). An invoice with no account yet (an order's, whose
  * account opens with the note) is not judged by account.
  *

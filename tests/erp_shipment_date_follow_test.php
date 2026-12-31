@@ -117,6 +117,7 @@ function db_item($sql)
 	}
 	return $GLOBALS['invoice'];
 }
+function db_values($sql) { return array(); }
 function erp_query($sql)
 {
 	$GLOBALS['writes'][] = preg_replace('/\s+/', ' ', preg_replace("/updated_at = '\d+'/", "updated_at = 'now'", $sql));
@@ -125,6 +126,7 @@ function erp_query($sql)
 
 require $pg_dir . '/includes/fn/order_list.php';
 require $pg_dir . '/includes/fn/order_view.php';
+require $pg_dir . '/includes/erp/invoice_orders.php';
 require $pg_dir . '/includes/erp/order_bridge.php';
 require $pg_dir . '/includes/erp/edoc/service.php';
 

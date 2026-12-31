@@ -13,7 +13,7 @@ description: Which orders an invoice stands for (includes/erp/invoice_orders.php
 - `erp_invoice_from_orders($order_ids, $options)` (`includes/erp/invoice_from_orders.php`): two to 50 orders. Refused by name: a counter sale, one invoiced here or outside, not complete, not put on the account (`orders.erp_on_account`), without an account, or with anything received (payment, gift card, store credit, refund, receipt).
 - The first order left, by day and number, sets the account, currency and price mode; one that differs is refused. The rest is written while two are left. One total that does not match refuses them all.
 - Under every order's invoicing lock, in ascending id. The payment of an order does not wait for that lock, so the last `UPDATE` of the orders asks again, and one changed order takes all back, the number too.
-- The rate is the issue day's, not the orders' own. A header fact (payment method, ship day, carrier) stands only where every order says the same. An earlier delivery note is tied, but writes no ship day back.
+- The rate is the issue day's, not the orders' own. A header fact (payment method, ship day, carrier) stands only where every order says the same. An earlier delivery note is tied, no ship day written back.
 - `erp_invoice_orders_review($order_ids)` answers who may stand on it and why not, and writes nothing: a screen asks it.
 - Shared with the invoice of one order (`order_bridge.php`): `erp_order_invoice_items()`, `erp_order_invoice_build()`, `erp_order_invoice_write($head, $parts)` (inside the caller's transaction, 0 when it failed), `erp_order_invoice_take_waybill()`.
 

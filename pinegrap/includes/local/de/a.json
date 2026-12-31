@@ -7313,6 +7313,7 @@
     "All folders": "Alle Ordner",
     "All geographic areas where your organization can ship products.": "Alle geografischen Gebiete, in die Ihre Organisation Produkte versenden kann.",
     "All geographic areas where your organization collects tax for any product.": "Alle geografischen Gebiete, in denen Ihre Organisation für ein Produkt Steuern erhebt.",
+    "All goods of the orders on invoice {var:1} are on delivery notes.": "Die gesamte Ware der Bestellungen auf Rechnung {var:1} steht auf Lieferscheinen.",
     "All groups": "Alle Gruppen",
     "All guides": "Alle Anleitungen",
     "All health checks": "Alle Gesundheitschecks",
