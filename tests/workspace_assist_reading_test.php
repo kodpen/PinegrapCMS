@@ -362,6 +362,17 @@ function test_workspace_assist_reading_record()
 	pg_assert_same(1, count($read['detail']), 'the Site keeper has no Permissions tab: its duties\' permission stands on its own screen');
 	pg_assert_true($line('refused', array('tool' => 'read_report', 'reading' => 'visitors', 'action' => 'read'))['text'] !== '');
 
+	$searched = array();
+
+	foreach (array('all', 'form', 'contact', 'other') as $kind) {
+		$read = $line('looked', array('tool' => 'search_records', 'reading' => $kind, 'by' => PG_SITE_KEEPER_ID));
+		pg_assert_same(1, count($read['detail']), $kind);
+		$searched[] = $read['detail'][0];
+	}
+
+	pg_assert_same(4, count(array_unique($searched)), 'the kind that was searched is named');
+	pg_assert_same(false, in_array(lang('Site records'), $searched, true));
+
 	foreach (workspace_assist_reading_all() as $reading) {
 		pg_assert_true(ws_assist_reading_label($reading[0], $reading[1]) !== '', $reading[0] . ' ' . $reading[1] . ' has its name');
 	}

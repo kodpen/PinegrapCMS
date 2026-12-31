@@ -458,7 +458,7 @@ function ws_keeper_after_web_open($job) { return true; }
 function ws_assist_gate() { return 'apply'; }
 function ws_keeper_after_web_given_up($args) { return false; }
 function ws_keeper_job_duty($job) { return array(); }
-function ws_keeper_after_web_asked($duty, $name, $args) { return array('forms' => array(3), 'query' => $args['query'] ?? ''); }
+function ws_keeper_after_web_asked($duty, $name, $args) { return array('forms' => array(3), 'query' => $args['query'] ?? '', 'every' => false); }
 function ws_outside_words_mark() {}
 function db_items($sql) { return array_map(function ($id) { return array('id' => $id, 'complete' => 1, 'submitted_timestamp' => 1000); }, array(9, 8, 7)); }
 function ws_keeper_site_texts($ids, $titles) { return array(9 => true, 7 => true); }
