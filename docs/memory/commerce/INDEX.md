@@ -173,6 +173,7 @@
 - calendar-reserve-occurrence.md: Which occurrence of a calendar event a visitor may reserve through reserve_calendar_event.php, why a posted number is checked, and when a series with shared places leaves the cart
 - calendar-separate-places-locked.md: Edit Event's "Manage Reservations Separately" switch cannot change while a placed order holds places of the event (#18560): what counts as sold, what the screen shows, what was left
 - campsite-summer-hunt.md: Bug hunt of a campsite's summer (2026-12-28, #22678): stays by the night, the levy and the meter on the bill, the kiosk, season guests; the ways the product has, fixed, read clean, left
+- cancelled-order-restored-hunt.md: Bug hunt of a cancelled order taken back with Restore Order (2026-12-31, PR #23932): what the cancel took and the restore gives back on every path, what was fixed, read clean and left
 - car-park-months-hunt.md: Bug hunt of a car park that rents places by the month (2026-12-28): forty places as a subscription, a firm on account, a changed plate, a refused card, a year given back, a deposit; clean, left
 - car-wash-prepaid-hunt.md: "Bug hunt of a car wash (2026-12-28, #22899): bookings by bay, prepaid cards, a coupon for every fifth wash, company fleets, the till; fixed, read clean, left"
 - card-brand-switches.md: How the checkout reads the accepted card brand switches (Visa, MasterCard, American Express, ...) and why American Express was never counted
