@@ -1,7 +1,16 @@
 <?php
-// Two requests of one visit pay the same order: runs what each leaves of the
-// order's stock hold, in a process of its own with the table as an array.
-// Prints the units held after each step as JSON.
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Two requests of one visit pay the same order: runs what each leaves of the
+ * order's stock hold, with the table as an array, and prints the units held
+ * after each step as JSON.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
 
 if (PHP_SAPI !== 'cli') {
 	exit;
