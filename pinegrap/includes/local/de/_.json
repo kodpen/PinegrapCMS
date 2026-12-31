@@ -3040,6 +3040,7 @@
     "{var:1} record not checked": "{var:1}-Eintrag nicht geprüft",
     "{var:1} record(s) as they were. Kept until {var:2}.": "{var:1} Datensatz/-sätze im früheren Stand. Aufbewahrt bis {var:2}.",
     "{var:1} record(s) of the old table could not be copied to the new one": "{var:1} Datensatz/Datensätze der alten Tabelle konnten nicht in die neue kopiert werden",
+    "{var:1} record(s) stay where they are: they were made before the contact number became its present contact's, so they belong to whoever had the number before.": "{var:1} Datensätze bleiben, wo sie sind: Sie entstanden, bevor die Kontaktnummer dem heutigen Kontakt gehörte, und gehören daher zu der Person, die die Nummer vorher hatte.",
     "{var:1} records": "{var:1} Datensätze",
     "{var:1} records are read and never changed": "{var:1} Datensätze werden gelesen und nie geändert",
     "{var:1} records are tied to the number of a deleted contact and are left out: it cannot be told whether they are this person's.": "{var:1} Datensätze gehören zur Nummer eines gelöschten Kontakts und werden ausgelassen: Es lässt sich nicht sagen, ob sie zu dieser Person gehören.",

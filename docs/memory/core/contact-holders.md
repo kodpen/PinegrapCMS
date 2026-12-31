@@ -11,7 +11,7 @@ module: contacts, contact_merge_move
 - Also `ws_personal_plans` (a person's own plan made for a customer, erase `find`: set to 0; `workspace/workspace-personal-plan-customer.md`) and `volunteers` (move, erase `find`: deleted; `core/volunteer-store.md`), `contact_tax_exemptions` (same).
 
 ## What does the merge do with each?
-- `move`: `pg_contact_holders_move()` re-points the merged contacts' rows to the contact that stays, before they are deleted.
+- `move`: `pg_contact_holders_move()` re-points the merged contacts' rows, before they are deleted; older ones stay (`contact-merge-earlier-holder.md`; optional key `day`).
 - `one` (`erp_accounts`): a group of duplicates where more than one contact has an ERP account is not merged at all (`pg_contact_merge_conflicts()`); `merge_contacts($contacts, &$refused)` counts it and both contact screens add a notice. One account only: re-pointed.
 - `cells` (`ws_wtable_cells`): `pg_contact_holders_move_wtable_cells()` narrows rows with `LIKE '%:id,%'`/`'%:id}%'`, the pure `pg_contact_wtable_cells_moved()` re-points only `{kind:'contact', id}` links (a deleted column's leftover cell read as a link; person cells, `user_account` and `erp_account` links stay), each row written on its revision (+1, `updated_at`), re-read up to 3 times, no flow row event.
 - `groups`: `pg_contact_merge_groups_write()`. `keep` (`consent_log`): left as it is, proof of what that record answered; an SMS refusal is recorded again for the kept contact. `survivor` (`user`): a contact a user holds always stays.
@@ -25,7 +25,7 @@ module: contacts, contact_merge_move
 - Not covered by the test: a typed column under another name (`record_id` with a new kind). Add by hand.
 
 ## What about the ERP mirror?
-- `mirror` (`erp_accounts`: `contacts.erp_account_id`, as `erp_account_link_contact()` keeps it): set on the contact that stays when the account moves to it. #2591 moved the account without it, so the survivor showed no account (fixed in #2620).
+- `mirror` (`erp_accounts`: `contacts.erp_account_id`, as `erp_account_link_contact()` keeps it): set on the contact that stays when the account moves to it.
 
 ## Which columns does the merge read?
 - `pg_contact_merge_select()`, one list for both merge screens (`core/contact-merge-columns.md`).

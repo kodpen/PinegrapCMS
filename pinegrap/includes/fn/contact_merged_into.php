@@ -9,6 +9,11 @@
  * merged away and, in the same request, a merge line for the one that stays
  * with the numbers in merged_ids (pg_contact_merge_audit()).
  *
+ * The number itself may have been somebody else's before. A merge leaves the
+ * records of an earlier holder where they are (pg_contact_merge_left()), so a
+ * record is followed by its day: only when the contact merged away already
+ * had the number then.
+ *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
  * @copyright   2017–2026 Kodpen
@@ -70,14 +75,30 @@ function pg_contact_merged_into_follow($contact_id, $step, $there)
  * it was merged into, 0 when it was deleted, was never there, or the trail
  * no longer reaches back to the merge.
  *
- * @param int $contact_id
+ * @param int      $contact_id
+ * @param int|null $at  when the record that names it was made, so that one of
+ *                      an earlier holder of the number stands for nobody;
+ *                      null for a number that is not a record's
  * @return int
  */
-function pg_contact_merged_into($contact_id)
+function pg_contact_merged_into($contact_id, $at = null)
 {
-    return pg_contact_merged_into_follow($contact_id, function ($id) {
+    return pg_contact_merged_into_follow($contact_id, function ($id) use (&$at) {
         if (!pg_audit_ready()) {
             return 0;
+        }
+
+        if ($at !== null) {
+            $line = pg_contact_since_line((array) db_items("SELECT id, created_at, request_id, label, before_json FROM audit_log WHERE (entity_type = 'contact') AND (action = 'delete') AND (entity_id = '" . (int) $id . "') ORDER BY id"), (int) $at);
+
+            if (($line === null) || ((string) $line['request_id'] === '')) {
+                return 0;
+            }
+
+            // The record went on with its contact on the day of the merge.
+            $at = max((int) $at, (int) $line['created_at']);
+
+            return pg_contact_merged_into_pick($id, (array) db_items("SELECT entity_id, after_json FROM audit_log WHERE (request_id = '" . e($line['request_id']) . "') AND (entity_type = 'contact') AND (action = 'merge')"));
         }
 
         return pg_contact_merged_into_pick($id, (array) db_items(
@@ -87,7 +108,7 @@ function pg_contact_merged_into($contact_id)
                 AND (merged.entity_type = 'contact') AND (merged.action = 'merge')
             WHERE (gone.entity_type = 'contact') AND (gone.entity_id = '" . (int) $id . "') AND (gone.action = 'delete')
                 AND (gone.request_id <> '') AND (merged.after_json LIKE '%merged_ids%" . (int) $id . "%')"));
-    }, function ($id) {
-        return (int) db_value("SELECT COUNT(*) FROM contacts WHERE id = '" . (int) $id . "'") > 0;
+    }, function ($id) use (&$at) {
+        return (($at === null) || pg_contact_since_holds($id, (int) $at)) && (int) db_value("SELECT COUNT(*) FROM contacts WHERE id = '" . (int) $id . "'") > 0;
     });
 }
