@@ -63,5 +63,5 @@ function test_upload_folder_of_an_option_and_what_the_screens_say()
 	}
 
 	pg_assert_contains("] = pg_form_upload_folder_for_save(", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/custom_form.php'), 'the writer of a designed form asks it');
-	pg_assert_contains('pg_form_upload_folder_refused_text()', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_screen.php'), 'the designer says it');
+	pg_assert_contains('pg_form_upload_folder_refused_text()', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/form_widget_settle.php'), 'the designer says it');
 }
