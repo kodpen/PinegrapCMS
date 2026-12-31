@@ -356,3 +356,56 @@ $all[] = array("id" => 9, "amount" => 500, "amount_base" => 500); $own = 0;
 $out[] = array_merge(array(0), $sums(true));
 echo json_encode($out);')), true), 'an invoice of one order, one of several, and before that one is paid');
 }
+
+// My Invoices of the customer: the real list over the real orders, with the
+// open amount and the days of the aging rows the staff's reminders read too.
+function test_erp_shared_invoice_money_my_invoices_asks_what_the_reminders_ask()
+{
+	erp_shared_invoice_money_test_check(<<<'PHP'
+foreach (array('account_id INTEGER DEFAULT 11', 'issue_date TEXT DEFAULT "2026-01-05"', 'due_date TEXT DEFAULT "2026-01-20"', 'currency TEXT DEFAULT "USD"', 'grand_total_base INTEGER') as $column) {
+	db('ALTER TABLE erp_invoices ADD COLUMN ' . $column);
+}
+db('ALTER TABLE orders ADD COLUMN order_date INTEGER DEFAULT 0');
+db('ALTER TABLE orders ADD COLUMN type TEXT DEFAULT ""');
+db('ALTER TABLE orders ADD COLUMN po_number TEXT DEFAULT ""');
+db("INSERT INTO erp_invoices (id, order_id, full_number, grand_total) VALUES (8, 0, 'TYPED', 900), (9, 0, 'LATER', 77000)");
+db("UPDATE erp_invoices SET grand_total_base = grand_total * 2");
+db("UPDATE erp_invoices SET issue_date = '2999-01-01' WHERE id = 9");
+db("INSERT INTO erp_invoice_items (invoice_id, order_id, line_no) VALUES (8, 0, 1), (9, 1, 1), (9, 2, 2), (9, 3, 3)");
+function erp_aging_due_sql($alias) { return $alias . '.due_date'; }
+function erp_aging_invoices($direction, $day, $filters = array()) {
+	$rows = db_items("SELECT *, grand_total - paid_total AS open, (grand_total - paid_total) * 2 AS open_base FROM erp_invoices WHERE issue_date < '2999' AND doc_type = 'invoice' AND paid_total < grand_total ORDER BY id");
+	return array_map(function ($row) { return $row + array('days' => $GLOBALS['days']); }, $rows);
+}
+function erp_invoice_returned_total($id) { return 0; }
+function erp_opening_lines_joined($rows, $today, $accounts) { return $rows; }
+pg_test_stand_in_files(array('/includes/fn/erp_opening_lines.php'));
+require_once $pg_dir . '/includes/fn/order_return_paid.php';
+require_once $pg_dir . '/includes/erp/notify.php';
+require_once $pg_dir . '/includes/erp/storefront.php';
+$days = 12;
+$list = function () {
+	$seen = array();
+	foreach (erp_storefront_documents(11) as $row) { $seen[$row['id']] = array($row['open'], $row['open_base'], $row['days'], $row['state']); }
+	$aged = erp_aging_invoices('sales', '');
+	$staff = array_column(erp_overdue_unpaid_documents($aged, erp_overdue_orders($aged)), 'open', 'id');
+	return array($seen[5], ($staff[5] ?? 0) === $seen[5][0], $seen[6], $seen[8], $seen[9][0], count($seen));
+};
+$out = array($list());
+db('UPDATE orders SET paid_at = 1000 WHERE id = 2');
+$out[] = $list();
+$days = 0;
+$out[] = $list();
+receipt(5, 30000);
+$out[] = $list();
+db('UPDATE orders SET paid_at = 1000 WHERE id IN (1, 3)');
+$out[] = $list();
+PHP
+, array(
+		array(array(77000, 154000, 12, 'overdue'), true, array(5000, 10000, 12, 'overdue'), array(900, 1800, 12, 'overdue'), 77000, 4),
+		array(array(53000, 106000, 12, 'overdue'), true, array(5000, 10000, 12, 'overdue'), array(900, 1800, 12, 'overdue'), 53000, 4),
+		array(array(53000, 106000, 0, 'open'), true, array(5000, 10000, 0, 'open'), array(900, 1800, 0, 'open'), 53000, 4),
+		array(array(47000, 94000, 0, 'partial'), true, array(5000, 10000, 0, 'open'), array(900, 1800, 0, 'open'), 53000, 4),
+		array(array(0, 0, 0, 'paid'), true, array(5000, 10000, 0, 'open'), array(900, 1800, 0, 'open'), 0, 4),
+	), 'one of three paid through a service, a receipt beside it, all of them paid; an invoice of one order and a typed one as they were');
+}
