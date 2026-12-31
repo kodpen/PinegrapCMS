@@ -120,10 +120,10 @@ function db($sql) {
 			}
 		}
 		allow($m[1], $m[2], $m[3], $m[4], $m[5]); db::$hit = 1;
-	} elseif (preg_match("/^DELETE FROM ws_standing_leaves WHERE id = '(\d+)'/", $sql, $m)) {
-		db::$hit = isset($GLOBALS['leaves'][$m[1]]) ? 1 : 0; unset($GLOBALS['leaves'][$m[1]]);
 	} elseif (preg_match("/^UPDATE ws_agents SET .*?\bapp_id = '(\d+)'.* WHERE id = '(\d+)'/s", $sql, $m)) {
 		$GLOBALS['agents'][$m[2]] = $m[1];
+	} elseif (preg_match("/^DELETE FROM ws_standing_leaves WHERE id = '(\d+)'/", $sql, $m)) {
+		db::$hit = isset($GLOBALS['leaves'][$m[1]]) ? 1 : 0; unset($GLOBALS['leaves'][$m[1]]);
 	}
 	return true;
 }
