@@ -17,6 +17,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_reading.php');
+
 /**
  * Whether a person's words name the Site keeper, in a language of the panel.
  * Pure.
@@ -199,11 +201,12 @@ function ws_keeper_asked_said($state, $words, $asker)
  */
 function ws_keeper_asked_above($said, $text)
 {
-    $plain = function ($words) {
-        return preg_replace('/\s+/u', ' ', trim((string) $words));
+    $read = true;
+    $plain = function ($words) use (&$read) {
+        return ws_keeper_reading('replace', '/\s+/u', trim((string) $words), $read, ' ');
     };
 
-    if (($said === '') || (strpos($plain($text), $plain($said)) !== false)) {
+    if (($said === '') || ((strpos($plain($text), $plain($said)) !== false) && $read)) {
         return $text;
     }
 

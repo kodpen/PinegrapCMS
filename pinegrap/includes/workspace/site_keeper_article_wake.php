@@ -49,7 +49,9 @@ function ws_keeper_article_matter($duty, $id)
  */
 function ws_keeper_article_of($wake)
 {
-    return (preg_match('/\Aform:([1-9][0-9]*)\z/', (string) $wake['note'], $found) && ((string) $wake['matter'] === ws_keeper_article_matter((string) $wake['duty'], (int) $found[1]))) ? (int) $found[1] : 0;
+    $id = (strncmp((string) $wake['note'], 'form:', 5) === 0) ? (string) substr((string) $wake['note'], 5) : '';
+
+    return (ctype_digit($id) && ($id[0] !== '0') && ((string) $wake['matter'] === ws_keeper_article_matter((string) $wake['duty'], (int) $id))) ? (int) $id : 0;
 }
 
 /**
@@ -92,7 +94,8 @@ function ws_keeper_article_wake_set($job, $change, $now)
 
     $keeper = ws_site_keeper();
     $id = (int) db_value("SELECT record_id FROM ws_ai_changes WHERE id = '" . (int) $change['id'] . "'");
-    $duty = (string) preg_replace('/^d_/', '', (string) $job['node_id']);
+    $box = (string) $job['node_id'];
+    $duty = (strncmp($box, 'd_', 2) === 0) ? (string) substr($box, 2) : $box;
 
     if (($id <= 0) || !ws_site_keeper_acts($keeper) || !ws_keeper_article_waits($job, $id, $now)) {
         return false;

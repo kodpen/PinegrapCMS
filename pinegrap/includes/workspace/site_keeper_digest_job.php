@@ -28,6 +28,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_digest.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/digest_ai.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/digest_sheet.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_reading.php');
 
 /** Days the keeper's own part looks back at most, after days with no digest. */
 define('WS_KEEPER_DIGEST_DAYS', 7);
@@ -84,7 +85,8 @@ function ws_keeper_digest_left_line($left)
 }
 
 /**
- * The sheet's rows without the records the duty may never touch. Pure.
+ * The sheet's rows without the records the duty may never touch, and without
+ * a row whose tag was not read. Pure.
  *
  * @param array[]  $rows  ws_digest_sheet()
  * @param callable $never fn(string $type, int $id): bool
@@ -93,7 +95,9 @@ function ws_keeper_digest_left_line($left)
 function ws_keeper_digest_rows($rows, $never)
 {
     return array_values(array_filter((array) $rows, function ($row) use ($never) {
-        return !preg_match('/\A<#([a-z_]+):([0-9]+)>\z/', (string) $row['tag'], $tag) || !call_user_func($never, $tag[1], (int) $tag[2]);
+        $tag = ws_keeper_reading('match', '/\A<#([a-z_]+):([0-9]+)>\z/', $row['tag'], $read);
+
+        return $read && (!$tag || !call_user_func($never, $tag[1], (int) $tag[2]));
     }));
 }
 

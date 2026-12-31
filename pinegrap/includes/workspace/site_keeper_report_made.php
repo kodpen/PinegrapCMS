@@ -19,6 +19,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_reading.php');
+
 /** Letters of a title in a mail or on a card, at most. */
 define('WS_KEEPER_MADE_TITLE', 120);
 
@@ -107,7 +109,7 @@ function ws_keeper_made_link_pattern()
  * a web or mail address, a quotation mark that closes its own or an unseen
  * character. An address beside the title goes alone; one inside it would
  * leave a torn sentence, so there is no title then, nor where no letter or
- * figure is left. Pure.
+ * figure is left or the title was not read to its end. Pure.
  *
  * @param mixed $title
  * @return string
@@ -115,11 +117,16 @@ function ws_keeper_made_link_pattern()
 function ws_keeper_made_title_clean($title)
 {
     $text = html_entity_decode(strip_tags((string) $title), ENT_QUOTES, 'UTF-8');
-    $text = trim((string) preg_replace(array('/[\s\p{Z}]+/u', '/\p{C}+/u'), array(' ', ''), $text));
+    $text = trim(ws_keeper_reading('replace', '/\p{C}+/u', ws_keeper_reading('replace', '/[\s\p{Z}]+/u', $text, $read, ' '), $read, ''));
     $link = ws_keeper_made_link_pattern();
-    $text = trim((string) preg_replace(array('~\s*[(\[]\s*' . $link . '\s*[)\]]~iu', '~\s+[-–—|·]\s+' . $link . '$~iu', '~^' . $link . '\s*[-–—|·]\s+~iu', '~^(?:[\p{L}\p{N}-]+\.)+\p{L}{2,}:\s+~u'), '', $text));
 
-    if (!preg_match('/[\p{L}\p{N}]/u', $text) || preg_match('~' . $link . '~iu', $text)) {
+    foreach (array('~\s*[(\[]\s*' . $link . '\s*[)\]]~iu', '~\s+[-–—|·]\s+' . $link . '$~iu', '~^' . $link . '\s*[-–—|·]\s+~iu', '~^(?:[\p{L}\p{N}-]+\.)+\p{L}{2,}:\s+~u') as $beside) {
+        $text = ws_keeper_reading('replace', $beside, $text, $read, '');
+    }
+
+    $text = trim($text);
+
+    if (!ws_keeper_reading('match', '/[\p{L}\p{N}]/u', $text, $read) || ws_keeper_reading('match', '~' . $link . '~iu', $text, $read) || !$read) {
         return '';
     }
 

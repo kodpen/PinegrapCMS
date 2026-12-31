@@ -15,8 +15,8 @@ module: memory_secret_status, privacy_own_memory
 - A line is a pointer, not a proof: what stands here does not count as read in the run.
 
 ## What is refused?
-- What the memory others read refuses (keys, passwords, cards, e-mail addresses, phones), the name of a customer whose order or contact the run opened, a piece of the duty's own text, a record the run did not open.
-- The check is `ws_keeper_line_refusal()` of `site_keeper_written.php`, which needs no notebook; a wake's note asks it too.
+- What the memory others read refuses (keys, passwords, cards, e-mail addresses, phones), the name of a customer whose order or contact the run opened, a piece of the duty's own text, a record the run did not open. Nor is one not read to its end kept (`site-keeper-checks-unread-kept.md`).
+- The check is `ws_keeper_line_refusal()` (`site_keeper_written.php`); a wake's note asks it too.
 - Not caught: a name the run did not read on an order or a contact, or half of it.
 
 ## What of words from outside?
