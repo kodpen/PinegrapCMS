@@ -123,7 +123,7 @@ function pg_subscription_change_form($id, $product_id, $quantity, $by_shop = fal
         }, $products),
         'product'  => $product_id,
         'quantity' => $quantity,
-        'refusal'  => ($code !== '') ? pg_subscription_change_refusal_text($code, $product) : '',
+        'refusal'  => pg_subscription_change_form_refusal_text($code, $product, $asked),
         'summary'  => '',
         'lines'    => array(),
         'blocks'   => array(),
@@ -152,6 +152,23 @@ function pg_subscription_change_form($id, $product_id, $quantity, $by_shop = fal
     }
 
     return $form;
+}
+
+/**
+ * Why the form cannot be saved as it stands. The form opens on the product
+ * renewed now, which is not among the choices when its form asks for a file:
+ * nobody chose it, so another one is asked for.
+ *
+ * @param string     $code    pg_subscription_change_refusal_text()'s, '' for none
+ * @param array|null $product the product looked at
+ * @param bool       $asked   whether it was chosen
+ * @return string plain text
+ */
+function pg_subscription_change_form_refusal_text($code, $product, $asked)
+{
+    return (($code === 'product') && !$asked)
+        ? lang('The quantity of the current product cannot be changed here. Choose another product to see what it costs.')
+        : pg_subscription_change_refusal_text($code, $product);
 }
 
 /**
