@@ -22,6 +22,7 @@ if (PHP_SAPI !== 'cli') {
 }
 
 define('PG_FUNCTIONS_DIR', dirname(dirname(__DIR__)) . '/pinegrap');
+require(__DIR__ . '/contact_since_none.php');
 define('BASE_CURRENCY_CODE', 'TRY');
 
 $pg_staff_db = new SQLite3(':memory:');

@@ -416,7 +416,7 @@ function pg_volunteer_shift_get($programme_id, $shift_id)
         INNER JOIN volunteers ON volunteers.id = volunteer_signups.volunteer_id
         LEFT JOIN contacts ON (contacts.id = volunteers.contact_id)" . pg_contact_since_sql('volunteers', null) . "
         WHERE volunteer_signups.shift_id = '" . $shift['id'] . "' ORDER BY volunteer_signups.created_at, volunteer_signups.id") as $signup) {
-        $signup['name'] = _pg_volunteer_row_name($signup);
+        $signup['name'] = _pg_volunteer_row_name($signup) ?: lang('No name');
         $shift['signups'][] = $signup;
 
         if (in_array($signup['state'], array('signed', 'waiting'), true)) {

@@ -53,6 +53,12 @@ function test_contact_since_sends()
 	pg_assert_same(array($cem . '/0', '/0', 'typed@example.test/7'), $got['flow_order'], 'a flow about an order');
 	pg_assert_same(array('', '', '+905550000007TR'), $got['sms_form'], 'an SMS about a submission');
 	pg_assert_same(array('', '', '+905550000007TR'), $got['sms_mail'], 'an SMS about a conversation');
+	foreach (array('order', 'form', 'mail') as $kind) {
+		pg_assert_same(array(0, 0, 7), $got['group_' . $kind], 'the contact a flow puts in a group: ' . $kind);
+	}
+
+	pg_assert_same(array(301, 304), $got['cancelled'], 'a due message is held against the orders of the holder it was made for');
+	pg_assert_same(array(9), $got['no_order'], 'an earlier holder\'s last order starts nothing');
 	pg_assert_same(array('5550000001/0', '5550000001/0', '5550000001TR/7'), $got['whatsapp'], 'a WhatsApp message of a form: the number typed, read without today\'s holder\'s country');
 	pg_assert_same(array('+905550000001/', '/', '/+905550000007'), $got['overdue'], 'an overdue notice: the account\'s number, else nobody\'s');
 	pg_assert_same(array(

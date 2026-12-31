@@ -122,14 +122,14 @@ function pg_application_repeat_rows(array $program)
     $rows = array();
     $entry = null;
     $result = db_q("SELECT application_entries.id, application_entries.form_id, application_entries.decision, application_entries.mailed_at,
-            forms.reference_code, forms.user_id, forms.contact_id,
-            NOT ((1 = 1)" . pg_contact_since_sql('forms', null) . ") AS contact_earlier,
+            forms.reference_code, forms.user_id, contacts.id AS contact_id,
             user.user_email, user.user_role, user.user_manage_forms, user.user_contact, contacts.email_address AS contact_email,
-            form_fields.contact_field, form_fields.type AS field_type, form_data.id AS answer_id, form_data.data AS answer
+            form_fields.contact_field, form_fields.type AS field_type, form_data.id AS answer_id, form_data.data AS answer,
+            NOT ((1 = 1)" . pg_contact_since_sql('forms', null) . ") AS contact_earlier
         FROM application_entries
         INNER JOIN forms ON forms.id = application_entries.form_id
         LEFT JOIN user ON user.user_id = forms.user_id
-        LEFT JOIN contacts ON (contacts.id = forms.contact_id) AND (forms.contact_id > 0)
+        LEFT JOIN contacts ON (contacts.id = forms.contact_id) AND (forms.contact_id > 0)" . pg_contact_since_sql('forms', null) . "
         LEFT JOIN form_fields ON (form_fields.page_id = forms.page_id) AND ((form_fields.contact_field = 'email_address') OR (form_fields.type = 'email address'))
         LEFT JOIN form_data ON (form_data.form_id = forms.id) AND (form_data.form_field_id = form_fields.id)
         WHERE application_entries.program_id = ? AND " . pg_application_entry_counts_sql() . "

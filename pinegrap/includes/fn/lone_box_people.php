@@ -101,7 +101,7 @@ function pg_lone_box_ticks(array $user, array $fields, $where)
             " . pg_submission_typed_sql() . " AS typed
         FROM form_data
         INNER JOIN forms ON forms.id = form_data.form_id
-        LEFT JOIN contacts ON (contacts.id = forms.contact_id)" . pg_contact_since_sql('forms', null) . "
+        LEFT JOIN contacts ON contacts.id = forms.contact_id" . pg_contact_since_sql('forms', null) . "
         LEFT JOIN user sender ON (forms.user_id > 0) AND (sender.user_id = forms.user_id)
         LEFT JOIN contacts sender_contact ON sender_contact.id = sender.user_contact
         WHERE

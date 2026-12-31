@@ -26,6 +26,11 @@ if (!class_exists('PDO') || !in_array('sqlite', PDO::getAvailableDrivers(), true
 error_reporting(E_ALL & ~E_DEPRECATED);
 define('PG_FUNCTIONS_DIR', dirname(dirname(__DIR__)) . '/pinegrap');
 define('PG_VOLUNTEER_PASS_ROWS', 50);
+define('WS_FLOW_NO_ORDER_WINDOW', 2160000);
+define('WS_FLOW_NO_ORDER_PAGE', 500);
+define('WS_FLOW_NO_ORDER_PAGES', 10);
+define('WS_FLOW_STARTS_HOURLY', 100);
+define('WS_FLOW_MAX_OPEN_RUNS', 100);
 
 class db { public static $con; }
 
@@ -33,6 +38,7 @@ $sqlite = class_exists('Pdo\\Sqlite') ? 'Pdo\\Sqlite' : 'PDO';
 $pdo = new $sqlite('sqlite::memory:');
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 $pdo->{($sqlite === 'PDO') ? 'sqliteCreateFunction' : 'createFunction'}('UNIX_TIMESTAMP', function () { return 1000; });
+$pdo->{($sqlite === 'PDO') ? 'sqliteCreateFunction' : 'createFunction'}('NOW', function () { return '2026-12-03 10:00:00'; });
 $pdo->{($sqlite === 'PDO') ? 'sqliteCreateFunction' : 'createFunction'}('IF', function ($test, $yes, $no) { return $test ? $yes : $no; }, 3);
 $log = array();
 $sent = array();
@@ -109,6 +115,16 @@ function ws_flow_marketplace_buyer($kind, $row) { return false; }
 function ws_step_sms_phone_of($kind, $row) { return is_array($row) ? (string) ($row['mobile_phone'] ?? '') : ''; }
 function pg_sms_contact_countries($row) { return array_filter(array((string) ($row['home_country'] ?? ''), (string) ($row['business_country'] ?? ''))); }
 function pg_sms_number($phone, $countries) { return $phone . implode('', $countries); }
+function ws_channel($id) { return array('id' => $id); }
+
+// Customers who have not ordered: who a flow would start about.
+function pg_customer_rhythm_disabled_contacts($contacts, $accounts) { return array(); }
+function ws_flow_no_order_started_where($order_ids) { return '1 = 1'; }
+function ws_flow_no_order_refusal($viewer) { return ''; }
+function ws_flow_anchor_normalize($kind, $config) { return array('days' => 30); }
+function ws_flow_builder_kind($viewer) { return 'staff'; }
+function ws_viewer_contacts_open($viewer, $ids) { return $ids; }
+function ws_flow_no_order_start($flow, $version, $trigger, $fill, $pick) { $GLOBALS['started'][] = (int) $pick['contact_id']; return 1; }
 
 // Follow-ups and moved tickets hand their mail to the one function that makes
 // automatic e-mails.
@@ -150,11 +166,14 @@ _take('includes/fn/event_ticket_move.php', array('pg_event_ticket_move_campaigns
 _take('includes/fn/whatsapp_forms.php', array('pg_whatsapp_form_message'));
 _take('includes/workspace/flow_mail_person.php', array('ws_flow_mail_person'));
 _take('includes/workspace/flow_sms_box.php', array('ws_step_sms_person'));
+_take('includes/workspace/flow_contact_group.php', array('ws_step_contact_group_run_contact'));
+_take('includes/fn/calendar_event_changed.php', array('pg_calendar_event_messages_unreserved_sql', 'pg_calendar_event_messages_unreserved', 'pg_calendar_event_messages_cancel_unreserved'));
+_take('includes/workspace/flow_no_order.php', array('ws_flow_no_order_scan', 'ws_flow_no_order_last', 'ws_flow_no_order_enabled', 'ws_flow_no_order_pick', 'ws_flow_no_order_budget', 'ws_flow_no_order_start_key', 'ws_flow_no_order_crossed'));
 
 foreach (array(
 	'audit_log (id INTEGER PRIMARY KEY, created_at INT, entity_type, entity_id INT, action, label, before_json)',
 	'contacts (id INT, email_address, first_name, last_name, mobile_phone, home_country, business_country, opt_in INT)',
-	'orders (id INT, contact_id INT, order_date INT, billing_email_address, user_id INT, type, status, legal_acceptance, order_number)',
+	'orders (id INT, contact_id INT, order_date INT, billing_email_address, user_id INT, type, status, legal_acceptance, order_number, follows_kind DEFAULT \'\')',
 	'order_items (id INT, order_id INT, calendar_event_id INT, recurrence_number INT, quantity INT)',
 	'user (user_id INT, user_email, user_role INT, user_manage_forms, user_contact INT, user_created INT)',
 	'forms (id INT, contact_id INT, submitted_timestamp INT, user_id INT, ip_address INT, order_id INT, reference_code)',
@@ -168,6 +187,8 @@ foreach (array(
 	'volunteer_programmes (id INT)',
 	'ws_mail_conversations (id INT, contact_id INT, customer_email, channel_id INT, created_at INT)',
 	'ws_channels (id INT)',
+	'ws_flow_runs (id INT, flow_id INT, status, started_at INT, actor_id INT, start_key)',
+	'calendar_events (id INT, name)',
 	'page (page_id INT, page_name)',
 	"email_campaign_profiles (id INT, name, subject, format DEFAULT 'plain_text', body, page_id INT, from_name, from_email_address, reply_email_address, bcc_email_address,
 		schedule_time DEFAULT '00:00:00', schedule_length INT DEFAULT 0, schedule_unit DEFAULT 'days', schedule_period DEFAULT 'after', schedule_base DEFAULT 'action', purpose DEFAULT 'transactional',
@@ -181,9 +202,11 @@ foreach (array(
 
 $pdo->exec("INSERT INTO audit_log VALUES (1, 500, 'contact', 7, 'delete', 'cem@example.test', '{}')");
 $pdo->exec("INSERT INTO contacts VALUES (7, 'ada@example.test', 'Ada', 'Holder', '+905550000007', 'TR', '', 1)");
+$pdo->exec("INSERT INTO audit_log VALUES (2, " . (time() - 10 * 86400) . ", 'contact', 8, 'delete', '', '{}')");
+$pdo->exec("INSERT INTO contacts (id, email_address) VALUES (8, 'eight@example.test'), (9, 'nine@example.test')");
 $pdo->exec("INSERT INTO user VALUES (1, 'staff@example.test', 1, 'yes', 0, 1)");
 // 1: the earlier holder's with an address of its own, 2: without, 3: today's.
-$pdo->exec("INSERT INTO orders VALUES (1, 7, 100, 'cem@example.test', 0, 'local', 'complete', '', '1'), (2, 7, 100, '', 0, 'local', 'complete', '', '2'), (3, 7, 900, 'typed@example.test', 0, 'local', 'complete', '', '3')");
+$pdo->exec("INSERT INTO orders (id, contact_id, order_date, billing_email_address, user_id, type, status, legal_acceptance, order_number) VALUES (1, 7, 100, 'cem@example.test', 0, 'local', 'complete', '', '1'), (2, 7, 100, '', 0, 'local', 'complete', '', '2'), (3, 7, 900, 'typed@example.test', 0, 'local', 'complete', '', '3')");
 $pdo->exec("INSERT INTO order_items VALUES (1, 1, 40, 0, 1), (2, 2, 40, 0, 1), (3, 3, 40, 0, 1)");
 $pdo->exec("INSERT INTO forms VALUES (1, 7, 100, 1, 0, 0, 'A'), (2, 7, 100, 1, 0, 0, 'B'), (3, 7, 900, 1, 0, 0, 'C')");
 $pdo->exec("INSERT INTO form_fields VALUES (1, '', 'email address')");
@@ -266,6 +289,12 @@ foreach (array('order', 'form', 'mail') as $kind) {
 	});
 }
 
+foreach (array('order', 'form', 'mail') as $kind) {
+	$out['group_' . $kind] = each_record(function ($id) use ($kind) {
+		return ws_step_contact_group_run_contact(array('id' => 1), array('subject_type' => $kind, 'subject_id' => $id));
+	});
+}
+
 foreach (array('form', 'mail') as $kind) {
 	$out['sms_' . $kind] = each_record(function ($id) use ($kind) {
 		return ws_step_sms_person(array('id' => 1), array('subject_type' => $kind, 'subject_id' => $id))['number'];
@@ -298,5 +327,23 @@ $accounts = array();
 $followups = false;
 eval(substr($source, $start, strpos($source, "\n    }\n", $start) - $start));
 $out['overdue'] = array_map(function ($account) { return $account['phone'] . '/' . $account['contact_mobile']; }, array_values($accounts));
+
+// Due messages of dates 1 and 2 of event 41. Date 1: the earlier holder gave
+// the place back, today's holds one. Date 2: the other way round.
+$pdo->exec("INSERT INTO orders (id, contact_id, order_date, status) VALUES (21, 7, 100, 'cancelled'), (22, 7, 900, 'complete'), (23, 7, 100, 'complete'), (24, 7, 900, 'cancelled')");
+$pdo->exec("INSERT INTO order_items VALUES (21, 21, 41, 1, 1), (22, 22, 41, 1, 1), (23, 23, 41, 2, 1), (24, 24, 41, 2, 1)");
+$pdo->exec("INSERT INTO email_campaigns (id, action, action_item_id, calendar_event_recurrence_number, status, created_timestamp, start_time) VALUES
+	(301, 'calendar_event_reserved', 41, 1, 'ready', 100, '2026-12-01'), (302, 'calendar_event_reserved', 41, 1, 'ready', 900, '2026-12-01'),
+	(303, 'calendar_event_reserved', 41, 2, 'ready', 100, '2026-12-01'), (304, 'calendar_event_reserved', 41, 2, 'ready', 900, '2026-12-01')");
+$pdo->exec("INSERT INTO email_recipients (email_campaign_id, email_address, contact_id) VALUES (301, 'cem@example.test', 7), (302, 'ada@example.test', 7), (303, 'cem@example.test', 7), (304, 'ada@example.test', 7)");
+pg_calendar_event_messages_cancel_unreserved('');
+$out['cancelled'] = array_map('intval', db_values("SELECT id FROM email_campaigns WHERE status = 'cancelled' ORDER BY id"));
+
+// The last order of contact 8's number is an earlier holder's, contact 9's
+// is their own.
+$started = array();
+$pdo->exec("INSERT INTO orders (id, contact_id, order_date, status) VALUES (31, 8, " . (time() - 32 * 86400) . ", 'complete'), (32, 9, " . (time() - 32 * 86400) . ", 'complete')");
+ws_flow_no_order_scan(array('id' => 1), array('id' => 1, 'name' => 'F'), array(), array('config' => array()), array());
+$out['no_order'] = $started;
 
 echo json_encode($out);

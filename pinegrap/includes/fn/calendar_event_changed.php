@@ -527,9 +527,10 @@ function pg_calendar_event_messages_cancel_gone($log_user)
  * whole. A person without any such order (one written by hand, an order
  * deleted since) is left as it is.
  *
- * @return string SELECT id, name
+ * @param string $of a condition of the orders, ' AND …'
+ * @return string SELECT id, name, contact_id, created_timestamp
  */
-function pg_calendar_event_messages_unreserved_sql()
+function pg_calendar_event_messages_unreserved_sql($of = '')
 {
     $due = "order_items.calendar_event_id IN (
                 SELECT due.action_item_id
@@ -543,9 +544,9 @@ function pg_calendar_event_messages_unreserved_sql()
             WHERE
                 (order_items.calendar_event_id = email_campaigns.action_item_id)
                 AND (order_items.recurrence_number = email_campaigns.calendar_event_recurrence_number)
-                AND (orders.contact_id = email_recipients.contact_id)" . pg_order_item_active_sql();
+                AND (orders.contact_id = email_recipients.contact_id)" . $of . pg_order_item_active_sql();
 
-    return "SELECT DISTINCT email_campaigns.id, calendar_events.name
+    return "SELECT DISTINCT email_campaigns.id, calendar_events.name, email_recipients.contact_id, email_campaigns.created_timestamp
         FROM email_campaigns
         INNER JOIN email_recipients ON email_recipients.email_campaign_id = email_campaigns.id
         LEFT JOIN calendar_events ON calendar_events.id = email_campaigns.action_item_id
@@ -562,6 +563,34 @@ function pg_calendar_event_messages_unreserved_sql()
 }
 
 /**
+ * The rows of pg_calendar_event_messages_unreserved_sql(). Where a contact
+ * number was somebody else's before, a message is held against the orders of
+ * the holder it was made for.
+ *
+ * @return array[]
+ */
+function pg_calendar_event_messages_unreserved()
+{
+    $since = pg_contact_since_sql('orders', null);
+
+    if ($since === '') {
+        return (array) db_items(pg_calendar_event_messages_unreserved_sql());
+    }
+
+    $rows = array();
+
+    foreach (array(array(true, $since), array(false, ' AND NOT ((1 = 1)' . $since . ')')) as list($todays, $of)) {
+        foreach ((array) db_items(pg_calendar_event_messages_unreserved_sql($of)) as $row) {
+            if (pg_contact_since_holds($row['contact_id'], $row['created_timestamp']) === $todays) {
+                $rows[] = $row;
+            }
+        }
+    }
+
+    return $rows;
+}
+
+/**
  * Cancels the messages that are due for a reservation whose order was
  * cancelled or refunded whole: "your event is tomorrow" went to somebody who
  * holds no place. Asked by the campaign job before it picks recipients, so
@@ -574,7 +603,7 @@ function pg_calendar_event_messages_cancel_unreserved($log_user)
 {
     $cancelled = 0;
 
-    foreach ((array) db_items(pg_calendar_event_messages_unreserved_sql()) as $campaign) {
+    foreach (pg_calendar_event_messages_unreserved() as $campaign) {
         $result = db_q(
             "UPDATE email_campaigns
             SET status = 'cancelled', last_modified_user_id = '', last_modified_timestamp = UNIX_TIMESTAMP()
