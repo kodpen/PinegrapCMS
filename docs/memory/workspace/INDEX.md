@@ -843,6 +843,7 @@
 - mail-priority-triage-hunt.md: Bug hunt of a support conversation's priority and source and of Pinegrap AI's mail suggestion (PR #16924): what was fixed, what read clean, what was left
 - mail-prs.md: Which PR built each slice of Workspace e-mail: incoming e-mail G1-G8, the E-mails screen WM1-WM14, a chat's mail tools MT1-MT6, a mailbox's features IB1-IB14, menu pin and dashboard card IM1-IM3 [decision: decisions-made-workspace-29.md]
 - mail-push-endpoint.md: A later push endpoint for Workspace e-mail (G9, POST /workspace/mail/inbound): when it would come, its design, the push transport value that waits for it
+- mail-refused-recipient.md: A Workspace e-mail to several people that one of them did not get: the line under the card's state, who sees a Bcc address, the one notice, later tries, where it is kept, the API's not_delivered
 - mail-remind-later.md: Remind me later (IB10): the pane's menu and times, ws_mail_reminders, what leaves the person's list and comes back unread, the wake, inbox kind mail_remind, step 11.0.212 [decision: decisions-made-schema-21.md, decisions-made-workspace-29.md]
 - mail-reply-offer.md: Reply by e-mail for a mailbox that cannot send (#10083): drawn disabled with its reason on the card and in the E-mails pane, one test ws_mail_reply_blocked() shared with the send's check
 - mail-reply.md: Answering a Workspace e-mail by e-mail (WM7): the queued answer, Cc, Bcc, files, Reply to all, the drawer, route, headers and subject, the API's answer sent at once
