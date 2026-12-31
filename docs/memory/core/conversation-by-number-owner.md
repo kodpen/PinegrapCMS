@@ -8,7 +8,8 @@ module: privacy_number_talks
 - Architect (2026-12-31): its contact's or account's while that one exists, as every record found by a number (`tied-record-goes-by-owner.md`). The number does not take it for somebody else; it is counted (#23961).
 - One without a contact goes by the rule of the WhatsApp profile name (`number-names-counted.md`): a name that is none of the person's makes the number shared, and the conversation waits for the tick. An SMS conversation carries no name.
 - The name on a conversation of the person's contact is one of their profile names, on another number too.
-- One whose contact is gone or was merged away, and one an earlier holder of the contact number left, go with the number as before: their name asks nothing (`quiet`, `pg_privacy_talks_quiet()`).
+- Architect (2026-12-31): one whose contact was deleted or merged away, and one an earlier holder of the contact's number left, has no living owner. It is read as one without a contact, by the same functions. Reason: a tick is cheap beside giving out somebody else's conversation.
+- A caller that cannot ask (the passive contacts rule) leaves such a doubtful one and counts it, as the other records.
 - A number of one person alone: all of its conversations, no question.
 
 ## What of a conversation two people wrote in?
