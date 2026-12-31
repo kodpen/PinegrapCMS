@@ -272,7 +272,7 @@ description: Generated from the module field of the memory files: each includes/
 - `contact_merge_move`: [[bulk-edits-and-merge-hunt]], [[contact-holders]], [[contact-holders-flow-runs]], [[contact-merge-earlier-holder]]
 - `contact_merged_into`: [[contact-merged-into]], [[trade-fair-contacts-hunt]]
 - `contact_number`: [[contact-number]]
-- `contact_number_since`: [[contact-number-since]]
+- `contact_number_since`: [[contact-number-since]], [[contact-number-since-lists]]
 - `contact_of_person`: [[contact-of-person]], [[contact-of-person-names]], [[edit-contact-query-count]], [[family-shares-address-hunt]], [[member-moves-shared-address]]
 - `contact_order_list`: [[contact-orders-list]]
 - `contact_phone_search`: [[api-customers-phone]], [[contact-phone-search]]
