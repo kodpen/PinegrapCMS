@@ -179,7 +179,7 @@ foreach (array(11, 12, 21, 23, array(11, 22), array(12, 24, 24), 99, 0, -1, arra
 $out["named"] = array_map("intval", db_values("SELECT id FROM erp_invoices WHERE " . erp_invoice_of_orders_sql(21, "erp_invoices") . " ORDER BY id"));
 $pdo->exec("CREATE TABLE c (id INT, order_id INT, kind TEXT)");
 $pdo->exec("INSERT INTO c VALUES (70, 0, \'out\'), (71, 12, \'out\'), (72, 21, \'out\'), (73, 23, \'out\'), (74, 21, \'in\')");
-$out["joined"] = array_map("array_values", db_items("SELECT o.id + 0 AS a, o.invoice_id + 0 AS b FROM " . erp_invoices_of_rows_sql("c", "r.kind = \'out\'") . " o ORDER BY o.id, o.invoice_id"));
+$out["joined"] = array_map(function ($row) { return array_map("intval", array_values($row)); }, db_items("SELECT o.id + 0 AS a, o.invoice_id + 0 AS b FROM " . erp_invoices_of_rows_sql("c", "r.kind = \'out\'") . " o ORDER BY o.id, o.invoice_id"));
 $out["lines"] = count(preg_grep("/erp_invoice_items/", $asked));';
 	$run = erp_invoice_orders_test_run(true, $script);
 	$before = erp_invoice_orders_test_run(false, $script);
