@@ -1,0 +1,16 @@
+{
+"slug": "artifact-canvas",
+"meta": "",
+"ops": [
+{
+"op": "text",
+"old": "The texts are listed in the <strong>Images</strong> group of the Translations screen.",
+"new": "Write the translations under <strong>Languages</strong> in the canvas's top bar, or in the <strong>Images</strong> group of the Translations screen."
+},
+{
+"op": "text",
+"old": "and a page opened in the language shows it in place of the original. Until then the original is shown.",
+"new": "and a page opened in the language shows it in place of the original. Until then the original is shown. <a href=\"/translated-pictures#animations\">Animations and videos</a> you save from the canvas get their copies too."
+}
+]
+}

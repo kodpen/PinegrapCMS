@@ -1,0 +1,11 @@
+{
+"slug": "commerce",
+"meta": "",
+"ops": [
+{
+"op": "text",
+"old": "thirty days for example, and the longer of the two counts. The days run from the delivery.",
+"new": "thirty days for example, and the longer of the two counts. The days run from the delivery. An order keeps the period it was sold under: offer 60 days for the holidays, go back to 14 in January, and the December buyers still have their 60. Orders from before the update to 2026.11.0 follow the setting as it is now."
+}
+]
+}

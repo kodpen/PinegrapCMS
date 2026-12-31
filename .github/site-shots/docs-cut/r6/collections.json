@@ -1,0 +1,16 @@
+{
+"slug": "collections",
+"meta": "",
+"ops": [
+{
+"op": "part-after",
+"arg": [
+"show-related"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"show-languages\">In other languages</h3><p>On a site with more than one language, a new list or detail widget of a collection has <strong>Include the contents in translation</strong> switched on, so the items are translated with the rest of the site. <strong>Translated fields</strong> under it lets you leave a field out. A widget that shows each person only their own records starts with it off. More under <a href=\"/multilingual#editor-records\">Form records</a>.</p>",
+"ids": [
+"show-languages"
+]
+}
+]
+}

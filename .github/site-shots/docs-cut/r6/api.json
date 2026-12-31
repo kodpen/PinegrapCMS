@@ -1,0 +1,11 @@
+{
+"slug": "api",
+"meta": "",
+"ops": [
+{
+"op": "text",
+"old": "<strong>AI agent guide</strong> in the account menu, under Help &amp; Support, opens the guide as Markdown for the person signed in.",
+"new": "<strong>AI agent guide</strong> opens the guide as Markdown for the person signed in. The link is in the account menu under Help &amp; Support, in the foot of every panel screen, and as a robot icon in the button box that staff see in the corner of a site page. Unless the panel carries a private label, the foot also gives the address of this documentation for agents, <code>https://pinegrap.com/llms.txt</code>."
+}
+]
+}

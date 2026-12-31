@@ -1,0 +1,29 @@
+{
+"slug": "multilingual",
+"meta": "",
+"ops": [
+{
+"op": "text",
+"old": "A page opened in another language then shows that language's own picture in place of the original.",
+"new": "A page opened in another language then shows that language's own picture in place of the original. <a href=\"/translated-pictures#animations\">Animations and videos</a> saved from the canvas get their copies too."
+},
+{
+"op": "text",
+"old": "<strong>Languages</strong> in the top bar lists each language with its state, <strong>Draw</strong> and <strong>Draw all</strong>.",
+"new": "<strong>Languages</strong> in the top bar lists each language with its state, <strong>Texts</strong>, <strong>Draw</strong> and <strong>Draw all</strong>. <strong>Texts</strong> opens the words of the picture beside their translations, so you can <a href=\"/translated-pictures#texts-in-place\">write them there</a> and see the picture change."
+},
+{
+"op": "text",
+"old": "While it is off, which is the default, the records stay in the language they were written in: records are often what visitors wrote rather than what the site publishes.",
+"new": "While it is off, the records stay in the language they were written in. On an ordinary form that is how it starts, because its records are often what visitors wrote rather than what the site publishes."
+},
+{
+"op": "part-append",
+"arg": [
+"editor-records"
+],
+"html": "<p>From 2026.11.0, a new widget on a <a href=\"/collections\">collection</a> starts with the switch on. The exception is a widget that shows each person only their own records. Widgets you already have keep the setting they had.</p><p>Also from 2026.11.0, <strong>Translated fields</strong> under the switch lists the form's text fields, each with a switch of its own. Turn off what makes no sense in another language, a stock code for example, and its texts leave the translations. Two marks help you decide: <strong>Seems not to be shown by this widget</strong> and <strong>Only the staff sees this field</strong>. The switches belong to the form and hold for every widget that shows it, so you need the right to edit the form to change them.</p>",
+"ids": []
+}
+]
+}

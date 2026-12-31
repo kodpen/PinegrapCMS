@@ -1,0 +1,22 @@
+{
+"slug": "translated-pictures",
+"meta": "",
+"ops": [
+{
+"op": "text",
+"old": "<strong>Translate the words.</strong> Open <strong>Translations</strong>, choose the language, then <strong>Images</strong> under <strong>Other texts</strong>. Write the translations yourself, or press <strong>Translate pending</strong> to send them to the language's engine.",
+"new": "<strong>Translate the words.</strong> Press <strong>Languages</strong> in the canvas's top bar and write them there (<a href=\"#texts-in-place\">how it works</a>). Or open <strong>Translations</strong>, choose the language, then <strong>Images</strong> under <strong>Other texts</strong>; that is also where <strong>Translate pending</strong> sends them to the language's engine."
+},
+{
+"op": "section-append",
+"arg": [
+"check-languages"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"texts-in-place\">Write the translations in the canvas</h3><p>Press <strong>Texts</strong> on a language's row and it opens in place. On the left stands the source text with the name of its layer, on the right a box for its translation. A box with an amber edge is still empty. <strong>Same</strong> puts the source word into it, which is handy for a brand name.</p><p><strong>Save texts</strong> saves what you changed, and so does Ctrl+Enter (Cmd+Enter on a Mac). When that was the last missing text and a page is waiting for the picture, the picture is drawn right away. If a check refuses one of the texts, it stays in its box with the reason under it and the others are saved.</p><p>A text that also stands on a page is one text: change its translation here and it changes there too. Administrators, designers and managers write the translations. Somebody else who may edit the file can read them, with the boxes closed.</p><h3 class=\"text-xl mt-9 mb-3\" id=\"animations\">Animations and videos</h3><p>A GIF, APNG, WebP, MP4 or WebM saved from the canvas gets a copy in each language as well. What counts is the words that lie over its scenes. Subtitles, and words filmed inside a video clip, stay as they are.</p><p>A copy is made frame by frame. A short one is made in the background while a page of the control panel is open, or by the server where it can; for a video that takes ffmpeg on the hosting. A long one waits for you: open the saved animation from the File Manager, press <strong>Languages</strong>, then <strong>Draw</strong> on the language's row, and keep the window open until the bar is full. That can take minutes. <strong>Cancel</strong> stops it and keeps nothing.</p><p>There is no <strong>Correct by hand</strong> for an animation. Correct the text on the canvas it was made from, then save the animation again.</p>",
+"ids": [
+"texts-in-place",
+"animations"
+]
+}
+]
+}
