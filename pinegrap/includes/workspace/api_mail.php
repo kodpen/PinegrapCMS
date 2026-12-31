@@ -82,7 +82,7 @@ function ws_mail_api_routes()
             'returns'     => 'WorkspaceMailConversation',
             'summary'     => 'One e-mail conversation, with its mails',
             'description' => 'A conversation of a channel the owner reads, with its mails oldest first (at most ' . WS_API_MAIL_ITEMS_MAX . ', the newest kept): direction in is the customer\'s, out the team\'s. A text cut by text_max has text_cut true; GET /workspace/mail/items/{id} reads one mail whole, and its HTML part (has_html) with include_html. files are the attachments taken in: fetch one with GET /workspace/messages/{message_id}/file/content.' . $untrusted,
-            'details'     => 'Mails: what the customer wrote (direction in; verified when the mailbox\'s checking server vouched for the sender), the team\'s answers (direction out, user_id the writer, bcc whom it was copied to in secret), the mailbox\'s automatic answer (automatic), an answer written in a mail program and read from the mailbox\'s Sent folder (direction out, send_state external, user_id null) and a delivery failure of an answer (bounce, its text the receiving server\'s words). Each mail\'s text is whole unless text_max cuts it. An answer\'s text is what its writer typed: the name, the Signature and the quote are added when it leaves. Each file is the file of a message under the card; GET /workspace/messages/{message_id}/file gives its bytes. refused_files names attachments that were not taken in. outside is true for mail that came from outside the team.',
+            'details'     => 'Mails: what the customer wrote (direction in; verified when the mailbox\'s checking server vouched for the sender), the team\'s answers (direction out, user_id the writer, bcc whom it was copied to in secret), the mailbox\'s automatic answer (automatic), an answer written in a mail program and read from the mailbox\'s Sent folder (direction out, send_state external, user_id null) and a delivery failure of an answer (bounce, its text the receiving server\'s words). Each mail\'s text is whole unless text_max cuts it. An answer\'s text is what its writer typed: the name, the Signature and the quote are added when it leaves. not_delivered names the recipients the mail server refused although the mail was sent, with the server\'s reason cut short; an address in Bcc is there for the mail\'s writer only. Each file is the file of a message under the card; GET /workspace/messages/{message_id}/file gives its bytes. refused_files names attachments that were not taken in. outside is true for mail that came from outside the team.',
             'params'      => array(
                 $id,
                 array('name' => 'text_max', 'in' => 'query', 'type' => 'int', 'min' => 0, 'max' => WS_MAIL_TEXT_MAX, 'default' => 0, 'description' => 'Characters of each mail\'s text kept, so a long conversation fits; 0 keeps every text whole.'),
@@ -98,7 +98,7 @@ function ws_mail_api_routes()
             'returns'     => 'WorkspaceMail',
             'summary'     => 'One e-mail, whole',
             'description' => 'One mail of a conversation (an id from the mails of GET /workspace/mail/conversations/{id}, or mail.item_id of a channel message) with its whole text, reached through the conversation\'s channel (404 otherwise); conversation_id names it. include_html adds its cleaned HTML part; html is null otherwise. files are the attachments taken in; GET /workspace/messages/{message_id}/file/content fetches one.' . $untrusted,
-            'details'     => 'The HTML part is as the site keeps it, cleaned of scripts, forms and outside loads: outside pictures wait in data-pg-src and the mail\'s own pictures name their file in data-pg-file. html is null also when the mail has no HTML part.',
+            'details'     => 'The HTML part is as the site keeps it, cleaned of scripts, forms and outside loads: outside pictures wait in data-pg-src and the mail\'s own pictures name their file in data-pg-file. html is null also when the mail has no HTML part. not_delivered names the recipients the mail server refused although the mail was sent, with the server\'s reason cut short; an address in Bcc is there for the mail\'s writer only.',
             'params'      => array(
                 $id,
                 array('name' => 'include_html', 'in' => 'query', 'type' => 'bool', 'default' => false, 'description' => 'true adds the cleaned HTML part in html.'),
@@ -495,9 +495,23 @@ function ws_api_mail_conversation_schema()
 }
 
 /**
+ * A mail with the person the call reads for, who is told of an address in Bcc
+ * when they wrote it (ws_mail_missed_seen()). A reader whose answer is
+ * written where others read it as well is nobody's writer. Pure.
+ *
+ * @param array $item   ws_mail_items row
+ * @param array $viewer ws_api_viewer()
+ * @return array
+ */
+function ws_api_mail_read_by($item, $viewer)
+{
+    return array('reader_id' => ws_viewer_answers_others($viewer) ? 0 : (int) ($viewer['id'] ?? 0)) + $item;
+}
+
+/**
  * One mail of a conversation.
  *
- * @param array    $item     ws_mail_items row
+ * @param array    $item     ws_mail_items row (ws_api_mail_read_by())
  * @param array[]  $files    its kept files (ws_api_mail_files_group())
  * @param int      $text_max characters of text kept; 0 keeps it whole
  * @param bool     $html     true hands out its cleaned HTML in html
@@ -541,6 +555,8 @@ function ws_api_mail_present($item, $files = array(), $text_max = 0, $html = fal
         // read from the mailbox's Sent folder; null for one that came in.
         'send_state'     => $out ? ws_mail_send_state($item) : null,
         'send_error'     => ($out && (ws_mail_send_state($item) === 'failed')) ? (string) ($item['send_error'] ?? '') : null,
+        // Who of a sent mail's recipients did not get it (mail_missed.php).
+        'not_delivered'  => $out ? ws_mail_missed_seen($item) : null,
         // Send later (mail_later.php): the time a waiting mail leaves.
         'send_at'        => ($out && (ws_mail_send_state($item) === 'later') && ((int) ($item['send_at'] ?? 0) > 0)) ? api_time($item['send_at']) : null,
         'copy_kept'      => null,
@@ -625,6 +641,12 @@ function ws_api_mail_file_schema()
     );
 }
 
+// A recipient a sent mail did not reach (ws_mail_missed_seen()).
+function ws_api_mail_missed_schema()
+{
+    return array('address' => 'string', 'reason' => 'string');
+}
+
 // What ws_api_mail_present() returns.
 function ws_api_mail_schema()
 {
@@ -654,6 +676,7 @@ function ws_api_mail_schema()
         'created_at'    => 'datetime?',
         'send_state'    => 'string?',
         'send_error'    => 'string?',
+        'not_delivered' => 'WorkspaceMailMissed[]?',
         'send_at'       => 'datetime?',
         'copy_kept'     => 'boolean?',
     );
@@ -814,9 +837,12 @@ function ws_api_mail_conversation_answer($conversation, $text_max = 0)
             LIMIT 50"));
     }
 
-    $items = ws_api_mail_items_order($items);
+    $viewer = ws_api_viewer();
+    $items = array_map(function ($item) use ($viewer) {
+        return ws_api_mail_read_by($item, $viewer);
+    }, ws_api_mail_items_order($items));
 
-    $owner_id = (int) ws_api_viewer()['id'];
+    $owner_id = (int) $viewer['id'];
     $unread = ws_api_mail_unread_map($owner_id, array((int) $conversation['id']));
     $remind = ws_api_mail_remind_map($owner_id, array((int) $conversation['id']));
     $conversation['transport'] = ws_api_mail_box_transports()[(int) $conversation['box_id']] ?? '';
@@ -1083,7 +1109,7 @@ function ws_api_mail_items_get($params)
     $files = ws_api_mail_files_map(array((int) $item['id']));
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values_reads.php');
-    api_ok(ws_contact_values_api_rows($viewer, array(ws_api_mail_present($item, $files[(int) $item['id']] ?? array(), 0, !empty($params['include_html']) && ws_mail_html_ready())), true)[0]);
+    api_ok(ws_contact_values_api_rows($viewer, array(ws_api_mail_present(ws_api_mail_read_by($item, $viewer), $files[(int) $item['id']] ?? array(), 0, !empty($params['include_html']) && ws_mail_html_ready())), true)[0]);
 }
 
 function ws_api_mail_conversations_get($params)
@@ -1277,7 +1303,7 @@ function ws_api_mail_conversations_reply($params)
             'auth' => 'pass', 'user_id' => (int) $viewer['id'], 'refused_files' => '', 'sent_at' => time(), 'created_at' => time());
     }
 
-    $answer = ws_api_mail_present($item);
+    $answer = ws_api_mail_present(ws_api_mail_read_by($item, $viewer));
     $answer['copy_kept'] = ((string) ($sent['copy'] ?? '') !== 'failed');
 
     ws_api_mail_no_answer($viewer, (int) $sent['item_id'], (int) $conversation['id'], $remind_days);
@@ -1314,7 +1340,7 @@ function ws_api_mail_reply_queued($viewer, $conversation, $text, $html, $file_id
 
     ws_api_mail_no_answer($viewer, (int) $item['id'], (int) $conversation['id'], $remind_days);
 
-    api_ok(ws_api_mail_present($item, ws_api_mail_files_map(array((int) $item['id']))[(int) $item['id']] ?? array()), 201);
+    api_ok(ws_api_mail_present(ws_api_mail_read_by($item, $viewer), ws_api_mail_files_map(array((int) $item['id']))[(int) $item['id']] ?? array()), 201);
 }
 
 /**
@@ -1440,7 +1466,7 @@ function ws_api_mail_phone_reply($viewer, $conversation, $text, $remind_days = 0
 
     ws_api_log(lang(array('string' => 'WhatsApp answer sent from the Workspace to {var:1}', 'vars' => '+' . (string) $conversation['customer_phone'])));
 
-    api_ok(ws_api_mail_present($item), 201);
+    api_ok(ws_api_mail_present(ws_api_mail_read_by($item, $viewer)), 201);
 }
 
 function ws_api_mail_conversations_read($params)
@@ -2033,7 +2059,7 @@ function ws_api_mail_items_cancel_send($params)
 
     $item = ws_api_mail_item_or_404($viewer, $item['id']);
 
-    api_ok(ws_api_mail_present($item, ws_api_mail_files_map(array((int) $item['id']))[(int) $item['id']] ?? array()));
+    api_ok(ws_api_mail_present(ws_api_mail_read_by($item, $viewer), ws_api_mail_files_map(array((int) $item['id']))[(int) $item['id']] ?? array()));
 }
 
 /**

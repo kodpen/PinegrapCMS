@@ -257,6 +257,8 @@ function ws_contact_values_api_mail($row)
     $empty = array_fill_keys(array('subject', 'customer_email', 'customer_name', 'from_email', 'from_name', 'to', 'cc', 'text'), '')
         + array_fill_keys(array('customer_phone', 'contact_id', 'source_id', 'bcc', 'html', 'send_error'), null)
         + array('files' => array(), 'refused_files' => array());
+    // An incoming mail's stays null.
+    $empty += is_array($row['not_delivered'] ?? null) ? array('not_delivered' => array()) : array();
 
     if (isset($row['mails'])) {
         $row['mails'] = array_map('ws_contact_values_api_mail', $row['mails']);

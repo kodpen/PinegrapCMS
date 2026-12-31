@@ -970,6 +970,7 @@ function ws_mail_send_dispatch($item, $previous)
     $properties = ws_mail_send_properties($item, $box, $route, $files);
     $properties = ws_mail_send_passing_by($properties, ((int) $previous > 0)
         ? (string) db_value("SELECT properties FROM mail_outbox WHERE id = '" . (int) $previous . "'") : '');
+    $properties += array('on_missed' => WS_MAIL_MISSED_HANDLER, 'missed_ref' => $ref);
 
     $leave = function ($properties, $state) use ($ref, $item, $previous) {
         $outbox_id = pg_mail_enqueue(array_merge($properties, array('on_outcome' => WS_MAIL_SEND_HANDLER, 'outcome_ref' => $ref)), $state);
@@ -991,6 +992,7 @@ function ws_mail_send_dispatch($item, $previous)
     $started = microtime(true);
     $sent = email($properties + (pg_mail_job_alive() ? array('sent_again' => true) : array()));
     pg_mail_now_spent(microtime(true) - $started);
+    $told = pg_mail_last_missed();
 
     // One that may still go is left for the job, where one runs at all.
     if (!$sent && pg_mail_job_alive() && !pg_mail_last_error_permanent()
@@ -999,6 +1001,10 @@ function ws_mail_send_dispatch($item, $previous)
     }
 
     ws_mail_send_outcome(0, $sent ? 'sent' : 'failed', $ref, $sent ? '' : (string) pg_mail_last_error(), $sent ? (string) pg_mail_last_sent_mime() : '');
+
+    if ($sent) {
+        ws_mail_send_missed(0, $ref, $told['missed'], $told['got']);
+    }
 
     return $sent ? 'sent' : 'failed';
 }
@@ -1369,7 +1375,7 @@ function ws_mail_send_badge_html($item)
     }
 
     if ($state === 'failed') {
-        $reason = trim((string) ($item['send_error'] ?? ''));
+        $reason = ws_mail_missed_reason_shown($item);
 
         return '<span class="badge theme-danger"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>' . h(lang('Not sent')) . '</span>'
             . (($reason !== '') ? ' <span class="ms-1">' . h($reason) . '</span>' : '');
@@ -1388,22 +1394,24 @@ function ws_mail_send_badge_html($item)
 
 /**
  * The subjects of the mails sent as these messages, found through the item
- * each message names (ws_mail_message_write()).
+ * each message names (ws_mail_message_write()), and whether the mail went out
+ * and missed some of its recipients (mail_missed.php).
  *
  * @param int[] $message_ids
- * @return string[] message id => subject
+ * @return array[] message id => subject, partly
  */
-function ws_mail_unsent_subjects($message_ids)
+function ws_mail_unsent_mails($message_ids)
 {
     $message_ids = ws_rows_ahead_ids($message_ids);
 
-    return $message_ids ? array_column((array) db_items("SELECT m.id, i.subject FROM ws_messages m
+    return $message_ids ? array_column((array) db_items("SELECT m.id, i.subject, (i.send_state = 'sent' AND i.send_error <> '') AS partly FROM ws_messages m
         INNER JOIN ws_mail_items i ON i.id = m.sender_id AND i.message_id = m.id AND i.direction = 'out'
-        WHERE m.id IN (" . implode(',', $message_ids) . ") AND m.sender_kind = 'mail'"), 'subject', 'id') : array();
+        WHERE m.id IN (" . implode(',', $message_ids) . ") AND m.sender_kind = 'mail'"), null, 'id') : array();
 }
 
 /**
- * An inbox line about a mail that could not leave (mail_unsent): its
+ * An inbox line about a mail that could not leave, or did not reach all of
+ * its recipients (mail_unsent): its
  * subject is the body, the line opens the mail, in its channel or on the
  * E-mails screen when its mailbox is kept in no channel.
  *
@@ -1416,12 +1424,14 @@ function ws_mail_unsent_subjects($message_ids)
 function ws_mail_unsent_describe($row, $channel_name, $base, $channel = null)
 {
     $message_id = (int) $row['message_id'];
-    $subject = ($message_id > 0) ? ws_row_ahead('mail_unsent', $message_id) : '';
-    $subject = (string) (($subject === false) ? (ws_mail_unsent_subjects(array($message_id))[$message_id] ?? '') : $subject);
+    $mail = ($message_id > 0) ? ws_row_ahead('mail_unsent', $message_id) : null;
+    $mail = ($mail === false) ? (ws_mail_unsent_mails(array($message_id))[$message_id] ?? null) : $mail;
 
     return array(
-        'title' => lang(array('string' => 'Your e-mail in {var:1} could not be sent', 'vars' => $channel_name)),
-        'body'  => $subject,
+        'title' => !empty($mail['partly'])
+            ? lang(array('string' => 'Your e-mail in {var:1} did not reach everyone', 'vars' => $channel_name))
+            : lang(array('string' => 'Your e-mail in {var:1} could not be sent', 'vars' => $channel_name)),
+        'body'  => (string) ($mail['subject'] ?? ''),
         'url'   => ws_mail_notice_url($base, (int) $row['channel_id'], (int) $row['message_id'], $channel, ws_enabled()),
         'icon'  => 'bi-envelope-x',
     );

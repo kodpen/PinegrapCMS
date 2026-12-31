@@ -1185,6 +1185,7 @@
     "Your e-mail address is now confirmed.": "Ihre E-Mail-Adresse ist jetzt bestätigt.",
     "Your e-mail designs": "Ihre E-Mail-Designs",
     "Your e-mail in {var:1} could not be sent": "Ihre E-Mail in {var:1} konnte nicht gesendet werden",
+    "Your e-mail in {var:1} did not reach everyone": "Ihre E-Mail in {var:1} hat nicht alle erreicht",
     "Your e-mail preferences are saved; campaign e-mails and these mailing lists are now on: {var:1}.": "Ihre E-Mail-Einstellungen sind gespeichert; Kampagnen-E-Mails und diese Mailinglisten sind jetzt eingeschaltet: {var:1}.",
     "Your e-mail settings are saved.": "Ihre E-Mail-Einstellungen sind gespeichert.",
     "Your edited copy was sent.": "Ihre bearbeitete Kopie wurde gesendet.",

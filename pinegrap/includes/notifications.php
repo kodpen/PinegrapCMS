@@ -85,7 +85,7 @@ function pg_notification_data_kinds()
 // The kinds of Workspace inbox line incoming e-mail writes: a conversation
 // given to one (mail_assigned), its customer wrote again to its holder
 // (mail_customer) or wrote in one nobody holds (mail_unheld), an e-mail one
-// wrote could not be sent (mail_unsent), a conversation set aside with Remind me later came back (mail_remind), no
+// wrote could not be sent or missed some of its recipients (mail_unsent), a conversation set aside with Remind me later came back (mail_remind), no
 // answer came in time to a mail one wrote (mail_no_answer), a mail waiting
 // for its time was held because its writer may no longer answer there
 // (mail_held), an application key one owns reached its daily limit of
