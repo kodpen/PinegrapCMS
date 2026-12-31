@@ -11,6 +11,7 @@ description: The data of a chain's card (ws_change_chain_card): head, steps, mar
 
 ## What does a step carry?
 - `position`, `change_id`, `type`, `type_label`, `action`, `action_label`, `record_html`, `record_label`, `fields` (label, from, to, html), `reason`, `warning`, `error`, `made_html`, `chosen`, `can_undo`, `found` (what the look after applying found: `assistant-looks-after-apply.md`; money a cancelled order still owes: `change-order-cancel-money.md`; or null).
+- `beside`: what applying the step said, after its Undo what undoing it did (text, label, url), each reader by their own right (`workspace-change-said-by-right.md`). Drawn under the step, also after the page is loaded again; the card's own warnings leave out what a step says (#23959).
 - `file` (url, word, note): the document the step made, or null; `files` of the card: the tick that puts them in the channel: `assistant-chain-pdfs.md`.
 - `state`: waiting, running, done, failed, left, undone. `already`: the record was there before the step ran.
 - `marks` (key, text): "Cannot be undone", "E-mails the customer" (also a form step that completes a submission whose form writes to its visitor), "Calls the carrier", "Sent to the provider". `after`, `after_text`: the steps it waits for.
