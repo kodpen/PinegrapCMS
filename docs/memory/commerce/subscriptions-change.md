@@ -9,7 +9,7 @@ module: subscription_change, subscription_change_account
 - Which line a renewal then reads: docs/memory/commerce/subscriptions-own-line.md.
 
 ## Why does the quote equal the charge?
-- `pg_subscription_change_quote()` reads the line with `pg_subscription_renewal_first_order()`, the renewal's own reading, while the tried line stands in `pg_subscription_line_tried()`. No second calculation exists; a quote whose order would not add up to it is null and refused.
+- `pg_subscription_change_quote()` reads the line with `pg_subscription_renewal_first_order()`, the renewal's own reading, while the tried line stands in `pg_subscription_line_tried()`. A quote whose order would not add up to it is null and refused.
 - The price is the customer's own (an agreed or a market's fixed one included; none of them has a date) with the tax of the next charge's day: a rate that begins, or an exemption that ends, before it counts (`pg_subscription_rate_day()`). No discount code, offer or shipping, as in every renewal.
 - Tried with tax on top and inside, none, yen: two renewals took the quote. (confirmed 1, 2026-12-28)
 
