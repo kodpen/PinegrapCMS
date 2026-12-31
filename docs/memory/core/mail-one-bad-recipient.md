@@ -22,7 +22,7 @@ module: mail, mail_queue, mail_queue_list, messages_sends
 - `pg_mail_queue_gate()`: a `to` address that has the message already is not asked about, so its bounce does not stop the copy others wait for. With nobody left the row reads Suppressed.
 
 ## A Workspace mail?
-- `ws_mail_send_dispatch()` hands `delivered` on to the row it leaves for the job, and Send again reads it from the row before (`ws_mail_send_passing_by()`).
+- `ws_mail_send_dispatch()` hands `delivered` on to the row it leaves for the job, and Send again reads it from the row before (`ws_mail_send_passing_by()`). Its writer is told who was left out: `workspace/mail-refused-recipient.md`.
 
 ## What is not covered?
 - A sending service's API and a connected account take or refuse the message as a whole; `delivered` is not read there, nor by PHP `mail()`: a site that changes its way between two tries sends to everybody again.

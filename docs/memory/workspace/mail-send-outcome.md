@@ -9,6 +9,7 @@ description: How the queue's outcome reaches a Workspace mail (ws_mail_send_outc
   - `failed`/`suppressed` only for the current attempt: the row the item names, or while `queued` the row queued after the one it named. That closes the race of a row finished before its id is written; an older row retried on the Mail queue screen leaves the item alone.
   - The same outcome twice changes nothing; the UPDATE is guarded by the state and row it read.
 - Failed: `send_error` (the queue's reason), inbox `mail_unsent` to the writer; the card is touched so open screens redraw.
+- Sent, but not to everybody: `mail-refused-recipient.md`.
 
 ## Why these rules?
 - The queue may send a row and call the handler before `ws_mail_send_dispatch()` writes the row's id on the item (`pg_mail_enqueue()` writes `send_after = 0`), so the reference carries the row the item named before (`<item>:<previous row>`).
