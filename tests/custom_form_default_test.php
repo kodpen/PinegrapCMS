@@ -331,7 +331,7 @@ function test_custom_form_default_sender_list_at_save_and_on_the_screen()
 	foreach (array('$old_list[] = ', '$written_list[] = ') as $list) {
 		pg_assert_contains("'office_use_only' =>", substr($source, strpos($source, $list), 160), 'the save knows the staff-only fields: ' . $list);
 	}
-	pg_assert_contains('rss_field, office_use_only"', $source, 'and reads which ones they were');
+	pg_assert_contains("'office_use_only' => !empty(\$row['office_use_only'])", $source, 'and reads which ones they were');
 	pg_assert_contains("['gone'] = !isset(\$kept[", $source, 'and which are no longer drawn');
 
 	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/page_form.php');
