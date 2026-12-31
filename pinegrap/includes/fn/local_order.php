@@ -622,7 +622,9 @@ function pg_local_order_items_input($raw)
 function pg_local_order_open($user_id, $items)
 {
     $type = pg_schema_has('orders', 'type') ? ", type = 'local'" : '';
+    // Nobody is asked at a till, so no marketing mail follows from the sale.
     $written = db("INSERT INTO orders SET
+            opt_in = 0,
             order_date = UNIX_TIMESTAMP(),
             last_modified_timestamp = UNIX_TIMESTAMP(),
             user_id = '" . (int) $user_id . "',
@@ -1225,7 +1227,7 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
 
     // 2. Claim the order. Only one request can move it out of 'incomplete'.
     $now = time();
-    db("UPDATE orders SET status = 'complete', type = 'local', last_modified_timestamp = '" . $now . "'
+    db("UPDATE orders SET status = 'complete', type = 'local', opt_in = 0, last_modified_timestamp = '" . $now . "'
         WHERE id = '" . $order_id . "' AND status = 'incomplete'");
 
     if (mysqli_affected_rows(db::$con) !== 1) {

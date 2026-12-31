@@ -449,6 +449,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_order_amounts();          // 11.0.461
 	upgrade_2026_11_0_subscription_link_room(); // 11.0.462
 	upgrade_2026_11_0_order_return_period();    // 11.0.463
+	upgrade_2026_11_0_order_opt_in();           // 11.0.466
 	upgrade_2026_11_0_version_end();            // 11.0.457
 
 }
@@ -16753,6 +16754,123 @@ function upgrade_2026_11_0_order_return_period() {
 	}
 
 	install_note(lang('Returns: an order keeps the return period of the day it was placed, so a shorter period no longer applies to it. The orders already there follow the setting.'));
+
+}
+
+// 11.0.466 - orders.opt_in, may the shop write marketing mail to the buyer, on
+// the orders of a buyer who was at no checkout. The column's default is 1, and
+// an exchange order, an order sent again, a renewal and a counter sale were
+// written without it. A counter sale says no; the others take the first
+// order's answer, and no where their address has refused since
+// (includes/fn/order_opt_in.php). An order whose first order is gone, one
+// placed at a checkout and what a contact or the consent log says stay as they
+// are. No schema change.
+//
+// Orders are read by their primary key and renewals by their events', 5,000 at
+// a time. A first order may itself be one of them (an exchange of a renewal),
+// so the no is handed on again until a round changes nothing. It only turns a
+// yes into a no. The config_text row order_opt_in keeps the part, the last id
+// read and the orders changed, 'done' at the end: a pass goes on after it, and
+// a rerun reads nothing.
+function upgrade_2026_11_0_order_opt_in() {
+
+	foreach (array('orders', 'subscriptions', 'subscription_events', 'contacts', 'config_text') as $table) {
+
+		if (!install_table_exists($table)) {
+
+			install_undone(__FUNCTION__, lang(array('string' => '{var:1} does not exist, skipped', 'vars' => $table)));
+
+			return;
+
+		}
+
+	}
+
+	$place = install_place('order_opt_in');
+
+	if ($place === 'done') {
+
+		install_skipped(lang('Orders: no order says yes to marketing mail without a question'));
+
+		return;
+
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_opt_in.php');
+
+	// The refusal reads ask for columns that this version added.
+	foreach (array('contacts', 'consent_log', 'config_text') as $table) {
+
+		pg_schema_forget($table);
+
+	}
+
+	$place = json_decode($place, true);
+	$part = (string) ($place['part'] ?? 'counter');
+	$after = (int) ($place['after'] ?? 0);
+	$changed = (int) ($place['changed'] ?? 0);
+	$round = (int) ($place['round'] ?? 0);
+
+	$next = array('counter' => 'follow', 'follow' => 'renewal', 'renewal' => 'follow_again', 'follow_again' => 'renewal_again', 'renewal_again' => 'follow_again');
+	$since = install_pass_seconds();
+	$read = false;
+
+	while ($part !== '') {
+
+		$last = (int) db_value("SELECT MAX(id) FROM " . ((strpos($part, 'renewal') === 0) ? 'subscription_events' : 'orders'));
+
+		while ($after < $last) {
+
+			if ($read && install_slice_spent($since)) {
+
+				install_place_keep('order_opt_in', json_encode(array('part' => $part, 'after' => $after, 'changed' => $changed, 'round' => $round)));
+
+				install_pause(lang(array('string' => 'Orders: the answer to marketing mail is being put right, {var:1} orders so far', 'vars' => array($changed))));
+
+			}
+
+			$to = min($last, $after + 5000);
+
+			$rows = ($part === 'counter')
+				? pg_order_opt_in_counter_repair($after, $to)
+				: pg_order_opt_in_made_from_repair((strpos($part, 'renewal') === 0) ? 'renewal' : 'follow', $after, $to, substr($part, -6) !== '_again');
+
+			$changed += $rows;
+			$round += $rows;
+			$after = $to;
+			$read = true;
+
+		}
+
+		$after = 0;
+
+		// A round ends with the renewals; one that changed nothing is the last.
+		if ((strpos($part, 'renewal') === 0) && ($round === 0)) {
+
+			$part = '';
+
+		} else {
+
+			$round = ((strpos($part, 'renewal') === 0) || ($part === 'counter')) ? 0 : $round;
+			$part = $next[$part];
+
+		}
+
+	}
+
+	install_place_keep('order_opt_in', 'done');
+
+	if ($changed > 0) {
+
+		install_ran(lang(array('string' => 'Orders: {var:1} orders on which nobody was asked no longer say yes to marketing mail', 'vars' => array($changed))));
+
+	} else {
+
+		install_skipped(lang('Orders: no order says yes to marketing mail without a question'));
+
+	}
+
+	install_note(lang('Orders: an exchange order, an order sent again and a renewal carry the first order\'s answer to marketing mail, and a counter sale says no. The orders you already have were put right the same way; what your contacts answered is unchanged.'));
 
 }
 
