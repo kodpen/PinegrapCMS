@@ -165,6 +165,23 @@ function test_workspace_change_erp_make_card_names_the_products_without_a_cost()
 	pg_assert_contains('ws_erp_make_create_warning(', pg_test_function_source('ws_erp_make_warning'));
 }
 
+// Its screen names the pieces the stock no longer held; the press on a card
+// said nothing, and the make entered again put them in twice.
+function test_workspace_change_erp_make_tells_what_the_stock_gave()
+{
+	$short = array(82 => array('name' => 'Soap & co', 'asked' => 24, 'taken' => 4));
+	$said = ws_erp_make_plain(erp_stock_shortage_texts($short, '', 'erp_stock_counts.php', 'make_undone'));
+
+	pg_assert_same(2, count($said));
+	pg_assert_contains('Soap & co', $said[0], 'plain text');
+	pg_assert_contains(lang('Stock counts'), $said[1]);
+	pg_assert_false(strpos(implode('', $said), '<'), 'no markup');
+
+	$source = pg_test_function_source('ws_change_write_erp_make');
+	pg_assert_contains("'notice' => implode(\"\\n\", ws_erp_make_plain(erp_stock_shortage_texts(", $source, 'in the decision, which the channel shows');
+	pg_assert_contains("'told' => ws_erp_make_plain(erp_stock_waiting_notices())", $source);
+}
+
 // Each write is the ERP's own function, and no table is written here.
 function test_workspace_change_erp_make_writes_through_the_erp()
 {

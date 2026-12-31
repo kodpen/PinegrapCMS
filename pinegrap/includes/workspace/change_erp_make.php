@@ -263,7 +263,7 @@ function ws_erp_make_lines_text($lines, $products)
  * @param string     $action
  * @param array|null $record
  * @param array      $values
- * @return array ok, error, id
+ * @return array ok, error, id, notice (the units the stock did not hold), told (the orders that waited)
  */
 function ws_change_write_erp_make($viewer, $action, $record, $values)
 {
@@ -294,5 +294,24 @@ function ws_change_write_erp_make($viewer, $action, $record, $values)
         'vars'   => erp_make_number($id),
     )));
 
-    return array('ok' => true, 'error' => '', 'id' => $id);
+    $place = pg_stock_has_locations() ? (string) pg_stock_location_name(pg_stock_default_location()) : '';
+
+    // The decision names the products already, so their units go into it; the
+    // orders that took some are told to who pressed alone.
+    return array('ok' => true, 'error' => '', 'id' => $id,
+        'notice' => implode("\n", ws_erp_make_plain(erp_stock_shortage_texts((array) $done['short'], $place, 'erp_stock_counts.php', ($action === 'create') ? 'make_saved' : 'make_undone'))),
+        'told' => ws_erp_make_plain(erp_stock_waiting_notices()));
+}
+
+/**
+ * What the make's screen says after a save or an undo, as plain text. Pure.
+ *
+ * @param string[] $texts HTML
+ * @return string[]
+ */
+function ws_erp_make_plain(array $texts)
+{
+    return array_values(array_map(function ($text) {
+        return trim(html_entity_decode(strip_tags((string) $text), ENT_QUOTES, 'UTF-8'));
+    }, $texts));
 }
