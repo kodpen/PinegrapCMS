@@ -37,8 +37,12 @@ function workspace_api_change_decided_test_run($call)
 
 	$code = str_replace('mysqli_affected_rows(db::$con)', '1', $code);
 	$code = preg_replace('/^\s*require_once\(PG_FUNCTIONS_DIR[^\n]*\n/m', '', $code);
-	$deciders = preg_replace('/^\s*require_once\(PG_FUNCTIONS_DIR[^\n]*\n/m', '', pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/assist_deciders.php'));
-	$code .= substr($deciders, strpos($deciders, "    exit;\n}\n") + 12);
+
+	foreach (array('assist_deciders', 'assist_decide_record') as $name) {
+		$source = preg_replace('/^\s*require_once\(PG_FUNCTIONS_DIR[^\n]*\n/m', '', pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/' . $name . '.php'));
+		$code .= substr($source, strpos($source, "    exit;\n}\n") + 12);
+	}
+
 	preg_match_all('/\b((?:ws|pg|api)_\w+)\(/', $code, $called);
 
 	$result = pg_test_php_run(<<<'PHP'

@@ -8314,7 +8314,8 @@ function ws_api_changes_apply($params)
         // A job's change whose box names who decides is laid against the
         // record by the function that decides it in the panel too, as the
         // person the job runs for: here for a dry run, else as it is written.
-        $decided = function_exists('ws_assist_decide_laid') && (ws_assist_decide_context($checked['change']) !== null);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_decide_record.php');
+        $decided = ws_assist_decide_context($checked['change']) !== null;
         $laid = !$decided ? ws_change_apply_record_check($viewer, $checked['change'])
             : (api_dry_run_requested() ? ws_assist_decide_laid($viewer, $checked['change']) : array('ok' => true));
 

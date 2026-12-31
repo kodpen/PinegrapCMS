@@ -11,7 +11,7 @@ module: assistant_panel
 - A change no box names a decider for (the flow's owner with Go on, an assistant's or an application's proposal) is applied by who asked, checked by their own rights, as in the panel.
 
 ## What does the API's dry run answer?
-- `ws_assist_decide_laid()`: nothing about the record while the approval would only be counted (`ws_assist_decide_next()`), else what the write would check. It counts and writes nothing.
+- `ws_assist_decide_laid()` (`assist_decide_record.php`, loaded by its callers, not by `bootstrap.php`): nothing about the record while the approval would only be counted (`ws_assist_decide_next()`), else what the write would check. It counts and writes nothing.
 
 ## What does a refusal say?
 - `ws_assist_decide_refused()`, for both doors: whoever does not read the change's values (`ws_change_values_read()`), or an application without the scope that does, reads "It could not be applied."; the code stays (409 stale, 422). Sentences of the change's state or of a missing right stay as they are.
