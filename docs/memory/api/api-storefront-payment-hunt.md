@@ -20,9 +20,9 @@ module: storefront_payment
 - Changed while the shopper is at the bank (price, coupon, stock, gift card spent elsewhere): the order completes at the amount charged, as on the website; what a gift card could not give is told to the shop by e-mail and in the Site Log.
 - A decline lets the stock and the gift card go, an unclear payment keeps the stock. A message with another amount completes nothing and tells the staff.
 - Store credit used and not, a gift card for a part and for all, a card held for later (`held`), a payment still `processing`, a subscription that starts later alone and beside another product.
+- "Authorize" with a 3-D Secure shopper who does not come back is completed from Stripe's message (`commerce/payment-stripe-held-message.md`).
 
 ## What was left?
-- "Authorize" with a 3-D Secure shopper who does not come back: Stripe sends `payment_intent.amount_capturable_updated`, which the driver ignores. The hold stays on the card and the cart answers 409 `cart_being_paid` until the return. The driver is the website's too.
 - The same `payment_token` sent with a new `Idempotency-Key` after a refusal at the bank: Stripe repeats its first answer, 202 with the address of the ended payment. A new token pays; Stripe's token is for one use.
 - Not walked: PayPal, iyzico and PayTR (not offered, `api-storefront-payment-services.md`), so the job's part was read only; Stripe's real script and pages; a message in another currency.
 
