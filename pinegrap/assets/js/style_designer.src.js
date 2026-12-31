@@ -2502,27 +2502,34 @@ const StyleDesigner = (function () {
         return { sid: sid, cfg: cfg };
     }
 
-    // Every custom_form widget on a page tree, as {sid, cfg, tree, owns}.
+    // Every custom_form widget on a page tree, as {sid, cfg, tree, owns}, in
+    // page order: the ones inside the components it places too, eight deep,
+    // as the server reads them (_pg_cf_page_form_widgets()).
     function _cfWidgetsOn(pageTree) {
         var out = [], seen = {};
         var p = _pgActivePage();
-        (function walk(n) {
-            if (!n) return;
-            if (n.type === 'shared_ref') {
-                var sid = parseInt(n.props && n.props.sharedId, 10) || 0;
-                if (sid && !seen[sid]) {
-                    seen[sid] = true;
-                    var cfg = _cfCfgOf(sid);
-                    if (cfg && cfg.regionType === 'custom_form' && _sharedCache[sid] && _sharedCache[sid].tree) {
-                        var owns = _cfWidgetOwnsPageForm(cfg) ||
-                                   (p && p.page_id > 0 && parseInt(cfg.form_id || cfg.custom_form_page_id || 0, 10) === p.page_id);
-                        out.push({ sid: sid, cfg: cfg, tree: _sharedCache[sid].tree, owns: !!owns });
+        (function walk(root, depth) {
+            (function find(n) {
+                if (!n) return;
+                if (n.type === 'shared_ref') {
+                    var sid = parseInt(n.props && n.props.sharedId, 10) || 0;
+                    if (sid && !seen[sid]) {
+                        seen[sid] = true;
+                        var inside = _sharedCache[sid] && _sharedCache[sid].tree;
+                        if (!inside) return;
+                        var cfg = _cfCfgOf(sid);
+                        if (cfg && cfg.regionType === 'custom_form') {
+                            var owns = _cfWidgetOwnsPageForm(cfg) ||
+                                       (p && p.page_id > 0 && parseInt(cfg.form_id || cfg.custom_form_page_id || 0, 10) === p.page_id);
+                            out.push({ sid: sid, cfg: cfg, tree: inside, owns: !!owns });
+                        }
+                        if (depth < 8) walk(inside, depth + 1);
                     }
+                    return;
                 }
-                return;
-            }
-            if (Array.isArray(n.children)) n.children.forEach(walk);
-        })(pageTree || tree);
+                if (Array.isArray(n.children)) n.children.forEach(find);
+            })(root);
+        })(pageTree || tree, 1);
         return out;
     }
 
