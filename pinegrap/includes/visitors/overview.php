@@ -58,7 +58,7 @@ function pg_visitors_overview(array $period, array $user)
     $channels = pg_visitor_breakdown('channel', (int) $period['from_ts'], (int) $period['to_ts'] - 1, 50);
     $moves = pg_content_moves($user, array('form', 'product'), 2);
 
-    return pg_visitors_overview_attention(pg_visitors_alerts_read($period, $now, $before), $period)
+    return pg_visitors_overview_attention(pg_visitors_alerts_read($period, $user, $now, $before), $period)
         . pg_visitors_overview_figures($figures, $period)
         . pg_visitors_overview_traffic(
             $period,

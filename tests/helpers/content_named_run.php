@@ -130,6 +130,7 @@ foreach (array(
 	'includes/dashboard/v2/cards/moves.php' => array('pg_content_named', 'pg_content_named_keep', 'pg_content_named_articles', 'pg_content_named_products', 'pg_content_named_lists', 'pg_content_moves_shown', 'pg_content_move', 'pg_content_moves_candidates', 'pg_content_moves_pick', 'pg_content_moves_names', 'pg_content_moves_articles', 'pg_content_moves_products', 'pg_content_move_is_new'),
 	'includes/visitors/shell.php' => array('pg_visitors_change_data'),
 	'includes/visitors/content.php' => array('pg_visitors_content_window', 'pg_visitors_content_choice', 'pg_visitors_content_read', 'pg_visitors_content_split', 'pg_visitors_content_sort', 'pg_visitors_content_ids', 'pg_visitors_content_search', 'pg_visitors_content_members', 'pg_visitors_content_groups', 'pg_visitors_content_names', 'pg_visitors_content_data', 'pg_visitors_content_moves', 'pg_visitors_content_lower_names', 'pg_visitors_content_landing_records'),
+	'includes/visitors/alerts.php' => array('pg_visitors_alerts_fall', 'pg_visitors_alerts_fold', 'pg_visitors_alerts_page_losses', 'pg_visitors_alerts_landing', 'pg_visitors_alerts_landing_told'),
 ) as $file => $functions) {
 	$code = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
 	$code = str_replace('@mysqli_fetch_assoc($result)', '$result->fetch(PDO::FETCH_ASSOC)', $code);
@@ -228,6 +229,9 @@ foreach ($people as $name => $user) {
 		'landing' => array_column($landed, 'value'),
 		'titles'  => array_values(array_filter(array_map(function ($row) { return $row['record']['title'] ?? ''; }, $landed))),
 		'reads'   => array($reads, $rights, $landing_reads, $landing_rights),
+		'alerts'  => array_column(pg_visitors_alerts_landing_told(array(), array_map(function ($row) {
+			return array('value' => $row['value'], 'visits' => 100 + strlen($row['value']));
+		}, $landing), $window, $user), 'page'),
 		'cut'     => array_column(pg_visitors_content_landing_records($landing, $window, $user, 2), 'value'),
 	);
 }
