@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipping.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_preview_billing.php');
+require_once(__DIR__ . '/submit_order_incomplete_step_test.php');
 
 function test_order_preview_billing_asks_who_and_where_it_is_needed_the_address()
 {
@@ -112,7 +113,23 @@ function test_order_preview_billing_is_opened_for_every_order_preview()
 	pg_assert_true(($open !== false) && ($open < strpos($source, 'update_order_item_taxes();')), 'before the tax is taken');
 	pg_assert_false(strpos($source, "if (!\$layout_data_only) {\n        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_preview_billing.php');") !== false, 'the widget is asked for too');
 	pg_assert_contains("'billing_asked' => \$billing_asked,", $source, 'and told what is asked');
-	pg_assert_true(pg_order_preview_billing_page_asks(0), 'no page is let through without them');
+}
+
+// 60 is a classic order preview page, 61 carries the designer's widget. A page
+// drawn before it had the fields does not post the mark that comes with them.
+function test_order_preview_billing_no_page_is_let_through_without_them()
+{
+	foreach (array(60 => '/shop/preview', 61 => '/shop/designed%20preview') as $page_id => $address) {
+		foreach (array('without the mark' => array(), 'with the mark' => array('billing_asked' => '1')) as $name => $post) {
+			$back = submit_order_step(0, 11, 20, array(20, 31), '', $page_id, $post);
+
+			if ($back === null) {
+				return;
+			}
+
+			pg_assert_same(array($address . '#order_preview_billing', array('order_preview')), $back, $address . ' ' . $name);
+		}
+	}
 }
 
 // Instalments skip the check of the total, but not for an address that moved.

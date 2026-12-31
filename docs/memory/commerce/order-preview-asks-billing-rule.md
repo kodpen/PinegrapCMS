@@ -11,7 +11,7 @@ module: order_preview_billing
 
 ## Which pages draw the fields?
 - The classic page, with the system layout and with a layout file. A layout file needs no change: it is given a mark as `$billing_first_name`, and `pg_order_preview_billing_into_layout()` puts the fields there, under the file's own "Billing" heading; a file without that block gets them before the purchase button.
-- The designer's Order Preview widget: `order-preview-asks-billing-widget.md`. `pg_order_preview_billing_page_asks()` answers true for every page since then; `submit_order()` still asks it, and both go when that file is free.
+- The designer's Order Preview widget: `order-preview-asks-billing-widget.md`. `submit_order()` takes the details from every order preview, whether or not the page posted `billing_asked`: a page drawn before the update posts none. The field is still read where the billing step was already done, and by the "Apply" and store credit buttons.
 - `pg_order_preview_billing_open()` gives the asked columns and fills the form (`order_preview`); any screen can draw from it.
 
 ## How is the tax right before the payment?

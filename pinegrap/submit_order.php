@@ -181,12 +181,10 @@ function submit_order($type) {
             if (!pg_payment_is_return_mode($_GET['mode'] ?? '')) {
                 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_preview_billing.php');
 
-                if (isset($_POST['billing_asked']) || pg_order_preview_billing_page_asks($page_id)) {
-                    $billing_block = pg_order_preview_billing_take((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $liveform);
+                $billing_block = pg_order_preview_billing_take((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $liveform);
 
-                    if (($billing_block !== null) && !$billing_block['whole']) {
-                        go(PATH . encode_url_path(get_page_name($page_id)) . '#order_preview_billing');
-                    }
+                if (($billing_block !== null) && !$billing_block['whole']) {
+                    go(PATH . encode_url_path(get_page_name($page_id)) . '#order_preview_billing');
                 }
 
                 // Nor did a page ask this buyer about marketing mail.
