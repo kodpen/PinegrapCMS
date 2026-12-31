@@ -429,7 +429,7 @@ function ws_flow_mail_person($owner, $run, $marketing = false)
 
         // What the software adds to the mail, and a page it sends, are in the
         // language the customer ordered in.
-        if (in_array((string) ($context['event'] ?? ''), array('order.review_due', 'order.product_ordered'), true)) {
+        if (in_array((string) ($context['event'] ?? ''), array('order.review_due', 'order.product_ordered'), true) && function_exists('pg_auto_campaign_order_language')) {
             $language = array('language' => pg_auto_campaign_order_language((int) $id));
         }
 

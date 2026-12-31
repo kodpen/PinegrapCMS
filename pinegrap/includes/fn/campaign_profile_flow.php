@@ -921,14 +921,24 @@ function pg_profile_flow_translated($profile, $texts)
         return false;
     }
 
-    $page = ((string) $profile['format'] === 'html');
+    // The words of a profile that is off are used nowhere, so no page or mail
+    // would draw their translation: the store is asked, not the renderer.
+    $texts = array_values(array_map('strval', (array) $texts));
+    $regions = ((string) $profile['format'] === 'html') ? array_splice($texts, 1) : array();
+    $hashes = array_map(function ($text) {
+        return e(pg_tr_hash(pg_tr_normalize($text)));
+    }, $texts);
+
+    if ((int) db_value("SELECT COUNT(*) FROM translations AS t
+        INNER JOIN translation_strings AS s ON s.id = t.string_id
+        WHERE (s.hash IN ('" . implode("', '", $hashes) . "')) AND (t.language IN ('" . implode("', '", array_map('e', $others)) . "')) AND (t.text <> s.source_text)") > 0) {
+        return true;
+    }
 
     foreach ($others as $language) {
-        $own = pg_tr_hold_language($language, function () use ($texts, $page) {
-            foreach (array_values($texts) as $at => $text) {
-                $text = (string) $text;
-
-                if ((($page && ($at > 0)) ? pg_auto_campaign_page_translated($text) : pg_tr_text($text)) !== $text) {
+        $own = pg_tr_hold_language($language, function () use ($regions) {
+            foreach ($regions as $region) {
+                if (pg_auto_campaign_page_translated($region) !== $region) {
                     return true;
                 }
             }

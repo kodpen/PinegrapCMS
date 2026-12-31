@@ -295,7 +295,7 @@ function test_campaign_profile_switch_checked_rule()
 // stored is read in the reader's language; a plain sentence is shown as is.
 function test_campaign_profile_switch_reason_codes()
 {
-	$profiles = array(1 => campaign_profile_switch_test_row(1, array('action' => 'order_abandoned')));
+	$profiles = array(1 => campaign_profile_switch_test_row(1, array('action' => 'booking_reminder')));
 	$facts = array('texts' => array(1 => array('a')), 'stats' => array(), 'owners' => array(), 'outputs' => array(),
 		'limits' => array('delay_max' => 129600, 'max_nodes' => 100, 'starts_hourly' => 60, 'open_runs' => 500));
 	$plan = pg_profile_flow_convert($profiles, $facts);
@@ -582,7 +582,34 @@ function test_campaign_profile_switch_marked_again()
 	$tick = substr($source, strpos($source, 'function pg_profile_flow_switch_tick('));
 	$tick = substr($tick, 0, strpos($tick, "\n}\n"));
 	pg_assert_false(strpos($tick, 'pg_profile_flow_switch_write(') !== false, 'every write of the tick looks at the kept state first');
-	pg_assert_contains("empty(\$state['new_site'])", $tick, 'no bell line on a new site');
+	pg_assert_contains('pg_profile_flow_switch_bell($state)', $tick);
+}
+
+// How many flows the bell tells of, and when it is silent.
+function test_campaign_profile_switch_bell_count()
+{
+	$three = array(1 => 11, 2 => 12, 3 => 13);
+
+	pg_assert_same(3, pg_profile_flow_switch_bell(array('switched' => $three)));
+	pg_assert_same(0, pg_profile_flow_switch_bell(array('switched' => array())), 'a first conversion that made none says so');
+	pg_assert_same(null, pg_profile_flow_switch_bell(array('switched' => $three, 'new_site' => true)), 'no bell line on a new site');
+	pg_assert_same(1, pg_profile_flow_switch_bell(array('switched' => $three, 'before' => 2)), 'the new ones alone after an earlier conversion');
+	pg_assert_same(null, pg_profile_flow_switch_bell(array('switched' => $three, 'before' => 3)), 'none more is no news');
+}
+
+// The profiles the converter learned to turn, and no other, ask for another
+// conversion.
+function test_campaign_profile_switch_learned()
+{
+	pg_assert_true(pg_profile_flow_switch_learned(array(4 => array('action' => 'order_abandoned')), array()));
+	pg_assert_true(pg_profile_flow_switch_learned(array(4 => array('action' => 'credit_issued')), array()), 'its text may hold a field only the box builds');
+	pg_assert_false(pg_profile_flow_switch_learned(array(4 => array('action' => 'order_abandoned')), array(4 => 9)), 'a flow already');
+	pg_assert_false(pg_profile_flow_switch_learned(array(4 => array('action' => 'booking_reminder'), 5 => array('action' => 'email_campaign_sent'), 6 => array('action' => 'subscription_failed')), array()));
+
+	foreach (pg_event_mail_starts() as $event) {
+		$action = array_search($event, array_combine(array_keys(pg_profile_flow_action_names()), array_map('pg_profile_flow_event', array_keys(pg_profile_flow_action_names()))), true);
+		pg_assert_true(pg_profile_flow_switch_learned(array(4 => array('action' => $action)), array()), $event);
+	}
 }
 
 // A new site has no history of profiles to read about.
