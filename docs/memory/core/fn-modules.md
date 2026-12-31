@@ -544,6 +544,7 @@ description: Generated from the module field of the memory files: each includes/
 - `form_upload_folder`: [[upload-folder-kept]]
 - `form_view_signature`: [[courier-practice-coop-unwalked-hunt]], [[form-widget-pages-hunt]]
 - `form_visitor`: [[greeting-forms-from-visitors]]
+- `form_widget_parts`: [[two-form-widgets-one-page]]
 - `form_widget_settle`: [[form-widget-pages-completed]], [[form-widget-pages-hunt]], [[form-widget-settles-pages]]
 - `forms`: [[added-product-arrival-cutoff]], [[cart-product-form-answer-name]], [[create-page-search-texts]], [[crown-dependencies-tax-shipping]], [[csv-import-headings]], [[currencies-hunt]], [[email-address-refused-letter]], [[explorer-long-list-answer]], [[explorer-page-type-name]], [[form-data-output-escape-flag]], [[form-date-whole-value]], [[form-list-send-to-nesting]], [[form-list-view-carried-query]], [[form-list-view-default-results]], [[form-list-view-field-columns]], [[form-list-view-page-order]], [[form-list-view-screen-hunt]], [[form-mail-absolute-dates]], [[form-view-newest-comment-cut]], [[forms-api-request-checks]], [[import-zero-dates]], [[log-line-language]], [[mail-page-addresses]], [[maintenance-mode-sign-in]], [[maintenance-page-site-name]], [[membership-expired-activation]], [[page-form-page-fields]], [[page-form-reads-once]], [[page-style-null-from-folder]], [[report-dynamic-date-filter]], [[second-language-forms-hunt]], [[submitter-email-access]]
 - `general_settings_fold`: [[settings-general]]
