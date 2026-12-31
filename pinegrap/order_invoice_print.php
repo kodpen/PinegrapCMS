@@ -204,6 +204,10 @@ $billing_lines = array_merge(
 // The state the order page shows: an unpaid order awaits its payment.
 $order_state = pg_order_customer_state_of($order);
 
+// What went back of it since, as the order page says it.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_page_facts.php');
+$order_refund = pg_order_print_refund(pg_order_print_refund_row($order_id) + $order);
+
 // What the return paid of an exchange order and what is left of it.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_names.php');
 $exchange_due = pg_order_exchange_due($order_id);
@@ -311,6 +315,9 @@ header('Content-Type: text/html; charset=utf-8');
                 <div><?= h(lang('Reference Code')) ?>: <?= pg_rtl_isolate(h((string)$order['reference_code'])) ?></div>
             <?php endif; ?>
             <div><?= h(lang('Status')) ?>: <?= h($order_state['text']) ?></div>
+            <?php if ($order_refund['words'] !== ''): ?>
+                <div><?= h($order_refund['words']) ?></div>
+            <?php endif; ?>
         </div>
     </div>
 
@@ -380,6 +387,9 @@ header('Content-Type: text/html; charset=utf-8');
                 continue;
             endif; ?>
             <div class="row<?= $total_row['grand'] ? ' grand' : '' ?>"><span><?= h($total_row['label'] ?? $total_labels[$total_row['key']]) ?></span><span><?= $total_amount ?></span></div>
+        <?php endforeach; ?>
+        <?php foreach ($order_refund['rows'] as $refund_row): ?>
+            <div class="row<?= $refund_row['grand'] ? ' grand' : '' ?>"><span><?= h($refund_row['label']) ?></span><span><bdi dir="ltr"><?= $refund_row['negative'] ? '-' : '' ?><?= h($fmt($refund_row['amount'])) ?></bdi></span></div>
         <?php endforeach; ?>
         <?php if ($exchange_due !== null): ?>
             <?php if ($exchange_due['paid'] > 0): ?>

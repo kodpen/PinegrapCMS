@@ -453,6 +453,11 @@ function steps() { return array_column(db_items("SELECT chain_position, status F
 // Changes a record beside the chain.
 function alter($id, $column, $value) { db_q("UPDATE records SET " . $column . " = ? WHERE id = ?", array($value, $id)); }
 
+// No till paid a part of an order back, unless the scene says so itself.
+if (strpos($argv[1], 'function pg_credit_refund_cancel_owed(') === false) {
+	function pg_credit_refund_cancel_owed($order, $owed) { return $owed + array('sent' => 0); }
+}
+
 $me = array('id' => 1, 'role' => 0);
 $scene = function () use ($me, $argv) {
 	return eval($argv[1]);
