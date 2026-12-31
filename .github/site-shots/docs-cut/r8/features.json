@@ -1,0 +1,11 @@
+{
+"slug": "features",
+"meta": "",
+"ops": [
+{
+"op": "text",
+"old": "The customer pauses one, skips a delivery or changes the product from their account.",
+"new": "The customer pauses one, skips a delivery or changes the product from their account. When a product runs out, the shop skips or swaps it for all of them at once."
+}
+]
+}

@@ -1,0 +1,11 @@
+{
+"slug": "site-settings",
+"meta": "",
+"ops": [
+{
+"op": "text",
+"old": "works through duties you give it while nobody is at the desk.",
+"new": "works through duties you give it while nobody is at the desk. Its row lists the duties with their last run and the day's use, and has <strong>Pause</strong> and <strong>Go on</strong>. If the keeper is on but starts nothing, the row says why."
+}
+]
+}

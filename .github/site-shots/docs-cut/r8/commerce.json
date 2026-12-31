@@ -1,0 +1,16 @@
+{
+"slug": "commerce",
+"meta": "",
+"ops": [
+{
+"op": "part-after",
+"arg": [
+"subscriptions-change"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"subscriptions-bulk\">One move for every subscription of a product</h3><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Available from 2026.11.0.</strong> That version is not released yet.</p></div><p>The Ethiopian beans are sold out this month and two hundred people have them on subscription. You don't have to open two hundred records. Press <strong>Skip or change for a product</strong> on the Subscriptions screen, choose the product, and pick <strong>Skip next delivery</strong> or <strong>Change the product</strong>.</p><p>Nothing has happened yet at this point. The screen counts the running subscriptions of the product and says on how many the move can be made now, why not on the others, what becomes of those, and whether an e-mail goes out. A skip sends none, so write to your customers yourself if they should hear about it.</p><p>After <strong>Skip for all</strong> or <strong>Change all</strong> the list is worked through one subscription at a time, with the same checks, prices and e-mails as a single change. One that can't be moved stays as it was, and you see the reason. Some reasons show up only then: an address, a quantity or a stock level that doesn't fit the new product.</p><p>Keep the page open while it runs. If it closes, the run waits, and <strong>Continue</strong> takes it up where it stopped; nobody is moved twice. <strong>End this run</strong> leaves the rest untouched. While one run is open, a second one for the same product can't be started. What became of each subscription can be read for 30 days.</p><p>There is no button that takes the whole run back. A skip can be taken back on each subscription's own page until the day before.</p>",
+"ids": [
+"subscriptions-bulk"
+]
+}
+]
+}

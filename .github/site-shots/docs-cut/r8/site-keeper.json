@@ -1,0 +1,11 @@
+{
+"slug": "site-keeper",
+"meta": "",
+"ops": [
+{
+"op": "text",
+"old": "Once it runs, the same screen shows what it is doing.",
+"new": "Once it runs, the same screen shows what it is doing. For a quick look there is also its row in <a href=\"/site-settings#assistants-and-agents-by-itself\">Site Settings › Assistants and agents</a>: each duty with its last run, the day's use, <strong>Pause</strong> and <strong>Go on</strong>."
+}
+]
+}

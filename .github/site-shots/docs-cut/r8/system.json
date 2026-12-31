@@ -1,0 +1,14 @@
+{
+"slug": "system",
+"meta": "",
+"ops": [
+{
+"op": "part-append",
+"arg": [
+"software-update-license"
+],
+"html": "<p>On a license with <a href=\"/assistant\">Pinegrap AI</a> the card also shows <strong>Pinegrap AI today</strong>: the tokens used out of the day's allowance, and the hour the count starts again. All sites of the license draw on the same allowance. The figure turns amber at 80 percent and red when the day is used up.</p><p>More lines appear when there is something to say:</p><ul><li><span><strong>Advisor today</strong> counts what Pinegrap AI spent on asking a stronger model for advice. It does that on some kinds of work only, and those tokens are not taken from your day.</span></li><li><span>During a campaign the card gives your license's own allowance, then the campaign with its last day and its terms. The mark <strong>Site keeper</strong> means the extra is for the <a href=\"/site-keeper\">Site keeper</a> alone.</span></li><li><span><strong>Site keeper's extra allowance</strong> shows how much of that extra is gone.</span></li></ul>",
+"ids": []
+}
+]
+}

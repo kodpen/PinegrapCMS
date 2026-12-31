@@ -1,0 +1,11 @@
+{
+"slug": "assistant",
+"meta": "",
+"ops": [
+{
+"op": "text",
+"old": "It shows figures only, never what was asked.",
+"new": "It shows figures only, never what was asked. What the whole license has used today stands on the <a href=\"/system#software-update-license\">license card</a> in the account menu."
+}
+]
+}
