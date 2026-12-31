@@ -1,0 +1,122 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Runs includes/fn/contact_number_since.php over an in-memory SQLite audit
+ * trail and prints as JSON what it answers and how many queries it asked. A
+ * process of its own, because the test runner has the real db() family.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (PHP_SAPI !== 'cli') {
+	exit;
+}
+
+if (!class_exists('PDO') || !in_array('sqlite', PDO::getAvailableDrivers(), true)) {
+	exit(json_encode(array('skipped' => true)));
+}
+
+define('PG_FUNCTIONS_DIR', dirname(dirname(__DIR__)) . '/pinegrap');
+
+$pdo = new PDO('sqlite::memory:');
+$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+$asked = 0;
+$kept = '';
+
+function _run($sql) { global $pdo, $asked; $asked++; return $pdo->query($sql); }
+function db_items($sql) { return _run($sql)->fetchAll(PDO::FETCH_ASSOC); }
+function db_values($sql) { return _run($sql)->fetchAll(PDO::FETCH_COLUMN); }
+function db_value($sql) { return _run($sql)->fetchColumn(); }
+function pg_config_text($name) { return $GLOBALS['kept']; }
+function pg_config_text_save($name, $value) { $GLOBALS['kept'] = $value; return true; }
+function pg_audit_ready() { return true; }
+function pg_schema_has($table, $column = null) { return true; }
+function pg_privacy_normalize_email($email) { return strtolower(trim((string) $email)); }
+
+require(PG_FUNCTIONS_DIR . '/includes/fn/contact_number_since.php');
+
+$pdo->exec("CREATE TABLE audit_log (id INTEGER PRIMARY KEY, created_at INT, entity_type TEXT, entity_id INT, action TEXT, label TEXT, before_json TEXT)");
+$pdo->exec("CREATE TABLE contacts (id INT, email_address TEXT, first_name TEXT, last_name TEXT)");
+$pdo->exec("CREATE TABLE orders (id INT, contact_id INT, order_date INT)");
+$pdo->exec("INSERT INTO contacts VALUES (7, 'ada@example.test', 'Ada', 'Holder'), (8, 'eve@example.test', 'Eve', 'Back'), (10, 'zoe@example.test', 'Zoe', 'Only'), (12, 'max@example.test', 'Max', 'Twice')");
+$line = $pdo->prepare('INSERT INTO audit_log (created_at, entity_type, entity_id, action, label, before_json) VALUES (?, ?, ?, ?, ?, ?)');
+
+foreach (array(
+	array(400, 'contact', 7, 'delete', 'cem@example.test', '{"first_name":"Cem"}'),
+	array(500, 'contact', 7, 'delete', 'ben@example.test', '{"first_name":"Ben"}'),
+	array(900, 'contact', 7, 'update', 'ada@example.test', '{}'),
+	array(500, 'contact', 8, 'delete', 'Eve@example.test', '{"first_name":"Eve","last_name":"Back"}'),
+	array(500, 'contact', 9, 'delete', 'gone@example.test', '{}'),
+	array(900, 'order', 10, 'delete', '10', '{}'),
+	array(640, 'contact', 12, 'delete', '', ''),
+) as $row) {
+	$line->execute($row);
+}
+
+$pdo->exec("INSERT INTO orders VALUES (1, 7, 100), (2, 7, 500), (3, 7, 501), (4, 7, 900), (5, NULL, 100), (6, 10, 100), (7, 7, NULL), (8, NULL, NULL), (9, 10, NULL)");
+
+$out = array();
+$count = function ($run) use (&$asked) {
+	$asked = 0;
+	$run();
+
+	return $asked;
+};
+
+$out['asked'] = array(
+	$count(function () { pg_contact_since(7); }),
+	$count(function () { pg_contact_since(10); }),
+	$count(function () { pg_contact_since(7); pg_contact_since(10); pg_contact_since_sql('orders', 10); }),
+);
+$out['list'] = pg_contact_since_list(array(7, 8, 9, 10, 12, 0, -3));
+$out['all'] = pg_contact_since_all();
+ksort($out['list']);
+ksort($out['all']);
+$out['one'] = array(pg_contact_since(7), pg_contact_since(8), pg_contact_since(9), pg_contact_since(10));
+$out['orders_of_7_or_none'] = array_map('intval', db_values('SELECT id FROM orders WHERE (contact_id = 7 OR contact_id IS NULL)' . pg_contact_since_sql('orders', 7) . ' ORDER BY id'));
+$out['orders_of_10'] = array_map('intval', db_values('SELECT id FROM orders WHERE id IN (1, 2, 6, 9)' . pg_contact_since_sql('orders', 10) . ' ORDER BY id'));
+$out['holds'] = array(pg_contact_since_holds(7, 500), pg_contact_since_holds(7, 0), pg_contact_since_holds(7, 501));
+
+$out['rows'] = array_map('intval', array_column(pg_contact_since_rows('orders', array(
+	array('contact_id' => 7, 'order_date' => 500),
+	array('contact_id' => 7, 'order_date' => 501),
+	array('contact_id' => 10, 'order_date' => 1),
+	array('contact_id' => 0, 'order_date' => 1),
+)), 'contact_id'));
+
+// A fee order has no day until it is paid: its submission's or booking's is it.
+$pdo->exec("CREATE TABLE forms (id INT, order_id INT, submitted_timestamp INT)");
+$pdo->exec("CREATE TABLE bookings (id INT, order_id INT, created_at INT)");
+$pdo->exec("INSERT INTO forms VALUES (1, 21, 400), (2, 22, 700)");
+$pdo->exec("INSERT INTO bookings VALUES (1, 23, 400), (2, 24, 700)");
+$unpaid = array();
+
+foreach (array(21, 22, 23, 24, 25) as $id) {
+	$unpaid[] = array('id' => $id, 'contact_id' => 7, 'order_date' => null);
+}
+
+$out['unpaid'] = array_map('intval', array_column(pg_contact_since_rows('orders', $unpaid), 'contact_id'));
+$out['asked_unpaid'] = array(
+	$count(function () use ($unpaid) { pg_contact_since_rows('orders', $unpaid); }),
+	$count(function () { pg_contact_since_rows('orders', array(array('id' => 21, 'contact_id' => 10, 'order_date' => 0))); }),
+);
+
+// The trail grows past the lines read again each time.
+$fill = $pdo->prepare('INSERT INTO audit_log (id, created_at, entity_type, entity_id, action, label, before_json) VALUES (?, ?, ?, ?, ?, ?, ?)');
+$fill->execute(array(5000, 1900, 'order', 1, 'update', '', ''));
+pg_contact_since_deleted();
+$out['later_from'] = pg_contact_since_kept($kept)['line'] - 1000;
+$fill->execute(array(5001, 2000, 'contact', 10, 'delete', 'other@example.test', '{}'));
+$days = function () {
+	return array_filter(pg_contact_since_read(pg_contact_since_deleted()));
+};
+$out['later'] = $days();
+$pdo->exec('DELETE FROM audit_log WHERE id = 5000');
+$pdo->exec('UPDATE audit_log SET id = 50 WHERE id = 5001');
+$out['another'] = $days();
+
+echo json_encode($out);

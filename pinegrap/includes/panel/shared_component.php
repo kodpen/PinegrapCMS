@@ -961,8 +961,9 @@ function pg_panel_shared_component($request, $action)
             // media / category), wysiwyg says whether a text area holds
             // markup, office_use_only keeps staff fields off a public
             // layout — the designer builds a form's starter layout from
-            // these, in the form's own order. translate_values says whether
-            // the answers are translated (the field panel's switch);
+            // these, in the form's own order. translate_values is the stored
+            // "Include in translation" switch (0, 1 or 2); the designer asks
+            // _cfTranslateAnswer() what it means;
             // collection_kind and reference_page_id the kind of a collection
             // field and the form a reference points into. information and
             // default_value (an information block's text, a field's default) give

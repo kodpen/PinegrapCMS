@@ -8275,6 +8275,17 @@ function change_field_type($field_type) {
     }
 }
 
+// "Include in translation" on Add Field and Edit Field: while nobody has
+// turned the switch (it is as translate_values_shown says), it goes off with
+// "Hide This Field from Submitter" and comes back on with it, as the save
+// stores it (pg_tr_field_on()). A collection's field has no such mark.
+$(document).on('change', '#office_use_only', function () {
+    var box = document.getElementById('translate_values'), shown = document.getElementById('translate_values_shown');
+    if (!box || !shown || !box.dataset.offForStaff || (box.checked !== (shown.value === '1'))) return;
+    box.checked = !this.checked;
+    shown.value = box.checked ? '1' : '0';
+});
+
 function check_if_page_type_supports_layout(page_type) {
     switch (page_type) {
         case 'billing information':

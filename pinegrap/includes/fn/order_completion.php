@@ -5459,7 +5459,8 @@ function pg_order_rights_contact_account_sql($contact_sql)
  * user_id, the buyer who checked out. A counter sale's user_id is the
  * operator who rang it up, so its rights go to the buyer's account instead:
  * the account of the order's contact (pg_order_rights_contact_account_sql()),
- * none for a walk-in sale or a contact without an account.
+ * none for a walk-in sale, a contact without an account or a sale made to
+ * whoever had the contact's number before.
  *
  * @param array $order user_id, type and contact_id; type and contact_id are
  *                     read by id when the row given lacks them
@@ -5479,6 +5480,12 @@ function pg_order_rights_user_id(array $order)
     }
 
     $contact_id = (int) $order['contact_id'];
+
+    // A sale without a number is being made now.
+    if ((pg_contact_since($contact_id) > 0) && ((int) ($order['id'] ?? 0) > 0)
+        && !pg_contact_since_holds($contact_id, (int) db_value("SELECT order_date FROM orders WHERE id = '" . (int) $order['id'] . "'"))) {
+        return 0;
+    }
 
     return ($contact_id > 0)
         ? (int) db_value("SELECT " . pg_order_rights_contact_account_sql("'" . $contact_id . "'"))
@@ -5628,7 +5635,7 @@ function pg_order_account_orders_sql($user_id, $contact_id)
     $site = "((orders.user_id = '" . $user_id . "') AND NOT (orders.type <=> 'local'))";
 
     return ((int) $contact_id > 0)
-        ? "(" . $site . " OR ((orders.type = 'local') AND (orders.contact_id = '" . (int) $contact_id . "')))"
+        ? "(" . $site . " OR ((orders.type = 'local') AND (orders.contact_id = '" . (int) $contact_id . "')" . pg_contact_since_sql('orders', $contact_id) . "))"
         : $site;
 }
 

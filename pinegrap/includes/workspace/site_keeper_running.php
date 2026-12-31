@@ -187,6 +187,26 @@ function ws_keeper_last_runs()
 }
 
 /**
+ * What the keeper used of its share today, as a bar; '' for a day whose
+ * allowance could not be read, which is no used-up day. Pure but for lang().
+ *
+ * @param array $use ws_keeper_allowance()
+ * @return string HTML
+ */
+function ws_keeper_use_html($use)
+{
+    if ($use['from'] === 'unread') {
+        return '';
+    }
+
+    $percent = ($use['day'] > 0) ? min(100, (int) round($use['used'] * 100 / $use['day'])) : 0;
+
+    return '<div class="ws-agent-card-window' . (($percent >= 90) ? ' is-high' : '') . '"><div class="ws-keeper-use"><span>' . h(lang('Used today')) . '</span><span class="pg-tabular">'
+        . h(lang(array('string' => '{var:1} of {var:2} tokens', 'vars' => array(pg_format_number($use['used'], 0), pg_format_number($use['day'], 0))))) . '</span></div>'
+        . '<div class="ws-agent-card-bar" role="progressbar" aria-label="' . h(lang('Used today')) . '" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' . $percent . '"><span style="width: ' . $percent . '%"></span></div></div>';
+}
+
+/**
  * The status band. Pure but for lang().
  *
  * @param array $band alone (ws_keeper_acts_alone()), on, name, trial (its last day in words, '' for none), waits (a changed
@@ -197,16 +217,10 @@ function ws_keeper_last_runs()
 function ws_keeper_band_html($band)
 {
     $use = $band['allowance'];
-    $percent = ($use['day'] > 0) ? min(100, (int) round($use['used'] * 100 / $use['day'])) : 0;
     $lines = array_filter(array($band['day'], $band['people'] ? $band['people']['text'] : ''), 'strlen');
     $note = function ($tone, $text, $action = '') {
         return '<div class="alert ' . $tone . ' small py-3 mb-0 ws-keeper-note"><span>' . h($text) . '</span>' . $action . '</div>';
     };
-
-    // Unread is no used-up day: then no bar is drawn, the sentence says it.
-    $bar = ($use['from'] === 'unread') ? '' : '<div class="ws-agent-card-window' . (($percent >= 90) ? ' is-high' : '') . '"><div class="ws-keeper-use"><span>' . h(lang('Used today')) . '</span><span class="pg-tabular">'
-        . h(lang(array('string' => '{var:1} of {var:2} tokens', 'vars' => array(pg_format_number($use['used'], 0), pg_format_number($use['day'], 0))))) . '</span></div>'
-        . '<div class="ws-agent-card-bar" role="progressbar" aria-label="' . h(lang('Used today')) . '" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' . $percent . '"><span style="width: ' . $percent . '%"></span></div></div>';
 
     return '<section class="pg-card ws-keeper-card" aria-labelledby="ws-keeper-band"><div class="ws-keeper-may-head"><span class="pg-icon-tile pg-icon-tile-lg pg-tone-teal" aria-hidden="true"><i class="bi bi-house-check"></i></span>'
         . '<div class="ws-keeper-band-name"><h2 class="pg-title-section mb-0" id="ws-keeper-band">' . h(lang('Site keeper')) . '</h2><span class="pg-text-2">' . h($band['name']) . '</span></div>'
@@ -219,7 +233,7 @@ function ws_keeper_band_html($band)
         . ($band['lack'] ? $note('theme-warning', $band['lack']['text'], '<a class="pg-button pg-button-quiet pg-button-sm" href="' . h($band['lack']['settings']) . '">' . h(lang('Settings')) . '</a>')
             : (($band['stop'] !== '') ? $note('theme-warning', $band['stop']) : ''))
         . ($band['next'] ? '<p class="pg-text-2 mb-0 ws-keeper-next">' . h(lang(array('string' => 'Next wake: {var:1}', 'vars' => pg_short_time_text($band['next']['at'])))) . ' · ' . h($band['next']['name']) . '</p>' : '')
-        . $bar
+        . ws_keeper_use_html($use)
         . '<div class="ws-keeper-share"><label class="pg-field-label" for="ws-keeper-share">' . h(lang('Its share of the day, in percent')) . '</label><div class="ws-keeper-share-row"><input type="number" class="pg-input" id="ws-keeper-share" min="1" max="100" step="1" value="' . (int) $use['share'] . '"' . ($lines ? ' aria-describedby="ws-keeper-share-help"' : '') . '>'
         . '<button type="button" class="pg-button pg-button-quiet" data-ws-keeper-do="ws_site_keeper_share" data-field="ws-keeper-share">' . h(lang('Save')) . '</button></div>'
         . ($lines ? '<p class="pg-field-help mb-0" id="ws-keeper-share-help">' . h(implode(' ', $lines)) . '</p>' : '') . '</div></section>';
@@ -261,6 +275,49 @@ function ws_keeper_duties_html($viewer, $plan, $last, $week, $stops, $offered, $
 }
 
 /**
+ * A duty's pill: that it cannot be done, that it is paused, else how its
+ * newest run ended. Pure but for lang().
+ *
+ * @param array      $duty   ws_keeper_duty()
+ * @param array|null $last   of ws_keeper_last_runs()
+ * @param array|null $week   of ws_keeper_figures()
+ * @param string     $paused ws_keeper_paused_by()
+ * @return array label, tone
+ */
+function ws_keeper_duty_pill($duty, $last, $week, $paused)
+{
+    if (!$duty['can']) {
+        return array('label' => lang('Cannot be done'), 'tone' => 'amber');
+    }
+
+    if ($paused !== '') {
+        return array('label' => lang('Paused'), 'tone' => 'amber');
+    }
+
+    if (!$last) {
+        return array('label' => lang('Not run yet'), 'tone' => 'gray');
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_runs.php');
+
+    return ws_assist_job_pill($last, ws_assist_card_state($last, 1), array('pending' => max(1, (int) ($week['waits'] ?? 0)), 'questions' => 0) + ws_keeper_run_stands($last));
+}
+
+/**
+ * When a duty wakes, in words; '' for one that cannot be done.
+ *
+ * @param array $viewer
+ * @param array $duty   ws_keeper_duty()
+ * @return string plain text
+ */
+function ws_keeper_duty_rhythm($viewer, $duty)
+{
+    return $duty['can'] ? implode(' · ', array_map(function ($wake) use ($viewer) {
+        return ws_keeper_wake_text($viewer, $wake);
+    }, $duty['wakes'])) : '';
+}
+
+/**
  * One duty's row.
  *
  * @param array      $viewer
@@ -276,22 +333,14 @@ function ws_keeper_duties_html($viewer, $plan, $last, $week, $stops, $offered, $
 function ws_keeper_duty_row_html($viewer, $duty, $last, $week, $paused, $next, $now, $on = false)
 {
     $name = ws_keeper_duty_called($duty);
-    $lines = array();
-    $pill = array('label' => lang('Not run yet'), 'tone' => 'gray');
-
-    if ($duty['can']) {
-        $lines[] = implode(' · ', array_map(function ($wake) use ($viewer) {
-            return ws_keeper_wake_text($viewer, $wake);
-        }, $duty['wakes']));
-    }
+    $lines = array(ws_keeper_duty_rhythm($viewer, $duty));
+    $pill = ws_keeper_duty_pill($duty, $last, $week, $paused);
 
     if ($next > 0) {
         $lines[] = lang(array('string' => 'Next wake: {var:1}', 'vars' => pg_short_time_text($next)));
     }
 
     if ($last) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_runs.php');
-        $pill = ws_assist_job_pill($last, ws_assist_card_state($last, 1), array('pending' => max(1, (int) ($week['waits'] ?? 0)), 'questions' => 0) + ws_keeper_run_stands($last));
         $lines[] = lang(array('string' => 'Last run: {var:1}', 'vars' => ws_seen_ago_words($last['at'], $now)));
     }
 
@@ -310,10 +359,8 @@ function ws_keeper_duty_row_html($viewer, $duty, $last, $week, $paused, $next, $
     }
 
     if (!$duty['can']) {
-        $pill = array('label' => lang('Cannot be done'), 'tone' => 'amber');
         $lines = array_merge(array_slice($duty['cannot'], 0, 1), $lines);
     } elseif ($paused !== '') {
-        $pill = array('label' => lang('Paused'), 'tone' => 'amber');
         $lines[] = ws_keeper_paused_said($paused);
     }
 

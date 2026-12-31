@@ -1051,9 +1051,63 @@ function pg_order_history_next_page_form($page_id)
 }
 
 /**
+ * The event places a restore of a cancelled order asks for, each date named
+ * by its event and time, for pg_order_view_restore_places_text().
+ *
+ * @param int $order_id
+ * @return array rows of label (plain text), asked and free
+ */
+function pg_order_view_restore_places($order_id)
+{
+    $places = pg_order_event_places_restore_preview($order_id);
+
+    foreach ($places as $index => $place) {
+        $event = pg_calendar_event_reserved($place['event_id'], $place['date']);
+        $places[$index]['label'] = is_array($event) ? trim($event['name'] . ' ' . html_entity_decode((string) $event['date_and_time_range'], ENT_QUOTES, 'UTF-8')) : '';
+    }
+
+    return $places;
+}
+
+/**
+ * What the restore's question says of the event places: how many are taken
+ * again, as it says of the stock, and for a date with too few free how many
+ * are asked and free, by the date when the order has several. Pure.
+ *
+ * @param array $places pg_order_view_restore_places()
+ * @return string plain text, '' when the restore takes none
+ */
+function pg_order_view_restore_places_text(array $places)
+{
+    $asked = array_sum(array_column($places, 'asked'));
+    $short = array_filter($places, function ($place) {
+        return $place['asked'] > $place['free'];
+    });
+
+    if ($asked <= 0) {
+        return '';
+    }
+
+    if ($short && (count($places) === 1)) {
+        return lang(array('string' => 'Event places: {var:1} asked, {var:2} free now.', 'vars' => array($places[0]['asked'], $places[0]['free'])));
+    }
+
+    $texts = array(($asked === 1)
+        ? lang('1 event place is taken again, if it is still free.')
+        : lang(array('string' => '{var:1} event places are taken again, as far as they are free.', 'vars' => array($asked))));
+
+    foreach ($short as $place) {
+        $texts[] = lang(array('string' => '{var:1}: {var:2} asked, {var:3} free now.', 'vars' => array($place['label'], $place['asked'], $place['free'])));
+    }
+
+    return implode(' ', $texts);
+}
+
+/**
  * The Restore Order button of the order screen's save bar: only for a
  * cancelled order, whether or not the order has a shipping address. Its
- * confirm names the units the restore takes from the stock again. An order
+ * confirm names the units the restore takes from the stock again, and the
+ * event places. An order
  * refunded in full gets it disabled, saying why (pg_order_refunded_in_full()).
  *
  * @param string $status         orders.status
@@ -1063,9 +1117,10 @@ function pg_order_history_next_page_form($page_id)
  *                               (pg_order_restore_refused())
  * @param int    $subscriptions_stopped pg_order_subscriptions_stopped_count()
  * @param string $preorder_over  pg_preorder_restore_over_text()
+ * @param string $event_places   pg_order_view_restore_places_text()
  * @return string
  */
-function pg_order_view_restore_button($status, $stock_returned = 0, $refunded = false, $subscriptions_stopped = 0, $preorder_over = '')
+function pg_order_view_restore_button($status, $stock_returned = 0, $refunded = false, $subscriptions_stopped = 0, $preorder_over = '', $event_places = '')
 {
     if ((string) $status !== 'cancelled') {
         return '';
@@ -1089,6 +1144,8 @@ function pg_order_view_restore_button($status, $stock_returned = 0, $refunded = 
     } elseif ($stock_returned > 1) {
         $confirm .= ' ' . lang(array('string' => '{var:1} units are taken from the stock again, as far as it holds.', 'vars' => array($stock_returned)));
     }
+
+    $confirm = trim($confirm . ' ' . $event_places);
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_subscriptions.php');
     $confirm = trim($confirm . ' ' . pg_order_subscriptions_not_restarted_text($subscriptions_stopped));

@@ -1087,7 +1087,8 @@ function ws_settings_agent_test_html($id, $admin)
  *
  * @param string $part      agent-requests-<id>; agent-test-<id>, an application
  *                          agent's Security test; permission-<key>, an
- *                          assistant's permission window
+ *                          assistant's permission window; keeper, the Site
+ *                          keeper's duties and its day
  * @param array  $user      validate_user()
  * @param bool   $in_dialog the Site Settings dialog asks, not the page
  * @return string|null HTML, null when the agent is not there
@@ -1099,6 +1100,13 @@ function ws_settings_agents_later_part($part, $user, $in_dialog)
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistants_permission_window.php');
 
         return ws_permission_window_part(substr($part, 11), ws_viewer($user), $in_dialog ? 'pg_settings_modal_form' : 'pg_settings_page_form');
+    }
+
+    // The Site keeper's row, once it was allowed something.
+    if ($part === 'keeper') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_card.php');
+
+        return ws_site_keeper_row_part(ws_viewer($user), $in_dialog ? 'pg_settings_modal_form' : 'pg_settings_page_form', time());
     }
 
     $id = ws_settings_agents_later_id($part);

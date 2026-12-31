@@ -29,6 +29,7 @@ ini_set('display_errors', '1');
 date_default_timezone_set('Europe/Istanbul');
 
 define('PG_FUNCTIONS_DIR', dirname(__DIR__, 2) . '/pinegrap');
+require_once(__DIR__ . '/contact_since_none.php');
 define('DB_DATABASE', 'shop');
 define('PATH', '/');
 define('SOFTWARE_DIRECTORY', 'pinegrap');

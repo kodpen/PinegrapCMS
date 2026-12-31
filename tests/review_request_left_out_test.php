@@ -44,6 +44,7 @@ function review_request_left_out_run($script)
 
 	return pg_test_php_run(<<<'PHP'
 define('PG_FUNCTIONS_DIR', $pg_dir);
+require_once(PG_FUNCTIONS_DIR . '/../tests/helpers/contact_since_none.php');
 define('URL_SCHEME', 'https://');
 define('HOSTNAME_SETTING', 'shop.example');
 define('PATH', '/');

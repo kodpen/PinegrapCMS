@@ -1361,8 +1361,8 @@ function pg_sms_marketing_contacts_found($numbers)
         $found[] = array('country' => pg_sms_contact_countries($row)) + $row;
     }
 
-    return array_merge($found, (array) db_items(
-        "SELECT contacts.id, orders.billing_phone_number AS phone, orders.billing_country AS country, " . $iys_column . " AS iys
+    $ordered = (array) db_items(
+        "SELECT contacts.id, orders.contact_id, orders.order_date, orders.billing_phone_number AS phone, orders.billing_country AS country, " . $iys_column . " AS iys
         FROM orders
         JOIN contacts ON contacts.id = orders.contact_id
         WHERE
@@ -1374,7 +1374,16 @@ function pg_sms_marketing_contacts_found($numbers)
                 WHERE
                     (consent_log.contact_id = orders.contact_id)
                     AND (consent_log.channel = 'sms')
-                    AND (consent_log.source = 'checkout'))"));
+                    AND (consent_log.source = 'checkout'))");
+
+    foreach (pg_contact_since_rows('orders', $ordered) as $row) {
+        if ((int) $row['contact_id'] > 0) {
+            unset($row['contact_id'], $row['order_date']);
+            $found[] = $row;
+        }
+    }
+
+    return $found;
 }
 
 /**
@@ -1482,7 +1491,9 @@ function pg_sms_marketing_permissions($numbers)
                 WHERE
                     (channel = 'sms')
                     AND (purpose = 'marketing')
-                    AND (contact_id IN ('" . implode("', '", array_unique(array_map('intval', array_column($found, 'id')))) . "'))");
+                    AND (contact_id IN ('" . implode("', '", array_unique(array_map('intval', array_column($found, 'id')))) . "'))"
+                // A yes given under the number before counts for nobody; a no stays.
+                . pg_contact_since_sql('consent_log', array_column($found, 'id'), '', "consent_log.status = 'refused'"));
 
             $answers = pg_sms_marketing_answers(is_array($rows) ? $rows : array());
         }

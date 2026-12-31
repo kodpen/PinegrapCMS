@@ -569,7 +569,7 @@ function pg_feedback_record_facts($type, $id, array $data = array(), $field_id =
 
         case 'ticket':
             $row = db_item(
-                "SELECT orders.billing_email_address AS email, orders.billing_phone_number AS phone, orders.billing_country AS country, orders.contact_id,
+                "SELECT orders.billing_email_address AS email, orders.billing_phone_number AS phone, orders.billing_country AS country, orders.contact_id, orders.order_date AS made_at,
                     event_tickets.calendar_event_id AS subject_id, event_tickets.state" . $order_type . "
                 FROM event_tickets
                 JOIN orders ON orders.id = event_tickets.order_id
@@ -595,7 +595,7 @@ function pg_feedback_record_facts($type, $id, array $data = array(), $field_id =
 
         case 'form':
             $row = db_item(
-                "SELECT contacts.email_address AS email, contacts.mobile_phone AS phone, contacts.home_country, contacts.business_country, forms.contact_id, forms.page_id AS subject_id, user.user_email
+                "SELECT contacts.email_address AS email, contacts.mobile_phone AS phone, contacts.home_country, contacts.business_country, forms.contact_id, forms.submitted_timestamp AS made_at, forms.page_id AS subject_id, user.user_email
                 FROM forms
                 LEFT JOIN contacts ON contacts.id = forms.contact_id
                 LEFT JOIN user ON user.user_id = forms.user_id
@@ -604,13 +604,14 @@ function pg_feedback_record_facts($type, $id, array $data = array(), $field_id =
             if (is_array($row)) {
                 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_made_state.php');
                 $row['state'] = (string) (pg_order_made_states(array($id))[(int) $id]['state'] ?? '');
+                $form_account_email = (string) $row['user_email'];
                 $row['email'] = ((string) $row['email'] !== '') ? $row['email'] : $row['user_email'];
                 $row['value'] = ($field_id > 0) ? (string) db_value("SELECT data FROM form_data WHERE form_id = '" . $id . "' AND form_field_id = '" . (int) $field_id . "' LIMIT 1") : '';
             }
             break;
 
         case 'order':
-            $row = db_item("SELECT billing_email_address AS email, billing_phone_number AS phone, billing_country AS country, contact_id, 0 AS subject_id, status AS state" . $order_type . " FROM orders WHERE id = '" . $id . "'");
+            $row = db_item("SELECT billing_email_address AS email, billing_phone_number AS phone, billing_country AS country, contact_id, order_date AS made_at, 0 AS subject_id, status AS state" . $order_type . " FROM orders WHERE id = '" . $id . "'");
 
             if (is_array($row)) {
                 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_address.php');
@@ -626,7 +627,7 @@ function pg_feedback_record_facts($type, $id, array $data = array(), $field_id =
 
         case 'conversation':
             $row = pg_schema_has('ws_mail_conversations') ? db_item(
-                "SELECT ws_mail_conversations.customer_email AS email, contacts.mobile_phone AS phone, contacts.home_country, contacts.business_country, ws_mail_conversations.contact_id,
+                "SELECT ws_mail_conversations.customer_email AS email, contacts.mobile_phone AS phone, contacts.home_country, contacts.business_country, ws_mail_conversations.contact_id, ws_mail_conversations.created_at AS made_at,
                     ws_mail_conversations.box_id AS subject_id, ws_mail_conversations.status AS state
                 FROM ws_mail_conversations
                 LEFT JOIN contacts ON contacts.id = ws_mail_conversations.contact_id
@@ -653,6 +654,22 @@ function pg_feedback_record_facts($type, $id, array $data = array(), $field_id =
     if (!is_array($row)) {
         return array();
     }
+
+    // Made under the number before it was today's holder's: the contact is
+    // not the one it is about, nor are the address and number read from it.
+    if (array_key_exists('made_at', $row) && !empty($row['contact_id']) && !pg_contact_since_holds($row['contact_id'], $row['made_at'])) {
+        $row['contact_id'] = 0;
+
+        if (($type === 'form') || ($type === 'conversation')) {
+            $row['phone'] = '';
+        }
+
+        if ($type === 'form') {
+            $row['email'] = $form_account_email;
+        }
+    }
+
+    unset($row['made_at']);
 
     // A counter sale's buyer gave the phone at the till, for the sale. Any
     // other number is read by the order's billing country or the contact's.
@@ -1053,8 +1070,8 @@ function pg_feedback_periodic_page($channel, $since, $after)
 {
     $since = (int) $since;
     $active = array(
-        "EXISTS (SELECT 1 FROM orders WHERE orders.contact_id = contacts.id AND orders.status <> 'incomplete' AND orders.order_date >= '" . $since . "')",
-        "EXISTS (SELECT 1 FROM forms WHERE forms.contact_id = contacts.id AND forms.complete = 1 AND forms.submitted_timestamp >= '" . $since . "')",
+        "EXISTS (SELECT 1 FROM orders WHERE orders.contact_id = contacts.id AND orders.status <> 'incomplete' AND orders.order_date >= '" . $since . "'" . pg_contact_since_sql('orders', null) . ")",
+        "EXISTS (SELECT 1 FROM forms WHERE forms.contact_id = contacts.id AND forms.complete = 1 AND forms.submitted_timestamp >= '" . $since . "'" . pg_contact_since_sql('forms', null) . ")",
     );
 
     if (function_exists('pg_booking_ready') && pg_booking_ready()) {

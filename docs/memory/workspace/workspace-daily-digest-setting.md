@@ -6,7 +6,7 @@ description: The daily digest's setting (DD1): its row in Site Settings › Assi
 ## Where is it set?
 - Site Settings › Assistants and agents, the folded row "Daily digest", after Pinegrap AI (`ws_assistants_fold_order()`). Opened, one column: the switch "Write a daily digest", "Written by", "Hour", "Channel" (help "Everybody who reads the channel sees the digest."), "What it covers". Card `#pgset-ws-digest`, drawn by `ws_digest_settings_card_html()` in `includes/workspace/digest.php`; an administrator's, disabled for others.
 - Why: owner (2026-12-10) wants the digest switched on in the settings (`workflow/decisions-made-product-201.md`), plan `assistant-daily-digest`, step DD1.
-- Claude's row keeps, in place of its hour and channel, the digest's line and "Set in Daily digest" (`ui/settings-claude-row.md`).
+- Told in this row alone: Claude's drawer says nothing of the digest (`ui/settings-claude-row.md`).
 
 ## Where is it stored?
 - One JSON row of `config_text`, name `ws_daily_digest` (`WS_DIGEST_SETTING`): on, writer (`claude`, `ai`, or empty while nobody chose), hour 0-23, channel_id, topics, known, quiet, by (who switched it on, `ws_digest_by()`, kept till switched off and on; 0 before DD2). Read with `ws_digest_config()` (writer: `workspace-daily-digest-writer.md`), written with `ws_digest_save()`; no schema (`data/config-table-no-varchar.md`).

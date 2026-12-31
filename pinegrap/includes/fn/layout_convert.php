@@ -549,7 +549,7 @@ function _pg_lfc_cf($f, $page_id)
     // the field belong to boxes the layout does not have.
     $rules = array_diff_key(pg_cf_visitor_rules(isset($f['rules']) ? $f['rules'] : '', isset($f['type']) ? (string)$f['type'] : ''), array('shown_with' => true));
     if ($rules) $cf['rules'] = $rules;
-    if (isset($f['translate'])) $cf['translate'] = !empty($f['translate']);
+    if (isset($f['translate'])) $cf['translate'] = pg_cf_translate_value($f['translate']);
     return $cf;
 }
 

@@ -94,10 +94,19 @@ function pg_order_money($order, $amount) { return '$' . number_format($amount / 
 $source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/return_exchange.php'));
 eval('namespace PgReturnExchange; ' . preg_replace('/^<\?php/', '', $source));
 
+// What a stored return shows is read by the return model.
+eval('function pg_schema_has($table, $column = "") { return PgReturnExchange\\pg_schema_has($table, $column); }');
+
+foreach (array('order_line_apart', 'returns', 'return_pieces') as $module) {
+	eval('namespace PgReturnExchange; ' . preg_replace('/^<\?php/', '', str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php'))));
+}
+
 db::$con = new \PDO('sqlite::memory:');
 db::$con->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
-db::$con->exec('CREATE TABLE orders (id INT, charged_currency TEXT, contact_id INT, user_id INT, erp_account_id INT)');
-db::$con->exec("INSERT INTO orders VALUES (5, '', 0, 0, 0), (6, '', 0, 0, 0), (70, '', 3, 9, 0), (71, '', 3, 0, 0), (72, '', 4, 9, 0), (73, '', 0, 0, 1), (74, '', 5, 9, 0)");
+db::$con->exec('CREATE TABLE orders (id INT, charged_currency TEXT, contact_id INT, user_id INT, erp_account_id INT, type TEXT)');
+db::$con->exec("INSERT INTO orders VALUES (5, '', 0, 0, 0, ''), (6, '', 0, 0, 0, ''), (70, '', 3, 9, 0, ''), (71, '', 3, 0, 0, ''), (72, '', 4, 9, 0, ''), (73, '', 0, 0, 1, ''), (74, '', 5, 9, 0, '')");
+// A sale at the counter, and a marketplace's order that lost its row in the map.
+db::$con->exec("INSERT INTO orders VALUES (8, '', 0, 0, 0, 'local'), (9, '', 0, 0, 0, 'marketplace')");
 // The first account is a member's, the second is closed, the third buys only for us.
 db::$con->exec('CREATE TABLE erp_accounts (id INT, contact_id INT, kind TEXT, status TEXT)');
 db::$con->exec("INSERT INTO erp_accounts VALUES (1, 3, 'customer', 'active'), (2, 4, 'customer', 'passive'), (3, 5, 'supplier', 'active')");
@@ -172,6 +181,12 @@ db::$queries = array();
 $plain = array(line(13, 20));
 $out['plain'] = array(pg_return_exchange_lines($plain, 5) === $plain, count(db::$queries));
 $out['marketplace'] = pg_return_exchange_lines($lines, 6) === $lines;
+$out['counter_sale'] = pg_return_exchange_lines($lines, 8) === $lines;
+$out['open'] = array();
+
+foreach (array('web' => 5, 'marketplace' => 6, 'marketplace, no map' => 9, 'counter sale' => 8, 'no order' => 0) as $name => $order_id) {
+	$out['open'][$name] = pg_return_exchange_open($order_id);
+}
 
 db::$offers = array(3 => array('amount' => 300));
 $out['with_offer'] = array_column(pg_return_exchange_lines(array(line(11, 1)), 5)[0]['exchanges'], 'difference', 'product_id')[3];
@@ -220,10 +235,21 @@ $out['refused'] = array(
 	'two lines, one left' => wish(array(11 => 1, 12 => 1), array(11 => 9, 12 => 9)),
 	'gift card'           => wish(array(11 => 1), array(11 => 2), array(11 => 1), 5, array('gift_card' => 1)),
 	'marketplace order'   => wish(array(11 => 1), array(11 => 2), array(11 => 1), 6),
+	'counter sale'        => wish(array(11 => 1), array(11 => 2), array(11 => 1), 8),
+	'counter sale, not named' => wish(array(11 => 1), array(11 => -1), array(11 => 1), 8),
 );
 db::$refused = array(7 => 1);
 $out['refused']['more than can be pre-ordered'] = wish(array(11 => 2), array(11 => 7));
+$out['counter_money_back'] = wish(array(11 => 1), array(11 => 0), array(11 => 1), 8);
 $out['back_order'] = wish(array(11 => 1), array(11 => 7));
 $out['names'] = array(pg_return_exchange_names(array(2, 9, 0, 777)), pg_return_exchange_names(array(0)));
+
+// A return of the counter sale that was written with a wish.
+db::$con->exec('CREATE TABLE order_items (id INT, order_id INT, product_id INT, product_name TEXT, product_title TEXT)');
+db::$con->exec("INSERT INTO order_items VALUES (11, 8, 1, 'S', 'Small')");
+db::$con->exec('CREATE TABLE order_return_items (id INT, return_id INT, order_item_id INT, quantity INT, pieces TEXT, exchange_product_id INT, fit_quantity INT, fit_location_id INT, unsent_quantity INT)');
+db::$con->exec('INSERT INTO order_return_items VALUES (1, 4, 11, 1, NULL, 2, NULL, NULL, NULL)');
+$kept = pg_return_items_of(array(4))[4][0];
+$out['kept_wish'] = array($kept['exchange_product_id'], $kept['exchange'], pg_return_pieces_told($kept));
 
 echo '@@RESULT@@' . json_encode($out);

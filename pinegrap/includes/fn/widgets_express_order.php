@@ -3912,7 +3912,7 @@ function _eo_render_saved_address_select($target = 'billing', $rid = 0)
                     billing_zip_code, billing_country, billing_phone_number,
                     billing_email_address, MAX(order_date) AS last_used
              FROM orders
-             WHERE contact_id = '" . $contact_id . "'
+             WHERE contact_id = '" . $contact_id . "'" . pg_contact_since_sql('orders', $contact_id) . "
                AND status IN ('complete','exported')
                AND billing_first_name <> ''
                AND billing_address_1 <> ''

@@ -116,7 +116,10 @@ function pg_privacy_rule_record_cutoff($now)
  * and the marks of a shared address or number (action leave on a person) only
  * once they are past their own keep as well. What staff did about a ticked
  * consent box (ticked_consent) is half of a consent's proof: it stays, however
- * old, while its submission or the consent line read back from it stands. Pure.
+ * old, while its submission or the consent line read back from it stands. The
+ * delete line of a contact whose number a contact has now stays too, emptied
+ * (pg_audit_retention_empty_query()): it says since when the number is that
+ * contact's (includes/fn/contact_number_since.php). Pure.
  *
  * @param int $cutoff  from the Security screen's years
  * @param int $keep    pg_privacy_rule_record_cutoff()
@@ -131,10 +134,40 @@ function pg_audit_retention_delete_query($cutoff, $keep, $batch)
             EXISTS (SELECT 1 FROM forms WHERE forms.id = audit_log.entity_id)
             OR EXISTS (SELECT 1 FROM consent_log WHERE consent_log.source = CONCAT('form:', audit_log.entity_id))
         ))
+        AND NOT " . pg_audit_retention_number_sql() . "
         AND (
             (created_at < '" . (int) $keep . "')
             OR NOT ((entity_type = 'privacy_rule') OR ((entity_type = 'person') AND (action IN ('erase', 'leave'))))
         )
+        LIMIT " . max(1, (int) $batch);
+}
+
+/**
+ * The delete lines of contacts whose number a contact has now. Pure.
+ *
+ * @return string
+ */
+function pg_audit_retention_number_sql()
+{
+    return "((entity_type = 'contact') AND (action = 'delete') AND EXISTS (SELECT 1 FROM contacts WHERE contacts.id = audit_log.entity_id))";
+}
+
+/**
+ * The UPDATE that empties one batch of those lines once they are past the
+ * cutoff: the number, the action and the day stay, who it was and
+ * the fields go. A line already emptied is not taken again. Pure.
+ *
+ * @param int $cutoff
+ * @param int $batch
+ * @return string
+ */
+function pg_audit_retention_empty_query($cutoff, $batch)
+{
+    return "UPDATE audit_log
+        SET label = '', before_json = NULL, after_json = NULL
+        WHERE (created_at < '" . (int) $cutoff . "')
+        AND " . pg_audit_retention_number_sql() . "
+        AND ((label <> '') OR (before_json IS NOT NULL) OR (after_json IS NOT NULL))
         LIMIT " . max(1, (int) $batch);
 }
 
@@ -231,6 +264,19 @@ function pg_privacy_retention_run($seconds = 5)
         $result['audit'] += $affected;
         $audit_through = ($affected < $limits['batch']);
     }
+
+    // Then the delete lines that stay are emptied.
+    $emptied = ($audit_cutoff === 0);
+
+    while ($audit_through && !$emptied && (microtime(true) < $deadline)) {
+        if (db_q(pg_audit_retention_empty_query($audit_cutoff, $limits['batch'])) === false) {
+            return $result;
+        }
+
+        $emptied = (max(0, (int) mysqli_affected_rows(db::$con)) < $limits['batch']);
+    }
+
+    $audit_through = $audit_through && $emptied;
 
     // The consent log: the ids that may go, then those ids.
     $consent_cutoff = pg_consent_log_ready() ? pg_privacy_retention_cutoff($limits['consent_years'], $now) : 0;

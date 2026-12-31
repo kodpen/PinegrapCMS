@@ -211,8 +211,8 @@ function pg_tr_field_texts($field_id)
 
 /**
  * After a form's fields were saved: the texts of the fields that are not in
- * the translation (their "Include in translation" switch is off, or they are
- * no text field any more) leave the store.
+ * the translation (pg_tr_field_on() answers no, or they are no text field any
+ * more) leave the store.
  *
  * @param int $form_page_id
  */
@@ -224,15 +224,9 @@ function pg_tr_form_fields_saved($form_page_id)
         return;
     }
 
-    $fields = db_items("SELECT id, type, translate_values FROM form_fields WHERE page_id = '$form_page_id'");
-
-    $in = array();
-
-    foreach ((array) $fields as $field) {
-        if (in_array($field['type'], array('text box', 'text area'), true) && ((int) $field['translate_values'] === 1)) {
-            $in[] = "'" . (int) $field['id'] . "'";
-        }
-    }
+    $in = array_map(function ($id) {
+        return "'" . (int) $id . "'";
+    }, (array) db_values("SELECT id FROM form_fields WHERE page_id = '$form_page_id' AND type IN ('text box', 'text area') AND " . pg_tr_field_on_sql()));
 
     pg_tr_texts_drop(pg_tr_texts_add_uses(
         array('uses' => array(), 'strings' => array()),

@@ -18,7 +18,8 @@
  * ws_ai_key_create), either's "Give the permission" (ws_claude_design_give,
  * ws_ai_design_give), an agent's (ws_agent_delete, ws_agent_asked_on),
  * a request row's (ws_agent_request_cancel, _retry,
- * _knock, value the request's id) or the MCP servers card's (ws_mcp_save,
+ * _knock, value the request's id), the Site keeper's (ws_keeper_pause,
+ * ws_keeper_go_on) or the MCP servers card's (ws_mcp_save,
  * ws_mcp_tools, ws_mcp_refresh, ... read by ws_mcp_settings_pressed()).
  *
  * Runs in the scope of includes/settings/screen.php or of
@@ -336,6 +337,19 @@ if ($ws_admin && (post_value('ws_assist_stop_all') !== null) && function_exists(
     log_activity(lang(array('string' => 'every assistant job of the flows was stopped ({var:1})', 'vars' => $ws_count)), (string) ($_SESSION['sessionusername'] ?? ''));
     $liveform->add_notice(($ws_count > 0) ? lang(array('string' => '{var:1} assistant jobs were stopped. What was done stays.', 'vars' => $ws_count))
         : (($ws_carries > 0) ? lang('No assistant job was working. The Site keeper does not go on with the run that was cut.') : lang('No assistant job was working.')));
+}
+
+// The Site keeper's Pause and Go on; the move asks who may.
+foreach (array('keeper_pause' => false, 'keeper_go_on' => true) as $ws_action => $ws_on) {
+    if (post_value('ws_' . $ws_action) !== null) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_card.php');
+
+        if (ws_site_keeper_ready()) {
+            ws_site_keeper_row_post($ws_viewer, $ws_on, $liveform, $ws_warn, time());
+        }
+
+        break;
+    }
 }
 
 if ($ws_permission !== null) {

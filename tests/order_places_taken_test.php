@@ -97,7 +97,7 @@ function test_order_places_taken_after_a_restore()
 	pg_assert_same(1, pg_reservation_places_to_open(1 + 2, 3, 2, 1), 'restored with 1: the cancel opens it');
 
 	$move = pg_test_function_source('pg_order_event_places_move');
-	pg_assert_contains("'retake', \$place[2], 0, \$had, \$order_item_id, \$refunded[\$order_item_id] ?? 0)", $move, 'the restore names the line and its refunded units');
+	pg_assert_contains("'retake', \$take['places'], 0, \$had, \$take['order_item_id'], \$take['refunded'])", $move, 'the restore names the line and its refunded units');
 }
 
 function test_order_places_taken_order_screen_line()

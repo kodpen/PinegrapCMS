@@ -630,7 +630,7 @@ function pg_audience_sql_condition(array $c, $now, array &$params)
     $since = isset($c['value']) && is_int($c['value']) ? $now - ($c['value'] * 86400) : 0;
     // A finished order: a cart is no purchase and a cancelled order is none
     // either, as customer value and customer rhythm read them.
-    $complete = "orders.status IN ('complete', 'exported') AND orders.contact_id <> 0";
+    $complete = "orders.status IN ('complete', 'exported') AND orders.contact_id <> 0" . pg_contact_since_sql('orders', null);
     // An order that follows another is no purchase more, and one given back
     // whole is none at all: how many and how lately leave both out, the
     // products do not; the amount spent takes the money back off itself.
@@ -667,7 +667,7 @@ function pg_audience_sql_condition(array $c, $now, array &$params)
             // pending row is no answer.
             $sub = "SELECT consent_log.contact_id FROM consent_log"
                 . " WHERE consent_log.contact_id <> 0 AND consent_log.channel = ? AND consent_log.purpose = ?"
-                . " AND consent_log.status = 'granted'"
+                . " AND consent_log.status = 'granted'" . pg_contact_since_sql('consent_log', null)
                 . " AND NOT EXISTS (SELECT 1 FROM consent_log AS later"
                 . " WHERE later.contact_id = consent_log.contact_id AND later.channel = consent_log.channel"
                 . " AND later.purpose = consent_log.purpose AND later.status <> 'pending'"
@@ -773,14 +773,14 @@ function pg_audience_sql_condition(array $c, $now, array &$params)
                 . " INNER JOIN order_items ON order_items.order_id = orders.id"
                 . " WHERE orders.status = 'incomplete' AND orders.contact_id <> 0 AND orders.last_modified_timestamp >= ?"
                 . " AND " . pg_cart_started_sql()
-                . pg_counter_sale_left_out_sql('orders'), true);
+                . pg_counter_sale_left_out_sql('orders') . pg_contact_since_sql('orders', null), true);
 
         case 'returned':
             $params[] = $since;
 
             return pg_audience_sql_in("SELECT orders.contact_id FROM order_returns"
                 . " INNER JOIN orders ON orders.id = order_returns.order_id"
-                . " WHERE orders.contact_id <> 0 AND order_returns.requested_at >= ?", $op === 'within');
+                . " WHERE orders.contact_id <> 0 AND order_returns.requested_at >= ?" . pg_contact_since_sql('orders', null), $op === 'within');
 
         case 'subscription':
             $params[] = $value;
@@ -803,7 +803,7 @@ function pg_audience_sql_condition(array $c, $now, array &$params)
             $params[] = array('low' => PG_FEEDBACK_BAND_LOW, 'middle' => PG_FEEDBACK_BAND_MIDDLE, 'high' => PG_FEEDBACK_BAND_HIGH)[$value];
 
             return pg_audience_sql_in("SELECT feedback_responses.contact_id FROM feedback_responses"
-                . " WHERE feedback_responses.contact_id <> 0 AND feedback_responses.answered_at <> 0 AND feedback_responses.band = ?"
+                . " WHERE feedback_responses.contact_id <> 0 AND feedback_responses.answered_at <> 0 AND feedback_responses.band = ?" . pg_contact_since_sql('feedback_responses', null)
                 . " AND feedback_responses.answered_at = (SELECT MAX(later.answered_at) FROM feedback_responses AS later"
                 . " WHERE later.contact_id = feedback_responses.contact_id)", $op === 'eq');
 
@@ -811,17 +811,17 @@ function pg_audience_sql_condition(array $c, $now, array &$params)
             $params[] = $since;
 
             return pg_audience_sql_in("SELECT feedback_responses.contact_id FROM feedback_responses"
-                . " WHERE feedback_responses.contact_id <> 0 AND feedback_responses.answered_at >= ?", $op === 'within');
+                . " WHERE feedback_responses.contact_id <> 0 AND feedback_responses.answered_at >= ?" . pg_contact_since_sql('feedback_responses', null), $op === 'within');
 
         case 'submitted_form':
             return pg_audience_sql_did("SELECT forms.contact_id FROM forms"
-                . " WHERE forms.contact_id <> 0 AND forms.complete = 1 AND forms.page_id = ?" . pg_audience_attendees_sql(array($value)), $op === 'yes', array($value), $params);
+                . " WHERE forms.contact_id <> 0 AND forms.complete = 1 AND forms.page_id = ?" . pg_contact_since_sql('forms', null) . pg_audience_attendees_sql(array($value)), $op === 'yes', array($value), $params);
 
         case 'form_field':
             $params[] = $c['field'];
             $sub = "SELECT forms.contact_id FROM form_data"
                 . " INNER JOIN forms ON forms.id = form_data.form_id"
-                . " WHERE forms.contact_id <> 0 AND forms.complete = 1 AND form_data.form_field_id = ?" . pg_audience_attendees_sql() . " AND ";
+                . " WHERE forms.contact_id <> 0 AND forms.complete = 1 AND form_data.form_field_id = ?" . pg_contact_since_sql('forms', null) . pg_audience_attendees_sql() . " AND ";
 
             if ($op === 'eq') {
                 $params[] = $value;
@@ -928,7 +928,7 @@ function pg_audience_sql_visits($extra)
 {
     return "SELECT orders.contact_id FROM visitors"
         . " INNER JOIN orders ON orders.id = visitors.order_id"
-        . " WHERE visitors.start_timestamp >= ? AND visitors.order_id <> 0 AND orders.contact_id <> 0" . $extra;
+        . " WHERE visitors.start_timestamp >= ? AND visitors.order_id <> 0 AND orders.contact_id <> 0" . pg_contact_since_sql('orders', null) . $extra;
 }
 
 /**

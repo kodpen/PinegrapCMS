@@ -211,6 +211,7 @@ function _storefront_account_run()
 	return $got = pg_test_php_run(<<<'PHP'
 define('PG_API_ENTRY', true);
 define('PG_FUNCTIONS_DIR', $pg_dir);
+require_once(PG_FUNCTIONS_DIR . '/../tests/helpers/contact_since_none.php');
 $pdo = new PDO('sqlite::memory:');
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 $pdo->exec("CREATE TABLE user (user_id INTEGER, user_contact INTEGER)");

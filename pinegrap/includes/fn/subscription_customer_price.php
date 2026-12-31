@@ -60,7 +60,7 @@ function pg_subscription_agreed_price($contact_id, $product_id, $base_minor)
         return null;
     }
 
-    $account = db_item("SELECT id, kind, status FROM erp_accounts WHERE contact_id = '" . (int) $contact_id . "' ORDER BY id ASC LIMIT 1");
+    $account = db_item("SELECT id, kind, status FROM erp_accounts WHERE contact_id = '" . (int) $contact_id . "'" . pg_contact_since_sql('erp_accounts', $contact_id) . " ORDER BY id ASC LIMIT 1");
 
     if (!$account || ((string) $account['status'] !== 'active') || !in_array((string) $account['kind'], array('customer', 'both'), true)) {
         return null;
@@ -106,11 +106,17 @@ function pg_subscription_customer_price($order_id, $contact_id, $product_id, $ba
  */
 function pg_subscription_contact_id($id)
 {
-    return (int) db_value("SELECT COALESCE(NULLIF(u.user_contact, 0), o.contact_id, 0)
+    $row = db_item("SELECT u.user_contact, o.contact_id, o.order_date
         FROM subscriptions AS s
         LEFT JOIN user AS u ON u.user_id = s.user_id
         LEFT JOIN orders AS o ON o.id = s.order_id
         WHERE s.id = '" . (int) $id . "'");
+
+    if (!$row || ((int) $row['user_contact'] > 0)) {
+        return $row ? (int) $row['user_contact'] : 0;
+    }
+
+    return (int) pg_contact_since_rows('orders', array($row))[0]['contact_id'];
 }
 
 /**
