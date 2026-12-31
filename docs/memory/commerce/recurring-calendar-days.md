@@ -9,6 +9,9 @@ module: core
 - Callers: the recurring start date shown in `get_shopping_cart.php`, `get_order_form.php`, `get_express_order.php`, saved by `shopping_cart.php`, `order_form.php`, the cart widget (`_pg_cart_recurring_defaults()`, `includes/fn/widgets_cart.php`), and the legacy gateway profile start in `submit_order.php` (date expression only; that gateway code stays frozen otherwise).
 - Express Order (`express_order.php`) and the cart (`cart_action.php`) store the start date `_pg_cart_recurring_defaults()` gives, for a schedule the customer cannot set. The order form widget opens with its own, `_pg_of_schedule_values()`; both take the clock as their last argument, so a test gives it.
 
+## Who writes a line's schedule?
+- `add_order_item()` writes none; the cart that shows or sends the line does, only where `_pg_cart_recurring_needs_defaults()` says so (blank, or passed and not the customer's to set). The storefront API: `api_storefront_cart_schedules()`, at every refresh of the cart. A line without a schedule is charged today and makes no subscription.
+
 ## Why not time() ± 86400?
 - A day across a daylight saving change lasts 23 or 25 hours. In the hour before midnight across a change a start date `time() + 86400 * N` came out a day off. Tests: `tests/calendar_days_later_test.php`.
 
