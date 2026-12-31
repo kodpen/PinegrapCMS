@@ -968,6 +968,7 @@
 - designer-import-validation-theme.md: Designer HTML/ZIP import rules, SEO validation badges (client twin), theme as files row, canvas direct-child CSS rules, image placeholder and loop band.
 - designer-incremental-canvas.md: How a one-node edit redraws only that node's element on the designer canvas (_sdRenderNode, _sdCanvasRedrawNode), which edits keep the full rebuild, and what the in-place redraw keeps (D2, PR #8048)
 - designer-inline-text-editing.md: Canvas in-place text editing: button-label spaces, colour/date/file input labels, no hint on bound text, an ended edit's key handler, shared-component edits, <html lang>.
+- designer-inline-text-save-key.md: Ctrl+S / Cmd+S while a text is being written on the designer canvas: saves the typed words, keeps the text open; what Escape and undo do after it
 - designer-interactions-chapter.md: The chapter interaction (Colour chapter): the page takes a section's background and text colour while it holds the window's middle; fields, script, reduced motion, canvas, panel, tests.
 - designer-interactions-count.md: The count interaction (Count up): fields, how pg_fx.src.js reads the first number and counts it, reduced motion, the canvas, the panel, tests.
 - designer-interactions-hunt.md: Interactions bug hunt (2026-12-17): moving inline boxes drawn inline-block, hover held while pointer or focus stays, reduced motion turned off wakes hover and click; what read clean
@@ -1299,6 +1300,7 @@
 - form-survey-fields-hunt.md: Bug hunt of the Picture choice field, the "Other" option and the Summary tab of Submitted Forms (2026-12-11): what was fixed, what read clean, what was left
 - form-try-canvas.md: "Try the form" on the canvas (board C3, FS4): the switch on a Custom Form's band, the part formtry and its pure runner PgFormTry, the 55 % fade while off, what is never saved [decision: here]
 - form-widget-pages-completed.md: The update step 11.0.467 that completes the forms of pages showing a form widget: what it adds, when a field stops being required, what it leaves alone, how long it takes [decision: here]
+- form-widget-pages-hunt.md: Bug hunt of one form in a component on forty pages (2026-12-31, #23895): a name given twice, pages that got a form without its fields, a changed kind, swapped names in mails, signatures
 - form-widget-settles-pages.md: A form widget written by any door settles the fields of every page showing it, inside another component too: which doors, the answers question, pages the saver may not edit [decision: here]
 - forms-counted-hunt.md: Bug hunt of forms counted by name (2026-12-11): shared form name, Submitted Forms and dashboard by name, awaits_reply; fixed, read clean, left
 - frontend-conventions-layers.md: Palette component vs system widget layers and where each is documented, legacy pages as production and yardstick, no dead code in the widget layer, the invariant principles for system widget work. [decision: decisions-made-product.md]
