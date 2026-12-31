@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/php_run.php');
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/notify.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/own_debt.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/mail.php');
@@ -134,4 +136,42 @@ function test_erp_shared_invoice_beyond_the_invoice_mail_asks_for_the_unpaid_ord
 	pg_assert_same(array(0, true), $due(array(1, 2, 3)), 'all of them: the mail says paid');
 	pg_assert_same(array(47000, false), $due(array(), array('paid_total' => 30000)), 'a part receipt alone');
 	pg_assert_same(array(13000, false), $due(array(2), array('paid_total' => 64000)), 'never more than is open');
+}
+
+// Invoice 5 with order 2 paid through a service, invoice 6 with none paid and
+// invoice 7 of one order, over a database of its own.
+function test_erp_shared_invoice_beyond_a_bank_line_finds_what_is_still_owed()
+{
+	if (!extension_loaded('pdo_sqlite')) {
+		pg_assert_true(true, 'no SQLite here');
+		return;
+	}
+
+	$found = pg_test_php_run('
+define("PG_ERP_ENTRY", true);
+define("PG_FUNCTIONS_DIR", $pg_dir);
+require $pg_dir . "/../tests/helpers/sqlite.php";
+$pdo = pg_test_sqlite(array("LEAST" => "min", "GREATEST" => "max"));
+function db_items($sql) { return $GLOBALS["pdo"]->query($sql)->fetchAll(PDO::FETCH_ASSOC); }
+function db_value($sql) { $row = $GLOBALS["pdo"]->query($sql)->fetch(PDO::FETCH_NUM); return $row ? $row[0] : ""; }
+function pg_schema_has($table, $column = "") { return !in_array($column, array("return_paid", "gift_card_short", "follows_kind", "type"), true); }
+$pdo->exec("CREATE TABLE orders (id INTEGER, status TEXT, paid_at INTEGER, total INTEGER, erp_invoice_id INTEGER)");
+$pdo->exec("CREATE TABLE erp_invoices (id INTEGER, order_id INTEGER, account_id INTEGER DEFAULT 3, direction TEXT DEFAULT \'sales\', doc_type TEXT DEFAULT \'invoice\', status TEXT DEFAULT \'issued\', currency TEXT DEFAULT \'USD\', exchange_rate REAL DEFAULT 1, issue_date TEXT DEFAULT \'2026-12-01\', grand_total INTEGER, paid_total INTEGER DEFAULT 0, parent_invoice_id INTEGER DEFAULT 0)");
+$pdo->exec("CREATE TABLE erp_invoice_items (invoice_id INTEGER, order_id INTEGER, line_no INTEGER, line_total INTEGER, discount_amount INTEGER DEFAULT 0, tax_total INTEGER DEFAULT 0, withholding_amount INTEGER DEFAULT 0)");
+$pdo->exec("INSERT INTO erp_invoices (id, order_id, grand_total) VALUES (5, 0, 77000), (6, 0, 9000), (7, 14, 53000)");
+foreach (array(array(1, 5, 0, 12000), array(2, 5, 1000, 24000), array(3, 5, 0, 41000), array(11, 6, 0, 4000), array(12, 6, 0, 5000), array(14, 7, 0, 53000)) as $o) {
+	$pdo->exec("INSERT INTO orders VALUES ($o[0], \'complete\', $o[2], $o[3], $o[1])");
+	$pdo->exec("INSERT INTO erp_invoice_items (invoice_id, order_id, line_no, line_total) VALUES ($o[1], $o[0], $o[0], $o[3])");
+}
+require_once $pg_dir . "/includes/erp/invoice_orders.php";
+require_once $pg_dir . "/includes/erp/notify.php";
+require_once $pg_dir . "/includes/erp/bank_import.php";
+$ids = function ($amount) { return array_map("intval", array_column(call_user_func(erp_bank_open_invoice_finder(array(array("amount" => $amount))), "sales", "USD", true, $amount), "id")); };
+$out = array($ids(53000), $ids(77000), $ids(24000), $ids(9000), $ids(5000));
+$pdo->exec("UPDATE orders SET paid_at = 1000 WHERE id IN (1, 3)");
+$out[] = $ids(53000);
+echo json_encode($out);');
+
+	pg_assert_same(array(array(7, 5), array(5), array(), array(6), array(), array(7)), $found,
+		'the unpaid orders of invoice 5 come to 530.00; its whole and an invoice with none paid as before; all paid, nothing is awaited');
 }
