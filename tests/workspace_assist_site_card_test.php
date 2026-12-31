@@ -287,6 +287,26 @@ function test_workspace_assist_site_card_never_two_people_at_once()
 	pg_assert_contains('value="was:"', ws_settings_assist_never_drawer(workspace_assist_site_card_test_never(0), true));
 }
 
+// A list that is full takes no more: the save says so instead of losing it.
+function test_workspace_assist_site_card_never_full_is_refused()
+{
+	$stored = ws_assist_site_normalize(array('never' => array_map(function ($id) {
+		return array('type' => 'page', 'id' => $id);
+	}, range(1, WS_ASSIST_SITE_NEVER_MAX))));
+	$ticked = array_map(function ($id) {
+		return 'page:' . $id;
+	}, range(1, WS_ASSIST_SITE_NEVER_MAX));
+	$post = array('ws_assist_never_list' => '1', 'ws_assist_never' => array_merge($ticked, array('was:' . implode(',', $ticked))));
+
+	pg_assert_same('', ws_assist_site_never_refused($post, $stored), 'full and left as it is');
+	pg_assert_contains((string) WS_ASSIST_SITE_NEVER_MAX, ws_assist_site_never_refused(array('ws_assist_never_add' => 'file:3') + $post, $stored), 'one more');
+	unset($post['ws_assist_never'][0]);
+	pg_assert_same('', ws_assist_site_never_refused(array('ws_assist_never_add' => 'file:3') + $post, $stored), 'one ticked off for it');
+
+	$save = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/workspace_assistants.save.php');
+	pg_assert_true(strpos($save, '= ws_assist_site_never_refused(') < strpos($save, '= ws_claude_settings_save('), 'asked before anything is written');
+}
+
 function test_workspace_assist_site_card_do_not_touch_in_turkish()
 {
 	$words = array();

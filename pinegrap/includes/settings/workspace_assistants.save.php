@@ -127,6 +127,16 @@ if ($ws_admin && isset($_POST['ws_content_rules']) && pg_schema_has('config_text
     $ws_rules = $ws_rules['text'];
 }
 
+// "Do not touch" takes so many records: one more is refused, not dropped.
+if ($ws_admin && (post_value('ws_assist_card') !== null) && function_exists('ws_assist_ready') && ws_assist_ready()) {
+    $ws_refused = ws_assist_site_never_refused($_POST, ws_assist_site_settings());
+
+    if ($ws_refused !== '') {
+        $liveform->mark_error('ws_assist_never_add', h($ws_refused));
+        return;
+    }
+}
+
 // An agent's drawer asked for this save: its own fields, by its id, checked
 // before anything is written.
 $ws_agent_id = post_value('ws_agent_save');

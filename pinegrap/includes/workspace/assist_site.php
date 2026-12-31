@@ -293,6 +293,20 @@ function ws_assist_site_never_input($post, $stored)
 }
 
 /**
+ * Why the posted "Do not touch" cannot be kept: it would hold more records
+ * than the list takes. Pure but for lang().
+ *
+ * @param array $post
+ * @param array $stored ws_assist_site_settings()
+ * @return string plain text, '' when it can
+ */
+function ws_assist_site_never_refused($post, $stored)
+{
+    return (count(ws_assist_site_never_input($post, $stored['never'])) > WS_ASSIST_SITE_NEVER_MAX)
+        ? lang(array('string' => '"Do not touch" holds {var:1} records at most. Untick one to add another.', 'vars' => WS_ASSIST_SITE_NEVER_MAX)) : '';
+}
+
+/**
  * The settings as the Site Settings card posts them, laid over what is
  * stored: a switch not posted is off; a number that is not digits, a choice
  * not offered or a list not posted keeps the stored value. "Do not touch"
