@@ -285,15 +285,21 @@ if ($run) {
             'left'    => '<span class="pg-pill pg-tone-gray">' . h(lang('Left as it was')) . '</span>',
         );
         $list_rows = array();
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_skip_ends.php');
+        $ends = ($run['move'] === 'skip') ? pg_subscription_skip_ends($customers) : array();
+        $day = function ($time) {
+            return get_absolute_time(array('timestamp' => $time, 'type' => 'date', 'format' => 'plain_text'));
+        };
 
         foreach ($lines as $row) {
             $customer = $customers[$row['id']] ?? null;
+            $ending = $customer ? pg_subscription_skip_ends_beside(array('skip_ends' => $ends[$row['id']] ?? array()) + $customer, $day) : '';
             $name = $customer ? pg_subscription_operator_customer_text($customer) : '';
             $list_rows[] = array('id' => $row['id'], 'cells' => array(
                 'subscription' => pg_list_cell('<a href="' . h('view_subscriptions.php?id=' . $row['id'] . '&send_to=' . urlencode(REQUEST_URL)) . '" data-pg-open aria-label="' . h(lang('Subscription') . ' #' . $row['id']) . '">#' . $row['id'] . '</a>', 'align-middle', array('data-pg-sort-value' => $row['id'])),
                 'customer' => pg_list_cell(h($name)),
                 'result' => pg_list_cell($pills[$row['result']] ?? $pills['refused'], 'align-middle', array('data-pg-sort-value' => $row['rank'])),
-                'details' => pg_list_cell(h($row['text'])),
+                'details' => pg_list_cell(h(trim($row['text'] . ' ' . $ending))),
             ));
         }
 
@@ -355,11 +361,19 @@ if ($run) {
         $startable = ($seen['can'] > 0) && (($move === 'skip') || ($shown['target'] > 0));
 
         if ($move === 'skip') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_skip_ends.php');
+            $ending = count(pg_subscription_skip_ends(array_filter($shown['rows'], function ($row) {
+                return pg_subscription_skip_refusal($row) === '';
+            })));
             $words = array(
                 lang('Nothing is charged or sent on the day of each one\'s next charge; the charge moves one period on.'),
                 lang('Each skip can be taken back on the subscription\'s own page until the day before.'),
                 lang('The customer is not e-mailed.'),
             );
+
+            if ($ending > 0) {
+                $words[] = lang(array('string' => 'Customers whose access or membership ends before their next charge: {var:1}. It opens again with the next delivery. Please tell them yourself; the list of the finished run names them.', 'vars' => array($number($ending))));
+            }
         } elseif ($shown['target'] > 0) {
             $words = array(
                 lang(array('string' => 'From its next renewal each one is {var:1}, in the quantity it has now, at the price of that product.', 'vars' => array($product_name($shown['target'])))),

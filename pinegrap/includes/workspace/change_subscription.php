@@ -235,7 +235,9 @@ function ws_subscription_warning($row, $values)
             return implode(' ', pg_subscription_change_shop_words($plan['row'], $plan['effect'], $goods)) . ' ' . pg_subscription_change_shop_mail_text($plan['effect']['from'] > 0);
 
         case 'skip':
-            return pg_subscription_skip_question($row, $date) . ' ' . lang('It can be taken back until the day before.') . ' ' . lang('The customer is not e-mailed.');
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_skip_ends.php');
+
+            return pg_subscription_skip_shop_question($row, $date);
 
         case 'unskip':
             return pg_subscription_skip_back_shop_question($row, $date);

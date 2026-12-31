@@ -1,0 +1,150 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * What a skipped delivery leaves without access, read over an in-memory
+ * SQLite database: each story is a customer with a subscription of a product
+ * and the rights they hold; one JSON object is printed for
+ * tests/subscription_skip_ends_test.php: story => what ends by kind, and how
+ * many queries one and all of them asked.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (PHP_SAPI !== 'cli') {
+	exit;
+}
+
+error_reporting(E_ALL);
+set_error_handler(function ($severity, $message, $file, $line) {
+	throw new ErrorException($message, 0, $severity, $file, $line);
+});
+
+define('PG_FUNCTIONS_DIR', dirname(__DIR__, 2) . '/pinegrap');
+define('PG_INIT_LOADED', true);
+define('DB_CONNECTED', true);
+define('ECOMMERCE', true);
+define('BASE_CURRENCY_CODE', 'USD');
+
+$pdo = new PDO('sqlite::memory:');
+$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+$pdo->exec("CREATE TABLE products (id INTEGER PRIMARY KEY, grant_private_access INTEGER, private_folder INTEGER, private_days INTEGER, membership_renewal INTEGER)");
+$pdo->exec("CREATE TABLE folder (folder_id INTEGER PRIMARY KEY, folder_parent INTEGER, folder_access_control_type TEXT)");
+$pdo->exec("CREATE TABLE aclfolder (aclfolder_user INTEGER, aclfolder_folder INTEGER, aclfolder_rights INTEGER, expiration_date TEXT)");
+$pdo->exec("CREATE TABLE user (user_id INTEGER PRIMARY KEY, user_role INTEGER, user_contact INTEGER)");
+$pdo->exec("CREATE TABLE contacts (id INTEGER PRIMARY KEY, member_id TEXT, expiration_date TEXT)");
+$pdo->exec("CREATE TABLE subscriptions (id INTEGER PRIMARY KEY, user_id INTEGER, product_id INTEGER, status TEXT, next_charge_at INTEGER)");
+$pdo->exec("CREATE TABLE orders (id INTEGER PRIMARY KEY, user_id INTEGER, status TEXT)");
+$pdo->exec("CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INTEGER, product_id INTEGER, recurring_profile_id TEXT, recurring_profile_enabled INTEGER)");
+
+$queries = 0;
+
+function e($value) { return str_replace("'", "''", (string) $value); }
+function h($value) { return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8'); }
+function lang($text) { return is_array($text) ? str_replace(array('{var:1}', '{var:2}'), $text['vars'], $text['string']) : $text; }
+function pg_schema_has($table, $column = '') { return true; }
+function db_items($sql) { $GLOBALS['queries']++; return $GLOBALS['pdo']->query($sql)->fetchAll(PDO::FETCH_ASSOC); }
+function db_item($sql) { return db_items($sql)[0] ?? null; }
+function db_value($sql) { $row = db_item($sql); return $row ? reset($row) : null; }
+
+foreach (array('membership', 'subscriptions', 'subscription_renewal', 'subscription_skip', 'subscription_skip_ends') as $module) {
+	require_once PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php';
+}
+
+// Folder 20 lies in 10; 30 is open to everybody. Product 1 gives 20 for 30
+// days, 2 membership days, 3 both, 4 neither, 5 the folder without an end,
+// 6 the folder above, 7 an open folder.
+$pdo->exec("INSERT INTO folder VALUES (10, 0, 'private'), (20, 10, 'private'), (30, 0, 'public')");
+$pdo->exec("INSERT INTO products VALUES (1, 1, 20, 30, 0), (2, 0, 0, 0, 30), (3, 1, 20, 30, 30), (4, 0, 0, 0, 0), (5, 1, 20, 0, 0), (6, 1, 10, 30, 0), (7, 1, 30, 30, 0)");
+
+$rows = array();
+
+/**
+ * One customer: what the subscription renews, the rights and the member, the
+ * other subscriptions (product, status, next charge) and the row's own.
+ */
+function story($name, $product, array $acl, $member = null, array $others = array(), array $over = array(), $role = 3)
+{
+	global $pdo, $rows;
+
+	$user = count($rows) + 1;
+	$pdo->exec("INSERT INTO user VALUES ($user, $role, $user)");
+	$pdo->exec("INSERT INTO contacts VALUES ($user, '" . (($member === null) ? '' : 'M' . $user) . "', '" . (string) $member . "')");
+
+	foreach ($acl as $right) {
+		$pdo->exec("INSERT INTO aclfolder VALUES ($user, " . $right[0] . ", " . $right[1] . ", '" . $right[2] . "')");
+	}
+
+	$row = array_merge(array(
+		'id' => $user, 'user_id' => (string) $user, 'product_id' => (string) $product, 'status' => 'active', 'period' => 'monthly',
+		'next_charge_at' => (string) mktime(10, 0, 0, 3, 10, 2097), 'retry_count' => '0', 'created_at' => (string) mktime(10, 0, 0, 1, 10, 2097),
+		'skip_ship_to_id' => '5', 'recurring_start_date' => '', 'skip_last_kind' => 'renewed', 'skip_last_detail' => '', 'skip_charge_sent' => '0',
+	), $over);
+	$pdo->exec("INSERT INTO subscriptions VALUES ($user, $user, $product, '" . $row['status'] . "', " . $row['next_charge_at'] . ")");
+
+	foreach ($others as $other) {
+		$pdo->exec("INSERT INTO subscriptions (user_id, product_id, status, next_charge_at) VALUES ($user, " . $other[0] . ", '" . $other[1] . "', " . $other[2] . ")");
+	}
+
+	$rows[$name] = $row;
+}
+
+$pdo->exec("INSERT INTO subscriptions VALUES (1000, 999, 4, 'ended', 0)");
+$skipped = array('next_charge_at' => (string) mktime(10, 0, 0, 4, 10, 2097), 'skip_last_kind' => 'skipped', 'skip_last_detail' => '2097-03-10 customer');
+$day = function ($month, $day) { return mktime(10, 0, 0, $month, $day, 2097); };
+$ends = array(array(20, 1, '2097-03-12'));
+
+story('folder', 1, $ends);
+story('membership', 2, array(), '2097-03-14');
+story('both', 3, $ends, '2097-03-14');
+story('to_the_charge_day', 3, array(array(20, 1, '2097-04-10')), '2097-04-10');
+story('day_before_the_charge', 1, array(array(20, 1, '2097-04-09')));
+story('gives_nothing', 4, $ends, '2097-03-14');
+story('without_an_end', 5, array(array(20, 1, '0000-00-00')));
+story('open_folder', 7, array(array(30, 1, '2097-03-12')));
+story('no_right', 3, array(), null);
+story('closed_right', 1, array(array(20, 0, '2097-03-12')));
+story('lifetime_member', 2, array(), '0000-00-00');
+story('bought_longer', 1, array(array(20, 1, '2097-08-01')));
+story('longer_above', 1, array_merge($ends, array(array(10, 1, '0000-00-00'))));
+story('later_above_not_enough', 1, array_merge($ends, array(array(10, 1, '2097-03-20'))));
+story('edit_right', 1, array_merge($ends, array(array(10, 2, '0000-00-00'))));
+story('staff', 3, $ends, '2097-03-14', array(), array(), 2);
+story('other_renews_in_time', 1, $ends, null, array(array(1, 'active', $day(3, 12))));
+story('other_above_renews_in_time', 1, $ends, null, array(array(6, 'active', $day(3, 1))));
+story('other_renews_too_late', 1, $ends, null, array(array(1, 'active', $day(4, 1))));
+story('other_paused', 1, $ends, null, array(array(1, 'paused', $day(3, 1))));
+story('other_gives_membership', 1, $ends, null, array(array(2, 'active', $day(3, 1))));
+story('other_member_in_time', 2, array(), '2097-03-14', array(array(3, 'active', $day(3, 14))));
+story('gateway_profile', 1, $ends);
+story('skipped', 3, $ends, '2097-03-14', array(), $skipped);
+story('skipped_past_due', 1, $ends, null, array(), array('status' => 'past_due', 'retry_count' => '1') + $skipped);
+story('skipped_held', 1, $ends, null, array(), array('next_charge_at' => '0') + $skipped);
+story('skipped_cancelled', 1, $ends, null, array(), array('status' => 'cancelled') + $skipped);
+story('not_skippable', 1, $ends, null, array(), array('skip_ship_to_id' => '0'));
+
+$user = $rows['gateway_profile']['user_id'];
+$pdo->exec("INSERT INTO orders VALUES (1, $user, 'complete')");
+$pdo->exec("INSERT INTO order_items VALUES (1, 1, 1, 'I-1', 1)");
+
+$now = mktime(9, 0, 0, 2, 20, 2097);
+$queries = 0;
+$one = pg_subscription_skip_ends(array($rows['both']), $now);
+$asked = array('one' => $queries);
+$queries = 0;
+$all = pg_subscription_skip_ends(array_values($rows), $now);
+$asked['all'] = $queries;
+$queries = 0;
+pg_subscription_skip_ends(array($rows['not_skippable']), $now);
+$asked['none'] = $queries;
+
+$result = array();
+
+foreach ($rows as $name => $row) {
+	$result[$name] = $all[$row['id']] ?? array();
+}
+
+echo json_encode(array('stories' => $result, 'alone' => $one[$rows['both']['id']] ?? array(), 'asked' => $asked));
