@@ -130,7 +130,7 @@ function test_site_keeper_research_the_sheet_holds_checked_facts_alone()
 	), $seen);
 
 	pg_assert_same('done', $ran['ended']);
-	pg_assert_same(array(array('url' => SITE_KEEPER_RESEARCH_A, 'time' => '2026-12-20', 'read' => '2026-12-31', 'fact' => 'The harbour opens at 8.', 'quote' => 'The harbour opens at 8 in the morning.')), $ran['sheet']);
+	pg_assert_same(array(array('url' => SITE_KEEPER_RESEARCH_A, 'time' => '2026-12-20', 'read' => '2026-12-31', 'fact' => 'The harbour opens at 8.', 'quote' => 'The harbour opens at 8 in the morning.', 'sentence' => '')), $ran['sheet']);
 	pg_assert_same(array(array('query' => 'harbour hours PASS QUERY')), $seen['searched'], 'the search is sent the words alone');
 
 	foreach (array('PASS', 'READER TITLE', 'SNIPPET') as $words) {

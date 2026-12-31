@@ -320,7 +320,7 @@ function ws_keeper_research_items($sheet, $address)
     }));
 
     return $of ? array(array('title' => '', 'url' => $of[0]['url'], 'time' => (string) $of[0]['time'], 'part' => 0, 'facts' => array_map(function ($fact) {
-        return array('fact' => (string) $fact['fact'], 'quote' => (string) $fact['quote']);
+        return array('fact' => (string) $fact['fact'], 'quote' => (string) $fact['quote']) + array_intersect_key($fact, array('sentence' => 0));
     }, $of))) : array();
 }
 

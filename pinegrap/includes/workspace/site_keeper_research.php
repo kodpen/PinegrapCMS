@@ -461,10 +461,11 @@ function ws_keeper_research_read(&$state, $args, $ways)
         return array(($facts === null) ? 'error' : 'note' => ($facts === null) ? 'This page could not be read: nothing of it counts. Go on with another.' : 'Nothing on this page could be proved by its own words. Go on with another.');
     }
 
-    // An even part of what is left, so that a long page leaves room for the others.
-    $room = (int) floor((WS_KEEPER_RESEARCH_SHEET - ws_keeper_facts_size($state['sheet'])) / (WS_KEEPER_RESEARCH_PAGES - count($state['pages'])));
+    // An even part of what is left, so that a long page leaves room for the others. The
+    // sentences beside the quotes are the checks' own and take none of it.
+    $room = (int) floor((WS_KEEPER_RESEARCH_SHEET - ws_keeper_facts_size(ws_keeper_sentence_less($state['sheet']))) / (WS_KEEPER_RESEARCH_PAGES - count($state['pages'])));
 
-    while ($facts && (ws_keeper_facts_size($facts) > $room)) {
+    while ($facts && (ws_keeper_facts_size(ws_keeper_sentence_less($facts)) > $room)) {
         array_pop($facts);
     }
 
@@ -490,7 +491,7 @@ function ws_keeper_research_read(&$state, $args, $ways)
  */
 function ws_keeper_research_facts($read, $day, $ways)
 {
-    $source = ws_keeper_research_whole($read['text']) ? ws_keeper_source_parts($read['text'], $read['url'], array()) : array('parts' => array());
+    $source = ws_keeper_research_whole($read['text']) ? ws_keeper_source_parts($read['text'], $read['url'], array(), !empty($read['cut'])) : array('parts' => array());
 
     if (!$source['parts']) {
         return null;
@@ -512,7 +513,7 @@ function ws_keeper_research_facts($read, $day, $ways)
                 return null;
             }
 
-            $facts[] = array('url' => $read['url'], 'time' => ($item['time'] !== '') ? substr($item['time'], 0, 10) : $day, 'read' => $ways['today'], 'fact' => $fact['fact'], 'quote' => $fact['quote']);
+            $facts[] = array('url' => $read['url'], 'time' => ($item['time'] !== '') ? substr($item['time'], 0, 10) : $day, 'read' => $ways['today'], 'fact' => $fact['fact'], 'quote' => $fact['quote'], 'sentence' => $fact['sentence']);
         }
     }
 

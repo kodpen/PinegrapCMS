@@ -36,7 +36,7 @@ redirect too. Such a read takes none of the 8 pages and leaves nothing on the sh
 
 ## What stands on the sheet?
 
-Lines of `url`, `time` (the page's day, '' for none), `read` (the day it was read), `fact`, `quote`. No title, no
+Lines of `url`, `time` (the page's day, '' for none), `read` (the day it was read), `fact`, `quote`, `sentence`. No title, no
 closing words, no words searched for. `searches` and `pages` stand beside the sheet for the work's list; the
 words searched for are the pass's own and must not be handed to a writer.
 

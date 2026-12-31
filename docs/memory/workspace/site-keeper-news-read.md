@@ -4,11 +4,11 @@ description: Site keeper, how the duty that follows sources reads one: a call wi
 ---
 
 ## Why are reader and writer apart?
-- Architect (2026-12-28): a call without tools turns each source into fixed fields, the site checks that the quote stands in the source, and the run with tools sees only the fields. A trick can falsify a fact, never give an order.
+- Architect (2026-12-28): a call without tools turns each source into fixed fields, the site checks the quotes, and the run with tools sees only the fields.
 - `site_keeper_news_read.php`. The answer of `read_outside_source` is for this duty the checked fields (`ws_keeper_source_read()`), never the text, a feed's title too. Ten matters at most; how much fits: `site-keeper-news-waiting.md`.
 
 ## What does the site check?
-- `ws_keeper_source_checked()`: a fact stays only when its quote stands in its part of the source (small letters, one space, one kind of quotation mark), has 8 to 300 characters and holds every figure of the fact. A title with a figure the source lacks is emptied. A page's time is dropped.
+- `ws_keeper_source_checked()`: a fact stays only when its quote stands in its part of the source (small letters, one space, one kind of quotation mark), has 8 to 300 characters, holds every figure of the fact and has whole sentences (`site-keeper-whole-sentences.md`). A title with a figure the source lacks is emptied. A page's time is dropped.
 - An entry's address and time are the site's reading of the feed, never the reader's.
 - Of a page with new lines only a matter with a quote of such a line goes on; its old news is not told.
 - It does not prove that the fact says what its quote says.
