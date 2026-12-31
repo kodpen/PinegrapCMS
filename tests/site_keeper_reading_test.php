@@ -104,6 +104,8 @@ function _site_keeper_reading_files()
 		'site_keeper_publish.php'     => array('ws_keeper_own_told' => 1),
 		// box
 		'site_keeper_report_made.php' => array('ws_keeper_made_into' => 1),
+		// refused: a source shown on the card is a web address.
+		'site_keeper_research_record.php' => array('ws_keeper_research_sources' => 1),
 		// When a run's card is posted.
 		'site_keeper_run_card.php'    => array('ws_keeper_card_late' => 1),
 		// What a screen says is missing; box
