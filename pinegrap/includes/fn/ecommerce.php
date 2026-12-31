@@ -19653,12 +19653,13 @@ function pg_order_event_places_on()
  *
  * @param int        $order_id
  * @param string     $direction    give or take
- * @param array|null $tickets_back order item id => units a restore takes
- *                                 places for; each line moves no more than
- *                                 that (null: no limit)
+ * @param array|null $units        order item id => units a restore takes
+ *                                 places for
+ *                                 (pg_order_event_places_restore_units());
+ *                                 null for a cancel
  * @return array the dates moved, as array(calendar_event_id, recurrence_number)
  */
-function pg_order_event_places_move($order_id, $direction, $tickets_back = null)
+function pg_order_event_places_move($order_id, $direction, $units = null)
 {
     $order_id = (int) $order_id;
     $on = pg_order_event_places_on();
@@ -19667,51 +19668,37 @@ function pg_order_event_places_move($order_id, $direction, $tickets_back = null)
         return array();
     }
 
+    $moved = array();
+
+    // A restore takes line by line, as the completion did: each line keeps
+    // the places it got now, beside those its refunds gave back.
+    if ($direction !== 'give') {
+        foreach (pg_order_event_places_restore_takes($order_id, (array) $units) as $take) {
+            if (pg_reservation_spots_write($take['event_id'], $take['date'], 'retake', $take['places'], 0, $had, $take['order_item_id'], $take['refunded'])) {
+                $moved[$take['event_id'] . ':' . $take['date']] = array($take['event_id'], $take['date']);
+            }
+        }
+
+        return array_values($moved);
+    }
+
     // Places a refunded return took gave themselves back with the refund
     // (pg_event_tickets_return_places()): only the rest moves here, and a
     // cancel gives back no more than the lines got.
-    $refunded = pg_event_tickets_refunded_units($order_id);
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
-    $lines = pg_order_event_places_lines($order_id);
-    $asked = $lines;
-    $lines = ($direction === 'give')
-        ? pg_reservation_lines_to_open((array) $lines, $refunded)
-        : pg_event_tickets_places_left((array) $lines, $refunded);
-    if (is_array($tickets_back)) {
-        $lines = pg_order_event_places_ticketed_lines($lines, $tickets_back);
-    }
-    $moved = array();
+    $asked = pg_order_event_places_lines($order_id);
+    $lines = pg_reservation_lines_to_open($asked, pg_event_tickets_refunded_units($order_id));
 
-    if ($direction === 'give') {
-        // A kind with a most per date opens with its pieces.
-        $moved = pg_event_kind_dates_freed($asked);
+    // A kind with a most per date opens with its pieces.
+    $moved = pg_event_kind_dates_freed($asked);
 
-        foreach (pg_order_event_places($lines, $on) as $place) {
-            if (pg_reservation_spots_write($place[0], $place[1], 'give', $place[2], 0, $had, pg_reservation_giving_line($lines, $place)) && !in_array(array($place[0], $place[1]), $moved, true)) {
-                $moved[] = array($place[0], $place[1]);
-            }
-        }
-
-        return $moved;
-    }
-
-    // A restore takes line by line, as the completion did: each line keeps
-    // the places it got now, beside those its refunds gave back. From here a
-    // line's units and its refunded units are places.
-    foreach ($lines as $index => $line) {
-        $order_item_id = (int) $line['order_item_id'];
-        $piece = pg_reservation_piece_places($line['places_taken'], $asked[$index]['quantity'], $line['piece_places'], $line['sold_places'] ?? null);
-        $line['quantity'] *= $piece;
-        $refunded[$order_item_id] = ($refunded[$order_item_id] ?? 0) * $piece;
-
-        foreach (pg_order_event_places(array($line), $on) as $place) {
-            if (pg_reservation_spots_write($place[0], $place[1], 'retake', $place[2], 0, $had, $order_item_id, $refunded[$order_item_id] ?? 0)) {
-                $moved[$place[0] . ':' . $place[1]] = array($place[0], $place[1]);
-            }
+    foreach (pg_order_event_places($lines, $on) as $place) {
+        if (pg_reservation_spots_write($place[0], $place[1], 'give', $place[2], 0, $had, pg_reservation_giving_line($lines, $place)) && !in_array(array($place[0], $place[1]), $moved, true)) {
+            $moved[] = array($place[0], $place[1]);
         }
     }
 
-    return array_values($moved);
+    return $moved;
 }
 
 /**
@@ -19753,24 +19740,21 @@ function pg_order_event_places_cancelled($order_id)
  */
 function pg_order_event_places_restored($order_id, array $tickets_back = array())
 {
-    $units = pg_order_event_places_back_read($order_id);
-    $noted = ($units !== null);
+    $noted = pg_order_event_places_back_read($order_id);
 
-    if ($noted) {
+    if ($noted !== null) {
         pg_order_event_places_back_forget($order_id);
     }
 
     if (!pg_order_event_places_on()) {
-        if ($units) {
-            pg_order_event_places_none_held($order_id, $units);
+        if ($noted) {
+            pg_order_event_places_none_held($order_id, $noted);
         }
 
         return 0;
     }
 
-    if (!$noted) {
-        $units = $tickets_back ? $tickets_back : pg_order_event_places_over_units(pg_order_event_places_lines($order_id), pg_event_tickets_refunded_units($order_id), 'pg_reservation_spots_over');
-    }
+    $units = pg_order_event_places_restore_units($order_id, $noted, $tickets_back);
 
     return $units ? count(pg_order_event_places_move($order_id, 'take', $units)) : 0;
 }
