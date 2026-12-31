@@ -6,7 +6,7 @@ module: payment_unanswered, payment_unanswered_panel
 
 ## What is the mark?
 - `orders.transaction_id` of an incomplete order holds `unanswered-<way>-<unix time>`, Express with its token before the time. `submit_order.php` writes it once, before the ways part and before the charge leaves (`pg_payment_unanswered_begin()`), with a conditional update: an order changed meanwhile starts no charge.
-- Before (2026.4.10 too): a charge whose answer was lost left nothing on the order, "Please try again" was shown, and the second try took the money again.
+- Before PR #23943 (2026.4.10 too): a charge whose answer was lost left nothing on the order, "Please try again" was shown, and the second try took the money again.
 
 ## When does it go?
 - Taken: the completion writes the gateway's own id over it. A payment that names no id leaves the field empty; no placed order keeps a mark.
