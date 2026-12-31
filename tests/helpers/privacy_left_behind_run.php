@@ -105,6 +105,7 @@ $wanted = array(
 		'_pg_privacy_export_in', '_pg_privacy_export_any', '_pg_privacy_export_ids', '_pg_privacy_export_column'),
 	'privacy_people.php' => null,
 	'privacy_old_numbers.php' => null,
+	'contact_number_since.php' => array('pg_contact_since_erased', 'pg_contact_since_erased_ids'),
 	'person_marks.php' => null,
 	'privacy_numbers.php' => null,
 	'privacy_left_behind.php' => null,
@@ -125,6 +126,8 @@ foreach ($wanted as $file => $names) {
 			// The files these name are read above; a function named as a
 			// string is looked for outside the namespace.
 			$code = preg_replace('/^\s*require_once\(.*$/m', '', $match[0]);
+			// Each site of this run has a trail of its own.
+			$code = ($name === 'pg_contact_since_erased') ? str_replace('static $lines', '$lines', $code) : $code;
 			eval('namespace ' . __NAMESPACE__ . '; ' . str_replace(array("array_map('pg_", "array_map('e'"), array("array_map(__NAMESPACE__ . '\\pg_", "array_map(__NAMESPACE__ . '\\e'"), $code));
 		}
 	}

@@ -8,11 +8,15 @@
  * number on the day it was made, so a reader that shows, sends or counts a
  * person's records by their contact number leaves out those made up to the
  * last delete line of the number in the audit trail: the rows an erasure
- * leaves out for the same person (includes/fn/privacy_old_numbers.php).
+ * leaves out for the same person (includes/fn/privacy_old_numbers.php). The
+ * line of an erasure that deleted the contact is such a line too
+ * (pg_contact_since_erased()).
  *
  * Every reader takes its condition from pg_contact_since_sql(), puts the rows
  * it has read through pg_contact_since_rows(), or asks pg_contact_since_holds()
- * about one record. A number never given again adds
+ * about one record. A merge leaves the same rows where they are
+ * (pg_contact_merge_left()), and a record is followed to the contact its own
+ * was merged into by pg_contact_since_line(). A number never given again adds
  * nothing to a query. One given again before the audit trail was kept, or
  * whose delete line is gone, cannot be found.
  *
@@ -79,6 +83,96 @@ function pg_contact_since_list(array $contact_ids)
 }
 
 /**
+ * A delete line as pg_contact_since_day() reads it: when, and of whom. Pure.
+ *
+ * @param array $row created_at, label, before_json
+ * @return array at, email, first_name, last_name
+ */
+function pg_contact_since_told(array $row)
+{
+    $before = json_decode((string) ($row['before_json'] ?? ''), true);
+
+    return array(
+        'at'         => (int) $row['created_at'],
+        'email'      => pg_privacy_normalize_email($row['label']),
+        'first_name' => (string) ($before['first_name'] ?? ''),
+        'last_name'  => (string) ($before['last_name'] ?? ''),
+    );
+}
+
+/**
+ * Of the delete lines of one number, that of whoever a record made on a day
+ * belongs to: the last line whose holder already had the number then. Pure.
+ *
+ * @param array[] $lines created_at, label, before_json, the oldest first
+ * @param int     $at    when the record was made
+ * @return array|null the line
+ */
+function pg_contact_since_line(array $lines, $at)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_people.php');
+    $lines = array_values($lines);
+    $told = array_map('pg_contact_since_told', $lines);
+
+    for ($index = count($lines) - 1; $index >= 0; $index--) {
+        $since = pg_contact_since_day(array_slice($told, 0, $index), $told[$index]);
+
+        if (($since === 0) || ((int) $at > $since)) {
+            return $lines[$index];
+        }
+    }
+
+    return null;
+}
+
+/**
+ * The contact numbers the line of an erasure names, when the contacts went
+ * with that line: an erasure not finished names them before. Pure.
+ *
+ * @param string $json its after_json
+ * @return int[]
+ */
+function pg_contact_since_erased_ids($json)
+{
+    $after = json_decode((string) $json, true);
+
+    if (!is_array($after) || !is_array($after['deleted'] ?? null) || empty($after['deleted']['contacts'])) {
+        return array();
+    }
+
+    return array_values(array_filter(array_map('intval', explode(',', (string) ($after['contact_ids'] ?? '')))));
+}
+
+/**
+ * The erasures that deleted the contact of one of these numbers, each as a
+ * delete line without an address or a name: an erasure writes no line for the
+ * contact itself. All of them are read once a request, by the index on type
+ * and id.
+ *
+ * @param int[]|null $ids null for every number
+ * @return array[] id, created_at, request_id, entity_id, action, label,
+ *                 before_json, the oldest first
+ */
+function pg_contact_since_erased($ids = null)
+{
+    static $lines = null;
+
+    if ($lines === null) {
+        $lines = array();
+
+        foreach (pg_audit_ready() ? (array) db_items("SELECT id, created_at, after_json FROM audit_log WHERE (entity_type = 'person') AND (entity_id = 0) AND (action = 'erase') AND (after_json LIKE '%\"contacts\":%') ORDER BY id") : array() as $row) {
+            foreach (pg_contact_since_erased_ids($row['after_json']) as $number) {
+                $lines[$number][] = array('id' => (int) $row['id'], 'created_at' => (int) $row['created_at'], 'request_id' => '', 'entity_id' => $number, 'action' => 'delete', 'label' => '', 'before_json' => '');
+            }
+        }
+    }
+
+    $found = ($ids === null) ? $lines : array_intersect_key($lines, array_flip(array_map('intval', $ids)));
+
+    return $found ? array_merge(...array_values($found)) : array();
+}
+
+/**
  * pg_contact_since_list() read from the audit trail, by its index on the
  * record a line is of.
  *
@@ -91,6 +185,10 @@ function pg_contact_since_read(array $ids)
 
     foreach ((array) db_items("SELECT id, entity_id, created_at, label FROM audit_log WHERE (entity_type = 'contact') AND (action = 'delete') AND (entity_id IN (" . implode(', ', $ids) . "))") as $row) {
         $lines[(int) $row['entity_id']][] = $row;
+    }
+
+    foreach (pg_contact_since_erased($ids) as $row) {
+        $lines[$row['entity_id']][] = $row;
     }
 
     if (!$lines) {
@@ -147,7 +245,9 @@ function pg_contact_since_all()
     if ($all === null) {
         $all = array();
 
-        foreach (pg_audit_ready() ? array_chunk(pg_contact_since_deleted(), 1000) : array() as $chunk) {
+        $gone = pg_audit_ready() ? array_values(array_unique(array_merge(pg_contact_since_deleted(), array_column(pg_contact_since_erased(), 'entity_id')))) : array();
+
+        foreach (array_chunk($gone, 1000) as $chunk) {
             $all += pg_contact_since_list((array) db_values("SELECT id FROM contacts WHERE id IN (" . implode(', ', $chunk) . ")"));
         }
     }
@@ -267,6 +367,57 @@ function pg_contact_since_sql($table, $contacts, $alias = '', $keep = '')
 }
 
 /**
+ * The rows made before the number they carry was today's holder's, for days
+ * already read. A row that does not say when it was made is one of them; so
+ * is, where the table has no day, every row of such a number. Pure.
+ *
+ * @param string $column the column with the contact number
+ * @param string $day    the column with the day, '' for none
+ * @param array  $since  number => day, not empty
+ * @return string  true for such a row; NULL for one without a contact
+ */
+function pg_contact_since_older($column, $day, array $since)
+{
+    $made = '(' . $column . ' IN (' . implode(', ', array_map('intval', array_keys($since))) . '))';
+
+    if ($day !== '') {
+        $days = '';
+
+        foreach ($since as $id => $at) {
+            $days .= ' WHEN ' . (int) $id . ' THEN ' . (int) $at;
+        }
+
+        // An order that was never placed has NULL for its day.
+        $made .= ' AND (COALESCE(' . $day . ', 0) <= CASE ' . $column . $days . ' END)';
+    }
+
+    return $made;
+}
+
+/**
+ * The ERP accounts under a number that are an earlier holder's: older than
+ * the day of the number, and not named by the card of its contact. An account
+ * may be older than that day and still today's holder's, linked to them later;
+ * their card names it then (contacts.erp_account_id). erp_accounts.contact_id
+ * alone does not tell, as it stays when a contact is deleted.
+ *
+ * @param array  $since number => day, not empty
+ * @param string $alias the name of erp_accounts in the query
+ * @return string  true for such an account; NULL for one without a contact
+ */
+function pg_contact_since_account_older(array $since, $alias = 'erp_accounts')
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_old_numbers.php');
+    $older = pg_contact_since_older($alias . '.contact_id', $alias . '.' . pg_privacy_old_tables()['erp_accounts'][1], $since);
+
+    if (!pg_schema_has('contacts', 'erp_account_id')) {
+        return $older;
+    }
+
+    return $older . ' AND NOT EXISTS (SELECT 1 FROM contacts AS card WHERE (card.id = ' . $alias . '.contact_id) AND (card.erp_account_id = ' . $alias . '.id))';
+}
+
+/**
  * pg_contact_since_sql() for days already read. A row that does not say when
  * it was made is left out. IS NOT TRUE keeps the rows without a contact. Pure.
  *
@@ -282,18 +433,7 @@ function pg_contact_since_condition($table, array $since, $alias = '', $keep = '
 
     $day = pg_privacy_old_tables()[$table][1];
     $name = (($alias === '') ? $table : $alias) . '.';
-    $made = '(' . $name . 'contact_id IN (' . implode(', ', array_map('intval', array_keys($since))) . '))';
-
-    if ($day !== '') {
-        $days = '';
-
-        foreach ($since as $id => $at) {
-            $days .= ' WHEN ' . (int) $id . ' THEN ' . (int) $at;
-        }
-
-        // An order that was never placed has NULL for its day.
-        $made .= ' AND (COALESCE(' . $name . $day . ', 0) <= CASE ' . $name . 'contact_id' . $days . ' END)';
-    }
+    $made = pg_contact_since_older($name . 'contact_id', ($day === '') ? '' : $name . $day, $since);
 
     return ' AND (' . (($keep === '') ? '' : '(' . $keep . ') OR ') . '(' . $made . ') IS NOT TRUE)';
 }

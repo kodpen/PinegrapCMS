@@ -117,17 +117,21 @@ function test_contact_since_reads()
 	}
 
 	pg_assert_same(array('7' => 500, '12' => 640), $got['list'], 'given again: 7, 12; the same person: 8; nobody now: 9; never: 10');
-	pg_assert_same($got['list'], $got['all'], 'every number given again');
+	pg_assert_same(array('20' => 600, '22' => 650, '24' => 670), $got['erased'], 'the holder before was erased: the day of the erasure; 23 is not erased yet');
+	ksort($got['later']);
+	ksort($got['another']);
+	pg_assert_same($got['list'] + $got['erased'], $got['all'], 'every number given again');
 	pg_assert_same(array(500, 0, 0, 0), $got['one']);
-	pg_assert_same(array(2, 1, 0), $got['asked'], 'a number never given again costs one query, a second reader none');
+	pg_assert_same(array(3, 1, 0), $got['asked'], 'a number never given again costs one query, a second reader none; the erasures are read once a request');
 	pg_assert_same(array(3, 4, 5, 8), $got['orders_of_7_or_none'], 'a row without a contact stays, one without a day does not');
 	pg_assert_same(array(1, 2, 6, 9), $got['orders_of_10']);
 	pg_assert_same(array(false, false, true), $got['holds']);
 	pg_assert_same(array(0, 7, 10, 0), $got['rows'], 'the record stays, its contact is nobody');
 	pg_assert_same(array(0, 7, 0, 7, 0), $got['unpaid'], 'an unpaid fee order was made with its submission or booking');
 	pg_assert_same(array(2, 0), $got['asked_unpaid'], 'read for a number given again alone');
-	pg_assert_same(array('7' => 500, '10' => 2000, '12' => 640), $got['later'], 'a number deleted after the last read is found, the kept ones stay');
+	pg_assert_same(array('7' => 500, '10' => 2000, '12' => 640, '20' => 600), $got['later'], 'a number deleted after the last read is found, the kept ones stay');
 	pg_assert_true($got['later_from'] > 1, 'without the first lines being read again');
+	pg_assert_same(array(31, 32, 33), $got['accounts'], 'an account up to the erasure is an earlier holder\'s');
 	pg_assert_same($got['later'], $got['another'], 'a trail shorter than the one read is read whole');
 }
 
@@ -147,6 +151,8 @@ function _contact_since_readers()
 		'includes/fn/audiences.php' => array('pg_audience_sql_condition', 'pg_audience_sql_visits'),
 		'includes/fn/cart_quotes.php' => array('pg_cart_quote_panel_rows'),
 		'includes/fn/cart_recovery.php' => array('pg_cart_recovery_left_cart'),
+		'includes/fn/contact_merge_move.php' => array('pg_contact_merge_keep_sms_answer', 'pg_contact_holder_left', 'pg_contact_merge_holding'),
+		'includes/fn/contact_merged_into.php' => array('pg_contact_merged_into'),
 		'includes/fn/courses_admin.php' => array('pg_course_first_orders_sources'),
 		'includes/fn/customer_quantity_limit.php' => array('pg_customer_quantity_contact'),
 		'includes/fn/customer_rhythm_pass.php' => array('pg_customer_rhythm_job_run'),
@@ -202,4 +208,47 @@ function test_contact_since_retention()
 	pg_assert_contains('AND ' . $number, $empty);
 	pg_assert_contains("(label <> '')", $empty, 'an emptied line is not taken again');
 	pg_assert_contains('LIMIT 200', $empty);
+}
+
+// So does the line of an erasure, with the numbers alone.
+function test_contact_since_retention_of_erasures()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_retention.php');
+	$line = array('person' => str_repeat('a', 64), 'user_ids' => '3', 'contact_ids' => '7,8,9', 'deleted' => array('contacts' => 3, 'forms' => 2), 'others' => array(str_repeat('b', 64)));
+
+	pg_assert_same(array(7, 8, 9), pg_contact_since_erased_ids(json_encode($line)));
+	pg_assert_same(array(), pg_contact_since_erased_ids(json_encode(array('deleted' => array('forms' => 1)) + $line)), 'its contacts were not deleted yet');
+	pg_assert_same(array(), pg_contact_since_erased_ids(''));
+	pg_assert_same(array(), pg_contact_since_erased_ids('{"contact_ids":"","deleted":{"contacts":1}}'));
+
+	$short = pg_audit_retention_erased_json(array(9, 7));
+	pg_assert_same('{"contact_ids":"9,7","deleted":{"contacts":2}}', $short, 'nothing else of the line');
+	pg_assert_same(array(9, 7), pg_contact_since_erased_ids($short), 'and it is read the same');
+
+	pg_assert_false(strpos(pg_audit_retention_delete_query(1000, 500, 200), 'NOT IN') !== false, 'none to keep');
+	pg_assert_contains('AND (id NOT IN (4, 5))', pg_audit_retention_delete_query(1000, 500, 200, array(4, 5)));
+}
+
+// The contacts of an erasure take their number from the accounts that stay.
+function test_contact_since_erased_contact_lets_the_accounts_go()
+{
+	$lines = array();
+	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/erased_contact_accounts_run.php') . ' 2>&1', $lines);
+	$got = json_decode(implode("\n", $lines), true);
+
+	if (is_array($got) && !empty($got['skipped'])) {
+		pg_assert_true(true, 'no pdo_sqlite on this runner');
+		return;
+	}
+
+	pg_assert_true(is_array($got), 'the run answers: ' . implode(' ', $lines));
+
+	if (!is_array($got)) {
+		return;
+	}
+
+	$before = array('1' => 7, '2' => 7, '3' => 8, '4' => 0);
+	pg_assert_same(array($before, array(7, 8)), $got['dry'], 'a dry run writes nothing');
+	pg_assert_same(array(array_replace($before, array('1' => 0, '2' => 0)), array(8)), $got['plain'], 'every account of the number');
+	pg_assert_same(array(array_replace($before, array('2' => 0)), array(8)), $got['held'], 'of a number somebody had before, the person\'s alone');
 }
