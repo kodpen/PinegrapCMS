@@ -81,6 +81,8 @@ function mysqli_affected($con) { return db::$hit; }
 function db_value($sql) {
 	if (strpos($sql, 'FROM ws_channel_agents ca JOIN') !== false) { return (strpos($sql, "channel_id = '8'") !== false) && (strpos($sql, "app_id = '6'") !== false) ? 5 : 0; }
 	if (strpos($sql, 'SELECT tier FROM ws_channel_agents') === 0) { return $GLOBALS['tier']; }
+	if (preg_match("/^SELECT scopes FROM api_apps WHERE id = '(\d+)'/", $sql, $m)) { return isset($GLOBALS['apps'][$m[1]]) ? json_encode($GLOBALS['apps'][$m[1]]) : null; }
+	if (preg_match("/^SELECT app_id FROM ws_agents WHERE id = '(\d+)'/", $sql, $m)) { return $GLOBALS['agents'][$m[1]] ?? null; }
 	if (preg_match("/SELECT agent FROM ws_ai_requests WHERE id = '(\d+)'/", $sql, $m)) { return $GLOBALS['requests'][$m[1]]['agent']; }
 	throw new Exception($sql);
 }
@@ -603,6 +605,120 @@ PHP
 	pg_assert_true($ran['given anew']);
 	pg_assert_true($ran['nothing posted']);
 	pg_assert_true($ran['odd']);
+}
+
+// The site's permission stays while its write permission is held before and
+// after a write of the application, for every assistant that works through it.
+function test_standing_leave_the_sites_goes_with_its_write_permission()
+{
+	$card = '';
+
+	foreach (array('ws_claude_scopes_of', 'ws_standing_site_card_save', 'ws_standing_site_app', 'ws_standing_site_follow') as $name) {
+		$card .= pg_test_function_source($name) . "\n";
+	}
+
+	$card = preg_replace('/^\s*require_once\([^;]*bootstrap\.php\'\);$/m', '', $card);
+
+	$ran = standing_leave_test_run('define("PG_API_PANEL", true); require_once(PG_FUNCTIONS_DIR . "/includes/fn/api_gate.php");' . "\n" . $card . <<<'PHP'
+function ws_ai_config($fresh = false) { return array('app_id' => 40); }
+function ws_claude_config($fresh = false) { return array('app_id' => 41); }
+function ws_mcp_server($id) { return array(7 => array('agent' => false), 8 => array('agent' => true))[$id] ?? null; }
+function ws_mcp_agent_on($server) { return $server['agent']; }
+$agents = array(5 => 42, 12 => 40);
+$both = array('offers:write', 'products:write', 'workspace:write'); $read = array('offers:write', 'products:read');
+$run = function ($before, $after, $viewer = 2, $app = 40) use (&$apps, &$leaves, &$people) {
+	$leaves = array();
+	foreach (array('ai', 'claude', 'agent:5', 'model:12', 'mcp:7', 'mcp:8') as $key) { allow(0, 0, $key, 'product', 1); }
+	allow(0, 0, 'ai', 'offer', 1); allow(3, 0, 'ai', 'product', 3); allow(0, 8, 'model:12', 'product', 3);
+	$apps = array(40 => $after, 41 => array(), 42 => array());
+	$done = ws_standing_site_follow($people[$viewer], $app, is_array($before) ? json_encode($before) : $before);
+	return array($done, array_values(array_map(function ($row) { return $row['assistant'] . ' ' . $row['kind'] . ' ' . $row['user_id'] . ' ' . $row['channel_id']; }, $leaves)));
+};
+$out['held'] = $run($both, $both);
+$log = array(); $out['lowered'] = $run($both, $read); $out['log'] = $log;
+$out['given again'] = $run($read, $both);
+$out['nothing stored'] = $run('', $both);
+$out['off'] = $run($both, array());
+$out['deleted'] = $run($both, null);
+$out['another application'] = $run($both, $read, 2, 42);
+$out['a user'] = $run($both, $read, 3);
+$ready = false; $out['no table'] = $run($both, $read)[0]; $ready = true;
+PHP
+	);
+
+	if ($ran === null) {
+		return;
+	}
+
+	$others = array('claude product 0 0', 'agent:5 product 0 0', 'mcp:8 product 0 0');
+	$own = array('ai product 3 0', 'model:12 product 0 8');
+	$all = array_merge(array('ai product 0 0', 'claude product 0 0', 'agent:5 product 0 0', 'model:12 product 0 0', 'mcp:7 product 0 0', 'mcp:8 product 0 0', 'ai offer 0 0'), $own);
+	$lowered = array(true, array_merge($others, array('ai offer 0 0'), $own));
+
+	pg_assert_same(array(true, $all), $ran['held'], 'a write that leaves the permission takes nothing back');
+	pg_assert_same($lowered, $ran['lowered'], 'the kind that lost its permission, of the assistants of that application; a person\'s and a channel\'s stay');
+	pg_assert_same(array(
+		'An assistant\'s permission was taken back: Pinegrap AI, "May put a product on or off sale", for the whole site',
+		'An assistant\'s permission was taken back: model:12, "May put a product on or off sale", for the whole site',
+		'An assistant\'s permission was taken back: mcp:7, "May put a product on or off sale", for the whole site',
+	), $ran['log']);
+	pg_assert_same($lowered, $ran['given again'], 'a write permission given again comes alone');
+	pg_assert_same(array(true, array_merge($others, $own)), $ran['nothing stored']);
+	pg_assert_same(array(true, array_merge($others, $own)), $ran['off']);
+	pg_assert_same(array(true, array_merge($others, $own)), $ran['deleted']);
+	pg_assert_same(array(true, array_values(array_diff($all, array('agent:5 product 0 0')))), $ran['another application']);
+	pg_assert_same(array(false, $all), $ran['a user'], 'whoever may not take it back is told');
+	pg_assert_true($ran['no table']);
+}
+
+// Every statement that changes an application's scopes or takes the
+// application away, by file; a new one is named here with what it calls.
+function test_standing_leave_every_writer_of_scopes_takes_it_back()
+{
+	$follow = '/ws_standing_site_follow\(/';
+	$doors = array(
+		'api_settings.php DELETE' => $follow,
+		'api_settings.php UPDATE' => $follow,
+		'includes/api/device_switch.php UPDATE' => $follow,
+		'includes/fn/assistant_permission.php UPDATE' => $follow,
+		// The window writes the stops it was given, each with its own.
+		'includes/workspace/assistants_permission_save.php UPDATE' => '/ws_standing_site_card_save\(/',
+		// The documentation screen's credential of 15 minutes.
+		'api_docs.php DELETE' => '/Temporary credential for the documentation screen/',
+		'includes/api/maintenance.php DELETE' => null,
+		// Its list is the outgoing secret, no scope.
+		'includes/api/keys.php UPDATE' => '/api_secret_hash = /',
+	);
+	$found = array();
+
+	foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(PG_FUNCTIONS_DIR, FilesystemIterator::SKIP_DOTS)) as $file) {
+		if (($file->getExtension() !== 'php') || (strpos($source = (string) file_get_contents($file->getPathname()), 'api_apps') === false)) {
+			continue;
+		}
+
+		$name = str_replace('\\', '/', substr($file->getPathname(), strlen(PG_FUNCTIONS_DIR) + 1));
+		preg_match_all('/\b(UPDATE|DELETE FROM|REPLACE INTO)\s+`?api_apps\b`?(.*?)\)?;\s*$/ms', $source, $statements, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
+
+		foreach ($statements as $statement) {
+			// A list of columns put together elsewhere counts as one with scopes.
+			if (($statement[1][0] === 'UPDATE') && !preg_match('/\bscopes`?\s*=|^\s+SET\s*["\']\s*\./', $statement[2][0])) {
+				continue;
+			}
+
+			$door = $name . ' ' . strtok($statement[1][0], ' ');
+			$found[] = $door;
+			$calls = $doors[$door] ?? null;
+
+			if ($calls !== null) {
+				pg_assert_same(1, preg_match($calls, substr($source, $statement[0][1], 2500)), $door);
+			}
+		}
+	}
+
+	$known = array_keys($doors);
+	sort($known);
+	sort($found);
+	pg_assert_same($known, $found, 'a new writer of an application\'s scopes takes the standing permission back too');
 }
 
 // Nobody but a person writes the table: no file of the API or the MCP door

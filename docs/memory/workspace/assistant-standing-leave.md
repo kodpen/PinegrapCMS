@@ -19,7 +19,7 @@ module: user_write, assistant_panel_context
 
 ## When does it hold?
 - `ws_standing_holds()` looks when it is used: the giver may still make the change, still manages the channel, still has role 0, 1 or 2 for the site's. The person the assistant works for must be able to make it too.
-- Nothing is kept (`ws_standing_requests()` keeps only what was asked, for drawing): `ws_change_apply()` reads it again where the change is written, so one taken back meanwhile stops a waiting change.
+- Nothing is kept: `ws_change_apply()` reads it again where the change is written, so one taken back meanwhile stops a waiting change.
 - What cannot be read is no permission, and the change is asked.
 - While a line the person wrote waits unread by the assistant, `ws_standing_run()` applies nothing more: the changes stay on their cards, the permission itself stays.
 - It covers its own field only: a change with other fields is judged by those as well (`ws_talk_leave_standing()`).
@@ -31,7 +31,8 @@ module: user_write, assistant_panel_context
 - No API or MCP file writes the table; a test holds the list of the files that do.
 
 ## How is it taken back?
-- A person's: the assistant window, opened Context row, "What it may do without asking". A channel's: the same list in the agent's settings of Channel settings. The site's: another stop in its window; the other two kinds of row stay.
+- A person's: the assistant window, opened Context row, "What it may do without asking". A channel's: the same list in the agent's settings of Channel settings. The site's: another stop in its window; the other two stay.
+- The site's goes with the write permission of the assistant's application or with that application, whichever screen writes it (`ws_standing_site_follow()`). One given again is "Proposes"; "Without asking" is chosen separately.
 - It goes with a deleted or erased person, as owner and as giver, and with a removed channel, agent or MCP server (`ws_standing_forget()`).
 
 ## What is written down?
