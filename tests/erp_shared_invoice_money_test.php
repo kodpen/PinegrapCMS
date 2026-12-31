@@ -309,3 +309,24 @@ function test_erp_shared_invoice_money_asks_which_orders_an_invoice_is_for()
 		pg_assert_same(array(), $found[0], $file . ' asks invoice_orders.php');
 	}
 }
+
+// The Refund step counts the receipts of the whole invoice over all its
+// orders; what is one order's own is asked of the narrower reader.
+function test_erp_shared_invoice_money_two_readers_of_an_orders_receipts()
+{
+	$rows = pg_test_function_source('erp_order_money_own_rows');
+
+	pg_assert_contains('$rows = erp_order_money_rows($invoice, $order_id);', $rows);
+	pg_assert_same(array(array(33000), array(12000), array(0, 500)), json_decode(json_encode(pg_test_php_run('
+function erp_invoice_is_shared($invoice) { return $invoice["shared"]; }
+function pg_order_erp_received($order_id) { return $GLOBALS["own"]; }
+function erp_order_money_rows($invoice, $order_id) { return array("receipts" => $GLOBALS["all"], "refunds" => array()); }
+define("PG_FUNCTIONS_DIR", sys_get_temp_dir() . "/none");
+' . pg_test_function_source('erp_order_money_share') . str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/fn/cash_on_delivery.php');", '', $rows) . '
+$sums = function ($shared) { return array_map("intval", array_column(erp_order_money_own_rows(array("shared" => $shared), 1)["receipts"], "amount")); };
+$all = array(array("amount" => 33000, "amount_base" => 33000)); $own = 12000;
+$out = array($sums(false), $sums(true));
+$all[] = array("id" => 9, "amount" => 500, "amount_base" => 500); $own = 0;
+$out[] = array_merge(array(0), $sums(true));
+echo json_encode($out);')), true), 'an invoice of one order, one of several, and before that one is paid');
+}

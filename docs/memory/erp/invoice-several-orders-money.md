@@ -27,7 +27,7 @@ The three rules are in `invoice-several-orders.md`; this file says how the code 
 - Which orders: `erp_invoice_orders()`, for a list `erp_invoices_orders()`. The order of an invoice of one: `erp_invoice_one_order()`, in SQL `erp_invoice_one_order_sql()`.
 - An invoice one of whose orders meets a condition: `erp_invoice_has_order_sql($alias, $where)`, the condition written over `its_order`.
 - An order's invoice: `erp_invoice_of_order()`, in SQL `erp_invoice_of_order_sql()`. Whether it is shared: `erp_order_shared_invoice()`, `erp_order_shares_invoice_sql()`, `erp_invoice_is_shared()`.
-- One order's total on it: `erp_invoice_order_total()`; its part of what was received: `erp_order_money_share()`.
+- One order's total on it: `erp_invoice_order_total()`; its part of what was received: `erp_order_money_own_rows()`. `erp_order_money_rows()` keeps all receipts of the invoice, which the order card's Refund step counts over all its orders.
 - `tests/erp_shared_invoice_money_test.php` fails when a file of this group compares `erp_invoices.order_id` itself; selecting the column to hand the row to a reader is fine.
 
 Related: docs/memory/erp/invoice-several-orders.md, docs/memory/erp/erp-invoice-settlement.md, docs/memory/erp/erp-auto-receipt-on-payment.md, docs/memory/commerce/orders-bulk-payment-received.md

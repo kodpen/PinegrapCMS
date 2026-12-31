@@ -192,7 +192,7 @@ function erp_order_exchange_given($first_id)
             continue;
         }
 
-        $rows = erp_order_money_rows($invoice, $order_id);
+        $rows = erp_order_money_own_rows($invoice, $order_id);
 
         if (!$rows['refunds']) {
             continue;

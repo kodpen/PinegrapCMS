@@ -1049,9 +1049,9 @@ function erp_store_credit_refunded($order_id)
  * The money of one order as the ERP recorded it: its receipts, allocated to
  * the invoice or recorded for the order, and the payments back. The one
  * reader of the order card's Refund step and of a refund given as store
- * credit. The gift card part is not in it. Of the money on an invoice of
- * several orders each order has its own share, none before the invoice is
- * paid (pg_order_erp_received_amount_sql()).
+ * credit. The gift card part is not in it. The receipts of an invoice of
+ * several orders are all in it, whichever of them is asked for: what of them
+ * is one order's says erp_order_money_own_rows().
  *
  * @param array $invoice   id, order_id, currency, exchange_rate
  * @param int   $order_id
@@ -1072,11 +1072,6 @@ function erp_order_money_rows($invoice, $order_id)
         FROM " . pg_erp_settlements_sql("e.invoice_id = '" . $invoice_id . "'") . " s
         LEFT JOIN erp_account_transactions t ON s.account_txn_id = t.id
         WHERE (t.id IS NULL OR t.doc_type <> 'gift_card')");
-
-    if (erp_invoice_is_shared($invoice)) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/cash_on_delivery.php');
-        $receipts = erp_order_money_share($receipts, pg_order_erp_received($order_id));
-    }
 
     $refunds = array();
 
@@ -1104,6 +1099,31 @@ function erp_order_money_rows($invoice, $order_id)
     }
 
     return array('receipts' => $receipts, 'refunds' => $refunds);
+}
+
+/**
+ * erp_order_money_rows() with no more of an invoice of several orders than
+ * the order's own: its share of the invoice's receipts, none before the
+ * invoice is paid (pg_order_erp_received_amount_sql()), and the receipts
+ * recorded for the order itself, which alone have an id.
+ *
+ * @param array $invoice   id, order_id, currency, exchange_rate
+ * @param int   $order_id
+ * @return array receipts, refunds
+ */
+function erp_order_money_own_rows($invoice, $order_id)
+{
+    $rows = erp_order_money_rows($invoice, $order_id);
+
+    if (erp_invoice_is_shared($invoice)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/cash_on_delivery.php');
+        $own = array_filter($rows['receipts'], function ($receipt) {
+            return isset($receipt['id']);
+        });
+        $rows['receipts'] = array_merge(erp_order_money_share(array_values(array_diff_key($rows['receipts'], $own)), pg_order_erp_received($order_id)), array_values($own));
+    }
+
+    return $rows;
 }
 
 /**
@@ -1162,7 +1182,7 @@ function erp_invoice_order_total($invoice, $order_id)
  */
 function erp_store_credit_order_money($invoice, $order_id)
 {
-    $rows = erp_order_money_rows($invoice, $order_id);
+    $rows = erp_order_money_own_rows($invoice, $order_id);
     $currency = erp_order_flow_money_currency($invoice);
     $rate = (float) $invoice['exchange_rate'];
 
@@ -1267,7 +1287,7 @@ function erp_store_credit_entry($given, $posted, $money, $rate)
  */
 function erp_store_credit_settled_day($invoice, $order_id, $entry)
 {
-    $rows = erp_order_money_rows($invoice, $order_id);
+    $rows = erp_order_money_own_rows($invoice, $order_id);
     $given = (string) db_value("SELECT MAX(doc_date) FROM erp_account_transactions
         WHERE (doc_type = 'store_credit' AND direction = 'debit' AND doc_id IN (" . erp_order_documents_in($order_id) . "))"
         . (erp_invoice_is_shared($invoice) ? " OR (doc_type = 'store_credit_order' AND kind <> 'fx_diff' AND doc_id = '" . (int) $order_id . "')" : ''));

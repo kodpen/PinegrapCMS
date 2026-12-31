@@ -148,6 +148,7 @@ function erp_held_deposit_position() { return 0; }
 function erp_invoice_returned_total() { return 0; }
 function erp_fx_day_rate() { return 1.0; }
 function erp_fx_money_sum($rows) { return array('amount' => array_sum(array_column($rows, 'amount'))); }
+function erp_order_money_own_rows($invoice, $order_id) { return erp_order_money_rows($invoice, $order_id); }
 function erp_order_money_rows($invoice, $order_id) { return array('receipts' => array(), 'refunds' => $GLOBALS['paid_out'][$order_id] ?? array()); }
 $source = file_get_contents($pg_dir . '/includes/erp/order_flow.php');
 foreach (array('erp_order_flow_money', 'erp_order_flow_guessed_owed') as $name) {
