@@ -51833,6 +51833,10 @@ const StyleDesigner = (function () {
                     try {
                         var resp = JSON.parse(putXhr.responseText);
                         if (resp && resp.status === 'success') {
+                            // The forms of its pages were settled, and the
+                            // rows' ids written into the stored tree.
+                            _sdFormMessages(resp);
+                            if (resp.base_hash && _sharedBase[sid] === resp.base_was) _sharedBase[sid] = resp.base_hash;
                             // Refresh cache so the property panel renders the
                             // new value on its next paint.
                             if (!_sharedCache[sid]) _sharedCache[sid] = { name: fresh.name || '', tree: null };
@@ -109743,6 +109747,11 @@ const StyleDesigner = (function () {
         });
     }
 
+    // What the write of a form widget did to the forms of its pages.
+    function _sdFormMessages(resp) {
+        (Array.isArray(resp.warnings) ? resp.warnings : []).forEach(function (text) { sdToast(esc(text), 'warning', 8000); });
+    }
+
     // The components this window holds as their rows are, by id: the version
     // it knows, '' for one it has not learned. The save's answer names the
     // new version of those the save itself wrote into.
@@ -109825,7 +109834,8 @@ const StyleDesigner = (function () {
                 body: JSON.stringify({
                     action: 'shared_component', sub_action: contentLevel ? 'content_update' : 'update',
                     id: sid, tree_json: currentJson, token: token, base_hash: _sharedBase[sid] || '',
-                    form_answers: _sdFormAnswersWord, form_answers_keep: _sdFormAnswersKeep
+                    form_answers: _sdFormAnswersWord, form_answers_keep: _sdFormAnswersKeep,
+                    session_key: _collabKey()
                 })
             }).then(function (r) { return r.json(); }).then(function (resp) {
                 if (resp && resp.code === 'form_answers') {
@@ -109846,6 +109856,7 @@ const StyleDesigner = (function () {
                     return;
                 }
                 if (resp.base_hash) _sharedBase[sid] = resp.base_hash;
+                _sdFormMessages(resp);
                 // A content-level save may keep less than was sent; the
                 // editor then shows what was written instead.
                 if (contentLevel && typeof resp.tree_json === 'string') {
