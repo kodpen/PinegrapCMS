@@ -140,10 +140,13 @@
 - mobile-api-shelved-m8.md: Plan mobile-api-shelved, steps M8a to M8d (owner 2026-11-22, beside the other plans): sort=newest on the remaining lists, several reads in one request, a list of deleted records, a CORS allow-list
 - mobile-api-shelved.md: Team-device API work for the closed-source Pinegrap Mobile app (restarted 2026-10-24 outside this repo): what exists (M1–M7), M8 given out beside the other plans, decisions, how its needs arrive
 - named-tax-parts.md: Plan (owner 2026-12-24, poll 477): a tax zone holds any number of named taxes (GST + QST, CGST + SGST), an order keeps each one's amount, every paper and report names them; steps NT1-NT8
+- one-invoice-several-orders-edoc.md: Plan one-invoice-several-orders, the e-document of a joint invoice (OI7, OI7b): its total and tax, sent lower where Paraşüt cannot reach it, the facts that take the latest, the minor units given up
 - one-invoice-several-orders-readers.md: Plan one-invoice-several-orders, steps OI2-OI9: the files each reader step converts, what every step proves, the door's screen in words
-- one-invoice-several-orders-rulings.md: Plan one-invoice-several-orders, rulings made while OI3-OI8 are written: one order of a joint invoice paid apart, a part payment, the e-document's total and tax, the rate
+- one-invoice-several-orders-rulings.md: Plan one-invoice-several-orders, rulings made while OI3-OI8 are written: one order of a joint invoice paid apart, a part payment, cancel and return, the rate; the e-document's are in its own file
 - one-invoice-several-orders.md: Plan (#20545; owner 2026-12-28, into 2026.11.0 on 2026-12-30): one sales invoice for several orders of one account, made on Orders without an Invoice; steps OI1-OI10
 - open-version-schema-census.md: Plan (owner 2026-12-15): before the launch, every table, column, index and row that only 2026.11.0's migration adds and nothing uses any more leaves the step that adds it
+- order-preview-asks-billing-screen.md: Plan OPB, the screen in words: where the billing block stands on the Order Preview, its fields and order, when the address is asked, the states and their words
+- order-preview-asks-billing.md: Plan OPB: on a site without a billing page the Order Preview asks the buyer's name, e-mail address, phone and, where something needs it, the address; decisions and steps
 - panel-fluent-drawing.md: Plan (2026-12-21): the panel stays fluent in a browser without graphics acceleration; steps FL1 a covered page stands still, FL2 the light drawing, FL3 the census and its test
 - picture-texts-in-place-screen.md: Plan picture-texts-in-place, PLT2: the Languages list's "Texts" button and the open row in words: buttons, source beside translation, "Same", the save, keys, a phone
 - picture-texts-in-place-server.md: Plan picture-texts-in-place, PLT1: the one function of a translation's hand save, the fields the Languages list gets, the editor action picture_language_texts and its tests
@@ -177,6 +180,7 @@
 - product-attribute-kinds.md: Plan (owner 2026-12-25): product attributes get a kind (colour, swatch, buttons), a use (choice, quality, a way to look at the product) and a meaning; pictures get an order and an alt text
 - profile-actions-flow-starts-events.md: Plan PF, the seven events: its name, the place that announces each, its key, its start values, who is written to, the lines of the start box, the days of access.ending
 - profile-actions-flow-starts-mail.md: Plan PF, the e-mail box: an action's fields built at send from the run's record, the two subscription links, the not-due line, what never leaves the box, the converter, the doors
+- profile-actions-flow-starts-rulings.md: Plan profile-actions-flow-starts, a ruling made while PF2-PF5 are written: a flow's message to a left cart counts as a recovery touch (PF4b), and why PF6 waits for it
 - profile-actions-flow-starts.md: Plan PF: the seven e-mail campaign profile actions without a flow start get one, the e-mail box fills their fields and the two subscription links at send, their profiles convert; decisions and steps
 - qr-reader-own.md: Plan (owner 2026-12-24, poll 433): a QR reader of our own in JavaScript, no library, first for the event door on iPhone Safari, made so other screens can use it; steps QR1-QR4
 - release-signing-keys-second-signature.md: Plan release-signing-keys: why a release carries a second, post-quantum signature (SLH-DSA-SHA2-192s, checked in plain PHP) beside the curve; what PHP can verify, the size

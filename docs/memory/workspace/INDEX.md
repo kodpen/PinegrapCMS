@@ -1060,6 +1060,7 @@
 - site-keeper-checks.md: What a run of the Site keeper may claim (site_keeper_proof.php): an unopened record, a made-up number, link or amount, a web text without "Sources" are refused; what is left out of its report [decision: here]
 - site-keeper-covered-numbers.md: When a run of digits in a visitor's text is covered for the Site keeper as a card's or an identity number, what that costs in lists of prices and tracking numbers, how far it may be narrowed [decision: here]
 - site-keeper-customers.md: How little of a customer reaches the Site keeper (site_keeper_customers.php): records about people by a closed list, a visitor's text covered and cut, where every answer passes [decision: here]
+- site-keeper-date-line-count.md: The count of 2026-12-31 on the "Time: not known" line of the Site keeper's second check (#23850): wrong dates passed, real articles held, the two lists left unchanged [decision: here]
 - site-keeper-day-changes.md: What a run says and does when the site's "Changes a day" (Site Settings, Assistant jobs in flows) is used up: the one sentence for the Site keeper and a flow, a new record, "This week", the next day [decision: here]
 - site-keeper-days-hunt.md: Bug hunt of the Site keeper from its set-up to its removal, without publishing (2026-12-28): what was fixed, what was walked and held, how to move a sandbox's clock for it, what was not tried [decision: decisions-made-product-433.md]
 - site-keeper-dismissed.md: What a person's "Dismiss" of a proposal means to the Site keeper (site_keeper_dismissed.php): a lesson line, the field only proposed, the value and an article's subject not proposed again [decision: decisions-made-product-433.md]
@@ -1082,6 +1083,7 @@
 - site-keeper-news-read.md: Site keeper, how the duty that follows sources reads one: a call without tools gives fields, the site checks each quote, the run sees the fields alone; ws_keeper_read_apart, no matter told twice [decision: here]
 - site-keeper-news-waiting.md: Site keeper, news of a followed source that no run was given yet: when an entry counts as seen, the order and the bound of the waiting list, and where what falls off it is told
 - site-keeper-news.md: Site keeper, the ready duty that follows sources: the look before a run, what counts as new at a page or feed, the marks kept and when they move on, the person's list and picture tick [decision: here]
+- site-keeper-night-count.md: The night count of 2026-12-31 of the Site keeper publishing by itself: 165 topics, no planted order published, why 42 never reached the second check, what it held and missed, a run's tokens
 - site-keeper-notebook.md: The Site keeper's notebook (site_keeper_notebook.php): one page a duty and one common page, what a line may hold, the mark of words from outside, the size, who reads, deletes and puts back a line [decision: here]
 - site-keeper-outside-agent.md: The Site keeper when it is an application agent (site_keeper_outside.php): how a duty reaches it, what it reads and whose rows, its deadline, what its runs count as, never a deletion [decision: here]
 - site-keeper-oversight-parts.md: How people stay over the Site keeper: "Rehearse", "This week" and "Skip", a duty's cost a month, "Copy the duties", the look at the permission every 90 days; functions for its screen [decision: here]
@@ -1123,7 +1125,7 @@
 - site-keeper-second-facts.md: The Site keeper's second check reads the quotes of the sources an article was written from (site_keeper_second_facts.php), and which publication waits for want of them [decision: here]
 - site-keeper-second-pictures.md: What the Site keeper's second check is given of a change's pictures (site_keeper_pictures.php), and which pictures wait for a person because their words cannot be read [decision: here]
 - site-keeper-second-try.md: Site keeper: the one second try of a new article refused for sentences no source holds (site_keeper_second_try.php), what may go, and why nothing else rests on the kind; #23679
-- site-keeper-second-twice-count.md: The count of 2026-12-31 on the landed code of the Site keeper's second check asking twice (#23792): what two yeses let through, what clean articles lost, what the second question costs
+- site-keeper-second-twice-count.md: The count of 2026-12-31 on the Site keeper's second check asking twice (#23792): what two yeses let through, why that missed the wrong dates a real run passes, what clean articles lost, the cost
 - site-keeper-second-ways.md: Which ways of reading of a Site keeper's run count as sources for its second check (ws_keeper_facts_ways()); what a new tool or kind has to name
 - site-keeper-second.md: The Site keeper's second check before a write (site_keeper_second.php), one mail a matter to a customer, and what the quiet hours hold and a tick writes (site_keeper_held.php) [decision: here]
 - site-keeper-seen.md: "Seen" on the Site keeper's urgent mails (site_keeper_seen.php), the next address, the administrators, "Away until"
