@@ -106,6 +106,21 @@ function pg_contact_display_name($first, $last, $nickname) { return trim($first 
 function pg_contact_heading_name($row) { return trim($row['first_name'] . ' ' . $row['last_name']); }
 function api_has_scope($scopes, $scope) { return in_array($scope, $scopes, true); }
 function ws_viewer_contacts_open($viewer, $ids) { return $ids; }
+function ws_flow_run_contact_readable($viewer, $open, $id) { return true; }
+function ws_personal_plan($user_id, $id) { return db_item('SELECT * FROM ws_personal_plans WHERE id = ' . (int) $id); }
+function ws_personal_plan_can_edit($user_id, $plan) { return true; }
+function ws_personal_plan_skips($ids) { return array(); }
+function ws_personal_plan_time_on($plan, $day, $skips) { return array('k' => 1, 'day' => $day); }
+function ws_personal_plan_from_time($plan, $time) { return $plan; }
+function ws_personal_plan_away_time($plan, $time, $made) { }
+function ws_personal_plan_series_cut($plan, $time, $made) { }
+function ws_personal_plan_for_reader($user_id, $plan, $viewer) { return $plan; }
+function ws_personal_plan_save($viewer, $data, $plan_id, $from)
+{
+	$GLOBALS['pdo']->exec('INSERT INTO ws_personal_plans (user_id, created_at) VALUES (1, 900)');
+
+	return array('plan' => array('id' => (int) $GLOBALS['pdo']->lastInsertId(), 'start' => '', 'end' => ''));
+}
 function pg_order_item_active_sql($alias = '') { return ''; }
 function pg_order_paid_access_open_sql() { return ''; }
 function pg_order_folder_access_held($lines, $returned) { return $lines; }
@@ -145,7 +160,11 @@ _take('includes/fn/widgets_list_search.php', array('pg_sw_list_search_record_sql
 _take('includes/fn/cart_recovery_weak.php', array('pg_cart_recovery_weak_orders'));
 _take('includes/erp/api_resources.php', array('erp_api_account_contact_email_sql'));
 _take('includes/workspace/api_day.php', array('ws_api_plan_item_contact'));
-_take('includes/workspace/schedule.php', array('ws_event_contact_of'));
+_take('includes/workspace/schedule.php', array('ws_event_contact_of', 'ws_event_contact_pick'));
+_take('includes/workspace/personal_plan_contact.php', array('ws_personal_plan_contact_save', 'ws_personal_plan_contact'));
+_take('includes/workspace/personal_plan_repeat.php', array('ws_personal_plan_save_time'));
+_take('includes/workspace/flow_counts.php', array('ws_flow_runs_about'));
+_take('includes/fn/membership_activation.php', array('pg_membership_activation_bell_display'));
 _take('includes/fn/order_completion.php', array('pg_order_rights_user_id', 'pg_order_rights_contact_id', 'pg_order_membership_lifetime', 'pg_order_membership_counted_end', 'pg_order_extended_until', 'pg_order_membership_renewal_until'));
 
 foreach (array(
@@ -226,6 +245,35 @@ foreach (array('plan_1' => array(7, 100), 'plan_2' => array(7, 900), 'plan_3' =>
 	if (isset($item['created_at'])) {
 		$out['api'][$door] = ws_api_plan_item_contact($item, array(7 => 'Ada Holder', 10 => 'Ten Once'))['label'] ?? null;
 	}
+}
+
+// What a save of the form stores: a customer left as it was, unseen or not,
+// one chosen there, one taken away. A plan of the earlier holder.
+$made = array('contact_id' => 7, 'created_at' => 100);
+$out['saved'] = array_map(function ($data) use ($made) { return ws_event_contact_pick('visit', $data, $made, array(7, 10))['contact_id']; },
+	array('untouched' => array('title' => 'Moved'), 'same' => array('contact_id' => 7), 'chosen' => array('contact_id' => 10), 'cleared' => array('contact_id' => 0)));
+
+$pdo->exec('CREATE TABLE ws_personal_plans (id INTEGER PRIMARY KEY, user_id INT, contact_id INT DEFAULT 0, created_at INT, updated_at INT)');
+$pdo->exec('INSERT INTO ws_personal_plans VALUES (1, 1, 7, 100, 100), (2, 1, 7, 900, 900), (3, 1, 10, 100, 100)');
+
+foreach (array(1, 2, 3) as $id) {
+	$out['plan_named'][$id] = ws_personal_plan_contact(array('id' => 1), $id)['label'] ?? null;
+	$made = ws_personal_plan_save_time(array('id' => 1), ws_personal_plan(1, $id), array('mode' => 'following', 'time_day' => '2026-12-31'))['plan'];
+	$out['plan_time'][$id] = array((int) $made['contact_id'], ws_personal_plan_contact(array('id' => 1), $made['id'])['label'] ?? null);
+}
+
+$out['plan_chosen'] = array(ws_personal_plan_contact_save(array('id' => 1), 1, 10)['contact']['label'] ?? null, ws_personal_plan_contact(array('id' => 1), 1)['label'] ?? null);
+
+// The runs of a flow and the bell's rows, each with a day of its own.
+$out['runs'] = ws_flow_runs_about(array('id' => 1), array(
+	array('id' => 1, 'subject_type' => 'contact', 'subject_id' => 7, 'started_at' => 100),
+	array('id' => 2, 'subject_type' => 'contact', 'subject_id' => 7, 'started_at' => 900),
+	array('id' => 3, 'subject_type' => 'contact', 'subject_id' => 10, 'started_at' => 100),
+));
+
+foreach (array(1 => array(7, 100), 2 => array(7, 900), 3 => array(10, 100)) as $id => $row) {
+	$words = pg_membership_activation_bell_display(array('action' => 'membership_waits', 'reference_id' => $row[0], 'timestamp' => $row[1]));
+	$out['bell'][$id] = array(strpos($words['description'], ' · ') !== false, $words['url']);
 }
 
 // The member number in the mail of a recorded payment, on the page and in the

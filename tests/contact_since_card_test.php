@@ -62,5 +62,11 @@ function test_contact_since_card()
 	pg_assert_same(array('1' => null, '2' => 'ada@example.test', '3' => 'ten@example.test', '4' => 'ada@example.test'), $got['account'], 'an older account the card names is today\'s holder\'s');
 	pg_assert_same($plan + array('picked' => 'Ada Holder'), $got['drawer'], 'a contact just picked has no day');
 	pg_assert_same($plan, $got['api'], 'one page may hold both');
+	pg_assert_same(array('untouched' => 7, 'same' => 7, 'chosen' => 10, 'cleared' => 0), $got['saved'], 'a save that leaves the customer alone keeps the number');
+	pg_assert_same(array('1' => null, '2' => 'Ada Holder', '3' => 'Ten Once'), $got['plan_named']);
+	pg_assert_same(array('1' => array(7, null), '2' => array(7, 'Ada Holder'), '3' => array(10, 'Ten Once')), $got['plan_time'], 'a time cut from a series keeps the number and whose it was');
+	pg_assert_same(array('Ten Once', 'Ten Once'), $got['plan_chosen'], 'a customer chosen is stored');
+	pg_assert_same(array('2' => 'Ada Holder', '3' => 'Ten Once'), $got['runs']);
+	pg_assert_same(array('1' => array(false, 'view_contacts.php'), '2' => array(true, 'edit_contact.php?id=7'), '3' => array(true, 'edit_contact.php?id=10')), $got['bell']);
 	pg_assert_same(array('1' => '', '2' => '7777777777', '3' => '1010101010'), $got['filled_with'], 'the orders filled once');
 }
