@@ -156,6 +156,58 @@ function test_privacy_tied_records_a_profile_name()
 	pg_assert_same(array(630, 632), $got['fatma_ticked']['taken'], 'the other contact\'s stays');
 }
 
+// A Workspace conversation found by a number goes by its contact.
+function test_privacy_tied_records_a_conversation_goes_by_its_contact()
+{
+	if (($got = _privacy_tied_records_run()) === null) {
+		return;
+	}
+
+	$got = $got['talks'];
+	pg_assert_same(array(802, 803, 804, 806), $got['hasan']['taken'], 'theirs, one in their name, a gone contact\'s and an earlier holder\'s; not another contact\'s or account\'s');
+	pg_assert_same(array(false, 3, 3, array()), array($got['hasan']['asked'], $got['hasan']['others'], $got['hasan']['counted'], $got['hasan']['marked']), 'nothing is asked, the others\' are counted and mark nothing');
+	pg_assert_same(4, $got['hasan']['stays'], 'the erasure counts the same ones');
+	pg_assert_same($got['hasan'], $got['hasan_ticked'], 'a tick takes none of them');
+	pg_assert_same(array(false, array(821, 822), 0, 0, 0), array($got['jale']['asked'], $got['jale']['taken'], $got['jale']['others'], $got['jale']['counted'], $got['jale']['mixed']), 'a number of one person alone: all, as before');
+}
+
+// The name one without a contact came in under is a sign, as a message's.
+function test_privacy_tied_records_a_conversation_under_another_name()
+{
+	if (($got = _privacy_tied_records_run()) === null) {
+		return;
+	}
+
+	$got = $got['talks'];
+	pg_assert_same(array(true, array(811, 812, 814), 1, 1), array($got['ilke']['asked'], $got['ilke']['taken'], $got['ilke']['left'], $got['ilke']['profiles']), 'a name seen on a conversation of their contact is theirs, on another number too');
+	pg_assert_same(array(1, array('491715000011')), array($got['ilke']['counted'], $got['ilke']['marked']), 'without the tick it is counted and marks the number');
+	pg_assert_same(array(array(811, 812, 813, 814), 0), array($got['ilke_ticked']['taken'], $got['ilke_ticked']['counted']), 'it goes with the tick');
+	pg_assert_same(array(array(841), 2, 0, 1), array($got['lale']['taken'], $got['lale']['left'], $got['lale']['profiles'], $got['lale']['others']), 'two contacts have the number');
+	pg_assert_same(array(841, 843, 844), $got['lale_ticked']['taken']);
+}
+
+// One that holds two people's messages goes whole, and it is said.
+function test_privacy_tied_records_a_conversation_of_two_writers()
+{
+	if (($got = _privacy_tied_records_run()) === null) {
+		return;
+	}
+
+	$got = $got['talks'];
+	pg_assert_same(array(array(831, 832, 833), 1, 1), array($got['kaan']['taken'], $got['kaan']['mixed'], $got['kaan']['others']), 'a name of their own messages is no other writer; another contact\'s is not looked into');
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_number_talks.php');
+	pg_assert_same('', pg_privacy_talks_text(0, 0));
+	$texts = array(pg_privacy_talks_text(1, 0), pg_privacy_talks_text(2, 0), pg_privacy_talks_text(0, 1), pg_privacy_talks_text(0, 2));
+	pg_assert_same(4, count(array_unique(array_filter($texts, 'strlen'))));
+	pg_assert_same($texts[0] . ' ' . $texts[2], pg_privacy_talks_text(1, 1));
+
+	$card = pg_privacy_people_card('x.php', array('talks' => array('others' => 1)), array(), false, 0);
+	pg_assert_true((strpos($card, h($texts[0])) !== false) && (strpos($card, '<form') === false), 'said by itself');
+	pg_assert_same('', pg_privacy_people_card('x.php', array('talks' => array('others' => 1), 'choose' => true), array(), false, 0), 'not until the person is chosen');
+	pg_assert_contains("'number_talks'", pg_test_function_source('pg_privacy_request_answer_pane'), 'and where a request is answered');
+}
+
 function test_privacy_tied_records_a_rule_counts_what_it_leaves()
 {
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_retention.php');

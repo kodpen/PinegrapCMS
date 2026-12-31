@@ -64,6 +64,8 @@ foreach (array(
 	'privacy_old_numbers.php' => null,
 	'contact_number_since.php' => null,
 	'contact_account.php' => null,
+	'privacy_number_talks.php' => null,
+	'privacy_workspace_names.php' => array('pg_privacy_ws_conversations'),
 	'person_marks.php' => null,
 	'privacy_numbers.php' => null,
 	'privacy_tied_records.php' => null,
@@ -175,6 +177,21 @@ foreach (array(
 	"INSERT INTO erp_accounts VALUES (408, '', 0, 300, 'Tan Ltd')",
 	"INSERT INTO whatsapp_inbox VALUES (621, 300, '491715000001', '', 0), (622, 300, '491715000002', '', 0), (623, 300, '491715000003', 'Dnz', 9), (624, 300, '491715000003', 'DNZ', 0), (625, 300, '491715000003', 'deniz ak', 0), (626, 300, '491715000003', 'Yildiz AS', 0), (627, 300, '491715000003', '', 0),
 		(628, 300, '491719000000', 'eda abla', 10), (629, 300, '491715000004', 'Eda Abla', 0), (630, 300, '491715000007', 'Un ailesi', 13), (631, 300, '491715000007', 'Un ailesi', 14), (632, 300, '491715000007', 'Un ailesi', 0)",
+	// Workspace conversations: Hasan's number, whose conversations are also
+	// Ayla's, Ayla's account's, a gone contact's and both holders' of Cem's
+	// contact number; Ilke's; Jale's; Kaan's; one Lale and Mert share.
+	'CREATE TABLE ws_mail_conversations (id INT, box_id INT DEFAULT 1, customer_email TEXT DEFAULT \'\', customer_name TEXT, customer_phone TEXT, contact_id INT, user_id INT, created_at INT)',
+	'CREATE TABLE ws_mail_items (id INT, conversation_id INT, direction TEXT, from_name TEXT)',
+	"INSERT INTO contacts (id, first_name, last_name, email_address, mobile_phone) VALUES (20, 'Hasan', 'Ay', 'hasan@example.com', '0171 5000010'), (21, 'Ilke', 'Er', 'ilke@example.com', '0171 5000011'), (22, 'Jale', 'Un', 'jale@example.com', '0171 5000012'),
+		(23, 'Kaan', 'Su', 'kaan@example.com', '0171 5000013'), (24, 'Lale', 'Oz', 'lale@example.com', '0171 5000014'), (25, 'Mert', 'Oz', 'mert@example.com', '0171 5000014')",
+	"INSERT INTO ws_mail_conversations (id, customer_name, customer_phone, contact_id, user_id, created_at) VALUES (801, 'Ayla', '491715000010', 1, 0, 300), (802, 'Haso', '491715000010', 20, 0, 300), (803, 'HASAN ay', '491715000010', 0, 0, 300), (804, 'Zeki', '491715000010', 99, 0, 300),
+		(805, '', '491715000010', 0, 9, 300), (806, 'Eski', '491715000010', 3, 0, 450), (807, 'Cem', '491715000010', 3, 0, 700),
+		(811, 'Ilk', '491715000011', 21, 0, 300), (812, 'ILK', '491715000011', 0, 0, 300), (813, 'Baska Biri', '491715000011', 0, 0, 300), (814, 'ilk abla', '491715000011', 0, 0, 300), (815, 'Ilk abla', '491719999998', 21, 0, 300),
+		(821, '', '491715000012', 0, 0, 300), (822, 'Jale Un', '491715000012', 0, 0, 300),
+		(831, 'Kaan', '491715000013', 23, 0, 300), (832, 'Kaan', '491715000013', 23, 0, 300), (833, 'Kaan', '491715000013', 23, 0, 300), (834, 'Ayla', '491715000013', 1, 0, 300),
+		(841, '', '491715000014', 24, 0, 300), (842, '', '491715000014', 25, 0, 300), (843, '', '491715000014', 0, 0, 300), (844, 'Zeki', '491715000014', 99, 0, 300)",
+	"INSERT INTO ws_mail_items VALUES (1, 831, 'in', 'Kaan'), (2, 831, 'in', 'Ali V'), (3, 832, 'in', 'Kaan'), (4, 832, 'out', 'Staff'), (5, 833, 'in', 'Kaan'), (6, 833, 'in', 'kaan  SU'), (7, 833, 'in', 'Kaptan'), (8, 834, 'in', 'Ayla'), (9, 834, 'in', 'Ali V')",
+	"INSERT INTO whatsapp_inbox VALUES (640, 300, '491715000013', 'Kaptan', 23), (641, 300, '491715000013', 'Kaan', 23)",
 	"INSERT INTO record_revisions VALUES (1, 101, '{\"201\":[\"Line@example.com\"]}'), (2, 102, '{\"201\":[\"line@example.com\"],\"202\":[\"line@example.com\"]}'), (3, 103, '{\"202\":[\"line@example.com\"]}')",
 ) as $sql) {
 	state::$pdo->exec($sql);
@@ -262,6 +279,32 @@ $got['name'] = array(
 $got['lines'] = function_exists(__NAMESPACE__ . '\\pg_privacy_tied_contact_lines') ? pg_privacy_tied_contact_lines(array('line@example.com'), array(2)) : array();
 $got['accounts'] = function_exists(__NAMESPACE__ . '\\pg_privacy_tied_accounts')
 	? pg_privacy_tied_accounts(array('meant' => pg_privacy_whose(pg_privacy_export_find(array('contact_id' => 2))), 'emails' => array('line@example.com'))) : array();
+/** The Workspace conversations a number finds, and what is said of the rest. */
+function of_talks(array $input)
+{
+	$found = pg_privacy_export_find($input);
+	$phones = pg_privacy_person_numbers($found);
+	$meant = pg_privacy_number_meant($found, $phones);
+	$number = $found['number'] ?? array();
+
+	return array(
+		'asked'    => isset($found['number']),
+		'taken'    => ids('ws_mail_conversations', pg_privacy_address_where('ws_mail_conversations', 'customer_phone', $phones, $meant)),
+		'stays'    => pg_privacy_ws_conversations(array('phones' => $phones, 'number_meant' => $meant)),
+		'left'     => $number['left'] ?? 0,
+		'profiles' => $number['profiles'] ?? 0,
+		'others'   => $found['talks']['others'] ?? 0,
+		'counted'  => pg_privacy_number_left($found)['left'],
+		'marked'   => pg_privacy_number_left($found)['numbers'],
+		'mixed'    => function_exists(__NAMESPACE__ . '\\pg_privacy_talks_mixed') ? pg_privacy_talks_mixed($found) : 0,
+	);
+}
+
+foreach (array('hasan' => 20, 'ilke' => 21, 'jale' => 22, 'kaan' => 23, 'lale' => 24) as $who => $id) {
+	$got['talks'][$who] = of_talks(array('contact_id' => $id));
+	$got['talks'][$who . '_ticked'] = of_talks(array('contact_id' => $id, 'number_only' => true));
+}
+
 $got['number'] = array();
 
 foreach (array('berk' => array('contact_id' => 6), 'ayse' => array('email' => 'ayse@example.com'), 'can' => array('contact_id' => 8), 'deniz' => array('contact_id' => 9), 'eda' => array('contact_id' => 10), 'one_name' => array('contact_id' => 11), 'two_names' => array('contact_id' => 12), 'fatma' => array('contact_id' => 13)) as $who => $input) {

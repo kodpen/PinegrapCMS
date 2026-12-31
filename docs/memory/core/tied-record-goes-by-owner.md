@@ -24,10 +24,10 @@ module: privacy_tied_records
 - The audit trail's lines about another living contact stay, also when their label is the address.
 
 ## Which tables are read by the address as before?
-- `by_address` in `pg_privacy_address_owners()`: site chats and mail conversations, and ERP accounts, which `pg_privacy_person_accounts()` sorts and counts itself.
+- `by_address` in `pg_privacy_address_owners()`: site chats, e-mail conversations of the Workspace, and ERP accounts, which `pg_privacy_person_accounts()` sorts and counts itself. SMS and WhatsApp conversations go by their contact (`conversation-by-number-owner.md`).
 
 ## Is it said on a screen?
-- No: they are another person's records, neither the person's nor in doubt, as those of the people not ticked at a shared address. ERP accounts left out keep their sentence.
+- No: they are another person's records, neither the person's nor in doubt, as those of the people not ticked at a shared address. ERP accounts and Workspace conversations left out have their sentence.
 
 ## How fast is it?
 - 100,000 contacts, orders, texts, WhatsApp messages and campaign rows each (MariaDB): finding a person and their records 84 ms before, 53 ms with it; the copy 80 ms before, 143 ms with it; the passive contacts rule 117 to 131 ms a contact before, 117 to 132 ms with it. The queues of messages have no index on the number, so each is read once more. The names of `address-names-counted.md` are in these figures. (confirmed 1, 2026-12-31)

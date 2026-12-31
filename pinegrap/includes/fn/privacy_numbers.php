@@ -96,7 +96,11 @@ function pg_privacy_number_rows(array $numbers)
         }
     }
 
-    return $rows;
+    // No request erases a conversation, so the erasure's tables do not name it
+    // by its number.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_number_talks.php');
+
+    return array_merge($rows, pg_privacy_talk_rows($numbers));
 }
 
 /**
@@ -241,7 +245,8 @@ function pg_privacy_number_profiles(array $rows, array $mine, array $called, arr
  * is no second person. Pure.
  *
  * @param array[]  $rows     pg_privacy_number_rows(), each through
- *                           pg_privacy_number_named()
+ *                           pg_privacy_number_named(); quiet for one whose
+ *                           name asks nothing (pg_privacy_talks_quiet())
  * @param array    $mine     contact_ids, user_ids, names (folded); called
  *                           (their names where names holds those ticked) and
  *                           profiles (pg_privacy_number_profiles())
@@ -249,10 +254,11 @@ function pg_privacy_number_profiles(array $rows, array $mine, array $called, arr
  * @param callable $sharing  numbers, those shared by what a record says =>
  *                           those of them that are shared
  * @return array  shared, only (numbers a record carries alone), left (count),
- *                profiles (of those, the messages with another profile name),
+ *                profiles (of those, the ones with another profile name),
  *                named (records under another name, never taken by the
  *                number), named_only (their numbers), by_record (numbers
- *                shared by what a record says)
+ *                shared by what a record says), others (conversations of
+ *                another contact or account, of any number)
  */
 function pg_privacy_numbers_sort(array $rows, array $mine, array $live, $sharing)
 {
@@ -265,6 +271,7 @@ function pg_privacy_numbers_sort(array $rows, array $mine, array $live, $sharing
     $named = array();
     $names = array();
     $asked = array();
+    $others = array();
 
     foreach ($rows as $row) {
         $is = pg_privacy_row_is_meant((int) $row['contact_id'], (int) $row['user_id'], $row['name'], $mine, $live);
@@ -275,20 +282,22 @@ function pg_privacy_numbers_sort(array $rows, array $mine, array $live, $sharing
             $is = true;
         }
 
-        if ($is !== true) {
+        if (($is !== true) && empty($row['quiet'])) {
             $asked[$row['number']] = true;
         }
 
         if ($is === null) {
             $alone[$row['number']][$key] = true;
 
-            if ($profile !== '') {
+            if (($profile !== '') && empty($row['quiet'])) {
                 $profiles[$row['number']][$key] = true;
             }
         } elseif (($is === false) && !in_array((int) $row['contact_id'], $live['contacts'], true) && !in_array((int) $row['user_id'], $live['users'], true)) {
             $named[$row['number']][$key] = true;
             $name = pg_privacy_name_fold($row['name']);
             $names[$row['number']] = ($names[$row['number']] ?? array()) + (in_array($name, $called, true) ? array() : array($name => true));
+        } elseif (($is === false) && ($row['table'] === 'ws_mail_conversations')) {
+            $others[$key] = true;
         }
     }
 
@@ -308,13 +317,15 @@ function pg_privacy_numbers_sort(array $rows, array $mine, array $live, $sharing
         'named'      => array_sum(array_map('count', $named)),
         'named_only' => array_map('strval', array_keys($named)),
         'by_record'  => $by_record,
+        'others'     => count($others),
     );
 }
 
 /**
  * A person found, with what is to be asked about their numbers: number holds
  * the shared ones and the tick; people gets it as well when records carry
- * only such a number, for the screens to draw the tick.
+ * only such a number, for the screens to draw the tick. talks holds their
+ * Workspace conversations (pg_privacy_talks_found()).
  *
  * @param array   $found  pg_privacy_export_find()
  * @param array   $input  number_only
@@ -355,8 +366,11 @@ function pg_privacy_people_with_numbers(array $found, array $input, array $said 
 
     // What an earlier holder of a number left is not today's holder's by it.
     foreach ($of_table as $table => $of) {
+        $was = array_column($of, 'contact_id', 'id');
+
         foreach (pg_privacy_tied_since($table, $of) as $row) {
             $row['contact_id'] = pg_privacy_held_contact($table, $row, pg_privacy_held_meant(array(), $found));
+            $row['was'] = $was[(int) $row['id']] ?? 0;
             $rows[] = pg_privacy_number_named($table, $row);
         }
     }
@@ -365,12 +379,13 @@ function pg_privacy_people_with_numbers(array $found, array $input, array $said 
         'contacts' => _pg_privacy_people_live('contacts', 'id', array_column($rows, 'contact_id')),
         'users'    => _pg_privacy_people_live('user', 'user_id', array_column($rows, 'user_id')),
     );
+    $rows = pg_privacy_talks_quiet($rows, $live);
     $mine['profiles'] = pg_privacy_number_profiles($rows, $mine, $mine['called'], $live['contacts']);
 
-    // A profile name may be seen on their contact's messages alone, which are
-    // read once, and only when a message is in doubt.
+    // A profile name may be seen on their contact's messages and conversations
+    // alone, which are read once, and only when a record is in doubt.
     $doubt = array_filter($rows, function ($row) use ($mine, $live) {
-        return ($row['profile'] !== '') && !in_array($row['profile'], $mine['profiles'], true) && !in_array((int) $row['contact_id'], $live['contacts'], true);
+        return !$row['quiet'] && ($row['profile'] !== '') && !in_array($row['profile'], $mine['profiles'], true) && !in_array((int) $row['contact_id'], $live['contacts'], true);
     });
     $of_contact = $doubt ? _pg_privacy_export_in('contact_id', $mine['contact_ids']) : '';
 
@@ -379,6 +394,11 @@ function pg_privacy_people_with_numbers(array $found, array $input, array $said 
 
         foreach ((array) db_items("SELECT id, contact_id, profile_name AS profile FROM whatsapp_inbox WHERE (profile_name <> '') AND " . $of_contact) as $row) {
             $row['contact_id'] = pg_privacy_held_contact('whatsapp_inbox', $row, pg_privacy_held_meant(array(), $found));
+            $told[] = $row;
+        }
+
+        foreach (pg_schema_has('ws_mail_conversations', 'customer_phone') ? (array) db_items("SELECT id, contact_id, customer_name AS profile FROM ws_mail_conversations WHERE (customer_phone <> '') AND (customer_name <> '') AND " . $of_contact) : array() as $row) {
+            $row['contact_id'] = pg_privacy_held_contact('ws_mail_conversations', $row, pg_privacy_held_meant(array(), $found));
             $told[] = $row;
         }
 
@@ -404,6 +424,8 @@ function pg_privacy_people_with_numbers(array $found, array $input, array $said 
 
         return array_values(array_unique($shared));
     });
+
+    $found['talks'] = pg_privacy_talks_found($rows, $mine, $live, $sorted, !empty($input['number_only']));
 
     if (!$sorted['shared']) {
         return $found;
@@ -477,8 +499,9 @@ function pg_privacy_feedback_where(array $emails, array $phones, $meant, $number
 }
 
 /**
- * What the lookups by a shared number leave out: the records that carry only
- * it, unless they are ticked, and always those under another name.
+ * What the lookups by a number leave out: the records that carry only a shared
+ * one, unless they are ticked, and always those under another name and the
+ * conversations of another contact, whose number that does not mark.
  *
  * @param array $found  pg_privacy_people_with_numbers()
  * @return array  left (count), numbers (those they carry)
@@ -486,13 +509,14 @@ function pg_privacy_feedback_where(array $emails, array $phones, $meant, $number
 function pg_privacy_number_left(array $found)
 {
     $number = $found['number'] ?? null;
+    $others = (int) ($found['talks']['others'] ?? 0);
 
     if (!is_array($number)) {
-        return array('left' => 0, 'numbers' => array());
+        return array('left' => $others, 'numbers' => array());
     }
 
     return array(
-        'left'    => ($number['ticked'] ? 0 : $number['left']) + $number['named'],
+        'left'    => ($number['ticked'] ? 0 : $number['left']) + $number['named'] + $others,
         'numbers' => array_values(array_unique(array_merge($number['ticked'] ? array() : $number['only'], $number['named_only']))),
     );
 }
@@ -533,8 +557,8 @@ function pg_privacy_number_text(array $number)
 
     if ($profiles > 0) {
         $text .= ' ' . (($profiles === 1)
-            ? lang('1 of them is a message that came with another WhatsApp name.')
-            : lang(array('string' => '{var:1} of them are messages that came with another WhatsApp name.', 'vars' => array(pg_format_number($profiles, 0)))));
+            ? lang('1 of them came with another WhatsApp name.')
+            : lang(array('string' => '{var:1} of them came with another WhatsApp name.', 'vars' => array(pg_format_number($profiles, 0)))));
     }
 
     // Only a WhatsApp name speaks for somebody else, which is no person's.
