@@ -147,6 +147,7 @@ function _contact_since_readers()
 		'includes/api/resources/feedback.php' => array('api_feedback_responses_query'),
 		'includes/api/resources/orders.php' => array('api_order_present', 'api_orders_list'),
 		'includes/api/resources/volunteers.php' => array('api_volunteer_hours_for'),
+		'includes/erp/notify.php' => array('erp_overdue_notify_candidates'),
 		'includes/fn/application_repeats.php' => array('pg_application_repeat_rows'),
 		'includes/fn/audiences.php' => array('pg_audience_sql_condition', 'pg_audience_sql_visits'),
 		'includes/fn/calendar_event_back.php' => array('pg_calendar_event_back_rows'),

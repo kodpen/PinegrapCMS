@@ -51,8 +51,10 @@ function test_contact_since_sends()
 	pg_assert_same(array($cem . '/0', '/0', $ada . '/7'), $got['flow_form'], 'a flow about a submission');
 	pg_assert_same(array($cem . '/0', '/0', $ada . '/7'), $got['flow_mail'], 'a flow about a conversation');
 	pg_assert_same(array($cem . '/0', '/0', 'typed@example.test/7'), $got['flow_order'], 'a flow about an order');
-	pg_assert_same(array('', '', '+905550000007'), $got['sms_form'], 'an SMS about a submission');
-	pg_assert_same(array('', '', '+905550000007'), $got['sms_mail'], 'an SMS about a conversation');
+	pg_assert_same(array('', '', '+905550000007TR'), $got['sms_form'], 'an SMS about a submission');
+	pg_assert_same(array('', '', '+905550000007TR'), $got['sms_mail'], 'an SMS about a conversation');
+	pg_assert_same(array('5550000001/0', '5550000001/0', '5550000001TR/7'), $got['whatsapp'], 'a WhatsApp message of a form: the number typed, read without today\'s holder\'s country');
+	pg_assert_same(array('+905550000001/', '/', '/+905550000007'), $got['overdue'], 'an overdue notice: the account\'s number, else nobody\'s');
 	pg_assert_same(array(
 		'(email_campaigns.id IN (0, 201, 204))',
 		'(email_campaigns.id IN (0))',

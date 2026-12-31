@@ -85,6 +85,18 @@ function pg_volunteer_send($programme, $shift, $person, $what, $allowed, $provid
 // Forms.
 function pg_fs_contact_email($contact_id) { return ''; }
 
+// A submitted form's WhatsApp message, as it is queued.
+function pg_whatsapp_form_options() { return array(); }
+function pg_whatsapp_form_normalize($options, $page_id) { return array('on' => true, 'phone_field' => 1, 'template' => 'hello|en', 'vars' => array()); }
+function pg_whatsapp_ready() { return true; }
+function pg_form_answers_as_text($form_id) { return array(); }
+function pg_whatsapp_form_values($rows) { return array('field:1' => '5550000001'); }
+function pg_whatsapp_template_find($name, $language) { return array('id' => 1, 'name' => $name, 'language' => $language, 'category' => 'utility'); }
+function pg_staff_lang($build) { return $build(); }
+function pg_whatsapp_message_components($template, $vars, $values) { return array('ok' => true, 'components' => array()); }
+function pg_sms_dial($number) { return $number; }
+function pg_whatsapp_enqueue($number, $template, $more) { $GLOBALS['queued'] = $number . '/' . $more['contact_id']; return array('ok' => true); }
+
 // Flows.
 function ws_flow_run_context($run) { return array(); }
 function ws_flow_mail_person_source($type, $id, $context) { return array($type, $id); }
@@ -95,8 +107,8 @@ function ws_can_read_channel($rights, $channel) { return true; }
 function ws_step_record_get_read($owner, $kind, $id) { return true; }
 function ws_flow_marketplace_buyer($kind, $row) { return false; }
 function ws_step_sms_phone_of($kind, $row) { return is_array($row) ? (string) ($row['mobile_phone'] ?? '') : ''; }
-function pg_sms_contact_countries($row) { return array(); }
-function pg_sms_number($phone, $countries) { return (string) $phone; }
+function pg_sms_contact_countries($row) { return array_filter(array((string) ($row['home_country'] ?? ''), (string) ($row['business_country'] ?? ''))); }
+function pg_sms_number($phone, $countries) { return $phone . implode('', $countries); }
 
 // Follow-ups and moved tickets hand their mail to the one function that makes
 // automatic e-mails.
@@ -119,7 +131,8 @@ function _take($file, array $functions)
 		$start = strpos($source, "\nfunction " . $function . '(');
 
 		if ($start !== false) {
-			eval(str_replace(array('mysqli_insert_id(db::$con)', 'mysqli_affected_rows(db::$con)', "require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail.php');"), array('test_insert_id()', 'test_affected()', ''),
+			eval(str_replace(array('mysqli_insert_id(db::$con)', 'mysqli_affected_rows(db::$con)', "require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail.php');",
+				"require_once(PG_FUNCTIONS_DIR . '/includes/fn/whatsapp.php');", "require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_rich_answer.php');"), array('test_insert_id()', 'test_affected()', '', '', ''),
 				substr($source, $start, strpos($source, "\n}", $start) + 2 - $start)));
 		}
 	}
@@ -134,6 +147,7 @@ _take('includes/fn/calendar_event_notice.php', array('pg_calendar_event_notice_h
 _take('includes/fn/email_campaign_send.php', array('pg_email_campaign_create_follow_ups'));
 _take('includes/fn/order_ship_mark.php', array('pg_order_ship_mail_address'));
 _take('includes/fn/event_ticket_move.php', array('pg_event_ticket_move_campaigns', 'pg_event_ticket_move_reminders'));
+_take('includes/fn/whatsapp_forms.php', array('pg_whatsapp_form_message'));
 _take('includes/workspace/flow_mail_person.php', array('ws_flow_mail_person'));
 _take('includes/workspace/flow_sms_box.php', array('ws_step_sms_person'));
 
@@ -143,10 +157,11 @@ foreach (array(
 	'orders (id INT, contact_id INT, order_date INT, billing_email_address, user_id INT, type, status, legal_acceptance, order_number)',
 	'order_items (id INT, order_id INT, calendar_event_id INT, recurrence_number INT, quantity INT)',
 	'user (user_id INT, user_email, user_role INT, user_manage_forms, user_contact INT, user_created INT)',
-	'forms (id INT, contact_id INT, submitted_timestamp INT, user_id INT, ip_address INT, order_id INT)',
+	'forms (id INT, contact_id INT, submitted_timestamp INT, user_id INT, ip_address INT, order_id INT, reference_code)',
 	'bookings (id INT, order_id INT, created_at INT)',
 	'form_fields (id INT, contact_field, type)',
 	'form_data (id INT, form_id INT, form_field_id INT, data)',
+	'erp_accounts (id INT, contact_id INT, created_at INT, email, phone, country_code, overdue_notify_days INT)',
 	'volunteers (id INT, contact_id INT, applied_at INT, call_channel, link_hash, link_issued_at INT, state)',
 	'volunteer_signups (volunteer_id INT, shift_id INT, state)',
 	'volunteer_shifts (id INT, programme_id INT, start_time, reminded_at INT)',
@@ -170,7 +185,7 @@ $pdo->exec("INSERT INTO user VALUES (1, 'staff@example.test', 1, 'yes', 0, 1)");
 // 1: the earlier holder's with an address of its own, 2: without, 3: today's.
 $pdo->exec("INSERT INTO orders VALUES (1, 7, 100, 'cem@example.test', 0, 'local', 'complete', '', '1'), (2, 7, 100, '', 0, 'local', 'complete', '', '2'), (3, 7, 900, 'typed@example.test', 0, 'local', 'complete', '', '3')");
 $pdo->exec("INSERT INTO order_items VALUES (1, 1, 40, 0, 1), (2, 2, 40, 0, 1), (3, 3, 40, 0, 1)");
-$pdo->exec("INSERT INTO forms VALUES (1, 7, 100, 1, 0, 0), (2, 7, 100, 1, 0, 0), (3, 7, 900, 1, 0, 0)");
+$pdo->exec("INSERT INTO forms VALUES (1, 7, 100, 1, 0, 0, 'A'), (2, 7, 100, 1, 0, 0, 'B'), (3, 7, 900, 1, 0, 0, 'C')");
 $pdo->exec("INSERT INTO form_fields VALUES (1, '', 'email address')");
 $pdo->exec("INSERT INTO form_data VALUES (1, 1, 1, 'cem@example.test')");
 $pdo->exec("INSERT INTO volunteers VALUES (2, 7, 100, 'email', '', 0, 'active'), (3, 7, 900, 'email', '', 0, 'active')");
@@ -178,6 +193,7 @@ $pdo->exec("INSERT INTO volunteer_signups VALUES (2, 1, 'signed'), (3, 1, 'signe
 $pdo->exec("INSERT INTO volunteer_shifts VALUES (1, 1, '2026-12-03 15:00:00', 0)");
 $pdo->exec("INSERT INTO volunteer_programmes VALUES (1)");
 $pdo->exec("INSERT INTO ws_mail_conversations VALUES (1, 7, 'cem@example.test', 1, 100), (2, 7, '', 1, 100), (3, 7, 'ada@example.test', 1, 900)");
+$pdo->exec("INSERT INTO erp_accounts VALUES (1, 7, 100, '', '+905550000001', 'TR', 0), (2, 7, 100, '', '', 'TR', 0), (3, 7, 900, '', '', 'TR', 0)");
 $pdo->exec("INSERT INTO ws_channels VALUES (1)");
 $pdo->exec("INSERT INTO email_campaign_profiles (id, name, subject, body, action, action_item_id) VALUES (1, 'Shipped', 'S', 'B', 'order_shipped', ''), (2, 'After', 'S', 'B', 'email_campaign_sent', '9')");
 
@@ -266,5 +282,21 @@ $out['moved'] = function_exists('pg_event_ticket_move_campaigns') ? array(
 	pg_event_ticket_move_campaigns(array(40, 0), 7, 0, ''),
 	pg_event_ticket_move_campaigns(array(40, 0), 7, 7, ''),
 ) : array();
+
+$out['whatsapp'] = each_record(function ($id) {
+	pg_whatsapp_form_message(4, $id);
+
+	return $GLOBALS['queued'];
+});
+
+// The accounts of the overdue notice, as the function reads them: the numbers
+// its text message is chosen from.
+$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/notify.php'));
+$start = strpos($source, '$account_columns = "a.id');
+$account_ids = array(1, 2, 3);
+$accounts = array();
+$followups = false;
+eval(substr($source, $start, strpos($source, "\n    }\n", $start) - $start));
+$out['overdue'] = array_map(function ($account) { return $account['phone'] . '/' . $account['contact_mobile']; }, array_values($accounts));
 
 echo json_encode($out);
