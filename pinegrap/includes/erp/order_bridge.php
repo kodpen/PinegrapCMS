@@ -1352,13 +1352,14 @@ function erp_order_invoice_lock_sql($order_id)
  * written, it only loses the protection the lock adds.
  *
  * @param int  $order_id
- * @param bool $take  true takes it (waiting up to 10 seconds), false releases it
+ * @param bool $take  true takes it, false releases it
+ * @param int  $wait  Seconds to wait for it
  * @return int  1 held, 0 another request holds it, -1 no lock on this server
  */
-function erp_order_invoice_lock($order_id, $take = true)
+function erp_order_invoice_lock($order_id, $take = true, $wait = 10)
 {
     $result = erp_query($take
-        ? "SELECT GET_LOCK(" . erp_order_invoice_lock_sql($order_id) . ", 10)"
+        ? "SELECT GET_LOCK(" . erp_order_invoice_lock_sql($order_id) . ", " . max(0, (int) $wait) . ")"
         : "SELECT RELEASE_LOCK(" . erp_order_invoice_lock_sql($order_id) . ")");
 
     if (!($result instanceof mysqli_result)) {
@@ -1432,6 +1433,206 @@ function erp_invoice_from_order($order_id, $options = array())
 }
 
 /**
+ * The lines of an order its invoice states: what the order charged. A
+ * recurring line that had not started yet is billed when its first payment
+ * is taken.
+ *
+ * @param array $order  orders row
+ * @return array  items (order_items rows with the product's fields), error_key ('' when there are any)
+ */
+function erp_order_invoice_items($order)
+{
+    $items = (array) db_items("SELECT order_items.*, " . pg_order_line_title_sql() . " AS short_description,
+            products.tax_rate AS product_tax_rate, products.start AS product_start, products.selection_type AS product_selection_type
+        FROM order_items
+        LEFT JOIN products ON order_items.product_id = products.id
+        WHERE order_items.order_id = '" . (int) $order['id'] . "' AND order_items.saved_for_later = 0
+        ORDER BY order_items.id ASC");
+
+    if (empty($items)) {
+        return array('items' => array(), 'error_key' => erp_notice_key('order_empty'));
+    }
+
+    $items = erp_order_charged_items($order, $items);
+
+    if (empty($items)) {
+        return array('items' => array(), 'error_key' => erp_notice_key('nothing_charged'));
+    }
+
+    return array('items' => $items, 'error_key' => '');
+}
+
+/**
+ * An order as its invoice states it, worked out and not written.
+ *
+ * @param array $order  orders row
+ * @param array $items  erp_order_invoice_items()
+ * @return array  items (with their events), lines and totals (erp_order_lines()), expected (the total
+ *                the lines have to come to, or the invoice is not written)
+ */
+function erp_order_invoice_build($order, $items)
+{
+    $items = erp_order_items_with_events($order, $items);
+    $built = erp_order_lines($order, $items, null, true);
+
+    // A product paid on the customer's behalf makes its line one, unless the
+    // order charged tax on it: the amounts stay what the order charged.
+    if (erp_on_behalf_ready()) {
+        $built['lines'] = erp_on_behalf_order_lines($built['lines'], erp_on_behalf_products(array_column($items, 'product_id')));
+    }
+
+    // What the customer was actually charged. A gift card is a means of
+    // payment, so it is added back: the invoice states the whole sale, and the
+    // gift card settles its share of it once the document exists. A charge
+    // that left a rate's total out of reach is invoiced the kurus lower that
+    // reaches it (erp_order_lines()); that kurus stays with the payment.
+    $built['expected'] = (int) $order['total'] + (int) ($order['gift_card_discount'] ?? 0) - (int) $built['totals']['charges_left'];
+
+    return array('items' => $items) + $built;
+}
+
+/**
+ * Write the invoice of one order or of several: the header, the lines with
+ * their taxes and components, and one movement on the customer's account.
+ * Runs inside the caller's transaction, which it leaves open; a refusal is
+ * the caller's to roll back.
+ *
+ * @param array $head   series, numbered (erp_next_number()), account_id, order_id (0 for several
+ *                      orders), issue_date, money (currency, rate, source), rate_date, totals
+ *                      (erp_order_lines()), no_tax_charged, issued (erp_invoice_issue_state()), sale
+ *                      (erp_order_sale_fields()), notes, created_by
+ * @param array $parts  The orders in the order of the paper, each: order_id, lines (erp_order_lines())
+ * @return array  invoice_id, 0 when it was not written, and then error_key: a key of
+ *                erp_notice_key(), or a text
+ */
+function erp_order_invoice_write($head, $parts)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/india_papers.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/document_taxes.php');
+
+    // The database's words, read before the rollback clears them.
+    $failed = function ($reason = null) {
+        return array('invoice_id' => 0, 'error_key' => ($reason !== null) ? (string) $reason : (string) erp_db_error());
+    };
+
+    $ok = erp_query("INSERT INTO erp_invoices SET
+            direction = 'sales',
+            doc_type = 'invoice',
+            invoice_type = 'SATIS',
+            series = '" . escape($head['series']) . "',
+            number = '" . (int) $head['numbered']['number'] . "',
+            issue_year = '" . (int) $head['numbered']['year'] . "',
+            full_number = '" . escape($head['numbered']['full']) . "',
+            account_id = '" . $head['account_id'] . "',
+            order_id = '" . (int) $head['order_id'] . "',
+            issue_date = '" . escape($head['issue_date']) . "',
+            due_date = '" . escape(erp_account_due_date($head['account_id'], $head['issue_date'])) . "',
+            currency = '" . escape($head['money']['currency']) . "',
+            exchange_rate = '" . escape(erp_rate_text($head['money']['rate'])) . "',
+            exchange_rate_date = '" . escape($head['rate_date']) . "',
+            exchange_rate_source = '" . escape($head['money']['source']) . "',
+            subtotal = '" . (int) $head['totals']['subtotal'] . "',
+            discount_total = '" . (int) $head['totals']['discount_total'] . "',
+            shipping_total = '" . (int) $head['totals']['shipping_total'] . "',
+            surcharge_total = '" . (int) $head['totals']['surcharge_total'] . "',
+            gift_card_total = '" . (int) $head['totals']['gift_card_total'] . "',
+            tax_total = '" . (int) $head['totals']['tax_total'] . "'," . erp_no_tax_charged_sql($head['no_tax_charged']) . "
+            grand_total = '" . (int) $head['totals']['grand_total'] . "',
+            grand_total_base = '" . erp_home_value((int) $head['totals']['grand_total'], $head['money']['rate']) . "',
+            status = '" . escape($head['issued']['status']) . "',
+            is_internet_sale = '" . (int) $head['sale']['is_internet_sale'] . "',
+            payment_method = '" . escape($head['sale']['payment_method']) . "',
+            payment_date = '" . escape($head['issued']['payment_date']) . "',
+            shipment_date = '" . escape($head['sale']['shipment_date']) . "',
+            carrier_title = '" . escape($head['sale']['carrier_title']) . "',
+            carrier_vkn = '" . escape($head['sale']['carrier_vkn']) . "',
+            web_address = '" . escape($head['sale']['web_address']) . "',
+            notes = '" . escape($head['notes']) . "',
+            created_by = '" . (int) $head['created_by'] . "',
+            created_at = '" . time() . "',
+            updated_at = '" . time() . "'");
+
+    if ($ok === false) {
+        return $failed();
+    }
+
+    $invoice_id = (int) mysqli_insert_id(db::$con);
+
+    // The customer as the card reads at the moment of issue; the document
+    // prints this copy, however the card is edited afterwards.
+    if (!erp_invoice_snapshot_account($invoice_id, $head['account_id'])) {
+        return $failed();
+    }
+
+    $line_taxes = array();
+    $line_no = 0;
+
+    foreach ($parts as $part) {
+        // The names the order was charged its tax under, kept on the document.
+        $taxes = erp_order_invoice_taxes(pg_order_tax_parts($part['order_id']), $part['lines'], pg_currency_minor_step($head['money']['currency']));
+
+        foreach ($part['lines'] as $index => $line) {
+            $line_no++;
+            $ok = erp_query("INSERT INTO erp_invoice_items SET
+                    invoice_id = '" . $invoice_id . "',
+                    line_no = '" . $line_no . "'," . erp_invoice_line_order_set_sql($part['order_id']) . "
+                    product_id = '" . (int) $line['product_id'] . "',
+                    description = '" . escape($line['description']) . "',
+                    quantity = '" . (int) $line['quantity'] . "',
+                    unit_code = '" . escape($line['unit_code']) . "',
+                    unit_price = '" . (int) $line['unit_price'] . "',
+                    discount_amount = '" . (int) $line['discount_amount'] . "',
+                    tax_rate = '" . escape((string) $line['tax_rate']) . "',
+                    tax_total = '" . (int) $line['tax_total'] . "',
+                    " . erp_india_line_hs_code_sql($line) . "vat_exemption_code = '" . escape(erp_vat_line_exemption_code($line)) . "'," . erp_on_behalf_sql($line) . "
+                    line_total = '" . (int) $line['line_total'] . "'");
+            $line_id = (int) mysqli_insert_id(db::$con);
+            $line_taxes[$line_id] = $taxes[$index] ?? array();
+
+            // A bundle line keeps the components the order sold it with; the
+            // stock moves below follow them.
+            if (($ok !== false) && ((int) ($line['order_item_id'] ?? 0) > 0)
+                && (erp_stock_snapshot_components($invoice_id, $line_id, (int) $line['product_id'], (int) $line['order_item_id']) === false)) {
+                $ok = false;
+            }
+
+            if ($ok === false) {
+                return $failed();
+            }
+        }
+    }
+
+    if (!erp_document_tax_parts_save($invoice_id, $line_taxes)) {
+        return $failed();
+    }
+
+    $posted = erp_account_post(array(
+        'account_id' => $head['account_id'],
+        'doc_date' => $head['issue_date'],
+        'kind' => 'invoice',
+        'direction' => 'debit',
+        'amount' => (int) $head['totals']['grand_total'],
+        'currency' => $head['money']['currency'],
+        'exchange_rate' => $head['money']['rate'],
+        'exchange_rate_date' => $head['rate_date'],
+        'exchange_rate_source' => $head['money']['source'],
+        'doc_type' => 'invoice',
+        'doc_id' => $invoice_id,
+        'description' => $head['numbered']['full'],
+        'created_by' => (int) $head['created_by'],
+    ));
+
+    if ($posted === false) {
+        $error = erp_db_error();
+        $key = erp_notice_key_of($error, array(erp_notice_key('entry_busy')));
+
+        return $failed(($key !== '') ? $key : $error);
+    }
+
+    return array('invoice_id' => $invoice_id, 'error_key' => '');
+}
+
+/**
  * erp_invoice_from_order(), once the order's lock is held.
  *
  * Everything lands in one transaction: the number, the header, the lines and
@@ -1478,23 +1679,10 @@ function erp_invoice_from_order_locked($order_id, $options = array())
             : erp_notice_key('order_incomplete'));
     }
 
-    $items = (array) db_items("SELECT order_items.*, " . pg_order_line_title_sql() . " AS short_description,
-            products.tax_rate AS product_tax_rate, products.start AS product_start, products.selection_type AS product_selection_type
-        FROM order_items
-        LEFT JOIN products ON order_items.product_id = products.id
-        WHERE order_items.order_id = '" . $order_id . "' AND order_items.saved_for_later = 0
-        ORDER BY order_items.id ASC");
+    $sold = erp_order_invoice_items($order);
 
-    if (empty($items)) {
-        return $fail(erp_notice_key('order_empty'));
-    }
-
-    // The invoice states what the order charged: a recurring line that had
-    // not started yet is billed when its first payment is taken.
-    $items = erp_order_charged_items($order, $items);
-
-    if (empty($items)) {
-        return $fail(erp_notice_key('nothing_charged'));
+    if ($sold['error_key'] !== '') {
+        return $fail($sold['error_key']);
     }
 
     $account_id = (int) ($order['erp_account_id'] ?? 0);
@@ -1514,28 +1702,15 @@ function erp_invoice_from_order_locked($order_id, $options = array())
             : erp_notice_key('no_contact'));
     }
 
-    $items = erp_order_items_with_events($order, $items);
-    $built = erp_order_lines($order, $items, null, true);
-
-    // A product paid on the customer's behalf makes its line one, unless the
-    // order charged tax on it: the amounts stay what the order charged.
-    if (erp_on_behalf_ready()) {
-        $built['lines'] = erp_on_behalf_order_lines($built['lines'], erp_on_behalf_products(array_column($items, 'product_id')));
-    }
-
-    // What the customer was actually charged. A gift card is a means of
-    // payment, so it is added back: the invoice states the whole sale, and the
-    // gift card settles its share of it once the document exists. A charge
-    // that left a rate's total out of reach is invoiced the kurus lower that
-    // reaches it (erp_order_lines()); that kurus stays with the payment.
-    $expected = (int) $order['total'] + (int) ($order['gift_card_discount'] ?? 0) - (int) $built['totals']['charges_left'];
+    $built = erp_order_invoice_build($order, $sold['items']);
+    $items = $built['items'];
 
     // The order's amounts are in the currency it was charged in, so the
     // invoice is written in that currency at the order's own rate.
     $money = erp_order_invoice_currency($order, erp_base_currency());
 
-    if ($built['totals']['grand_total'] !== $expected) {
-        return $fail(erp_order_invoice_total_mismatch_key($built['totals']['grand_total'], $expected, $order));
+    if ($built['totals']['grand_total'] !== $built['expected']) {
+        return $fail(erp_order_invoice_total_mismatch_key($built['totals']['grand_total'], $built['expected'], $order));
     }
 
     if ($money['error'] === 'no_rate') {
@@ -1579,8 +1754,6 @@ function erp_invoice_from_order_locked($order_id, $options = array())
         return $fail(($key !== '') ? $key : $numbered['error']);
     }
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/erp/india_papers.php');
-
     $totals = $built['totals'];
     $sale = erp_order_sale_fields($order);
     $issued = erp_invoice_issue_state((int) $totals['grand_total'], $issue_date, $sale['payment_date']);
@@ -1593,124 +1766,30 @@ function erp_invoice_from_order_locked($order_id, $options = array())
         return array('vat_exemption_code' => erp_vat_line_exemption_code($line)) + $line;
     }, $built['lines']), $items), erp_order_invoice_notes($order));
 
-    $ok = erp_query("INSERT INTO erp_invoices SET
-            direction = 'sales',
-            doc_type = 'invoice',
-            invoice_type = 'SATIS',
-            series = '" . escape($series) . "',
-            number = '" . (int) $numbered['number'] . "',
-            issue_year = '" . (int) $numbered['year'] . "',
-            full_number = '" . escape($numbered['full']) . "',
-            account_id = '" . $account_id . "',
-            order_id = '" . $order_id . "',
-            issue_date = '" . escape($issue_date) . "',
-            due_date = '" . escape(erp_account_due_date($account_id, $issue_date)) . "',
-            currency = '" . escape($money['currency']) . "',
-            exchange_rate = '" . escape(erp_rate_text($money['rate'])) . "',
-            exchange_rate_date = '" . escape($rate_date) . "',
-            exchange_rate_source = '" . escape($money['source']) . "',
-            subtotal = '" . (int) $totals['subtotal'] . "',
-            discount_total = '" . (int) $totals['discount_total'] . "',
-            shipping_total = '" . (int) $totals['shipping_total'] . "',
-            surcharge_total = '" . (int) $totals['surcharge_total'] . "',
-            gift_card_total = '" . (int) $totals['gift_card_total'] . "',
-            tax_total = '" . (int) $totals['tax_total'] . "'," . erp_no_tax_charged_sql($no_tax_charged) . "
-            grand_total = '" . (int) $totals['grand_total'] . "',
-            grand_total_base = '" . erp_home_value((int) $totals['grand_total'], $money['rate']) . "',
-            status = '" . escape($issued['status']) . "',
-            is_internet_sale = '" . (int) $sale['is_internet_sale'] . "',
-            payment_method = '" . escape($sale['payment_method']) . "',
-            payment_date = '" . escape($issued['payment_date']) . "',
-            shipment_date = '" . escape($sale['shipment_date']) . "',
-            carrier_title = '" . escape($sale['carrier_title']) . "',
-            carrier_vkn = '" . escape($sale['carrier_vkn']) . "',
-            web_address = '" . escape($sale['web_address']) . "',
-            notes = '" . escape(erp_order_invoice_notes($order)) . "',
-            created_by = '" . (int) ($options['created_by'] ?? 0) . "',
-            created_at = '" . time() . "',
-            updated_at = '" . time() . "'");
-
-    if ($ok === false) {
-        $error = erp_db_error();
-        erp_tx_rollback();
-        return $fail($error);
-    }
-
-    $invoice_id = (int) mysqli_insert_id(db::$con);
-
-    // The customer as the card reads at the moment of issue; the document
-    // prints this copy, however the card is edited afterwards.
-    if (!erp_invoice_snapshot_account($invoice_id, $account_id)) {
-        $error = erp_db_error();
-        erp_tx_rollback();
-        return $fail($error);
-    }
-
-    // The names the order was charged its tax under, kept on the document.
-    $taxes = erp_order_invoice_taxes(pg_order_tax_parts($order_id), $built['lines'], pg_currency_minor_step($money['currency']));
-    $line_taxes = array();
-    $line_no = 0;
-
-    foreach ($built['lines'] as $index => $line) {
-        $line_no++;
-        $ok = erp_query("INSERT INTO erp_invoice_items SET
-                invoice_id = '" . $invoice_id . "',
-                line_no = '" . $line_no . "'," . erp_invoice_line_order_set_sql($order_id) . "
-                product_id = '" . (int) $line['product_id'] . "',
-                description = '" . escape($line['description']) . "',
-                quantity = '" . (int) $line['quantity'] . "',
-                unit_code = '" . escape($line['unit_code']) . "',
-                unit_price = '" . (int) $line['unit_price'] . "',
-                discount_amount = '" . (int) $line['discount_amount'] . "',
-                tax_rate = '" . escape((string) $line['tax_rate']) . "',
-                tax_total = '" . (int) $line['tax_total'] . "',
-                " . erp_india_line_hs_code_sql($line) . "vat_exemption_code = '" . escape(erp_vat_line_exemption_code($line)) . "'," . erp_on_behalf_sql($line) . "
-                line_total = '" . (int) $line['line_total'] . "'");
-        $line_id = (int) mysqli_insert_id(db::$con);
-        $line_taxes[$line_id] = $taxes[$index] ?? array();
-
-        // A bundle line keeps the components the order sold it with; the
-        // stock moves below follow them.
-        if (($ok !== false) && ((int) ($line['order_item_id'] ?? 0) > 0)
-            && (erp_stock_snapshot_components($invoice_id, $line_id, (int) $line['product_id'], (int) $line['order_item_id']) === false)) {
-            $ok = false;
-        }
-
-        if ($ok === false) {
-            $error = erp_db_error();
-            erp_tx_rollback();
-            return $fail($error);
-        }
-    }
-
-    if (!erp_document_tax_parts_save($invoice_id, $line_taxes)) {
-        $error = erp_db_error();
-        erp_tx_rollback();
-        return $fail($error);
-    }
-
-    $posted = erp_account_post(array(
+    $head = array(
+        'series' => $series,
+        'numbered' => $numbered,
         'account_id' => $account_id,
-        'doc_date' => $issue_date,
-        'kind' => 'invoice',
-        'direction' => 'debit',
-        'amount' => (int) $totals['grand_total'],
-        'currency' => $money['currency'],
-        'exchange_rate' => $money['rate'],
-        'exchange_rate_date' => $rate_date,
-        'exchange_rate_source' => $money['source'],
-        'doc_type' => 'invoice',
-        'doc_id' => $invoice_id,
-        'description' => $numbered['full'],
+        'order_id' => $order_id,
+        'issue_date' => $issue_date,
+        'money' => $money,
+        'rate_date' => $rate_date,
+        'totals' => $totals,
+        'no_tax_charged' => $no_tax_charged,
+        'issued' => $issued,
+        'sale' => $sale,
+        'notes' => erp_order_invoice_notes($order),
         'created_by' => (int) ($options['created_by'] ?? 0),
-    ));
+    );
 
-    if ($posted === false) {
-        $error = erp_db_error();
-        $key = erp_notice_key_of($error, array(erp_notice_key('entry_busy')));
+    $written = erp_order_invoice_write($head, array(array('order_id' => $order_id, 'lines' => $built['lines'])));
+
+    if ($written['invoice_id'] <= 0) {
         erp_tx_rollback();
-        return $fail(($key !== '') ? $key : $error);
+        return $fail($written['error_key']);
     }
+
+    $invoice_id = $written['invoice_id'];
 
     // The gift card part of the total was paid when the order was placed, so
     // the invoice does not wait for it: the account is credited and the credit
@@ -1816,11 +1895,12 @@ function erp_order_flow_waybill_takes_invoice($invoice_id, $status)
  * Invoice an Order, the API, the till - ties them, not the card alone. A note
  * tied to a live invoice is left as it is.
  *
- * @param int $order_id
- * @param int $invoice_id  The order's new invoice
+ * @param int  $order_id
+ * @param int  $invoice_id  The order's new invoice
+ * @param bool $write_back  Whether the invoice takes what the notes know; one of several orders does not
  * @return array  What went onto the invoice (erp_waybill_write_back()); empty when nothing
  */
-function erp_order_invoice_take_waybill($order_id, $invoice_id)
+function erp_order_invoice_take_waybill($order_id, $invoice_id, $write_back = true)
 {
     if (!function_exists('erp_waybill_write_back')) {
         return array();
@@ -1844,7 +1924,7 @@ function erp_order_invoice_take_waybill($order_id, $invoice_id)
         }
 
         // What the first note wrote stands; the next fills what is left.
-        $written_back += (array) erp_waybill_write_back((int) $waybill['id']);
+        $written_back += $write_back ? (array) erp_waybill_write_back((int) $waybill['id']) : array();
     }
 
     return $written_back;

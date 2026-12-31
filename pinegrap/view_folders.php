@@ -267,6 +267,15 @@ if ($explorer_area != 'catalog') {
     $explorer_cloud = pg_cloud_picker_upload_parts((int) $user['id']);
 }
 
+// What the Upload window says of a feature easy to miss
+// (includes/fn/easy_to_miss.php); the catalog's pictures are not the library's.
+$explorer_easy_to_miss = '';
+
+if ($explorer_area != 'catalog') {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/easy_to_miss.php');
+    $explorer_easy_to_miss = pg_easy_to_miss_line_html('upload_window', $user);
+}
+
 // A page's own panel, on the front end, sends the operator here to give that
 // page a short address or to change the one it has: the window opens with the
 // destination already chosen, or on the link itself.
@@ -1616,6 +1625,9 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     transition: border-color .15s ease, background-color .15s ease;
 }
 
+#upload_dropzone .pg-easy-to-miss {
+    margin: .5rem 0 0;
+}
 #upload_dropzone.is-over {
     border-color: var(--pg-primary);
     background: color-mix(in srgb, var(--pg-primary) 8%, transparent);
@@ -2305,6 +2317,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                         <?php echo $explorer_cloud['buttons']; ?>
                     </div>
                     <?php echo $explorer_cloud['status']; ?>
+                    <?php echo $explorer_easy_to_miss; ?>
                     <div class="form-text mt-3" id="upload_limit_note"></div>
                 </div>
 
@@ -14902,8 +14915,8 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         document.getElementById('upload_pick_zip').classList.toggle('d-none', !backupArea);
 
         // A cloud file lands in one of the site's folders, never in the
-        // backup folder.
-        document.querySelectorAll('#upload_dropzone [data-pg-cloud-pick], #upload_dropzone [form^="pg_cloud_connect_"], #pg_cloud_status').forEach(function (node) {
+        // backup folder, and neither does a picture.
+        document.querySelectorAll('#upload_dropzone [data-pg-cloud-pick], #upload_dropzone [form^="pg_cloud_connect_"], #pg_cloud_status, #upload_dropzone .pg-easy-to-miss').forEach(function (node) {
             node.classList.toggle('d-none', backupArea);
         });
 
@@ -15719,7 +15732,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         // screen did and what a box with a dashed border looks like it should.
         zone.addEventListener('dblclick', function (event) {
 
-            if (event.target.closest('button')) { return; }
+            if (event.target.closest('button, a')) { return; }
 
             // Whichever of them is on offer here.
             var filesButton = document.getElementById('upload_pick_files');

@@ -42,6 +42,7 @@ $tables = array(
     'order_refunds' => 'order_id INTEGER',
     'order_returns' => 'order_id INTEGER',
     'erp_invoices' => 'id INTEGER PRIMARY KEY, order_id INTEGER DEFAULT 0',
+    'erp_invoice_items' => 'id INTEGER PRIMARY KEY, invoice_id INTEGER, order_id INTEGER DEFAULT 0',
     'erp_stock_moves' => 'id INTEGER PRIMARY KEY, product_id INTEGER, invoice_id INTEGER, kind, direction, quantity REAL, reverses_id INTEGER DEFAULT 0, stock_wanted INTEGER DEFAULT 1, stock_applied INTEGER DEFAULT 1',
 );
 
@@ -115,6 +116,7 @@ function pg_orders_units_to_send(array $order_ids)
 }
 
 require __DIR__ . '/file_alone.php';
+require PG_FUNCTIONS_DIR . '/includes/erp/invoice_orders.php';
 pg_test_file_alone(PG_FUNCTIONS_DIR . '/includes/erp/stock.php', array('units_to_send.php'));
 
 $out = array();

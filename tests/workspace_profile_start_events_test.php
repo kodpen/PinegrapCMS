@@ -1,0 +1,161 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the start events that stand for the moments an automatic e-mail
+ * is due (pg_event_mail_starts(), includes/fn/events.php): a flow's start box
+ * lists them, no webhook and no API answer names them, one that carries a
+ * record's own key starts a flow once for it, and over the hourly limit they
+ * wait instead of being dropped.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(__DIR__ . '/helpers/source_reader.php');
+
+function workspace_profile_start_events_list()
+{
+	return array(
+		'order.abandoned', 'order.review_due', 'order.product_ordered', 'credit.expiring', 'access.ending',
+		'subscription.price_changed', 'subscription.updated',
+	);
+}
+
+/**
+ * The events nothing announces yet; the change that announces one takes it
+ * out of this list.
+ */
+function workspace_profile_start_events_unannounced()
+{
+	return workspace_profile_start_events_list();
+}
+
+/**
+ * The product's PHP files that name one of the events, path => source; read
+ * once for all tests.
+ */
+function workspace_profile_start_events_sources()
+{
+	static $found = null;
+
+	if ($found !== null) {
+		return $found;
+	}
+
+	$found = array();
+	$pattern = '/\'(?:' . implode('|', array_map('preg_quote', workspace_profile_start_events_list())) . ')\'/';
+	$tree = new RecursiveCallbackFilterIterator(new RecursiveDirectoryIterator(PG_FUNCTIONS_DIR, FilesystemIterator::SKIP_DOTS), function ($file) {
+		return $file->isDir() ? !in_array($file->getFilename(), array('data', 'vendor', 'assets', 'local'), true) : ($file->getExtension() === 'php');
+	});
+
+	foreach (new RecursiveIteratorIterator($tree) as $file) {
+		$source = (string) file_get_contents($file->getPathname());
+
+		if (preg_match($pattern, $source) === 1) {
+			$found[str_replace('\\', '/', substr($file->getPathname(), strlen(PG_FUNCTIONS_DIR) + 1))] = $source;
+		}
+	}
+
+	return $found;
+}
+
+function test_workspace_profile_start_events_are_starts()
+{
+	$outputs = ws_flow_event_outputs();
+	$catalog = pg_test_function_source('ws_events_catalog');
+
+	pg_assert_same(workspace_profile_start_events_list(), pg_event_mail_starts());
+
+	foreach (workspace_profile_start_events_list() as $event) {
+		pg_assert_true(in_array($event, pg_event_workspace_events(), true), $event . ' is kept for the Workspace');
+		pg_assert_true(in_array($event, pg_event_workspace_on_demand(), true), $event . ' is kept only while a flow waits for it');
+		pg_assert_false(pg_event_workspace_awaited($event, array()), $event . ' with no flow waiting');
+		pg_assert_true(!empty($outputs[$event]), $event . ' gives the start box values');
+		pg_assert_contains("'" . $event . "'", $catalog, $event . ' in ws_events_catalog()');
+		pg_assert_false(ws_events_watched($event), $event . ' is not written into watching channels');
+	}
+}
+
+function test_workspace_profile_start_events_reach_no_webhook()
+{
+	$sources = workspace_profile_start_events_sources();
+
+	pg_assert_true(isset($sources['includes/fn/events.php']), 'the files are read');
+
+	foreach ($sources as $path => $source) {
+		pg_assert_false(strpos($path, 'includes/api/') === 0, $path . ' names an event that is for flows alone');
+
+		// pg_announce() would queue a webhook delivery of a name no webhook has.
+		foreach (workspace_profile_start_events_list() as $event) {
+			pg_assert_same(0, preg_match('/pg_announce\(\s*\'' . preg_quote($event, '/') . '\'/', $source), $path . ' sends ' . $event . ' to webhooks');
+		}
+	}
+}
+
+function test_workspace_profile_start_events_are_announced_by_nothing_yet()
+{
+	foreach (workspace_profile_start_events_sources() as $path => $source) {
+		foreach (workspace_profile_start_events_unannounced() as $event) {
+			pg_assert_same(0, preg_match('/pg_event_record\(\s*\'' . preg_quote($event, '/') . '\'/', $source), $path . ' announces ' . $event);
+		}
+	}
+}
+
+function test_workspace_profile_start_events_record_of()
+{
+	foreach (array('order.abandoned', 'order.review_due', 'order.product_ordered') as $event) {
+		pg_assert_same(array('order', 12), ws_events_record_of($event, array('id' => 12)), $event);
+	}
+
+	pg_assert_same(array('order', 12), ws_events_record_of('access.ending', array('id' => 4, 'user_id' => 4, 'order_id' => 12)), 'the order that gave the access');
+	pg_assert_same(array('', 0), ws_events_record_of('access.ending', array('id' => 4, 'user_id' => 4)), 'no number of another kind is read as an order');
+	pg_assert_same(array('contact', 9), ws_events_record_of('credit.expiring', array('id' => 1, 'customer_id' => 9)));
+	pg_assert_same(array('contact', 9), ws_events_record_of('subscription.price_changed', array('id' => 1, 'customer_id' => 9)));
+	pg_assert_same(array('contact', 9), ws_events_record_of('subscription.updated', array('id' => 1, 'customer_id' => 9)));
+}
+
+function test_workspace_profile_start_events_own_key()
+{
+	pg_assert_same('key:order.abandoned:12', ws_flow_event_own_key('order.abandoned', 12));
+	pg_assert_same('key:order.product_ordered:12:7', ws_flow_event_own_key('order.product_ordered', '12:7'));
+	pg_assert_same('', ws_flow_event_own_key('order.created', '12'), 'an event that starts a flow each time it comes');
+	pg_assert_same('', ws_flow_event_own_key('order.abandoned', ''), 'none given');
+	pg_assert_same('', ws_flow_event_own_key('order.abandoned', 'A12'), 'the column tells no capitals apart');
+	pg_assert_same('', ws_flow_event_own_key('order.abandoned', array('12')));
+
+	$long = ws_flow_event_own_key('access.ending', str_repeat('1', 80));
+
+	pg_assert_true(strlen($long) <= 64, 'the column holds 64 characters');
+	pg_assert_true($long !== ws_flow_event_own_key('access.ending', str_repeat('1', 81)), 'and another key stays another');
+
+	$key = function ($payload, $event = 'order.abandoned') {
+		return ws_flow_anchor_start_key(array('id' => 3), 'event', array('event' => $event, 'event_payload' => $payload), 1764500000);
+	};
+
+	pg_assert_same('key:order.abandoned:12', $key(array('id' => 12, '_event' => '5-1764500000', '_key' => '12')), 'told again, the same start');
+	pg_assert_same('event:5-1764500000', $key(array('id' => 12, '_event' => '5-1764500000')), 'without a key, the event names the start');
+	pg_assert_same('event:5-1764500000', $key(array('id' => 12, '_event' => '5-1764500000', '_key' => '12'), 'order.created'));
+
+	$start = pg_test_function_source('ws_events_start');
+	pg_assert_contains("unset(\$payload['_depth'], \$payload['_flow'], \$payload['_key']);", $start, 'no value of a scheduled action');
+}
+
+function test_workspace_profile_start_events_wait_over_the_limit()
+{
+	$row = array('source_action_id' => '0', 'depth' => '0');
+
+	foreach (workspace_profile_start_events_list() as $event) {
+		pg_assert_true(ws_starts_event_waits($event, 0), $event . ' waits');
+		pg_assert_false(ws_starts_event_waits($event, 1), $event . ' of a run is a chain');
+		pg_assert_true(ws_starts_row_waits($row + array('context' => json_encode(array('event' => $event, 'payload' => array('id' => 1))))));
+		pg_assert_same('', ws_starts_there_sql(array('event' => $event, 'payload' => array('id' => 1))), $event . ' is no membership that may have ended');
+	}
+}

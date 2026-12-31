@@ -630,12 +630,12 @@ function site_keeper_allowance_test_writes($script)
 		function ws_keeper_words_within($job, $pages, $work) { return $work(); }
 		function ws_keeper_held_more($job, $change, $duty, $now) { return ws_keeper_held_why($job, $change, array(), $now); }
 		function ws_assist_second_request($job, $second, $ids) { $GLOBALS["second"][] = $ids; return true; }
-		foreach (array("ws_keeper_apply_why" => "apply", "ws_keeper_apply" => "apply", "ws_keeper_why_said" => "apply", "ws_keeper_held_why" => "second", "ws_keeper_second_ask" => "second") as $name => $file) { eval(preg_replace("/^\s*require_once\(.*$/m", "", pg_test_function_text("includes/workspace/site_keeper_" . $file . ".php", $name))); }
+		foreach (array("ws_keeper_apply_why" => "apply", "ws_keeper_apply" => "apply", "ws_keeper_why_said" => "apply", "ws_keeper_held_why" => "second", "ws_keeper_second_ask" => "second", "ws_keeper_second_ask_of" => "second") as $name => $file) { eval(preg_replace("/^\s*require_once\(.*$/m", "", pg_test_function_text("includes/workspace/site_keeper_" . $file . ".php", $name))); }
 		$night = 0; $checks = "ai"; $second = array();
 		$write = function ($tokens, $seen, $kept = array(), $request = "answered") {
 			$GLOBALS["changed"] = 0; $GLOBALS["second"] = array();
 			db_q("INSERT INTO ws_ai_changes (assist_job_id, request_id, status, record_type, record_id, action, fields) VALUES (0, 9, \'pending\', \'page\', 0, \'create\', \'[]\')"); $id = (int) $GLOBALS["pdo"]->lastInsertId();
-			$job = job(time(), $tokens, array("run_id" => 5, "config" => json_encode($kept + array("second_seen" => ($seen === null) ? array() : array($id => array("ok" => $seen, "reason" => "")), "second_given" => array($id => "f")))), array("status" => $request));
+			$job = job(time(), $tokens, array("run_id" => 5, "config" => json_encode($kept + array("second_seen" => ($seen === null) ? array() : array($id => array("ok" => $seen, "reason" => "", "twice" => 1)), "second_given" => array($id => "f")))), array("status" => $request));
 			db_q("UPDATE ws_ai_changes SET assist_job_id = ? WHERE id = ?", array($job, $id));
 			ws_assist_apply_at_once(ws_assist_job($job), array("id" => 1), db_item("SELECT * FROM ws_ai_changes WHERE id = " . $id), 0);
 			ws_keeper_second_ask(ws_assist_job($job), array("id" => 9));
