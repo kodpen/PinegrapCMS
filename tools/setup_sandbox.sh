@@ -188,6 +188,14 @@ if [ -z "${PINEGRAP_SANDBOX_OPEN:-}" ]; then
 
 	# Named after the port, so a second sandbox has another one. A browser
 	# outside it reaches the site through a socket file.
+	#
+	# A restart of the machine can leave the name without its network: no
+	# command runs in it, and it is made again.
+	if $SUDO ip netns list 2>/dev/null | grep "^pinegrap-$PORT\b" >/dev/null \
+		&& ! $SUDO ip netns exec "pinegrap-$PORT" true 2>/dev/null; then
+		$SUDO ip netns delete "pinegrap-$PORT" 2>/dev/null || true
+	fi
+
 	if { $SUDO ip netns list | grep "^pinegrap-$PORT\b" >/dev/null || $SUDO ip netns add "pinegrap-$PORT"; } 2>/dev/null \
 		&& $SUDO ip netns exec "pinegrap-$PORT" ip link set lo up 2>/dev/null; then
 		NETWORK="pinegrap-$PORT"
@@ -309,7 +317,12 @@ if [ -z "${PINEGRAP_SANDBOX_OPEN:-}" ]; then
 
 	# After the installer, which writes config.php anew.
 	php "$ROOT/tools/sandbox_closed.php" --write || { echo "data/config.php could not be written." >&2; exit 1; }
-	(inside php "$ROOT/tools/sandbox_closed.php" --check) || echo "Try nothing here that may ask an outside server." >&2
+	(inside php "$ROOT/tools/sandbox_closed.php" --check) || {
+		$SUDO kill "$SERVER_PID" 2>/dev/null || true
+		echo "The site could ask an outside server. Its server was stopped; do not start it by hand." >&2
+		echo "Run this script again on a machine where 'ip netns add' works." >&2
+		exit 1
+	}
 fi
 
 say "Ready"
