@@ -15,7 +15,7 @@ module: collections
 - A person with edit rights to the folder of the form's page, role 3 or above (`pg_coll_switch_allowed()`, `pg_coll_switch_may_set()` through `pg_form_person_may_change()`), the rule the form's Fields screen uses. `list_custom_forms` gives each form `may_collection`; the row is drawn only when it is 1.
 
 ## How is it saved?
-- The editor keeps a turned switch in `_swFormColl` (form page id → 1 / 0), which makes the design dirty, and posts it with the design save as the hidden field `form_collections`.
+- The editor keeps a turned switch in `_swFormColl` (form page id → 1 / 0), an unsaved change of the page it was turned on (`designer-publish-sheet-form-switches.md`), and posts it with the save of that page as the hidden field `form_collections`.
 - `includes/designer_screen.php` reads it with `pg_coll_switch_flags()` (positive ids, at most 100) after the page forms are reconciled and writes each with `pg_coll_switch_set()`, which checks the right again. A form that the same save writes as a page's own form with a `collection` setting is skipped: that page's switch wins.
 - The reply's `form_collections` names the forms written; a refused one makes the editor reload the forms list.
 - A form that is an open tab's own form is written into that tab's form settings instead.

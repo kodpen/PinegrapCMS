@@ -108,18 +108,14 @@ function erp_invoice_ship_date_write($invoice, $date)
 }
 
 /**
- * The ship date and the carrier an invoice of several orders states: each
- * only where every order says the same, as when it is written
- * (erp_invoice_orders_sale()). Orders that left on different days, or one that
- * has not left, give no day; each order's own is on its delivery note. Pure.
+ * What left of each order: what the order does not say itself, its first open
+ * delivery note that knows it does. Pure.
  *
  * @param array $shipments  order id => erp_order_shipment()
- * @param array $notes      The orders' open erp_waybills rows, oldest first:
- *                          what an order does not say itself, its first note
- *                          that knows it does
- * @return array  shipment_date, carrier_title, carrier_vkn, as erp_order_shipment()
+ * @param array $notes      The orders' open erp_waybills rows, oldest first
+ * @return array  order id => shipment_date, carrier_title, carrier_vkn
  */
-function erp_invoice_shipment_stated(array $shipments, array $notes = array())
+function erp_invoice_shipments_noted(array $shipments, array $notes)
 {
     foreach ($notes as $note) {
         $order_id = (int) $note['order_id'];
@@ -140,6 +136,22 @@ function erp_invoice_shipment_stated(array $shipments, array $notes = array())
         }
     }
 
+    return $shipments;
+}
+
+/**
+ * The ship date and the carrier an invoice of several orders states: each
+ * only where every order says the same, as when it is written
+ * (erp_invoice_orders_sale()). Orders that left on different days, or one that
+ * has not left, give no day; each order's own is on its delivery note. Pure.
+ *
+ * @param array $shipments  order id => erp_order_shipment()
+ * @param array $notes      As erp_invoice_shipments_noted() takes them
+ * @return array  shipment_date, carrier_title, carrier_vkn, as erp_order_shipment()
+ */
+function erp_invoice_shipment_stated(array $shipments, array $notes = array())
+{
+    $shipments = erp_invoice_shipments_noted($shipments, $notes);
     $none = array('shipment_date' => '0000-00-00', 'carrier_title' => '', 'carrier_vkn' => '');
 
     if (!$shipments) {
@@ -155,19 +167,18 @@ function erp_invoice_shipment_stated(array $shipments, array $notes = array())
 }
 
 /**
- * erp_invoice_shipment_stated() of these orders, read from the database.
+ * erp_invoice_shipments_noted() of these orders, read from the database.
  *
- * @param int[] $order_ids  erp_invoice_orders()
- * @param array $days       order id => 'Y-m-d' or '0000-00-00': the day to
- *                          take in place of the order's, as it stood before a save
- * @return array
+ * @param int[] $order_ids
+ * @param array $days       As erp_invoice_orders_shipment() takes them
+ * @return array  order id => shipment_date, carrier_title, carrier_vkn
  */
-function erp_invoice_orders_shipment(array $order_ids, array $days = array())
+function erp_invoice_order_shipments(array $order_ids, array $days = array())
 {
     $order_ids = array_map('intval', $order_ids);
 
     if (!$order_ids) {
-        return erp_invoice_shipment_stated(array());
+        return array();
     }
 
     $shipments = array();
@@ -180,8 +191,21 @@ function erp_invoice_orders_shipment(array $order_ids, array $days = array())
         }
     }
 
-    return erp_invoice_shipment_stated($shipments, (array) db_items("SELECT order_id, ship_date, carrier_title, carrier_vkn FROM erp_waybills
+    return erp_invoice_shipments_noted($shipments, (array) db_items("SELECT order_id, ship_date, carrier_title, carrier_vkn FROM erp_waybills
         WHERE order_id IN (" . implode(', ', $order_ids) . ") AND status <> 'cancelled' ORDER BY id ASC"));
+}
+
+/**
+ * erp_invoice_shipment_stated() of these orders, read from the database.
+ *
+ * @param int[] $order_ids  erp_invoice_orders()
+ * @param array $days       order id => 'Y-m-d' or '0000-00-00': the day to
+ *                          take in place of the order's, as it stood before a save
+ * @return array
+ */
+function erp_invoice_orders_shipment(array $order_ids, array $days = array())
+{
+    return erp_invoice_shipment_stated(erp_invoice_order_shipments($order_ids, $days));
 }
 
 /**

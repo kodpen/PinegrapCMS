@@ -180,7 +180,7 @@ function ws_keeper_research_turn($messages, $tools, $choice, $most = 2000)
 function ws_keeper_research_begun($duty, $written, $today)
 {
     return array('messages' => ws_keeper_research_start($duty, $written, $today), 'turn' => 0, 'calls' => array(), 'sheet' => array(),
-        'searches' => array(), 'pages' => array(), 'web' => array(), 'days' => array(), 'home' => array(), 'mute' => null);
+        'searches' => array(), 'unanswered' => array(), 'pages' => array(), 'web' => array(), 'days' => array(), 'home' => array(), 'mute' => null);
 }
 
 /**
@@ -338,7 +338,7 @@ function ws_keeper_research_tools()
  * Runs search_web, and keeps the day the search gives an address. The site's
  * own pages are taken out of what was found before anything sees them.
  *
- * @param array    $state by reference: searches, web (ws_ai_web_search()), days, mute
+ * @param array    $state by reference: searches, unanswered (places in searches), web (ws_ai_web_search()), days, mute
  * @param array    $args  query
  * @param array    $ways  ws_keeper_research_go()
  * @return array what the pass is told
@@ -354,6 +354,10 @@ function ws_keeper_research_search(&$state, $args, $ways)
         $state['searches'][] = $body['query'];
         $response = (array) $ways['search']($body);
         $refusal = ws_ai_web_refusal($response);
+
+        if ($refusal['reason'] !== '') {
+            $state['unanswered'][] = count($state['searches']) - 1;
+        }
 
         if (in_array($refusal['reason'], array('', 'query'), true)) {
             $state['mute'] = '';

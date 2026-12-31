@@ -102,6 +102,21 @@
     color: var(--pg-text-meta);
     object-fit: cover;
   }
+  /* The pages a researched article was written from, each on a line. */
+  .ws-assist-sources {
+    margin: 6px 0 4px;
+  }
+  .ws-assist-sources > ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .ws-assist-sources > ul > li {
+    overflow: hidden;
+    font-size: var(--pg-text-2);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   .ws-diff-pics {
     display: grid;
     gap: 10px;
@@ -310,6 +325,19 @@
   }
   .wsf-assist-line + .wsf-assist-line {
     border-top: 1px solid var(--pg-border-color-translucent);
+  }
+  /* What the research of a run searched and read, under its line. */
+  .wsf-assist-line-under > .wsf-assist-line-time {
+    margin-right: 18px;
+  }
+  .wsf-assist-line-under + .wsf-assist-line-under {
+    border-top: 0;
+  }
+  .wsf-assist-pass > .wsf-assist-line-text {
+    font-weight: var(--pg-weight-strong);
+  }
+  .wsf-assist-pass > .wsf-assist-line-text > .pg-text-meta {
+    font-weight: var(--pg-weight-regular);
   }
   .wsf-assist-line-time {
     flex: none;

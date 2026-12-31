@@ -85,12 +85,15 @@ function ws_keeper_research_step($row, $state, $steps)
     if ($state['research']['phase'] === 'new') {
         $state['research']['phase'] = 'pass';
         ws_ai_save($row, $state, $steps);
+        ws_assist_log((int) $job['id'], 'pass', array('part' => 'research'));
 
         return 'step';
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_research.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_research_record.php');
     $ways = ws_keeper_research_ways($job);
+    $before = $state['research'];
     $check = ($state['research']['phase'] === 'check');
     $off = false;
 
@@ -145,6 +148,8 @@ function ws_keeper_research_step($row, $state, $steps)
     if ($problem !== '') {
         return 'held';
     }
+
+    ws_keeper_research_acts_log($job, $before, $state['research']);
 
     // An answer of the check that says nothing is asked for once more.
     if ($sheet === null) {
@@ -209,8 +214,8 @@ function ws_keeper_research_none($row, $mute)
 
 /**
  * Ends the pass: the job keeps the sheet, and the state goes on without a
- * word of the pass. The searches and the pages stay with the job for its line
- * in the work's list; nothing hands them to the writer.
+ * word of the pass. The searches and the pages stay with the job, and
+ * the work's list has a line of each; nothing hands them to the writer.
  *
  * @param array   $job   ws_assist_jobs row
  * @param array   $state the request's conversation
@@ -227,6 +232,7 @@ function ws_keeper_research_handed($job, $state, $sheet)
         // apart. One without a sheet stays what it was.
         return array('research' => $kept) + ($kept['sheet'] ? array('web_search' => false) : array()) + $config;
     });
+    ws_assist_log((int) $job['id'], 'pass', array('part' => 'writing', 'facts' => count($kept['sheet'])));
 
     if ($sheet) {
         // A message of its own: the last one can be the brief's data (ws_keeper_brief_apart()).

@@ -3962,6 +3962,7 @@
     "A run on a task is answered with text only: it is written on the task.": "Ein Lauf zu einer Aufgabe wird nur mit Text beantwortet: Er wird in die Aufgabe geschrieben.",
     "A run on the routine owner's claude.ai subscription answers the requests; each run counts against that account's daily allowance. Public channels are open to Claude, private ones only when their manager allows it.": "Ein Lauf über das claude.ai-Abonnement des Eigentümers der Routine beantwortet die Anfragen; jeder Lauf zählt gegen das Tageskontingent dieses Kontos. Öffentliche Kanäle stehen Claude offen, private nur, wenn ihr Manager es erlaubt.",
     "A run spends {var:1} tokens on average, more than the {var:2} it was planned with": "Ein Lauf verbraucht im Schnitt {var:1} Token, mehr als die geplanten {var:2}",
+    "A run that searched the web first has a line of its own for the research, the writing and the check; what the research searched and read stands under it.": "Ein Lauf, der zuerst im Web gesucht hat, hat je eine eigene Zeile für die Recherche, das Schreiben und die Prüfung; was die Recherche gesucht und gelesen hat, steht darunter.",
     "A running app's interval screen": "Die Intervallansicht einer Lauf-App",
     "A running coach that listens to your legs": "Ein Lauftrainer, der auf Ihre Beine hört",
     "A running coach that listens to your legs.": "Ein Lauftrainer, der auf Ihre Beine hört.",

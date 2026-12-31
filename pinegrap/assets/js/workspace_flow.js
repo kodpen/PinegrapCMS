@@ -20383,7 +20383,7 @@
             log.setAttribute('aria-label', t('fl_assist_record_log'));
 
             (record.lines || []).forEach(function (line) {
-                var row = el('div', 'wsf-assist-line' + (line.tone ? ' pg-tone-' + line.tone : '') + ' wsf-assist-' + line.kind);
+                var row = el('div', 'wsf-assist-line' + (line.tone ? ' pg-tone-' + line.tone : '') + ' wsf-assist-' + line.kind + (line.under ? ' wsf-assist-line-under' : ''));
                 var mark = el('span', 'pg-icon-tile wsf-assist-line-tile' + (line.tone ? ' pg-tone-' + line.tone : ''));
                 var text = el('span', 'wsf-assist-line-text', line.text);
 

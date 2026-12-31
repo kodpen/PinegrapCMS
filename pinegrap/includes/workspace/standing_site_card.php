@@ -9,6 +9,8 @@
  * Roles 0 to 2 see and change them. One that does not hold now is told as
  * given, with its reason; one the reader may not make cannot be given.
  * Every writer of an application's permissions calls ws_standing_site_follow().
+ * Every writer of the application an assistant works through reads
+ * ws_standing_site_apps() before and calls ws_standing_site_moved() after.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -205,4 +207,80 @@ function ws_standing_site_follow($viewer, $app_id, $before)
     }
 
     return ws_standing_site_card_save($viewer, $was, null);
+}
+
+/**
+ * The application and the name of each assistant the site allows something
+ * without asking, as they stand before a write of the choice of application.
+ *
+ * @return array assistant => app_id, name
+ */
+function ws_standing_site_apps()
+{
+    $out = array();
+
+    foreach (array_keys(ws_standing_site_rows()) as $key) {
+        $name = ws_standing_assistant_name((string) $key);
+        $out[$key] = array('app_id' => ws_standing_site_app((string) $key), 'name' => ($name !== (string) $key) ? $name : ws_standing_site_name_off((string) $key));
+    }
+
+    return $out;
+}
+
+/**
+ * The name of an assistant that is not among ws_assistants() now, as one
+ * switched off is.
+ *
+ * @param string $key ws_standing_leaves.assistant
+ * @return string the key itself where nothing names it
+ */
+function ws_standing_site_name_off($key)
+{
+    if (($key === 'ai') || ($key === 'claude')) {
+        return ($key === 'ai') ? 'Pinegrap AI' : 'Claude';
+    }
+
+    $id = (int) substr($key, (int) strpos($key, ':') + 1);
+
+    if (strpos($key, 'mcp:') === 0) {
+        $server = ws_mcp_server($id);
+
+        return $server ? '@' . $server['alias'] : $key;
+    }
+
+    return (string) (ws_agent($id)['name'] ?? $key);
+}
+
+/**
+ * Takes the site's standing permissions back of the assistants that work
+ * through another application than before, whatever that one may do. What is
+ * stored now is read here, so it is called once the write is done; a
+ * person's and a channel's own rows stay.
+ *
+ * @param array $viewer id and role of the person who chose the application
+ * @param array $before ws_standing_site_apps(), read before the write
+ * @return string what the save says about it (HTML), '' when none was taken back
+ */
+function ws_standing_site_moved($viewer, $before)
+{
+    $rows = $before ? ws_standing_site_rows() : array();
+    $was = array();
+    $names = array();
+
+    foreach (array_intersect_key($before, $rows) as $key => $assistant) {
+        if (ws_standing_site_app((string) $key) !== $assistant['app_id']) {
+            $was[$key] = array_fill_keys(array_keys($rows[$key]), '1');
+            $names[] = $assistant['name'];
+        }
+    }
+
+    if (!$was) {
+        return '';
+    }
+
+    if (!ws_standing_site_card_save($viewer, $was, null)) {
+        return lang('What an assistant may do without asking could not be saved.');
+    }
+
+    return lang(array('string' => 'The application changed, so what was allowed without asking was taken back: {var:1}.', 'vars' => h(implode(', ', $names))));
 }
