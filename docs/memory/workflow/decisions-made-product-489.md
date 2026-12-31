@@ -14,3 +14,9 @@ description: Decisions made, product part 489 (2026-12-31, owner poll 13641): in
 - Decided: Save and Ctrl+S write the page of the tab in front alone: a draft stays a draft, a live page is written. The other live pages' changes are held as the Publish sheet holds an unticked page and wait for Publish; the message after the save says how many wait.
 - Unchanged: other drafts are saved off the site, a shared component and the design's styles are written as before, the Publish sheet and its check stay.
 - Running sites: a person who pressed Ctrl+S to put several pages on the site at once now puts the open one there and finds the others waiting in the Publish sheet.
+
+## What follows from it? (architect, 2026-12-31)
+- A single page's "Publish" and "Take off the site" (the tab's menu, the command palette, the sheet's More menu) hold the other changed live pages the same way. A page left unticked on purpose went on the site with another page's Publish: the same fault by another door.
+- A running experiment's variant counts as on the site, because its share of visitors sees a save at once: it waits when its tab is not in front, and Ctrl+S on its own tab writes it.
+- A page never saved in the design cannot be held, there is no stored row to keep. A new page starts as a draft, and a page picked from another design was moved by the person; the message after the save says what went on the site.
+- Where a save writes a form part, the fields of every page that shows the form are placed then, a held page's too. Before, the site drew the new part while a held page's form kept its old fields: a required field taken off refused every answer.
