@@ -56,7 +56,7 @@ function lang($text) { return is_array($text) ? $text['string'] : $text; }
 function log_activity($text, $user = '') { state::$said[] = $text; }
 function error_log($text) { state::$said[] = $text; }
 function pg_error_throws($set = null) { return false; }
-function pg_schema_has($table, $column = null) { return in_array($table, array('contacts', 'user', 'orders', 'sms_outbox', 'whatsapp_outbox', 'waiting_tickets', 'feedback_responses', 'email_recipients', 'audit_log'), true) && !in_array($column, array('type', 'reference'), true); }
+function pg_schema_has($table, $column = null) { return in_array($table, array('contacts', 'user', 'orders', 'sms_outbox', 'whatsapp_outbox', 'waiting_tickets', 'feedback_responses', 'email_recipients', 'audit_log', 'ws_mail_conversations'), true) && !in_array($column, array('type', 'reference'), true); }
 function pg_audit_ready() { return true; }
 function pg_contact_since_list(array $contact_ids) { return array(); }
 function pg_email_one_spelling($address) { return (string) $address; }
@@ -111,6 +111,7 @@ $wanted = array(
 	'privacy_numbers.php' => null,
 	'privacy_tied_records.php' => null,
 	'privacy_left_behind.php' => null,
+	'privacy_number_talks.php' => null,
 	'contacts.php' => array('pg_contact_left_behind', 'pg_contact_left_behind_batch'),
 	'audit.php' => null,
 );
@@ -160,6 +161,7 @@ function shop(array $contacts, array $records = array())
 		'CREATE TABLE feedback_responses (id INT, person_hash TEXT, contact_id INT)',
 		'CREATE TABLE email_recipients (id INT, email_address TEXT, contact_id INT)',
 		'CREATE TABLE form_data (form_id INT, data TEXT)',
+		'CREATE TABLE ws_mail_conversations (id INT, box_id INT, customer_email TEXT, customer_name TEXT, customer_phone TEXT, contact_id INT, user_id INT)',
 		'CREATE TABLE audit_log (id INTEGER PRIMARY KEY, created_at INT, request_id TEXT, action TEXT, entity_type TEXT, entity_id INT, label TEXT, before_json TEXT, after_json TEXT)',
 	) as $sql) {
 		state::$pdo->exec($sql);
@@ -381,5 +383,11 @@ foreach (array('write', 'read') as $how) {
 	pg_contact_left_behind($before);
 	$out['fail_' . $how] = array('went_on' => true, 'said' => state::$said);
 }
+
+// --- a Workspace conversation ---
+shop($phones, array("ws_mail_conversations VALUES (41, 1, '', 'Somebody', '491711234567', 0, 0)"));
+$out['talk_of_nobody'] = gone(array(1));
+shop($phones, array("ws_mail_conversations VALUES (41, 1, '', 'Somebody', '491711234567', 99, 0), (42, 1, '', '', '491711234567', 2, 0)"));
+$out['talk_of_a_contact'] = gone(array(1));
 
 echo json_encode($out);

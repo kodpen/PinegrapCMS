@@ -22,7 +22,7 @@ module: privacy_numbers
 - No (architect, 2026-12-31): people write it themselves, a nickname or a company. Counted as a name, their own messages would stay unerased.
 - It is a sign. A message without a contact is the person's when its profile name is one of their names, or was seen in messages tied to their contact. One seen in the messages of two living contacts is a sign for neither: it waits for the tick (`pg_privacy_number_profiles()`).
 - Any other profile name makes the number shared. Those messages wait for the tick and go with it; the line says how many they are (`profiles`). An empty one changes nothing.
-- The name on a WhatsApp conversation in the Workspace is a profile name too, in the export of a shared number.
+- The name on a WhatsApp conversation in the Workspace is a profile name too (`conversation-by-number-owner.md`).
 
 ## Does an ERP account's name count?
 - No (architect, 2026-12-31): it is mostly a company's. It is no person at an address and opens no question, also behind a message about the account. The account is neither given out nor changed, and the screen says it was left out (`privacy-person-accounts.md`). This is not a finding.

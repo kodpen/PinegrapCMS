@@ -239,8 +239,9 @@ function pg_privacy_people_own(array $mine, array $others)
  * user, name (columns, or SQL where a column alone would mislead), about (the
  * column that names the record a message was sent about), profile (the name a
  * sender gave themselves, which is no name of theirs). One person's
- * address alone takes every row of a table with by_address. A table that is
- * not here says nothing of the person.
+ * address alone takes every row of a table with by_address; where that names a
+ * column, by that column alone. A table that is not here says nothing of the
+ * person.
  *
  * @return array
  */
@@ -256,7 +257,7 @@ function pg_privacy_address_owners()
         // pg_privacy_person_accounts() says whose each account found is.
         'erp_accounts'          => array('email' => 'email', 'contact' => 'contact_id', 'name' => array('title'), 'by_address' => true),
         'chat_conversations'    => array('by_address' => true, 'email' => 'party_email', 'user' => 'initiator_user_id', 'name' => array('party_name')),
-        'ws_mail_conversations' => array('by_address' => true, 'email' => 'customer_email', 'contact' => 'contact_id', 'user' => 'user_id', 'name' => array('customer_name')),
+        'ws_mail_conversations' => array('by_address' => 'customer_email', 'email' => 'customer_email', 'contact' => 'contact_id', 'user' => 'user_id', 'name' => array('customer_name')),
         'ws_approval_guests'    => array('email' => 'email', 'name' => array('name')),
         'prototype_links'       => array('email' => 'approver_email', 'name' => array('approver_name')),
         'application_reviewers' => array('email' => 'email', 'user' => 'user_id', 'name' => array('name')),
@@ -1005,7 +1006,8 @@ function pg_privacy_people_hidden(array $input)
 /**
  * The card of the export and erasure screens that asks who is meant; ''
  * when neither the address nor a number is shared. Records of the number
- * under another name are said where there is no tick to say it beside.
+ * under another name are said where there is no tick to say it beside, and
+ * so are the Workspace conversations of the number (pg_privacy_talks_said()).
  *
  * @param string $action  the screen the form goes to
  * @param array  $found   pg_privacy_export_find()
@@ -1021,6 +1023,10 @@ function pg_privacy_people_card($action, array $found, array $input, $sent, $lef
     $named_text = (empty($found['choose']) && empty($found['people']['number'])) ? pg_privacy_number_named_text($found['number']['named'] ?? 0) : '';
     $named_text = ($named_text !== '') ? '
             <div class="alert theme-warning">' . h($named_text) . '</div>' : '';
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_number_talks.php');
+    $talks_text = pg_privacy_talks_said($found);
+    $named_text .= ($talks_text !== '') ? '
+            <div class="alert theme-warning">' . h($talks_text) . '</div>' : '';
 
     if (empty($found['people'])) {
         return $named_text;
