@@ -76,7 +76,7 @@ function test_workspace_assist_job_read_present()
 	pg_assert_same(array(12, 40, 'Tidy texts', 'Weekly tidy', 'ai', 'Pinegrap AI', 'waiting', 'waiting', null, 70),
 		array($out['id'], $out['run_id'], $out['box'], $out['flow_name'], $out['assistant'], $out['assistant_name'], $out['status'], $out['state'], $out['outcome'], $out['card_message_id']));
 	pg_assert_same(array('total' => 1, 'looked' => 1, 'skipped' => 0, 'left' => 0, 'questions' => 1, 'proposed' => 2, 'applied' => 1, 'rejected' => 0, 'pending' => 1, 'undone' => 0), $out['progress']);
-	pg_assert_same(array('input' => 300, 'output' => 20, 'total' => 900), $out['tokens'], 'an open job counts its requests as they stand');
+	pg_assert_same(array('input' => 300, 'output' => 20, 'total' => 900, 'advisor' => 0), $out['tokens'], 'an open job counts its requests as they stand');
 	pg_assert_same(array('started', 'record_read', 'question'), array_column($out['log'], 'kind'));
 	pg_assert_same(array('T1000', 'Job started'), array($out['log'][0]['at'], $out['log'][0]['text']));
 	pg_assert_same('', $out['log_empty']);

@@ -4314,6 +4314,8 @@ function ws_flow_js_strings()
         'fl_assist_record_try' => ws_js_template('Try {var:1}', 1),
         'fl_assist_record_log' => lang('The job\'s log'),
         'fl_assist_record_tokens' => ws_js_template('{var:1} tokens', 1),
+        'fl_assist_record_advisor' => ws_js_template('Advisor: {var:1} tokens', 1),
+        'fl_assist_record_advisor_short' => ws_js_template('Advisor: {var:1}', 1),
         'fl_assist_record_card' => lang('Open the work card'),
         'fl_assist_undo_run'  => lang('Undo this run'),
         'fl_assist_undo_within' => lang('within 7 days'),

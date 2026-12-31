@@ -284,6 +284,11 @@
   .wsf-assist-figures > .pg-figure-grid-cell > .pg-figure-value.pg-figure-value {
     margin: 0;
   }
+  .wsf-assist-advisor {
+    margin: 0;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--pg-border-color-translucent);
+  }
   .wsf-assist-record-empty {
     margin: 12px 14px;
   }
@@ -330,6 +335,10 @@
   .wsf-assist-line-tokens {
     flex: none;
     padding-top: 2px;
+    text-align: right;
+  }
+  .wsf-assist-line-advisor {
+    display: block;
   }
   /* From 768 px the panel of a box with a record is wider, so a line of the
      log reads on one or two lines. */
