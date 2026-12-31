@@ -982,6 +982,7 @@ description: Generated from the module field of the memory files: each includes/
 - `privacy_kept_threads`: [[erased-member-topic-stays]]
 - `privacy_left_behind`: [[address-shared-once]], [[shared-marked-at-once]]
 - `privacy_mail_conversations`: [[privacy-rule-customer-conversations]]
+- `privacy_merged`: [[merged-contact-followed]]
 - `privacy_names_left`: [[erasure-workspace-names]], [[privacy-copied-texts]], [[privacy-erasure-shared-row]]
 - `privacy_number_talks`: [[conversation-by-number-owner]]
 - `privacy_numbers`: [[number-names-counted]], [[shared-phone-number-tick]], [[waiting-copies-follow-their-record]]
