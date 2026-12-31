@@ -1065,7 +1065,7 @@ description: Generated from the module field of the memory files: each includes/
 - `record_import`: [[csv-set-on-import-forms]], [[recipe-site-hunt]], [[record-import-cut-off]], [[record-import-engine]]
 - `record_import_erase`: [[record-import-erasure]]
 - `record_import_screen`: [[lang-keys-by-capitals]], [[record-import-cut-off]], [[record-import-screen]]
-- `record_likes`: [[likes-contest-hunt]], [[record-likes-lists]], [[record-likes-page]], [[record-likes-rules]]
+- `record_likes`: [[likes-contest-hunt]], [[record-likes-hunt]], [[record-likes-lists]], [[record-likes-page]], [[record-likes-rules]]
 - `record_live_time`: [[article-published-date]], [[content-planned-ahead-hunt]], [[firm-that-hires-hunt]], [[record-live-time]]
 - `record_moved_address`: [[record-view-moved-record]]
 - `record_new`: [[collection-number-as-typed]], [[record-write-hunt]], [[record-write-new-post]]
