@@ -771,6 +771,21 @@ function test_fws_a_row_that_holds_its_values()
 	pg_assert_same(false, pg_cf_row_holds(array('name' => 'a'), array('size' => 0)), 'a column that was not read');
 }
 
+function test_fws_a_renamed_group_with_a_new_first_choice_keeps_its_row()
+{
+	$radio = function ($id, $name, $value, $ids) {
+		return array('_id' => $id, 'type' => 'semantic', 'props' => array('tag' => 'input', '_attrs' => array(
+			array('name' => 'type', 'value' => 'radio'), array('name' => 'name', 'value' => $name), array('name' => 'value', 'value' => $value)))
+			+ ($ids ? array('_cf' => array('ids' => $ids)) : array()), 'children' => array());
+	};
+	$tree = function ($controls) { return array('type' => 'semantic', 'props' => array('tag' => 'div'), 'children' => $controls); };
+
+	$group = _pg_cf_controls($tree(array($radio('a', 'subject', 'New', array()), $radio('b', 'subject', 'Sales', array('3' => 41)))), 3);
+	pg_assert_same(41, $group['subject']['id'], 'the row its other choices name');
+	$group = _pg_cf_controls($tree(array($radio('a', 'subject', 'New', array()), $radio('b', 'subject', 'Sales', array('3' => 41)), $radio('c', 'topic', 'Old', array('3' => 41)))), 3);
+	pg_assert_same(array(0, 41), array($group['subject']['id'], $group['topic']['id']), 'not the row of a question that is still there');
+}
+
 // ── A name taken by another question ───────────────────────────────────
 
 function test_fws_a_question_renamed_to_the_name_of_one_taken_off()

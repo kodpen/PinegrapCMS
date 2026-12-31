@@ -5816,12 +5816,14 @@ function _pg_cf_controls($widget_tree, $page_id = 0)
     $others = array();
     // The fields whose box holds a month or a week, stored as a date.
     $not_a_day = array();
+    // The row a group's boxes name: field key => id.
+    $group_ids = array();
     // $with: the rules of the field groups and the step around the node,
     // outermost first. Only the first container holding step breaks is
     // stepped, as pg_cf_apply_steps() draws it.
     $stepped = false;
     // $names: the fields the legend stands over (_pg_cf_legend_names()).
-    $walk = function ($n, $legend, $with, $names) use (&$walk, &$out, &$roles_taken, &$stepped, &$others, &$not_a_day, $labels, $by_input, $skip, $tag_of, $page_id) {
+    $walk = function ($n, $legend, $with, $names) use (&$walk, &$out, &$roles_taken, &$stepped, &$others, &$not_a_day, &$group_ids, $labels, $by_input, $skip, $tag_of, $page_id) {
         if (!is_array($n)) return;
         $tag = $tag_of($n);
 
@@ -5877,13 +5879,14 @@ function _pg_cf_controls($widget_tree, $page_id = 0)
                       : (($tag === 'select') ? 'pick list'
                       : (isset($by_input[$it]) ? $by_input[$it] : 'text box'));
 
+                $row_id = (isset($cf['ids'][(string)$page_id])) ? (int)$cf['ids'][(string)$page_id] : 0;
+                if ($row_id <= 0 && isset($cf['ids'][$page_id])) $row_id = (int)$cf['ids'][$page_id];
+                if ($check && $row_id > 0 && !isset($group_ids[$key])) $group_ids[$key] = $row_id;
+
                 if (!isset($out[$key])) {
                     $rss = $cf['rss_field'];
                     if ($rss !== '' && isset($roles_taken[$rss])) $rss = '';
                     if ($rss !== '' && pg_cf_rss_role_single($rss)) $roles_taken[$rss] = true;
-
-                    $row_id = (isset($cf['ids'][(string)$page_id])) ? (int)$cf['ids'][(string)$page_id] : 0;
-                    if ($row_id <= 0 && isset($cf['ids'][$page_id])) $row_id = (int)$cf['ids'][$page_id];
 
                     $default = '';
                     if ($tag === 'textarea')      $default = isset($n['props']['text']) && is_string($n['props']['text']) ? $n['props']['text'] : '';
@@ -5996,6 +5999,12 @@ function _pg_cf_controls($widget_tree, $page_id = 0)
         }
     };
     $walk($widget_tree, '', array(), array());
+    // A group whose first choice is a new one is the question its other
+    // choices were, unless another field of the form has that row.
+    $named = array_flip(array_column($out, 'id'));
+    foreach ($group_ids as $key => $row_id) {
+        if ($out[$key]['id'] <= 0 && !isset($named[$row_id])) $out[$key]['id'] = $row_id;
+    }
     foreach ($others as $key => $other_label) {
         $out[$key]['rules'] = pg_cf_rules_clean(array_merge($out[$key]['rules'], array('other' => array('label' => $other_label))), $out[$key]['type']);
     }
