@@ -602,7 +602,7 @@ function pg_form_account_gift_missing($form_id)
             user.user_id, user.user_role, contacts.member_id
         FROM forms
         LEFT JOIN user ON user.user_id = forms.user_id
-        LEFT JOIN contacts ON contacts.id = IF(forms.contact_id > 0, forms.contact_id, user.user_contact)
+        LEFT JOIN contacts ON contacts.id = IF(forms.contact_id > 0, forms.contact_id, user.user_contact)" . pg_contact_since_sql('forms', null) . "
         WHERE forms.id = '" . (int) $form_id . "'
         LIMIT 1");
 

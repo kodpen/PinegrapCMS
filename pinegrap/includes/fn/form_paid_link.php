@@ -185,7 +185,7 @@ function pg_form_paid_link_give(array $gift)
     $form = pg_form_gives_paid_form(array('group' => 0, 'offer' => 0, 'double_opt_in' => 0) + $gift['wait'], $record);
 
     if ($form['membership']) {
-        $contact_id = pg_form_paid_link_contact($user_id, (int) $record['contact_id'], (string) $gift['address']);
+        $contact_id = pg_form_paid_link_contact($user_id, pg_contact_since_of('forms', $form_id, (int) $record['contact_id']), (string) $gift['address']);
 
         // The payment made the volunteer application, for the record's contact.
         pg_form_contact_part(array('volunteer_programmes' => array()) + $form, array(

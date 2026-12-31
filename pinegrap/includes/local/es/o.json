@@ -3209,6 +3209,7 @@
     "Orders from your account start at {var:1}. Add {var:2} more to place your order.": "Los pedidos de su cuenta empiezan en {var:1}. Añada {var:2} más para hacer su pedido.",
     "Orders in another currency": "Pedidos en otra moneda",
     "Orders keep shipping": "Los pedidos se siguen enviando",
+    "Orders left out as those of an earlier holder of the contact number, made before {var:1}: {var:2}. A person should check the orders.": "Pedidos anteriores al {var:1} excluidos por ser de un titular anterior del número de contacto: {var:2}. Una persona debería revisar los pedidos.",
     "Orders of the member": "Pedidos del miembro",
     "Orders of the product {var:1}": "Pedidos del producto {var:1}",
     "Orders of the product {var:1} and of the bundles it was sold in": "Pedidos del producto {var:1} y de los paquetes en que se vendió",

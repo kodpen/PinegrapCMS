@@ -119,7 +119,7 @@ if (!$liveform->field_in_session('tax_number')) {
     }
 }
 
-$card = pg_order_tax(array('tax_number' => '', 'tax_office' => '', 'contact_id' => (int) $order['contact_id']));
+$card = pg_order_tax(array('id' => $order_id, 'tax_number' => '', 'tax_office' => '', 'contact_id' => (int) $order['contact_id']));
 $number_label = (pg_erp_store_country() === 'TR') ? lang('VKN / TCKN') : lang('Tax number');
 
 echo

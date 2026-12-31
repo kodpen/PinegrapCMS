@@ -120,6 +120,17 @@ function test_message_file_of_the_session_s_own_person()
 	message_file_readers_check(message_file_readers_run(array('11'))['open'], 'session', $all, array_merge($closed, array('own', 'classic_own', 'draft_own', 'registration')));
 }
 
+// A record view filtered by its sender's name: a record of an earlier holder
+// of the contact's number is not the person's who holds it today.
+function test_message_file_filter_by_the_sender_asks_whose_number_it_was()
+{
+	$run = function ($day) { return message_file_readers_run(array('', '', $day))['open']['nobody']; };
+	$before = message_file_readers_run()['open']['nobody'];
+
+	pg_assert_same($before, $run('1764899999'), 'a record of the holder of today');
+	pg_assert_same(array_values(array_diff($before, array('filter_author'))), $run('1764900000'), 'a record of an earlier holder has no sender');
+}
+
 // A classic page that shows its records to everybody, and one that is not
 // complete: its sender, whoever the page lets edit it, and the page's editors.
 function test_message_file_of_a_record_a_classic_page_does_not_show()
