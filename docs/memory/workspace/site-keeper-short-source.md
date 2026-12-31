@@ -14,7 +14,7 @@ description: Site keeper: why a short source makes a short article, which date t
 ## Which date needs no quote?
 - The date and hour a news item was published, where the site itself read them from the feed (`at` of its entry). `ws_keeper_source_checked()` marks such an item `dated`, the job's `read_facts` keep the mark, and `ws_keeper_facts_text()` writes them as `Time:`.
 - Said of the publication alone, and the same date: another one, or this one said of an event, still needs a quote.
-- Every other address gets `Time: not known` from the site: a page, an entry without a time, a time a job kept without the mark `dated`. The rule says that under it no date of publication passes without a quote. Without that line 20 of 60 wrong dates passed.
+- An address without such a time gets `Time: not known` from the site: a page, an entry without one, a time kept without the mark `dated`; the page of a dated entry stands under its time. Under it no date of publication passes without a quote. Without it 20 of 60 wrong dates passed.
 - The reading call is not asked for a page's time, and `ws_keeper_source_checked()` drops one it gives all the same: neither the writer nor the check sees it. A date a page writes enters an article by a quote alone.
 - A source cannot write that line, with either value: its texts are put on one line each, behind a label or a dash.
 - An Atom entry with no `published` gives its `updated` time there (`ws_keeper_feed_entries()`).

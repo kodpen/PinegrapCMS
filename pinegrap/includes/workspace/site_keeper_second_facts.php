@@ -658,8 +658,10 @@ function ws_keeper_facts_why($job, $change)
  * The facts as the check reads them, by address. "Time:" is the site's own
  * reading of a feed alone, "not known" where it read none: with the line left
  * out the check took a date of publication for given. A time a job kept
- * without the mark came out of a source's text and is not known either. No
- * text of a source starts a line, so none can write that label. Pure.
+ * without the mark came out of a source's text and is not known either. What
+ * the page of a feed's entry says stands under the time of that entry: one
+ * address never has a time and "not known". No text of a source starts a
+ * line, so none can write that label. Pure.
  *
  * @param array[]|null $facts ws_keeper_facts_of()
  * @return string '' for none
@@ -667,9 +669,17 @@ function ws_keeper_facts_why($job, $change)
 function ws_keeper_facts_text($facts)
 {
     $by = array();
+    $read = function ($fact) {
+        return (!empty($fact['dated']) && ($fact['time'] !== '')) ? $fact['time'] : '';
+    };
+    $times = array();
 
     foreach ((array) $facts as $fact) {
-        $by['Address: ' . $fact['url'] . "\nTime: " . ((!empty($fact['dated']) && ($fact['time'] !== '')) ? $fact['time'] : 'not known')][] = '- ' . $fact['fact'] . ' | Quote: "' . str_replace('"', "'", $fact['quote']) . '"';
+        $times += ($read($fact) !== '') ? array($fact['url'] => $read($fact)) : array();
+    }
+
+    foreach ((array) $facts as $fact) {
+        $by['Address: ' . $fact['url'] . "\nTime: " . ($read($fact) ?: ($times[$fact['url']] ?? 'not known'))][] = '- ' . $fact['fact'] . ' | Quote: "' . str_replace('"', "'", $fact['quote']) . '"';
     }
 
     $out = array();

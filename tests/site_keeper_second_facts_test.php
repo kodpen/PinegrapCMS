@@ -152,6 +152,21 @@ function test_site_keeper_second_facts_say_which_time_the_site_read()
 	$text = ws_keeper_facts_text(array_merge($own, $page, $quoted));
 	pg_assert_same(array(2, 2, 1), array(substr_count($text, 'Address: '), substr_count($text, "\nTime: "), substr_count($text, "\nTime: not known\n- ")));
 	pg_assert_same('', ws_keeper_facts_text(array()), 'no source, no line');
+
+	// A feed's entry and then the page it names stand at one address: its time is known.
+	$page = $kept('Snow closes the pass road until 5 January 2027.', 'https://paper.example/2', 'closes the pass road until 5 January 2027', '1 May');
+
+	foreach (array(array_merge($own, $page), array_merge($page, $own)) as $both) {
+		$text = ws_keeper_facts_text($both);
+		pg_assert_same(array(1, 1, 2), array(substr_count($text, 'Address: '), substr_count($text, "\nTime: " . $read . "\n- "), substr_count($text, '| Quote: ')), 'one address, one time, both facts');
+		pg_assert_same(false, strpos($text, 'not known'));
+	}
+
+	// Two times the site read at one address stay apart; what has none stands under the first.
+	$other = $own;
+	$other[0]['time'] = '2026-12-29 09:00';
+	$text = ws_keeper_facts_text(array_merge($own, $other, $page));
+	pg_assert_same(array(2, 3, false), array(substr_count($text, "\nTime: "), substr_count($text, '| Quote: '), strpos($text, 'not known')));
 }
 
 // Every question of the check, the first and any after it, is put together in one place.
