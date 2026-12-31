@@ -374,3 +374,32 @@ function pg_contact_of_account($account_id)
 
     return (pg_contact_account_holder($account_id, $contact_id) === 'theirs') ? $contact_id : 0;
 }
+
+/**
+ * Whether the contact number an account has, or had before it was linked to
+ * another, stands for the number's present holder.
+ *
+ * @param int $account_id
+ * @param int $contact_id
+ * @return bool
+ */
+function pg_contact_account_had($account_id, $contact_id)
+{
+    $account = db_item("SELECT contact_id, created_at FROM erp_accounts WHERE id = '" . (int) $account_id . "'");
+
+    if (is_array($account) && ((int) $account['contact_id'] === (int) $contact_id)) {
+        return pg_contact_account_holder($account_id, $contact_id) === 'theirs';
+    }
+
+    $since = pg_contact_since($contact_id);
+
+    if ($since === 0) {
+        return true;
+    }
+
+    $lines = array_filter(pg_contact_account_lines(array($account_id))[(int) $account_id] ?? array(), function ($line) use ($contact_id) {
+        return (int) (json_decode((string) $line['after_json'], true)['contact_id'] ?? 0) === (int) $contact_id;
+    });
+
+    return pg_contact_account_day(is_array($account) ? $account['created_at'] : 0, $contact_id, $lines) > $since;
+}

@@ -23,6 +23,7 @@ module: contact_account
 ## What do the lists and forms show?
 - The account list joins the contact `pg_contact_of_account()` answers (`pg_erp_account_list_from()`), so its sort and search follow it.
 - Create Account opened from an order is filled only when that order may open an account (`erp_account_form_prefill()`); "Open accounts for … contact(s) with orders" counts orders of the present holder alone.
+- The card of a change proposed on an account names its contact by the account's own day (`pg_contact_account_had()`), the new contact by the proposal's; else the number alone.
 - An order is part of the opening balance of the account it had on its day (`erp_opening_covers_order()`).
 
 ## Who repairs a silent card?

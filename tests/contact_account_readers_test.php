@@ -230,3 +230,26 @@ function test_contact_account_readers_such_an_order_is_still_counted()
 	_contact_account_readers_check(array(2, array(1, 2)), $facts . '$since = array(1 => 500); ' . $ask, $functions, 'no account at all');
 	_contact_account_readers_check(array(2, array(1, 2)), $facts . _contact_account_readers_rows(22, ', (21, 1, 200)') . $ask, $functions, 'two that carried the number then');
 }
+
+// The card of a proposed change: the contact the account had by the account's
+// own day, the one it is to have by the day of the proposal.
+function test_contact_account_readers_the_card_of_a_proposed_change()
+{
+	$functions = array('ws_change_ea_entry' => 'includes/workspace/change_erp_account.php');
+	$stubs = 'function ws_change_ea_load() { return true; }
+		function ws_change_ea_scope($viewer, $id) { return "all"; }
+		function pg_contact_since_holds($id, $at) { return (pg_contact_since($id) === 0) || ($at > pg_contact_since($id)); }
+		function erp_account_data_from_contact($id) { return array("title" => "Contact " . $id); } ';
+	$ask = function ($account, $from, $to, $at) {
+		return '$row = array("record_id" => ' . $account . ', "created_at" => ' . $at . '); $entry = ws_change_ea_entry(array(), "contact_id", array("from" => array(' . $from . '), "to" => array(' . $to . ')), array("from" => "x", "to" => "y", "html" => "tag"), array("contact:' . $to . '" => array("url" => "u")), $row);
+			echo json_encode(array($entry["from"], $entry["to"], $entry["html"]));';
+	};
+
+	_contact_account_readers_check(array('Contact 3', 'Contact 1', 'tag'), $stubs . $ask(9, 3, 1, 400), $functions, 'numbers never given again');
+	_contact_account_readers_check(array('Contact 1', 'Contact 2', 'tag'), $stubs . _contact_account_readers_rows(22) . $ask(22, 1, 2, 600), $functions, 'the account of the present holder');
+	_contact_account_readers_check(array('#1', 'Contact 2', 'tag'), $stubs . _contact_account_readers_rows(22) . $ask(20, 1, 2, 600), $functions, 'an older account');
+	_contact_account_readers_check(array('#1', 'Contact 2', 'tag'), $stubs . _contact_account_readers_rows(22) . '$pdo->exec("UPDATE erp_accounts SET contact_id = 2 WHERE id = 20"); ' . $ask(20, 1, 2, 600), $functions, 'an older account that has the new contact by now');
+	_contact_account_readers_check(array('Contact 1', 'Contact 2', 'tag'), $stubs . _contact_account_readers_rows(22) . '$pdo->exec("UPDATE erp_accounts SET contact_id = 2 WHERE id = 22"); ' . $ask(22, 1, 2, 600), $functions, 'a newer one that has');
+	_contact_account_readers_check(array('Contact 3', '#1', ''), $stubs . '$since = array(1 => 500); ' . $ask(9, 3, 1, 400), $functions, 'a proposal older than the number\'s day');
+	_contact_account_readers_check(array('Contact 3', 'Contact 1', 'tag'), $stubs . '$since = array(1 => 500); ' . $ask(9, 3, 1, 501), $functions, 'one made after it');
+}

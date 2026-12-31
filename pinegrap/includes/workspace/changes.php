@@ -6410,7 +6410,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
                 $entry['to'] = empty($entry['ids']) ? lang('None of your calendars') : ws_change_calendar_names($entry['ids']);
             } elseif (($type === 'erp_account') && ws_change_reader_field($type, $name)) {
                 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_account.php');
-                $entry = ws_change_ea_entry($viewer, $name, $item, $entry, $refs);
+                $entry = ws_change_ea_entry($viewer, $name, $item, $entry, $refs, $row);
             } elseif (ws_change_reader_field($type, $name)) {
                 $entry['to'] = ws_ai_cn_groups_show($viewer, $item['to'] ?? array());
                 $entry['from'] = ($entry['from'] !== '') ? ws_ai_cn_groups_show($viewer, $item['from'] ?? array()) : '';
