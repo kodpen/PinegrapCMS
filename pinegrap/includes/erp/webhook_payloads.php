@@ -28,8 +28,9 @@ function erp_webhook_event_payloads()
 		'doc_type'          => array('string', 'invoice or return.'),
 		'status'            => array('string', 'draft, issued, partially_paid, paid or cancelled.'),
 		'account_id'        => array('integer', 'The customer or supplier card (GET /erp/accounts/{id}).'),
-		'order_id'          => array('integer', 'The store order it was made from, 0 for none.'),
-		'order_number'      => array('string?', 'The number of that order, null for none.'),
+		'order_id'          => array('integer', 'The store order it was made from, 0 for none and on an invoice of several orders.'),
+		'order_ids'         => array('integer[]', 'Every store order the invoice stands for, one or several; empty for none.'),
+		'order_number'      => array('string?', 'The number of the order in order_id, null when that is 0.'),
 		'parent_invoice_id' => array('integer', 'For a return, the invoice it returns; 0 otherwise.'),
 		'parent_invoice_number' => array('string?', 'The number of that invoice, null for none.'),
 		'quote_id'          => array('integer', 'The quote it was made from (GET /erp/quotes/{id}), 0 for none.'),
@@ -43,7 +44,7 @@ function erp_webhook_event_payloads()
 	);
 
 	$invoice_sample = function ($status, $paid) {
-		return array('id' => 318, 'number' => 'ABC2026000000318', 'direction' => 'sales', 'doc_type' => 'invoice', 'status' => $status, 'account_id' => 41, 'order_id' => 1042, 'order_number' => '100318', 'parent_invoice_id' => 0, 'parent_invoice_number' => null, 'quote_id' => 25, 'quote_number' => 'TKL2026000000025', 'issue_date' => '2026-11-17', 'due_date' => '2026-12-17', 'currency' => 'TRY', 'grand_total' => 118000, 'paid_total' => $paid, 'edoc' => array('provider' => 'uyumsoft', 'status' => 'accepted', 'gib_number' => 'ABC2026000000318', 'gib_uuid' => '6f1c2a7e-3b9d-4c55-9a0e-2f4d8b7c1e90'));
+		return array('id' => 318, 'number' => 'ABC2026000000318', 'direction' => 'sales', 'doc_type' => 'invoice', 'status' => $status, 'account_id' => 41, 'order_id' => 1042, 'order_ids' => array(1042), 'order_number' => '100318', 'parent_invoice_id' => 0, 'parent_invoice_number' => null, 'quote_id' => 25, 'quote_number' => 'TKL2026000000025', 'issue_date' => '2026-11-17', 'due_date' => '2026-12-17', 'currency' => 'TRY', 'grand_total' => 118000, 'paid_total' => $paid, 'edoc' => array('provider' => 'uyumsoft', 'status' => 'accepted', 'gib_number' => 'ABC2026000000318', 'gib_uuid' => '6f1c2a7e-3b9d-4c55-9a0e-2f4d8b7c1e90'));
 	};
 
 	$receipt = array(

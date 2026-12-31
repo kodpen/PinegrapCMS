@@ -362,6 +362,7 @@ function db_value($sql)
 }
 
 require dirname($pg_dir) . '/tests/helpers/contact_account_plain.php';
+require $pg_dir . '/../tests/helpers/contact_since_none.php';
 require $pg_dir . '/includes/fn/lead_touch.php';
 
 $facts = array('kind' => PG_LEAD_JOURNEY_LEAD, 'contact_id' => 12, 'staff' => false, 'marked' => false, 'touches' => array('first' => 1, 'last' => 2));
@@ -498,6 +499,7 @@ function db_q($sql, array $values)
 }
 
 require dirname($pg_dir) . '/tests/helpers/contact_account_plain.php';
+require $pg_dir . '/../tests/helpers/contact_since_none.php';
 require $pg_dir . '/includes/fn/lead_touch.php';
 
 $verdicts = array();
@@ -717,6 +719,7 @@ function db_q($sql, array $values)
 }
 
 require dirname($pg_dir) . '/tests/helpers/contact_account_plain.php';
+require $pg_dir . '/../tests/helpers/contact_since_none.php';
 require $pg_dir . '/includes/fn/lead_touch.php';
 
 $verdicts = array();

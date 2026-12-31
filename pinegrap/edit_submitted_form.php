@@ -230,7 +230,7 @@ if (!$_POST) {
             custom_form_pages.label_column_width
         FROM forms
         LEFT JOIN custom_form_pages on forms.page_id = custom_form_pages.page_id
-        LEFT JOIN contacts ON forms.contact_id = contacts.id
+        LEFT JOIN contacts ON forms.contact_id = contacts.id" . pg_contact_since_sql('forms', null) . "
         LEFT JOIN user as form_editor_user ON forms.form_editor_user_id = form_editor_user.user_id
         LEFT JOIN user as submitted_user ON forms.user_id = submitted_user.user_id
         LEFT JOIN user as last_modified_user ON forms.last_modified_user_id = last_modified_user.user_id

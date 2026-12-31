@@ -52,6 +52,7 @@ function db_items($sql) {
 	return array($row);
 }
 function db_values($sql) { return array(); }
+function pg_contact_since_sql($table, $contacts, $alias = '', $keep = '') { return ''; }
 function pg_order_charged_ready() { return false; }
 function pg_cart_quotes_ready() { return true; }
 function pg_order_cart_lines_sql() { return '1'; }

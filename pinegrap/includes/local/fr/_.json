@@ -2817,6 +2817,7 @@
     "{var:1} pages are still waiting for \"Approve this page\" or \"Request changes\".": "{var:1} pages attendent encore « Approuver cette page » ou « Demander des modifications ».",
     "{var:1} pages checked in this request, {var:2} could not be rendered.": "{var:1} pages vérifiées lors de cette requête, {var:2} n’ont pas pu être rendues.",
     "{var:1} pages checked in this request.": "{var:1} pages vérifiées lors de cette requête.",
+    "{var:1} pages could not be checked: run the Publish check before you publish.": "{var:1} pages n’ont pas pu être vérifiées : lancez le contrôle avant publication avant de publier.",
     "{var:1} pages keep a custom layout inside the system region.": "{var:1} pages gardent une disposition personnalisée dans la zone système.",
     "{var:1} pages keep their System region: their widget would change how they look.": "{var:1} pages gardent leur zone système : leur widget changerait leur apparence.",
     "{var:1} pages left": "{var:1} pages restantes",

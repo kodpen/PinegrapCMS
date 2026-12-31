@@ -111,7 +111,7 @@ function test_form_field_binding_writers_ask()
 	$model = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/custom_form.php');
 	pg_assert_same(1, preg_match("/'contact_field' +=> pg_cf_contact_field_save_value\(/", $model), 'the design save');
 
-	foreach (array('includes/designer_screen.php', 'includes/fn/designer.php', 'includes/fn/page_copy_parts.php') as $file) {
+	foreach (array('includes/fn/form_widget_settle.php', 'includes/fn/designer.php', 'includes/fn/page_copy_parts.php') as $file) {
 		pg_assert_contains('pg_cf_contact_field_refused_text()', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file), $file . ' says what was refused');
 	}
 }

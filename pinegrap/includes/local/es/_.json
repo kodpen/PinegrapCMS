@@ -2817,6 +2817,7 @@
     "{var:1} pages are still waiting for \"Approve this page\" or \"Request changes\".": "{var:1} páginas todavía esperan \"Aprobar esta página\" o \"Solicitar cambios\".",
     "{var:1} pages checked in this request, {var:2} could not be rendered.": "{var:1} páginas comprobadas en esta solicitud, {var:2} no se pudieron generar.",
     "{var:1} pages checked in this request.": "{var:1} páginas comprobadas en esta solicitud.",
+    "{var:1} pages could not be checked: run the Publish check before you publish.": "No se pudieron comprobar {var:1} páginas: ejecute la comprobación de Publicar antes de publicar.",
     "{var:1} pages keep a custom layout inside the system region.": "{var:1} páginas conservan una disposición personalizada dentro de la región de sistema.",
     "{var:1} pages keep their System region: their widget would change how they look.": "{var:1} páginas conservan su Región del sistema: su widget cambiaría su aspecto.",
     "{var:1} pages left": "Quedan {var:1} páginas",

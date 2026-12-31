@@ -392,11 +392,18 @@ function pg_email_campaign_follow_up_action($profile_id, $recipient)
 function pg_email_campaign_create_follow_ups($campaign_id, $profile_id)
 {
     $recipient = db_item(
-        "SELECT contact_id, email_address
+        "SELECT email_recipients.contact_id, email_recipients.email_address, email_campaigns.created_timestamp
         FROM email_recipients
-        WHERE email_campaign_id = '" . (int) $campaign_id . "'
-        ORDER BY id
+        INNER JOIN email_campaigns ON email_campaigns.id = email_recipients.email_campaign_id
+        WHERE email_recipients.email_campaign_id = '" . (int) $campaign_id . "'
+        ORDER BY email_recipients.id
         LIMIT 1");
+
+    // An earlier holder of the contact number is followed up at the address
+    // the campaign went to.
+    if ($recipient && !pg_contact_since_holds($recipient['contact_id'], $recipient['created_timestamp'])) {
+        $recipient['contact_id'] = 0;
+    }
 
     $follow_up = pg_email_campaign_follow_up_action($profile_id, $recipient ? $recipient : null);
 

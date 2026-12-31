@@ -20,6 +20,8 @@ module: output
 ## What does the last line say?
 - "Check before you publish: About: 2 links lead nowhere, a form sends nothing, no H1." (`reviewLine()`), a plan page by the run's own name; a page already named for its form (`sketch-form-band.md`) is not named again for it.
 - A check stopped, failed or that answered no page: "The pages were not checked: run the Publish check before you publish." It read as a clean check before.
+- A page a check got no answer for (503, 403, a broken connection, a check that gave up): "2 pages could not be checked: run the Publish check before you publish." (`unreadLine()`), after what the other pages have left. It read as a page without findings before.
+- Architect (2026-12-31): no answer is not clean. `_sdSiteRunReview()` gives each row `unread` from the part's `state().sum`, the `summary()` the Publish sheet reads (`designer-publish-check-results.md`); a page closed meanwhile is not counted.
 - Stopped or refused once every plan page is made (the kit failed): "6 pages are made.", not "the others wait as sketches".
 - Then "Legal pages left for later: Cookie Policy." for the plan's "Later" rows (`site-plan-legal.md`).
 

@@ -1183,6 +1183,26 @@ function pg_accounting_sync_xero_tried(array $row)
 }
 
 /**
+ * The numbers of an invoice's orders as one text: whole numbers only, and how
+ * many were left out where they do not all fit. Pure.
+ *
+ * @param string[] $numbers
+ * @param int      $limit   characters
+ * @return string "N1, N2, N3", "N1, N2 +48"; one number as it is
+ */
+function pg_accounting_sync_order_numbers(array $numbers, $limit)
+{
+    $numbers = array_values($numbers);
+    $text = implode(', ', $numbers);
+
+    for ($kept = count($numbers) - 1; ($kept > 0) && (mb_strlen($text) > (int) $limit); $kept--) {
+        $text = implode(', ', array_slice($numbers, 0, $kept)) . ' +' . (count($numbers) - $kept);
+    }
+
+    return $text;
+}
+
+/**
  * A credit note's Reference: the order's number, for whoever reads the
  * books, and the start of the call's key, which no other record carries. Pure.
  *
@@ -1993,11 +2013,8 @@ function pg_accounting_sync_xero_erp_document(array $context, array $row, $type)
     }
 
     $invoice = $document['invoice'];
-    $reference = '';
-
-    if ((int) $invoice['order_id'] > 0) {
-        $reference = (string) db_value("SELECT order_number FROM orders WHERE id = '" . (int) $invoice['order_id'] . "' LIMIT 1");
-    }
+    // 200 characters is what pg_accounting_sync_xero_mark() keeps of it.
+    $reference = pg_accounting_sync_order_numbers(erp_invoice_order_numbers($invoice, $document['lines']), 200);
 
     if ((string) $invoice['status'] === 'cancelled') {
         $remote_id = xero_uuid_valid($row['remote_id']) ? (string) $row['remote_id'] : '';

@@ -77,7 +77,7 @@ function pg_dashboard_widget_8($request, $user)
                 orders.order_date as timestamp" . (pg_order_charged_ready() ? ', orders.charged_currency' : '') . "
             FROM orders
             LEFT JOIN user ON orders.user_id = user.user_id
-            LEFT JOIN contacts ON orders.contact_id = contacts.id
+            LEFT JOIN contacts ON orders.contact_id = contacts.id" . pg_contact_since_sql('orders', null) . "
             WHERE orders.status = 'incomplete' AND " . pg_order_cart_lines_sql() . "
             ORDER BY orders.order_date DESC
             LIMIT 50";
@@ -257,7 +257,7 @@ function pg_dashboard_recent_orders($limit)
             orders.order_date as timestamp" . (pg_order_charged_ready() ? ', orders.charged_currency' : '') . "
         FROM orders
         LEFT JOIN user ON orders.user_id = user.user_id
-        LEFT JOIN contacts ON orders.contact_id = contacts.id
+        LEFT JOIN contacts ON orders.contact_id = contacts.id" . pg_contact_since_sql('orders', null) . "
         WHERE orders.status != 'incomplete'
         ORDER BY orders.order_date DESC
         LIMIT ?";

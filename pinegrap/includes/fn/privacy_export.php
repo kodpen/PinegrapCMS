@@ -1792,7 +1792,12 @@ function pg_privacy_export_collect(array $found, $operator_id = 0, $sent_to = ''
                 continue;
             }
 
-            $documents[] = _pg_privacy_export_select("SELECT '" . $kind . "' AS document, " . $source[1] . " FROM " . $source[0] . " WHERE " . _pg_privacy_export_in('account_id', $account_ids) . " ORDER BY issue_date, id", $account_ids);
+            $documents[$kind] = _pg_privacy_export_select("SELECT '" . $kind . "' AS document, " . $source[1] . " FROM " . $source[0] . " WHERE " . _pg_privacy_export_in('account_id', $account_ids) . " ORDER BY issue_date, id", $account_ids);
+        }
+
+        if (!empty($documents['invoice']['rows'])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+            $documents['invoice']['rows'] = pg_privacy_export_shared_invoices($documents['invoice']['rows'], erp_invoices_orders($documents['invoice']['rows']), $order_ids);
         }
 
         // The money taken from them and given back, a deposit held for them
@@ -2209,6 +2214,31 @@ function pg_privacy_export_fediverse_sql(array $actors)
         'followers' => "SELECT id, 'follow' AS kind, actor_id, name, avatar, followed_at FROM ap_followers WHERE " . $where . " ORDER BY id",
         'reactions' => "SELECT id, kind, actor_id, object_id, activity_id, created_at FROM ap_reactions WHERE " . $where . " ORDER BY id",
     );
+}
+
+/**
+ * The invoices of several orders with the person's own orders on them under
+ * order_ids: such an invoice names no order in order_id, and its other orders
+ * may be somebody else's. Every other row stays as it is. Pure.
+ *
+ * @param array[] $rows   erp_invoices rows (id, order_id)
+ * @param array   $orders invoice id => every order it stands for
+ * @param int[]   $own    the person's orders
+ * @return array[]
+ */
+function pg_privacy_export_shared_invoices(array $rows, array $orders, array $own)
+{
+    $own = array_map('intval', $own);
+
+    foreach ($rows as $index => $row) {
+        $stands = $orders[(int) $row['id']] ?? array();
+
+        if (((int) $row['order_id'] === 0) && $stands) {
+            $rows[$index]['order_ids'] = array_values(array_intersect($stands, $own));
+        }
+    }
+
+    return $rows;
 }
 
 /**

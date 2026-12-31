@@ -1267,6 +1267,25 @@ function erp_api_invoice_numbered_ids()
     return array('order_id', 'parent_invoice_id', 'quote_id', 'purchase_order_id');
 }
 
+/**
+ * Invoice rows with what the answer names beside them: the numbers of the
+ * records they point at, and the orders they stand for.
+ *
+ * @param array $rows  erp_invoices rows
+ * @return array
+ */
+function erp_api_invoice_rows($rows)
+{
+    $orders = erp_invoices_orders($rows);
+    $rows = api_rows_numbered($rows, erp_api_invoice_numbered_ids());
+
+    foreach ($rows as $index => $row) {
+        $rows[$index]['order_ids'] = $orders[(int) $row['id']];
+    }
+
+    return $rows;
+}
+
 function erp_api_invoice_present($row, $lines)
 {
     // A draft is owed by nobody until it is issued.
@@ -1288,7 +1307,9 @@ function erp_api_invoice_present($row, $lines)
         'account_id' => (int) $row['account_id'],
         'account_title' => (trim((string) ($row['account_title'] ?? '')) !== '') ? (string) $row['account_title'] : (string) ($row['live_account_title'] ?? ''),
         'account_tax_number' => (string) ($row['account_tax_number'] ?? ''),
+        // 0 on an invoice of several orders; order_ids names every one.
         'order_id' => (int) $row['order_id'],
+        'order_ids' => $row['order_ids'] ?? erp_invoice_orders($row),
         'order_number' => api_record_number($row['order_number'] ?? '', 'orders:read'),
         'parent_invoice_id' => (int) $row['parent_invoice_id'],
         'parent_invoice_number' => api_record_number($row['parent_invoice_number'] ?? ''),
@@ -1386,6 +1407,7 @@ function erp_api_invoice_schema()
         'account_title' => 'string',
         'account_tax_number' => 'string',
         'order_id' => 'integer',
+        'order_ids' => 'integer[]',
         'order_number' => 'string?',
         'parent_invoice_id' => 'integer',
         'parent_invoice_number' => 'string?',
@@ -1480,7 +1502,7 @@ function erp_api_invoices_list($params)
     }
 
     if (isset($params['order_id'])) {
-        $where[] = "i.order_id = '" . (int) $params['order_id'] . "'";
+        $where[] = erp_invoice_of_orders_sql((int) $params['order_id']);
     }
 
     if (isset($params['purchase_order_id'])) {
@@ -1531,7 +1553,7 @@ function erp_api_invoices_list($params)
 
     $out = array();
 
-    foreach (api_rows_numbered($page['rows'], erp_api_invoice_numbered_ids()) as $row) {
+    foreach (erp_api_invoice_rows($page['rows']) as $row) {
         $out[] = erp_api_invoice_present($row, $lines[(int) $row['id']] ?? array());
     }
 
@@ -1555,7 +1577,7 @@ function erp_api_invoice_row($invoice_id, $drafts = false)
         api_fail_not_found(lang('Invoice'));
     }
 
-    return api_rows_numbered(array($row), erp_api_invoice_numbered_ids())[0];
+    return erp_api_invoice_rows(array($row))[0];
 }
 
 function erp_api_invoices_get($params)

@@ -597,6 +597,19 @@ function ws_searched_record_kind($kind)
 }
 
 /**
+ * The tables a kind's search reads, as SQL. An order from before its contact
+ * number was the contact's is found by what it says itself, never by the
+ * contact's name or address.
+ *
+ * @param string $kind
+ * @return string
+ */
+function ws_record_search_from($kind)
+{
+    return ws_searched_record_kind($kind)['search']['from'] . (($kind === 'order') ? pg_contact_since_sql('orders', null) : '');
+}
+
+/**
  * The address of a record's own screen, '' for a kind with none in
  * ws_record_kinds() or ws_panel_record_kinds(). Pure.
  *
@@ -2478,7 +2491,7 @@ function ws_refs_resolve($viewer, $tokens)
             ? (array) db_items("SELECT q.id, q.status, q.valid_until, c.first_name, c.last_name, c.company, c.business_country,
                     (SELECT COUNT(*) FROM cart_quote_items AS i WHERE i.cart_quote_id = q.id) AS line_count
                 FROM cart_quotes AS q
-                LEFT JOIN contacts AS c ON c.id = q.contact_id
+                LEFT JOIN contacts AS c ON c.id = q.contact_id" . pg_contact_since_sql('cart_quotes', null, 'q') . "
                 WHERE q.id IN (" . $in('cart_quote') . ")")
             : array();
 
@@ -3297,7 +3310,7 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null, &$cut =
                 $first .= call_user_func($search['rank'], $query);
             }
 
-            $found = db_values("SELECT " . $search['id'] . " FROM " . $search['from'] . "
+            $found = db_values("SELECT " . $search['id'] . " FROM " . ws_record_search_from($type) . "
                 WHERE " . $where . "
                 ORDER BY " . $first . $search['sort'] . " LIMIT " . $limit);
             break;
@@ -3337,7 +3350,7 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null, &$cut =
             }
 
             $found = pg_cart_quotes_ready()
-                ? db_values("SELECT q.id FROM cart_quotes AS q LEFT JOIN contacts AS c ON c.id = q.contact_id
+                ? db_values("SELECT q.id FROM cart_quotes AS q LEFT JOIN contacts AS c ON c.id = q.contact_id" . pg_contact_since_sql('cart_quotes', null, 'q') . "
                     WHERE " . $where . "
                     ORDER BY q.id DESC LIMIT " . $limit)
                 : array();

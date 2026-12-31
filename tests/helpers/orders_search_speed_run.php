@@ -27,6 +27,7 @@ define('DATE_FORMAT', 'month_day');
 define('TITLES', ($argv[1] ?? '1') === '1');
 
 require __DIR__ . '/sqlite.php';
+require_once(__DIR__ . '/contact_since_none.php');
 
 function pg_schema_has($table, $column = null) { return ($column !== 'product_title') || TITLES; }
 function escape($text) { return str_replace("'", "''", (string) $text); }

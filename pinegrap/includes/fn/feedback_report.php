@@ -998,7 +998,7 @@ function pg_feedback_contact_scores($contact_id, $email, $phone, $country = '')
 {
     $hashes = pg_feedback_person_hashes(array_filter(array((string) $email, pg_sms_number((string) $phone, $country))));
     $params = array((int) $contact_id);
-    $match = 'r.contact_id = ?';
+    $match = '(r.contact_id = ?' . pg_contact_since_sql('feedback_responses', $contact_id, 'r') . ')';
 
     if ($hashes) {
         $match = '(' . $match . ' OR r.person_hash IN (' . implode(', ', array_fill(0, count($hashes), '?')) . '))';

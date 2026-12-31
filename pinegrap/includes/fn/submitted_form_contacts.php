@@ -145,7 +145,7 @@ function pg_submitted_form_contacts_read(array $form_ids)
                 MIN(forms.submitted_timestamp) AS first_sent_at, MAX(forms.submitted_timestamp) AS sent_at,
                 GROUP_CONCAT(DISTINCT custom_form_pages.contact_group_id) AS group_ids
             FROM forms
-            INNER JOIN contacts ON contacts.id = forms.contact_id
+            INNER JOIN contacts ON contacts.id = forms.contact_id" . pg_contact_since_sql('forms', null) . "
             LEFT JOIN custom_form_pages ON custom_form_pages.page_id = forms.page_id
             WHERE forms.id IN (" . implode(',', $chunk) . ")
             GROUP BY contacts.id");

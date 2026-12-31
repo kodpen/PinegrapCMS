@@ -24,6 +24,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_customers.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(__DIR__ . '/helpers/stopped_patterns.php');
+require_once(__DIR__ . '/helpers/numbers_beside.php');
 
 // An order by its number, state, sums and lines; a contact by its number.
 function test_site_keeper_customers_a_record_by_its_closed_list()
@@ -68,6 +69,31 @@ function test_site_keeper_customers_a_visitors_text_is_covered()
 
 	pg_assert_same('[covered]', ws_keeper_visitor_text('My password is Kestane42!'), 'what cannot be covered goes whole');
 	pg_assert_same(601, mb_strlen(ws_keeper_visitor_text(str_repeat('şu ', 400))));
+}
+
+// Digits beside a card's or an identity number go with it: the whole list.
+function test_site_keeper_customers_a_number_with_digits_beside_it()
+{
+	$texts = pg_test_numbers_beside(array('card', 'groups', 'identity'));
+	$left = array();
+
+	foreach ($texts as $what => $text) {
+		foreach (array('ws_keeper_visitor_text', 'ws_keeper_bounded_text') as $function) {
+			$told = $function($text);
+
+			// Of the number no four digits stand anywhere, nor its beginning.
+			if (!preg_match('/\[covered\]/', $told) || preg_match('/4111|1111|1000|0146/', $told)) {
+				$left[] = $function . ' ' . $what;
+			}
+		}
+	}
+
+	pg_assert_same(array(), $left);
+	pg_assert_same(225, count($texts));
+
+	pg_assert_same('Run [covered] ends', ws_keeper_visitor_text('Run ' . str_repeat('7 ', 200) . '4111111111111111 ends'), 'however long the run is');
+	pg_assert_same('Run [covered] ends', ws_keeper_visitor_text('Run 98100000001467 ends'), 'and in one piece with them');
+	pg_assert_same('1 2 3 4 5 6 7 8 9 10 11 12, 24.12.2026 to 31.12.2026', ws_keeper_visitor_text('1 2 3 4 5 6 7 8 9 10 11 12, 24.12.2026 to 31.12.2026'));
 }
 
 /** What read_outside_source gives for so many matters, each of eight facts of $long letters. */
@@ -391,6 +417,30 @@ function test_site_keeper_customers_a_covering_that_stops_gives_nothing()
 	pg_assert_true($closed > 20, 'texts were closed: ' . $closed);
 }
 
+// The second look at a covered text may give up too: closed whole, counted once.
+function test_site_keeper_customers_a_second_look_that_stops_closes_the_text()
+{
+	$closed = 0;
+
+	foreach (array('The password for the depot panel is Kestane-42', "The pier opens\n\nThe password for the depot panel is Kestane-42\nIt closes") as $text) {
+		foreach (array('ws_keeper_visitor_text', 'ws_keeper_bounded_text') as $function) {
+			for ($steps = 1; $steps < 600; $steps += 7) {
+				ws_keeper_unread(null);
+				$told = pg_test_patterns_stopped(function () use ($function, $text) {
+					return $function($text);
+				}, $steps);
+				$unread = ws_keeper_unread(null);
+				$closed += $unread;
+				pg_assert_true($unread < 2, $function . ' at ' . $steps . ': one text, counted once');
+				pg_assert_same(false, strpos($told, 'Kestane'), $function . ' at ' . $steps);
+				pg_assert_same(($unread > 0) ? '[covered]' : $told, $told, $function . ' at ' . $steps . ': closed whole');
+			}
+		}
+	}
+
+	pg_assert_true($closed > 20, 'texts were closed: ' . $closed);
+}
+
 // A name that could not be read is one of a part to take out.
 function test_site_keeper_customers_a_name_not_read_goes_out()
 {
@@ -450,6 +500,8 @@ function test_site_keeper_customers_the_run_keeps_the_number_alone()
 	pg_assert_same(array('unread' => 1), ws_keeper_unread_in(array(), 1)['keeper']);
 
 	$source = pg_test_function_source('ws_keeper_answer');
-	pg_assert_true(strpos($source, 'ws_keeper_unread(null)') < strpos($source, 'ws_keeper_answer_of('), 'what was counted before is another answer\'s');
+	pg_assert_true((strpos($source, 'ws_keeper_unread_kept($job[\'id\'], ') ?: PHP_INT_MAX) < strpos($source, 'ws_keeper_answer_of('), 'counted for its own job');
+	$source = pg_test_function_source('ws_keeper_unread_kept');
+	pg_assert_true(strpos($source, 'ws_keeper_unread(null)') < strpos($source, '$tell()'), 'what was counted before is another answer\'s');
 	pg_assert_contains('ws_keeper_unread_in($config, $unread)', $source);
 }

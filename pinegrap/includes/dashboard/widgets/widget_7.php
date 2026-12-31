@@ -710,7 +710,7 @@ function pg_dashboard_activity_forms($where, $limit)
         FROM forms
         LEFT JOIN custom_form_pages ON forms.page_id = custom_form_pages.page_id
         LEFT JOIN user ON forms.user_id = user.user_id
-        LEFT JOIN contacts ON forms.contact_id = contacts.id
+        LEFT JOIN contacts ON forms.contact_id = contacts.id" . pg_contact_since_sql('forms', null) . "
         WHERE " . $where . "
         ORDER BY forms.submitted_timestamp DESC
         LIMIT " . (int) $limit) as $row) {

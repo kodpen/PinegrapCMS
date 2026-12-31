@@ -160,7 +160,7 @@ function pg_lead_touch_earlier($kind, $contact_id, $act, $ref_id)
         // A form staff typed in for the person is not the person's act.
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/submission_customer.php');
 
-        if ((int) db_value("SELECT COUNT(*) FROM forms WHERE contact_id = '" . $contact_id . "' AND complete = 1 AND NOT " . pg_submission_typed_sql() . $not('form')) > 0) {
+        if ((int) db_value("SELECT COUNT(*) FROM forms WHERE contact_id = '" . $contact_id . "' AND complete = 1 AND NOT " . pg_submission_typed_sql() . $not('form') . pg_contact_since_sql('forms', $contact_id)) > 0) {
             return true;
         }
 
@@ -178,7 +178,7 @@ function pg_lead_touch_earlier($kind, $contact_id, $act, $ref_id)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
 
-    if ((int) db_value("SELECT COUNT(*) FROM orders WHERE contact_id = '" . $contact_id . "' AND status IN ('complete', 'exported')" . pg_order_own_sale_sql() . $not('order')) > 0) {
+    if ((int) db_value("SELECT COUNT(*) FROM orders WHERE contact_id = '" . $contact_id . "' AND status IN ('complete', 'exported')" . pg_order_own_sale_sql() . $not('order') . pg_contact_since_sql('orders', $contact_id)) > 0) {
         return true;
     }
 
@@ -249,12 +249,12 @@ function pg_lead_became($act, $contact_id, $ref_id, $at = null, $first = false)
     if (($kind > 0) && ($contact_id > 0)) {
         $facts['staff'] = pg_lead_journey_contact_is_staff($contact_id);
         $facts['marked'] = !$facts['staff']
-            && ((int) db_value("SELECT COUNT(*) FROM contact_journey WHERE contact_id = '" . $contact_id . "' AND kind = '" . $kind . "'") > 0);
+            && ((int) db_value("SELECT COUNT(*) FROM contact_journey WHERE contact_id = '" . $contact_id . "' AND kind = '" . $kind . "'" . pg_contact_since_sql('contact_journey', $contact_id)) > 0);
         $facts['earlier'] = !$first && !$facts['staff'] && !$facts['marked'] && pg_lead_touch_earlier($kind, $contact_id, (string) $act, (int) $ref_id);
     }
 
     if (pg_lead_touch_verdict(array('touches' => array(1)) + $facts) === 'mark') {
-        $where = "WHERE contact_id = '" . $contact_id . "' AND started_at > 0 AND started_at <= '" . $now . "'";
+        $where = "WHERE contact_id = '" . $contact_id . "' AND started_at > 0 AND started_at <= '" . $now . "'" . pg_contact_since_sql('lead_visits', $contact_id);
         $facts['touches'] = pg_lead_touch_pick(array_merge(
             (array) db_items("SELECT id, started_at FROM lead_visits " . $where . " ORDER BY started_at ASC, id ASC LIMIT 1"),
             (array) db_items("SELECT id, started_at FROM lead_visits " . $where . " ORDER BY started_at DESC, id DESC LIMIT 1")

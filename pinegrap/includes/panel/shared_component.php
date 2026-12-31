@@ -230,13 +230,16 @@ function pg_panel_shared_component($request, $action)
             }
             // A form widget: the questions with answers this takes off the
             // pages it stands on go only when the request names them.
-            require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_answers.php');
-            $sc_losses = pg_form_answers_widget_losses($sc_id, $sc_tree, $sc_src_cfg);
-            $sc_keep = isset($request['form_answers_keep']) ? $request['form_answers_keep'] : null;
-            $sc_refusal = pg_form_answers_refusal($sc_losses, isset($request['form_answers']) ? $request['form_answers'] : null,
-                $sc_keep, pg_schema_has('form_fields', 'rules'));
-            if ($sc_refusal !== null) {
-                respond($sc_refusal);
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_widget_settle.php');
+            $sc_form = pg_form_widget_before($sc_id, $sc_tree, $sc_src_cfg, $request, $user);
+            if ($sc_form['refusal'] !== null) {
+                respond($sc_form['refusal']);
+            }
+            if ($sc_form['opts']) {
+                $sc_carried = pg_designer_tree_encode(pg_form_widget_carry_ids(json_decode($sc_tree, true), $sc_form['tree']));
+                if ($sc_carried !== '') {
+                    $sc_tree = $sc_carried;
+                }
             }
             $sc_cfg_clause = '';
             if ($sc_src_cfg !== false) {
@@ -249,7 +252,6 @@ function pg_panel_shared_component($request, $action)
             db("UPDATE shared_components
                     SET tree_json = '" . e($sc_tree) . "'" . $sc_cfg_clause . ", updated_at = " . time() . "
                     WHERE id = '$sc_id' LIMIT 1");
-            pg_form_answers_keep_losses($sc_losses, $sc_keep);
             pg_audit_record('update', 'shared_components', $sc_id, $sc_before);
             if ($sc_src_cfg !== false) {
                 // Site health reads the widgets' settings.
@@ -261,7 +263,10 @@ function pg_panel_shared_component($request, $action)
             if (function_exists('pg_tr_owner_saved')) {
                 pg_tr_owner_saved('shared', $sc_id);
             }
-            respond(array('status' => 'success', 'base_hash' => implode('', pg_shared_component_bases(array($sc_id)))));
+            // The fields of every page showing it, at once: the change is on
+            // the site already (includes/fn/form_widget_settle.php).
+            $sc_said = $sc_form['opts'] ? pg_form_widget_settle($sc_id, (int)$user['id'], $sc_form['opts']) : array();
+            respond(array('status' => 'success', 'base_hash' => implode('', pg_shared_component_bases(array($sc_id))), 'warnings' => $sc_said));
             break;
 
         // ── CONTENT UPDATE (tree_json, content level) ────────────────────
@@ -403,7 +408,21 @@ function pg_panel_shared_component($request, $action)
             // Records a widget includes in the translation no more.
             require_once(PG_FUNCTIONS_DIR . '/includes/translate/record_texts.php');
             pg_tr_widget_records_saved($sc_cfg_before);
-            respond(array('status' => 'success'));
+            $sc_answer = array('status' => 'success');
+            // Settings that give its pages another form change their fields too.
+            // The editor may hold controls it has not saved yet, so no field
+            // is deleted for not being in the stored tree: the next save of
+            // the tree or the page does that, and asks.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_widget_settle.php');
+            if (pg_form_widget_form_changes($sc_cfg_before, $sc_src_cfg)) {
+                // The settling writes the fields' row ids into the tree: the
+                // editor that held the tree before it holds this one.
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_base_version.php');
+                $sc_answer['base_was'] = implode('', pg_shared_component_bases(array($sc_id)));
+                $sc_answer['warnings'] = pg_form_widget_settle($sc_id, (int)$user['id'], array('hold' => true));
+                $sc_answer['base_hash'] = implode('', pg_shared_component_bases(array($sc_id)));
+            }
+            respond($sc_answer);
             break;
 
         // ── RENAME ───────────────────────────────────────────────────────

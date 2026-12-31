@@ -342,6 +342,8 @@ function pg_feedback_answered(array $before, array $survey, $now)
             return;
         }
 
+        // An answer to a survey of the contact's earlier holder names no contact.
+        $row = pg_contact_since_rows('feedback_responses', array($row))[0];
         $received = pg_feedback_event_payload($row, $survey, (int) $before['status'] !== PG_FEEDBACK_ANSWERED);
         pg_announce('feedback.received', $received);
 
@@ -563,7 +565,7 @@ function pg_feedback_escalation_query($now, $enabled_sql)
  * Where an answer whose follow-up carries these tags is found, as SQL
  * conditions on feedback_responses: by its keyed contact or record, so a
  * task drawer never reads the whole table. array() for a task with none of
- * the tags a follow-up gets. Pure.
+ * the tags a follow-up gets.
  *
  * @param array[] $tags the task's tags: type, id
  * @return string[]
@@ -581,7 +583,7 @@ function pg_feedback_followup_where(array $tags)
         }
 
         if ($type === 'contact') {
-            $where[] = "(r.contact_id = '" . $id . "')";
+            $where[] = "(r.contact_id = '" . $id . "'" . pg_contact_since_sql('feedback_responses', $id, 'r') . ')';
         } elseif (in_array($type, array('booking', 'form', 'order'), true)) {
             $where[] = "((r.record_type = '" . $type . "') AND (r.record_id = '" . $id . "'))";
         } elseif ($type === 'calendar_event') {

@@ -2818,6 +2818,7 @@
     "{var:1} pages are still waiting for \"Approve this page\" or \"Request changes\".": "{var:1} sayfa hâlâ \"Bu sayfayı onayla\" ya da \"Değişiklik iste\" bekliyor.",
     "{var:1} pages checked in this request, {var:2} could not be rendered.": "Bu istekte {var:1} sayfa denetlendi, {var:2} sayfa işlenemedi.",
     "{var:1} pages checked in this request.": "Bu istekte {var:1} sayfa denetlendi.",
+    "{var:1} pages could not be checked: run the Publish check before you publish.": "{var:1} sayfa denetlenemedi: yayınlamadan önce Yayın denetimi'ni çalıştırın.",
     "{var:1} pages keep a custom layout inside the system region.": "{var:1} sayfa, sistem bölgesinin içinde özel düzenini korur.",
     "{var:1} pages keep their System region: their widget would change how they look.": "{var:1} sayfa Sistem bölgesini korur: widget'ları görünümlerini değiştirirdi.",
     "{var:1} pages left": "{var:1} sayfa kaldı",

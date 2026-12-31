@@ -40,7 +40,7 @@ function ws_memory_api_routes()
 {
     $id = array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true);
     $who = ' An application key or an OAuth connection writes as the application, a team devices session (POST /auth/login) as the person.';
-    $errors = ' A refused value answers 422 validation_failed naming the field; a password, a token or key, a card number, an e-mail address or a phone number in any field 422 memory_not_kept with kind (password, key, private_key, card, email, phone); a channel the owner may not post in 403 forbidden; the database not updated yet 503 service_unavailable.';
+    $errors = ' A refused value answers 422 validation_failed naming the field; a password, a token or key, a card number, an e-mail address or a phone number in any field 422 memory_not_kept with kind (password, key, private_key, card, email, phone, or unread for a text that could not be checked); a channel the owner may not post in 403 forbidden; the database not updated yet 503 service_unavailable.';
     $search = array(
         array('name' => 'search', 'in' => 'query', 'type' => 'string', 'max_length' => 200, 'description' => 'Words that must all be in an entry\'s title, text or tags (a "quoted phrase" is one word). The hits come 50 a page, each with snippet, the text around its first word; page with next_cursor.'),
         array('name' => 'cursor', 'in' => 'query', 'type' => 'string', 'max_length' => 200, 'description' => 'next_cursor of the previous page of a search. Left out on the first call.'),
@@ -191,7 +191,7 @@ function ws_memory_api_routes()
             'returns'     => 'WorkspaceMemoryEntry',
             'summary'     => 'Move a channel\'s memory entry to the general memory',
             'description' => 'Moves an entry of an agent channel\'s memory into the general memory the agent channels share, with its id, project, tags and text: every agent channel\'s brief then lists it. The owner must be able to post in the channel and in an agent channel. 422 validation_failed for an entry already general or of a channel that is no agent channel; 403 forbidden otherwise; 503 service_unavailable before the database update.',
-            'details'     => trim('An entry holding a password, a token or key, a card number, an e-mail address or a phone number does not move: 422 memory_not_kept with kind (password, key, private_key, card, email, phone).' . $who),
+            'details'     => trim('An entry holding a password, a token or key, a card number, an e-mail address or a phone number does not move: 422 memory_not_kept with kind (password, key, private_key, card, email, phone, or unread for a text that could not be checked).' . $who),
             'params'      => array($id),
         ),
 
